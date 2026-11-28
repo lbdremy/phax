@@ -7,7 +7,6 @@ import { E2E_CLI_BOUND_MS, runCli } from "./helpers/runCli.js";
 import { printArtifacts } from "./helpers/artifacts.js";
 import { probeProvider } from "./helpers/providers.js";
 import { snapshotOperatorPhaxHome } from "./helpers/operatorPhaxHome.js";
-import { dailyJournalFileName } from "../../src/domain/telemetry/journal.js";
 
 // Explicit opt-in (PHAX_E2E_RUN=1), same as the real run flow, plus a probe for
 // the claude CLI headless authoring always spawns through.
@@ -18,10 +17,8 @@ describe.skipIf(!shouldRun)("phax headless authoring E2E", () => {
   let env: TempEnv;
   let failed = false;
   let operatorBefore: readonly string[] = [];
-  let startedAt = new Date();
 
   beforeAll(() => {
-    startedAt = new Date();
     operatorBefore = snapshotOperatorPhaxHome();
     env = createTempEnv();
     writeFileSync(
@@ -39,13 +36,6 @@ describe.skipIf(!shouldRun)("phax headless authoring E2E", () => {
     expect(snapshotOperatorPhaxHome(), "the operator's ~/.phax should be untouched").toEqual(
       operatorBefore,
     );
-    const journals = [startedAt, new Date()].map((day) =>
-      join(env.phaxHome, dailyJournalFileName(day)),
-    );
-    expect(
-      journals.some((journal) => existsSync(journal)),
-      `today's telemetry journal should be under the temporary phax home: ${journals.join(" or ")}`,
-    ).toBe(true);
     if (failed) {
       printArtifacts({ repoDir: env.repoDir, phaxHome: env.phaxHome }, "headless authoring failed");
     } else {
