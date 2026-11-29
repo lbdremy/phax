@@ -1,61 +1,52 @@
-# Brief — the run's phax home lives in run-status.json
+# Brief — pin the phax home to the run, in run-status.json
 
 Follow-up to `e2e-phax-home` (#279). Status: to specify after #279 merges. Owner: roadmap session.
 
 ## Why
 
-`e2e-phax-home` pinned the phax home to the run (operator's verdict on q-phase-worktree-home): `phax run`
-records the home it started with, a phax command inside one of the run's phase worktrees uses it and
-refuses a differing PHAX_HOME, and `phax resume` refuses a differing current home. The review of #279
-found the record in the wrong place and read in too many places:
-
-- The home is a separate file, `<stateRoot>/runs/<run key>/phax-home.json`, with no `$schema`
-  (src/schemas/runHome.ts). The run already has one document written at its start, read by `resume`
-  and moved with the run at archive: `run-status.json`. The operator asked for the home to live there.
-- Six more commands read the record and refuse a run without one, from any directory: `phax enter`,
-  `enter-phase`, `shell`, `review-code`, `review-compliance` and `adjust-plan`
-  (`recordedHomeOf` in src/cli/definitions/sessions.ts, `readRunHome` in review.ts and adjustPlan.ts).
-  So every run started by an older phax, finished ones included, is refused by them (finding F1,
-  compliance C21, C28). They need no record: their sessions work in the run's worktrees, where the
-  pin already applies.
+`e2e-phax-home` makes PHAX_HOME move phax's own home (config.json, providers.json, routing, telemetry,
+journal, default state root). The operator decided (q-phase-worktree-home, 2026-11-27) that a run keeps
+the home it started with for its whole life. The run built a pin (its phase-07) that the review found
+wrong in shape, so the pin was taken out of #279 before merge (2026-11-29) and is specified again here,
+with the right requirements from the start. Until it lands, a run's sessions inherit the PHAX_HOME of
+the `phax run` or `phax resume` that starts them, and a phax command an agent runs with its own
+PHAX_HOME honours it. No release ships between #279 and this follow-up.
 
 ## What the operator decided (2026-11-28)
 
-- The home is a required field of the run status, written when `phax run` creates the run.
-  `phax-home.json` and its schema module go away.
-- `run-status.json` gets a new format version. A run status stamped below it is read with an explicit
-  "not recorded" home, the way `hold` was lifted to `{ selection: "none" }` — never a guessed home.
-  Only the two places that need the pin act on it: a phax command inside one of the run's phase
-  worktrees, and `phax resume`. Both refuse a run whose home is not recorded, naming the run and why.
-- The six commands above stop reading the home. A PHAX_HOME they hand a session is still checked by
-  the pin inside the worktree.
+- The run's home is a required field of the run status (`run-status.json`), written when `phax run`
+  creates the run. No separate record file. `run-status.json` gets a new format version; a run status
+  stamped below it is read with an explicit "not recorded" home, the way `hold` was lifted to
+  `{ selection: "none" }` — never a guessed home.
+- Only two places read the recorded home:
+  - a phax command run inside one of the run's phase worktrees uses it, and refuses a PHAX_HOME that
+    differs from it (and refuses a run whose home is not recorded);
+  - `phax resume` refuses a current home that differs from the recorded one, naming it (and refuses a
+    run whose home is not recorded).
+- No other command reads it. `enter`, `enter-phase`, `shell`, `review-code`, `review-compliance` and
+  `adjust-plan` open sessions in the run's worktrees, where the pin already applies; they must keep
+  working on runs started by an older phax.
+- The record must sit outside every phase sandbox's write set; a `security.filesystem.allowWrite` entry
+  covering the run folder is refused by `run` and `resume`.
 
-## Other review findings to carry
+## Lessons from the removed attempt (#279's phase-07, commit 610f7948, reverted)
 
-- F2 (test isolation): `phaxHomeEnv()` moves HOME only. Inside a phase worktree of a run started by a
-  phax with the pin, a spawned CLI child whose cwd is the checkout reads the run's recorded home — the
-  operator's real one — and appends to its telemetry journal. The static spawn check in
-  tests/unit/phaxHomeGuard.test.ts must also require an explicit `cwd` that is not the checkout
-  (`process.cwd()`, a repository-root constant) for every CLI spawn.
-- F4: user-facing texts that still say `~/.phax` where the home is meant: the summary and
-  `--with-routing` help of `phax agent setup providers` (src/cli/definitions/agent.ts), and the remedy of
-  src/cli/commands/reportConfigError.ts, which names `~/.phax/config.json` for a faulty global layer.
-  A reworded summary needs its allowlist entry in tests/integration/usageSpecDeclarations.test.ts.
-- F5: `homeGuard` (src/cli/definitions/program.ts) attaches "PHAX_HOME: an absolute path to a
-  directory" to every refusal from the resolution point, including a home that differs from the run's
-  and an unrecorded home; the `expected` text must match the refusal.
-- F6: stale comments naming removed constants (src/infra/fs.ts near PHAX_HOME_DIR, the header of
-  tests/helpers/isolatePhaxHome.ts).
-- C24: no test asserts the PHAX_HOME the provider adapters hand a run's sessions through `phax run`, and
-  the allowWrite refusal is tested through the preflight function and resume only.
-
-Dismissed: F3 (direct node:fs in the new src/app modules) — src/app/ is outside the direct-I/O guard by
-the operator's design, as src/app/loadConfig.ts already is.
+- It recognised a phase worktree from its location (`<stateRoot>/worktrees/<key>/<phase>` beside
+  `<stateRoot>/runs/<key>/`), not from `.phax-context/`, which a session can delete. Keep that.
+- It read the record in six session commands, which refused every run started before it (F1, C21, C28).
+- Test isolation (F2): once the pin exists, a CLI child spawned by a test with its cwd in the checkout,
+  inside a phase worktree, reads the run's recorded home — the operator's real one. The static spawn
+  check in tests/unit/phaxHomeGuard.test.ts must require an explicit `cwd` that is not the checkout
+  (`process.cwd()`, a repository-root constant) for every CLI spawn, in the same change as the pin.
+- A refusal's `expected` text must match the refusal (F5): "an absolute path to a directory" is wrong
+  for a home that differs from the run's or is not recorded.
+- Test the PHAX_HOME the run's sessions get through `phax run`, and the allowWrite refusal through
+  `phax run`, not only the preflight function (C24).
 
 ## Constraints
 
-- No back-compat shim beyond the lift of older run-status versions; the "not recorded" variant is
-  explicit, per-variant, and refused where the pin applies.
+- No back-compat shim beyond the lift of older run-status versions; "not recorded" is an explicit
+  variant, refused only where the pin applies.
 - A format move needs next-shaped release-rehearsal corpus cases and a docs/upgrading.md entry.
-- docs/phax-home.md says exactly which commands refuse a run with no recorded home.
+- docs/phax-home.md (section "Inside a run") says exactly what the pin does and which commands refuse.
 - Tests never read the real ~/.phax.
