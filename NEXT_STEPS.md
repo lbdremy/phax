@@ -22,6 +22,9 @@ squash; the guards and the lint baseline were lifted for the run, #273, #274, an
 `phax open`'s help, two skill texts, a Codex network watchdog, `setup providers --write` keeping a
 disabled provider off, identifier labels in refusals; SEC-30).
 `security-high-fixes` (#265: SEC-02, SEC-06/07, SEC-08 with SEC-23, SEC-09; spec and plan completed).
+`e2e-phax-home` (#279: PHAX_HOME moves phax's own home, resolved in one place, every real-provider
+e2e in a temporary phax home; the run-pinned home taken out before merge, now `run-home-in-run-status`;
+the lint baseline lifted for the run, #278, and restored, #280).
 
 ## The queue, as of 2026-11-23
 
@@ -47,14 +50,9 @@ The files where items collide, which set the order below: `src/infra/git.ts` and
 
 ### Wave 2 — now (the security slice merged, #265)
 
-- [ ] **`e2e-phax-home`** — `docs/briefs/e2e-phax-home.md` (2026-11-19); spec approved 2026-11-27, plan drafted. One
-      resolution point for phax's home, a variable to move it, and each real-provider e2e in a
-      temporary phax home; the provider CLIs' sign-ins stay in the real `HOME`. With it, the two
-      Small follow-ups that are one fix ("the codex e2e suite checks a provider the router no
-      longer picks", "the real e2e's Codex and Vibe flows run on Claude": the fixture plan asks for
-      a pair no Codex model anchors), which hold back "Provider coverage on record" for 1.0, and
-      the Vibe "loose config" case the operator runs once with a key. Before security phase 5,
-      which also edits `loadConfig.ts`.
+- [ ] **`run-home-in-run-status`** — `docs/briefs/run-home-in-run-status.md` (2026-11-28, rewritten
+      2026-11-29), brief under review: pin the phax home to the run, taken out of `e2e-phax-home`
+      before merge. No release before it lands or is dropped.
 
 ### Wave 3
 
@@ -274,8 +272,8 @@ SEC-08, SEC-09 and SEC-23 (`security-high-fixes`, #265); SEC-30 (`small-fixes-wa
 - **Phase 5 — trust gate for repo-supplied security config.** Per-repo confirmation for
   project-layer `security` keys; project `allowWrite` scoped inside the repo root; no project
   downgrade of `security.profile`; `mcp.allow` from operator-owned paths only; gate and setup
-  commands under the agent's confinement where possible. (Report A H1; SEC-20.) Later, after
-  `e2e-phax-home`.
+  commands under the agent's confinement where possible. (Report A H1; SEC-20.) Next in
+  line: `e2e-phax-home` landed (#279).
 - **Phase 6 — lock, hygiene, audit toolkit.** A lock is never stale while its pid lives, owner
   token checked before unlink; the skill-edit hook fails closed on `tool_input.file_path`; strip
   terminal escape sequences; fix the ReDoS and unbounded buffering; `0600` state files; fix the

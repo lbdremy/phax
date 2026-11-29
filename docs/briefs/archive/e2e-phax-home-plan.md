@@ -1,7 +1,7 @@
 Write the phax plan "E2e phax home" for the approved spec `docs/specs/2611261455-e2e-phax-home.md`. It is the
 spec's only plan: it carries `completes-spec: true`.
 
-Read the spec in full, sidecar included, and its brief `docs/briefs/e2e-phax-home.md`. These are settled; do not
+Read the spec in full, sidecar included, and its brief `docs/briefs/archive/e2e-phax-home.md`. These are settled; do not
 reopen them:
 - the operator's verdicts of 2026-11-27 in §9b: q-docs `user-facing`, q-notice `stderr-notice`, q-explicit-root
   `as-written`. The state root resolves in this order, weakest first: the built-in default `~/.phax`; `PHAX_HOME`
