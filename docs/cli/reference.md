@@ -1221,7 +1221,7 @@ Set up provider integrations
 
 - **Usage**: `phax agent setup providers [FLAGS]`
 
-Write ~/.phax/providers.json from live executable probes; a first write enables the installed providers, an existing file keeps its flags (dry-run by default)
+Write providers.json in the phax home from live executable probes; a first write enables the installed providers, an existing file keeps its flags (dry-run by default)
 
 ### Flags
 
@@ -1235,7 +1235,7 @@ Also disable providers whose executable is unavailable
 
 #### `--with-routing`
 
-Scaffold ~/.phax/model-routing.json from defaults when absent (never overwrites)
+Scaffold model-routing.json in the phax home from defaults when absent (never overwrites)
 
 #### `--json`
 

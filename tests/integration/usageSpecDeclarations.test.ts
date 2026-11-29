@@ -154,6 +154,8 @@ const ALLOWED_ADDITIONS: ReadonlyArray<readonly [string, string]> = [
   ["open", 'help "'],
   // small-fixes-wave-2: `agent setup providers --write` enables only on a first write.
   ["agent setup providers", 'help "'],
+  // e2e-phax-home: the flag names the phax home, not ~/.phax.
+  ["agent setup providers", "flag --with-routing "],
   // plan-gate-profile (q-older-sidecar): migrate-documents names the profile an older plan
   // sidecar declares once migrated.
   ["artifact migrate-documents", "flag --gate-profile "],
@@ -198,6 +200,8 @@ const ALLOWED_REWORDINGS: ReadonlyArray<readonly [string, string]> = [
   ["records sync", 'help "'],
   ["open", 'help "'],
   ["agent setup providers", 'help "'],
+  // e2e-phax-home: the flag names the phax home, not ~/.phax.
+  ["agent setup providers", "flag --with-routing "],
 ];
 
 function difference(

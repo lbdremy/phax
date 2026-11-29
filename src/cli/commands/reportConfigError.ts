@@ -7,7 +7,7 @@ function configErrorLines(err: ConfigValidationError): ReadonlyArray<string> {
   return [
     `Config error: ${err.message}`,
     ...(err.path ? [`  at: ${err.path}`] : []),
-    `Fix the reported field(s) in phax.json, or in the overlay the error names (phax.local.json or ~/.phax/config.json), then run \`phax validate\` to recheck. ` +
+    `Fix the reported field(s) in phax.json, or in the overlay the error names (phax.local.json or the phax home's config.json), then run \`phax validate\` to recheck. ` +
       `If your editor isn't flagging this, run \`phax schema upgrade\` to refresh the local schema.`,
   ];
 }

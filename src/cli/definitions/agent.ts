@@ -361,7 +361,7 @@ function makeAgentSetupProvidersCommand(layers: AgentLayers) {
   return defineCommand({
     name: "providers",
     summary:
-      "Write ~/.phax/providers.json from live executable probes; a first write enables the installed providers, an existing file keeps its flags (dry-run by default)",
+      "Write providers.json in the phax home from live executable probes; a first write enables the installed providers, an existing file keeps its flags (dry-run by default)",
     input: {
       flags: reject(
         Schema.Struct({
@@ -378,7 +378,7 @@ function makeAgentSetupProvidersCommand(layers: AgentLayers) {
           withRouting: Schema.optionalKey(
             Schema.Boolean.annotate({
               description:
-                "Scaffold ~/.phax/model-routing.json from defaults when absent (never overwrites)",
+                "Scaffold model-routing.json in the phax home from defaults when absent (never overwrites)",
             }),
           ),
         }),
