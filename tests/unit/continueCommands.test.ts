@@ -4,7 +4,6 @@ import { resolveSecurityPolicy } from "../../src/domain/security/resolvePolicy.j
 import { claudePermissionFlags } from "../../src/domain/session/claudePermissionFlags.js";
 import { claudeSessionAdapter } from "../../src/domain/session/claude.js";
 import { codexSessionAdapter } from "../../src/domain/session/codex.js";
-import { codexModelId } from "../../src/domain/session/codexFlags.js";
 import { mistralSessionAdapter } from "../../src/domain/session/mistral.js";
 import type {
   StopCommand,
@@ -196,16 +195,7 @@ describe("claude continue and fresh-start commands", () => {
 });
 
 describe("codex continue and fresh-start commands", () => {
-  const entry = {
-    families: { "openai-gpt": { models: [{ id: "gpt-6-luna" }] } },
-  };
-  const opts = { cwd: WORKTREE, model: codexModelId(entry, "fallback-model"), effort: "xhigh" };
-
-  it("takes the model from the provider entry, else the resolved model", () => {
-    expect(codexModelId(entry, "fallback-model")).toBe("gpt-6-luna");
-    expect(codexModelId({}, "fallback-model")).toBe("fallback-model");
-    expect(codexModelId({ families: { "openai-gpt": { models: [] } } }, "m")).toBe("m");
-  });
+  const opts = { cwd: WORKTREE, model: "gpt-6-luna", effort: "xhigh" };
 
   it("continues with the model, the clamped effort and the sandbox flags with on-request approvals", () => {
     const result = command(

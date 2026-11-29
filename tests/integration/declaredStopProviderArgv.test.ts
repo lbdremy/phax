@@ -192,7 +192,7 @@ describe("a read-only first turn on Claude Code", () => {
 describe("a read-only first turn on codex", () => {
   it("spawns codex exec under the read-only sandbox, with no writable root or network override", async () => {
     cli.setScript({ sessionId: SESSION, finalText: reading });
-    const result = await firstTurn({ provider: "codex-cli", model: "gpt-6" });
+    const result = await firstTurn({ provider: "codex-cli", model: "gpt-6-luna" });
 
     const [call, ...more] = cli.invocations();
     expect(more).toEqual([]);
@@ -225,7 +225,7 @@ describe("a read-only first turn on codex", () => {
 
   it("records a rate limit as a failed turn", async () => {
     cli.setScript({ sessionId: SESSION, finalText: "", rateLimit: true });
-    const result = await firstTurn({ provider: "codex-cli", model: "gpt-6" });
+    const result = await firstTurn({ provider: "codex-cli", model: "gpt-6-luna" });
     expect(result.turn).toMatchObject({ outcome: "failed", reason: "rate-limit" });
     expect(result.session.current).toBeNull();
   });
@@ -363,7 +363,7 @@ describe("a read-only closing turn through the provider CLIs", () => {
     try {
       const run = await stopRun(world, {
         provider: "codex-cli",
-        model: "gpt-6",
+        model: "gpt-6-luna",
         sessionId: SESSION,
       });
       cli.setScript({ sessionId: SESSION, finalText: handoffAnswer });

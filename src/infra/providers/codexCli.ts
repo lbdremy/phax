@@ -20,11 +20,7 @@ import {
   SecurityEnforcementError,
   type UsageLimitError,
 } from "../../domain/errors.js";
-import {
-  buildCodexSecurityFlags,
-  codexModelId,
-  mapReasoningEffort,
-} from "../../domain/session/codexFlags.js";
+import { buildCodexSecurityFlags, mapReasoningEffort } from "../../domain/session/codexFlags.js";
 import {
   CODEX_NETWORK_WATCH_START,
   type CodexNetworkWatch,
@@ -116,12 +112,11 @@ const outputSchemaFlags = (schemaPath: string | undefined): string[] =>
   schemaPath === undefined ? [] : ["--output-schema", schemaPath];
 
 export function buildCodexArgs(
-  entry: CodexProviderEntry,
   options: AgentRunOptions,
   resumeSessionId?: string,
   schemaPath?: string,
 ): string[] {
-  const model = codexModelId(entry, options.model);
+  const model = options.model;
   const securityFlags =
     options.readOnly === true
       ? [...CODEX_READ_ONLY_FLAGS]
@@ -244,11 +239,10 @@ function spawnCodex(
 }
 
 export function buildCodexCompletionArgs(
-  entry: CodexProviderEntry,
   options: CompletionOptions,
   schemaPath?: string,
 ): string[] {
-  const model = codexModelId(entry, options.model);
+  const model = options.model;
   // `sandbox_mode="read-only"` is the network seal: it grants no write sandbox
   // and denies subprocess network outright. The `sandbox_workspace_write.*`
   // config table (including `network_access`) only takes effect in
@@ -295,7 +289,7 @@ function runCodexCompletionWith(
   CompletionResult,
   AgentInvocationError | AgentSessionFailedError | RateLimitError | UsageLimitError | FsError
 > {
-  const args = buildCodexCompletionArgs(entry, options, schemaPath);
+  const args = buildCodexCompletionArgs(options, schemaPath);
   const argv = [entry.executable, ...args];
 
   return Effect.gen(function* () {
@@ -425,7 +419,7 @@ function runCodexSession(
 > {
   let args: string[];
   try {
-    args = buildCodexArgs(entry, options, resumeSessionId, schemaPath);
+    args = buildCodexArgs(options, resumeSessionId, schemaPath);
   } catch (err) {
     if (err instanceof SecurityEnforcementError) {
       return Effect.fail(err);

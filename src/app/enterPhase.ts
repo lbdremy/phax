@@ -22,7 +22,6 @@ import {
 import { freshStartPrompt } from "../domain/interactive/turnPrompts.js";
 import { runKey } from "../domain/runRef.js";
 import type { RunReviewInfo } from "../domain/runReviewInfo.js";
-import { codexModelId } from "../domain/session/codexFlags.js";
 import { getSessionAdapter } from "../domain/session/index.js";
 import type { StopCommand, StopCommandResult, StopPosture } from "../domain/session/types.js";
 import type { Backend } from "../ports/backend.js";
@@ -122,11 +121,7 @@ interface SessionCommands {
 
 function sessionCommands(ctx: CommandContext, sessionId: string | null): SessionCommands {
   const adapter = getSessionAdapter(ctx.provider);
-  const entry = ctx.providerConfig.providers[ctx.provider];
-  const model =
-    ctx.provider === "codex-cli" && entry !== undefined
-      ? codexModelId(entry, ctx.model)
-      : ctx.model;
+  const model = ctx.model;
   const opts = { cwd: ctx.cwd, model, effort: ctx.effort, posture: ctx.posture } as const;
   return {
     continue: sessionId === null ? null : adapter.buildContinueCommand({ ...opts, sessionId }),

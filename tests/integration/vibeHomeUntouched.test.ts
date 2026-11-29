@@ -201,7 +201,6 @@ async function stopInput(): Promise<DeclaredStopInput> {
     provider: "mistral-vibe",
     model: "mistral-medium-3.5",
     effort: "off",
-    providerEntry,
     policy: policy(),
     agentCommands: ["pnpm test"],
     gateCommands: ["pnpm typecheck", "pnpm test"],

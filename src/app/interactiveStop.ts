@@ -41,7 +41,6 @@ import type { ProviderId } from "../domain/routing/types.js";
 import type { SecurityPolicy } from "../domain/security/types.js";
 import type { PhaxState } from "../domain/state.js";
 import { getSessionAdapter } from "../domain/session/index.js";
-import { codexModelId } from "../domain/session/codexFlags.js";
 import type {
   InteractiveResumeSupport,
   StopCommand,
@@ -61,7 +60,6 @@ import {
   readFirstReadingAnswer,
 } from "../schemas/persisted.js";
 import type { PhaxPlanPhase } from "../schemas/phaxPlan.js";
-import type { ProviderConfig } from "../schemas/providerConfig.js";
 import type { ReviewStop, ReviewStopCommand } from "../schemas/reviewStop.js";
 import { withInvocationCost } from "./costLedger.js";
 import { dispatch } from "./dispatcher.js";
@@ -520,7 +518,6 @@ export interface DeclaredStopInput {
   readonly model: string;
   readonly effort: string;
   /** The provider's providers.json entry: codex's model id. */
-  readonly providerEntry: ProviderConfig["providers"][string] | undefined;
   readonly policy: SecurityPolicy;
   /** The phase's frozen agent commands, which the printed commands carry. */
   readonly agentCommands: readonly string[];
@@ -577,17 +574,13 @@ function buildStopCommands(input: {
   readonly provider: ProviderId;
   readonly model: string;
   readonly effort: string;
-  readonly providerEntry: ProviderConfig["providers"][string] | undefined;
   readonly policy: SecurityPolicy;
   readonly agentCommands: readonly string[];
   readonly sessionId: string | null;
 }): Effect.Effect<StopCommands> {
   return Effect.gen(function* () {
     const adapter = getSessionAdapter(input.provider);
-    const commandModel =
-      input.provider === "codex-cli" && input.providerEntry !== undefined
-        ? codexModelId(input.providerEntry, input.model)
-        : input.model;
+    const commandModel = input.model;
     const commandOpts = {
       cwd: input.worktree,
       model: commandModel,
@@ -737,7 +730,6 @@ export function stopAtDeclaredPhase(
       provider: input.provider,
       model: input.model,
       effort: input.effort,
-      providerEntry: input.providerEntry,
       policy: input.policy,
       agentCommands: input.agentCommands,
       sessionId: current?.sessionId ?? null,
@@ -794,7 +786,6 @@ export interface HeldStopInput {
   readonly model: string;
   readonly effort: string;
   /** The provider's providers.json entry: codex's model id. */
-  readonly providerEntry: ProviderConfig["providers"][string] | undefined;
   readonly policy: SecurityPolicy;
   /** The phase's frozen agent commands, which the printed commands carry. */
   readonly agentCommands: readonly string[];
@@ -900,7 +891,6 @@ export function stopAtHeldPhase(
       provider: input.provider,
       model: input.model,
       effort: input.effort,
-      providerEntry: input.providerEntry,
       policy: input.policy,
       agentCommands: input.agentCommands,
       sessionId: input.builder?.sessionId ?? null,

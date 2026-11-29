@@ -62,7 +62,7 @@ const baseOptions = (security: SecurityPolicy, effort = "medium"): AgentRunOptio
 
 describe("buildCodexArgs — unsafe mode", () => {
   it("emits the host-unrestricted danger-full-access vector", () => {
-    const args = buildCodexArgs(baseEntry, baseOptions(unsafePolicy));
+    const args = buildCodexArgs(baseOptions(unsafePolicy));
     expect(args).toEqual([
       "exec",
       "-C",
@@ -78,7 +78,7 @@ describe("buildCodexArgs — unsafe mode", () => {
   });
 
   it("emits `codex exec resume <id>` for resume invocations (no -C) preserving the unsafe vector", () => {
-    const args = buildCodexArgs(baseEntry, baseOptions(unsafePolicy), "session-abc-123");
+    const args = buildCodexArgs(baseOptions(unsafePolicy), "session-abc-123");
     expect(args.slice(0, 3)).toEqual(["exec", "resume", "session-abc-123"]);
     expect(args).not.toContain("-C");
     expect(args).toContain("--json");
@@ -88,7 +88,7 @@ describe("buildCodexArgs — unsafe mode", () => {
 
   it("maps openai-gpt effort levels to codex reasoning effort", () => {
     const effortValue = (effort: string): string => {
-      const args = buildCodexArgs(baseEntry, baseOptions(unsafePolicy, effort));
+      const args = buildCodexArgs(baseOptions(unsafePolicy, effort));
       const idx = args.indexOf("-c");
       return args[idx + 1] ?? "";
     };
@@ -105,7 +105,7 @@ describe("buildCodexArgs — unsafe mode", () => {
 
 describe("buildCodexArgs — secure mode", () => {
   it('drops danger-full-access in favor of sandbox_mode="workspace-write"', () => {
-    const args = buildCodexArgs(baseEntry, baseOptions(securePolicy));
+    const args = buildCodexArgs(baseOptions(securePolicy));
     expect(args).not.toContain("--dangerously-bypass-approvals-and-sandbox");
     // The `-s/--sandbox` flag is rejected by `codex exec resume`; use the
     // config-override form which both `exec` and `exec resume` accept.
@@ -116,13 +116,13 @@ describe("buildCodexArgs — secure mode", () => {
   it('sets approval_policy="never" so sandbox denials do not silently escape', () => {
     // `codex exec` has no -a/--ask-for-approval flag (verified live in runbook
     // 04b against 0.136.0); the config-key form is the exec-compatible analog.
-    const args = buildCodexArgs(baseEntry, baseOptions(securePolicy));
+    const args = buildCodexArgs(baseOptions(securePolicy));
     expect(args).not.toContain("-a");
     expect(args).toContain(`approval_policy="never"`);
   });
 
   it("sets writable_roots from security.filesystem.allowWrite as a JSON array", () => {
-    const args = buildCodexArgs(baseEntry, baseOptions(securePolicy));
+    const args = buildCodexArgs(baseOptions(securePolicy));
     const rootsEntry = args.find((a) => a.startsWith("sandbox_workspace_write.writable_roots="));
     expect(rootsEntry).toBeDefined();
     const json = rootsEntry!.slice("sandbox_workspace_write.writable_roots=".length);
@@ -130,7 +130,7 @@ describe("buildCodexArgs — secure mode", () => {
   });
 
   it("disables sandbox network when the network profile is provider-only", () => {
-    const args = buildCodexArgs(baseEntry, baseOptions(securePolicy));
+    const args = buildCodexArgs(baseOptions(securePolicy));
     expect(args).toContain("sandbox_workspace_write.network_access=false");
   });
 
@@ -139,19 +139,19 @@ describe("buildCodexArgs — secure mode", () => {
       ...securePolicy,
       network: { profile: "dev-allowlist" },
     };
-    const args = buildCodexArgs(baseEntry, baseOptions(policy));
+    const args = buildCodexArgs(baseOptions(policy));
     expect(args).toContain("sandbox_workspace_write.network_access=true");
   });
 
   it("preserves the model and reasoning-effort config", () => {
-    const args = buildCodexArgs(baseEntry, baseOptions(securePolicy, "high"));
+    const args = buildCodexArgs(baseOptions(securePolicy, "high"));
     expect(args).toContain("-m");
     expect(args[args.indexOf("-m") + 1]).toBe("gpt-5.5");
     expect(args).toContain('model_reasoning_effort="high"');
   });
 
   it("emits `codex exec resume <id>` for resume invocations while keeping the secure vector", () => {
-    const args = buildCodexArgs(baseEntry, baseOptions(securePolicy), "session-xyz");
+    const args = buildCodexArgs(baseOptions(securePolicy), "session-xyz");
     expect(args.slice(0, 3)).toEqual(["exec", "resume", "session-xyz"]);
     expect(args).not.toContain("-C");
     expect(args).not.toContain("--dangerously-bypass-approvals-and-sandbox");
@@ -163,7 +163,7 @@ describe("buildCodexArgs — secure mode", () => {
   });
 
   it("isolated mode follows the secure branch for type totality (CLI gates it earlier)", () => {
-    const args = buildCodexArgs(baseEntry, baseOptions({ ...securePolicy, mode: "isolated" }));
+    const args = buildCodexArgs(baseOptions({ ...securePolicy, mode: "isolated" }));
     expect(args).not.toContain("--dangerously-bypass-approvals-and-sandbox");
     expect(args).toContain(`sandbox_mode="workspace-write"`);
   });
@@ -176,7 +176,7 @@ describe("buildCodexArgs — secure mode fail-closed", () => {
       filesystem: { allowRead: [], allowWrite: [] },
     };
     try {
-      buildCodexArgs(baseEntry, baseOptions(impossiblePolicy));
+      buildCodexArgs(baseOptions(impossiblePolicy));
       throw new Error("expected buildCodexArgs to throw");
     } catch (err) {
       expect(err).toBeInstanceOf(SecurityEnforcementError);
@@ -241,12 +241,12 @@ const completionOptions = (effort = "medium"): CompletionOptions => ({
 
 describe("buildCodexCompletionArgs — sealed completion", () => {
   it('sets sandbox_mode="read-only" (no filesystem writes allowed)', () => {
-    const args = buildCodexCompletionArgs(baseEntry, completionOptions());
+    const args = buildCodexCompletionArgs(completionOptions());
     expect(args).toContain(`sandbox_mode="read-only"`);
   });
 
   it('sets approval_policy="never"', () => {
-    const args = buildCodexCompletionArgs(baseEntry, completionOptions());
+    const args = buildCodexCompletionArgs(completionOptions());
     expect(args).toContain(`approval_policy="never"`);
   });
 
@@ -254,47 +254,41 @@ describe("buildCodexCompletionArgs — sealed completion", () => {
     // read-only denies subprocess network outright; the
     // `sandbox_workspace_write.*` table only applies in workspace-write mode, so
     // emitting `network_access=false` here would be a misleading no-op.
-    const args = buildCodexCompletionArgs(baseEntry, completionOptions());
+    const args = buildCodexCompletionArgs(completionOptions());
     expect(args).toContain(`sandbox_mode="read-only"`);
     expect(args.some((a) => a.startsWith("sandbox_workspace_write.network_access"))).toBe(false);
   });
 
   it("does not emit --dangerously-bypass-approvals-and-sandbox", () => {
-    const args = buildCodexCompletionArgs(baseEntry, completionOptions());
+    const args = buildCodexCompletionArgs(completionOptions());
     expect(args).not.toContain("--dangerously-bypass-approvals-and-sandbox");
   });
 
   it("does not emit writable_roots", () => {
-    const args = buildCodexCompletionArgs(baseEntry, completionOptions());
+    const args = buildCodexCompletionArgs(completionOptions());
     expect(args.some((a) => a.startsWith("sandbox_workspace_write.writable_roots="))).toBe(false);
   });
 
   it("uses exec -C <cwd> (not resume)", () => {
-    const args = buildCodexCompletionArgs(baseEntry, completionOptions());
+    const args = buildCodexCompletionArgs(completionOptions());
     expect(args.slice(0, 3)).toEqual(["exec", "-C", "/tmp/phax-extract-abc123"]);
   });
 
   it("includes --json and --skip-git-repo-check", () => {
-    const args = buildCodexCompletionArgs(baseEntry, completionOptions());
+    const args = buildCodexCompletionArgs(completionOptions());
     expect(args).toContain("--json");
     expect(args).toContain("--skip-git-repo-check");
   });
 
-  it("resolves model from families entry", () => {
-    const args = buildCodexCompletionArgs(baseEntry, completionOptions());
+  it("runs the routed model", () => {
+    const args = buildCodexCompletionArgs(completionOptions());
     expect(args).toContain("-m");
     expect(args[args.indexOf("-m") + 1]).toBe("gpt-5.5");
   });
 
   it("maps effort to model_reasoning_effort", () => {
-    const args = buildCodexCompletionArgs(baseEntry, completionOptions("high"));
+    const args = buildCodexCompletionArgs(completionOptions("high"));
     expect(args).toContain(`model_reasoning_effort="high"`);
-  });
-
-  it("falls back to options.model when families entry absent", () => {
-    const noFamiliesEntry = { enabled: true, executable: "codex" };
-    const args = buildCodexCompletionArgs(noFamiliesEntry, completionOptions());
-    expect(args[args.indexOf("-m") + 1]).toBe("gpt-5.5");
   });
 });
 
@@ -302,7 +296,7 @@ describe("the answer schema flag", () => {
   const schemaPath = "/tmp/phax-answer-schema-abc/answer.schema.json";
 
   it("sits after --json on exec", () => {
-    const args = buildCodexArgs(baseEntry, baseOptions(unsafePolicy), undefined, schemaPath);
+    const args = buildCodexArgs(baseOptions(unsafePolicy), undefined, schemaPath);
     expect(args.slice(0, 6)).toEqual([
       "exec",
       "-C",
@@ -314,24 +308,20 @@ describe("the answer schema flag", () => {
   });
 
   it("sits after --json on exec resume", () => {
-    const args = buildCodexArgs(baseEntry, baseOptions(unsafePolicy), "thread-1", schemaPath);
+    const args = buildCodexArgs(baseOptions(unsafePolicy), "thread-1", schemaPath);
     expect(args.slice(0, 5)).toEqual(["exec", "resume", "thread-1", "--json", "--output-schema"]);
     expect(args[5]).toBe(schemaPath);
   });
 
   it("sits after --json on a completion", () => {
-    const args = buildCodexCompletionArgs(baseEntry, completionOptions(), schemaPath);
+    const args = buildCodexCompletionArgs(completionOptions(), schemaPath);
     expect(args.slice(3, 6)).toEqual(["--json", "--output-schema", schemaPath]);
   });
 
   it("is absent without a schema", () => {
-    expect(buildCodexArgs(baseEntry, baseOptions(unsafePolicy))).not.toContain("--output-schema");
-    expect(buildCodexArgs(baseEntry, baseOptions(unsafePolicy), "thread-1")).not.toContain(
-      "--output-schema",
-    );
-    expect(buildCodexCompletionArgs(baseEntry, completionOptions())).not.toContain(
-      "--output-schema",
-    );
+    expect(buildCodexArgs(baseOptions(unsafePolicy))).not.toContain("--output-schema");
+    expect(buildCodexArgs(baseOptions(unsafePolicy), "thread-1")).not.toContain("--output-schema");
+    expect(buildCodexCompletionArgs(completionOptions())).not.toContain("--output-schema");
   });
 });
 
@@ -374,6 +364,38 @@ describe("the answer schema file", () => {
     expect(basename(dirname(path))).toMatch(/^phax-answer-schema-/);
     expect(JSON.parse(cli.invocations()[0]?.outputSchema ?? "null")).toEqual(schema);
     expect(existsSync(dirname(path))).toBe(false);
+  });
+
+  it("spawns the routed model, not the first model providers.json lists", async () => {
+    cli.setScripts([
+      { sessionId: SESSION, finalText: "{}" },
+      { sessionId: SESSION, finalText: "{}" },
+    ]);
+    const listsAnother = {
+      ...entry(),
+      families: {
+        "openai-gpt": {
+          models: [
+            { id: "gpt-6-sol", efforts: ["medium"], status: "active" },
+            { id: "gpt-6-luna", efforts: ["medium"], status: "active" },
+          ],
+        },
+      },
+    } as const;
+    await Effect.runPromise(
+      runCodexAgent("ask", { ...options(), model: "gpt-6-luna" }, listsAnother),
+    );
+    await Effect.runPromise(
+      runCodexCompletion(
+        "ask",
+        { provider: "codex-cli", model: "gpt-6-luna", effort: "medium", cwd: root },
+        listsAnother,
+      ),
+    );
+    for (const index of [0, 1]) {
+      const argv = cli.invocations()[index]?.argv ?? [];
+      expect(argv[argv.indexOf("-m") + 1]).toBe("gpt-6-luna");
+    }
   });
 
   it("is gone after a resume, a completion and a session that failed", async () => {
