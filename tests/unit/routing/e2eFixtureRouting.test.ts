@@ -1,0 +1,52 @@
+import { Schema } from "effect";
+import { describe, expect, it } from "vitest";
+import {
+  DEFAULT_MODEL_ROUTING,
+  DEFAULT_PROVIDER_CONFIG,
+} from "../../../src/domain/routing/defaults.js";
+import { resolveModel } from "../../../src/domain/routing/resolve.js";
+import { ThinkingLevelSchema } from "../../../src/schemas/modelRouting.js";
+import { E2E_PROVIDERS } from "../../e2e/helpers/providers.js";
+
+// The real e2e forces each provider with `--provider-priority <id>` on the
+// minimal-repo fixture, its phases recommending the suite's `phaseModel`. A pair
+// the forced provider does not serve falls back to Claude Code, so the suite
+// silently stops exercising that provider. This keeps each suite on its own.
+
+const decodeEffort = Schema.decodeUnknownSync(ThinkingLevelSchema);
+
+const allEnabled = {
+  ...DEFAULT_PROVIDER_CONFIG,
+  providers: Object.fromEntries(
+    Object.entries(DEFAULT_PROVIDER_CONFIG.providers).map(([id, entry]) => [
+      id,
+      { ...entry, enabled: true },
+    ]),
+  ),
+};
+
+describe("the real e2e suites' phase models", () => {
+  for (const provider of E2E_PROVIDERS) {
+    it(`${provider.id}'s phase model resolves to ${provider.id} when it is forced`, () => {
+      const routing = { ...DEFAULT_MODEL_ROUTING, providerPriority: [provider.id] as const };
+      const request = {
+        model: provider.phaseModel.model,
+        effort: decodeEffort(provider.phaseModel.effort),
+      };
+      const resolution = resolveModel(request, routing, allEnabled);
+      expect(resolution.selected.provider, resolution.reason).toBe(provider.id);
+    });
+  }
+
+  it("codex runs gpt-6-luna, the model a ChatGPT-account Codex serves", () => {
+    const codex = E2E_PROVIDERS.find((p) => p.id === "codex-cli");
+    expect(codex).toBeDefined();
+    const routing = { ...DEFAULT_MODEL_ROUTING, providerPriority: ["codex-cli"] as const };
+    const resolution = resolveModel(
+      { model: codex?.phaseModel.model ?? "", effort: decodeEffort(codex?.phaseModel.effort) },
+      routing,
+      allEnabled,
+    );
+    expect(resolution.selected.concreteModel).toBe("gpt-6-luna");
+  });
+});

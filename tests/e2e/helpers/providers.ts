@@ -21,12 +21,34 @@ export interface E2EProvider {
    * confined per invocation (`VIBE_*` variables under `--agent accept-edits`).
    */
   readonly securityMode: E2ESecurityMode;
+  /**
+   * The model and effort the suite's fixture phases recommend: a pair the routing table
+   * sends to this provider when it is forced. Codex takes claude-sonnet-5 at medium,
+   * anchored to gpt-6-luna, which a ChatGPT-account Codex serves (gpt-6-sol and gpt-5.5
+   * are refused there); Claude Code and Vibe keep the cheap Haiku pair (Vibe's `off`).
+   */
+  readonly phaseModel: { readonly model: string; readonly effort: string };
 }
 
 export const E2E_PROVIDERS: readonly E2EProvider[] = [
-  { id: "claude-code", executable: "claude", securityMode: "secure" },
-  { id: "mistral-vibe", executable: "vibe", securityMode: "secure" },
-  { id: "codex-cli", executable: "codex", securityMode: "secure" },
+  {
+    id: "claude-code",
+    executable: "claude",
+    securityMode: "secure",
+    phaseModel: { model: "claude-haiku-4-5-20251001", effort: "none" },
+  },
+  {
+    id: "mistral-vibe",
+    executable: "vibe",
+    securityMode: "secure",
+    phaseModel: { model: "claude-haiku-4-5-20251001", effort: "none" },
+  },
+  {
+    id: "codex-cli",
+    executable: "codex",
+    securityMode: "secure",
+    phaseModel: { model: "claude-sonnet-5", effort: "medium" },
+  },
 ];
 
 /**
