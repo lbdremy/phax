@@ -6,7 +6,6 @@ import { readExecutedHandoffs } from "../../src/app/interactiveFiles.js";
 import { stopAtDeclaredPhase } from "../../src/app/interactiveStop.js";
 import type { ClaudeSessionId, RunId } from "../../src/domain/branded.js";
 import type { DeclaredStopReport } from "../../src/domain/errors.js";
-import { DEFAULT_PROVIDER_CONFIG } from "../../src/domain/routing/defaults.js";
 import type { SecurityPolicy } from "../../src/domain/security/types.js";
 import { makeFakeBackend } from "../../src/infra/fakes/backend.js";
 import { makeFakeShell } from "../../src/infra/fakes/shell.js";
@@ -289,7 +288,6 @@ export async function stopRun(world: World, options: StopRunOptions = {}): Promi
       provider,
       model,
       effort: "medium",
-      providerEntry: DEFAULT_PROVIDER_CONFIG.providers[provider],
       policy,
       agentCommands: ["pnpm test"],
       gateCommands: ["pnpm typecheck", "pnpm test"],

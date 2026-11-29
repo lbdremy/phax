@@ -1,23 +1,6 @@
 import { SecurityEnforcementError } from "../errors.js";
 import type { SecurityPolicy } from "../security/types.js";
 
-/** The `providers.json` entry fields the model lookup reads. */
-export interface CodexModelEntry {
-  readonly families?:
-    | Readonly<Record<string, { readonly models?: readonly { readonly id: string }[] | undefined }>>
-    | undefined;
-}
-
-/**
- * The model id codex runs a phase on: the provider entry's first `openai-gpt`
- * model id when `providers.json` names one, else the resolved model. The
- * headless argv and the continue and fresh-start commands all use it, so a
- * continued session runs the model the headless phase ran.
- */
-export function codexModelId(entry: CodexModelEntry, model: string): string {
-  return entry.families?.["openai-gpt"]?.models?.[0]?.id ?? model;
-}
-
 /**
  * Map a resolved effort (already an openai-gpt level: low|medium|high|xhigh,
  * with the legacy off|max kept as safe synonyms) to the value codex accepts

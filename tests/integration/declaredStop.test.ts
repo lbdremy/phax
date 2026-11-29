@@ -220,7 +220,6 @@ async function stopInput(overrides: Partial<DeclaredStopInput> = {}): Promise<De
     provider: "claude-code",
     model: "claude-sonnet-5-5",
     effort: "medium",
-    providerEntry: undefined,
     policy: policy(),
     agentCommands: ["pnpm test"],
     gateCommands: ["pnpm typecheck", "pnpm test"],
@@ -663,7 +662,6 @@ describe("stopAtDeclaredPhase — providers", () => {
     const report = await stop(backend, {
       provider: "mistral-vibe",
       model: "mistral-medium-3.5",
-      providerEntry: { enabled: true, executable: "vibe" },
     });
     expect(report.unverifiedProvider).toBe(true);
     expect(report.reviewStop.session?.interactiveResume).toBe("unverified");
@@ -681,7 +679,6 @@ describe("stopAtDeclaredPhase — providers", () => {
       provider: "mistral-vibe",
       model: "mistral-medium-3.5",
       effort: "off",
-      providerEntry: { enabled: true, executable: "vibe" },
     });
     const freshStart = report.reviewStop.commands.freshStart;
     expect(freshStart.env).toEqual({ VIBE_ACTIVE_MODEL: "mistral-medium-3.5" });
@@ -689,17 +686,10 @@ describe("stopAtDeclaredPhase — providers", () => {
     expect(freshStart.argv).not.toContain("--thinking");
   });
 
-  it("names codex's model id in the continue command", async () => {
+  it("names the routed codex model in the continue command", async () => {
     const report = await stop(answering(), {
       provider: "codex-cli",
-      model: "gpt-6",
-      providerEntry: {
-        enabled: true,
-        executable: "codex",
-        families: {
-          "openai-gpt": { models: [{ id: "gpt-6-luna", efforts: ["medium"], status: "active" }] },
-        },
-      },
+      model: "gpt-6-luna",
     });
     expect(report.reviewStop.commands.continue?.argv.slice(0, 4)).toEqual([
       "codex",

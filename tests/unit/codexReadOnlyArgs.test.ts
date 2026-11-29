@@ -7,16 +7,6 @@ import { CODE_REVIEW_AGENT_COMMANDS } from "../../src/domain/security/agentComma
 // A read-only turn at a stop runs under codex's read-only sandbox whatever the
 // phase's policy: no writable roots, no network override, no unsafe bypass.
 
-const entry = {
-  enabled: true,
-  executable: "codex",
-  families: {
-    "openai-gpt": {
-      models: [{ id: "gpt-6-luna", efforts: ["low", "medium", "high"], status: "active" }],
-    },
-  },
-} as const;
-
 const worktree = "/example/worktrees/invoice-export/phase-03";
 
 const securePolicy: SecurityPolicy = {
@@ -65,7 +55,7 @@ const READ_ONLY_TAIL = [
 
 describe("buildCodexArgs — read-only turn", () => {
   it("runs `exec` under the read-only sandbox with no writable root or network override", () => {
-    expect(buildCodexArgs(entry, readOnly(securePolicy))).toEqual([
+    expect(buildCodexArgs(readOnly(securePolicy))).toEqual([
       "exec",
       "-C",
       worktree,
@@ -74,19 +64,22 @@ describe("buildCodexArgs — read-only turn", () => {
   });
 
   it("runs `exec resume` under the same read-only flags", () => {
-    expect(
-      buildCodexArgs(entry, readOnly(securePolicy), "019a2f6e-0000-4000-8000-000000000001"),
-    ).toEqual(["exec", "resume", "019a2f6e-0000-4000-8000-000000000001", ...READ_ONLY_TAIL]);
+    expect(buildCodexArgs(readOnly(securePolicy), "019a2f6e-0000-4000-8000-000000000001")).toEqual([
+      "exec",
+      "resume",
+      "019a2f6e-0000-4000-8000-000000000001",
+      ...READ_ONLY_TAIL,
+    ]);
   });
 
   it("drops an unsafe policy's bypass flag", () => {
-    const args = buildCodexArgs(entry, readOnly(unsafePolicy));
+    const args = buildCodexArgs(readOnly(unsafePolicy));
     expect(args).toEqual(["exec", "-C", worktree, ...READ_ONLY_TAIL]);
     expect(args).not.toContain("--dangerously-bypass-approvals-and-sandbox");
   });
 
   it("never names a writable root or the network", () => {
-    const args = buildCodexArgs(entry, readOnly(securePolicy)).join(" ");
+    const args = buildCodexArgs(readOnly(securePolicy)).join(" ");
     expect(args).not.toContain("workspace-write");
     expect(args).not.toContain("writable_roots");
     expect(args).not.toContain("network_access");
@@ -99,12 +92,12 @@ describe("buildCodexArgs — read-only turn", () => {
       ...readOnly({ ...securePolicy, agentCommands: [...CODE_REVIEW_AGENT_COMMANDS] }),
       agentCommands: CODE_REVIEW_AGENT_COMMANDS,
     };
-    expect(buildCodexArgs(entry, withGit)).toEqual(buildCodexArgs(entry, readOnly(securePolicy)));
-    expect(buildCodexArgs(entry, withGit).join(" ")).not.toContain("git ");
+    expect(buildCodexArgs(withGit)).toEqual(buildCodexArgs(readOnly(securePolicy)));
+    expect(buildCodexArgs(withGit).join(" ")).not.toContain("git ");
   });
 
   it("leaves a headless turn's argv as the policy builds it", () => {
     const { readOnly: _readOnly, ...headless } = readOnly(securePolicy);
-    expect(buildCodexArgs(entry, headless)).toContain(`sandbox_mode="workspace-write"`);
+    expect(buildCodexArgs(headless)).toContain(`sandbox_mode="workspace-write"`);
   });
 });

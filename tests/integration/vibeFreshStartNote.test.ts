@@ -9,7 +9,6 @@ import { stopAtDeclaredPhase, type DeclaredStopInput } from "../../src/app/inter
 import { renderStop } from "../../src/cli/commands/stopOutput.js";
 import type { ClaudeSessionId, RunId } from "../../src/domain/branded.js";
 import type { DeclaredStopReport } from "../../src/domain/errors.js";
-import { DEFAULT_PROVIDER_CONFIG } from "../../src/domain/routing/defaults.js";
 import type { SecurityPolicy } from "../../src/domain/security/types.js";
 import { makeFakeBackend } from "../../src/infra/fakes/backend.js";
 import { makeFakeShell } from "../../src/infra/fakes/shell.js";
@@ -171,8 +170,6 @@ function policy(): SecurityPolicy {
   };
 }
 
-const providerEntry = { ...DEFAULT_PROVIDER_CONFIG.providers["mistral-vibe"]!, enabled: true };
-
 async function stopInput(): Promise<DeclaredStopInput> {
   const executedHandoffs = await Effect.runPromise(
     readExecutedHandoffs(runPath, phases, 2).pipe(Effect.provide(NodeFileSystemLayer)),
@@ -190,7 +187,6 @@ async function stopInput(): Promise<DeclaredStopInput> {
     provider: "mistral-vibe",
     model: "mistral-medium-3.5",
     effort: "off",
-    providerEntry,
     policy: policy(),
     agentCommands: ["pnpm test"],
     gateCommands: ["pnpm typecheck", "pnpm test"],

@@ -41,7 +41,7 @@ export type StopPosture =
 
 interface StopCommandOpts {
   readonly cwd: string;
-  /** The resolved concrete model (for codex, through `codexModelId`). */
+  /** The resolved concrete model. */
   readonly model: string;
   readonly effort: string;
   readonly posture: StopPosture;
