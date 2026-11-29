@@ -29,6 +29,8 @@ Only the releases that ask for something are listed. phax never asks for a step 
 - **Fix commits now carry a `Finding-Run: <run id>` trailer** beside `Finding`, so phax can find them again after a rebase or a squash that keeps the messages. Fix commits made before 0.44.0 have none and are not rewritten: they are found by their recorded commit or their patch id.
 
 - **`phax agent setup providers --write` no longer turns a provider on in an existing `~/.phax/providers.json`.** An entry with `"enabled": false` stays off, and the file's own models are kept, retired ids replaced by their successors. Only a first write, with no file yet, enables the installed providers. To turn a provider on, set its `enabled` to `true` by hand.
+- **`PHAX_HOME` now moves phax's whole home**: `config.json`, `providers.json`, `model-routing.json`, `telemetry.json`, the telemetry journals and, unless a config layer names `state.root`, the runs. If your shell already exported `PHAX_HOME` for something else, unset it, or phax reads an empty home and runs as a fresh install. A value that is empty, relative or not a directory is refused with exit 2. See [The phax home](phax-home.md).
+- **Codex runs the model routing chose.** The first `openai-gpt` model listed in `providers.json` no longer overrides it for every Codex session. If you relied on that order to pick your Codex model, choose it through routing instead (the phase's model and effort, or `model-routing.json`).
 
 ### 0.43.0
 
