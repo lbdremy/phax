@@ -395,6 +395,11 @@ desktop — none is promised by the announcement.
 
 ## Small follow-ups
 
+- [ ] **The launcher offers a downgrade as an update.** Found 2026-11-30 right after installing
+      0.44.0: `phax --version` printed `phax: update available v0.44.0 → v0.43.0`. `npm/bin/phax`
+      shows the notice whenever the cached latest release differs from the running version
+      (`cache.latest !== config.version`), so a cache written before an upgrade names the older
+      release until it refreshes. Compare versions and show it only for a newer one.
 - [ ] **A format move's corpus cases, planned with it.** Twice in a row (`plan-gate-profile` #271,
       `finding-fix-identity` #275) the run PR's CI failed only at the release rehearsal: it reads
       the moved format's new stamp as its latest release, and no accepted next-shaped case set
