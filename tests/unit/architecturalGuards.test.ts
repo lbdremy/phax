@@ -1661,3 +1661,84 @@ describe("unbounded test spawns", () => {
     expect(findings, unboundedSpawnMessage(findings)).toEqual([]);
   });
 });
+
+// ── One phax home resolution point (r-one-point, e2e-phax-home) ──────────────
+// The phax home (~/.phax, or PHAX_HOME) is resolved in src/app/phaxHome.ts only.
+// Nothing else under src/ reads PHAX_HOME or builds a phax-home path from the
+// user's home, and the user's home itself is reached only where it is meant:
+// the resolution point, an explicit `~` in config (loadConfig's expandTilde),
+// the PR body's `~` (publishRun), the providers' own stores, and the user-scope
+// skills install.
+
+const PHAX_HOME_RESOLUTION_POINT = "src/app/phaxHome.ts";
+
+const USER_HOME_ALLOWLIST: ReadonlySet<string> = new Set([
+  PHAX_HOME_RESOLUTION_POINT,
+  "src/app/loadConfig.ts",
+  "src/app/publishRun.ts",
+  "src/infra/providerStoreRoots.ts",
+  "src/infra/providers/mistralVibe.ts",
+  "src/cli/definitions/skills.ts",
+]);
+
+const PHAX_HOME_ENV_READ = [
+  /\benv\s*\.\s*PHAX_HOME\b/,
+  /\benv\s*\[\s*["'`]PHAX_HOME["'`]\s*\]/,
+  /\{[^}]*\bPHAX_HOME\b[^}]*\}\s*=\s*(?:process\.)?env\b/,
+];
+
+const PHAX_HOME_PATH_BUILT = [/homedir\(\)\s*,\s*["'`]\.phax["'`]/, /["'`]~\/\.phax["'`]/];
+
+const USER_HOME_REACHED = [
+  /\bimport\s*\{[^}]*\bhomedir\b[^}]*\}\s*from\s*["'](?:node:)?os["']/,
+  /\.\s*homedir\s*\(/,
+  /\buserInfo\s*\(/,
+];
+
+function srcFilesMatching(patterns: readonly RegExp[]): string[] {
+  return listTsFiles(srcRoot)
+    .map((file) => relative(repoRoot, file).split("\\").join("/"))
+    .filter((rel) => {
+      const text = readFileSync(join(repoRoot, rel), "utf8");
+      return patterns.some((pattern) => pattern.test(text));
+    })
+    .toSorted();
+}
+
+describe("one phax home resolution point", () => {
+  it("only src/app/phaxHome.ts reads the PHAX_HOME environment variable", () => {
+    const readers = srcFilesMatching(PHAX_HOME_ENV_READ);
+    expect(readers).toEqual([PHAX_HOME_RESOLUTION_POINT]);
+  });
+
+  it("no file under src/ builds the phax home path from the user's home", () => {
+    const builders = srcFilesMatching(PHAX_HOME_PATH_BUILT).filter(
+      (rel) => rel !== PHAX_HOME_RESOLUTION_POINT,
+    );
+    expect(builders, "resolve the phax home through src/app/phaxHome.ts").toEqual([]);
+  });
+
+  it("the user's home is reached only from the allowlisted files", () => {
+    const outside = srcFilesMatching(USER_HOME_REACHED).filter(
+      (rel) => !USER_HOME_ALLOWLIST.has(rel),
+    );
+    expect(
+      outside,
+      "read the phax home through src/app/phaxHome.ts; a new user-home reader is the operator's to allowlist",
+    ).toEqual([]);
+  });
+
+  it("each pattern catches its form", () => {
+    expect(PHAX_HOME_ENV_READ.some((p) => p.test('const v = process.env["PHAX_HOME"];'))).toBe(
+      true,
+    );
+    expect(PHAX_HOME_ENV_READ.some((p) => p.test("const v = process.env.PHAX_HOME;"))).toBe(true);
+    expect(PHAX_HOME_ENV_READ.some((p) => p.test("const { PHAX_HOME } = process.env;"))).toBe(true);
+    expect(PHAX_HOME_PATH_BUILT.some((p) => p.test('join(homedir(), ".phax")'))).toBe(true);
+    expect(PHAX_HOME_PATH_BUILT.some((p) => p.test('const home = "~/.phax";'))).toBe(true);
+    expect(PHAX_HOME_PATH_BUILT.some((p) => p.test('"Write ~/.phax/providers.json"'))).toBe(false);
+    expect(USER_HOME_REACHED.some((p) => p.test('import { homedir } from "node:os";'))).toBe(true);
+    expect(USER_HOME_REACHED.some((p) => p.test("const h = os.homedir();"))).toBe(true);
+    expect(USER_HOME_REACHED.some((p) => p.test("const h = userInfo().homedir;"))).toBe(true);
+  });
+});
