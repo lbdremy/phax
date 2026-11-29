@@ -54,7 +54,7 @@ The files where items collide, which set the order below: `src/infra/git.ts` and
 
 ### Wave 2 — now (the security slice merged, #265)
 
-- [ ] **`codex-catalog-refresh`** — brief to write (2026-11-30, on the operator's go). The Codex
+- [ ] **`codex-catalog-refresh`** — `docs/briefs/codex-catalog-refresh.md` (2026-11-30), spec to author. The Codex
       catalog (`gpt-6-sol`, `gpt-6-astra`, `gpt-5.5`, the deprecated `gpt-5.6-*`) has not been
       checked against the `codex` binary's bundled list for months; re-anchor and re-cost it
       (`docs/model-catalog.md`'s checklist). phax also does not know which models an account
