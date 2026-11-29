@@ -1,6 +1,9 @@
 # Brief — pin the phax home to the run, in run-status.json
 
-Follow-up to `e2e-phax-home` (#279). Status: to specify after #279 merges. Owner: roadmap session.
+Follow-up to `e2e-phax-home` (#279). Status: **dropped 2026-11-29**. A `phax resume` under another
+home does not find the run (the state root follows the home), so no record is needed; a state root
+shared across homes is the operator's explicit choice (docs/phax-home.md). The phase-worktree route
+(`PHAX_HOME=<planted dir> phax brief`) moves to SEC-01, with `phax.local.json`'s protection.
 
 ## Why
 

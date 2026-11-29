@@ -23,7 +23,8 @@ squash; the guards and the lint baseline were lifted for the run, #273, #274, an
 disabled provider off, identifier labels in refusals; SEC-30).
 `security-high-fixes` (#265: SEC-02, SEC-06/07, SEC-08 with SEC-23, SEC-09; spec and plan completed).
 `e2e-phax-home` (#279: PHAX_HOME moves phax's own home, resolved in one place, every real-provider
-e2e in a temporary phax home; the run-pinned home taken out before merge, now `run-home-in-run-status`;
+e2e in a temporary phax home; the run-pinned home taken out before merge and dropped, 2026-11-29: a resume under another home
+does not find the run unless the state root is shared on purpose;
 the lint baseline lifted for the run, #278, and restored, #280).
 
 ## The queue, as of 2026-11-23
@@ -50,9 +51,6 @@ The files where items collide, which set the order below: `src/infra/git.ts` and
 
 ### Wave 2 — now (the security slice merged, #265)
 
-- [ ] **`run-home-in-run-status`** — `docs/briefs/run-home-in-run-status.md` (2026-11-28, rewritten
-      2026-11-29), brief under review: pin the phax home to the run, taken out of `e2e-phax-home`
-      before merge. No release before it lands or is dropped.
 
 ### Wave 3
 
@@ -251,7 +249,9 @@ SEC-08, SEC-09 and SEC-23 (`security-high-fixes`, #265); SEC-30 (`small-fixes-wa
   landed (#265): every worktree git call runs with `core.fsmonitor=false` and
   `core.hooksPath=/dev/null` behind a checked `.git` pointer, commits skip hooks, `.phax-context`
   is a real directory phax owns, and the review skill comes from a copy the agent could not
-  write. Left: SEC-01 (the implicit protected set, with `phax.local.json`), SEC-03 (the brief's
+  write. Left: SEC-01 (the implicit protected set, with `phax.local.json`; once it is
+  protected, a phase session's `PHAX_HOME=<planted dir> phax brief` is the remaining route to a
+  config the session wrote, so SEC-01 closes PHAX_HOME inside phase worktrees too), SEC-03 (the brief's
   config root), explicit `GIT_DIR`/`GIT_WORK_TREE`, and the residual #265 names: config planted in
   the common `.git/config` by gate code, closed only by an OS sandbox (wave 2's "allowed shell
   commands run unconfined").

@@ -93,3 +93,5 @@ An explicit `state.root` always wins and is read as written, with `~` as your us
 ## Inside a run
 
 The agent sessions of a run inherit the environment of the `phax run` or `phax resume` that starts them, `PHAX_HOME` included, so a phax command a session runs reads the same home. Resume a run under the home it started with: with the default state root, `phax resume` under another home does not find the run at all.
+
+The home and the state root are separate. An explicit `state.root` moves only `runs/` and `worktrees/`, never the home's files. Every home whose layers name the same `state.root` sees the same runs, and a run resumed under another home then uses that home's `config.json`, `providers.json` and routing.
