@@ -72,7 +72,7 @@ PHAX_HOME=<Temp PHAX_HOME from the block> phax resume <short-name> --yes
 PHAX_HOME=<Temp PHAX_HOME from the block> phax enter-phase <short-name> <phase-id>
 ```
 
-Here `phax` must be the phax under test, not an installed release: the temporary home is in the branch's format. A run keeps the home it started with, so `phax resume` refuses any other. See the main README for `phax resume` and `phax enter-phase` usage.
+Here `phax` must be the phax under test, not an installed release: the temporary home is in the branch's format. Resume it under the same temporary home: under another home `phax resume` does not find the run. See the main README for `phax resume` and `phax enter-phase` usage.
 
 ## What the fixture tests
 
