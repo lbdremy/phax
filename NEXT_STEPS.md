@@ -26,6 +26,9 @@ disabled provider off, identifier labels in refusals; SEC-30).
 e2e in a temporary phax home; the run-pinned home taken out before merge and dropped, 2026-11-29: a resume under another home
 does not find the run unless the state root is shared on purpose;
 the lint baseline lifted for the run, #278, and restored, #280).
+`r-one-point`, the guard keeping one phax home resolution point (#281). Codex runs the model routing
+chose, not `providers.json`'s first, and each real e2e suite runs on its own provider, Codex included
+(#282; closes the two Small follow-ups on the Codex and Vibe e2e flows).
 
 ## The queue, as of 2026-11-23
 
@@ -51,6 +54,12 @@ The files where items collide, which set the order below: `src/infra/git.ts` and
 
 ### Wave 2 — now (the security slice merged, #265)
 
+- [ ] **`codex-catalog-refresh`** — brief to write (2026-11-30, on the operator's go). The Codex
+      catalog (`gpt-6-sol`, `gpt-6-astra`, `gpt-5.5`, the deprecated `gpt-5.6-*`) has not been
+      checked against the `codex` binary's bundled list for months; re-anchor and re-cost it
+      (`docs/model-catalog.md`'s checklist). phax also does not know which models an account
+      serves: a free ChatGPT-account Codex serves `gpt-6-luna`, `gpt-5.6-terra` and `gpt-5.6-luna`
+      only (`~/.codex/models_cache.json`), so most anchors fail there with Codex's refusal.
 
 ### Wave 3
 
@@ -373,8 +382,8 @@ except `isolated` mode, which the post itself disclaims. The feature surface is 
       (`docs/release.md`); npm install works, the raw binary is Gatekeeper-blocked. Either
       sign, or make npm the only documented install path for 1.0.
 - [ ] **Provider coverage on record.** Claude is the tested path;
-      `tests/e2e/semanticTrace.providers.test.ts` is the only real exercise of Codex and Vibe
-      (and the real e2e does not reach them, see *Small follow-ups*). One full `phax run` per
+      the real e2e reaches Codex and Vibe since #282 (`realFlow` 21/21 on 2026-11-30, Codex on
+      `gpt-6-luna` from a free ChatGPT account), beside `tests/e2e/semanticTrace.providers.test.ts`. One full `phax run` per
       provider on a real plan, with the result noted here, is the minimum to keep the
       provider-independence claim.
 - [ ] **A second user.** The registry shows one operator across three repos (phax, steme-lab,
@@ -466,13 +475,6 @@ desktop — none is promised by the announcement.
       command. Probe Claude Code's native Bash sandbox (settings, seatbelt on macOS) with a write
       allowlist of the worktree (none for a read-only session), apply it to every Claude session, and
       find Vibe's equivalent; until then `docs/security.md` states the limit.
-- [ ] **The codex e2e suite checks a provider the router no longer picks.** Found 2026-11-06
-      reviewing #193. `realFlow [codex-cli] (secure) > each phase recorded the expected security
-      posture and provider` fails: `tests/e2e/fixtures/minimal-repo/plan.md` asks for
-      `claude-haiku-4-5-20251001` / `none`, no codex model is anchored to that pair in
-      `src/domain/routing/defaults.ts` any more, so a forced codex-cli resolves to claude-code, while
-      `expectedSelectedProvider` (`tests/e2e/helpers/providers.ts`) assumes the forced provider wins.
-      Give the codex suite a phase model it serves, or make the helper follow `resolveModel`.
 - [ ] **Nothing shows while a provider retries.** Claude Code retries a lost API for ~3 min, Vibe
       ~4.5 min, before failing; phax prints nothing meanwhile. A line such as `provider unreachable,
       retrying (3/10)` from Claude's `api_retry` events.
@@ -554,23 +556,6 @@ desktop — none is promised by the announcement.
       provider, plan sections, and since PR #151 the interactive, oracle and Model-reason
       refusals. Run the preflight before the transition, or treat its refusals as a pause, and
       assert the state and last error are unchanged.
-- [ ] **The real e2e's Codex and Vibe flows run on Claude.** Found 2026-10-06:
-      `tests/e2e/realFlow.test.ts` fails "each phase recorded the expected security posture and
-      provider" for `[codex-cli] (secure)` and `[mistral-vibe] (unsafe)`: both phases ran on
-      `claude-code`. The fixture plan (`tests/e2e/fixtures/minimal-repo/plan.md`) asks for
-      `claude-haiku-4-5-20251001` at `none`, which has no Codex anchor; Vibe's `off` alias does
-      anchor to it, but Vibe was not chosen either, and why is not checked yet. Routing falls
-      back to the terminal Claude Code (not a regression). Fix the fixture: give its phases a
-      model and effort both providers anchor, or assert the routing reason instead. Until then
-      the real e2e exercises neither Codex nor Vibe. Left out of 0.25.0 on 2026-10-19.
-
-## steme coordination — still open
-
-From the phax–steme coordination note
-(`/Volumes/Work/steme/steme-corpus/docs/corpus/02-product/phax-steme-coordination.md`); the gate
-chain it asked for (drop orient and scopes, the gate request, the brief, `gate-report` and
-`brief-report`) has landed.
-
 - [ ] **The plan auditor's answer carries `$schema`.** Decided 2026-10-06 by the author: every
       JSON document crossing a provider boundary is versioned, requests and answers alike. The
       plan auditor (`planAuditor`, `phax plans lint`'s advisory check) still receives `{phases}`
