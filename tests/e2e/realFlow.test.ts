@@ -30,7 +30,7 @@ for (const provider of E2E_PROVIDERS) {
     beforeAll(() => {
       startedAt = new Date();
       if (checksOperatorHome) operatorBefore = snapshotOperatorPhaxHome();
-      env = createTempEnv({ enable: [provider.id] });
+      env = createTempEnv({ enable: [provider.id], phaseModel: provider.phaseModel });
     });
 
     afterAll(() => {

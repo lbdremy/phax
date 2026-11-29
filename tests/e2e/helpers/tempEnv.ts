@@ -28,6 +28,8 @@ export interface TempEnvOptions {
   readonly enable?: readonly ProviderId[];
   /** The temporary home's model-routing.json; the branch's built-in table when absent. */
   readonly routing?: ModelRouting;
+  /** The model and effort every fixture phase recommends; the fixture plan's own when absent. */
+  readonly phaseModel?: { readonly model: string; readonly effort: string };
 }
 
 export interface TempEnv {
@@ -119,9 +121,22 @@ export function createTempEnv(options: TempEnvOptions = {}): TempEnv {
   config.state.root = phaxHome;
   writeFileSync(phaxConfigPath, JSON.stringify(config, null, 2));
 
-  // The provider under test is forced per-suite via `phax run --provider-priority`,
-  // so the plan's recommended model is left untouched here — routing normalizes it
-  // to a family and the forced provider supplies its concrete model.
+  // The provider under test is forced per suite with `phax run --provider-priority`; a
+  // phase whose model and effort that provider does not serve falls back to Claude Code,
+  // so a suite names a pair its provider serves.
+  if (options.phaseModel !== undefined) {
+    const planPath = join(repoDir, "plan.md");
+    const plan = readFileSync(planPath, "utf8")
+      .replace(
+        /^\*\*Recommended model:\*\* \S+$/gm,
+        `**Recommended model:** ${options.phaseModel.model}`,
+      )
+      .replace(
+        /^\*\*Recommended effort:\*\* \S+$/gm,
+        `**Recommended effort:** ${options.phaseModel.effort}`,
+      );
+    writeFileSync(planPath, plan);
+  }
 
   // Initialise a real git repo so phax can create worktrees
   const gitOpts = { cwd: repoDir, boundMs: GIT_BOUND_MS };
