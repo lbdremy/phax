@@ -6,11 +6,9 @@ import { removeTempDir } from "./tempGit.js";
 
 // Keeps every phax read and write of `~/.phax` (config.json, telemetry.json,
 // model-routing.json, providers.json, runs, worktrees, the telemetry journal)
-// inside a temporary home. A HOME stub alone is not enough: `PHAX_HOME_DIR` and
-// `TELEMETRY_CONFIG_PATH` (src/app/loadTelemetryConfig.ts), `MODEL_ROUTING_PATH`
-// and `PROVIDER_CONFIG_PATH` (src/app/loadRouting.ts) and the default state root
-// (src/app/projectContext.ts) are computed from `homedir()` when their module
-// loads, before any `beforeEach` runs.
+// inside a temporary home. The default phax home is resolved from `homedir()` on
+// every call (src/app/phaxHome.ts), and every file above follows it, so the
+// mocked `homedir()` below sends them all to the temporary home.
 //
 // A suite writes one hoisted line, and calls `isolatePhaxHome()` in `beforeEach`:
 //

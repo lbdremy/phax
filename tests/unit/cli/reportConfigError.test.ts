@@ -46,7 +46,7 @@ describe("reportConfigError", () => {
     });
     reportConfigError(err, out);
     expect(errors.at(-1)).toContain(
-      "in phax.json, or in the overlay the error names (phax.local.json or ~/.phax/config.json)",
+      "in phax.json, or in the overlay the error names (phax.local.json or the phax home's config.json)",
     );
   });
 
