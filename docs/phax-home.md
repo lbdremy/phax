@@ -20,7 +20,8 @@ $PHAX_HOME/            # ~/.phax when PHAX_HOME is unset
   model-routing.json   # routing table (absent: the built-in table)
   telemetry.json       # telemetry switch
   <daily telemetry journals>
-  runs/  worktrees/    # when no config layer names state.root
+  <state root>         # registry.json, runs/, worktrees/, archive/, locks/, records/, …
+                       # when no config layer names state.root
 ```
 
 `phax report` reads the telemetry journals of the current home.
@@ -82,7 +83,7 @@ $ phax validate
 
 ## Where runs go
 
-The state root, which holds `runs/` and `worktrees/`, is chosen in this order, weakest first:
+The state root holds everything about runs: the run registry (`registry.json`, which `phax ls`, `resume` and every command naming a run look up), `runs/`, `worktrees/`, `archive/`, the locks and the authoring and decision records. It is chosen in this order, weakest first:
 
 1. the built-in `~/.phax`;
 2. `PHAX_HOME`, when set;
@@ -94,4 +95,4 @@ An explicit `state.root` always wins and is read as written, with `~` as your us
 
 The agent sessions of a run inherit the environment of the `phax run` or `phax resume` that starts them, `PHAX_HOME` included, so a phax command a session runs reads the same home. Resume a run under the home it started with: with the default state root, `phax resume` under another home does not find the run at all.
 
-The home and the state root are separate. An explicit `state.root` moves only `runs/` and `worktrees/`, never the home's files. Every home whose layers name the same `state.root` sees the same runs, and a run resumed under another home then uses that home's `config.json`, `providers.json` and routing.
+The home and the state root are separate. An explicit `state.root` moves the run registry and the run state only, never the home's files. Every home whose layers name the same `state.root` shares one registry and sees the same runs, and a run resumed under another home then uses that home's `config.json`, `providers.json` and routing.
