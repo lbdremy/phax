@@ -73,6 +73,13 @@ The files where items collide, which set the order below: `src/infra/git.ts` and
       (`UsableHome`, a located run, …) and the use case requires that proof, so no client (CLI,
       desktop app, test) can skip it; the CLI only gives the slot and the order. Proofs are
       unforgeable, per process, never persisted; tests reach them through the real preflight.
+- [ ] **`gate-tolerances`, tightening first** — `docs/briefs/gate-tolerances.md`, spec to author,
+      after `preflight-proofs` (moved up 2026-11-30). A command `phax.json` declares, run between a
+      phase's commit and its gate, the only thing in a run that writes the protected tolerance files:
+      it tightens them (a stale baseline entry, a lower count) in a commit of its own. It ends the
+      lift-and-restore PRs of #278 and #284. The files the command runs from are protected too, so
+      a phase cannot turn a prune into an expansion. Loosening, by the plan's declaration, is a
+      second spec.
 
 ### Wave 3
 
@@ -104,9 +111,6 @@ The files where items collide, which set the order below: `src/infra/git.ts` and
       of a state root; a step that finds none waits, says so, and its wait is recorded apart from
       its duration. Reads `gate-step-times`' data; matters more once `phase-graph` and
       `do-attempts` put several gates in flight inside one run.
-- [ ] **`gate-tolerances`** — `docs/briefs/gate-tolerances.md`, spec to author. A project's command
-      that tightens the protected tolerance files inside a run, and loosens them only by what the
-      approved plan declared.
 - [ ] **The agent's command line**, in this order (from the 2026-11-19 conversation on what an
       agent driving phax would want):
       - [ ] **`agent-cli-ergonomics`** — `docs/briefs/agent-cli-ergonomics.md`, spec to author. A

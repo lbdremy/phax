@@ -84,6 +84,25 @@ attention already is, when they approve the plan, and applied by something that 
   operator's act at a resume, for any path; this one is declared before the run, for tolerance files only, through a
   command. They must not become two ways to do the same thing.
 
+## Tighten first, and the command is protected too (the operator, 2026-11-30)
+
+- **Two specs, tightening first.** The tightening half ships alone: the `phax.json` step, its
+  paths, the commit it makes and its record, with no plan entry. It is the need that came back
+  twice, a phase paying a baselined diagnostic and its gate failing on the stale entry: #278 for
+  `lint-baseline.json` in `e2e-phax-home`, #284 for two `knip-baseline.json` entries in
+  `env-at-the-boundary`. Each time the operator lifted the protection on main for the run and
+  pruned by hand in the phase worktree. The loosening half (the plan's declaration, its refusals,
+  the relation to `protected-path-exceptions`) is a second spec.
+- **"Only tightens" holds only if the command cannot be changed by the run.** In this repository
+  the baselines are protected but the scripts that write and check them are not
+  (`scripts/knip-baseline.ts`, `scripts/knipBaseline.ts`, `scripts/lint-baseline.ts`,
+  `scripts/lintBaseline.ts`): a phase could make the prune add entries, and the step would
+  commit them. The spec says what phax requires of the step's command: every file it runs from
+  is under `protectedPaths`, or phax refuses the configuration, and how phax tells which files
+  those are (declared with the step, or another way the spec finds). Whether phax also checks the
+  direction itself (a written file only loses entries or lowers counts) is a question for the
+  spec: phax does not read the file's format, so it would need the command's report.
+
 ## Out of scope
 
 - What a debt, a baseline or a ratchet is: the command's matter. phax knows files, a declaration it does not read,
