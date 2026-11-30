@@ -1,5 +1,5 @@
 ---
-status: Approved
+status: Completed
 source-spec: docs/specs/2611301010-env-at-the-boundary.md
 completes-spec: true
 approved:
