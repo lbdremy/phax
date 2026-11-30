@@ -761,6 +761,59 @@ function gitRunAllowFail(
   );
 }
 
+// git's messages for an ident it refuses: an empty name, or one made only of
+// characters git strips. Read under LC_ALL=C, so they are English.
+const IDENT_REFUSED_MARKERS = ["empty ident name", "consists only of disallowed characters"];
+// git's message when no name or email is configured and user.useConfigOnly
+// forbids guessing one from the host.
+const IDENT_ABSENT_MARKER = "auto-detection is disabled";
+
+// `<name> <<email>> <seconds> <tz>`, as `git var GIT_*_IDENT` prints it.
+const IDENT_LINE = /^(.*) <([^<>]*)> \d+ [+-]\d{4}$/;
+
+/**
+ * The identity git authors (`author`) or commits (`committer`) under in
+ * `repo`, as git itself resolves it: the GIT_<ROLE>_NAME / _EMAIL variables,
+ * then <role>.name / <role>.email, then user.name / user.email. phax reads
+ * none of them; the git child inherits them. user.useConfigOnly forbids git's
+ * host-name guess, so no identity is `null`; an empty email is no identity
+ * too. git's refusal of the name it would use (an empty or all-stripped one)
+ * is a GitError carrying git's line, never a fallback to a configured name.
+ * LC_ALL=C keeps git's messages English (gettext ignores LANGUAGE under the C
+ * locale), which the classification depends on.
+ */
+function gitIdent(
+  repo: string,
+  role: "author" | "committer",
+): Effect.Effect<{ readonly name: string; readonly email: string } | null, GitError> {
+  const variable = role === "author" ? "GIT_AUTHOR_IDENT" : "GIT_COMMITTER_IDENT";
+  const args = ["-c", "user.useConfigOnly=true", "var", variable];
+  const command = `git ${args.join(" ")}`;
+  return gitRunAllowFail(args, repo, { env: { LC_ALL: "C" } }).pipe(
+    Effect.flatMap(({ stdout, stderr, exitCode }) => {
+      const failure = (message: string) =>
+        Effect.fail(new GitError({ message, command, args, stderr, exitCode }));
+      if (exitCode === 0) {
+        const match = IDENT_LINE.exec(stdout.trim());
+        if (match === null) return failure(`${command} printed no ident: ${stdout.trim()}`);
+        const name = match[1] ?? "";
+        const email = match[2] ?? "";
+        return Effect.succeed(email.length > 0 ? { name, email } : null);
+      }
+      const fatal =
+        stderr
+          .split("\n")
+          .find((line) => line.startsWith("fatal:"))
+          ?.trim() ?? stderr.trim();
+      if (exitCode === 128 && IDENT_REFUSED_MARKERS.some((marker) => stderr.includes(marker))) {
+        return failure(`git refused the ${role} identity: ${fatal}`);
+      }
+      if (exitCode === 128 && stderr.includes(IDENT_ABSENT_MARKER)) return Effect.succeed(null);
+      return failure(`${command} failed: ${fatal}`);
+    }),
+  );
+}
+
 const MODE_SYMLINK = "120000";
 const MODE_EXECUTABLE = "100755";
 const MODE_SUBMODULE = "160000";
@@ -1363,67 +1416,12 @@ const nodeGitOps: GitOps = {
       Effect.map(({ stdout, exitCode }) => (exitCode === 0 ? stdout.trim() : null)),
     ),
 
-  // The name git commits under, in git's own order: GIT_COMMITTER_NAME, then
-  // user.name — never the account name git would guess. `git config` exits 1
-  // when the key is unset: that is no name, not an error. Any other failure
-  // (not a repository, an unreadable config) is.
-  committerName: (repo) => {
-    const fromEnv = process.env["GIT_COMMITTER_NAME"]?.trim();
-    if (fromEnv !== undefined && fromEnv.length > 0) return Effect.succeed(fromEnv);
-    return gitRunAllowFail(["config", "--get", "user.name"], repo).pipe(
-      Effect.flatMap(({ stdout, stderr, exitCode }) => {
-        if (exitCode === 1) return Effect.succeed(null);
-        if (exitCode !== 0) {
-          return Effect.fail(
-            new GitError({
-              message: `git config --get user.name failed: ${stderr.trim()}`,
-              command: "git config --get user.name",
-              stderr,
-              exitCode,
-            }),
-          );
-        }
-        const name = stdout.trim();
-        return Effect.succeed(name.length > 0 ? name : null);
-      }),
-    );
-  },
+  // The name git commits under, as git answers it (see gitIdent).
+  committerName: (repo) =>
+    gitIdent(repo, "committer").pipe(Effect.map((ident) => (ident === null ? null : ident.name))),
 
-  // The identity git authors a commit under, in git's own order per field:
-  // GIT_AUTHOR_NAME / GIT_AUTHOR_EMAIL, then author.name / author.email, then
-  // user.name / user.email. Never `git var GIT_AUTHOR_IDENT`, which guesses
-  // from the host name.
-  authorIdentity: (repo) => {
-    const readConfig = (configKey: string) =>
-      gitRunAllowFail(["config", "--get", configKey], repo).pipe(
-        Effect.flatMap(({ stdout, stderr, exitCode }) => {
-          if (exitCode === 1) return Effect.succeed<string | null>(null);
-          if (exitCode !== 0) {
-            return Effect.fail(
-              new GitError({
-                message: `git config --get ${configKey} failed: ${stderr.trim()}`,
-                command: `git config --get ${configKey}`,
-                stderr,
-                exitCode,
-              }),
-            );
-          }
-          const value = stdout.trim();
-          return Effect.succeed<string | null>(value.length > 0 ? value : null);
-        }),
-      );
-    const readField = (envKey: string, field: "name" | "email") =>
-      Effect.gen(function* () {
-        const fromEnv = process.env[envKey]?.trim();
-        if (fromEnv !== undefined && fromEnv.length > 0) return fromEnv;
-        return (yield* readConfig(`author.${field}`)) ?? (yield* readConfig(`user.${field}`));
-      });
-    return Effect.gen(function* () {
-      const name = yield* readField("GIT_AUTHOR_NAME", "name");
-      const email = yield* readField("GIT_AUTHOR_EMAIL", "email");
-      return name === null || email === null ? null : { name, email };
-    });
-  },
+  // The identity git authors a commit under, as git answers it (see gitIdent).
+  authorIdentity: (repo) => gitIdent(repo, "author"),
 
   listRefs: (repo, prefix) =>
     gitRun(["for-each-ref", "--format=%(refname)", prefix], repo).pipe(

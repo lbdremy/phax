@@ -56,7 +56,7 @@ export function resolveArbiter(facts: ArbiterFacts): Result.Result<ResolvedArbit
   }
   if (committerName === null || committerName.length === 0) {
     return Result.fail(
-      'the operator is named as git commits, by GIT_COMMITTER_NAME or git user.name, and neither is set — set it with `git config user.name "<name>"`',
+      'the operator is named as git commits, and git has no committer identity — set a git user.name and user.email with `git config user.name "<name>"` and `git config user.email "<email>"`',
     );
   }
   return Result.succeed({ kind: "operator", name: committerName });

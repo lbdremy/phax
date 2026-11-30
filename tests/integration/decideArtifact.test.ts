@@ -795,8 +795,9 @@ describe("decide — preconditions refuse before the session", { timeout: 30_000
     writeSpec(SPEC, specDocument([Q1]));
     commitAll();
     git(["config", "--local", "--unset", "user.name"]);
-    // An empty GIT_COMMITTER_NAME is no name: phax falls back to user.name, unset.
-    vi.stubEnv("GIT_COMMITTER_NAME", "");
+    // No GIT_COMMITTER_NAME and no user.name: git has no committer identity.
+    // (An empty GIT_COMMITTER_NAME is not this case: git refuses it.)
+    vi.stubEnv("GIT_COMMITTER_NAME", undefined);
     const h = harness();
 
     const result = await h.run();
