@@ -1,7 +1,10 @@
 ---
-status: Draft
+status: Approved
 source-spec: docs/specs/2611301010-env-at-the-boundary.md
 completes-spec: true
+approved:
+  date: 2026-11-30
+  baseline: 6c0dac0
 ---
 # Env at the boundary
 

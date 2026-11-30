@@ -1,0 +1,16 @@
+{
+  "$schema": "https://docs.phax.run/schemas/plan-approval-record/0.40.0.json",
+  "artifact": "docs/plans/2611301129-env-at-the-boundary-plan.md",
+  "planFingerprint": "42deda9717102fd44de3aca3bbdb6b9c712da46c66a79163ead729011574c480",
+  "approvedAt": "2026-11-30T12:52:00.786Z",
+  "baseline": "6c0dac0c1ec47dd7fb8e7699daef86d2fd19d507",
+  "code": null,
+  "sourceSpec": {
+    "path": "docs/specs/2611301010-env-at-the-boundary.md",
+    "fingerprint": "37793f6eb9dd842e4bb55078fc2cf2cfb0bc1353da75a05003038a518cdf5833"
+  },
+  "approvedBy": {
+    "kind": "operator",
+    "name": "Rémy Loubradou"
+  }
+}
