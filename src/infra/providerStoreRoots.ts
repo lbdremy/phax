@@ -2,12 +2,12 @@ import { Layer } from "effect";
 import { homedir } from "node:os";
 import { resolveProviderStoreRoots } from "../domain/session/storeRoots.js";
 import { ProviderStoreRoots } from "../ports/providerStores.js";
+import type { ProviderVariablesValue } from "../schemas/providerVariables.js";
 
 /**
- * The provider store roots of this invocation, from the environment and the
- * home directory. The only code that reads `CLAUDE_CONFIG_DIR` and
- * `CODEX_HOME`.
+ * The provider store roots of this invocation, from the provider variables the
+ * command decoded and the user's home directory.
  */
-export const ProviderStoreRootsLive: Layer.Layer<never> = Layer.sync(ProviderStoreRoots, () =>
-  resolveProviderStoreRoots(process.env, homedir()),
-);
+export function makeProviderStoreRootsLayer(variables: ProviderVariablesValue): Layer.Layer<never> {
+  return Layer.sync(ProviderStoreRoots, () => resolveProviderStoreRoots(variables, homedir()));
+}

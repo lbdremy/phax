@@ -12,7 +12,8 @@ for (const variable of ["CLAUDE_CONFIG_DIR", "CODEX_HOME"]) {
   process.env[variable] = "";
 }
 
-// Vibe's home is an empty folder of its own, so the adapter's check for a user
-// `accept-edits` profile never looks into the real ~/.vibe. A suite that needs
-// one writes it here or stubs VIBE_HOME.
+// Vibe's home is an empty folder of its own, so a vibe child (a fake, in these
+// suites) and a phax CLI child, which decodes VIBE_HOME from the environment it
+// inherits, never look into the real ~/.vibe. The adapter itself checks only
+// the accept-edits override path its caller hands it.
 process.env["VIBE_HOME"] = mkdtempSync(join(tmpdir(), "phax-test-vibe-home-"));

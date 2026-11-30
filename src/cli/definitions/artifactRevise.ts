@@ -28,10 +28,12 @@ import { FileSystem } from "../../ports/fs.js";
 import type { GitHub } from "../../ports/github.js";
 import type { Session } from "../../ports/session.js";
 import type { Terminal } from "../../ports/terminal.js";
+import { ProviderVariables, type ProviderVariablesValue } from "../../schemas/providerVariables.js";
 import {
   defineCommand,
   reject,
   type StdinDocument,
+  strip,
   Written,
 } from "../commandLibrary/contract/index.js";
 import { makeProviderBackendLayer, renderAgentInvocationError } from "../commands/runLayers.js";
@@ -215,6 +217,8 @@ interface ReviseCall {
   readonly progress: (text: string) => Effect.Effect<void>;
   /** The call's phax home, computed once from its program variables. */
   readonly home: PhaxHome;
+  /** The provider variables the command decoded, for the backend's store roots. */
+  readonly providerVariables: ProviderVariablesValue;
 }
 
 function runRevise(call: ReviseCall, deps: ArtifactReviseDeps) {
@@ -243,7 +247,7 @@ function runRevise(call: ReviseCall, deps: ArtifactReviseDeps) {
     const layer = Layer.mergeAll(
       fsLayer,
       makeNodeGitLayer(),
-      deps.backendLayer ?? makeProviderBackendLayer(providerConfig.success),
+      deps.backendLayer ?? makeProviderBackendLayer(providerConfig.success, call.providerVariables),
       deps.sessionLayer ?? makeNodeSessionLayer(),
       deps.terminalLayer ?? NodeTerminalLayer,
       deps.githubLayer ?? NodeGitHubLayer,
@@ -340,7 +344,12 @@ export function makeArtifactReviseCommand(deps: ArtifactReviseDeps = {}) {
       "phax artifact revise docs/plans/2610271402-identity-store-plan.md --amendment amendment.md --by machine:plan-loop",
       "phax artifact revise docs/specs/2610271505-artifact-revise.md --amendment - --by operator --json",
     ],
-    input: { args: PathArg, flags: ReviseFlags, stdin: AmendmentStdin },
+    input: {
+      args: PathArg,
+      flags: ReviseFlags,
+      stdin: AmendmentStdin,
+      env: strip(ProviderVariables),
+    },
     output: reject(ReviseOutput),
     run: ({ input, document, say, progress, programEnv }) =>
       document === undefined
@@ -353,6 +362,7 @@ export function makeArtifactReviseCommand(deps: ArtifactReviseDeps = {}) {
               say,
               progress,
               home: phaxHomeOfRun(programEnv),
+              providerVariables: input.env,
             },
             deps,
           ),

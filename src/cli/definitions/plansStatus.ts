@@ -14,7 +14,14 @@ import { DEFAULT_PROVIDER_CONFIG } from "../../domain/routing/defaults.js";
 import { makeNodeGitLayer } from "../../infra/git.js";
 import { FileSystem } from "../../ports/fs.js";
 import { NoopSystemTelemetryLayer } from "../../ports/systemTelemetry.js";
-import { defineCommand, reject, Written, written } from "../commandLibrary/contract/index.js";
+import { ProviderVariables } from "../../schemas/providerVariables.js";
+import {
+  defineCommand,
+  reject,
+  strip,
+  Written,
+  written,
+} from "../commandLibrary/contract/index.js";
 import { makeProviderBackendLayer, makeRepoRootedFileSystemLayer } from "../commands/runLayers.js";
 import { configured, exposeMessage, MessageFields, phaxHomeOfRun } from "./shared.js";
 
@@ -81,13 +88,13 @@ export const plansStatusCommand = defineCommand({
   summary: "Report every Approved plan's staleness against its recorded approval",
   help: "Reports every live, Approved plan's staleness against the ground it was approved against: the declared source spec's content, the plan's own content, and the files changed since the recorded baseline intersected with the plan's footprint. Each stale entry names its reasons (spec-changed, ground-changed, self-changed) with evidence; a plan with no approval record — or one whose baseline commit no longer exists — reports missing-record, which renders as stale. In a project that declares a code link, ground-changed is judged in the code repository from the approval's code baseline. This is a report, not a gate: it exits 0 whether or not stale plans exist. Use --apply to flip stale-computed plans Approved -> Stale as an explicit gesture (the flip is never automatic). Use --json for machine-readable output.\n\nSide effects: read-only unless --apply is set, in which case it writes the flipped plans' frontmatter status key.",
   examples: ["phax plans status", "phax plans status --apply", "phax plans status --json"],
-  input: { flags: reject(PlansStatusFlags) },
+  input: { flags: reject(PlansStatusFlags), env: strip(ProviderVariables) },
   output: reject(PlansStatusOutput),
   run: ({ input, programEnv }) =>
     Effect.gen(function* () {
       const config = yield* configured(phaxHomeOfRun(programEnv));
       const layer = Layer.mergeAll(
-        makeProviderBackendLayer(DEFAULT_PROVIDER_CONFIG),
+        makeProviderBackendLayer(DEFAULT_PROVIDER_CONFIG, input.env),
         makeRepoRootedFileSystemLayer(config),
         makeNodeGitLayer(),
         NoopSystemTelemetryLayer,

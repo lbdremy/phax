@@ -1,45 +1,89 @@
 import { describe, expect, it } from "vitest";
-import { resolveProviderStoreRoots } from "../../../src/domain/session/storeRoots.js";
+import {
+  NO_PROVIDER_STORE_ROOTS,
+  resolveProviderStoreRoots,
+} from "../../../src/domain/session/storeRoots.js";
+import type { ProviderVariablesValue } from "../../../src/schemas/providerVariables.js";
 
 const HOME = "/home/ada";
+const OVERRIDE_UNDER_HOME = "/home/ada/.vibe/agents/accept-edits.toml";
 
 describe("resolveProviderStoreRoots", () => {
-  it.each([
+  it.each<{
+    readonly name: string;
+    readonly variables: ProviderVariablesValue;
+    readonly expected: ReturnType<typeof resolveProviderStoreRoots>;
+  }>([
     {
       name: "no variable set: every root under home",
-      env: {},
-      expected: { claude: "/home/ada/.claude", codex: "/home/ada/.codex" },
+      variables: {},
+      expected: {
+        claude: "/home/ada/.claude",
+        codex: "/home/ada/.codex",
+        vibeAcceptEditsOverride: OVERRIDE_UNDER_HOME,
+      },
     },
     {
       name: "each variable set: each root is its variable",
-      env: { CLAUDE_CONFIG_DIR: "/stores/claude", CODEX_HOME: "/stores/codex" },
-      expected: { claude: "/stores/claude", codex: "/stores/codex" },
+      variables: {
+        CLAUDE_CONFIG_DIR: "/stores/claude",
+        CODEX_HOME: "/stores/codex",
+        VIBE_HOME: "/stores/vibe",
+      },
+      expected: {
+        claude: "/stores/claude",
+        codex: "/stores/codex",
+        vibeAcceptEditsOverride: "/stores/vibe/agents/accept-edits.toml",
+      },
     },
     {
       name: "an empty variable counts as unset",
-      env: { CLAUDE_CONFIG_DIR: "", CODEX_HOME: "" },
-      expected: { claude: "/home/ada/.claude", codex: "/home/ada/.codex" },
+      variables: { CLAUDE_CONFIG_DIR: "", CODEX_HOME: "", VIBE_HOME: "" },
+      expected: {
+        claude: "/home/ada/.claude",
+        codex: "/home/ada/.codex",
+        vibeAcceptEditsOverride: OVERRIDE_UNDER_HOME,
+      },
     },
     {
-      name: "one variable set, the other defaults",
-      env: { CODEX_HOME: "/stores/codex", CLAUDE_CONFIG_DIR: undefined },
-      expected: { claude: "/home/ada/.claude", codex: "/stores/codex" },
+      name: "one variable set, the others default",
+      variables: { CODEX_HOME: "/stores/codex" },
+      expected: {
+        claude: "/home/ada/.claude",
+        codex: "/stores/codex",
+        vibeAcceptEditsOverride: OVERRIDE_UNDER_HOME,
+      },
     },
-  ])("$name", ({ env, expected }) => {
-    expect(resolveProviderStoreRoots(env, HOME)).toEqual(expected);
+  ])("$name", ({ variables, expected }) => {
+    expect(resolveProviderStoreRoots(variables, HOME)).toEqual(expected);
   });
 
-  it("an empty home gives no default root, while a set variable still counts", () => {
+  it("an empty home gives no default, while a set variable still counts", () => {
     expect(resolveProviderStoreRoots({ CODEX_HOME: "/c" }, "")).toEqual({
       claude: null,
       codex: "/c",
+      vibeAcceptEditsOverride: null,
+    });
+    expect(resolveProviderStoreRoots({ VIBE_HOME: "/v" }, "")).toEqual({
+      claude: null,
+      codex: null,
+      vibeAcceptEditsOverride: "/v/agents/accept-edits.toml",
     });
   });
 
-  it("never names a vibe root, whatever VIBE_HOME holds", () => {
-    expect(resolveProviderStoreRoots({ VIBE_HOME: "/v" }, HOME)).toEqual({
-      claude: "/home/ada/.claude",
-      codex: "/home/ada/.codex",
+  it("names no store root for vibe, only its accept-edits override", () => {
+    expect(Object.keys(resolveProviderStoreRoots({ VIBE_HOME: "/v" }, HOME)).toSorted()).toEqual([
+      "claude",
+      "codex",
+      "vibeAcceptEditsOverride",
+    ]);
+  });
+
+  it("the default roots hold no root and no override", () => {
+    expect(NO_PROVIDER_STORE_ROOTS).toEqual({
+      claude: null,
+      codex: null,
+      vibeAcceptEditsOverride: null,
     });
   });
 });

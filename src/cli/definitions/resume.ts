@@ -48,7 +48,13 @@ import type { Shell } from "../../ports/shell.js";
 import { NoopSystemTelemetryLayer } from "../../ports/systemTelemetry.js";
 import { readRunStatusFile } from "../../schemas/persisted.js";
 import { decodePublication } from "../../schemas/publication.js";
-import { AliasAnnotationId, defineCommand, reject } from "../commandLibrary/contract/index.js";
+import { ProviderVariables, type ProviderVariablesValue } from "../../schemas/providerVariables.js";
+import {
+  AliasAnnotationId,
+  defineCommand,
+  reject,
+  strip,
+} from "../commandLibrary/contract/index.js";
 import { readBundledReviewSkillForRun } from "../commands/bundledReviewSkill.js";
 import { configErrorText } from "../commands/reportConfigError.js";
 import {
@@ -125,6 +131,8 @@ interface ResumeCall {
   readonly progress: (text: string) => Effect.Effect<void>;
   /** The call's phax home, computed once from its program variables. */
   readonly home: PhaxHome;
+  /** The provider variables the command decoded, for the backend's store roots. */
+  readonly providerVariables: ProviderVariablesValue;
 }
 
 /** A refusal before the run starts: its code and its lines. */
@@ -374,7 +382,14 @@ function runResumeCommand(
 
     setRunInterruptContext(shortName, namespace, stateRoot, (text) => out.warn(text));
     const result = yield* Effect.result(
-      provideRunLayers(program, config, telemetryLayer, providerConfig, deps),
+      provideRunLayers(
+        program,
+        config,
+        telemetryLayer,
+        providerConfig,
+        call.providerVariables,
+        deps,
+      ),
     ).pipe(Effect.ensuring(Effect.sync(clearRunInterruptContext)));
 
     if (Result.isFailure(result)) {
@@ -471,7 +486,11 @@ export function makeResumeCommand(deps: ResumeDeps = {}) {
       "phax resume usage-cli --yes",
       "phax resume refunds --yes --skip-acceptance",
     ],
-    input: { args: reject(Schema.Tuple([ShortNameArg])), flags: ResumeFlags },
+    input: {
+      args: reject(Schema.Tuple([ShortNameArg])),
+      flags: ResumeFlags,
+      env: strip(ProviderVariables),
+    },
     output: reject(RunAnswer),
     retiredOptions: { "skip-oracle": SKIP_ORACLE_RETIRED },
     run: ({ input, program, say, progress, programEnv }) =>
@@ -486,6 +505,7 @@ export function makeResumeCommand(deps: ResumeDeps = {}) {
           say,
           progress,
           home: phaxHomeOfRun(programEnv),
+          providerVariables: input.env,
         },
         deps,
       ),

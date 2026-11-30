@@ -6,7 +6,8 @@ import type { ProviderConfig } from "../../schemas/providerConfig.js";
 import { makeNodeGitLayer } from "../../infra/git.js";
 import { NodeGitHubLayer } from "../../infra/github.js";
 import { makeNodeLockLayer } from "../../infra/lock.js";
-import { ProviderStoreRootsLive } from "../../infra/providerStoreRoots.js";
+import { makeProviderStoreRootsLayer } from "../../infra/providerStoreRoots.js";
+import type { ProviderVariablesValue } from "../../schemas/providerVariables.js";
 import { NodeShellLayer } from "../../infra/shell.js";
 import { makeGlobalTelemetryJournalLayer } from "../../infra/telemetry/globalJournal.js";
 import {
@@ -129,15 +130,22 @@ export function makePhaxHomeFileSystemLayer(): Layer.Layer<FileSystem> {
 }
 
 /**
- * The provider backend with this invocation's provider store roots
- * (`ProviderStoreRootsLive`), resolved once from the environment and the home
- * directory. The roots are both read by the backend's adapters and provided to
- * the use case, so transcript capture and record usage read the same stores
- * (vibe has none: its turns are read from their stream and export). Every command that runs a provider or writes a record
- * builds its backend through this.
+ * The provider backend with this invocation's provider store roots, resolved
+ * once from the command's decoded provider variables and the home directory
+ * (`makeProviderStoreRootsLayer`). The roots are both read by the backend's
+ * adapters and provided to the use case, so transcript capture and record usage
+ * read the same stores (vibe has none: its turns are read from their stream and
+ * export; the Vibe adapter only checks the accept-edits override the roots hold).
+ * Every command that runs a provider or writes a record builds its backend
+ * through this.
  */
-export function makeProviderBackendLayer(providerConfig: ProviderConfig): Layer.Layer<Backend> {
-  return makeNodeBackendLayer(providerConfig).pipe(Layer.provideMerge(ProviderStoreRootsLive));
+export function makeProviderBackendLayer(
+  providerConfig: ProviderConfig,
+  variables: ProviderVariablesValue,
+): Layer.Layer<Backend> {
+  return makeNodeBackendLayer(providerConfig).pipe(
+    Layer.provideMerge(makeProviderStoreRootsLayer(variables)),
+  );
 }
 
 /** The layers a test of `phax run` or `phax resume` swaps for fakes; each defaults to the real
@@ -153,10 +161,11 @@ export function provideRunLayers<A, E>(
   config: ResolvedConfig,
   systemTelemetryLayer: Layer.Layer<SystemTelemetry>,
   providerConfig: ProviderConfig,
+  variables: ProviderVariablesValue,
   swaps: RunLayerSwaps = {},
 ): Effect.Effect<A, E, never> {
   const backendLayer: Layer.Layer<Backend> =
-    swaps.backendLayer ?? makeProviderBackendLayer(providerConfig);
+    swaps.backendLayer ?? makeProviderBackendLayer(providerConfig, variables);
   return effect.pipe(
     Effect.provide(backendLayer),
     Effect.provide(makeRepoRootedFileSystemLayer(config)),

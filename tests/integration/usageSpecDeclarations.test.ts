@@ -134,6 +134,25 @@ const REWORDED_LONG_HELP: ReadonlyArray<string> = [
   "validate",
 ];
 
+/** env-at-the-boundary: the commands that build a provider backend, each noting the provider
+ *  variables it declares in its help (`artifact revise` is new, so its note is its own). */
+const PROVIDER_VARIABLE_COMMANDS: ReadonlyArray<string> = [
+  "enter-phase",
+  "run",
+  "review-compliance",
+  "review-code",
+  "adjust-plan",
+  "resume",
+  "artifact decide",
+  "artifact new spec",
+  "artifact new plan",
+  "plans status",
+  "plans overlap",
+  "plans estimate",
+];
+
+const PROVIDER_VARIABLES = "CLAUDE_CONFIG_DIR, CODEX_HOME, VIBE_HOME";
+
 /** What the committed file may declare beyond the frozen one: a path and a declaration's head
  *  (its kind and key). */
 const ALLOWED_ADDITIONS: ReadonlyArray<readonly [string, string]> = [
@@ -165,6 +184,10 @@ const ALLOWED_ADDITIONS: ReadonlyArray<readonly [string, string]> = [
   ["", "config home "],
   // env-at-the-boundary: `phax shell` takes --shell, backed by SHELL.
   ["shell", 'flag --shell {"arg":"<path>","env":"SHELL",'],
+  // env-at-the-boundary: the commands that build a provider backend note the provider variables.
+  ...PROVIDER_VARIABLE_COMMANDS.map(
+    (path) => [path, `after_long_help "Environment: ${PROVIDER_VARIABLES}"`] as const,
+  ),
 ];
 
 /** q-security-bare (refuse-bare): `security` and `security status` no longer declare their own

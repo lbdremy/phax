@@ -10,7 +10,7 @@ import { resolveReviewSecurityPolicy } from "../../src/domain/security/resolveRe
 import { readClaudeOutcome } from "../../src/domain/session/outcome.js";
 import type { StructuredCallId } from "../../src/domain/session/structuredCalls.js";
 import { DEFAULT_PROVIDER_CONFIG } from "../../src/domain/routing/defaults.js";
-import { ProviderStoreRootsLive } from "../../src/infra/providerStoreRoots.js";
+import { makeProviderStoreRootsLayer } from "../../src/infra/providerStoreRoots.js";
 import { makeNodeBackendLayer } from "../../src/infra/providers/dispatcher.js";
 import {
   ANSWER_FORMATS,
@@ -113,7 +113,8 @@ describe.skipIf(!shouldRun)("claude-code --json-schema (real provider)", () => {
     Effect.runPromise(
       Effect.flatMap(Backend, use).pipe(
         Effect.provide(layer),
-        Effect.provide(ProviderStoreRootsLive),
+        // The suite sets no provider variable: the default roots under the user's home.
+        Effect.provide(makeProviderStoreRootsLayer({})),
       ) as Effect.Effect<A, E, never>,
     );
 

@@ -5,7 +5,6 @@ import type { SecurityPolicy } from "../../../src/domain/security/types.js";
 import {
   buildSealedVibeFlags,
   buildVibeFlags,
-  vibeAcceptEditsOverridePath,
   vibeConfigMismatch,
   type VibeFlagsInput,
 } from "../../../src/domain/session/vibeFlags.js";
@@ -513,18 +512,6 @@ describe("protected paths", () => {
     expect(vibeConfigMismatch(protectedInput, config, SELECTION)).toBe(
       `tools.write_file.denylist is ${JSON.stringify(guards)}, phax set ${JSON.stringify([...guards, ...ENTRIES])}`,
     );
-  });
-});
-
-describe("vibeAcceptEditsOverridePath", () => {
-  it("is under VIBE_HOME when it is set, else under <home>/.vibe", () => {
-    expect(vibeAcceptEditsOverridePath({ VIBE_HOME: "/v" }, "/home/me")).toBe(
-      "/v/agents/accept-edits.toml",
-    );
-    expect(vibeAcceptEditsOverridePath({ VIBE_HOME: "" }, "/home/me")).toBe(
-      "/home/me/.vibe/agents/accept-edits.toml",
-    );
-    expect(vibeAcceptEditsOverridePath({}, "")).toBeNull();
   });
 });
 

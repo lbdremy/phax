@@ -30,4 +30,13 @@ describe("the usage spec's environment", () => {
       { arg: "<path>", env: "SHELL", help: "The shell to open (default: bash)" },
     ]);
   });
+
+  it("ac-usage-command-vars: run's help notes CLAUDE_CONFIG_DIR, CODEX_HOME and VIBE_HOME", () => {
+    const notes = (usageDeclarations(generateUsageSpec()).get("run") ?? []).filter((each) =>
+      each.startsWith("after_long_help "),
+    );
+    expect(notes).toEqual([
+      `after_long_help ${JSON.stringify("Environment: CLAUDE_CONFIG_DIR, CODEX_HOME, VIBE_HOME")}`,
+    ]);
+  });
 });

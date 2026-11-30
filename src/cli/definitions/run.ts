@@ -64,10 +64,12 @@ import type { Shell } from "../../ports/shell.js";
 import { NoopSystemTelemetryLayer } from "../../ports/systemTelemetry.js";
 import type { PhaxPlan } from "../../schemas/phaxPlan.js";
 import { readRegistryFile } from "../../schemas/persisted.js";
+import { ProviderVariables, type ProviderVariablesValue } from "../../schemas/providerVariables.js";
 import {
   defineCommand,
   OptionalValueAnnotationId,
   reject,
+  strip,
 } from "../commandLibrary/contract/index.js";
 import { readBundledReviewSkillForRun } from "../commands/bundledReviewSkill.js";
 import { configErrorText } from "../commands/reportConfigError.js";
@@ -247,6 +249,8 @@ interface RunCall {
   readonly progress: (text: string) => Effect.Effect<void>;
   /** The call's phax home, computed once from its program variables. */
   readonly home: PhaxHome;
+  /** The provider variables the command decoded, for the backend's store roots. */
+  readonly providerVariables: ProviderVariablesValue;
 }
 
 /** A refusal before the run starts: its code and its lines. */
@@ -371,7 +375,14 @@ function runRunCommand(call: RunCall, deps: RunDeps): Effect.Effect<RunAnswer, R
         )
       : NoopSystemTelemetryLayer;
     const extracted = yield* Effect.result(
-      provideRunLayers(extractEffect, config, extractTelemetryLayer, DEFAULT_PROVIDER_CONFIG, deps),
+      provideRunLayers(
+        extractEffect,
+        config,
+        extractTelemetryLayer,
+        DEFAULT_PROVIDER_CONFIG,
+        call.providerVariables,
+        deps,
+      ),
     );
     if (Result.isFailure(extracted)) {
       const err = extracted.failure;
@@ -584,7 +595,14 @@ function runRunCommand(call: RunCall, deps: RunDeps): Effect.Effect<RunAnswer, R
       ),
     );
     const result = yield* Effect.result(
-      provideRunLayers(program, config, telemetryLayer, providerConfig, deps),
+      provideRunLayers(
+        program,
+        config,
+        telemetryLayer,
+        providerConfig,
+        call.providerVariables,
+        deps,
+      ),
     ).pipe(Effect.ensuring(Effect.sync(clearRunInterruptContext)));
 
     if (Result.isFailure(result)) {
@@ -658,6 +676,7 @@ export function makeRunCommand(deps: RunDeps = {}) {
     input: {
       args: reject(Schema.Tuple([Schema.optionalKey(ShortNameArg)])),
       flags: RunFlags,
+      env: strip(ProviderVariables),
     },
     output: reject(RunAnswer),
     run: ({ input, program, say, progress, programEnv }) =>
@@ -670,6 +689,7 @@ export function makeRunCommand(deps: RunDeps = {}) {
           say,
           progress,
           home: phaxHomeOfRun(programEnv),
+          providerVariables: input.env,
         },
         deps,
       ),

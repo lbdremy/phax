@@ -36,7 +36,8 @@ function afterArchivingPreviousFailure<A, E>(
 /**
  * The backend that runs the provider CLIs. Its adapters read the provider
  * store roots in context when the layer is built: the CLI provides
- * `ProviderStoreRootsLive`, and without it the default holds no root.
+ * `makeProviderStoreRootsLayer(variables)`, and without it the default holds
+ * no root and no Vibe accept-edits override.
  * `options.structuredCalls` says, per structured call, whether Claude Code is
  * handed the answer schema natively; it defaults to `STRUCTURED_CALLS`, and
  * tests inject a flipped table.
@@ -82,7 +83,9 @@ function nodeBackend(
               new AgentInvocationError({ message: "mistral-vibe not found in provider config" }),
             );
           }
-          return runVibeAgent(prompt, options, entry);
+          return runVibeAgent(prompt, options, entry, {
+            acceptEditsOverride: roots.vibeAcceptEditsOverride,
+          });
         }
         if (options.provider === "codex-cli") {
           const entry = providerConfig.providers["codex-cli"];
@@ -135,7 +138,13 @@ function nodeBackend(
               new AgentInvocationError({ message: "mistral-vibe not found in provider config" }),
             );
           }
-          return runVibeAgent(prompt, options, entry, sessionId);
+          return runVibeAgent(
+            prompt,
+            options,
+            entry,
+            { acceptEditsOverride: roots.vibeAcceptEditsOverride },
+            sessionId,
+          );
         }
         if (options.provider === "codex-cli") {
           const entry = providerConfig.providers["codex-cli"];

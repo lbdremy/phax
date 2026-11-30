@@ -11,7 +11,8 @@ import { renderEstimate } from "../../domain/cost/estimateRender.js";
 import { DEFAULT_PROVIDER_CONFIG } from "../../domain/routing/defaults.js";
 import { makeNodeGitLayer } from "../../infra/git.js";
 import { makeNodeLockLayer } from "../../infra/lock.js";
-import { defineCommand, reject } from "../commandLibrary/contract/index.js";
+import { ProviderVariables } from "../../schemas/providerVariables.js";
+import { defineCommand, reject, strip } from "../commandLibrary/contract/index.js";
 import { makeProviderBackendLayer, makeRepoRootedFileSystemLayer } from "../commands/runLayers.js";
 import { configured, exposeMessage, MessageFields, phaxHomeOfRun, repoPaths } from "./shared.js";
 
@@ -184,6 +185,7 @@ export const plansEstimateCommand = defineCommand({
       ]),
     ),
     flags: reject(PlansEstimateFlags),
+    env: strip(ProviderVariables),
   },
   output: reject(PlansEstimateOutput),
   run: ({ input, progress, programEnv }) =>
@@ -207,7 +209,7 @@ export const plansEstimateCommand = defineCommand({
           Layer.mergeAll(
             makeRepoRootedFileSystemLayer(config),
             makeNodeGitLayer(),
-            makeProviderBackendLayer(DEFAULT_PROVIDER_CONFIG),
+            makeProviderBackendLayer(DEFAULT_PROVIDER_CONFIG, input.env),
             makeNodeLockLayer(config.stateRoot),
           ),
         ),

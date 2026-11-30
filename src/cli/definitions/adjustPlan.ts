@@ -14,7 +14,8 @@ import type { Backend } from "../../ports/backend.js";
 import { FileSystem } from "../../ports/fs.js";
 import type { Session } from "../../ports/session.js";
 import { NoopSystemTelemetryLayer } from "../../ports/systemTelemetry.js";
-import { defineCommand, reject } from "../commandLibrary/contract/index.js";
+import { ProviderVariables } from "../../schemas/providerVariables.js";
+import { defineCommand, reject, strip } from "../commandLibrary/contract/index.js";
 import { makeProviderBackendLayer, makeRepoRootedFileSystemLayer } from "../commands/runLayers.js";
 import { exposeMessage, phaxHomeOfRun } from "./shared.js";
 import {
@@ -90,6 +91,7 @@ export function makeAdjustPlanCommand(deps: AdjustPlanDeps = {}) {
           ),
         }),
       ),
+      env: strip(ProviderVariables),
     },
     output: reject(HandedOver),
     // The session is a person's terminal, and it has no flag that lifts that.
@@ -170,7 +172,7 @@ export function makeAdjustPlanCommand(deps: AdjustPlanDeps = {}) {
         }).pipe(
           Effect.provide(
             Layer.mergeAll(
-              deps.backendLayer ?? makeProviderBackendLayer(DEFAULT_PROVIDER_CONFIG),
+              deps.backendLayer ?? makeProviderBackendLayer(DEFAULT_PROVIDER_CONFIG, input.env),
               fsLayer,
               NoopSystemTelemetryLayer,
             ),
