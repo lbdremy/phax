@@ -4,7 +4,7 @@ source-spec: docs/specs/2611301010-env-at-the-boundary.md
 completes-spec: true
 approved:
   date: 2026-11-30
-  baseline: 6c0dac0
+  baseline: 8d01bb0
 ---
 # Env at the boundary
 
