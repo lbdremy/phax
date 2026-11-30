@@ -12,6 +12,16 @@ const PhaxHomeVariableSchema = Schema.String.check(Schema.isStartingWith("/")).p
 
 const decodePath = Schema.decodeUnknownResult(PhaxHomeVariableSchema);
 
+/** phax's program variables, as the command runner decodes them once from the environment: the
+ *  struct's fields are named after the variables, and what it does not declare is dropped. An
+ *  unset PHAX_HOME is absent; a set one is an absolute path. Root help prints the field's
+ *  description verbatim. */
+export const PhaxHomeVariables = Schema.Struct({
+  PHAX_HOME: Schema.optionalKey(
+    PhaxHomeVariableSchema.annotate({ description: "The directory phax uses as its home" }),
+  ),
+});
+
 /** PHAX_HOME as phax reads it: not set, or set to an absolute path. */
 type PhaxHomeVariable =
   | { readonly kind: "unset" }

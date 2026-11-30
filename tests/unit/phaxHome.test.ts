@@ -2,13 +2,21 @@
 // then what follows the home (the journal, the default home's providers.json) and what never
 // moves with it (the provider store roots, under the user's home).
 import { createHash } from "node:crypto";
-import { mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { Effect, Result } from "effect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { loadProviderConfig } from "../../src/app/loadRouting.js";
-import { resolvePhaxHome } from "../../src/app/phaxHome.js";
+import { checkPhaxHome, phaxHomeOf, resolvePhaxHome } from "../../src/app/phaxHome.js";
 import { makeGlobalTelemetryJournalLayerOrNoop } from "../../src/cli/commands/runLayers.js";
 import { ConfigValidationError } from "../../src/domain/errors.js";
 import { invalidPhaxHomeMessage, phaxHomeFile } from "../../src/domain/phaxHome.js";
@@ -127,6 +135,93 @@ describe("resolvePhaxHome", () => {
     } finally {
       second.restore();
     }
+  });
+});
+
+describe("phaxHomeOf", () => {
+  it("unset gives <user home>/.phax from default", () => {
+    expect(phaxHomeOf({}, "/home/dev")).toEqual({ path: "/home/dev/.phax", from: "default" });
+  });
+
+  it("set gives the path from PHAX_HOME", () => {
+    expect(phaxHomeOf({ PHAX_HOME: "/srv/phax" }, "/home/dev")).toEqual({
+      path: "/srv/phax",
+      from: "PHAX_HOME",
+    });
+  });
+});
+
+describe("checkPhaxHome", () => {
+  const check = (path: string) =>
+    Effect.runPromise(
+      Effect.result(checkPhaxHome({ path, from: "PHAX_HOME" })).pipe(
+        Effect.provide(NodeFileSystemLayer),
+      ),
+    );
+
+  const accepted: ReadonlyArray<readonly [string, () => string]> = [
+    ["an absent path", () => join(scratch, "not", "yet")],
+    ["a directory", () => scratch],
+    [
+      "a link to a directory",
+      () => {
+        mkdirSync(join(scratch, "real"));
+        symlinkSync("real", join(scratch, "link"));
+        return join(scratch, "link");
+      },
+    ],
+  ];
+
+  it.each(accepted)("accepts %s", async (_label, setUp) => {
+    expect(Result.isSuccess(await check(setUp()))).toBe(true);
+  });
+
+  const refused: ReadonlyArray<readonly [string, () => string]> = [
+    [
+      "a file",
+      () => {
+        writeFileSync(join(scratch, "a-file"), "");
+        return join(scratch, "a-file");
+      },
+    ],
+    [
+      "a link to a file",
+      () => {
+        writeFileSync(join(scratch, "a-file"), "");
+        symlinkSync(join(scratch, "a-file"), join(scratch, "link"));
+        return join(scratch, "link");
+      },
+    ],
+    [
+      "a link loop",
+      () => {
+        symlinkSync("loop-b", join(scratch, "loop-a"));
+        symlinkSync("loop-a", join(scratch, "loop-b"));
+        return join(scratch, "loop-a");
+      },
+    ],
+  ];
+
+  it.each(refused)("refuses %s on path PHAX_HOME", async (_label, setUp) => {
+    const path = setUp();
+    const result = await check(path);
+    expect(Result.isFailure(result)).toBe(true);
+    if (Result.isFailure(result)) {
+      expect(result.failure).toBeInstanceOf(ConfigValidationError);
+      expect(result.failure.path).toBe("PHAX_HOME");
+      expect(result.failure.message).toBe(invalidPhaxHomeMessage(path));
+    }
+  });
+
+  it("does not check the default home", async () => {
+    const file = join(scratch, "a-file");
+    writeFileSync(file, "");
+    const result = await Effect.runPromise(
+      Effect.result(checkPhaxHome({ path: file, from: "default" })).pipe(
+        Effect.provide(NodeFileSystemLayer),
+      ),
+    );
+    expect(Result.isSuccess(result)).toBe(true);
   });
 });
 

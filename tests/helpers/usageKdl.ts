@@ -2,8 +2,8 @@
 // command-contracts: today's walk writes child nodes (`flag "--plan" { arg "<path>"; help "…" }`)
 // and the runner's usage spec writes properties (`flag "--plan <path>" help="…"`). It reads `cmd`,
 // `arg`, `flag`, `help`, `long_help`, `example`, `complete`, `default`, `required`, `global`,
-// `choices` and the root's own nodes, as child nodes or as properties, and returns each command's
-// declarations by path, the same whichever style wrote them.
+// `choices`, the root's `config` props and the root's own nodes, as child nodes or as properties,
+// and returns each command's declarations by path, the same whichever style wrote them.
 
 type Value = string | number | boolean | null;
 
@@ -211,8 +211,27 @@ export function usageDeclarations(source: string): ReadonlyMap<string, ReadonlyA
     else if (node.name === "flag") root.push(flagDeclaration(node));
     else if (node.name === "complete")
       root.push(declared("complete", String(node.args[0]), fieldsOf(node)));
-    else root.push(`${node.name} ${JSON.stringify(node.args[0])}`);
+    else if (node.name === "config") {
+      for (const [prop, fields] of configProps(node)) root.push(declared("config", prop, fields));
+    } else root.push(`${node.name} ${JSON.stringify(node.args[0])}`);
   }
   result.set("", root.toSorted());
   return result;
+}
+
+/** A root `config` node's props by name, each with its fields (`scope`, `help`, `default_note`,
+ *  and `env`, the variable its single `env` child names). */
+function configProps(node: KdlNode): ReadonlyMap<string, Record<string, string>> {
+  return new Map(
+    node.children
+      .filter((child) => child.name === "prop")
+      .map((child) => [String(child.args[0]), fieldsOf(child)] as const),
+  );
+}
+
+/** The usage spec's root config props by name, each with its fields; none without a root
+ *  `config` node. */
+export function usageConfig(source: string): ReadonlyMap<string, Record<string, string>> {
+  const config = parseKdl(source).find((node) => node.name === "config");
+  return config === undefined ? new Map() : configProps(config);
 }

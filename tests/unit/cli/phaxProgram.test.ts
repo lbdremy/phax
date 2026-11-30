@@ -13,7 +13,12 @@ import {
   reject,
   strip,
 } from "../../../src/cli/commandLibrary/contract/index.js";
-import { PHAX_LICENSE, phaxProgram } from "../../../src/cli/definitions/program.js";
+import {
+  makePhaxProgram,
+  PHAX_LICENSE,
+  phaxProgram,
+} from "../../../src/cli/definitions/program.js";
+import { makeFakeFileSystem } from "../../../src/infra/fakes/fs.js";
 import { PHAX_RELEASE } from "../../../src/schemas/release.js";
 import { AGENT_PITCH } from "../../../site/build/positioning.js";
 import { call } from "../commandLibrary/commander/support/memoryIo.js";
@@ -100,5 +105,40 @@ describe("phaxProgram", () => {
     const result = await call(variant, { argv: ["plans", "lint"] });
     expect(result.code).toBe(70);
     expect(result.err.join("")).toContain("plans lint declares --json, which the runner reserves");
+  });
+});
+
+describe("makePhaxProgram", () => {
+  it("checks a PHAX_HOME-chosen home through the injected filesystem in its preflight", async () => {
+    const fake = makeFakeFileSystem();
+    // Only the injected filesystem holds this file: the real one has nothing at the path.
+    fake.impl.setFile("/phax-home-test/not-a-dir", "x");
+    const program = makePhaxProgram({ fileSystemLayer: fake.layer });
+    const result = await call(program, {
+      argv: ["validate", "--json"],
+      env: { PHAX_HOME: "/phax-home-test/not-a-dir" },
+    });
+    expect(result.code).toBe(2);
+    expect(result.out).toEqual([]);
+    const lines = result.err
+      .join("")
+      .split("\n")
+      .filter((line) => line !== "")
+      .map((line): unknown => JSON.parse(line));
+    expect(lines).toEqual([
+      {
+        kind: "refused",
+        source: "env",
+        path: ["PHAX_HOME"],
+        expected: "an absolute path to a directory",
+        text: 'PHAX_HOME must be an absolute path to a directory, got "/phax-home-test/not-a-dir"',
+        exit: 2,
+      },
+    ]);
+  });
+
+  it("declares PHAX_HOME as its one variable and completions as its one free command", () => {
+    expect(Object.keys(phaxProgram.env?.variables ?? {})).toEqual(["PHAX_HOME"]);
+    expect(phaxProgram.envFree).toEqual([["completions"]]);
   });
 });

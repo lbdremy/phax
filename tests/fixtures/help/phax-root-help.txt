@@ -47,3 +47,6 @@ Commands:
   plans                                          Lint, estimate and lay out a plan, and report plan staleness and cross-plan overlap
   records                                        Manage phax run records
   help [command]                                 display help for command
+
+Environment:
+  PHAX_HOME   The directory phax uses as its home (default: ~/.phax)
