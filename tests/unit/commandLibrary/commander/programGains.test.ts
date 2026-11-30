@@ -100,7 +100,9 @@ describe("the program's guard", () => {
     expect(result.code).toBe(1);
     expect(result.out).toEqual([]);
     expect(result.err.join("")).toBe(`${SENTENCE}\n`);
-    expect(asked).toEqual([{ words: ["run"], options: { dryRun: true, undeclared: true } }]);
+    expect(asked).toEqual([
+      { words: ["run"], options: { dryRun: true, undeclared: true }, env: {} },
+    ]);
     expect(ran).toEqual([]);
   });
 
@@ -156,7 +158,7 @@ describe("the program's guard", () => {
     const result = await call(program, { argv: ["records", "init"] });
     expect(result.code).toBe(0);
     expect(result.out.join("")).toBe("created\n");
-    expect(asked).toEqual([{ words: ["records", "init"], options: {} }]);
+    expect(asked).toEqual([{ words: ["records", "init"], options: {}, env: {} }]);
   });
 });
 

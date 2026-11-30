@@ -2,7 +2,7 @@ import * as Schema from "effect/Schema";
 import * as SchemaAST from "effect/SchemaAST";
 import type { Command, ExitCode, Inputs, Program, Source } from "./command.js";
 import { DIALECT, messageSchemas, type JsonSchema } from "./messages.js";
-import { argShapes, flagShapes, fullName, kebabCase } from "./shapes.js";
+import { argShapes, flagShapes, fullName, isEnvFree, kebabCase } from "./shapes.js";
 
 /** What a command's stdin read is, for an agent: the flag that binds it (as written), whether the
  *  document is required, and its schema. */
@@ -29,11 +29,11 @@ export interface CommandContract {
   /** The positionals (by name: their `identifier` annotation, else `arg0`, `arg1`, …) and the options (as written, without their dashes). */
   readonly input: JsonSchema;
   readonly stdin: StdinContract | null;
-  /** Gain carried for upstream (the variables a command reads, stubbed: the catalogue does not
-   *  write it yet): a standalone object schema of the program's variables (none for a free
-   *  command) then the command's own, each property the encoded JSON Schema of its field with its
-   *  description; `null` for a command that reads none. Never the program's options. */
-  readonly env?: JsonSchema | null;
+  /** Gain carried for upstream (the variables a command reads): a standalone object schema of the
+   *  program's variables (none for a free command) then the command's own, each property the
+   *  encoded JSON Schema of its field with its description, `required` the fields of both that
+   *  are; `null` for a command that reads none. Never the program's options. */
+  readonly env: JsonSchema | null;
   /** The encoded form of the answer, or `null` for a command that answers nothing. */
   readonly output: JsonSchema | null;
   readonly errors: ReadonlyArray<ErrorContract>;
@@ -198,8 +198,32 @@ function outputOf(output: Source<Schema.Top> | undefined): JsonSchema | null {
   return publishedReference(output.contract) ?? schemaOf(output.contract, output.undeclared);
 }
 
+/** Gain carried for upstream (the variables a command reads): the program's variables (none for a
+ *  free command) then the command's own, as one object whose properties are their fields' encoded
+ *  schemas and whose `required` names the fields that are; `null` when there is none. */
+function envOf(program: Program<unknown>, command: Command<unknown>): JsonSchema | null {
+  const inputs: Inputs = command.input;
+  const fields: Schema.Struct.Fields = {
+    ...(program.env === undefined || isEnvFree(program, command)
+      ? {}
+      : program.env.source.contract.fields),
+    ...inputs.env?.contract.fields,
+  };
+  if (Object.keys(fields).length === 0) return null;
+  const { schema, definitions } = generated(Schema.Struct(fields), "strip");
+  const root = resolved(schema, definitions);
+  return standalone(
+    {
+      type: "object",
+      properties: dictionaryOf(root["properties"]),
+      required: Array.isArray(root["required"]) ? root["required"] : [],
+    },
+    definitions,
+  );
+}
+
 /** One command's contracts. */
-function commandEntry(command: Command<unknown>): CommandContract {
+function commandEntry(program: Program<unknown>, command: Command<unknown>): CommandContract {
   const inputs: Inputs = command.input;
   const output: Source<Schema.Top> | undefined = command.output;
   const exits: Readonly<Record<string, ExitCode>> = command.exits;
@@ -211,6 +235,7 @@ function commandEntry(command: Command<unknown>): CommandContract {
     name: fullName(command),
     input: inputOf(inputs),
     stdin: stdinOf(inputs.stdin),
+    env: envOf(program, command),
     output: outputOf(output),
     errors: Object.entries(exits).map(([tag, exit]) => {
       const fields = declared[tag];
@@ -250,7 +275,7 @@ export function catalogue(program: Program<unknown>): Catalogue {
       refused: program.exits.refused,
       defect: program.exits.defect,
     },
-    commands: program.commands.map(commandEntry),
+    commands: program.commands.map((command) => commandEntry(program, command)),
     messages: messageSchemas,
   };
 }
@@ -265,5 +290,5 @@ export function commandContract(
   const command = program.commands.find(
     (candidate) => fullName(candidate).join(" ") === words.join(" "),
   );
-  return command === undefined ? undefined : commandEntry(command);
+  return command === undefined ? undefined : commandEntry(program, command);
 }

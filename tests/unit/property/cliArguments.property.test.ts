@@ -161,7 +161,7 @@ const endedByCommand = (command: Command<unknown>, code: number): boolean => {
   const exits: Readonly<Record<string, number>> = command.exits;
   return (
     Object.values(exits).includes(code) ||
-    program.guard?.({ words: fullName(command), options: {} })?.exit === code
+    program.guard?.({ words: fullName(command), options: {}, env: {} })?.exit === code
   );
 };
 

@@ -28,8 +28,7 @@ export const OptionalValueAnnotationId: unique symbol = Symbol.for(
   "cli-command/annotation/OptionalValue",
 );
 
-/** Gain carried for upstream (flags backed by a variable, stubbed: nothing reads them yet): the
- *  annotation keys an option's field declares, on the field or on its type, to name the variable
+/** Gain carried for upstream (flags backed by a variable): the annotation keys an option's field declares, on the field or on its type, to name the variable
  *  of the command's `env` source that backs it, and the note its help gives for its default:
  *  `Schema.optionalKey(Schema.String).annotateKey({ env: "TOOL_SHELL", defaultNote: "sh" })`.
  *  The option's value is then its non-empty value, else the variable's non-empty value, else
@@ -97,6 +96,12 @@ export interface FlagShape {
   /** Gain carried for upstream (an option with an optional value): the field's annotation says
    *  its value may be left out, `--hold [selection]`; never for a switch. */
   readonly valueOptional: boolean;
+  /** Gain carried for upstream (flags backed by a variable): the variable of the command's `env`
+   *  its field's `env` annotation names; `undefined` when it names none. */
+  readonly env: string | undefined;
+  /** Gain carried for upstream (flags backed by a variable): the note its field's `defaultNote`
+   *  annotation gives for its default; `undefined` when it gives none. */
+  readonly defaultNote: string | undefined;
 }
 
 /** `dryRun` as `dry-run`: a hyphen before each uppercase letter, lowercased. */
@@ -111,6 +116,16 @@ export function fullName(command: Command<unknown>): ReadonlyArray<string> {
     names.unshift(group.name);
   }
   return names;
+}
+
+/** Gain carried for upstream (free commands): whether the program names the command among its
+ *  free commands (`Program.envFree`), which read none of its variables. */
+export function isEnvFree(
+  program: { readonly envFree?: ReadonlyArray<ReadonlyArray<string>> },
+  command: Command<unknown>,
+): boolean {
+  const name = fullName(command).join(" ");
+  return (program.envFree ?? []).some((words) => words.join(" ") === name);
 }
 
 /** The members of a union that are not `undefined`; the node itself when it is no union. */
@@ -200,12 +215,12 @@ const placed = (type: SchemaAST.AST): Placed => ({
 });
 
 /** An annotation by its key: on the place, else on the type (or its last check). */
-function declaredOn(element: Placed, key: symbol): unknown {
+function declaredOn(element: Placed, key: PropertyKey): unknown {
   return Reflect.get(element.annotations, key) ?? annotationOf(element.type, key);
 }
 
 /** An annotation by its key on a node, or on its last check where `annotate` puts it. */
-function annotationOf(ast: SchemaAST.AST, key: symbol): unknown {
+function annotationOf(ast: SchemaAST.AST, key: PropertyKey): unknown {
   const last = ast.checks?.at(-1);
   return (
     (last?.annotations === undefined ? undefined : Reflect.get(last.annotations, key)) ??
@@ -286,10 +301,16 @@ export function argShapes(contract: TupleContract): ReadonlyArray<ArgShape> {
 
 /** An annotation declared on a field: on its place, else on its type, else on the one member of
  *  its union with `undefined`. */
-function fieldAnnotation(written: Placed, key: symbol): unknown {
+function fieldAnnotation(written: Placed, key: PropertyKey): unknown {
   const members = defined(written.type);
   const only = members.length === 1 ? members[0] : undefined;
   return declaredOn(written, key) ?? (only === undefined ? undefined : annotationOf(only, key));
+}
+
+/** A text annotation declared on a field, by its key (gain, flags backed by a variable). */
+function textOf(written: Placed | undefined, key: "env" | "defaultNote"): string | undefined {
+  const declared = written === undefined ? undefined : fieldAnnotation(written, key);
+  return typeof declared === "string" ? declared : undefined;
 }
 
 /** The alias declared on a field. */
@@ -334,6 +355,8 @@ export function flagShapes(contract: StructContract): ReadonlyArray<FlagShape> {
           ),
       alias: aliasOf(written),
       valueOptional: !isSwitch && valueOptionalOf(written),
+      env: textOf(written, "env"),
+      defaultNote: textOf(written, "defaultNote"),
     };
   });
 }

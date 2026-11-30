@@ -63,7 +63,9 @@ const gainValues = [
   "AliasAnnotationId",
   "CompleterAnnotationId",
   "OptionalValueAnnotationId",
+  "PreflightRefused",
   "Refused",
+  "isEnvFree",
   "stdinFlagHelp",
 ];
 const gainTypes = [
@@ -71,6 +73,7 @@ const gainTypes = [
   "ErrorText",
   "GuardedCall",
   "GuardRefusal",
+  "PreflightCall",
   "ProgramUsage",
   "RunContext",
   "StdinDocument",

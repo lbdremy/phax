@@ -65,8 +65,17 @@ export interface CommandSpec {
     | undefined;
   /** The command writes a document: its `--out <path>` is declared, for help only. */
   readonly writesDocument?: boolean | undefined;
-  /** The variable names of the env contract, when the command declares env. */
+  /** The variable names the command reads: the program's (gain, the program's variables; none for
+   *  a free command) then its env contract's; `undefined` when it reads none. */
   readonly env: ReadonlyArray<string> | undefined;
+}
+
+/** Gain (the program's variables): one variable of the program, for the Environment block of root
+ *  help: its name, then its description and its default note. */
+export interface VariableSpec {
+  readonly name: string;
+  readonly help: string | undefined;
+  readonly defaultNote: string | undefined;
 }
 
 /** A root option, declared for help only: the runner reads it before Commander sees the words. */
@@ -92,6 +101,23 @@ export interface ProgramSpec {
   /** The program's own options (`--json-schema`, its usage flag, its options for every command),
    *  shown in the root's help. */
   readonly rootOptions: ReadonlyArray<RootOption>;
+  /** Gain (the program's variables): the program's variables, listed in an `Environment:` block
+   *  at the end of root help; none for a program that declares none. */
+  readonly environment: ReadonlyArray<VariableSpec>;
+}
+
+/** Gain (the program's variables): root help's `Environment:` block, each variable's name padded
+ *  to the widest name and three spaces, then its description and its default note. */
+function environmentBlock(variables: ReadonlyArray<VariableSpec>): string {
+  const width = Math.max(...variables.map((variable) => variable.name.length)) + 3;
+  const lines = variables.map((variable) => {
+    const parts = [
+      variable.help,
+      variable.defaultNote === undefined ? undefined : `(default: ${variable.defaultNote})`,
+    ].filter((part) => part !== undefined);
+    return `  ${variable.name.padEnd(width)}${parts.join(" ")}`.trimEnd();
+  });
+  return `\nEnvironment:\n${lines.join("\n")}`;
 }
 
 export interface TerminalSpec {
@@ -300,6 +326,10 @@ export function parseCall(
       parent = node;
     }
     declare(parent, spec, matched);
+  }
+  // Gain (the program's variables): after the root's commands, its own help alone.
+  if (program.environment.length > 0) {
+    root.addHelpText("after", environmentBlock(program.environment));
   }
   try {
     root.parse(words, { from: "user" });
