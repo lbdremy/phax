@@ -45,7 +45,6 @@ describe("commands that hand over the terminal", () => {
   let runPath: string;
   let worktreePath: string;
   let origCwd: string;
-  let origShell: string | undefined;
   let home: ReturnType<typeof isolatePhaxHome>;
   let restoreGit: () => void;
 
@@ -77,14 +76,11 @@ describe("commands that hand over the terminal", () => {
       }),
     );
     origCwd = process.cwd();
-    origShell = process.env["SHELL"];
     process.chdir(repoRoot);
   });
 
   afterEach(() => {
     process.chdir(origCwd);
-    if (origShell === undefined) delete process.env["SHELL"];
-    else process.env["SHELL"] = origShell;
     removeTempDir(repoRoot);
     restoreGit();
     home.restore();
@@ -265,14 +261,14 @@ describe("commands that hand over the terminal", () => {
   });
 
   describe("shell", () => {
-    it("hands $SHELL to the session in the run's worktree with an empty env", async () => {
+    it("hands the runner's SHELL to the session in the run's worktree with an empty env", async () => {
       seedRun();
-      process.env["SHELL"] = "/bin/fake-sh";
       const t = fakes(2);
 
       const result = await runnerCall(
         [makeShellCommand({ sessionLayer: t.session.layer })],
         ["shell", SHORT_NAME],
+        { env: { SHELL: "/bin/fake-sh" } },
       );
 
       expect(result.code).toBe(2);
@@ -280,6 +276,49 @@ describe("commands that hand over the terminal", () => {
       expect(t.session.impl.invocations).toEqual([
         { executable: "/bin/fake-sh", args: [], cwd: worktreePath, env: {} },
       ]);
+    });
+
+    // ac-shell: --shell, else SHELL, else bash, an empty value counting as unset. Called without
+    // --json: shell prompts, so the runner refuses it under --json with 64.
+    it.each([
+      ["--shell over SHELL", ["--shell", "/bin/fish"], { SHELL: "/bin/zsh" }, "/bin/fish"],
+      ["SHELL without the flag", [], { SHELL: "/bin/zsh" }, "/bin/zsh"],
+      ["SHELL empty", [], { SHELL: "" }, "bash"],
+      ["SHELL unset", [], {}, "bash"],
+      ["--shell empty, SHELL unset", ["--shell", ""], {}, "bash"],
+    ] as const)("ac-shell: %s", async (_label, flags, env, executable) => {
+      seedRun();
+      const t = fakes();
+
+      const result = await runnerCall(
+        [makeShellCommand({ sessionLayer: t.session.layer })],
+        ["shell", SHORT_NAME, ...flags],
+        { env },
+      );
+
+      expect(result.code).toBe(0);
+      expect(t.session.impl.invocations.map((each) => each.executable)).toEqual([executable]);
+    });
+
+    it("ac-command-help: --help names --shell, backed by SHELL, and the command's variables", async () => {
+      const result = await runnerCall([makeShellCommand()], ["shell", "--help"]);
+
+      expect(result.code).toBe(0);
+      expect(result.out).toMatch(
+        /--shell <path>\s+The shell to open \(env: SHELL, default: bash\)/,
+      );
+      expect(result.outLines).toContain("environment: PHAX_HOME, SHELL");
+    });
+
+    it("ac-command-help: --json-schema's env holds exactly PHAX_HOME and SHELL, none required", async () => {
+      const result = await runnerCall([makeShellCommand()], ["shell", "--json-schema"]);
+
+      expect(result.code).toBe(0);
+      const contract: unknown = JSON.parse(result.out);
+      const env: unknown = Reflect.get(Object(contract), "env");
+      const properties: unknown = Reflect.get(Object(env), "properties");
+      expect(Object.keys(Object(properties)).toSorted()).toEqual(["PHAX_HOME", "SHELL"]);
+      expect(env).toMatchObject({ required: [] });
     });
 
     it("keeps today's sentence and exit 1 for a run with no worktree", async () => {

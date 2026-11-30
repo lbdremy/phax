@@ -30,7 +30,8 @@ import type { Lock } from "../../ports/lock.js";
 import { Session } from "../../ports/session.js";
 import { NoopSystemTelemetryLayer } from "../../ports/systemTelemetry.js";
 import type { ResolvedConfig } from "../../schemas/phaxConfig.js";
-import { defineCommand, reject } from "../commandLibrary/contract/index.js";
+import { DEFAULT_SHELL, shellToOpen } from "../../domain/session/shell.js";
+import { defineCommand, reject, strip } from "../commandLibrary/contract/index.js";
 import {
   exitCodeForError,
   makeProviderBackendLayer,
@@ -393,13 +394,25 @@ export function makeEnterPhaseCommand(deps: EnterPhaseDeps = {}) {
 const SHELL_HELP =
   "Opens an interactive shell in the final worktree. Useful for manually inspecting files, running tests, or executing commands outside the agent session. For a run in awaiting_review it opens the stopped phase's worktree.";
 
+/** `--shell <path>`, backed by SHELL: the runner hands the flag's non-empty value, else SHELL's. */
+const ShellFlag = Schema.optionalKey(Schema.String).annotateKey({
+  identifier: "path",
+  description: "The shell to open",
+  env: "SHELL",
+  defaultNote: DEFAULT_SHELL,
+});
+
 export function makeShellCommand(deps: EnterDeps = {}) {
   return defineCommand({
     name: "shell",
     summary: "Open a shell in the final worktree",
     help: SHELL_HELP,
     examples: ["phax shell usage-cli"],
-    input: { args: reject(Schema.Tuple([ShortNameArg])) },
+    input: {
+      args: reject(Schema.Tuple([ShortNameArg])),
+      flags: reject(Schema.Struct({ shell: ShellFlag })),
+      env: strip(Schema.Struct({ SHELL: Schema.optionalKey(Schema.String) })),
+    },
     output: reject(HandedOver),
     prompts: () => true,
     unprompted: "phax path <run> --json names the worktree",
@@ -412,7 +425,7 @@ export function makeShellCommand(deps: EnterDeps = {}) {
             failedFor(target, `No worktree path found for run "${qualifiedName}".`),
           );
         }
-        const executable = process.env["SHELL"] ?? "bash";
+        const executable = shellToOpen(input.flags.shell);
         yield* sayTarget(target, say);
         yield* say(`Opening shell in ${info.worktreePath}`);
         const exit = yield* handOver(

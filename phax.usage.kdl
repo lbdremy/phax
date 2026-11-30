@@ -52,6 +52,7 @@ cmd session-info help="Print session diagnostics for a run (state, phase, worktr
 }
 cmd shell help="Open a shell in the final worktree" long_help="Opens an interactive shell in the final worktree. Useful for manually inspecting files, running tests, or executing commands outside the agent session. For a run in awaiting_review it opens the stopped phase's worktree." {
     example "phax shell usage-cli"
+    flag "--shell <path>" env="SHELL" help="The shell to open (default: bash)"
     flag --json help="Answer in JSON: the output on stdout, messages as JSON lines on stderr"
     arg <short-name> help="Run short name, e.g. usage-cli"
 }

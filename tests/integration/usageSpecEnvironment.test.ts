@@ -4,7 +4,7 @@
 // `phax --usage` and to the committed phax.usage.kdl.
 import { describe, expect, it } from "vitest";
 import { generateUsageSpec } from "../../scripts/generate-usage-spec.js";
-import { usageConfig } from "../helpers/usageKdl.js";
+import { usageConfig, usageDeclarations } from "../helpers/usageKdl.js";
 
 describe("the usage spec's environment", () => {
   const config = usageConfig(generateUsageSpec());
@@ -20,5 +20,14 @@ describe("the usage spec's environment", () => {
 
   it("declares no other config prop", () => {
     expect([...config.keys()]).toEqual(["home"]);
+  });
+
+  it("ac-usage-command-vars: shell carries a --shell <path> flag with env SHELL", () => {
+    const flags = (usageDeclarations(generateUsageSpec()).get("shell") ?? []).filter((each) =>
+      each.startsWith("flag --shell "),
+    );
+    expect(flags.map((each) => JSON.parse(each.slice("flag --shell ".length)))).toEqual([
+      { arg: "<path>", env: "SHELL", help: "The shell to open (default: bash)" },
+    ]);
   });
 });

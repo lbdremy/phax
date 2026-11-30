@@ -163,6 +163,8 @@ const ALLOWED_ADDITIONS: ReadonlyArray<readonly [string, string]> = [
   // env-at-the-boundary: PHAX_HOME is the program's variable, a root config prop read only from
   // the environment.
   ["", "config home "],
+  // env-at-the-boundary: `phax shell` takes --shell, backed by SHELL.
+  ["shell", 'flag --shell {"arg":"<path>","env":"SHELL",'],
 ];
 
 /** q-security-bare (refuse-bare): `security` and `security status` no longer declare their own
