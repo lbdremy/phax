@@ -231,16 +231,23 @@ export interface GitOps {
   /** The URL configured for `remote` in `repo`, or `null` when no such remote exists. */
   remoteUrl(remote: string, repo: string): Effect.Effect<string | null, GitError>;
   /**
-   * The name git commits under in `repo` (`GIT_COMMITTER_NAME`, else
-   * `user.name`), or `null` when neither is set — never a guessed name.
+   * The name git commits under in `repo`, as git answers it in its own order:
+   * `GIT_COMMITTER_NAME` / `GIT_COMMITTER_EMAIL`, else `committer.name` /
+   * `committer.email`, else `user.name` / `user.email`. git needs a full
+   * committer identity to name it, so a name without an email is `null`, as
+   * is no identity at all — never a name guessed from the host. A name git
+   * refuses (empty or made only of characters git strips) fails with a
+   * GitError carrying git's refusal, never falling back to a configured name.
    */
   committerName(repo: string): Effect.Effect<string | null, GitError>;
   /**
-   * The identity git authors a commit under in `repo`: the name is
-   * `GIT_AUTHOR_NAME`, else `author.name`, else `user.name`; the email is
-   * `GIT_AUTHOR_EMAIL`, else `author.email`, else `user.email`. `null` when
-   * either is unset or empty — never a guessed identity (no host-name
-   * fallback).
+   * The identity git authors a commit under in `repo`, as git answers it in
+   * its own order: `GIT_AUTHOR_NAME` / `GIT_AUTHOR_EMAIL`, else `author.name`
+   * / `author.email`, else `user.name` / `user.email`. `null` when git has no
+   * name or no email (or an empty one) — never a guessed identity (no
+   * host-name fallback). A name git refuses (empty or made only of characters
+   * git strips) fails with a GitError carrying git's refusal, never falling
+   * back to a configured name.
    */
   authorIdentity(
     repo: string,
