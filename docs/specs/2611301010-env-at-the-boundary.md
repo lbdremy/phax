@@ -1,8 +1,11 @@
 ---
-status: Draft
+status: Approved
 date: 2026-11-30
 audience: implementation planning with Claude Code
 scope: functional behavior and consumption surface
+approved:
+  date: 2026-11-30
+  baseline: a216612
 ---
 # Environment variables enter through the CLI's declared input
 
