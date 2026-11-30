@@ -70,9 +70,10 @@ The files where items collide, which set the order below: `src/infra/git.ts` and
       Spec approved 2026-11-30: `docs/specs/2611301010-env-at-the-boundary.md` (PHAX_HOME the
       only program variable, a program preflight through the FileSystem port, `phax shell
       --shell` backed by SHELL, provider variables declared on session commands, `git var` for
-      the identity, PHAX_VIBE_SPAWN_TIMEOUT_MS removed, usage 3.5.2 → 7.4.1). Plan to author;
-      note for it: `git var` exits 128 both for no identity and a refused name, with a localized
-      message. Asked usage for a per-command env node: https://github.com/jdx/usage/discussions/1688.
+      the identity, PHAX_VIBE_SPAWN_TIMEOUT_MS removed). usage 7.4.1 landed (#283). Plan
+      approved: `docs/plans/2611301129-env-at-the-boundary-plan.md`. Asked usage for a per-command
+      env node (https://github.com/jdx/usage/discussions/1688); merged upstream as
+      https://github.com/jdx/usage/pull/1689, not yet released (see Small follow-ups).
 - [ ] **`preflight-proofs`** — `docs/briefs/preflight-proofs.md` (2026-11-30), spec to author,
       after env-at-the-boundary. A use case's preflight lives in app, returns a proof
       (`UsableHome`, a located run, …) and the use case requires that proof, so no client (CLI,
@@ -418,6 +419,13 @@ desktop — none is promised by the announcement.
       [SUBCOMMAND]`, while phax refuses a group called alone. usage 7 has
       `subcommand_required=#true` on `cmd`; the usage-spec generator should write it on every
       group.
+- [ ] **Declare per-command variables as usage `env` nodes.** usage merged a per-command
+      `env` node on 2026-11-30 (https://github.com/jdx/usage/pull/1689, after 7.4.1): docs-only,
+      rendered under **Environment** on the command's page, in `usage generate json` as `envs`,
+      counted by `unknown_env`, linted (`missing-env-help`, `duplicate-env`). Once it ships in a
+      release, bump usage and move env-at-the-boundary's `after_long_help` notes (CLAUDE_CONFIG_DIR,
+      CODEX_HOME, VIBE_HOME on the session commands) to `env` nodes; SHELL stays the backing of
+      `phax shell --shell`.
 - [ ] **The launcher offers a downgrade as an update.** Found 2026-11-30 right after installing
       0.44.0: `phax --version` printed `phax: update available v0.44.0 → v0.43.0`. `npm/bin/phax`
       shows the notice whenever the cached latest release differs from the running version
