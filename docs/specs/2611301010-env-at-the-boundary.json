@@ -71,25 +71,29 @@
   "context": "Every input a phax command reads is declared on its contract and decoded by the command runner before `run`: positional args, flags, stdin and env. The command library already supports `env`: a command that declares it gets `environment: A, B` after its help, and the conformance cases `env-strip` and `env-reject` cover it. The program also declares `options` (--verbose, --trace), which are decoded once and handed to every command.\n\nNo phax command declares `env`. The variables phax reads go around that surface:\n\n- PHAX_HOME is read from the app layer by resolvePhaxHome, which decodes it through a schema (unset, or a path starting with `/`) and then stats the path. About fifteen places call it: the program's home guard and notice, the layer wiring, the run, resume, validate and report definitions, and inside loading config, loading routing and the project context. An invalid value refuses every command but `phax completions` with exit 2 and `PHAX_HOME must be an absolute path to a directory, got \"<value>\"` before anything is read. Under --json the refused line has `source: \"command\"` and the command's words as its path. Help, --version, --usage, --json-schema and completions do not check it. When the variable chose the home, a command prints `phax home: <path> (PHAX_HOME)` once on stderr.\n- SHELL is read by `phax shell` (defined with the session commands) inside its run, undeclared. It falls back to `bash` only when SHELL is unset; an empty SHELL gives an empty executable.\n- PHAX_VIBE_SPAWN_TIMEOUT_MS is read by the Vibe adapter with Number(): `abc` gives NaN. Node treats a value above 2147483647 ms as 1 ms.\n- GIT_COMMITTER_NAME, GIT_AUTHOR_NAME and GIT_AUTHOR_EMAIL are read raw by the git adapter, in git's own order before `git config`. CLAUDE_CONFIG_DIR, CODEX_HOME (provider store roots) and VIBE_HOME (Vibe's accept-edits override) are read the same way. The brief does not list these last three.\n\nSeparately, several adapters hand the whole process environment to a child (agent sessions, the shell, git, the usage CLI). This is inheritance, not reading a variable. NO_COLOR is read by the command library's own process I/O.\n\n`phax --json-schema` prints a catalogue whose command entries hold name, input, stdin, output and errors. Neither a command's env nor the program's options appear there. The usage spec (`phax --usage`) has no environment node.",
   "problem": "An agent learns how to call phax from --help, --json-schema and the usage spec. None of them mentions PHAX_HOME, even though it moves every file phax reads and writes. An agent that runs `phax run --json-schema` cannot find out that this variable exists.\n\nThe value is also decoded about fifteen times per call, from the app layer, which reads ambient process state itself. Tests have to defend against the real environment and the real ~/.phax instead of passing in a home. The architectural guard that keeps one resolution point holds that point on the wrong side of the boundary.\n\nOther variables are worse. A non-numeric PHAX_VIBE_SPAWN_TIMEOUT_MS becomes NaN, and a very large one fires after 1 ms. Neither is refused. An empty SHELL launches nothing. The git and provider variables skip any schema.\n\nThe rule \"decode external input through a schema at the boundary\" is applied to flags and stdin, but not to the environment.",
   "productGoal": {
-    "statement": "Every environment variable phax reads is either part of the CLI's declared input or decoded through a schema where the other tool it mirrors is wrapped. Variables phax owns are declared at the program boundary and decoded once per call. They show up in help, --json-schema and the usage spec, and an invalid value is refused before the command reads anything. Everything inside a command receives the decoded value and never reads the process environment.",
+    "statement": "Every environment variable phax uses is part of the CLI's declared input: PHAX_HOME is declared on the program, and every other variable on the commands that read it. Each is decoded once per call at the boundary and shows up in help, --json-schema and the usage spec. An invalid value is refused before the command runs or reads any phax state. Everything inside a command receives the decoded value and never reads the process environment. phax does not read a variable just to predict what another tool will do; it asks that tool.",
     "guidingRule": "A variable phax reads is a declared input, decoded once at the edge, or it is not read."
   },
   "terminology": [
     {
       "term": "program variable",
-      "definition": "An environment variable phax itself defines and every command reads (except the home-free calls): PHAX_HOME and PHAX_VIBE_SPAWN_TIMEOUT_MS."
+      "definition": "An environment variable phax itself defines and most commands consume, declared once on the program and read by every call except the home-free ones. PHAX_HOME is the only program variable."
     },
     {
       "term": "command variable",
-      "definition": "An environment variable one command declares on its own input. Here: SHELL on `phax shell`."
+      "definition": "An environment variable declared on the command that reads it: SHELL, which backs `--shell` on `phax shell`, and CLAUDE_CONFIG_DIR, CODEX_HOME and VIBE_HOME on every command that can start a provider session."
     },
     {
-      "term": "mirrored variable",
-      "definition": "A variable defined by another tool, which phax reads only to follow that tool's own order: GIT_COMMITTER_NAME, GIT_AUTHOR_NAME, GIT_AUTHOR_EMAIL, CLAUDE_CONFIG_DIR, CODEX_HOME, VIBE_HOME."
+      "term": "tool-owned variable",
+      "definition": "A variable defined by another tool that phax would need only to predict what that tool does: GIT_COMMITTER_NAME, GIT_AUTHOR_NAME, GIT_AUTHOR_EMAIL. phax does not read it. It asks the tool."
+    },
+    {
+      "term": "program preflight",
+      "definition": "A check the program runs on every call except the home-free ones. It runs after the program variables and the command's sources are decoded, and before the command's own check and its run. It may refuse the call."
     },
     {
       "term": "home-free call",
-      "definition": "A call that neither decodes nor checks the program variables: `phax completions`, help (--help, -h, `phax help`), --version, --usage and --json-schema."
+      "definition": "A call that neither decodes nor checks the program variables, and runs no program preflight: `phax completions`, help (--help, -h, `phax help`), --version, --usage and --json-schema."
     },
     {
       "term": "environment handover",
@@ -103,9 +107,9 @@
   "requirements": [
     {
       "id": "r-program-env",
-      "title": "Program variables are declared input",
+      "title": "PHAX_HOME is declared program input",
       "pattern": "ubiquitous",
-      "statement": "The system SHALL declare PHAX_HOME and PHAX_VIBE_SPAWN_TIMEOUT_MS as the program's environment input, which every command but `phax completions` reads."
+      "statement": "The system SHALL declare PHAX_HOME as the program's environment input, which every command but `phax completions` reads."
     },
     {
       "id": "r-root-help",
@@ -127,21 +131,45 @@
     },
     {
       "id": "r-usage-spec",
-      "title": "The usage spec names the program variables",
+      "title": "The usage spec declares PHAX_HOME as an environment setting",
       "pattern": "event",
-      "statement": "WHEN `phax --usage` runs THE system SHALL name each program variable with its description in the root's help text."
+      "statement": "WHEN `phax --usage` runs THE system SHALL write PHAX_HOME as a root `config` prop that is read only from the environment (`scope=\"env\"`), with its help and the default note `~/.phax`."
+    },
+    {
+      "id": "r-usage-command-vars",
+      "title": "The usage spec places each command variable on its command",
+      "pattern": "event",
+      "statement": "WHEN `phax --usage` runs THE system SHALL write each command variable on its command: as the `env` of the flag it backs, or, for a variable without a flag, as a note in the command's help."
+    },
+    {
+      "id": "r-usage-lint",
+      "title": "The usage spec passes the linter",
+      "pattern": "ubiquitous",
+      "statement": "The usage spec phax prints SHALL pass `usage lint` under usage 7.4.1."
     },
     {
       "id": "r-decode-once",
       "title": "Decoded once, from the runner's environment",
       "pattern": "ubiquitous",
-      "statement": "The system SHALL decode the program variables once per call, from the environment handed to the command runner, and SHALL give the decoded values to the guard, the notice and the command, which never read a program variable from the process environment."
+      "statement": "The system SHALL decode the program variables once per call, from the environment handed to the command runner, and SHALL give the decoded values to the guard, the program preflight, the notice and the command, none of which reads a program variable from the process environment."
+    },
+    {
+      "id": "r-command-vars",
+      "title": "Command variables are decoded once with the command's sources",
+      "pattern": "ubiquitous",
+      "statement": "The system SHALL decode a command's variables once per call, with its other sources, from the environment handed to the command runner, and SHALL hand the decoded values to whatever the command uses, which never reads them from the process environment."
     },
     {
       "id": "r-home-refusal",
-      "title": "Invalid PHAX_HOME is refused as today",
+      "title": "Invalid PHAX_HOME is refused before the command runs",
       "pattern": "unwanted",
-      "statement": "IF PHAX_HOME is set to an empty value, a path not starting with `/`, or an existing path that is not a directory THEN the system SHALL refuse every command but `phax completions` with exit 2 and the text `PHAX_HOME must be an absolute path to a directory, got \"<value>\"`, before the command reads anything."
+      "statement": "IF PHAX_HOME is set to an empty value, a path not starting with `/`, or an existing path that is not a directory THEN the system SHALL refuse every command but `phax completions` with exit 2 and the text `PHAX_HOME must be an absolute path to a directory, got \"<value>\"`, before the command runs or reads any phax state."
+    },
+    {
+      "id": "r-preflight-order",
+      "title": "The program preflight runs between the decode and the command",
+      "pattern": "event",
+      "statement": "WHEN a call's program variables and command sources are decoded THE system SHALL run the program preflight before the command's own check and its run, and SHALL ask neither of them when the preflight refuses."
     },
     {
       "id": "r-refusal-json",
@@ -159,31 +187,37 @@
       "id": "r-notice",
       "title": "The moved-home notice is kept",
       "pattern": "state",
-      "statement": "WHILE PHAX_HOME chose the home THE system SHALL print `phax home: <path> (PHAX_HOME)` once on stderr for every command the guard lets through, and never for a home-free call."
-    },
-    {
-      "id": "r-timeout-refusal",
-      "title": "An invalid Vibe timeout is refused",
-      "pattern": "unwanted",
-      "statement": "IF PHAX_VIBE_SPAWN_TIMEOUT_MS is set to anything but a whole number from 1 to 2147483647 THEN the system SHALL refuse every command but `phax completions` with exit 2 and a text naming the variable and its value, before the command reads anything."
-    },
-    {
-      "id": "r-timeout-apply",
-      "title": "A valid Vibe timeout bounds the session",
-      "pattern": "state",
-      "statement": "WHILE PHAX_VIBE_SPAWN_TIMEOUT_MS holds a valid value THE system SHALL end a Vibe session still running after that many milliseconds as timed out."
+      "statement": "WHILE PHAX_HOME chose the home THE system SHALL print `phax home: <path> (PHAX_HOME)` once on stderr, after the program preflight passes, for every command it lets through, and never for a home-free call."
     },
     {
       "id": "r-shell",
-      "title": "`phax shell` declares SHELL",
+      "title": "`phax shell` takes --shell, backed by SHELL",
       "pattern": "event",
-      "statement": "WHEN `phax shell` opens a shell THE system SHALL start the program named by its declared SHELL variable, or `bash` when SHELL is unset or empty."
+      "statement": "WHEN `phax shell` opens a shell THE system SHALL start the program named by `--shell`, else by SHELL, else `bash`, where an empty value counts as unset."
     },
     {
-      "id": "r-mirrored",
-      "title": "Mirrored variables pass a schema",
+      "id": "r-provider-vars",
+      "title": "Provider variables are declared on the session commands",
       "pattern": "ubiquitous",
-      "statement": "The system SHALL decode every mirrored variable through a schema and keep today's precedence, where a set, non-empty value (after trimming, for the git identity variables) wins over its fallback."
+      "statement": "The system SHALL declare CLAUDE_CONFIG_DIR, CODEX_HOME and VIBE_HOME on every command that can start a provider session, and SHALL locate each provider's store and Vibe's accept-edits override from the decoded values, falling back to the provider's folder under the user's home when a variable is unset or empty."
+    },
+    {
+      "id": "r-git-identity",
+      "title": "phax asks git for the identity",
+      "pattern": "event",
+      "statement": "WHEN phax needs a repository's author or committer identity THE system SHALL ask git for it, in git's own order (environment, then the author or committer config, then user.*), never reading GIT_AUTHOR_NAME, GIT_AUTHOR_EMAIL or GIT_COMMITTER_NAME itself and never guessing from the host."
+    },
+    {
+      "id": "r-git-absent",
+      "title": "No identity stays absent",
+      "pattern": "unwanted",
+      "statement": "IF git has no identity to give THEN the system SHALL treat the identity as absent, as it does today."
+    },
+    {
+      "id": "r-git-refused",
+      "title": "git's refusal is reported",
+      "pattern": "unwanted",
+      "statement": "IF git refuses the identity, as it does for an empty GIT_AUTHOR_NAME, THEN the system SHALL report git's refusal instead of falling back to the configured identity."
     },
     {
       "id": "r-guard",
@@ -195,63 +229,65 @@
   "surface": [
     {
       "surface": "cli: phax --help",
-      "summary": "Running `phax --help` now lists the environment variables phax reads, with what each one does and its default.",
+      "summary": "Running `phax --help` now lists PHAX_HOME, the environment variable every command reads, with what it does and its default.",
       "binding": "indicative",
       "before": "Options:\n  -V, --version   output the version number\n  --verbose       Print human-readable progress and system events\n  --trace         Write structured JSONL trace events to the run folder\n  …",
-      "after": "Options:\n  -V, --version   output the version number\n  --verbose       Print human-readable progress and system events\n  --trace         Write structured JSONL trace events to the run folder\n  …\n\nEnvironment:\n  PHAX_HOME                    The directory phax uses as its home (default: ~/.phax)\n  PHAX_VIBE_SPAWN_TIMEOUT_MS   End a Vibe session after this many milliseconds (default: no limit)"
+      "after": "Options:\n  -V, --version   output the version number\n  --verbose       Print human-readable progress and system events\n  --trace         Write structured JSONL trace events to the run folder\n  …\n\nEnvironment:\n  PHAX_HOME   The directory phax uses as its home (default: ~/.phax)"
     },
     {
-      "surface": "cli: phax shell --help",
-      "summary": "A command's help now names every environment variable that command reads, including the ones every command reads.",
+      "surface": "cli: phax shell --shell <path>",
+      "summary": "`phax shell` takes `--shell <path>` to choose the shell, falls back to SHELL and then to bash, and its help names the variables it reads.",
+      "binding": "normative",
+      "before": "$ phax shell usage-cli\nOpening shell in /…/worktrees/usage-cli      # runs $SHELL, or bash only when SHELL is unset",
+      "after": "$ phax shell --help\nUsage: phax shell [options] <run>\n…\nOptions:\n  --shell <path>   The shell to open (env: SHELL, default: bash)\n…\n\nenvironment: PHAX_HOME, SHELL\n\n$ SHELL=/bin/zsh phax shell usage-cli --shell /bin/fish\nOpening shell in /…/worktrees/usage-cli      # runs /bin/fish"
+    },
+    {
+      "surface": "cli: phax run --help",
+      "summary": "The help of a command that can start a provider session names the provider variables it reads.",
       "binding": "indicative",
-      "before": "Open a shell in the final worktree\n…\n(no environment line)",
-      "after": "Open a shell in the final worktree\n…\n\nenvironment: PHAX_HOME, PHAX_VIBE_SPAWN_TIMEOUT_MS, SHELL"
+      "before": "…\n(no environment line)",
+      "after": "…\n\nenvironment: PHAX_HOME, CLAUDE_CONFIG_DIR, CODEX_HOME, VIBE_HOME"
     },
     {
       "surface": "api: phax <command> --json-schema",
       "summary": "Each command's contract now carries an `env` key with the schema of every environment variable the command reads, or null when it reads none.",
       "binding": "normative",
       "before": "$ phax shell --json-schema\n{\n  \"name\": [\"shell\"],\n  \"input\": { … },\n  \"stdin\": null,\n  \"output\": { … },\n  \"errors\": [ … ]\n}",
-      "after": "$ phax shell --json-schema\n{\n  \"name\": [\"shell\"],\n  \"input\": { … },\n  \"stdin\": null,\n  \"env\": {\n    \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n    \"type\": \"object\",\n    \"properties\": {\n      \"PHAX_HOME\": { \"type\": \"string\", \"description\": \"…\" },\n      \"PHAX_VIBE_SPAWN_TIMEOUT_MS\": { \"type\": \"string\", \"description\": \"…\" },\n      \"SHELL\": { \"type\": \"string\" }\n    },\n    \"required\": []\n  },\n  \"output\": { … },\n  \"errors\": [ … ]\n}\n\n$ phax completions --json-schema | jq .env\nnull"
+      "after": "$ phax shell --json-schema\n{\n  \"name\": [\"shell\"],\n  \"input\": { … },\n  \"stdin\": null,\n  \"env\": {\n    \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n    \"type\": \"object\",\n    \"properties\": {\n      \"PHAX_HOME\": { \"type\": \"string\", \"description\": \"…\" },\n      \"SHELL\": { \"type\": \"string\" }\n    },\n    \"required\": []\n  },\n  \"output\": { … },\n  \"errors\": [ … ]\n}\n\n$ phax run --json-schema | jq '.env.properties | keys'\n[\"CLAUDE_CONFIG_DIR\", \"CODEX_HOME\", \"PHAX_HOME\", \"VIBE_HOME\"]\n\n$ phax completions --json-schema | jq .env\nnull"
     },
     {
       "surface": "cli: PHAX_HOME refusal",
       "summary": "An invalid PHAX_HOME is refused with the same text and exit code as before, and the `--json` refusal now names the variable as its source.",
       "binding": "normative",
       "before": "$ PHAX_HOME='~/phax-ci' phax validate --json\n{\"kind\":\"refused\",\"source\":\"command\",\"path\":[\"validate\"],\"expected\":\"PHAX_HOME: an absolute path to a directory\",\"text\":\"PHAX_HOME must be an absolute path to a directory, got \\\"~/phax-ci\\\"\",\"exit\":2}",
-      "after": "$ PHAX_HOME='~/phax-ci' phax validate --json\n{\"kind\":\"refused\",\"source\":\"env\",\"path\":[\"PHAX_HOME\"],\"expected\":\"an absolute path to a directory\",\"text\":\"PHAX_HOME must be an absolute path to a directory, got \\\"~/phax-ci\\\"\",\"exit\":2}\n\n$ PHAX_HOME='~/phax-ci' phax run --plan plan.md\nPHAX_HOME must be an absolute path to a directory, got \"~/phax-ci\"\n$? = 2"
-    },
-    {
-      "surface": "cli: PHAX_VIBE_SPAWN_TIMEOUT_MS refusal",
-      "summary": "A Vibe timeout that is not a whole number of milliseconds is refused before the command starts, instead of being read as no timeout or an instant one.",
-      "binding": "indicative",
-      "before": "$ PHAX_VIBE_SPAWN_TIMEOUT_MS=abc phax run --plan plan.md\n(runs; the timeout is NaN)",
-      "after": "$ PHAX_VIBE_SPAWN_TIMEOUT_MS=abc phax run --plan plan.md\nPHAX_VIBE_SPAWN_TIMEOUT_MS must be a whole number of milliseconds from 1 to 2147483647, got \"abc\"\n$? = 2"
+      "after": "$ PHAX_HOME='~/phax-ci' phax validate --json\n{\"kind\":\"refused\",\"source\":\"env\",\"path\":[\"PHAX_HOME\"],\"expected\":\"an absolute path to a directory\",\"text\":\"PHAX_HOME must be an absolute path to a directory, got \\\"~/phax-ci\\\"\",\"exit\":2}\n\n$ PHAX_HOME=/etc/hosts phax run --plan plan.md\nPHAX_HOME must be an absolute path to a directory, got \"/etc/hosts\"\n$? = 2"
     },
     {
       "surface": "file: phax.usage.kdl",
-      "summary": "The usage spec printed by `phax --usage` now names the environment variables phax reads in the root's help text.",
-      "binding": "indicative",
+      "summary": "The usage spec printed by `phax --usage` declares PHAX_HOME as an environment setting, `--shell` with its SHELL fallback, and notes the provider variables on the commands that read them.",
+      "binding": "normative",
       "before": "name \"phax\"\nbin \"phax\"\nabout \"phax is verified delegation for AI coding agents: …\"\nflag --verbose global=#true help=\"Print human-readable progress and system events\"\n…",
-      "after": "name \"phax\"\nbin \"phax\"\nabout \"phax is verified delegation for AI coding agents: …\"\nafter_long_help \"Environment:\\n  PHAX_HOME  The directory phax uses as its home (default: ~/.phax)\\n  PHAX_VIBE_SPAWN_TIMEOUT_MS  End a Vibe session after this many milliseconds (default: no limit)\"\nflag --verbose global=#true help=\"Print human-readable progress and system events\"\n…"
+      "after": "name \"phax\"\nbin \"phax\"\nabout \"phax is verified delegation for AI coding agents: …\"\nconfig {\n  prop \"home\" scope=\"env\" help=\"The directory phax uses as its home\" default_note=\"~/.phax\" {\n    env \"PHAX_HOME\"\n  }\n}\nflag --verbose global=#true help=\"Print human-readable progress and system events\"\n…\ncmd \"shell\" help=\"Open a shell in the final worktree\" {\n  flag \"--shell <path>\" env=\"SHELL\" help=\"The shell to open (default: bash)\"\n  …\n}\ncmd \"run\" … {\n  after_long_help \"Environment: CLAUDE_CONFIG_DIR, CODEX_HOME, VIBE_HOME …\"\n  …\n}"
     }
   ],
   "nonGoals": [
     "NO_COLOR stays the command library's own read in its process I/O; it is not declared.",
     "Environment handover to child processes (agent sessions, the shell, git, the editor, the usage CLI) is unchanged: what a child inherits, PHAX_HOME included, stays the same.",
-    "No new environment variable, and no config-file counterpart for the Vibe timeout.",
+    "No new environment variable. Nothing replaces the removed PHAX_VIBE_SPAWN_TIMEOUT_MS: no operator limit on Vibe sessions and no config-file counterpart.",
     "The rules for PHAX_HOME (absolute, a directory or absent, no fallback, no migration) and where the state root goes do not change.",
-    "The guard on reaching the user's home (homedir) and its allowlist keep their intent; only the PHAX_HOME read rule is rewritten.",
-    "No other command declares a command variable; SHELL on `phax shell` is the only one.",
-    "The program options (--verbose, --trace) do not enter the --json-schema catalogue through this change."
+    "The guard on reaching the user's home (homedir) and its allowlist keep their intent; only the environment read rule is rewritten.",
+    "Only `phax shell` (SHELL, behind --shell) and the commands that can start a provider session (CLAUDE_CONFIG_DIR, CODEX_HOME, VIBE_HOME) declare command variables.",
+    "The program options (--verbose, --trace) do not enter the --json-schema catalogue through this change.",
+    "Making every use case's preflight return a proof that the use case requires is the separate brief docs/briefs/preflight-proofs.md, not this spec.",
+    "Opening a feature request to usage for a per-command env node is the operator's decision; `unknown_env prefix=\"PHAX_\"` in the usage spec is a later idea, out of scope."
   ],
   "acceptanceCriteria": [
     {
       "id": "ac-root-help",
-      "name": "Root help lists the program variables",
+      "name": "Root help lists the program variable",
       "given": "the built phax",
       "when": "`phax --help` runs",
-      "then": "the output has an Environment block listing PHAX_HOME and PHAX_VIBE_SPAWN_TIMEOUT_MS, each with a description and a default",
+      "then": "the output has an Environment block listing PHAX_HOME with a description and its default `~/.phax`, and no other variable",
       "refs": [
         "r-program-env",
         "r-root-help"
@@ -261,8 +297,8 @@
       "id": "ac-command-help",
       "name": "Command help lists what the command reads",
       "given": "the built phax",
-      "when": "`phax shell --help` and `phax completions --help` run",
-      "then": "the first has an environment line naming PHAX_HOME, PHAX_VIBE_SPAWN_TIMEOUT_MS and SHELL, and the second has no environment line",
+      "when": "`phax shell --help`, `phax run --help` and `phax completions --help` run",
+      "then": "the first has an environment line naming PHAX_HOME and SHELL, the second one naming PHAX_HOME, CLAUDE_CONFIG_DIR, CODEX_HOME and VIBE_HOME, and the third has no environment line",
       "refs": [
         "r-command-help",
         "r-program-env"
@@ -272,20 +308,40 @@
       "id": "ac-json-schema-env",
       "name": "--json-schema carries env",
       "given": "the built phax",
-      "when": "`phax shell --json-schema`, `phax completions --json-schema` and `phax --json-schema` run",
-      "then": "the shell entry's `env` is an object schema whose properties are PHAX_HOME, PHAX_VIBE_SPAWN_TIMEOUT_MS and SHELL with none required, the completions entry's `env` is null, and every command entry in the catalogue equals that command's own --json-schema answer",
+      "when": "`phax shell --json-schema`, `phax run --json-schema`, `phax completions --json-schema` and `phax --json-schema` run",
+      "then": "the shell entry's `env` is an object schema whose properties are PHAX_HOME and SHELL with none required, the run entry's `env` properties are PHAX_HOME, CLAUDE_CONFIG_DIR, CODEX_HOME and VIBE_HOME, the completions entry's `env` is null, and every command entry in the catalogue equals that command's own --json-schema answer",
       "refs": [
         "r-json-schema"
       ]
     },
     {
       "id": "ac-usage-spec",
-      "name": "The usage spec names the program variables",
+      "name": "The usage spec declares PHAX_HOME as a config prop",
       "given": "the built phax",
       "when": "`phax --usage` runs",
-      "then": "the KDL root carries a help text naming PHAX_HOME and PHAX_VIBE_SPAWN_TIMEOUT_MS with their descriptions",
+      "then": "the KDL root carries a `config` block with a `prop \"home\"` whose `scope` is `env`, whose `env` is `PHAX_HOME`, and which has a help text and `default_note=\"~/.phax\"`",
       "refs": [
         "r-usage-spec"
+      ]
+    },
+    {
+      "id": "ac-usage-command-vars",
+      "name": "The usage spec places command variables on their commands",
+      "given": "the built phax",
+      "when": "`phax --usage` runs",
+      "then": "the `shell` command carries a `--shell <path>` flag with `env=\"SHELL\"`, and the help of `run` names CLAUDE_CONFIG_DIR, CODEX_HOME and VIBE_HOME",
+      "refs": [
+        "r-usage-command-vars"
+      ]
+    },
+    {
+      "id": "ac-usage-lint",
+      "name": "The usage spec lints clean",
+      "given": "usage 7.4.1 installed",
+      "when": "`usage lint` runs on the output of `phax --usage`",
+      "then": "it exits 0 with no finding",
+      "refs": [
+        "r-usage-lint"
       ]
     },
     {
@@ -299,21 +355,42 @@
       ]
     },
     {
+      "id": "ac-provider-vars",
+      "name": "Provider variables come from the runner's environment",
+      "given": "a process environment with CODEX_HOME set to `/other`, and a command runner handed an environment with CODEX_HOME set to `/tmp/codex`, CLAUDE_CONFIG_DIR set to an empty value and VIBE_HOME set to `/tmp/vibe`",
+      "when": "a command that starts a provider session resolves the provider stores and Vibe's accept-edits override",
+      "then": "the Codex store root is `/tmp/codex`, the Claude store root is `<user home>/.claude`, and the override path is `/tmp/vibe/agents/accept-edits.toml`",
+      "refs": [
+        "r-provider-vars",
+        "r-command-vars"
+      ]
+    },
+    {
       "id": "ac-home-refusal",
-      "name": "Invalid PHAX_HOME refused before anything is read",
+      "name": "Invalid PHAX_HOME refused before the command runs",
       "given": "PHAX_HOME set in turn to `~/phax-ci`, to an empty value, and to the path of an existing file",
       "when": "`phax run --plan plan.md` runs",
-      "then": "each call exits 2, stderr reads `PHAX_HOME must be an absolute path to a directory, got \"<value>\"`, and no run, lock or registry entry is created",
+      "then": "each call exits 2, stderr reads `PHAX_HOME must be an absolute path to a directory, got \"<value>\"`, the command's run never starts, and no run, lock or registry entry is created",
       "refs": [
         "r-home-refusal"
       ]
     },
     {
+      "id": "ac-preflight-order",
+      "name": "The program preflight sits between the sources and the command's check",
+      "given": "a program whose preflight refuses, and a command that reads a stdin document and whose own check refuses",
+      "when": "the command is called with a malformed document, then with a well-formed one",
+      "then": "the first call writes the stdin refusal and the preflight is never asked; the second writes the preflight's refusal with its exit, and neither the command's check nor its run is asked",
+      "refs": [
+        "r-preflight-order"
+      ]
+    },
+    {
       "id": "ac-refusal-json",
       "name": "The --json refusal names the variable",
-      "given": "PHAX_HOME set to `~/phax-ci`, then PHAX_VIBE_SPAWN_TIMEOUT_MS set to `abc` with PHAX_HOME unset",
+      "given": "PHAX_HOME set to `~/phax-ci`, then to the path of an existing file",
       "when": "`phax validate --json` runs",
-      "then": "stderr holds one `refused` line with `source` `env`, `path` `[\"PHAX_HOME\"]` then `[\"PHAX_VIBE_SPAWN_TIMEOUT_MS\"]`, and `exit` 2",
+      "then": "each call's stderr holds one `refused` line with `source` `env`, `path` `[\"PHAX_HOME\"]` and `exit` 2",
       "refs": [
         "r-refusal-json"
       ]
@@ -321,7 +398,7 @@
     {
       "id": "ac-home-free",
       "name": "Home-free calls are never refused by a variable",
-      "given": "PHAX_HOME set to `relative/dir` and PHAX_VIBE_SPAWN_TIMEOUT_MS set to `abc`",
+      "given": "PHAX_HOME set to `relative/dir`, then to the path of an existing file",
       "when": "`phax completions zsh`, `phax --help`, `phax --version`, `phax --usage` and `phax --json-schema` run",
       "then": "each exits 0 and prints no `phax home:` notice",
       "refs": [
@@ -330,68 +407,68 @@
     },
     {
       "id": "ac-notice",
-      "name": "The moved-home notice prints once",
-      "given": "PHAX_HOME set to an existing directory D",
+      "name": "The moved-home notice prints once, after the preflight",
+      "given": "PHAX_HOME set to an existing directory D, then to the path of an existing file",
       "when": "`phax ls` runs, then `phax ls --json`",
-      "then": "stderr carries `phax home: D (PHAX_HOME)` exactly once, as a line in the first call and as one `note` line in the second, with stdout unchanged",
+      "then": "with D, stderr carries `phax home: D (PHAX_HOME)` exactly once, as a line in the first call and as one `note` line in the second, with stdout unchanged; with the file, no notice is written",
       "refs": [
         "r-notice",
         "r-decode-once"
       ]
     },
     {
-      "id": "ac-timeout-refusal",
-      "name": "Invalid Vibe timeouts are refused",
-      "given": "PHAX_VIBE_SPAWN_TIMEOUT_MS set in turn to `abc`, `0`, `-5`, `1.5`, `` (empty) and `2147483648`",
-      "when": "`phax validate` runs",
-      "then": "each call exits 2 with a text naming PHAX_VIBE_SPAWN_TIMEOUT_MS and the value given, and the value `2147483647` is accepted",
-      "refs": [
-        "r-timeout-refusal"
-      ]
-    },
-    {
-      "id": "ac-timeout-apply",
-      "name": "A valid Vibe timeout ends a hanging session",
-      "given": "PHAX_VIBE_SPAWN_TIMEOUT_MS set to `50` and a fake Vibe executable that never exits",
-      "when": "a phase's Vibe session starts",
-      "then": "the session ends as timed out; with the variable unset, the same session is not ended by phax",
-      "refs": [
-        "r-timeout-apply",
-        "r-decode-once"
-      ]
-    },
-    {
       "id": "ac-shell",
-      "name": "`phax shell` uses the declared SHELL",
-      "given": "a run with a worktree, and SHELL set in turn to `/bin/zsh`, to an empty value, and unset",
-      "when": "`phax shell <run> --json` runs with a fake session layer",
-      "then": "the answer's `executable` is `/bin/zsh`, then `bash`, then `bash`",
+      "name": "`phax shell` picks --shell, then SHELL, then bash",
+      "given": "a run with a worktree and a fake session layer",
+      "when": "`phax shell <run> --json` runs with `--shell /bin/fish` and SHELL `/bin/zsh`, then without `--shell` and with SHELL `/bin/zsh`, then with SHELL empty, then with SHELL unset, then with `--shell \"\"` and SHELL unset",
+      "then": "the answer's `executable` is `/bin/fish`, then `/bin/zsh`, then `bash`, then `bash`, then `bash`",
       "refs": [
         "r-shell"
       ]
     },
     {
-      "id": "ac-mirrored",
-      "name": "Mirrored variables keep their precedence",
-      "given": "GIT_AUTHOR_NAME set to `  ` with `author.name` configured, GIT_COMMITTER_NAME set to `Ada`, and CODEX_HOME set to `/tmp/codex` with CLAUDE_CONFIG_DIR unset",
-      "when": "the author identity, the committer name and the provider store roots are resolved",
-      "then": "the author name comes from `author.name`, the committer name is `Ada`, the Codex store root is `/tmp/codex`, and the Claude store root is `<user home>/.claude`",
+      "id": "ac-git-identity",
+      "name": "The identity follows git's own order",
+      "given": "a repository with `author.name` `Bea`, `user.name` `Cy`, `user.email` set, and isolated global config",
+      "when": "the author identity is resolved with GIT_AUTHOR_NAME `Ada`, then with it unset, then with `author.name` removed, and the committer name is resolved with GIT_COMMITTER_NAME `Dee`",
+      "then": "the author name is `Ada`, then `Bea`, then `Cy`, and the committer name is `Dee`",
       "refs": [
-        "r-mirrored"
+        "r-git-identity"
+      ]
+    },
+    {
+      "id": "ac-git-absent",
+      "name": "No identity is absent, never guessed",
+      "given": "a repository with no `user.*` or `author.*` config in any scope and no GIT_* identity variable",
+      "when": "the author identity and the committer name are resolved",
+      "then": "both are absent, and no name derived from the host or the account is returned",
+      "refs": [
+        "r-git-absent"
+      ]
+    },
+    {
+      "id": "ac-git-refused",
+      "name": "git's refusal of an empty name is reported",
+      "given": "a repository with `author.name` `Bea` configured and GIT_AUTHOR_NAME set to an empty value",
+      "when": "the author identity is resolved",
+      "then": "phax fails with git's refusal and does not return `Bea`",
+      "refs": [
+        "r-git-refused"
       ]
     },
     {
       "id": "ac-guard",
       "name": "The audit catches a stray variable read",
-      "given": "the source tree as shipped, then the same tree with a file under src/app that reads `process.env[\"X\"]`",
+      "given": "the source tree as shipped, then the same tree with a file under src/app that reads `process.env[\"X\"]`, then the shipped tree with an adapter under src/infra that reads `process.env[\"CODEX_HOME\"]`",
       "when": "`pnpm audit:architecture` runs",
-      "then": "it passes on the shipped tree and fails on the second one, naming the src/app file",
+      "then": "it passes on the shipped tree and fails on each of the other two, naming the file that reads",
       "refs": [
         "r-guard"
       ]
     }
   ],
-  "openQuestions": [
+  "openQuestions": [],
+  "arbitratedQuestions": [
     {
       "id": "q-env-source",
       "question": "Where are the program variables declared?",
@@ -413,7 +490,30 @@
         }
       ],
       "recommendation": "program-env",
-      "rationale": "Only this option gives one decode, before the guard, visible in the contract. Its cost is one library gain, and conformance cases bound it the same way they bounded program options."
+      "rationale": "Only this option gives one decode, before the guard, visible in the contract. Its cost is one library gain, and conformance cases bound it the same way they bounded program options.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "program-env",
+        "abandoned": [
+          "per-command-env",
+          "leave"
+        ],
+        "why": "A program-level variable is one most commands consume; anything else is declared on the command that reads it. PHAX_HOME is the only program variable.",
+        "advocate": "The strongest case for per-command-env: it uses the env source the library already has, adds no program-level concept, and a shared schema still keeps the declaration in one place.",
+        "principles": [
+          "S1",
+          "S4",
+          "E0"
+        ],
+        "reversibility": "costly",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-11-30T11:19:21.101Z",
+        "revised": []
+      },
+      "history": []
     },
     {
       "id": "q-dir-check",
@@ -431,7 +531,39 @@
         }
       ],
       "recommendation": "edge-probe",
-      "rationale": "r-home-refusal requires the refusal before anything is read, and docs/phax-home.md promises it. A single named probe at the edge is a smaller loss than moving the refusal later for every command."
+      "rationale": "r-home-refusal requires the refusal before anything is read, and docs/phax-home.md promises it. A single named probe at the edge is a smaller loss than moving the refusal later for every command.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "other",
+        "abandoned": [
+          "edge-probe",
+          "port-check"
+        ],
+        "why": "A program-level preflight slot in the command library, modelled on the per-command `check`: an Effect over the decoded input with the command's services, run after the program variables and the command's sources are decoded and before the command's own check and run; a refusal is a `refused` line (source env, path [\"PHAX_HOME\"]) with exit 2. The CLI only gives the slot and the order; its body calls an app function (checkPhaxHome) that checks the directory through the FileSystem port, so tests inject adapters and no synchronous stat sits at the edge. Order: program env decoded, command sources decoded, program preflight, command check, run. The moved-home notice is written after the program preflight passes. Abandons refusing before stdin is decoded: the promise becomes 'refused before the command runs or reads any phax state', and docs/phax-home.md says so. The wider move (every use case's preflight returns a proof the use case requires) is the separate brief docs/briefs/preflight-proofs.md, not this spec.",
+        "advocate": "The strongest case for edge-probe: it keeps the refusal ahead of every decode, as docs/phax-home.md promises today, at the cost of one named stat and no new library slot.",
+        "principles": [
+          "C4",
+          "S4",
+          "C1",
+          "E0"
+        ],
+        "reversibility": "costly",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-11-30T11:19:21.101Z",
+        "revised": [
+          "§3 Product goal",
+          "§4 Terminology",
+          "§5 Functional requirements",
+          "§6 Surface",
+          "§7 Non-goals",
+          "§8 Acceptance criteria",
+          "§10 Implementation-planning note"
+        ]
+      },
+      "history": []
     },
     {
       "id": "q-mirrored",
@@ -449,7 +581,39 @@
         }
       ],
       "recommendation": "in-adapter",
-      "rationale": "These variables belong to git and the providers, which document them. phax only follows their order. A named exception that still passes through a schema closes the actual defect (raw reads) without growing phax's contract with other tools' variables."
+      "rationale": "These variables belong to git and the providers, which document them. phax only follows their order. A named exception that still passes through a schema closes the actual defect (raw reads) without growing phax's contract with other tools' variables.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "other",
+        "abandoned": [
+          "in-adapter",
+          "declared"
+        ],
+        "why": "Rule: a variable phax uses is a declared input; a variable phax only reads to predict what another tool will do is not read at all, phax asks the tool. Git identity: phax stops reading GIT_COMMITTER_NAME, GIT_AUTHOR_NAME and GIT_AUTHOR_EMAIL and asks git with `git -c user.useConfigOnly=true var GIT_AUTHOR_IDENT` / `GIT_COMMITTER_IDENT` (git's own order: env, author.*, user.*; no guess from the host; exit 128 is 'no identity'; a blank env name is git's refusal, which phax reports instead of falling back). Provider stores: phax itself reads CLAUDE_CONFIG_DIR and CODEX_HOME (transcript capture, records) and VIBE_HOME (the accept-edits override refusal), so they are command variables declared on the commands that start a provider session, decoded once at the boundary and handed to the adapters as values. The architectural rule then has no adapter exception: no process.env read outside the CLI boundary (the command library's process I/O and env decode) and the environment handover sites.",
+        "advocate": "The strongest case for in-adapter: it is the smallest change. It adds no git subprocess per identity lookup and no new variables on many commands, and every read still passes through a schema.",
+        "principles": [
+          "S2",
+          "S4",
+          "E0"
+        ],
+        "reversibility": "costly",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-11-30T11:19:21.101Z",
+        "revised": [
+          "§3 Product goal",
+          "§4 Terminology",
+          "§5 Functional requirements",
+          "§6 Surface",
+          "§7 Non-goals",
+          "§8 Acceptance criteria",
+          "§10 Implementation-planning note",
+          "§11 Docs page"
+        ]
+      },
+      "history": []
     },
     {
       "id": "q-usage-spec",
@@ -472,7 +636,38 @@
         }
       ],
       "recommendation": "root-help-note",
-      "rationale": "The usage format has no environment node, so prose is the only option, and the root is where program-wide input belongs. --json-schema already carries the machine-readable shape."
+      "rationale": "The usage format has no environment node, so prose is the only option, and the root is where program-wide input belongs. --json-schema already carries the machine-readable shape.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "other",
+        "abandoned": [
+          "root-help-note",
+          "per-command-note",
+          "usage-silent"
+        ],
+        "why": "usage 7.4.1 (latest, 2026-11-23; mise.toml pins 3.5.2) has a `config` block whose `prop` takes `env`, `scope=\"env\"` (never from a file), `help` and `default_note`, rendered by `usage g markdown` as a settings reference; flags and args take `env=`. It has no per-command env node without a flag. So: first upgrade usage to 7.4.1 in mise.toml and CI and keep `usage lint` passing on phax.usage.kdl; PHAX_HOME is a root `config { prop \"home\" scope=\"env\" help=… default_note=\"~/.phax\" { env \"PHAX_HOME\" } }`; SHELL becomes a `--shell <path>` flag on `phax shell` with `env=\"SHELL\"` (flag, then SHELL, then bash; an empty value counts as unset); the provider variables are a note in the help of the commands that declare them until usage has a per-command env node. A feature request to usage for a per-command env node is drafted for the operator, who decides whether to open it; `unknown_env prefix=\"PHAX_\"` is noted as a later idea, out of scope.",
+        "advocate": "The strongest case for root-help-note: it needs no tooling upgrade and no new usage features. One prose block names PHAX_HOME, and --json-schema already carries the machine shape.",
+        "principles": [
+          "S5",
+          "S2",
+          "E0"
+        ],
+        "reversibility": "costly",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-11-30T11:19:21.101Z",
+        "revised": [
+          "§4 Terminology",
+          "§5 Functional requirements",
+          "§6 Surface",
+          "§7 Non-goals",
+          "§8 Acceptance criteria",
+          "§10 Implementation-planning note"
+        ]
+      },
+      "history": []
     },
     {
       "id": "q-entry-env",
@@ -490,7 +685,28 @@
         }
       ],
       "recommendation": "merged",
-      "rationale": "An agent usually asks for one command's contract, and a catalogue entry promises everything needed to call that command. Repetition in a generated document costs nothing to maintain."
+      "rationale": "An agent usually asks for one command's contract, and a catalogue entry promises everything needed to call that command. Repetition in a generated document costs nothing to maintain.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "merged",
+        "abandoned": [
+          "top-level"
+        ],
+        "why": "An agent usually asks for one command's contract, and a catalogue entry promises everything needed to call that command. Repetition in a generated document costs nothing to maintain.",
+        "advocate": "The strongest case for top-level: PHAX_HOME is stated once, beside `exits`, where the catalogue already keeps program-wide facts, and the catalogue stays smaller.",
+        "principles": [
+          "S1",
+          "S5"
+        ],
+        "reversibility": "cheap",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-11-30T11:19:21.101Z",
+        "revised": []
+      },
+      "history": []
     },
     {
       "id": "q-vibe-timeout",
@@ -508,36 +724,64 @@
         }
       ],
       "recommendation": "remove",
-      "rationale": "It is a test seam, so it belongs in the test. If an operator limit on hung sessions is ever needed, it is a provider-wide setting in phax.json, not a Vibe-only variable."
+      "rationale": "It is a test seam, so it belongs in the test. If an operator limit on hung sessions is ever needed, it is a provider-wide setting in phax.json, not a Vibe-only variable.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "remove",
+        "abandoned": [
+          "public"
+        ],
+        "why": "It is a test seam, so it belongs in the test. If an operator limit on hung sessions is ever needed, it is a provider-wide setting in phax.json, not a Vibe-only variable.",
+        "advocate": "The strongest case for public: an operator whose CI hangs on a Vibe turn could cap it without waiting for a release, and its validation is already specified.",
+        "principles": [
+          "S1",
+          "S5"
+        ],
+        "reversibility": "cheap",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-11-30T11:19:21.101Z",
+        "revised": []
+      },
+      "history": []
     }
   ],
-  "arbitratedQuestions": [],
   "planningNote": {
     "settled": [
-      "The PHAX_HOME refusal text and exit 2 do not change. Under --json the refused line moves from source `command` to source `env`, with the variable's name as its path.",
-      "The home-free calls are `phax completions`, help, --version, --usage and --json-schema. They decode and check no program variable.",
-      "PHAX_VIBE_SPAWN_TIMEOUT_MS accepts a whole number from 1 to 2147483647. Anything else set, including an empty value, is refused with exit 2. Unset means no limit.",
-      "SHELL is declared on `phax shell` only, and an empty value falls back to `bash`. The brief's `phax sessions shell` is the `phax shell` command.",
+      "PHAX_HOME is the only program variable. Its refusal text and exit 2 do not change. Under --json the refused line moves from source `command` to source `env`, with `[\"PHAX_HOME\"]` as its path.",
+      "An empty or relative PHAX_HOME is refused when the program variables are decoded. An existing non-directory is refused by the program preflight, whose body calls an app function (checkPhaxHome) that checks the directory through the FileSystem port; no synchronous stat sits at the edge. The promise becomes 'refused before the command runs or reads any phax state', and docs/phax-home.md is updated to say so.",
+      "The call's order is: program variables decoded, command sources decoded, program preflight, the command's own check, run. The moved-home notice is written after the program preflight passes.",
+      "The home-free calls are `phax completions`, help, --version, --usage and --json-schema. They decode and check no program variable and run no program preflight.",
+      "PHAX_VIBE_SPAWN_TIMEOUT_MS is removed. The spawn timeout becomes an option of runVibeAgent that tests/e2e/vibeSecure.test.ts passes in memory, and production has no limit.",
+      "SHELL backs a `--shell <path>` flag on `phax shell`, resolved as the flag, then SHELL, then `bash`, where an empty value counts as unset. The brief's `phax sessions shell` is the `phax shell` command.",
+      "CLAUDE_CONFIG_DIR, CODEX_HOME and VIBE_HOME are command variables on every command that can start a provider session. They are decoded once at the boundary and handed to the adapters as values.",
+      "phax stops reading GIT_COMMITTER_NAME, GIT_AUTHOR_NAME and GIT_AUTHOR_EMAIL and asks git with `git -c user.useConfigOnly=true var GIT_AUTHOR_IDENT` / `GIT_COMMITTER_IDENT`. Exit 128 means 'no identity'. An empty identity name is git's refusal, which phax reports.",
+      "In the usage spec, PHAX_HOME is `config { prop \"home\" scope=\"env\" help=… default_note=\"~/.phax\" { env \"PHAX_HOME\" } }`. `--shell` carries `env=\"SHELL\"`. The provider variables are a note in the help of the commands that declare them.",
       "Environment handover to child processes is not a variable read and keeps its behavior.",
-      "The CLI command's surface keeps NO_COLOR as the library's own read."
+      "NO_COLOR stays the command library's own read."
     ],
     "open": [
-      "The five questions in §9.",
       "How the decoded home reaches loading config, loading routing, the project context and the layer wiring: a parameter, or a service provided where the layers are built. Either way it is a value, never a new read of the process environment.",
-      "Whether the usage CLI call and completions take the environment from the runner's I/O, or appear in the guard's allowed list for their handover."
+      "Whether the usage CLI call and completions take the environment from the runner's I/O, or appear in the guard's allowed list for their handover.",
+      "The exact list of commands that can start a provider session, and so declare the provider variables.",
+      "How phax tells git's 'no identity' apart from its refusal of an empty name when both end in exit 128 (by git's stderr or otherwise)."
     ],
     "constraints": [
-      "Every change under the command library is a library gain and carries its conformance case: the program env decoded once and handed to guard, notice and run; a refusal with source `env`; program env skipped for home-free calls; the catalogue's `env` key; a configurable refusal exit, if the plan needs one to keep exit 2.",
-      "No back-compat shims: the PHAX_HOME resolution point's default read of the process environment goes away, and nothing keeps it as an optional fallback.",
-      "Tests never read the real ~/.phax or the real process environment. The decoded home and environment are injected.",
-      "The architectural guard is the operator's (protected). The plan names the allowed list the rewritten guard needs (the command library's process I/O and env decode, the edge directory probe if q-dir-check chooses it, the mirrored-variable adapters if q-mirrored chooses in-adapter, and the handover sites) and leaves the guard's code to the operator.",
-      "The layer rules hold: no file in the app, domain or CLI definition layers reads the process environment once this lands."
+      "Every change under the command library is a library gain and carries its conformance case: the program env decoded once and handed to the guard, the preflight, the notice and the run; the program preflight slot (an Effect over the decoded input with the command's services, ordered after the sources and before the command's check); a refusal with source `env`; the program env and the preflight skipped for home-free calls; the catalogue's `env` key; a flag backed by a variable, named in help, --json-schema and the usage spec; the root `config` prop for a program variable.",
+      "No back-compat shims: the PHAX_HOME resolution point's default read of the process environment goes away, PHAX_VIBE_SPAWN_TIMEOUT_MS is not read at all, and nothing keeps either as a fallback.",
+      "Tests never read the real ~/.phax or the real process environment. The decoded home and environment are injected, and FileSystem and git adapters are injected where the check runs.",
+      "The architectural guard is the operator's (protected). The plan names the allowed list the rewritten guard needs, with no adapter exception: the command library's process I/O and its env decode, and the environment handover sites. The guard's code is left to the operator.",
+      "The layer rules hold: once this lands, no file in the app, domain, CLI definition or infra adapter layers reads a variable from the process environment.",
+      "usage is upgraded to 7.4.1 in mise.toml and in CI (it is pinned at 3.5.2 today), and `usage lint` passes on phax.usage.kdl.",
+      "The plan drafts a feature request to usage for a per-command env node and leaves it to the operator, who decides whether to open it."
     ]
   },
   "docsPage": {
     "kind": "page",
     "page": "docs/json-output.md",
     "reader": "An agent or tool author who calls phax from a script and learns its contract from --json-schema, and needs to know which environment variables change a call.",
-    "example": "$ phax run --json-schema | jq '.env.properties | keys'\n[\"PHAX_HOME\", \"PHAX_VIBE_SPAWN_TIMEOUT_MS\"]\n\n$ PHAX_HOME=relative phax validate --json\n{\"kind\":\"refused\",\"source\":\"env\",\"path\":[\"PHAX_HOME\"],\"expected\":\"an absolute path to a directory\",\"text\":\"PHAX_HOME must be an absolute path to a directory, got \\\"relative\\\"\",\"exit\":2}"
+    "example": "$ phax run --json-schema | jq '.env.properties | keys'\n[\"CLAUDE_CONFIG_DIR\", \"CODEX_HOME\", \"PHAX_HOME\", \"VIBE_HOME\"]\n\n$ PHAX_HOME=relative phax validate --json\n{\"kind\":\"refused\",\"source\":\"env\",\"path\":[\"PHAX_HOME\"],\"expected\":\"an absolute path to a directory\",\"text\":\"PHAX_HOME must be an absolute path to a directory, got \\\"relative\\\"\",\"exit\":2}"
   }
 }
