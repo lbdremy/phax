@@ -1,6 +1,6 @@
 # Brief — environment variables enter through the CLI's declared input, like flags and stdin
 
-Status: brief, 2026-11-30, spec to author. Owner: roadmap session.
+Status: landed 2026-11-30 (#285); spec and plan completed. Owner: roadmap session.
 
 ## Why
 

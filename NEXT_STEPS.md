@@ -29,6 +29,14 @@ the lint baseline lifted for the run, #278, and restored, #280).
 `r-one-point`, the guard keeping one phax home resolution point (#281). Codex runs the model routing
 chose, not `providers.json`'s first, and each real e2e suite runs on its own provider, Codex included
 (#282; closes the two Small follow-ups on the Codex and Vibe e2e flows).
+usage 3.5.2 → 7.4.1 (#283). `env-at-the-boundary` (#285: PHAX_HOME declared on the program and
+checked by a program preflight through the FileSystem port, the home handed to every loader as a
+value, `phax shell --shell` backed by SHELL, CLAUDE_CONFIG_DIR, CODEX_HOME and VIBE_HOME declared
+on the 13 commands that build a provider backend, the identity asked of `git var`,
+PHAX_VIBE_SPAWN_TIMEOUT_MS removed; review: the provider store roots made a required service, so
+no backend runs a confined Vibe session with its accept-edits override unchecked; spec and plan
+completed; both baselines lifted for the run, #284, restored by #286; the guard reading the
+environment only at the boundary is #287, open on 2026-11-30).
 
 ## The queue, as of 2026-11-23
 
@@ -60,22 +68,8 @@ The files where items collide, which set the order below: `src/infra/git.ts` and
       (`docs/model-catalog.md`'s checklist). phax also does not know which models an account
       serves: a free ChatGPT-account Codex serves `gpt-6-luna`, `gpt-5.6-terra` and `gpt-5.6-luna`
       only (`~/.codex/models_cache.json`), so most anchors fail there with Codex's refusal.
-- [ ] **`env-at-the-boundary`** — `docs/briefs/env-at-the-boundary.md` (2026-11-30), spec to
-      author. The command library already declares and decodes a command's `env` like its flags
-      and stdin, but no phax command uses it: `PHAX_HOME` is read from `process.env` by
-      `src/app/phaxHome.ts` at about fifteen calls, invisible to `--help`, `--json-schema` and the
-      usage spec; `SHELL`, `PHAX_VIBE_SPAWN_TIMEOUT_MS` (no schema) and the git identity
-      variables are read raw too. Candidate: a program-level `env` source decoded once before the
-      guard, the home threaded as a value, the #281 guard moved to the CLI boundary.
-      Spec approved 2026-11-30: `docs/specs/2611301010-env-at-the-boundary.md` (PHAX_HOME the
-      only program variable, a program preflight through the FileSystem port, `phax shell
-      --shell` backed by SHELL, provider variables declared on session commands, `git var` for
-      the identity, PHAX_VIBE_SPAWN_TIMEOUT_MS removed). usage 7.4.1 landed (#283). Plan
-      approved: `docs/plans/2611301129-env-at-the-boundary-plan.md`. Asked usage for a per-command
-      env node (https://github.com/jdx/usage/discussions/1688); merged upstream as
-      https://github.com/jdx/usage/pull/1689, not yet released (see Small follow-ups).
-- [ ] **`preflight-proofs`** — `docs/briefs/preflight-proofs.md` (2026-11-30), spec to author,
-      after env-at-the-boundary. A use case's preflight lives in app, returns a proof
+- [ ] **`preflight-proofs`** — `docs/briefs/preflight-proofs.md` (2026-11-30), spec to author;
+      env-at-the-boundary landed (#285). A use case's preflight lives in app, returns a proof
       (`UsableHome`, a located run, …) and the use case requires that proof, so no client (CLI,
       desktop app, test) can skip it; the CLI only gives the slot and the order. Proofs are
       unforgeable, per process, never persisted; tests reach them through the real preflight.
@@ -419,12 +413,6 @@ desktop — none is promised by the announcement.
       [SUBCOMMAND]`, while phax refuses a group called alone. usage 7 has
       `subcommand_required=#true` on `cmd`; the usage-spec generator should write it on every
       group.
-- [ ] **The guard against stray `process.env` reads (env-at-the-boundary F5).** Right after the
-      run lands (#285): the operator writes the rule named in the plan's Technical arbitrations,
-      no `process.env` read under `src/` outside the command library's process I/O and the named
-      environment handover sites, and replaces the "one phax home resolution point" rule, which
-      now passes only because `phaxHomeOf`'s parameter is named `env`. Then lift
-      `ac-guard`'s lint warning.
 - [ ] **Pin that every provider command hands its decoded variables to the backend
       (env-at-the-boundary F7).** `tests/integration/providerVariables.test.ts` checks a synthetic
       command; the 13 real definitions each pass `input.env` to `makeProviderBackendLayer`, checked
