@@ -419,6 +419,17 @@ desktop — none is promised by the announcement.
       [SUBCOMMAND]`, while phax refuses a group called alone. usage 7 has
       `subcommand_required=#true` on `cmd`; the usage-spec generator should write it on every
       group.
+- [ ] **The guard against stray `process.env` reads (env-at-the-boundary F5).** Right after the
+      run lands (#285): the operator writes the rule named in the plan's Technical arbitrations,
+      no `process.env` read under `src/` outside the command library's process I/O and the named
+      environment handover sites, and replaces the "one phax home resolution point" rule, which
+      now passes only because `phaxHomeOf`'s parameter is named `env`. Then lift
+      `ac-guard`'s lint warning.
+- [ ] **Pin that every provider command hands its decoded variables to the backend
+      (env-at-the-boundary F7).** `tests/integration/providerVariables.test.ts` checks a synthetic
+      command; the 13 real definitions each pass `input.env` to `makeProviderBackendLayer`, checked
+      by hand. A test through the real program: one provider command with a decoded `VIBE_HOME`
+      holding `agents/accept-edits.toml`, refused before any session starts.
 - [ ] **Declare per-command variables as usage `env` nodes.** usage merged a per-command
       `env` node on 2026-11-30 (https://github.com/jdx/usage/pull/1689, after 7.4.1): docs-only,
       rendered under **Environment** on the command's page, in `usage generate json` as `envs`,
