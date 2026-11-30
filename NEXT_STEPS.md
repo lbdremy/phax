@@ -67,9 +67,12 @@ The files where items collide, which set the order below: `src/infra/git.ts` and
       usage spec; `SHELL`, `PHAX_VIBE_SPAWN_TIMEOUT_MS` (no schema) and the git identity
       variables are read raw too. Candidate: a program-level `env` source decoded once before the
       guard, the home threaded as a value, the #281 guard moved to the CLI boundary.
-      Spec drafted: `docs/specs/2611301010-env-at-the-boundary.md`; q-env-source decided
-      (program-env); q-dir-check reframed as a program-level preflight slot calling an app check
-      through the FileSystem port.
+      Spec approved 2026-11-30: `docs/specs/2611301010-env-at-the-boundary.md` (PHAX_HOME the
+      only program variable, a program preflight through the FileSystem port, `phax shell
+      --shell` backed by SHELL, provider variables declared on session commands, `git var` for
+      the identity, PHAX_VIBE_SPAWN_TIMEOUT_MS removed, usage 3.5.2 → 7.4.1). Plan to author;
+      note for it: `git var` exits 128 both for no identity and a refused name, with a localized
+      message. Asked usage for a per-command env node: https://github.com/jdx/usage/discussions/1688.
 - [ ] **`preflight-proofs`** — `docs/briefs/preflight-proofs.md` (2026-11-30), spec to author,
       after env-at-the-boundary. A use case's preflight lives in app, returns a proof
       (`UsableHome`, a located run, …) and the use case requires that proof, so no client (CLI,
