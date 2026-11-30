@@ -7,6 +7,7 @@ import type {
   Command,
   CommandDef,
   Document,
+  ExitCode,
   Group,
   GuardedCall,
   GuardRefusal,
@@ -35,6 +36,19 @@ export class Refused extends Data.TaggedError("Refused")<{
   readonly path: ReadonlyArray<string | number>;
   readonly expected: string;
   readonly text: string;
+}> {}
+
+/** Gain carried for upstream (the program's preflight, stubbed: the runner does not ask it yet):
+ *  why the program's preflight refuses a call — where the refusal was found (`source`), the path
+ *  in it (`path`, a variable's name for `env`), what was expected there, the sentence a person
+ *  reads (`text`, without its newline) and the code the call exits with (`exit`), which may differ
+ *  from the program's `refused`. Written as `Refused` is, with its own code. */
+export class PreflightRefused extends Data.TaggedError("PreflightRefused")<{
+  readonly source: RefusalSource;
+  readonly path: ReadonlyArray<string | number>;
+  readonly expected: string;
+  readonly text: string;
+  readonly exit: ExitCode;
 }> {}
 
 /** What a `stdin` source binds to a flag: its name without dashes, and whether the document is
@@ -182,6 +196,12 @@ export function defineProgram<const C extends ReadonlyArray<Command<any> | Group
   readonly usage?: ProgramUsage;
   readonly options?: Source<StructContract>;
   readonly refusalHint?: string;
+  /** Gain (the program's variables, stubbed): decoded once from the `Io`, before the guard. */
+  readonly env?: NonNullable<Program<Services<C[number]>>["env"]>;
+  /** Gain (the program's preflight, stubbed): after the command's sources, before its check. */
+  readonly preflight?: NonNullable<Program<Services<C[number]>>["preflight"]>;
+  /** Gain (free commands, stubbed): the commands that decode no program variable. */
+  readonly envFree?: ReadonlyArray<ReadonlyArray<string>>;
 }): Program<Services<C[number]>> {
   // A program of commands alone is answered as it is given.
   if (!program.commands.some(isGroup)) {

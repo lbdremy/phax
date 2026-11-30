@@ -29,6 +29,11 @@ export interface CommandContract {
   /** The positionals (by name: their `identifier` annotation, else `arg0`, `arg1`, …) and the options (as written, without their dashes). */
   readonly input: JsonSchema;
   readonly stdin: StdinContract | null;
+  /** Gain carried for upstream (the variables a command reads, stubbed: the catalogue does not
+   *  write it yet): a standalone object schema of the program's variables (none for a free
+   *  command) then the command's own, each property the encoded JSON Schema of its field with its
+   *  description; `null` for a command that reads none. Never the program's options. */
+  readonly env?: JsonSchema | null;
   /** The encoded form of the answer, or `null` for a command that answers nothing. */
   readonly output: JsonSchema | null;
   readonly errors: ReadonlyArray<ErrorContract>;

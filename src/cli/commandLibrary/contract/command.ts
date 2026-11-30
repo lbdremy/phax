@@ -4,7 +4,7 @@
 import type { Effect } from "effect";
 import type * as Schema from "effect/Schema";
 import type * as SchemaAST from "effect/SchemaAST";
-import type { Refused } from "./define.js";
+import type { PreflightRefused, Refused } from "./define.js";
 import type { Written } from "./written.js";
 
 /** What becomes of what a contract does not declare: `reject` fails the decode (the call is
@@ -158,6 +158,11 @@ export interface RunContext<I extends Inputs> {
    *  (`Program.options`), decoded from the call's words wherever they stand; `{}` when the
    *  program declares none. */
   readonly program: Readonly<Record<string, unknown>>;
+  /** Gain carried for upstream (the program's variables, stubbed: the runner does not give it
+   *  yet): the program's variables (`Program.env`), decoded once from the runner's `Io`, the same
+   *  record the guard, the preflight and the notice are handed; `{}` for a free command and for a
+   *  program that declares none. */
+  readonly programEnv?: Readonly<Record<string, unknown>>;
 }
 
 export interface CommandDef<
@@ -318,6 +323,10 @@ export interface GuardedCall {
    *  a command's `-y` is its option's name), each `true`: the program's options, `--json` and
    *  the command's own, declared or not. */
   readonly options: Readonly<Record<string, true>>;
+  /** Gain carried for upstream (the program's variables, stubbed: the runner does not give it
+   *  yet): the program's variables, decoded once from the runner's `Io` before the guard is
+   *  asked; `{}` when the program declares none. */
+  readonly env?: Readonly<Record<string, unknown>>;
 }
 
 /** Gain carried for upstream (the program's guard): why the guard refuses a call — the sentence a
@@ -373,6 +382,54 @@ export interface Program<R> {
   /** Gain carried for upstream (a refusal's hint): a line written after a refusal's text without
    *  `--json`, as `Run \`phax --help\` for usage.`; never part of a `refused` line. */
   readonly refusalHint?: string;
+  /** Gain carried for upstream (the program's variables, stubbed: the runner ignores it for now):
+   *  the variables of the environment every command but a free one reads, decoded once from the
+   *  runner's `Io` (its defined values only) once the command is located and before the guard, and
+   *  handed to the guard and the notice (`GuardedCall.env`), the preflight and run
+   *  (`RunContext.programEnv`). Help, a group alone, the root's options, `--json-schema`, the
+   *  version and the usage flag decode none. A value that does not decode refuses the call before
+   *  anything else is asked: through `refusal` when it answers one — its text then a newline
+   *  without `--json`, one `refused` line (`source` "env", `path` the variable) with it, and its
+   *  exit — else with the library's text (`error: env does not decode: <VAR>: <reason>`) and the
+   *  program's `refused` code. Root help ends with an `Environment:` block listing them, each
+   *  command's help with an `environment:` line, the catalogue's `env` holds them, and the usage
+   *  spec writes each as a root `config` prop read only from the environment. */
+  readonly env?: {
+    /** The variables, as a struct whose fields are named after them; what it does not declare
+     *  is dropped. */
+    readonly source: Source<StructContract, "strip">;
+    /** For each variable, the name of its usage spec `config` prop and the note root help and
+     *  the usage spec give for its default (`~/.tool`). */
+    readonly variables: Readonly<
+      Record<string, { readonly prop: string; readonly defaultNote?: string }>
+    >;
+    /** Why a variable's raw value does not decode, as the person reads it; `undefined` leaves
+     *  the library's text and the program's `refused` code. */
+    readonly refusal?: (
+      variable: string,
+      raw: string | undefined,
+    ) => { readonly text: string; readonly exit: ExitCode; readonly expected: string } | undefined;
+  };
+  /** Gain carried for upstream (the program's preflight, stubbed: the runner ignores it for
+   *  now): asked on a located command that is not free, after its args, flags, stdin and env are
+   *  decoded and before the program's notice, the `prompts` refusal, the command's check and run.
+   *  It is handed the command's words, the options the call gives, the program's variables as
+   *  decoded, the command's decoded input and its document as read. Its `PreflightRefused` is
+   *  written as its text then a newline without `--json`, as one `refused` line with its source,
+   *  path, expected, text and exit with it, and the call exits its code; nothing after it runs.
+   *  Any other failure, or a death, is a defect. */
+  readonly preflight?: (call: {
+    readonly words: ReadonlyArray<string>;
+    readonly options: Readonly<Record<string, true>>;
+    readonly env: Readonly<Record<string, unknown>>;
+    readonly input: Readonly<Record<string, unknown>>;
+    readonly document: StdinDocument | undefined;
+  }) => Effect.Effect<void, PreflightRefused, R>;
+  /** Gain carried for upstream (free commands, stubbed: the runner ignores it for now): the full
+   *  names, their words, of the commands that decode no program variable and run no preflight;
+   *  their run is handed `programEnv` `{}`, and their catalogue entry's `env` holds only their
+   *  own variables (null when they read none). */
+  readonly envFree?: ReadonlyArray<ReadonlyArray<string>>;
 }
 
 /** The process, as data: what the edge hands a runner, so that a runner is proved without one. */

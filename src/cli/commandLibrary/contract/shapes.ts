@@ -28,6 +28,24 @@ export const OptionalValueAnnotationId: unique symbol = Symbol.for(
   "cli-command/annotation/OptionalValue",
 );
 
+/** Gain carried for upstream (flags backed by a variable, stubbed: nothing reads them yet): the
+ *  annotation keys an option's field declares, on the field or on its type, to name the variable
+ *  of the command's `env` source that backs it, and the note its help gives for its default:
+ *  `Schema.optionalKey(Schema.String).annotateKey({ env: "TOOL_SHELL", defaultNote: "sh" })`.
+ *  The option's value is then its non-empty value, else the variable's non-empty value, else
+ *  absent; help shows `(env: TOOL_SHELL, default: sh)` after its text, and the usage spec writes
+ *  `env="TOOL_SHELL"` on its flag. A variable its command's `env` source does not declare stops
+ *  the program. Declared as Effect documents its own annotations' extension, so that a field
+ *  written with them is typed. */
+declare module "effect/Schema" {
+  namespace Annotations {
+    interface Augment {
+      readonly env?: string | undefined;
+      readonly defaultNote?: string | undefined;
+    }
+  }
+}
+
 /** What an argument's completer says: the command line whose output lists the candidates, and
  *  whether each of its lines carries a description after a `:`. */
 export interface Completer {

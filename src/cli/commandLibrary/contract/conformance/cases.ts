@@ -9,6 +9,7 @@ import type {
   Command,
   ExitCode,
   Group,
+  GuardedCall,
   Inputs,
   Program,
   ProgramUsage,
@@ -21,10 +22,12 @@ import {
   defineProgram,
   document,
   DocumentOutput,
+  PreflightRefused,
   Refused,
   reject,
   strip,
 } from "../define.js";
+import { DIALECT } from "../messages.js";
 import { AliasAnnotationId, CompleterAnnotationId, OptionalValueAnnotationId } from "../shapes.js";
 import { usageSpec } from "../usage.js";
 import { utf8Bytes, Written, written } from "../written.js";
@@ -619,6 +622,11 @@ function printed(
 const keysOf = (value: unknown): ReadonlyArray<string> =>
   typeof value === "object" && value !== null ? Object.keys(value) : [];
 
+/** Gain (the variables a command reads): a catalogue entry's `env`, or a word saying it has
+ *  none, so that an absent key never reads as `null` once in an array. */
+const envOfEntry = (entry: unknown): unknown =>
+  Reflect.has(Object(entry), "env") ? Reflect.get(Object(entry), "env") : "no env key";
+
 /** The `--json` cases of the table. */
 const jsonCases: ReadonlyArray<Case> = [
   {
@@ -850,6 +858,12 @@ const jsonCases: ReadonlyArray<Case> = [
             Reflect.get(Object(catalogue), "exits"),
           ),
           is("commands", [["pair"], ["count"], ["in-reject"]], listed),
+          // Gain (the variables a command reads): every entry says `env`, null when it reads none.
+          is(
+            "env of each entry",
+            [null, null, null],
+            Array.isArray(commands) ? commands.map(envOfEntry) : commands,
+          ),
           is(
             "message kinds",
             ["defect", "error", "note", "refused", "written"],
@@ -879,7 +893,14 @@ const jsonCases: ReadonlyArray<Case> = [
           ended(one.called, 0),
           is("err", "", one.called.err),
           is("entry", entry, one.parsed),
-          is("entry keys", ["name", "input", "stdin", "output", "errors"], keysOf(one.parsed)),
+          // Gain (the variables a command reads): `env`, after `stdin`, null for a command that
+          // reads none.
+          is(
+            "entry keys",
+            ["name", "input", "stdin", "env", "output", "errors"],
+            keysOf(one.parsed),
+          ),
+          is("entry env", null, envOfEntry(one.parsed)),
           ran(recordings),
         );
       }),
@@ -2960,9 +2981,10 @@ const programGainCases: ReadonlyArray<Case> = [
           ended(plain, GUARDED),
           outEmpty(plain),
           is("err of the guard", `${GUARD_SENTENCE}\n`, plain.err),
+          // Gain (the program's variables): the guard is handed them, `{}` when none is declared.
           is(
             "what the guard was asked",
-            [{ words: ["run"], options: { verbose: true, dryRun: true, loud: true } }],
+            [{ words: ["run"], options: { verbose: true, dryRun: true, loud: true }, env: {} }],
             text.asked,
           ),
           ran([refusedRun]),
@@ -3020,7 +3042,7 @@ const programGainCases: ReadonlyArray<Case> = [
           ended(through, 0),
           is(
             "what the guard was asked for pair",
-            [{ words: ["pair"], options: {} }],
+            [{ words: ["pair"], options: {}, env: {} }],
             allowed.asked,
           ),
           is("what pair ran with", [{ args: ["a", "b"] }], paired.seen),
@@ -3175,6 +3197,812 @@ const programGainCases: ReadonlyArray<Case> = [
           ),
           ...refusal(alone),
         );
+      }),
+  },
+];
+
+// ---------------------------------------------------------------- the gains of the environment
+
+// Gains carried for upstream that phax's environment at the boundary needs (env-at-the-boundary
+// plan, phase-01): the program's variables, decoded once from the runner's `Io` and refused at the
+// edge, the program's preflight between the command's sources and its check, the free commands,
+// the catalogue's `env`, the help's environment lines, the usage spec's `config` prop and command
+// variables, and flags backed by a variable. Only the memory `Io`'s env is read, never the
+// process's.
+
+/** The code the program's variables and its preflight refuse with, not the program's `refused`. */
+const ENV_REFUSED = 2;
+const HOME = "/home/tool";
+const HOME_EXPECTED = "an absolute path";
+const homeSentence = (variable: string, raw: string | undefined): string =>
+  `${variable} must be an absolute path: ${raw ?? ""}`;
+const PREFLIGHT_SENTENCE = `TOOL_HOME is not a directory: ${HOME}`;
+const ENV_PROGRAM_TEXT = "error: env does not decode: TOOL_HOME: ";
+
+/** The program's variables: a home that must be absolute, and where the tool logs. */
+const ToolHome = Schema.optionalKey(
+  Schema.String.check(Schema.isStartingWith("/")).annotate({ description: "The tool's home" }),
+);
+const ToolLog = Schema.optionalKey(Schema.String.annotate({ description: "Where the tool logs" }));
+/** A command's variables: the shell it opens, and two it reads beside. */
+const ToolShell = Schema.optionalKey(Schema.String.annotate({ description: "The shell to open" }));
+const ToolEditor = Schema.optionalKey(Schema.String.annotate({ description: "The editor" }));
+const ToolPager = Schema.optionalKey(Schema.String.annotate({ description: "The pager" }));
+
+/** Gain (flags backed by a variable): `--shell <path>`, backed by `TOOL_SHELL`. */
+const ShellFlag = Schema.optionalKey(Schema.String).annotateKey({
+  identifier: "path",
+  description: "The shell to open",
+  env: "TOOL_SHELL",
+  defaultNote: "sh",
+});
+
+type ProgramEnv = NonNullable<Program<never>["env"]>;
+type PreflightCall = Parameters<NonNullable<Program<never>["preflight"]>>[0];
+
+/** `TOOL_HOME` alone, with the program's refusal of it when `mapped`. */
+const homeEnv = (mapped: boolean): ProgramEnv => ({
+  source: strip(Schema.Struct({ TOOL_HOME: ToolHome })),
+  variables: { TOOL_HOME: { prop: "home", defaultNote: "~/.tool" } },
+  ...(mapped
+    ? {
+        refusal: (variable: string, raw: string | undefined) => ({
+          text: homeSentence(variable, raw),
+          exit: ENV_REFUSED,
+          expected: HOME_EXPECTED,
+        }),
+      }
+    : {}),
+});
+
+/** `TOOL_HOME` then `TOOL_LOG`, which declares no default note. */
+const homeAndLogEnv = (): ProgramEnv => ({
+  source: strip(Schema.Struct({ TOOL_HOME: ToolHome, TOOL_LOG: ToolLog })),
+  variables: {
+    TOOL_HOME: { prop: "home", defaultNote: "~/.tool" },
+    TOOL_LOG: { prop: "log" },
+  },
+});
+
+/** The suite's program with the environment gains, and the guard, notice and options beside. */
+const envProgram = (
+  extra: Pick<
+    Program<never>,
+    "env" | "preflight" | "envFree" | "guard" | "notice" | "usage" | "options"
+  >,
+  ...commands: ReadonlyArray<Command | Group>
+) =>
+  defineProgram({
+    name: "suite",
+    version: "9.9.9",
+    exits: { refused: REFUSED, defect: DEFECT },
+    commands,
+    ...extra,
+  });
+
+/** The program's guard, notice and preflight, each keeping what it was handed, and the order the
+ *  hooks were asked in, shared with the commands that write it too. The preflight refuses with
+ *  `refuse` when one is given. */
+function hooked(refuse?: PreflightRefused) {
+  const order: string[] = [];
+  const guarded: GuardedCall[] = [];
+  const noticed: GuardedCall[] = [];
+  const preflighted: PreflightCall[] = [];
+  const guard = (called: GuardedCall): undefined => {
+    order.push("guard");
+    guarded.push(called);
+    return undefined;
+  };
+  const notice = (called: GuardedCall): undefined => {
+    order.push("notice");
+    noticed.push(called);
+    return undefined;
+  };
+  const preflight = (called: PreflightCall): Effect.Effect<void, PreflightRefused> =>
+    Effect.suspend(() => {
+      order.push("preflight");
+      preflighted.push(called);
+      return refuse === undefined ? Effect.void : Effect.fail(refuse);
+    });
+  return { order, guarded, noticed, preflighted, guard, notice, preflight };
+}
+
+/** A command whose check (refusing when `checkRefuses`) and run write themselves into `order`,
+ *  and whose run keeps the program's variables it was handed, as handed. */
+function envCommand(name: string, input: Inputs, order: string[], checkRefuses = false) {
+  const programEnvs: unknown[] = [];
+  const command = defineCommand({
+    name,
+    summary: `the ${name} command`,
+    input,
+    output: strip(Str),
+    exits: {},
+    check: () =>
+      Effect.suspend(() => {
+        order.push("check");
+        return checkRefuses
+          ? Effect.fail(
+              new Refused({
+                source: "stdin",
+                path: ["todos"],
+                expected: "a known todo",
+                text: "error: todos holds no known todo",
+              }),
+            )
+          : Effect.void;
+      }),
+    run: (context) =>
+      Effect.sync(() => {
+        order.push("run");
+        programEnvs.push(context.programEnv);
+        return name;
+      }),
+    render: (text) => text,
+  });
+  return { command, programEnvs };
+}
+
+/** Gain (flags backed by a variable): `open`, whose `--shell` is backed by its `TOOL_SHELL`, and
+ *  the flags each run received. `env` is the command's env source, none when null. */
+function shelling(
+  name = "open",
+  env: NonNullable<Inputs["env"]> | null = strip(Schema.Struct({ TOOL_SHELL: ToolShell })),
+) {
+  const flags: unknown[] = [];
+  const command = defineCommand({
+    name,
+    summary: `the ${name} command`,
+    input: {
+      flags: reject(Schema.Struct({ shell: ShellFlag })),
+      ...(env === null ? {} : { env }),
+    },
+    output: strip(Str),
+    exits: {},
+    run: (context) =>
+      Effect.sync(() => {
+        flags.push(context.input.flags);
+        return name;
+      }),
+    render: (text) => text,
+  });
+  return { command, flags };
+}
+
+/** The records are one object, handed to every place. */
+const oneRecord = (label: string, records: ReadonlyArray<unknown>): Check =>
+  records.every((each) => typeof each === "object" && each !== null && each === records[0])
+    ? undefined
+    : `${label}: the guard, the preflight, the notice and run should be handed the very same record, got ${show(records)}`;
+
+/** The last line of a text that ends with a newline. */
+const lastLine = (text: string): string => text.trimEnd().split("\n").at(-1) ?? "";
+
+/** The encoded JSON Schema of one field, as Effect writes it. */
+const fieldSchema = (field: Schema.Struct.Fields[string]): unknown =>
+  Reflect.get(
+    Object(
+      Reflect.get(
+        Object(Schema.toJsonSchemaDocument(Schema.Struct({ x: field })).schema),
+        "properties",
+      ),
+    ),
+    "x",
+  );
+
+/** What the guard, the preflight, the notice and run were each handed, against `record`. */
+const places = (
+  label: string,
+  asked: ReturnType<typeof hooked>,
+  programEnvs: ReadonlyArray<unknown>,
+  record: unknown,
+): ReadonlyArray<Check> => [
+  is(`what the guard was handed, ${label}`, record, asked.guarded[0]?.env),
+  is(`what the preflight was handed, ${label}`, record, asked.preflighted[0]?.env),
+  is(`what the notice was handed, ${label}`, record, asked.noticed[0]?.env),
+  is(`what run was handed, ${label}`, record, programEnvs[0]),
+];
+
+/** `env.program-refused`: `open`, reading every source of its own, in a program whose
+ *  `TOOL_HOME` is refused by the program's refusal when `mapped`, else by the library's. */
+function opening(mapped: boolean) {
+  const hooks = hooked();
+  const opened = envCommand(
+    "open",
+    {
+      args: reject(Schema.Tuple([Str])),
+      stdin: reject(Doc, { flag: "doc" }),
+      env: strip(Schema.Struct({ TOOL_SHELL: ToolShell })),
+    },
+    hooks.order,
+  );
+  const made = envProgram(
+    {
+      env: homeEnv(mapped),
+      guard: hooks.guard,
+      notice: hooks.notice,
+      preflight: hooks.preflight,
+    },
+    opened.command,
+  );
+  return { hooks, program: made };
+}
+
+/** `program.preflight-order`: `decide`, reading a document, whose check refuses when
+ *  `checkRefuses`, in a program whose preflight refuses with `refuse` when one is given. */
+function deciding(refuse: PreflightRefused | undefined, checkRefuses: boolean) {
+  const hooks = hooked(refuse);
+  const decided = envCommand(
+    "decide",
+    { stdin: reject(Doc, { flag: "verdicts", valueRequired: true }) },
+    hooks.order,
+    checkRefuses,
+  );
+  const made = envProgram(
+    {
+      env: homeEnv(true),
+      guard: hooks.guard,
+      notice: hooks.notice,
+      preflight: hooks.preflight,
+    },
+    decided.command,
+  );
+  return { hooks, program: made };
+}
+
+/** What a call wrote on stdout, parsed; `undefined` when it is no JSON. */
+function parsedOut(called: Called): unknown {
+  try {
+    return JSON.parse(called.out) as unknown;
+  } catch {
+    return undefined;
+  }
+}
+
+/** A property of a JSON Schema object, by name. */
+const propertyOf = (schema: unknown, name: string): unknown =>
+  Reflect.get(Object(Reflect.get(Object(schema), "properties")), name);
+
+/** A catalogue's entry by its command's name. */
+const entryNamed = (catalogued: unknown, name: string): unknown => {
+  const entries: unknown = Reflect.get(Object(catalogued), "commands");
+  return Array.isArray(entries)
+    ? entries.find((each: unknown) => show(Reflect.get(Object(each), "name")) === show([name]))
+    : undefined;
+};
+
+const environmentGainCases: ReadonlyArray<Case> = [
+  {
+    // Gain: the program's variables. Decoded once from the `Io`'s env, its defined values only,
+    // what the program does not declare dropped; the very same record is handed to the guard,
+    // the preflight, the notice and run. A variable the env lacks is absent from it; a program
+    // declaring none hands `{}` everywhere.
+    id: "env.program-decoded",
+    check: (runner) =>
+      Effect.gen(function* () {
+        const expected = { TOOL_HOME: HOME };
+        const hooks = hooked();
+        const opened = envCommand("open", {}, hooks.order);
+        const called = yield* callProgram(
+          runner,
+          envProgram(
+            {
+              env: homeEnv(true),
+              guard: hooks.guard,
+              notice: hooks.notice,
+              preflight: hooks.preflight,
+            },
+            opened.command,
+          ),
+          ["open"],
+          { env: { TOOL_HOME: HOME, PATH: "/bin", TOOL_UNSET: undefined } },
+        );
+        const handed = [
+          hooks.guarded[0]?.env,
+          hooks.preflighted[0]?.env,
+          hooks.noticed[0]?.env,
+          opened.programEnvs[0],
+        ];
+        const lackingHooks = hooked();
+        const lacking = envCommand("open", {}, lackingHooks.order);
+        const without = yield* callProgram(
+          runner,
+          envProgram(
+            {
+              env: homeEnv(true),
+              guard: lackingHooks.guard,
+              notice: lackingHooks.notice,
+              preflight: lackingHooks.preflight,
+            },
+            lacking.command,
+          ),
+          ["open"],
+          { env: { PATH: "/bin" } },
+        );
+        const noneHooks = hooked();
+        const none = envCommand("open", {}, noneHooks.order);
+        const undeclared = yield* callProgram(
+          runner,
+          envProgram(
+            { guard: noneHooks.guard, notice: noneHooks.notice, preflight: noneHooks.preflight },
+            none.command,
+          ),
+          ["open"],
+          { env: { TOOL_HOME: HOME } },
+        );
+        return verdict(
+          ended(called, 0),
+          ...places("TOOL_HOME set", hooks, opened.programEnvs, expected),
+          oneRecord("TOOL_HOME set", handed),
+          ended(without, 0),
+          ...places("TOOL_HOME unset", lackingHooks, lacking.programEnvs, {}),
+          ended(undeclared, 0),
+          ...places("no variable declared", noneHooks, none.programEnvs, {}),
+        );
+      }),
+  },
+  {
+    // Gain: the program's variables refused. A value that does not decode refuses the call before
+    // the guard, any source of the command, the preflight, the notice, the check and run: with
+    // the program's refusal, its text then a newline and its exit without `--json`, one `refused`
+    // line from `env` with it; without one, the library's text and the program's `refused` code.
+    id: "env.program-refused",
+    check: (runner) =>
+      Effect.gen(function* () {
+        const env = { TOOL_HOME: "relative" };
+        const sentence = homeSentence("TOOL_HOME", "relative");
+        const textCall = opening(true);
+        const text = yield* callProgram(runner, textCall.program, ["open", "a", "--doc", "-"], {
+          env,
+          stdin: "not json",
+        });
+        const jsonCall = opening(true);
+        const json = yield* callProgram(
+          runner,
+          jsonCall.program,
+          ["open", "a", "--doc", "-", "--json"],
+          { env, stdin: "not json" },
+        );
+        const argless = opening(true);
+        const missing = yield* callProgram(runner, argless.program, ["open"], { env });
+        const libraryText = opening(false);
+        const unmapped = yield* callProgram(runner, libraryText.program, ["open", "a"], { env });
+        const libraryJson = opening(false);
+        const unmappedJson = yield* callProgram(
+          runner,
+          libraryJson.program,
+          ["open", "a", "--json"],
+          { env },
+        );
+        const [only] = parsedLines(unmappedJson.err);
+        return verdict(
+          ended(text, ENV_REFUSED),
+          outEmpty(text),
+          is("err without --json", `${sentence}\n`, text.err),
+          is("stdin evaluations", 0, text.reads),
+          is("hooks asked without --json", [], textCall.hooks.order),
+          ended(json, ENV_REFUSED),
+          outEmpty(json),
+          is(
+            "the refused line",
+            [
+              {
+                kind: "refused",
+                source: "env",
+                path: ["TOOL_HOME"],
+                expected: HOME_EXPECTED,
+                text: sentence,
+                exit: ENV_REFUSED,
+              },
+            ],
+            parsedLines(json.err),
+          ),
+          is("stdin evaluations with --json", 0, json.reads),
+          is("hooks asked with --json", [], jsonCall.hooks.order),
+          ended(missing, ENV_REFUSED),
+          is("err of a call missing its argument", `${sentence}\n`, missing.err),
+          is("hooks asked of a call missing its argument", [], argless.hooks.order),
+          ended(unmapped, REFUSED),
+          outEmpty(unmapped),
+          unmapped.err.startsWith(ENV_PROGRAM_TEXT) &&
+            unmapped.err.endsWith("\n") &&
+            !unmapped.err.slice(0, -1).includes("\n")
+            ? undefined
+            : `err without the program's refusal should be one line starting ${show(ENV_PROGRAM_TEXT)}, got ${show(unmapped.err)}`,
+          is("hooks asked without the program's refusal", [], libraryText.hooks.order),
+          ended(unmappedJson, REFUSED),
+          is(
+            "the refused line without the program's refusal",
+            { kind: "refused", source: "env", path: ["TOOL_HOME"], exit: REFUSED },
+            {
+              kind: Reflect.get(Object(only), "kind"),
+              source: Reflect.get(Object(only), "source"),
+              path: Reflect.get(Object(only), "path"),
+              exit: Reflect.get(Object(only), "exit"),
+            },
+          ),
+          is("hooks asked with --json, without the program's refusal", [], libraryJson.hooks.order),
+        );
+      }),
+  },
+  {
+    // Gain: the program's preflight. Asked after the command's sources are decoded and before
+    // the notice, the check and run: a document that does not decode is refused before it, and
+    // its own refusal, its text then a newline without `--json`, one `refused` line with it, ends
+    // the call with its exit, asking neither the notice, the check nor run. A preflight that
+    // holds is handed the command's words, the options given, the program's variables, the
+    // decoded input and the document as read; then come the notice, the check and run.
+    id: "program.preflight-order",
+    check: (runner) =>
+      Effect.gen(function* () {
+        const env = { TOOL_HOME: HOME };
+        const refusing = new PreflightRefused({
+          source: "env",
+          path: ["TOOL_HOME"],
+          expected: "a directory",
+          text: PREFLIGHT_SENTENCE,
+          exit: ENV_REFUSED,
+        });
+        const argv = ["decide", "--verdicts", "-"];
+        const malformed = deciding(refusing, true);
+        const undecoded = yield* callProgram(runner, malformed.program, argv, {
+          env,
+          stdin: "not json",
+        });
+        const refusedText = deciding(refusing, true);
+        const text = yield* callProgram(runner, refusedText.program, argv, {
+          env,
+          stdin: DOC_JSON,
+        });
+        const refusedJson = deciding(refusing, true);
+        const json = yield* callProgram(runner, refusedJson.program, [...argv, "--json"], {
+          env,
+          stdin: DOC_JSON,
+        });
+        const passing = deciding(undefined, false);
+        const passed = yield* callProgram(runner, passing.program, argv, {
+          env,
+          stdin: DOC_JSON,
+        });
+        const checked = deciding(undefined, true);
+        const checkRefused = yield* callProgram(runner, checked.program, argv, {
+          env,
+          stdin: DOC_JSON,
+        });
+        const handed = passing.hooks.preflighted[0];
+        return verdict(
+          ...refusal(undecoded),
+          is("hooks asked for a malformed document", ["guard"], malformed.hooks.order),
+          ended(text, ENV_REFUSED),
+          outEmpty(text),
+          is("err of the preflight's refusal", `${PREFLIGHT_SENTENCE}\n`, text.err),
+          is(
+            "hooks asked when the preflight refuses",
+            ["guard", "preflight"],
+            refusedText.hooks.order,
+          ),
+          ended(json, ENV_REFUSED),
+          outEmpty(json),
+          is(
+            "the preflight's refused line",
+            [
+              {
+                kind: "refused",
+                source: "env",
+                path: ["TOOL_HOME"],
+                expected: "a directory",
+                text: PREFLIGHT_SENTENCE,
+                exit: ENV_REFUSED,
+              },
+            ],
+            parsedLines(json.err),
+          ),
+          is(
+            "hooks asked when the preflight refuses, with --json",
+            ["guard", "preflight"],
+            refusedJson.hooks.order,
+          ),
+          ended(passed, 0),
+          is(
+            "hooks asked when the preflight holds",
+            ["guard", "preflight", "notice", "check", "run"],
+            passing.hooks.order,
+          ),
+          is("the preflight's words", ["decide"], handed?.words),
+          is("the preflight's options", { verdicts: true }, handed?.options),
+          is("the preflight's variables", env, handed?.env),
+          is("the preflight's input", { stdin: DOC_VALUE }, handed?.input),
+          is(
+            "the preflight's document",
+            { origin: { kind: "stdin" }, text: DOC_JSON },
+            handed?.document,
+          ),
+          ...refusal(checkRefused),
+          is(
+            "hooks asked when the check refuses",
+            ["guard", "preflight", "notice", "check"],
+            checked.hooks.order,
+          ),
+        );
+      }),
+  },
+  {
+    // Gain: free commands. A command the program names free, help, the version, the usage flag
+    // and `--json-schema` decode no program variable and run no preflight: each ends 0 under a
+    // variable that does not decode, and a free command's run is handed `{}`.
+    id: "env.program-free",
+    check: (runner) =>
+      Effect.gen(function* () {
+        const env = { TOOL_HOME: "relative" };
+        const hooks = hooked();
+        const freed = envCommand("free", {}, hooks.order);
+        const other = envCommand("other", {}, hooks.order);
+        const made = envProgram(
+          {
+            env: homeEnv(true),
+            envFree: [["free"]],
+            guard: hooks.guard,
+            notice: hooks.notice,
+            preflight: hooks.preflight,
+            usage: { flag: "usage" },
+          },
+          freed.command,
+          other.command,
+        );
+        const checks: Check[] = [];
+        for (const argv of [
+          ["free"],
+          ["--help"],
+          ["other", "--help"],
+          ["--version"],
+          ["--usage"],
+          ["--json-schema"],
+          ["other", "--json-schema"],
+        ]) {
+          const called = yield* callProgram(runner, made, argv, { env });
+          checks.push(is(`exit code of ${argv.join(" ")}`, 0, called.code));
+        }
+        return verdict(
+          ...checks,
+          is("what the free command's run was handed", [{}], freed.programEnvs),
+          is("what the preflight was asked", [], hooks.preflighted),
+          is("runs of the other command", [], other.programEnvs),
+        );
+      }),
+  },
+  {
+    // Gain: the catalogue's `env`. Each entry says the variables its command reads: a standalone
+    // object schema of the program's variables (none for a free command) then the command's own,
+    // each the encoded schema of its field with its description, none required; null when it
+    // reads none. The program's options are never there; a command's own `--json-schema` is its
+    // entry.
+    id: "catalogue.env",
+    check: (runner) =>
+      Effect.gen(function* () {
+        const order: string[] = [];
+        const commands = () => [
+          shelling().command,
+          envCommand("plain", {}, order).command,
+          envCommand("free", {}, order).command,
+        ];
+        const made = () =>
+          envProgram(
+            { env: homeEnv(true), envFree: [["free"]], options: ProgramOptions },
+            ...commands(),
+          );
+        const whole = yield* callProgram(runner, made(), ["--json-schema"]);
+        const catalogued = parsedOut(whole);
+        const checks: Check[] = [ended(whole, 0)];
+        for (const name of ["open", "plain", "free"]) {
+          const one = yield* callProgram(runner, made(), [name, "--json-schema"]);
+          checks.push(
+            ended(one, 0),
+            is(`${name}'s own entry`, entryNamed(catalogued, name), parsedOut(one)),
+          );
+        }
+        const envOf = (name: string): unknown => envOfEntry(entryNamed(catalogued, name));
+        const opened = envOf("open");
+        const plain = envOf("plain");
+        return verdict(
+          ...checks,
+          is("open's env dialect", DIALECT, Reflect.get(Object(opened), "$schema")),
+          is("open's env type", "object", Reflect.get(Object(opened), "type")),
+          is(
+            "open's variables, the program's first",
+            ["TOOL_HOME", "TOOL_SHELL"],
+            keysOf(Reflect.get(Object(opened), "properties")),
+          ),
+          is("open's TOOL_HOME", fieldSchema(ToolHome), propertyOf(opened, "TOOL_HOME")),
+          is("open's TOOL_SHELL", fieldSchema(ToolShell), propertyOf(opened, "TOOL_SHELL")),
+          is("open's required", [], Reflect.get(Object(opened), "required")),
+          is("plain's env dialect", DIALECT, Reflect.get(Object(plain), "$schema")),
+          is("plain's variables", ["TOOL_HOME"], keysOf(Reflect.get(Object(plain), "properties"))),
+          is("plain's TOOL_HOME", fieldSchema(ToolHome), propertyOf(plain, "TOOL_HOME")),
+          is("plain's required", [], Reflect.get(Object(plain), "required")),
+          is("free's env", null, envOf("free")),
+        );
+      }),
+  },
+  {
+    // Gain: the help's environment lines. Root help ends, after its commands, with an
+    // `Environment:` block, one line per program variable with its description and its default
+    // note; a command's help ends with `environment:` and the variables it reads, the program's
+    // first; a free command reading none has no such line, nor a program declaring none such a
+    // block.
+    id: "help.environment",
+    check: (runner) =>
+      Effect.gen(function* () {
+        const order: string[] = [];
+        const made = () =>
+          envProgram(
+            { env: homeAndLogEnv(), envFree: [["free"]] },
+            shelling().command,
+            envCommand("plain", {}, order).command,
+            envCommand("free", {}, order).command,
+          );
+        const root = yield* callProgram(runner, made(), ["--help"]);
+        const opened = yield* callProgram(runner, made(), ["open", "--help"]);
+        const plain = yield* callProgram(runner, made(), ["plain", "--help"]);
+        const freed = yield* callProgram(runner, made(), ["free", "--help"]);
+        const bareRoot = yield* callProgram(runner, envProgram({}, shelling().command), ["--help"]);
+        const block = [
+          "",
+          "",
+          "Environment:",
+          "  TOOL_HOME   The tool's home (default: ~/.tool)",
+          "  TOOL_LOG    Where the tool logs",
+          "",
+        ].join("\n");
+        const commandsAt = root.out.indexOf("Commands:");
+        const environmentAt = root.out.indexOf("Environment:");
+        return verdict(
+          ended(root, 0),
+          root.out.endsWith(block)
+            ? undefined
+            : `root help should end with ${show(block)}, got ${show(root.out)}`,
+          commandsAt !== -1 && commandsAt < environmentAt
+            ? undefined
+            : `root help's Environment block should come after its commands, got ${show(root.out)}`,
+          ended(opened, 0),
+          is(
+            "open's environment line",
+            "environment: TOOL_HOME, TOOL_LOG, TOOL_SHELL",
+            lastLine(opened.out),
+          ),
+          ended(plain, 0),
+          is("plain's environment line", "environment: TOOL_HOME, TOOL_LOG", lastLine(plain.out)),
+          ended(freed, 0),
+          lacks(freed.out, "environment:"),
+          ended(bareRoot, 0),
+          lacks(bareRoot.out, "Environment:"),
+        );
+      }),
+  },
+  {
+    // Gain: the usage spec's program variables. Each is a prop of one root `config` node, read
+    // only from the environment, with its description and default note, after the root's exits
+    // and before its flags; a program declaring none writes no `config`.
+    id: "usage.program-env",
+    check: (runner) =>
+      Effect.gen(function* () {
+        const spec = yield* callProgram(
+          runner,
+          envProgram({ env: homeEnv(true) }, bare().command),
+          ["--usage-spec"],
+        );
+        const plain = yield* callProgram(runner, envProgram({}, bare().command), ["--usage-spec"]);
+        const lines = linesOf(spec.out);
+        const at = lines.findIndex((each) => each.startsWith("after_long_help "));
+        return verdict(
+          ended(spec, 0),
+          is(
+            "the root's config node, after its exits",
+            [
+              "config {",
+              `    prop home scope="env" help="The tool's home" default_note="~/.tool" {`,
+              `        env "TOOL_HOME"`,
+              "    }",
+              "}",
+            ],
+            at === -1 ? [] : lines.slice(at + 1, at + 6),
+          ),
+          (lines[at + 6] ?? "").startsWith("flag ")
+            ? undefined
+            : `the root's flags should follow its config node, got ${show(spec.out)}`,
+          ended(plain, 0),
+          linesOf(plain.out).some((each) => each.startsWith("config"))
+            ? `a program declaring no variable should write no config, got ${show(plain.out)}`
+            : undefined,
+        );
+      }),
+  },
+  {
+    // Gain: the usage spec's command variables. A flag backed by a variable says it as its `env`
+    // and its default note in its help; the variables a command reads beside are named, in
+    // declared order, by an `after_long_help` that is the first child of its block.
+    id: "usage.command-env",
+    check: (runner) =>
+      Effect.gen(function* () {
+        const opened = shelling(
+          "open",
+          strip(
+            Schema.Struct({
+              TOOL_SHELL: ToolShell,
+              TOOL_EDITOR: ToolEditor,
+              TOOL_PAGER: ToolPager,
+            }),
+          ),
+        );
+        const launched = shelling("launch");
+        const spec = yield* callProgram(runner, envProgram({}, opened.command, launched.command), [
+          "--usage-spec",
+        ]);
+        const flag = `    flag "--shell <path>" env="TOOL_SHELL" help="The shell to open (default: sh)"`;
+        const open = blockOf(spec.out, "open");
+        const launch = blockOf(spec.out, "launch");
+        return verdict(
+          ended(spec, 0),
+          is(
+            "open's first child",
+            `    after_long_help "Environment: TOOL_EDITOR, TOOL_PAGER"`,
+            open[0],
+          ),
+          open.includes(flag) ? undefined : `open should declare ${show(flag)}, got ${show(open)}`,
+          launch.includes(flag)
+            ? undefined
+            : `launch should declare ${show(flag)}, got ${show(launch)}`,
+          launch.some((each) => each.trimStart().startsWith("after_long_help"))
+            ? `launch reads no variable beside its flag's, got ${show(launch)}`
+            : undefined,
+        );
+      }),
+  },
+  {
+    // Gain: flags backed by a variable. The flag's non-empty value, else the variable's non-empty
+    // value, else nothing: a flag given empty counts as absent. Help says the variable and the
+    // default note after the flag's text; a flag backed by a variable its command's env does not
+    // declare stops the program.
+    id: "flags.env-backed",
+    check: (runner) =>
+      Effect.gen(function* () {
+        const rows: ReadonlyArray<
+          readonly [ReadonlyArray<string>, Readonly<Record<string, string>>, unknown]
+        > = [
+          [["open", "--shell", "/bin/zsh"], { TOOL_SHELL: "/bin/bash" }, { shell: "/bin/zsh" }],
+          [["open"], { TOOL_SHELL: "/bin/bash" }, { shell: "/bin/bash" }],
+          [["open", "--shell", ""], { TOOL_SHELL: "/bin/bash" }, { shell: "/bin/bash" }],
+          [["open"], { TOOL_SHELL: "" }, {}],
+          [["open"], {}, {}],
+          [["open", "--shell="], {}, {}],
+        ];
+        const checks: Check[] = [];
+        for (const [argv, env, flags] of rows) {
+          const opened = shelling();
+          const called = yield* callProgram(runner, envProgram({}, opened.command), argv, { env });
+          checks.push(
+            is(`exit code of ${argv.join(" ")} under ${show(env)}`, 0, called.code),
+            is(`flags of ${argv.join(" ")} under ${show(env)}`, [flags], opened.flags),
+          );
+        }
+        const help = yield* callProgram(runner, envProgram({}, shelling().command), [
+          "open",
+          "--help",
+        ]);
+        const helpLine = "  --shell <path>  The shell to open (env: TOOL_SHELL, default: sh)\n";
+        for (const env of [null, strip(Schema.Struct({ TOOL_EDITOR: ToolEditor }))]) {
+          const ok = recording("ok", {});
+          const misbacked = shelling("misbacked", env);
+          const called = yield* callProgram(runner, envProgram({}, ok.command, misbacked.command), [
+            "ok",
+          ]);
+          checks.push(
+            ...defect(called),
+            naming(called, "misbacked"),
+            naming(called, "TOOL_SHELL"),
+            ran([ok]),
+            is("runs of misbacked", [], misbacked.flags),
+          );
+        }
+        return verdict(...checks, ended(help, 0), has(help.out, helpLine));
       }),
   },
 ];
@@ -3743,5 +4571,7 @@ export const cases: ReadonlyArray<Case> = [
   ...runSessionGainCases,
   ...lifecycleGainCases,
   ...inspectionGainCases,
+  // The environment gains stand before the library's own gains, whose ids end the table.
+  ...environmentGainCases,
   ...gainCases,
 ];

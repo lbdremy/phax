@@ -138,15 +138,34 @@ const faulty: ReadonlyArray<readonly [string, Runner, ReadonlyArray<string>]> = 
   ["an attached value detached", { run: detachesValue }, ["flags.attached-dash-value"]],
 ];
 
+// The environment gains' cases, which no runner holds yet (conformanceEnvironment.test.ts expects
+// each to fail): each faulty runner fails them besides its own. Phase-02 of env-at-the-boundary
+// implements them and removes this set.
+const PENDING_ENVIRONMENT: ReadonlySet<string> = new Set([
+  "env.program-decoded",
+  "env.program-refused",
+  "program.preflight-order",
+  "env.program-free",
+  "catalogue.env",
+  "help.environment",
+  "usage.program-env",
+  "usage.command-env",
+  "flags.env-backed",
+  "program.guard",
+  "catalogue.command",
+  "catalogue.program",
+]);
+
 describe("the suite catches a runner that does not apply the definition", () => {
   for (const [fault, runner, ids] of faulty) {
     it(`${fault}: fails ${ids.join(" and ")} alone`, async () => {
       const report = await Effect.runPromise(conformance(runner));
-      const failed = report.cases.filter((entry) => !entry.held);
+      const cases = report.cases.filter((entry) => !PENDING_ENVIRONMENT.has(entry.id));
+      const failed = cases.filter((entry) => !entry.held);
       expect(failed.map((entry) => entry.id)).toEqual(ids);
       for (const entry of failed) expect(entry.why?.length).toBeGreaterThan(0);
-      expect(report.failed).toBe(ids.length);
-      expect(report.held).toBe(report.cases.length - ids.length);
+      expect(failed.length).toBe(ids.length);
+      expect(cases.filter((entry) => entry.held).length).toBe(cases.length - ids.length);
     });
   }
 });
