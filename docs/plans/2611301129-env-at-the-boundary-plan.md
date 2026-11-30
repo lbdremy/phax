@@ -57,7 +57,7 @@ These commands are already allowed in `security.agentCommands` of phax.json: `us
 - ac-shell names `phax shell <run> --json`, but `phax shell` declares that it prompts (it hands the terminal over), so the runner refuses it under --json with exit 64. That is an unchanged, unrelated contract. The test of ac-shell reads the executable the fake session layer is handed, without --json, for the same five cases.
 - Regenerated files are regenerated in the phase that changes their source: phax.usage.kdl with `pnpm gen:usage-spec`, then docs/cli/reference.md and the README CLI block with `pnpm docs:cli`, and tests/integration/usageSpecDeclarations.test.ts is updated in the same phase (phases 03, 05 and 06). Accepted loss: under usage 7.4.1, the first regeneration may also re-render sections the plan does not touch.
 
-## Open questions
+## Arbitrated questions
 
 ### q-home-handover — How does the decoded home reach loading config, loading routing and providers, the project context, the use cases and the layer wiring (the spec's left-open point)?
 
@@ -65,6 +65,13 @@ These commands are already allowed in `security.agentCommands` of phax.json: `us
 - service — As a service. A PhaxHome Context key in src/ports/ with no default value: the Effect loaders yield it, and each command provides it from its run context. The synchronous loaders (loadConfig, describeConfigSources, effectiveStateRoot) still take it as a parameter. — abandons: a single way of passing the home: Effect code receives it as a service and synchronous code as a parameter, and every use case that loads routing or providers carries the service in its requirement type until a command provides it
 
 Recommendation: parameter — The spec's problem is that tests defend against the environment instead of passing in a home. A parameter is the plainest way to pass a value: the type checker finds every caller, a test hands the home in directly, and loadConfig is synchronous, so it needs a parameter either way. The cost is one wide but mechanical phase (phase-04, written for this option).
+
+Decision: parameter — by operator (Rémy Loubradou), 2026-11-30
+Why: A parameter is also what preflight-proofs (docs/briefs/preflight-proofs.md) will turn into a UsableHome proof, so the compiler then forces every caller through the preflight. Advocate: The strongest case for service: the Effect loaders would get the home without every intermediate use case passing it along by hand, so a future loader that needs it changes only its requirement type and the commands that provide it. Principles: E0, C1, C4. Reversibility: costly. Revised: none. Phase: phase-04.
+
+## Decision log
+
+- 2026-11-30 q-home-handover decided parameter — operator (Rémy Loubradou)
 
 ---
 
