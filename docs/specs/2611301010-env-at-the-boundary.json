@@ -491,6 +491,24 @@
       ],
       "recommendation": "merged",
       "rationale": "An agent usually asks for one command's contract, and a catalogue entry promises everything needed to call that command. Repetition in a generated document costs nothing to maintain."
+    },
+    {
+      "id": "q-vibe-timeout",
+      "question": "What becomes of PHAX_VIBE_SPAWN_TIMEOUT_MS? Only tests/e2e/vibeSecure.test.ts uses it. That suite calls runVibeAgent in-process and sets process.env to kill a hanging Vibe turn after 240000 ms. No operator uses it and no doc names it.",
+      "options": [
+        {
+          "id": "remove",
+          "label": "Drop the variable. The spawn timeout becomes an option of runVibeAgent that the test passes in memory, and production keeps no limit",
+          "abandons": "an operator capping a hanging Vibe session from outside, which nobody does today"
+        },
+        {
+          "id": "public",
+          "label": "Declare it on the commands that start a Vibe session, decoded as a whole number from 1 to 2147483647",
+          "abandons": "a minimal public contract: a test knob becomes a permanent promise in help, --json-schema, docs and validation"
+        }
+      ],
+      "recommendation": "remove",
+      "rationale": "It is a test seam, so it belongs in the test. If an operator limit on hung sessions is ever needed, it is a provider-wide setting in phax.json, not a Vibe-only variable."
     }
   ],
   "arbitratedQuestions": [],
