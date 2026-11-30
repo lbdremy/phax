@@ -7,6 +7,7 @@ import type { FileSystem } from "../ports/fs.js";
 import type { Git } from "../ports/git.js";
 import type { GitHub } from "../ports/github.js";
 import { loadConfig, locateWorkingTree } from "./loadConfig.js";
+import type { PhaxHome } from "../domain/phaxHome.js";
 import { pushRecordsBranch, recordsClonePath } from "./recordsSync.js";
 import {
   reviewRecordPushWarning,
@@ -155,6 +156,8 @@ export function reviewRecordTargetFor(input: {
   readonly namespace: string;
   readonly info: RunReviewInfo;
   readonly crossProject: boolean;
+  /** The command's phax home, whose overlay the other project's config is read with. */
+  readonly home: PhaxHome;
 }): ReviewRecordTarget | ReviewRecordUnresolved {
   let project = input.config;
   if (input.crossProject) {
@@ -165,7 +168,7 @@ export function reviewRecordTargetFor(input: {
         reason: `the run's project could not be found: its worktree ${input.info.worktreePath} is not a git working tree`,
       };
     }
-    const loaded = loadConfig(tree.mainRoot);
+    const loaded = loadConfig(tree.mainRoot, input.home);
     if (Result.isFailure(loaded)) {
       return {
         kind: "unresolved",

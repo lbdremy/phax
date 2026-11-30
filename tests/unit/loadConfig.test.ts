@@ -5,6 +5,8 @@ import { boundedOutput, GIT_BOUND_MS } from "../helpers/boundedSpawn.js";
 import { Result } from "effect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { loadConfig, describeConfigSources } from "../../src/app/loadConfig.js";
+import { phaxHomeOf } from "../../src/app/phaxHome.js";
+import type { PhaxHome } from "../../src/domain/phaxHome.js";
 import { isolateGit } from "../helpers/isolateGit.js";
 import { isolatePhaxHome } from "../helpers/isolatePhaxHome.js";
 import { ConfigValidationError } from "../../src/domain/errors.js";
@@ -46,6 +48,11 @@ afterEach(() => {
   home.restore();
 });
 
+/** The default phax home under the suite's temporary user home: what a call without PHAX_HOME uses. */
+function userHome(): PhaxHome {
+  return phaxHomeOf({}, home.home);
+}
+
 function writePhaxJson(config: object): void {
   writeFileSync(join(repoDir, "phax.json"), JSON.stringify(config));
 }
@@ -53,7 +60,7 @@ function writePhaxJson(config: object): void {
 describe("loadConfig namespace resolution", () => {
   it("exposes namespace from top-level name field", () => {
     writePhaxJson(baseConfig);
-    const result = loadConfig(repoDir);
+    const result = loadConfig(repoDir, userHome());
     expect(Result.isSuccess(result)).toBe(true);
     if (Result.isSuccess(result)) {
       expect(result.success.namespace).toBe("test");
@@ -63,7 +70,7 @@ describe("loadConfig namespace resolution", () => {
   it("returns ConfigValidationError with path 'name' when name is missing", () => {
     const { name: _, ...noName } = baseConfig;
     writePhaxJson(noName);
-    const result = loadConfig(repoDir);
+    const result = loadConfig(repoDir, userHome());
     expect(Result.isFailure(result)).toBe(true);
     if (Result.isFailure(result)) {
       expect(result.failure.path).toBe("name");
@@ -72,7 +79,7 @@ describe("loadConfig namespace resolution", () => {
 
   it("returns ConfigValidationError with path 'name' when name is empty", () => {
     writePhaxJson({ ...baseConfig, name: "" });
-    const result = loadConfig(repoDir);
+    const result = loadConfig(repoDir, userHome());
     expect(Result.isFailure(result)).toBe(true);
     if (Result.isFailure(result)) {
       expect(result.failure.path).toBe("name");
@@ -81,7 +88,7 @@ describe("loadConfig namespace resolution", () => {
 
   it("returns ConfigValidationError with path 'name' when name contains a dot", () => {
     writePhaxJson({ ...baseConfig, name: "my.project" });
-    const result = loadConfig(repoDir);
+    const result = loadConfig(repoDir, userHome());
     expect(Result.isFailure(result)).toBe(true);
     if (Result.isFailure(result)) {
       expect(result.failure.path).toBe("name");
@@ -90,7 +97,7 @@ describe("loadConfig namespace resolution", () => {
 
   it("returns ConfigValidationError with path 'name' when name has uppercase", () => {
     writePhaxJson({ ...baseConfig, name: "MyProject" });
-    const result = loadConfig(repoDir);
+    const result = loadConfig(repoDir, userHome());
     expect(Result.isFailure(result)).toBe(true);
     if (Result.isFailure(result)) {
       expect(result.failure.path).toBe("name");
@@ -99,7 +106,7 @@ describe("loadConfig namespace resolution", () => {
 
   it("returns ConfigValidationError with path 'name' when name starts with a digit", () => {
     writePhaxJson({ ...baseConfig, name: "1project" });
-    const result = loadConfig(repoDir);
+    const result = loadConfig(repoDir, userHome());
     expect(Result.isFailure(result)).toBe(true);
     if (Result.isFailure(result)) {
       expect(result.failure.path).toBe("name");
@@ -109,7 +116,7 @@ describe("loadConfig namespace resolution", () => {
   it("includes the spec error message when name is missing", () => {
     const { name: _, ...noName } = baseConfig;
     writePhaxJson(noName);
-    const result = loadConfig(repoDir);
+    const result = loadConfig(repoDir, userHome());
     expect(Result.isFailure(result)).toBe(true);
     if (Result.isFailure(result)) {
       expect(result.failure.message).toContain("PHAX project name is missing");
@@ -126,7 +133,7 @@ function auditStep(output: string) {
 describe("loadConfig gate step output", () => {
   it("refuses a diagnostics step in a project profile, naming the step and both values", () => {
     writePhaxJson({ ...baseConfig, gateProfiles: { fast: [auditStep("diagnostics")] } });
-    const result = loadConfig(repoDir);
+    const result = loadConfig(repoDir, userHome());
     expect(Result.isFailure(result)).toBe(true);
     if (Result.isFailure(result)) {
       expect(result.failure).toBeInstanceOf(ConfigValidationError);
@@ -151,7 +158,7 @@ describe("loadConfig gate step output", () => {
         },
       ],
     });
-    const result = loadConfig(repoDir);
+    const result = loadConfig(repoDir, userHome());
     expect(Result.isFailure(result)).toBe(true);
     if (Result.isFailure(result)) {
       expect(result.failure.message).toContain(OUTPUT_REFUSAL);
@@ -160,7 +167,7 @@ describe("loadConfig gate step output", () => {
 
   it("loads a gate-report step that declares no input", () => {
     writePhaxJson({ ...baseConfig, gateProfiles: { fast: [auditStep("gate-report")] } });
-    const result = loadConfig(repoDir);
+    const result = loadConfig(repoDir, userHome());
     expect(Result.isSuccess(result)).toBe(true);
     if (Result.isSuccess(result)) {
       expect(result.success.raw.gateProfiles["fast"]?.[0]).toEqual({
@@ -185,7 +192,7 @@ describe("loadConfig duplicate gate commands", () => {
         default: [logStep("pnpm test"), logStep("node scripts/audit.mjs"), logStep("pnpm  test")],
       },
     });
-    const result = loadConfig(repoDir);
+    const result = loadConfig(repoDir, userHome());
     expect(Result.isFailure(result)).toBe(true);
     if (Result.isFailure(result)) {
       expect(result.failure).toBeInstanceOf(ConfigValidationError);
@@ -208,7 +215,7 @@ describe("loadConfig duplicate gate commands", () => {
         },
       ],
     });
-    const result = loadConfig(repoDir);
+    const result = loadConfig(repoDir, userHome());
     expect(Result.isFailure(result)).toBe(true);
     if (Result.isFailure(result)) {
       expect(result.failure.message).toBe(
@@ -226,7 +233,7 @@ describe("loadConfig duplicate gate commands", () => {
         fast: [logStep("pnpm test")],
       },
     });
-    expect(Result.isSuccess(loadConfig(repoDir))).toBe(true);
+    expect(Result.isSuccess(loadConfig(repoDir, userHome()))).toBe(true);
   });
 });
 
@@ -240,7 +247,7 @@ describe("loadConfig brief.push", () => {
     "refuses a phax.json brief with %s, naming the file, brief.push and both values",
     (_n, brief) => {
       writePhaxJson({ ...baseConfig, brief });
-      const result = loadConfig(repoDir);
+      const result = loadConfig(repoDir, userHome());
       expect(Result.isFailure(result)).toBe(true);
       if (Result.isFailure(result)) {
         expect(result.failure).toBeInstanceOf(ConfigValidationError);
@@ -252,7 +259,7 @@ describe("loadConfig brief.push", () => {
 
   it("loads a brief that pushes findings", () => {
     writePhaxJson({ ...baseConfig, brief: { command: "node ./brief.mjs", push: "findings" } });
-    const result = loadConfig(repoDir);
+    const result = loadConfig(repoDir, userHome());
     expect(Result.isSuccess(result) && result.success.brief).toEqual({
       command: "node ./brief.mjs",
       push: "findings",
@@ -263,7 +270,7 @@ describe("loadConfig brief.push", () => {
 describe("loadConfig extractPlan resolution", () => {
   it("defaults to DEFAULT_EXTRACT_MODEL and low effort when no extractPlan config", () => {
     writePhaxJson(baseConfig);
-    const result = loadConfig(repoDir);
+    const result = loadConfig(repoDir, userHome());
     expect(Result.isSuccess(result)).toBe(true);
     if (Result.isSuccess(result)) {
       expect(result.success.extractPlanModel).toBe(DEFAULT_EXTRACT_MODEL);
@@ -278,7 +285,7 @@ describe("loadConfig extractPlan resolution", () => {
         extractPlan: { model: "claude-sonnet-4-6" },
       },
     });
-    const result = loadConfig(repoDir);
+    const result = loadConfig(repoDir, userHome());
     expect(Result.isSuccess(result)).toBe(true);
     if (Result.isSuccess(result)) {
       expect(result.success.extractPlanModel).toBe("claude-sonnet-4-6");
@@ -293,7 +300,7 @@ describe("loadConfig extractPlan resolution", () => {
         extractPlan: { effort: "medium" },
       },
     });
-    const result = loadConfig(repoDir);
+    const result = loadConfig(repoDir, userHome());
     expect(Result.isSuccess(result)).toBe(true);
     if (Result.isSuccess(result)) {
       expect(result.success.extractPlanModel).toBe(DEFAULT_EXTRACT_MODEL);
@@ -308,7 +315,7 @@ describe("loadConfig extractPlan resolution", () => {
         extractPlan: { model: "claude-opus-4-7", effort: "high" },
       },
     });
-    const result = loadConfig(repoDir);
+    const result = loadConfig(repoDir, userHome());
     expect(Result.isSuccess(result)).toBe(true);
     if (Result.isSuccess(result)) {
       expect(result.success.extractPlanModel).toBe("claude-opus-4-7");
@@ -323,7 +330,7 @@ describe("loadConfig extractPlan resolution", () => {
         extractPlan: { effort: "extreme" },
       },
     });
-    const result = loadConfig(repoDir);
+    const result = loadConfig(repoDir, userHome());
     expect(Result.isFailure(result)).toBe(true);
   });
 });
@@ -331,7 +338,7 @@ describe("loadConfig extractPlan resolution", () => {
 describe("loadConfig fileReconciliation resolution", () => {
   it("defaults fileReconciliationMode to report_only when not set", () => {
     writePhaxJson(baseConfig);
-    const result = loadConfig(repoDir);
+    const result = loadConfig(repoDir, userHome());
     expect(Result.isSuccess(result)).toBe(true);
     if (Result.isSuccess(result)) {
       expect(result.success.fileReconciliationMode).toBe("report_only");
@@ -340,7 +347,7 @@ describe("loadConfig fileReconciliation resolution", () => {
 
   it("resolves fileReconciliationMode to warn when configured", () => {
     writePhaxJson({ ...baseConfig, fileReconciliation: { mode: "warn" } });
-    const result = loadConfig(repoDir);
+    const result = loadConfig(repoDir, userHome());
     expect(Result.isSuccess(result)).toBe(true);
     if (Result.isSuccess(result)) {
       expect(result.success.fileReconciliationMode).toBe("warn");
@@ -349,7 +356,7 @@ describe("loadConfig fileReconciliation resolution", () => {
 
   it("resolves fileReconciliationMode to report_only when explicitly set", () => {
     writePhaxJson({ ...baseConfig, fileReconciliation: { mode: "report_only" } });
-    const result = loadConfig(repoDir);
+    const result = loadConfig(repoDir, userHome());
     expect(Result.isSuccess(result)).toBe(true);
     if (Result.isSuccess(result)) {
       expect(result.success.fileReconciliationMode).toBe("report_only");
@@ -359,13 +366,13 @@ describe("loadConfig fileReconciliation resolution", () => {
 
 describe("describeConfigSources", () => {
   it("returns undefined when no phax.json exists", () => {
-    const result = describeConfigSources(repoDir);
+    const result = describeConfigSources(repoDir, userHome());
     expect(result).toBeUndefined();
   });
 
   it("returns project path with undefined overlays when no overlays exist", () => {
     writePhaxJson(baseConfig);
-    const result = describeConfigSources(repoDir);
+    const result = describeConfigSources(repoDir, userHome());
     expect(result).toBeDefined();
     if (result) {
       expect(result.project).toBe(join(repoDir, "phax.json"));
@@ -381,7 +388,7 @@ describe("describeConfigSources", () => {
     writePhaxJson(baseConfig);
     const localPath = join(repoDir, "phax.local.json");
     writeFileSync(localPath, JSON.stringify({ version: 1 }));
-    const result = describeConfigSources(repoDir);
+    const result = describeConfigSources(repoDir, userHome());
     expect(result).toBeDefined();
     if (result) {
       expect(result.localOverlay).toBe(localPath);
@@ -391,7 +398,7 @@ describe("describeConfigSources", () => {
   it("returns undefined when not inside a git repo", () => {
     const nonRepo = mkdtempSync(join(tmpdir(), "phax-no-git-"));
     try {
-      const result = describeConfigSources(nonRepo);
+      const result = describeConfigSources(nonRepo, userHome());
       expect(result).toBeUndefined();
     } finally {
       rmSync(nonRepo, { recursive: true, force: true });
@@ -402,7 +409,7 @@ describe("describeConfigSources", () => {
 describe("loadConfig security resolution", () => {
   it("defaults security profile to secure when no security block", () => {
     writePhaxJson(baseConfig);
-    const result = loadConfig(repoDir);
+    const result = loadConfig(repoDir, userHome());
     expect(Result.isSuccess(result)).toBe(true);
     if (Result.isSuccess(result)) {
       expect(result.success.security.profile).toBe("secure");
@@ -411,7 +418,7 @@ describe("loadConfig security resolution", () => {
 
   it("uses the profile from the security block when set", () => {
     writePhaxJson({ ...baseConfig, security: { profile: "secure" } });
-    const result = loadConfig(repoDir);
+    const result = loadConfig(repoDir, userHome());
     expect(Result.isSuccess(result)).toBe(true);
     if (Result.isSuccess(result)) {
       expect(result.success.security.profile).toBe("secure");
@@ -420,7 +427,7 @@ describe("loadConfig security resolution", () => {
 
   it("defaults network profile to provider-only and mcp mode to disabled", () => {
     writePhaxJson(baseConfig);
-    const result = loadConfig(repoDir);
+    const result = loadConfig(repoDir, userHome());
     expect(Result.isSuccess(result)).toBe(true);
     if (Result.isSuccess(result)) {
       expect(result.success.security.network.profile).toBe("provider-only");
@@ -430,7 +437,7 @@ describe("loadConfig security resolution", () => {
 
   it("defaults all allow-lists to empty arrays", () => {
     writePhaxJson(baseConfig);
-    const result = loadConfig(repoDir);
+    const result = loadConfig(repoDir, userHome());
     expect(Result.isSuccess(result)).toBe(true);
     if (Result.isSuccess(result)) {
       expect(result.success.security.filesystem.allowRead).toEqual([]);
@@ -444,7 +451,7 @@ describe("loadConfig security resolution", () => {
       ...baseConfig,
       security: { filesystem: { allowWrite: ["relative/path"] } },
     });
-    const result = loadConfig(repoDir);
+    const result = loadConfig(repoDir, userHome());
     expect(Result.isSuccess(result)).toBe(true);
     if (Result.isSuccess(result)) {
       const write = result.success.security.filesystem.allowWrite;
@@ -457,7 +464,7 @@ describe("loadConfig security resolution", () => {
 
   it("rejects an unknown security profile value", () => {
     writePhaxJson({ ...baseConfig, security: { profile: "super-safe" } });
-    const result = loadConfig(repoDir);
+    const result = loadConfig(repoDir, userHome());
     expect(Result.isFailure(result)).toBe(true);
   });
 });
@@ -473,7 +480,7 @@ describe("loadConfig codeReview defaults", () => {
 
   it("resolves codeReview to DEFAULT_CODE_REVIEW_MODEL and high effort when no review.code block", () => {
     writePhaxJson(baseConfig);
-    const result = loadConfig(repoDir);
+    const result = loadConfig(repoDir, userHome());
     expect(Result.isSuccess(result)).toBe(true);
     if (Result.isSuccess(result)) {
       expect(result.success.codeReview.model).toBe(DEFAULT_CODE_REVIEW_MODEL);
@@ -483,7 +490,7 @@ describe("loadConfig codeReview defaults", () => {
 
   it("honors review.code.model when set", () => {
     writePhaxJson({ ...baseConfig, review: { code: { model: "claude-sonnet-4-6" } } });
-    const result = loadConfig(repoDir);
+    const result = loadConfig(repoDir, userHome());
     expect(Result.isSuccess(result)).toBe(true);
     if (Result.isSuccess(result)) {
       expect(result.success.codeReview.model).toBe("claude-sonnet-4-6");
@@ -493,7 +500,7 @@ describe("loadConfig codeReview defaults", () => {
 
   it("honors review.code.effort when set", () => {
     writePhaxJson({ ...baseConfig, review: { code: { effort: "medium" } } });
-    const result = loadConfig(repoDir);
+    const result = loadConfig(repoDir, userHome());
     expect(Result.isSuccess(result)).toBe(true);
     if (Result.isSuccess(result)) {
       expect(result.success.codeReview.model).toBe(DEFAULT_CODE_REVIEW_MODEL);
@@ -504,7 +511,7 @@ describe("loadConfig codeReview defaults", () => {
   it("keeps review.code.enabled from phax.json when phax.local.json exists", () => {
     writePhaxJson({ ...baseConfig, review: { code: { enabled: true } } });
     writeFileSync(join(repoDir, "phax.local.json"), JSON.stringify({ publish: { auto: false } }));
-    const result = loadConfig(repoDir);
+    const result = loadConfig(repoDir, userHome());
     expect(Result.isSuccess(result) && result.success.codeReview.enabled).toBe(true);
   });
 
@@ -514,7 +521,7 @@ describe("loadConfig codeReview defaults", () => {
       join(repoDir, "phax.local.json"),
       JSON.stringify({ review: { code: { enabled: true } } }),
     );
-    const result = loadConfig(repoDir);
+    const result = loadConfig(repoDir, userHome());
     expect(Result.isSuccess(result) && result.success.codeReview.enabled).toBe(true);
   });
 });
@@ -522,7 +529,7 @@ describe("loadConfig codeReview defaults", () => {
 describe("loadConfig authoring defaults", () => {
   it("resolves authoring.spec and authoring.plan to catalog defaults when no authoring block", () => {
     writePhaxJson(baseConfig);
-    const result = loadConfig(repoDir);
+    const result = loadConfig(repoDir, userHome());
     expect(Result.isSuccess(result)).toBe(true);
     if (Result.isSuccess(result)) {
       expect(result.success.authoring.spec.model).toBe(DEFAULT_AUTHORING_MODEL);
@@ -534,7 +541,7 @@ describe("loadConfig authoring defaults", () => {
 
   it("honors authoring.spec.model while keeping the effort default", () => {
     writePhaxJson({ ...baseConfig, authoring: { spec: { model: "claude-sonnet-5" } } });
-    const result = loadConfig(repoDir);
+    const result = loadConfig(repoDir, userHome());
     expect(Result.isSuccess(result)).toBe(true);
     if (Result.isSuccess(result)) {
       expect(result.success.authoring.spec.model).toBe("claude-sonnet-5");
@@ -545,7 +552,7 @@ describe("loadConfig authoring defaults", () => {
 
   it("honors authoring.plan.effort independently of authoring.spec", () => {
     writePhaxJson({ ...baseConfig, authoring: { plan: { effort: "medium" } } });
-    const result = loadConfig(repoDir);
+    const result = loadConfig(repoDir, userHome());
     expect(Result.isSuccess(result)).toBe(true);
     if (Result.isSuccess(result)) {
       expect(result.success.authoring.plan.effort).toBe("medium");
@@ -556,7 +563,7 @@ describe("loadConfig authoring defaults", () => {
 });
 
 function loadFailure(cwd: string): ConfigValidationError {
-  const result = loadConfig(cwd);
+  const result = loadConfig(cwd, userHome());
   if (Result.isSuccess(result)) throw new Error("expected loadConfig to refuse the config");
   return result.failure;
 }
@@ -565,14 +572,14 @@ function loadFailure(cwd: string): ConfigValidationError {
 describe("loadConfig protectedPaths", () => {
   it("resolves no list for a project that declares none", () => {
     writePhaxJson(baseConfig);
-    const result = loadConfig(repoDir);
+    const result = loadConfig(repoDir, userHome());
     expect(Result.isSuccess(result)).toBe(true);
     expect(Result.isSuccess(result) && result.success.protectedPaths).toBeUndefined();
   });
 
   it("resolves the declared globs, then the loaded phax.json by its repo-relative path", () => {
     writePhaxJson({ ...baseConfig, protectedPaths: ["**/steme.baseline.json", "docs/*.md"] });
-    const result = loadConfig(repoDir);
+    const result = loadConfig(repoDir, userHome());
     expect(Result.isSuccess(result) && result.success.protectedPaths).toEqual([
       { glob: "**/steme.baseline.json", entry: "protectedPaths[0]" },
       { glob: "docs/*.md", entry: "protectedPaths[1]" },
@@ -582,7 +589,7 @@ describe("loadConfig protectedPaths", () => {
 
   it("does not repeat phax.json when a declared glob is exactly its path", () => {
     writePhaxJson({ ...baseConfig, protectedPaths: ["phax.json"] });
-    const result = loadConfig(repoDir);
+    const result = loadConfig(repoDir, userHome());
     expect(Result.isSuccess(result) && result.success.protectedPaths).toEqual([
       { glob: "phax.json", entry: "protectedPaths[0]" },
     ]);
@@ -594,7 +601,7 @@ describe("loadConfig protectedPaths", () => {
       join(repoDir, "pkg", "phax.json"),
       JSON.stringify({ ...baseConfig, protectedPaths: ["**/steme.baseline.json"] }),
     );
-    const result = loadConfig(join(repoDir, "pkg"));
+    const result = loadConfig(join(repoDir, "pkg"), userHome());
     const list = Result.isSuccess(result) ? result.success.protectedPaths : undefined;
     expect(list).toEqual([
       { glob: "**/steme.baseline.json", entry: "protectedPaths[0]" },
@@ -676,13 +683,13 @@ describe("loadConfig protectedPaths", () => {
       ...baseConfig,
       protectedPaths: ["vendor/rules/a.json", "vendor/rules/**", "vendor/rule?", "absent/dir"],
     });
-    expect(Result.isSuccess(loadConfig(repoDir))).toBe(true);
+    expect(Result.isSuccess(loadConfig(repoDir, userHome()))).toBe(true);
   });
 
   it("accepts globs outside every submodule", () => {
     writeFileSync(join(repoDir, ".gitmodules"), '[submodule "a"]\n\tpath = vendor/lint-rules\n');
     writePhaxJson({ ...baseConfig, protectedPaths: ["vendor/other/**", "**/lint-rules.json"] });
-    expect(Result.isSuccess(loadConfig(repoDir))).toBe(true);
+    expect(Result.isSuccess(loadConfig(repoDir, userHome()))).toBe(true);
   });
 
   it("refuses protectedPaths in phax.local.json, naming the overlay file", () => {
@@ -708,34 +715,33 @@ describe("loadConfig protectedPaths", () => {
 describe("loadConfig phax home: state root and global layer", () => {
   const { state: _state, ...noStateConfig } = baseConfig;
   let movedHome: string;
-  let savedPhaxHome: string | undefined;
 
   beforeEach(() => {
-    savedPhaxHome = process.env["PHAX_HOME"];
-    delete process.env["PHAX_HOME"];
     movedHome = mkdtempSync(join(tmpdir(), "phax-moved-home-"));
   });
 
   afterEach(() => {
-    if (savedPhaxHome === undefined) delete process.env["PHAX_HOME"];
-    else process.env["PHAX_HOME"] = savedPhaxHome;
     rmSync(movedHome, { recursive: true, force: true });
   });
 
-  function loaded(): ResolvedConfig {
-    const result = loadConfig(repoDir);
+  /** The home a call uses: PHAX_HOME naming the moved home, or the default one. */
+  function homeOf(phaxHome: boolean): PhaxHome {
+    return phaxHome ? phaxHomeOf({ PHAX_HOME: movedHome }, home.home) : userHome();
+  }
+
+  function loaded(phaxHome = false): ResolvedConfig {
+    const result = loadConfig(repoDir, homeOf(phaxHome));
     if (Result.isFailure(result)) throw new Error(result.failure.message);
     return result.success;
   }
 
   type Layer = "project" | "local" | "global";
-  function writeStateRoot(layer: Layer, root: string): void {
+  function writeStateRoot(layer: Layer, root: string, phaxHome: boolean): void {
     const state = { state: { root } };
     if (layer === "project") writePhaxJson({ ...noStateConfig, ...state });
     if (layer === "local") writeFileSync(join(repoDir, "phax.local.json"), JSON.stringify(state));
     if (layer === "global") {
-      const globalDir = process.env["PHAX_HOME"] ?? join(home.home, ".phax");
-      writeFileSync(join(globalDir, "config.json"), JSON.stringify(state));
+      writeFileSync(join(homeOf(phaxHome).path, "config.json"), JSON.stringify(state));
     }
   }
 
@@ -749,29 +755,25 @@ describe("loadConfig phax home: state root and global layer", () => {
   ])(
     "PHAX_HOME set: $phaxHome, explicit state.root in: $explicit",
     ({ phaxHome, explicit, expected }) => {
-      if (phaxHome) process.env["PHAX_HOME"] = movedHome;
       writePhaxJson(noStateConfig);
-      if (explicit !== undefined) writeStateRoot(explicit, "~/elsewhere");
-      expect(loaded().stateRoot).toBe(expected());
+      if (explicit !== undefined) writeStateRoot(explicit, "~/elsewhere", phaxHome);
+      expect(loaded(phaxHome).stateRoot).toBe(expected());
     },
   );
 
   it("keeps an explicit absolute state.root as written under PHAX_HOME", () => {
-    process.env["PHAX_HOME"] = movedHome;
     writePhaxJson({ ...noStateConfig, state: { root: "/pinned/state" } });
-    expect(loaded().stateRoot).toBe("/pinned/state");
+    expect(loaded(true).stateRoot).toBe("/pinned/state");
   });
 
   it("derives the run folder under $PHAX_HOME/runs/ when no layer names state.root", () => {
-    process.env["PHAX_HOME"] = movedHome;
     writePhaxJson(noStateConfig);
-    const config = loaded();
+    const config = loaded(true);
     const runFolder = join(config.stateRoot, "runs", runKey(config.namespace, "my-run"));
     expect(runFolder.startsWith(join(movedHome, "runs") + "/")).toBe(true);
   });
 
   it("applies PHAX_HOME/config.json and not ~/.phax/config.json, and reports it as the global source", () => {
-    process.env["PHAX_HOME"] = movedHome;
     writePhaxJson(noStateConfig);
     const movedGlobal = join(movedHome, "config.json");
     writeFileSync(movedGlobal, JSON.stringify({ agent: { maxFixAttempts: 3 } }));
@@ -780,8 +782,8 @@ describe("loadConfig phax home: state root and global layer", () => {
       JSON.stringify({ agent: { maxFixAttempts: 5 } }),
     );
 
-    expect(loaded().maxFixAttempts).toBe(3);
-    expect(describeConfigSources(repoDir)?.globalOverlay).toBe(movedGlobal);
+    expect(loaded(true).maxFixAttempts).toBe(3);
+    expect(describeConfigSources(repoDir, homeOf(true))?.globalOverlay).toBe(movedGlobal);
   });
 
   it("reports ~/.phax/config.json as the global source when PHAX_HOME is unset", () => {
@@ -790,18 +792,7 @@ describe("loadConfig phax home: state root and global layer", () => {
     writeFileSync(defaultGlobal, JSON.stringify({ agent: { maxFixAttempts: 5 } }));
 
     expect(loaded().maxFixAttempts).toBe(5);
-    expect(describeConfigSources(repoDir)?.globalOverlay).toBe(defaultGlobal);
-  });
-
-  it("refuses an invalid PHAX_HOME before reading any layer", () => {
-    process.env["PHAX_HOME"] = "relative/home";
-    writePhaxJson(noStateConfig);
-    const error = loadFailure(repoDir);
-    expect(error.path).toBe("PHAX_HOME");
-    expect(error.message).toBe(
-      'PHAX_HOME must be an absolute path to a directory, got "relative/home"',
-    );
-    expect(describeConfigSources(repoDir)?.globalOverlay).toBeUndefined();
+    expect(describeConfigSources(repoDir, userHome())?.globalOverlay).toBe(defaultGlobal);
   });
 });
 

@@ -1,18 +1,17 @@
 import { Effect, Result, Layer } from "effect";
 import { describe, expect, it } from "vitest";
 import { providerSetup } from "../../src/app/providerSetup.js";
-import { resolvePhaxHome } from "../../src/app/phaxHome.js";
 import { phaxHomeFile } from "../../src/domain/phaxHome.js";
 import { DEFAULT_PROVIDER_CONFIG } from "../../src/domain/routing/defaults.js";
 import { makeFakeFileSystem } from "../../src/infra/fakes/fs.js";
 import { makeFakeShell } from "../../src/infra/fakes/shell.js";
 import type { ProviderConfig } from "../../src/schemas/providerConfig.js";
+import { testHome } from "../helpers/testHome.js";
 
-// The phax home's files, resolved at call time like phax resolves them.
-const providersPath = (): string =>
-  phaxHomeFile(Result.getOrThrow(resolvePhaxHome()), "providers.json");
-const routingPath = (): string =>
-  phaxHomeFile(Result.getOrThrow(resolvePhaxHome()), "model-routing.json");
+// The phax home handed to the use case, on the fake file system, and its files.
+const HOME = testHome("/phax-home");
+const providersPath = (): string => phaxHomeFile(HOME, "providers.json");
+const routingPath = (): string => phaxHomeFile(HOME, "model-routing.json");
 
 function makeLayer(
   fakeFs: ReturnType<typeof makeFakeFileSystem>,
@@ -41,9 +40,9 @@ describe("providerSetup integration", () => {
     setupProbes(fakeShell.impl, { claude: true, vibe: true, codex: false });
 
     const result = await Effect.runPromise(
-      Effect.result(providerSetup({ write: false, prune: false, withRouting: false })).pipe(
-        Effect.provide(makeLayer(fakeFs, fakeShell)),
-      ),
+      Effect.result(
+        providerSetup({ write: false, prune: false, withRouting: false, home: HOME }),
+      ).pipe(Effect.provide(makeLayer(fakeFs, fakeShell))),
     );
 
     expect(Result.isSuccess(result)).toBe(true);
@@ -61,9 +60,9 @@ describe("providerSetup integration", () => {
     setupProbes(fakeShell.impl, { claude: true, vibe: true, codex: false });
 
     const result = await Effect.runPromise(
-      Effect.result(providerSetup({ write: true, prune: false, withRouting: false })).pipe(
-        Effect.provide(makeLayer(fakeFs, fakeShell)),
-      ),
+      Effect.result(
+        providerSetup({ write: true, prune: false, withRouting: false, home: HOME }),
+      ).pipe(Effect.provide(makeLayer(fakeFs, fakeShell))),
     );
 
     expect(Result.isSuccess(result)).toBe(true);
@@ -94,9 +93,9 @@ describe("providerSetup integration", () => {
     fakeFs.impl.setFile(providersPath(), JSON.stringify(existing, null, 2));
 
     const result = await Effect.runPromise(
-      Effect.result(providerSetup({ write: true, prune: false, withRouting: false })).pipe(
-        Effect.provide(makeLayer(fakeFs, fakeShell)),
-      ),
+      Effect.result(
+        providerSetup({ write: true, prune: false, withRouting: false, home: HOME }),
+      ).pipe(Effect.provide(makeLayer(fakeFs, fakeShell))),
     );
 
     expect(Result.isSuccess(result)).toBe(true);
@@ -147,9 +146,9 @@ describe("providerSetup integration", () => {
     fakeFs.impl.setFile(providersPath(), JSON.stringify(existing, null, 2));
 
     const result = await Effect.runPromise(
-      Effect.result(providerSetup({ write: true, prune: false, withRouting: false })).pipe(
-        Effect.provide(makeLayer(fakeFs, fakeShell)),
-      ),
+      Effect.result(
+        providerSetup({ write: true, prune: false, withRouting: false, home: HOME }),
+      ).pipe(Effect.provide(makeLayer(fakeFs, fakeShell))),
     );
 
     expect(Result.isSuccess(result)).toBe(true);
@@ -183,9 +182,9 @@ describe("providerSetup integration", () => {
     setupProbes(fakeShell.impl, { claude: false, vibe: false, codex: false });
 
     const result = await Effect.runPromise(
-      Effect.result(providerSetup({ write: true, prune: true, withRouting: false })).pipe(
-        Effect.provide(makeLayer(fakeFs, fakeShell)),
-      ),
+      Effect.result(
+        providerSetup({ write: true, prune: true, withRouting: false, home: HOME }),
+      ).pipe(Effect.provide(makeLayer(fakeFs, fakeShell))),
     );
 
     expect(Result.isSuccess(result)).toBe(true);
@@ -207,9 +206,9 @@ describe("providerSetup integration", () => {
     fakeShell.impl.setDefaultResponse({ exitCode: 0, stdout: "1.0", stderr: "" });
 
     const result = await Effect.runPromise(
-      Effect.result(providerSetup({ write: true, prune: false, withRouting: true })).pipe(
-        Effect.provide(makeLayer(fakeFs, fakeShell)),
-      ),
+      Effect.result(
+        providerSetup({ write: true, prune: false, withRouting: true, home: HOME }),
+      ).pipe(Effect.provide(makeLayer(fakeFs, fakeShell))),
     );
 
     expect(Result.isSuccess(result)).toBe(true);
@@ -227,9 +226,9 @@ describe("providerSetup integration", () => {
     fakeFs.impl.setFile(routingPath(), existingRouting);
 
     const result = await Effect.runPromise(
-      Effect.result(providerSetup({ write: true, prune: false, withRouting: true })).pipe(
-        Effect.provide(makeLayer(fakeFs, fakeShell)),
-      ),
+      Effect.result(
+        providerSetup({ write: true, prune: false, withRouting: true, home: HOME }),
+      ).pipe(Effect.provide(makeLayer(fakeFs, fakeShell))),
     );
 
     expect(Result.isSuccess(result)).toBe(true);
@@ -247,9 +246,9 @@ describe("providerSetup integration", () => {
     fakeFs.impl.setFile(providersPath(), existingContent);
 
     const result = await Effect.runPromise(
-      Effect.result(providerSetup({ write: true, prune: false, withRouting: false })).pipe(
-        Effect.provide(makeLayer(fakeFs, fakeShell)),
-      ),
+      Effect.result(
+        providerSetup({ write: true, prune: false, withRouting: false, home: HOME }),
+      ).pipe(Effect.provide(makeLayer(fakeFs, fakeShell))),
     );
 
     expect(Result.isSuccess(result)).toBe(true);

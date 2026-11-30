@@ -13,6 +13,7 @@ import { buildPhaxConfig, type WizardAnswers } from "../domain/init/buildConfig.
 import { askRecordsAnswers } from "./configureRecords.js";
 import { reconcileRecordsSync } from "./recordsSync.js";
 import { effectiveStateRoot } from "./projectContext.js";
+import type { PhaxHome } from "../domain/phaxHome.js";
 import {
   serializePhaxConfigSchema,
   serializePhaxUserOverlaySchema,
@@ -31,12 +32,14 @@ export function runInitWizard(input: {
   cwd: string;
   force?: boolean;
   interactive: boolean;
+  /** The command's phax home: where the runs live, as phax init writes no state.root. */
+  home: PhaxHome;
 }): Effect.Effect<
   InitResult,
   FsError | GitError | GitHubError | PromptError | PromptCancelled,
   Prompt | FileSystem | Git | GitHub
 > {
-  const { cwd, force = false, interactive } = input;
+  const { cwd, force = false, interactive, home } = input;
   const configPath = join(cwd, "phax.json");
   const schemaPath = join(cwd, "phax.schema.json");
   const userSchemaPath = join(cwd, "phax.user.schema.json");
@@ -179,8 +182,8 @@ export function runInitWizard(input: {
     if (answers.records !== undefined) {
       yield* reconcileRecordsSync({
         records: resolveRecordsConfig(answers.records),
-        // phax init writes no state.root, so the runs live in the phax home resolved now.
-        stateRoot: effectiveStateRoot(undefined),
+        // phax init writes no state.root, so the runs live in the command's phax home.
+        stateRoot: effectiveStateRoot(undefined, home),
         namespace: answers.name,
       });
     }

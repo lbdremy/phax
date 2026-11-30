@@ -13,7 +13,7 @@ import { BriefReportFileSchema } from "../../schemas/briefReport.js";
 import { withSchemaUrl } from "../../schemas/persisted.js";
 import { defineCommand, reject } from "../commandLibrary/contract/index.js";
 import { configErrorText } from "../commands/reportConfigError.js";
-import { exposeMessage, MessageFields } from "./shared.js";
+import { exposeMessage, MessageFields, phaxHomeOfRun } from "./shared.js";
 
 /** The invocation directory is not inside a git working tree. */
 class NotInWorkingTreeError extends Data.TaggedError("NotInWorkingTreeError")<{
@@ -61,7 +61,7 @@ function makeBriefCommand(cwdOf: () => string) {
     examples: ["phax brief src/core/billing/invoice.ts src/core/billing/tax.ts", "phax brief"],
     input: { args: reject(Schema.Array(PathArg)) },
     output: reject(BriefOutput),
-    run: ({ input }) =>
+    run: ({ input, programEnv }) =>
       Effect.gen(function* () {
         const cwd = cwdOf();
         // Config comes from the repository's main checkout, so a provider declared in its
@@ -75,7 +75,7 @@ function makeBriefCommand(cwdOf: () => string) {
             }),
           );
         }
-        const configResult = loadConfig(tree.mainRoot);
+        const configResult = loadConfig(tree.mainRoot, phaxHomeOfRun(programEnv));
         if (Result.isFailure(configResult)) return yield* Effect.fail(configResult.failure);
         const { brief } = configResult.success;
         if (brief === undefined) {

@@ -21,8 +21,7 @@ import { executePlan } from "../../app/executePlan.js";
 import { loadConfig } from "../../app/loadConfig.js";
 import { loadOrExtractPlan } from "../../app/loadOrExtractPlan.js";
 import { loadTelemetryConfig } from "../../app/loadTelemetryConfig.js";
-import { resolvePhaxHome } from "../../app/phaxHome.js";
-import { phaxHomeFile } from "../../domain/phaxHome.js";
+import { type PhaxHome, phaxHomeFile } from "../../domain/phaxHome.js";
 import { withRunLock } from "../../app/lock.js";
 import { resolveCodeLink } from "../../app/codeLink.js";
 import { type PlanLink, resolvePlanLink } from "../../app/planLink.js";
@@ -104,7 +103,7 @@ import {
   runVerdicts,
   stoppedOutcome,
 } from "./runOutcome.js";
-import { ShortNameArg } from "./shared.js";
+import { phaxHomeOfRun, ShortNameArg } from "./shared.js";
 
 /** Layers a test swaps for fakes; each defaults to the real adapter. */
 export interface RunDeps {
@@ -246,6 +245,8 @@ interface RunCall {
   readonly trace: boolean;
   readonly say: (text: string) => Effect.Effect<void>;
   readonly progress: (text: string) => Effect.Effect<void>;
+  /** The call's phax home, computed once from its program variables. */
+  readonly home: PhaxHome;
 }
 
 /** A refusal before the run starts: its code and its lines. */
@@ -269,14 +270,13 @@ function runRunCommand(call: RunCall, deps: RunDeps): Effect.Effect<RunAnswer, R
     const cwd = process.cwd();
     const planMdPath = resolve(cwd, flags.plan);
 
-    const configResult = loadConfig(cwd);
+    const { home } = call;
+    const configResult = loadConfig(cwd, home);
     if (Result.isFailure(configResult))
       return yield* refuse(2, configErrorText(configResult.failure));
     const config = configResult.success;
 
-    const telemetryConfigResult = Result.flatMap(resolvePhaxHome(), (home) =>
-      loadTelemetryConfig(phaxHomeFile(home, "telemetry.json")),
-    );
+    const telemetryConfigResult = loadTelemetryConfig(phaxHomeFile(home, "telemetry.json"));
     if (Result.isFailure(telemetryConfigResult)) {
       return yield* refuse(2, configErrorText(telemetryConfigResult.failure));
     }
@@ -498,6 +498,7 @@ function runRunCommand(call: RunCall, deps: RunDeps): Effect.Effect<RunAnswer, R
         allowDirty: flags.allowDirty ?? false,
         hold: holdRequest,
         priorityOverride,
+        home,
       }).pipe(
         Effect.provide(makeRepoRootedFileSystemLayer(config)),
         Effect.provide(makeNodeGitLayer()),
@@ -563,6 +564,7 @@ function runRunCommand(call: RunCall, deps: RunDeps): Effect.Effect<RunAnswer, R
               plan: runPlan,
               planMd,
               config,
+              home,
               gateProfileId,
               allowDirty: flags.allowDirty ?? false,
               runPath,
@@ -658,7 +660,7 @@ export function makeRunCommand(deps: RunDeps = {}) {
       flags: RunFlags,
     },
     output: reject(RunAnswer),
-    run: ({ input, program, say, progress }) =>
+    run: ({ input, program, say, progress, programEnv }) =>
       runRunCommand(
         {
           shortNameArg: input.args[0],
@@ -667,6 +669,7 @@ export function makeRunCommand(deps: RunDeps = {}) {
           trace: program["trace"] === true,
           say,
           progress,
+          home: phaxHomeOfRun(programEnv),
         },
         deps,
       ),

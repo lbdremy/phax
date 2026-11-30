@@ -17,6 +17,7 @@
  */
 
 import { boundedOutput, GIT_BOUND_MS } from "../helpers/boundedSpawn.js";
+import { testHome } from "../helpers/testHome.js";
 import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
@@ -321,6 +322,7 @@ describe.skipIf(!shouldRun)("E2E semantic trace — held stop snapshot", () => {
           plan,
           planMd,
           config,
+          home: testHome(config.stateRoot),
           gateProfileId: "standard",
           allowDirty: false,
           runPath,

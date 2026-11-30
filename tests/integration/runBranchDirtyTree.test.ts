@@ -25,6 +25,7 @@ import {
 } from "../../src/schemas/phaxConfig.js";
 import type { PhaxPlan } from "../../src/schemas/phaxPlan.js";
 import { planMdFor } from "../helpers/planMarkdown.js";
+import { testHome } from "../helpers/testHome.js";
 import { liftFixturePhaxPlanToCurrent } from "../helpers/liftFixturePhaxPlan.js";
 import { processOutput } from "../helpers/processOutput.js";
 
@@ -129,6 +130,7 @@ describe("phax run — dirty tree at branch creation is still refused (spec Q2)"
           planMd: planMdFor(plan),
           planPath: "plan.md",
           config,
+          home: testHome(config.stateRoot),
           gateProfileId: "full",
           namespace: "test-project",
           allowSkillEdits: false,
@@ -168,6 +170,7 @@ describe("phax run — dirty tree at branch creation is still refused (spec Q2)"
               plan,
               planMd: planMdFor(plan),
               config,
+              home: testHome(config.stateRoot),
               gateProfileId: "full",
               allowDirty: false,
               runPath,

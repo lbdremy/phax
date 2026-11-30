@@ -16,6 +16,7 @@ import { Effect, Result, Layer } from "effect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { phaxCall } from "../helpers/runnerCall.js";
 import { loadConfig } from "../../src/app/loadConfig.js";
+import { phaxHomeOf } from "../../src/app/phaxHome.js";
 import { loadOrExtractPlan } from "../../src/app/loadOrExtractPlan.js";
 import { loadProviderConfig } from "../../src/app/loadRouting.js";
 import { setRunStatus } from "../../src/app/registry.js";
@@ -109,7 +110,8 @@ const ALL_PROVIDERS_DISABLED: ProviderConfig = {
  * phase-02.
  */
 async function pauseAfterPhase01(roots: PreflightRepo): Promise<string> {
-  const config = Result.getOrThrow(loadConfig(roots.repo));
+  // The default home under the suite's isolated HOME, as `phax resume` uses it.
+  const config = Result.getOrThrow(loadConfig(roots.repo, phaxHomeOf({})));
   const planMdPath = join(roots.repo, "plan.md");
   const planMd = readFileSync(planMdPath, "utf8");
   const { plan } = await Effect.runPromise(
@@ -393,7 +395,7 @@ describe("phax resume — re-checks the inputs that can change before any worktr
     roots = r;
     process.chdir(r.repo);
     // Guard: every write below must land in the temporary state root.
-    const config = loadConfig(r.repo);
+    const config = loadConfig(r.repo, phaxHomeOf({}, home.home));
     expect(Result.isSuccess(config) && config.success.stateRoot).toBe(r.stateRoot);
     // The records clone only has to exist for the run preflight to pass.
     await mkdir(join(r.stateRoot, "records", r.namespace), { recursive: true });
@@ -452,7 +454,7 @@ describe("phax resume — re-checks the inputs that can change before any worktr
     });
     roots = r;
     process.chdir(r.repo);
-    const config = loadConfig(r.repo);
+    const config = loadConfig(r.repo, phaxHomeOf({}, home.home));
     expect(Result.isSuccess(config) && config.success.stateRoot).toBe(r.stateRoot);
 
     const shortName = await pauseAfterPhase01(r);

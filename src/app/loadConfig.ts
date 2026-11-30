@@ -16,9 +16,8 @@ import { findDuplicateCommand } from "../domain/gate/commandWords.js";
 import { describePartialRefusal, parsePartialCommand } from "../domain/gate/partialCommand.js";
 import { isPhaseWorktree } from "../domain/security/phaseGuard.js";
 import { protectedList, submoduleConflict } from "../domain/security/protectedPaths.js";
-import { phaxHomeFile } from "../domain/phaxHome.js";
+import { type PhaxHome, phaxHomeFile } from "../domain/phaxHome.js";
 import { PHAX_CONTEXT_DIR } from "./phaxContext.js";
-import { resolvePhaxHome } from "./phaxHome.js";
 import {
   type ResolvedConfig,
   type PhaxUserOverlay,
@@ -372,21 +371,20 @@ export interface ConfigSources {
 /**
  * Reports which config files loadConfig would read for a cwd, reusing the same
  * discovery helpers and existence rules. Returns undefined when no git root or
- * no phax.json is found (the same two conditions under which loadConfig returns Left).
+ * no phax.json is found (the same two conditions under which loadConfig returns Left). The
+ * global overlay is looked for in `home`.
  */
-export function describeConfigSources(cwd: string = process.cwd()): ConfigSources | undefined {
+export function describeConfigSources(cwd: string, home: PhaxHome): ConfigSources | undefined {
   const gitRoot = findGitRoot(cwd);
   if (!gitRoot) return undefined;
   const configPath = findPhaxConfig(cwd, gitRoot);
   if (!configPath) return undefined;
   const localPath = localUserConfigPath(configPath);
-  // An invalid home reports no global overlay; the program's guard refuses such a call first.
-  const home = resolvePhaxHome();
-  const globalPath = Result.isSuccess(home) ? phaxHomeFile(home.success, "config.json") : undefined;
+  const globalPath = phaxHomeFile(home, "config.json");
   return {
     project: configPath,
     localOverlay: existsSync(localPath) ? localPath : undefined,
-    globalOverlay: globalPath !== undefined && existsSync(globalPath) ? globalPath : undefined,
+    globalOverlay: existsSync(globalPath) ? globalPath : undefined,
   };
 }
 
@@ -450,13 +448,16 @@ export function locatePhaxConfig(cwd: string): string | undefined {
 
 export type LoadConfigError = ConfigValidationError;
 
+/**
+ * The configuration of the repository holding `cwd`: its phax.json, overlaid by the global user
+ * overlay in `home` and the local one beside phax.json. The state root defaults to `home.path`.
+ * The home is the one the command computed from its program variables; the program's preflight
+ * has already refused an unusable one.
+ */
 export function loadConfig(
-  cwd: string = process.cwd(),
+  cwd: string,
+  home: PhaxHome,
 ): Result.Result<ResolvedConfig, LoadConfigError> {
-  const homeResult = resolvePhaxHome();
-  if (Result.isFailure(homeResult)) return Result.fail(homeResult.failure);
-  const home = homeResult.success;
-
   const gitRoot = findGitRoot(cwd);
   if (!gitRoot) {
     return Result.fail(

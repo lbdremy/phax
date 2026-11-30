@@ -16,6 +16,7 @@ import { reviseArtifact } from "../../app/reviseArtifact.js";
 import { revisionRecordPushWarning, revisionRecordWarning } from "../../app/writeRevisionRecord.js";
 import type { ArtifactKind } from "../../domain/artifact/status.js";
 import { AgentInvocationError } from "../../domain/errors.js";
+import type { PhaxHome } from "../../domain/phaxHome.js";
 import { definedGateProfiles } from "../../domain/gate/gateProfile.js";
 import { makeRootedNodeFileSystemLayer } from "../../infra/fs.js";
 import { makeNodeGitLayer } from "../../infra/git.js";
@@ -42,6 +43,7 @@ import {
 import { defaultBundleRoot } from "./skills.js";
 import {
   exposeMessage,
+  phaxHomeOfRun,
   RecordOutcome,
   recordNotes,
   recordOutcome,
@@ -211,12 +213,14 @@ interface ReviseCall {
   readonly amendment: StdinDocument;
   readonly say: (text: string) => Effect.Effect<void>;
   readonly progress: (text: string) => Effect.Effect<void>;
+  /** The call's phax home, computed once from its program variables. */
+  readonly home: PhaxHome;
 }
 
 function runRevise(call: ReviseCall, deps: ArtifactReviseDeps) {
   return Effect.gen(function* () {
-    const { pathArg, flags, amendment } = call;
-    const configResult = loadConfig(process.cwd());
+    const { pathArg, flags, amendment, home } = call;
+    const configResult = loadConfig(process.cwd(), home);
     if (Result.isFailure(configResult)) {
       return yield* Effect.fail(
         sessionCommandRefusal(1, `Config error: ${configResult.failure.message}`),
@@ -225,7 +229,9 @@ function runRevise(call: ReviseCall, deps: ArtifactReviseDeps) {
     const config = configResult.success;
     const repoRoot = config.repoRoot;
     const fsLayer = makeRootedNodeFileSystemLayer(repoRoot);
-    const providerConfig = yield* Effect.result(loadProviderConfig().pipe(Effect.provide(fsLayer)));
+    const providerConfig = yield* Effect.result(
+      loadProviderConfig(home).pipe(Effect.provide(fsLayer)),
+    );
     if (Result.isFailure(providerConfig)) {
       return yield* Effect.fail(
         sessionCommandRefusal(
@@ -261,7 +267,7 @@ function runRevise(call: ReviseCall, deps: ArtifactReviseDeps) {
 
     const revised = yield* Effect.result(
       Effect.gen(function* () {
-        const routing = yield* loadModelRouting();
+        const routing = yield* loadModelRouting(home);
         const fs = yield* FileSystem;
         const skillText = (kind: ArtifactKind) =>
           fs.readText(join(defaultBundleRoot(), SKILL_SOURCE_DIR_FOR_KIND[kind], "SKILL.md"));
@@ -279,7 +285,7 @@ function runRevise(call: ReviseCall, deps: ArtifactReviseDeps) {
           gateProfiles: definedGateProfiles(config.raw, undefined),
           security: config.security,
           repoRoot,
-          stateRoot: effectiveStateRoot(config),
+          stateRoot: effectiveStateRoot(config, home),
           extractPlanModel: config.extractPlanModel,
           extractPlanEffort: config.extractPlanEffort,
           nowIso: new Date().toISOString(),
@@ -336,11 +342,18 @@ export function makeArtifactReviseCommand(deps: ArtifactReviseDeps = {}) {
     ],
     input: { args: PathArg, flags: ReviseFlags, stdin: AmendmentStdin },
     output: reject(ReviseOutput),
-    run: ({ input, document, say, progress }) =>
+    run: ({ input, document, say, progress, programEnv }) =>
       document === undefined
         ? Effect.fail(sessionCommandRefusal(12, "--amendment <file|-> is required"))
         : runRevise(
-            { pathArg: input.args[0], flags: input.flags, amendment: document, say, progress },
+            {
+              pathArg: input.args[0],
+              flags: input.flags,
+              amendment: document,
+              say,
+              progress,
+              home: phaxHomeOfRun(programEnv),
+            },
             deps,
           ),
     exits: sessionCommandExits,

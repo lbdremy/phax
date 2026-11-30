@@ -11,7 +11,14 @@ import { PlanOverviewFileSchema } from "../../schemas/planOverview.js";
 import { defineCommand, reject } from "../commandLibrary/contract/index.js";
 import { makeRepoRootedFileSystemLayer } from "../commands/runLayers.js";
 import { PlanArgs } from "./plansLint.js";
-import { configured, exposeMessage, MessageFields, publishedFormat, repoPaths } from "./shared.js";
+import {
+  configured,
+  exposeMessage,
+  MessageFields,
+  phaxHomeOfRun,
+  publishedFormat,
+  repoPaths,
+} from "./shared.js";
 
 /** A plan the overview cannot lay out: unreadable, unparsable or an invalid artifact, with the
  *  one line that says so. */
@@ -30,9 +37,9 @@ export const plansOverviewCommand = defineCommand({
   ],
   input: { args: PlanArgs },
   output: reject(PlanOverviewFileSchema.annotate(publishedFormat("plan-overview"))),
-  run: ({ input }) =>
+  run: ({ input, programEnv }) =>
     Effect.gen(function* () {
-      const config = yield* configured();
+      const config = yield* configured(phaxHomeOfRun(programEnv));
       const [plan] = input.args;
       const { absolute, repoRelPath } = repoPaths(plan, config.repoRoot);
       const overview = yield* planOverview({

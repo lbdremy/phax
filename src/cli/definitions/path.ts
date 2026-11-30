@@ -8,7 +8,7 @@ import { effectiveStateRoot } from "../../app/projectContext.js";
 import { resolveRunRef } from "../../app/resolveRunRef.js";
 import { runKey } from "../../domain/runRef.js";
 import { defineCommand, reject } from "../commandLibrary/contract/index.js";
-import { exposeMessage, MessageFields, ShortNameArg } from "./shared.js";
+import { exposeMessage, MessageFields, phaxHomeOfRun, ShortNameArg } from "./shared.js";
 
 /** The run reference was refused: the resolver's sentence. */
 class RunRefError extends Data.TaggedError("RunRefError")<{ readonly message: string }> {}
@@ -33,11 +33,12 @@ export const pathCommand = defineCommand({
   examples: ["phax path usage-cli", "cd $(phax path usage-cli)"],
   input: { args: reject(Schema.Tuple([ShortNameArg])) },
   output: reject(PathOutput),
-  run: ({ input }) =>
+  run: ({ input, programEnv }) =>
     Effect.gen(function* () {
-      const configResult = loadConfig(process.cwd());
+      const home = phaxHomeOfRun(programEnv);
+      const configResult = loadConfig(process.cwd(), home);
       const config = Result.isSuccess(configResult) ? configResult.success : undefined;
-      const resolved = resolveRunRef(input.args[0], config, effectiveStateRoot(config));
+      const resolved = resolveRunRef(input.args[0], config, effectiveStateRoot(config, home));
       if (Result.isFailure(resolved)) {
         return yield* Effect.fail(new RunRefError({ message: resolved.failure.message }));
       }

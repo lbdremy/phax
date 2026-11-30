@@ -9,6 +9,7 @@
 // only that state query precedes one.
 import { Data, Effect } from "effect";
 import type { RegistryCorruptionError } from "../domain/errors.js";
+import type { PhaxHome } from "../domain/phaxHome.js";
 import { isFindingId } from "../domain/findings/fixCall.js";
 import type { FileSystem, FsError } from "../ports/fs.js";
 import type { Git, GitError } from "../ports/git.js";
@@ -95,9 +96,11 @@ export function postFindings(input: {
   readonly ref: string;
   readonly operands: readonly string[];
   readonly config: ResolvedConfig;
+  /** The command's phax home (resolveFindingRun's). */
+  readonly home: PhaxHome;
 }): Effect.Effect<FindingPostAnswer, FindingPostError, FileSystem | Git | GitHub> {
   return Effect.gen(function* () {
-    const { config } = input;
+    const { config, home } = input;
 
     // 1. The ids.
     const bad = input.operands.filter((operand) => !isFindingId(operand));
@@ -110,8 +113,8 @@ export function postFindings(input: {
     }
 
     // 2. The run, 3. its findings.
-    const run = yield* resolveFindingRun(input.ref, config);
-    const listed = yield* listRunFindings({ ref: input.ref, config });
+    const run = yield* resolveFindingRun(input.ref, config, home);
+    const listed = yield* listRunFindings({ ref: input.ref, config, home });
     const byId = new Map(listed.document.findings.map((finding) => [finding.id, finding]));
     const unknown = ids.filter((id) => !byId.has(id));
     if (unknown.length > 0) {

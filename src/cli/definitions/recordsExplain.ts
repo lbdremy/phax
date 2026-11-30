@@ -33,7 +33,7 @@ import {
 } from "../../schemas/revisionRecord.js";
 import { ProviderIdSchema } from "../../schemas/providerId.js";
 import { defineCommand, reject } from "../commandLibrary/contract/index.js";
-import { configured, exposeMessage, MessageFields } from "./shared.js";
+import { configured, exposeMessage, MessageFields, phaxHomeOfRun } from "./shared.js";
 
 const DISABLED_TEXT = "Records are not configured for this project. Run `phax records init` first.";
 
@@ -807,9 +807,9 @@ export const recordsExplainCommand = defineCommand({
   examples: ["phax records explain 3f9c2a1", "phax records explain 3f9c2a1 --gates"],
   input: { args: reject(ExplainArgs), flags: reject(ExplainFlags) },
   output: reject(ExplainOutput),
-  run: ({ input }) =>
+  run: ({ input, programEnv }) =>
     Effect.gen(function* () {
-      const config = yield* configured();
+      const config = yield* configured(phaxHomeOfRun(programEnv));
       const clonePath =
         config.records.destination.kind === "repo"
           ? recordsClonePath(config.stateRoot, config.namespace)

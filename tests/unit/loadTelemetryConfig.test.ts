@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { Result } from "effect";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { loadTelemetryConfig } from "../../src/app/loadTelemetryConfig.js";
-import { resolvePhaxHome } from "../../src/app/phaxHome.js";
+import { phaxHomeOf } from "../../src/app/phaxHome.js";
 import { phaxHomeFile } from "../../src/domain/phaxHome.js";
 
 let tmpDir: string;
@@ -84,14 +84,9 @@ describe("loadTelemetryConfig", () => {
 });
 
 describe("telemetry.json in the phax home", () => {
-  afterEach(() => {
-    delete process.env["PHAX_HOME"];
-  });
-
   it("ac-moves: with PHAX_HOME naming a home that does not exist yet, the scaffold creates it there", () => {
     const home = join(tmpDir, "moved-home");
-    process.env["PHAX_HOME"] = home;
-    const resolved = Result.getOrThrow(resolvePhaxHome());
+    const resolved = phaxHomeOf({ PHAX_HOME: home });
     expect(resolved).toEqual({ path: home, from: "PHAX_HOME" });
 
     const result = loadTelemetryConfig(phaxHomeFile(resolved, "telemetry.json"));
@@ -104,10 +99,9 @@ describe("telemetry.json in the phax home", () => {
     const home = join(tmpDir, "moved-home");
     mkdirSync(home);
     writeFileSync(join(home, "telemetry.json"), JSON.stringify({ enabled: false }));
-    process.env["PHAX_HOME"] = home;
 
     const result = loadTelemetryConfig(
-      phaxHomeFile(Result.getOrThrow(resolvePhaxHome()), "telemetry.json"),
+      phaxHomeFile(phaxHomeOf({ PHAX_HOME: home }), "telemetry.json"),
     );
 
     expect(result).toEqual(Result.succeed({ enabled: false }));

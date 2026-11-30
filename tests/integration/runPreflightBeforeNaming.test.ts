@@ -16,6 +16,7 @@ import { join } from "node:path";
 import { Effect, Result, Layer } from "effect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { loadConfig } from "../../src/app/loadConfig.js";
+import { phaxHomeOf } from "../../src/app/phaxHome.js";
 import { resolveGateProfileById } from "../../src/domain/gate/gateProfile.js";
 import { loadModelRouting } from "../../src/app/loadRouting.js";
 import { loadOrExtractPlan } from "../../src/app/loadOrExtractPlan.js";
@@ -435,7 +436,7 @@ describe("phax run — a preflight refusal precedes naming", () => {
     roots = createPreflightRepo(fixture);
     process.chdir(roots.repo);
     // Guard: every write below must land in the temporary state root.
-    const config = loadConfig(roots.repo);
+    const config = loadConfig(roots.repo, phaxHomeOf({}, home.home));
     expect(Result.isSuccess(config) && config.success.stateRoot).toBe(roots.stateRoot);
     return roots;
   }
@@ -482,7 +483,7 @@ describe("phax run — a preflight refusal precedes naming", () => {
       // The use case behind `phax records sync`, on real git and filesystem
       // layers. phax.json only admits network remotes, so the sync is pointed
       // at a local bare repository standing in for RECORDS_REMOTE.
-      const config = Result.getOrThrow(loadConfig(r.repo));
+      const config = Result.getOrThrow(loadConfig(r.repo, phaxHomeOf({}, home.home)));
       const synced = await Effect.runPromise(
         reconcileRecordsSync({
           records: { ...config.records, destination: { kind: "repo", remote } },
@@ -649,13 +650,14 @@ describe("phax run — a preflight refusal precedes naming", () => {
     "lint and the run preflight report the same acceptance rows: %s",
     async (_label, fixture) => {
       const r = enter(fixture);
-      const config = Result.getOrThrow(loadConfig(r.repo));
+      const config = Result.getOrThrow(loadConfig(r.repo, phaxHomeOf({}, home.home)));
       const report = await Effect.runPromise(
         lintPlan({
           planMdPath: join(r.repo, "plan.md"),
           reportPath: "plan.md",
           repoRelPath: "plan.md",
           config,
+          home: phaxHomeOf({}, home.home),
         }).pipe(
           Effect.provide(
             Layer.mergeAll(NodeFileSystemLayer, makeFakeShell().layer, makeFakeGit().layer),
@@ -680,13 +682,14 @@ describe("phax run — a preflight refusal precedes naming", () => {
 
   it("lint exits with the interactive error the run preflight refuses on", async () => {
     const r = enter({ plan: { phases: LAST_INTERACTIVE_PHASES } });
-    const config = Result.getOrThrow(loadConfig(r.repo));
+    const config = Result.getOrThrow(loadConfig(r.repo, phaxHomeOf({}, home.home)));
     const report = await Effect.runPromise(
       lintPlan({
         planMdPath: join(r.repo, "plan.md"),
         reportPath: "plan.md",
         repoRelPath: "plan.md",
         config,
+        home: phaxHomeOf({}, home.home),
       }).pipe(
         Effect.provide(
           Layer.mergeAll(NodeFileSystemLayer, makeFakeShell().layer, makeFakeGit().layer),

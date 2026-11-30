@@ -16,7 +16,14 @@ import type { Git } from "../../ports/git.js";
 import type { GitHub } from "../../ports/github.js";
 import { PromptCancelled, type Prompt } from "../../ports/prompt.js";
 import { defineCommand, reject, Written } from "../commandLibrary/contract/index.js";
-import { exposeMessage, gitRoot, MessageFields, recordedPath, writtenRecords } from "./shared.js";
+import {
+  exposeMessage,
+  gitRoot,
+  MessageFields,
+  phaxHomeOfRun,
+  recordedPath,
+  writtenRecords,
+} from "./shared.js";
 
 /** The layers a test swaps: the program instance gets the real ones. */
 export interface InitLayers {
@@ -80,7 +87,7 @@ function makeInitCommand(layers: InitLayers) {
     // Without --yes the wizard may ask a person, a terminal or not.
     prompts: (input) => input.flags.yes !== true,
     unprompted: "pass --yes",
-    run: ({ input }) =>
+    run: ({ input, programEnv }) =>
       Effect.gen(function* () {
         const cwd = process.cwd();
         const interactive = stdinIsTerminal(process.stdin) && input.flags.yes !== true;
@@ -88,6 +95,7 @@ function makeInitCommand(layers: InitLayers) {
           cwd,
           ...(input.flags.force === true ? { force: true } : {}),
           interactive,
+          home: phaxHomeOfRun(programEnv),
         }).pipe(
           Effect.provide(layers.all),
           Effect.map((result) => ({ cancelled: false as const, result })),

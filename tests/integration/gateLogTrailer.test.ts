@@ -22,6 +22,7 @@ import {
   type ResolvedConfig,
 } from "../../src/schemas/phaxConfig.js";
 import { planMdFor } from "../helpers/planMarkdown.js";
+import { testHome } from "../helpers/testHome.js";
 import { phaseStatusFile } from "../helpers/phaseStatusFixture.js";
 import { liftFixturePhaxPlanToCurrent } from "../helpers/liftFixturePhaxPlan.js";
 import { processOutput } from "../helpers/processOutput.js";
@@ -256,6 +257,7 @@ describe("executePlan — the Gate-Log trailer", () => {
           plan,
           planMd: planMdFor(plan),
           config: opts.config,
+          home: testHome(opts.config.stateRoot),
           gateProfileId: "full",
           allowDirty: false,
           runPath,

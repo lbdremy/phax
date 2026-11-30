@@ -47,6 +47,7 @@ import {
   type ResolvedConfig,
 } from "../../src/schemas/phaxConfig.js";
 import { GIT_BOUND_MS, boundedOutput } from "../helpers/boundedSpawn.js";
+import { testHome } from "../helpers/testHome.js";
 import { isolateGit } from "../helpers/isolateGit.js";
 import { liftFixturePhaxPlanToCurrent } from "../helpers/liftFixturePhaxPlan.js";
 import { planMdFor } from "../helpers/planMarkdown.js";
@@ -223,6 +224,7 @@ describe("a .phax-context committed on the phase base as a symbolic link", () =>
             plan,
             planMd,
             config,
+            home: testHome(config.stateRoot),
             gateProfileId: "standard",
             allowDirty: false,
             runPath,

@@ -9,7 +9,7 @@ import { formatSecurityStatusReport, getSecurityStatus } from "../../app/securit
 import { NodeFileSystemLayer } from "../../infra/fs.js";
 import { NodeShellLayer } from "../../infra/shell.js";
 import { defineCommand, defineGroup, reject } from "../commandLibrary/contract/index.js";
-import { exposeMessage, MessageFields } from "./shared.js";
+import { exposeMessage, MessageFields, phaxHomeOfRun } from "./shared.js";
 
 const SecurityStatusOutput = Schema.Struct({
   providers: Schema.Array(
@@ -28,9 +28,9 @@ const securityStatusCommand = defineCommand({
   summary: "Show provider security capabilities and availability",
   input: {},
   output: reject(SecurityStatusOutput),
-  run: () =>
+  run: ({ programEnv }) =>
     Effect.gen(function* () {
-      const providerConfig = yield* loadProviderConfig().pipe(
+      const providerConfig = yield* loadProviderConfig(phaxHomeOfRun(programEnv)).pipe(
         Effect.provide(NodeFileSystemLayer),
         Effect.provide(NodeShellLayer),
       );

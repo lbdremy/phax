@@ -1,4 +1,5 @@
 import { GIT_BOUND_MS, boundedOutput } from "../helpers/boundedSpawn.js";
+import { testHome } from "../helpers/testHome.js";
 import {
   existsSync,
   mkdirSync,
@@ -344,6 +345,7 @@ function execute(harness: Harness, startIndex: number) {
         plan: harness.plan,
         planMd: harness.planMd,
         config: harness.config,
+        home: testHome(harness.config.stateRoot),
         gateProfileId: "standard",
         allowDirty: false,
         runPath: harness.runPath,

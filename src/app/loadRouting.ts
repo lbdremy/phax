@@ -1,8 +1,7 @@
 import { Effect, Result } from "effect";
 import { FileSystem, FsError } from "../ports/fs.js";
 import { ConfigValidationError } from "../domain/errors.js";
-import { phaxHomeFile } from "../domain/phaxHome.js";
-import { resolvePhaxHome } from "./phaxHome.js";
+import { type PhaxHome, phaxHomeFile } from "../domain/phaxHome.js";
 import { type ModelRouting, decodeModelRouting } from "../schemas/modelRouting.js";
 import { type ProviderConfig, decodeProviderConfig } from "../schemas/providerConfig.js";
 import { formatParseError } from "../schemas/formatError.js";
@@ -20,13 +19,6 @@ import {
   retiredModelIds,
   withoutObsoleteProviderFields,
 } from "../domain/routing/providerSetup.js";
-
-/** The path of `name` in this call's phax home; an invalid PHAX_HOME is refused. */
-export function phaxHomeFilePath(
-  name: "providers.json" | "model-routing.json",
-): Effect.Effect<string, ConfigValidationError> {
-  return Effect.map(Effect.fromResult(resolvePhaxHome()), (home) => phaxHomeFile(home, name));
-}
 
 function fileExists(path: string): Effect.Effect<boolean, ConfigValidationError, FileSystem> {
   return Effect.gen(function* () {
@@ -82,9 +74,11 @@ function retiredKeyFix(key: RetiredEquivalenceKey): string {
  * equivalence key on a retired id is refused, naming each key and what to do with its edges: move
  * those at a level the successor offers into one successor key, delete the others.
  */
-export function loadModelRouting(): Effect.Effect<ModelRouting, ConfigValidationError, FileSystem> {
+export function loadModelRouting(
+  home: PhaxHome,
+): Effect.Effect<ModelRouting, ConfigValidationError, FileSystem> {
   return Effect.gen(function* () {
-    const routingPath = yield* phaxHomeFilePath("model-routing.json");
+    const routingPath = phaxHomeFile(home, "model-routing.json");
     if (!(yield* fileExists(routingPath))) return DEFAULT_MODEL_ROUTING;
 
     const raw = yield* readJsonFile(routingPath);
@@ -150,13 +144,11 @@ function decodeProviderFile(
  * each and `phax agent setup providers --write`, which drops them. The fields are checked on
  * the raw JSON first, then the file is decoded strictly, then its ids are checked.
  */
-export function loadProviderConfig(): Effect.Effect<
-  ProviderConfig,
-  ConfigValidationError,
-  FileSystem
-> {
+export function loadProviderConfig(
+  home: PhaxHome,
+): Effect.Effect<ProviderConfig, ConfigValidationError, FileSystem> {
   return Effect.gen(function* () {
-    const providersPath = yield* phaxHomeFilePath("providers.json");
+    const providersPath = phaxHomeFile(home, "providers.json");
     if (!(yield* fileExists(providersPath))) return DEFAULT_PROVIDER_CONFIG;
 
     const raw = yield* readJsonFile(providersPath);
@@ -196,7 +188,7 @@ export function loadProviderConfig(): Effect.Effect<
  * (and returned), else the built-in catalog; `source` says which. Only `phax agent setup
  * providers` reads it this way, to rewrite the file without them.
  */
-export function readProviderConfigFile(): Effect.Effect<
+export function readProviderConfigFile(home: PhaxHome): Effect.Effect<
   {
     readonly source: ProviderConfigSource;
     readonly config: ProviderConfig;
@@ -206,7 +198,7 @@ export function readProviderConfigFile(): Effect.Effect<
   FileSystem
 > {
   return Effect.gen(function* () {
-    const providersPath = yield* phaxHomeFilePath("providers.json");
+    const providersPath = phaxHomeFile(home, "providers.json");
     if (!(yield* fileExists(providersPath))) {
       return { source: "built-in", config: DEFAULT_PROVIDER_CONFIG, fieldsDropped: [] };
     }

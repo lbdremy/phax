@@ -31,7 +31,8 @@ import {
   Written,
   written,
 } from "../commandLibrary/contract/index.js";
-import { exposeMessage, MessageFields } from "./shared.js";
+import type { PhaxHome } from "../../domain/phaxHome.js";
+import { exposeMessage, MessageFields, phaxHomeOfRun } from "./shared.js";
 
 /** The layers a test swaps: the program instance gets the real ones. */
 export interface AgentLayers {
@@ -77,9 +78,12 @@ const configErrors = { RoutingConfigError: 2 } as const;
 const configFields = { RoutingConfigError: MessageFields } as const;
 const configTexts = { RoutingConfigError: (error: { readonly message: string }) => error.message };
 
-/** Both routing configurations, or the error that refused them. */
-function loadConfigs(layers: AgentLayers) {
-  return Effect.all({ routing: loadModelRouting(), providerConfig: loadProviderConfig() }).pipe(
+/** Both routing configurations in `home`, or the error that refused them. */
+function loadConfigs(layers: AgentLayers, home: PhaxHome) {
+  return Effect.all({
+    routing: loadModelRouting(home),
+    providerConfig: loadProviderConfig(home),
+  }).pipe(
     Effect.provide(layers.fileSystem),
     Effect.mapError(
       (error) =>
@@ -149,9 +153,9 @@ function makeAgentModelsCommand(layers: AgentLayers) {
     summary: "Print the routing table and provider priority",
     input: {},
     output: reject(AgentModelsOutput),
-    run: () =>
+    run: ({ programEnv }) =>
       Effect.gen(function* () {
-        const { routing, providerConfig } = yield* loadConfigs(layers);
+        const { routing, providerConfig } = yield* loadConfigs(layers, phaxHomeOfRun(programEnv));
         return {
           providerPriority: [...routing.providerPriority],
           allowDowngrade: routing.allowDowngrade,
@@ -257,7 +261,7 @@ export function makeAgentResolveCommand(layers: AgentLayers) {
       ),
     },
     output: reject(AgentResolveOutput),
-    run: ({ input }) =>
+    run: ({ input, programEnv }) =>
       Effect.gen(function* () {
         const { model, effort } = input.flags;
         if (!THINKING_LEVELS.includes(effort)) {
@@ -267,7 +271,7 @@ export function makeAgentResolveCommand(layers: AgentLayers) {
             }),
           );
         }
-        const { routing, providerConfig } = yield* loadConfigs(layers);
+        const { routing, providerConfig } = yield* loadConfigs(layers, phaxHomeOfRun(programEnv));
         return resolveModel({ model, effort: effort as ThinkingLevel }, routing, providerConfig);
       }).pipe(Effect.mapError(exposeMessage)),
     exits: { ...configErrors, InvalidEffortError: 2 },
@@ -312,9 +316,9 @@ function makeAgentProbeCommand(layers: AgentLayers) {
       "Check which provider executables are available on PATH; never throws on an unavailable provider",
     input: {},
     output: reject(AgentProbeOutput),
-    run: () =>
+    run: ({ programEnv }) =>
       Effect.gen(function* () {
-        const { providerConfig } = yield* loadConfigs(layers);
+        const { providerConfig } = yield* loadConfigs(layers, phaxHomeOfRun(programEnv));
         const results = yield* probeProviders(providerConfig).pipe(Effect.provide(layers.shell));
         return {
           providers: results.map(({ provider, available }) => ({
@@ -385,7 +389,7 @@ function makeAgentSetupProvidersCommand(layers: AgentLayers) {
       ),
     },
     output: reject(AgentSetupProvidersOutput),
-    run: ({ input }) =>
+    run: ({ input, programEnv }) =>
       Effect.gen(function* () {
         const write = input.flags.write ?? false;
         const withRouting = input.flags.withRouting ?? false;
@@ -393,6 +397,7 @@ function makeAgentSetupProvidersCommand(layers: AgentLayers) {
           write,
           prune: input.flags.prune ?? false,
           withRouting,
+          home: phaxHomeOfRun(programEnv),
         }).pipe(
           Effect.provide(Layer.merge(layers.fileSystem, layers.shell)),
           Effect.mapError(

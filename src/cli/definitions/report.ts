@@ -4,13 +4,12 @@
 import { Data, Effect, Result, Layer } from "effect";
 import * as Schema from "effect/Schema";
 import { loadConfig } from "../../app/loadConfig.js";
-import { resolvePhaxHome } from "../../app/phaxHome.js";
 import { report } from "../../app/report.js";
 import { NodeFileSystemLayer } from "../../infra/fs.js";
 import { makeNodeGitHubLayer } from "../../infra/github.js";
 import { defineCommand, reject } from "../commandLibrary/contract/index.js";
 import { readPackageVersion } from "../commands/usage.js";
-import { exposeMessage, MessageFields, ShortNameArg } from "./shared.js";
+import { exposeMessage, MessageFields, phaxHomeOfRun, ShortNameArg } from "./shared.js";
 
 /** The configuration did not decode, so the run's state root is unknown. */
 class ReportConfigError extends Data.TaggedError("ReportConfigError")<{
@@ -42,16 +41,13 @@ export const reportCommand = defineCommand({
     flags: reject(ReportFlags),
   },
   output: reject(ReportOutput),
-  run: ({ input }) =>
+  run: ({ input, programEnv }) =>
     Effect.gen(function* () {
       const shortName = input.args[0];
-      const home = resolvePhaxHome();
-      if (Result.isFailure(home)) {
-        return yield* Effect.fail(new ReportConfigError({ message: home.failure.message }));
-      }
+      const home = phaxHomeOfRun(programEnv);
       let stateRoot: string | undefined;
       if (shortName !== undefined) {
-        const configResult = loadConfig(process.cwd());
+        const configResult = loadConfig(process.cwd(), home);
         if (Result.isFailure(configResult)) {
           return yield* Effect.fail(
             new ReportConfigError({ message: configResult.failure.message }),
@@ -63,7 +59,7 @@ export const reportCommand = defineCommand({
         report({
           ...(shortName !== undefined ? { shortName } : {}),
           ...(stateRoot !== undefined ? { stateRoot } : {}),
-          phaxHomeDir: home.success.path,
+          phaxHomeDir: home.path,
           noGist: input.flags.noGist ?? false,
           phaxVersion: readPackageVersion(),
           repo: process.cwd(),

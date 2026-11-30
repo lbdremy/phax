@@ -13,7 +13,7 @@ import { makeNodeGitLayer } from "../../infra/git.js";
 import { makeNodeLockLayer } from "../../infra/lock.js";
 import { defineCommand, reject } from "../commandLibrary/contract/index.js";
 import { makeProviderBackendLayer, makeRepoRootedFileSystemLayer } from "../commands/runLayers.js";
-import { configured, exposeMessage, MessageFields, repoPaths } from "./shared.js";
+import { configured, exposeMessage, MessageFields, phaxHomeOfRun, repoPaths } from "./shared.js";
 
 /** The configuration of the invocation directory's repository cannot be read: exit 1 with
  *  `Config error: …`. An invalid model-routing.json or providers.json read later is the
@@ -186,9 +186,10 @@ export const plansEstimateCommand = defineCommand({
     flags: reject(PlansEstimateFlags),
   },
   output: reject(PlansEstimateOutput),
-  run: ({ input, progress }) =>
+  run: ({ input, progress, programEnv }) =>
     Effect.gen(function* () {
-      const config = yield* configured().pipe(
+      const home = phaxHomeOfRun(programEnv);
+      const config = yield* configured(home).pipe(
         Effect.mapError((error) => new EstimateConfigError({ message: error.message })),
       );
       // Absolutized and made repo-relative exactly as `plans lint` does.
@@ -198,6 +199,7 @@ export const plansEstimateCommand = defineCommand({
         planMdPath: absolute,
         repoRelPath,
         config,
+        home,
         nowIso: new Date().toISOString(),
         probe: input.flags.noProbe !== true,
       }).pipe(

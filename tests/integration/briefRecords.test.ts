@@ -36,6 +36,7 @@ import {
 } from "../../src/schemas/phaxConfig.js";
 import { decodeSecurityPosture } from "../../src/schemas/securityPosture.js";
 import { planMdFor } from "../helpers/planMarkdown.js";
+import { testHome } from "../helpers/testHome.js";
 import { liftFixturePhaxPlanToCurrent } from "../helpers/liftFixturePhaxPlan.js";
 import { processOutput } from "../helpers/processOutput.js";
 
@@ -232,6 +233,7 @@ async function startRun(config: ResolvedConfig, layers: Fakes["layers"]) {
           plan,
           planMd: planMdFor(plan),
           config,
+          home: testHome(config.stateRoot),
           gateProfileId: "full",
           allowDirty: false,
           runPath,

@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Effect, Layer, Result } from "effect";
 import { loadConfig } from "../../../src/app/loadConfig.js";
+import { phaxHomeOf } from "../../../src/app/phaxHome.js";
 import { reviewRecordTargetFor } from "../../../src/app/reviewEntry.js";
 import { reviewCodeAndRecord } from "../../../src/app/reviewCode.js";
 import { resolveRun } from "../../../src/app/resolveRunInfo.js";
@@ -287,7 +288,9 @@ export async function reviewOnce(
   messages: readonly string[],
   record: "written" | "write-failed" = "written",
 ): Promise<void> {
-  const config = loadConfig(repo.repoDir);
+  // The default home under the suite's isolated HOME, as a command handed no PHAX_HOME uses.
+  const home = phaxHomeOf({});
+  const config = loadConfig(repo.repoDir, home);
   if (Result.isFailure(config)) throw new Error(config.failure.message);
   const resolved = resolveRun(
     config.success.namespace,
@@ -334,6 +337,7 @@ export async function reviewOnce(
         namespace: config.success.namespace,
         info,
         crossProject: false,
+        home,
       }),
       {
         bundledReviewSkill: "# phax review\n",

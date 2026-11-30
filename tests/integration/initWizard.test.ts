@@ -10,12 +10,16 @@ import { makeFakeGitHub } from "../../src/infra/fakes/github.js";
 import { FAKE_PROMPT_CANCEL, makeFakePrompt } from "../../src/infra/fakes/prompt.js";
 import { PromptCancelled } from "../../src/ports/prompt.js";
 import { decodePhaxConfig } from "../../src/schemas/phaxConfig.js";
+import type { PhaxHome } from "../../src/domain/phaxHome.js";
+import { testHome } from "../helpers/testHome.js";
 
 const CWD = "/test";
 const CONFIG_PATH = "/test/phax.json";
 const SCHEMA_PATH = "/test/phax.schema.json";
 const USER_SCHEMA_PATH = "/test/phax.user.schema.json";
 const PKG_PATH = "/test/package.json";
+/** The phax home the wizard is handed, unless a test hands its own. */
+const HOME = testHome("/phax-home");
 
 const PKG_WITH_SCRIPTS = JSON.stringify({
   name: "@org/my-app",
@@ -30,13 +34,13 @@ const PKG_WITH_SCRIPTS = JSON.stringify({
 async function runWizard(
   fakeFs: ReturnType<typeof makeFakeFileSystem>,
   fakePrompt: ReturnType<typeof makeFakePrompt>,
-  opts: { force?: boolean; interactive: boolean },
+  opts: { force?: boolean; interactive: boolean; home?: PhaxHome },
   fakeGit = makeFakeGit(),
   fakeGitHub = makeFakeGitHub(),
 ) {
   return Effect.runPromise(
     Effect.result(
-      runInitWizard({ cwd: CWD, ...opts }).pipe(
+      runInitWizard({ cwd: CWD, home: HOME, ...opts }).pipe(
         Effect.provide(
           Layer.mergeAll(fakeFs.layer, fakePrompt.layer, fakeGit.layer, fakeGitHub.layer),
         ),
@@ -400,17 +404,12 @@ describe("runInitWizard — existing config, interactive reconfigure", () => {
 
 describe("runInitWizard — state root under PHAX_HOME", () => {
   let movedHome: string;
-  let savedPhaxHome: string | undefined;
 
   beforeEach(() => {
-    savedPhaxHome = process.env["PHAX_HOME"];
     movedHome = mkdtempSync(join(tmpdir(), "phax-init-home-"));
-    process.env["PHAX_HOME"] = movedHome;
   });
 
   afterEach(() => {
-    if (savedPhaxHome === undefined) delete process.env["PHAX_HOME"];
-    else process.env["PHAX_HOME"] = savedPhaxHome;
     rmSync(movedHome, { recursive: true, force: true });
   });
 
@@ -432,7 +431,13 @@ describe("runInitWizard — state root under PHAX_HOME", () => {
       true, // autoPush
     ]);
 
-    const result = await runWizard(fakeFs, fakePrompt, { interactive: true }, fakeGit, fakeGitHub);
+    const result = await runWizard(
+      fakeFs,
+      fakePrompt,
+      { interactive: true, home: testHome(movedHome) },
+      fakeGit,
+      fakeGitHub,
+    );
 
     expect(Result.isSuccess(result)).toBe(true);
     const clones = fakeGit.impl.calls.filter((c) => c.method === "cloneRepo");

@@ -19,7 +19,7 @@ import {
   written,
 } from "../commandLibrary/contract/index.js";
 import { makeRepoRootedFileSystemLayer } from "../commands/runLayers.js";
-import { configured, exposeMessage, MessageFields } from "./shared.js";
+import { configured, exposeMessage, MessageFields, phaxHomeOfRun } from "./shared.js";
 
 function grouped(value: number, decimals: number): string {
   return value.toLocaleString("en-US", {
@@ -55,9 +55,9 @@ const costBackfillCommand = defineCommand({
   examples: ["phax cost backfill"],
   input: {},
   output: reject(CostBackfillOutput),
-  run: () =>
+  run: ({ programEnv }) =>
     Effect.gen(function* () {
-      const config = yield* configured();
+      const config = yield* configured(phaxHomeOfRun(programEnv));
       const { stateRoot } = config;
       const layer = Layer.merge(
         makeRepoRootedFileSystemLayer(config),

@@ -16,7 +16,7 @@ import { FileSystem } from "../../ports/fs.js";
 import { NoopSystemTelemetryLayer } from "../../ports/systemTelemetry.js";
 import { defineCommand, reject, Written, written } from "../commandLibrary/contract/index.js";
 import { makeProviderBackendLayer, makeRepoRootedFileSystemLayer } from "../commands/runLayers.js";
-import { configured, exposeMessage, MessageFields } from "./shared.js";
+import { configured, exposeMessage, MessageFields, phaxHomeOfRun } from "./shared.js";
 
 const Evidence = Schema.Union([
   Schema.Struct({ reason: Schema.Literal("spec-changed"), specPath: Schema.String }),
@@ -83,9 +83,9 @@ export const plansStatusCommand = defineCommand({
   examples: ["phax plans status", "phax plans status --apply", "phax plans status --json"],
   input: { flags: reject(PlansStatusFlags) },
   output: reject(PlansStatusOutput),
-  run: ({ input }) =>
+  run: ({ input, programEnv }) =>
     Effect.gen(function* () {
-      const config = yield* configured();
+      const config = yield* configured(phaxHomeOfRun(programEnv));
       const layer = Layer.mergeAll(
         makeProviderBackendLayer(DEFAULT_PROVIDER_CONFIG),
         makeRepoRootedFileSystemLayer(config),

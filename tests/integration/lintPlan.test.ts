@@ -11,6 +11,7 @@ import { Effect, Result, Exit, Layer } from "effect";
 import { makeFakeFileSystem } from "../../src/infra/fakes/fs.js";
 import { makeFakeShell } from "../../src/infra/fakes/shell.js";
 import { lintPlan, type LintReport } from "../../src/app/lintPlan.js";
+import { testHome } from "../helpers/testHome.js";
 import { ArtifactValidationError } from "../../src/domain/errors.js";
 import { hasLintErrors, type LintFinding } from "../../src/domain/plan/lint.js";
 import type { Assignments } from "../../src/schemas/assignments.js";
@@ -196,6 +197,7 @@ function lintEffect(
     reportPath: planPath,
     repoRelPath: planRel,
     config: opts.config ?? config,
+    home: testHome("/home/user/.phax"),
   }).pipe(Effect.provide(Layer.mergeAll(fakeFs.layer, fakeShell.layer, makeFakeGit().layer)));
 }
 
@@ -849,6 +851,7 @@ describe("lintPlan", () => {
         reportPath: PLAN_PATH,
         repoRelPath: PLAN_REL,
         config,
+        home: testHome("/home/user/.phax"),
       }).pipe(Effect.provide(Layer.mergeAll(fakeFs.layer, fakeShell.layer, makeFakeGit().layer))),
     );
 

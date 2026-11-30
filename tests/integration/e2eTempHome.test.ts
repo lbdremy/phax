@@ -13,6 +13,7 @@ import { CLI_BOUND_MS } from "../helpers/boundedSpawn.js";
 import { isolateGit } from "../helpers/isolateGit.js";
 import { isolatePhaxHome } from "../helpers/isolatePhaxHome.js";
 import { removeTempDir } from "../helpers/tempGit.js";
+import { testHome } from "../helpers/testHome.js";
 
 // The e2e helpers that need no provider (plan e2e-phax-home, phase-06): createTempEnv's temporary
 // phax home decodes in the branch's own format, runCli refuses anything createTempEnv did not
@@ -86,11 +87,10 @@ describe("createTempEnv", () => {
   it("writes a home the branch decodes, enabling exactly the declared providers and claude-code (ac-e2e-shape)", async () => {
     const env = newEnv({ enable: ["mistral-vibe"] });
 
-    const { providers, routing } = await withPhaxHome(env.phaxHome, () =>
-      Effect.runPromise(
-        Effect.all({ providers: loadProviderConfig(), routing: loadModelRouting() }).pipe(
-          Effect.provide(NodeFileSystemLayer),
-        ),
+    const home = testHome(env.phaxHome);
+    const { providers, routing } = await Effect.runPromise(
+      Effect.all({ providers: loadProviderConfig(home), routing: loadModelRouting(home) }).pipe(
+        Effect.provide(NodeFileSystemLayer),
       ),
     );
 
@@ -105,8 +105,8 @@ describe("createTempEnv", () => {
 
   it("enables only claude-code when no provider is declared", async () => {
     const env = newEnv();
-    const providers = await withPhaxHome(env.phaxHome, () =>
-      Effect.runPromise(loadProviderConfig().pipe(Effect.provide(NodeFileSystemLayer))),
+    const providers = await Effect.runPromise(
+      loadProviderConfig(testHome(env.phaxHome)).pipe(Effect.provide(NodeFileSystemLayer)),
     );
     const enabled = Object.entries(providers.providers)
       .filter(([, entry]) => entry.enabled)

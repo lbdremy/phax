@@ -28,7 +28,8 @@ import type { ProviderConfig } from "../../schemas/providerConfig.js";
 import type { RunStatus } from "../../schemas/status.js";
 import { defineCommand, reject } from "../commandLibrary/contract/index.js";
 import { makeRepoRootedFileSystemLayer } from "../commands/runLayers.js";
-import { exposeMessage, MessageFields, ShortNameArg } from "./shared.js";
+import type { PhaxHome } from "../../domain/phaxHome.js";
+import { exposeMessage, MessageFields, phaxHomeOfRun, ShortNameArg } from "./shared.js";
 
 /** The run reference was refused: the resolver's sentence. */
 class RunRefError extends Data.TaggedError("RunRefError")<{ readonly message: string }> {}
@@ -90,6 +91,8 @@ interface Target {
   readonly shortName: string;
   readonly stateRoot: string;
   readonly fsLayer: Layer.Layer<FileSystem>;
+  /** The call's phax home, holding providers.json. */
+  readonly home: PhaxHome;
 }
 
 // What `phax enter-phase` would do for the phase, without running it: only whether it can, and
@@ -101,7 +104,7 @@ async function planEnter(
   phaseId: string,
 ): Promise<EnterPhaseResult> {
   const providerConfig: ProviderConfig = await Effect.runPromise(
-    loadProviderConfig().pipe(
+    loadProviderConfig(target.home).pipe(
       Effect.provide(target.fsLayer),
       Effect.orElseSucceed(() => DEFAULT_PROVIDER_CONFIG),
     ),
@@ -208,11 +211,12 @@ export const sessionInfoCommand = defineCommand({
     flags: reject(SessionInfoFlags),
   },
   output: reject(SessionInfoOutput),
-  run: ({ input }) =>
+  run: ({ input, programEnv }) =>
     Effect.gen(function* () {
-      const configResult = loadConfig(process.cwd());
+      const home = phaxHomeOfRun(programEnv);
+      const configResult = loadConfig(process.cwd(), home);
       const config = Result.isSuccess(configResult) ? configResult.success : undefined;
-      const stateRoot = effectiveStateRoot(config);
+      const stateRoot = effectiveStateRoot(config, home);
 
       const resolved = resolveRunRef(input.args[0], config, stateRoot);
       if (Result.isFailure(resolved)) {
@@ -225,6 +229,7 @@ export const sessionInfoCommand = defineCommand({
         namespace,
         shortName,
         stateRoot,
+        home,
         fsLayer:
           config !== undefined
             ? makeRepoRootedFileSystemLayer(config)

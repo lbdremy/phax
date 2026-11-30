@@ -1,12 +1,12 @@
-import { Effect, Result } from "effect";
+import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 import {
   assignmentBoundFindings,
   invalidBoundMessages,
   resolveBoundParts,
 } from "../../src/app/assignmentBounds.js";
-import { resolvePhaxHome } from "../../src/app/phaxHome.js";
 import { phaxHomeFile } from "../../src/domain/phaxHome.js";
+import { testHome } from "../helpers/testHome.js";
 import { DEFAULT_PROVIDER_CONFIG } from "../../src/domain/routing/defaults.js";
 import { makeFakeFileSystem } from "../../src/infra/fakes/fs.js";
 import { makeFakeShell } from "../../src/infra/fakes/shell.js";
@@ -147,8 +147,11 @@ const findings = (cfg: ResolvedConfig, shell = answering()) =>
     }).pipe(Effect.provide(shell.layer)),
   );
 
+/** The phax home the catalog is read from: a path only the fake filesystem knows. */
+const HOME = testHome("/fake-home/.phax");
+
 const invalid = (cfg: ResolvedConfig, fs = makeFakeFileSystem()) =>
-  Effect.runPromise(invalidBoundMessages(cfg).pipe(Effect.provide(fs.layer)));
+  Effect.runPromise(invalidBoundMessages(cfg, HOME).pipe(Effect.provide(fs.layer)));
 
 describe("assignmentBoundFindings", () => {
   it("holds the phase to the part bound the provider resolves", async () => {
@@ -184,7 +187,7 @@ describe("invalidBoundMessages", () => {
   it("reads the catalog a run reads", async () => {
     const fs = makeFakeFileSystem();
     fs.impl.setFile(
-      phaxHomeFile(Result.getOrThrow(resolvePhaxHome()), "providers.json"),
+      phaxHomeFile(HOME, "providers.json"),
       JSON.stringify({ ...DEFAULT_PROVIDER_CONFIG, providers: {} }),
     );
     expect(await invalid(config([GLOBS_BOUND]), fs)).toEqual([

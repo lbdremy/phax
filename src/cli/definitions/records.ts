@@ -42,7 +42,7 @@ import {
 } from "../commandLibrary/contract/index.js";
 import { makeRepoRootedFileSystemLayer } from "../commands/runLayers.js";
 import { recordsExplainCommand } from "./recordsExplain.js";
-import { configured, exposeMessage, MessageFields, recordedPath } from "./shared.js";
+import { configured, exposeMessage, MessageFields, phaxHomeOfRun, recordedPath } from "./shared.js";
 
 const DISABLED_TEXT = "Records are not configured for this project. Run `phax records init` first.";
 
@@ -166,9 +166,9 @@ export function makeRecordsInitCommand(
     prompts: () => true,
     // A sync the records clone refuses configures records all the same, and exits 0 as today:
     // the refusal is reported, and `phax records sync` is the command that exits 1 on it.
-    run: ({ input }) =>
+    run: ({ input, programEnv }) =>
       Effect.gen(function* () {
-        const config = yield* configured();
+        const config = yield* configured(phaxHomeOfRun(programEnv));
         const configPath = locatePhaxConfig(process.cwd());
         if (configPath === undefined) {
           return yield* Effect.fail(
@@ -348,9 +348,9 @@ const recordsSyncCommand = defineCommand({
     ),
   },
   output: reject(RecordsSyncOutput),
-  run: ({ input, say }) =>
+  run: ({ input, say, programEnv }) =>
     Effect.gen(function* () {
-      const config = yield* configured();
+      const config = yield* configured(phaxHomeOfRun(programEnv));
       if (!config.records.enabled) return { kind: "disabled" } as const;
       const sync = yield* syncRecordsBranch({
         records: config.records,
@@ -483,9 +483,9 @@ const recordsStatusCommand = defineCommand({
   summary: "Show pending (unpushed) records, by run and phase",
   input: {},
   output: reject(RecordsStatusOutput),
-  run: () =>
+  run: ({ programEnv }) =>
     Effect.gen(function* () {
-      const config = yield* configured();
+      const config = yield* configured(phaxHomeOfRun(programEnv));
       if (!config.records.enabled) return { kind: "disabled" } as const;
       const clonePath =
         config.records.destination.kind === "repo"
@@ -674,9 +674,9 @@ const recordsListCommand = defineCommand({
     ),
   },
   output: reject(RecordsListOutput),
-  run: ({ input }) =>
+  run: ({ input, programEnv }) =>
     Effect.gen(function* () {
-      const config = yield* configured();
+      const config = yield* configured(phaxHomeOfRun(programEnv));
       const clonePath =
         config.records.destination.kind === "repo"
           ? recordsClonePath(config.stateRoot, config.namespace)

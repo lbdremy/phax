@@ -7,14 +7,13 @@ import * as Schema from "effect/Schema";
 import { invalidBoundMessages } from "../../app/assignmentBounds.js";
 import { resolveCodeLink } from "../../app/codeLink.js";
 import { describeConfigSources, loadConfig } from "../../app/loadConfig.js";
-import { resolvePhaxHome } from "../../app/phaxHome.js";
 import { makeNodeGitLayer } from "../../infra/git.js";
 import { loadPlan } from "../../app/loadPlan.js";
 import { ConfigValidationError } from "../../domain/errors.js";
 import { partialPrefixesByProfile } from "../../domain/gate/partialCommand.js";
 import { defineCommand, reject } from "../commandLibrary/contract/index.js";
 import { makeRepoRootedFileSystemLayer } from "../commands/runLayers.js";
-import { exposeMessage } from "./shared.js";
+import { exposeMessage, phaxHomeOfRun } from "./shared.js";
 
 /** The configuration did not decode: `Config validation failed: …`, with the file it names. */
 class ConfigInvalidError extends Data.TaggedError("ConfigInvalidError")<{
@@ -87,30 +86,27 @@ export const validateCommand = defineCommand({
   examples: ["phax validate", "phax validate --plan phax-plan.json"],
   input: { flags: reject(ValidateFlags) },
   output: reject(ValidateOutput),
-  run: ({ input }) =>
+  run: ({ input, programEnv }) =>
     Effect.gen(function* () {
       const cwd = process.cwd();
-      // The program's guard normally refuses an invalid PHAX_HOME before the command runs.
-      const home = resolvePhaxHome();
-      if (Result.isFailure(home)) {
-        return yield* Effect.fail(
-          new ConfigInvalidError({ message: home.failure.message, path: home.failure.path }),
-        );
-      }
-      const loaded = loadConfig(cwd);
+      // The program's preflight has already refused an unusable PHAX_HOME.
+      const home = phaxHomeOfRun(programEnv);
+      const loaded = loadConfig(cwd, home);
       if (Result.isFailure(loaded)) {
         return yield* Effect.fail(
           new ConfigInvalidError({ message: loaded.failure.message, path: loaded.failure.path }),
         );
       }
       const config = loaded.success;
-      const sources = describeConfigSources(cwd);
+      const sources = describeConfigSources(cwd, home);
 
       // The bounds are checked before the config is reported valid, so a bad bound never follows
       // a success line.
       if (config.assignments !== undefined) {
         const checked = yield* Effect.result(
-          invalidBoundMessages(config).pipe(Effect.provide(makeRepoRootedFileSystemLayer(config))),
+          invalidBoundMessages(config, home).pipe(
+            Effect.provide(makeRepoRootedFileSystemLayer(config)),
+          ),
         );
         const problems = Result.isSuccess(checked) ? checked.success : [checked.failure.message];
         if (problems.length > 0) {
@@ -150,7 +146,7 @@ export const validateCommand = defineCommand({
 
       const validated = {
         namespace: config.namespace,
-        home: { path: home.success.path, from: home.success.from },
+        home: { path: home.path, from: home.from },
         sources:
           sources === undefined
             ? null

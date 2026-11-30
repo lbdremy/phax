@@ -5,6 +5,7 @@ import { GIT_BOUND_MS, boundedOutput } from "../helpers/boundedSpawn.js";
 import { Result } from "effect";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { loadConfig } from "../../src/app/loadConfig.js";
+import { phaxHomeOf } from "../../src/app/phaxHome.js";
 
 let repoDir: string;
 let tempHome: string;
@@ -50,7 +51,7 @@ function writeLocalUserConfig(config: object): void {
 describe("loadConfig with no user config files", () => {
   it("loads project config when neither user file exists", () => {
     writeProjectConfig(baseConfig);
-    const result = loadConfig(repoDir);
+    const result = loadConfig(repoDir, phaxHomeOf({}, tempHome));
     expect(Result.isSuccess(result)).toBe(true);
     if (Result.isSuccess(result)) {
       expect(result.success.maxFixAttempts).toBe(1);
@@ -60,7 +61,7 @@ describe("loadConfig with no user config files", () => {
 
   it("defaults stateRoot to tempHome/.phax when no layer sets it", () => {
     writeProjectConfig(baseConfig);
-    const result = loadConfig(repoDir);
+    const result = loadConfig(repoDir, phaxHomeOf({}, tempHome));
     expect(Result.isSuccess(result)).toBe(true);
     if (Result.isSuccess(result)) {
       expect(result.success.stateRoot).toBe(join(tempHome, ".phax"));
@@ -72,7 +73,7 @@ describe("loadConfig phax.local.json scalar override", () => {
   it("overrides maxFixAttempts from project config", () => {
     writeProjectConfig({ ...baseConfig, agent: { maxFixAttempts: 2 } });
     writeLocalUserConfig({ agent: { maxFixAttempts: 5 } });
-    const result = loadConfig(repoDir);
+    const result = loadConfig(repoDir, phaxHomeOf({}, tempHome));
     expect(Result.isSuccess(result)).toBe(true);
     if (Result.isSuccess(result)) {
       expect(result.success.maxFixAttempts).toBe(5);
@@ -82,7 +83,7 @@ describe("loadConfig phax.local.json scalar override", () => {
   it("overrides fileReconciliationMode from project config", () => {
     writeProjectConfig({ ...baseConfig, fileReconciliation: { mode: "report_only" } });
     writeLocalUserConfig({ fileReconciliation: { mode: "warn" } });
-    const result = loadConfig(repoDir);
+    const result = loadConfig(repoDir, phaxHomeOf({}, tempHome));
     expect(Result.isSuccess(result)).toBe(true);
     if (Result.isSuccess(result)) {
       expect(result.success.fileReconciliationMode).toBe("warn");
@@ -92,7 +93,7 @@ describe("loadConfig phax.local.json scalar override", () => {
   it("overrides state.root, changing stateRoot", () => {
     writeProjectConfig(baseConfig);
     writeLocalUserConfig({ state: { root: "~/custom-root" } });
-    const result = loadConfig(repoDir);
+    const result = loadConfig(repoDir, phaxHomeOf({}, tempHome));
     expect(Result.isSuccess(result)).toBe(true);
     if (Result.isSuccess(result)) {
       expect(result.success.stateRoot).toBe(join(tempHome, "custom-root"));
@@ -104,7 +105,7 @@ describe("loadConfig ~/.phax/config.json scalar override", () => {
   it("overrides maxFixAttempts from project config", () => {
     writeProjectConfig({ ...baseConfig, agent: { maxFixAttempts: 2 } });
     writeGlobalUserConfig({ agent: { maxFixAttempts: 4 } });
-    const result = loadConfig(repoDir);
+    const result = loadConfig(repoDir, phaxHomeOf({}, tempHome));
     expect(Result.isSuccess(result)).toBe(true);
     if (Result.isSuccess(result)) {
       expect(result.success.maxFixAttempts).toBe(4);
@@ -115,7 +116,7 @@ describe("loadConfig ~/.phax/config.json scalar override", () => {
     writeProjectConfig({ ...baseConfig, agent: { maxFixAttempts: 1 } });
     writeGlobalUserConfig({ agent: { maxFixAttempts: 3 } });
     writeLocalUserConfig({ agent: { maxFixAttempts: 7 } });
-    const result = loadConfig(repoDir);
+    const result = loadConfig(repoDir, phaxHomeOf({}, tempHome));
     expect(Result.isSuccess(result)).toBe(true);
     if (Result.isSuccess(result)) {
       expect(result.success.maxFixAttempts).toBe(7);
@@ -126,7 +127,7 @@ describe("loadConfig ~/.phax/config.json scalar override", () => {
     writeProjectConfig(baseConfig);
     writeGlobalUserConfig({ state: { root: "~/global-root" } });
     writeLocalUserConfig({ state: { root: "~/local-root" } });
-    const result = loadConfig(repoDir);
+    const result = loadConfig(repoDir, phaxHomeOf({}, tempHome));
     expect(Result.isSuccess(result)).toBe(true);
     if (Result.isSuccess(result)) {
       expect(result.success.stateRoot).toBe(join(tempHome, "local-root"));
@@ -142,7 +143,7 @@ describe("loadConfig allowlist union across layers", () => {
     });
     writeGlobalUserConfig({ security: { filesystem: { allowWrite: ["/tmp/global-path"] } } });
     writeLocalUserConfig({ security: { filesystem: { allowWrite: ["/tmp/local-path"] } } });
-    const result = loadConfig(repoDir);
+    const result = loadConfig(repoDir, phaxHomeOf({}, tempHome));
     expect(Result.isSuccess(result)).toBe(true);
     if (Result.isSuccess(result)) {
       const paths = result.success.security.filesystem.allowWrite;
@@ -158,7 +159,7 @@ describe("loadConfig allowlist union across layers", () => {
       security: { filesystem: { allowWrite: ["/tmp/shared"] } },
     });
     writeLocalUserConfig({ security: { filesystem: { allowWrite: ["/tmp/shared"] } } });
-    const result = loadConfig(repoDir);
+    const result = loadConfig(repoDir, phaxHomeOf({}, tempHome));
     expect(Result.isSuccess(result)).toBe(true);
     if (Result.isSuccess(result)) {
       const paths = result.success.security.filesystem.allowWrite;
@@ -172,7 +173,7 @@ describe("loadConfig allowlist union across layers", () => {
       security: { filesystem: { allowWrite: ["/tmp/project-path"] } },
     });
     writeLocalUserConfig({ security: { filesystem: { allowWrite: ["/tmp/extra-path"] } } });
-    const result = loadConfig(repoDir);
+    const result = loadConfig(repoDir, phaxHomeOf({}, tempHome));
     expect(Result.isSuccess(result)).toBe(true);
     if (Result.isSuccess(result)) {
       const paths = result.success.security.filesystem.allowWrite;
@@ -188,7 +189,7 @@ describe("loadConfig allowlist union across layers", () => {
     });
     writeGlobalUserConfig({ security: { agentCommands: ["make build"] } });
     writeLocalUserConfig({ security: { agentCommands: ["cargo check"] } });
-    const result = loadConfig(repoDir);
+    const result = loadConfig(repoDir, phaxHomeOf({}, tempHome));
     expect(Result.isSuccess(result)).toBe(true);
     if (Result.isSuccess(result)) {
       const cmds = result.success.security.agentCommands;
@@ -218,13 +219,13 @@ describe("loadConfig assignments", () => {
   it("resolves the bounds from phax.json, in order", () => {
     writeProjectConfig({ ...baseConfig, assignments });
     writeLocalUserConfig({ agent: { maxFixAttempts: 2 } });
-    const result = loadConfig(repoDir);
+    const result = loadConfig(repoDir, phaxHomeOf({}, tempHome));
     expect(Result.isSuccess(result) && result.success.assignments).toEqual(assignments);
   });
 
   it("leaves assignments unset when phax.json declares none", () => {
     writeProjectConfig(baseConfig);
-    const result = loadConfig(repoDir);
+    const result = loadConfig(repoDir, phaxHomeOf({}, tempHome));
     expect(Result.isSuccess(result) && result.success.assignments).toBeUndefined();
   });
 
@@ -242,7 +243,7 @@ describe("loadConfig assignments", () => {
   ])("refuses bounds declared in %s, naming the file", (_label, write, path) => {
     writeProjectConfig({ ...baseConfig, assignments });
     write();
-    const result = loadConfig(repoDir);
+    const result = loadConfig(repoDir, phaxHomeOf({}, tempHome));
     expect(Result.isFailure(result)).toBe(true);
     if (Result.isFailure(result)) {
       expect(result.failure.message).toBe('"assignments" is accepted only in phax.json');
@@ -253,7 +254,7 @@ describe("loadConfig assignments", () => {
   it("refuses an overlay's bounds even when they are malformed", () => {
     writeProjectConfig(baseConfig);
     writeLocalUserConfig({ assignments: [] });
-    const result = loadConfig(repoDir);
+    const result = loadConfig(repoDir, phaxHomeOf({}, tempHome));
     expect(Result.isFailure(result) && result.failure.message).toBe(
       '"assignments" is accepted only in phax.json',
     );
@@ -264,7 +265,7 @@ describe("loadConfig assignments", () => {
       ...baseConfig,
       assignments: [assignments[0], { ...assignments[1], globs: [] }],
     });
-    const result = loadConfig(repoDir);
+    const result = loadConfig(repoDir, phaxHomeOf({}, tempHome));
     expect(Result.isFailure(result)).toBe(true);
     if (Result.isFailure(result)) {
       expect(result.failure.path).toBe(join(repoDir, "phax.json"));
@@ -278,7 +279,7 @@ describe("loadConfig invalid user file error handling", () => {
     writeProjectConfig(baseConfig);
     mkdirSync(join(tempHome, ".phax"), { recursive: true });
     writeFileSync(join(tempHome, ".phax", "config.json"), "{ invalid json }");
-    const result = loadConfig(repoDir);
+    const result = loadConfig(repoDir, phaxHomeOf({}, tempHome));
     expect(Result.isFailure(result)).toBe(true);
     if (Result.isFailure(result)) {
       expect(result.failure.path).toBe(join(tempHome, ".phax", "config.json"));
@@ -288,7 +289,7 @@ describe("loadConfig invalid user file error handling", () => {
   it("returns ConfigValidationError naming the local user file on invalid JSON", () => {
     writeProjectConfig(baseConfig);
     writeFileSync(join(repoDir, "phax.local.json"), "{ invalid json }");
-    const result = loadConfig(repoDir);
+    const result = loadConfig(repoDir, phaxHomeOf({}, tempHome));
     expect(Result.isFailure(result)).toBe(true);
     if (Result.isFailure(result)) {
       expect(result.failure.path).toBe(join(repoDir, "phax.local.json"));
@@ -298,7 +299,7 @@ describe("loadConfig invalid user file error handling", () => {
   it("returns ConfigValidationError naming the global user file when it carries an excess property", () => {
     writeProjectConfig(baseConfig);
     writeGlobalUserConfig({ version: 1 });
-    const result = loadConfig(repoDir);
+    const result = loadConfig(repoDir, phaxHomeOf({}, tempHome));
     expect(Result.isFailure(result)).toBe(true);
     if (Result.isFailure(result)) {
       expect(result.failure.path).toBe(join(tempHome, ".phax", "config.json"));
@@ -308,7 +309,7 @@ describe("loadConfig invalid user file error handling", () => {
   it("returns ConfigValidationError naming the local user file when it carries an excess property", () => {
     writeProjectConfig(baseConfig);
     writeLocalUserConfig({ name: "other" });
-    const result = loadConfig(repoDir);
+    const result = loadConfig(repoDir, phaxHomeOf({}, tempHome));
     expect(Result.isFailure(result)).toBe(true);
     if (Result.isFailure(result)) {
       expect(result.failure.path).toBe(join(repoDir, "phax.local.json"));
@@ -329,7 +330,7 @@ describe("loadConfig invalid user file error handling", () => {
         ],
       },
     });
-    const result = loadConfig(repoDir);
+    const result = loadConfig(repoDir, phaxHomeOf({}, tempHome));
     expect(Result.isFailure(result)).toBe(true);
     if (Result.isFailure(result)) {
       expect(result.failure.path).toBe(join(repoDir, "phax.local.json"));
@@ -351,7 +352,7 @@ describe("loadConfig invalid user file error handling", () => {
         ],
       },
     });
-    const result = loadConfig(repoDir);
+    const result = loadConfig(repoDir, phaxHomeOf({}, tempHome));
     expect(Result.isFailure(result)).toBe(true);
     if (Result.isFailure(result)) {
       expect(result.failure.path).toBe("gateProfiles.fast");
@@ -364,7 +365,7 @@ describe("loadConfig invalid user file error handling", () => {
   it("refuses a brief without push in phax.local.json, naming the file, brief.push and both values", () => {
     writeProjectConfig({ ...baseConfig, brief: { command: "node ./brief.mjs", push: "findings" } });
     writeLocalUserConfig({ brief: { command: "node ./local-brief.mjs" } });
-    const result = loadConfig(repoDir);
+    const result = loadConfig(repoDir, phaxHomeOf({}, tempHome));
     expect(Result.isFailure(result)).toBe(true);
     if (Result.isFailure(result)) {
       expect(result.failure.path).toBe(join(repoDir, "phax.local.json"));
@@ -381,19 +382,19 @@ describe("the acceptance provider key across the three layers (ac-provider-old)"
 
   it("merges acceptance with local over global over project", () => {
     writeProjectConfig({ ...baseConfig, acceptance: { command: "project-acceptance" } });
-    const projectOnly = loadConfig(repoDir);
+    const projectOnly = loadConfig(repoDir, phaxHomeOf({}, tempHome));
     expect(Result.isSuccess(projectOnly) && projectOnly.success.acceptance).toEqual({
       command: "project-acceptance",
     });
 
     writeGlobalUserConfig({ acceptance: { command: "global-acceptance" } });
-    const withGlobal = loadConfig(repoDir);
+    const withGlobal = loadConfig(repoDir, phaxHomeOf({}, tempHome));
     expect(Result.isSuccess(withGlobal) && withGlobal.success.acceptance).toEqual({
       command: "global-acceptance",
     });
 
     writeLocalUserConfig({ acceptance: { command: "local-acceptance" } });
-    const withLocal = loadConfig(repoDir);
+    const withLocal = loadConfig(repoDir, phaxHomeOf({}, tempHome));
     expect(Result.isSuccess(withLocal) && withLocal.success.acceptance).toEqual({
       command: "local-acceptance",
     });
@@ -402,7 +403,7 @@ describe("the acceptance provider key across the three layers (ac-provider-old)"
 
   it("leaves acceptance unset when no layer declares it", () => {
     writeProjectConfig(baseConfig);
-    const result = loadConfig(repoDir);
+    const result = loadConfig(repoDir, phaxHomeOf({}, tempHome));
     expect(Result.isSuccess(result) && result.success.acceptance).toBeUndefined();
   });
 
@@ -430,7 +431,7 @@ describe("the acceptance provider key across the three layers (ac-provider-old)"
     ],
   ])("refuses an oracles key in %s, naming that file", (_layer, write, expectedPath) => {
     write();
-    const result = loadConfig(repoDir);
+    const result = loadConfig(repoDir, phaxHomeOf({}, tempHome));
     expect(Result.isFailure(result)).toBe(true);
     if (Result.isFailure(result)) {
       const path = expectedPath();
@@ -443,7 +444,7 @@ describe("the acceptance provider key across the three layers (ac-provider-old)"
 
   it("refuses the key even when its block is malformed, and even beside a valid acceptance key", () => {
     writeProjectConfig({ ...baseConfig, acceptance: { command: "ok" }, oracles: "not a block" });
-    const result = loadConfig(repoDir);
+    const result = loadConfig(repoDir, phaxHomeOf({}, tempHome));
     expect(Result.isFailure(result)).toBe(true);
     if (Result.isFailure(result)) {
       expect(result.failure.message).toBe(
@@ -456,7 +457,7 @@ describe("the acceptance provider key across the three layers (ac-provider-old)"
     writeProjectConfig({ ...baseConfig, acceptance: { command: "project-acceptance" } });
     writeGlobalUserConfig({ acceptance: { command: "global-acceptance" } });
     writeLocalUserConfig({ oracles: { command: COMMAND } });
-    const result = loadConfig(repoDir);
+    const result = loadConfig(repoDir, phaxHomeOf({}, tempHome));
     expect(Result.isFailure(result) && result.failure.path).toBe(join(repoDir, "phax.local.json"));
   });
 });

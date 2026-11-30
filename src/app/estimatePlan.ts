@@ -36,6 +36,7 @@ import type { PhaxPlanPhase } from "../schemas/phaxPlan.js";
 import { backfillCostLedgers } from "./costBackfill.js";
 import { readEstimateHistory, type SkippedHistory } from "./estimateHistory.js";
 import { loadModelRouting, loadProviderConfig } from "./loadRouting.js";
+import type { PhaxHome } from "../domain/phaxHome.js";
 import { probeWindows } from "./probeWindows.js";
 
 export interface EstimatePlanOptions {
@@ -140,17 +141,22 @@ export interface EstimatePlanResult {
  * fails becomes a warning, never a failed estimate. With `probe`, the windows
  * come from one Claude Code probe; without it, from the ledgers' last
  * rate-limit sample, and no Backend method is called. Skipped history files
- * become warnings, named by path and reason.
+ * become warnings, named by path and reason. The routing table and the provider catalog are read
+ * from `home`.
  */
 export function estimatePlanCost(
-  opts: EstimatePlanOptions & { readonly nowIso: string; readonly probe: boolean },
+  opts: EstimatePlanOptions & {
+    readonly nowIso: string;
+    readonly probe: boolean;
+    readonly home: PhaxHome;
+  },
 ): Effect.Effect<EstimatePlanResult, EstimatePlanError, FileSystem | Git | Backend | Lock> {
-  const { config, nowIso } = opts;
+  const { config, nowIso, home } = opts;
   return Effect.gen(function* () {
     const planned = yield* readEstimatePlan(opts);
 
-    const routing = yield* loadModelRouting();
-    const providerConfig = yield* loadProviderConfig();
+    const routing = yield* loadModelRouting(home);
+    const providerConfig = yield* loadProviderConfig(home);
     const filter = securityFilterFor(
       resolveSecurityPolicy({
         mode: config.security.profile,

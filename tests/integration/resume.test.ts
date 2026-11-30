@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { executePlan } from "../../src/app/executePlan.js";
 import { loadConfig } from "../../src/app/loadConfig.js";
+import { phaxHomeOf } from "../../src/app/phaxHome.js";
 import { loadOrExtractPlan } from "../../src/app/loadOrExtractPlan.js";
 import { setRunStatus } from "../../src/app/registry.js";
 import { createRunFolder } from "../../src/app/runFolder.js";
@@ -296,6 +297,7 @@ describe("executePlan — resume from startIndex: 1", () => {
           plan,
           planMd: planMdFor(plan),
           config,
+          home: phaxHomeOf({}, home.home),
           gateProfileId: "full",
           allowDirty: true,
           runPath,
@@ -495,6 +497,7 @@ describe("executePlan — resume from startIndex: 1", () => {
           plan,
           planMd: planMdFor(plan),
           config,
+          home: phaxHomeOf({}, home.home),
           gateProfileId: "full",
           allowDirty: true,
           runPath,
@@ -567,7 +570,7 @@ describe.each(OLDER_PLAN_SHAPES)(
      * or stamped 0.26.0 with no phase carrying testLines.
      */
     async function pauseWithOlderPlan(r: PreflightRepo): Promise<string> {
-      const config = Result.getOrThrow(loadConfig(r.repo));
+      const config = Result.getOrThrow(loadConfig(r.repo, phaxHomeOf({}, home.home)));
       const planMdPath = join(r.repo, "plan.md");
       const { plan } = await Effect.runPromise(
         loadOrExtractPlan({

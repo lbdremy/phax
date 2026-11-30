@@ -9,6 +9,7 @@ import { makeFakeFileSystem } from "../../src/infra/fakes/fs.js";
 import { makeFakeGit } from "../../src/infra/fakes/git.js";
 import { makeFakeShell } from "../../src/infra/fakes/shell.js";
 import { lintPlan, type LintReport } from "../../src/app/lintPlan.js";
+import { testHome } from "../helpers/testHome.js";
 import { hasLintErrors } from "../../src/domain/plan/lint.js";
 import { readPlanDeterministic } from "../../src/domain/plan/parsePlanMarkdown.js";
 import { Result } from "effect";
@@ -197,6 +198,7 @@ function runLint(plan: string, files: Readonly<Record<string, string>>): Promise
       reportPath: PLAN_PATH,
       repoRelPath: PLAN_REL,
       config,
+      home: testHome("/home/user/.phax"),
     }).pipe(Effect.provide(Layer.mergeAll(fakeFs.layer, fakeShell.layer, makeFakeGit().layer))),
   );
 }

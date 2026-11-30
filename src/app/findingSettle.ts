@@ -7,6 +7,7 @@
 import { isAbsolute, relative, resolve } from "node:path";
 import { Data, Effect, Result } from "effect";
 import type { RegistryCorruptionError } from "../domain/errors.js";
+import type { PhaxHome } from "../domain/phaxHome.js";
 import { isFindingId } from "../domain/findings/fixCall.js";
 import { runKey } from "../domain/runRef.js";
 import { FileSystem, type FsError } from "../ports/fs.js";
@@ -66,6 +67,8 @@ interface SettleInput {
   readonly by: string | undefined;
   readonly nowIso: string;
   readonly config: ResolvedConfig;
+  /** The command's phax home (resolveFindingRun's). */
+  readonly home: PhaxHome;
 }
 
 export type DismissInput = SettleInput;
@@ -87,7 +90,7 @@ function settle(
 ): Effect.Effect<FindingSettleAnswer, FindingSettleError, FileSystem | Git | GitHub | Terminal> {
   return Effect.gen(function* () {
     const git = yield* Git;
-    const { config } = input;
+    const { config, home } = input;
 
     // 1. Only an operator.
     if (input.by?.startsWith("machine:") === true) {
@@ -109,7 +112,7 @@ function settle(
     }
 
     // 3. The run, 4. the records.
-    const run = yield* resolveFindingRun(input.ref, config);
+    const run = yield* resolveFindingRun(input.ref, config, home);
     const destination = yield* fateRecordDestination(run.target);
     if (run.target.kind === "unresolved") return yield* refuse(run.target.reason);
 
@@ -126,7 +129,7 @@ function settle(
     }
 
     // 6. The findings.
-    const before = yield* listRunFindings({ ref: input.ref, config });
+    const before = yield* listRunFindings({ ref: input.ref, config, home });
     const byId = new Map(before.document.findings.map((finding) => [finding.id, finding]));
     const unknown = ids.filter((id) => !byId.has(id));
     if (unknown.length > 0) {
@@ -209,7 +212,7 @@ function settle(
       );
     }
 
-    const after = yield* listRunFindings({ ref: input.ref, config });
+    const after = yield* listRunFindings({ ref: input.ref, config, home });
     const named = ids.flatMap((id) =>
       after.document.findings.filter((finding) => finding.id === id),
     );

@@ -1,4 +1,5 @@
 import { GIT_BOUND_MS, boundedOutput } from "../helpers/boundedSpawn.js";
+import { testHome } from "../helpers/testHome.js";
 import {
   mkdirSync,
   mkdtempSync,
@@ -345,6 +346,7 @@ async function runPhase(
         plan,
         planMd,
         config,
+        home: testHome(config.stateRoot),
         gateProfileId: "standard",
         allowDirty: false,
         runPath,

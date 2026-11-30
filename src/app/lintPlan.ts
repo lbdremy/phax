@@ -2,6 +2,7 @@ import { join } from "node:path";
 import { Effect, Result } from "effect";
 import { FileSystem, type FsError } from "../ports/fs.js";
 import type { ArtifactValidationError, ConfigValidationError } from "../domain/errors.js";
+import type { PhaxHome } from "../domain/phaxHome.js";
 import type { ResolvedConfig } from "../schemas/phaxConfig.js";
 import { Shell } from "../ports/shell.js";
 import type { Git, GitError } from "../ports/git.js";
@@ -62,6 +63,9 @@ export interface LintPlanOptions {
    */
   readonly repoRelPath: string;
   readonly config: ResolvedConfig;
+  /** The command's phax home: the routing table and provider catalog the models are checked
+   *  against are read from it. */
+  readonly home: PhaxHome;
 }
 
 function fileNameOf(repoRelPath: string): string {
@@ -101,7 +105,7 @@ export function lintPlan(
   FsError | GitError | ConfigValidationError | ArtifactValidationError,
   FileSystem | Shell | Git
 > {
-  const { planMdPath, reportPath, repoRelPath, config } = opts;
+  const { planMdPath, reportPath, repoRelPath, config, home } = opts;
   return Effect.gen(function* () {
     const fs = yield* FileSystem;
     const planMd = yield* fs.readText(planMdPath);
@@ -236,8 +240,8 @@ export function lintPlan(
     }
 
     // Models: the catalog as the run would read it.
-    const routing = yield* loadModelRouting();
-    const providerConfig = yield* loadProviderConfig();
+    const routing = yield* loadModelRouting(home);
+    const providerConfig = yield* loadProviderConfig(home);
     findings.push(...modelFindings(plan.phases, routing, providerConfig));
     // The owner's bounds, or the policy default: the run preflight refuses on
     // exactly the errors among these.
