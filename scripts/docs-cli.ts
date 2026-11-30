@@ -21,7 +21,7 @@ export function buildCliSummary(referenceMarkdown: string): string {
     for (const line of lines.slice(i + 1, i + 8)) {
       if (line.startsWith("## ")) break;
       if (usage === "") {
-        const m = /^- \*\*Usage\*\*: `(.+)`$/.exec(line);
+        const m = /^- \*\*Usage:\*\* `(.+)`$/.exec(line);
         if (m?.[1] !== undefined) {
           usage = m[1];
           continue;
