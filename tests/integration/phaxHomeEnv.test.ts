@@ -15,10 +15,12 @@ import {
   cliArgs,
 } from "../helpers/boundedSpawn.js";
 
-// PHAX_HOME at the CLI's edge (plan e2e-phax-home, phase-04): every located command but
-// `completions` refuses an empty, relative or non-directory PHAX_HOME with exit 2 before it reads
-// anything, and says once on stderr which home a set PHAX_HOME moved it to. Each test spawns
-// `tsx src/cli/main.ts` in a temporary repository with a temporary HOME and git configuration.
+// PHAX_HOME at the CLI's edge: phax's program variable, decoded once by the runner. Every located
+// command but `completions` refuses an empty or relative PHAX_HOME at the decode, and an existing
+// non-directory in the program preflight, with exit 2 before it reads or writes anything; under
+// --json the refusal is one refused line from source env. A set PHAX_HOME that passes is said once
+// on stderr. Each test spawns `tsx src/cli/main.ts` in a temporary repository with a temporary
+// HOME and git configuration.
 
 let repo: string;
 let home: string;
@@ -40,6 +42,28 @@ function tempDir(prefix: string): string {
   return dir;
 }
 
+/** An existing regular file in the repository: a PHAX_HOME that names no directory. */
+function regularFile(): string {
+  const file = join(repo, "not-a-dir");
+  writeFileSync(file, "x");
+  return file;
+}
+
+/** Every entry under `dir`, recursively, sorted; the repository's `.git` folder left out. */
+function listing(dir: string): string[] {
+  return readdirSync(dir, { recursive: true, encoding: "utf8" })
+    .filter((name) => name !== ".git" && !name.startsWith(".git/"))
+    .toSorted();
+}
+
+/** Each non-empty line of a `--json` call's stderr, parsed. */
+function jsonLines(stderr: string): unknown[] {
+  return stderr
+    .split("\n")
+    .filter((each) => each !== "")
+    .map((each): unknown => JSON.parse(each));
+}
+
 beforeEach(() => {
   restoreGit = isolateGit();
   ({ home, restore: restoreHome } = isolatePhaxHome());
@@ -59,14 +83,7 @@ describe("an invalid PHAX_HOME", () => {
     ["empty", () => ""],
     ["a tilde path", () => "~/phax-ci"],
     ["a relative path", () => "relative/dir"],
-    [
-      "an existing regular file",
-      () => {
-        const file = join(repo, "not-a-dir");
-        writeFileSync(file, "x");
-        return file;
-      },
-    ],
+    ["an existing regular file", () => regularFile()],
   ])("is refused as %s, exit 2, before anything is read or written", (_name, value) => {
     const phaxHome = value();
     const result = runCli(["validate"], phaxHome);
@@ -80,57 +97,91 @@ describe("an invalid PHAX_HOME", () => {
     expect(existsSync(join(repo, "~"))).toBe(false);
   });
 
-  it("is one refused line under --json, naming PHAX_HOME", () => {
-    const result = runCli(["validate", "--json"], "relative/dir");
+  it.each([
+    ["an unexpanded tilde path, at the decode", () => "~/phax-ci"],
+    ["an existing regular file, in the preflight", () => regularFile()],
+  ])("ac-refusal-json: is one refused line under --json from source env, as %s", (_name, value) => {
+    const phaxHome = value();
+    const result = runCli(["validate", "--json"], phaxHome);
     expect(result.status).toBe(2);
-    const lines = result.stderr
-      .split("\n")
-      .filter((each) => each !== "")
-      .map((each): unknown => JSON.parse(each));
-    expect(lines).toEqual([
+    expect(jsonLines(result.stderr)).toEqual([
       {
         kind: "refused",
-        source: "command",
-        path: ["validate"],
-        expected: "PHAX_HOME: an absolute path to a directory",
-        text: 'PHAX_HOME must be an absolute path to a directory, got "relative/dir"',
+        source: "env",
+        path: ["PHAX_HOME"],
+        expected: "an absolute path to a directory",
+        text: `PHAX_HOME must be an absolute path to a directory, got "${phaxHome}"`,
         exit: 2,
       },
     ]);
   });
 
-  it.each([[["--help"]], [["--version"]], [["--usage"]], [["completions", "zsh"]]])(
-    "neither refuses nor announces %j",
-    (args) => {
-      const result = runCli(args, "relative/dir");
-      expect(result.status).toBe(0);
-      expect(result.stderr).not.toContain("PHAX_HOME");
-      expect(result.stderr).not.toContain("phax home:");
+  it.each([
+    ["a tilde path", () => "~/phax-ci"],
+    ["empty", () => ""],
+    ["an existing regular file", () => regularFile()],
+  ])(
+    "ac-home-refusal: refuses run --plan as %s, exit 2, with no run, lock or registry entry",
+    (_name, value) => {
+      const phaxHome = value();
+      writeFileSync(join(repo, "plan.md"), "# A plan\n");
+      const repoBefore = listing(repo);
+      const result = runCli(["run", "--plan", "plan.md"], phaxHome);
+      expect(result.status).toBe(2);
+      expect(result.stdout).toBe("");
+      expect(result.stderr).toContain(
+        `PHAX_HOME must be an absolute path to a directory, got "${phaxHome}"`,
+      );
+      expect(listing(join(home, ".phax"))).toEqual([]);
+      expect(listing(repo)).toEqual(repoBefore);
     },
   );
+
+  it.each([
+    [["completions", "zsh"]],
+    [["--help"]],
+    [["--version"]],
+    [["--usage"]],
+    [["--json-schema"]],
+  ])("ac-home-free: neither refuses nor announces %j", (args) => {
+    for (const phaxHome of ["relative/dir", regularFile()]) {
+      const result = runCli(args, phaxHome);
+      expect(result.status, `${args.join(" ")} under PHAX_HOME=${phaxHome}`).toBe(0);
+      expect(result.stderr).not.toContain("must be an absolute path");
+      expect(result.stderr).not.toContain("phax home:");
+      expect(result.stdout).not.toContain("phax home:");
+    }
+  });
 });
 
 describe("the moved home's notice", () => {
-  it("is exactly one stderr line naming the home, and nothing on stdout", () => {
+  it("ac-notice: is exactly one stderr line naming the home, and stdout is unchanged", () => {
     const phaxHome = tempDir("phax-home-env-home-");
     const result = runCli(["ls"], phaxHome);
     const notice = `phax home: ${phaxHome} (PHAX_HOME)`;
     expect(result.stderr.split("\n").filter((each) => each.startsWith("phax home:"))).toEqual([
       notice,
     ]);
-    expect(result.stdout).not.toContain("phax home:");
+    expect(result.stdout).toBe(runCli(["ls"], undefined).stdout);
   });
 
-  it("is a note line under --json", () => {
+  it("ac-notice: is one note line under --json, and stdout is unchanged", () => {
     const phaxHome = tempDir("phax-home-env-home-");
     const result = runCli(["ls", "--json"], phaxHome);
-    const notes = result.stderr
-      .split("\n")
-      .filter((each) => each !== "")
-      .map((each): unknown => JSON.parse(each))
-      .filter((each) => JSON.stringify(each).includes("phax home:"));
+    const notes = jsonLines(result.stderr).filter((each) =>
+      JSON.stringify(each).includes("phax home:"),
+    );
     expect(notes).toEqual([{ kind: "note", text: `phax home: ${phaxHome} (PHAX_HOME)` }]);
-    expect(result.stdout).not.toContain("phax home:");
+    expect(result.stdout).toBe(runCli(["ls", "--json"], undefined).stdout);
+  });
+
+  it("ac-notice: is not written when the preflight refuses an existing file", () => {
+    for (const args of [["ls"], ["ls", "--json"]]) {
+      const result = runCli(args, regularFile());
+      expect(result.status).toBe(2);
+      expect(result.stderr).not.toContain("phax home:");
+      expect(result.stdout).toBe("");
+    }
   });
 
   it("is not written when PHAX_HOME is unset", () => {

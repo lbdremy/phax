@@ -447,12 +447,6 @@
     },
     {
       "type": "exports",
-      "file": "src/cli/commandLibrary/contract/define.ts",
-      "name": "strip",
-      "reason": "debt"
-    },
-    {
-      "type": "exports",
       "file": "src/cli/commandLibrary/contract/index.ts",
       "name": "DocumentOutput",
       "reason": "debt"
@@ -461,12 +455,6 @@
       "type": "exports",
       "file": "src/cli/commandLibrary/contract/index.ts",
       "name": "kebabCase",
-      "reason": "debt"
-    },
-    {
-      "type": "exports",
-      "file": "src/cli/commandLibrary/contract/index.ts",
-      "name": "strip",
       "reason": "debt"
     },
     {
@@ -731,6 +719,12 @@
       "type": "exports",
       "file": "src/cli/definitions/program.ts",
       "name": "PHAX_LICENSE",
+      "reason": "debt"
+    },
+    {
+      "type": "exports",
+      "file": "src/cli/definitions/program.ts",
+      "name": "makePhaxProgram",
       "reason": "debt"
     },
     {

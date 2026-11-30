@@ -160,6 +160,9 @@ const ALLOWED_ADDITIONS: ReadonlyArray<readonly [string, string]> = [
   // sidecar declares once migrated.
   ["artifact migrate-documents", "flag --gate-profile "],
   ["artifact migrate-documents", 'example "phax artifact migrate-documents --gate-profile '],
+  // env-at-the-boundary: PHAX_HOME is the program's variable, a root config prop read only from
+  // the environment.
+  ["", "config home "],
 ];
 
 /** q-security-bare (refuse-bare): `security` and `security status` no longer declare their own
@@ -263,6 +266,7 @@ describe("phax.usage.kdl's declarations against the frozen file", () => {
     const root = now.get("") ?? [];
     expect(root.some((each) => each.startsWith("after_long_help "))).toBe(true);
     expect(root.some((each) => each.startsWith("flag --json-schema "))).toBe(true);
+    expect(root.some((each) => each.startsWith("config home "))).toBe(true);
   });
 
   it("allows --json on exactly the commands on the runner", () => {

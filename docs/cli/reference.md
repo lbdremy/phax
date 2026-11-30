@@ -1595,3 +1595,13 @@ phax records explain 3f9c2a1
 ```
 phax records explain 3f9c2a1 --gates
 ```
+
+## Configuration
+
+### `home`
+
+- **Default:** ~/.phax
+- **Scope:** only from the environment or the command line
+- **Set with:** `PHAX_HOME`
+
+The directory phax uses as its home

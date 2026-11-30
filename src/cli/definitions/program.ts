@@ -1,18 +1,24 @@
 // phax's program for the command runner (src/cli/commandLibrary/): every command, its two exit
-// codes, its usage flag and header, the options every command takes and the phase guard.
+// codes, its usage flag and header, the options every command takes, the phase guard, and its
+// variable PHAX_HOME with the preflight that checks it and the notice that names a moved home.
 // main.ts hands every call but `--usage` to the runner over this program. A file under
 // src/cli/definitions/ never imports `commander`.
-import { Result } from "effect";
+import { Effect, type Layer } from "effect";
 import * as Schema from "effect/Schema";
 import { isInPhaseWorktree } from "../../app/loadConfig.js";
-import { resolvePhaxHome } from "../../app/phaxHome.js";
-import { phaxHomeNotice } from "../../domain/phaxHome.js";
+import { checkPhaxHome, PHAX_HOME_DEFAULT_NOTE, phaxHomeOf } from "../../app/phaxHome.js";
+import { invalidPhaxHomeMessage, phaxHomeNotice } from "../../domain/phaxHome.js";
 import { phaseGuardRefusal } from "../../domain/security/phaseGuard.js";
+import type { FileSystem } from "../../ports/fs.js";
+import { PhaxHomeVariables } from "../../schemas/phaxHome.js";
 import { PHAX_RELEASE } from "../../schemas/release.js";
+import { makePhaxHomeFileSystemLayer } from "../commands/runLayers.js";
 import {
   defineGroup,
   defineProgram,
+  PreflightRefused,
   reject,
+  strip,
   type GuardedCall,
   type GuardRefusal,
 } from "../commandLibrary/contract/index.js";
@@ -68,35 +74,25 @@ const phaxProgramOptions = reject(
 /** The licence the usage spec declares: package.json's, which a test keeps it equal to. */
 export const PHAX_LICENSE = "Apache-2.0";
 
-/** The commands that neither check nor announce the phax home: a shell sourcing completions
- *  starts cleanly whatever PHAX_HOME holds. */
-const HOME_FREE = new Set(["completions"]);
+/** What a refusal of PHAX_HOME says was expected, at the decode and in the preflight. */
+const PHAX_HOME_EXPECTED = "an absolute path to a directory";
 
-/** The home guard: every located command but `completions` refuses an invalid PHAX_HOME with
- *  exit 2 (config validation) before anything is decoded or read. */
-function homeGuard(call: GuardedCall): GuardRefusal | undefined {
-  if (HOME_FREE.has(call.words.join(" "))) return undefined;
-  const home = resolvePhaxHome();
-  return Result.isSuccess(home)
-    ? undefined
-    : {
-        text: home.failure.message,
-        exit: 2,
-        expected: "PHAX_HOME: an absolute path to a directory",
-      };
-}
+/** The program's variables: PHAX_HOME, decoded once by the runner for every command but
+ *  `completions`. An empty or relative value is refused at the decode with exit 2 (config
+ *  validation) and the home's sentence. */
+const phaxProgramEnv = {
+  source: strip(PhaxHomeVariables),
+  variables: { PHAX_HOME: { prop: "home", defaultNote: PHAX_HOME_DEFAULT_NOTE } },
+  refusal: (_variable: string, value: string | undefined) => ({
+    text: invalidPhaxHomeMessage(value ?? ""),
+    exit: 2,
+    expected: PHAX_HOME_EXPECTED,
+  }),
+};
 
-/** The program's guard: the home guard first, then the phase guard. */
-function phaxGuard(call: GuardedCall): GuardRefusal | undefined {
-  return homeGuard(call) ?? phaseGuard(call);
-}
-
-/** The program's notice: the moved home, once on stderr, for a command the guard let through. */
-function homeNotice(call: GuardedCall): string | undefined {
-  if (HOME_FREE.has(call.words.join(" "))) return undefined;
-  const home = resolvePhaxHome();
-  return Result.isSuccess(home) ? phaxHomeNotice(home.success) : undefined;
-}
+/** The commands that decode no program variable and run no preflight: a shell sourcing
+ *  completions starts cleanly whatever PHAX_HOME holds. */
+const PHAX_ENV_FREE: ReadonlyArray<ReadonlyArray<string>> = [["completions"]];
 
 /** The phase guard: inside a phase worktree, a command that acts on phax state or an artifact's
  *  lifecycle is refused with exit 1 before anything is decoded. */
@@ -108,87 +104,113 @@ function phaseGuard(call: GuardedCall): GuardRefusal | undefined {
     : { text: refusal, exit: 1, expected: "a command allowed inside a phase worktree" };
 }
 
-export const phaxProgram = defineProgram({
-  name: "phax",
-  version: PHAX_RELEASE,
-  // Literal, not imported from site/: the binary must never import `site/`. The
-  // repository test compares this against AGENT_PITCH in site/build/positioning.ts.
-  summary:
-    "phax is verified delegation for AI coding agents: delegate a change to another coding agent and get results you can verify.",
-  license: PHAX_LICENSE,
-  versionAlias: "V",
-  helpCommand: true,
-  guard: phaxGuard,
-  notice: homeNotice,
-  exits: { refused: 64, defect: 70 },
-  usage: {
-    flag: "usage",
-    format: "usage-format",
-    jsonSchema: "program",
-    help: "Print the phax.usage.kdl CLI spec and exit",
-    formatHelp:
-      "Format for --usage output: kdl (default, no external dependency) or json (requires the usage CLI)",
-    formatDefault: "kdl",
-    minUsageVersion: "1.0.0",
-    groups: "plain",
-    // main.ts answers `--usage` anywhere in the call, ahead of the runner.
-    global: true,
-  },
-  options: phaxProgramOptions,
-  // Written after each refusal, as phax always has.
-  refusalHint: "Run `phax --help` for usage.",
-  // In today's root order, which root help and the usage spec keep.
-  commands: [
-    validateCommand,
-    unlockCommand,
-    enterCommand,
-    enterPhaseCommand,
-    sessionInfoCommand,
-    shellCommand,
-    pathCommand,
-    openCommand,
-    lsCommand,
-    archiveCommand,
-    pruneCommand,
-    costGroup,
-    runCommand,
-    reviewHandoffCommand,
-    publishPrCommand,
-    reviewComplianceCommand,
-    reviewCodeCommand,
-    findingGroup,
-    adjustPlanCommand,
-    briefCommand,
-    architectureCommand,
-    initCommand,
-    reportCommand,
-    completionsCommand,
-    resumeCommand,
-    resetPhaseCommand,
-    agentGroup,
-    securityGroup,
-    skillsGroup,
-    schemaGroup,
-    artifactGroup,
-    defineGroup({
-      name: "plans",
-      summary:
-        "Lint, estimate and lay out a plan, and report plan staleness and cross-plan overlap",
-      help: "Parent command for reporting on plans: the mechanical defects of a single plan (lint), a plan laid out phase by phase with its planned files by architecture part, its test lines and the coverage of its source spec's criteria (overview), a plan's API-list cost and its fit in the subscription windows (estimate), staleness of Approved plans against their recorded approval, and cross-plan file overlap.",
-      examples: [
-        "phax plans lint docs/plans/2609101200-foo-plan.md",
-        "phax plans overview docs/plans/2609101200-foo-plan.md",
-        "phax plans status",
-        "phax plans overlap docs/plans/2609101031-a-plan.md docs/plans/2609101032-b-plan.md",
-      ],
-      commands: [
-        plansStatusCommand,
-        plansOverlapCommand,
-        plansLintCommand,
-        plansOverviewCommand,
-        plansEstimateCommand,
-      ],
-    }),
-    recordsGroup,
-  ],
-});
+/** phax's program. `fileSystemLayer` is the filesystem the preflight checks the home through; a
+ *  test injects one, the binary uses the identity Node layer. */
+export function makePhaxProgram(deps: { readonly fileSystemLayer?: Layer.Layer<FileSystem> } = {}) {
+  const fileSystemLayer = deps.fileSystemLayer ?? makePhaxHomeFileSystemLayer();
+  return defineProgram({
+    name: "phax",
+    version: PHAX_RELEASE,
+    // Literal, not imported from site/: the binary must never import `site/`. The
+    // repository test compares this against AGENT_PITCH in site/build/positioning.ts.
+    summary:
+      "phax is verified delegation for AI coding agents: delegate a change to another coding agent and get results you can verify.",
+    license: PHAX_LICENSE,
+    versionAlias: "V",
+    helpCommand: true,
+    guard: phaseGuard,
+    env: phaxProgramEnv,
+    envFree: PHAX_ENV_FREE,
+    // A PHAX_HOME that names an existing non-directory is refused once the command's input is
+    // decoded, with the same sentence and exit as the decode's refusal.
+    preflight: (call) =>
+      checkPhaxHome(phaxHomeOf(call.env)).pipe(
+        Effect.provide(fileSystemLayer),
+        Effect.mapError(
+          (error) =>
+            new PreflightRefused({
+              source: "env",
+              path: ["PHAX_HOME"],
+              expected: PHAX_HOME_EXPECTED,
+              text: error.message,
+              exit: 2,
+            }),
+        ),
+      ),
+    // The moved home, once on stderr, once the preflight holds.
+    notice: (call) => phaxHomeNotice(phaxHomeOf(call.env)),
+    exits: { refused: 64, defect: 70 },
+    usage: {
+      flag: "usage",
+      format: "usage-format",
+      jsonSchema: "program",
+      help: "Print the phax.usage.kdl CLI spec and exit",
+      formatHelp:
+        "Format for --usage output: kdl (default, no external dependency) or json (requires the usage CLI)",
+      formatDefault: "kdl",
+      minUsageVersion: "1.0.0",
+      groups: "plain",
+      // main.ts answers `--usage` anywhere in the call, ahead of the runner.
+      global: true,
+    },
+    options: phaxProgramOptions,
+    // Written after each refusal, as phax always has.
+    refusalHint: "Run `phax --help` for usage.",
+    // In today's root order, which root help and the usage spec keep.
+    commands: [
+      validateCommand,
+      unlockCommand,
+      enterCommand,
+      enterPhaseCommand,
+      sessionInfoCommand,
+      shellCommand,
+      pathCommand,
+      openCommand,
+      lsCommand,
+      archiveCommand,
+      pruneCommand,
+      costGroup,
+      runCommand,
+      reviewHandoffCommand,
+      publishPrCommand,
+      reviewComplianceCommand,
+      reviewCodeCommand,
+      findingGroup,
+      adjustPlanCommand,
+      briefCommand,
+      architectureCommand,
+      initCommand,
+      reportCommand,
+      completionsCommand,
+      resumeCommand,
+      resetPhaseCommand,
+      agentGroup,
+      securityGroup,
+      skillsGroup,
+      schemaGroup,
+      artifactGroup,
+      defineGroup({
+        name: "plans",
+        summary:
+          "Lint, estimate and lay out a plan, and report plan staleness and cross-plan overlap",
+        help: "Parent command for reporting on plans: the mechanical defects of a single plan (lint), a plan laid out phase by phase with its planned files by architecture part, its test lines and the coverage of its source spec's criteria (overview), a plan's API-list cost and its fit in the subscription windows (estimate), staleness of Approved plans against their recorded approval, and cross-plan file overlap.",
+        examples: [
+          "phax plans lint docs/plans/2609101200-foo-plan.md",
+          "phax plans overview docs/plans/2609101200-foo-plan.md",
+          "phax plans status",
+          "phax plans overlap docs/plans/2609101031-a-plan.md docs/plans/2609101032-b-plan.md",
+        ],
+        commands: [
+          plansStatusCommand,
+          plansOverlapCommand,
+          plansLintCommand,
+          plansOverviewCommand,
+          plansEstimateCommand,
+        ],
+      }),
+      recordsGroup,
+    ],
+  });
+}
+
+export const phaxProgram = makePhaxProgram();

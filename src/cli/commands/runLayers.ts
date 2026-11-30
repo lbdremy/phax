@@ -122,6 +122,16 @@ export function makeGlobalTelemetryJournalLayerOrNoop(): Layer.Layer<SystemTelem
 }
 
 /**
+ * The filesystem the program preflight checks a PHAX_HOME-chosen home through. The home is an
+ * absolute path (the program variable's decode refuses any other), so it is deliberately the
+ * identity `NodeFileSystemLayer` rather than a repo-rooted view — encapsulated here so the
+ * program never reaches for the identity layer directly.
+ */
+export function makePhaxHomeFileSystemLayer(): Layer.Layer<FileSystem> {
+  return NodeFileSystemLayer;
+}
+
+/**
  * The provider backend with this invocation's provider store roots
  * (`ProviderStoreRootsLive`), resolved once from the environment and the home
  * directory. The roots are both read by the backend's adapters and provided to

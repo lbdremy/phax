@@ -33,6 +33,8 @@ vi.mock("../../../src/cli/commands/runLayers.js", async () => {
     buildSystemTelemetryLayer: vi.fn(),
     exitCodeForError: vi.fn(() => 1),
     makeRepoRootedFileSystemLayer: vi.fn(() => Layer.empty),
+    // The program preflight's filesystem: its calls run with PHAX_HOME unset, which is not checked.
+    makePhaxHomeFileSystemLayer: vi.fn(() => Layer.empty),
   };
 });
 vi.mock("../../../src/cli/interruptHandler.js", () => ({
