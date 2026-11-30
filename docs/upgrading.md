@@ -21,6 +21,14 @@ phax schema upgrade                   # phax.schema.json, the editor schema of p
 
 Only the releases that ask for something are listed. phax never asks for a step silently: a command that needs one refuses with exit 12 and names it.
 
+### 0.45.0
+
+- **`PHAX_VIBE_SPAWN_TIMEOUT_MS` is removed, with no replacement.** The Vibe spawn timeout is now an in-memory option only phax's own end-to-end test suite sets; no operator-facing limit exists in its place.
+- **The `PHAX_HOME` `--json` refusal now has `source: "env"` and `path: ["PHAX_HOME"]`.** Its text and exit code (2) are unchanged. A script matching on `source: "command"` matches on `source: "env"` instead. See [The phax home](phax-home.md#the-variables-rules).
+- **`phax shell` takes `--shell <path>`**, backed by `SHELL`: the flag's value wins, else `SHELL`'s, else `bash`. An empty `SHELL` previously launched nothing; it now falls back to `bash` too.
+- **phax asks git for the author and committer identity, in git's own order.** An operator with `user.name` set and no `user.email` is no longer named by `phax artifact approve`, `reopen`, `decide` and `revise`: a committer now needs a full identity. An empty `GIT_AUTHOR_NAME` or `GIT_COMMITTER_NAME`, or an empty `user.name`, is refused by git itself; phax no longer falls back to a configured name. See [Process and code in two repositories](code-repository.md).
+- **`phax <command> --json-schema` entries carry a new `env` key**: the JSON Schema of every environment variable the command reads, `PHAX_HOME` included, or `null` when it reads none. See [Contracts](json-output.md#contracts).
+
 ### 0.44.0
 
 - **`phax finding list` looks for where each fixed finding's latest fix landed**, on the base branch, then on the run's branch, among commits made since the run started: by its recorded commit, by its `Finding-Run` and `Finding` trailers, then by its patch id. It writes and fetches nothing. The text shows the answer after the fix's commit when it is not the recorded commit on the base branch.

@@ -38,7 +38,7 @@ For example, the first note of a resume, a held lock and an unknown option:
 ```
 
 - `error` names a failure by its tag. `fields` holds the data the failure carries, and `written` lists the files the command left behind before failing. Most failures carry the sentence a person reads as `fields.message`; `LockConflictError` carries only the run and the holder's pid. The command's `--json-schema` entry lists each failure's fields.
-- `refused` names the `source` of the field that failed (`args`, `flags`, `env`, `stdin` or `command`) and its `path`.
+- `refused` names the `source` of the field that failed (`args`, `flags`, `env`, `stdin` or `command`) and its `path`. A `source` of `env` names the environment variable that failed to decode as `path`, for example `["PHAX_HOME"]`.
 - A refused call is `refused`, never `error`: it ran nothing.
 
 Without `--json`, the same failure is the sentence phax has always written, on stderr, with the same code.
@@ -56,9 +56,9 @@ A command's documented codes stay, in both modes. See [Exit codes](../README.md#
 
 ## Contracts
 
-`phax --json-schema` prints the contracts catalogue, and `phax <command> --json-schema` prints one command's entry. Nothing runs. Both are JSON Schema 2020-12.
+`phax --json-schema` prints the contracts catalogue, and `phax <command> --json-schema` prints one command's entry. Nothing runs. Both are JSON Schema 2020-12. This is where an agent or tool author learns a command's full contract, including which environment variables it reads, without reading phax's source or its help text.
 
-The catalogue holds `program`, `version`, `exits` (the `refused` and `defect` codes), `commands` and `messages` (the shapes of the five lines above). A command's entry holds its name words, `input`, `stdin`, `output` and `errors`, and equals the entry in the catalogue:
+The catalogue holds `program`, `version`, `exits` (the `refused` and `defect` codes), `commands` and `messages` (the shapes of the five lines above). A command's entry holds its name words, `input`, `stdin`, `env`, `output` and `errors`, and equals the entry in the catalogue:
 
 ```
 $ phax plans lint --json-schema
@@ -66,6 +66,7 @@ $ phax plans lint --json-schema
   "name": ["plans", "lint"],
   "input": { "type": "object", "properties": { "plan": { "type": "string" } } },
   "stdin": null,
+  "env": { "type": "object", "properties": { "PHAX_HOME": { "type": "string" } } },
   "output": { "$ref": "https://docs.phax.run/schemas/plan-lint/0.34.0.json" },
   "errors": [ { "tag": "ConfigValidationError", "exit": 2, "fields": { "type": "object" } } ]
 }
@@ -80,7 +81,21 @@ $ phax --json-schema
 }
 ```
 
+`env` is the JSON Schema of every variable the command reads — the program's own variables (`PHAX_HOME`) and the command's own — or `null` when it reads none. It never lists the program's options (`--verbose`, `--trace`): those are not environment input. A command that builds a provider backend also reads `CLAUDE_CONFIG_DIR`, `CODEX_HOME` and `VIBE_HOME`:
+
+```
+$ phax run --json-schema | jq '.env.properties | keys'
+["CLAUDE_CONFIG_DIR", "CODEX_HOME", "PHAX_HOME", "VIBE_HOME"]
+```
+
 An output that is a published document references its schema by URL. Every other output is described in place: those answers carry no `$schema`, so the catalogue is the only contract to validate them against.
+
+An invalid environment variable is refused the same way any other input is, as a `refused` message line naming the variable:
+
+```
+$ PHAX_HOME=relative phax validate --json
+{"kind":"refused","source":"env","path":["PHAX_HOME"],"expected":"an absolute path to a directory","text":"PHAX_HOME must be an absolute path to a directory, got \"relative\"","exit":2}
+```
 
 ## Documents read from a file or stdin
 
