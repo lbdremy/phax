@@ -1662,13 +1662,143 @@ describe("unbounded test spawns", () => {
   });
 });
 
+// ── The environment at the boundary (env-at-the-boundary, ac-guard) ──────────
+// phax reads its environment variables as declared input: the runner decodes them
+// from the Io the command library's process I/O hands it. No file under src/
+// reads a named variable of process.env but that process I/O (which also reads
+// NO_COLOR), and the whole environment is handed over, spread or passed through,
+// only where a child inherits it: git, a session, the provider CLIs, the usage CLI
+// and `phax completions`.
+
+const PROCESS_IO = "src/cli/commandLibrary/commander/processIo.ts";
+
+const ENVIRONMENT_HANDOVER_SITES: ReadonlySet<string> = new Set([
+  PROCESS_IO,
+  "src/infra/git.ts",
+  "src/infra/session.ts",
+  "src/infra/providers/claudeCode.ts",
+  "src/infra/providers/mistralVibe.ts",
+  "src/cli/commands/usage.ts",
+  "src/cli/definitions/completions.ts",
+]);
+
+interface EnvironmentReach {
+  readonly line: number;
+  /** `named`: one variable read (`process.env.X`, `process.env["X"]`, a destructured key, the
+   *  `env` of `process` or `node:process`); `handover`: the whole environment handed on. */
+  readonly kind: "named" | "handover";
+}
+
+function isProcessEnv(node: AstNode | undefined): boolean {
+  return (
+    node?.type === "MemberExpression" &&
+    node["computed"] !== true &&
+    nodeName(subNode(node, "object")) === "process" &&
+    nodeName(subNode(node, "property")) === "env"
+  );
+}
+
+/** Pure: where one source file reaches the process environment, from its path and text. */
+function scanEnvironmentReaches(file: string, text: string): EnvironmentReach[] {
+  const { program, errors } = parseSync(file, text);
+  if (errors.length > 0) {
+    throw new Error(`${file}: the environment guard cannot parse it: ${errors[0]?.message ?? "?"}`);
+  }
+  const root: unknown = program;
+  if (!isAstNode(root)) throw new Error(`${file}: the environment guard got no syntax tree`);
+  const lineOf = (node: AstNode): number =>
+    text.slice(0, typeof node["start"] === "number" ? node["start"] : 0).split("\n").length;
+  const reaches: EnvironmentReach[] = [];
+  walkAst(root, (node, ancestors) => {
+    if (node.type === "ImportDeclaration") {
+      const source = nodeName(subNode(node, "source"));
+      const importsEnv = nodeList(node, "specifiers").some(
+        (specifier) => nodeName(subNode(specifier, "imported")) === "env",
+      );
+      if ((source === "process" || source === "node:process") && importsEnv) {
+        reaches.push({ line: lineOf(node), kind: "named" });
+      }
+      return;
+    }
+    if (node.type === "VariableDeclarator" && nodeName(subNode(node, "init")) === "process") {
+      const id = subNode(node, "id");
+      const takesEnv = nodeList(id, "properties").some(
+        (property) => nodeName(subNode(property, "key")) === "env",
+      );
+      if (id?.type === "ObjectPattern" && takesEnv) {
+        reaches.push({ line: lineOf(node), kind: "named" });
+      }
+      return;
+    }
+    if (!isProcessEnv(node)) return;
+    const parent = ancestors.at(-1);
+    if (parent?.type === "MemberExpression" && subNode(parent, "object") === node) {
+      reaches.push({ line: lineOf(node), kind: "named" });
+      return;
+    }
+    if (parent?.type === "VariableDeclarator" && subNode(parent, "init") === node) {
+      const id = subNode(parent, "id");
+      if (id?.type === "ObjectPattern") {
+        // A rest element hands on the environment without the keys it names.
+        const handsOn = nodeList(id, "properties").some((p) => p.type === "RestElement");
+        reaches.push({ line: lineOf(node), kind: handsOn ? "handover" : "named" });
+        return;
+      }
+    }
+    reaches.push({ line: lineOf(node), kind: "handover" });
+  });
+  return reaches;
+}
+
+function environmentFindings(kind: EnvironmentReach["kind"], allowed: ReadonlySet<string>) {
+  return listTsFiles(srcRoot)
+    .map((file) => relative(repoRoot, file).split("\\").join("/"))
+    .filter((rel) => !allowed.has(rel))
+    .flatMap((rel) =>
+      scanEnvironmentReaches(rel, readFileSync(join(repoRoot, rel), "utf8"))
+        .filter((reach) => reach.kind === kind)
+        .map((reach) => `${rel}:${String(reach.line)}`),
+    );
+}
+
+describe("the environment at the boundary", () => {
+  it("ac-guard: no file under src/ reads a named variable of process.env but the process I/O", () => {
+    expect(
+      environmentFindings("named", new Set([PROCESS_IO])),
+      "declare the variable on the program or the command and read the decoded record",
+    ).toEqual([]);
+  });
+
+  it("ac-guard: the whole environment is handed over only at the named handover sites", () => {
+    expect(
+      environmentFindings("handover", ENVIRONMENT_HANDOVER_SITES),
+      "a new site that hands the environment to a child is the operator's to allow",
+    ).toEqual([]);
+  });
+
+  it("each form is caught", () => {
+    const kinds = (code: string) => scanEnvironmentReaches("probe.ts", code).map((r) => r.kind);
+    expect(kinds('const v = process.env["CODEX_HOME"];')).toEqual(["named"]);
+    expect(kinds("const v = process.env.CODEX_HOME;")).toEqual(["named"]);
+    expect(kinds("const k = 'X'; const v = process.env[k];")).toEqual(["named"]);
+    expect(kinds("const { CODEX_HOME } = process.env;")).toEqual(["named"]);
+    expect(kinds("const { env } = process;")).toEqual(["named"]);
+    expect(kinds('import { env } from "node:process";')).toEqual(["named"]);
+    expect(kinds("const { A: _a, ...rest } = process.env;")).toEqual(["handover"]);
+    expect(kinds("spawn(cmd, { env: { ...process.env } });")).toEqual(["handover"]);
+    expect(kinds("f(process.env);")).toEqual(["handover"]);
+    expect(kinds("// process.env.CODEX_HOME in a comment")).toEqual([]);
+    expect(kinds('const s = "process.env.X";')).toEqual([]);
+  });
+});
+
 // ── One phax home resolution point (r-one-point, e2e-phax-home) ──────────────
-// The phax home (~/.phax, or PHAX_HOME) is resolved in src/app/phaxHome.ts only.
-// Nothing else under src/ reads PHAX_HOME or builds a phax-home path from the
-// user's home, and the user's home itself is reached only where it is meant:
-// the resolution point, an explicit `~` in config (loadConfig's expandTilde),
-// the PR body's `~` (publishRun), the providers' own stores, and the user-scope
-// skills install.
+// The phax home (~/.phax, or PHAX_HOME) is resolved in src/app/phaxHome.ts only,
+// from the decoded program variables (see above for the read itself). Nothing
+// else under src/ builds a phax-home path from the user's home, and the user's
+// home itself is reached only where it is meant: the resolution point, an
+// explicit `~` in config (loadConfig's expandTilde), the PR body's `~`
+// (publishRun), the providers' own stores, and the user-scope skills install.
 
 const PHAX_HOME_RESOLUTION_POINT = "src/app/phaxHome.ts";
 
@@ -1680,12 +1810,6 @@ const USER_HOME_ALLOWLIST: ReadonlySet<string> = new Set([
   "src/infra/providers/mistralVibe.ts",
   "src/cli/definitions/skills.ts",
 ]);
-
-const PHAX_HOME_ENV_READ = [
-  /\benv\s*\.\s*PHAX_HOME\b/,
-  /\benv\s*\[\s*["'`]PHAX_HOME["'`]\s*\]/,
-  /\{[^}]*\bPHAX_HOME\b[^}]*\}\s*=\s*(?:process\.)?env\b/,
-];
 
 const PHAX_HOME_PATH_BUILT = [/homedir\(\)\s*,\s*["'`]\.phax["'`]/, /["'`]~\/\.phax["'`]/];
 
@@ -1706,11 +1830,6 @@ function srcFilesMatching(patterns: readonly RegExp[]): string[] {
 }
 
 describe("one phax home resolution point", () => {
-  it("only src/app/phaxHome.ts reads the PHAX_HOME environment variable", () => {
-    const readers = srcFilesMatching(PHAX_HOME_ENV_READ);
-    expect(readers).toEqual([PHAX_HOME_RESOLUTION_POINT]);
-  });
-
   it("no file under src/ builds the phax home path from the user's home", () => {
     const builders = srcFilesMatching(PHAX_HOME_PATH_BUILT).filter(
       (rel) => rel !== PHAX_HOME_RESOLUTION_POINT,
@@ -1729,11 +1848,6 @@ describe("one phax home resolution point", () => {
   });
 
   it("each pattern catches its form", () => {
-    expect(PHAX_HOME_ENV_READ.some((p) => p.test('const v = process.env["PHAX_HOME"];'))).toBe(
-      true,
-    );
-    expect(PHAX_HOME_ENV_READ.some((p) => p.test("const v = process.env.PHAX_HOME;"))).toBe(true);
-    expect(PHAX_HOME_ENV_READ.some((p) => p.test("const { PHAX_HOME } = process.env;"))).toBe(true);
     expect(PHAX_HOME_PATH_BUILT.some((p) => p.test('join(homedir(), ".phax")'))).toBe(true);
     expect(PHAX_HOME_PATH_BUILT.some((p) => p.test('const home = "~/.phax";'))).toBe(true);
     expect(PHAX_HOME_PATH_BUILT.some((p) => p.test('"Write ~/.phax/providers.json"'))).toBe(false);
