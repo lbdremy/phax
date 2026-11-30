@@ -40,8 +40,8 @@ describe("Vibe model and thinking flags against a fake vibe", () => {
     phaseFolder = join(root, "phase-01");
     mkdirSync(phaseFolder, { recursive: true });
     transcript = join(phaseFolder, "output.jsonl");
-    // No real ~/.vibe is read, and a variable phax's own environment carries
-    // must not reach a headless turn.
+    // The vibe child inherits no real ~/.vibe, and a variable phax's own
+    // environment carries must not reach a headless turn.
     vi.stubEnv("VIBE_HOME", join(root, "vibe-home"));
     vi.stubEnv("VIBE_ACTIVE_MODEL", "inherited-from-phax-environment");
   });
@@ -84,7 +84,17 @@ describe("Vibe model and thinking flags against a fake vibe", () => {
   });
   const runAgent = (executable: string, options: AgentRunOptions, resumeSessionId?: string) =>
     Effect.runPromise(
-      Effect.result(runVibeAgent("print ok", options, entryOf(executable), resumeSessionId)),
+      Effect.result(
+        runVibeAgent(
+          "print ok",
+          options,
+          entryOf(executable),
+          // The override under the suite's own Vibe home, which holds no profile: no real
+          // ~/.vibe is checked.
+          { acceptEditsOverride: join(root, "vibe-home", "agents", "accept-edits.toml") },
+          resumeSessionId,
+        ),
+      ),
     );
   const runCompletion = (executable: string, options: CompletionOptions) =>
     Effect.runPromise(Effect.result(runVibeCompletion("say PONG", options, entryOf(executable))));

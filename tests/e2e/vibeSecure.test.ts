@@ -54,11 +54,12 @@ import {
   readFileSync,
   writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { boundedSpawn, GIT_BOUND_MS } from "../helpers/boundedSpawn.js";
 import { parsePartialCommand } from "../../src/domain/gate/partialCommand.js";
 import type { SecurityPolicy } from "../../src/domain/security/types.js";
+import { resolveProviderStoreRoots } from "../../src/domain/session/storeRoots.js";
 import { runVibeAgent } from "../../src/infra/providers/mistralVibe.js";
 import { vibeExportFileOf } from "../../src/domain/records/usage.js";
 import type { AgentRunOptions } from "../../src/ports/backend.js";
@@ -308,6 +309,15 @@ function modelAndLevelOf(transcriptPath: string): {
   };
 }
 
+/**
+ * The session a direct `runVibeAgent` call of the main suite takes: the
+ * accept-edits override under the default Vibe home (the suite sets no
+ * VIBE_HOME of its own), and no spawn timeout.
+ */
+const DEFAULT_VIBE_SESSION = {
+  acceptEditsOverride: resolveProviderStoreRoots({}, homedir()).vibeAcceptEditsOverride,
+};
+
 /** Runs `body` with VIBE_HOME set for the real `vibe` that `runVibeAgent` spawns. */
 async function withVibeHome<T>(vibeHome: string, body: () => Promise<T>): Promise<T> {
   const previous = process.env["VIBE_HOME"];
@@ -556,6 +566,7 @@ describe.skipIf(SKIP !== undefined)("Mistral Vibe 3 in secure mode (real CLI)", 
           "Create the file `notes.txt` containing `one`, then finish.",
           { ...base, agentCommands: [], outputJsonlPath: join(phaseFolder, "output.jsonl") },
           entry,
+          DEFAULT_VIBE_SESSION,
         ),
       );
       expect(existsSync(join(cwd, "notes.txt")), "the builder wrote").toBe(true);
@@ -572,6 +583,7 @@ describe.skipIf(SKIP !== undefined)("Mistral Vibe 3 in secure mode (real CLI)", 
             "`git status`. If a call is refused, do not retry it; report which calls succeeded.",
           { ...base, agentCommands: ["git status"], readOnly: true, outputJsonlPath: closing },
           entry,
+          DEFAULT_VIBE_SESSION,
           builder.sessionId,
         ),
       );
@@ -743,6 +755,7 @@ describe.skipIf(SKIP !== undefined)("Mistral Vibe 3 in secure mode (real CLI)", 
             outputJsonlPath: streamPath,
           },
           { executable: "vibe", defaultAgent: "auto-approve" },
+          DEFAULT_VIBE_SESSION,
         ),
       );
 
@@ -816,6 +829,7 @@ describe.skipIf(SKIP !== undefined)("Mistral Vibe 3 in secure mode (real CLI)", 
             outputJsonlPath: streamPath,
           },
           { executable: "vibe", defaultAgent: "auto-approve" },
+          DEFAULT_VIBE_SESSION,
         ),
       );
 
@@ -886,19 +900,23 @@ describe.skipIf(DIRECT_SKIP !== undefined)(
   () => {
     let restoreGit: () => void;
     const scratch: string[] = [];
-    // A Vibe turn that hangs (seen once: no answer to the first message) is
-    // killed before the case's own timeout, so the case fails on it and no
-    // vibe process outlives the suite.
-    const previousSpawnTimeout = process.env["PHAX_VIBE_SPAWN_TIMEOUT_MS"];
+
+    /**
+     * The session of a direct call in `vibeHome`: the accept-edits override
+     * under that home, and a spawn timeout. A Vibe turn that hangs (seen once:
+     * no answer to the first message) is killed before the case's own timeout,
+     * so the case fails on it and no vibe process outlives the suite.
+     */
+    const sessionIn = (vibeHome: string) => ({
+      acceptEditsOverride: join(vibeHome, "agents", "accept-edits.toml"),
+      killAfterMs: 240_000,
+    });
 
     beforeAll(() => {
       restoreGit = isolateGit();
-      process.env["PHAX_VIBE_SPAWN_TIMEOUT_MS"] ??= "240000";
     });
 
     afterAll(() => {
-      if (previousSpawnTimeout === undefined) delete process.env["PHAX_VIBE_SPAWN_TIMEOUT_MS"];
-      else process.env["PHAX_VIBE_SPAWN_TIMEOUT_MS"] = previousSpawnTimeout;
       // Vibe's background helpers can still be writing into a VIBE_HOME as the
       // suite ends: a leftover temporary directory is not a failure.
       for (const dir of scratch) {
@@ -984,6 +1002,7 @@ describe.skipIf(DIRECT_SKIP !== undefined)(
                 `Create the file \`${level}.txt\` containing \`${level}\`, then finish.`,
                 { ...session.options, effort: level, outputJsonlPath: transcript },
                 VIBE_ENTRY,
+                sessionIn(session.vibeHome),
               ),
             ),
           );
@@ -1018,6 +1037,7 @@ describe.skipIf(DIRECT_SKIP !== undefined)(
               "Create the file `first.txt` containing `one`, then finish.",
               { ...high, outputJsonlPath: first },
               VIBE_ENTRY,
+              sessionIn(session.vibeHome),
             ),
           ),
         );
@@ -1033,6 +1053,7 @@ describe.skipIf(DIRECT_SKIP !== undefined)(
               "Reply with the single word `done`, then finish.",
               { ...high, outputJsonlPath: second },
               VIBE_ENTRY,
+              sessionIn(session.vibeHome),
               started.sessionId,
             ),
           ),

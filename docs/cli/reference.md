@@ -108,6 +108,8 @@ phax enter-phase usage-cli phase-02
 phax enter-phase usage-cli phase-03 --new-session
 ```
 
+Environment: CLAUDE_CONFIG_DIR, CODEX_HOME, VIBE_HOME
+
 ## `phax session-info`
 
 - **Usage:** `phax session-info [--debug] [--json] <short-name>`
@@ -387,6 +389,8 @@ phax run --plan plan.md --dry-run
 phax run --plan plan.md --refresh
 ```
 
+Environment: CLAUDE_CONFIG_DIR, CODEX_HOME, VIBE_HOME
+
 ## `phax review-handoff`
 
 - **Usage:** `phax review-handoff [--allow-partial] [--json] <short-name>`
@@ -442,6 +446,8 @@ Side effects: spawns a short-lived, read-only AI agent session (network I/O); wr
 phax review-compliance usage-cli
 ```
 
+Environment: CLAUDE_CONFIG_DIR, CODEX_HOME, VIBE_HOME
+
 ## `phax review-code`
 
 - **Usage:** `phax review-code [FLAGS] <short-name>`
@@ -471,6 +477,8 @@ phax review-code usage-cli
 ```
 phax review-code usage-cli --headless
 ```
+
+Environment: CLAUDE_CONFIG_DIR, CODEX_HOME, VIBE_HOME
 
 ## `phax finding`
 
@@ -624,6 +632,8 @@ Side effects: spawns a long-lived interactive provider session (network I/O); th
 ```
 phax adjust-plan docs/plans/2609101030-plan-prune-plan.md --landed my-feature
 ```
+
+Environment: CLAUDE_CONFIG_DIR, CODEX_HOME, VIBE_HOME
 
 ## `phax brief`
 
@@ -791,6 +801,8 @@ phax resume usage-cli --yes
 ```
 phax resume refunds --yes --skip-acceptance
 ```
+
+Environment: CLAUDE_CONFIG_DIR, CODEX_HOME, VIBE_HOME
 
 ## `phax reset-phase`
 
@@ -1138,6 +1150,8 @@ phax artifact decide docs/specs/2609251400-plan-prune.md --verdicts verdicts.jso
 phax artifact decide docs/specs/2609251400-plan-prune.md --verdicts - --by operator --json
 ```
 
+Environment: CLAUDE_CONFIG_DIR, CODEX_HOME, VIBE_HOME
+
 ## `phax artifact revise`
 
 - **Usage:** `phax artifact revise [FLAGS] <path>`
@@ -1177,6 +1191,8 @@ phax artifact revise docs/plans/2610271402-identity-store-plan.md --amendment am
 ```
 phax artifact revise docs/specs/2610271505-artifact-revise.md --amendment - --by operator --json
 ```
+
+Environment: CLAUDE_CONFIG_DIR, CODEX_HOME, VIBE_HOME
 
 ## `phax artifact new`
 
@@ -1220,6 +1236,8 @@ phax artifact new spec plan-prune
 phax artifact new spec plan-prune --headless --brief brief.md
 ```
 
+Environment: CLAUDE_CONFIG_DIR, CODEX_HOME, VIBE_HOME
+
 ## `phax artifact new plan`
 
 - **Usage:** `phax artifact new plan [FLAGS] <slug>`
@@ -1260,6 +1278,8 @@ phax artifact new plan catalog-refresh
 ```
 phax artifact new plan plan-prune --headless --brief brief.md --spec docs/specs/2609091412-plan-prune.md --last
 ```
+
+Environment: CLAUDE_CONFIG_DIR, CODEX_HOME, VIBE_HOME
 
 ## `phax artifact schema`
 
@@ -1392,6 +1412,8 @@ phax plans status --apply
 phax plans status --json
 ```
 
+Environment: CLAUDE_CONFIG_DIR, CODEX_HOME, VIBE_HOME
+
 ## `phax plans overlap`
 
 - **Usage:** `phax plans overlap [FLAGS] <plan>…`
@@ -1423,6 +1445,8 @@ phax plans overlap docs/plans/2609101031-a-plan.md docs/plans/2609101032-b-plan.
 ```
 phax plans overlap --landed my-feature docs/plans/2609101033-other-plan.md
 ```
+
+Environment: CLAUDE_CONFIG_DIR, CODEX_HOME, VIBE_HOME
 
 ## `phax plans lint`
 
@@ -1524,6 +1548,8 @@ phax plans estimate docs/plans/2609101200-foo-plan.md
 ```
 phax plans estimate docs/plans/2609101200-foo-plan.md --no-probe --json
 ```
+
+Environment: CLAUDE_CONFIG_DIR, CODEX_HOME, VIBE_HOME
 
 ## `phax records`
 

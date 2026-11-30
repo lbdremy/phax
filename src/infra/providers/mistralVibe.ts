@@ -2,7 +2,6 @@ import { Effect, Result } from "effect";
 import { execFile, spawn } from "node:child_process";
 import { createWriteStream, realpathSync } from "node:fs";
 import { access, mkdir, readdir, readFile, rm } from "node:fs/promises";
-import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import type {
   AgentRunOptions,
@@ -32,7 +31,6 @@ import {
   buildVibeFlags,
   isConfinedVibeSession,
   VIBE_PROJECT_CONFIG_DIRS,
-  vibeAcceptEditsOverridePath,
   vibeConfigMismatch,
   vibeExtraRoots,
   type VibeFlags,
@@ -131,13 +129,15 @@ async function exists(path: string): Promise<boolean> {
 }
 
 /**
- * Why a confined session must not start, or undefined: a user profile that
- * replaces the built-in `accept-edits`, or (secure sessions) Vibe config under
- * an --add-dir root.
+ * Why a confined session must not start, or undefined: a user profile at
+ * `override` that replaces the built-in `accept-edits`, or (secure sessions)
+ * Vibe config under an --add-dir root.
  */
-async function confinementRefusal(input: VibeFlagsInput): Promise<string | undefined> {
+async function confinementRefusal(
+  input: VibeFlagsInput,
+  override: string | null,
+): Promise<string | undefined> {
   if (!isConfinedVibeSession(input)) return undefined;
-  const override = vibeAcceptEditsOverridePath(process.env, homedir());
   if (override !== null && (await exists(override))) {
     return `${override} replaces Vibe's built-in accept-edits agent, which phax's secure and read-only Vibe sessions run under, so phax cannot vouch for their confinement. Rename it (for example to my-accept-edits.toml) and pick it with --agent my-accept-edits in your own sessions.`;
   }
@@ -189,6 +189,7 @@ function spawnVibe(
   outputJsonlPath: string | undefined,
   cwd: string,
   envAdditions: Readonly<Record<string, string>>,
+  killAfterMs?: number,
 ): Promise<SpawnResult> {
   return new Promise((resolve, reject) => {
     const lines: string[] = [];
@@ -246,12 +247,8 @@ function spawnVibe(
 
     // Guard against a vibe binary that prints an error and hangs without
     // exiting (e.g. when a required CLI flag is missing in the installed
-    // version). PHAX_VIBE_SPAWN_TIMEOUT_MS can be set to cap the wall-clock
-    // time; unset means no timeout (default for production runs).
-    const killAfterMs =
-      process.env["PHAX_VIBE_SPAWN_TIMEOUT_MS"] !== undefined
-        ? Number(process.env["PHAX_VIBE_SPAWN_TIMEOUT_MS"])
-        : undefined;
+    // version). Only a caller that passes `killAfterMs` caps the wall-clock
+    // time (the Vibe e2e suite); production passes none, so there is no limit.
     const killTimer =
       killAfterMs !== undefined
         ? setTimeout(() => {
@@ -448,10 +445,21 @@ export function runVibeCompletion(
   });
 }
 
+/**
+ * What one Vibe session takes beyond its options: the accept-edits override
+ * path a confined session refuses to start beside (null when none is known),
+ * and an optional spawn timeout in milliseconds (none in production).
+ */
+interface VibeSession {
+  readonly acceptEditsOverride: string | null;
+  readonly killAfterMs?: number | undefined;
+}
+
 export function runVibeAgent(
   prompt: string,
   options: AgentRunOptions,
   entry: VibeProviderEntry,
+  session: VibeSession,
   resumeSessionId?: string,
 ): Effect.Effect<
   AgentRunResult,
@@ -496,7 +504,7 @@ export function runVibeAgent(
     yield* requireSupportedVibe(entry.executable, options.phaseFolderPath);
 
     const refusal = yield* Effect.tryPromise({
-      try: () => confinementRefusal(flagsInput),
+      try: () => confinementRefusal(flagsInput, session.acceptEditsOverride),
       catch: wrapFsError,
     });
     if (refusal !== undefined) {
@@ -521,7 +529,8 @@ export function runVibeAgent(
     });
 
     const { lines, stderr, end } = yield* Effect.tryPromise({
-      try: () => spawnVibe(entry, args, transcriptPath, options.cwd, envAdditions),
+      try: () =>
+        spawnVibe(entry, args, transcriptPath, options.cwd, envAdditions, session.killAfterMs),
       catch: (err): AgentInvocationError =>
         failInvocation(err instanceof Error ? err.message : String(err)),
     });

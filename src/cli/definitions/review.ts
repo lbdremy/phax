@@ -49,7 +49,8 @@ import type { GitHub } from "../../ports/github.js";
 import { Session } from "../../ports/session.js";
 import { NoopSystemTelemetryLayer } from "../../ports/systemTelemetry.js";
 import type { ResolvedCodeReviewConfig, ResolvedConfig } from "../../schemas/phaxConfig.js";
-import { defineCommand, reject, Written } from "../commandLibrary/contract/index.js";
+import { ProviderVariables, type ProviderVariablesValue } from "../../schemas/providerVariables.js";
+import { defineCommand, reject, strip, Written } from "../commandLibrary/contract/index.js";
 import {
   makeGlobalTelemetryJournalLayerOrNoop,
   makeProviderBackendLayer,
@@ -383,7 +384,7 @@ export function makeReviewComplianceCommand(deps: ReviewDeps = {}) {
     summary: "Run a plan-compliance review for a review_open run and record its result",
     help: REVIEW_COMPLIANCE_HELP,
     examples: ["phax review-compliance usage-cli"],
-    input: { args: reject(Schema.Tuple([ShortNameArg])) },
+    input: { args: reject(Schema.Tuple([ShortNameArg])), env: strip(ProviderVariables) },
     output: reject(ReviewComplianceOutput),
     run: ({ input, program, say, progress, programEnv }) =>
       Effect.gen(function* () {
@@ -428,7 +429,7 @@ export function makeReviewComplianceCommand(deps: ReviewDeps = {}) {
         );
 
         const layer = Layer.mergeAll(
-          deps.backendLayer ?? makeProviderBackendLayer(providerConfig),
+          deps.backendLayer ?? makeProviderBackendLayer(providerConfig, input.env),
           makeRepoRootedFileSystemLayer(config),
           NoopSystemTelemetryLayer,
           deps.gitLayer ?? makeNodeGitLayer({ repoRoot: config.repoRoot }),
@@ -607,6 +608,8 @@ interface HeadlessCall {
   readonly crossProject: boolean;
   readonly say: (text: string) => Effect.Effect<void>;
   readonly progress: (text: string) => Effect.Effect<void>;
+  /** The provider variables the command decoded, for the backend's store roots. */
+  readonly providerVariables: ProviderVariablesValue;
 }
 
 function runHeadless(call: HeadlessCall, deps: ReviewDeps) {
@@ -651,7 +654,7 @@ function runHeadless(call: HeadlessCall, deps: ReviewDeps) {
       }).pipe(
         Effect.provide(
           Layer.mergeAll(
-            deps.backendLayer ?? makeProviderBackendLayer(providerConfig),
+            deps.backendLayer ?? makeProviderBackendLayer(providerConfig, call.providerVariables),
             makeRepoRootedFileSystemLayer(config),
             NoopSystemTelemetryLayer,
             deps.gitLayer ?? makeNodeGitLayer({ repoRoot: config.repoRoot }),
@@ -791,7 +794,11 @@ export function makeReviewCodeCommand(deps: ReviewDeps = {}) {
       "Open an interactive, pre-prompted code-review session for a review_open run, or run the review headless with --headless",
     help: REVIEW_CODE_HELP,
     examples: ["phax review-code usage-cli", "phax review-code usage-cli --headless"],
-    input: { args: reject(Schema.Tuple([ShortNameArg])), flags: ReviewCodeFlags },
+    input: {
+      args: reject(Schema.Tuple([ShortNameArg])),
+      flags: ReviewCodeFlags,
+      env: strip(ProviderVariables),
+    },
     output: reject(ReviewCodeOutput),
     // The interactive review hands the terminal to a session; the headless one never waits.
     prompts: (input) => input.flags.headless !== true,
@@ -842,6 +849,7 @@ export function makeReviewCodeCommand(deps: ReviewDeps = {}) {
           crossProject,
           say,
           progress,
+          providerVariables: input.env,
         };
         return flags.headless === true
           ? yield* runHeadless(call, deps)

@@ -41,11 +41,13 @@ import type { Prompt } from "../../ports/prompt.js";
 import type { Session } from "../../ports/session.js";
 import type { Terminal } from "../../ports/terminal.js";
 import { DecideVerdictsFileSchema } from "../../schemas/decideVerdicts.js";
+import { ProviderVariables, type ProviderVariablesValue } from "../../schemas/providerVariables.js";
 import {
   defineCommand,
   reject,
   Refused,
   type StdinDocument,
+  strip,
   Written,
 } from "../commandLibrary/contract/index.js";
 import { makeProviderBackendLayer, renderAgentInvocationError } from "../commands/runLayers.js";
@@ -326,6 +328,8 @@ interface DecideCall {
   readonly progress: (text: string) => Effect.Effect<void>;
   /** The call's phax home, computed once from its program variables. */
   readonly home: PhaxHome;
+  /** The provider variables the command decoded, for the backend's store roots. */
+  readonly providerVariables: ProviderVariablesValue;
 }
 
 function runDecide(call: DecideCall, deps: ArtifactDecideDeps) {
@@ -365,7 +369,7 @@ function runDecide(call: DecideCall, deps: ArtifactDecideDeps) {
     const layer = Layer.mergeAll(
       fsLayer,
       makeNodeGitLayer(),
-      deps.backendLayer ?? makeProviderBackendLayer(providerConfig.success),
+      deps.backendLayer ?? makeProviderBackendLayer(providerConfig.success, call.providerVariables),
       deps.sessionLayer ?? makeNodeSessionLayer(),
       deps.promptLayer ?? makeClackPromptLayer(),
       deps.terminalLayer ?? NodeTerminalLayer,
@@ -566,7 +570,12 @@ export function makeArtifactDecideCommand(deps: ArtifactDecideDeps = {}) {
       "phax artifact decide docs/specs/2609251400-plan-prune.md --verdicts verdicts.json --by operator",
       "phax artifact decide docs/specs/2609251400-plan-prune.md --verdicts - --by operator --json",
     ],
-    input: { args: PathArg, flags: DecideFlags, stdin: VerdictsStdin },
+    input: {
+      args: PathArg,
+      flags: DecideFlags,
+      stdin: VerdictsStdin,
+      env: strip(ProviderVariables),
+    },
     output: reject(DecideOutput),
     // An interactive session waits on the operator; without --by a terminal stands for them.
     prompts: (input) => input.stdin === undefined || input.flags.by === undefined,
@@ -587,6 +596,7 @@ export function makeArtifactDecideCommand(deps: ArtifactDecideDeps = {}) {
           say,
           progress,
           home: phaxHomeOfRun(programEnv),
+          providerVariables: input.env,
         },
         deps,
       ),

@@ -26,10 +26,12 @@ import type { Backend } from "../../ports/backend.js";
 import { FileSystem } from "../../ports/fs.js";
 import type { GitHub } from "../../ports/github.js";
 import { type Effort, resolveAuthoringSelection } from "../../schemas/phaxConfig.js";
+import { ProviderVariables, type ProviderVariablesValue } from "../../schemas/providerVariables.js";
 import {
   defineCommand,
   reject,
   type StdinDocument,
+  strip,
   Written,
 } from "../commandLibrary/contract/index.js";
 import { makeProviderBackendLayer } from "../commands/runLayers.js";
@@ -185,6 +187,8 @@ interface NewContext {
   readonly githubLayer: Layer.Layer<GitHub> | undefined;
   /** The call's phax home, computed once from its program variables. */
   readonly home: PhaxHome;
+  /** The provider variables the command decoded, for the backend's store roots. */
+  readonly providerVariables: ProviderVariablesValue;
 }
 
 /** The completion flags a plan passes raw: the pairing rule lives in the use case. */
@@ -307,7 +311,7 @@ function author(context: NewContext) {
 
     const layer = Layer.mergeAll(
       fsGitLayer,
-      context.backendLayer ?? makeProviderBackendLayer(providerConfig),
+      context.backendLayer ?? makeProviderBackendLayer(providerConfig, context.providerVariables),
       context.githubLayer ?? NodeGitHubLayer,
     );
     const warn = (text: string): void => Effect.runSync(context.progress(text));
@@ -428,7 +432,7 @@ export function makeArtifactNewSpecCommand(deps: ArtifactNewDeps = {}) {
       "phax artifact new spec plan-prune",
       "phax artifact new spec plan-prune --headless --brief brief.md",
     ],
-    input: { args: SlugArg, flags: SpecFlags, stdin: BriefStdin },
+    input: { args: SlugArg, flags: SpecFlags, stdin: BriefStdin, env: strip(ProviderVariables) },
     output: reject(NewOutput),
     run: ({ input, document, say, progress, programEnv }) =>
       runNew({
@@ -441,6 +445,7 @@ export function makeArtifactNewSpecCommand(deps: ArtifactNewDeps = {}) {
         backendLayer: deps.backendLayer,
         githubLayer: deps.githubLayer,
         home: phaxHomeOfRun(programEnv),
+        providerVariables: input.env,
       }),
     exits,
     errors,
@@ -461,7 +466,7 @@ export function makeArtifactNewPlanCommand(deps: ArtifactNewDeps = {}) {
       "phax artifact new plan catalog-refresh",
       "phax artifact new plan plan-prune --headless --brief brief.md --spec docs/specs/2609091412-plan-prune.md --last",
     ],
-    input: { args: SlugArg, flags: PlanFlags, stdin: BriefStdin },
+    input: { args: SlugArg, flags: PlanFlags, stdin: BriefStdin, env: strip(ProviderVariables) },
     output: reject(NewOutput),
     run: ({ input, document, say, progress, programEnv }) =>
       runNew({
@@ -474,6 +479,7 @@ export function makeArtifactNewPlanCommand(deps: ArtifactNewDeps = {}) {
         backendLayer: deps.backendLayer,
         githubLayer: deps.githubLayer,
         home: phaxHomeOfRun(programEnv),
+        providerVariables: input.env,
       }),
     exits,
     errors,

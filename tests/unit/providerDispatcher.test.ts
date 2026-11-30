@@ -56,6 +56,9 @@ const baseOptions: AgentRunOptions = {
   },
 };
 
+/** A session id to resume, as the use cases hand one to the backend. */
+const SESSION_X1 = "X1" as ClaudeSessionId;
+
 async function adapters() {
   const claude = vi.mocked(await import("../../src/infra/providers/claudeCode.js"));
   const codex = vi.mocked(await import("../../src/infra/providers/codexCli.js"));
@@ -112,7 +115,7 @@ describe("provider dispatcher", () => {
       Effect.flatMap(Backend, (backend) =>
         Effect.all([
           backend.runAgent("test prompt", baseOptions),
-          backend.resumeAgentSession("X1" as ClaudeSessionId, "test prompt", baseOptions),
+          backend.resumeAgentSession(SESSION_X1, "test prompt", baseOptions),
           backend.complete("test prompt", {
             provider: "claude-code",
             model: "claude-sonnet-4-6",
@@ -156,14 +159,54 @@ describe("provider dispatcher", () => {
     const result = await runWithProvider(options);
 
     expect(Result.isSuccess(result)).toBe(true);
-    // Vibe takes no store root: nothing reads its home.
+    // Vibe takes no store root: without roots in context, no accept-edits override either.
     expect(vibe.runVibeAgent).toHaveBeenCalledWith(
       "test prompt",
       options,
       DEFAULT_PROVIDER_CONFIG.providers["mistral-vibe"],
+      { acceptEditsOverride: null },
     );
     expect(claude.runClaudeAgent).not.toHaveBeenCalled();
     expect(codex.runCodexAgent).not.toHaveBeenCalled();
+  });
+
+  it("hands the roots' accept-edits override to a new and a resumed Vibe session, with no spawn timeout", async () => {
+    const { vibe } = await adapters();
+    const options = {
+      ...baseOptions,
+      provider: "mistral-vibe" as const,
+      model: "phax-mistral-medium-3.5-high",
+    };
+    const override = "/v/agents/accept-edits.toml";
+    await Effect.flatMap(Backend, (backend) =>
+      Effect.all([
+        backend.runAgent("test prompt", options),
+        backend.resumeAgentSession(SESSION_X1, "test prompt", options),
+      ]),
+    ).pipe(
+      Effect.provide(makeNodeBackendLayer(DEFAULT_PROVIDER_CONFIG)),
+      Effect.provide(
+        Layer.succeed(ProviderStoreRoots, {
+          claude: "/h/.claude",
+          codex: "/h/.codex",
+          vibeAcceptEditsOverride: override,
+        }),
+      ),
+      Effect.runPromise,
+    );
+
+    const entry = DEFAULT_PROVIDER_CONFIG.providers["mistral-vibe"];
+    expect(vibe.runVibeAgent).toHaveBeenNthCalledWith(1, "test prompt", options, entry, {
+      acceptEditsOverride: override,
+    });
+    expect(vibe.runVibeAgent).toHaveBeenNthCalledWith(
+      2,
+      "test prompt",
+      options,
+      entry,
+      { acceptEditsOverride: override },
+      "X1",
+    );
   });
 
   it("routes a mistral-vibe completion to the sealed Vibe completion with its provider-config entry", async () => {
@@ -179,7 +222,11 @@ describe("provider dispatcher", () => {
     ).pipe(
       Effect.provide(makeNodeBackendLayer(DEFAULT_PROVIDER_CONFIG)),
       Effect.provide(
-        Layer.succeed(ProviderStoreRoots, { claude: "/h/.claude", codex: "/h/.codex" }),
+        Layer.succeed(ProviderStoreRoots, {
+          claude: "/h/.claude",
+          codex: "/h/.codex",
+          vibeAcceptEditsOverride: null,
+        }),
       ),
       Effect.runPromise,
     );
@@ -209,7 +256,7 @@ describe("provider dispatcher", () => {
 
   it("routes captureTranscript by provider, with the store root of Claude Code and codex and none for vibe", async () => {
     const { claude, codex, vibe } = await adapters();
-    const roots = { claude: "/h/.claude", codex: "/h/.codex" };
+    const roots = { claude: "/h/.claude", codex: "/h/.codex", vibeAcceptEditsOverride: null };
     const capture = (provider: ProviderId) =>
       Effect.flatMap(Backend, (backend) => backend.captureTranscript(request(provider))).pipe(
         Effect.provide(makeNodeBackendLayer(DEFAULT_PROVIDER_CONFIG)),

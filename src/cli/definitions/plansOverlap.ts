@@ -9,7 +9,8 @@ import { analyzeLandedRunImpact, analyzePlanOverlap } from "../../app/analyzePla
 import { renderPlanOverlap, renderReadjustmentImpact } from "../../domain/planOverlap/render.js";
 import { DEFAULT_PROVIDER_CONFIG } from "../../domain/routing/defaults.js";
 import { NoopSystemTelemetryLayer } from "../../ports/systemTelemetry.js";
-import { defineCommand, reject } from "../commandLibrary/contract/index.js";
+import { ProviderVariables } from "../../schemas/providerVariables.js";
+import { defineCommand, reject, strip } from "../commandLibrary/contract/index.js";
 import { makeProviderBackendLayer, makeRepoRootedFileSystemLayer } from "../commands/runLayers.js";
 import { configured, exposeMessage, MessageFields, phaxHomeOfRun } from "./shared.js";
 
@@ -95,7 +96,11 @@ export const plansOverlapCommand = defineCommand({
     "phax plans overlap docs/plans/2609101031-a-plan.md docs/plans/2609101032-b-plan.md",
     "phax plans overlap --landed my-feature docs/plans/2609101033-other-plan.md",
   ],
-  input: { args: reject(Schema.NonEmptyArray(PlanPath)), flags: reject(PlansOverlapFlags) },
+  input: {
+    args: reject(Schema.NonEmptyArray(PlanPath)),
+    flags: reject(PlansOverlapFlags),
+    env: strip(ProviderVariables),
+  },
   output: reject(PlansOverlapOutput),
   run: ({ input, programEnv }) =>
     Effect.gen(function* () {
@@ -112,7 +117,7 @@ export const plansOverlapCommand = defineCommand({
         nowIso: new Date().toISOString(),
       };
       const layer = Layer.mergeAll(
-        makeProviderBackendLayer(DEFAULT_PROVIDER_CONFIG),
+        makeProviderBackendLayer(DEFAULT_PROVIDER_CONFIG, input.env),
         makeRepoRootedFileSystemLayer(config),
         NoopSystemTelemetryLayer,
       );

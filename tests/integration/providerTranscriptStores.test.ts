@@ -237,20 +237,33 @@ describe("captureTranscript on codex", () => {
     });
   });
 
-  it("with CODEX_HOME deleted and HOME stubbed, reads only under the stubbed HOME", async () => {
+  it("with CODEX_HOME only in the process environment, reads only under the stubbed HOME", async () => {
     const elsewhere = join(root, "ci-codex-home");
     writeBytes(join(elsewhere, "sessions/2026/10/24/rollout-2026-10-24T10-00-00-X1.jsonl"), "ci\n");
     writeBytes(join(codexSessions(), "2026/10/24/rollout-2026-10-24T10-00-00-X1.jsonl"), "home\n");
     vi.stubEnv("CODEX_HOME", elsewhere);
-    vi.stubEnv("CODEX_HOME", undefined);
 
     const { roots, read } = await rootsAndCapture("codex-cli").pipe(
-      Effect.provide(makeProviderBackendLayer(DEFAULT_PROVIDER_CONFIG)),
+      Effect.provide(makeProviderBackendLayer(DEFAULT_PROVIDER_CONFIG, {})),
       Effect.runPromise,
     );
 
     expect(roots.codex).toBe(join(home, ".codex"));
     expect(new TextDecoder().decode(bytesOf(read))).toBe("home\n");
+  });
+
+  it("reads under the CODEX_HOME the command decoded", async () => {
+    const decoded = join(root, "decoded-codex-home");
+    writeBytes(join(decoded, "sessions/2026/10/24/rollout-2026-10-24T10-00-00-X1.jsonl"), "set\n");
+    writeBytes(join(codexSessions(), "2026/10/24/rollout-2026-10-24T10-00-00-X1.jsonl"), "home\n");
+
+    const { roots, read } = await rootsAndCapture("codex-cli").pipe(
+      Effect.provide(makeProviderBackendLayer(DEFAULT_PROVIDER_CONFIG, { CODEX_HOME: decoded })),
+      Effect.runPromise,
+    );
+
+    expect(roots.codex).toBe(decoded);
+    expect(new TextDecoder().decode(bytesOf(read))).toBe("set\n");
   });
 });
 
@@ -347,12 +360,12 @@ describe("the provider store roots of a command's layers", () => {
 
   const probe = rootsAndCapture("claude-code");
 
-  it("run and resume (provideRunLayers) provide ProviderStoreRootsLive to the backend and the use case", async () => {
+  it("run and resume (provideRunLayers) provide the store roots to the backend and the use case", async () => {
     seedClaude();
     const config = { repoRoot: tree, stateRoot: join(root, "state") } as ResolvedConfig;
 
     const { roots, read } = await Effect.runPromise(
-      provideRunLayers(probe, config, NoopSystemTelemetryLayer, DEFAULT_PROVIDER_CONFIG),
+      provideRunLayers(probe, config, NoopSystemTelemetryLayer, DEFAULT_PROVIDER_CONFIG, {}),
     );
 
     expect(roots).toEqual(rootsUnder(home));
@@ -363,7 +376,7 @@ describe("the provider store roots of a command's layers", () => {
     seedClaude();
 
     const { roots, read } = await Effect.runPromise(
-      probe.pipe(Effect.provide(makeProviderBackendLayer(DEFAULT_PROVIDER_CONFIG))),
+      probe.pipe(Effect.provide(makeProviderBackendLayer(DEFAULT_PROVIDER_CONFIG, {}))),
     );
 
     expect(roots).toEqual(rootsUnder(home));
@@ -377,7 +390,7 @@ describe("the provider store roots of a command's layers", () => {
       probe.pipe(Effect.provide(makeNodeBackendLayer(DEFAULT_PROVIDER_CONFIG))),
     );
 
-    expect(roots).toEqual({ claude: null, codex: null });
+    expect(roots).toEqual({ claude: null, codex: null, vibeAcceptEditsOverride: null });
     expect(read).toEqual({
       status: "missing",
       reason: "not-found",

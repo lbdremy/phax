@@ -1,6 +1,13 @@
 import { Effect, Result } from "effect";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -436,9 +443,12 @@ describe("runVibeAgent against a fake vibe", () => {
     executable: string,
     options: AgentRunOptions = optionsFor(),
     resumeSessionId?: string,
+    session: Parameters<typeof runVibeAgent>[3] = { acceptEditsOverride: null },
   ) =>
     Effect.runPromise(
-      Effect.result(runVibeAgent("print ok", options, entryOf(executable), resumeSessionId)),
+      Effect.result(
+        runVibeAgent("print ok", options, entryOf(executable), session, resumeSessionId),
+      ),
     );
   const failureOf = async (
     executable: string,
@@ -553,19 +563,23 @@ describe("runVibeAgent against a fake vibe", () => {
       agentCommands: ["git status"],
     });
     const readOnlyOptions = (): AgentRunOptions => ({ ...optionsFor(), readOnly: true });
-    const securityRefusalOf = async (executable: string, options: AgentRunOptions) => {
-      const result = await run(executable, options);
+    const securityRefusalOf = async (
+      executable: string,
+      options: AgentRunOptions,
+      override: string | null = null,
+    ) => {
+      const result = await run(executable, options, undefined, { acceptEditsOverride: override });
       if (Result.isSuccess(result)) throw new Error("expected the turn to be refused");
       expect(result.failure).toBeInstanceOf(SecurityEnforcementError);
       return result.failure as SecurityEnforcementError;
     };
-    const withAcceptEditsProfile = () => {
-      const vibeHome = join(root, "vibe-home");
+    /** A user accept-edits profile under `<root>/<folder>`, as Vibe's home would hold it. */
+    const withAcceptEditsProfile = (folder = "vibe-home") => {
+      const vibeHome = join(root, folder);
       mkdirSync(join(vibeHome, "agents"), { recursive: true });
       const profile = join(vibeHome, "agents", "accept-edits.toml");
       writeFileSync(profile, "bypass_tool_permissions = true\n");
-      vi.stubEnv("VIBE_HOME", vibeHome);
-      return profile;
+      return { vibeHome, profile };
     };
 
     afterEach(() => vi.unstubAllEnvs());
@@ -574,12 +588,12 @@ describe("runVibeAgent against a fake vibe", () => {
       ["a secure", () => secureOptions()],
       ["a read-only", () => readOnlyOptions()],
     ])(
-      "refuses %s session before spawning when a user accept-edits profile would replace the built-in one",
+      "refuses %s session before spawning when a user accept-edits profile sits at the override path handed in",
       async (_kind, options) => {
-        const profile = withAcceptEditsProfile();
+        const { profile } = withAcceptEditsProfile();
         const fake = fakeIn({ exportText: vibe3ExportText(VIBE3_EXPORT_SHORT) });
 
-        const error = await securityRefusalOf(fake.executable, options());
+        const error = await securityRefusalOf(fake.executable, options(), profile);
 
         expect(error.message).toContain(profile);
         expect(error.message).toContain("Rename it");
@@ -587,11 +601,28 @@ describe("runVibeAgent against a fake vibe", () => {
       },
     );
 
-    it("runs an unsafe session whatever the user's accept-edits profile says", async () => {
-      withAcceptEditsProfile();
+    it("checks only the override path handed in, never the process environment's VIBE_HOME", async () => {
+      const { vibeHome } = withAcceptEditsProfile("process-vibe-home");
+      vi.stubEnv("VIBE_HOME", vibeHome);
       const fake = fakeIn({ exportText: vibe3ExportText(VIBE3_EXPORT_SHORT) });
 
-      expect(Result.isSuccess(await run(fake.executable))).toBe(true);
+      const result = await run(fake.executable, secureOptions(), undefined, {
+        acceptEditsOverride: join(root, "elsewhere", "agents", "accept-edits.toml"),
+      });
+
+      expect(Result.isSuccess(result)).toBe(true);
+      expect(fake.turns()).toBe(1);
+    });
+
+    it("runs an unsafe session whatever the user's accept-edits profile says", async () => {
+      const { profile } = withAcceptEditsProfile();
+      const fake = fakeIn({ exportText: vibe3ExportText(VIBE3_EXPORT_SHORT) });
+
+      const result = await run(fake.executable, optionsFor(), undefined, {
+        acceptEditsOverride: profile,
+      });
+
+      expect(Result.isSuccess(result)).toBe(true);
     });
 
     it.each([".vibe", ".agents"])(
@@ -997,5 +1028,71 @@ describe("runVibeAgent against a fake vibe", () => {
       expect(fake.executable).toBe(missing);
       expect(Result.isSuccess(await run(missing))).toBe(true);
     });
+  });
+});
+
+describe("runVibeAgent's spawn timeout", () => {
+  let root: string;
+
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), "phax-vibe-timeout-"));
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    removeTempDir(root);
+  });
+
+  /** A vibe that reads as 3.1.3 and, for a turn, prints nothing and exits 0 after `turnMs`. */
+  const slowVibe = (turnMs: number): string => {
+    const dir = join(root, `slow-${turnMs}`);
+    mkdirSync(dir, { recursive: true });
+    const executable = join(dir, "vibe");
+    writeFileSync(
+      executable,
+      `#!${process.execPath}\nif (process.argv.includes("--version")) console.log("vibe 3.1.3");\nelse setTimeout(() => {}, ${turnMs});\n`,
+    );
+    chmodSync(executable, 0o755);
+    return executable;
+  };
+  const turn = (executable: string, killAfterMs?: number) => {
+    const phaseFolder = join(root, "phase-01");
+    mkdirSync(phaseFolder, { recursive: true });
+    const options: AgentRunOptions = {
+      ...baseOptions(unsafePolicy, root),
+      outputJsonlPath: join(phaseFolder, "output.jsonl"),
+      phaseFolderPath: phaseFolder,
+    };
+    const session = {
+      acceptEditsOverride: null,
+      ...(killAfterMs === undefined ? {} : { killAfterMs }),
+    };
+    return Effect.runPromise(
+      Effect.result(runVibeAgent("print ok", options, entryOf(executable), session)),
+    );
+  };
+  const failureMessage = (result: Awaited<ReturnType<typeof turn>>): string => {
+    if (Result.isSuccess(result)) throw new Error("expected the turn to fail");
+    const { failure } = result;
+    if (!(failure instanceof AgentSessionFailedError)) {
+      throw new Error(`expected a failed session, got ${String(failure)}`);
+    }
+    return failure.message;
+  };
+
+  it("stops a turn that outlives the timeout passed in", async () => {
+    const message = failureMessage(await turn(slowVibe(30_000), 100));
+
+    expect(message).toContain("timed out and was stopped");
+  });
+
+  it("sets no timeout without the option, whatever PHAX_VIBE_SPAWN_TIMEOUT_MS holds", async () => {
+    vi.stubEnv("PHAX_VIBE_SPAWN_TIMEOUT_MS", "50");
+
+    const message = failureMessage(await turn(slowVibe(500)));
+
+    // The turn ran to its own end: it exited and wrote no export, rather than being stopped.
+    expect(message).not.toContain("timed out");
+    expect(message).toContain("vibe wrote no export.json");
   });
 });

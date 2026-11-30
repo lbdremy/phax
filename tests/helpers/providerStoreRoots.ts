@@ -1,14 +1,14 @@
 import { Layer } from "effect";
-import { join } from "node:path";
-import type { ProviderStoreRootsValue } from "../../src/domain/session/storeRoots.js";
+import {
+  type ProviderStoreRootsValue,
+  resolveProviderStoreRoots,
+} from "../../src/domain/session/storeRoots.js";
 import { ProviderStoreRoots } from "../../src/ports/providerStores.js";
 
-/** The provider store roots a provider would use with HOME at `home` and none of its variables set. */
+/** The provider store roots a provider would use with HOME at `home` and none of its variables
+ *  set, Vibe's accept-edits override included. */
 export function rootsUnder(home: string): ProviderStoreRootsValue {
-  return {
-    claude: join(home, ".claude"),
-    codex: join(home, ".codex"),
-  };
+  return resolveProviderStoreRoots({}, home);
 }
 
 /** Provide the store roots under a test's own HOME, so a suite reads only its own stores. */

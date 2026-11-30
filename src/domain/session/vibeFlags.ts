@@ -1,4 +1,3 @@
-import { join } from "node:path";
 import { SecurityEnforcementError } from "../errors.js";
 import { type ProtectedList, vibeProtectedDenylist } from "../security/protectedPaths.js";
 import type { SecurityPolicy } from "../security/types.js";
@@ -222,21 +221,6 @@ export function buildVibeFlags(input: VibeFlagsInput): VibeFlags {
 /** Whether phax confines this session: a secure (or isolated) one, or any read-only one. */
 export function isConfinedVibeSession(input: VibeFlagsInput): boolean {
   return input.readOnly === true || input.security.mode !== "unsafe";
-}
-
-/**
- * The user agent profile that would replace Vibe's built-in `accept-edits`,
- * which every confined session runs under: `$VIBE_HOME/agents/accept-edits.toml`,
- * `VIBE_HOME` defaulting to `<home>/.vibe`. Null when neither is known.
- */
-export function vibeAcceptEditsOverridePath(
-  env: Readonly<Record<string, string | undefined>>,
-  home: string,
-): string | null {
-  const vibeHome = env["VIBE_HOME"];
-  if (vibeHome !== undefined && vibeHome !== "")
-    return join(vibeHome, "agents", "accept-edits.toml");
-  return home === "" ? null : join(home, ".vibe", "agents", "accept-edits.toml");
 }
 
 const shown = (value: unknown): string => (value === undefined ? "absent" : JSON.stringify(value));

@@ -22,7 +22,7 @@ import { ConfigValidationError } from "../../src/domain/errors.js";
 import { invalidPhaxHomeMessage, phaxHomeFile } from "../../src/domain/phaxHome.js";
 import { DEFAULT_PROVIDER_CONFIG } from "../../src/domain/routing/defaults.js";
 import { NodeFileSystemLayer } from "../../src/infra/fs.js";
-import { ProviderStoreRootsLive } from "../../src/infra/providerStoreRoots.js";
+import { makeProviderStoreRootsLayer } from "../../src/infra/providerStoreRoots.js";
 import { ProviderStoreRoots } from "../../src/ports/providerStores.js";
 import { SystemTelemetry } from "../../src/ports/systemTelemetry.js";
 import { isolatePhaxHome } from "../helpers/isolatePhaxHome.js";
@@ -204,20 +204,15 @@ describe("what follows the phax home", () => {
 
   it("ac-never-moves: with PHAX_HOME set, the provider store roots stay under the user's home", async () => {
     process.env["PHAX_HOME"] = scratch;
-    vi.stubEnv("CLAUDE_CONFIG_DIR", undefined);
-    vi.stubEnv("CODEX_HOME", undefined);
-    try {
-      const roots = await Effect.runPromise(
-        Effect.gen(function* () {
-          return yield* ProviderStoreRoots;
-        }).pipe(Effect.provide(ProviderStoreRootsLive)),
-      );
-      expect(roots).toEqual({
-        claude: join(isolation.home, ".claude"),
-        codex: join(isolation.home, ".codex"),
-      });
-    } finally {
-      vi.unstubAllEnvs();
-    }
+    const roots = await Effect.runPromise(
+      Effect.gen(function* () {
+        return yield* ProviderStoreRoots;
+      }).pipe(Effect.provide(makeProviderStoreRootsLayer({}))),
+    );
+    expect(roots).toEqual({
+      claude: join(isolation.home, ".claude"),
+      codex: join(isolation.home, ".codex"),
+      vibeAcceptEditsOverride: join(isolation.home, ".vibe", "agents", "accept-edits.toml"),
+    });
   });
 });

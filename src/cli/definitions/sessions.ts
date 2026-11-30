@@ -31,6 +31,7 @@ import { Session } from "../../ports/session.js";
 import { NoopSystemTelemetryLayer } from "../../ports/systemTelemetry.js";
 import type { ResolvedConfig } from "../../schemas/phaxConfig.js";
 import { DEFAULT_SHELL, shellToOpen } from "../../domain/session/shell.js";
+import { ProviderVariables } from "../../schemas/providerVariables.js";
 import { defineCommand, reject, strip } from "../commandLibrary/contract/index.js";
 import {
   exitCodeForError,
@@ -299,6 +300,7 @@ export function makeEnterPhaseCommand(deps: EnterPhaseDeps = {}) {
           ),
         }),
       ),
+      env: strip(ProviderVariables),
     },
     output: reject(HandedOver),
     prompts: () => true,
@@ -343,7 +345,7 @@ export function makeEnterPhaseCommand(deps: EnterPhaseDeps = {}) {
                 (config !== undefined
                   ? makeNodeGitLayer({ repoRoot: config.repoRoot })
                   : NodeGitLayer),
-              deps.backendLayer ?? makeProviderBackendLayer(providerConfig),
+              deps.backendLayer ?? makeProviderBackendLayer(providerConfig, input.env),
               deps.lockLayer ?? makeNodeLockLayer(stateRoot),
               NoopSystemTelemetryLayer,
             ),
