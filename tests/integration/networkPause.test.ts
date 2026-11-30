@@ -39,7 +39,7 @@ import {
 } from "../../src/domain/routing/defaults.js";
 import { sessionFailureError } from "../../src/domain/session/failureError.js";
 import type { FailureKind, SessionFailure } from "../../src/domain/session/outcome.js";
-import { makeNodeBackendLayer } from "../../src/infra/claudeCli.js";
+import { storelessNodeBackendLayer } from "../helpers/providerStoreRoots.js";
 import { makeFakeGitHub } from "../../src/infra/fakes/github.js";
 import { makeFakeSystemTelemetry } from "../../src/infra/fakes/systemTelemetry.js";
 import { NodeFileSystemLayer } from "../../src/infra/fs.js";
@@ -574,7 +574,10 @@ describe("a phase session whose tool output printed HTTP 429", { timeout: 60_000
       exitCode: 1,
     });
 
-    const { harness, result } = await startRun(null, makeNodeBackendLayer(DEFAULT_PROVIDER_CONFIG));
+    const { harness, result } = await startRun(
+      null,
+      storelessNodeBackendLayer(DEFAULT_PROVIDER_CONFIG),
+    );
     const err = leftOf(result);
 
     expect(err).toBeInstanceOf(AgentSessionFailedError);
@@ -650,7 +653,10 @@ describe("a phase session Claude Code ends on an API error", { timeout: 60_000 }
       exitCode: 1,
     });
 
-    const { harness, result } = await startRun(null, makeNodeBackendLayer(DEFAULT_PROVIDER_CONFIG));
+    const { harness, result } = await startRun(
+      null,
+      storelessNodeBackendLayer(DEFAULT_PROVIDER_CONFIG),
+    );
     const err = leftOf(result);
 
     expect(exitCodeForError(err)).toBe(8);
@@ -673,7 +679,10 @@ describe("a phase session Claude Code ends on an API error", { timeout: 60_000 }
       exitCode: 1,
     });
 
-    const { harness, result } = await startRun(null, makeNodeBackendLayer(DEFAULT_PROVIDER_CONFIG));
+    const { harness, result } = await startRun(
+      null,
+      storelessNodeBackendLayer(DEFAULT_PROVIDER_CONFIG),
+    );
     const err = leftOf(result);
 
     expect(err).toBeInstanceOf(AgentSessionFailedError);
@@ -721,7 +730,10 @@ describe("a phase or handoff turn whose Claude Code result is empty", { timeout:
       handoffTurn("phase-02", "Handoff written."),
     ]);
 
-    const { harness, result } = await startRun(null, makeNodeBackendLayer(DEFAULT_PROVIDER_CONFIG));
+    const { harness, result } = await startRun(
+      null,
+      storelessNodeBackendLayer(DEFAULT_PROVIDER_CONFIG),
+    );
 
     expect(Result.isFailure(result) ? String(result.failure) : null).toBeNull();
     expect(handledEvents(harness)).toContain("GatePassed");
@@ -737,7 +749,10 @@ describe("a phase or handoff turn whose Claude Code result is empty", { timeout:
       handoffTurn("phase-02", ""),
     ]);
 
-    const { harness, result } = await startRun(null, makeNodeBackendLayer(DEFAULT_PROVIDER_CONFIG));
+    const { harness, result } = await startRun(
+      null,
+      storelessNodeBackendLayer(DEFAULT_PROVIDER_CONFIG),
+    );
 
     expect(Result.isFailure(result) ? String(result.failure) : null).toBeNull();
     expect(handledEvents(harness)).not.toContain("HandoffTurnFailed");

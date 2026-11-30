@@ -37,7 +37,7 @@ import {
   DEFAULT_MODEL_ROUTING,
   DEFAULT_PROVIDER_CONFIG,
 } from "../../src/domain/routing/defaults.js";
-import { makeNodeBackendLayer } from "../../src/infra/claudeCli.js";
+import { storelessNodeBackendLayer } from "../helpers/providerStoreRoots.js";
 import { makeFakeGitHub } from "../../src/infra/fakes/github.js";
 import { makeFakeLock } from "../../src/infra/fakes/lock.js";
 import { NodeFileSystemLayer } from "../../src/infra/fs.js";
@@ -818,7 +818,7 @@ describe("an interactive phase under the assignment bounds", { timeout: 30_000 }
         i === 2 ? { ...s, model: "claude-opus-5-5", effort: "high" as const } : s,
       );
       const realBackend = Effect.runSync(
-        Effect.provide(Backend, makeNodeBackendLayer(DEFAULT_PROVIDER_CONFIG)),
+        Effect.provide(Backend, storelessNodeBackendLayer(DEFAULT_PROVIDER_CONFIG)),
       );
       cli.setScript({ sessionId: SESSION_FIRST_TURN, finalText: FIRST_READING });
       const { harness, result } = await startRun(specs, {

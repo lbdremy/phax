@@ -20,7 +20,7 @@ import {
   DEFAULT_MODEL_ROUTING,
   DEFAULT_PROVIDER_CONFIG,
 } from "../../src/domain/routing/defaults.js";
-import { makeNodeBackendLayer } from "../../src/infra/claudeCli.js";
+import { storelessNodeBackendLayer } from "../helpers/providerStoreRoots.js";
 import { makeFakeGitHub } from "../../src/infra/fakes/github.js";
 import { NodeFileSystemLayer } from "../../src/infra/fs.js";
 import { NodeGitLayer } from "../../src/infra/git.js";
@@ -357,7 +357,7 @@ async function runPhase(
       }).pipe(
         Effect.provide(
           Layer.mergeAll(
-            makeNodeBackendLayer(providerConfig),
+            storelessNodeBackendLayer(providerConfig),
             NodeFileSystemLayer,
             NodeGitLayer,
             NodeShellLayer,

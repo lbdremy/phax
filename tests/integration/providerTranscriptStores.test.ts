@@ -9,7 +9,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Effect } from "effect";
+import { Effect, Layer } from "effect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { computeRecordUsage } from "../../src/app/recordPlumbing.js";
 import { makeProviderBackendLayer, provideRunLayers } from "../../src/cli/commands/runLayers.js";
@@ -24,7 +24,11 @@ import { FileSystem, type FileSystemOps } from "../../src/ports/fs.js";
 import { ProviderStoreRoots } from "../../src/ports/providerStores.js";
 import { NoopSystemTelemetryLayer } from "../../src/ports/systemTelemetry.js";
 import type { ResolvedConfig } from "../../src/schemas/phaxConfig.js";
-import { providerStoreRootsUnder, rootsUnder } from "../helpers/providerStoreRoots.js";
+import {
+  NO_PROVIDER_STORE_ROOTS,
+  providerStoreRootsUnder,
+  rootsUnder,
+} from "../helpers/providerStoreRoots.js";
 import {
   VIBE3_EXPORT_SHORT,
   VIBE3_PONG_STREAM,
@@ -383,14 +387,17 @@ describe("the provider store roots of a command's layers", () => {
     expect(read.status).toBe("found");
   });
 
-  it("without it, the roots are the default and a capture reports missing", async () => {
+  it("with no store root, a capture reports missing", async () => {
     seedClaude();
 
     const { roots, read } = await Effect.runPromise(
-      probe.pipe(Effect.provide(makeNodeBackendLayer(DEFAULT_PROVIDER_CONFIG))),
+      probe.pipe(
+        Effect.provide(makeNodeBackendLayer(DEFAULT_PROVIDER_CONFIG)),
+        Effect.provide(Layer.succeed(ProviderStoreRoots, NO_PROVIDER_STORE_ROOTS)),
+      ),
     );
 
-    expect(roots).toEqual({ claude: null, codex: null, vibeAcceptEditsOverride: null });
+    expect(roots).toEqual(NO_PROVIDER_STORE_ROOTS);
     expect(read).toEqual({
       status: "missing",
       reason: "not-found",

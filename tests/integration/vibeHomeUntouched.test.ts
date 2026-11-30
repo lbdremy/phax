@@ -20,7 +20,7 @@ import { DEFAULT_PROVIDER_CONFIG } from "../../src/domain/routing/defaults.js";
 import type { SecurityPolicy } from "../../src/domain/security/types.js";
 import { NodeFileSystemLayer } from "../../src/infra/fs.js";
 import { NodeGitLayer } from "../../src/infra/git.js";
-import { makeNodeBackendLayer } from "../../src/infra/providers/dispatcher.js";
+import { storelessNodeBackendLayer } from "../helpers/providerStoreRoots.js";
 import { NodeShellLayer } from "../../src/infra/shell.js";
 import { NoopSystemTelemetryLayer } from "../../src/ports/systemTelemetry.js";
 import { currentSchemaUrl, withSchemaUrl } from "../../src/schemas/persisted.js";
@@ -248,7 +248,7 @@ describe("a Vibe phase run to its review stop", () => {
       exportText: vibe3ExportText(VIBE3_EXPORT_SHORT),
     });
     const layers = Layer.mergeAll(
-      makeNodeBackendLayer({
+      storelessNodeBackendLayer({
         ...DEFAULT_PROVIDER_CONFIG,
         providers: {
           ...DEFAULT_PROVIDER_CONFIG.providers,

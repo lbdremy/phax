@@ -15,7 +15,7 @@ import { AwaitingReviewStopError } from "../../src/domain/errors.js";
 import type { SecurityPolicy } from "../../src/domain/security/types.js";
 import { NodeFileSystemLayer } from "../../src/infra/fs.js";
 import { NodeGitLayer } from "../../src/infra/git.js";
-import { makeNodeBackendLayer } from "../../src/infra/claudeCli.js";
+import { storelessNodeBackendLayer } from "../helpers/providerStoreRoots.js";
 import { NodeShellLayer } from "../../src/infra/shell.js";
 import { NoopSystemTelemetryLayer } from "../../src/ports/systemTelemetry.js";
 import { currentSchemaUrl } from "../../src/schemas/persisted.js";
@@ -124,7 +124,7 @@ async function firstTurn(overrides: Partial<FirstTurnInput>) {
     program.pipe(
       Effect.provide(
         Layer.mergeAll(
-          makeNodeBackendLayer(providerConfig()),
+          storelessNodeBackendLayer(providerConfig()),
           NodeFileSystemLayer,
           NodeGitLayer,
           NoopSystemTelemetryLayer,
@@ -303,7 +303,7 @@ async function closeThroughCli(run: StoppedRun) {
     program.pipe(
       Effect.provide(
         Layer.mergeAll(
-          makeNodeBackendLayer(providerConfig()),
+          storelessNodeBackendLayer(providerConfig()),
           NodeFileSystemLayer,
           NodeGitLayer,
           NodeShellLayer,

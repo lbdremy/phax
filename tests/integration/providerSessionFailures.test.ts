@@ -11,7 +11,7 @@ import {
 import type { SecurityPolicy } from "../../src/domain/security/types.js";
 import type { SessionFailure } from "../../src/domain/session/outcome.js";
 import { makeFakeBackend } from "../../src/infra/fakes/backend.js";
-import { makeNodeBackendLayer } from "../../src/infra/providers/dispatcher.js";
+import { storelessNodeBackendLayer } from "../helpers/providerStoreRoots.js";
 import { Backend, type AgentRunOptions, type CompletionOptions } from "../../src/ports/backend.js";
 import type { ProviderConfig } from "../../src/schemas/providerConfig.js";
 import { makeFakeProviderCli, type FakeProviderCli } from "../helpers/fakeProviderCli.js";
@@ -95,7 +95,7 @@ async function runAgentFailure(provider: AgentRunOptions["provider"]): Promise<S
     Backend.pipe(
       Effect.flatMap((backend) => backend.runAgent("do the phase", runOptions(provider))),
       Effect.result,
-      Effect.provide(makeNodeBackendLayer(providerConfig())),
+      Effect.provide(storelessNodeBackendLayer(providerConfig())),
     ),
   );
   if (Result.isSuccess(result)) throw new Error("expected the session to fail");
@@ -114,7 +114,7 @@ async function completeOutcome(provider: CompletionOptions["provider"]) {
         }),
       ),
       Effect.result,
-      Effect.provide(makeNodeBackendLayer(providerConfig())),
+      Effect.provide(storelessNodeBackendLayer(providerConfig())),
     ),
   );
 }
@@ -295,7 +295,7 @@ describe("the Claude Code adapter fails a session through its reader", () => {
     const result = await Effect.runPromise(
       Backend.pipe(
         Effect.flatMap((backend) => backend.runAgent("do the phase", runOptions("claude-code"))),
-        Effect.provide(makeNodeBackendLayer(providerConfig())),
+        Effect.provide(storelessNodeBackendLayer(providerConfig())),
       ),
     );
 
@@ -478,7 +478,7 @@ describe("the next session in a folder archives the previous failure", () => {
       Backend.pipe(
         Effect.flatMap((backend) => backend.runAgent("do the phase", options)),
         Effect.result,
-        Effect.provide(makeNodeBackendLayer(providerConfig())),
+        Effect.provide(storelessNodeBackendLayer(providerConfig())),
       ),
     );
   }

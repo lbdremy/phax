@@ -28,7 +28,7 @@ import { makeFakeTerminal } from "../../src/infra/fakes/terminal.js";
 import { NodeFileSystemLayer, makeRootedNodeFileSystemLayer } from "../../src/infra/fs.js";
 import { NodeGitLayer } from "../../src/infra/git.js";
 import { runClaudeAgent, runClaudeCompletion } from "../../src/infra/providers/claudeCode.js";
-import { makeNodeBackendLayer } from "../../src/infra/providers/dispatcher.js";
+import { storelessNodeBackendLayer } from "../helpers/providerStoreRoots.js";
 import { NoopSystemTelemetryLayer } from "../../src/ports/systemTelemetry.js";
 import type { AgentRunOptions } from "../../src/ports/backend.js";
 import type { ProviderConfig } from "../../src/schemas/providerConfig.js";
@@ -104,7 +104,7 @@ const providerConfig = (): ProviderConfig => ({
   },
 });
 
-const backendLayer = () => makeNodeBackendLayer(providerConfig());
+const backendLayer = () => storelessNodeBackendLayer(providerConfig());
 
 function resolutionOn(model: string): RoutingResolution {
   return {

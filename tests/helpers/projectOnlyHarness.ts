@@ -13,7 +13,7 @@ import {
 import { makeFakeGitHub } from "../../src/infra/fakes/github.js";
 import { NodeFileSystemLayer } from "../../src/infra/fs.js";
 import { NodeGitLayer } from "../../src/infra/git.js";
-import { makeNodeBackendLayer } from "../../src/infra/providers/dispatcher.js";
+import { storelessNodeBackendLayer } from "./providerStoreRoots.js";
 import { NodeShellLayer } from "../../src/infra/shell.js";
 import { NoopSystemTelemetryLayer } from "../../src/ports/systemTelemetry.js";
 import {
@@ -358,7 +358,7 @@ export async function runHeadlessPlan(fake: FakeClaude, options: PlanRunOptions)
       }).pipe(
         Effect.provide(
           Layer.mergeAll(
-            makeNodeBackendLayer(providerConfig),
+            storelessNodeBackendLayer(providerConfig),
             NodeFileSystemLayer,
             NodeGitLayer,
             NodeShellLayer,

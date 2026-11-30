@@ -18,12 +18,6 @@ export interface ProviderStoreRootsValue {
   readonly vibeAcceptEditsOverride: string | null;
 }
 
-export const NO_PROVIDER_STORE_ROOTS: ProviderStoreRootsValue = {
-  claude: null,
-  codex: null,
-  vibeAcceptEditsOverride: null,
-};
-
 /**
  * Each provider's own decoded variable when it is set and non-empty, else its
  * default under `home`: `CLAUDE_CONFIG_DIR` or `<home>/.claude`, `CODEX_HOME`

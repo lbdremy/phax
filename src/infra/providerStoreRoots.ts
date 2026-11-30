@@ -8,6 +8,8 @@ import type { ProviderVariablesValue } from "../schemas/providerVariables.js";
  * The provider store roots of this invocation, from the provider variables the
  * command decoded and the user's home directory.
  */
-export function makeProviderStoreRootsLayer(variables: ProviderVariablesValue): Layer.Layer<never> {
+export function makeProviderStoreRootsLayer(
+  variables: ProviderVariablesValue,
+): Layer.Layer<ProviderStoreRoots> {
   return Layer.sync(ProviderStoreRoots, () => resolveProviderStoreRoots(variables, homedir()));
 }

@@ -23,7 +23,7 @@ import {
   DEFAULT_PROVIDER_CONFIG,
 } from "../../src/domain/routing/defaults.js";
 import { protectedList } from "../../src/domain/security/protectedPaths.js";
-import { makeNodeBackendLayer } from "../../src/infra/claudeCli.js";
+import { storelessNodeBackendLayer } from "../helpers/providerStoreRoots.js";
 import { makeFakeGitHub } from "../../src/infra/fakes/github.js";
 import { NodeFileSystemLayer } from "../../src/infra/fs.js";
 import { NodeGitLayer } from "../../src/infra/git.js";
@@ -345,8 +345,8 @@ async function runPhase(input: PhaseCase): Promise<Observed> {
   const providerConfig = providerConfigOf(input.provider);
   const backend =
     input.afterTurn === undefined
-      ? makeNodeBackendLayer(providerConfig)
-      : afterEachTurn(makeNodeBackendLayer(providerConfig), input.afterTurn);
+      ? storelessNodeBackendLayer(providerConfig)
+      : afterEachTurn(storelessNodeBackendLayer(providerConfig), input.afterTurn);
   const result = await Effect.runPromise(
     Effect.result(
       executePlan({

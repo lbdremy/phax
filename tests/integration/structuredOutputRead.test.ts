@@ -23,7 +23,7 @@ import { makeFakeGit } from "../../src/infra/fakes/git.js";
 import { makeFakeGitHub } from "../../src/infra/fakes/github.js";
 import { NodeFileSystemLayer, makeRootedNodeFileSystemLayer } from "../../src/infra/fs.js";
 import { NodeGitLayer } from "../../src/infra/git.js";
-import { makeNodeBackendLayer } from "../../src/infra/providers/dispatcher.js";
+import { storelessNodeBackendLayer } from "../helpers/providerStoreRoots.js";
 import { NoopSystemTelemetryLayer } from "../../src/ports/systemTelemetry.js";
 import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import type { ProviderConfig } from "../../src/schemas/providerConfig.js";
@@ -118,7 +118,7 @@ describe("an interactive first turn answered through structured_output", () => {
       program.pipe(
         Effect.provide(
           Layer.mergeAll(
-            makeNodeBackendLayer(providerConfig()),
+            storelessNodeBackendLayer(providerConfig()),
             NodeFileSystemLayer,
             NodeGitLayer,
             NoopSystemTelemetryLayer,
@@ -270,7 +270,7 @@ describe("a headless spec authoring session answered through structured_output",
               makeRootedNodeFileSystemLayer(repoRoot),
               git.layer,
               makeFakeGitHub().layer,
-              makeNodeBackendLayer(providerConfig()),
+              storelessNodeBackendLayer(providerConfig()),
             ),
           ),
         ),

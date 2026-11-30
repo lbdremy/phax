@@ -52,7 +52,7 @@ import { makeFakeTerminal } from "../../src/infra/fakes/terminal.js";
 import { NodeFileSystemLayer, makeRootedNodeFileSystemLayer } from "../../src/infra/fs.js";
 import { NodeGitLayer } from "../../src/infra/git.js";
 import { NodeShellLayer } from "../../src/infra/shell.js";
-import { makeNodeBackendLayer } from "../../src/infra/providers/dispatcher.js";
+import { storelessNodeBackendLayer } from "../helpers/providerStoreRoots.js";
 import { NoopSystemTelemetryLayer } from "../../src/ports/systemTelemetry.js";
 import { answerJsonSchema, type AnswerFormatId } from "../../src/schemas/answerSchemas.js";
 import { currentSchemaUrl } from "../../src/schemas/persisted.js";
@@ -111,7 +111,7 @@ const providerConfig = (): ProviderConfig => ({
 
 /** The real backend over the fake CLIs, with the structured calls table a test injects. */
 const backendLayer = (table?: StructuredCallsTable) =>
-  makeNodeBackendLayer(
+  storelessNodeBackendLayer(
     providerConfig(),
     table === undefined ? undefined : { structuredCalls: table },
   );

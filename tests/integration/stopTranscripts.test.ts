@@ -37,7 +37,10 @@ import { Shell } from "../../src/ports/shell.js";
 import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import type { GateStep } from "../../src/schemas/phaxConfig.js";
 import type { PhaxPlanPhase } from "../../src/schemas/phaxPlan.js";
-import { providerStoreRootsUnder } from "../helpers/providerStoreRoots.js";
+import {
+  providerStoreRootsUnder,
+  storelessNodeBackendLayer,
+} from "../helpers/providerStoreRoots.js";
 import {
   VIBE3_EXPORT_LONG,
   VIBE3_EXPORT_SHORT,
@@ -828,7 +831,7 @@ const turnsBackend = (executable: string) =>
   Effect.runSync(
     Effect.provide(
       Backend,
-      makeNodeBackendLayer({
+      storelessNodeBackendLayer({
         ...DEFAULT_PROVIDER_CONFIG,
         providers: {
           ...DEFAULT_PROVIDER_CONFIG.providers,
