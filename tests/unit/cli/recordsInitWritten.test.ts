@@ -76,6 +76,7 @@ describe("phax records init answers the file it configured", () => {
       command.run({
         input: { flags: {} },
         program: {},
+        programEnv: {},
         progress: () => Effect.void,
         say: () => Effect.void,
       }),

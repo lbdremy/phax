@@ -5,8 +5,9 @@
 // ./conformance/ to apply what each source declares. The names are the library's, so that
 // swapping in the published package is an import change; the gains the port carries for
 // upstream are the names after the library's (`AliasAnnotationId`, `Completer`,
-// `CompleterAnnotationId`, `GuardedCall`, `GuardRefusal`, `OptionalValueAnnotationId`,
-// `ProgramUsage`, `Refused`, `RunContext`, `StdinDocument`).
+// `CompleterAnnotationId`, `GuardedCall`, `GuardRefusal`, `isEnvFree`,
+// `OptionalValueAnnotationId`, `PreflightCall`, `PreflightRefused`, `ProgramUsage`, `Refused`,
+// `RunContext`, `StdinDocument`).
 export type {
   Command,
   CommandDef,
@@ -20,6 +21,7 @@ export type {
   Inputs,
   Io,
   Parsed,
+  PreflightCall,
   Program,
   ProgramExits,
   ProgramUsage,
@@ -38,6 +40,7 @@ export {
   defineProgram,
   document,
   DocumentOutput,
+  PreflightRefused,
   Refused,
   reject,
   strip,
@@ -52,6 +55,7 @@ export {
   CompleterAnnotationId,
   flagShapes,
   fullName,
+  isEnvFree,
   kebabCase,
   OptionalValueAnnotationId,
   stdinFlagHelp,

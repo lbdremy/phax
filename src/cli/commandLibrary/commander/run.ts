@@ -8,8 +8,10 @@ import {
   commandContract,
   encodedText,
   fullName,
+  isEnvFree,
   messages,
   OPTION_HELP,
+  PreflightRefused,
   Refused,
   stdinFlagHelp,
   usageSpec,
@@ -22,6 +24,7 @@ import {
   type Grouping,
   type Inputs,
   type Io,
+  type PreflightCall,
   type Program,
   type ProgramUsage,
   type RunContext,
@@ -35,6 +38,7 @@ import {
   type GroupSpec,
   type ProgramSpec,
   type RootOption,
+  type VariableSpec,
 } from "./commanderAdapter.js";
 import {
   defectLine,
@@ -87,6 +91,9 @@ interface Ready<R> {
   readonly input: Readonly<Record<string, unknown>>;
   /** The program's options, decoded (gain): `{}` when the program declares none. */
   readonly program: Readonly<Record<string, unknown>>;
+  /** The program's variables, as decoded before the guard (gain): `{}` for a free command and a
+   *  program that declares none. */
+  readonly programEnv: Readonly<Record<string, unknown>>;
   /** `--out`, for a command that writes a document. */
   readonly out: Out;
   /** The stdin document as read (gain), when one was read. */
@@ -111,7 +118,31 @@ function chainOf(command: Command<unknown>): ReadonlyArray<Grouping> {
   return chain;
 }
 
-function specOf(command: Command<unknown>): CommandSpec {
+/** Gain (flags backed by a variable): a flag's help, then the variable that backs it and the note
+ *  of its default, `(env: TOOL_SHELL, default: sh)`. */
+function backedHelp(flag: FlagShape): string | undefined {
+  if (flag.env === undefined) return flag.help;
+  const note = flag.defaultNote === undefined ? "" : `, default: ${flag.defaultNote}`;
+  return [flag.help, `(env: ${flag.env}${note})`].filter((part) => part !== undefined).join(" ");
+}
+
+/** Gain (the program's variables): the variables a command reads, by name: the program's (none
+ *  for a free command), then its own; `undefined` when it reads none. */
+function variablesOf(
+  program: Program<unknown>,
+  command: Command<unknown>,
+): ReadonlyArray<string> | undefined {
+  const inputs: Inputs = command.input;
+  const names = [
+    ...(program.env === undefined || isEnvFree(program, command)
+      ? []
+      : Object.keys(program.env.source.contract.fields)),
+    ...(inputs.env === undefined ? [] : Object.keys(inputs.env.contract.fields)),
+  ];
+  return names.length === 0 ? undefined : names;
+}
+
+function specOf(program: Program<unknown>, command: Command<unknown>): CommandSpec {
   const inputs: Inputs = command.input;
   const stdin = inputs.stdin;
   return {
@@ -126,7 +157,10 @@ function specOf(command: Command<unknown>): CommandSpec {
       examples: group.examples,
     })),
     args: inputs.args === undefined ? [] : argShapes(inputs.args.contract),
-    flags: inputs.flags === undefined ? [] : flagShapes(inputs.flags.contract),
+    flags:
+      inputs.flags === undefined
+        ? []
+        : flagShapes(inputs.flags.contract).map((flag) => ({ ...flag, help: backedHelp(flag) })),
     stdin: stdin === undefined ? undefined : stdin.text === true ? "text" : "json",
     stdinFlag:
       stdin?.flag === undefined
@@ -137,7 +171,7 @@ function specOf(command: Command<unknown>): CommandSpec {
             help: stdinFlagHelp(stdin.contract),
           },
     writesDocument: command.writesDocument === true,
-    env: inputs.env === undefined ? undefined : Object.keys(inputs.env.contract.fields),
+    env: variablesOf(program, command),
   };
 }
 
@@ -200,9 +234,22 @@ function programSpecOf(program: Program<unknown>): ProgramSpec {
     versionFlags:
       program.versionAlias === undefined ? undefined : `-${program.versionAlias}, ${VERSION}`,
     helpCommand: hasHelpCommand(program),
-    commands: program.commands.map(specOf),
+    commands: program.commands.map((command) => specOf(program, command)),
     rootOptions: rootOptionsOf(program),
+    environment: environmentOf(program),
   };
+}
+
+/** Gain (the program's variables): each, for root help's Environment block, with its description
+ *  and its default note. */
+function environmentOf(program: Program<unknown>): ReadonlyArray<VariableSpec> {
+  const env = program.env;
+  if (env === undefined) return [];
+  return flagShapes(env.source.contract).map((field) => ({
+    name: field.field,
+    help: field.help,
+    defaultNote: env.variables[field.field]?.defaultNote,
+  }));
 }
 
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
@@ -563,11 +610,37 @@ function precheck<R>(
       });
 }
 
+/** Gain (flags backed by a variable): the options as given, where each flag backed by a variable
+ *  that the call leaves out or gives empty takes the variable's value when it is not empty, and
+ *  is absent otherwise. */
+function backedOptions(
+  flags: NonNullable<Inputs["flags"]>,
+  given: Readonly<Record<string, string | boolean>>,
+  env: Io["env"],
+): Readonly<Record<string, string | boolean>> {
+  const backing = new Map<string, string>();
+  for (const flag of flagShapes(flags.contract)) {
+    if (flag.env !== undefined) backing.set(flag.field, flag.env);
+  }
+  if (backing.size === 0) return given;
+  const options: Record<string, string | boolean> = Object.fromEntries(
+    Object.entries(given).filter(([field, value]) => !(backing.has(field) && value === "")),
+  );
+  for (const [field, variable] of backing) {
+    const value = env[variable];
+    if (options[field] === undefined && value !== undefined && value !== "") {
+      options[field] = value;
+    }
+  }
+  return options;
+}
+
 function prepare<R>(
   program: Program<R>,
   io: Io,
   located: Located<R>,
   given: ProgramWords,
+  programEnv: Readonly<Record<string, unknown>>,
 ): Effect.Effect<Ready<R> | Displayed, Refusal> {
   return Effect.gen(function* () {
     if (given.valueMissing !== undefined) {
@@ -638,7 +711,12 @@ function prepare<R>(
       input["args"] = yield* decode("args", "args", declared.args, operands, names);
     }
     if (declared.flags !== undefined) {
-      input["flags"] = yield* decode("flags", "flags", declared.flags, parsed.options);
+      input["flags"] = yield* decode(
+        "flags",
+        "flags",
+        declared.flags,
+        backedOptions(declared.flags, parsed.options, io.env),
+      );
     }
     if (declared.stdin !== undefined) {
       const stdin: Source<Schema.Top> = declared.stdin;
@@ -685,6 +763,7 @@ function prepare<R>(
       command,
       input,
       program: isRecord(options) ? options : {},
+      programEnv,
       out,
       document: read,
     } as const;
@@ -950,6 +1029,7 @@ function execute<R>(
     },
     document: ready.document,
     program: ready.program,
+    programEnv: ready.programEnv,
   };
   return Effect.suspend(() => ready.command.run(context)).pipe(
     Effect.matchCauseEffect({
@@ -1154,7 +1234,27 @@ const misdeclared = <R>(program: Program<R>): string | undefined =>
   retiredCollision(program) ??
   retiredOptionCollision(program) ??
   handsOverUnprompted(program) ??
-  versionAliasMisdeclared(program);
+  versionAliasMisdeclared(program) ??
+  backingMisdeclared(program);
+
+/** Gain carried for upstream (flags backed by a variable): the first command, in program order,
+ *  that backs a flag with a variable its own `env` does not declare. */
+function backingMisdeclared<R>(program: Program<R>): string | undefined {
+  for (const command of program.commands) {
+    const inputs: Inputs = command.input;
+    if (inputs.flags === undefined) continue;
+    const declared = inputs.env === undefined ? [] : Object.keys(inputs.env.contract.fields);
+    const flag = flagShapes(inputs.flags.contract).find(
+      (shape) => shape.env !== undefined && !declared.includes(shape.env),
+    );
+    if (flag !== undefined) {
+      return line(
+        `error: ${fullName(command).join(" ")} backs --${flag.option} with ${flag.env ?? ""}, which its env does not declare`,
+      );
+    }
+  }
+  return undefined;
+}
 
 /** Gain carried for upstream (the version's short form): a version letter that is not one
  *  letter, or is `h`, the help's own. */
@@ -1319,50 +1419,127 @@ function givenOptions(words: Words, command: Command<unknown>): Readonly<Record<
   return given;
 }
 
-/** Gain (the program's guard): the located command, run through the program's guard, then its
- *  notice, then `next`. A refusal is written and exited with; nothing after it runs. Help and
- *  the contracts run nothing, so neither the guard nor the notice is asked for them, nor for
- *  anything but a command. A guard or a notice that throws is a defect. */
+type Variables = Readonly<Record<string, unknown>>;
+
+/** Gain (the program's variables): the program's variables, decoded once from the `Io`'s defined
+ *  values with the source's policy; `{}` when the program declares none. Never the process's. */
+function programVariables<R>(program: Program<R>, io: Io): Effect.Effect<Variables, Refusal> {
+  const env = program.env;
+  if (env === undefined) return Effect.succeed({});
+  const defined = Object.fromEntries(
+    Object.entries(io.env).filter(([, value]) => value !== undefined),
+  );
+  return decode("env", "env", env.source, defined).pipe(
+    Effect.map((decoded): Variables => (isRecord(decoded) ? decoded : {})),
+  );
+}
+
+/** Gain (the program's variables): a variable that does not decode, refused through the program's
+ *  refusal when it answers one — its text then a newline without `--json`, one `refused` line from
+ *  `env` with it, and its exit — else as the library refuses a source, with the program's
+ *  `refused` code. A refusal that throws is a defect. */
+function envRefusedOut<R>(
+  program: Program<R>,
+  io: Io,
+  json: boolean,
+  refused: Refusal,
+): Effect.Effect<ExitCode> {
+  const [variable] = refused.path;
+  const refusalOf = program.env?.refusal;
+  if (refusalOf === undefined || typeof variable !== "string") {
+    return refusedOut(io, program, json, refused);
+  }
+  return Effect.try(() => refusalOf(variable, io.env[variable])).pipe(
+    Effect.matchCauseEffect({
+      onFailure: (cause) => defectOut(io, program, json, describe(cause)),
+      onSuccess: (mapped) =>
+        mapped === undefined
+          ? refusedOut(io, program, json, refused)
+          : io
+              .err(
+                json
+                  ? refusedLine(
+                      { source: "env", path: [variable], expected: mapped.expected },
+                      mapped.text,
+                      mapped.exit,
+                    )
+                  : line(mapped.text),
+              )
+              .pipe(Effect.as(mapped.exit)),
+    }),
+  );
+}
+
+/** The call as the program's hooks read it (gain): what the guard was asked, the very record of
+ *  the program's variables in it, and whether the command is free. */
+interface Hooked {
+  readonly asked: GuardedCall;
+  readonly free: boolean;
+}
+
+/** Gain (the program's guard and variables): the located command's call, its program variables
+ *  decoded (none for a free command), then the program's guard, then the call read, decoded and
+ *  run (`prepareThenRun`, which asks the preflight and the notice). A refusal is written and
+ *  exited with; nothing after it runs. Help and the contracts run nothing, so no variable is
+ *  decoded and no hook asked for them, nor for anything but a command. A guard that throws is a
+ *  defect. */
 function guarded<R>(
   program: Program<R>,
   io: Io,
   located: Located<R>,
+  given: ProgramWords,
   json: boolean,
-  next: () => Effect.Effect<ExitCode, never, R>,
 ): Effect.Effect<ExitCode, never, R> {
-  const { guard, notice } = program;
-  if ((guard === undefined && notice === undefined) || located.tag !== "Command") return next();
+  if (located.tag !== "Command") return prepareThenRun(program, io, located, given, json);
   const end = located.rest.indexOf(END_OF_OPTIONS);
   const options = end === -1 ? located.rest : located.rest.slice(0, end);
-  if (options.some((word) => HELP.includes(word))) return next();
-  const asked: GuardedCall = {
-    words: located.path,
-    options: givenOptions(io.argv, located.command),
-  };
-  // Gain (the program's notice): once the guard lets the call through, on stderr, then `next`.
-  const noticed = (): Effect.Effect<ExitCode, never, R> =>
-    notice === undefined
-      ? next()
-      : Effect.try(() => notice(asked)).pipe(
-          Effect.matchCauseEffect({
-            onFailure: (cause) => defectOut(io, program, json, describe(cause)),
-            onSuccess: (text) =>
-              text === undefined || text === ""
-                ? next()
-                : io.err(json ? noteLines(text) : line(text)).pipe(Effect.flatMap(next)),
-          }),
-        );
-  if (guard === undefined) return noticed();
+  if (options.some((word) => HELP.includes(word))) {
+    return prepareThenRun(program, io, located, given, json);
+  }
+  const free = isEnvFree(program, located.command);
+  const variables: Effect.Effect<Variables, Refusal> = free
+    ? Effect.succeed({})
+    : programVariables(program, io);
+  return variables.pipe(
+    Effect.matchEffect({
+      onFailure: (refused) => envRefusedOut(program, io, json, refused),
+      onSuccess: (env) => {
+        const asked: GuardedCall = {
+          words: located.path,
+          options: givenOptions(io.argv, located.command),
+          env,
+        };
+        const next = (): Effect.Effect<ExitCode, never, R> =>
+          prepareThenRun(program, io, located, given, json, { asked, free });
+        return guardThen(program, io, located.path, json, asked, next);
+      },
+    }),
+  );
+}
+
+/** Gain (the program's guard): the guard asked, then `next` when it lets the call through. Its
+ *  refusal is written as its text without `--json`, as one `refused` line from `command` with it,
+ *  and exited with its code. */
+function guardThen<R>(
+  program: Program<R>,
+  io: Io,
+  path: ReadonlyArray<string>,
+  json: boolean,
+  asked: GuardedCall,
+  next: () => Effect.Effect<ExitCode, never, R>,
+): Effect.Effect<ExitCode, never, R> {
+  const guard = program.guard;
+  if (guard === undefined) return next();
   return Effect.try(() => guard(asked)).pipe(
     Effect.matchCauseEffect({
       onFailure: (cause) => defectOut(io, program, json, describe(cause)),
       onSuccess: (refused) => {
-        if (refused === undefined) return noticed();
+        if (refused === undefined) return next();
         const text = json
           ? refusedLine(
               {
                 source: "command",
-                path: located.path,
+                path,
                 expected: refused.expected ?? "a command the program's guard allows",
               },
               refused.text,
@@ -1434,37 +1611,121 @@ function runProgram<R>(program: Program<R>, io: Io): Effect.Effect<ExitCode, nev
   if (taken.schema && located.tag === "Command") {
     return printContracts(program, io, json, located.path);
   }
-  // Gain (the program's guard): on the located command, before anything is decoded.
-  return guarded(program, io, located, json, () =>
-    prepareThenRun(program, io, located, given, json),
-  );
+  // Gain (the program's variables and guard): on the located command, the program's variables
+  // decoded, then the guard asked, before any of the command's sources is decoded.
+  return guarded(program, io, located, given, json);
 }
 
-/** The call read, decoded and run: refused, displayed (help, the version), or run. */
+/** The call read, decoded and run: refused, displayed (help, the version), or run. The order, for
+ *  a located command (gain): its sources decoded, then the program's preflight (not for a free
+ *  command), then the program's notice, then the `prompts` refusal under `--json`, then the
+ *  check, then run. `hooked` is the call as the guard was asked it; none for help and anything
+ *  the guard is never asked about, which no hook is asked about either. */
 function prepareThenRun<R>(
   program: Program<R>,
   io: Io,
   located: Located<R>,
   given: ProgramWords,
   json: boolean,
+  hooked?: Hooked,
 ): Effect.Effect<ExitCode, never, R> {
-  return prepare(program, io, located, given).pipe(
+  return prepare(program, io, located, given, hooked?.asked.env ?? {}).pipe(
     Effect.matchEffect({
       onFailure: (refused) => refusedOut(io, program, json, refused),
       onSuccess: (ready) => {
         if (ready.tag === "Displayed") return io.out(ready.text).pipe(Effect.as(0));
-        // The order: decoded, then the `prompts` refusal under `--json`, then the check, then run.
-        if (!json) return checkThenExecute(program, io, ready, json);
-        return Effect.sync(() => promptRefusal(ready)).pipe(
-          Effect.flatMap((refused) =>
-            refused === undefined
-              ? checkThenExecute(program, io, ready, json)
-              : refusedOut(io, program, json, refused),
-          ),
+        const checked = (): Effect.Effect<ExitCode, never, R> =>
+          promptThenCheck(program, io, ready, json);
+        if (hooked === undefined) return checked();
+        return preflightThen(program, io, ready, json, hooked, () =>
+          noticeThen(program, io, json, hooked.asked, checked),
         );
       },
     }),
     Effect.catchCause((cause) => defectOut(io, program, json, describe(cause))),
+  );
+}
+
+/** The `prompts` refusal under `--json`, then the check, then run. */
+function promptThenCheck<R>(
+  program: Program<R>,
+  io: Io,
+  ready: Ready<R>,
+  json: boolean,
+): Effect.Effect<ExitCode, never, R> {
+  if (!json) return checkThenExecute(program, io, ready, json);
+  return Effect.sync(() => promptRefusal(ready)).pipe(
+    Effect.flatMap((refused) =>
+      refused === undefined
+        ? checkThenExecute(program, io, ready, json)
+        : refusedOut(io, program, json, refused),
+    ),
+  );
+}
+
+/** Gain carried for upstream (the program's preflight): asked once the command's sources are
+ *  decoded, with its words, the options given, the program's variables, its decoded input and its
+ *  document as read; never for a free command. Its `PreflightRefused` is written as its text then
+ *  a newline without `--json`, as one `refused` line with it, and exited with its code; any other
+ *  failure, or a death, is a defect. Nothing runs after a refusal. */
+function preflightThen<R>(
+  program: Program<R>,
+  io: Io,
+  ready: Ready<R>,
+  json: boolean,
+  hooked: Hooked,
+  next: () => Effect.Effect<ExitCode, never, R>,
+): Effect.Effect<ExitCode, never, R> {
+  const preflight = program.preflight;
+  if (preflight === undefined || hooked.free) return next();
+  const call: PreflightCall = {
+    words: hooked.asked.words,
+    options: hooked.asked.options,
+    env: hooked.asked.env,
+    input: ready.input,
+    document: ready.document,
+  };
+  return Effect.suspend(() => preflight(call)).pipe(
+    Effect.matchCauseEffect({
+      onSuccess: next,
+      onFailure: (cause) => {
+        const failure = Option.getOrUndefined(Cause.findErrorOption(cause));
+        if (!(failure instanceof PreflightRefused)) {
+          return defectOut(io, program, json, describe(cause));
+        }
+        const text = json
+          ? refusedLine(
+              { source: failure.source, path: failure.path, expected: failure.expected },
+              failure.text,
+              failure.exit,
+            )
+          : line(failure.text);
+        return io.err(text).pipe(Effect.as(failure.exit));
+      },
+    }),
+  );
+}
+
+/** Gain (the program's notice): asked once the preflight holds, its text written on stderr, as a
+ *  line without `--json` and as `note` lines with it, then `next`. A notice that throws is a
+ *  defect. */
+function noticeThen<R>(
+  program: Program<R>,
+  io: Io,
+  json: boolean,
+  asked: GuardedCall,
+  next: () => Effect.Effect<ExitCode, never, R>,
+): Effect.Effect<ExitCode, never, R> {
+  const notice = program.notice;
+  if (notice === undefined) return next();
+  return Effect.try(() => notice(asked)).pipe(
+    Effect.matchCauseEffect({
+      onFailure: (cause) => defectOut(io, program, json, describe(cause)),
+      onSuccess: (text) =>
+        text === undefined || text === ""
+          ? next()
+          : io.err(json ? noteLines(text) : line(text)).pipe(Effect.flatMap(next)),
+    }),
   );
 }
 

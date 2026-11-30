@@ -12,62 +12,62 @@ const report = await Effect.runPromise(conformance(runner));
 const entryOf = (id: string) => report.cases.find((each) => each.id === id);
 
 describe("Commander's runner holds the environment gains", () => {
-  it.fails("env.program-decoded holds", () => {
+  it("env.program-decoded holds", () => {
     const entry = entryOf("env.program-decoded");
     expect(entry?.held, entry?.why).toBe(true);
   });
 
-  it.fails("env.program-refused holds", () => {
+  it("env.program-refused holds", () => {
     const entry = entryOf("env.program-refused");
     expect(entry?.held, entry?.why).toBe(true);
   });
 
-  it.fails("program.preflight-order holds", () => {
+  it("program.preflight-order holds", () => {
     const entry = entryOf("program.preflight-order");
     expect(entry?.held, entry?.why).toBe(true);
   });
 
-  it.fails("env.program-free holds", () => {
+  it("env.program-free holds", () => {
     const entry = entryOf("env.program-free");
     expect(entry?.held, entry?.why).toBe(true);
   });
 
-  it.fails("catalogue.env holds", () => {
+  it("catalogue.env holds", () => {
     const entry = entryOf("catalogue.env");
     expect(entry?.held, entry?.why).toBe(true);
   });
 
-  it.fails("help.environment holds", () => {
+  it("help.environment holds", () => {
     const entry = entryOf("help.environment");
     expect(entry?.held, entry?.why).toBe(true);
   });
 
-  it.fails("usage.program-env holds", () => {
+  it("usage.program-env holds", () => {
     const entry = entryOf("usage.program-env");
     expect(entry?.held, entry?.why).toBe(true);
   });
 
-  it.fails("usage.command-env holds", () => {
+  it("usage.command-env holds", () => {
     const entry = entryOf("usage.command-env");
     expect(entry?.held, entry?.why).toBe(true);
   });
 
-  it.fails("flags.env-backed holds", () => {
+  it("flags.env-backed holds", () => {
     const entry = entryOf("flags.env-backed");
     expect(entry?.held, entry?.why).toBe(true);
   });
 
-  it.fails("program.guard holds", () => {
+  it("program.guard holds", () => {
     const entry = entryOf("program.guard");
     expect(entry?.held, entry?.why).toBe(true);
   });
 
-  it.fails("catalogue.command holds", () => {
+  it("catalogue.command holds", () => {
     const entry = entryOf("catalogue.command");
     expect(entry?.held, entry?.why).toBe(true);
   });
 
-  it.fails("catalogue.program holds", () => {
+  it("catalogue.program holds", () => {
     const entry = entryOf("catalogue.program");
     expect(entry?.held, entry?.why).toBe(true);
   });

@@ -85,13 +85,32 @@ function optionNode(flag: FlagShape, depth: number, global: boolean): ReadonlyAr
     : flag.valueOptional
       ? `${names} [${flag.valueName}]`
       : `${names} <${flag.valueName}>`;
+  // Gain (flags backed by a variable): the variable as the flag's `env`, before its help, and the
+  // note of its default after its help.
   return node(
     depth,
-    `flag ${usageOf(usage)}${global ? " global=#true" : ""}${property("help", flag.help)}${property("default", flag.default)}${
+    `flag ${usageOf(usage)}${global ? " global=#true" : ""}${property("env", flag.env)}${property("help", withDefaultNote(flag.help, flag.defaultNote))}${property("default", flag.default)}${
       flag.optional || flag.switch ? "" : " required=#true"
     }`,
     choicesNode(depth + 1, flag.choices),
   );
+}
+
+/** Gain carried for upstream (flags backed by a variable): a help, then `(default: <note>)` when
+ *  a note is given. */
+const withDefaultNote = (help: string | undefined, note: string | undefined): string | undefined =>
+  note === undefined
+    ? help
+    : [help, `(default: ${note})`].filter((part) => part !== undefined).join(" ");
+
+/** Gain carried for upstream (the variables a command reads): the variables of the command's own
+ *  `env` that back none of its flags, in declared order. */
+function unbackedVariables(inputs: Inputs): ReadonlyArray<string> {
+  if (inputs.env === undefined) return [];
+  const backing = new Set(
+    (inputs.flags === undefined ? [] : flagShapes(inputs.flags.contract)).map((flag) => flag.env),
+  );
+  return Object.keys(inputs.env.contract.fields).filter((name) => !backing.has(name));
 }
 
 function stdinNode(stdin: Source<Schema.Top>, depth: number): ReadonlyArray<string> {
@@ -149,14 +168,21 @@ const exampleNodes = (
 ): ReadonlyArray<string> =>
   (examples ?? []).flatMap((each) => node(depth, `example ${quoted(each)}`));
 
-/** A command's block: its examples first, then its options, then its positionals. */
+/** A command's block: the variables it reads beside its flags' (gain), its examples, then its
+ *  options, then its positionals. */
 function commandNode(command: Command<unknown>, depth: number, listsJsonSchema: boolean): string[] {
   const examples = exampleNodes(depth + 1, command.examples);
+  // Gain (the variables a command reads): usage has no node for a command's variable, so those
+  // that back no flag are named in a note after the command's long help.
+  const variables = unbackedVariables(command.input);
   return [
     ...node(
       depth,
       `cmd ${word(command.name)}${property("help", command.summary)}${property("long_help", command.help)}`,
       [
+        ...(variables.length === 0
+          ? []
+          : node(depth + 1, `after_long_help ${quoted(`Environment: ${variables.join(", ")}`)}`)),
         ...examples,
         ...flagNodes(command, depth + 1, listsJsonSchema),
         ...argNodes(command, depth + 1),
@@ -285,6 +311,23 @@ const exitsNode = (program: Program<unknown>): string =>
     `Exit codes:\n  ${program.exits.refused}  refused: an unknown command, an undeclared argument or option, an input that does not decode\n  ${program.exits.defect}  defect: what no command declared, a bug`,
   )}`;
 
+/** Gain carried for upstream (the program's variables): one root `config` node holding a prop per
+ *  variable, read only from the environment (`scope="env"`), with its description and its default
+ *  note; nothing for a program that declares none. */
+function configNode(program: Program<unknown>): ReadonlyArray<string> {
+  const env = program.env;
+  if (env === undefined) return [];
+  const props = flagShapes(env.source.contract).flatMap((field) => {
+    const declared = env.variables[field.field];
+    return node(
+      1,
+      `prop ${word(declared?.prop ?? field.field.toLowerCase())} scope="env"${property("help", field.help)}${property("default_note", declared?.defaultNote)}`,
+      [`${INDENT.repeat(2)}env ${quoted(field.field)}`],
+    );
+  });
+  return props.length === 0 ? [] : node(0, "config", props);
+}
+
 /** The program's usage spec, in KDL, the format `usage` reads (clap_usage writes the same): the
  *  program's name, binary and version, then each command with its summary, long help, examples,
  *  options (`--json` and `--json-schema` on every one) and positionals by name; a group is a
@@ -308,6 +351,7 @@ export function usageSpec(program: Program<unknown>): string {
     ...(minUsageVersion === undefined ? [] : [`min_usage_version ${quoted(minUsageVersion)}`]),
     ...(program.summary === undefined ? [] : [`about ${quoted(program.summary)}`]),
     exitsNode(program),
+    ...configNode(program),
     ...programFlags(program, listsJsonSchema),
     ...completeNodes(program),
     ...treeOf(program.commands).flatMap((entry) => entryNode(entry, 0, writing)),

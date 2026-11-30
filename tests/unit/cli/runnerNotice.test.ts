@@ -61,7 +61,7 @@ describe("the program's notice", () => {
     expect(result.err).toEqual([`${NOTICE}\n`]);
     expect(result.out.join("")).toBe("ran\n");
     expect(order).toEqual(["notice", "run"]);
-    expect(asked).toEqual([{ words: ["run"], options: { dryRun: true } }]);
+    expect(asked).toEqual([{ words: ["run"], options: { dryRun: true }, env: {} }]);
   });
 
   it("is a note line under --json", async () => {

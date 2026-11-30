@@ -90,6 +90,7 @@ function runOnRefusedCall<R>(program: Program<R>, io: Io): Effect.Effect<ExitCod
           progress: () => Effect.void,
           say: () => Effect.void,
           program: {},
+          programEnv: {},
         }),
       ).pipe(Effect.flatMap(() => commander.run(program, io)))
     : commander.run(program, io);
@@ -129,7 +130,13 @@ const faulty: ReadonlyArray<readonly [string, Runner, ReadonlyArray<string>]> = 
     { run: wordAfterIsTheValue },
     ["flags.strip.word-after-is-its-own"],
   ],
-  ["a narrowed environment", { run: narrowedEnvironment }, ["env.reject.whole-environment"]],
+  // The gain case `env.program-refused` reads a program variable its command does not declare,
+  // which this runner drops too, so the port's suite catches this fault twice.
+  [
+    "a narrowed environment",
+    { run: narrowedEnvironment },
+    ["env.reject.whole-environment", "env.program-refused"],
+  ],
   ["run on a refused call", { run: runOnRefusedCall }, ["env.reject.whole-environment"]],
   // The gain case `exits.verdict-collides` checks the defect code too, so the port's suite
   // catches this fault twice where the library's caught it once.
@@ -138,34 +145,15 @@ const faulty: ReadonlyArray<readonly [string, Runner, ReadonlyArray<string>]> = 
   ["an attached value detached", { run: detachesValue }, ["flags.attached-dash-value"]],
 ];
 
-// The environment gains' cases, which no runner holds yet (conformanceEnvironment.test.ts expects
-// each to fail): each faulty runner fails them besides its own. Phase-02 of env-at-the-boundary
-// implements them and removes this set.
-const PENDING_ENVIRONMENT: ReadonlySet<string> = new Set([
-  "env.program-decoded",
-  "env.program-refused",
-  "program.preflight-order",
-  "env.program-free",
-  "catalogue.env",
-  "help.environment",
-  "usage.program-env",
-  "usage.command-env",
-  "flags.env-backed",
-  "program.guard",
-  "catalogue.command",
-  "catalogue.program",
-]);
-
 describe("the suite catches a runner that does not apply the definition", () => {
   for (const [fault, runner, ids] of faulty) {
     it(`${fault}: fails ${ids.join(" and ")} alone`, async () => {
       const report = await Effect.runPromise(conformance(runner));
-      const cases = report.cases.filter((entry) => !PENDING_ENVIRONMENT.has(entry.id));
-      const failed = cases.filter((entry) => !entry.held);
+      const failed = report.cases.filter((entry) => !entry.held);
       expect(failed.map((entry) => entry.id)).toEqual(ids);
       for (const entry of failed) expect(entry.why?.length).toBeGreaterThan(0);
-      expect(failed.length).toBe(ids.length);
-      expect(cases.filter((entry) => entry.held).length).toBe(cases.length - ids.length);
+      expect(report.failed).toBe(ids.length);
+      expect(report.held).toBe(report.cases.length - ids.length);
     });
   }
 });

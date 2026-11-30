@@ -401,7 +401,8 @@ export const PROGRAM_SHAPES: ReadonlyArray<ProgramShape> = [
       program.guard !== undefined &&
       anyCommand(
         program,
-        (c) => program.guard?.({ words: fullName(c), options: {} })?.exit === ARGV_GUARD_EXIT,
+        (c) =>
+          program.guard?.({ words: fullName(c), options: {}, env: {} })?.exit === ARGV_GUARD_EXIT,
       ),
   },
   {

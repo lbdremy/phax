@@ -3,6 +3,7 @@
 /* oxlint-disable typescript/no-explicit-any */
 import { Data } from "effect";
 import * as Schema from "effect/Schema";
+import type { Effect } from "effect";
 import type {
   Command,
   CommandDef,
@@ -14,7 +15,9 @@ import type {
   Grouping,
   Inputs,
   OutputRequired,
+  PreflightCall,
   Program,
+  ProgramEnv,
   ProgramExits,
   ProgramUsage,
   Services,
@@ -38,8 +41,7 @@ export class Refused extends Data.TaggedError("Refused")<{
   readonly text: string;
 }> {}
 
-/** Gain carried for upstream (the program's preflight, stubbed: the runner does not ask it yet):
- *  why the program's preflight refuses a call — where the refusal was found (`source`), the path
+/** Gain carried for upstream (the program's preflight): why the program's preflight refuses a call — where the refusal was found (`source`), the path
  *  in it (`path`, a variable's name for `env`), what was expected there, the sentence a person
  *  reads (`text`, without its newline) and the code the call exits with (`exit`), which may differ
  *  from the program's `refused`. Written as `Refused` is, with its own code. */
@@ -174,9 +176,21 @@ function flatten(
   });
 }
 
+/** Gain carried for upstream (the program's variables): the program's variables as its hooks read
+ *  them, the decoded type of its `env` struct when the struct says one, else any record. */
+type VariablesOf<S extends StructContract> = unknown extends S["Type"]
+  ? Readonly<Record<string, unknown>>
+  : Readonly<Record<string, unknown>> & S["Type"];
+
 /** A program: its commands and groups, in the order declared. A group's commands are listed
- *  where the group stands, each carrying its group; a nested group's, its chain of groups. */
-export function defineProgram<const C extends ReadonlyArray<Command<any> | Group<any>>>(program: {
+ *  where the group stands, each carrying its group; a nested group's, its chain of groups.
+ *
+ *  Gain carried for upstream (the program's variables): `S`, the contract of `env`'s struct, types
+ *  the variables the guard, the notice and the preflight are handed. */
+export function defineProgram<
+  const C extends ReadonlyArray<Command<any> | Group<any>>,
+  S extends StructContract = StructContract,
+>(program: {
   readonly name: string;
   readonly version: string;
   /** Gain (root help): the program's summary, under root help's usage line and as `about`. */
@@ -187,27 +201,32 @@ export function defineProgram<const C extends ReadonlyArray<Command<any> | Group
   readonly versionAlias?: string;
   /** Gain (the root's help command): `help [command]`. */
   readonly helpCommand?: true;
-  /** Gain (the program's guard): asked on the located command before anything is decoded. */
-  readonly guard?: (call: GuardedCall) => GuardRefusal | undefined;
-  /** Gain (the program's notice): one stderr text once the guard lets the call through. */
-  readonly notice?: (call: GuardedCall) => string | undefined;
+  /** Gain (the program's guard): asked on the located command before its sources are decoded. */
+  readonly guard?: (
+    call: GuardedCall & { readonly env: VariablesOf<S> },
+  ) => GuardRefusal | undefined;
+  /** Gain (the program's notice): one stderr text once the program's preflight holds. */
+  readonly notice?: (call: GuardedCall & { readonly env: VariablesOf<S> }) => string | undefined;
   readonly exits: ProgramExits;
   readonly commands: C;
   readonly usage?: ProgramUsage;
   readonly options?: Source<StructContract>;
   readonly refusalHint?: string;
-  /** Gain (the program's variables, stubbed): decoded once from the `Io`, before the guard. */
-  readonly env?: NonNullable<Program<Services<C[number]>>["env"]>;
-  /** Gain (the program's preflight, stubbed): after the command's sources, before its check. */
-  readonly preflight?: NonNullable<Program<Services<C[number]>>["preflight"]>;
-  /** Gain (free commands, stubbed): the commands that decode no program variable. */
+  /** Gain (the program's variables): decoded once from the `Io`, before the guard. */
+  readonly env?: ProgramEnv<S>;
+  /** Gain (the program's preflight): after the command's sources, before the notice. */
+  readonly preflight?: (
+    call: PreflightCall & { readonly env: VariablesOf<S> },
+  ) => Effect.Effect<void, PreflightRefused, Services<C[number]>>;
+  /** Gain (free commands): the commands that decode no program variable. */
   readonly envFree?: ReadonlyArray<ReadonlyArray<string>>;
 }): Program<Services<C[number]>> {
+  // The hooks read the variables as `env`'s struct decodes them, which is the very record the
+  // runner hands them: they are the program's hooks as declared.
+  const declared = program as Program<Services<C[number]>>;
   // A program of commands alone is answered as it is given.
-  if (!program.commands.some(isGroup)) {
-    return program as Program<Services<C[number]>>;
-  }
-  return { ...program, commands: flatten(program.commands, undefined) };
+  if (!program.commands.some(isGroup)) return declared;
+  return { ...declared, commands: flatten(program.commands, undefined) };
 }
 
 /** The document a command answers: its bytes, its format (its `$schema` URL, none unless said)
