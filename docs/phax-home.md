@@ -51,7 +51,16 @@ $ PHAX_HOME='~/phax-ci' phax run --plan plan.md
 PHAX_HOME must be an absolute path to a directory, got "~/phax-ci"
 ```
 
-The refusal comes before the command reads anything. Help, `--version`, `--usage`, `--json-schema` and `phax completions` do not check the variable, so a shell that sources completions starts cleanly while the next real command fails.
+An empty or relative value is refused as soon as phax decodes its program variables. An existing path that is not a directory is refused slightly later, by the program's preflight. Either way, the refusal comes before the command runs or reads any phax state. Help, `--version`, `--usage`, `--json-schema` and `phax completions` do not check the variable, so a shell that sources completions starts cleanly while the next real command fails.
+
+With `--json` the refusal is one `refused` message line on stderr, naming the variable as its `source` and `path`:
+
+```
+$ PHAX_HOME='~/phax-ci' phax run --plan plan.md --json
+{"kind":"refused","source":"env","path":["PHAX_HOME"],"expected":"an absolute path to a directory","text":"PHAX_HOME must be an absolute path to a directory, got \"~/phax-ci\"","exit":2}
+```
+
+See [Message lines on stderr](json-output.md#message-lines-on-stderr) for the shape of a `refused` line.
 
 ## Which home is in use
 
