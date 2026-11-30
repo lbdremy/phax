@@ -12,12 +12,31 @@ const CONTRACT_ONLY: ReadonlySet<string> = new Set([
   "usage.program-exits",
 ]);
 
+// The environment gains' cases, new and changed, which today's runner does not hold:
+// conformanceEnvironment.test.ts expects each to fail. Phase-02 of env-at-the-boundary implements
+// them and removes this set.
+const PENDING_ENVIRONMENT: ReadonlySet<string> = new Set([
+  "env.program-decoded",
+  "env.program-refused",
+  "program.preflight-order",
+  "env.program-free",
+  "catalogue.env",
+  "help.environment",
+  "usage.program-env",
+  "usage.command-env",
+  "flags.env-backed",
+  "program.guard",
+  "catalogue.command",
+  "catalogue.program",
+]);
+
 // The suite is asynchronous since `written.record` hashes with WebCrypto.
 const report = await Effect.runPromise(conformance(runner));
 
 describe("Commander's runner holds every conformance case", () => {
   for (const entry of report.cases) {
     if (CONTRACT_ONLY.has(entry.id)) continue;
+    if (PENDING_ENVIRONMENT.has(entry.id)) continue;
     // Acceptance test: the stub runner dies on every call until phase-02 ports the runner.
     it(entry.id, () => {
       expect(entry.held, entry.why).toBe(true);
