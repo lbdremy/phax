@@ -30,6 +30,7 @@ import {
 import { CURRENT_STAMPS } from "../../src/schemas/release.js";
 import { schemaUrl } from "../../src/schemas/schemaUrl.js";
 import { planMdFor } from "../helpers/planMarkdown.js";
+import { testHome } from "../helpers/testHome.js";
 import { liftFixturePhaxPlanToCurrent } from "../helpers/liftFixturePhaxPlan.js";
 import { processOutput } from "../helpers/processOutput.js";
 
@@ -217,6 +218,7 @@ async function startRun(rawPlan: unknown, layers: ReturnType<typeof makeFakes>["
           plan,
           planMd: planMdFor(plan),
           config,
+          home: testHome(config.stateRoot),
           gateProfileId: "full",
           allowDirty: false,
           runPath,

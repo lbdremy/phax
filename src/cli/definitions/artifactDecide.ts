@@ -13,7 +13,8 @@ import { Effect, Result, Layer } from "effect";
 import * as Schema from "effect/Schema";
 import { decideArtifact, readArtifact } from "../../app/decideArtifact.js";
 import { type DecideVerdictsResult, decideVerdicts } from "../../app/decideVerdicts.js";
-import { loadConfig } from "../../app/loadConfig.js";
+import { loadConfig, locatePhaxConfig, locateWorkingTree } from "../../app/loadConfig.js";
+import type { PhaxHome } from "../../domain/phaxHome.js";
 import { loadModelRouting, loadProviderConfig } from "../../app/loadRouting.js";
 import { effectiveStateRoot } from "../../app/projectContext.js";
 import { recordsClonePath } from "../../app/recordsSync.js";
@@ -56,6 +57,7 @@ import {
 import { defaultBundleRoot } from "./skills.js";
 import {
   exposeMessage,
+  phaxHomeOfRun,
   RecordOutcome,
   recordNotes,
   recordOutcome,
@@ -322,11 +324,13 @@ interface DecideCall {
   readonly verdicts: StdinDocument | undefined;
   readonly say: (text: string) => Effect.Effect<void>;
   readonly progress: (text: string) => Effect.Effect<void>;
+  /** The call's phax home, computed once from its program variables. */
+  readonly home: PhaxHome;
 }
 
 function runDecide(call: DecideCall, deps: ArtifactDecideDeps) {
   return Effect.gen(function* () {
-    const { pathArg, flags, verdicts } = call;
+    const { pathArg, flags, verdicts, home } = call;
     const flagRefusal =
       verdicts === undefined
         ? flags.by === undefined
@@ -338,7 +342,7 @@ function runDecide(call: DecideCall, deps: ArtifactDecideDeps) {
     if (flagRefusal !== null) {
       return yield* Effect.fail(sessionCommandRefusal(12, `✗ ${flagRefusal}`));
     }
-    const configResult = loadConfig(process.cwd());
+    const configResult = loadConfig(process.cwd(), home);
     if (Result.isFailure(configResult)) {
       return yield* Effect.fail(
         sessionCommandRefusal(1, `Config error: ${configResult.failure.message}`),
@@ -347,7 +351,9 @@ function runDecide(call: DecideCall, deps: ArtifactDecideDeps) {
     const config = configResult.success;
     const repoRoot = config.repoRoot;
     const fsLayer = makeRootedNodeFileSystemLayer(repoRoot);
-    const providerConfig = yield* Effect.result(loadProviderConfig().pipe(Effect.provide(fsLayer)));
+    const providerConfig = yield* Effect.result(
+      loadProviderConfig(home).pipe(Effect.provide(fsLayer)),
+    );
     if (Result.isFailure(providerConfig)) {
       return yield* Effect.fail(
         sessionCommandRefusal(
@@ -383,7 +389,7 @@ function runDecide(call: DecideCall, deps: ArtifactDecideDeps) {
       effort: flags.effort,
       security: config.security,
       repoRoot,
-      stateRoot: effectiveStateRoot(config),
+      stateRoot: effectiveStateRoot(config, home),
       extractPlanModel: config.extractPlanModel,
       extractPlanEffort: config.extractPlanEffort,
       nowIso: new Date().toISOString(),
@@ -418,7 +424,7 @@ function runDecide(call: DecideCall, deps: ArtifactDecideDeps) {
         ]) + (source === "-" ? " (pipe the same verdicts again)" : "");
       const decided = yield* Effect.result(
         Effect.gen(function* () {
-          const routing = yield* loadModelRouting();
+          const routing = yield* loadModelRouting(home);
           return yield* decideVerdicts({
             ...common,
             verdicts: { kind: "read", text: verdicts.text },
@@ -509,9 +515,12 @@ function checkVerdicts(call: {
         }),
       );
     }
-    const config = loadConfig(process.cwd());
-    if (Result.isFailure(config)) return;
-    const repoRoot = config.success.repoRoot;
+    // A check is handed no program variables, so it reads no config: only the repository root
+    // of a project phax.json marks. Outside one it passes, and `run` refuses as today.
+    const cwd = process.cwd();
+    const tree = locatePhaxConfig(cwd) === undefined ? undefined : locateWorkingTree(cwd);
+    if (tree === undefined) return;
+    const repoRoot = tree.root;
     const path = repoPaths(call.pathArg, repoRoot).repoRelPath;
     const snapshot = yield* Effect.result(
       readArtifact({ path, repoRoot }).pipe(
@@ -569,7 +578,7 @@ export function makeArtifactDecideCommand(deps: ArtifactDecideDeps = {}) {
         file: input.stdin,
         document,
       }),
-    run: ({ input, document, say, progress }) =>
+    run: ({ input, document, say, progress, programEnv }) =>
       runDecide(
         {
           pathArg: input.args[0],
@@ -577,6 +586,7 @@ export function makeArtifactDecideCommand(deps: ArtifactDecideDeps = {}) {
           verdicts: input.stdin === undefined ? undefined : document,
           say,
           progress,
+          home: phaxHomeOfRun(programEnv),
         },
         deps,
       ),

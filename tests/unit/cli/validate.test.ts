@@ -4,6 +4,7 @@ import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import { Result } from "effect";
+import { phaxHomeOf } from "../../../src/app/phaxHome.js";
 import { exitCodeForError } from "../../../src/cli/commands/runLayers.js";
 import { ConfigValidationError, PlanValidationError } from "../../../src/domain/errors.js";
 import type { ResolvedConfig } from "../../../src/schemas/phaxConfig.js";
@@ -514,7 +515,7 @@ describe("runValidate", () => {
       const { loadConfig } = await vi.importActual<typeof import("../../../src/app/loadConfig.js")>(
         "../../../src/app/loadConfig.js",
       );
-      const refused = loadConfig(repoDir);
+      const refused = loadConfig(repoDir, phaxHomeOf({}, repoDir));
       expect(Result.isFailure(refused)).toBe(true);
       if (Result.isFailure(refused)) {
         expect(exitCodeForError(refused.failure)).toBe(2);
@@ -541,7 +542,7 @@ describe("runValidate", () => {
       const { loadConfig } = await vi.importActual<typeof import("../../../src/app/loadConfig.js")>(
         "../../../src/app/loadConfig.js",
       );
-      const refused = loadConfig(repoDir);
+      const refused = loadConfig(repoDir, phaxHomeOf({}, repoDir));
       expect(Result.isFailure(refused)).toBe(true);
       if (Result.isFailure(refused)) {
         expect(exitCodeForError(refused.failure)).toBe(2);

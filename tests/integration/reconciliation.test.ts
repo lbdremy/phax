@@ -22,6 +22,7 @@ import {
   type ResolvedConfig,
 } from "../../src/schemas/phaxConfig.js";
 import { planMdFor } from "../helpers/planMarkdown.js";
+import { testHome } from "../helpers/testHome.js";
 import { liftFixturePhaxPlanToCurrent } from "../helpers/liftFixturePhaxPlan.js";
 import { processOutput } from "../helpers/processOutput.js";
 
@@ -176,6 +177,7 @@ describe("reconcilePhaseFiles — lifecycle wiring", () => {
           plan,
           planMd: planMdFor(plan),
           config,
+          home: testHome(config.stateRoot),
           gateProfileId: "full",
           allowDirty: false,
           runPath,
@@ -306,6 +308,7 @@ describe("reconcilePhaseFiles — lifecycle wiring", () => {
           plan,
           planMd: planMdFor(plan),
           config,
+          home: testHome(config.stateRoot),
           gateProfileId: "full",
           allowDirty: false,
           runPath,

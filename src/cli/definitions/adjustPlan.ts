@@ -16,7 +16,7 @@ import type { Session } from "../../ports/session.js";
 import { NoopSystemTelemetryLayer } from "../../ports/systemTelemetry.js";
 import { defineCommand, reject } from "../commandLibrary/contract/index.js";
 import { makeProviderBackendLayer, makeRepoRootedFileSystemLayer } from "../commands/runLayers.js";
-import { exposeMessage } from "./shared.js";
+import { exposeMessage, phaxHomeOfRun } from "./shared.js";
 import {
   failedFor,
   HandedOver,
@@ -94,11 +94,12 @@ export function makeAdjustPlanCommand(deps: AdjustPlanDeps = {}) {
     output: reject(HandedOver),
     // The session is a person's terminal, and it has no flag that lifts that.
     prompts: () => true,
-    run: ({ input, say }) =>
+    run: ({ input, say, programEnv }) =>
       Effect.gen(function* () {
         const planPathArg = input.args[0];
         const flags = input.flags;
-        const loaded = loadConfig(process.cwd());
+        const home = phaxHomeOfRun(programEnv);
+        const loaded = loadConfig(process.cwd(), home);
         if (Result.isFailure(loaded)) {
           return yield* Effect.fail(
             new HandoverRefusedError({ message: `Config error: ${loaded.failure.message}` }),
@@ -116,7 +117,7 @@ export function makeAdjustPlanCommand(deps: AdjustPlanDeps = {}) {
         const effectiveEffort: ValidEffort =
           flags.effort !== undefined && isValidEffort(flags.effort) ? flags.effort : DEFAULT_EFFORT;
 
-        const target = yield* resolveTarget(flags.landed, config);
+        const target = yield* resolveTarget(flags.landed, home, config);
         const { info, qualifiedName, crossProject, stateRoot } = target;
         const notLanded = landedRunRefusal(qualifiedName, info.runState);
         if (notLanded !== null) return yield* Effect.fail(failedFor(target, notLanded));

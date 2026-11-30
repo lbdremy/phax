@@ -10,6 +10,7 @@ import { Data, Effect, Result } from "effect";
 import type { FindingFateEntry } from "../schemas/findingFateRecord.js";
 import { runKey } from "../domain/runRef.js";
 import type { RegistryCorruptionError } from "../domain/errors.js";
+import type { PhaxHome } from "../domain/phaxHome.js";
 import { defaultFixSubject, fixCommitBody, splitFixOperands } from "../domain/findings/fixCall.js";
 import { decideFollow, followSubject, type FollowedFinding } from "../domain/findings/landed.js";
 import { type PathClass } from "../schemas/pathClass.js";
@@ -70,6 +71,8 @@ export interface FindingFixInput {
   readonly cwd: string;
   readonly nowIso: string;
   readonly config: ResolvedConfig;
+  /** The command's phax home (resolveFindingRun's). */
+  readonly home: PhaxHome;
 }
 
 export interface FindingFixAnswer {
@@ -311,7 +314,7 @@ export function fixFindings(
 ): Effect.Effect<FindingFixAnswer, FindingFixError, FileSystem | Git | GitHub | Terminal> {
   return Effect.gen(function* () {
     const git = yield* Git;
-    const { config } = input;
+    const { config, home } = input;
     const { ids, paths } = splitFixOperands(input.operands);
 
     // 1. The call.
@@ -329,7 +332,7 @@ export function fixFindings(
     }
 
     // 2. The run.
-    const run = yield* resolveFindingRun(input.ref, config);
+    const run = yield* resolveFindingRun(input.ref, config, home);
     const worktree = backfill ? run.worktreePath : yield* requireOpenRun(run);
 
     // 3. The records.
@@ -346,7 +349,7 @@ export function fixFindings(
     );
 
     // 5. The findings.
-    const before = yield* listRunFindings({ ref: input.ref, config });
+    const before = yield* listRunFindings({ ref: input.ref, config, home });
     const known = new Set(before.document.findings.map((finding) => finding.id));
     const unknown = ids.filter((id) => !known.has(id));
     if (unknown.length > 0) {
@@ -440,7 +443,7 @@ export function fixFindings(
     }
 
     // 10. The named findings read again after the write, then the pull request.
-    const after = yield* listRunFindings({ ref: input.ref, config });
+    const after = yield* listRunFindings({ ref: input.ref, config, home });
     const named = ids.flatMap((id) =>
       after.document.findings.filter((finding) => finding.id === id),
     );

@@ -35,6 +35,7 @@ import {
   configured,
   exposeMessage,
   MessageFields,
+  phaxHomeOfRun,
   publishedFormat,
   ShortNameArg,
 } from "./shared.js";
@@ -143,10 +144,11 @@ const listCommand = defineCommand({
   examples: ["phax finding list gate-retry", "phax finding list gate-retry --json"],
   input: { args: reject(Schema.Tuple([ShortNameArg])) },
   output: reject(FindingListFileSchema.annotate(publishedFormat("finding-list"))),
-  run: ({ input, say }) =>
+  run: ({ input, say, programEnv }) =>
     Effect.gen(function* () {
-      const config = yield* configured();
-      const answer = yield* listRunFindings({ ref: input.args[0], config }).pipe(
+      const home = phaxHomeOfRun(programEnv);
+      const config = yield* configured(home);
+      const answer = yield* listRunFindings({ ref: input.args[0], config, home }).pipe(
         Effect.provide(Layer.mergeAll(makeRepoRootedFileSystemLayer(config), NodeGitLayer)),
       );
       for (const note of answer.notes) yield* say(note);
@@ -377,9 +379,10 @@ const fixCommand = defineCommand({
   // Without `--by` a terminal stands for the operator: a person's gesture, not a program's.
   prompts: (input) => input.flags.by === undefined,
   unprompted: "pass --by",
-  run: ({ input }) =>
+  run: ({ input, programEnv }) =>
     Effect.gen(function* () {
-      const config = yield* configured();
+      const home = phaxHomeOfRun(programEnv);
+      const config = yield* configured(home);
       const [ref, ...operands] = input.args;
       return yield* fixFindings({
         ref,
@@ -391,6 +394,7 @@ const fixCommand = defineCommand({
         cwd: process.cwd(),
         nowIso: new Date().toISOString(),
         config,
+        home,
       }).pipe(
         Effect.provide(
           Layer.mergeAll(
@@ -578,9 +582,10 @@ const dismissCommand = defineCommand({
   output: reject(FindingFixOutput),
   prompts: (input) => input.flags.by === undefined,
   unprompted: "pass --by",
-  run: ({ input }) =>
+  run: ({ input, programEnv }) =>
     Effect.gen(function* () {
-      const config = yield* configured();
+      const home = phaxHomeOfRun(programEnv);
+      const config = yield* configured(home);
       const [ref, ...operands] = input.args;
       return yield* dismissFindings({
         ref,
@@ -589,6 +594,7 @@ const dismissCommand = defineCommand({
         by: input.flags.by,
         nowIso: new Date().toISOString(),
         config,
+        home,
       }).pipe(Effect.provide(settleLayer(config)));
     }).pipe(Effect.mapError(exposeMessage)),
   exits: settleExits,
@@ -608,9 +614,10 @@ const deferCommand = defineCommand({
   output: reject(FindingFixOutput),
   prompts: (input) => input.flags.by === undefined,
   unprompted: "pass --by",
-  run: ({ input }) =>
+  run: ({ input, programEnv }) =>
     Effect.gen(function* () {
-      const config = yield* configured();
+      const home = phaxHomeOfRun(programEnv);
+      const config = yield* configured(home);
       const [ref, ...operands] = input.args;
       return yield* deferFindings({
         ref,
@@ -621,6 +628,7 @@ const deferCommand = defineCommand({
         cwd: process.cwd(),
         nowIso: new Date().toISOString(),
         config,
+        home,
       }).pipe(Effect.provide(settleLayer(config)));
     }).pipe(Effect.mapError(exposeMessage)),
   exits: settleExits,
@@ -681,11 +689,12 @@ const postCommand = defineCommand({
   examples: ["phax finding post gate-retry F2", "phax finding post gate-retry F3 F5"],
   input: { args: SettleArgs },
   output: reject(FindingPostOutput),
-  run: ({ input }) =>
+  run: ({ input, programEnv }) =>
     Effect.gen(function* () {
-      const config = yield* configured();
+      const home = phaxHomeOfRun(programEnv);
+      const config = yield* configured(home);
       const [ref, ...operands] = input.args;
-      return yield* postFindings({ ref, operands, config }).pipe(
+      return yield* postFindings({ ref, operands, config, home }).pipe(
         Effect.provide(
           Layer.mergeAll(makeRepoRootedFileSystemLayer(config), NodeGitLayer, NodeGitHubLayer),
         ),

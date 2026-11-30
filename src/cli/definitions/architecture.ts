@@ -18,7 +18,7 @@ import { AssignmentsSchema } from "../../schemas/assignments.js";
 import { withSchemaUrl } from "../../schemas/persisted.js";
 import { defineCommand, reject } from "../commandLibrary/contract/index.js";
 import { configErrorText } from "../commands/reportConfigError.js";
-import { exposeMessage, MessageFields } from "./shared.js";
+import { exposeMessage, MessageFields, phaxHomeOfRun } from "./shared.js";
 
 /** The invocation directory is not inside a git working tree. */
 class NotInWorkingTreeError extends Data.TaggedError("NotInWorkingTreeError")<{
@@ -64,7 +64,7 @@ function makeArchitectureCommand(cwdOf: () => string) {
     examples: ["phax architecture", "phax architecture src/core/billing/totals.ts"],
     input: { args: reject(Schema.Array(PathArg)) },
     output: reject(ArchitectureOutput),
-    run: ({ input }) =>
+    run: ({ input, programEnv }) =>
       Effect.gen(function* () {
         const cwd = cwdOf();
         // Config comes from the repository's main checkout, so a provider declared in its
@@ -78,7 +78,7 @@ function makeArchitectureCommand(cwdOf: () => string) {
             }),
           );
         }
-        const configResult = loadConfig(tree.mainRoot);
+        const configResult = loadConfig(tree.mainRoot, phaxHomeOfRun(programEnv));
         if (Result.isFailure(configResult)) return yield* Effect.fail(configResult.failure);
         const { architecture, assignments } = configResult.success;
         const bounds = assignments === undefined ? null : assignments;

@@ -1,7 +1,7 @@
 import { Effect, Result } from "effect";
 import { describe, expect, it } from "vitest";
-import { resolvePhaxHome } from "../../src/app/phaxHome.js";
 import { phaxHomeFile } from "../../src/domain/phaxHome.js";
+import { testHome } from "../helpers/testHome.js";
 import {
   freshRunPreflight,
   RUN_PREFLIGHT_CHECKS,
@@ -728,6 +728,9 @@ describe("checkCleanWorkingTree", () => {
   });
 });
 
+/** The phax home the routing table is read from: a path only the fake filesystem knows. */
+const HOME = testHome("/fake-home/.phax");
+
 function makeFreshInput(overrides: Partial<FreshRunPreflightInput> = {}): FreshRunPreflightInput {
   const plan = overrides.plan ?? makePlan();
   return {
@@ -740,6 +743,7 @@ function makeFreshInput(overrides: Partial<FreshRunPreflightInput> = {}): FreshR
     allowSkillEdits: false,
     allowDirty: false,
     hold: { kind: "none" },
+    home: HOME,
     ...overrides,
   };
 }
@@ -762,10 +766,7 @@ async function runFresh(
 
 function fsWithBrokenRouting() {
   const fs = makeFakeFileSystem();
-  fs.impl.setFile(
-    phaxHomeFile(Result.getOrThrow(resolvePhaxHome()), "model-routing.json"),
-    "{ not json",
-  );
+  fs.impl.setFile(phaxHomeFile(HOME, "model-routing.json"), "{ not json");
   return fs;
 }
 

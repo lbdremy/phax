@@ -29,6 +29,7 @@ import {
   exposeMessage,
   findGitRoot,
   MessageFields,
+  phaxHomeOfRun,
   writtenRecords,
 } from "./shared.js";
 
@@ -169,9 +170,10 @@ export const artifactMigrateDocumentsCommand = defineCommand({
   ],
   input: { flags: MigrateDocumentsFlags },
   output: reject(DocumentMigrationOutput),
-  run: ({ input }) =>
+  run: ({ input, programEnv }) =>
     Effect.gen(function* () {
-      const config = yield* configured();
+      const home = phaxHomeOfRun(programEnv);
+      const config = yield* configured(home);
       const gateProfile = input.flags.gateProfile ?? null;
       // The named profile is checked before anything is read or written.
       if (gateProfile !== null) {
@@ -188,7 +190,7 @@ export const artifactMigrateDocumentsCommand = defineCommand({
       }
       const report = yield* migrateDocuments({
         repoRoot: config.repoRoot,
-        stateRoot: effectiveStateRoot(config),
+        stateRoot: effectiveStateRoot(config, home),
         extractPlanModel: config.extractPlanModel,
         extractPlanEffort: config.extractPlanEffort,
         nowIso: new Date().toISOString(),

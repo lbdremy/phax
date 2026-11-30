@@ -12,6 +12,7 @@ import { resolveRunRef } from "../../app/resolveRunRef.js";
 import { previewResetPhase, resetPhase } from "../../app/resetPhase.js";
 import { decodeShortName } from "../../domain/branded.js";
 import { LockConflictError as DomainLockConflictError } from "../../domain/errors.js";
+import type { PhaxHome } from "../../domain/phaxHome.js";
 import { runKey } from "../../domain/runRef.js";
 import { makeNodeGitLayer } from "../../infra/git.js";
 import { makeNodeLockLayer } from "../../infra/lock.js";
@@ -28,13 +29,14 @@ import {
   makeGlobalTelemetryJournalLayerOrNoop,
   makeRepoRootedFileSystemLayer,
 } from "../commands/runLayers.js";
-import { configured, exposeMessage, MessageFields, ShortNameArg } from "./shared.js";
+import { configured, exposeMessage, MessageFields, phaxHomeOfRun, ShortNameArg } from "./shared.js";
 
 /** The layers a test swaps: the program instance gets the real ones. */
 export interface ResetPhaseLayers {
   /** The services the preview and the reset read and write, for the repository's configuration. */
   readonly build?: (
     config: ResolvedConfig,
+    home: PhaxHome,
   ) => Layer.Layer<FileSystem | Git | Shell | SystemTelemetry>;
   /** The run lock the reset takes. */
   readonly lock?: (config: ResolvedConfig) => Layer.Layer<Lock>;
@@ -42,12 +44,13 @@ export interface ResetPhaseLayers {
 
 function realLayer(
   config: ResolvedConfig,
+  home: PhaxHome,
 ): Layer.Layer<FileSystem | Git | Shell | SystemTelemetry> {
   return Layer.mergeAll(
     makeRepoRootedFileSystemLayer(config),
     makeNodeGitLayer({ repoRoot: config.repoRoot }),
     NodeShellLayer,
-    makeGlobalTelemetryJournalLayerOrNoop(),
+    makeGlobalTelemetryJournalLayerOrNoop(home),
   );
 }
 
@@ -211,10 +214,11 @@ export function makeResetPhaseCommand(layers: ResetPhaseLayers = {}) {
       ),
     },
     output: reject(ResetPhaseOutput),
-    run: ({ input }) =>
+    run: ({ input, programEnv }) =>
       Effect.gen(function* () {
         const [shortNameArg, phaseIdArg] = input.args;
-        const config = yield* configured().pipe(
+        const home = phaxHomeOfRun(programEnv);
+        const config = yield* configured(home).pipe(
           Effect.mapError(
             (error) => new ResetPhaseConfigError({ message: configErrorText(error) }),
           ),
@@ -263,7 +267,7 @@ export function makeResetPhaseCommand(layers: ResetPhaseLayers = {}) {
 
         if (input.flags.yes !== true) {
           const preview = yield* previewResetPhase(options).pipe(
-            Effect.provide(build(config)),
+            Effect.provide(build(config, home)),
             Effect.mapError(
               (error) =>
                 new ResetPhaseFailedError({
@@ -294,7 +298,7 @@ export function makeResetPhaseCommand(layers: ResetPhaseLayers = {}) {
         }
 
         const reset = yield* resetPhase(options).pipe(
-          Effect.provide(Layer.merge(build(config), lock(config))),
+          Effect.provide(Layer.merge(build(config, home), lock(config))),
           Effect.mapError(failed),
         );
         const answer: ResetPhaseOutput = {

@@ -18,8 +18,7 @@ import { loadConfig } from "../../app/loadConfig.js";
 import { loadModelRouting, loadProviderConfig } from "../../app/loadRouting.js";
 import { loadPlan } from "../../app/loadPlan.js";
 import { loadTelemetryConfig } from "../../app/loadTelemetryConfig.js";
-import { resolvePhaxHome } from "../../app/phaxHome.js";
-import { phaxHomeFile } from "../../domain/phaxHome.js";
+import { type PhaxHome, phaxHomeFile } from "../../domain/phaxHome.js";
 import { withRunLock } from "../../app/lock.js";
 import { resolvePlanLink } from "../../app/planLink.js";
 import { resolveRunRef } from "../../app/resolveRunRef.js";
@@ -83,7 +82,7 @@ import {
   runVerdicts,
   stoppedOutcome,
 } from "./runOutcome.js";
-import { ShortNameArg } from "./shared.js";
+import { phaxHomeOfRun, ShortNameArg } from "./shared.js";
 
 /** Layers a test swaps for fakes; each defaults to the real adapter. */
 export interface ResumeDeps {
@@ -124,6 +123,8 @@ interface ResumeCall {
   readonly trace: boolean;
   readonly say: (text: string) => Effect.Effect<void>;
   readonly progress: (text: string) => Effect.Effect<void>;
+  /** The call's phax home, computed once from its program variables. */
+  readonly home: PhaxHome;
 }
 
 /** A refusal before the run starts: its code and its lines. */
@@ -136,15 +137,14 @@ function runResumeCommand(
 ): Effect.Effect<RunAnswer, RunCommandError> {
   return Effect.gen(function* () {
     const out = outputPortOf(call);
-    const configResult = loadConfig(process.cwd());
+    const { home } = call;
+    const configResult = loadConfig(process.cwd(), home);
     if (Result.isFailure(configResult))
       return yield* refuse(1, configErrorText(configResult.failure));
     const config = configResult.success;
     const { stateRoot } = config;
 
-    const telemetryConfigResult = Result.flatMap(resolvePhaxHome(), (home) =>
-      loadTelemetryConfig(phaxHomeFile(home, "telemetry.json")),
-    );
+    const telemetryConfigResult = loadTelemetryConfig(phaxHomeFile(home, "telemetry.json"));
     if (Result.isFailure(telemetryConfigResult)) {
       return yield* refuse(1, configErrorText(telemetryConfigResult.failure));
     }
@@ -313,7 +313,7 @@ function runResumeCommand(
     const runId = runIdResult.success;
 
     const routingResult = yield* Effect.result(
-      Effect.all({ routing: loadModelRouting(), providerConfig: loadProviderConfig() }),
+      Effect.all({ routing: loadModelRouting(home), providerConfig: loadProviderConfig(home) }),
     ).pipe(Effect.provide(makeRepoRootedFileSystemLayer(config)));
     const { routing: loadedRouting, providerConfig } = Result.isSuccess(routingResult)
       ? routingResult.success
@@ -343,6 +343,7 @@ function runResumeCommand(
           plan,
           planMd,
           config,
+          home,
           gateProfileId,
           workspaceId: undefined,
           allowDirty: true,
@@ -473,7 +474,7 @@ export function makeResumeCommand(deps: ResumeDeps = {}) {
     input: { args: reject(Schema.Tuple([ShortNameArg])), flags: ResumeFlags },
     output: reject(RunAnswer),
     retiredOptions: { "skip-oracle": SKIP_ORACLE_RETIRED },
-    run: ({ input, program, say, progress }) =>
+    run: ({ input, program, say, progress, programEnv }) =>
       runResumeCommand(
         {
           runRefArg: input.args[0],
@@ -484,6 +485,7 @@ export function makeResumeCommand(deps: ResumeDeps = {}) {
           trace: program["trace"] === true,
           say,
           progress,
+          home: phaxHomeOfRun(programEnv),
         },
         deps,
       ),

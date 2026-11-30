@@ -79,7 +79,8 @@ const PHAX_HOME_EXPECTED = "an absolute path to a directory";
 
 /** The program's variables: PHAX_HOME, decoded once by the runner for every command but
  *  `completions`. An empty or relative value is refused at the decode with exit 2 (config
- *  validation) and the home's sentence. */
+ *  validation) and the home's sentence. A test's program declares the same ones by reading
+ *  `phaxProgram.env`. */
 const phaxProgramEnv = {
   source: strip(PhaxHomeVariables),
   variables: { PHAX_HOME: { prop: "home", defaultNote: PHAX_HOME_DEFAULT_NOTE } },

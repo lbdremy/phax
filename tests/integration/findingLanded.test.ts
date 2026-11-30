@@ -4,6 +4,7 @@ import { Effect, Layer, Result } from "effect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { listRunFindings } from "../../src/app/findingList.js";
 import { loadConfig } from "../../src/app/loadConfig.js";
+import { phaxHomeOf } from "../../src/app/phaxHome.js";
 import { findingGroup } from "../../src/cli/definitions/finding.js";
 import { NodeFileSystemLayer } from "../../src/infra/fs.js";
 import { NodeGitLayer } from "../../src/infra/git.js";
@@ -302,7 +303,9 @@ describe("phax finding list: where a fix landed", () => {
     await reviewOnce(repo, ["one", "two"]);
     await fixInWorktree(repo, ["F1"], "src/app/fix-one.ts", "export const one = 1;\n");
     rebaseAndMerge(repo);
-    const config = loadConfig(repo.repoDir);
+    // The default home under the suite's isolated HOME, as a command handed no PHAX_HOME uses.
+    const home = phaxHomeOf({});
+    const config = loadConfig(repo.repoDir, home);
     if (Result.isFailure(config)) throw new Error(config.failure.message);
 
     const writes: string[] = [];
@@ -331,7 +334,7 @@ describe("phax finding list: where a fix landed", () => {
     const refsBefore = refs(repo);
     const folderBefore = folderBytes(repo.runFolder);
     const answer = await Effect.runPromise(
-      listRunFindings({ ref: repo.shortName, config: config.success }).pipe(
+      listRunFindings({ ref: repo.shortName, config: config.success, home }).pipe(
         Effect.provide(Layer.mergeAll(NodeFileSystemLayer, ReadOnlyGitLayer)),
       ),
     );

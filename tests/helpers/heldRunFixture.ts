@@ -5,6 +5,7 @@ import { Effect, Result, Layer } from "effect";
 import { executePlan, type ClosedStop } from "../../src/app/executePlan.js";
 import { withRunLock } from "../../src/app/lock.js";
 import { inspectResumeOnDisk } from "./inspectResume.js";
+import { testHome } from "./testHome.js";
 import { createRunFolder } from "../../src/app/runFolder.js";
 import { decodeShortName, type ClaudeSessionId, type RunId } from "../../src/domain/branded.js";
 import { AgentInvocationError, RateLimitError } from "../../src/domain/errors.js";
@@ -529,6 +530,7 @@ function executeHeldRun(
       plan: run.plan,
       planMd: run.planMd,
       config: run.config,
+      home: testHome(run.config.stateRoot),
       gateProfileId: "standard",
       allowDirty: false,
       runPath: run.runPath,

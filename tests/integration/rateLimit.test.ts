@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { executePlan } from "../../src/app/executePlan.js";
 import { inspectResumeOnDisk } from "../helpers/inspectResume.js";
+import { testHome } from "../helpers/testHome.js";
 import { createRunFolder } from "../../src/app/runFolder.js";
 import { decodeShortName } from "../../src/domain/branded.js";
 import type { ClaudeSessionId } from "../../src/domain/branded.js";
@@ -168,6 +169,7 @@ describe("executePlan — rate-limit detection and resume", () => {
           plan,
           planMd: planMdFor(plan),
           config,
+          home: testHome(config.stateRoot),
           gateProfileId: "full",
           allowDirty: false,
           runPath,
@@ -241,6 +243,7 @@ describe("executePlan — rate-limit detection and resume", () => {
           plan,
           planMd: planMdFor(plan),
           config,
+          home: testHome(config.stateRoot),
           gateProfileId: "full",
           allowDirty: false,
           runPath,
@@ -422,6 +425,7 @@ describe("executePlan — rate-limit detection and resume", () => {
           plan,
           planMd: planMdFor(plan),
           config,
+          home: testHome(config.stateRoot),
           gateProfileId: "full",
           allowDirty: true,
           runPath,
@@ -516,6 +520,7 @@ describe("executePlan — rate-limit detection and resume", () => {
       plan,
       planMd: planMdFor(plan),
       config,
+      home: testHome(config.stateRoot),
       gateProfileId: "full",
       allowDirty: true,
       runPath,
@@ -685,6 +690,7 @@ describe("executePlan — rate-limit detection and resume", () => {
       plan,
       planMd: planMdFor(plan),
       config,
+      home: testHome(config.stateRoot),
       gateProfileId: "full",
       allowDirty: true,
       runPath,

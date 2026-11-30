@@ -3,8 +3,7 @@ import { glob as globPromise, readFile, watch as watchPromise } from "node:fs/pr
 import { homedir, tmpdir, userInfo } from "node:os";
 import { join, relative } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Result } from "effect";
-import { resolvePhaxHome } from "../../src/app/phaxHome.js";
+import { phaxHomeOf } from "../../src/app/phaxHome.js";
 import { phaxHomeFile } from "../../src/domain/phaxHome.js";
 import {
   assertNoGuardViolations,
@@ -378,7 +377,7 @@ describe("isolatePhaxHome", () => {
   });
 
   it("resolves the phax home per call in the per-test home, outside the real one", () => {
-    const home = Result.getOrThrow(resolvePhaxHome());
+    const home = phaxHomeOf({});
     for (const path of [home.path, phaxHomeFile(home, "model-routing.json")]) {
       expect(inside(path, isolation.home)).toBe(true);
       expect(inside(path, IMPORT_TIME_HOME)).toBe(false);

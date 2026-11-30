@@ -10,7 +10,7 @@ import { runKey } from "../../domain/runRef.js";
 import { makeNodeLockLayer } from "../../infra/lock.js";
 import { Lock } from "../../ports/lock.js";
 import { defineCommand, reject } from "../commandLibrary/contract/index.js";
-import { configured, exposeMessage, MessageFields, ShortNameArg } from "./shared.js";
+import { configured, exposeMessage, MessageFields, phaxHomeOfRun, ShortNameArg } from "./shared.js";
 
 /** The configuration did not load. */
 class UnlockConfigError extends Data.TaggedError("UnlockConfigError")<{
@@ -72,9 +72,9 @@ export const unlockCommand = defineCommand({
     ),
   },
   output: reject(UnlockOutput),
-  run: ({ input }) =>
+  run: ({ input, programEnv }) =>
     Effect.gen(function* () {
-      const config = yield* configured().pipe(
+      const config = yield* configured(phaxHomeOfRun(programEnv)).pipe(
         Effect.mapError(
           (error) => new UnlockConfigError({ message: `Config error: ${error.message}` }),
         ),

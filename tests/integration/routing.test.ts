@@ -21,6 +21,7 @@ import { SystemTelemetry } from "../../src/ports/systemTelemetry.js";
 import type { TelemetryAttributes } from "../../src/ports/systemTelemetry.js";
 import type { ResolvedConfig } from "../../src/schemas/phaxConfig.js";
 import { planMdFor } from "../helpers/planMarkdown.js";
+import { testHome } from "../helpers/testHome.js";
 import { liftFixturePhaxPlanToCurrent } from "../helpers/liftFixturePhaxPlan.js";
 import { processOutput } from "../helpers/processOutput.js";
 
@@ -224,6 +225,7 @@ describe("executePlan routing — mistral-vibe priority", () => {
           plan,
           planMd: planMdFor(plan),
           config,
+          home: testHome(config.stateRoot),
           gateProfileId: "full",
           allowDirty: false,
           runPath,

@@ -25,6 +25,7 @@ import {
 } from "../../app/reviewEntry.js";
 import { generateReviewHandoff } from "../../app/reviewHandoff.js";
 import { ReviewHandoffArtifactMissingError } from "../../domain/errors.js";
+import type { PhaxHome } from "../../domain/phaxHome.js";
 import {
   COMPLIANCE_EARLIER_REVIEW_KEPT,
   complianceFailureReason,
@@ -60,6 +61,7 @@ import {
   configured,
   exposeMessage,
   MessageFields,
+  phaxHomeOfRun,
   ShortNameArg,
   writtenRecords,
 } from "./shared.js";
@@ -105,9 +107,10 @@ function targeted(
   return error.crossProject ? { out: `Target: ${error.qualifiedName}`, err: sentence } : sentence;
 }
 
-/** The configuration of the invocation directory, or `ReviewConfigError`. */
-export function reviewConfigured() {
-  return configured().pipe(
+/** The configuration of the invocation directory, its overlay read from `home`, or
+ *  `ReviewConfigError`. */
+export function reviewConfigured(home: PhaxHome) {
+  return configured(home).pipe(
     Effect.mapError(
       (error) => new ReviewConfigError({ message: `Config error: ${error.message}` }),
     ),
@@ -247,9 +250,10 @@ export function makeReviewHandoffCommand() {
       ),
     },
     output: reject(ReviewHandoffOutput),
-    run: ({ input }) =>
+    run: ({ input, programEnv }) =>
       Effect.gen(function* () {
-        const config = yield* reviewConfigured();
+        const home = phaxHomeOfRun(programEnv);
+        const config = yield* reviewConfigured(home);
         const { namespace, shortName, info, crossProject } = yield* reviewResolved(
           input.args[0],
           config,
@@ -267,7 +271,7 @@ export function makeReviewHandoffCommand() {
         }
         const layer = Layer.mergeAll(
           makeRepoRootedFileSystemLayer(config),
-          makeGlobalTelemetryJournalLayerOrNoop(),
+          makeGlobalTelemetryJournalLayerOrNoop(home),
         );
         const generated = yield* generateReviewHandoff(info, {
           allowPartial: input.flags.allowPartial ?? false,
@@ -381,16 +385,17 @@ export function makeReviewComplianceCommand(deps: ReviewDeps = {}) {
     examples: ["phax review-compliance usage-cli"],
     input: { args: reject(Schema.Tuple([ShortNameArg])) },
     output: reject(ReviewComplianceOutput),
-    run: ({ input, program, say, progress }) =>
+    run: ({ input, program, say, progress, programEnv }) =>
       Effect.gen(function* () {
-        const config = yield* reviewConfigured();
+        const home = phaxHomeOfRun(programEnv);
+        const config = yield* reviewConfigured(home);
         if (!config.complianceReview.enabled) {
           return yield* Effect.fail(new ReviewDisabledError({ message: COMPLIANCE_DISABLED }));
         }
         const { namespace, shortName, info, crossProject } = yield* reviewResolved(
           input.args[0],
           config,
-          effectiveStateRoot(config),
+          effectiveStateRoot(config, home),
         );
         const qualifiedName = runKey(namespace, shortName);
         const fail = (message: string) =>
@@ -406,9 +411,10 @@ export function makeReviewComplianceCommand(deps: ReviewDeps = {}) {
         }
 
         const routingResult = yield* Effect.result(
-          Effect.all({ routing: loadModelRouting(), providerConfig: loadProviderConfig() }).pipe(
-            Effect.provide(makeRepoRootedFileSystemLayer(config)),
-          ),
+          Effect.all({
+            routing: loadModelRouting(home),
+            providerConfig: loadProviderConfig(home),
+          }).pipe(Effect.provide(makeRepoRootedFileSystemLayer(config))),
         );
         if (Result.isFailure(routingResult)) {
           return yield* fail(`Failed to load routing config: ${routingResult.failure.message}`);
@@ -435,7 +441,7 @@ export function makeReviewComplianceCommand(deps: ReviewDeps = {}) {
             config.complianceReview,
             resolution,
             { mode: config.security.profile, config: config.security },
-            reviewRecordTargetFor({ config, namespace, info, crossProject }),
+            reviewRecordTargetFor({ config, namespace, info, crossProject, home }),
             {
               ...(typeof verbose === "boolean" ? { verbose } : {}),
               output: outputOf({ say, progress }),
@@ -591,6 +597,8 @@ const ReviewCodeFlags = reject(
 
 interface HeadlessCall {
   readonly config: ResolvedConfig;
+  /** The call's phax home. */
+  readonly home: PhaxHome;
   readonly effectiveConfig: ResolvedCodeReviewConfig;
   readonly namespace: string;
   readonly info: RunReviewInfo;
@@ -603,16 +611,17 @@ interface HeadlessCall {
 
 function runHeadless(call: HeadlessCall, deps: ReviewDeps) {
   return Effect.gen(function* () {
-    const { config, effectiveConfig, namespace, info, qualifiedName, retryRef, crossProject } =
-      call;
+    const { config, home, effectiveConfig, namespace, info, qualifiedName, retryRef } = call;
+    const { crossProject } = call;
     const retryCommand = `phax review-code ${retryRef} --headless`;
     const fail = (message: string) =>
       Effect.fail(new ReviewFailedError({ message, qualifiedName, crossProject }));
 
     const routingResult = yield* Effect.result(
-      Effect.all({ routing: loadModelRouting(), providerConfig: loadProviderConfig() }).pipe(
-        Effect.provide(makeRepoRootedFileSystemLayer(config)),
-      ),
+      Effect.all({
+        routing: loadModelRouting(home),
+        providerConfig: loadProviderConfig(home),
+      }).pipe(Effect.provide(makeRepoRootedFileSystemLayer(config))),
     );
     if (Result.isFailure(routingResult)) {
       return yield* fail(`Failed to load routing config: ${routingResult.failure.message}`);
@@ -636,7 +645,7 @@ function runHeadless(call: HeadlessCall, deps: ReviewDeps) {
           effectiveConfig,
           resolution,
           { mode: config.security.profile, config: config.security },
-          reviewRecordTargetFor({ config, namespace, info, crossProject }),
+          reviewRecordTargetFor({ config, namespace, info, crossProject, home }),
           { bundledReviewSkill, nowIso: new Date().toISOString(), output: outputOf(call) },
         );
       }).pipe(
@@ -787,9 +796,10 @@ export function makeReviewCodeCommand(deps: ReviewDeps = {}) {
     // The interactive review hands the terminal to a session; the headless one never waits.
     prompts: (input) => input.flags.headless !== true,
     unprompted: "pass --headless",
-    run: ({ input, say, progress }) =>
+    run: ({ input, say, progress, programEnv }) =>
       Effect.gen(function* () {
-        const config = yield* reviewConfigured();
+        const home = phaxHomeOfRun(programEnv);
+        const config = yield* reviewConfigured(home);
         const flags = input.flags;
         if (flags.effort !== undefined && !isValidEffort(flags.effort)) {
           return yield* Effect.fail(
@@ -809,7 +819,7 @@ export function makeReviewCodeCommand(deps: ReviewDeps = {}) {
         const { namespace, shortName, info, crossProject } = yield* reviewResolved(
           input.args[0],
           config,
-          effectiveStateRoot(config),
+          effectiveStateRoot(config, home),
         );
         const qualifiedName = runKey(namespace, shortName);
         if (info.runState !== "review_open") {
@@ -823,6 +833,7 @@ export function makeReviewCodeCommand(deps: ReviewDeps = {}) {
         }
         const call: HeadlessCall = {
           config,
+          home,
           effectiveConfig,
           namespace,
           info,

@@ -26,7 +26,14 @@ import { type RunListFile, RunListFileSchema, type RunListRow } from "../../sche
 import { RunStateSchema } from "../../schemas/status.js";
 import { defineCommand, document, reject } from "../commandLibrary/contract/index.js";
 import { makeRepoRootedFileSystemLayer } from "../commands/runLayers.js";
-import { configured, exposeMessage, MessageFields, publishedFormat } from "./shared.js";
+import type { PhaxHome } from "../../domain/phaxHome.js";
+import {
+  configured,
+  exposeMessage,
+  MessageFields,
+  phaxHomeOfRun,
+  publishedFormat,
+} from "./shared.js";
 
 const isRunState = EffectSchema.is(RunStateSchema);
 
@@ -140,10 +147,10 @@ function lockStateOf(
   );
 }
 
-/** The run list `phax ls` answers for `flags`. */
-function listRuns(flags: LsFlags) {
+/** The run list `phax ls` answers for `flags`, the overlay read from `home`. */
+function listRuns(flags: LsFlags, home: PhaxHome) {
   return Effect.gen(function* () {
-    const config = yield* configured();
+    const config = yield* configured(home);
     const { stateRoot } = config;
     const fsLayer = makeRepoRootedFileSystemLayer(config);
     const registry = yield* readRegistry(stateRoot).pipe(Effect.provide(fsLayer));
@@ -311,7 +318,8 @@ export const lsCommand = defineCommand({
   ],
   input: { flags: reject(LsFlags) },
   output: reject(RunListFileSchema.annotate(publishedFormat("run-list"))),
-  run: ({ input }) => listRuns(input.flags).pipe(Effect.mapError(exposeMessage)),
+  run: ({ input, programEnv }) =>
+    listRuns(input.flags, phaxHomeOfRun(programEnv)).pipe(Effect.mapError(exposeMessage)),
   exits: { ConfigValidationError: 1, FsError: 1, RegistryCorruptionError: 1 },
   errors: {
     ConfigValidationError: MessageFields,

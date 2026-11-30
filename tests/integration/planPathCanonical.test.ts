@@ -7,6 +7,7 @@
 import { Effect, Layer, Result } from "effect";
 import { describe, expect, it } from "vitest";
 import { lintPlan, type LintReport } from "../../src/app/lintPlan.js";
+import { testHome } from "../helpers/testHome.js";
 import { loadOrExtractPlan } from "../../src/app/loadOrExtractPlan.js";
 import { createRunFolder } from "../../src/app/runFolder.js";
 import type { ShortName } from "../../src/domain/branded.js";
@@ -130,6 +131,7 @@ function lint(
       reportPath: "plan.md",
       repoRelPath: "plan.md",
       config,
+      home: testHome("/home/user/.phax"),
     }).pipe(Effect.provide(Layer.mergeAll(fakeFs.layer, fakeShell.layer, makeFakeGit().layer))),
   );
 }

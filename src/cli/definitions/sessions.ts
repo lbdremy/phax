@@ -36,7 +36,8 @@ import {
   makeProviderBackendLayer,
   makeRepoRootedFileSystemLayer,
 } from "../commands/runLayers.js";
-import { exposeMessage, ShortNameArg } from "./shared.js";
+import type { PhaxHome } from "../../domain/phaxHome.js";
+import { exposeMessage, phaxHomeOfRun, ShortNameArg } from "./shared.js";
 
 // ── What the commands that hand over the terminal share ─────────────────────────
 
@@ -123,13 +124,14 @@ export interface ResolvedTarget {
 }
 
 /** The run `ref` names, in the project of the invocation directory or, with a qualified name,
- *  in another; or `HandoverRefusedError` with the resolver's sentence. */
-export function resolveTarget(ref: string, config?: ResolvedConfig | undefined) {
+ *  in another; or `HandoverRefusedError` with the resolver's sentence. Without a project, the
+ *  runs are looked for in `home`. */
+export function resolveTarget(ref: string, home: PhaxHome, config?: ResolvedConfig | undefined) {
   return Effect.suspend(() => {
-    const loaded = config === undefined ? loadConfig(process.cwd()) : undefined;
+    const loaded = config === undefined ? loadConfig(process.cwd(), home) : undefined;
     const project =
       loaded === undefined ? config : Result.isSuccess(loaded) ? loaded.success : undefined;
-    const stateRoot = effectiveStateRoot(project);
+    const stateRoot = effectiveStateRoot(project, home);
     const resolved = resolveRunRef(ref, project, stateRoot);
     if (Result.isFailure(resolved)) {
       return Effect.fail(new HandoverRefusedError({ message: resolved.failure.message }));
@@ -208,9 +210,9 @@ export function makeEnterCommand(deps: EnterDeps = {}) {
     // The session is a person's terminal.
     prompts: () => true,
     unprompted: "phax session-info <run> --json names the session",
-    run: ({ input, say }) =>
+    run: ({ input, say, programEnv }) =>
       Effect.gen(function* () {
-        const target = yield* resolveTarget(input.args[0]);
+        const target = yield* resolveTarget(input.args[0], phaxHomeOfRun(programEnv));
         const { info, qualifiedName, crossProject } = target;
         const binding = yield* Effect.promise(() =>
           readAgentBinding(join(info.runPath, info.finalPhaseId)),
@@ -300,10 +302,11 @@ export function makeEnterPhaseCommand(deps: EnterPhaseDeps = {}) {
     output: reject(HandedOver),
     prompts: () => true,
     unprompted: "phax session-info <run> --json names the session",
-    run: ({ input, say, progress }) =>
+    run: ({ input, say, progress, programEnv }) =>
       Effect.gen(function* () {
         const phaseId = input.args[1];
-        const target = yield* resolveTarget(input.args[0]);
+        const home = phaxHomeOfRun(programEnv);
+        const target = yield* resolveTarget(input.args[0], home);
         const { config, info, qualifiedName, crossProject, namespace, shortName, stateRoot } =
           target;
         if (!info.phaseStatuses.some((phase) => phase.phaseId === phaseId)) {
@@ -317,7 +320,7 @@ export function makeEnterPhaseCommand(deps: EnterPhaseDeps = {}) {
           config !== undefined
             ? makeRepoRootedFileSystemLayer(config)
             : makeRootedNodeFileSystemLayer(process.cwd());
-        const providerConfig = yield* loadProviderConfig().pipe(
+        const providerConfig = yield* loadProviderConfig(home).pipe(
           Effect.provide(fsLayer),
           Effect.mapError((error) => failedFor(target, error.message)),
         );
@@ -400,9 +403,9 @@ export function makeShellCommand(deps: EnterDeps = {}) {
     output: reject(HandedOver),
     prompts: () => true,
     unprompted: "phax path <run> --json names the worktree",
-    run: ({ input, say }) =>
+    run: ({ input, say, programEnv }) =>
       Effect.gen(function* () {
-        const target = yield* resolveTarget(input.args[0]);
+        const target = yield* resolveTarget(input.args[0], phaxHomeOfRun(programEnv));
         const { info, qualifiedName, crossProject } = target;
         if (!info.worktreePath) {
           return yield* Effect.fail(
@@ -454,9 +457,9 @@ export function makeOpenCommand(deps: OpenDeps = {}) {
     // Refused under `--json` as a hand-over, though the detached opener never takes the terminal.
     prompts: () => true,
     unprompted: "phax path <run> --json names the worktree",
-    run: ({ input }) =>
+    run: ({ input, programEnv }) =>
       Effect.gen(function* () {
-        const target = yield* resolveTarget(input.args[0]);
+        const target = yield* resolveTarget(input.args[0], phaxHomeOfRun(programEnv));
         const { info, qualifiedName, crossProject } = target;
         if (!info.worktreePath) {
           return yield* Effect.fail(

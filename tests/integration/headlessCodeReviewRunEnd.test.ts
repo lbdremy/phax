@@ -28,6 +28,7 @@ import type { ResolvedRecordsConfig } from "../../src/schemas/recordsConfig.js";
 import { CURRENT_STAMPS } from "../../src/schemas/release.js";
 import { schemaUrl } from "../../src/schemas/schemaUrl.js";
 import { liftFixturePhaxPlanToCurrent } from "../helpers/liftFixturePhaxPlan.js";
+import { testHome } from "../helpers/testHome.js";
 import { planMdFor } from "../helpers/planMarkdown.js";
 import { processOutput } from "../helpers/processOutput.js";
 import type { OutputPort } from "../../src/ports/output.js";
@@ -292,6 +293,7 @@ describe("headless code review at run end", () => {
           plan,
           planMd: planMdFor(plan),
           config,
+          home: testHome(config.stateRoot),
           gateProfileId: "full",
           allowDirty: false,
           runPath,

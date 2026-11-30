@@ -2,9 +2,8 @@ import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "nod
 import { dirname } from "node:path";
 import * as Effect from "effect/Effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import * as Result from "effect/Result";
 import { loadModelRouting, loadProviderConfig } from "../../src/app/loadRouting.js";
-import { resolvePhaxHome } from "../../src/app/phaxHome.js";
+import { phaxHomeOf } from "../../src/app/phaxHome.js";
 import { phaxHomeFile } from "../../src/domain/phaxHome.js";
 import { makeAgentGroup } from "../../src/cli/definitions/agent.js";
 import {
@@ -24,11 +23,11 @@ vi.mock("node:os", async (importOriginal) =>
 //   ac-env-refused, ac-successor, ac-one-command and ac-routing-file.
 // Only names are asserted (the field path, the ids, the command): the sentences are open.
 
-// The phax home's files, resolved at call time like phax resolves them.
-const providersPath = (): string =>
-  phaxHomeFile(Result.getOrThrow(resolvePhaxHome()), "providers.json");
-const routingPath = (): string =>
-  phaxHomeFile(Result.getOrThrow(resolvePhaxHome()), "model-routing.json");
+// The default phax home under the isolated user home: a call that hands no PHAX_HOME uses it,
+// and the loaders are handed it.
+const home = () => phaxHomeOf({});
+const providersPath = (): string => phaxHomeFile(home(), "providers.json");
+const routingPath = (): string => phaxHomeFile(home(), "model-routing.json");
 
 const RETIRED_OFF = "phax-mistral-medium-3.5-off";
 const RETIRED_HIGH = "phax-mistral-medium-3.5-high";
@@ -117,7 +116,7 @@ describe("pre-upgrade providers.json", () => {
   it("ac-env-refused: a modelEnvVar field is refused by its path and the fix", async () => {
     writeProviders({ ...AFTER_VIBE, modelEnvVar: "VIBE_ACTIVE_MODEL" });
     const error = await Effect.runPromise(
-      Effect.flip(loadProviderConfig().pipe(Effect.provide(NodeFileSystemLayer))),
+      Effect.flip(loadProviderConfig(home()).pipe(Effect.provide(NodeFileSystemLayer))),
     );
     expect(error.message).toContain("providers.mistral-vibe.modelEnvVar");
     expect(error.message).toContain("phax agent setup providers --write");
@@ -160,7 +159,7 @@ describe("pre-upgrade providers.json", () => {
     expect(text).toContain("providers.mistral-vibe.modelEnvVar");
 
     const loaded = await Effect.runPromise(
-      loadProviderConfig().pipe(Effect.provide(NodeFileSystemLayer)),
+      loadProviderConfig(home()).pipe(Effect.provide(NodeFileSystemLayer)),
     );
     const loadedVibe = loaded.providers["mistral-vibe"] as unknown as {
       families: Record<string, { models: Array<{ id: string }> }>;
@@ -182,7 +181,7 @@ describe("pre-upgrade model-routing.json", () => {
     };
     writeFileSync(routingPath(), `${JSON.stringify(file, null, 2)}\n`);
     const error = await Effect.runPromise(
-      Effect.flip(loadModelRouting().pipe(Effect.provide(NodeFileSystemLayer))),
+      Effect.flip(loadModelRouting(home()).pipe(Effect.provide(NodeFileSystemLayer))),
     );
     expect(error.constructor.name).toBe("ConfigValidationError");
     expect(error.message).toContain(RETIRED_HIGH);

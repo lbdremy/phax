@@ -27,7 +27,7 @@ import {
   reviewResolved,
 } from "./review.js";
 import { outputPortOf } from "./runOutcome.js";
-import { exposeMessage, ShortNameArg } from "./shared.js";
+import { exposeMessage, phaxHomeOfRun, ShortNameArg } from "./shared.js";
 
 /** Layers a test swaps for fakes; each defaults to the real adapter. */
 export interface PublishPrDeps {
@@ -52,9 +52,10 @@ export function makePublishPrCommand(deps: PublishPrDeps = {}) {
     examples: ["phax publish-pr usage-cli"],
     input: { args: reject(Schema.Tuple([ShortNameArg])) },
     output: reject(PublishPrOutput),
-    run: ({ input, program, say, progress }) =>
+    run: ({ input, program, say, progress, programEnv }) =>
       Effect.gen(function* () {
-        const config = yield* reviewConfigured();
+        const home = phaxHomeOfRun(programEnv);
+        const config = yield* reviewConfigured(home);
         const { namespace, shortName, info, crossProject } = yield* reviewResolved(
           input.args[0],
           config,
@@ -75,6 +76,7 @@ export function makePublishPrCommand(deps: PublishPrDeps = {}) {
           publishRun(info, config.publish, {
             repoRoot: config.repoRoot,
             config,
+            home,
             phaxVersion: readPackageVersion(),
             output: outputPortOf({ say, progress }),
             records: config.records,

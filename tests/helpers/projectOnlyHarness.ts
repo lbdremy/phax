@@ -26,6 +26,7 @@ import {
 import type { PhaxPlan, PhaxPlanPhase } from "../../src/schemas/phaxPlan.js";
 import type { ProviderConfig } from "../../src/schemas/providerConfig.js";
 import { makeFakeProviderCli, type FakeProviderCli } from "./fakeProviderCli.js";
+import { testHome } from "./testHome.js";
 import { isolateGit } from "./isolateGit.js";
 import { processOutput } from "./processOutput.js";
 import { disableGitAutoMaintenance, removeTempDir } from "./tempGit.js";
@@ -343,6 +344,7 @@ export async function runHeadlessPlan(fake: FakeClaude, options: PlanRunOptions)
         plan,
         planMd,
         config,
+        home: testHome(config.stateRoot),
         gateProfileId: "standard",
         allowDirty: false,
         runPath,

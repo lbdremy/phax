@@ -13,6 +13,9 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { executePlan } from "../../src/app/executePlan.js";
 import { loadConfig } from "../../src/app/loadConfig.js";
+import { phaxHomeOf } from "../../src/app/phaxHome.js";
+import type { PhaxHome } from "../../src/domain/phaxHome.js";
+import { testHome } from "../helpers/testHome.js";
 import { reviewComplianceAndRecord } from "../../src/app/reviewCompliance.js";
 import {
   reviewEntryWarnings,
@@ -252,6 +255,7 @@ describe("compliance review entry at run end", () => {
           plan,
           planMd: planMdFor(plan),
           config,
+          home: testHome(stateRoot),
           gateProfileId: "full",
           allowDirty: false,
           runPath,
@@ -617,9 +621,11 @@ describe("compliance review entry by hand (real git)", () => {
   describe("a run of another project", () => {
     let restoreHome: () => void;
     let projectA: string;
+    let phaxHome: PhaxHome;
 
     beforeEach(() => {
       const home = mkdtempSync(join(tmpdir(), "phax-compliance-hand-home-"));
+      phaxHome = phaxHomeOf({}, home);
       const originalHome = process.env["HOME"];
       process.env["HOME"] = home;
       restoreHome = () => {
@@ -643,7 +649,7 @@ describe("compliance review entry by hand (real git)", () => {
     });
 
     function configOfA(): ResolvedConfig {
-      const loaded = loadConfig(projectA);
+      const loaded = loadConfig(projectA, phaxHome);
       if (Result.isFailure(loaded)) throw new Error(loaded.failure.message);
       return loaded.success;
     }
@@ -663,6 +669,7 @@ describe("compliance review entry by hand (real git)", () => {
         namespace: NAMESPACE,
         info: runInfo,
         crossProject: true,
+        home: phaxHome,
       });
       expect(target.kind).toBe("project");
 
@@ -687,6 +694,7 @@ describe("compliance review entry by hand (real git)", () => {
         namespace: NAMESPACE,
         info: info(),
         crossProject: true,
+        home: phaxHome,
       });
       expect(target.kind).toBe("unresolved");
 

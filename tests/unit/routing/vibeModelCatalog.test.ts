@@ -1,8 +1,11 @@
-import { Effect, Result } from "effect";
+import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 import { loadModelRouting, loadProviderConfig } from "../../../src/app/loadRouting.js";
-import { resolvePhaxHome } from "../../../src/app/phaxHome.js";
 import { phaxHomeFile } from "../../../src/domain/phaxHome.js";
+import { testHome } from "../../helpers/testHome.js";
+
+// The phax home the loaders are handed, on the fake file system.
+const HOME = testHome("/phax-home");
 import { ConfigValidationError } from "../../../src/domain/errors.js";
 import {
   DEFAULT_MODEL_ROUTING,
@@ -14,8 +17,8 @@ import { makeFakeFileSystem } from "../../../src/infra/fakes/fs.js";
 describe("Vibe catalog: mistral-medium-3.5 (acceptance)", () => {
   it("Claude requests reach mistral-medium-3.5", async () => {
     const { layer } = makeFakeFileSystem();
-    const routing = await Effect.runPromise(loadModelRouting().pipe(Effect.provide(layer)));
-    const loaded = await Effect.runPromise(loadProviderConfig().pipe(Effect.provide(layer)));
+    const routing = await Effect.runPromise(loadModelRouting(HOME).pipe(Effect.provide(layer)));
+    const loaded = await Effect.runPromise(loadProviderConfig(HOME).pipe(Effect.provide(layer)));
     const providers = {
       ...loaded,
       providers: {
@@ -80,13 +83,10 @@ describe("Vibe catalog: mistral-medium-3.5 (acceptance)", () => {
         },
       },
     };
-    const PROVIDER_CONFIG_PATH = phaxHomeFile(
-      Result.getOrThrow(resolvePhaxHome()),
-      "providers.json",
-    );
+    const PROVIDER_CONFIG_PATH = phaxHomeFile(HOME, "providers.json");
     impl.setFile(PROVIDER_CONFIG_PATH, JSON.stringify(file));
     const err = await Effect.runPromise(
-      Effect.flip(loadProviderConfig().pipe(Effect.provide(layer))),
+      Effect.flip(loadProviderConfig(HOME).pipe(Effect.provide(layer))),
     );
     expect(err).toBeInstanceOf(ConfigValidationError);
     expect(err.path).toBe(PROVIDER_CONFIG_PATH);

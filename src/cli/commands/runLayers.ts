@@ -22,8 +22,7 @@ import { Shell } from "../../ports/shell.js";
 import type { OutputPort } from "../../ports/output.js";
 import { NoopSystemTelemetryLayer, SystemTelemetry } from "../../ports/systemTelemetry.js";
 import { loadTelemetryConfig } from "../../app/loadTelemetryConfig.js";
-import { resolvePhaxHome } from "../../app/phaxHome.js";
-import { phaxHomeFile } from "../../domain/phaxHome.js";
+import { type PhaxHome, phaxHomeFile } from "../../domain/phaxHome.js";
 import type { RunId } from "../../domain/branded.js";
 import {
   ArchiveBlockedByDirtyWorktreeError,
@@ -102,22 +101,20 @@ export function makeRepoRootedFileSystemLayer(config: ResolvedConfig): Layer.Lay
 
 /**
  * The global telemetry journal (or a no-op when telemetry is disabled), fully
- * provided with its own filesystem. The phax home is resolved on each call and
- * the journal writes under it; the path is absolute, so it is deliberately
+ * provided with its own filesystem. The journal and its telemetry.json live in
+ * the command's phax `home`; the path is absolute, so it is deliberately
  * backed by the identity `NodeFileSystemLayer` rather than a repo-rooted view —
  * encapsulated here so commands never reach for the identity layer directly.
- * An invalid PHAX_HOME gives the no-op: the program's guard refuses that call
- * before it runs.
  */
-export function makeGlobalTelemetryJournalLayerOrNoop(): Layer.Layer<SystemTelemetry> {
-  const home = resolvePhaxHome();
-  if (Result.isFailure(home)) return NoopSystemTelemetryLayer;
-  const telemetryConfig = loadTelemetryConfig(phaxHomeFile(home.success, "telemetry.json"));
+export function makeGlobalTelemetryJournalLayerOrNoop(
+  home: PhaxHome,
+): Layer.Layer<SystemTelemetry> {
+  const telemetryConfig = loadTelemetryConfig(phaxHomeFile(home, "telemetry.json"));
   const telemetryEnabled = Result.isSuccess(telemetryConfig)
     ? telemetryConfig.success.enabled
     : true;
   return telemetryEnabled
-    ? makeGlobalTelemetryJournalLayer(home.success.path).pipe(Layer.provide(NodeFileSystemLayer))
+    ? makeGlobalTelemetryJournalLayer(home.path).pipe(Layer.provide(NodeFileSystemLayer))
     : NoopSystemTelemetryLayer;
 }
 

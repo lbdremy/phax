@@ -23,6 +23,7 @@ import {
 import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import type { PhaxPlan } from "../../src/schemas/phaxPlan.js";
 import { planMdFor } from "../helpers/planMarkdown.js";
+import { testHome } from "../helpers/testHome.js";
 import { liftFixturePhaxPlanToCurrent } from "../helpers/liftFixturePhaxPlan.js";
 import { processOutput } from "../helpers/processOutput.js";
 
@@ -188,6 +189,7 @@ describe("a refused gate report", () => {
             plan,
             planMd: planMdFor(plan),
             config,
+            home: testHome(config.stateRoot),
             gateProfileId: "full",
             allowDirty: false,
             runPath,

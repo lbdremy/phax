@@ -11,6 +11,7 @@ import type {
   WorktreePath,
 } from "../domain/branded.js";
 import { decodeBranchName, decodePhaseId, decodeWorktreePath } from "../domain/branded.js";
+import type { PhaxHome } from "../domain/phaxHome.js";
 import { selectGateSteps } from "../domain/gate/selectSteps.js";
 import { lastRecordedAttemptLogName } from "../domain/gate/attemptFiles.js";
 import {
@@ -340,6 +341,8 @@ export interface ExecutePlanOptions {
   readonly plan: PhaxPlan;
   readonly planMd: string;
   readonly config: ResolvedConfig;
+  /** The command's phax home: the auto-publish reads the run's findings with it. */
+  readonly home: PhaxHome;
   readonly gateProfileId: string;
   readonly workspaceId?: string | undefined;
   readonly allowDirty: boolean;
@@ -2973,6 +2976,7 @@ export function executePlan(
           const publicationResult = yield* publishRun(infoResult.success, config.publish, {
             repoRoot: config.repoRoot,
             config,
+            home: opts.home,
             phaxVersion: opts.phaxVersion,
             records: config.records,
             ...(config.records.destination.kind === "repo"

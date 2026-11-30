@@ -21,6 +21,7 @@ import { withSchemaUrl } from "../../src/schemas/persisted.js";
 import { runStatus } from "../helpers/runStatusFixture.js";
 import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
 import { processOutput } from "../helpers/processOutput.js";
+import { testHome } from "../helpers/testHome.js";
 
 // The run is not resolvable here, so the findings read as unreadable.
 const resolvedConfig = {
@@ -322,6 +323,7 @@ describe("publishRun: records push wiring", () => {
       publishRun(makeInfo(), defaultPublishConfig(), {
         repoRoot: publishRepoRoot,
         config: resolvedConfig,
+        home: testHome(stateRoot),
         now: constNow,
         phaxVersion: "0.0.0-test",
         output: processOutput,
@@ -352,6 +354,7 @@ describe("publishRun: records push wiring", () => {
         {
           repoRoot: publishRepoRoot,
           config: resolvedConfig,
+          home: testHome(stateRoot),
           now: constNow,
           phaxVersion: "0.0.0-test",
           records,
@@ -383,6 +386,7 @@ describe("publishRun: records push wiring", () => {
         {
           repoRoot: publishRepoRoot,
           config: resolvedConfig,
+          home: testHome(stateRoot),
           now: constNow,
           phaxVersion: "0.0.0-test",
           records,
@@ -416,6 +420,7 @@ describe("publishRun: records push wiring", () => {
         {
           repoRoot: publishRepoRoot,
           config: resolvedConfig,
+          home: testHome(stateRoot),
           now: constNow,
           phaxVersion: "0.0.0-test",
           output: processOutput,
@@ -451,6 +456,7 @@ describe("publishRun: records push wiring", () => {
         {
           repoRoot: publishRepoRoot,
           config: resolvedConfig,
+          home: testHome(stateRoot),
           now: constNow,
           phaxVersion: "0.0.0-test",
           records,
@@ -477,6 +483,7 @@ describe("publishRun: records push wiring", () => {
         {
           repoRoot: publishRepoRoot,
           config: resolvedConfig,
+          home: testHome(stateRoot),
           now: constNow,
           phaxVersion: "0.0.0-test",
           records: {

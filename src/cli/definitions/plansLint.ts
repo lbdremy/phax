@@ -12,7 +12,14 @@ import { withSchemaUrl } from "../../schemas/persisted.js";
 import { PlanLintFileSchema } from "../../schemas/planLint.js";
 import { defineCommand, reject } from "../commandLibrary/contract/index.js";
 import { makeRepoRootedFileSystemLayer } from "../commands/runLayers.js";
-import { configured, exposeMessage, MessageFields, publishedFormat, repoPaths } from "./shared.js";
+import {
+  configured,
+  exposeMessage,
+  MessageFields,
+  phaxHomeOfRun,
+  publishedFormat,
+  repoPaths,
+} from "./shared.js";
 
 /** The plan argument of `plans lint` and `plans overview`, named `plan`. */
 export const PlanArgs = reject(
@@ -31,9 +38,10 @@ export const plansLintCommand = defineCommand({
   ],
   input: { args: PlanArgs },
   output: reject(PlanLintFileSchema.annotate(publishedFormat("plan-lint"))),
-  run: ({ input }) =>
+  run: ({ input, programEnv }) =>
     Effect.gen(function* () {
-      const config = yield* configured();
+      const home = phaxHomeOfRun(programEnv);
+      const config = yield* configured(home);
       const [plan] = input.args;
       const { absolute, repoRelPath } = repoPaths(plan, config.repoRoot);
       const report = yield* lintPlan({
@@ -41,6 +49,7 @@ export const plansLintCommand = defineCommand({
         reportPath: plan,
         repoRelPath,
         config,
+        home,
       }).pipe(
         Effect.provide(
           Layer.mergeAll(makeRepoRootedFileSystemLayer(config), NodeShellLayer, makeNodeGitLayer()),

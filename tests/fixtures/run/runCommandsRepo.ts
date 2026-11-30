@@ -11,6 +11,7 @@ import { dirname, join } from "node:path";
 import { Effect, Result, Layer } from "effect";
 import { createRunFolder } from "../../../src/app/runFolder.js";
 import { loadConfig } from "../../../src/app/loadConfig.js";
+import { phaxHomeOf } from "../../../src/app/phaxHome.js";
 import { setRunStatus } from "../../../src/app/registry.js";
 import { type Command, defineProgram } from "../../../src/cli/commandLibrary/contract/index.js";
 import { decodeShortName } from "../../../src/domain/branded.js";
@@ -211,7 +212,7 @@ export async function makeRunCommandsRepo(): Promise<RunCommandsRepo> {
   git("commit", "-q", "-m", "seed");
 
   // The resumable run, made as `phax run` makes a run folder, then left interrupted.
-  const config = Result.getOrThrow(loadConfig(repoDir));
+  const config = Result.getOrThrow(loadConfig(repoDir, phaxHomeOf({}, home.home)));
   const extracted = Result.getOrThrow(extractPlanDeterministic(RESUMABLE_PLAN));
   const { plan } = Result.getOrThrow(finalizeExtractedPlan(extracted, RESUMABLE_PLAN));
   const shortName = Result.getOrThrow(decodeShortName(plan.run.shortName));

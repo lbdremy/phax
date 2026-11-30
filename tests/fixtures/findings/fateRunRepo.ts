@@ -2,6 +2,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { Result } from "effect";
 import { loadConfig } from "../../../src/app/loadConfig.js";
+import { phaxHomeOf } from "../../../src/app/phaxHome.js";
 import { resolveRun } from "../../../src/app/resolveRunInfo.js";
 import type { ShortName } from "../../../src/domain/branded.js";
 import { findingGroup } from "../../../src/cli/definitions/finding.js";
@@ -41,7 +42,7 @@ function writeTracked(root: string, path: string, content: string): void {
 export function buildFateRunRepo(): FateRunRepo {
   const repo = buildFindingRunRepo();
   try {
-    const config = loadConfig(repo.repoDir);
+    const config = loadConfig(repo.repoDir, phaxHomeOf({}));
     if (Result.isFailure(config)) throw new Error(config.failure.message);
     const resolved = resolveRun(
       config.success.namespace,

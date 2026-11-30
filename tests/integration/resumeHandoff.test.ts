@@ -10,6 +10,7 @@ import type { ClaudeSessionId } from "../../src/domain/branded.js";
 import { HandoffPausedError, UsageLimitError } from "../../src/domain/errors.js";
 import { validateHandoffSections } from "../../src/app/handoffGeneration.js";
 import { inspectResumeOnDisk } from "../helpers/inspectResume.js";
+import { testHome } from "../helpers/testHome.js";
 import { GIT_BOUND_MS, boundedOutput } from "../helpers/boundedSpawn.js";
 import { existsSync, writeFileSync } from "node:fs";
 import { makeFakeBackend } from "../../src/infra/fakes/backend.js";
@@ -309,6 +310,7 @@ describe("executePlan — resume from handoff_failed", () => {
           plan,
           planMd: planMdFor(plan),
           config,
+          home: testHome(config.stateRoot),
           gateProfileId: "full",
           allowDirty: true,
           runPath,
@@ -405,6 +407,7 @@ describe("executePlan — resume from handoff_failed", () => {
           plan,
           planMd: planMdFor(plan),
           config,
+          home: testHome(config.stateRoot),
           gateProfileId: "full",
           allowDirty: true,
           runPath,
@@ -576,6 +579,7 @@ describe("executePlan — a limit inside a committed phase's handoff turn", () =
           plan,
           planMd: planMdFor(plan),
           config,
+          home: testHome(config.stateRoot),
           gateProfileId: "full",
           allowDirty: true,
           runPath,

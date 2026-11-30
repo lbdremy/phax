@@ -34,6 +34,7 @@ import {
 import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import type { PhaxPlan } from "../../src/schemas/phaxPlan.js";
 import { processOutput } from "../helpers/processOutput.js";
+import { testHome } from "../helpers/testHome.js";
 
 /** A time phax measured: phase-02 pins it under a fixed clock. */
 const MEASURED_TIME = {
@@ -342,6 +343,7 @@ describe("acceptance phases in a run", () => {
             plan,
             planMd,
             config,
+            home: testHome(config.stateRoot),
             gateProfileId: "full",
             allowDirty: false,
             runPath,

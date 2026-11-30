@@ -5,6 +5,7 @@ import { GIT_BOUND_MS, boundedOutput } from "../helpers/boundedSpawn.js";
 import { Effect, Result, type Layer } from "effect";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { loadConfig } from "../../src/app/loadConfig.js";
+import { phaxHomeOf } from "../../src/app/phaxHome.js";
 import { plansStalenessReport } from "../../src/app/planStaleness.js";
 import { makeRepoRootedFileSystemLayer } from "../../src/cli/commands/runLayers.js";
 import { NodeFileSystemLayer } from "../../src/infra/fs.js";
@@ -55,7 +56,7 @@ beforeEach(() => {
   subDir = join(repoDir, "packages", "nested");
   mkdirSync(subDir, { recursive: true });
 
-  const configResult = loadConfig(repoDir);
+  const configResult = loadConfig(repoDir, phaxHomeOf({}, tempHome));
   if (Result.isFailure(configResult)) throw new Error(configResult.failure.message);
   config = configResult.success;
 });

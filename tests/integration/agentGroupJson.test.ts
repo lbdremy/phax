@@ -2,9 +2,8 @@ import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { dirname, isAbsolute } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { Result } from "effect";
 import * as Schema from "effect/Schema";
-import { resolvePhaxHome } from "../../src/app/phaxHome.js";
+import { phaxHomeOf } from "../../src/app/phaxHome.js";
 import { phaxHomeFile } from "../../src/domain/phaxHome.js";
 import {
   makeAgentGroup,
@@ -76,9 +75,9 @@ function removeBackups(path: string): void {
   }
 }
 
-// The phax home's files, resolved at call time like phax resolves them.
+// The default phax home's files under the isolated user home: the calls hand no PHAX_HOME.
 const homeFile = (name: "providers.json" | "model-routing.json"): string =>
-  phaxHomeFile(Result.getOrThrow(resolvePhaxHome()), name);
+  phaxHomeFile(phaxHomeOf({}), name);
 
 beforeEach(() => {
   for (const path of [homeFile("providers.json"), homeFile("model-routing.json")]) {

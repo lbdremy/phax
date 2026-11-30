@@ -52,6 +52,7 @@ import {
 } from "../../src/schemas/phaxConfig.js";
 import type { ProviderConfig } from "../../src/schemas/providerConfig.js";
 import { withTelemetryCapture } from "./helpers/telemetry.js";
+import { testHome } from "../helpers/testHome.js";
 import { planMdFor } from "../helpers/planMarkdown.js";
 import { liftFixturePhaxPlanToCurrent } from "../helpers/liftFixturePhaxPlan.js";
 import { processOutput } from "../helpers/processOutput.js";
@@ -258,6 +259,7 @@ describe.skipIf(!shouldRun)("E2E semantic trace — per-provider snapshots", () 
             plan,
             planMd: planMdFor(plan),
             config,
+            home: testHome(config.stateRoot),
             gateProfileId: "full",
             allowDirty: false,
             runPath,

@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { Effect, Layer, Result } from "effect";
 import { describe, expect, it } from "vitest";
 import { lintPlan } from "../../src/app/lintPlan.js";
+import { testHome } from "../helpers/testHome.js";
 import { computeStaleness } from "../../src/domain/artifact/lineage.js";
 import { renderStalenessReport } from "../../src/domain/artifact/render.js";
 import { finalizeDisplayedPlan, finalizeExtractedPlan } from "../../src/domain/plan/finalize.js";
@@ -128,6 +129,7 @@ function lintOutput(path: string): Promise<string> {
       reportPath: "plan.md",
       repoRelPath: "plan.md",
       config,
+      home: testHome("/home/user/.phax"),
     }).pipe(Effect.provide(Layer.mergeAll(fakeFs.layer, fakeShell.layer, makeFakeGit().layer))),
   ).then((report) => renderLintReport(report));
 }

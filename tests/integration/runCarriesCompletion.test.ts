@@ -24,6 +24,7 @@ import {
 } from "../../src/schemas/phaxConfig.js";
 import { withSchemaUrl } from "../../src/schemas/persisted.js";
 import { planMdFor } from "../helpers/planMarkdown.js";
+import { testHome } from "../helpers/testHome.js";
 import { liftFixturePhaxPlanToCurrent } from "../helpers/liftFixturePhaxPlan.js";
 import { processOutput } from "../helpers/processOutput.js";
 
@@ -235,6 +236,7 @@ describe("executePlan — run carries artifact completion (spec 27)", () => {
           plan,
           planMd: planMdFor(plan),
           config,
+          home: testHome(config.stateRoot),
           gateProfileId: "full",
           allowDirty: false,
           runPath,
@@ -339,6 +341,7 @@ describe("executePlan — run carries artifact completion (spec 27)", () => {
           plan,
           planMd: planMdFor(plan),
           config,
+          home: testHome(config.stateRoot),
           gateProfileId: "full",
           allowDirty: false,
           runPath,
@@ -412,6 +415,7 @@ describe("executePlan — run carries artifact completion (spec 27)", () => {
           plan,
           planMd: planMdFor(plan),
           config,
+          home: testHome(config.stateRoot),
           gateProfileId: "full",
           allowDirty: false,
           runPath,

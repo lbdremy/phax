@@ -43,6 +43,7 @@ import {
   exposeMessage,
   findGitRoot,
   MessageFields,
+  phaxHomeOfRun,
   RecordOutcome,
   recordNotes,
   recordOutcome,
@@ -54,6 +55,7 @@ import {
   sessionFailure,
   writtenRecords,
 } from "./shared.js";
+import type { PhaxHome } from "../../domain/phaxHome.js";
 
 /** Layers a test swaps for fakes; each defaults to the real adapter. */
 export interface ArtifactNewDeps {
@@ -181,6 +183,8 @@ interface NewContext {
   readonly progress: (text: string) => Effect.Effect<void>;
   readonly backendLayer: Layer.Layer<Backend> | undefined;
   readonly githubLayer: Layer.Layer<GitHub> | undefined;
+  /** The call's phax home, computed once from its program variables. */
+  readonly home: PhaxHome;
 }
 
 /** The completion flags a plan passes raw: the pairing rule lives in the use case. */
@@ -255,7 +259,8 @@ function author(context: NewContext) {
     }
     const flagEffort = flags.effort;
 
-    const configResult = loadConfig(process.cwd());
+    const { home } = context;
+    const configResult = loadConfig(process.cwd(), home);
     if (Result.isFailure(configResult)) {
       return yield* Effect.fail(
         sessionCommandRefusal(1, `Config error: ${configResult.failure.message}`),
@@ -282,9 +287,10 @@ function author(context: NewContext) {
       NodeTerminalLayer,
     );
     const routed = yield* Effect.result(
-      Effect.all({ routing: loadModelRouting(), providerConfig: loadProviderConfig() }).pipe(
-        Effect.provide(fsGitLayer),
-      ),
+      Effect.all({
+        routing: loadModelRouting(home),
+        providerConfig: loadProviderConfig(home),
+      }).pipe(Effect.provide(fsGitLayer)),
     );
     if (Result.isFailure(routed)) {
       return yield* Effect.fail(
@@ -322,7 +328,7 @@ function author(context: NewContext) {
           skillText,
           security: config.security,
           repoRoot,
-          stateRoot: effectiveStateRoot(config),
+          stateRoot: effectiveStateRoot(config, home),
           extractPlanModel: config.extractPlanModel,
           extractPlanEffort: config.extractPlanEffort,
           nowIso: new Date().toISOString(),
@@ -424,7 +430,7 @@ export function makeArtifactNewSpecCommand(deps: ArtifactNewDeps = {}) {
     ],
     input: { args: SlugArg, flags: SpecFlags, stdin: BriefStdin },
     output: reject(NewOutput),
-    run: ({ input, document, say, progress }) =>
+    run: ({ input, document, say, progress, programEnv }) =>
       runNew({
         kind: "spec",
         slug: input.args[0],
@@ -434,6 +440,7 @@ export function makeArtifactNewSpecCommand(deps: ArtifactNewDeps = {}) {
         progress,
         backendLayer: deps.backendLayer,
         githubLayer: deps.githubLayer,
+        home: phaxHomeOfRun(programEnv),
       }),
     exits,
     errors,
@@ -456,7 +463,7 @@ export function makeArtifactNewPlanCommand(deps: ArtifactNewDeps = {}) {
     ],
     input: { args: SlugArg, flags: PlanFlags, stdin: BriefStdin },
     output: reject(NewOutput),
-    run: ({ input, document, say, progress }) =>
+    run: ({ input, document, say, progress, programEnv }) =>
       runNew({
         kind: "plan",
         slug: input.args[0],
@@ -466,6 +473,7 @@ export function makeArtifactNewPlanCommand(deps: ArtifactNewDeps = {}) {
         progress,
         backendLayer: deps.backendLayer,
         githubLayer: deps.githubLayer,
+        home: phaxHomeOfRun(programEnv),
       }),
     exits,
     errors,

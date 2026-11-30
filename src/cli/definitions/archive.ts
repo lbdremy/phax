@@ -18,7 +18,7 @@ import {
   makeGlobalTelemetryJournalLayerOrNoop,
   makeRepoRootedFileSystemLayer,
 } from "../commands/runLayers.js";
-import { configured, exposeMessage, MessageFields, ShortNameArg } from "./shared.js";
+import { configured, exposeMessage, MessageFields, phaxHomeOfRun, ShortNameArg } from "./shared.js";
 
 /** The configuration did not load. */
 class ArchiveConfigError extends Data.TaggedError("ArchiveConfigError")<{
@@ -83,9 +83,10 @@ export const archiveCommand = defineCommand({
     ),
   },
   output: reject(ArchiveOutput),
-  run: ({ input }) =>
+  run: ({ input, programEnv }) =>
     Effect.gen(function* () {
-      const config = yield* configured().pipe(
+      const home = phaxHomeOfRun(programEnv);
+      const config = yield* configured(home).pipe(
         Effect.mapError(
           (error) => new ArchiveConfigError({ message: `Config error: ${error.message}` }),
         ),
@@ -108,7 +109,7 @@ export const archiveCommand = defineCommand({
             makeNodeGitLayer({ repoRoot: config.repoRoot }),
             makeNodeLockLayer(config.stateRoot),
             NodeShellLayer,
-            makeGlobalTelemetryJournalLayerOrNoop(),
+            makeGlobalTelemetryJournalLayerOrNoop(home),
           ),
         ),
         Effect.mapError((error) =>

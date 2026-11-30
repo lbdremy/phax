@@ -25,6 +25,7 @@ import {
   type ResolvedConfig,
 } from "../../src/schemas/phaxConfig.js";
 import { planMdFor } from "../helpers/planMarkdown.js";
+import { testHome } from "../helpers/testHome.js";
 import { phaseStatusFile } from "../helpers/phaseStatusFixture.js";
 import { liftFixturePhaxPlanToCurrent } from "../helpers/liftFixturePhaxPlan.js";
 import { processOutput } from "../helpers/processOutput.js";
@@ -229,6 +230,7 @@ async function runResume(opts: {
         plan,
         planMd: planMdFor(plan),
         config,
+        home: testHome(config.stateRoot),
         gateProfileId: "full",
         allowDirty: true,
         runPath: opts.runPath,

@@ -1,4 +1,4 @@
-// The phax home's resolution: the PHAX_HOME decoder, the pure rules and the one resolution point,
+// The phax home's resolution: the pure rules, the one resolution point and the preflight's check,
 // then what follows the home (the journal, the default home's providers.json) and what never
 // moves with it (the provider store roots, under the user's home).
 import { createHash } from "node:crypto";
@@ -16,7 +16,7 @@ import { join } from "node:path";
 import { Effect, Result } from "effect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { loadProviderConfig } from "../../src/app/loadRouting.js";
-import { checkPhaxHome, phaxHomeOf, resolvePhaxHome } from "../../src/app/phaxHome.js";
+import { checkPhaxHome, phaxHomeOf } from "../../src/app/phaxHome.js";
 import { makeGlobalTelemetryJournalLayerOrNoop } from "../../src/cli/commands/runLayers.js";
 import { ConfigValidationError } from "../../src/domain/errors.js";
 import { invalidPhaxHomeMessage, phaxHomeFile } from "../../src/domain/phaxHome.js";
@@ -25,7 +25,6 @@ import { NodeFileSystemLayer } from "../../src/infra/fs.js";
 import { ProviderStoreRootsLive } from "../../src/infra/providerStoreRoots.js";
 import { ProviderStoreRoots } from "../../src/ports/providerStores.js";
 import { SystemTelemetry } from "../../src/ports/systemTelemetry.js";
-import { decodePhaxHomeVariable } from "../../src/schemas/phaxHome.js";
 import { isolatePhaxHome } from "../helpers/isolatePhaxHome.js";
 import { removeTempDir } from "../helpers/tempGit.js";
 
@@ -47,19 +46,6 @@ afterEach(() => {
   isolation.restore();
 });
 
-describe("decodePhaxHomeVariable", () => {
-  it("answers unset for undefined and set for an absolute path", () => {
-    expect(decodePhaxHomeVariable(undefined)).toEqual(Result.succeed({ kind: "unset" }));
-    expect(decodePhaxHomeVariable("/srv/phax")).toEqual(
-      Result.succeed({ kind: "set", path: "/srv/phax" }),
-    );
-  });
-
-  it.each(["", "~/phax-ci", "relative/dir", "./here"])("refuses %j", (raw) => {
-    expect(Result.isFailure(decodePhaxHomeVariable(raw))).toBe(true);
-  });
-});
-
 describe("phax-home rules", () => {
   it("names a file inside the home", () => {
     expect(phaxHomeFile({ path: "/srv/phax", from: "PHAX_HOME" }, "providers.json")).toBe(
@@ -74,73 +60,13 @@ describe("phax-home rules", () => {
   });
 });
 
-describe("resolvePhaxHome", () => {
-  it("unset gives <user home>/.phax from default", () => {
-    expect(resolvePhaxHome({}, "/home/dev")).toEqual(
-      Result.succeed({ path: "/home/dev/.phax", from: "default" }),
-    );
-  });
-
-  it("an absolute existing directory gives that path from PHAX_HOME", () => {
-    expect(resolvePhaxHome({ PHAX_HOME: scratch }, "/home/dev")).toEqual(
-      Result.succeed({ path: scratch, from: "PHAX_HOME" }),
-    );
-  });
-
-  it("an absolute path that does not exist yet gives that path from PHAX_HOME", () => {
-    const later = join(scratch, "not", "yet");
-    expect(resolvePhaxHome({ PHAX_HOME: later }, "/home/dev")).toEqual(
-      Result.succeed({ path: later, from: "PHAX_HOME" }),
-    );
-  });
-
-  const refusals: ReadonlyArray<readonly [string, () => string]> = [
-    ["an empty value", () => ""],
-    ["an unexpanded ~/phax-ci", () => "~/phax-ci"],
-    ["relative/dir", () => "relative/dir"],
-    [
-      "an existing regular file",
-      () => {
-        const file = join(scratch, "a-file");
-        writeFileSync(file, "");
-        return file;
-      },
-    ],
-  ];
-
-  it.each(refusals)("refuses %s, naming PHAX_HOME and the value", (_label, value) => {
-    const raw = value();
-    const result = resolvePhaxHome({ PHAX_HOME: raw }, "/home/dev");
-    expect(Result.isFailure(result)).toBe(true);
-    if (Result.isFailure(result)) {
-      expect(result.failure).toBeInstanceOf(ConfigValidationError);
-      expect(result.failure.path).toBe("PHAX_HOME");
-      expect(result.failure.message).toBe(
-        `PHAX_HOME must be an absolute path to a directory, got "${raw}"`,
-      );
-    }
-  });
-
-  it("is resolved per call: a changed PHAX_HOME or HOME changes the next answer", () => {
-    const first = Result.getOrThrow(resolvePhaxHome());
-    expect(first).toEqual({ path: join(isolation.home, ".phax"), from: "default" });
-
-    process.env["PHAX_HOME"] = scratch;
-    expect(Result.getOrThrow(resolvePhaxHome())).toEqual({ path: scratch, from: "PHAX_HOME" });
-    delete process.env["PHAX_HOME"];
-
-    const second = isolatePhaxHome();
-    try {
-      expect(Result.getOrThrow(resolvePhaxHome()).path).toBe(join(second.home, ".phax"));
-    } finally {
-      second.restore();
-    }
-  });
-});
-
 describe("phaxHomeOf", () => {
   it("unset gives <user home>/.phax from default", () => {
     expect(phaxHomeOf({}, "/home/dev")).toEqual({ path: "/home/dev/.phax", from: "default" });
+  });
+
+  it("unset follows the user's home of this call", () => {
+    expect(phaxHomeOf({})).toEqual({ path: join(isolation.home, ".phax"), from: "default" });
   });
 
   it("set gives the path from PHAX_HOME", () => {
@@ -242,13 +168,14 @@ describe("what follows the phax home", () => {
     writeFileSync(join(userPhax, "telemetry.json"), JSON.stringify({ enabled: true }));
     const before = snapshot(userPhax);
     const moved = join(scratch, "moved-home");
-    process.env["PHAX_HOME"] = moved;
 
     await Effect.runPromise(
       Effect.gen(function* () {
         const telemetry = yield* SystemTelemetry;
         yield* telemetry.incrementCounter("phax.home.test");
-      }).pipe(Effect.provide(makeGlobalTelemetryJournalLayerOrNoop())),
+      }).pipe(
+        Effect.provide(makeGlobalTelemetryJournalLayerOrNoop(phaxHomeOf({ PHAX_HOME: moved }))),
+      ),
     );
 
     expect(snapshot(userPhax)).toEqual(before);
@@ -270,7 +197,7 @@ describe("what follows the phax home", () => {
     writeFileSync(join(isolation.home, ".phax", "providers.json"), JSON.stringify(codexOn));
 
     const config = await Effect.runPromise(
-      loadProviderConfig().pipe(Effect.provide(NodeFileSystemLayer)),
+      loadProviderConfig(phaxHomeOf({}, isolation.home)).pipe(Effect.provide(NodeFileSystemLayer)),
     );
     expect(config.providers["codex-cli"]?.enabled).toBe(true);
   });

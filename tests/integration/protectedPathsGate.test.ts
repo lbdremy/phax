@@ -1,4 +1,5 @@
 import { GIT_BOUND_MS, boundedOutput } from "../helpers/boundedSpawn.js";
+import { testHome } from "../helpers/testHome.js";
 import {
   existsSync,
   mkdirSync,
@@ -356,6 +357,7 @@ async function runPhase(input: PhaseCase): Promise<Observed> {
         plan,
         planMd,
         config,
+        home: testHome(config.stateRoot),
         gateProfileId: "standard",
         allowDirty: false,
         allowSkillEdits: false,

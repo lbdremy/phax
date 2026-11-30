@@ -11,7 +11,7 @@ import { DEFAULT_PROVIDER_CONFIG } from "../../domain/routing/defaults.js";
 import { NoopSystemTelemetryLayer } from "../../ports/systemTelemetry.js";
 import { defineCommand, reject } from "../commandLibrary/contract/index.js";
 import { makeProviderBackendLayer, makeRepoRootedFileSystemLayer } from "../commands/runLayers.js";
-import { configured, exposeMessage, MessageFields } from "./shared.js";
+import { configured, exposeMessage, MessageFields, phaxHomeOfRun } from "./shared.js";
 
 const Severity = Schema.Literals(["hard", "medium", "soft"]);
 
@@ -97,9 +97,9 @@ export const plansOverlapCommand = defineCommand({
   ],
   input: { args: reject(Schema.NonEmptyArray(PlanPath)), flags: reject(PlansOverlapFlags) },
   output: reject(PlansOverlapOutput),
-  run: ({ input }) =>
+  run: ({ input, programEnv }) =>
     Effect.gen(function* () {
-      const config = yield* configured();
+      const config = yield* configured(phaxHomeOfRun(programEnv));
       // Absolutized against the invocation directory before it crosses the FileSystem port,
       // whose layer is rooted at the repository: a path typed on the command line means
       // "relative to where I typed it".

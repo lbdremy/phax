@@ -23,6 +23,7 @@ import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import type { PhaxPlan } from "../../src/schemas/phaxPlan.js";
 import { decodeSecurityPosture } from "../../src/schemas/securityPosture.js";
 import { planMdFor } from "../helpers/planMarkdown.js";
+import { testHome } from "../helpers/testHome.js";
 import { liftFixturePhaxPlanToCurrent } from "../helpers/liftFixturePhaxPlan.js";
 import { processOutput } from "../helpers/processOutput.js";
 
@@ -184,6 +185,7 @@ describe("executePlan — agent command grants in secure mode", () => {
             plan,
             planMd: planMdFor(plan),
             config,
+            home: testHome(config.stateRoot),
             gateProfileId: "full",
             allowDirty: false,
             runPath,
@@ -302,6 +304,7 @@ describe("executePlan — agent command grants in secure mode", () => {
           plan,
           planMd: planMdFor(plan),
           config,
+          home: testHome(config.stateRoot),
           gateProfileId: "full",
           allowDirty: false,
           runPath,

@@ -24,6 +24,7 @@ import {
 import type { PhaxPlan } from "../../src/schemas/phaxPlan.js";
 import { decodeRunStatusFile } from "../../src/schemas/status.js";
 import { planMdFor } from "../helpers/planMarkdown.js";
+import { testHome } from "../helpers/testHome.js";
 import { liftFixturePhaxPlanToCurrent } from "../helpers/liftFixturePhaxPlan.js";
 import { processOutput } from "../helpers/processOutput.js";
 
@@ -192,6 +193,7 @@ describe("executePlan — skill edit consent preflight", () => {
           plan,
           planMd: planMdFor(plan),
           config: makeConfig(stateRoot, protectedGlobs),
+          home: testHome(stateRoot),
           gateProfileId: "full",
           allowDirty: false,
           runPath,

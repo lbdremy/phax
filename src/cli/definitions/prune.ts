@@ -32,7 +32,7 @@ import type { ResolvedConfig } from "../../schemas/phaxConfig.js";
 import { configErrorText } from "../commands/reportConfigError.js";
 import { makeRepoRootedFileSystemLayer } from "../commands/runLayers.js";
 import { AliasAnnotationId, defineCommand, reject } from "../commandLibrary/contract/index.js";
-import { configured, exposeMessage, MessageFields } from "./shared.js";
+import { configured, exposeMessage, MessageFields, phaxHomeOfRun } from "./shared.js";
 
 /** The layers a test swaps: the program instance gets the real ones. */
 export interface PruneLayers {
@@ -299,9 +299,9 @@ function makePruneCommand(layers: PruneLayers) {
       // An applied prune that kept a run.
       3: (value) => !value.dryRun && value.runs.some((run) => run.outcome === "kept"),
     },
-    run: ({ input, say }) =>
+    run: ({ input, say, programEnv }) =>
       Effect.gen(function* () {
-        const config = yield* configured().pipe(
+        const config = yield* configured(phaxHomeOfRun(programEnv)).pipe(
           Effect.mapError((error) => new PruneConfigError({ message: configErrorText(error) })),
         );
         const selection = parsePruneSelection(input.args, input.flags.all === true);

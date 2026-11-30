@@ -1,7 +1,5 @@
-import { mkdtempSync, rmSync } from "node:fs";
-import { join } from "node:path";
-import { homedir, tmpdir } from "node:os";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
+import { phaxHomeOf } from "../../src/app/phaxHome.js";
 import { effectiveStateRoot } from "../../src/app/projectContext.js";
 import {
   resolveAuthoringConfig,
@@ -9,6 +7,7 @@ import {
   type ResolvedConfig,
 } from "../../src/schemas/phaxConfig.js";
 import { resolveRecordsConfig } from "../../src/schemas/recordsConfig.js";
+import { testHome } from "../helpers/testHome.js";
 
 const minimalConfig = {
   raw: {} as ResolvedConfig["raw"],
@@ -26,46 +25,22 @@ const minimalConfig = {
   records: resolveRecordsConfig(undefined),
 };
 
-let savedPhaxHome: string | undefined;
-
-beforeEach(() => {
-  savedPhaxHome = process.env["PHAX_HOME"];
-});
-
-afterEach(() => {
-  if (savedPhaxHome === undefined) delete process.env["PHAX_HOME"];
-  else process.env["PHAX_HOME"] = savedPhaxHome;
-});
-
 describe("effectiveStateRoot", () => {
   it("returns the config stateRoot when a config is provided", () => {
     const config: ResolvedConfig = { ...minimalConfig, stateRoot: "/custom/state" };
-    expect(effectiveStateRoot(config)).toBe("/custom/state");
+    expect(effectiveStateRoot(config, phaxHomeOf({}, "/home/dev"))).toBe("/custom/state");
   });
 
-  it("returns the default ~/.phax when config is undefined and PHAX_HOME is unset", () => {
-    delete process.env["PHAX_HOME"];
-    expect(effectiveStateRoot(undefined)).toBe(join(homedir(), ".phax"));
+  it("returns the default home's path when config is undefined and PHAX_HOME is unset", () => {
+    expect(effectiveStateRoot(undefined, phaxHomeOf({}, "/home/dev"))).toBe("/home/dev/.phax");
   });
 
-  it("returns PHAX_HOME when config is undefined and PHAX_HOME is set", () => {
-    const moved = mkdtempSync(join(tmpdir(), "phax-ctx-home-"));
-    try {
-      process.env["PHAX_HOME"] = moved;
-      expect(effectiveStateRoot(undefined)).toBe(moved);
-    } finally {
-      rmSync(moved, { recursive: true, force: true });
-    }
+  it("returns the PHAX_HOME-chosen home when config is undefined", () => {
+    expect(effectiveStateRoot(undefined, testHome("/srv/phax"))).toBe("/srv/phax");
   });
 
-  it("falls back to the default ~/.phax when PHAX_HOME is invalid", () => {
-    process.env["PHAX_HOME"] = "relative/home";
-    expect(effectiveStateRoot(undefined)).toBe(join(homedir(), ".phax"));
-  });
-
-  it("returns the config stateRoot over PHAX_HOME", () => {
-    process.env["PHAX_HOME"] = "/somewhere/else";
+  it("returns the config stateRoot over a PHAX_HOME-chosen home", () => {
     const config: ResolvedConfig = { ...minimalConfig, stateRoot: "/custom/state" };
-    expect(effectiveStateRoot(config)).toBe("/custom/state");
+    expect(effectiveStateRoot(config, testHome("/somewhere/else"))).toBe("/custom/state");
   });
 });

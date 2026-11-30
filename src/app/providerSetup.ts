@@ -2,7 +2,8 @@ import { Effect } from "effect";
 import { FileSystem, type FsError } from "../ports/fs.js";
 import { Shell } from "../ports/shell.js";
 import { ConfigValidationError } from "../domain/errors.js";
-import { phaxHomeFilePath, readProviderConfigFile } from "./loadRouting.js";
+import { type PhaxHome, phaxHomeFile } from "../domain/phaxHome.js";
+import { readProviderConfigFile } from "./loadRouting.js";
 import { DEFAULT_MODEL_ROUTING } from "../domain/routing/defaults.js";
 import { planProviderConfig, type ProviderConfigPlan } from "../domain/routing/providerSetup.js";
 import { probeProviders } from "./providerProbe.js";
@@ -11,6 +12,8 @@ export interface ProviderSetupOptions {
   readonly write: boolean;
   readonly prune: boolean;
   readonly withRouting: boolean;
+  /** The command's phax home, holding providers.json and model-routing.json. */
+  readonly home: PhaxHome;
 }
 
 export interface ProviderSetupResult {
@@ -28,10 +31,10 @@ export function providerSetup(
   return Effect.gen(function* () {
     const fs = yield* FileSystem;
     // Both paths follow this call's phax home; writeAtomic creates a home that does not exist yet.
-    const providersPath = yield* phaxHomeFilePath("providers.json");
-    const routingPath = yield* phaxHomeFilePath("model-routing.json");
+    const providersPath = phaxHomeFile(options.home, "providers.json");
+    const routingPath = phaxHomeFile(options.home, "model-routing.json");
 
-    const { source, config: current, fieldsDropped } = yield* readProviderConfigFile();
+    const { source, config: current, fieldsDropped } = yield* readProviderConfigFile(options.home);
     const probes = yield* probeProviders(current);
     const plan = planProviderConfig(current, probes, {
       source,

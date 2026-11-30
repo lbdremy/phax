@@ -18,6 +18,7 @@ import type { ResolvedRecordsConfig } from "../../src/schemas/recordsConfig.js";
 import { currentSchemaUrl, withSchemaUrl } from "../../src/schemas/persisted.js";
 import { schemaUrl } from "../../src/schemas/schemaUrl.js";
 import { processOutput } from "../helpers/processOutput.js";
+import { testHome } from "../helpers/testHome.js";
 
 const stateRoot = "/fake-state";
 const shortName = "test-run";
@@ -158,6 +159,7 @@ describe("publishRun", () => {
       publishRun(makeInfo(), defaultConfig({ auto: false }), {
         repoRoot,
         config: resolvedConfig,
+        home: testHome(stateRoot),
         now: constNow,
         phaxVersion: "0.0.0-test",
         output: processOutput,
@@ -178,6 +180,7 @@ describe("publishRun", () => {
       publishRun(makeInfo(), defaultConfig(), {
         repoRoot,
         config: resolvedConfig,
+        home: testHome(stateRoot),
         now: constNow,
         phaxVersion: "0.0.0-test",
         output: processOutput,
@@ -215,6 +218,7 @@ describe("publishRun", () => {
       publishRun(makeInfo(), defaultConfig({ baseBranch: "develop" }), {
         repoRoot,
         config: resolvedConfig,
+        home: testHome(stateRoot),
         now: constNow,
         phaxVersion: "0.0.0-test",
         output: processOutput,
@@ -237,6 +241,7 @@ describe("publishRun", () => {
       publishRun(makeInfo(), defaultConfig({ title: "Custom Title" }), {
         repoRoot,
         config: resolvedConfig,
+        home: testHome(stateRoot),
         now: constNow,
         phaxVersion: "0.0.0-test",
         output: processOutput,
@@ -259,6 +264,7 @@ describe("publishRun", () => {
       publishRun(makeInfo(), defaultConfig(), {
         repoRoot,
         config: resolvedConfig,
+        home: testHome(stateRoot),
         now: constNow,
         phaxVersion: "0.0.0-test",
         output: processOutput,
@@ -288,6 +294,7 @@ describe("publishRun", () => {
       publishRun(makeInfo(), defaultConfig(), {
         repoRoot,
         config: resolvedConfig,
+        home: testHome(stateRoot),
         now: constNow,
         phaxVersion: "0.0.0-test",
         output: processOutput,
@@ -308,6 +315,7 @@ describe("publishRun", () => {
       publishRun(makeInfo(), defaultConfig(), {
         repoRoot,
         config: resolvedConfig,
+        home: testHome(stateRoot),
         now: constNow,
         phaxVersion: "0.0.0-test",
         output: processOutput,
@@ -339,6 +347,7 @@ describe("publishRun", () => {
       publishRun(makeInfo(), defaultConfig(), {
         repoRoot,
         config: resolvedConfig,
+        home: testHome(stateRoot),
         now: constNow,
         phaxVersion: "0.0.0-test",
         output: processOutput,
@@ -359,6 +368,7 @@ describe("publishRun", () => {
       publishRun(makeInfo(), defaultConfig(), {
         repoRoot,
         config: resolvedConfig,
+        home: testHome(stateRoot),
         now: constNow,
         phaxVersion: "0.0.0-test",
         output: processOutput,
@@ -380,6 +390,7 @@ describe("publishRun", () => {
       publishRun(makeInfo(), defaultConfig(), {
         repoRoot,
         config: resolvedConfig,
+        home: testHome(stateRoot),
         now: constNow,
         phaxVersion: "0.0.0-test",
         output: processOutput,
@@ -400,6 +411,7 @@ describe("publishRun", () => {
       publishRun(makeInfo(), defaultConfig({ createPullRequest: false }), {
         repoRoot,
         config: resolvedConfig,
+        home: testHome(stateRoot),
         now: constNow,
         phaxVersion: "0.0.0-test",
         output: processOutput,
@@ -448,6 +460,7 @@ describe("publishRun", () => {
         publishRun(makeInfo(), defaultConfig(), {
           repoRoot,
           config: resolvedConfig,
+          home: testHome(stateRoot),
           now: constNow,
           phaxVersion: "0.0.0-test",
           output: processOutput,
@@ -472,6 +485,7 @@ describe("publishRun", () => {
       publishRun(makeInfo(), defaultConfig(), {
         repoRoot,
         config: resolvedConfig,
+        home: testHome(stateRoot),
         now: constNow,
         phaxVersion: "0.0.0-test",
         output: processOutput,
@@ -493,6 +507,7 @@ describe("publishRun", () => {
       publishRun(makeInfo(), defaultConfig(), {
         repoRoot,
         config: resolvedConfig,
+        home: testHome(stateRoot),
         now: constNow,
         phaxVersion: "0.0.0-test",
         output: processOutput,
@@ -516,6 +531,7 @@ describe("publishRun", () => {
       publishRun(makeInfo(), defaultConfig(), {
         repoRoot,
         config: resolvedConfig,
+        home: testHome(stateRoot),
         now: constNow,
         phaxVersion: "0.0.0-test",
         output: processOutput,
@@ -535,6 +551,7 @@ describe("publishRun", () => {
       publishRun(makeInfo(), defaultConfig(), {
         repoRoot,
         config: resolvedConfig,
+        home: testHome(stateRoot),
         now: constNow,
         phaxVersion: "0.0.0-test",
         output: processOutput,
@@ -559,6 +576,7 @@ describe("publishRun", () => {
       publishRun(makeInfo(), defaultConfig(), {
         repoRoot,
         config: resolvedConfig,
+        home: testHome(stateRoot),
         now: constNow,
         phaxVersion: "0.0.0-test",
         output: processOutput,
@@ -588,6 +606,7 @@ describe("publishRun", () => {
       publishRun(makeInfo({ runPath: homeRunPath }), defaultConfig(), {
         repoRoot,
         config: resolvedConfig,
+        home: testHome(stateRoot),
         now: constNow,
         phaxVersion: "0.0.0-test",
         output: processOutput,
@@ -621,6 +640,7 @@ describe("publishRun", () => {
         publishRun(makeInfo(), defaultConfig(), {
           repoRoot,
           config: resolvedConfig,
+          home: testHome(stateRoot),
           now: constNow,
           phaxVersion: "0.0.0-test",
           output: processOutput,
@@ -652,6 +672,7 @@ describe("publishRun", () => {
         publishRun(makeInfo(), defaultConfig(), {
           repoRoot,
           config: resolvedConfig,
+          home: testHome(stateRoot),
           now: constNow,
           phaxVersion: "0.0.0-test",
           output: processOutput,
@@ -671,6 +692,7 @@ describe("publishRun", () => {
       publishRun(makeInfo(), defaultConfig(), {
         repoRoot,
         config: resolvedConfig,
+        home: testHome(stateRoot),
         now: constNow,
         phaxVersion: "0.0.0-test",
         output: processOutput,
@@ -714,6 +736,7 @@ describe("publishRun", () => {
       publishRun(info, defaultConfig(), {
         repoRoot,
         config: resolvedConfig,
+        home: testHome(stateRoot),
         now: constNow,
         phaxVersion: "0.0.0-test",
         output: processOutput,
@@ -805,6 +828,7 @@ describe("publishRun — the phax footer", () => {
       publishRun(args.info ?? makeInfo(), defaultConfig(args.config), {
         repoRoot: args.repoRoot ?? repoRoot,
         config: resolvedConfig,
+        home: testHome(stateRoot),
         now: constNow,
         phaxVersion: args.phaxVersion ?? "0.0.0-test",
         output: processOutput,

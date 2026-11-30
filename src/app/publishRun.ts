@@ -1,6 +1,7 @@
 import { Effect, Result } from "effect";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
+import type { PhaxHome } from "../domain/phaxHome.js";
 import type { RunReviewInfo } from "../domain/runReviewInfo.js";
 import { runKey } from "../domain/runRef.js";
 import { isPhaseTerminal } from "../domain/state.js";
@@ -59,6 +60,8 @@ export interface PublishRunOpts {
   readonly repoRoot: string;
   /** The resolved config, for reading the run's findings. */
   readonly config: ResolvedConfig;
+  /** The command's phax home, for reading the findings of another project's run. */
+  readonly home: PhaxHome;
   readonly verbose?: boolean;
   readonly now?: () => string;
   /** Absent means records are not in play for this call — no push is attempted. */
@@ -236,12 +239,13 @@ function loadCompliance(
 function loadPrFindings(
   info: RunReviewInfo,
   config: ResolvedConfig,
+  home: PhaxHome,
 ): Effect.Effect<PrFindings, never, FileSystem | Git> {
   // A run of this project is named by its short name, as the run's folder resolves it; only a
   // run of another project needs its qualified name, which the registry resolves.
   const ref =
     info.namespace === config.namespace ? info.shortName : runKey(info.namespace, info.shortName);
-  return listRunFindings({ ref, config }).pipe(
+  return listRunFindings({ ref, config, home }).pipe(
     Effect.map(({ document }): PrFindings => ({
       kind: "read",
       records: document.records,
@@ -633,7 +637,7 @@ export function publishRun(
       orderedPhases.map((p) => p.phaseId),
     );
     const compliance = yield* loadCompliance(info.runPath);
-    const findings = yield* loadPrFindings(info, opts.config);
+    const findings = yield* loadPrFindings(info, opts.config, opts.home);
 
     // The footer's facts, gathered only for a new pull request: a reused one
     // keeps its body, so it needs no lookup.

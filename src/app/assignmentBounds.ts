@@ -1,5 +1,6 @@
 import { Effect } from "effect";
 import type { ConfigValidationError } from "../domain/errors.js";
+import type { PhaxHome } from "../domain/phaxHome.js";
 import {
   assignmentFindings,
   boundCatalogProblems,
@@ -77,14 +78,15 @@ export function assignmentBoundFindings(input: {
 
 /**
  * One message per declared bound the routing catalog does not admit, read
- * from the catalog as a run would load it; empty without bounds.
+ * from the catalog in `home` as a run would load it; empty without bounds.
  */
 export function invalidBoundMessages(
   config: ResolvedConfig,
+  home: PhaxHome,
 ): Effect.Effect<readonly string[], ConfigValidationError, FileSystem> {
   return Effect.gen(function* () {
     if (config.assignments === undefined) return [];
-    const providerConfig = yield* loadProviderConfig();
+    const providerConfig = yield* loadProviderConfig(home);
     return boundCatalogProblems(config.assignments, providerConfig);
   });
 }

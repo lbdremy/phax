@@ -33,6 +33,7 @@ import { NoopSystemTelemetryLayer } from "../../src/ports/systemTelemetry.js";
 import type { PhaxPlanPhase } from "../../src/schemas/phaxPlan.js";
 import type { PhaseStatus } from "../../src/schemas/status.js";
 import { GIT_BOUND_MS, boundedOutput } from "../helpers/boundedSpawn.js";
+import { testHome } from "../helpers/testHome.js";
 import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
 import {
   resolveAuthoringConfig,
@@ -444,6 +445,7 @@ describe("executePlan — per-phase branch regression", () => {
           plan,
           planMd: planMdFor(plan),
           config,
+          home: testHome(config.stateRoot),
           gateProfileId: "full",
           allowDirty: false,
           runPath,
@@ -656,6 +658,7 @@ describe("executePlan — per-phase branch regression", () => {
           plan,
           planMd: planMdFor(plan),
           config,
+          home: testHome(config.stateRoot),
           gateProfileId: "full",
           allowDirty: true,
           runPath,

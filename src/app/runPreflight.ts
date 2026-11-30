@@ -51,6 +51,7 @@ import type { ProviderConfig } from "../schemas/providerConfig.js";
 import type { RunHold } from "../schemas/status.js";
 import { assignmentBoundFindings } from "./assignmentBounds.js";
 import { loadModelRouting, loadProviderConfig } from "./loadRouting.js";
+import type { PhaxHome } from "../domain/phaxHome.js";
 import { checkRecordsRunPreflight } from "./recordsSync.js";
 import { skillEditConsentRefusal, skillEditProtectedRefusal } from "./skillEditConsent.js";
 import { checkCleanWorkingTree } from "./worktree.js";
@@ -470,6 +471,8 @@ export interface FreshRunPreflightInput {
   /** What `--hold` asked for; resolved after the shared set, not part of it. */
   readonly hold: HoldRequest;
   readonly priorityOverride?: NonEmptyArray<ProviderId> | undefined;
+  /** The command's phax home: the routing table and provider catalog are read from it. */
+  readonly home: PhaxHome;
 }
 
 /**
@@ -499,8 +502,8 @@ export function freshRunPreflight(input: FreshRunPreflightInput): Effect.Effect<
     if (protectedRefusal !== undefined) return yield* Effect.fail(protectedRefusal);
 
     const loaded = yield* Effect.all({
-      routing: loadModelRouting(),
-      providerConfig: loadProviderConfig(),
+      routing: loadModelRouting(input.home),
+      providerConfig: loadProviderConfig(input.home),
     });
     const routing =
       input.priorityOverride === undefined

@@ -20,6 +20,7 @@ import {
 import type { FindingFateEntry } from "../schemas/findingFateRecord.js";
 import { parseRunRef, runKey } from "../domain/runRef.js";
 import type { RegistryCorruptionError } from "../domain/errors.js";
+import type { PhaxHome } from "../domain/phaxHome.js";
 import { FileSystem, type FsError } from "../ports/fs.js";
 import type { Git, GitError } from "../ports/git.js";
 import type {
@@ -168,11 +169,13 @@ function resolveArchivedRun(
 
 /**
  * The run named by `ref`, as `phax finding list` resolves one: `resolveRunRef`, then an archived
- * registry entry of the current namespace. A refusal is a `FindingRunRefError`.
+ * registry entry of the current namespace. A refusal is a `FindingRunRefError`. A run of another
+ * project has its config read with the overlay of `home`, the command's phax home.
  */
 export function resolveFindingRun(
   ref: string,
   config: ResolvedConfig,
+  home: PhaxHome,
 ): Effect.Effect<
   ResolvedFindingRun,
   FindingRunRefError | FsError | RegistryCorruptionError,
@@ -189,7 +192,7 @@ export function resolveFindingRun(
           }),
         );
       }
-      const target = reviewRecordTargetFor({ config, namespace, info, crossProject });
+      const target = reviewRecordTargetFor({ config, namespace, info, crossProject, home });
       return {
         namespace,
         shortName,
@@ -262,6 +265,8 @@ function entryOf(
 export function listRunFindings(input: {
   readonly ref: string;
   readonly config: ResolvedConfig;
+  /** The command's phax home (resolveFindingRun's). */
+  readonly home: PhaxHome;
 }): Effect.Effect<
   FindingListResult,
   | FindingRunRefError
@@ -273,7 +278,7 @@ export function listRunFindings(input: {
   FileSystem | Git
 > {
   return Effect.gen(function* () {
-    const run = yield* resolveFindingRun(input.ref, input.config);
+    const run = yield* resolveFindingRun(input.ref, input.config, input.home);
     const read = yield* readRunReviews({
       runId: run.runId,
       runFolder: run.runFolder,

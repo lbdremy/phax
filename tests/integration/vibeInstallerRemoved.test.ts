@@ -1,8 +1,7 @@
 import { mkdirSync, rmSync } from "node:fs";
 import { dirname } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { Result } from "effect";
-import { resolvePhaxHome } from "../../src/app/phaxHome.js";
+import { phaxHomeOf } from "../../src/app/phaxHome.js";
 import { phaxHomeFile } from "../../src/domain/phaxHome.js";
 import { makeAgentGroup } from "../../src/cli/definitions/agent.js";
 import { makeFakeShell } from "../../src/infra/fakes/shell.js";
@@ -22,8 +21,8 @@ function call(argv: ReadonlyArray<string>) {
 }
 
 beforeEach(() => {
-  // The phax home's files, resolved at call time like phax resolves them.
-  const home = Result.getOrThrow(resolvePhaxHome());
+  // The default phax home's files: the call hands no PHAX_HOME, so the command uses this one.
+  const home = phaxHomeOf({});
   for (const path of [
     phaxHomeFile(home, "providers.json"),
     phaxHomeFile(home, "model-routing.json"),

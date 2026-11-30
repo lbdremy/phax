@@ -22,6 +22,7 @@ import {
 } from "../../src/schemas/phaxConfig.js";
 import type { PhaxPlan } from "../../src/schemas/phaxPlan.js";
 import { planMdFor } from "../helpers/planMarkdown.js";
+import { testHome } from "../helpers/testHome.js";
 
 const NAMESPACE = "example";
 
@@ -109,6 +110,7 @@ async function preflight(hold: HoldRequest, plan: PhaxPlan = makePlan()) {
     planMd: planMdFor(plan),
     planPath: "docs/plans/invoice-export.md",
     config: makeConfig(),
+    home: testHome("/state"),
     gateProfileId: "standard",
     namespace: NAMESPACE,
     allowSkillEdits: false,

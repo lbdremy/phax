@@ -2,11 +2,11 @@
 // plan and a generated history: no model reads the plan, --no-probe calls no
 // Backend method, artifact validation refuses an off-grammar name, a codex
 // phase is not estimated, and no Claude Code credential path is ever touched.
-import { Cause, Effect, Exit, Layer, Option, Result } from "effect";
+import { Cause, Effect, Exit, Layer, Option } from "effect";
 import { describe, expect, it } from "vitest";
 import { estimatePlanCost, readEstimatePlan } from "../../src/app/estimatePlan.js";
-import { resolvePhaxHome } from "../../src/app/phaxHome.js";
 import { phaxHomeFile } from "../../src/domain/phaxHome.js";
+import { testHome } from "../helpers/testHome.js";
 import { renderEstimate } from "../../src/domain/cost/estimateRender.js";
 import { PROBE_PROMPT } from "../../src/domain/cost/probe.js";
 import { ArtifactValidationError, PlanUnparseableError } from "../../src/domain/errors.js";
@@ -31,6 +31,9 @@ import {
   registryEntry,
   seedGeneratedRuns,
 } from "../helpers/costHistory.js";
+
+/** The phax home the catalog is read from: a path only the fake filesystem knows. */
+const HOME = testHome("/fake-home/.phax");
 
 const STATE = "/state";
 const REPO = "/repo";
@@ -176,7 +179,7 @@ function setup(
   fs.impl.setFile(`${REPO}/src/a.ts`, "x".repeat(2048));
   if (options.codexEnabled === true) {
     fs.impl.setFile(
-      phaxHomeFile(Result.getOrThrow(resolvePhaxHome()), "providers.json"),
+      phaxHomeFile(HOME, "providers.json"),
       JSON.stringify({
         providers: {
           ...DEFAULT_PROVIDER_CONFIG.providers,
@@ -233,6 +236,7 @@ function estimate(layer: ReturnType<typeof setup>["layer"], probe: boolean, plan
       planMdPath: `${REPO}/${planRel}`,
       repoRelPath: planRel,
       config,
+      home: HOME,
       nowIso: NOW,
       probe,
     }).pipe(Effect.provide(layer)),

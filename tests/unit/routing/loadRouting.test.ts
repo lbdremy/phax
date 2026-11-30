@@ -1,13 +1,13 @@
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { Effect, Layer, Result } from "effect";
-import { afterEach, describe, expect, it } from "vitest";
+import { Effect, Layer } from "effect";
+import { describe, expect, it } from "vitest";
 import {
   loadModelRouting,
   loadProviderConfig,
   readProviderConfigFile,
 } from "../../../src/app/loadRouting.js";
-import { resolvePhaxHome } from "../../../src/app/phaxHome.js";
+import { phaxHomeOf } from "../../../src/app/phaxHome.js";
 import { phaxHomeFile } from "../../../src/domain/phaxHome.js";
 import {
   DEFAULT_MODEL_ROUTING,
@@ -18,10 +18,11 @@ import { FakeFileSystemImpl, makeFakeFileSystem } from "../../../src/infra/fakes
 import { FileSystem, type FsError } from "../../../src/ports/fs.js";
 import { ConfigValidationError } from "../../../src/domain/errors.js";
 
-// The phax home's files, resolved at call time like phax resolves them. The fake FileSystem
-// holds them at that virtual path; nothing is read from the real home.
+// The default phax home handed to the loaders, and its files. The fake FileSystem holds them at
+// that virtual path; nothing is read from the real home.
+const HOME = phaxHomeOf({});
 const homeFile = (name: "providers.json" | "model-routing.json"): string =>
-  phaxHomeFile(Result.getOrThrow(resolvePhaxHome()), name);
+  phaxHomeFile(HOME, name);
 
 const run = <A>(eff: Effect.Effect<A, ConfigValidationError, never>): Promise<A> =>
   Effect.runPromise(eff);
@@ -33,21 +34,21 @@ const runFail = <A>(
 describe("loadModelRouting", () => {
   it("returns DEFAULT_MODEL_ROUTING when the file is absent", async () => {
     const { layer } = makeFakeFileSystem();
-    const result = await run(loadModelRouting().pipe(Effect.provide(layer)));
+    const result = await run(loadModelRouting(HOME).pipe(Effect.provide(layer)));
     expect(result).toEqual(DEFAULT_MODEL_ROUTING);
   });
 
   it("decodes a valid user-provided model-routing.json", async () => {
     const { impl, layer } = makeFakeFileSystem();
     impl.setFile(homeFile("model-routing.json"), JSON.stringify(DEFAULT_MODEL_ROUTING));
-    const result = await run(loadModelRouting().pipe(Effect.provide(layer)));
+    const result = await run(loadModelRouting(HOME).pipe(Effect.provide(layer)));
     expect(result).toEqual(DEFAULT_MODEL_ROUTING);
   });
 
   it("fails with ConfigValidationError on malformed JSON", async () => {
     const { impl, layer } = makeFakeFileSystem();
     impl.setFile(homeFile("model-routing.json"), "{ not valid json }");
-    const err = await runFail(loadModelRouting().pipe(Effect.provide(layer)));
+    const err = await runFail(loadModelRouting(HOME).pipe(Effect.provide(layer)));
     expect(err).toBeInstanceOf(ConfigValidationError);
     expect(err.path).toBe(homeFile("model-routing.json"));
   });
@@ -58,7 +59,7 @@ describe("loadModelRouting", () => {
       homeFile("model-routing.json"),
       JSON.stringify({ ...DEFAULT_MODEL_ROUTING, unknownKey: true }),
     );
-    const err = await runFail(loadModelRouting().pipe(Effect.provide(layer)));
+    const err = await runFail(loadModelRouting(HOME).pipe(Effect.provide(layer)));
     expect(err).toBeInstanceOf(ConfigValidationError);
   });
 
@@ -68,7 +69,7 @@ describe("loadModelRouting", () => {
       homeFile("model-routing.json"),
       JSON.stringify({ ...DEFAULT_MODEL_ROUTING, providerPriority: ["not-a-provider"] }),
     );
-    const err = await runFail(loadModelRouting().pipe(Effect.provide(layer)));
+    const err = await runFail(loadModelRouting(HOME).pipe(Effect.provide(layer)));
     expect(err).toBeInstanceOf(ConfigValidationError);
   });
 
@@ -85,7 +86,7 @@ describe("loadModelRouting", () => {
       requestedModelNormalization: {},
     };
     impl.setFile(homeFile("model-routing.json"), JSON.stringify(legacyV1));
-    const err = await runFail(loadModelRouting().pipe(Effect.provide(layer)));
+    const err = await runFail(loadModelRouting(HOME).pipe(Effect.provide(layer)));
     expect(err).toBeInstanceOf(ConfigValidationError);
   });
 });
@@ -93,21 +94,21 @@ describe("loadModelRouting", () => {
 describe("loadProviderConfig", () => {
   it("returns DEFAULT_PROVIDER_CONFIG when the file is absent", async () => {
     const { layer } = makeFakeFileSystem();
-    const result = await run(loadProviderConfig().pipe(Effect.provide(layer)));
+    const result = await run(loadProviderConfig(HOME).pipe(Effect.provide(layer)));
     expect(result).toEqual(DEFAULT_PROVIDER_CONFIG);
   });
 
   it("decodes a valid user-provided providers.json", async () => {
     const { impl, layer } = makeFakeFileSystem();
     impl.setFile(homeFile("providers.json"), JSON.stringify(DEFAULT_PROVIDER_CONFIG));
-    const result = await run(loadProviderConfig().pipe(Effect.provide(layer)));
+    const result = await run(loadProviderConfig(HOME).pipe(Effect.provide(layer)));
     expect(result).toEqual(DEFAULT_PROVIDER_CONFIG);
   });
 
   it("fails with ConfigValidationError on malformed JSON", async () => {
     const { impl, layer } = makeFakeFileSystem();
     impl.setFile(homeFile("providers.json"), "{ bad json");
-    const err = await runFail(loadProviderConfig().pipe(Effect.provide(layer)));
+    const err = await runFail(loadProviderConfig(HOME).pipe(Effect.provide(layer)));
     expect(err).toBeInstanceOf(ConfigValidationError);
     expect(err.path).toBe(homeFile("providers.json"));
   });
@@ -118,7 +119,7 @@ describe("loadProviderConfig", () => {
       homeFile("providers.json"),
       JSON.stringify({ providers: { "claude-code": { enabled: "yes", executable: "claude" } } }),
     );
-    const err = await runFail(loadProviderConfig().pipe(Effect.provide(layer)));
+    const err = await runFail(loadProviderConfig(HOME).pipe(Effect.provide(layer)));
     expect(err).toBeInstanceOf(ConfigValidationError);
   });
 });
@@ -131,7 +132,7 @@ describe("path constants", () => {
   it("refuses a providers.json that still lists the Mistral aliases phax retired, naming each and the setup command", async () => {
     const { impl, layer } = makeFakeFileSystem();
     impl.setFile(homeFile("providers.json"), JSON.stringify(withRetiredMistralAliases()));
-    const err = await runFail(loadProviderConfig().pipe(Effect.provide(layer)));
+    const err = await runFail(loadProviderConfig(HOME).pipe(Effect.provide(layer)));
     expect(err.path).toBe(homeFile("providers.json"));
     expect(err.message).toContain(
       "  - phax-mistral-medium-3.5-low: the Mistral API refuses low reasoning for mistral-medium-3.5",
@@ -151,13 +152,13 @@ describe("path constants", () => {
     const { impl, layer } = makeFakeFileSystem();
     const listed = withRetiredMistralAliases();
     impl.setFile(homeFile("providers.json"), JSON.stringify(listed));
-    const result = await run(readProviderConfigFile().pipe(Effect.provide(layer)));
+    const result = await run(readProviderConfigFile(HOME).pipe(Effect.provide(layer)));
     expect(result).toEqual({ source: "file", config: listed, fieldsDropped: [] });
   });
 
   it("readProviderConfigFile answers the built-in catalog, said to be built-in, when no file exists", async () => {
     const { layer } = makeFakeFileSystem();
-    const result = await run(readProviderConfigFile().pipe(Effect.provide(layer)));
+    const result = await run(readProviderConfigFile(HOME).pipe(Effect.provide(layer)));
     expect(result).toEqual({
       source: "built-in",
       config: DEFAULT_PROVIDER_CONFIG,
@@ -168,7 +169,7 @@ describe("path constants", () => {
   it("refuses a providers.json carrying modelEnvVar by its field path, why, and the setup command", async () => {
     const { impl, layer } = makeFakeFileSystem();
     impl.setFile(homeFile("providers.json"), JSON.stringify(withModelEnvVar()));
-    const err = await runFail(loadProviderConfig().pipe(Effect.provide(layer)));
+    const err = await runFail(loadProviderConfig(HOME).pipe(Effect.provide(layer)));
     expect(err.path).toBe(homeFile("providers.json"));
     expect(err.message).toBe(
       `"${homeFile("providers.json")}" carries fields phax no longer reads:\n` +
@@ -187,7 +188,7 @@ describe("path constants", () => {
         providers: { ...both.providers, "mistral-vibe": { ...vibe, modelEnvVar: "X" } },
       }),
     );
-    const err = await runFail(loadProviderConfig().pipe(Effect.provide(layer)));
+    const err = await runFail(loadProviderConfig(HOME).pipe(Effect.provide(layer)));
     expect(err.message).toContain("carries fields phax no longer reads");
     expect(err.message).not.toContain("lists models phax no longer routes to");
   });
@@ -200,14 +201,14 @@ describe("path constants", () => {
         providers: { "claude-code": { enabled: true, executable: "c", extra: 1 } },
       }),
     );
-    const err = await runFail(loadProviderConfig().pipe(Effect.provide(layer)));
+    const err = await runFail(loadProviderConfig(HOME).pipe(Effect.provide(layer)));
     expect(err.message).toContain("Invalid providers.json");
   });
 
   it("readProviderConfigFile strips modelEnvVar and returns where it was", async () => {
     const { impl, layer } = makeFakeFileSystem();
     impl.setFile(homeFile("providers.json"), JSON.stringify(withModelEnvVar()));
-    const result = await run(readProviderConfigFile().pipe(Effect.provide(layer)));
+    const result = await run(readProviderConfigFile(HOME).pipe(Effect.provide(layer)));
     expect(result.fieldsDropped).toEqual([
       {
         path: "providers.mistral-vibe.modelEnvVar",
@@ -227,7 +228,7 @@ describe("path constants", () => {
         equivalence: { ...others, ...RETIRED_MISTRAL_KEYS_0_40 },
       }),
     );
-    const err = await runFail(loadModelRouting().pipe(Effect.provide(layer)));
+    const err = await runFail(loadModelRouting(HOME).pipe(Effect.provide(layer)));
     expect(err).toBeInstanceOf(ConfigValidationError);
     expect(err.path).toBe(homeFile("model-routing.json"));
     expect(err.message).toBe(
@@ -250,7 +251,7 @@ describe("path constants", () => {
         equivalence: { ...others, ...RETIRED_MISTRAL_KEYS_BEFORE_0_40 },
       }),
     );
-    const err = await runFail(loadModelRouting().pipe(Effect.provide(layer)));
+    const err = await runFail(loadModelRouting(HOME).pipe(Effect.provide(layer)));
     const offers = "mistral-medium-3.5 offers only off and high";
     expect(err.message.split("\n").slice(1, 6)).toEqual([
       '  - phax-mistral-medium-3.5-off: move its "off" edge into the "mistral-medium-3.5" key',
@@ -275,7 +276,7 @@ describe("path constants", () => {
         },
       }),
     );
-    const err = await runFail(loadModelRouting().pipe(Effect.provide(layer)));
+    const err = await runFail(loadModelRouting(HOME).pipe(Effect.provide(layer)));
     expect(err.message).toContain(
       '  - phax-mistral-medium-3.5-high: move its "high" edge into the "mistral-medium-3.5" key ' +
         'and delete its "max" edge: mistral-medium-3.5 offers only off and high\n',
@@ -303,11 +304,8 @@ class RecordingFileSystem extends FakeFileSystemImpl {
 describe("with PHAX_HOME set", () => {
   // A home that does not exist on disk: the files live in the fake FileSystem only.
   const PHAX_HOME = "/phax-home-test/moved";
+  const MOVED = phaxHomeOf({ PHAX_HOME });
   const userPhax = join(homedir(), ".phax");
-
-  afterEach(() => {
-    delete process.env["PHAX_HOME"];
-  });
 
   function homes(): { readonly fs: RecordingFileSystem; readonly layer: Layer.Layer<FileSystem> } {
     const fs = new RecordingFileSystem();
@@ -330,11 +328,12 @@ describe("with PHAX_HOME set", () => {
     fs.setFile(join(PHAX_HOME, "model-routing.json"), JSON.stringify(movedRouting));
     fs.setFile(join(userPhax, "providers.json"), JSON.stringify(DEFAULT_PROVIDER_CONFIG));
     fs.setFile(join(userPhax, "model-routing.json"), JSON.stringify(DEFAULT_MODEL_ROUTING));
-    process.env["PHAX_HOME"] = PHAX_HOME;
 
-    expect(await run(loadProviderConfig().pipe(Effect.provide(layer)))).toEqual(movedProviders);
-    expect(await run(loadModelRouting().pipe(Effect.provide(layer)))).toEqual(movedRouting);
-    expect((await run(readProviderConfigFile().pipe(Effect.provide(layer)))).config).toEqual(
+    expect(await run(loadProviderConfig(MOVED).pipe(Effect.provide(layer)))).toEqual(
+      movedProviders,
+    );
+    expect(await run(loadModelRouting(MOVED).pipe(Effect.provide(layer)))).toEqual(movedRouting);
+    expect((await run(readProviderConfigFile(MOVED).pipe(Effect.provide(layer)))).config).toEqual(
       movedProviders,
     );
     expect(underUserPhax(fs)).toEqual([]);
@@ -351,11 +350,10 @@ describe("with PHAX_HOME set", () => {
     };
     fs.setFile(join(userPhax, "providers.json"), JSON.stringify(vibeOn));
     fs.addDir(PHAX_HOME);
-    process.env["PHAX_HOME"] = PHAX_HOME;
 
-    const config = await run(loadProviderConfig().pipe(Effect.provide(layer)));
+    const config = await run(loadProviderConfig(MOVED).pipe(Effect.provide(layer)));
     expect(config).toEqual(DEFAULT_PROVIDER_CONFIG);
-    const routing = await run(loadModelRouting().pipe(Effect.provide(layer)));
+    const routing = await run(loadModelRouting(MOVED).pipe(Effect.provide(layer)));
     const forced = { ...routing, providerPriority: ["mistral-vibe", "claude-code"] as const };
     const resolution = resolveModel(
       { model: "claude-sonnet-4-6", effort: "medium" },
@@ -364,17 +362,6 @@ describe("with PHAX_HOME set", () => {
     );
     expect(resolution.selected.provider).not.toBe("mistral-vibe");
     expect(underUserPhax(fs)).toEqual([]);
-  });
-
-  it("refuses an invalid PHAX_HOME before reading anything", async () => {
-    const { fs, layer } = homes();
-    process.env["PHAX_HOME"] = "relative/dir";
-    const err = await runFail(loadProviderConfig().pipe(Effect.provide(layer)));
-    expect(err.path).toBe("PHAX_HOME");
-    expect(err.message).toBe(
-      'PHAX_HOME must be an absolute path to a directory, got "relative/dir"',
-    );
-    expect(fs.opened).toEqual([]);
   });
 });
 

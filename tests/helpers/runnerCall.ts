@@ -22,6 +22,9 @@ export interface RunnerCallOptions {
   readonly stdinIsTerminal?: boolean;
   /** The files the runner may read (a stdin document named by path), by the path as typed. */
   readonly files?: Readonly<Record<string, string>>;
+  /** The environment the runner decodes the program variables from (PHAX_HOME); none unless
+   *  given. */
+  readonly env?: Readonly<Record<string, string | undefined>>;
   /** The program's options, decoded wherever they stand in the call (phaxProgram's `--verbose`
    *  and `--trace`); none unless given. */
   readonly programOptions?: Program<unknown>["options"];
@@ -60,19 +63,23 @@ export function inArtifactNew(...commands: ReadonlyArray<Command<any> | Group<an
   return inArtifact(defineGroup({ name: "new", summary: "Create a Draft spec or plan", commands }));
 }
 
-/** Runs `argv` against a program of `commands`, with phax's exit codes and refusal hint. */
+/** Runs `argv` against a program of `commands`, with phax's exit codes, refusal hint and program
+ *  variables (PHAX_HOME, read from the call's `env`): a command computes its home from them, so
+ *  a test hands PHAX_HOME through `env`, and one without it gets the default home under HOME. */
 export async function runnerCall(
   commands: ReadonlyArray<Command<any> | Group<any>>,
   argv: ReadonlyArray<string>,
   options: RunnerCallOptions = {},
 ): Promise<RunnerCallResult> {
   const { programOptions, ...io } = options;
+  const { phaxProgram } = await import("../../src/cli/definitions/program.js");
   const program = defineProgram({
     name: "phax",
     version: "1.0.0",
     exits: { refused: 64, defect: 70 },
     refusalHint: "Run `phax --help` for usage.",
     commands,
+    ...(phaxProgram.env === undefined ? {} : { env: phaxProgram.env }),
     ...(programOptions === undefined ? {} : { options: programOptions }),
   });
   const memory = memoryIo({ argv, ...io });

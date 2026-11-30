@@ -41,6 +41,7 @@ import {
 } from "../../src/schemas/phaxConfig.js";
 import type { PhaxPlan } from "../../src/schemas/phaxPlan.js";
 import { GIT_BOUND_MS, boundedOutput, boundedSpawn } from "../helpers/boundedSpawn.js";
+import { testHome } from "../helpers/testHome.js";
 import { isolateGit } from "../helpers/isolateGit.js";
 import { liftFixturePhaxPlanToCurrent } from "../helpers/liftFixturePhaxPlan.js";
 import { planMdFor } from "../helpers/planMarkdown.js";
@@ -230,6 +231,7 @@ function execute(run: Run, backend: ReturnType<typeof makeFakeBackend>, allowDir
           plan: run.plan,
           planMd: run.planMd,
           config: run.config,
+          home: testHome(run.config.stateRoot),
           gateProfileId: "standard",
           allowDirty,
           runPath: run.runPath,
