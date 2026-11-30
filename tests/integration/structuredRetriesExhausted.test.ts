@@ -18,7 +18,7 @@ import { makeFakeGit } from "../../src/infra/fakes/git.js";
 import { makeFakeGitHub } from "../../src/infra/fakes/github.js";
 import { NodeFileSystemLayer, makeRootedNodeFileSystemLayer } from "../../src/infra/fs.js";
 import { NodeGitLayer } from "../../src/infra/git.js";
-import { makeNodeBackendLayer } from "../../src/infra/providers/dispatcher.js";
+import { storelessNodeBackendLayer } from "../helpers/providerStoreRoots.js";
 import { NodeShellLayer } from "../../src/infra/shell.js";
 import { Backend } from "../../src/ports/backend.js";
 import { Git } from "../../src/ports/git.js";
@@ -176,7 +176,7 @@ describe("a headless authoring session that ends with exhausted structured-outpu
               makeRootedNodeFileSystemLayer(repoRoot),
               git.layer,
               makeFakeGitHub().layer,
-              makeNodeBackendLayer(providerConfig),
+              storelessNodeBackendLayer(providerConfig),
             ),
           ),
         ),

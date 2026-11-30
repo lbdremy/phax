@@ -20,7 +20,7 @@ import {
   renderInteractiveHandoff,
 } from "../../src/domain/interactive/handoff.js";
 import { PERSON_HANDOFF_PATH } from "../../src/domain/interactive/worktreeChange.js";
-import { makeNodeBackendLayer } from "../../src/infra/claudeCli.js";
+import { storelessNodeBackendLayer } from "../helpers/providerStoreRoots.js";
 import { FakeBackendImpl, makeFakeBackend } from "../../src/infra/fakes/backend.js";
 import { NodeFileSystemLayer } from "../../src/infra/fs.js";
 import { NodeGitLayer } from "../../src/infra/git.js";
@@ -948,7 +948,7 @@ describe("a held closing turn through the provider CLIs", () => {
   function cliClose(codexPath: string) {
     return close({
       backend: Effect.runSync(
-        Effect.provide(Backend, makeNodeBackendLayer(providerConfig(codexPath))),
+        Effect.provide(Backend, storelessNodeBackendLayer(providerConfig(codexPath))),
       ),
     });
   }

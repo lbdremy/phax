@@ -1,6 +1,7 @@
 import { Effect, Result, Layer } from "effect";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { makeNodeBackendLayer } from "../../src/infra/providers/dispatcher.js";
+import { storelessNodeBackendLayer } from "../helpers/providerStoreRoots.js";
 import { DEFAULT_PROVIDER_CONFIG } from "../../src/domain/routing/defaults.js";
 import { AgentInvocationError } from "../../src/domain/errors.js";
 import { Backend, type AgentRunOptions, type AgentRunResult } from "../../src/ports/backend.js";
@@ -78,7 +79,7 @@ function request(provider: ProviderId) {
 
 function runWithProvider(options: AgentRunOptions) {
   return Effect.flatMap(Backend, (backend) => backend.runAgent("test prompt", options)).pipe(
-    Effect.provide(makeNodeBackendLayer(DEFAULT_PROVIDER_CONFIG)),
+    Effect.provide(storelessNodeBackendLayer(DEFAULT_PROVIDER_CONFIG)),
     Effect.result,
     Effect.runPromise,
   );
@@ -125,7 +126,7 @@ describe("provider dispatcher", () => {
         ]),
       ).pipe(Effect.provide(layer), Effect.runPromise);
 
-    await run(makeNodeBackendLayer(DEFAULT_PROVIDER_CONFIG, { structuredCalls: table }));
+    await run(storelessNodeBackendLayer(DEFAULT_PROVIDER_CONFIG, { structuredCalls: table }));
 
     expect(claude.runClaudeAgent).toHaveBeenNthCalledWith(
       1,

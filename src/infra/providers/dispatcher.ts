@@ -36,8 +36,7 @@ function afterArchivingPreviousFailure<A, E>(
 /**
  * The backend that runs the provider CLIs. Its adapters read the provider
  * store roots in context when the layer is built: the CLI provides
- * `makeProviderStoreRootsLayer(variables)`, and without it the default holds
- * no root and no Vibe accept-edits override.
+ * `makeProviderStoreRootsLayer(variables)`, and the layer requires it.
  * `options.structuredCalls` says, per structured call, whether Claude Code is
  * handed the answer schema natively; it defaults to `STRUCTURED_CALLS`, and
  * tests inject a flipped table.
@@ -45,7 +44,7 @@ function afterArchivingPreviousFailure<A, E>(
 export function makeNodeBackendLayer(
   providerConfig: ProviderConfig,
   options?: { readonly structuredCalls?: StructuredCallsTable },
-): Layer.Layer<Backend> {
+): Layer.Layer<Backend, never, ProviderStoreRoots> {
   const table = options?.structuredCalls ?? STRUCTURED_CALLS;
   return Layer.effect(
     Backend,

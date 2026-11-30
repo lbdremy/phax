@@ -1,8 +1,10 @@
 import { Layer } from "effect";
+import { makeNodeBackendLayer } from "../../src/infra/providers/dispatcher.js";
 import {
   type ProviderStoreRootsValue,
   resolveProviderStoreRoots,
 } from "../../src/domain/session/storeRoots.js";
+import type { Backend } from "../../src/ports/backend.js";
 import { ProviderStoreRoots } from "../../src/ports/providerStores.js";
 
 /** The provider store roots a provider would use with HOME at `home` and none of its variables
@@ -11,8 +13,26 @@ export function rootsUnder(home: string): ProviderStoreRootsValue {
   return resolveProviderStoreRoots({}, home);
 }
 
+/** No provider store and no Vibe accept-edits override path: what a suite whose turns read no
+ *  store hands the backend. */
+export const NO_PROVIDER_STORE_ROOTS: ProviderStoreRootsValue = {
+  claude: null,
+  codex: null,
+  vibeAcceptEditsOverride: null,
+};
+
+/** The real node backend over no provider store, for a suite that reads none. The backend
+ *  requires its roots, so a suite says it reads none here rather than by omission. */
+export function storelessNodeBackendLayer(
+  ...args: Parameters<typeof makeNodeBackendLayer>
+): Layer.Layer<Backend> {
+  return makeNodeBackendLayer(...args).pipe(
+    Layer.provide(Layer.succeed(ProviderStoreRoots, NO_PROVIDER_STORE_ROOTS)),
+  );
+}
+
 /** Provide the store roots under a test's own HOME, so a suite reads only its own stores. */
-export function providerStoreRootsUnder(home: string): Layer.Layer<never> {
+export function providerStoreRootsUnder(home: string): Layer.Layer<ProviderStoreRoots> {
   return Layer.succeed(ProviderStoreRoots, rootsUnder(home));
 }
 

@@ -1,8 +1,5 @@
 import { Context } from "effect";
-import {
-  NO_PROVIDER_STORE_ROOTS,
-  type ProviderStoreRootsValue,
-} from "../domain/session/storeRoots.js";
+import type { ProviderStoreRootsValue } from "../domain/session/storeRoots.js";
 
 /**
  * The providers' session-store roots, resolved once per invocation at the CLI
@@ -11,9 +8,10 @@ import {
  * these, so a transcript capture and the record writers read the same stores.
  * Vibe has no store root: phax never reads its sessions from its home. The
  * Vibe adapter only checks the accept-edits override path the value holds.
- * The default holds no root and no override: a store read then finds nothing.
+ * The service has no default: a backend built without the roots does not
+ * type-check, so no confined Vibe session can start with its override unchecked.
  */
-export const ProviderStoreRoots = Context.Reference<ProviderStoreRootsValue>(
-  "phax/ProviderStoreRoots",
-  { defaultValue: (): ProviderStoreRootsValue => NO_PROVIDER_STORE_ROOTS },
-);
+export class ProviderStoreRoots extends Context.Service<
+  ProviderStoreRoots,
+  ProviderStoreRootsValue
+>()("phax/ProviderStoreRoots") {}

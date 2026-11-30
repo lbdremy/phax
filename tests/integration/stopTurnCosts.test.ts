@@ -11,7 +11,7 @@ import {
   DEFAULT_MODEL_ROUTING,
   DEFAULT_PROVIDER_CONFIG,
 } from "../../src/domain/routing/defaults.js";
-import { makeNodeBackendLayer } from "../../src/infra/claudeCli.js";
+import { storelessNodeBackendLayer } from "../helpers/providerStoreRoots.js";
 import { NodeFileSystemLayer } from "../../src/infra/fs.js";
 import { NodeGitLayer } from "../../src/infra/git.js";
 import { NodeShellLayer } from "../../src/infra/shell.js";
@@ -213,7 +213,9 @@ const outputTokensOf = (rows: readonly LedgerRow[]): number =>
   );
 
 function claudeBackend() {
-  return Effect.runSync(Effect.provide(Backend, makeNodeBackendLayer(DEFAULT_PROVIDER_CONFIG)));
+  return Effect.runSync(
+    Effect.provide(Backend, storelessNodeBackendLayer(DEFAULT_PROVIDER_CONFIG)),
+  );
 }
 
 // ── A declared phase-03 whose session the person continued ─────────────────

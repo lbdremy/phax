@@ -1,8 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  NO_PROVIDER_STORE_ROOTS,
-  resolveProviderStoreRoots,
-} from "../../../src/domain/session/storeRoots.js";
+import { resolveProviderStoreRoots } from "../../../src/domain/session/storeRoots.js";
 import type { ProviderVariablesValue } from "../../../src/schemas/providerVariables.js";
 
 const HOME = "/home/ada";
@@ -77,13 +74,5 @@ describe("resolveProviderStoreRoots", () => {
       "codex",
       "vibeAcceptEditsOverride",
     ]);
-  });
-
-  it("the default roots hold no root and no override", () => {
-    expect(NO_PROVIDER_STORE_ROOTS).toEqual({
-      claude: null,
-      codex: null,
-      vibeAcceptEditsOverride: null,
-    });
   });
 });

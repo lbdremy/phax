@@ -7,6 +7,7 @@ import { makeNodeGitLayer } from "../../infra/git.js";
 import { NodeGitHubLayer } from "../../infra/github.js";
 import { makeNodeLockLayer } from "../../infra/lock.js";
 import { makeProviderStoreRootsLayer } from "../../infra/providerStoreRoots.js";
+import type { ProviderStoreRoots } from "../../ports/providerStores.js";
 import type { ProviderVariablesValue } from "../../schemas/providerVariables.js";
 import { NodeShellLayer } from "../../infra/shell.js";
 import { makeGlobalTelemetryJournalLayer } from "../../infra/telemetry/globalJournal.js";
@@ -142,7 +143,7 @@ export function makePhaxHomeFileSystemLayer(): Layer.Layer<FileSystem> {
 export function makeProviderBackendLayer(
   providerConfig: ProviderConfig,
   variables: ProviderVariablesValue,
-): Layer.Layer<Backend> {
+): Layer.Layer<Backend | ProviderStoreRoots> {
   return makeNodeBackendLayer(providerConfig).pipe(
     Layer.provideMerge(makeProviderStoreRootsLayer(variables)),
   );
@@ -157,7 +158,11 @@ export interface RunLayerSwaps {
 }
 
 export function provideRunLayers<A, E>(
-  effect: Effect.Effect<A, E, Backend | FileSystem | Git | GitHub | Shell | Lock | SystemTelemetry>,
+  effect: Effect.Effect<
+    A,
+    E,
+    Backend | ProviderStoreRoots | FileSystem | Git | GitHub | Shell | Lock | SystemTelemetry
+  >,
   config: ResolvedConfig,
   systemTelemetryLayer: Layer.Layer<SystemTelemetry>,
   providerConfig: ProviderConfig,
@@ -168,6 +173,7 @@ export function provideRunLayers<A, E>(
     swaps.backendLayer ?? makeProviderBackendLayer(providerConfig, variables);
   return effect.pipe(
     Effect.provide(backendLayer),
+    Effect.provide(makeProviderStoreRootsLayer(variables)),
     Effect.provide(makeRepoRootedFileSystemLayer(config)),
     // Rooted at the main checkout, so every git call in a phase worktree is hardened.
     Effect.provide(makeNodeGitLayer({ repoRoot: config.repoRoot })),
