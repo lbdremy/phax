@@ -60,6 +60,13 @@ The files where items collide, which set the order below: `src/infra/git.ts` and
       (`docs/model-catalog.md`'s checklist). phax also does not know which models an account
       serves: a free ChatGPT-account Codex serves `gpt-6-luna`, `gpt-5.6-terra` and `gpt-5.6-luna`
       only (`~/.codex/models_cache.json`), so most anchors fail there with Codex's refusal.
+- [ ] **`env-at-the-boundary`** — `docs/briefs/env-at-the-boundary.md` (2026-11-30), spec to
+      author. The command library already declares and decodes a command's `env` like its flags
+      and stdin, but no phax command uses it: `PHAX_HOME` is read from `process.env` by
+      `src/app/phaxHome.ts` at about fifteen calls, invisible to `--help`, `--json-schema` and the
+      usage spec; `SHELL`, `PHAX_VIBE_SPAWN_TIMEOUT_MS` (no schema) and the git identity
+      variables are read raw too. Candidate: a program-level `env` source decoded once before the
+      guard, the home threaded as a value, the #281 guard moved to the CLI boundary.
 
 ### Wave 3
 
