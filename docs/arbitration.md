@@ -49,7 +49,7 @@ phax does not trust the answer. Before it writes anything it checks, determinist
 - every principle cited is one the doctrine defines;
 - a verdict that departs from the recommendation names the body sections it revised, and when none departs, nothing outside the questions changed.
 
-phax sets who decided and when on each verdict itself: the committing git identity (`GIT_COMMITTER_NAME`, or `git config user.name`) and the clock. A session cannot attribute a verdict to anyone else. A refused answer gets one corrective resume; a second refusal exits 5 and nothing is written.
+phax sets who decided and when on each verdict itself: the committer identity git resolves (`GIT_COMMITTER_NAME` and `GIT_COMMITTER_EMAIL`, else `git config user.name` and `user.email`) and the clock. A session cannot attribute a verdict to anyone else. A refused answer gets one corrective resume; a second refusal exits 5 and nothing is written.
 
 phax then prints the body diff and one line per question presented, and asks `accept the body diff?`. The default is no:
 

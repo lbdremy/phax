@@ -320,7 +320,7 @@ export function reviseArtifact(
       return yield* Effect.fail(
         refused(
           "identity",
-          'the revision is committed under the git identity, and no user.name is set — set it with `git config user.name "<name>"`',
+          'the revision is committed under the git identity, and git has no committer identity — set a git user.name and user.email with `git config user.name "<name>"` and `git config user.email "<email>"`',
         ),
       );
     }
