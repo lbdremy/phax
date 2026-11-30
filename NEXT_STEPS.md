@@ -67,6 +67,14 @@ The files where items collide, which set the order below: `src/infra/git.ts` and
       usage spec; `SHELL`, `PHAX_VIBE_SPAWN_TIMEOUT_MS` (no schema) and the git identity
       variables are read raw too. Candidate: a program-level `env` source decoded once before the
       guard, the home threaded as a value, the #281 guard moved to the CLI boundary.
+      Spec drafted: `docs/specs/2611301010-env-at-the-boundary.md`; q-env-source decided
+      (program-env); q-dir-check reframed as a program-level preflight slot calling an app check
+      through the FileSystem port.
+- [ ] **`preflight-proofs`** — `docs/briefs/preflight-proofs.md` (2026-11-30), spec to author,
+      after env-at-the-boundary. A use case's preflight lives in app, returns a proof
+      (`UsableHome`, a located run, …) and the use case requires that proof, so no client (CLI,
+      desktop app, test) can skip it; the CLI only gives the slot and the order. Proofs are
+      unforgeable, per process, never persisted; tests reach them through the real preflight.
 
 ### Wave 3
 
