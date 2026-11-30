@@ -413,6 +413,11 @@ desktop — none is promised by the announcement.
 
 ## Small follow-ups
 
+- [ ] **The usage spec shows a group's subcommand as optional.** Found 2026-11-30 when usage
+      went to 7.4.1 (#283): the generated reference and the README write `phax agent
+      [SUBCOMMAND]`, while phax refuses a group called alone. usage 7 has
+      `subcommand_required=#true` on `cmd`; the usage-spec generator should write it on every
+      group.
 - [ ] **The launcher offers a downgrade as an update.** Found 2026-11-30 right after installing
       0.44.0: `phax --version` printed `phax: update available v0.44.0 → v0.43.0`. `npm/bin/phax`
       shows the notice whenever the cached latest release differs from the running version
