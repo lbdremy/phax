@@ -176,15 +176,15 @@ describe("phax ls and phax session-info on a waiting run", () => {
 describe("phax path, shell and open on a waiting run", () => {
   it("target the stopped phase's worktree", async () => {
     const run = await stopRun(world);
-    // `shell` hands $SHELL to the Session port, which this file replaces with the fake session.
+    // `shell` hands the runner's SHELL to the Session port, which this file replaces with the
+    // fake session.
     const script = join(world.root, "fake-shell.sh");
-    vi.stubEnv("SHELL", script);
 
     const pathCall = await phaxCall(["path", run.shortName]);
     expect(pathCall.code).toBe(0);
     expect(pathCall.outLines).toEqual([run.worktree]);
 
-    expect((await phaxCall(["shell", run.shortName])).code).toBe(0);
+    expect((await phaxCall(["shell", run.shortName], { env: { SHELL: script } })).code).toBe(0);
     expect(fakeSession.impl.invocations).toEqual([
       { executable: script, args: [], cwd: run.worktree, env: {} },
     ]);

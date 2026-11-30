@@ -133,7 +133,7 @@ phax session-info usage-cli --debug
 
 ## `phax shell`
 
-- **Usage:** `phax shell [--json] <short-name>`
+- **Usage:** `phax shell [--shell <path>] [--json] <short-name>`
 
 Opens an interactive shell in the final worktree. Useful for manually inspecting files, running tests, or executing commands outside the agent session. For a run in awaiting_review it opens the stopped phase's worktree.
 
@@ -141,6 +141,9 @@ Opens an interactive shell in the final worktree. Useful for manually inspecting
 - **`<short-name>`** — Run short name, e.g. usage-cli
 
 ### Flags
+- **`--shell <path>`** — The shell to open (default: bash)
+
+  **Environment Variable:** `SHELL`
 - **`--json`** — Answer in JSON: the output on stdout, messages as JSON lines on stderr
 
 ### Examples
