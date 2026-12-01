@@ -28,6 +28,7 @@ Only the releases that ask for something are listed. phax never asks for a step 
 - **`phax shell` takes `--shell <path>`**, backed by `SHELL`: the flag's value wins, else `SHELL`'s, else `bash`. An empty `SHELL` previously launched nothing; it now falls back to `bash` too.
 - **phax asks git for the author and committer identity, in git's own order.** An operator with `user.name` set and no `user.email` is no longer named by `phax artifact approve`, `reopen`, `decide` and `revise`: a committer now needs a full identity, so a CI that sets only `GIT_COMMITTER_NAME` also needs `GIT_COMMITTER_EMAIL` or `user.email`. An empty `GIT_AUTHOR_NAME` or `GIT_COMMITTER_NAME`, or an empty `user.name`, is refused by git itself; phax no longer falls back to a configured name. See [Process and code in two repositories](code-repository.md).
 - **`phax <command> --json-schema` entries carry a new `env` key**: the JSON Schema of every environment variable the command reads, `PHAX_HOME` included, or `null` when it reads none. See [Contracts](json-output.md#contracts).
+- **`phax resume <run> --yes` no longer falls back to the default routing and provider catalog** when the home's `model-routing.json` or `providers.json` does not load. It now refuses, as `phax run` does: `Failed to load routing config: <reason>`, exit 2. Fix or remove the broken file, then resume again. See [Multi-provider model routing](model-routing.md).
 
 ### 0.44.0
 
