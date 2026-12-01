@@ -200,6 +200,12 @@
       "reason": "debt"
     },
     {
+      "type": "exports",
+      "file": "src/app/proof.ts",
+      "name": "ProofMark",
+      "reason": "named by the commands' inferred proof types, which TypeScript cannot emit for an unexported class with a private member"
+    },
+    {
       "type": "types",
       "file": "src/app/publishRun.ts",
       "name": "GitError",

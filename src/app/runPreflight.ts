@@ -11,7 +11,7 @@
  * A check that needs the run's folder, registry entry or branch must be
  * declared outside this set, explicitly.
  */
-import { type Brand, Effect, type Layer, Result } from "effect";
+import { Effect, type Layer, Result } from "effect";
 import { classifyArtifactPath } from "../domain/artifact/document.js";
 import { decodeShortName, type ShortName } from "../domain/branded.js";
 import {
@@ -66,7 +66,7 @@ import type { PlanLink } from "./planLink.js";
 import { computeStalenessForPlan } from "./planStaleness.js";
 import { checkRecordsRunPreflight } from "./recordsSync.js";
 import { skillEditConsentRefusal, skillEditProtectedRefusal } from "./skillEditConsent.js";
-import { definePreflight } from "./proof.js";
+import { definePreflight, type Proof } from "./proof.js";
 import { checkCleanWorkingTree } from "./worktree.js";
 
 export const RUN_PREFLIGHT_CHECKS = [
@@ -129,7 +129,7 @@ interface ClearedPlanFields {
  * checked it against, loaded from the home. executePlan requires one, so no
  * run executes a plan that was not cleared. Minted only by runPreflights.
  */
-export type ClearedPlan = ClearedPlanFields & Brand.Brand<"ClearedPlan">;
+export type ClearedPlan = Proof<ClearedPlanFields, "ClearedPlan">;
 
 /** What each check reads: the input, with the routing and catalog loaded from its home. */
 interface CheckInput extends RunPreflightInput {
@@ -483,7 +483,7 @@ const checks = {
  * declared), and writes nothing. On success yields the ClearedPlan: the only
  * way to one.
  */
-export const runPreflights = definePreflight<ClearedPlan>()(
+export const runPreflights = definePreflight<ClearedPlanFields, "ClearedPlan">()(
   (
     input: RunPreflightInput,
   ): Effect.Effect<
@@ -674,7 +674,7 @@ interface FreshRunClearanceFields {
  * checks and the shared run preflight set from phase 0, its hold resolved and
  * its working tree is clean (or --allow-dirty). Minted only by freshRunPreflight.
  */
-export type FreshRunClearance = FreshRunClearanceFields & Brand.Brand<"FreshRunClearance">;
+export type FreshRunClearance = Proof<FreshRunClearanceFields, "FreshRunClearance">;
 
 /**
  * Clear a fresh `phax run` to be named, or fail with its first refusal. The
@@ -685,7 +685,7 @@ export type FreshRunClearance = FreshRunClearanceFields & Brand.Brand<"FreshRunC
  * cleared from its first phase, which executePlan requires, the resolved hold
  * and the plan's short name.
  */
-export const freshRunPreflight = definePreflight<FreshRunClearance>()(
+export const freshRunPreflight = definePreflight<FreshRunClearanceFields, "FreshRunClearance">()(
   (
     input: FreshRunPreflightInput,
   ): Effect.Effect<

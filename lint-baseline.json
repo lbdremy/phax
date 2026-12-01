@@ -402,6 +402,13 @@
     },
     {
       "kind": "diagnostic",
+      "file": "src/app/proof.ts",
+      "rule": "typescript/no-unsafe-type-assertion",
+      "count": 1,
+      "reason": "proof minting: definePreflight is the one place a checked value becomes a proof, after its check succeeded"
+    },
+    {
+      "kind": "diagnostic",
       "file": "src/app/prune.ts",
       "rule": "typescript/no-unsafe-type-assertion",
       "count": 1,
@@ -4165,6 +4172,13 @@
       "rule": "typescript/no-unnecessary-type-parameters",
       "count": 2,
       "reason": "debt"
+    },
+    {
+      "kind": "diagnostic",
+      "file": "tests/type/usableHome.ts",
+      "rule": "typescript/no-misused-spread",
+      "count": 1,
+      "reason": "a type test that a spread of a proof is not a proof"
     },
     {
       "kind": "diagnostic",

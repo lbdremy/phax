@@ -3,7 +3,7 @@
 // checked home is taken.
 import { Effect } from "effect";
 import { loadConfig } from "../../src/app/loadConfig.js";
-import { checkPhaxHome } from "../../src/app/phaxHome.js";
+import { checkPhaxHome, type UsableHome } from "../../src/app/phaxHome.js";
 import { loadModelRouting, loadProviderConfig } from "../../src/app/loadRouting.js";
 
 // @ts-expect-error a hand-built home is not a UsableHome
@@ -22,3 +22,8 @@ export const checked = Effect.gen(function* () {
   const config = loadConfig("/tmp/repo", home);
   return { routing, providers, config };
 });
+
+// A spread of a proof is not a proof: the brand would be copied, the proof's mark is not.
+declare const usable: UsableHome;
+// @ts-expect-error a spread that overrides a field is not a UsableHome
+export const spreadForged: UsableHome = { ...usable, path: "/elsewhere" };

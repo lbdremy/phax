@@ -1,17 +1,17 @@
 // definePreflight runs its check once and brands the check's result on success; on refusal it
 // fails with the check's own error and brands nothing.
-import { type Brand, Cause, Data, Effect, Exit } from "effect";
+import { Cause, Data, Effect, Exit } from "effect";
 import { describe, expect, it } from "vitest";
-import { definePreflight } from "../../src/app/proof.js";
+import { definePreflight, type Proof } from "../../src/app/proof.js";
 
-type TestProof = { readonly n: number } & Brand.Brand<"TestProof">;
+type TestProof = Proof<{ readonly n: number }, "TestProof">;
 
 class Refused extends Data.TaggedError("Refused")<{ readonly n: number }> {}
 
 function recordingPreflight() {
   const calls: number[] = [];
   const refusal = new Refused({ n: -1 });
-  const preflight = definePreflight<TestProof>()((n: number) => {
+  const preflight = definePreflight<{ readonly n: number }, "TestProof">()((n: number) => {
     calls.push(n);
     return n >= 0 ? Effect.succeed({ n }) : Effect.fail(refusal);
   });
