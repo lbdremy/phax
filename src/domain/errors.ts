@@ -896,3 +896,33 @@ export class PlanStaleError extends Data.TaggedError("PlanStaleError")<{
     return `${this.path} is stale (${lines.join("; ")}) — ${remedy}`;
   }
 }
+
+/**
+ * The staleness of a repo-tracked or linked plan could not be computed: its approval record, its
+ * code link or the git history it compares against did not read. `cause` is the failure, whose
+ * message this one is and whose exit code it keeps.
+ */
+export class PlanStalenessReadError extends Data.TaggedError("PlanStalenessReadError")<{
+  path: string;
+  cause: unknown;
+  message: string;
+}> {}
+
+/** `phax run <short-name>` named a run the plan does not: the argument must match the plan. */
+export class ShortNameMismatchError extends Data.TaggedError("ShortNameMismatchError")<{
+  argument: string;
+  planShortName: string;
+}> {
+  override get message(): string {
+    return `Short name mismatch: argument "${this.argument}" does not match plan short name "${this.planShortName}"`;
+  }
+}
+
+/** The plan's short name is not a valid run name. */
+export class InvalidShortNameError extends Data.TaggedError("InvalidShortNameError")<{
+  shortName: string;
+}> {
+  override get message(): string {
+    return `Invalid short name "${this.shortName}" in plan: must match ^[a-z][a-z0-9-]*$ (1–64 chars)`;
+  }
+}

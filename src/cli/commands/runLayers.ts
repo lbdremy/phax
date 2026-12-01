@@ -64,7 +64,10 @@ import {
   GateProfileUndefinedError,
   AssignmentPreflightError,
   PlanStaleError,
+  PlanStalenessReadError,
   PlanValidationError,
+  ShortNameMismatchError,
+  InvalidShortNameError,
   RateLimitError,
   RecordsSyncRequiredError,
   RegistryCorruptionError,
@@ -244,10 +247,14 @@ export function exitCodeForError(err: unknown): number {
   if (err instanceof FailureWithFollowUpsError) return exitCodeForError(err.cause);
   // A refused close carries its own code: 4, 5, 1, 8 or 14.
   if (err instanceof StopCloseRefusedError) return err.lastClose.exitCode;
+  // A staleness that could not be computed exits with its failure's code.
+  if (err instanceof PlanStalenessReadError) return exitCodeForError(err.cause);
   if (
     err instanceof PlanValidationError ||
     err instanceof ConfigValidationError ||
-    err instanceof GateProfileUndefinedError
+    err instanceof GateProfileUndefinedError ||
+    err instanceof ShortNameMismatchError ||
+    err instanceof InvalidShortNameError
   )
     return 2;
   if (err instanceof UnsafeGitStateError) return 3;

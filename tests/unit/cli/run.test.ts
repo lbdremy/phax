@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { Effect, Result } from "effect";
 import {
   ConfigValidationError,
+  GateProfileUndefinedError,
   GateAttemptsExhaustedError,
   GateStepRefusedError,
   ModelPreflightError,
@@ -31,11 +32,20 @@ vi.mock("../../../src/app/lock.js", () => ({ withRunLock: vi.fn((_key, effect) =
 // What the mocked preflight answers as its cleared plan. executePlan and the run layers are
 // mocked too, so nothing reads it: the test only follows it from the preflight to executePlan.
 const preflightAnswer = vi.hoisted(() => ({ cleared: { clearedBy: "the mocked preflight" } }));
-vi.mock("../../../src/app/runPreflight.js", async () => {
+vi.mock("../../../src/app/runPreflight.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../../src/app/runPreflight.js")>();
   const effect = await import("effect");
-  // Every happy-path run clears the preflight; refusal tests fail it once.
+  // The real plan checks (over the mocked staleness), then the canned clearance with the short
+  // name they decoded: every happy-path run clears the preflight; refusal tests fail it once.
   return {
-    freshRunPreflight: vi.fn(() => effect.Effect.succeed(preflightAnswer)),
+    runnablePlanChecks: actual.runnablePlanChecks,
+    freshRunPreflight: vi.fn(
+      (input: import("../../../src/app/runPreflight.js").FreshRunPreflightInput) =>
+        effect.Effect.map(actual.runnablePlanChecks(input), (shortName) => ({
+          ...preflightAnswer,
+          shortName,
+        })),
+    ),
   };
 });
 vi.mock("../../../src/cli/commands/runLayers.js", async () => {
@@ -492,7 +502,7 @@ describe("runRun — the plan's declared gate profile", () => {
     vi.clearAllMocks();
   });
 
-  it("refuses an undefined one with exit 2 before the preflight and the run's naming", async () => {
+  it("refuses an undefined one in the dry run's plan checks and the clearance alike, before the run's naming", async () => {
     await setupSuccessRun();
     const plan = makePlan("fixbug");
     const { loadOrExtractPlan } = vi.mocked(await import("../../../src/app/loadOrExtractPlan.js"));
@@ -508,32 +518,38 @@ describe("runRun — the plan's declared gate profile", () => {
     const { createRunFolder } = vi.mocked(await import("../../../src/app/runFolder.js"));
     const { executePlan } = vi.mocked(await import("../../../src/app/executePlan.js"));
 
+    const { exitCodeForError } = vi.mocked(await import("../../../src/cli/commands/runLayers.js"));
+
     for (const dryRun of [false, true]) {
       const { out, lines, errors } = makeOutput();
       const code = await runRun({ plan: "plan.md", dryRun }, out);
 
-      expect(code).toBe(2);
+      // exitCodeForError is mocked to 1; the real one maps the refusal to 2.
+      expect(code).toBe(1);
+      expect(exitCodeForError).toHaveBeenLastCalledWith(expect.any(GateProfileUndefinedError));
       expect(errors).toEqual([
         'gate profile "light" is not defined in phax.json (defined: full)',
         "  the plan declares it under ## Gate profile; no worktree was created",
       ]);
       expect(lines.join("\n")).not.toContain("Run: ");
+      expect(lines.join("\n")).not.toContain("Dry run");
     }
-    expect(freshRunPreflight).not.toHaveBeenCalled();
+    // Once: the run's clearance; the dry run calls only the plan checks.
+    expect(freshRunPreflight).toHaveBeenCalledOnce();
     expect(createRunFolder).not.toHaveBeenCalled();
     expect(executePlan).not.toHaveBeenCalled();
   });
 
-  it("passes the declared id to the preflight, and the plan it cleared to executePlan", async () => {
+  it("hands the clearance's cleared plan to executePlan and names the run from its short name", async () => {
     await setupSuccessRun();
-    const { out } = makeOutput();
+    const { out, lines } = makeOutput();
     const code = await runRun({ plan: "plan.md" }, out);
 
     expect(code).toBe(0);
-    const { freshRunPreflight } = vi.mocked(await import("../../../src/app/runPreflight.js"));
     const { executePlan } = vi.mocked(await import("../../../src/app/executePlan.js"));
-    expect(freshRunPreflight.mock.calls[0]?.[0].gateProfileId).toBe("full");
     expect(executePlan.mock.calls[0]?.[0].cleared).toBe(preflightAnswer.cleared);
+    expect(executePlan.mock.calls[0]?.[0].shortName).toBe("fixbug");
+    expect(lines).toContain("Run: acme.fixbug");
   });
 });
 

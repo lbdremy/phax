@@ -114,7 +114,11 @@ describe("phax run — a dirty tree is refused by the fresh-run preflight, not a
           planPath: "plan.md",
           config,
           home: testHome("/phax-home"),
-          gateProfileId: "full",
+          // A loose plan: no staleness read.
+          planLink: { kind: "loose" },
+          planRepoRelPath: "plan.md",
+          shortNameArg: undefined,
+          stalenessFileSystem: makeFakeFileSystem().layer,
           namespace: "test-project",
           allowSkillEdits: false,
           allowDirty: false,

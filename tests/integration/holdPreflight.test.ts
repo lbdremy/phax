@@ -111,7 +111,11 @@ async function preflight(hold: HoldRequest, plan: PhaxPlan = makePlan()) {
     planPath: "docs/plans/invoice-export.md",
     config: makeConfig(),
     home: testHome("/state"),
-    gateProfileId: "standard",
+    // A loose plan: no staleness read.
+    planLink: { kind: "loose" },
+    planRepoRelPath: "plan.md",
+    shortNameArg: undefined,
+    stalenessFileSystem: fs.layer,
     namespace: NAMESPACE,
     allowSkillEdits: false,
     allowDirty: false,
