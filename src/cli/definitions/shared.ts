@@ -46,12 +46,11 @@ export function usableHomeOf(
   preflight: UsableHome | undefined,
   command: string,
 ): Effect.Effect<UsableHome> {
-  const home = preflight;
-  return home === undefined
+  return preflight === undefined
     ? Effect.die(
         new Error(`phax ${command} was handed no checked home: the program preflight did not run`),
       )
-    : Effect.succeed(home);
+    : Effect.succeed(preflight);
 }
 
 /** The configuration of the invocation directory's repository, its overlay read from `home`, or
