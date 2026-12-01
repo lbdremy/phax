@@ -62,12 +62,14 @@ The files where items collide, which set the order below: `src/infra/git.ts` and
 
 ### Wave 2 — now (the security slice merged, #265)
 
-- [ ] **`codex-catalog-refresh`** — `docs/briefs/codex-catalog-refresh.md` (2026-11-30), spec to author. The Codex
-      catalog (`gpt-6-sol`, `gpt-6-astra`, `gpt-5.5`, the deprecated `gpt-5.6-*`) has not been
-      checked against the `codex` binary's bundled list for months; re-anchor and re-cost it
-      (`docs/model-catalog.md`'s checklist). phax also does not know which models an account
-      serves: a free ChatGPT-account Codex serves `gpt-6-luna`, `gpt-5.6-terra` and `gpt-5.6-luna`
-      only (`~/.codex/models_cache.json`), so most anchors fail there with Codex's refusal.
+- [ ] **`catalog-refresh`** — `docs/specs/2612011048-catalog-refresh.md`, Draft, its eight
+      questions decided 2026-12-01, awaiting approval. One refresh of the catalog for every provider
+      (from the briefs `codex-catalog-refresh` and `mistral-large-4`, and the AA v5.0.1 re-read):
+      Codex re-read from the installed binary, every new model catalogued, efforts mapped straight
+      across, a clear phax refusal for a model the account does not serve; Mistral Large 4 in a new
+      `mistral-large` family, its `high` equivalent to Sonnet 5.5 `low`, `mistral-medium-3.5`
+      deprecated; the Claude hub re-read on AA v5.0.1 with Fable 5.2; a disabled provider never
+      runs (Claude the fallback only while enabled).
 - [ ] **`preflight-proofs`** — `docs/briefs/preflight-proofs.md` (2026-11-30); spec drafted and
       its six questions decided 2026-12-01 (`docs/specs/2611301942-preflight-proofs.md`: proofs
       minted only by `definePreflight` in `src/app/proof.ts`, a guard registry of one module per
@@ -206,18 +208,10 @@ Decisions that turn the rest into mechanical work an agent can run:
       decode. Then the rest of `src/`'s 76 occurrences, the `src/` files shared with knip's
       baseline, then the tests (`docs/briefs/lint-baseline.md`; the baseline is protected and only
       shrinks).
-- [ ] **`mistral-large-4`** — `docs/briefs/mistral-large-4.md` (2026-11-24), spec to author.
-      Catalog entry with efforts checked by a real call, edges anchored on the Claude 4.x
-      generation (Epoch ECI 154.6, tied with Opus 4.5 / Sonnet 4.6), routed explicitly, the fate
-      of `mistral-medium-3.5`, and a disabled provider never runs (the terminal Claude fallback
-      ignores `enabled` today).
 - [ ] **`single-provider`** — `docs/briefs/single-provider.md` (2026-11-24), spec to author,
-      after `mistral-large-4`. All of phax's jobs on one provider by configuration, each honouring
+      after `catalog-refresh`. All of phax's jobs on one provider by configuration, each honouring
       it or refusing by name (interactive decide, extraction, Vibe sessions, cost for Vibe, the
       planner's doctrine per provider); task floors weighed against records.
-- [ ] **Catalog refresh on AA v5.0.1** — to brief. AA re-scaled its Intelligence Index again
-      (Sonnet 5.5 36/41/47/52/56 → 26/31/42/50/55), so every anchor in `docs/model-catalog.md`
-      rests on an old scale; Claude Fable 5.2 (AA 65 at max) is not in the catalog.
 - [ ] **`approve` and a `code` key in `phax.local.json`** and **release notes that hide a run's
       user-facing fixes** — see Small follow-ups; each needs its rule first.
 - [ ] **An opt-out for the user layer** — to brief. Project-only sources also drop the operator's
@@ -433,6 +427,11 @@ desktop — none is promised by the announcement.
       command; the 13 real definitions each pass `input.env` to `makeProviderBackendLayer`, checked
       by hand. A test through the real program: one provider command with a decoded `VIBE_HOME`
       holding `agents/accept-edits.toml`, refused before any session starts.
+- [ ] **Route only to the Codex models the account serves (after `catalog-refresh`).** The refresh
+      turns Codex's refusal of an unserved model into a clear phax refusal; the next step, decided
+      2026-12-01, is `phax agent setup providers --write` filling the served `openai-gpt` models
+      from `~/.codex/models_cache.json` (models only, never credentials), with routing and preflight
+      honouring that list (the spec's declare-via-setup option).
 - [ ] **Declare per-command variables as usage `env` nodes.** usage merged a per-command
       `env` node on 2026-11-30 (https://github.com/jdx/usage/pull/1689, after 7.4.1): docs-only,
       rendered under **Environment** on the command's page, in `usage generate json` as `envs`,
