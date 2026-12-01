@@ -1,6 +1,6 @@
 # Brief — a use case's preflight returns the proof its execution requires
 
-Status: brief, 2026-11-30, spec to author. Owner: roadmap session.
+Status: landed 2026-12-01 (#289); spec and plan completed. Owner: roadmap session.
 
 ## Why
 

@@ -37,6 +37,12 @@ PHAX_VIBE_SPAWN_TIMEOUT_MS removed; review: the provider store roots made a requ
 no backend runs a confined Vibe session with its accept-edits override unchecked; spec and plan
 completed; both baselines lifted for the run, #284, restored by #286; the guard reading the
 environment only at the boundary, #287).
+`preflight-proofs` (#289: a use case's precondition is a proof its preflight returns, minted only by
+`definePreflight` in `src/app/proof.ts`; `UsableHome` handed from the program preflight to run,
+`ClearedPlan` required by executePlan, `FreshRunClearance` and `ResumableRun`; a resume refuses an
+unloadable routing configuration; review: a proof carries a class mark no spread copies; the
+baselines and resume.ts's allowlist check lifted for the run, #288, restored with the guard on where
+proofs are minted, #290).
 
 ## The queue, as of 2026-11-23
 
@@ -70,16 +76,8 @@ The files where items collide, which set the order below: `src/infra/git.ts` and
       `mistral-large` family, its `high` equivalent to Sonnet 5.5 `low`, `mistral-medium-3.5`
       deprecated; the Claude hub re-read on AA v5.0.1 with Fable 5.2; a disabled provider never
       runs (Claude the fallback only while enabled).
-- [ ] **`preflight-proofs`** — `docs/briefs/preflight-proofs.md` (2026-11-30); spec drafted and
-      its six questions decided 2026-12-01 (`docs/specs/2611301942-preflight-proofs.md`: proofs
-      minted only by `definePreflight` in `src/app/proof.ts`, a guard registry of one module per
-      proof, the program preflight's value handed to run, input validation in the interface and a
-      use case's precondition as a proof type, after Meyer 1992), awaiting approval. A use case's preflight lives in app, returns a proof
-      (`UsableHome`, a located run, …) and the use case requires that proof, so no client (CLI,
-      desktop app, test) can skip it; the CLI only gives the slot and the order. Proofs are
-      unforgeable, per process, never persisted; tests reach them through the real preflight.
 - [ ] **`gate-tolerances`, tightening first** — `docs/briefs/gate-tolerances.md`, spec to author,
-      after `preflight-proofs` (moved up 2026-11-30). A command `phax.json` declares, run between a
+      next in wave 2 (moved up 2026-11-30). A command `phax.json` declares, run between a
       phase's commit and its gate, the only thing in a run that writes the protected tolerance files:
       it tightens them (a stale baseline entry, a lower count) in a commit of its own. It ends the
       lift-and-restore PRs of #278 and #284. The files the command runs from are protected too, so
@@ -117,8 +115,8 @@ The files where items collide, which set the order below: `src/infra/git.ts` and
       turn on `no-non-null-assertion` (147), the `no-unsafe-*` family for a flowing `any` (41) and
       `ban-ts-comment`, each with its baseline as `debt`; a rule of phax's own for type predicates
       (81, no linter has one); reasons other than `debt` for wanted exceptions (a proof's
-      constructor, `tests/type/`). `as unknown` stays free. Settles how `preflight-proofs` mints a
-      proof (`as` with a named entry, or a guarded `Brand.nominal`).
+      constructor, `tests/type/`). `as unknown` stays free. `preflight-proofs` (#289) already mints
+      its proofs through one named `as` and a class mark no spread copies (`src/app/proof.ts`).
 - [ ] **`machine-slots`** — `docs/briefs/machine-slots.md`, spec to author. The steps phax runs
       itself (a phase's setup, its gate) take one of a bounded number of slots shared by every run
       of a state root; a step that finds none waits, says so, and its wait is recorded apart from

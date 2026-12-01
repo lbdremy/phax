@@ -6,7 +6,7 @@ Status: brief, 2026-12-01, spec to author. Owner: roadmap session.
 
 A type is a claim the compiler checks. Several constructs let the code make that claim without
 the compiler checking it, and a wrong claim then travels as far as a value does: a proof
-(`docs/briefs/preflight-proofs.md`) is only unforgeable if nothing can claim a value is one.
+(`docs/briefs/archive/preflight-proofs.md`, landed in #289) is only unforgeable if nothing can claim a value is one.
 phax already refuses one of these constructs by default; the others pass unseen.
 
 The inventory of 2026-12-01 (oxlint 1.93.0, type-aware, `.oxlintrc.json` with the
@@ -55,9 +55,9 @@ What code is asked to use instead, which the spec turns into the rules' help tex
   with schema checks; Effect 4.1.4): the constructor holds the assertion, the code calls it. A
   `nominal` constructor checks nothing, so whoever can call it can mint the brand: for a proof it
   must stay module-private, and only an architectural guard can say so, since the lint sees no
-  assertion in the code. The spec says which of the two (a `make` with an `as` and a named
-  baseline entry, or a `Brand.nominal` held by the guard) is how phax mints a proof, and
-  `preflight-proofs` follows it.
+  assertion in the code. `preflight-proofs` (#289) settled how phax mints a proof: one named `as`
+  in `definePreflight` (`src/app/proof.ts`, a lint-baseline entry with its own reason), a class
+  mark no spread copies, and the guard of #290 on where `definePreflight` is called.
 
 ## What the spec must cover
 
