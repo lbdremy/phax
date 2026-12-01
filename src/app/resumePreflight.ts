@@ -10,7 +10,7 @@
  * each its exit.
  */
 import { join } from "node:path";
-import { type Brand, Effect, Result } from "effect";
+import { Effect, Result } from "effect";
 import { decodeRunId, decodeShortName, type RunId, type ShortName } from "../domain/branded.js";
 import {
   type ConfigValidationError,
@@ -43,7 +43,7 @@ import { decodePublication } from "../schemas/publication.js";
 import type { RunStatus } from "../schemas/status.js";
 import { loadPlan } from "./loadPlan.js";
 import type { UsableHome } from "./phaxHome.js";
-import { definePreflight } from "./proof.js";
+import { definePreflight, type Proof } from "./proof.js";
 import { resolveRunRef } from "./resolveRunRef.js";
 import { inspectResumeOfRun, type ResumeInspection } from "./resume.js";
 import { type ClearedPlan, type RunPreflightError, runPreflights } from "./runPreflight.js";
@@ -103,7 +103,7 @@ interface ResumeFromRun extends RunRead {
  * read, and the resume decision. A run that resumes also carries its plan, reread, and the gate
  * profile it recorded, still defined. Minted only by resumePreflight.
  */
-export type ResumableRun = (InReviewRun | ResumeFromRun) & Brand.Brand<"ResumableRun">;
+type ResumableRun = Proof<InReviewRun | ResumeFromRun, "ResumableRun">;
 
 /** A ResumableRun that resumes: the only kind clearResumedRun clears. */
 export type ResumingRun = Extract<ResumableRun, { readonly kind: "resume" }>;
@@ -215,7 +215,7 @@ function recordedGateProfile(
  * RecordedGateProfileUndefinedError) and --skip-acceptance checked (SkipAcceptanceRefusedError).
  * Writes nothing. On success yields the ResumableRun: the only way to one.
  */
-export const resumePreflight = definePreflight<ResumableRun>()(
+export const resumePreflight = definePreflight<InReviewRun | ResumeFromRun, "ResumableRun">()(
   (
     input: ResumePreflightInput,
   ): Effect.Effect<InReviewRun | ResumeFromRun, ResumePreflightRefusal, FileSystem> =>

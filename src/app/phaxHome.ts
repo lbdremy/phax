@@ -1,18 +1,19 @@
 // The one point that resolves phax's home: PHAX_HOME as the runner decoded it from the program's
-// variables when it is set, else ~/.phax. It never reads the process environment: each command
-// computes its home once from its run context and hands it to every loader that needs it.
+// variables when it is set, else ~/.phax. It never reads the process environment: the program
+// preflight checks the home once per call (checkPhaxHome) and hands its UsableHome to the command's
+// run, which hands it to every loader that needs it.
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { type Brand, Effect } from "effect";
+import { Effect } from "effect";
 import { ConfigValidationError } from "../domain/errors.js";
 import { type PhaxHome, invalidPhaxHomeMessage } from "../domain/phaxHome.js";
 import { FileSystem } from "../ports/fs.js";
 import type { PhaxHomeVariables } from "../schemas/phaxHome.js";
-import { definePreflight } from "./proof.js";
+import { definePreflight, type Proof } from "./proof.js";
 
 /** The proof that a home was checked: the home checkPhaxHome checked, as it checked it. Every app
  *  function that reads or writes under the home takes one, so none reads an unchecked home. */
-export type UsableHome = PhaxHome & Brand.Brand<"UsableHome">;
+export type UsableHome = Proof<PhaxHome, "UsableHome">;
 
 /** How root help, the catalogue and the usage spec name the default home. */
 export const PHAX_HOME_DEFAULT_NOTE = "~/.phax";
@@ -43,7 +44,7 @@ export function phaxHomeOf(
  * ConfigValidationError on path `PHAX_HOME`. The default home is not checked. Succeeds with the
  * home it checked, as a UsableHome: the only way to one.
  */
-export const checkPhaxHome = definePreflight<UsableHome>()((
+export const checkPhaxHome = definePreflight<PhaxHome, "UsableHome">()((
   home: PhaxHome,
 ): Effect.Effect<PhaxHome, ConfigValidationError, FileSystem> => {
   if (home.from === "default") return Effect.succeed(home);

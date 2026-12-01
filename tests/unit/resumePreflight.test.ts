@@ -15,7 +15,6 @@ import { Effect, Layer, Result } from "effect";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   clearResumedRun,
-  type ResumableRun,
   type ResumePreflightInput,
   resumePreflight,
 } from "../../src/app/resumePreflight.js";
@@ -221,6 +220,9 @@ class UncheckableFileSystem extends FakeFileSystemImpl {
     return Effect.fail(new FsError({ message: `EACCES: permission denied, stat '${path}'` }));
   }
 }
+
+/** The proof resumePreflight answers. */
+type ResumableRun = Effect.Success<ReturnType<typeof resumePreflight>>;
 
 async function resumable(): Promise<ResumableRun> {
   const result = await preflight();
