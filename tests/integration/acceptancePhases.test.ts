@@ -33,6 +33,7 @@ import {
 } from "../../src/schemas/phaxConfig.js";
 import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import type { PhaxPlan } from "../../src/schemas/phaxPlan.js";
+import { clearPlan } from "../helpers/clearPlan.js";
 import { processOutput } from "../helpers/processOutput.js";
 import { testHome } from "../helpers/testHome.js";
 
@@ -332,26 +333,35 @@ describe("acceptance phases in a run", () => {
     const { runPath, runId } = await Effect.runPromise(
       createRunFolder(shortName, planMd, plan, config, undefined, true).pipe(Effect.provide(layer)),
     );
+    // Clears the plan from `startIndex`, then executes it: a refusal is the result's failure.
     const execute = (startIndex = 0, options: { readonly skipAcceptance?: boolean } = {}) =>
       Effect.runPromise(
         Effect.result(
-          executePlan({
-            phaxVersion: "0.0.0-test",
-            output: processOutput,
-            shortName,
-            namespace: NAMESPACE,
-            plan,
-            planMd,
-            config,
-            home: testHome(config.stateRoot),
-            gateProfileId: "full",
-            allowDirty: false,
-            runPath,
-            runId: runId as RunId,
-            startIndex,
-            securityMode: "secure",
-            ...options,
-          }).pipe(Effect.provide(layer)),
+          Effect.flatMap(
+            clearPlan({
+              plan,
+              planMd,
+              config,
+              namespace: NAMESPACE,
+              gateProfileId: "full",
+              startIndex,
+            }),
+            (cleared) =>
+              executePlan({
+                phaxVersion: "0.0.0-test",
+                output: processOutput,
+                cleared,
+                shortName,
+                branch: plan.run.branch,
+                namespace: NAMESPACE,
+                config,
+                home: testHome(config.stateRoot),
+                runPath,
+                runId: runId as RunId,
+                securityMode: "secure",
+                ...options,
+              }).pipe(Effect.provide(layer)),
+          ),
         ),
       );
     const reset = (phaseId: string) =>

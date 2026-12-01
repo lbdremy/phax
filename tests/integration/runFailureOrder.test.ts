@@ -27,6 +27,7 @@ import {
   resolvePublishConfig,
   type ResolvedConfig,
 } from "../../src/schemas/phaxConfig.js";
+import { clearedPlan } from "../helpers/clearPlan.js";
 import { liftFixturePhaxPlanToCurrent } from "../helpers/liftFixturePhaxPlan.js";
 import { testHome } from "../helpers/testHome.js";
 import { planMdFor } from "../helpers/planMarkdown.js";
@@ -183,15 +184,12 @@ describe("a failed phase session and its refused record", { timeout: 30_000 }, (
           output: processOutput,
           shortName,
           namespace: "test-project",
-          plan,
-          planMd: planMdFor(plan),
+          cleared: await clearedPlan({ plan, config, gateProfileId: "full" }),
+          branch: plan.run.branch,
           config,
           home: testHome(config.stateRoot),
-          gateProfileId: "full",
-          allowDirty: false,
           runPath,
           runId,
-          startIndex: 0,
         }).pipe(Effect.provide(layers)),
       ),
     );

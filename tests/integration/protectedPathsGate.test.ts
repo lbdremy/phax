@@ -1,4 +1,5 @@
 import { GIT_BOUND_MS, boundedOutput } from "../helpers/boundedSpawn.js";
+import { clearedPlan } from "../helpers/clearPlan.js";
 import { testHome } from "../helpers/testHome.js";
 import {
   existsSync,
@@ -352,20 +353,23 @@ async function runPhase(input: PhaseCase): Promise<Observed> {
       executePlan({
         phaxVersion: "0.0.0-test",
         output: processOutput,
+        cleared: await clearedPlan({
+          plan,
+          planMd,
+          config,
+          namespace: NAMESPACE,
+          gateProfileId: "standard",
+          routing: { ...DEFAULT_MODEL_ROUTING, providerPriority: [input.provider] },
+          providerConfig,
+        }),
         shortName,
+        branch: plan.run.branch,
         namespace: NAMESPACE,
-        plan,
-        planMd,
         config,
         home: testHome(config.stateRoot),
-        gateProfileId: "standard",
-        allowDirty: false,
         allowSkillEdits: false,
         runPath,
         runId,
-        startIndex: 0,
-        routing: { ...DEFAULT_MODEL_ROUTING, providerPriority: [input.provider] },
-        providerConfig,
       }).pipe(
         Effect.provide(
           Layer.mergeAll(

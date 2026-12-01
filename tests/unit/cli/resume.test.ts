@@ -22,10 +22,10 @@ vi.mock("../../../src/app/loadPlan.js", () => ({ loadPlan: vi.fn() }));
 vi.mock("../../../src/app/lock.js", () => ({
   withRunLock: vi.fn((_key: string, e: unknown) => e),
 }));
-vi.mock("../../../src/app/loadRouting.js", () => ({
-  loadModelRouting: vi.fn(),
-  loadProviderConfig: vi.fn(),
-}));
+// What the mocked shared run preflight set answers as its cleared plan. executePlan and the run
+// layers are mocked too, so nothing reads it: the test only follows it to executePlan.
+const clearedByPreflight = vi.hoisted(() => ({ clearedBy: "the mocked preflight" }));
+vi.mock("../../../src/app/runPreflight.js", () => ({ runPreflights: vi.fn() }));
 vi.mock("../../../src/cli/commands/runLayers.js", async () => {
   const { Layer } = await import("effect");
   return {
@@ -226,9 +226,7 @@ describe("runResume --skip-acceptance", () => {
     const { resolveRunRef } = vi.mocked(await import("../../../src/app/resolveRunRef.js"));
     const { inspectResumeOfRun } = vi.mocked(await import("../../../src/app/resume.js"));
     const { loadPlan } = vi.mocked(await import("../../../src/app/loadPlan.js"));
-    const { loadModelRouting, loadProviderConfig } = vi.mocked(
-      await import("../../../src/app/loadRouting.js"),
-    );
+    const { runPreflights } = vi.mocked(await import("../../../src/app/runPreflight.js"));
     const { executePlan } = vi.mocked(await import("../../../src/app/executePlan.js"));
 
     loadConfig.mockReturnValue(Result.succeed(makeConfig(stateRoot)));
@@ -246,6 +244,7 @@ describe("runResume --skip-acceptance", () => {
     );
     loadPlan.mockReturnValue(
       Result.succeed({
+        run: { branch: "ai/my-run" },
         phases: [
           {
             id: "phase-01",
@@ -255,8 +254,7 @@ describe("runResume --skip-acceptance", () => {
         ],
       } as never),
     );
-    loadModelRouting.mockReturnValue(Effect.succeed(undefined) as never);
-    loadProviderConfig.mockReturnValue(Effect.succeed({}) as never);
+    runPreflights.mockReturnValue(Effect.succeed(clearedByPreflight) as never);
     executePlan.mockReturnValue(Effect.succeed({ completedPhaseCount: 2 }) as never);
     return executePlan;
   }
@@ -286,8 +284,15 @@ describe("runResume --skip-acceptance", () => {
     expect(lines).toContain(
       "  Skipping the acceptance step of phase-02 (--skip-acceptance); its configured gate still runs.",
     );
+    const { runPreflights } = vi.mocked(await import("../../../src/app/runPreflight.js"));
+    expect(runPreflights).toHaveBeenCalledOnce();
+    expect(runPreflights.mock.calls[0]?.[0]).toMatchObject({ startIndex: 1 });
     expect(executePlan).toHaveBeenCalledOnce();
-    expect(executePlan.mock.calls[0]?.[0]).toMatchObject({ skipAcceptance: true, startIndex: 1 });
+    expect(executePlan.mock.calls[0]?.[0]).toMatchObject({
+      skipAcceptance: true,
+      cleared: clearedByPreflight,
+      branch: "ai/my-run",
+    });
     const { readPackageVersion } = await import("../../../src/cli/commands/usage.js");
     expect(executePlan.mock.calls[0]?.[0].phaxVersion).toBe(readPackageVersion());
   });

@@ -22,6 +22,7 @@ import {
 } from "../../src/schemas/phaxConfig.js";
 import type { PhaxPlan } from "../../src/schemas/phaxPlan.js";
 import { decodeSecurityPosture } from "../../src/schemas/securityPosture.js";
+import { clearedPlan } from "../helpers/clearPlan.js";
 import { planMdFor } from "../helpers/planMarkdown.js";
 import { testHome } from "../helpers/testHome.js";
 import { liftFixturePhaxPlanToCurrent } from "../helpers/liftFixturePhaxPlan.js";
@@ -172,29 +173,31 @@ describe("executePlan — skill edit grants wiring", () => {
           output: processOutput,
           shortName,
           namespace: "test-project",
-          plan: opts.plan,
-          planMd: planMdFor(opts.plan),
-          config,
-          home: testHome(config.stateRoot),
-          gateProfileId: "full",
-          allowDirty: false,
-          runPath,
-          runId,
-          startIndex: 0,
-          allowSkillEdits: true,
-          ...(opts.codex === true
-            ? {
-                providerConfig: {
-                  providers: {
-                    ...DEFAULT_PROVIDER_CONFIG.providers,
-                    "codex-cli": {
-                      ...DEFAULT_PROVIDER_CONFIG.providers["codex-cli"]!,
-                      enabled: true,
+          cleared: await clearedPlan({
+            plan: opts.plan,
+            config,
+            gateProfileId: "full",
+            allowSkillEdits: true,
+            ...(opts.codex === true
+              ? {
+                  providerConfig: {
+                    providers: {
+                      ...DEFAULT_PROVIDER_CONFIG.providers,
+                      "codex-cli": {
+                        ...DEFAULT_PROVIDER_CONFIG.providers["codex-cli"]!,
+                        enabled: true,
+                      },
                     },
                   },
-                },
-              }
-            : {}),
+                }
+              : {}),
+          }),
+          branch: opts.plan.run.branch,
+          config,
+          home: testHome(config.stateRoot),
+          runPath,
+          runId,
+          allowSkillEdits: true,
         }).pipe(Effect.provide(layer)),
       ),
     );

@@ -33,10 +33,8 @@ import {
   CleanupPausedError,
   WorktreeCreationError,
 } from "../../src/domain/errors.js";
-import {
-  DEFAULT_MODEL_ROUTING,
-  DEFAULT_PROVIDER_CONFIG,
-} from "../../src/domain/routing/defaults.js";
+import { DEFAULT_PROVIDER_CONFIG } from "../../src/domain/routing/defaults.js";
+import { clearPlan } from "../helpers/clearPlan.js";
 import { storelessNodeBackendLayer } from "../helpers/providerStoreRoots.js";
 import { makeFakeGitHub } from "../../src/infra/fakes/github.js";
 import { makeFakeLock } from "../../src/infra/fakes/lock.js";
@@ -419,28 +417,35 @@ async function startRun(
   return { harness, result };
 }
 
+// Clears the plan from `startIndex` (a refusal stops here, before any work), then executes it
+// under the run lock.
 async function execute(harness: Harness, startIndex: number) {
-  const program = withRunLock(
-    `${NAMESPACE}.${SHORT}`,
-    executePlan({
-      phaxVersion: "0.0.0-test",
-      output: processOutput,
-      shortName: harness.shortName,
-      namespace: NAMESPACE,
+  const program = Effect.gen(function* () {
+    const cleared = yield* clearPlan({
       plan: harness.plan,
       planMd: harness.planMd,
       config: harness.config,
-      home: testHome(harness.config.stateRoot),
+      namespace: NAMESPACE,
       gateProfileId: "standard",
-      allowDirty: false,
-      runPath: harness.runPath,
-      runId: harness.runId,
       startIndex,
-      routing: DEFAULT_MODEL_ROUTING,
-      providerConfig: DEFAULT_PROVIDER_CONFIG,
-      onStopClosed: (closed) => harness.closed.push(closed),
-    }),
-  );
+    });
+    return yield* withRunLock(
+      `${NAMESPACE}.${SHORT}`,
+      executePlan({
+        phaxVersion: "0.0.0-test",
+        output: processOutput,
+        cleared,
+        shortName: harness.shortName,
+        branch: harness.plan.run.branch,
+        namespace: NAMESPACE,
+        config: harness.config,
+        home: testHome(harness.config.stateRoot),
+        runPath: harness.runPath,
+        runId: harness.runId,
+        onStopClosed: (closed) => harness.closed.push(closed),
+      }),
+    );
+  });
   return Effect.runPromise(
     Effect.result(
       program.pipe(

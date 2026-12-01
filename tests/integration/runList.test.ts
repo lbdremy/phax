@@ -44,12 +44,10 @@ vi.mock("../../src/app/loadConfig.js", () => ({ loadConfig: vi.fn() }));
 vi.mock("../../src/app/loadRouting.js", async (importOriginal) => {
   const original = await importOriginal<typeof import("../../src/app/loadRouting.js")>();
   const { Effect: E } = await import("effect");
-  const { DEFAULT_MODEL_ROUTING: routing, DEFAULT_PROVIDER_CONFIG: defaults } =
-    await import("../../src/domain/routing/defaults.js");
+  const { DEFAULT_MODEL_ROUTING: routing } = await import("../../src/domain/routing/defaults.js");
   return {
     ...original,
     loadModelRouting: () => E.succeed(routing),
-    loadProviderConfig: () => E.succeed(defaults),
   };
 });
 vi.mock("../../src/cli/commands/runLayers.js", async (importOriginal) => {

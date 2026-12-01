@@ -22,6 +22,7 @@ import {
 import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import type { PhaxPlan } from "../../src/schemas/phaxPlan.js";
 import { decodeSecurityPosture } from "../../src/schemas/securityPosture.js";
+import { clearedPlan } from "../helpers/clearPlan.js";
 import { planMdFor } from "../helpers/planMarkdown.js";
 import { testHome } from "../helpers/testHome.js";
 import { liftFixturePhaxPlanToCurrent } from "../helpers/liftFixturePhaxPlan.js";
@@ -174,23 +175,20 @@ describe("executePlan — agent command grants in secure mode", () => {
         Effect.provide(layer),
       ),
     );
-    const execute = (id: RunId) =>
+    const execute = async (id: RunId) =>
       Effect.runPromise(
         Effect.result(
           executePlan({
             phaxVersion: "0.0.0-test",
             output: processOutput,
+            cleared: await clearedPlan({ plan, config, gateProfileId: "full" }),
             shortName,
+            branch: plan.run.branch,
             namespace: "test-project",
-            plan,
-            planMd: planMdFor(plan),
             config,
             home: testHome(config.stateRoot),
-            gateProfileId: "full",
-            allowDirty: false,
             runPath,
             runId: id,
-            startIndex: 0,
             securityMode: "secure",
           }).pipe(Effect.provide(layer)),
         ),
@@ -299,17 +297,14 @@ describe("executePlan — agent command grants in secure mode", () => {
         executePlan({
           phaxVersion: "0.0.0-test",
           output: processOutput,
+          cleared: await clearedPlan({ plan, config, gateProfileId: "full" }),
           shortName,
+          branch: plan.run.branch,
           namespace: "test-project",
-          plan,
-          planMd: planMdFor(plan),
           config,
           home: testHome(config.stateRoot),
-          gateProfileId: "full",
-          allowDirty: false,
           runPath,
           runId,
-          startIndex: 0,
           securityMode: "secure",
         }).pipe(Effect.provide(layer)),
       ),

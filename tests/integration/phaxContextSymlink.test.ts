@@ -28,10 +28,6 @@ import {
 } from "../../src/domain/branded.js";
 import { outsideBriefRequest } from "../../src/domain/brief/request.js";
 import { PhaxContextRefusedError } from "../../src/domain/errors.js";
-import {
-  DEFAULT_MODEL_ROUTING,
-  DEFAULT_PROVIDER_CONFIG,
-} from "../../src/domain/routing/defaults.js";
 import { makeFakeBackend } from "../../src/infra/fakes/backend.js";
 import { makeFakeGitHub } from "../../src/infra/fakes/github.js";
 import { makeFakeLock } from "../../src/infra/fakes/lock.js";
@@ -47,6 +43,7 @@ import {
   type ResolvedConfig,
 } from "../../src/schemas/phaxConfig.js";
 import { GIT_BOUND_MS, boundedOutput } from "../helpers/boundedSpawn.js";
+import { clearedPlan } from "../helpers/clearPlan.js";
 import { testHome } from "../helpers/testHome.js";
 import { isolateGit } from "../helpers/isolateGit.js";
 import { liftFixturePhaxPlanToCurrent } from "../helpers/liftFixturePhaxPlan.js";
@@ -219,19 +216,20 @@ describe("a .phax-context committed on the phase base as a symbolic link", () =>
           executePlan({
             phaxVersion: "0.0.0-test",
             output: processOutput,
+            cleared: await clearedPlan({
+              plan,
+              planMd,
+              config,
+              namespace: NAMESPACE,
+              gateProfileId: "standard",
+            }),
             shortName,
+            branch: plan.run.branch,
             namespace: NAMESPACE,
-            plan,
-            planMd,
             config,
             home: testHome(config.stateRoot),
-            gateProfileId: "standard",
-            allowDirty: false,
             runPath,
             runId,
-            startIndex: 0,
-            routing: DEFAULT_MODEL_ROUTING,
-            providerConfig: DEFAULT_PROVIDER_CONFIG,
           }),
         ).pipe(
           Effect.provide(

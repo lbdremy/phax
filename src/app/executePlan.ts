@@ -90,10 +90,7 @@ import {
 import { isAgentFailure, reportAgentFailure } from "./telemetry/reportBuilders.js";
 import type { ResolvedConfig } from "../schemas/phaxConfig.js";
 import { encodeSecurityPosture, type SecurityPosture } from "../schemas/securityPosture.js";
-import type { PhaxPlan, PhaxPlanPhase } from "../schemas/phaxPlan.js";
-import type { ModelRouting } from "../schemas/modelRouting.js";
-import type { ProviderConfig } from "../schemas/providerConfig.js";
-import { DEFAULT_MODEL_ROUTING, DEFAULT_PROVIDER_CONFIG } from "../domain/routing/defaults.js";
+import type { PhaxPlanPhase } from "../schemas/phaxPlan.js";
 import { resolveModel } from "../domain/routing/resolve.js";
 import type { SecurityMode } from "../domain/security/types.js";
 import { evaluateProviderSecurity, securityFilterFor } from "../domain/security/capabilities.js";
@@ -106,7 +103,7 @@ import { cleanupPhase } from "./cleanup.js";
 import { commitPhase } from "./commit.js";
 import { writeRecord, type RecordUsageSource } from "./writeRecord.js";
 import { recordsClonePath } from "./recordsSync.js";
-import { runPreflights } from "./runPreflight.js";
+import type { ClearedPlan } from "./runPreflight.js";
 import type { RecordPhaseOutcome, RecordStop } from "../schemas/runRecord.js";
 import type { PhaseMode } from "../schemas/phaxPlan.js";
 import { recordStopFromPersisted, recordStopOf } from "../domain/records/stopRecord.js";
@@ -336,21 +333,23 @@ function writeBriefRequestOrWarn(
 }
 
 export interface ExecutePlanOptions {
+  /**
+   * The plan the shared run preflight set cleared, from the phase this invocation starts at:
+   * the plan, its plan.md, the first phase still to run, the gate profile and
+   * its steps, the located sections, and the routing and provider catalog.
+   * executePlan reads them only from here and runs no preflight itself.
+   */
+  readonly cleared: ClearedPlan;
+  /** The run's short name: a fresh run may have bumped the plan's. */
   readonly shortName: ShortName;
+  /** The run's branch: a fresh run's follows a bumped short name, a resume's is the persisted plan's. */
+  readonly branch: string;
   readonly namespace: string;
-  readonly plan: PhaxPlan;
-  readonly planMd: string;
   readonly config: ResolvedConfig;
   /** The command's phax home: the auto-publish reads the run's findings with it. */
   readonly home: UsableHome;
-  readonly gateProfileId: string;
-  readonly workspaceId?: string | undefined;
-  readonly allowDirty: boolean;
   readonly runPath: string;
   readonly runId: RunId;
-  readonly startIndex: number;
-  readonly routing?: ModelRouting | undefined;
-  readonly providerConfig?: ProviderConfig | undefined;
   readonly securityMode?: SecurityMode | undefined;
   // Skill edit consent: `phax run --allow-skill-edits`, or the consent recorded
   // in run-status.json on resume. Absent means no consent, so a plan declaring
@@ -478,24 +477,28 @@ export function executePlan(
   Backend | FileSystem | Git | GitHub | Shell | SystemTelemetry
 > {
   const {
+    cleared,
     shortName,
+    branch: runBranch,
     namespace,
-    plan,
-    planMd,
     config,
-    gateProfileId,
-    workspaceId,
-    allowDirty,
     runPath,
     runId,
-    startIndex,
-    routing = DEFAULT_MODEL_ROUTING,
-    providerConfig = DEFAULT_PROVIDER_CONFIG,
     securityMode: passedSecurityMode,
     allowSkillEdits = false,
     skipAcceptance = false,
     output,
   } = opts;
+  const {
+    plan,
+    planMd,
+    gateProfileId,
+    startIndex,
+    routing,
+    providerConfig,
+    gateSteps,
+    planSections,
+  } = cleared;
   // The run-end reviews' lines keep their `[phax] ` prefix, on stderr like every warning here.
   const reviewOutput: OutputPort = {
     log: (message) => output.warn(`[phax] ${message}`),
@@ -1115,7 +1118,7 @@ export function executePlan(
   > {
     return Effect.gen(function* () {
       const fs = yield* FileSystem;
-      const branchStr = `${plan.run.branch}--${phaseId}`;
+      const branchStr = `${runBranch}--${phaseId}`;
       const phaseBranch = decodeBranchName(branchStr);
       if (Result.isFailure(phaseBranch)) {
         return yield* Effect.fail(
@@ -1191,20 +1194,8 @@ export function executePlan(
       makeStepCompletedTelemetryEvent({ runId, step: "config.validate", result: "success" }),
     );
 
-    // A new check that does not need the run belongs in runPreflights, not inline here.
-    const { gateSteps, planSections } = yield* runPreflights({
-      plan,
-      planMd,
-      planPath: join(runPath, "plan.md"),
-      config,
-      gateProfileId,
-      workspaceId,
-      namespace,
-      routing,
-      providerConfig,
-      allowSkillEdits,
-      startIndex,
-    });
+    // The plan was cleared before this call (the ClearedPlan it requires): a new check
+    // that does not need the run belongs in the shared run preflight set, not inline here.
     const gateCommandStrings = gateSteps.map((s) => s.command);
     // Every segment prefix of every partial command of the resolved profile (all
     // firings): a secure phase may run each, though phax never does.
@@ -1214,15 +1205,15 @@ export function executePlan(
 
     let branch: BranchName;
     if (startIndex === 0) {
-      branch = yield* prepareRunBranch(shortName, plan.run.branch, config.repoRoot, allowDirty);
+      branch = yield* prepareRunBranch(shortName, runBranch, config.repoRoot);
       yield* dispatch({ ...eventBase(), type: "RunStarted" }, dispatchCtx());
       yield* recordGateProfileInRunStatus(runPath, gateProfileId);
     } else {
-      const branchResult = decodeBranchName(plan.run.branch);
+      const branchResult = decodeBranchName(runBranch);
       if (Result.isFailure(branchResult)) {
         return yield* Effect.fail(
           new UnsafeGitStateError({
-            message: `Invalid branch name "${plan.run.branch}": must be non-empty`,
+            message: `Invalid branch name "${runBranch}": must be non-empty`,
             repoPath: config.repoRoot,
           }),
         );
@@ -1238,7 +1229,7 @@ export function executePlan(
     if (startIndex > 0) {
       const prevPhase = plan.phases[startIndex - 1];
       if (prevPhase !== undefined) {
-        const prevBranchStr = `${plan.run.branch}--${prevPhase.id}`;
+        const prevBranchStr = `${runBranch}--${prevPhase.id}`;
         const prevBranchResult = decodeBranchName(prevBranchStr);
         if (Result.isFailure(prevBranchResult)) {
           return yield* Effect.fail(
@@ -1405,7 +1396,7 @@ export function executePlan(
             }),
           );
         }
-        const branchStr = `${plan.run.branch}--${phaseId}`;
+        const branchStr = `${runBranch}--${phaseId}`;
         const phaseBranch = decodeBranchName(branchStr);
         if (Result.isFailure(phaseBranch)) {
           return yield* Effect.fail(
@@ -2086,7 +2077,7 @@ export function executePlan(
             }),
           );
         }
-        const phaseBranchStr = `${plan.run.branch}--${phase.id}`;
+        const phaseBranchStr = `${runBranch}--${phase.id}`;
         const phaseBranchResult = decodeBranchName(phaseBranchStr);
         if (Result.isFailure(phaseBranchResult)) {
           return yield* Effect.fail(

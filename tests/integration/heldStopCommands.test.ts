@@ -53,16 +53,14 @@ vi.mock("../../src/infra/session.js", () => ({
 vi.mock("../../src/infra/editor.js", () => ({
   makeNodeEditorLayer: () => fakes.editor.layer,
 }));
-// No test reads ~/.phax: providers.json is the built-in catalog.
+// No test reads ~/.phax: the routing is the built-in table. providers.json is read for real: a command reads the world's stubbed HOME (none there: the built-in catalog), and the held run's clearing reads the run's catalog from its in-memory home.
 vi.mock("../../src/app/loadRouting.js", async (importOriginal) => {
   const original = await importOriginal<typeof import("../../src/app/loadRouting.js")>();
   const { Effect: E } = await import("effect");
-  const { DEFAULT_MODEL_ROUTING: routing, DEFAULT_PROVIDER_CONFIG: defaults } =
-    await import("../../src/domain/routing/defaults.js");
+  const { DEFAULT_MODEL_ROUTING: routing } = await import("../../src/domain/routing/defaults.js");
   return {
     ...original,
     loadModelRouting: () => E.succeed(routing),
-    loadProviderConfig: () => E.succeed(defaults),
   };
 });
 // The journal would write under ~/.phax: telemetry is off in these tests.

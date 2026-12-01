@@ -25,6 +25,7 @@ import {
   type ResolvedConfig,
 } from "../../src/schemas/phaxConfig.js";
 import { planMdFor } from "../helpers/planMarkdown.js";
+import { clearedPlan } from "../helpers/clearPlan.js";
 import { testHome } from "../helpers/testHome.js";
 import { phaseStatusFile } from "../helpers/phaseStatusFixture.js";
 import { liftFixturePhaxPlanToCurrent } from "../helpers/liftFixturePhaxPlan.js";
@@ -220,22 +221,25 @@ async function runResume(opts: {
     liftFixturePhaxPlanToCurrent("phax-plan.json", rawPlan, "full"),
   ).plan;
   const config = makeConfig(opts.stateRoot);
+  const cleared = await clearedPlan({
+    plan,
+    config,
+    namespace: "test-project",
+    gateProfileId: "full",
+  });
   return Effect.runPromise(
     Effect.result(
       executePlan({
         phaxVersion: "0.0.0-test",
         output: processOutput,
+        cleared,
         shortName,
+        branch: plan.run.branch,
         namespace: "test-project",
-        plan,
-        planMd: planMdFor(plan),
         config,
         home: testHome(config.stateRoot),
-        gateProfileId: "full",
-        allowDirty: true,
         runPath: opts.runPath,
         runId: opts.runId,
-        startIndex: 0,
         planRepoRelPath: PLAN_REL,
       }).pipe(Effect.provide(opts.layers)),
     ),

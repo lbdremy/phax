@@ -28,6 +28,7 @@ import { NoopSystemTelemetryLayer } from "../../src/ports/systemTelemetry.js";
 import type { ResolvedConfig } from "../../src/schemas/phaxConfig.js";
 import { planMdFor } from "../helpers/planMarkdown.js";
 import { testHome } from "../helpers/testHome.js";
+import { clearedPlan } from "../helpers/clearPlan.js";
 import { liftFixturePhaxPlanToCurrent } from "../helpers/liftFixturePhaxPlan.js";
 import { processOutput } from "../helpers/processOutput.js";
 
@@ -169,17 +170,19 @@ describe.skipIf(!shouldRun)("E2E gate-exhaustion resume", () => {
         executePlan({
           phaxVersion: "0.0.0-test",
           output: processOutput,
+          cleared: await clearedPlan({
+            plan,
+            config,
+            namespace: "test-project",
+            gateProfileId: "full",
+          }),
           namespace: "test-project",
           shortName,
-          plan,
-          planMd: planMdFor(plan),
+          branch: plan.run.branch,
           config,
           home: testHome(config.stateRoot),
-          gateProfileId: "full",
-          allowDirty: false,
           runPath,
           runId,
-          startIndex: 0,
         }).pipe(Effect.provide(layers1)),
       ),
     );
@@ -268,17 +271,19 @@ describe.skipIf(!shouldRun)("E2E gate-exhaustion resume", () => {
         executePlan({
           phaxVersion: "0.0.0-test",
           output: processOutput,
+          cleared: await clearedPlan({
+            plan,
+            config,
+            namespace: "test-project",
+            gateProfileId: "full",
+          }),
           namespace: "test-project",
           shortName,
-          plan,
-          planMd: planMdFor(plan),
+          branch: plan.run.branch,
           config,
           home: testHome(config.stateRoot),
-          gateProfileId: "full",
-          allowDirty: false,
           runPath,
           runId,
-          startIndex: 0,
         }).pipe(Effect.provide(layers2)),
       ),
     );

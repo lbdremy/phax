@@ -21,10 +21,6 @@ import {
   type RunId,
   type ShortName,
 } from "../../src/domain/branded.js";
-import {
-  DEFAULT_MODEL_ROUTING,
-  DEFAULT_PROVIDER_CONFIG,
-} from "../../src/domain/routing/defaults.js";
 import { makeFakeBackend } from "../../src/infra/fakes/backend.js";
 import { makeFakeGitHub } from "../../src/infra/fakes/github.js";
 import { makeFakeLock } from "../../src/infra/fakes/lock.js";
@@ -41,6 +37,7 @@ import {
 } from "../../src/schemas/phaxConfig.js";
 import type { PhaxPlan } from "../../src/schemas/phaxPlan.js";
 import { GIT_BOUND_MS, boundedOutput, boundedSpawn } from "../helpers/boundedSpawn.js";
+import { clearedPlan } from "../helpers/clearPlan.js";
 import { testHome } from "../helpers/testHome.js";
 import { isolateGit } from "../helpers/isolateGit.js";
 import { liftFixturePhaxPlanToCurrent } from "../helpers/liftFixturePhaxPlan.js";
@@ -218,7 +215,15 @@ function layersFor(run: Run, backend: ReturnType<typeof makeFakeBackend>) {
   );
 }
 
-function execute(run: Run, backend: ReturnType<typeof makeFakeBackend>, allowDirty: boolean) {
+async function execute(run: Run, backend: ReturnType<typeof makeFakeBackend>) {
+  // The fake home holds no routing file: the built-in table and catalog.
+  const cleared = await clearedPlan({
+    plan: run.plan,
+    planMd: run.planMd,
+    config: run.config,
+    gateProfileId: "standard",
+    namespace: NAMESPACE,
+  });
   return Effect.runPromise(
     Effect.result(
       withRunLock(
@@ -226,19 +231,14 @@ function execute(run: Run, backend: ReturnType<typeof makeFakeBackend>, allowDir
         executePlan({
           phaxVersion: "0.0.0-test",
           output: processOutput,
+          cleared,
           shortName: run.shortName,
+          branch: run.plan.run.branch,
           namespace: NAMESPACE,
-          plan: run.plan,
-          planMd: run.planMd,
           config: run.config,
           home: testHome(run.config.stateRoot),
-          gateProfileId: "standard",
-          allowDirty,
           runPath: run.runPath,
           runId: run.runId,
-          startIndex: 0,
-          routing: DEFAULT_MODEL_ROUTING,
-          providerConfig: DEFAULT_PROVIDER_CONFIG,
         }),
       ).pipe(Effect.provide(layersFor(run, backend))),
     ),
@@ -279,7 +279,7 @@ function plantGitdir(worktree: string): void {
 describe("a phase whose agent rewrote the worktree's .git", () => {
   it("fails with the refusal, and reset-phase then a resume recreate an intact worktree", async () => {
     const run = await newRun();
-    const result = await execute(run, backendFor(plantGitdir), false);
+    const result = await execute(run, backendFor(plantGitdir));
 
     // The phase failed with the refusal, and the planted fsmonitor never ran.
     expect(Result.isFailure(result)).toBe(true);
@@ -341,7 +341,7 @@ describe("a phase whose agent rewrote the worktree's .git", () => {
     expect(existsSync(worktree)).toBe(false);
     expect(gitIn(repoRoot, "worktree", "list", "--porcelain")).not.toContain(worktree);
 
-    const resumed = await execute(run, backendFor(null), true);
+    const resumed = await execute(run, backendFor(null));
     expect(Result.isSuccess(resumed)).toBe(true);
     expect(readFileSync(join(worktree, ".git"), "utf8").trim()).toBe(`gitdir: ${expected}`);
     expect(gitIn(worktree, "log", "-1", "--format=%s").trim()).toBe("feat(export): step one");

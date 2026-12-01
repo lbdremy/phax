@@ -23,10 +23,7 @@ import {
 } from "../../src/domain/errors.js";
 import { acceptanceFindings } from "../../src/domain/plan/acceptanceCheck.js";
 import { readPhaseHeaders } from "../../src/domain/plan/phaseHeader.js";
-import {
-  DEFAULT_MODEL_ROUTING,
-  DEFAULT_PROVIDER_CONFIG,
-} from "../../src/domain/routing/defaults.js";
+import { DEFAULT_MODEL_ROUTING } from "../../src/domain/routing/defaults.js";
 import { makeFakeLock } from "../../src/infra/fakes/lock.js";
 import { NodeFileSystemLayer } from "../../src/infra/fs.js";
 import { NodeGitLayer } from "../../src/infra/git.js";
@@ -63,11 +60,10 @@ import {
 // report with no finding, or with one when told to fail a verdict.
 
 vi.mock("../../src/app/loadConfig.js", () => ({ loadConfig: vi.fn() }));
-// No test reads ~/.phax: the routing and providers.json are the built-in catalog.
+// No test reads ~/.phax: the routing is the built-in table. providers.json is read for real: a command reads the world's stubbed HOME (none there: the built-in catalog), and the held run's clearing reads the run's catalog from its in-memory home.
 vi.mock("../../src/app/loadRouting.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../src/app/loadRouting.js")>()),
   loadModelRouting: () => Effect.succeed(DEFAULT_MODEL_ROUTING),
-  loadProviderConfig: () => Effect.succeed(DEFAULT_PROVIDER_CONFIG),
 }));
 // The journal would write under ~/.phax: telemetry is off in these tests.
 vi.mock("../../src/cli/commands/runLayers.js", async (importOriginal) => {

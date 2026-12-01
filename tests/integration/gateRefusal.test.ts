@@ -22,6 +22,7 @@ import {
 } from "../../src/schemas/phaxConfig.js";
 import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import type { PhaxPlan } from "../../src/schemas/phaxPlan.js";
+import { clearedPlan } from "../helpers/clearPlan.js";
 import { planMdFor } from "../helpers/planMarkdown.js";
 import { testHome } from "../helpers/testHome.js";
 import { liftFixturePhaxPlanToCurrent } from "../helpers/liftFixturePhaxPlan.js";
@@ -178,23 +179,20 @@ describe("a refused gate report", () => {
         Effect.provide(layer),
       ),
     );
-    const execute = (id: RunId) =>
+    const execute = async (id: RunId) =>
       Effect.runPromise(
         Effect.result(
           executePlan({
             phaxVersion: "0.0.0-test",
             output: processOutput,
+            cleared: await clearedPlan({ plan, config, gateProfileId: "full" }),
             shortName,
+            branch: plan.run.branch,
             namespace: "hello-world",
-            plan,
-            planMd: planMdFor(plan),
             config,
             home: testHome(config.stateRoot),
-            gateProfileId: "full",
-            allowDirty: false,
             runPath,
             runId: id,
-            startIndex: 0,
             securityMode: "secure",
           }).pipe(Effect.provide(layer)),
         ),

@@ -229,7 +229,7 @@ afterEach(() => {
 
 describe("a fresh phax run clears its plan once", { timeout: 120_000 }, () => {
   // ac-fresh-once
-  it.fails("probes its mcp.allow entry once and its working tree once, and gates phase-01 with the declared profile", async () => {
+  it("probes its mcp.allow entry once and its working tree once, and gates phase-01 with the declared profile", async () => {
     const r = createPreflightRepo({
       plan: { phases: [{}, {}] },
       files: {

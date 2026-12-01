@@ -10,6 +10,7 @@ import type { ClaudeSessionId } from "../../src/domain/branded.js";
 import { HandoffPausedError, UsageLimitError } from "../../src/domain/errors.js";
 import { validateHandoffSections } from "../../src/app/handoffGeneration.js";
 import { inspectResumeOnDisk } from "../helpers/inspectResume.js";
+import { clearedPlan } from "../helpers/clearPlan.js";
 import { testHome } from "../helpers/testHome.js";
 import { GIT_BOUND_MS, boundedOutput } from "../helpers/boundedSpawn.js";
 import { existsSync, writeFileSync } from "node:fs";
@@ -305,17 +306,19 @@ describe("executePlan — resume from handoff_failed", () => {
         executePlan({
           phaxVersion: "0.0.0-test",
           output: processOutput,
+          cleared: await clearedPlan({
+            plan,
+            config,
+            namespace: "test-project",
+            gateProfileId: "full",
+          }),
           shortName,
+          branch: plan.run.branch,
           namespace: "test-project",
-          plan,
-          planMd: planMdFor(plan),
           config,
           home: testHome(config.stateRoot),
-          gateProfileId: "full",
-          allowDirty: true,
           runPath,
           runId,
-          startIndex: 0,
         }).pipe(Effect.provide(layers)),
       ),
     );
@@ -402,17 +405,19 @@ describe("executePlan — resume from handoff_failed", () => {
         executePlan({
           phaxVersion: "0.0.0-test",
           output: processOutput,
+          cleared: await clearedPlan({
+            plan,
+            config,
+            namespace: "test-project",
+            gateProfileId: "full",
+          }),
           shortName,
+          branch: plan.run.branch,
           namespace: "test-project",
-          plan,
-          planMd: planMdFor(plan),
           config,
           home: testHome(config.stateRoot),
-          gateProfileId: "full",
-          allowDirty: true,
           runPath,
           runId,
-          startIndex: 0,
         }).pipe(Effect.provide(layers)),
       ),
     );
@@ -574,17 +579,20 @@ describe("executePlan — a limit inside a committed phase's handoff turn", () =
         executePlan({
           phaxVersion: "0.0.0-test",
           output: processOutput,
+          cleared: await clearedPlan({
+            plan,
+            config,
+            namespace: "test-project",
+            gateProfileId: "full",
+            startIndex: opts.startIndex,
+          }),
           shortName,
+          branch: plan.run.branch,
           namespace: "test-project",
-          plan,
-          planMd: planMdFor(plan),
           config,
           home: testHome(config.stateRoot),
-          gateProfileId: "full",
-          allowDirty: true,
           runPath,
           runId: runId as never,
-          startIndex: opts.startIndex,
         }).pipe(
           Effect.provide(
             Layer.mergeAll(

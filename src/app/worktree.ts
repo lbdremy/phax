@@ -97,17 +97,19 @@ export function checkCleanWorkingTree(
   });
 }
 
+/**
+ * Create the run branch from the current branch, or use it when it exists.
+ * It does not check the working tree: the fresh run's preflight refused a
+ * dirty one (unless --allow-dirty) before the plan was cleared, and the run
+ * trusts that clearance.
+ */
 export function prepareRunBranch(
   _shortName: ShortName,
   planBranch: string,
   repoRoot: string,
-  allowDirty?: boolean,
 ): Effect.Effect<BranchName, UnsafeGitStateError | GitError, Git> {
   return Effect.gen(function* () {
     const git = yield* Git;
-
-    // Branch creation keeps its own dirty-tree refusal, even after a preflight.
-    yield* checkCleanWorkingTree(repoRoot, allowDirty ?? false);
 
     const branchResult = decodeBranchName(planBranch);
     if (Result.isFailure(branchResult)) {

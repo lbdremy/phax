@@ -21,6 +21,7 @@ import { SystemTelemetry } from "../../src/ports/systemTelemetry.js";
 import type { TelemetryAttributes } from "../../src/ports/systemTelemetry.js";
 import type { ResolvedConfig } from "../../src/schemas/phaxConfig.js";
 import { planMdFor } from "../helpers/planMarkdown.js";
+import { clearedPlan } from "../helpers/clearPlan.js";
 import { testHome } from "../helpers/testHome.js";
 import { liftFixturePhaxPlanToCurrent } from "../helpers/liftFixturePhaxPlan.js";
 import { processOutput } from "../helpers/processOutput.js";
@@ -220,19 +221,21 @@ describe("executePlan routing — mistral-vibe priority", () => {
         executePlan({
           phaxVersion: "0.0.0-test",
           output: processOutput,
+          cleared: await clearedPlan({
+            plan,
+            config,
+            namespace: "routing-test",
+            gateProfileId: "full",
+            routing: mistralFirstRouting,
+            providerConfig: mistralEnabledProviderConfig,
+          }),
           shortName,
+          branch: plan.run.branch,
           namespace: "routing-test",
-          plan,
-          planMd: planMdFor(plan),
           config,
           home: testHome(config.stateRoot),
-          gateProfileId: "full",
-          allowDirty: false,
           runPath,
           runId,
-          startIndex: 0,
-          routing: mistralFirstRouting,
-          providerConfig: mistralEnabledProviderConfig,
         }).pipe(Effect.provide(layers)),
       ),
     );

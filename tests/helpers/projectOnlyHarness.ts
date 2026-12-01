@@ -6,10 +6,7 @@ import { afterEach, beforeEach, expect, vi } from "vitest";
 import { executePlan } from "../../src/app/executePlan.js";
 import { createRunFolder } from "../../src/app/runFolder.js";
 import { decodeShortName, type RunId } from "../../src/domain/branded.js";
-import {
-  DEFAULT_MODEL_ROUTING,
-  DEFAULT_PROVIDER_CONFIG,
-} from "../../src/domain/routing/defaults.js";
+import { DEFAULT_PROVIDER_CONFIG } from "../../src/domain/routing/defaults.js";
 import { makeFakeGitHub } from "../../src/infra/fakes/github.js";
 import { NodeFileSystemLayer } from "../../src/infra/fs.js";
 import { NodeGitLayer } from "../../src/infra/git.js";
@@ -25,6 +22,7 @@ import {
 } from "../../src/schemas/phaxConfig.js";
 import type { PhaxPlan, PhaxPlanPhase } from "../../src/schemas/phaxPlan.js";
 import type { ProviderConfig } from "../../src/schemas/providerConfig.js";
+import { clearPlan } from "./clearPlan.js";
 import { makeFakeProviderCli, type FakeProviderCli } from "./fakeProviderCli.js";
 import { testHome } from "./testHome.js";
 import { isolateGit } from "./isolateGit.js";
@@ -336,26 +334,33 @@ export async function runHeadlessPlan(fake: FakeClaude, options: PlanRunOptions)
   const providerConfig = providerConfigOf(fake.cli);
   const result = await Effect.runPromise(
     Effect.result(
-      executePlan({
-        phaxVersion: "0.0.0-test",
-        output: processOutput,
-        shortName,
-        namespace: NAMESPACE,
-        plan,
-        planMd,
-        config,
-        home: testHome(config.stateRoot),
-        gateProfileId: "standard",
-        allowDirty: false,
-        runPath,
-        runId,
-        startIndex: 0,
+      Effect.flatMap(
         // Under the default priority Codex comes first: a gpt model runs on it
         // natively, and so does a Claude Sonnet model through the equivalence
         // table. Claude Opus 5.5 has no Codex route, so it stays on Claude Code.
-        routing: DEFAULT_MODEL_ROUTING,
-        providerConfig,
-      }).pipe(
+        // The fake home holds no routing file (the built-in table) and this catalog.
+        clearPlan({
+          plan,
+          planMd,
+          config,
+          gateProfileId: "standard",
+          namespace: NAMESPACE,
+          providerConfig,
+        }),
+        (cleared) =>
+          executePlan({
+            phaxVersion: "0.0.0-test",
+            output: processOutput,
+            cleared,
+            shortName,
+            branch: plan.run.branch,
+            namespace: NAMESPACE,
+            config,
+            home: testHome(config.stateRoot),
+            runPath,
+            runId,
+          }),
+      ).pipe(
         Effect.provide(
           Layer.mergeAll(
             storelessNodeBackendLayer(providerConfig),

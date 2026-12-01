@@ -28,10 +28,7 @@ import { inspectResumeOnDisk } from "../helpers/inspectResume.js";
 import { createRunFolder } from "../../src/app/runFolder.js";
 import { decodeShortName, type ClaudeSessionId, type RunId } from "../../src/domain/branded.js";
 import { AgentInvocationError, AwaitingReviewStopError } from "../../src/domain/errors.js";
-import {
-  DEFAULT_MODEL_ROUTING,
-  DEFAULT_PROVIDER_CONFIG,
-} from "../../src/domain/routing/defaults.js";
+import { clearPlan } from "../helpers/clearPlan.js";
 import { makeFakeGitHub } from "../../src/infra/fakes/github.js";
 import { makeFakeLock } from "../../src/infra/fakes/lock.js";
 import { NodeFileSystemLayer } from "../../src/infra/fs.js";
@@ -328,25 +325,32 @@ describe.skipIf(!shouldRun)("E2E semantic trace — declared interactive stop sn
 
     const execute = (startIndex: number, runIdOf: RunId) => {
       const telemetry = withTelemetryCapture(NoopSystemTelemetryLayer);
-      const program = withRunLock(
-        `${NAMESPACE}.${SHORT}`,
-        executePlan({
-          phaxVersion: "0.0.0-test",
-          output: processOutput,
-          shortName,
-          namespace: NAMESPACE,
+      // The plan is cleared from `startIndex` before the lock, as a command clears it.
+      const program = Effect.flatMap(
+        clearPlan({
           plan,
           planMd,
           config,
-          home: testHome(config.stateRoot),
+          namespace: NAMESPACE,
           gateProfileId: "standard",
-          allowDirty: false,
-          runPath,
-          runId: runIdOf,
           startIndex,
-          routing: DEFAULT_MODEL_ROUTING,
-          providerConfig: DEFAULT_PROVIDER_CONFIG,
         }),
+        (cleared) =>
+          withRunLock(
+            `${NAMESPACE}.${SHORT}`,
+            executePlan({
+              phaxVersion: "0.0.0-test",
+              output: processOutput,
+              cleared,
+              shortName,
+              branch: plan.run.branch,
+              namespace: NAMESPACE,
+              config,
+              home: testHome(config.stateRoot),
+              runPath,
+              runId: runIdOf,
+            }),
+          ),
       );
       const layers = Layer.mergeAll(
         Layer.succeed(Backend, backend),

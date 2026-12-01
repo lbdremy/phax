@@ -45,6 +45,7 @@ import {
   type ResolvedConfig,
 } from "../../src/schemas/phaxConfig.js";
 import type { ProviderConfig } from "../../src/schemas/providerConfig.js";
+import { clearedPlan } from "../helpers/clearPlan.js";
 import { planMdFor } from "../helpers/planMarkdown.js";
 import { testHome } from "../helpers/testHome.js";
 import { liftFixturePhaxPlanToCurrent } from "../helpers/liftFixturePhaxPlan.js";
@@ -373,18 +374,19 @@ describe("cost ledger at run time", () => {
         executePlan({
           phaxVersion: "0.0.0-test",
           output: processOutput,
+          cleared: await clearedPlan({
+            plan,
+            config,
+            gateProfileId: "full",
+            ...(opts.providerConfig !== undefined ? { providerConfig: opts.providerConfig } : {}),
+          }),
           shortName,
+          branch: plan.run.branch,
           namespace: NAMESPACE,
-          plan,
-          planMd: planMdFor(plan),
           config,
           home: testHome(config.stateRoot),
-          gateProfileId: "full",
-          allowDirty: false,
           runPath,
           runId,
-          startIndex: 0,
-          ...(opts.providerConfig !== undefined ? { providerConfig: opts.providerConfig } : {}),
         }).pipe(Effect.provide(layers)),
       ),
     );
