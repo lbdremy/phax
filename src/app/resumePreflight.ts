@@ -1,0 +1,354 @@
+/**
+ * The resume preflight: every check `phax resume` makes on the world before it says where a run
+ * resumes. It answers a ResumableRun, the proof that the run was located, its status read, its
+ * plan reread and its recorded gate profile still defined, with the resume decision: the next
+ * phase and the step it owes, or the run already in review. The interface prints the decision and
+ * stops without --yes; with --yes it clears the plan from the next phase (clearResumedRun) before
+ * any work.
+ *
+ * Every refusal is a typed error carrying the sentence `phax resume` prints; the interface gives
+ * each its exit.
+ */
+import { join } from "node:path";
+import { type Brand, Effect, Result } from "effect";
+import { decodeRunId, decodeShortName, type RunId, type ShortName } from "../domain/branded.js";
+import {
+  type ConfigValidationError,
+  InvalidRunIdError,
+  PlanMdUnreadableError,
+  RecordedGateProfileMissingError,
+  RecordedGateProfileUndefinedError,
+  ResumeRefusedError,
+  RunPhasesUnreadableError,
+  RunPlanUnloadableError,
+  RunRefUnresolvedError,
+  RunStatusUnreadableError,
+  SkipAcceptanceRefusedError,
+} from "../domain/errors.js";
+import { resolveGateProfileById, undefinedGateProfileMessage } from "../domain/gate/gateProfile.js";
+import {
+  acceptanceSkipRefusal,
+  stopSkipAcceptanceRefusal,
+} from "../domain/plan/acceptancePairs.js";
+import type { NonEmptyArray } from "../domain/routing/priorityOverride.js";
+import type { ProviderId } from "../domain/routing/types.js";
+import { runKey } from "../domain/runRef.js";
+import type { RunReviewInfo } from "../domain/runReviewInfo.js";
+import { FileSystem } from "../ports/fs.js";
+import type { Shell } from "../ports/shell.js";
+import { readRunStatusFile } from "../schemas/persisted.js";
+import type { ResolvedConfig } from "../schemas/phaxConfig.js";
+import type { PhaxPlan } from "../schemas/phaxPlan.js";
+import { decodePublication } from "../schemas/publication.js";
+import type { RunStatus } from "../schemas/status.js";
+import { loadPlan } from "./loadPlan.js";
+import type { UsableHome } from "./phaxHome.js";
+import { definePreflight } from "./proof.js";
+import { resolveRunRef } from "./resolveRunRef.js";
+import { inspectResumeOfRun, type ResumeInspection } from "./resume.js";
+import { type ClearedPlan, type RunPreflightError, runPreflights } from "./runPreflight.js";
+
+export interface ResumePreflightInput {
+  /** The run reference `phax resume` was given, qualified or not. */
+  readonly runRef: string;
+  readonly config: ResolvedConfig;
+  readonly stateRoot: string;
+  /** `--skip-acceptance`: refused at a phase with no acceptance step to skip. */
+  readonly skipAcceptance: boolean;
+}
+
+/** The run the reference names, located. Unbranded: no proof of its own in this migration. */
+export interface LocatedRun {
+  readonly namespace: string;
+  readonly shortName: ShortName;
+  readonly info: RunReviewInfo;
+  /** True when the run's namespace is not the current project's. */
+  readonly crossProject: boolean;
+  /** `<namespace>.<short name>`. */
+  readonly qualifiedName: string;
+  /** The run's folder under the state root. */
+  readonly runPath: string;
+}
+
+interface RunRead {
+  readonly located: LocatedRun;
+  /** The run's run-status.json, decoded. */
+  readonly runStatus: RunStatus;
+}
+
+/** A run already in review: nothing to resume, and what the recap names. */
+interface InReviewRun extends RunRead {
+  readonly kind: "in-review";
+  /** Why the run is not resumed. */
+  readonly message: string;
+  /** The run's phases that committed. */
+  readonly completedPhaseCount: number;
+  /** The pull request publication.json names, or null when none does. */
+  readonly pullRequestUrl: string | null;
+}
+
+/** A run that resumes: from where, owing what, with the plan reread and the profile it gates with. */
+interface ResumeFromRun extends RunRead {
+  readonly kind: "resume";
+  /** The next phase, its index, the step it owes and the phases skipped before it. */
+  readonly decision: Result.Result.Success<ResumeInspection["decision"]>;
+  /** The run's phax-plan.json, reread in the current shape. */
+  readonly plan: PhaxPlan;
+  /** The gate profile the run recorded, still defined in phax.json. */
+  readonly gateProfileId: string;
+}
+
+/**
+ * The proof that a run may be resumed, or is already in review: the run located, its status
+ * read, and the resume decision. A run that resumes also carries its plan, reread, and the gate
+ * profile it recorded, still defined. Minted only by resumePreflight.
+ */
+export type ResumableRun = (InReviewRun | ResumeFromRun) & Brand.Brand<"ResumableRun">;
+
+/** A ResumableRun that resumes: the only kind clearResumedRun clears. */
+export type ResumingRun = Extract<ResumableRun, { readonly kind: "resume" }>;
+
+export type ResumePreflightRefusal =
+  | RunRefUnresolvedError
+  | RunStatusUnreadableError
+  | RunPhasesUnreadableError
+  | ResumeRefusedError
+  | RunPlanUnloadableError
+  | RecordedGateProfileMissingError
+  | RecordedGateProfileUndefinedError
+  | SkipAcceptanceRefusedError;
+
+function locate(input: ResumePreflightInput): Effect.Effect<LocatedRun, RunRefUnresolvedError> {
+  return Effect.suspend(() => {
+    const resolved = resolveRunRef(input.runRef, input.config, input.stateRoot);
+    if (Result.isFailure(resolved)) {
+      return Effect.fail(new RunRefUnresolvedError({ message: resolved.failure.message }));
+    }
+    const { namespace, info, crossProject } = resolved.success;
+    // resolveRunRef already validated the short name.
+    const shortName = decodeShortName(resolved.success.shortName);
+    if (Result.isFailure(shortName)) {
+      return Effect.fail(
+        new RunRefUnresolvedError({
+          message: `Internal error: resolved shortName "${resolved.success.shortName}" is invalid.`,
+        }),
+      );
+    }
+    const qualifiedName = runKey(namespace, shortName.success);
+    return Effect.succeed({
+      namespace,
+      shortName: shortName.success,
+      info,
+      crossProject,
+      qualifiedName,
+      runPath: join(input.stateRoot, "runs", qualifiedName),
+    });
+  });
+}
+
+/** The run's run-status.json, read through the FileSystem port and decoded. */
+function readRunStatus(
+  runPath: string,
+): Effect.Effect<RunStatus, RunStatusUnreadableError, FileSystem> {
+  const path = join(runPath, "run-status.json");
+  const unreadable = (cause: unknown) =>
+    new RunStatusUnreadableError({
+      path,
+      message: `Cannot read run-status.json: ${cause instanceof Error ? cause.message : String(cause)}`,
+    });
+  return Effect.gen(function* () {
+    const fs = yield* FileSystem;
+    const text = yield* fs.readText(path).pipe(Effect.mapError(unreadable));
+    const raw = yield* Effect.try({ try: (): unknown => JSON.parse(text), catch: unreadable });
+    const decoded = readRunStatusFile(path, raw);
+    if (Result.isFailure(decoded)) {
+      return yield* Effect.fail(
+        new RunStatusUnreadableError({ path, message: decoded.failure.message }),
+      );
+    }
+    return decoded.success;
+  });
+}
+
+/** The pull request publication.json names; null when it is absent, unreadable or names none. */
+function readPullRequestUrl(runPath: string): Effect.Effect<string | null, never, FileSystem> {
+  return Effect.gen(function* () {
+    const fs = yield* FileSystem;
+    const text = yield* fs.readText(join(runPath, "publication.json"));
+    const raw = yield* Effect.try({ try: (): unknown => JSON.parse(text), catch: () => null });
+    const publication = decodePublication(raw);
+    return Result.isSuccess(publication) ? (publication.success.pullRequestUrl ?? null) : null;
+  }).pipe(Effect.orElseSucceed(() => null));
+}
+
+/** The gate profile the run recorded, refused when absent or no longer defined in phax.json. */
+function recordedGateProfile(
+  runStatus: RunStatus,
+  config: ResolvedConfig,
+  qualifiedName: string,
+): Effect.Effect<string, RecordedGateProfileMissingError | RecordedGateProfileUndefinedError> {
+  const id = runStatus.gateProfileId;
+  if (id === undefined) {
+    return Effect.fail(new RecordedGateProfileMissingError({ run: qualifiedName }));
+  }
+  const resolved = resolveGateProfileById(config.raw, id, undefined);
+  if (Result.isFailure(resolved)) {
+    return Effect.fail(
+      new RecordedGateProfileUndefinedError({
+        run: qualifiedName,
+        id: resolved.failure.id,
+        defined: resolved.failure.defined,
+        undefinedMessage: undefinedGateProfileMessage(resolved.failure),
+      }),
+    );
+  }
+  return Effect.succeed(id);
+}
+
+/**
+ * Decide where a run resumes, or refuse with its first refusal. In order: the run reference
+ * resolved (RunRefUnresolvedError), its run-status.json read through the FileSystem port
+ * (RunStatusUnreadableError), its phases inspected (RunPhasesUnreadableError), then the decision.
+ * A run already in review yields the in-review kind, with the pull request publication.json
+ * names. Any other refusal of the decision is a ResumeRefusedError; then the plan is reread
+ * (RunPlanUnloadableError), the recorded gate profile checked (RecordedGateProfileMissingError,
+ * RecordedGateProfileUndefinedError) and --skip-acceptance checked (SkipAcceptanceRefusedError).
+ * Writes nothing. On success yields the ResumableRun: the only way to one.
+ */
+export const resumePreflight = definePreflight<ResumableRun>()(
+  (
+    input: ResumePreflightInput,
+  ): Effect.Effect<InReviewRun | ResumeFromRun, ResumePreflightRefusal, FileSystem> =>
+    Effect.gen(function* () {
+      const located = yield* locate(input);
+      // Read before the decision: the run's recorded hold names a held phase whose stop is
+      // still owed.
+      const runStatus = yield* readRunStatus(located.runPath);
+
+      const inspection = yield* inspectResumeOfRun(located.info, runStatus.hold).pipe(
+        Effect.mapError((e) => new RunPhasesUnreadableError({ reason: e.message })),
+      );
+      const { decision, completedPhaseCount } = inspection;
+      if (Result.isFailure(decision)) {
+        const refusal = decision.failure;
+        if (refusal.reason === "review_open") {
+          const inReview: InReviewRun = {
+            kind: "in-review",
+            located,
+            runStatus,
+            message: refusal.message,
+            completedPhaseCount,
+            pullRequestUrl: yield* readPullRequestUrl(located.info.runPath),
+          };
+          return inReview;
+        }
+        return yield* Effect.fail(
+          new ResumeRefusedError({ reason: refusal.reason, message: refusal.message }),
+        );
+      }
+      const next = decision.success;
+
+      // The plan is reread before any line promises a resume: a phax-plan.json this phax
+      // refuses (an older shape) is refused on the preview too.
+      const planPath = join(located.runPath, "phax-plan.json");
+      const plan = loadPlan(planPath, { run: located.qualifiedName });
+      if (Result.isFailure(plan)) {
+        return yield* Effect.fail(
+          new RunPlanUnloadableError({ path: planPath, reason: plan.failure.message }),
+        );
+      }
+
+      // Resume gates with the profile the run recorded, never one from the plan or the first
+      // one phax.json lists.
+      const gateProfileId = yield* recordedGateProfile(
+        runStatus,
+        input.config,
+        located.qualifiedName,
+      );
+
+      if (input.skipAcceptance) {
+        const skipRefusal =
+          runStatus.state === "awaiting_review"
+            ? stopSkipAcceptanceRefusal(plan.success.phases, located.shortName, next.nextPhaseId)
+            : acceptanceSkipRefusal(plan.success.phases, next.nextPhaseId);
+        if (skipRefusal !== null) {
+          return yield* Effect.fail(new SkipAcceptanceRefusedError({ message: skipRefusal }));
+        }
+      }
+
+      const resuming: ResumeFromRun = {
+        kind: "resume",
+        located,
+        runStatus,
+        decision: next,
+        plan: plan.success,
+        gateProfileId,
+      };
+      return resuming;
+    }),
+);
+
+export interface ClearResumedRunOptions {
+  /** The command's phax home: the routing table and provider catalog are read from it. */
+  readonly home: UsableHome;
+  readonly config: ResolvedConfig;
+  /** `--provider-priority`, applied to the routing table the home holds. */
+  readonly priorityOverride?: NonEmptyArray<ProviderId> | undefined;
+  readonly workspaceId?: string | undefined;
+}
+
+/** A resumed run cleared to go on: the plan cleared from its next phase, and the run's id. */
+export interface ClearedResumedRun {
+  readonly cleared: ClearedPlan;
+  readonly runId: RunId;
+}
+
+/**
+ * Clear a resumable run's plan again from its next phase, before any work: the configuration may
+ * have changed since the run started. Reads the run folder's plan.md through the FileSystem port
+ * (PlanMdUnreadableError), decodes the run id run-status.json records (InvalidRunIdError), then
+ * runs the shared run preflight set from the decision's next phase, with the recorded gate
+ * profile and the skill edit consent the run recorded (given only at `phax run`). A routing
+ * configuration that does not load fails with the loader's ConfigValidationError. Mints no proof
+ * of its own: the ClearedPlan is runPreflights'.
+ */
+export function clearResumedRun(
+  resumable: ResumingRun,
+  options: ClearResumedRunOptions,
+): Effect.Effect<
+  ClearedResumedRun,
+  PlanMdUnreadableError | InvalidRunIdError | RunPreflightError | ConfigValidationError,
+  FileSystem | Shell
+> {
+  return Effect.gen(function* () {
+    const { located, runStatus } = resumable;
+    const planMdPath = join(located.runPath, "plan.md");
+    const fs = yield* FileSystem;
+    const planMd = yield* fs
+      .readText(planMdPath)
+      .pipe(
+        Effect.mapError((e) => new PlanMdUnreadableError({ path: planMdPath, reason: e.message })),
+      );
+
+    const runId = decodeRunId(runStatus.runId);
+    if (Result.isFailure(runId)) {
+      return yield* Effect.fail(new InvalidRunIdError({ runId: runStatus.runId }));
+    }
+
+    const cleared = yield* runPreflights({
+      plan: resumable.plan,
+      planMd,
+      planPath: planMdPath,
+      config: options.config,
+      gateProfileId: resumable.gateProfileId,
+      workspaceId: options.workspaceId,
+      namespace: located.namespace,
+      // Skill edit consent is given only at `phax run`; resume inherits it.
+      allowSkillEdits: runStatus.allowSkillEdits === true,
+      startIndex: resumable.decision.nextPhaseIndex,
+      home: options.home,
+      priorityOverride: options.priorityOverride,
+    });
+    return { cleared, runId: runId.success };
+  });
+}

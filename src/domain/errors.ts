@@ -926,3 +926,98 @@ export class InvalidShortNameError extends Data.TaggedError("InvalidShortNameErr
     return `Invalid short name "${this.shortName}" in plan: must match ^[a-z][a-z0-9-]*$ (1–64 chars)`;
   }
 }
+
+// ── The resume preflight's refusals ─────────────────────────────────────────────
+// Each carries the sentence `phax resume` prints; resume.ts gives each its exit.
+
+/** The run reference names no run phax can resume: not found, ambiguous outside a project, or a
+ *  registered run whose files do not read. Exit 1. */
+export class RunRefUnresolvedError extends Data.TaggedError("RunRefUnresolvedError")<{
+  message: string;
+}> {}
+
+/** The run's run-status.json does not read, parse or decode. Exit 2. */
+export class RunStatusUnreadableError extends Data.TaggedError("RunStatusUnreadableError")<{
+  path: string;
+  message: string;
+}> {}
+
+/** The run's phases (their handoffs, their worktrees) could not be checked. Exit 2. */
+export class RunPhasesUnreadableError extends Data.TaggedError("RunPhasesUnreadableError")<{
+  reason: string;
+}> {
+  override get message(): string {
+    return `Cannot read the run's phases: ${this.reason}`;
+  }
+}
+
+/** The run's state or phases leave nothing to resume (failed, archived, a worktree gone…). The
+ *  message names why and the remedy. Exit 1. */
+export class ResumeRefusedError extends Data.TaggedError("ResumeRefusedError")<{
+  reason: string;
+  message: string;
+}> {}
+
+/** The run's phax-plan.json does not load (unreadable, or written in an older shape). Exit 2. */
+export class RunPlanUnloadableError extends Data.TaggedError("RunPlanUnloadableError")<{
+  path: string;
+  reason: string;
+}> {
+  override get message(): string {
+    return `Plan error: ${this.reason}`;
+  }
+}
+
+/** The run recorded no gate profile: an older phax started it. Exit 2. */
+export class RecordedGateProfileMissingError extends Data.TaggedError(
+  "RecordedGateProfileMissingError",
+)<{
+  run: string;
+}> {
+  override get message(): string {
+    return `the run recorded no gate profile — an older phax started it. Finish it with the phax release that started it, or archive it with \`phax archive ${this.run} --force\` and run its plan again.`;
+  }
+}
+
+/** The gate profile the run recorded is no longer one phax.json defines. `undefinedMessage` is
+ *  the gate profile resolver's sentence; a second line names the remedy. Exit 2. */
+export class RecordedGateProfileUndefinedError extends Data.TaggedError(
+  "RecordedGateProfileUndefinedError",
+)<{
+  run: string;
+  id: string;
+  defined: readonly string[];
+  undefinedMessage: string;
+}> {
+  override get message(): string {
+    return [
+      this.undefinedMessage,
+      `  the run recorded it when it started; restore it in phax.json, or archive the run with \`phax archive ${this.run} --force\``,
+    ].join("\n");
+  }
+}
+
+/** --skip-acceptance asked of a phase that has no acceptance step to skip, or of a stop whose
+ *  close's authored step is never skipped. Exit 1. */
+export class SkipAcceptanceRefusedError extends Data.TaggedError("SkipAcceptanceRefusedError")<{
+  message: string;
+}> {}
+
+/** The run folder's plan.md does not read. Exit 2. */
+export class PlanMdUnreadableError extends Data.TaggedError("PlanMdUnreadableError")<{
+  path: string;
+  reason: string;
+}> {
+  override get message(): string {
+    return `Cannot read plan.md at "${this.path}": ${this.reason}`;
+  }
+}
+
+/** The run id run-status.json records is not a valid run id. Exit 2. */
+export class InvalidRunIdError extends Data.TaggedError("InvalidRunIdError")<{
+  runId: string;
+}> {
+  override get message(): string {
+    return "Invalid runId in run-status.json";
+  }
+}

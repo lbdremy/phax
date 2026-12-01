@@ -23,7 +23,7 @@ import { setRunStatus } from "../../src/app/registry.js";
 import { createRunFolder } from "../../src/app/runFolder.js";
 import { decodeShortName } from "../../src/domain/branded.js";
 import { DEFAULT_PROVIDER_CONFIG } from "../../src/domain/routing/defaults.js";
-import { makeFakeBackend } from "../../src/infra/fakes/backend.js";
+import { type FakeBackendImpl, makeFakeBackend } from "../../src/infra/fakes/backend.js";
 import { NodeFileSystemLayer } from "../../src/infra/fs.js";
 import type { ProviderConfig } from "../../src/schemas/providerConfig.js";
 import { isolatePhaxHome } from "../helpers/isolatePhaxHome.js";
@@ -73,11 +73,21 @@ vi.mock("../../src/app/loadRouting.js", async (importOriginal) => {
     loadProviderConfig: vi.fn(() => effect.Effect.succeed(defaults.DEFAULT_PROVIDER_CONFIG)),
   };
 });
+/** Every fake provider the run layers built: their calls are the agent sessions started. */
+const backends = vi.hoisted(() => [] as FakeBackendImpl[]);
+
 // No test may reach a real provider CLI.
 vi.mock("../../src/infra/providers/dispatcher.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../src/infra/providers/dispatcher.js")>();
   const fakes = await import("../../src/infra/fakes/backend.js");
-  return { ...actual, makeNodeBackendLayer: vi.fn(() => fakes.makeFakeBackend().layer) };
+  return {
+    ...actual,
+    makeNodeBackendLayer: vi.fn(() => {
+      const backend = fakes.makeFakeBackend();
+      backends.push(backend.impl);
+      return backend.layer;
+    }),
+  };
 });
 
 const MCP_FILE = "mcp/server.json";
@@ -536,5 +546,113 @@ describe("phax resume — re-checks the inputs that can change before any worktr
       existsSync(join(r.stateRoot, "worktrees", `${r.namespace}.${shortName}`, "phase-02")),
     ).toBe(false);
     expect(git(["worktree", "list", "--porcelain"], r.repo)).toBe(worktreesBefore);
+  });
+});
+
+/** phase-02's model in the catalog-removal case: in the catalog when the run starts. */
+const PHASE_02_MODEL = "claude-sonnet-5-5";
+
+/** The built-in catalog without `model`, in every provider's families; a family left with no
+ *  model is dropped. */
+function catalogWithout(model: string): ProviderConfig {
+  const providers = Object.fromEntries(
+    Object.entries(DEFAULT_PROVIDER_CONFIG.providers).map(([id, entry]) => {
+      if (entry.families === undefined) return [id, entry] as const;
+      const families = Object.fromEntries(
+        Object.entries(entry.families).flatMap(([family, { models }]) => {
+          const [first, ...rest] = models.filter((m) => m.id !== model);
+          return first === undefined ? [] : [[family, { models: [first, ...rest] }] as const];
+        }),
+      );
+      return [id, { ...entry, families }] as const;
+    }),
+  );
+  return { ...DEFAULT_PROVIDER_CONFIG, providers };
+}
+
+/** The branches the temporary repository holds for `phase`. */
+function phaseBranches(roots: PreflightRepo, phase: string): string {
+  return git(["branch", "--list", `*--${phase}`], roots.repo);
+}
+
+/** Every agent session the fake providers were asked to start or resume. */
+function sessionsStarted(): number {
+  return backends.reduce((n, b) => n + b.runCalls.length + b.resumeCalls.length, 0);
+}
+
+describe("phax resume — the resume preflight's decision, previewed then cleared", () => {
+  let roots: PreflightRepo | undefined;
+  let origCwd: string;
+  let home: ReturnType<typeof isolatePhaxHome>;
+
+  beforeEach(() => {
+    origCwd = process.cwd();
+    home = isolatePhaxHome();
+    backends.length = 0;
+  });
+
+  afterEach(() => {
+    process.chdir(origCwd);
+    removePreflightRepo(roots);
+    roots = undefined;
+    home.restore();
+    vi.resetAllMocks();
+  });
+
+  /** A two-phase run whose phase-02 uses PHASE_02_MODEL, interrupted after phase-01. */
+  async function interruptedRun(): Promise<{ r: PreflightRepo; shortName: string }> {
+    const r = createPreflightRepo({ plan: { phases: [{}, { model: PHASE_02_MODEL }] } });
+    roots = r;
+    process.chdir(r.repo);
+    const config = loadConfig(r.repo, checkedHome(phaxHomeOf({}, home.home)));
+    expect(Result.isSuccess(config) && config.success.stateRoot).toBe(r.stateRoot);
+    return { r, shortName: await pauseAfterPhase01(r) };
+  }
+
+  // ac-resume-preview
+  it("without --yes prints where the run resumes, exits 0 and creates nothing", async () => {
+    const { r, shortName } = await interruptedRun();
+    const worktreesBefore = git(["worktree", "list", "--porcelain"], r.repo);
+    const out = recordingOutput();
+
+    const code = await runResume(shortName, {}, out.port);
+
+    expect(code).toBe(0);
+    expect(out.logs).toEqual([
+      `Run "${r.namespace}.${shortName}" (state: interrupted) — would resume from phase 2: phase-02`,
+      "Pass --yes to proceed.",
+    ]);
+    expect(out.errors).toEqual([]);
+    expect(phaseBranches(r, "phase-02")).toBe("");
+    expect(git(["worktree", "list", "--porcelain"], r.repo)).toBe(worktreesBefore);
+    expect(sessionsStarted()).toBe(0);
+  });
+
+  // ac-resume-rechecks
+  it("with --yes refuses with exit 11 once phase-02's model has left the catalog, before any work", async () => {
+    const { r, shortName } = await interruptedRun();
+    const worktreesBefore = git(["worktree", "list", "--porcelain"], r.repo);
+    vi.mocked(loadProviderConfig).mockReturnValueOnce(
+      Effect.succeed(catalogWithout(PHASE_02_MODEL)),
+    );
+    const out = recordingOutput();
+
+    const code = await runResume(shortName, { yes: true }, out.port);
+
+    expect(code).toBe(11);
+    expect(out.errors).toEqual([
+      [
+        "phax resume failed: Model preflight failed: 1 phase(s) have invalid model configuration.",
+        "",
+        `  phase-02 (${PHASE_02_MODEL}/${FIXTURE_EFFORT}):`,
+        `    - model id "${PHASE_02_MODEL}" not found in catalog`,
+      ].join("\n"),
+    ]);
+    expect(phaseBranches(r, "phase-02")).toBe("");
+    expect(
+      existsSync(join(r.stateRoot, "worktrees", `${r.namespace}.${shortName}`, "phase-02")),
+    ).toBe(false);
+    expect(git(["worktree", "list", "--porcelain"], r.repo)).toBe(worktreesBefore);
+    expect(sessionsStarted()).toBe(0);
   });
 });
