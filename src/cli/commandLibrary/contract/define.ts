@@ -113,21 +113,35 @@ export function strip<
   return source(contract, "strip", binding);
 }
 
-/** A command, as written: its input, output, codes, run and views.
- *
- *  Gains carried for upstream (the run and session commands): `retiredOptions`, each option the
- *  command once took with the sentence the runner refuses it with; and `handsOver`, the exit of
- *  the process the command handed the terminal to, which the runner exits with without `--json`
- *  (a command declaring it declares `prompts`). */
-export function defineCommand<
+/** Gain carried for upstream (the preflight's value): `defineCommand` for commands whose run reads
+ *  the program's preflight value as a `P` (`RunContext.preflight`). Curried, so that `P` is fixed
+ *  once and everything else is still inferred from the definition. Reached as
+ *  `defineCommand.expecting<P>()`, so that the library's names stay its own. */
+function expecting<P>(): <
   const I extends Inputs,
   A,
   E extends Tagged = never,
   O extends Source<Schema.Top> | undefined = undefined,
   R = never,
->(definition: CommandDef<I, A, E, O, R> & OutputRequired<O, A>): Command<R> {
-  return definition;
+>(
+  definition: CommandDef<I, A, E, O, R, P> & OutputRequired<O, A>,
+) => Command<R, P> {
+  return (definition) => definition;
 }
+
+/** A command, as written: its input, output, codes, run and views.
+ *
+ *  Gains carried for upstream (the run and session commands): `retiredOptions`, each option the
+ *  command once took with the sentence the runner refuses it with; and `handsOver`, the exit of
+ *  the process the command handed the terminal to, which the runner exits with without `--json`
+ *  (a command declaring it declares `prompts`).
+ *
+ *  Gain carried for upstream (the preflight's value): a command defined so expects nothing of the
+ *  program's preflight (its `P` is `unknown`). `defineCommand.expecting<P>()` answers this very
+ *  function with `P` fixed, for a command whose run reads the preflight's value as a `P`:
+ *  `const defineHomeCommand = defineCommand.expecting<Home>();`. A program holding such a command
+ *  declares a preflight that succeeds with a `P`, else `defineProgram` refuses it by its types. */
+export const defineCommand = Object.assign(expecting<unknown>(), { expecting });
 
 /** Commands under one word, `<program> <group> <command>`: the group's summary is what the
  *  program's help says of the word.
@@ -139,7 +153,10 @@ export function defineCommand<
  *  the group's help before its commands and written as its `long_help` and `example` nodes.
  *
  *  Gain carried for upstream (a group's retired words): `retired`, each word with the sentence
- *  that names its replacement, which the runner refuses the word with. */
+ *  that names its replacement, which the runner refuses the word with.
+ *
+ *  Gain carried for upstream (the preflight's value): the group expects of the program's preflight
+ *  what all its commands expect together (`Expected`). */
 export function defineGroup<const C extends ReadonlyArray<Command<any> | Group<any>>>(group: {
   readonly name: string;
   readonly summary: string;
@@ -147,9 +164,32 @@ export function defineGroup<const C extends ReadonlyArray<Command<any> | Group<a
   readonly examples?: ReadonlyArray<string>;
   readonly retired?: Readonly<Record<string, string>>;
   readonly commands: C;
-}): Group<Services<C[number]>> {
+}): Group<Services<C[number]>, Expected<C[number]>> {
   return group;
 }
+
+/** Gain carried for upstream (the preflight's value): what an entry, a command or a group,
+ *  expects of the program's preflight; for a union of entries, what they expect together, the
+ *  intersection of each one's (`unknown` when none expects anything). The function types put each
+ *  in an argument's place, so that the inference over their union answers the intersection. */
+type Expected<C> = (
+  C extends Group<any, infer P>
+    ? (handed: P) => void
+    : C extends CommandDef<any, any, any, any, any, infer P>
+      ? (handed: P) => void
+      : never
+) extends (handed: infer Q) => void
+  ? Q
+  : never;
+
+/** Gain carried for upstream (the preflight's value): `unknown` when the program's preflight value
+ *  `P` is what every command `C` expects of it, else the key that names the refusal. A program
+ *  without a preflight answers `undefined`, which a command expecting a value does not take. */
+type Handed<C, P> = [P] extends [Expected<C>]
+  ? unknown
+  : {
+      readonly preflight: "a command expects a value of the program's preflight that it does not answer";
+    };
 
 const isGroup = (entry: Command<any> | Group<any>): entry is Group<any> => "commands" in entry;
 
@@ -186,11 +226,31 @@ type VariablesOf<S extends StructContract> = unknown extends S["Type"]
  *  where the group stands, each carrying its group; a nested group's, its chain of groups.
  *
  *  Gain carried for upstream (the program's variables): `S`, the contract of `env`'s struct, types
- *  the variables the guard, the notice and the preflight are handed. */
+ *  the variables the guard, the notice and the preflight are handed.
+ *
+ *  Gain carried for upstream (the preflight's value): `P`, the value the preflight succeeds with
+ *  (`undefined` without a preflight), which the runner hands each command's run. The program is
+ *  refused by its types, on its `preflight` key, when one of its commands expects a value `P` is
+ *  not (`defineCommand.expecting`). */
 export function defineProgram<
   const C extends ReadonlyArray<Command<any> | Group<any>>,
   S extends StructContract = StructContract,
->(program: {
+  P = undefined,
+>(program: ProgramDeclared<C, S, P> & Handed<C[number], P>): Program<Services<C[number]>, P> {
+  // The hooks read the variables as `env`'s struct decodes them, which is the very record the
+  // runner hands them: they are the program's hooks as declared.
+  const declared = program as Program<Services<C[number]>, P>;
+  // A program of commands alone is answered as it is given.
+  if (!program.commands.some(isGroup)) return declared;
+  return { ...declared, commands: flatten(program.commands, undefined) };
+}
+
+/** A program as `defineProgram` is handed it, its hooks reading the variables typed by `S`. */
+interface ProgramDeclared<
+  C extends ReadonlyArray<Command<any> | Group<any>>,
+  S extends StructContract,
+  P,
+> {
   readonly name: string;
   readonly version: string;
   /** Gain (root help): the program's summary, under root help's usage line and as `about`. */
@@ -214,19 +274,13 @@ export function defineProgram<
   readonly refusalHint?: string;
   /** Gain (the program's variables): decoded once from the `Io`, before the guard. */
   readonly env?: ProgramEnv<S>;
-  /** Gain (the program's preflight): after the command's sources, before the notice. */
+  /** Gain (the program's preflight): after the command's sources, before the notice; what it
+   *  succeeds with is each command's `RunContext.preflight`. */
   readonly preflight?: (
     call: PreflightCall & { readonly env: VariablesOf<S> },
-  ) => Effect.Effect<void, PreflightRefused, Services<C[number]>>;
+  ) => Effect.Effect<P, PreflightRefused, Services<C[number]>>;
   /** Gain (free commands): the commands that decode no program variable. */
   readonly envFree?: ReadonlyArray<ReadonlyArray<string>>;
-}): Program<Services<C[number]>> {
-  // The hooks read the variables as `env`'s struct decodes them, which is the very record the
-  // runner hands them: they are the program's hooks as declared.
-  const declared = program as Program<Services<C[number]>>;
-  // A program of commands alone is answered as it is given.
-  if (!program.commands.some(isGroup)) return declared;
-  return { ...declared, commands: flatten(program.commands, undefined) };
 }
 
 /** The document a command answers: its bytes, its format (its `$schema` URL, none unless said)

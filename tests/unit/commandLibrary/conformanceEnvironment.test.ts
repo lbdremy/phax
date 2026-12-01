@@ -27,6 +27,11 @@ describe("Commander's runner holds the environment gains", () => {
     expect(entry?.held, entry?.why).toBe(true);
   });
 
+  it("program.preflight-value holds", () => {
+    const entry = entryOf("program.preflight-value");
+    expect(entry?.held, entry?.why).toBe(true);
+  });
+
   it("env.program-free holds", () => {
     const entry = entryOf("env.program-free");
     expect(entry?.held, entry?.why).toBe(true);

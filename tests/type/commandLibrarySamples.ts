@@ -157,3 +157,72 @@ export const gained = defineProgram({
 });
 
 export const gainedExit: Effect.Effect<number, never, Todos> = runner.run(gained, io);
+
+// ---------------------------------------------------------------- the preflight's value
+// A command fixes what it expects of the program's preflight with `defineCommand.expecting<P>()`, and
+// reads it as `preflight`, typed, without an assertion; `defineProgram` refuses a program whose
+// preflight does not answer what a command expects.
+
+export interface OpenedDb {
+  readonly path: string;
+}
+interface Elsewhere {
+  readonly url: string;
+}
+
+const defineDbCommand = defineCommand.expecting<OpenedDb>();
+
+/** A command typed for the preflight's value: `preflight` is an `OpenedDb` when present. */
+export const countTodos = defineDbCommand({
+  name: "count",
+  summary: "count the todos",
+  input: {},
+  output: strip(Schema.String),
+  exits: {},
+  run: ({ preflight }) => Effect.succeed(preflight === undefined ? "none" : preflight.path),
+});
+
+const openDb = () => Effect.succeed<OpenedDb>({ path: "/todos.db" });
+
+/** A program whose preflight answers the value its commands expect, beside one that expects
+ *  nothing, in a group too. */
+export const opened = defineProgram({
+  name: "todos",
+  version: "1.0.0",
+  exits: { refused: 2, defect: 70 },
+  preflight: openDb,
+  commands: [listTodos, defineGroup({ name: "db", summary: "The db", commands: [countTodos] })],
+});
+
+export const openedExit: Effect.Effect<number> = runner.run(opened, io);
+
+/** A program without a preflight refuses a command that expects a value of it: the `preflight`
+ *  key that names the refusal is missing. */
+// @ts-expect-error a command expects a value of the program's preflight that it does not answer
+export const withoutPreflight = defineProgram({
+  name: "todos",
+  version: "1.0.0",
+  exits: { refused: 2, defect: 70 },
+  commands: [countTodos],
+});
+
+/** A program whose preflight answers another value refuses it too, inside a group as well. */
+export const otherPreflight = defineProgram({
+  name: "todos",
+  version: "1.0.0",
+  exits: { refused: 2, defect: 70 },
+  // @ts-expect-error a command expects a value of the program's preflight that it does not answer
+  preflight: () => Effect.succeed<Elsewhere>({ url: "https://todos.example" }),
+  commands: [defineGroup({ name: "db", summary: "The db", commands: [countTodos] })],
+});
+
+/** A command run reading `preflight` as another type than the one it fixed is refused. */
+export const misread = defineDbCommand({
+  name: "misread",
+  summary: "misread the db",
+  input: {},
+  output: strip(Schema.String),
+  exits: {},
+  // @ts-expect-error `preflight` is an `OpenedDb`, not an `Elsewhere`
+  run: ({ preflight }: { readonly preflight?: Elsewhere }) => Effect.succeed(preflight?.url ?? ""),
+});
