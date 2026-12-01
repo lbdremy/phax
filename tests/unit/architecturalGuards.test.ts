@@ -313,9 +313,8 @@ const DIRECT_NODE_IO = /\bfrom\s+["'](node:fs|node:fs\/promises|node:child_proce
 // Known cli/ violators. Remove an entry once the file is migrated to the
 // FileSystem port.
 const CLI_DIRECT_IO_ALLOWLIST: ReadonlySet<string> = new Set([
-  // `run` reads plan.md and the registry, and `resume` run-status.json, publication.json and
-  // plan.md, directly, as their Commander commands did before they moved onto the runner.
-  "src/cli/definitions/resume.ts",
+  // `run` reads plan.md and the registry directly, as its Commander command did before it moved
+  // onto the runner.
   "src/cli/definitions/run.ts",
   "src/cli/commands/usage.ts",
   "src/cli/commands/usageSpec.ts",
@@ -368,9 +367,6 @@ describe("architectural guard: no direct Node I/O outside ports/infra", () => {
 
   it("cli direct-I/O allowlist entries are kept honest by still actually importing a Node I/O module", () => {
     for (const rel of CLI_DIRECT_IO_ALLOWLIST) {
-      // Lifted for the preflight-proofs run, whose phase-09 moves resume's last direct reads into
-      // the app: the entry is removed, with this line, right after the run.
-      if (rel === "src/cli/definitions/resume.ts") continue;
       const content = readFileSync(join(repoRoot, rel), "utf8");
       expect(
         DIRECT_NODE_IO.test(content),
@@ -1857,5 +1853,102 @@ describe("one phax home resolution point", () => {
     expect(USER_HOME_REACHED.some((p) => p.test('import { homedir } from "node:os";'))).toBe(true);
     expect(USER_HOME_REACHED.some((p) => p.test("const h = os.homedir();"))).toBe(true);
     expect(USER_HOME_REACHED.some((p) => p.test("const h = userInfo().homedir;"))).toBe(true);
+  });
+});
+
+// ── Proofs are minted only by their preflight (preflight-proofs) ──────────────
+// A proof (src/app/proof.ts) is the value a preflight checked, branded and marked. It is minted
+// only by definePreflight<T, K>(), called once per proof, in the one module the registry names;
+// the mark is named nowhere else (so no type can be built to pass for a proof); and no persisted
+// schema names a proof, since a proof lives for one process. An `as` to a proof type is refused
+// by typescript/no-unsafe-type-assertion, whose baseline accepts the one in definePreflight only,
+// and a spread of a proof by typescript/no-misused-spread.
+
+const PROOF_MODULE = "src/app/proof.ts";
+
+/** Each proof's brand, and the one module allowed to call definePreflight for it. */
+const PROOF_REGISTRY: ReadonlyMap<string, string> = new Map([
+  ["UsableHome", "src/app/phaxHome.ts"],
+  ["ClearedPlan", "src/app/runPreflight.ts"],
+  ["FreshRunClearance", "src/app/runPreflight.ts"],
+  ["ResumableRun", "src/app/resumePreflight.ts"],
+]);
+
+interface ProofMint {
+  readonly file: string;
+  readonly line: number;
+  /** The brand the call names (its second type argument), or null when it is not a literal. */
+  readonly brand: string | null;
+}
+
+/** Pure: every `definePreflight<T, K>()` call of one source file, with the brand it names. */
+function scanProofMints(file: string, text: string): ProofMint[] {
+  const { program, errors } = parseSync(file, text);
+  if (errors.length > 0) {
+    throw new Error(`${file}: the proof guard cannot parse it: ${errors[0]?.message ?? "?"}`);
+  }
+  const root: unknown = program;
+  if (!isAstNode(root)) throw new Error(`${file}: the proof guard got no syntax tree`);
+  const mints: ProofMint[] = [];
+  walkAst(root, (node) => {
+    if (node.type !== "CallExpression") return;
+    if (nodeName(subNode(node, "callee")) !== "definePreflight") return;
+    const typeArgs = nodeList(subNode(node, "typeArguments"), "params");
+    const literal = subNode(typeArgs[1], "literal");
+    const brand = typeArgs[1]?.type === "TSLiteralType" ? (nodeName(literal) ?? null) : null;
+    const start = typeof node["start"] === "number" ? node["start"] : 0;
+    mints.push({ file, line: text.slice(0, start).split("\n").length, brand });
+  });
+  return mints;
+}
+
+function srcRelFiles(): string[] {
+  return listTsFiles(srcRoot)
+    .map((file) => relative(repoRoot, file).split("\\").join("/"))
+    .toSorted();
+}
+
+describe("proofs are minted only by their preflight", () => {
+  it("each registered proof is minted once, in its module, and nothing else is a proof", () => {
+    const mints = srcRelFiles().flatMap((rel) =>
+      scanProofMints(rel, readFileSync(join(repoRoot, rel), "utf8")),
+    );
+    const misplaced = mints
+      .filter((mint) => mint.brand === null || PROOF_REGISTRY.get(mint.brand) !== mint.file)
+      .map((mint) => `${mint.file}:${String(mint.line)} definePreflight<…, ${mint.brand ?? "?"}>`);
+    expect(misplaced, "a new proof is the operator's to register in PROOF_REGISTRY").toEqual([]);
+    for (const brand of PROOF_REGISTRY.keys()) {
+      expect(
+        mints.filter((mint) => mint.brand === brand),
+        `${brand} is minted exactly once`,
+      ).toHaveLength(1);
+    }
+  });
+
+  it("the proof mark is named only in src/app/proof.ts", () => {
+    const naming = srcRelFiles().filter(
+      (rel) =>
+        rel !== PROOF_MODULE && /\bProofMark\b/.test(readFileSync(join(repoRoot, rel), "utf8")),
+    );
+    expect(naming).toEqual([]);
+  });
+
+  it("no persisted schema names a proof", () => {
+    const names = [...PROOF_REGISTRY.keys(), "Proof", "ProofMark"];
+    const pattern = new RegExp(`\\b(${names.join("|")})\\b`);
+    const naming = srcRelFiles().filter(
+      (rel) =>
+        rel.startsWith("src/schemas/") && pattern.test(readFileSync(join(repoRoot, rel), "utf8")),
+    );
+    expect(naming).toEqual([]);
+  });
+
+  it("each form is caught", () => {
+    const brands = (code: string) => scanProofMints("probe.ts", code).map((m) => m.brand);
+    expect(brands('const p = definePreflight<Home, "UsableHome">()((h: Home) => ok(h));')).toEqual([
+      "UsableHome",
+    ]);
+    expect(brands("const p = definePreflight<Home, Key>()((h: Home) => ok(h));")).toEqual([null]);
+    expect(brands('// definePreflight<Home, "UsableHome">()')).toEqual([]);
   });
 });
