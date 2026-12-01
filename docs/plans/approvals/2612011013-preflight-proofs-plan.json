@@ -1,0 +1,16 @@
+{
+  "$schema": "https://docs.phax.run/schemas/plan-approval-record/0.40.0.json",
+  "artifact": "docs/plans/2612011013-preflight-proofs-plan.md",
+  "planFingerprint": "57b4b3a131a51f0576b97c97b10120fda17b93e5a6af5f1e54ecca5e633e5210",
+  "approvedAt": "2026-12-01T10:33:10.977Z",
+  "baseline": "0b4abc9efcc3d3160a8a019e15a41cf6cbcf40d0",
+  "code": null,
+  "sourceSpec": {
+    "path": "docs/specs/2611301942-preflight-proofs.md",
+    "fingerprint": "877480df6af2be4d195d2c9ea49706385955aaefc470f52077d8319dd10a2b92"
+  },
+  "approvedBy": {
+    "kind": "operator",
+    "name": "Rémy Loubradou"
+  }
+}

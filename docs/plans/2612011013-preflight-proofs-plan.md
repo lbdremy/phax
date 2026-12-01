@@ -1,7 +1,10 @@
 ---
-status: Draft
+status: Approved
 source-spec: docs/specs/2611301942-preflight-proofs.md
 completes-spec: true
+approved:
+  date: 2026-12-01
+  baseline: 0b4abc9
 ---
 # Preflight proofs
 
