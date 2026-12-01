@@ -1,5 +1,5 @@
 ---
-status: Approved
+status: Completed
 source-spec: docs/specs/2611301942-preflight-proofs.md
 completes-spec: true
 approved:
