@@ -93,7 +93,27 @@
     },
     {
       "term": "proof",
-      "definition": "A value that only its own preflight's module can build, carrying what that preflight observed (the checked value and what it derived). It lives in one process and is never written to disk or held by a persisted schema."
+      "definition": "A brand over the checked value (a usable home is a PhaxHome & Brand<\"UsableHome\">), minted only by definePreflight after the preflight's check succeeded, carrying what that preflight observed (the checked value and what it derived). It lives in one process and is never written to disk or held by a persisted schema."
+    },
+    {
+      "term": "definePreflight",
+      "definition": "The one library function, in src/app/proof.ts, that mints proofs: it takes a check returning the unbranded value and returns the preflight, which runs the check first and brands its result only afterwards."
+    },
+    {
+      "term": "input validation",
+      "definition": "The check of what a person or script gives at the system's boundary (arguments, flags, a terminal or --yes, a decoded variable). The interface makes it (the CLI's decode, guard and command check slots) and refuses with a refused line. The caller is bound by no contract of code, so the boundary always checks (Design by Contract, Meyer 1992)."
+    },
+    {
+      "term": "precondition",
+      "definition": "What a use case requires of its client, written in its signature as a proof type. The client (the CLI, the desktop app, a test) establishes it by calling the application's preflight, and the use case never tests it again (non-redundancy, Meyer 1992)."
+    },
+    {
+      "term": "postcondition",
+      "definition": "What a preflight's proof states, observed at one instant in one process."
+    },
+    {
+      "term": "invariant",
+      "definition": "A property of phax's own state that every operation keeps (state transitions go through src/domain/state.ts; no proof is persisted). A preflight does not check it."
     },
     {
       "term": "migrated use case",
@@ -125,7 +145,7 @@
     },
     {
       "term": "proof's module",
-      "definition": "The one source module allowed to build a given proof: the module of the preflight that returns it."
+      "definition": "The one source module that declares a proof's type and calls definePreflight for that proof, once."
     }
   ],
   "requirements": [
@@ -134,6 +154,24 @@
       "title": "A migrated use case takes its proof, not the raw value",
       "pattern": "ubiquitous",
       "statement": "A migrated use case SHALL take its proof in place of the raw value its preflight checks, so that a call passing the raw value, or a value built by hand, does not typecheck."
+    },
+    {
+      "id": "r-mint-after-check",
+      "title": "A proof is minted only after its check succeeds",
+      "pattern": "event",
+      "statement": "WHEN a preflight made by definePreflight is called THE system SHALL run its check first and SHALL return a proof branding the check's result only if the check succeeded, failing otherwise with the check's own error."
+    },
+    {
+      "id": "r-world-checks",
+      "title": "Checks on the world are application preflights",
+      "pattern": "ubiquitous",
+      "statement": "Every check on the world that a migrated use case needs SHALL be an application preflight returning a proof, and no CLI definition SHALL contain such a check."
+    },
+    {
+      "id": "r-check-slot",
+      "title": "The command check slot holds input validation only",
+      "pattern": "ubiquitous",
+      "statement": "The check slot of a command whose use case is migrated SHALL hold input validation only."
     },
     {
       "id": "r-home-proof",
@@ -184,6 +222,12 @@
       "statement": "IF the fresh-run preflight refuses THEN the system SHALL leave no run folder, registry entry, run branch, lock or telemetry file behind."
     },
     {
+      "id": "r-resume-preview",
+      "title": "The application decides where a run would resume",
+      "pattern": "event",
+      "statement": "WHEN `phax resume <run>` runs without --yes THE system SHALL print the resume decision the application's resume preflight returned and stop, the interface deciding nothing about where the run would resume."
+    },
+    {
       "id": "r-resume-preflight",
       "title": "A resume builds its proofs again",
       "pattern": "event",
@@ -215,15 +259,15 @@
     },
     {
       "id": "r-forge-guard",
-      "title": "Only a proof's module builds it",
+      "title": "A proof is minted in one place only",
       "pattern": "unwanted",
-      "statement": "IF a source or test file other than a proof's module builds that proof THEN the architecture audit SHALL fail, naming the file and the proof."
+      "statement": "IF a source or test file applies Brand.nominal, Brand.make or Brand.check to a proof type outside src/app/proof.ts, or calls definePreflight for a proof outside that proof's registered module or more than once in it, THEN the architecture audit SHALL fail, naming the file and the proof."
     },
     {
       "id": "r-cast-guard",
       "title": "An assertion to a proof type is refused",
       "pattern": "unwanted",
-      "statement": "IF a file asserts a value to a proof's type THEN `pnpm lint` SHALL fail on that line."
+      "statement": "IF a file asserts a value to a proof's type THEN `pnpm lint` SHALL fail on that line, with no lint-baseline entry accepting such an assertion."
     },
     {
       "id": "r-persist-guard",
@@ -233,6 +277,13 @@
     }
   ],
   "surface": [
+    {
+      "surface": "internal: definePreflight, the one place a proof is minted",
+      "summary": "A phax developer declares a proof type and gets its preflight from one library call, with no way to mint the proof without its check.",
+      "binding": "indicative",
+      "before": null,
+      "after": "// src/app/proof.ts\ndefinePreflight<P>()(check: (input) => Effect<Unbranded<P>, E, R>)\n  : (input) => Effect<P, E, R>     // runs check, then Brand.nominal<P>()\n\n// the proof's module\nexport type UsableHome = PhaxHome & Brand.Brand<\"UsableHome\">\nexport const checkPhaxHome = definePreflight<UsableHome>()((home: PhaxHome) => …)"
+    },
     {
       "surface": "internal: the home check and the functions that read the home",
       "summary": "phax code that reads or writes under the home can only be handed a home the home check has passed.",
@@ -252,14 +303,14 @@
       "summary": "The run's execution can only start from a plan its preflight cleared in the same process, and a fresh run hands that cleared plan on instead of clearing it again.",
       "binding": "indicative",
       "before": "runPreflights(input): Effect<{ gateSteps, planSections }, …>\nfreshRunPreflight(input): Effect<{ routing, providerConfig, hold }, …>\nexecutePlan({ plan, planMd, routing, providerConfig, gateProfileId, startIndex, home, … })\n// executePlan runs runPreflights again at its top",
-      "after": "runPreflights(input): Effect<ClearedPlan, …>\nfreshRunPreflight(input): Effect<FreshRunClearance, …>   // { cleared: ClearedPlan, hold, … }\nresumePreflight(input): Effect<ResumableRun, …>         // then runPreflights from its next phase\nexecutePlan({ cleared: ClearedPlan, home: UsableHome, runPath, runId, … })\n// executePlan runs no preflight"
+      "after": "runPreflights(input): Effect<ClearedPlan, …>\nfreshRunPreflight(input): Effect<FreshRunClearance, …>   // { cleared: ClearedPlan, hold, … }\nresumePreflight(input): Effect<ResumableRun, …>         // carries the resume decision\n// without --yes the CLI prints the decision and stops;\n// with --yes: runPreflights from the next phase\nexecutePlan({ cleared: ClearedPlan, home: UsableHome, runPath, runId, … })\n// executePlan runs no preflight"
     },
     {
       "surface": "internal: architecture audit rules on proofs",
-      "summary": "The architecture audit fails when a proof is built outside its own preflight's module or named by a persisted schema.",
+      "summary": "The architecture audit fails when a proof is minted anywhere but through its own preflight or is named by a persisted schema.",
       "binding": "indicative",
       "before": null,
-      "after": "$ pnpm audit:architecture\n✗ architectural guard: a proof is built only in its preflight's module\n  tests/unit/runFoo.test.ts builds UsableHome (allowed: src/app/phaxHome.ts)\n✗ architectural guard: no persisted schema names a proof\n  src/schemas/status.ts names ClearedPlan"
+      "after": "$ pnpm audit:architecture\n✗ architectural guard: only src/app/proof.ts brands a proof type\n  tests/unit/runFoo.test.ts applies Brand.nominal to UsableHome\n✗ architectural guard: definePreflight is called once, in the proof's registered module\n  src/app/other.ts calls definePreflight<ClearedPlan> (registered: src/app/runPreflight.ts)\n✗ architectural guard: no persisted schema names a proof\n  src/schemas/status.ts names ClearedPlan"
     },
     {
       "surface": "cli: phax resume with an unreadable routing configuration",
@@ -278,11 +329,13 @@
   ],
   "nonGoals": [
     "The phase guard stays a synchronous program guard; it yields no proof.",
+    "A proof is not a transaction. It states nothing about the world at the instant of an act: an act that must hold its precondition at that instant does so with its own atomic primitive (the run lock, a git operation that refuses), and a race is reported in the act's words. Re-running a check just before an act does not close that window either. The phax acts that would need atomicity are outside this spec.",
     "`phax artifact decide`'s check, the located-run proof on the other commands that take a run reference (reset-phase, enter-phase, the session commands, archive, review, publish, finding) and every other use case's top-of-run checks are later migrations, one per use case, not this spec. The located run is built here only inside the resume preflight.",
-    "No check is added, removed or reordered, and no refusal changes text or exit code, except that a resume now refuses an unloadable routing configuration.",
+    "No check on the world is added, removed or reordered, and no refusal changes text or exit code, except that a resume now refuses an unloadable routing configuration and a second run of a check a proof already states is dropped.",
     "The resume preview (`phax resume <run>` without --yes) keeps today's checks; it does not run the shared run preflight set.",
     "No proof reaches run-status.json, the registry, a record or any persisted schema; a resumed run rebuilds its proofs rather than reading them back.",
     "No runtime re-validation of a proof at a use case's entry (no instanceof or re-decode): the type is the evidence.",
+    "A lying type predicate (`x is UsableHome`) is the one escape left from the type; closing it belongs to the type-escapes brief (docs/briefs/type-escapes.md), not this spec.",
     "The architectural guards and lint-baseline entries are not written by this spec or its plan; they are the operator's.",
     "The desktop app is not built; it is named only as another caller the types must hold for."
   ],
@@ -296,6 +349,36 @@
       "refs": [
         "r-proof-only",
         "r-home-required"
+      ]
+    },
+    {
+      "id": "ac-define-preflight",
+      "name": "definePreflight checks, then mints",
+      "given": "definePreflight applied, in its own unit test with a test-only brand, to a check that records its calls",
+      "when": "the returned preflight is called with an input the check accepts, then with one it refuses",
+      "then": "the first call runs the check once and returns the check's result as the branded value; the second fails with the check's own error and returns no value",
+      "refs": [
+        "r-mint-after-check"
+      ]
+    },
+    {
+      "id": "ac-app-checks",
+      "name": "The application refuses without the CLI",
+      "given": "a stale plan, a short-name argument that does not match the plan, and a plan declaring an undefined gate profile",
+      "when": "the app's fresh-run preflight is called directly on each, with fake adapters",
+      "then": "each call refuses with the sentence `phax run` writes for it today and returns no proof",
+      "refs": [
+        "r-world-checks"
+      ]
+    },
+    {
+      "id": "ac-check-slot",
+      "name": "Run and resume check nothing of the world in their slot",
+      "given": "the command definitions of `phax run` and `phax resume` after their migration",
+      "when": "their command check slots are inspected",
+      "then": "each is absent or holds input validation only",
+      "refs": [
+        "r-check-slot"
       ]
     },
     {
@@ -378,6 +461,16 @@
       ]
     },
     {
+      "id": "ac-resume-preview",
+      "name": "The preview prints the application's decision",
+      "given": "a run interrupted after phase-01",
+      "when": "the app's resume preflight is called directly, then `phax resume <run>` runs without --yes",
+      "then": "the preflight returns a resumable run whose next phase is phase-02; the command prints `would resume from phase 2: phase-02` and `Pass --yes to proceed.`, exits 0, and creates no branch, worktree or agent session",
+      "refs": [
+        "r-resume-preview"
+      ]
+    },
+    {
       "id": "ac-resume-rechecks",
       "name": "A resume clears the plan again before any work",
       "given": "a run interrupted after phase-01 whose phase-02 model has since been removed from the provider catalog, and fake Git and provider adapters",
@@ -400,10 +493,10 @@
     },
     {
       "id": "ac-forge-audit",
-      "name": "The audit catches a forged proof",
-      "given": "the shipped tree, then that tree with a test file that builds a UsableHome without calling checkPhaxHome, then with an app file that builds a ClearedPlan outside the shared set's module",
+      "name": "The audit catches a proof minted elsewhere",
+      "given": "the shipped tree, then that tree with a test file that applies Brand.nominal to UsableHome, then with an app file other than ClearedPlan's registered module that calls definePreflight<ClearedPlan>, then with a second definePreflight<ClearedPlan> call in the registered module",
       "when": "`pnpm audit:architecture` runs",
-      "then": "it passes on the shipped tree and fails on each of the other two, naming the file and the proof",
+      "then": "it passes on the shipped tree and fails on each of the other three, naming the file and the proof",
       "refs": [
         "r-forge-guard"
       ]
@@ -411,7 +504,7 @@
     {
       "id": "ac-cast-lint",
       "name": "Lint refuses an assertion to a proof type",
-      "given": "the shipped tree with one file added that holds `const home = raw as UsableHome`",
+      "given": "the shipped tree, whose lint-baseline.json accepts no assertion to a proof type, with one file added that holds `const home = raw as UsableHome`",
       "when": "`pnpm lint` runs",
       "then": "it fails on that line",
       "refs": [
@@ -429,7 +522,8 @@
       ]
     }
   ],
-  "openQuestions": [
+  "openQuestions": [],
+  "arbitratedQuestions": [
     {
       "id": "q-proof-shape",
       "question": "What shape does a proof take?",
@@ -451,7 +545,39 @@
         }
       ],
       "recommendation": "brand-make",
-      "rationale": "All three fall to an assertion; only the brief's lint rule and guard close that gap, for every shape alike. Given that, the brand keeps the proof the checked value itself (existing pure functions over PhaxHome keep working on a UsableHome), follows the idiom phax already uses, and its constructor is a single module-private binding the guard can point at."
+      "rationale": "All three fall to an assertion; only the brief's lint rule and guard close that gap, for every shape alike. Given that, the brand keeps the proof the checked value itself (existing pure functions over PhaxHome keep working on a UsableHome), follows the idiom phax already uses, and its constructor is a single module-private binding the guard can point at.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "other",
+        "abandoned": [
+          "brand-make",
+          "private-class",
+          "schema-decoded"
+        ],
+        "why": "A brand over the checked value (UsableHome = PhaxHome & Brand<\"UsableHome\">), minted in one place only: a library function definePreflight<P>() in src/app/proof.ts that takes the check (input -> Effect of the unbranded value, E, R) and returns the preflight (input -> Effect<P, E, R>), running the check first and branding its result with Brand.nominal<P>() afterwards. No module holds a proof constructor: a proof's module declares its type and calls definePreflight once (`export const checkPhaxHome = definePreflight<UsableHome>()((home) => ...)`). The order check-then-mint is written once, in definePreflight, and tested once. Abandons the per-module private make: a proof's module cannot mint outside its check even by mistake. The lint (typescript/no-unsafe-type-assertion) already refuses any `as` to a proof type, and no baseline entry may accept one; a lying type predicate (`x is UsableHome`) is the one escape left, closed by the type-escapes brief (docs/briefs/type-escapes.md).",
+        "advocate": "The strongest case for brand-make: each proof's constructor stays private to its own module, so no shared minting function exists that another module could call with a check that checks nothing.",
+        "principles": [
+          "C4",
+          "S2",
+          "S4",
+          "E0"
+        ],
+        "reversibility": "costly",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-01T10:08:00.527Z",
+        "revised": [
+          "§4 Terminology",
+          "§5 Functional requirements",
+          "§6 Surface",
+          "§7 Non-goals",
+          "§8 Acceptance criteria",
+          "§10 Implementation-planning note"
+        ]
+      },
+      "history": []
     },
     {
       "id": "q-defence",
@@ -474,7 +600,29 @@
         }
       ],
       "recommendation": "trust",
-      "rationale": "A proof is an observation at an instant in this process, and the window between the fresh-run preflight and branch creation is that same process, before the run is named. Re-checking there is what made the shared set run twice; a resume, the case where the world really changed, is another process and rebuilds every proof. The loss is a rare race reported in the act's words rather than the preflight's."
+      "rationale": "A proof is an observation at an instant in this process, and the window between the fresh-run preflight and branch creation is that same process, before the run is named. Re-checking there is what made the shared set run twice; a resume, the case where the world really changed, is another process and rebuilds every proof. The loss is a rare race reported in the act's words rather than the preflight's.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "trust",
+        "abandoned": [
+          "rerun",
+          "act-precondition"
+        ],
+        "why": "Add a non-goal: a proof is not a transaction. It states nothing about the world at the instant of an act; an act that must hold its precondition at that instant does it with its own atomic primitive (the run lock, a git operation that refuses), and a race is reported in the act's words. Re-running a check just before an act does not close that window either. The phax acts that would need atomicity are outside this spec. Cite the non-redundancy principle (Meyer 1992, Applying Design by Contract: a condition is in the precondition or tested in the body, never both) as the ground of `trust`.",
+        "advocate": "The strongest case for act-precondition: creating a branch from a dirty tree is the one moment where a cheap second look could spare the operator a confusing failure.",
+        "principles": [
+          "S1",
+          "S4"
+        ],
+        "reversibility": "cheap",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-01T10:08:00.527Z",
+        "revised": []
+      },
+      "history": []
     },
     {
       "id": "q-guard-naming",
@@ -492,7 +640,28 @@
         }
       ],
       "recommendation": "registry",
-      "rationale": "The guards are the operator's, and a new proof is exactly the moment the operator should see: one row per proof, one proof per migration, so the cost is one edit per plan, named in its planning note."
+      "rationale": "The guards are the operator's, and a new proof is exactly the moment the operator should see: one row per proof, one proof per migration, so the cost is one edit per plan, named in its planning note.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "registry",
+        "abandoned": [
+          "convention"
+        ],
+        "why": "The registry names, for each proof type, the one module allowed to call definePreflight<ThatProof>, which calls it exactly once. The rules the spec names for the operator's guard: (1) Brand.nominal, Brand.make and Brand.check applied to a proof type appear only in src/app/proof.ts; (2) definePreflight<P> is called only in P's registered module, once; (3) no persisted schema names a proof type. The lint already refuses an `as` to a proof type.",
+        "advocate": "The strongest case for convention: each migration lands alone, with no wait on an operator edit to a protected file.",
+        "principles": [
+          "S1",
+          "E0"
+        ],
+        "reversibility": "cheap",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-01T10:08:00.527Z",
+        "revised": []
+      },
+      "history": []
     },
     {
       "id": "q-slot-value",
@@ -515,7 +684,30 @@
         }
       ],
       "recommendation": "run-context",
-      "rationale": "It is the only option where the value checked is the value used, which is the defect this spec closes. The library stays ignorant of meaning: it carries an opaque value, as it already carries programEnv."
+      "rationale": "It is the only option where the value checked is the value used, which is the defect this spec closes. The library stays ignorant of meaning: it carries an opaque value, as it already carries programEnv.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "run-context",
+        "abandoned": [
+          "rerun-in-run",
+          "drop-slot"
+        ],
+        "why": "It is the only option where the value checked is the value used, which is the defect this spec closes. The library stays ignorant of meaning: it carries an opaque value, as it already carries programEnv.",
+        "advocate": "The strongest case for rerun-in-run: the command library stays as it is, with no type parameter threaded through Program, Command and RunContext, for the price of a second stat.",
+        "principles": [
+          "S1",
+          "S4",
+          "C4"
+        ],
+        "reversibility": "costly",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-01T10:08:00.527Z",
+        "revised": []
+      },
+      "history": []
     },
     {
       "id": "q-run-placement",
@@ -533,7 +725,28 @@
         }
       ],
       "recommendation": "in-run",
-      "rationale": "The proof already makes skipping the preflight impossible, which is what the slot's ordering was for. Keeping the call in run keeps every refusal's line kind and lets resume answer a preview or 'already in review' before it clears the plan."
+      "rationale": "The proof already makes skipping the preflight impossible, which is what the slot's ordering was for. Keeping the call in run keeps every refusal's line kind and lets resume answer a preview or 'already in review' before it clears the plan.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "in-run",
+        "abandoned": [
+          "check-slot"
+        ],
+        "why": "Add the partition between the client and the supplier, in Design by Contract's words (Meyer 1992), to the terminology and as a requirement. Input validation: what the person or script gives at the system's boundary (arguments, flags, a terminal or --yes, a decoded variable), checked by the interface (the CLI's decode, guard and command check slots), refused as a refused line; the caller is not bound by a contract of code, so the boundary always checks. A use case's precondition: what the use case requires of its client, written in its signature as a proof type; the client (the CLI, the desktop app, a test) establishes it by calling the application's preflight, and the use case never tests it again (non-redundancy). A preflight's postcondition: what its proof states, observed at one instant in one process. An invariant: a property of phax's own state that every operation keeps (state transitions through src/domain/state.ts, no proof persisted), not something a preflight checks. Requirement: every check on the world is an application preflight returning a proof; no CLI definition contains one; the command's check slot holds input validation only. The inventory of §10 marks each check as input validation or a use case's precondition. The resume preview (the decision of where it would resume is the application's; printing it and stopping without --yes is the interface's) is split accordingly.",
+        "advocate": "The strongest case for check-slot: the runner itself would order every check before run, so the ordering would be visible in one place for every command.",
+        "principles": [
+          "S1",
+          "C1"
+        ],
+        "reversibility": "cheap",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-01T10:08:00.527Z",
+        "revised": []
+      },
+      "history": []
     },
     {
       "id": "q-resume-routing",
@@ -551,16 +764,42 @@
         }
       ],
       "recommendation": "refuse",
-      "rationale": "The cleared plan carries the routing it was checked against; a silent default makes that statement false. Repairing the file is the operator's one-line fix, and the refusal names it."
+      "rationale": "The cleared plan carries the routing it was checked against; a silent default makes that statement false. Repairing the file is the operator's one-line fix, and the refusal names it.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "refuse",
+        "abandoned": [
+          "default-fallback"
+        ],
+        "why": "The cleared plan carries the routing it was checked against; a silent default makes that statement false. Repairing the file is the operator's one-line fix, and the refusal names it.",
+        "advocate": "The strongest case for default-fallback: an interrupted run can always be finished, even when a home file the run did not depend on much has broken since it started.",
+        "principles": [
+          "S1",
+          "S3"
+        ],
+        "reversibility": "cheap",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-01T10:08:00.527Z",
+        "revised": []
+      },
+      "history": []
     }
   ],
-  "arbitratedQuestions": [],
   "planningNote": {
     "settled": [
-      "Migration order, one per use case: (1) the usable home: checkPhaxHome returns it, the program preflight slot carries it to run, every home-reading app function requires it, and phaxHomeOfRun disappears; (2) the shared run preflight set returns a cleared plan and the run's execution requires it, running no preflight itself; (3) the fresh-run clearance and the resume preflight (resumable run, then the cleared plan from the next phase).",
+      "Migration order, one per use case: (1) definePreflight and the usable home: checkPhaxHome returns it, the program preflight slot carries it to run, every home-reading app function requires it, and phaxHomeOfRun disappears; (2) the shared run preflight set returns a cleared plan and the run's execution requires it, running no preflight itself; (3) the fresh-run clearance and the resume preflight (resumable run, then the cleared plan from the next phase).",
+      "A proof is a brand over the checked value, and definePreflight<P>() in src/app/proof.ts is the only mint: it takes the check (input to Effect of the unbranded value) and returns the preflight (input to Effect of P), running the check first and branding with Brand.nominal<P>() afterwards. No module holds a proof constructor: a proof's module declares its type and calls definePreflight once, as `export const checkPhaxHome = definePreflight<UsableHome>()((home) => ...)`. The order check-then-mint is written once and tested once.",
+      "Inventory, input validation (the interface's): the decode of arguments, flags, stdin and variables, including an empty or relative PHAX_HOME and the form of --provider-priority and --hold; the phase guard; the terminal or --yes.",
+      "Inventory, use case's preconditions (the application's preflights): the usable home; the configuration load; the ten checks of the shared set; before a fresh run, plan staleness, short-name match and validity, the declared gate profile, skill-edit consent over every phase, the routing load, the hold resolved against the plan, the clean tree; on resume, the run located, its status read, the resume decision, the recorded gate profile, the plan reread, --skip-acceptance against the run's state, the recorded hold and consent, the routing load. Later migrations: the 'Run … not found' and 'Phase … not found' checks of other use cases, and `phax artifact decide`'s binding of a verdicts document to its artifact, which stays in the check slot until then.",
+      "Neither input validation nor a precondition: prepareRunBranch's second clean-tree check, which goes. Invariants (state transitions through src/domain/state.ts, no proof persisted) are kept by every operation and checked by no preflight.",
+      "The ground of trusting a proof is Design by Contract's non-redundancy principle (Meyer 1992, Applying Design by Contract): a condition is in the precondition or tested in the body, never both.",
+      "Resume preview: the decision of where the run would resume, 'already in review' included, is the application's; printing it and stopping without --yes is the interface's.",
       "What is checked only before a fresh run is named: plan staleness, short-name match and validity, the declared gate profile, skill-edit consent over every phase, the routing load, the hold from --hold, the clean tree. Only on resume: the run located, its status read, its recorded gate profile present and defined, the resume decision, the plan reread from the run folder, --skip-acceptance, the recorded hold and consent. Both: the shared set, from phase 0 or the next phase.",
       "What carries inside one process: the usable home from the program preflight to every preflight and use case of the call; on a fresh run, the cleared plan inside the fresh-run clearance to the run's execution; on resume, the resumable run's next phase into the shared set, whose cleared plan goes to the execution. Nothing carries across processes.",
-      "The requirements r-slot-value, r-trust and r-resume-routing, and the in-run placement, follow the recommended defaults of q-slot-value, q-defence, q-resume-routing and q-run-placement; a different decision revises them."
+      "The additions asked for in the notes on q-defence (a proof is not a transaction, the non-redundancy principle), q-guard-naming (the three guard rules) and q-run-placement (input validation, preconditions, the inventory's marks, the preview's split) are in this body; those verdicts follow the recommendation and so list no revised section of their own."
     ],
     "open": [
       "Proof names (UsableHome, ClearedPlan, FreshRunClearance, ResumableRun, LocatedRun) are indicative.",
@@ -572,9 +811,10 @@
       "Proofs never reach a persisted schema; run-status.json, the registry and records are unchanged.",
       "The command library's slot change is a library gain with its conformance case and knows nothing of what the value means.",
       "Tests get a proof only by calling the real preflight with fake adapters; no test factory builds one.",
-      "The checks the run definition makes inline today (staleness, short name, declared gate profile) move into the app's fresh-run preflight; CLI definitions keep no business logic.",
+      "The checks the run and resume definitions make inline today move into the app's fresh-run and resume preflights; CLI definitions keep no business logic.",
       "Preflights never prompt: a refusal is a line and an exit code.",
-      "The architectural guards and lint-baseline entries are the operator's: each plan names the rule it needs (a proof built only in its module, with the module per proof; no persisted schema names a proof) and leaves the guard's code to the operator.",
+      "The architectural guards are the operator's: each plan names the rules it needs and leaves the guard's code to the operator. The rules: (1) Brand.nominal, Brand.make and Brand.check applied to a proof type appear only in src/app/proof.ts; (2) definePreflight<P> is called only in P's registered module, once, the registry naming that module for each proof type; (3) no persisted schema names a proof type. Each plan names the module for each proof it adds.",
+      "The lint (typescript/no-unsafe-type-assertion) already refuses an `as` to a proof type; no lint-baseline entry may accept one.",
       "docs/model-routing.md (or the resume documentation it links) gains the sentence that a resume refuses an unloadable routing configuration."
     ]
   },
