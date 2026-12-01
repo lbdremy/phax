@@ -1,7 +1,6 @@
 // Acceptance for the usable home: the home check succeeds with the home it checked, its path and
 // origin, for the default home (read from nothing on disk), a PHAX_HOME naming an existing
-// directory and a PHAX_HOME naming a path that does not exist yet. Marked as expected failures
-// until the home check returns its proof (phase-04).
+// directory and a PHAX_HOME naming a path that does not exist yet.
 import { Effect, Layer } from "effect";
 import { describe, expect, it } from "vitest";
 import { checkPhaxHome, phaxHomeOf } from "../../src/app/phaxHome.js";

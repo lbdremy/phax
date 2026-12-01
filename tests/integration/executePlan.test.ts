@@ -8,7 +8,7 @@ import { executePlan } from "../../src/app/executePlan.js";
 import { resetPhase } from "../../src/app/resetPhase.js";
 import { createRunFolder } from "../../src/app/runFolder.js";
 import { readAgentBinding } from "../../src/app/agentBinding.js";
-import { decodeShortName } from "../../src/domain/branded.js";
+import { decodeClaudeSessionId, decodeShortName } from "../../src/domain/branded.js";
 import type { ClaudeSessionId, RunId } from "../../src/domain/branded.js";
 import {
   AgentSessionIdMissingError,
@@ -727,6 +727,137 @@ function makeStatusTestConfig(root: string): ResolvedConfig {
     authoring: resolveAuthoringConfig(undefined),
   };
 }
+
+// F1 of the preflight-proofs review: a fresh run whose short name was taken runs under the bumped
+// name, while its cleared plan still holds the name it was cleared with. executePlan names every
+// branch from its `branch` and `shortName` inputs, never from the cleared plan's run identity.
+describe("executePlan — a run renamed after its plan was cleared", () => {
+  let stateRoot: string;
+
+  beforeEach(async () => {
+    stateRoot = await mkdtemp(join(tmpdir(), "phax-test-"));
+    for (const phase of ["phase-01", "phase-02"]) {
+      const worktree = join(stateRoot, "worktrees", "test-project.my-run-2", phase);
+      await mkdir(join(worktree, ".phax-context"), { recursive: true });
+      await writeFile(join(worktree, ".phax-context", "phase-handoff.md"), HANDOFF_CONTENT);
+    }
+  });
+
+  afterEach(async () => {
+    await rm(stateRoot, { recursive: true, force: true });
+  });
+
+  it("creates the run branch and every phase branch under the bumped name", async () => {
+    const plan = Result.getOrThrow(
+      liftFixturePhaxPlanToCurrent("phax-plan.json", rawPlan, "full"),
+    ).plan;
+
+    const config: ResolvedConfig = {
+      raw: {
+        version: 1,
+        name: "test-project",
+        state: { root: stateRoot },
+        gateProfiles: {
+          full: [{ command: "true", surface: "local", firing: "every-phase", output: "log" }],
+        },
+        commands: { setup: ["true"], cleanup: ["true"] },
+      },
+      stateRoot,
+      namespace: "test-project",
+      repoRoot: stateRoot,
+      maxFixAttempts: 1,
+      extractPlanModel: "claude-haiku-4-5-20251001",
+      extractPlanEffort: "low" as const,
+      fileReconciliationMode: "report_only" as const,
+      records: {
+        enabled: false,
+        transcript: false,
+        destination: { kind: "in-repo" as const },
+        autoPush: false,
+      },
+
+      security: {
+        profile: "unsafe",
+        filesystem: { allowRead: [], allowWrite: [] },
+        network: { profile: "provider-only" },
+        mcp: { mode: "disabled", allow: [] },
+        agentCommands: [],
+      },
+      publish: resolvePublishConfig(undefined),
+      complianceReview: resolveComplianceReviewConfig(undefined),
+      codeReview: resolveCodeReviewConfig(undefined),
+      authoring: resolveAuthoringConfig(undefined),
+    };
+
+    const bumpedName = Result.getOrThrow(decodeShortName("my-run-2"));
+    const phase01WorktreePath = join(stateRoot, "worktrees", "test-project.my-run-2", "phase-01");
+    const phase02WorktreePath = join(stateRoot, "worktrees", "test-project.my-run-2", "phase-02");
+
+    const fakeGit = makeFakeGit();
+    fakeGit.impl.setRepoIsClean(true);
+    fakeGit.impl.enqueueWorktreeIsClean(phase01WorktreePath, false, true);
+    fakeGit.impl.enqueueWorktreeIsClean(phase02WorktreePath, false);
+    fakeGit.impl.setHeadCommit("deadbeef12345678");
+
+    const fakeShell = makeFakeShell();
+    fakeShell.impl.setResponse("true", { exitCode: 0, stdout: "", stderr: "" });
+
+    const fakeBackend = makeFakeBackend();
+    for (const id of ["sess-01", "sess-02"]) {
+      fakeBackend.impl.addRunResponse({
+        sessionId: Result.getOrThrow(decodeClaudeSessionId(id)),
+        outputPath: "",
+        finalText: "",
+      });
+      fakeBackend.impl.addResumeResponse({
+        sessionId: Result.getOrThrow(decodeClaudeSessionId(`${id}-handoff`)),
+        outputPath: "",
+        finalText: "",
+      });
+    }
+
+    const layers = Layer.mergeAll(
+      fakeGit.layer,
+      fakeShell.layer,
+      fakeBackend.layer,
+      NodeFileSystemLayer,
+      NoopSystemTelemetryLayer,
+      makeFakeGitHub().layer,
+    );
+
+    const bumped = { ...plan, run: { ...plan.run, shortName: bumpedName, branch: "ai/my-run-2" } };
+    const { runPath, runId } = await Effect.runPromise(
+      createRunFolder(bumpedName, planMdFor(bumped), bumped, config).pipe(Effect.provide(layers)),
+    );
+
+    const cleared = await clearedPlan({ plan, config, gateProfileId: "full" });
+    expect(cleared.plan.run.branch).toBe("ai/my-run");
+
+    const result = await Effect.runPromise(
+      Effect.result(
+        executePlan({
+          phaxVersion: "0.0.0-test",
+          output: processOutput,
+          shortName: bumpedName,
+          namespace: "test-project",
+          cleared,
+          branch: bumped.run.branch,
+          config,
+          home: testHome(config.stateRoot),
+          runPath,
+          runId,
+        }).pipe(Effect.provide(layers)),
+      ),
+    );
+    expect(Result.isSuccess(result)).toBe(true);
+
+    const branches = fakeGit.impl.calls.flatMap((call) =>
+      call.method === "createBranch" || call.method === "addWorktree" ? [call.branch] : [],
+    );
+    expect(branches.length).toBeGreaterThan(0);
+    for (const branch of branches) expect(branch).toMatch(/^ai\/my-run-2(--|$)/);
+  });
+});
 
 describe("executePlan — firing scheduling", () => {
   let stateRoot: string;

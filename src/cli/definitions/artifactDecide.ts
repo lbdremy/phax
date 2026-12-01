@@ -326,7 +326,7 @@ interface DecideCall {
   readonly verdicts: StdinDocument | undefined;
   readonly say: (text: string) => Effect.Effect<void>;
   readonly progress: (text: string) => Effect.Effect<void>;
-  /** The call's phax home, computed once from its program variables. */
+  /** The call's phax home, as the program preflight checked it. */
   readonly home: UsableHome;
   /** The provider variables the command decoded, for the backend's store roots. */
   readonly providerVariables: ProviderVariablesValue;
