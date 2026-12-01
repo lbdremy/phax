@@ -1,7 +1,7 @@
 {
   "$schema": "https://docs.phax.run/schemas/spec-document/0.32.0.json",
   "kind": "spec",
-  "title": "Catalog refresh: Codex, Claude Fable 5.2 and Mistral Large 4 on one AA v5.0.1 read, models the account serves, and a disabled provider that never runs",
+  "title": "Catalog refresh: Codex, Claude Fable 5.2 and Mistral Large 4 on one AA v5.0.1 read, a clear refusal for Codex models the account does not serve, and a disabled provider that never runs",
   "ground": [
     {
       "path": "docs/briefs/codex-catalog-refresh.md",
@@ -64,11 +64,11 @@
       "note": "The planner's rendered catalog table (one row per id: family, status, efforts), from `pnpm gen:model-catalog`."
     }
   ],
-  "context": "On 2026-12-01 the operator chose to treat two briefs as one subject: the Codex catalog refresh (2026-11-30) and Mistral Large 4 (2026-11-24). The operator's note adds a third part: re-reading the Claude hub on Artificial Analysis Intelligence Index v5.0.1, together with Claude Fable 5.2.\n\nThe catalog today (src/domain/routing/defaults.ts, docs/model-catalog.md):\n- Claude Code (the hub). claude-fable-5-1 is first in claude-fable, so `fable` resolves to it. claude-fable-5-2 is absent. Every AA figure in the decision record is on the 2026-09-23 scale or older. AA has since re-scaled again (v5.0.1): Sonnet 5.5 went from 36/41/47/52/56 to 26/31/42/50/55, and Haiku 5.5 now reads 19/25/30/35/36. Fable 5.2 scores 65 at max.\n- Codex. The entries were last read on 2026-09-23 from the bundled catalog of codex 0.156.1. They are gpt-6-sol, gpt-6-luna, gpt-6-astra and gpt-5.5 (active) and gpt-5.6-luna/terra/sol (deprecated). The installed codex is 0.165.0. Since #282 (2026-11-30), routing's choice reaches Codex. When phax starts codex, it maps the effort: off and low become low; high, xhigh and max become high ('Codex does not accept xhigh'); anything else, such as ultra, becomes medium. The catalog, meanwhile, lists xhigh, max and ultra for the GPT-6 models.\n- Accounts. On this machine a free ChatGPT account serves only gpt-6-luna, gpt-5.6-terra and gpt-5.6-luna. They are listed in ~/.codex/models_cache.json, where gpt-reserve and codex-auto-review are hidden. Codex refuses gpt-6-sol and gpt-5.5 with \"The '<model>' model is not supported when using Codex with a ChatGPT account.\"\n- Mistral Vibe. There is one entry, mistral-medium-3.5, with efforts off and high: off anchors claude-haiku-4-5-20251001 @ none, and high anchors claude-sonnet-4-6 @ high. Mistral Large 4 (`mistral-large-4-0`) is Vibe 3.1.3's default model. A real call per level on 2026-11-24 showed that the API serves low, medium and high, accepts off (which Vibe's own table omits), and answers HTTP 400 to xhigh and max. Its prices are $0.70 in, $2.10 out and $0.07 cached, per million tokens. On the Epoch Capabilities Index it scores 154.6 (CI 151.8–157.4), tied with Opus 4.5 151.9, Sonnet 4.6 152.9 and Opus 4.6 156.3. On AA v5.0.1 it scores 26 at high and 23 at medium. Today `phax plans lint` refuses it: 'model id \"mistral-large-4-0\" not found in catalog'.\n- Routing. resolveModel skips a disabled provider in its priority loop. It then always falls back to claude-code, even when claude-code is disabled, and on a complete miss it defaults to claude-sonnet. Only plan phases are checked by preflight. When ~/.phax/providers.json exists it replaces the built-in catalog, and `phax agent setup providers --write` keeps that file's model lists. So a catalog addition never reaches an operator who already has the file.\n- Real e2e. The Codex suite runs claude-sonnet-5 @ medium (→ gpt-6-luna). The Claude Code and Vibe suites run claude-haiku-4-5-20251001 @ none (→ Vibe's off on mistral-medium-3.5).\n\nThe operator's settled points from the Mistral brief (2026-11-24) carry over unchanged:\n1. Explicit routing: a phase or a configured job names mistral-large-4-0, and a request for a current Claude model never reaches it by equivalence.\n2. Level equivalence, not task equivalence: the edges place Large 4 honestly in the Claude 4.x generation.\n3. Axes: the ECI decides which Claude generation and model anchors a Mistral spoke; AA's Intelligence Index places efforts, compared only within one read; the AA Coding Agent Index is the check in the harness.",
+  "context": "On 2026-12-01 the operator chose to treat two briefs as one subject: the Codex catalog refresh (2026-11-30) and Mistral Large 4 (2026-11-24). The operator's note adds a third part: re-reading the Claude hub on Artificial Analysis Intelligence Index v5.0.1, together with Claude Fable 5.2.\n\nThe catalog today (src/domain/routing/defaults.ts, docs/model-catalog.md):\n- Claude Code (the hub). claude-fable-5-1 is first in claude-fable, so `fable` resolves to it. claude-fable-5-2 is absent. Every AA figure in the decision record is on the 2026-09-23 scale or older. AA has since re-scaled again (v5.0.1): Sonnet 5.5 went from 36/41/47/52/56 to 26/31/42/50/55, and Haiku 5.5 now reads 19/25/30/35/36. Fable 5.2 scores 65 at max.\n- Codex. The entries were last read on 2026-09-23 from the bundled catalog of codex 0.156.1. They are gpt-6-sol, gpt-6-luna, gpt-6-astra and gpt-5.5 (active) and gpt-5.6-luna/terra/sol (deprecated). The installed codex is 0.165.0. Since #282 (2026-11-30), routing's choice reaches Codex. When phax starts codex, it maps the effort: off and low become low; high, xhigh and max become high ('Codex does not accept xhigh'); anything else, such as ultra, becomes medium. The catalog, meanwhile, lists xhigh, max and ultra for the GPT-6 models.\n- Accounts. On this machine a free ChatGPT account serves only gpt-6-luna, gpt-5.6-terra and gpt-5.6-luna. They are listed in ~/.codex/models_cache.json, where gpt-reserve and codex-auto-review are hidden. Codex refuses gpt-6-sol and gpt-5.5 with \"The '<model>' model is not supported when using Codex with a ChatGPT account.\"\n- Mistral Vibe. There is one entry, mistral-medium-3.5, with efforts off and high: off anchors claude-haiku-4-5-20251001 @ none, and high anchors claude-sonnet-4-6 @ high. Mistral Large 4 (`mistral-large-4-0`) is Vibe 3.1.3's default model. A real call per level on 2026-11-24 showed that the API serves low, medium and high, accepts off (which Vibe's own table omits), and answers HTTP 400 to xhigh and max. Its prices are $0.70 in, $2.10 out and $0.07 cached, per million tokens. On the Epoch Capabilities Index it scores 154.6 (CI 151.8–157.4), tied with Opus 4.5 151.9, Sonnet 4.6 152.9 and Opus 4.6 156.3. On AA v5.0.1 it scores 26 at high and 23 at medium. Today `phax plans lint` refuses it: 'model id \"mistral-large-4-0\" not found in catalog'.\n- Routing. resolveModel skips a disabled provider in its priority loop. It then always falls back to claude-code, even when claude-code is disabled, and on a complete miss it defaults to claude-sonnet. Only plan phases are checked by preflight. When ~/.phax/providers.json exists it replaces the built-in catalog, and `phax agent setup providers --write` keeps that file's model lists. So a catalog addition never reaches an operator who already has the file.\n- Real e2e. The Codex suite runs claude-sonnet-5 @ medium (→ gpt-6-luna). The Claude Code and Vibe suites run claude-haiku-4-5-20251001 @ none (→ Vibe's off on mistral-medium-3.5).\n\nThe operator's settled points from the Mistral brief (2026-11-24), as they now stand:\n1. Explicit routing, revised on 2026-12-01 by the verdict on q-ml4-anchor: a phase or a configured job names mistral-large-4-0, with one exception. A claude-sonnet-5-5 request at low may also reach it by equivalence. No other request for a current Claude model does.\n2. Level equivalence, not task equivalence: the edges state the model's level honestly. The brief placed Large 4 in the Claude 4.x generation; the same verdict places its high effort level with claude-sonnet-5-5 low on AA v5.0.1.\n3. Axes: AA's Intelligence Index places efforts, compared only within one read, and the AA Coding Agent Index is the check in the harness. The brief had the ECI decide which Claude generation and model anchors a Mistral spoke; for Large 4 the verdict sets the anchor from AA v5.0.1, and the ECI is recorded beside it.",
   "problem": "The catalog no longer describes the models phax routes to, and routing can run work where the operator said it must not.\n\n1. Mixed scales. Every AA-based anchor and cost figure rests on a scale AA has since replaced. Comparing them with a v5.0.1 figure, such as Large 4's 26 or Fable 5.2's 65, compares two scales. The newest Claude model, Fable 5.2, cannot be named.\n2. Stale Codex data. The Codex ids, ladders and statuses date from 0.156.1. When a phase asks for xhigh, max or ultra, phax silently runs codex at high or at medium. The run record then names an effort the model never ran at.\n3. Unserved Codex models. phax does not know which models the operator's account serves. On a free account, routing sends most anchors (everything Sol-anchored, including the planner's default Sonnet 5.5 @ medium) to a model Codex refuses after the phase has started.\n4. Mistral Large 4 is missing. A plan cannot name the Mistral model the operator chose and already uses outside phax. Meanwhile mistral-medium-3.5's high edge claims Sonnet 4.6 level, which overstates it: it scores 141.6 on the ECI against Sonnet 4.6's 152.9.\n5. A disabled provider still runs. A job configured on Mistral with Vibe disabled runs on Claude without an error. It also runs on Claude when claude-code is the provider the operator disabled. The `enabled` switch does not mean what it says.\n6. New entries never reach an existing providers.json. An operator who already has that file would see none of this refresh, because setup keeps the file's model lists.",
   "productGoal": {
-    "statement": "After one refresh, phax's catalog states what each provider really serves, read on one date. The data comes from the installed clients: Codex 0.165.0's bundled catalog, Claude Code's embedded table, and real calls where only a call can tell. Cross-provider anchors use one AA v5.0.1 read, plus the ECI for Mistral's generation. Codex runs at exactly the effort routing chose, or refuses. Routing sends work only to models the operator's account serves. Mistral Large 4 is reachable by name. A provider the operator disabled never runs anything. The built-in defaults are then re-pointed by cost on the refreshed data.",
-    "guidingRule": "phax runs only what the operator enabled and the provider serves, at the level it recorded, on figures read on one scale."
+    "statement": "After one refresh, phax's catalog states what each provider offers, read on one date. The data comes from the installed clients: Codex 0.165.0's bundled catalog, Claude Code's embedded table, and real calls where only a call can tell. Cross-provider anchors use one AA v5.0.1 read. Codex runs at exactly the effort routing chose, or refuses. When Codex refuses a model the account does not serve, phax says so plainly and names the models the account serves, with no setup step. Mistral Large 4 is reachable by name, and by equivalence from Sonnet 5.5 at low. A provider the operator disabled never runs anything. The built-in defaults are then re-pointed by cost on the refreshed data.",
+    "guidingRule": "phax runs only what the operator enabled, at the level it records, on figures read on one scale, and says plainly what it cannot run."
   },
   "terminology": [
     {
@@ -93,7 +93,7 @@
     },
     {
       "term": "Served model",
-      "definition": "A catalogued Codex model that the model cache lists with a visibility other than hidden."
+      "definition": "A Codex model that the model cache lists with a visibility other than hidden."
     },
     {
       "term": "Real call",
@@ -117,7 +117,7 @@
       "id": "r-codex-entries",
       "title": "Codex entries as the bundled catalog reads",
       "pattern": "ubiquitous",
-      "statement": "The built-in catalog SHALL list, newest first, each slug that the installed codex 0.165.0's bundled catalog shows in its picker. Each slug SHALL carry the efforts confirmed for it, and the status deprecated when it has an upgrade pointer. Hidden slugs SHALL NOT be listed, and a previously catalogued id SHALL never be deleted."
+      "statement": "The built-in catalog SHALL list, newest first, each slug that the installed codex 0.165.0's bundled catalog shows in its picker, whether or not the operator's account serves it. Each slug SHALL carry the efforts confirmed for it, and the status deprecated when it has an upgrade pointer. Hidden slugs SHALL NOT be listed, and a previously catalogued id SHALL never be deleted."
     },
     {
       "id": "r-codex-effort-across",
@@ -132,40 +132,28 @@
       "statement": "IF phax would start codex at an effort that the model's catalog entry does not list, or that has no Codex counterpart (none, off, ultracode), THEN the system SHALL refuse before starting codex, naming the model, the effort and the efforts the entry lists."
     },
     {
-      "id": "r-served-setup",
-      "title": "Served Codex models written by setup",
-      "pattern": "event",
-      "statement": "WHEN `phax agent setup providers --write` runs and the model cache is readable, THE system SHALL write as codex-cli's models exactly the served models, in catalog order and with their catalog efforts and status, and report both the served ids and the catalogued ids left out."
+      "id": "r-codex-unserved",
+      "title": "Clear refusal of an unserved Codex model",
+      "pattern": "unwanted",
+      "statement": "IF Codex refuses a model because the signed-in account does not serve it, THEN the system SHALL fail the phase or job with a phax refusal naming the refused model and the served models read from the model cache, without reading any credential."
     },
     {
-      "id": "r-served-cache-absent",
-      "title": "No model cache",
+      "id": "r-codex-unserved-no-cache",
+      "title": "Refusal without a model cache",
       "pattern": "unwanted",
-      "statement": "IF the model cache is absent or unreadable when `phax agent setup providers --write` runs, THEN the system SHALL leave codex-cli's model list as the file had it (the built-in list on a first write) and report that the served set could not be read, naming the path."
+      "statement": "IF Codex refuses an unserved model and the model cache is absent or unreadable, THEN the system SHALL still name the refused model in its refusal and say that the served models could not be read, naming the path."
     },
     {
       "id": "r-setup-catalog",
       "title": "Catalog additions reach an existing providers.json",
       "pattern": "event",
-      "statement": "WHEN `phax agent setup providers --write` runs on an existing providers.json, THE system SHALL write every built-in catalog entry of the providers other than codex-cli with its built-in efforts and status. It SHALL keep each provider's enabled flag as the file had it, and report the ids it added."
-    },
-    {
-      "id": "r-served-routing",
-      "title": "Routing only to listed models",
-      "pattern": "state",
-      "statement": "WHILE the effective providers.json does not list a catalogued model, THE system SHALL never select that model for a phase or a job, and SHALL continue to the next candidate as for any absent route."
-    },
-    {
-      "id": "r-omitted-preflight",
-      "title": "Naming an unlisted catalogued model",
-      "pattern": "unwanted",
-      "statement": "IF a plan phase names a model that the built-in catalog lists but the operator's providers.json does not, THEN `phax plans lint` and the run-start preflight SHALL refuse the phase. The refusal SHALL name the file, the models it lists for that provider, and `phax agent setup providers --write`."
+      "statement": "WHEN `phax agent setup providers --write` runs on an existing providers.json, THE system SHALL write every built-in catalog entry of every provider with its built-in efforts and status. It SHALL keep each provider's enabled flag as the file had it, and report the ids it added."
     },
     {
       "id": "r-one-read",
       "title": "One scale for every AA figure",
       "pattern": "ubiquitous",
-      "statement": "Every AA-based anchor, cost-table figure and default justification in the refreshed decision record SHALL come from the single reading date on Intelligence Index v5.0.1. Mistral anchors SHALL rest on the ECI as settled."
+      "statement": "Every AA-based anchor of an active spoke, cost-table figure and default justification in the refreshed decision record SHALL come from the single reading date on Intelligence Index v5.0.1. Mistral Large 4's anchors SHALL rest on that read, with its ECI score recorded beside them, and deprecated spokes SHALL keep their recorded basis."
     },
     {
       "id": "r-fable-5-2",
@@ -186,10 +174,16 @@
       "statement": "WHEN a plan phase or a configured job names mistral-large-4-0 at a catalogued effort while mistral-vibe is enabled, THE system SHALL run it on mistral-vibe as mistral-large-4-0 at that effort and record the model, the effort and the cost."
     },
     {
-      "id": "r-ml4-no-implicit",
-      "title": "No implicit route to Large 4",
+      "id": "r-ml4-anchor",
+      "title": "Large 4 anchored on Sonnet 5.5 low",
       "pattern": "ubiquitous",
-      "statement": "The system SHALL select mistral-large-4-0 by equivalence only for a request that names its Claude 4.x anchor, never for a request that names a Claude 5.x model."
+      "statement": "The built-in routing table SHALL anchor mistral-large-4-0 at high to claude-sonnet-5-5 at low as equivalent, and SHALL place its low and medium efforts below that level on the same AA v5.0.1 read."
+    },
+    {
+      "id": "r-ml4-no-implicit",
+      "title": "No other implicit route to Large 4",
+      "pattern": "ubiquitous",
+      "statement": "The system SHALL select mistral-large-4-0 by equivalence for no request naming a current Claude model other than claude-sonnet-5-5 at low."
     },
     {
       "id": "r-medium-3-5",
@@ -249,32 +243,46 @@
       "after": "$ phax agent resolve --model mistral-large-4-0 --effort high\nRequested:        mistral-large-4-0 (mistral-large) @ high\nSelected provider: mistral-vibe\nSelected family:  mistral-large\nSelected thinking: high\nConcrete model:   mistral-large-4-0\nRelationship:     exact\nReason:           Provider priority selected mistral-vibe; mistral-large/high runs natively on mistral-vibe as mistral-large-4-0/high (exact)."
     },
     {
+      "surface": "cli: Sonnet 5.5 at low on Vibe",
+      "summary": "With Vibe enabled and first in priority, a Sonnet 5.5 request at low may now run on Mistral Large 4 as an equivalent.",
+      "binding": "indicative",
+      "before": null,
+      "after": "$ phax agent resolve --model claude-sonnet-5-5 --effort low   # mistral-vibe enabled and first\nRequested:        claude-sonnet-5-5 (claude-sonnet) @ low\nSelected provider: mistral-vibe\nSelected family:  mistral-large\nSelected thinking: high\nConcrete model:   mistral-large-4-0\nRelationship:     equivalent"
+    },
+    {
       "surface": "cli: refusal when no enabled provider serves a request",
       "summary": "A request that only a disabled provider could serve is now refused with the setting to change, instead of quietly running on Claude Sonnet.",
       "binding": "indicative",
       "before": "$ phax agent resolve --model mistral-large-4-0 --effort high   # mistral-vibe and claude-code disabled\nRequested:        mistral-large-4-0 (mistral-medium) @ high\nSelected provider: claude-code\nSelected family:  claude-sonnet\nSelected thinking: high\nConcrete model:   claude-sonnet-5-5\nRelationship:     no_equivalent\nReason:           No matching provider for mistral-medium/high; defaulted to claude-code/claude-sonnet.",
-      "after": "$ phax agent resolve --model mistral-large-4-0 --effort high   # mistral-vibe and claude-code disabled\n✗ mistral-large-4-0 @ high cannot run: no enabled provider serves it\n  mistral-vibe serves it, and is disabled\n  claude-code, its fallback (claude-sonnet-4-6 @ high), is disabled\n  Enable one with \"enabled\": true under \"providers\" in ~/.phax/providers.json\n$ echo $?\n1\n\n$ phax review code   # review.code.model: mistral-large-4-0, same providers\n✗ code review refused: mistral-large-4-0 @ high cannot run: no enabled provider serves it\n  …same lines…"
+      "after": "$ phax agent resolve --model mistral-large-4-0 --effort high   # mistral-vibe and claude-code disabled\n✗ mistral-large-4-0 @ high cannot run: no enabled provider serves it\n  mistral-vibe serves it, and is disabled\n  claude-code, its fallback (claude-sonnet-5-5 @ low), is disabled\n  Enable one with \"enabled\": true under \"providers\" in ~/.phax/providers.json\n$ echo $?\n1\n\n$ phax review code   # review.code.model: mistral-large-4-0, same providers\n✗ code review refused: mistral-large-4-0 @ high cannot run: no enabled provider serves it\n  …same lines…"
+    },
+    {
+      "surface": "cli: refusal of a Codex model the account does not serve",
+      "summary": "When your Codex account does not serve a model, phax now says which model was refused and which ones your account serves.",
+      "binding": "indicative",
+      "before": "The 'gpt-6-sol' model is not supported when using Codex with a ChatGPT account.",
+      "after": "✗ codex refused gpt-6-sol: your Codex account does not serve it\n  served: gpt-6-luna, gpt-5.6-terra, gpt-5.6-luna (~/.codex/models_cache.json)\n\nWith no model cache:\n✗ codex refused gpt-6-sol: your Codex account does not serve it\n  the served models could not be read from ~/.codex/models_cache.json"
     },
     {
       "surface": "cli: phax agent setup providers --write",
-      "summary": "Setup now writes only the Codex models your account serves, adds new catalog entries to an existing providers.json, and says what it left out.",
+      "summary": "Setup now adds new catalog entries to an existing providers.json and says which ids it added.",
       "binding": "indicative",
       "before": "$ phax agent setup providers --write --json\n{\n  \"write\": true,\n  \"retiredRemoved\": [],\n  \"retiredReplaced\": [],\n  \"fieldsDropped\": [],\n  \"enabled\": [],\n  \"disabled\": [],\n  \"unchanged\": [\"claude-code\", \"mistral-vibe\", \"codex-cli\"],\n  …\n}",
-      "after": "$ phax agent setup providers --write\n  codex-cli: the account serves gpt-6-luna, gpt-5.6-terra, gpt-5.6-luna (~/.codex/models_cache.json)\n  codex-cli: not served, left out: gpt-6-sol, gpt-6-astra, gpt-5.5\n  added from phax's catalog: claude-fable-5-2, mistral-large-4-0\n\n$ phax agent setup providers --write --json\n{\n  \"write\": true,\n  …,\n  \"catalogAdded\": [\"claude-fable-5-2\", \"mistral-large-4-0\"],\n  \"codexServed\": {\n    \"kind\": \"read\",\n    \"path\": \"/Users/me/.codex/models_cache.json\",\n    \"served\": [\"gpt-6-luna\", \"gpt-5.6-terra\", \"gpt-5.6-luna\"],\n    \"notServed\": [\"gpt-6-sol\", \"gpt-6-astra\", \"gpt-5.5\"]\n  }\n}\n\nWith no cache: \"codexServed\": { \"kind\": \"absent\", \"path\": \"/Users/me/.codex/models_cache.json\" }"
+      "after": "$ phax agent setup providers --write\n  added from phax's catalog: claude-fable-5-2, mistral-large-4-0\n\n$ phax agent setup providers --write --json\n{\n  \"write\": true,\n  …,\n  \"catalogAdded\": [\"claude-fable-5-2\", \"mistral-large-4-0\"]\n}"
     },
     {
       "surface": "config: ~/.phax/providers.json",
-      "summary": "Your providers.json now lists Mistral Large 4 in its own family, marks mistral-medium-3.5 deprecated, and lists only the Codex models your account serves.",
+      "summary": "After setup, your providers.json lists Mistral Large 4 in its own family and marks mistral-medium-3.5 deprecated.",
       "binding": "indicative",
-      "before": "\"mistral-vibe\": { \"enabled\": true, \"executable\": \"vibe\", \"defaultAgent\": \"auto-approve\",\n  \"families\": {\n    \"mistral-medium\": { \"models\": [ { \"id\": \"mistral-medium-3.5\", \"efforts\": [\"off\", \"high\"], \"status\": \"active\" } ] }\n  } },\n\"codex-cli\": { \"enabled\": true, \"executable\": \"codex\",\n  \"families\": { \"openai-gpt\": { \"models\": [\n    { \"id\": \"gpt-6-sol\", \"efforts\": [\"low\", \"medium\", \"high\", \"xhigh\", \"max\", \"ultra\"], \"status\": \"active\" },\n    { \"id\": \"gpt-6-luna\", \"efforts\": [\"low\", \"medium\", \"high\", \"xhigh\", \"max\"], \"status\": \"active\" },\n    …\n  ] } } }",
-      "after": "\"mistral-vibe\": { \"enabled\": true, \"executable\": \"vibe\", \"defaultAgent\": \"auto-approve\",\n  \"families\": {\n    \"mistral-large\": { \"models\": [ { \"id\": \"mistral-large-4-0\", \"efforts\": [\"low\", \"medium\", \"high\"], \"status\": \"active\" } ] },\n    \"mistral-medium\": { \"models\": [ { \"id\": \"mistral-medium-3.5\", \"efforts\": [\"off\", \"high\"], \"status\": \"deprecated\" } ] }\n  } },\n\"codex-cli\": { \"enabled\": true, \"executable\": \"codex\",\n  \"families\": { \"openai-gpt\": { \"models\": [\n    { \"id\": \"gpt-6-luna\", \"efforts\": [\"low\", \"medium\", \"high\", \"xhigh\", \"max\"], \"status\": \"active\" },\n    { \"id\": \"gpt-5.6-luna\", \"efforts\": [\"low\", \"medium\", \"high\", \"xhigh\", \"max\"], \"status\": \"deprecated\" },\n    { \"id\": \"gpt-5.6-terra\", \"efforts\": [\"low\", \"medium\", \"high\", \"xhigh\", \"max\", \"ultra\"], \"status\": \"deprecated\" }\n  ] } } }"
+      "before": "\"mistral-vibe\": { \"enabled\": true, \"executable\": \"vibe\", \"defaultAgent\": \"auto-approve\",\n  \"families\": {\n    \"mistral-medium\": { \"models\": [ { \"id\": \"mistral-medium-3.5\", \"efforts\": [\"off\", \"high\"], \"status\": \"active\" } ] }\n  } }",
+      "after": "\"mistral-vibe\": { \"enabled\": true, \"executable\": \"vibe\", \"defaultAgent\": \"auto-approve\",\n  \"families\": {\n    \"mistral-large\": { \"models\": [ { \"id\": \"mistral-large-4-0\", \"efforts\": [\"low\", \"medium\", \"high\"], \"status\": \"active\" } ] },\n    \"mistral-medium\": { \"models\": [ { \"id\": \"mistral-medium-3.5\", \"efforts\": [\"off\", \"high\"], \"status\": \"deprecated\" } ] }\n  } }"
     },
     {
       "surface": "cli: phax plans lint",
-      "summary": "A plan naming a catalogued model your providers.json leaves out now says which models it lists and how to refresh it, and plans may name claude-fable-5-2 and mistral-large-4-0.",
+      "summary": "Plans may now name claude-fable-5-2 and mistral-large-4-0.",
       "binding": "indicative",
-      "before": "phase 2: model id \"gpt-6-sol\" not found in catalog\nphase 3: model id \"mistral-large-4-0\" not found in catalog",
-      "after": "phase 2: model id \"gpt-6-sol\" is in phax's catalog but ~/.phax/providers.json does not list it (codex-cli lists gpt-6-luna, gpt-5.6-terra, gpt-5.6-luna); name a listed model, or run `phax agent setup providers --write`\nphase 3: ok (mistral-large-4-0 @ high)"
+      "before": "phase 3: model id \"mistral-large-4-0\" not found in catalog",
+      "after": "phase 3: ok (mistral-large-4-0 @ high)"
     },
     {
       "surface": "internal: effort phax passes to codex",
@@ -295,16 +303,17 @@
       "summary": "Readers of the catalog record see one refresh row naming the reading date every figure rests on.",
       "binding": "indicative",
       "before": "| 2026-11-18 | The `phax-mistral-medium-3.5-*` alias ids are retired: … | `phax/vibe-model-and-thinking-level-by-vibe-s-own-flags` |",
-      "after": "| 2026-12-xx | One refresh on AA v5.0.1 (read 2026-12-xx): Codex re-read from codex 0.165.0 (efforts straight across, served models via setup); Claude Fable 5.2 (`fable` → 5.2); Mistral Large 4 (low/medium/high, anchored on the ECI); mistral-medium-3.5 deprecated; every anchor re-read; a disabled provider never runs; defaults re-checked on cost | `phax/catalog-refresh` |"
+      "after": "| 2026-12-xx | One refresh on AA v5.0.1 (read 2026-12-xx): Codex re-read from codex 0.165.0 (efforts straight across, clear refusal of unserved models); Claude Fable 5.2 (`fable` → 5.2); Mistral Large 4 (low/medium/high, `high` ≡ Sonnet 5.5 `low`); mistral-medium-3.5 deprecated; every active anchor re-read; a disabled provider never runs; defaults re-checked on cost | `phax/catalog-refresh` |"
     }
   ],
   "nonGoals": [
     "Everything in docs/briefs/single-provider.md: decide and extraction on Vibe, the cost ledger, `phax cost` and `phax plans estimate` for Vibe, the planner's doctrine per provider, task floors, and Vibe interactive sessions.",
-    "Reading the model cache at routing time, or any per-run account probe. The served set is read when setup runs.",
+    "Changing routing by what the Codex account serves. Routing may still select an unserved model, and the model cache is read only to word the refusal.",
+    "Declaring the served Codex models through `phax agent setup providers --write`, with preflight naming an unlisted model. It is a later step, recorded in NEXT_STEPS.",
     "Reading ~/.codex/auth.json or any credential, or running a downloaded codex binary.",
-    "Comparing the installed codex version with a slug's minimal_client_version. The model cache, written by the installed client, already reflects it.",
-    "A new persisted field in providers.json or model-routing.json. The served set is the operator's openai-gpt model list.",
-    "Routing a request for a current Claude model to mistral-large-4-0 by equivalence, or changing allowDowngrade's meaning.",
+    "Comparing the installed codex version with a slug's minimal_client_version.",
+    "A new persisted field in providers.json or model-routing.json.",
+    "Routing a request for a current Claude model other than claude-sonnet-5-5 at low to mistral-large-4-0 by equivalence, or changing allowDowngrade's meaning.",
     "Anchoring ultracode cross-provider. It stays Claude-only.",
     "Deleting any previously catalogued id. Retirement is status deprecated.",
     "Cataloguing Codex hidden slugs (gpt-reserve, codex-auto-review, gpt-daybreak-*) or pro variants absent from the picker.",
@@ -317,7 +326,7 @@
       "name": "Codex entries match the bundled catalog",
       "given": "the refreshed built-in catalog and the codex 0.165.0 bundled-catalog read recorded in docs/model-catalog.md",
       "when": "the openai-gpt entries are compared with that read",
-      "then": "every picker-visible slug is listed newest first with its recorded efforts, every slug with an upgrade pointer is deprecated, no hidden slug is listed, and every id the catalog listed before is still present",
+      "then": "every picker-visible slug, served by the operator's account or not, is listed newest first with its recorded efforts, every slug with an upgrade pointer is deprecated, no hidden slug is listed, and every id the catalog listed before is still present",
       "refs": [
         "r-codex-entries",
         "r-catalog-record"
@@ -355,23 +364,23 @@
       ]
     },
     {
-      "id": "ac-setup-served",
-      "name": "Setup writes the served Codex models",
-      "given": "a model cache listing gpt-6-luna, gpt-5.6-terra and gpt-5.6-luna as visible and gpt-reserve as hidden",
-      "when": "`phax agent setup providers --write` runs",
-      "then": "the written providers.json lists exactly gpt-6-luna, gpt-5.6-luna and gpt-5.6-terra (catalog order, catalog efforts and status) under codex-cli, and the output's `codexServed` has kind `read`, these ids as `served`, and the other catalogued Codex ids as `notServed`",
+      "id": "ac-codex-unserved",
+      "name": "An unserved model is refused clearly",
+      "given": "a model cache listing gpt-6-luna, gpt-5.6-terra and gpt-5.6-luna as visible and gpt-reserve as hidden, no setup run, and a stand-in codex that answers that gpt-6-sol is not supported with a ChatGPT account",
+      "when": "a phase routed to gpt-6-sol runs",
+      "then": "the phase fails with a phax refusal naming gpt-6-sol as refused and exactly gpt-6-luna, gpt-5.6-terra and gpt-5.6-luna as served, and no credential file is read",
       "refs": [
-        "r-served-setup"
+        "r-codex-unserved"
       ]
     },
     {
-      "id": "ac-setup-cache-absent",
-      "name": "Setup without a model cache",
-      "given": "no ~/.codex/models_cache.json, and an existing providers.json listing gpt-6-sol and gpt-6-luna",
-      "when": "`phax agent setup providers --write` runs",
-      "then": "codex-cli's models are written as the file listed them, and the output's `codexServed` has kind `absent` with the path",
+      "id": "ac-codex-unserved-no-cache",
+      "name": "Refusal without a model cache",
+      "given": "no ~/.codex/models_cache.json and the same stand-in codex",
+      "when": "a phase routed to gpt-6-sol runs",
+      "then": "the phase fails with a phax refusal naming gpt-6-sol and saying the served models could not be read, with the cache path",
       "refs": [
-        "r-served-cache-absent"
+        "r-codex-unserved-no-cache"
       ]
     },
     {
@@ -379,37 +388,17 @@
       "name": "Setup brings catalog additions into an existing file",
       "given": "a providers.json written before the refresh, with mistral-vibe enabled and claude-code disabled",
       "when": "`phax agent setup providers --write` runs",
-      "then": "the file lists claude-fable-5-2 first in claude-fable and mistral-large-4-0 in mistral-large, mistral-medium-3.5 is deprecated, both enabled flags are unchanged, and `catalogAdded` names the two new ids",
+      "then": "the file lists claude-fable-5-2 first in claude-fable, mistral-large-4-0 in mistral-large and every built-in Codex entry, mistral-medium-3.5 is deprecated, both enabled flags are unchanged, and `catalogAdded` names every id added",
       "refs": [
         "r-setup-catalog"
-      ]
-    },
-    {
-      "id": "ac-served-routing",
-      "name": "Routing skips an unlisted Codex model",
-      "given": "a providers.json listing only the free-account Codex models, codex-cli first in priority, and claude-code enabled",
-      "when": "`phax agent resolve --model claude-sonnet-5-5 --effort medium` runs",
-      "then": "the selected model is never a Codex model the file does not list. It is a listed Codex model whose edge serves the request, or the next provider's answer",
-      "refs": [
-        "r-served-routing"
-      ]
-    },
-    {
-      "id": "ac-omitted-preflight",
-      "name": "Preflight names the unlisted model",
-      "given": "that providers.json and a plan whose phase names gpt-6-sol",
-      "when": "`phax plans lint` runs",
-      "then": "it fails on that phase, names ~/.phax/providers.json, the Codex models it lists, and `phax agent setup providers --write`, and does not say 'not found in catalog'",
-      "refs": [
-        "r-omitted-preflight"
       ]
     },
     {
       "id": "ac-one-read",
       "name": "Every AA figure on one reading date",
       "given": "the refreshed docs/model-catalog.md",
-      "when": "its anchors, cost table and default justifications are read",
-      "then": "every AA Intelligence Index figure names Intelligence Index v5.0.1 and the same reading date, and every Mistral anchor cites its ECI score",
+      "when": "its active anchors, cost table and default justifications are read",
+      "then": "every AA Intelligence Index figure behind them names Intelligence Index v5.0.1 and the same reading date, Mistral Large 4's anchors cite those figures and its ECI score, and deprecated spokes keep their recorded basis",
       "refs": [
         "r-one-read",
         "r-catalog-record"
@@ -456,11 +445,21 @@
       ]
     },
     {
+      "id": "ac-ml4-equivalent",
+      "name": "Sonnet 5.5 low reaches Large 4 as equivalent",
+      "given": "mistral-vibe enabled and first in priority",
+      "when": "`phax agent resolve --model claude-sonnet-5-5 --effort low` runs, and `phax agent resolve` runs for mistral-large-4-0 at low and medium with mistral-vibe disabled and claude-code enabled",
+      "then": "the first selects mistral-large-4-0 at high with relationship equivalent, and the low and medium edges recorded in docs/model-catalog.md sit below claude-sonnet-5-5 low on the AA v5.0.1 read, neither being claimed as equivalent to it",
+      "refs": [
+        "r-ml4-anchor"
+      ]
+    },
+    {
       "id": "ac-ml4-no-implicit",
-      "name": "No Claude 5.x request reaches Large 4",
+      "name": "No other current Claude request reaches Large 4",
       "given": "mistral-vibe enabled and first in priority, with allowDowngrade true",
-      "when": "`phax agent resolve` runs for every Claude 5.x catalog entry at each of its efforts",
-      "then": "no resolution selects mistral-large-4-0, and a request for its Claude 4.x anchor at an anchored effort does select it",
+      "when": "`phax agent resolve` runs for every current Claude catalog entry at each of its efforts",
+      "then": "no resolution other than claude-sonnet-5-5 at low selects mistral-large-4-0",
       "refs": [
         "r-ml4-no-implicit"
       ]
@@ -502,9 +501,10 @@
       "name": "Claude stays the fallback while enabled",
       "given": "mistral-vibe disabled, claude-code enabled, and review.code.model set to mistral-large-4-0 at high",
       "when": "a headless code review runs",
-      "then": "it runs on claude-code as the Large 4 anchor at high, and the record names the relationship of the substitution",
+      "then": "it runs on claude-code as claude-sonnet-5-5 at low, and the record names the relationship of the substitution, equivalent",
       "refs": [
-        "r-claude-terminal"
+        "r-claude-terminal",
+        "r-ml4-anchor"
       ]
     },
     {
@@ -530,15 +530,16 @@
     {
       "id": "ac-e2e-pairs",
       "name": "Real e2e pairs every account serves",
-      "given": "the refreshed catalog and a providers.json listing only the free-account Codex models",
+      "given": "the refreshed catalog and a free account serving only gpt-6-luna, gpt-5.6-terra and gpt-5.6-luna",
       "when": "the Codex and Vibe suites' pairs are resolved with their provider forced first",
-      "then": "the Codex pair selects a Codex model the free account lists, the Vibe pair selects an active Mistral entry, and each pair's comment states that reason",
+      "then": "the Codex pair selects a Codex model the free account serves, the Vibe pair selects an active Mistral entry, and each pair's comment states that reason",
       "refs": [
         "r-e2e-pairs"
       ]
     }
   ],
-  "openQuestions": [
+  "openQuestions": [],
+  "arbitratedQuestions": [
     {
       "id": "q-codex-served",
       "question": "How does phax route only to the Codex models the operator's account serves?",
@@ -560,7 +561,39 @@
         }
       ],
       "recommendation": "declare-via-setup",
-      "rationale": "phax stays a deterministic local CLI, and the served set lives in the file the operator already owns, with no new field. A stale list costs one re-run of setup, and preflight's refusal names that command. A stale cache read at routing time would instead change routing silently. This spec's requirements on served models are written for this option."
+      "rationale": "phax stays a deterministic local CLI, and the served set lives in the file the operator already owns, with no new field. A stale list costs one re-run of setup, and preflight's refusal names that command. A stale cache read at routing time would instead change routing silently. This spec's requirements on served models are written for this option.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "refusal-only",
+        "abandoned": [
+          "declare-via-setup",
+          "cache-at-routing"
+        ],
+        "why": "In this spec, routing does not change: Codex's refusal of a model the account does not serve becomes a clear phax refusal naming the refused model and the models the account serves (read from Codex's model cache when present, never its credentials), so phax works with no setup step. Declaring the served models through `phax agent setup providers --write` (the declare-via-setup option) is a later step, recorded in NEXT_STEPS, not this spec. Every new Codex model is catalogued, served by the operator's account or not.",
+        "advocate": "The strongest case for declare-via-setup: a free-account run would never start a phase on a model its account refuses, and preflight would say so before any work.",
+        "principles": [
+          "S3",
+          "C1"
+        ],
+        "reversibility": "cheap",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-01T14:02:56.335Z",
+        "revised": [
+          "title",
+          "productGoal",
+          "terminology",
+          "requirements",
+          "surface",
+          "nonGoals",
+          "acceptanceCriteria",
+          "planningNote",
+          "docsPage"
+        ]
+      },
+      "history": []
     },
     {
       "id": "q-codex-uncalled-efforts",
@@ -578,7 +611,28 @@
         }
       ],
       "recommendation": "bundled-levels-marked",
-      "rationale": "The bundled catalog is OpenAI's own word for its client, and the codex binary the operator runs is built from it. A level the API later refuses fails one phase loudly. Dropping three models fails every paying operator silently. The served models are still confirmed by a real call."
+      "rationale": "The bundled catalog is OpenAI's own word for its client, and the codex binary the operator runs is built from it. A level the API later refuses fails one phase loudly. Dropping three models fails every paying operator silently. The served models are still confirmed by a real call.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "bundled-levels-marked",
+        "abandoned": [
+          "called-levels-only"
+        ],
+        "why": "The bundled catalog is OpenAI's own word for its client, and the codex binary the operator runs is built from it. A level the API later refuses fails one phase loudly. Dropping three models fails every paying operator silently. The served models are still confirmed by a real call.",
+        "advocate": "The strongest case for called-levels-only: the catalog would never claim a level that no call has shown the API to accept.",
+        "principles": [
+          "S1",
+          "C1"
+        ],
+        "reversibility": "cheap",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-01T14:02:56.335Z",
+        "revised": []
+      },
+      "history": []
     },
     {
       "id": "q-unscored-anchors",
@@ -596,7 +650,28 @@
         }
       ],
       "recommendation": "reanchor-scored",
-      "rationale": "The point of this refresh is one comparable scale. An edge kept on an old score repeats the fault being fixed. A deprecated spoke's edge is fallback-only and never chosen hub-first, so keeping its basis compares nothing."
+      "rationale": "The point of this refresh is one comparable scale. An edge kept on an old score repeats the fault being fixed. A deprecated spoke's edge is fallback-only and never chosen hub-first, so keeping its basis compares nothing.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "reanchor-scored",
+        "abandoned": [
+          "keep-old-scale"
+        ],
+        "why": "The point of this refresh is one comparable scale. An edge kept on an old score repeats the fault being fixed. A deprecated spoke's edge is fallback-only and never chosen hub-first, so keeping its basis compares nothing.",
+        "advocate": "The strongest case for keep-old-scale: an old but direct comparison may name a truer peer than the closest entry the new read happens to score.",
+        "principles": [
+          "S1",
+          "S4"
+        ],
+        "reversibility": "cheap",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-01T14:02:56.335Z",
+        "revised": []
+      },
+      "history": []
     },
     {
       "id": "q-ml4-anchor",
@@ -614,7 +689,37 @@
         }
       ],
       "recommendation": "sonnet-4-6",
-      "rationale": "Nobody names Sonnet 4.6 any more, so routing to Large 4 stays explicit in practice, as settled. Fallback is the rare case, and its cost is visible in the record."
+      "rationale": "Nobody names Sonnet 4.6 any more, so routing to Large 4 stays explicit in practice, as settled. Fallback is the rare case, and its cost is visible in the record.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "sonnet-5-5-low",
+        "abandoned": [
+          "sonnet-4-6"
+        ],
+        "why": "Mistral Large 4 `high` is `equivalent` (not a downgrade) to claude-sonnet-5-5 `low`: 26 = 26 on AA v5.0.1. Its `low` and `medium` are placed below on the same read. The operator accepts that, with Vibe first in the priority, a Sonnet 5.5 `low` request may run on Large 4 by equivalence: this revises the Mistral brief's settled point 1 (explicit routing only), which the spec states as revised by this decision.",
+        "advocate": "The strongest case for sonnet-4-6: routing to Large 4 stays explicit in practice, and the anchor follows the ECI, the one axis comparable across generations.",
+        "principles": [
+          "E0",
+          "C1"
+        ],
+        "reversibility": "cheap",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-01T14:02:56.335Z",
+        "revised": [
+          "context",
+          "productGoal",
+          "requirements",
+          "surface",
+          "nonGoals",
+          "acceptanceCriteria",
+          "planningNote",
+          "docsPage"
+        ]
+      },
+      "history": []
     },
     {
       "id": "q-medium-3-5",
@@ -632,7 +737,28 @@
         }
       ],
       "recommendation": "deprecate",
-      "rationale": "The real calls show that Large 4 serves cheap levels (low, medium), so the condition in the Mistral brief holds. Its high edge to Sonnet 4.6 overstates it (ECI 141.6 against 152.9). The e2e loses its off pair, so the Vibe suite moves to a pair routing to Large 4."
+      "rationale": "The real calls show that Large 4 serves cheap levels (low, medium), so the condition in the Mistral brief holds. Its high edge to Sonnet 4.6 overstates it (ECI 141.6 against 152.9). The e2e loses its off pair, so the Vibe suite moves to a pair routing to Large 4.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "deprecate",
+        "abandoned": [
+          "keep-reanchored"
+        ],
+        "why": "The real calls show that Large 4 serves cheap levels (low, medium), so the condition in the Mistral brief holds. Its high edge to Sonnet 4.6 overstates it (ECI 141.6 against 152.9). The e2e loses its off pair, so the Vibe suite moves to a pair routing to Large 4.",
+        "advocate": "The strongest case for keep-reanchored: it keeps the only Mistral route for a Haiku 4.5 none request.",
+        "principles": [
+          "S1",
+          "S7"
+        ],
+        "reversibility": "cheap",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-01T14:02:56.335Z",
+        "revised": []
+      },
+      "history": []
     },
     {
       "id": "q-ml4-off",
@@ -650,7 +776,28 @@
         }
       ],
       "recommendation": "leave-out",
-      "rationale": "The model's publisher does not list off. A level phax cannot show does what its name says would put a false effort in run records. Haiku 4.5 none keeps its Claude route."
+      "rationale": "The model's publisher does not list off. A level phax cannot show does what its name says would put a false effort in run records. Haiku 4.5 none keeps its Claude route.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "leave-out",
+        "abandoned": [
+          "list-off"
+        ],
+        "why": "The model's publisher does not list off. A level phax cannot show does what its name says would put a false effort in run records. Haiku 4.5 none keeps its Claude route.",
+        "advocate": "The strongest case for list-off: a real call showed the API accepts it, and it would give Mistral a no-reasoning level.",
+        "principles": [
+          "S1",
+          "C2"
+        ],
+        "reversibility": "cheap",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-01T14:02:56.335Z",
+        "revised": []
+      },
+      "history": []
     },
     {
       "id": "q-disabled-provider",
@@ -673,7 +820,29 @@
         }
       ],
       "recommendation": "claude-while-enabled",
-      "rationale": "Of the three, only this option makes `enabled` true for every provider while keeping the documented fallback. When Vibe is disabled and Claude is enabled, a Mistral job runs on its Claude anchor, and the record names the relationship. That is honest and is the rule preflight already applies to phases. The refusal acceptance criteria are written for this option."
+      "rationale": "Of the three, only this option makes `enabled` true for every provider while keeping the documented fallback. When Vibe is disabled and Claude is enabled, a Mistral job runs on its Claude anchor, and the record names the relationship. That is honest and is the rule preflight already applies to phases. The refusal acceptance criteria are written for this option.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "claude-while-enabled",
+        "abandoned": [
+          "refuse-when-requested-disabled",
+          "warn-and-substitute"
+        ],
+        "why": "Of the three, only this option makes `enabled` true for every provider while keeping the documented fallback. When Vibe is disabled and Claude is enabled, a Mistral job runs on its Claude anchor, and the record names the relationship. That is honest and is the rule preflight already applies to phases. The refusal acceptance criteria are written for this option.",
+        "advocate": "The strongest case for refuse-when-requested-disabled: a job configured on a disabled provider would never run anywhere else without the operator saying so.",
+        "principles": [
+          "S1",
+          "S3"
+        ],
+        "reversibility": "cheap",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-01T14:02:56.335Z",
+        "revised": []
+      },
+      "history": []
     },
     {
       "id": "q-mistral-family",
@@ -691,39 +860,64 @@
         }
       ],
       "recommendation": "new-family",
-      "rationale": "It is a different model line. A family's first active entry is what an alias resolves to, so mixing the two lines would make `mistral-medium` mean Large. The new literal is explicit per variant, as the schema policy wants."
+      "rationale": "It is a different model line. A family's first active entry is what an alias resolves to, so mixing the two lines would make `mistral-medium` mean Large. The new literal is explicit per variant, as the schema policy wants.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "new-family",
+        "abandoned": [
+          "join-medium"
+        ],
+        "why": "It is a different model line. A family's first active entry is what an alias resolves to, so mixing the two lines would make `mistral-medium` mean Large. The new literal is explicit per variant, as the schema policy wants.",
+        "advocate": "The strongest case for join-medium: no new family literal enters routing or run records.",
+        "principles": [
+          "S1",
+          "E0"
+        ],
+        "reversibility": "costly",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-01T14:02:56.335Z",
+        "revised": []
+      },
+      "history": []
     }
   ],
-  "arbitratedQuestions": [],
   "planningNote": {
     "settled": [
-      "The Mistral brief's three operator points are not reopened: explicit routing to mistral-large-4-0; level equivalence, not task equivalence; the ECI places Mistral's Claude generation and model, AA's Intelligence Index places efforts within one read, and the AA Coding Agent Index is the harness check.",
+      "Routing to mistral-large-4-0 is explicit, with one exception decided on 2026-12-01, which revises the Mistral brief's settled point 1: a claude-sonnet-5-5 request at low may reach it by equivalence.",
+      "Mistral Large 4 high is equivalent to claude-sonnet-5-5 low (26 = 26 on AA v5.0.1), and its low and medium sit below on the same read. AA's Intelligence Index places efforts within one read, and the AA Coding Agent Index is the harness check.",
       "Mistral Large 4's served efforts come from the real calls of 2026-11-24: low, medium and high are served; xhigh and max get HTTP 400; off is accepted but omitted from Vibe's table.",
-      "Sources and method follow docs/model-catalog.md: §1 sources, §3 anchor rules (efforts straight across, ultra → max, ultracode never anchored, equivalent within about one point), §4 cost rule, §5 checklist, §6 log row.",
+      "Sources and method follow docs/model-catalog.md: §1 sources, §3 anchor rules (efforts straight across, ultra → max, ultracode never anchored, equivalent within about one point), §4 cost rule, §5 checklist, §6 log row. The Large 4 anchor is the decided exception to straight-across efforts.",
       "The installed clients are the ground truth: codex 0.165.0's bundled catalog and the installed claude binary's embedded table, both read and never run for this purpose.",
-      "providers.json and model-routing.json gain no field. The served Codex set is the operator's openai-gpt model list.",
+      "providers.json and model-routing.json gain no field. Routing does not depend on what the Codex account serves, and every picker-visible Codex model is catalogued.",
       "PHASE_MODEL_POLICY keeps naming Claude models only. Plan extraction and decide stay on Claude, as hard-coded today."
     ],
     "open": [
-      "Every §9 question. The requirements on served models, Large 4's family, efforts and anchor, mistral-medium-3.5 and disabled providers are written for the recommended options and are revised with the verdicts.",
-      "The exact anchors, relations and default picks. They follow from the reading date's figures under the catalog's rules and are not fixed here.",
+      "The exact anchors and relations other than Large 4 high, the anchors of Large 4's low and medium, and the default picks. They follow from the reading date's figures under the catalog's rules.",
+      "The q-ml4-anchor verdict names only settled point 1 as revised. Its anchor also differs from points 2 and 3 of the Mistral brief (Claude 4.x generation, chosen by the ECI); the spec follows the verdict, and the operator may want to confirm that reading.",
+      "If the reading date's figures no longer put Large 4 high within about one point of Sonnet 5.5 low, the operator confirms the decided edge before it lands.",
       "Claude Fable 5.2's efforts, pricing tier and alias position, and whether Fable 5.1, Sonnet 5, Sonnet 4.6, Haiku 4.5 and Opus 4.8 stay active. These follow the installed Claude Code table.",
-      "The exact wording, exit code and JSON spelling of the refusals and of setup's new output keys. They are indicative in §6."
+      "The exact wording, exit code and JSON spelling of the refusals and of setup's new output key. They are indicative in §6."
     ],
     "constraints": [
       "Facts the plan must obtain, and how. (1) codex 0.165.0 bundled catalog: locate the installed codex's binary and search it for `\"slug\": \"`; record per slug the supported reasoning levels, visibility, upgrade and minimal_client_version. Do not run it, and do not npm-pack a downloaded copy. (2) The served set: read ~/.codex/models_cache.json (slugs and visibility only); never read ~/.codex/auth.json or any credential. (3) The Codex efforts the API accepts: a real call per catalogued level of each served model, `codex exec --model <slug> -c model_reasoning_effort=\"<level>\" \"Reply with the single word OK.\"`, run deliberately by the operator or the real e2e; levels of unserved models are recorded as read from the bundled catalog only. (4) Claude Fable 5.2: the installed claude binary's embedded table (efforts from xhigh_effort/max_effort, pricing tier, latest_per_family) and Anthropic's model page for prices. (5) AA Intelligence Index v5.0.1 per effort for every catalogued Claude, Codex and Mistral model, and the Coding Agent Index v2.1, all on one reading date. (6) Epoch ECI for mistral-large-4-0 and its Claude neighbours, from epoch.ai/data/eci_scores.csv.",
+      "Today a hub request with no exact edge takes its anchor's nearest-effort edge. That rule must not carry claude-sonnet-5-5 at efforts other than low, or any other current Claude request, to mistral-large-4-0, including through the low and medium edges.",
+      "The codex refusal to recognise reads \"The '<model>' model is not supported when using Codex with a ChatGPT account.\" Tests use a stand-in codex, never the real API.",
       "Real-provider checks run only under `pnpm test:e2e:real`, deliberately. Unit tests never reach a provider API, codex or vibe.",
-      "The plan may split into more than one run. Suggested: (1) catalog data and the decision record (Codex re-read, Fable 5.2, Large 4 entry and family, mistral-medium-3.5 status, every anchor on the reading date, planner table); (2) routing behaviour (Codex effort straight across or refused, served models through setup and preflight, setup bringing catalog additions into an existing file, a disabled provider never runs); (3) a closing step that re-points the built-in defaults by cost (code review, compliance, plan adjustment, extraction, decide, authoring, verdicts) and adds the refresh-log row. A default that moves needs that closing step.",
-      "New persisted values are explicit per variant (the mistral-large family literal; codexServed as read | absent) and required, with no back-compat shims. docs/upgrading.md says that mistral-medium-3.5 is deprecated and that setup now rewrites catalog families.",
-      "The real e2e's Codex suite keeps a pair that any ChatGPT account tier serves, and says so beside it. The Vibe suite moves off Haiku 4.5 none if mistral-medium-3.5 is deprecated.",
-      "Docs to update: docs/model-catalog.md §1–§6, docs/model-routing.md (new family, refusal, served models, terminal fallback only while enabled), the README's Vibe and Codex sections, the model-routing skill's worked examples, and docs/upgrading.md.",
+      "The plan may split into more than one run. Suggested: (1) catalog data and the decision record (Codex re-read, Fable 5.2, Large 4 entry, family and anchor, mistral-medium-3.5 status, every active anchor on the reading date, planner table); (2) routing behaviour (Codex effort straight across or refused, the clear refusal of an unserved model, setup bringing catalog additions into an existing file, a disabled provider never runs); (3) a closing step that re-points the built-in defaults by cost (code review, compliance, plan adjustment, extraction, decide, authoring, verdicts) and adds the refresh-log row. A default that moves needs that closing step.",
+      "Record in NEXT_STEPS the later step: declaring the served Codex models through `phax agent setup providers --write`.",
+      "New persisted values are explicit per variant (the mistral-large family literal) and required, with no back-compat shims. docs/upgrading.md says that mistral-medium-3.5 is deprecated, that setup now brings catalog entries into an existing file, and that Sonnet 5.5 at low may run on Large 4.",
+      "The real e2e's Codex suite keeps a pair that any ChatGPT account tier serves, and says so beside it. The Vibe suite moves off Haiku 4.5 none, since mistral-medium-3.5 is deprecated.",
+      "Docs to update: docs/model-catalog.md §1–§6, docs/model-routing.md (new family, both refusals, the Large 4 equivalence, terminal fallback only while enabled), the README's Vibe and Codex sections, the model-routing skill's worked examples, and docs/upgrading.md.",
       "Out of scope: everything in docs/briefs/single-provider.md."
     ]
   },
   "docsPage": {
     "kind": "page",
     "page": "docs/model-routing.md",
-    "reader": "An operator choosing which providers phax may run on and which models their Codex account serves",
-    "example": "$ phax agent setup providers --write\n  codex-cli: the account serves gpt-6-luna, gpt-5.6-terra, gpt-5.6-luna (~/.codex/models_cache.json)\n  codex-cli: not served, left out: gpt-6-sol, gpt-6-astra, gpt-5.5\n\n$ phax agent resolve --model mistral-large-4-0 --effort high   # mistral-vibe and claude-code disabled\n✗ mistral-large-4-0 @ high cannot run: no enabled provider serves it\n  mistral-vibe serves it, and is disabled\n  claude-code, its fallback (claude-sonnet-4-6 @ high), is disabled\n  Enable one with \"enabled\": true under \"providers\" in ~/.phax/providers.json"
+    "reader": "An operator choosing which providers phax may run on, and reading why a model was refused",
+    "example": "✗ codex refused gpt-6-sol: your Codex account does not serve it\n  served: gpt-6-luna, gpt-5.6-terra, gpt-5.6-luna (~/.codex/models_cache.json)\n\n$ phax agent resolve --model mistral-large-4-0 --effort high   # mistral-vibe and claude-code disabled\n✗ mistral-large-4-0 @ high cannot run: no enabled provider serves it\n  mistral-vibe serves it, and is disabled\n  claude-code, its fallback (claude-sonnet-5-5 @ low), is disabled\n  Enable one with \"enabled\": true under \"providers\" in ~/.phax/providers.json"
   }
 }
