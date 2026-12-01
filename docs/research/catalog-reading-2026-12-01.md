@@ -368,3 +368,180 @@ About Mistral Medium 3.5:
 - https://docs.mistral.ai/models/mistral-large-4-0
 - https://docs.mistral.ai/models/mistral-medium-3-5-26-04
 - https://docs.mistral.ai/models (models overview, for deprecation dates)
+
+## 3. GPT-6.2 Astra and Sol (added on the operator's request)
+
+The operator asked on 2026-12-01 to catalog GPT-6.2 Astra and Sol, which codex 0.165.0 (installed)
+does not ship: codex 0.171.0 (2026-11-20) added them to its bundled catalog. Their entries rest on
+OpenAI's documentation and AA's variants, not on an installed client's bundled catalog:
+
+- **Efforts**: low, medium, high, xhigh, max and ultra. AA scores low to max; OpenAI's guidance for
+  GPT-6.2 names Low, Medium, High, Extra High and Ultra; no per-model list is published. Marked
+  unconfirmed by a bundled catalog and by a real call.
+- **Real calls**: `codex exec --model gpt-6.2-sol` and `--model gpt-6.2-astra` at `low` from codex
+  0.165.0 with this operator's free ChatGPT account: exit 1, `ERROR: The 'gpt-6.2-sol' model is not
+  supported when using Codex with a ChatGPT account.` (and the same for Astra). Codex forwards the
+  ids; the account does not serve them (Codex offers them on Plus, Pro, Business, Enterprise and
+  Edu, not Free or Go).
+- **Minimal client version**: not published; codex 0.171.0 is the first to list them.
+
+
+All sources were read on **2026-12-01**. Sources are OpenAI's own pages, artificialanalysis.ai and epoch.ai only. Several developers.openai.com/codex/* URLs redirect to learn.chatgpt.com (OpenAI); the URL actually served is noted where that happens. "not listed" means the source does not have the value.
+
+API ids: `gpt-6.2-astra` and `gpt-6.2-sol`. OpenAI's release date is 2026-11-17: Codex changelog entry "GPT-6.2 Astra and GPT-6.2 Sol in Work and Codex", and AA `releaseDate`.
+
+### 1. Reasoning efforts, default effort, context window (OpenAI)
+
+### API (Responses / Chat Completions)
+
+Sources:
+- https://developers.openai.com/api/docs/models/gpt-6.2-astra (and its `.md` version)
+- https://developers.openai.com/api/docs/models/gpt-6.2-sol
+- https://developers.openai.com/api/docs/guides/reasoning
+- https://developers.openai.com/api/docs/guides/latest-model ("Using GPT-6.2")
+- https://developers.openai.com/api/reference/resources/responses/methods/create
+- https://developers.openai.com/api/docs/models/compare
+
+| Fact | gpt-6.2-astra | gpt-6.2-sol |
+|---|---|---|
+| Supported `reasoning.effort` values | **Not enumerated per model.** The model page says only: "The API rejects requests that set reasoning effort to `none`." | Same: "The API rejects requests that set reasoning effort to `none`." |
+| API effort enum (all models) | `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`. The reasoning guide says "Supported values are model-dependent"; the API enum has no `ultra`. | same |
+| Is `minimal` supported? | not listed | not listed |
+| Default effort when omitted | **not listed for GPT-6.2.** The guide states defaults only for gpt-5.5, GPT-5.6, GPT-6.1 Sol, GPT-6 Sol and GPT-6 Luna (all medium). The "Using GPT-6.2" guide says: "Reasoning effort: Start with medium for a new integration. If you currently use none or minimal, use low instead." | same |
+| Context window | 1,050,000 | 1,050,000 |
+| Max input tokens | 922,000 | 922,000 |
+| Max output tokens | 128,000 | 128,000 |
+| Knowledge cutoff | May 18, 2026 | Jun 01, 2026 |
+| Reasoning mode | standard (default) and `pro` ("GPT-5.6 and GPT-6 models support standard and pro reasoning modes"; the guide's pro example uses gpt-6.2-sol) | same |
+| Flex processing | Not supported ("GPT-6.2 Astra and Sol don't support Flex processing") | same |
+
+### Codex / ChatGPT Work
+
+Sources:
+- https://developers.openai.com/codex/models (served at https://learn.chatgpt.com/docs/models)
+- https://developers.openai.com/codex/config-reference (served at https://learn.chatgpt.com/docs/config-file/config-reference)
+- https://developers.openai.com/codex/learn/prompting-gpt-6-2-astra (served at https://learn.chatgpt.com/guides/prompting-gpt-6-2-astra)
+- https://developers.openai.com/codex/model-selection (redirects to https://developers.openai.com/api/docs/guides/model-selection)
+
+**Effort names in Codex:**
+- The config key `model_reasoning_effort` takes "low, medium, high, xhigh, max, or ultra. Available levels depend on the model and client."
+- The UI shows the efforts as Light/Low, Medium, High, Extra High, Max and Ultra. "Ultra uses subagents to handle separate parts of a complex task in parallel."
+
+**Which efforts GPT-6.2 supports in Codex:** OpenAI does not list them per model. The only per-model statement is "GPT-6 Luna supports reasoning efforts up to Max, but not Ultra." OpenAI's own guidance names these combinations for GPT-6.2:
+- Sol: Medium and Extra high.
+- Astra: Low, Medium and Extra high.
+- The GPT-6.2 prompting guide also mentions Medium, High, Extra High and Ultra for "the GPT-6.2 model family".
+
+**Default effort:**
+- In Codex: not listed. The page says "For GPT-6.2 Astra or GPT-6.2 Sol, start with the effort your client selects".
+- In ChatGPT Work: "New Work chats start with GPT-6.2 Sol at Light on supported consumer plans or Medium in Enterprise workspaces with the model enabled."
+- Codex CLI 0.171.0 made Sol the default catalog selection.
+
+**Context in Codex:**
+
+| | GPT-6.2 Astra | GPT-6.2 Sol |
+|---|---|---|
+| Default context in Codex | 272,000 tokens | 500,000 tokens |
+| Maximum | "up to 1 million tokens", set with `model_context_window` in config.toml | same |
+
+### 2. Codex CLI availability and ChatGPT plans
+
+Sources:
+- https://developers.openai.com/codex/changelog (served at https://learn.chatgpt.com/docs/changelog)
+- https://developers.openai.com/codex/models
+- https://developers.openai.com/codex/pricing (served at https://learn.chatgpt.com/docs/pricing)
+- https://developers.openai.com/codex/speed (served at https://learn.chatgpt.com/docs/agent-configuration/speed)
+- https://openai.com/index/introducing-gpt-6-2-astra-sol/
+
+**Codex timeline:**
+- **2026-11-17:** changelog entry "GPT-6.2 Astra and GPT-6.2 Sol are now available in ChatGPT Work and Codex."
+- **2026-11-20, Codex CLI 0.171.0:** "Added GPT-6.2 Sol and Astra to model catalogs, with Sol as the default catalog selection. (#62106)"
+- **2026-11-24, Codex CLI 0.172.0:** "The bundled openai-docs skill now covers migration to GPT-6.2 Astra and Sol" (#62447).
+- **Codex app 26.1111:** "The November 18 update added GPT-6.2 Sol and GPT-6.2 Astra to the model picker for Amazon Bedrock in supported AWS Regions."
+
+**Minimum Codex CLI version:** not listed. The models page states one for GPT-6.1 Terra ("requires Codex CLI 0.159.0 or later") but none for GPT-6.2. Both models are selected with `codex -m gpt-6.2-astra` or `codex -m gpt-6.2-sol`. For comparison only (AA data, not vendor): AA ran both models in Codex 0.166.0, which is older than 0.171.0.
+
+**ChatGPT plans:**
+- **Codex pricing page:** "GPT-6.2 Astra and GPT-6.2 Sol are available on Plus, Pro, Business, Enterprise, and Edu in ChatGPT Work on web, mobile, and desktop, and in the Codex app and CLI. Both models are off by default in Enterprise and Edu workspaces. An administrator must enable them in the workspace model settings."
+- **API key:** "Model availability follows the API models available to your key."
+- **Free and Go:** not included. Their plan cards list only "GPT-6 Luna at Standard speed in the desktop app".
+- **Announcement:** "available to all Plus, Pro, Enterprise, and Edu users in ChatGPT Work and Codex". It does not mention Business, while the Codex pricing page includes Business.
+- **Chat surface:** the Codex models page refers to the Help Center for Chat availability, so it is not listed here.
+
+**Ultrafast:**
+- Pro $200 can use GPT-6.2 Sol only.
+- Pro $500 can use both models.
+- Eligible Enterprise and Edu workspaces need an admin to enable it.
+- In the API, Ultrafast was available for both models at launch.
+
+**Codex usage:**
+
+| | GPT-6.2 Astra | GPT-6.2 Sol |
+|---|---|---|
+| Local messages per 5h (Plus / Standard Business) | 6-50 | 17-180 |
+| Credits per 1M tokens (input / cached / output) | 200 / 10 / 1,000 | 50 / 2.5 / 250 |
+
+**Codex speed multipliers for GPT-6.2:**
+
+| Mode | Included usage | Credits / PAYG |
+|---|---|---|
+| Fast | 2x | 2x |
+| Ultrafast | 6x | 3x through 2027-02-28, then 6x |
+
+### 3. AA Intelligence Index v5.0.2 (per effort)
+
+Sources:
+- https://artificialanalysis.ai/models/gpt-6-2-astra
+- https://artificialanalysis.ai/models/gpt-6-2-sol
+
+Values are the embedded `intelligenceIndex`, and the site shows the version string "v5.0.2". OpenAI's announcement chart is labelled "Artificial Analysis Intelligence Index v5.0.1", an older version, so the numbers below come from AA and not from that chart.
+
+| Model | Effort | AA variant slug | Intelligence Index v5.0.2 |
+|---|---|---|---|
+| GPT-6.2 Astra | low | `gpt-6-2-astra-low` | 45.65 (raw 45.6504174923967) |
+| GPT-6.2 Astra | medium | `gpt-6-2-astra-medium` | 57.05 (raw 57.0491302643707) |
+| GPT-6.2 Astra | high | `gpt-6-2-astra-high` | 60.29 (raw 60.2902482358449) |
+| GPT-6.2 Astra | xhigh | `gpt-6-2-astra-xhigh` | 61.76 (raw 61.762252739159) |
+| GPT-6.2 Astra | max | `gpt-6-2-astra` | 62.19 (raw 62.189304109902) |
+| GPT-6.2 Sol | low | `gpt-6-2-sol-low` | 40.55 (raw 40.552508943285) |
+| GPT-6.2 Sol | medium | `gpt-6-2-sol-medium` | 52.43 (raw 52.4252053351351) |
+| GPT-6.2 Sol | high | `gpt-6-2-sol-high` | 54.84 (raw 54.8393607736891) |
+| GPT-6.2 Sol | xhigh | `gpt-6-2-sol-xhigh` | 55.63 (raw 55.6340966236337) |
+| GPT-6.2 Sol | max | `gpt-6-2-sol` | 57.26 (raw 57.2576209885477) |
+
+AA lists no non-reasoning, `minimal` or `ultra` variant for either model.
+
+### 4. AA Coding Agent Index v2.1
+
+Source: https://artificialanalysis.ai/agents (embedded `benchmarkRows`; harness version as AA records it). Codex is the only harness with GPT-6.2 rows. AA has no GPT-6.2 rows in Claude Code, Mistral Vibe or any other harness, and no ultra rows.
+
+| Harness (version) | Model (AA name) | Effort | Coding Agent Index v2.1 (×100) | raw indexScore (0–1) | Mean cost per task (USD) | Mean wall time per task (s) | AA default row |
+|---|---|---|---|---|---|---|---|
+| Codex (0.166.0) | GPT-6.2 Astra (Low) | low | 35.58 | 0.355783061800804 | 0.70 (raw 0.7041831624949644) | 469 | False |
+| Codex (0.166.0) | GPT-6.2 Astra (Medium) | medium | 49.06 | 0.490562984685565 | 1.20 (raw 1.202238571568918) | 695 | False |
+| Codex (0.166.0) | GPT-6.2 Astra (High) | high | 52.28 | 0.522778597806017 | 2.37 (raw 2.371803913771108) | 947 | False |
+| Codex (0.166.0) | GPT-6.2 Astra (Xhigh) | xhigh | 53.12 | 0.53121247963506 | 3.20 (raw 3.1979110852488017) | 992 | False |
+| Codex (0.166.0) | GPT-6.2 Astra (Max) | max | 53.47 | 0.534702278157923 | 5.12 (raw 5.116919949371592) | 1507 | True |
+| Codex (0.166.0) | GPT-6.2 Sol (Low) | low | 37.16 | 0.371599956554795 | 0.33 (raw 0.32526370956583217) | 432 | False |
+| Codex (0.166.0) | GPT-6.2 Sol (Medium) | medium | 45.35 | 0.453516511893125 | 0.57 (raw 0.5717863807280066) | 506 | False |
+| Codex (0.166.0) | GPT-6.2 Sol (High) | high | 47.46 | 0.47455238405561 | 0.76 (raw 0.7638440246776945) | 635 | False |
+| Codex (0.166.0) | GPT-6.2 Sol (Xhigh) | xhigh | 49.79 | 0.497854108287173 | 0.90 (raw 0.8980194131553201) | 756 | True |
+| Codex (0.166.0) | GPT-6.2 Sol (Max) | max | 48.62 | 0.486171442923862 | 1.22 (raw 1.2157296114476108) | 1051 | False |
+
+### 5. Prices (USD per 1M tokens, Standard tier)
+
+| API id | Input | Output | Cached input | 30m cache write | 12h cache write | Source |
+|---|---|---|---|---|---|---|
+| gpt-6.2-astra | $8.00 | $40.00 | $0.40 | $10.00 | $20.00 | https://developers.openai.com/api/docs/pricing (rendered table); confirmed on https://developers.openai.com/api/docs/models/gpt-6.2-astra and https://openai.com/index/introducing-gpt-6-2-astra-sol/ |
+| gpt-6.2-sol | $2.00 | $10.00 | $0.10 | $2.50 | $5.00 | same pricing page; confirmed on https://developers.openai.com/api/docs/models/gpt-6.2-sol and the announcement |
+
+**Your earlier figures are confirmed:** Astra $8 / $40 / $0.40 and Sol $2 / $10 / $0.10.
+
+Other price facts from the same pages:
+- **Long context:** "For requests with more than 272K input tokens, input and cache rates double and output costs 1.5 times the short-context rate for the full request." For Ultrafast the page gives explicit long-context rows: Astra $48 / $180 / $2.40, Sol $12 / $45 / $0.60 (promo).
+- **Batch:** 50% of Standard. Astra is $4 / $20 / $0.20, Sol is $1 / $5 / $0.05.
+- **Fast:** 2x Standard. Astra is $16 / $80 / $0.80, Sol is $4 / $20 / $0.20.
+- **Ultrafast:** 3x Standard through 2027-02-28 (Astra $24 / $120 / $1.20, Sol $6 / $30 / $0.30), then 6x from 2027-03-01 (list: Astra $48 / $240 / $2.40, Sol $12 / $60 / $0.60).
+- **Background requests:** eligible background requests are 30% below Standard for the 2h completion window and 40% below for the 8h window.
+- **Regional processing:** 10% uplift.
+- **AA:** the AA model pages embed the same prices (8 / 40 / 0.4 and 2 / 10 / 0.1) and list a context window of 1,000,000.
