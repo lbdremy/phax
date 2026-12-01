@@ -28,11 +28,18 @@ const clearedByPreflight = vi.hoisted(() => ({ clearedBy: "the mocked preflight"
 vi.mock("../../../src/app/runPreflight.js", () => ({ runPreflights: vi.fn() }));
 vi.mock("../../../src/cli/commands/runLayers.js", async () => {
   const { Layer } = await import("effect");
+  // The resume preflight reads the run's files (run-status.json, publication.json) through the
+  // FileSystem port: the real rooted view over the test's temporary state root.
+  const { makeRootedNodeFileSystemLayer } = await vi.importActual<
+    typeof import("../../../src/infra/fs.js")
+  >("../../../src/infra/fs.js");
   return {
     provideRunLayers: vi.fn((effect: unknown) => effect),
     buildSystemTelemetryLayer: vi.fn(),
     exitCodeForError: vi.fn(() => 1),
-    makeRepoRootedFileSystemLayer: vi.fn(() => Layer.empty),
+    makeRepoRootedFileSystemLayer: vi.fn((config: ResolvedConfig) =>
+      makeRootedNodeFileSystemLayer(config.repoRoot),
+    ),
     // The program preflight's filesystem: its calls run with PHAX_HOME unset, which is not checked.
     makePhaxHomeFileSystemLayer: vi.fn(() => Layer.empty),
   };
@@ -41,9 +48,10 @@ vi.mock("../../../src/cli/interruptHandler.js", () => ({
   setRunInterruptContext: vi.fn(),
   clearRunInterruptContext: vi.fn(),
 }));
-vi.mock("../../../src/infra/fs.js", async () => {
+vi.mock("../../../src/infra/fs.js", async (importOriginal) => {
   const { Layer } = await import("effect");
-  return { NodeFileSystemLayer: Layer.empty };
+  const actual = await importOriginal<typeof import("../../../src/infra/fs.js")>();
+  return { ...actual, NodeFileSystemLayer: Layer.empty };
 });
 vi.mock("../../../src/ports/systemTelemetry.js", () => ({
   NoopSystemTelemetryLayer: {},

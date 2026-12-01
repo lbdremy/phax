@@ -7,36 +7,31 @@
 // notes. The retired --skip-oracle is refused by the runner with its sentence, before anything is
 // read. `--verbose` and `--trace` are the program's options (q-local-trace-flags: drop-local).
 //
-// The definition reads run-status.json, publication.json and plan.md directly, as runResume did:
-// its entry in the architectural guard's direct-I/O allowlist says so.
-import { readFileSync } from "node:fs";
+// Where the run resumes is the app's resume preflight's to decide (resumePreflight): the
+// definition prints its decision, stops without --yes, and with --yes hands the plan the app
+// cleared again (clearResumedRun) to executePlan. It reads none of the run's files itself.
 import { join, resolve } from "node:path";
-import { Effect, Result, type Layer } from "effect";
+import { Effect, Match, Result, type Layer } from "effect";
 import * as Schema from "effect/Schema";
 import { executePlan } from "../../app/executePlan.js";
 import { loadConfig } from "../../app/loadConfig.js";
-import { loadPlan } from "../../app/loadPlan.js";
 import { loadTelemetryConfig } from "../../app/loadTelemetryConfig.js";
 import type { UsableHome } from "../../app/phaxHome.js";
 import { withRunLock } from "../../app/lock.js";
 import { resolvePlanLink } from "../../app/planLink.js";
-import { resolveRunRef } from "../../app/resolveRunRef.js";
-import { inspectResumeOfRun } from "../../app/resume.js";
-import { runPreflights } from "../../app/runPreflight.js";
-import { decodeRunId, decodeShortName, type RunId } from "../../domain/branded.js";
+import {
+  clearResumedRun,
+  type ResumePreflightRefusal,
+  resumePreflight,
+} from "../../app/resumePreflight.js";
+import type { RunId } from "../../domain/branded.js";
 import {
   AwaitingReviewStopError,
   ConfigValidationError,
+  InvalidRunIdError,
+  PlanMdUnreadableError,
   StopCloseRefusedError,
 } from "../../domain/errors.js";
-import {
-  acceptanceSkipRefusal,
-  stopSkipAcceptanceRefusal,
-} from "../../domain/plan/acceptancePairs.js";
-import {
-  resolveGateProfileById,
-  undefinedGateProfileMessage,
-} from "../../domain/gate/gateProfile.js";
 import {
   type NonEmptyArray,
   parseProviderPriority,
@@ -49,8 +44,6 @@ import type { Backend } from "../../ports/backend.js";
 import type { GitHub } from "../../ports/github.js";
 import type { Shell } from "../../ports/shell.js";
 import { NoopSystemTelemetryLayer } from "../../ports/systemTelemetry.js";
-import { readRunStatusFile } from "../../schemas/persisted.js";
-import { decodePublication } from "../../schemas/publication.js";
 import { ProviderVariables, type ProviderVariablesValue } from "../../schemas/providerVariables.js";
 import { AliasAnnotationId, reject, strip } from "../commandLibrary/contract/index.js";
 import { readBundledReviewSkillForRun } from "../commands/bundledReviewSkill.js";
@@ -137,6 +130,21 @@ interface ResumeCall {
 const refuse = (code: number, lines: string | ReadonlyArray<string>) =>
   Effect.fail(runError(code, lines));
 
+/** The exit of each resume preflight refusal, as `phax resume` refused it before the move: 1 for
+ *  a run that cannot be resumed as asked, 2 for a run whose files or recorded profile are invalid. */
+function resumeRefusalExit(refusal: ResumePreflightRefusal): 1 | 2 {
+  return Match.valueTags(refusal, {
+    RunRefUnresolvedError: () => 1 as const,
+    RunStatusUnreadableError: () => 2 as const,
+    RunPhasesUnreadableError: () => 2 as const,
+    ResumeRefusedError: () => 1 as const,
+    RunPlanUnloadableError: () => 2 as const,
+    RecordedGateProfileMissingError: () => 2 as const,
+    RecordedGateProfileUndefinedError: () => 2 as const,
+    SkipAcceptanceRefusedError: () => 1 as const,
+  });
+}
+
 function runResumeCommand(
   call: ResumeCall,
   deps: ResumeDeps,
@@ -156,18 +164,6 @@ function runResumeCommand(
     }
     const telemetryEnabled = telemetryConfigResult.success.enabled;
 
-    const resolvedResult = resolveRunRef(call.runRefArg, config, stateRoot);
-    if (Result.isFailure(resolvedResult)) return yield* refuse(1, resolvedResult.failure.message);
-    const { namespace, info, crossProject } = resolvedResult.success;
-    const shortNameStr = resolvedResult.success.shortName;
-    const qualifiedName = runKey(namespace, shortNameStr);
-    // Safe: resolveRunRef already validated the shortName via decodeShortName.
-    const shortNameResult = decodeShortName(shortNameStr);
-    if (Result.isFailure(shortNameResult)) {
-      return yield* refuse(1, `Internal error: resolved shortName "${shortNameStr}" is invalid.`);
-    }
-    const shortName = shortNameResult.success;
-
     let priorityOverride: NonEmptyArray<ProviderId> | undefined;
     if (call.providerPriority !== undefined) {
       const parsed = parseProviderPriority(call.providerPriority);
@@ -175,99 +171,43 @@ function runResumeCommand(
       priorityOverride = parsed.value;
     }
 
-    const runPath = join(stateRoot, "runs", runKey(namespace, shortName));
-    // Read before the decision: the run's recorded hold names a held phase
-    // whose stop is still owed.
-    const runStatusPath = join(runPath, "run-status.json");
-    let runStatusRaw: unknown;
-    try {
-      runStatusRaw = JSON.parse(readFileSync(runStatusPath, "utf8"));
-    } catch (e) {
-      return yield* refuse(
-        2,
-        `Cannot read run-status.json: ${e instanceof Error ? e.message : String(e)}`,
-      );
-    }
-    const runStatusResult = readRunStatusFile(runStatusPath, runStatusRaw);
-    if (Result.isFailure(runStatusResult)) return yield* refuse(2, runStatusResult.failure.message);
-    const runStatus = runStatusResult.success;
-
-    const inspectionResult = yield* Effect.result(inspectResumeOfRun(info, runStatus.hold)).pipe(
-      Effect.provide(makeRepoRootedFileSystemLayer(config)),
+    // The run's files are read under the state root, an absolute path the repo-rooted view
+    // passes through unchanged.
+    const fileSystemLayer = makeRepoRootedFileSystemLayer(config);
+    const resumableResult = yield* Effect.result(
+      resumePreflight({
+        runRef: call.runRefArg,
+        config,
+        stateRoot,
+        skipAcceptance: call.skipAcceptance,
+      }).pipe(Effect.provide(fileSystemLayer)),
     );
-    if (Result.isFailure(inspectionResult)) {
-      return yield* refuse(2, `Cannot read the run's phases: ${inspectionResult.failure.message}`);
+    if (Result.isFailure(resumableResult)) {
+      const refusal = resumableResult.failure;
+      return yield* refuse(resumeRefusalExit(refusal), refusal.message);
     }
-    const { decision: decisionResult, completedPhaseCount } = inspectionResult.success;
-    if (Result.isFailure(decisionResult)) {
-      const refusal = decisionResult.failure;
-      if (refusal.reason === "review_open") {
-        let prUrl: string | null = null;
-        try {
-          const pubRaw = JSON.parse(
-            readFileSync(join(info.runPath, "publication.json"), "utf8"),
-          ) as unknown;
-          const pubResult = decodePublication(pubRaw);
-          if (Result.isSuccess(pubResult) && pubResult.success.pullRequestUrl !== undefined) {
-            prUrl = pubResult.success.pullRequestUrl;
-          }
-        } catch {
-          // no publication.json or unreadable — no pull request to name
-        }
-        const answer: RunAnswer = {
-          qualifiedName,
-          crossProject,
-          outcome: {
-            kind: "already-in-review",
-            message: refusal.message,
-            phaseCount: completedPhaseCount,
-            pullRequest: prUrl,
-          },
-        };
-        return answer;
-      }
-      return yield* refuse(1, refusal.message);
+    const resumable = resumableResult.success;
+    const { namespace, shortName, crossProject, qualifiedName, runPath } = resumable.located;
+    const { runStatus } = resumable;
+
+    if (resumable.kind === "in-review") {
+      const answer: RunAnswer = {
+        qualifiedName,
+        crossProject,
+        outcome: {
+          kind: "already-in-review",
+          message: resumable.message,
+          phaseCount: resumable.completedPhaseCount,
+          pullRequest: resumable.pullRequestUrl,
+        },
+      };
+      return answer;
     }
 
-    const decision = decisionResult.success;
+    const { decision, plan } = resumable;
     for (const skippedId of decision.skippedPhaseIds) {
       yield* call.say(`  Skipping ${skippedId} (produced no changes).`);
     }
-    // Read the plan before promising a resume: a phax-plan.json this phax
-    // refuses (an older shape) is refused on the preview too.
-    const planPath = join(runPath, "phax-plan.json");
-    const planMdPath = join(runPath, "plan.md");
-    const planResult = loadPlan(planPath, { run: qualifiedName });
-    if (Result.isFailure(planResult))
-      return yield* refuse(2, `Plan error: ${planResult.failure.message}`);
-    const plan = planResult.success;
-
-    // Resume gates with the profile the run recorded, never one from the plan
-    // or the first one phax.json lists. A profile it cannot gate with is
-    // refused on the preview too, before any line promises a resume.
-    const gateProfileId = runStatus.gateProfileId;
-    if (gateProfileId === undefined) {
-      return yield* refuse(
-        2,
-        `the run recorded no gate profile — an older phax started it. Finish it with the phax release that started it, or archive it with \`phax archive ${qualifiedName} --force\` and run its plan again.`,
-      );
-    }
-    const recordedProfile = resolveGateProfileById(config.raw, gateProfileId, undefined);
-    if (Result.isFailure(recordedProfile)) {
-      return yield* refuse(2, [
-        undefinedGateProfileMessage(recordedProfile.failure),
-        `  the run recorded it when it started; restore it in phax.json, or archive the run with \`phax archive ${qualifiedName} --force\``,
-      ]);
-    }
-
-    if (call.skipAcceptance) {
-      const skipRefusal =
-        runStatus.state === "awaiting_review"
-          ? stopSkipAcceptanceRefusal(plan.phases, shortName, decision.nextPhaseId)
-          : acceptanceSkipRefusal(plan.phases, decision.nextPhaseId);
-      if (skipRefusal !== null) return yield* refuse(1, skipRefusal);
-    }
-
     yield* call.say(
       `Run "${qualifiedName}" (state: ${decision.fromState}) — would resume from phase ${decision.nextPhaseIndex + 1}: ${decision.nextPhaseId}`,
     );
@@ -304,20 +244,6 @@ function runResumeCommand(
       return answer;
     }
 
-    let planMd: string;
-    try {
-      planMd = readFileSync(planMdPath, "utf8");
-    } catch (e) {
-      return yield* refuse(
-        2,
-        `Cannot read plan.md at "${planMdPath}": ${e instanceof Error ? e.message : String(e)}`,
-      );
-    }
-
-    const runIdResult = decodeRunId(runStatus.runId);
-    if (Result.isFailure(runIdResult)) return yield* refuse(2, `Invalid runId in run-status.json`);
-    const runId = runIdResult.success;
-
     // The invoked command, as a failure outside a pause names it for a retry.
     const retry = retryCommandLine([
       "resume",
@@ -334,21 +260,8 @@ function runResumeCommand(
     // does not load is refused as `phax run` refuses it; every other refusal reads as it
     // did when executePlan ran the shared set itself.
     const clearedResult = yield* Effect.result(
-      runPreflights({
-        plan,
-        planMd,
-        planPath: planMdPath,
-        config,
-        gateProfileId,
-        workspaceId: undefined,
-        namespace,
-        // Skill edit consent is given only at `phax run`; resume inherits it.
-        allowSkillEdits: runStatus.allowSkillEdits === true,
-        startIndex: decision.nextPhaseIndex,
-        home,
-        priorityOverride,
-      }).pipe(
-        Effect.provide(makeRepoRootedFileSystemLayer(config)),
+      clearResumedRun(resumable, { home, config, priorityOverride, workspaceId: undefined }).pipe(
+        Effect.provide(fileSystemLayer),
         Effect.provide(deps.shellLayer ?? NodeShellLayer),
       ),
     );
@@ -357,11 +270,14 @@ function runResumeCommand(
       if (err instanceof ConfigValidationError) {
         return yield* refuse(2, `Failed to load routing config: ${err.message}`);
       }
+      if (err instanceof PlanMdUnreadableError || err instanceof InvalidRunIdError) {
+        return yield* refuse(2, err.message);
+      }
       return yield* Effect.fail(
         runErrorOf(err, failureLines(err, [], "phax resume failed", retry), shortName),
       );
     }
-    const cleared = clearedResult.success;
+    const { cleared, runId } = clearedResult.success;
 
     const telemetryLayer = telemetryEnabled
       ? buildSystemTelemetryLayer(
