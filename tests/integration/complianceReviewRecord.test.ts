@@ -14,7 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { executePlan } from "../../src/app/executePlan.js";
 import { loadConfig } from "../../src/app/loadConfig.js";
 import { phaxHomeOf } from "../../src/app/phaxHome.js";
-import type { PhaxHome } from "../../src/domain/phaxHome.js";
+import type { UsableHome } from "../../src/app/phaxHome.js";
 import { testHome } from "../helpers/testHome.js";
 import { reviewComplianceAndRecord } from "../../src/app/reviewCompliance.js";
 import {
@@ -55,6 +55,7 @@ import { isolateGit } from "../helpers/isolateGit.js";
 import { planMdFor } from "../helpers/planMarkdown.js";
 import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
 import { processOutput } from "../helpers/processOutput.js";
+import { checkedHome } from "../helpers/testHome.js";
 
 const COMPLIANCE_AGENT_JSON = JSON.stringify({
   $schema: schemaUrl("compliance-review-answer", CURRENT_STAMPS["compliance-review-answer"]),
@@ -621,11 +622,11 @@ describe("compliance review entry by hand (real git)", () => {
   describe("a run of another project", () => {
     let restoreHome: () => void;
     let projectA: string;
-    let phaxHome: PhaxHome;
+    let phaxHome: UsableHome;
 
     beforeEach(() => {
       const home = mkdtempSync(join(tmpdir(), "phax-compliance-hand-home-"));
-      phaxHome = phaxHomeOf({}, home);
+      phaxHome = checkedHome(phaxHomeOf({}, home));
       const originalHome = process.env["HOME"];
       process.env["HOME"] = home;
       restoreHome = () => {

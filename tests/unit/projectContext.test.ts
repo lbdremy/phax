@@ -8,6 +8,7 @@ import {
 } from "../../src/schemas/phaxConfig.js";
 import { resolveRecordsConfig } from "../../src/schemas/recordsConfig.js";
 import { testHome } from "../helpers/testHome.js";
+import { checkedHome } from "../helpers/testHome.js";
 
 const minimalConfig = {
   raw: {} as ResolvedConfig["raw"],
@@ -28,11 +29,15 @@ const minimalConfig = {
 describe("effectiveStateRoot", () => {
   it("returns the config stateRoot when a config is provided", () => {
     const config: ResolvedConfig = { ...minimalConfig, stateRoot: "/custom/state" };
-    expect(effectiveStateRoot(config, phaxHomeOf({}, "/home/dev"))).toBe("/custom/state");
+    expect(effectiveStateRoot(config, checkedHome(phaxHomeOf({}, "/home/dev")))).toBe(
+      "/custom/state",
+    );
   });
 
   it("returns the default home's path when config is undefined and PHAX_HOME is unset", () => {
-    expect(effectiveStateRoot(undefined, phaxHomeOf({}, "/home/dev"))).toBe("/home/dev/.phax");
+    expect(effectiveStateRoot(undefined, checkedHome(phaxHomeOf({}, "/home/dev")))).toBe(
+      "/home/dev/.phax",
+    );
   });
 
   it("returns the PHAX_HOME-chosen home when config is undefined", () => {

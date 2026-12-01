@@ -11,9 +11,9 @@ import { makeNodeGitLayer } from "../../infra/git.js";
 import { loadPlan } from "../../app/loadPlan.js";
 import { ConfigValidationError } from "../../domain/errors.js";
 import { partialPrefixesByProfile } from "../../domain/gate/partialCommand.js";
-import { defineCommand, reject } from "../commandLibrary/contract/index.js";
+import { reject } from "../commandLibrary/contract/index.js";
 import { makeRepoRootedFileSystemLayer } from "../commands/runLayers.js";
-import { exposeMessage, phaxHomeOfRun } from "./shared.js";
+import { exposeMessage, usableHomeOf, defineHomeCommand } from "./shared.js";
 
 /** The configuration did not decode: `Config validation failed: …`, with the file it names. */
 class ConfigInvalidError extends Data.TaggedError("ConfigInvalidError")<{
@@ -78,7 +78,7 @@ const OptionalPath = Schema.Struct({
   path: Schema.optional(Schema.String),
 });
 
-export const validateCommand = defineCommand({
+export const validateCommand = defineHomeCommand({
   name: "validate",
   summary:
     "Validate phax.json and its user overlays without any side effects; pass --plan to also validate a phax-plan.json",
@@ -86,11 +86,11 @@ export const validateCommand = defineCommand({
   examples: ["phax validate", "phax validate --plan phax-plan.json"],
   input: { flags: reject(ValidateFlags) },
   output: reject(ValidateOutput),
-  run: ({ input, programEnv }) =>
+  run: ({ input, preflight }) =>
     Effect.gen(function* () {
       const cwd = process.cwd();
       // The program's preflight has already refused an unusable PHAX_HOME.
-      const home = phaxHomeOfRun(programEnv);
+      const home = yield* usableHomeOf(preflight, "validate");
       const loaded = loadConfig(cwd, home);
       if (Result.isFailure(loaded)) {
         return yield* Effect.fail(

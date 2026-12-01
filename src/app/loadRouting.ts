@@ -1,7 +1,8 @@
 import { Effect, Result } from "effect";
 import { FileSystem, FsError } from "../ports/fs.js";
 import { ConfigValidationError } from "../domain/errors.js";
-import { type PhaxHome, phaxHomeFile } from "../domain/phaxHome.js";
+import { phaxHomeFile } from "../domain/phaxHome.js";
+import type { UsableHome } from "./phaxHome.js";
 import { type ModelRouting, decodeModelRouting } from "../schemas/modelRouting.js";
 import { type ProviderConfig, decodeProviderConfig } from "../schemas/providerConfig.js";
 import { formatParseError } from "../schemas/formatError.js";
@@ -75,7 +76,7 @@ function retiredKeyFix(key: RetiredEquivalenceKey): string {
  * those at a level the successor offers into one successor key, delete the others.
  */
 export function loadModelRouting(
-  home: PhaxHome,
+  home: UsableHome,
 ): Effect.Effect<ModelRouting, ConfigValidationError, FileSystem> {
   return Effect.gen(function* () {
     const routingPath = phaxHomeFile(home, "model-routing.json");
@@ -145,7 +146,7 @@ function decodeProviderFile(
  * the raw JSON first, then the file is decoded strictly, then its ids are checked.
  */
 export function loadProviderConfig(
-  home: PhaxHome,
+  home: UsableHome,
 ): Effect.Effect<ProviderConfig, ConfigValidationError, FileSystem> {
   return Effect.gen(function* () {
     const providersPath = phaxHomeFile(home, "providers.json");
@@ -188,7 +189,7 @@ export function loadProviderConfig(
  * (and returned), else the built-in catalog; `source` says which. Only `phax agent setup
  * providers` reads it this way, to rewrite the file without them.
  */
-export function readProviderConfigFile(home: PhaxHome): Effect.Effect<
+export function readProviderConfigFile(home: UsableHome): Effect.Effect<
   {
     readonly source: ProviderConfigSource;
     readonly config: ProviderConfig;

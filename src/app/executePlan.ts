@@ -11,7 +11,7 @@ import type {
   WorktreePath,
 } from "../domain/branded.js";
 import { decodeBranchName, decodePhaseId, decodeWorktreePath } from "../domain/branded.js";
-import type { PhaxHome } from "../domain/phaxHome.js";
+import type { UsableHome } from "./phaxHome.js";
 import { selectGateSteps } from "../domain/gate/selectSteps.js";
 import { lastRecordedAttemptLogName } from "../domain/gate/attemptFiles.js";
 import {
@@ -342,7 +342,7 @@ export interface ExecutePlanOptions {
   readonly planMd: string;
   readonly config: ResolvedConfig;
   /** The command's phax home: the auto-publish reads the run's findings with it. */
-  readonly home: PhaxHome;
+  readonly home: UsableHome;
   readonly gateProfileId: string;
   readonly workspaceId?: string | undefined;
   readonly allowDirty: boolean;

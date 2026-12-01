@@ -42,6 +42,7 @@ import {
   removePreflightRepo,
   writeFixtureFile,
 } from "./helpers/preflightRepo.js";
+import { checkedHome } from "../helpers/testHome.js";
 
 // HOME goes to a temporary folder, so nothing reaches the developer's dotfiles.
 vi.mock("node:os", async (importOriginal) =>
@@ -142,7 +143,9 @@ function editNextExtraction(
  *  cleaned up, no phase skipped. Built with the real createRunFolder. */
 async function pauseAfterPhase01(w: World): Promise<void> {
   const { roots } = w;
-  const config = Result.getOrThrow(loadConfig(roots.repo, phaxHomeOf({ PHAX_HOME: w.home })));
+  const config = Result.getOrThrow(
+    loadConfig(roots.repo, checkedHome(phaxHomeOf({ PHAX_HOME: w.home }))),
+  );
   const planMdPath = join(roots.repo, "plan.md");
   const planMd = readFileSync(planMdPath, "utf8");
   const { plan } = await Effect.runPromise(

@@ -10,6 +10,7 @@ import { decodeFindingListFile } from "../../../src/schemas/findingList.js";
 import { runnerCall } from "../../helpers/runnerCall.js";
 import { buildFindingRunRepo, type FindingRunRepo } from "./findingRunRepo.js";
 import { boundedOutput, GIT_BOUND_MS } from "../../helpers/boundedSpawn.js";
+import { checkedHome } from "../../helpers/testHome.js";
 
 // The project of the acceptance tests of `phax finding fix`, `dismiss` and `defer`: the run of
 // findingRunRepo.ts plus tracked files in its final worktree, and helpers to change, stage and
@@ -42,7 +43,7 @@ function writeTracked(root: string, path: string, content: string): void {
 export function buildFateRunRepo(): FateRunRepo {
   const repo = buildFindingRunRepo();
   try {
-    const config = loadConfig(repo.repoDir, phaxHomeOf({}));
+    const config = loadConfig(repo.repoDir, checkedHome(phaxHomeOf({})));
     if (Result.isFailure(config)) throw new Error(config.failure.message);
     const resolved = resolveRun(
       config.success.namespace,

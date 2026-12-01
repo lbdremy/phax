@@ -7,7 +7,7 @@
 import { isAbsolute, relative, resolve } from "node:path";
 import { Data, Effect, Result } from "effect";
 import type { RegistryCorruptionError } from "../domain/errors.js";
-import type { PhaxHome } from "../domain/phaxHome.js";
+import type { UsableHome } from "./phaxHome.js";
 import { isFindingId } from "../domain/findings/fixCall.js";
 import { runKey } from "../domain/runRef.js";
 import { FileSystem, type FsError } from "../ports/fs.js";
@@ -68,7 +68,7 @@ interface SettleInput {
   readonly nowIso: string;
   readonly config: ResolvedConfig;
   /** The command's phax home (resolveFindingRun's). */
-  readonly home: PhaxHome;
+  readonly home: UsableHome;
 }
 
 export type DismissInput = SettleInput;

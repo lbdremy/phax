@@ -17,10 +17,11 @@ import { resolveModel } from "../../../src/domain/routing/resolve.js";
 import { FakeFileSystemImpl, makeFakeFileSystem } from "../../../src/infra/fakes/fs.js";
 import { FileSystem, type FsError } from "../../../src/ports/fs.js";
 import { ConfigValidationError } from "../../../src/domain/errors.js";
+import { checkedHome } from "../../helpers/testHome.js";
 
 // The default phax home handed to the loaders, and its files. The fake FileSystem holds them at
 // that virtual path; nothing is read from the real home.
-const HOME = phaxHomeOf({});
+const HOME = checkedHome(phaxHomeOf({}));
 const homeFile = (name: "providers.json" | "model-routing.json"): string =>
   phaxHomeFile(HOME, name);
 
@@ -304,7 +305,7 @@ class RecordingFileSystem extends FakeFileSystemImpl {
 describe("with PHAX_HOME set", () => {
   // A home that does not exist on disk: the files live in the fake FileSystem only.
   const PHAX_HOME = "/phax-home-test/moved";
-  const MOVED = phaxHomeOf({ PHAX_HOME });
+  const MOVED = checkedHome(phaxHomeOf({ PHAX_HOME }));
   const userPhax = join(homedir(), ".phax");
 
   function homes(): { readonly fs: RecordingFileSystem; readonly layer: Layer.Layer<FileSystem> } {

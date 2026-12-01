@@ -7,7 +7,7 @@ import type { FileSystem } from "../ports/fs.js";
 import type { Git } from "../ports/git.js";
 import type { GitHub } from "../ports/github.js";
 import { loadConfig, locateWorkingTree } from "./loadConfig.js";
-import type { PhaxHome } from "../domain/phaxHome.js";
+import type { UsableHome } from "./phaxHome.js";
 import { pushRecordsBranch, recordsClonePath } from "./recordsSync.js";
 import {
   reviewRecordPushWarning,
@@ -157,7 +157,7 @@ export function reviewRecordTargetFor(input: {
   readonly info: RunReviewInfo;
   readonly crossProject: boolean;
   /** The command's phax home, whose overlay the other project's config is read with. */
-  readonly home: PhaxHome;
+  readonly home: UsableHome;
 }): ReviewRecordTarget | ReviewRecordUnresolved {
   let project = input.config;
   if (input.crossProject) {

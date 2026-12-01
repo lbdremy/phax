@@ -8,6 +8,7 @@ import { loadConfig } from "../../src/app/loadConfig.js";
 import { phaxHomeOf } from "../../src/app/phaxHome.js";
 import { isolateGit } from "../helpers/isolateGit.js";
 import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
+import { checkedHome } from "../helpers/testHome.js";
 
 // Acceptance tests for `partial` on a gate step (config surface), frozen ahead
 // of the parser and the load-time refusals. Every test is an expected failure
@@ -90,7 +91,7 @@ describe("partial on a gate step: accepted", () => {
     writeProject(standardSteps(step("pnpm lint", { partial: BOTH })));
     const overlayPartial = { files: "pnpm exec vitest run <files>" };
     writeOverlay({ gateProfiles: { overlay: [step("pnpm test", { partial: overlayPartial })] } });
-    const result = loadConfig(repoDir, phaxHomeOf({}, tempHome));
+    const result = loadConfig(repoDir, checkedHome(phaxHomeOf({}, tempHome)));
     expect(Result.isSuccess(result)).toBe(true);
     if (Result.isSuccess(result)) {
       const profiles = result.success.raw.gateProfiles;
@@ -104,7 +105,7 @@ describe("partial on a gate step: shape refusals", () => {
   // ac-empty-refused
   it("refuses an empty partial, naming the bracketed step path", () => {
     writeProject(standardSteps(step("pnpm lint", { partial: {} })));
-    expect(message(loadConfig(repoDir, phaxHomeOf({}, tempHome)))).toContain(
+    expect(message(loadConfig(repoDir, checkedHome(phaxHomeOf({}, tempHome))))).toContain(
       "gateProfiles.standard[3].partial",
     );
   });
@@ -112,7 +113,7 @@ describe("partial on a gate step: shape refusals", () => {
   // ac-empty-refused
   it("refuses a partial with an unknown key, naming the bracketed step path", () => {
     writeProject(standardSteps(step("pnpm lint", { partial: { all: "pnpm exec oxlint ." } })));
-    expect(message(loadConfig(repoDir, phaxHomeOf({}, tempHome)))).toContain(
+    expect(message(loadConfig(repoDir, checkedHome(phaxHomeOf({}, tempHome))))).toContain(
       "gateProfiles.standard[3].partial",
     );
   });
@@ -127,7 +128,7 @@ describe("partial on a gate step: placeholders", () => {
         step("pnpm build", { partial: { files: "pnpm exec oxlint src" } }),
       ),
     );
-    expect(message(loadConfig(repoDir, phaxHomeOf({}, tempHome)))).toContain(
+    expect(message(loadConfig(repoDir, checkedHome(phaxHomeOf({}, tempHome))))).toContain(
       "gateProfiles.standard[5].partial.files",
     );
   });
@@ -137,7 +138,7 @@ describe("partial on a gate step: placeholders", () => {
     writeProject(
       standardSteps(step("pnpm lint", { partial: { diff: "pnpm exec oxlint <files>" } })),
     );
-    expect(message(loadConfig(repoDir, phaxHomeOf({}, tempHome)))).toContain(
+    expect(message(loadConfig(repoDir, checkedHome(phaxHomeOf({}, tempHome))))).toContain(
       "gateProfiles.standard[3].partial.diff",
     );
   });
@@ -164,7 +165,7 @@ describe("partial on a gate step: compound and nested constructs", () => {
   // ac-compound-refused
   it.each(refused)("refuses %s in a diff command", (_name, command, construct) => {
     writeProject(standardSteps(step("pnpm lint", { partial: { diff: command } })));
-    const text = message(loadConfig(repoDir, phaxHomeOf({}, tempHome)));
+    const text = message(loadConfig(repoDir, checkedHome(phaxHomeOf({}, tempHome))));
     expect(text).toContain("gateProfiles.standard[3].partial.diff");
     expect(text).toContain(construct);
   });
@@ -175,7 +176,7 @@ describe("partial on a gate step: compound and nested constructs", () => {
     writeOverlay({
       gateProfiles: { overlay: [step("pnpm lint", { partial: { diff: "ls; ls" } })] },
     });
-    const text = message(loadConfig(repoDir, phaxHomeOf({}, tempHome)));
+    const text = message(loadConfig(repoDir, checkedHome(phaxHomeOf({}, tempHome))));
     expect(text).toContain("gateProfiles.overlay[0].partial.diff");
     expect(text).toContain('";"');
   });
@@ -183,7 +184,7 @@ describe("partial on a gate step: compound and nested constructs", () => {
   // ac-compound-refused
   it("accepts a plain pipe in a diff command", () => {
     writeProject(standardSteps(step("pnpm lint", { partial: { diff: "ls | xargs wc -l" } })));
-    const result = loadConfig(repoDir, phaxHomeOf({}, tempHome));
+    const result = loadConfig(repoDir, checkedHome(phaxHomeOf({}, tempHome)));
     expect(Result.isSuccess(result)).toBe(true);
     if (Result.isSuccess(result)) {
       expect(partialOf(result.success.raw.gateProfiles["standard"], 3)).toEqual({
@@ -197,7 +198,7 @@ describe("partial on a gate step: compound and nested constructs", () => {
     writeProject(
       standardSteps(step("pnpm lint", { partial: { files: "pnpm exec oxlint <files>" } })),
     );
-    const result = loadConfig(repoDir, phaxHomeOf({}, tempHome));
+    const result = loadConfig(repoDir, checkedHome(phaxHomeOf({}, tempHome)));
     expect(Result.isSuccess(result)).toBe(true);
     if (Result.isSuccess(result)) {
       expect(partialOf(result.success.raw.gateProfiles["standard"], 3)).toEqual({

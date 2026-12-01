@@ -26,10 +26,16 @@ import {
 } from "../../schemas/phaseAgentBinding.js";
 import type { ProviderConfig } from "../../schemas/providerConfig.js";
 import type { RunStatus } from "../../schemas/status.js";
-import { defineCommand, reject } from "../commandLibrary/contract/index.js";
+import { reject } from "../commandLibrary/contract/index.js";
 import { makeRepoRootedFileSystemLayer } from "../commands/runLayers.js";
-import type { PhaxHome } from "../../domain/phaxHome.js";
-import { exposeMessage, MessageFields, phaxHomeOfRun, ShortNameArg } from "./shared.js";
+import type { UsableHome } from "../../app/phaxHome.js";
+import {
+  exposeMessage,
+  MessageFields,
+  usableHomeOf,
+  ShortNameArg,
+  defineHomeCommand,
+} from "./shared.js";
 
 /** The run reference was refused: the resolver's sentence. */
 class RunRefError extends Data.TaggedError("RunRefError")<{ readonly message: string }> {}
@@ -92,7 +98,7 @@ interface Target {
   readonly stateRoot: string;
   readonly fsLayer: Layer.Layer<FileSystem>;
   /** The call's phax home, holding providers.json. */
-  readonly home: PhaxHome;
+  readonly home: UsableHome;
 }
 
 // What `phax enter-phase` would do for the phase, without running it: only whether it can, and
@@ -201,7 +207,7 @@ function renderSessionInfo(value: Output): string {
   return lines.join("\n");
 }
 
-export const sessionInfoCommand = defineCommand({
+export const sessionInfoCommand = defineHomeCommand({
   name: "session-info",
   summary: "Print session diagnostics for a run (state, phase, worktree, session id)",
   help: "Prints diagnostic information about a run: its current state, active phase, worktree path, and agent session id. For a run in awaiting_review it prints the stop's cause, the stopped phase, its worktree, the seed and the current session with the phax enter-phase command that continues it. A held stop reads `headless, committed <short sha>`, and its session is the builder's. Read-only — no side effects.",
@@ -211,9 +217,9 @@ export const sessionInfoCommand = defineCommand({
     flags: reject(SessionInfoFlags),
   },
   output: reject(SessionInfoOutput),
-  run: ({ input, programEnv }) =>
+  run: ({ input, preflight }) =>
     Effect.gen(function* () {
-      const home = phaxHomeOfRun(programEnv);
+      const home = yield* usableHomeOf(preflight, "session-info");
       const configResult = loadConfig(process.cwd(), home);
       const config = Result.isSuccess(configResult) ? configResult.success : undefined;
       const stateRoot = effectiveStateRoot(config, home);

@@ -34,6 +34,7 @@ import { isolatePhaxHome } from "../helpers/isolatePhaxHome.js";
 import { phaseStatusFile } from "../helpers/phaseStatusFixture.js";
 import { liftFixturePhaxPlanToCurrent } from "../helpers/liftFixturePhaxPlan.js";
 import { processOutput } from "../helpers/processOutput.js";
+import { checkedHome } from "../helpers/testHome.js";
 
 // A temporary home for the modules that compute their ~/.phax paths at import.
 /** `phax resume <ref>` through the runner: stdout lines to `port.log`, stderr (notes and a
@@ -297,7 +298,7 @@ describe("executePlan — resume from startIndex: 1", () => {
           plan,
           planMd: planMdFor(plan),
           config,
-          home: phaxHomeOf({}, home.home),
+          home: checkedHome(phaxHomeOf({}, home.home)),
           gateProfileId: "full",
           allowDirty: true,
           runPath,
@@ -497,7 +498,7 @@ describe("executePlan — resume from startIndex: 1", () => {
           plan,
           planMd: planMdFor(plan),
           config,
-          home: phaxHomeOf({}, home.home),
+          home: checkedHome(phaxHomeOf({}, home.home)),
           gateProfileId: "full",
           allowDirty: true,
           runPath,
@@ -570,7 +571,7 @@ describe.each(OLDER_PLAN_SHAPES)(
      * or stamped 0.26.0 with no phase carrying testLines.
      */
     async function pauseWithOlderPlan(r: PreflightRepo): Promise<string> {
-      const config = Result.getOrThrow(loadConfig(r.repo, phaxHomeOf({}, home.home)));
+      const config = Result.getOrThrow(loadConfig(r.repo, checkedHome(phaxHomeOf({}, home.home))));
       const planMdPath = join(r.repo, "plan.md");
       const { plan } = await Effect.runPromise(
         loadOrExtractPlan({

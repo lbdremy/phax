@@ -10,9 +10,15 @@ import { renderPlanOverlap, renderReadjustmentImpact } from "../../domain/planOv
 import { DEFAULT_PROVIDER_CONFIG } from "../../domain/routing/defaults.js";
 import { NoopSystemTelemetryLayer } from "../../ports/systemTelemetry.js";
 import { ProviderVariables } from "../../schemas/providerVariables.js";
-import { defineCommand, reject, strip } from "../commandLibrary/contract/index.js";
+import { reject, strip } from "../commandLibrary/contract/index.js";
 import { makeProviderBackendLayer, makeRepoRootedFileSystemLayer } from "../commands/runLayers.js";
-import { configured, exposeMessage, MessageFields, phaxHomeOfRun } from "./shared.js";
+import {
+  configured,
+  exposeMessage,
+  MessageFields,
+  usableHomeOf,
+  defineHomeCommand,
+} from "./shared.js";
 
 const Severity = Schema.Literals(["hard", "medium", "soft"]);
 
@@ -88,7 +94,7 @@ const PlansOverlapFlags = Schema.Struct({
   ),
 });
 
-export const plansOverlapCommand = defineCommand({
+export const plansOverlapCommand = defineHomeCommand({
   name: "overlap",
   summary: "Report which plans can run in parallel without merge conflict",
   help: "Reports which of two or more plans can run in parallel without a merge conflict — predicted from each plan's declared file-sets, or confirmed against a landed run's actual diff.\n\n(Predicted) Without --landed: reads each plan.md's structured form through the content-addressed extraction cache (a cold cache miss extracts once via LLM and caches the result; use --no-extract to fail on a miss instead). Unions each plan's declared phase file-sets into a per-plan footprint, intersects footprints pairwise, and reports the severity-graded conflict matrix, clean pairs, the largest fully-disjoint parallel-safe set, and a greedy wave schedule.\n\n(Confirmed) With --landed <run>: takes a run that has already produced changes and reports which of the given plans need re-adjustment because they touch a file the run actually changed. The landed run's footprint is read from its persisted global-file-reconciliation.json (the real git diff across its phases), giving actual-vs-declared impact with no false negatives.\n\nCaveats: the predicted mode reflects declared file intentions, not what agents will actually touch. Conflicts are file-level, not hunk-level — two plans editing different regions of the same file are flagged even if git would auto-merge them. Regenerated artifacts (phax.usage.kdl, docs/cli/reference.md) are a hard-conflict class.\n\nSide effects: read-only with respect to your plans; may run one LLM extraction per uncached plan.md.",
@@ -102,9 +108,9 @@ export const plansOverlapCommand = defineCommand({
     env: strip(ProviderVariables),
   },
   output: reject(PlansOverlapOutput),
-  run: ({ input, programEnv }) =>
+  run: ({ input, preflight }) =>
     Effect.gen(function* () {
-      const config = yield* configured(phaxHomeOfRun(programEnv));
+      const config = yield* configured(yield* usableHomeOf(preflight, "plans overlap"));
       // Absolutized against the invocation directory before it crosses the FileSystem port,
       // whose layer is rooted at the repository: a path typed on the command line means
       // "relative to where I typed it".

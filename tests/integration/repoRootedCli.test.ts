@@ -13,6 +13,7 @@ import { FileSystem } from "../../src/ports/fs.js";
 import { makeFakeGit } from "../../src/infra/fakes/git.js";
 import { makeFakeBackend } from "../../src/infra/fakes/backend.js";
 import type { ResolvedConfig } from "../../src/schemas/phaxConfig.js";
+import { checkedHome } from "../helpers/testHome.js";
 
 // This suite proves the FileSystem port, once rooted at config.repoRoot, keeps
 // git's work-from-anywhere contract: relative paths resolve against the repo
@@ -56,7 +57,7 @@ beforeEach(() => {
   subDir = join(repoDir, "packages", "nested");
   mkdirSync(subDir, { recursive: true });
 
-  const configResult = loadConfig(repoDir, phaxHomeOf({}, tempHome));
+  const configResult = loadConfig(repoDir, checkedHome(phaxHomeOf({}, tempHome)));
   if (Result.isFailure(configResult)) throw new Error(configResult.failure.message);
   config = configResult.success;
 });

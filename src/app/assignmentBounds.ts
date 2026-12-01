@@ -1,6 +1,6 @@
 import { Effect } from "effect";
 import type { ConfigValidationError } from "../domain/errors.js";
-import type { PhaxHome } from "../domain/phaxHome.js";
+import type { UsableHome } from "./phaxHome.js";
 import {
   assignmentFindings,
   boundCatalogProblems,
@@ -82,7 +82,7 @@ export function assignmentBoundFindings(input: {
  */
 export function invalidBoundMessages(
   config: ResolvedConfig,
-  home: PhaxHome,
+  home: UsableHome,
 ): Effect.Effect<readonly string[], ConfigValidationError, FileSystem> {
   return Effect.gen(function* () {
     if (config.assignments === undefined) return [];

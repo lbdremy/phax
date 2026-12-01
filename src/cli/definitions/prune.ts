@@ -31,8 +31,14 @@ import type { Prompt } from "../../ports/prompt.js";
 import type { ResolvedConfig } from "../../schemas/phaxConfig.js";
 import { configErrorText } from "../commands/reportConfigError.js";
 import { makeRepoRootedFileSystemLayer } from "../commands/runLayers.js";
-import { AliasAnnotationId, defineCommand, reject } from "../commandLibrary/contract/index.js";
-import { configured, exposeMessage, MessageFields, phaxHomeOfRun } from "./shared.js";
+import { AliasAnnotationId, reject } from "../commandLibrary/contract/index.js";
+import {
+  configured,
+  exposeMessage,
+  MessageFields,
+  usableHomeOf,
+  defineHomeCommand,
+} from "./shared.js";
 
 /** The layers a test swaps: the program instance gets the real ones. */
 export interface PruneLayers {
@@ -253,7 +259,7 @@ function renderPrune(value: PruneOutput): string {
 const stdinIsTerminal = (stream: { readonly isTTY?: boolean }): boolean => stream.isTTY === true;
 
 function makePruneCommand(layers: PruneLayers) {
-  return defineCommand({
+  return defineHomeCommand({
     name: "prune",
     summary:
       "Delete archived runs of the current namespace for real, freeing their names and disk space",
@@ -299,9 +305,9 @@ function makePruneCommand(layers: PruneLayers) {
       // An applied prune that kept a run.
       3: (value) => !value.dryRun && value.runs.some((run) => run.outcome === "kept"),
     },
-    run: ({ input, say, programEnv }) =>
+    run: ({ input, say, preflight }) =>
       Effect.gen(function* () {
-        const config = yield* configured(phaxHomeOfRun(programEnv)).pipe(
+        const config = yield* configured(yield* usableHomeOf(preflight, "prune")).pipe(
           Effect.mapError((error) => new PruneConfigError({ message: configErrorText(error) })),
         );
         const selection = parsePruneSelection(input.args, input.flags.all === true);

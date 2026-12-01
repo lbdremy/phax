@@ -30,6 +30,7 @@ import {
   squashMerge,
 } from "../fixtures/findings/rewriteRunRepo.js";
 import { runnerCall } from "../helpers/runnerCall.js";
+import { checkedHome } from "../helpers/testHome.js";
 
 // A temporary home for the modules that compute their ~/.phax paths at import.
 vi.mock("node:os", async (importOriginal) =>
@@ -304,7 +305,7 @@ describe("phax finding list: where a fix landed", () => {
     await fixInWorktree(repo, ["F1"], "src/app/fix-one.ts", "export const one = 1;\n");
     rebaseAndMerge(repo);
     // The default home under the suite's isolated HOME, as a command handed no PHAX_HOME uses.
-    const home = phaxHomeOf({});
+    const home = checkedHome(phaxHomeOf({}));
     const config = loadConfig(repo.repoDir, home);
     if (Result.isFailure(config)) throw new Error(config.failure.message);
 

@@ -15,9 +15,9 @@ import { FileSystem } from "../../ports/fs.js";
 import type { Session } from "../../ports/session.js";
 import { NoopSystemTelemetryLayer } from "../../ports/systemTelemetry.js";
 import { ProviderVariables } from "../../schemas/providerVariables.js";
-import { defineCommand, reject, strip } from "../commandLibrary/contract/index.js";
+import { reject, strip } from "../commandLibrary/contract/index.js";
 import { makeProviderBackendLayer, makeRepoRootedFileSystemLayer } from "../commands/runLayers.js";
-import { exposeMessage, phaxHomeOfRun } from "./shared.js";
+import { exposeMessage, usableHomeOf, defineHomeCommand } from "./shared.js";
 import {
   failedFor,
   HandedOver,
@@ -52,7 +52,7 @@ const ADJUST_PLAN_HELP =
 const optional = <S extends Schema.Top>(schema: S) => Schema.optionalKey(schema);
 
 export function makeAdjustPlanCommand(deps: AdjustPlanDeps = {}) {
-  return defineCommand({
+  return defineHomeCommand({
     name: "adjust-plan",
     summary: "Open an interactive session to adjust a plan after a landed run",
     help: ADJUST_PLAN_HELP,
@@ -96,11 +96,11 @@ export function makeAdjustPlanCommand(deps: AdjustPlanDeps = {}) {
     output: reject(HandedOver),
     // The session is a person's terminal, and it has no flag that lifts that.
     prompts: () => true,
-    run: ({ input, say, programEnv }) =>
+    run: ({ input, say, preflight }) =>
       Effect.gen(function* () {
         const planPathArg = input.args[0];
         const flags = input.flags;
-        const home = phaxHomeOfRun(programEnv);
+        const home = yield* usableHomeOf(preflight, "adjust-plan");
         const loaded = loadConfig(process.cwd(), home);
         if (Result.isFailure(loaded)) {
           return yield* Effect.fail(

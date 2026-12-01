@@ -10,7 +10,7 @@ import { Data, Effect, Result } from "effect";
 import type { FindingFateEntry } from "../schemas/findingFateRecord.js";
 import { runKey } from "../domain/runRef.js";
 import type { RegistryCorruptionError } from "../domain/errors.js";
-import type { PhaxHome } from "../domain/phaxHome.js";
+import type { UsableHome } from "./phaxHome.js";
 import { defaultFixSubject, fixCommitBody, splitFixOperands } from "../domain/findings/fixCall.js";
 import { decideFollow, followSubject, type FollowedFinding } from "../domain/findings/landed.js";
 import { type PathClass } from "../schemas/pathClass.js";
@@ -72,7 +72,7 @@ export interface FindingFixInput {
   readonly nowIso: string;
   readonly config: ResolvedConfig;
   /** The command's phax home (resolveFindingRun's). */
-  readonly home: PhaxHome;
+  readonly home: UsableHome;
 }
 
 export interface FindingFixAnswer {

@@ -12,7 +12,7 @@ import { resolveRunRef } from "../../app/resolveRunRef.js";
 import { previewResetPhase, resetPhase } from "../../app/resetPhase.js";
 import { decodeShortName } from "../../domain/branded.js";
 import { LockConflictError as DomainLockConflictError } from "../../domain/errors.js";
-import type { PhaxHome } from "../../domain/phaxHome.js";
+import type { UsableHome } from "../../app/phaxHome.js";
 import { runKey } from "../../domain/runRef.js";
 import { makeNodeGitLayer } from "../../infra/git.js";
 import { makeNodeLockLayer } from "../../infra/lock.js";
@@ -23,20 +23,27 @@ import type { Lock } from "../../ports/lock.js";
 import type { Shell } from "../../ports/shell.js";
 import type { SystemTelemetry } from "../../ports/systemTelemetry.js";
 import type { ResolvedConfig } from "../../schemas/phaxConfig.js";
-import { AliasAnnotationId, defineCommand, reject } from "../commandLibrary/contract/index.js";
+import { AliasAnnotationId, reject } from "../commandLibrary/contract/index.js";
 import { configErrorText } from "../commands/reportConfigError.js";
 import {
   makeGlobalTelemetryJournalLayerOrNoop,
   makeRepoRootedFileSystemLayer,
 } from "../commands/runLayers.js";
-import { configured, exposeMessage, MessageFields, phaxHomeOfRun, ShortNameArg } from "./shared.js";
+import {
+  configured,
+  exposeMessage,
+  MessageFields,
+  usableHomeOf,
+  ShortNameArg,
+  defineHomeCommand,
+} from "./shared.js";
 
 /** The layers a test swaps: the program instance gets the real ones. */
 export interface ResetPhaseLayers {
   /** The services the preview and the reset read and write, for the repository's configuration. */
   readonly build?: (
     config: ResolvedConfig,
-    home: PhaxHome,
+    home: UsableHome,
   ) => Layer.Layer<FileSystem | Git | Shell | SystemTelemetry>;
   /** The run lock the reset takes. */
   readonly lock?: (config: ResolvedConfig) => Layer.Layer<Lock>;
@@ -44,7 +51,7 @@ export interface ResetPhaseLayers {
 
 function realLayer(
   config: ResolvedConfig,
-  home: PhaxHome,
+  home: UsableHome,
 ): Layer.Layer<FileSystem | Git | Shell | SystemTelemetry> {
   return Layer.mergeAll(
     makeRepoRootedFileSystemLayer(config),
@@ -187,7 +194,7 @@ const RESET_PHASE_HELP =
 export function makeResetPhaseCommand(layers: ResetPhaseLayers = {}) {
   const build = layers.build ?? realLayer;
   const lock = layers.lock ?? ((config: ResolvedConfig) => makeNodeLockLayer(config.stateRoot));
-  return defineCommand({
+  return defineHomeCommand({
     name: "reset-phase",
     summary: "Reset a stuck or failed phase so phax resume re-runs it from scratch",
     help: RESET_PHASE_HELP,
@@ -214,10 +221,10 @@ export function makeResetPhaseCommand(layers: ResetPhaseLayers = {}) {
       ),
     },
     output: reject(ResetPhaseOutput),
-    run: ({ input, programEnv }) =>
+    run: ({ input, preflight }) =>
       Effect.gen(function* () {
         const [shortNameArg, phaseIdArg] = input.args;
-        const home = phaxHomeOfRun(programEnv);
+        const home = yield* usableHomeOf(preflight, "reset-phase");
         const config = yield* configured(home).pipe(
           Effect.mapError(
             (error) => new ResetPhaseConfigError({ message: configErrorText(error) }),

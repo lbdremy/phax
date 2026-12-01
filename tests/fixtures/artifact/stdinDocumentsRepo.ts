@@ -10,7 +10,10 @@ import {
   type Command,
   defineGroup,
   defineProgram,
+  type Program,
 } from "../../../src/cli/commandLibrary/contract/index.js";
+import type { UsableHome } from "../../../src/app/phaxHome.js";
+import { phaxProgram } from "../../../src/cli/definitions/program.js";
 import { serializeSidecar } from "../../../src/domain/artifact/sidecar.js";
 import { renderSpecBody } from "../../../src/domain/authoring/renderSpec.js";
 import { makeFakeBackend } from "../../../src/infra/fakes/backend.js";
@@ -147,7 +150,7 @@ export interface StdinDocumentsRepo {
   readonly fakes: (answers: "decide" | "new-spec", terminal?: boolean) => StdinDocumentsFakes;
   /** A runner program: an `artifact` group holding `decide` and a nested `new` group holding
    *  `spec` and `plan`. */
-  readonly program: (commands: StdinDocumentsCommands) => ReturnType<typeof defineProgram>;
+  readonly program: (commands: StdinDocumentsCommands) => Program<unknown, UsableHome>;
   readonly read: (repoRelativePath: string) => string;
   readonly git: (...args: readonly string[]) => string;
   /** HEAD's sha. */
@@ -231,6 +234,9 @@ export function makeStdinDocumentsRepo(): StdinDocumentsRepo {
         version: "1.0.0",
         exits: { refused: 64, defect: 70 },
         refusalHint: "Run `phax --help` for usage.",
+        // phax's variables and preflight: the home is checked and handed to each command's run.
+        ...(phaxProgram.env === undefined ? {} : { env: phaxProgram.env }),
+        ...(phaxProgram.preflight === undefined ? {} : { preflight: phaxProgram.preflight }),
         commands: [
           defineGroup({
             name: "artifact",

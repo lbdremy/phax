@@ -13,6 +13,7 @@ import {
 import { makeFakeShell } from "../../src/infra/fakes/shell.js";
 import { NodeFileSystemLayer } from "../../src/infra/fs.js";
 import { runnerCall } from "../helpers/runnerCall.js";
+import { checkedHome } from "../helpers/testHome.js";
 
 vi.mock("node:os", async (importOriginal) =>
   (await import("../helpers/isolatePhaxHome.js")).isolatedOs(await importOriginal()),
@@ -25,7 +26,7 @@ vi.mock("node:os", async (importOriginal) =>
 
 // The default phax home under the isolated user home: a call that hands no PHAX_HOME uses it,
 // and the loaders are handed it.
-const home = () => phaxHomeOf({});
+const home = () => checkedHome(phaxHomeOf({}));
 const providersPath = (): string => phaxHomeFile(home(), "providers.json");
 const routingPath = (): string => phaxHomeFile(home(), "model-routing.json");
 

@@ -20,7 +20,7 @@ import {
 import type { FindingFateEntry } from "../schemas/findingFateRecord.js";
 import { parseRunRef, runKey } from "../domain/runRef.js";
 import type { RegistryCorruptionError } from "../domain/errors.js";
-import type { PhaxHome } from "../domain/phaxHome.js";
+import type { UsableHome } from "./phaxHome.js";
 import { FileSystem, type FsError } from "../ports/fs.js";
 import type { Git, GitError } from "../ports/git.js";
 import type {
@@ -175,7 +175,7 @@ function resolveArchivedRun(
 export function resolveFindingRun(
   ref: string,
   config: ResolvedConfig,
-  home: PhaxHome,
+  home: UsableHome,
 ): Effect.Effect<
   ResolvedFindingRun,
   FindingRunRefError | FsError | RegistryCorruptionError,
@@ -266,7 +266,7 @@ export function listRunFindings(input: {
   readonly ref: string;
   readonly config: ResolvedConfig;
   /** The command's phax home (resolveFindingRun's). */
-  readonly home: PhaxHome;
+  readonly home: UsableHome;
 }): Effect.Effect<
   FindingListResult,
   | FindingRunRefError

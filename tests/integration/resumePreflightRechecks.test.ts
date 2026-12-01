@@ -37,6 +37,7 @@ import {
   removePreflightRepo,
 } from "./helpers/preflightRepo.js";
 import { phaseStatusFile } from "../helpers/phaseStatusFixture.js";
+import { checkedHome } from "../helpers/testHome.js";
 
 /** `phax resume <ref>` through the runner: stdout lines to `port.log`, stderr (notes and a
  *  declared error's sentence alike) to `port.error` as one entry. */
@@ -111,7 +112,7 @@ const ALL_PROVIDERS_DISABLED: ProviderConfig = {
  */
 async function pauseAfterPhase01(roots: PreflightRepo): Promise<string> {
   // The default home under the suite's isolated HOME, as `phax resume` uses it.
-  const config = Result.getOrThrow(loadConfig(roots.repo, phaxHomeOf({})));
+  const config = Result.getOrThrow(loadConfig(roots.repo, checkedHome(phaxHomeOf({}))));
   const planMdPath = join(roots.repo, "plan.md");
   const planMd = readFileSync(planMdPath, "utf8");
   const { plan } = await Effect.runPromise(
@@ -395,7 +396,7 @@ describe("phax resume — re-checks the inputs that can change before any worktr
     roots = r;
     process.chdir(r.repo);
     // Guard: every write below must land in the temporary state root.
-    const config = loadConfig(r.repo, phaxHomeOf({}, home.home));
+    const config = loadConfig(r.repo, checkedHome(phaxHomeOf({}, home.home)));
     expect(Result.isSuccess(config) && config.success.stateRoot).toBe(r.stateRoot);
     // The records clone only has to exist for the run preflight to pass.
     await mkdir(join(r.stateRoot, "records", r.namespace), { recursive: true });
@@ -454,7 +455,7 @@ describe("phax resume — re-checks the inputs that can change before any worktr
     });
     roots = r;
     process.chdir(r.repo);
-    const config = loadConfig(r.repo, phaxHomeOf({}, home.home));
+    const config = loadConfig(r.repo, checkedHome(phaxHomeOf({}, home.home)));
     expect(Result.isSuccess(config) && config.success.stateRoot).toBe(r.stateRoot);
 
     const shortName = await pauseAfterPhase01(r);

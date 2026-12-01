@@ -6,7 +6,7 @@ import { Result } from "effect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { loadConfig, describeConfigSources } from "../../src/app/loadConfig.js";
 import { phaxHomeOf } from "../../src/app/phaxHome.js";
-import type { PhaxHome } from "../../src/domain/phaxHome.js";
+import type { UsableHome } from "../../src/app/phaxHome.js";
 import { isolateGit } from "../helpers/isolateGit.js";
 import { isolatePhaxHome } from "../helpers/isolatePhaxHome.js";
 import { ConfigValidationError } from "../../src/domain/errors.js";
@@ -21,6 +21,7 @@ import {
 import { runKey } from "../../src/domain/runRef.js";
 import { effortsFor, entryFor } from "../../src/domain/routing/catalog.js";
 import { DEFAULT_PROVIDER_CONFIG } from "../../src/domain/routing/defaults.js";
+import { checkedHome } from "../helpers/testHome.js";
 
 const baseConfig = {
   version: 1,
@@ -49,8 +50,8 @@ afterEach(() => {
 });
 
 /** The default phax home under the suite's temporary user home: what a call without PHAX_HOME uses. */
-function userHome(): PhaxHome {
-  return phaxHomeOf({}, home.home);
+function userHome(): UsableHome {
+  return checkedHome(phaxHomeOf({}, home.home));
 }
 
 function writePhaxJson(config: object): void {
@@ -725,8 +726,8 @@ describe("loadConfig phax home: state root and global layer", () => {
   });
 
   /** The home a call uses: PHAX_HOME naming the moved home, or the default one. */
-  function homeOf(phaxHome: boolean): PhaxHome {
-    return phaxHome ? phaxHomeOf({ PHAX_HOME: movedHome }, home.home) : userHome();
+  function homeOf(phaxHome: boolean): UsableHome {
+    return phaxHome ? checkedHome(phaxHomeOf({ PHAX_HOME: movedHome }, home.home)) : userHome();
   }
 
   function loaded(phaxHome = false): ResolvedConfig {

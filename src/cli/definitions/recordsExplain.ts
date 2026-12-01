@@ -32,8 +32,14 @@ import {
   RevisionRecordOutcomeSchema,
 } from "../../schemas/revisionRecord.js";
 import { ProviderIdSchema } from "../../schemas/providerId.js";
-import { defineCommand, reject } from "../commandLibrary/contract/index.js";
-import { configured, exposeMessage, MessageFields, phaxHomeOfRun } from "./shared.js";
+import { reject } from "../commandLibrary/contract/index.js";
+import {
+  configured,
+  exposeMessage,
+  MessageFields,
+  usableHomeOf,
+  defineHomeCommand,
+} from "./shared.js";
 
 const DISABLED_TEXT = "Records are not configured for this project. Run `phax records init` first.";
 
@@ -799,7 +805,7 @@ function renderExplained(value: Explained): string {
   }
 }
 
-export const recordsExplainCommand = defineCommand({
+export const recordsExplainCommand = defineHomeCommand({
   name: "explain",
   summary:
     "Explain a commit from its record: prompt, diff, gates and verified surfaces, handoff, transcript, usage — or, for a headless artifact commit, its authoring record",
@@ -807,9 +813,9 @@ export const recordsExplainCommand = defineCommand({
   examples: ["phax records explain 3f9c2a1", "phax records explain 3f9c2a1 --gates"],
   input: { args: reject(ExplainArgs), flags: reject(ExplainFlags) },
   output: reject(ExplainOutput),
-  run: ({ input, programEnv }) =>
+  run: ({ input, preflight }) =>
     Effect.gen(function* () {
-      const config = yield* configured(phaxHomeOfRun(programEnv));
+      const config = yield* configured(yield* usableHomeOf(preflight, "records explain"));
       const clonePath =
         config.records.destination.kind === "repo"
           ? recordsClonePath(config.stateRoot, config.namespace)

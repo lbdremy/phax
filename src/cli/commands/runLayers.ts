@@ -24,7 +24,7 @@ import { Shell } from "../../ports/shell.js";
 import type { OutputPort } from "../../ports/output.js";
 import { NoopSystemTelemetryLayer, SystemTelemetry } from "../../ports/systemTelemetry.js";
 import { loadTelemetryConfig } from "../../app/loadTelemetryConfig.js";
-import { type PhaxHome, phaxHomeFile } from "../../domain/phaxHome.js";
+import type { UsableHome } from "../../app/phaxHome.js";
 import type { RunId } from "../../domain/branded.js";
 import {
   ArchiveBlockedByDirtyWorktreeError,
@@ -109,9 +109,9 @@ export function makeRepoRootedFileSystemLayer(config: ResolvedConfig): Layer.Lay
  * encapsulated here so commands never reach for the identity layer directly.
  */
 export function makeGlobalTelemetryJournalLayerOrNoop(
-  home: PhaxHome,
+  home: UsableHome,
 ): Layer.Layer<SystemTelemetry> {
-  const telemetryConfig = loadTelemetryConfig(phaxHomeFile(home, "telemetry.json"));
+  const telemetryConfig = loadTelemetryConfig(home);
   const telemetryEnabled = Result.isSuccess(telemetryConfig)
     ? telemetryConfig.success.enabled
     : true;

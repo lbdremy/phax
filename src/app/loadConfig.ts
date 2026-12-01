@@ -16,7 +16,8 @@ import { findDuplicateCommand } from "../domain/gate/commandWords.js";
 import { describePartialRefusal, parsePartialCommand } from "../domain/gate/partialCommand.js";
 import { isPhaseWorktree } from "../domain/security/phaseGuard.js";
 import { protectedList, submoduleConflict } from "../domain/security/protectedPaths.js";
-import { type PhaxHome, phaxHomeFile } from "../domain/phaxHome.js";
+import { phaxHomeFile } from "../domain/phaxHome.js";
+import type { UsableHome } from "./phaxHome.js";
 import { PHAX_CONTEXT_DIR } from "./phaxContext.js";
 import {
   type ResolvedConfig,
@@ -374,7 +375,7 @@ export interface ConfigSources {
  * no phax.json is found (the same two conditions under which loadConfig returns Left). The
  * global overlay is looked for in `home`.
  */
-export function describeConfigSources(cwd: string, home: PhaxHome): ConfigSources | undefined {
+export function describeConfigSources(cwd: string, home: UsableHome): ConfigSources | undefined {
   const gitRoot = findGitRoot(cwd);
   if (!gitRoot) return undefined;
   const configPath = findPhaxConfig(cwd, gitRoot);
@@ -456,7 +457,7 @@ export type LoadConfigError = ConfigValidationError;
  */
 export function loadConfig(
   cwd: string,
-  home: PhaxHome,
+  home: UsableHome,
 ): Result.Result<ResolvedConfig, LoadConfigError> {
   const gitRoot = findGitRoot(cwd);
   if (!gitRoot) {

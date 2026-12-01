@@ -27,6 +27,7 @@ import { ProviderStoreRoots } from "../../src/ports/providerStores.js";
 import { SystemTelemetry } from "../../src/ports/systemTelemetry.js";
 import { isolatePhaxHome } from "../helpers/isolatePhaxHome.js";
 import { removeTempDir } from "../helpers/tempGit.js";
+import { checkedHome } from "../helpers/testHome.js";
 
 vi.mock("node:os", async (importOriginal) =>
   (await import("../helpers/isolatePhaxHome.js")).isolatedOs(await importOriginal()),
@@ -174,7 +175,9 @@ describe("what follows the phax home", () => {
         const telemetry = yield* SystemTelemetry;
         yield* telemetry.incrementCounter("phax.home.test");
       }).pipe(
-        Effect.provide(makeGlobalTelemetryJournalLayerOrNoop(phaxHomeOf({ PHAX_HOME: moved }))),
+        Effect.provide(
+          makeGlobalTelemetryJournalLayerOrNoop(checkedHome(phaxHomeOf({ PHAX_HOME: moved }))),
+        ),
       ),
     );
 
@@ -197,7 +200,9 @@ describe("what follows the phax home", () => {
     writeFileSync(join(isolation.home, ".phax", "providers.json"), JSON.stringify(codexOn));
 
     const config = await Effect.runPromise(
-      loadProviderConfig(phaxHomeOf({}, isolation.home)).pipe(Effect.provide(NodeFileSystemLayer)),
+      loadProviderConfig(checkedHome(phaxHomeOf({}, isolation.home))).pipe(
+        Effect.provide(NodeFileSystemLayer),
+      ),
     );
     expect(config.providers["codex-cli"]?.enabled).toBe(true);
   });
