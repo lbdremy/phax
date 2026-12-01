@@ -2,7 +2,7 @@ import { join } from "node:path";
 import { Effect, Result } from "effect";
 import { FileSystem, type FsError } from "../ports/fs.js";
 import type { ArtifactValidationError, ConfigValidationError } from "../domain/errors.js";
-import type { PhaxHome } from "../domain/phaxHome.js";
+import type { UsableHome } from "./phaxHome.js";
 import type { ResolvedConfig } from "../schemas/phaxConfig.js";
 import { Shell } from "../ports/shell.js";
 import type { Git, GitError } from "../ports/git.js";
@@ -65,7 +65,7 @@ export interface LintPlanOptions {
   readonly config: ResolvedConfig;
   /** The command's phax home: the routing table and provider catalog the models are checked
    *  against are read from it. */
-  readonly home: PhaxHome;
+  readonly home: UsableHome;
 }
 
 function fileNameOf(repoRelPath: string): string {

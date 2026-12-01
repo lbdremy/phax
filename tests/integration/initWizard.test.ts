@@ -10,7 +10,7 @@ import { makeFakeGitHub } from "../../src/infra/fakes/github.js";
 import { FAKE_PROMPT_CANCEL, makeFakePrompt } from "../../src/infra/fakes/prompt.js";
 import { PromptCancelled } from "../../src/ports/prompt.js";
 import { decodePhaxConfig } from "../../src/schemas/phaxConfig.js";
-import type { PhaxHome } from "../../src/domain/phaxHome.js";
+import type { UsableHome } from "../../src/app/phaxHome.js";
 import { testHome } from "../helpers/testHome.js";
 
 const CWD = "/test";
@@ -34,7 +34,7 @@ const PKG_WITH_SCRIPTS = JSON.stringify({
 async function runWizard(
   fakeFs: ReturnType<typeof makeFakeFileSystem>,
   fakePrompt: ReturnType<typeof makeFakePrompt>,
-  opts: { force?: boolean; interactive: boolean; home?: PhaxHome },
+  opts: { force?: boolean; interactive: boolean; home?: UsableHome },
   fakeGit = makeFakeGit(),
   fakeGitHub = makeFakeGitHub(),
 ) {

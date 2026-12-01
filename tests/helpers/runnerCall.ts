@@ -63,9 +63,10 @@ export function inArtifactNew(...commands: ReadonlyArray<Command<any> | Group<an
   return inArtifact(defineGroup({ name: "new", summary: "Create a Draft spec or plan", commands }));
 }
 
-/** Runs `argv` against a program of `commands`, with phax's exit codes, refusal hint and program
- *  variables (PHAX_HOME, read from the call's `env`): a command computes its home from them, so
- *  a test hands PHAX_HOME through `env`, and one without it gets the default home under HOME. */
+/** Runs `argv` against a program of `commands`, with phax's exit codes, refusal hint, program
+ *  variables (PHAX_HOME, read from the call's `env`) and preflight: the preflight checks the home
+ *  they name and hands it to the command's run, so a test hands PHAX_HOME through `env`, and one
+ *  without it gets the default home under HOME. */
 export async function runnerCall(
   commands: ReadonlyArray<Command<any> | Group<any>>,
   argv: ReadonlyArray<string>,
@@ -80,6 +81,8 @@ export async function runnerCall(
     refusalHint: "Run `phax --help` for usage.",
     commands,
     ...(phaxProgram.env === undefined ? {} : { env: phaxProgram.env }),
+    // phax's preflight: it checks the home and hands it to the command's run.
+    ...(phaxProgram.preflight === undefined ? {} : { preflight: phaxProgram.preflight }),
     ...(programOptions === undefined ? {} : { options: programOptions }),
   });
   const memory = memoryIo({ argv, ...io });

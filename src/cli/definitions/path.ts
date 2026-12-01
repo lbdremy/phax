@@ -7,8 +7,14 @@ import { loadConfig } from "../../app/loadConfig.js";
 import { effectiveStateRoot } from "../../app/projectContext.js";
 import { resolveRunRef } from "../../app/resolveRunRef.js";
 import { runKey } from "../../domain/runRef.js";
-import { defineCommand, reject } from "../commandLibrary/contract/index.js";
-import { exposeMessage, MessageFields, phaxHomeOfRun, ShortNameArg } from "./shared.js";
+import { reject } from "../commandLibrary/contract/index.js";
+import {
+  exposeMessage,
+  MessageFields,
+  usableHomeOf,
+  ShortNameArg,
+  defineHomeCommand,
+} from "./shared.js";
 
 /** The run reference was refused: the resolver's sentence. */
 class RunRefError extends Data.TaggedError("RunRefError")<{ readonly message: string }> {}
@@ -26,16 +32,16 @@ const PathOutput = Schema.Struct({
   worktreePath: Schema.String,
 });
 
-export const pathCommand = defineCommand({
+export const pathCommand = defineHomeCommand({
   name: "path",
   summary: "Print the final worktree path (script-friendly, one line)",
   help: "Prints the absolute path to the final worktree on a single line. Useful in scripts: cd $(phax path my-run) or for piping to other tools. For a run in awaiting_review it prints the stopped phase's worktree.",
   examples: ["phax path usage-cli", "cd $(phax path usage-cli)"],
   input: { args: reject(Schema.Tuple([ShortNameArg])) },
   output: reject(PathOutput),
-  run: ({ input, programEnv }) =>
+  run: ({ input, preflight }) =>
     Effect.gen(function* () {
-      const home = phaxHomeOfRun(programEnv);
+      const home = yield* usableHomeOf(preflight, "path");
       const configResult = loadConfig(process.cwd(), home);
       const config = Result.isSuccess(configResult) ? configResult.success : undefined;
       const resolved = resolveRunRef(input.args[0], config, effectiveStateRoot(config, home));

@@ -15,15 +15,15 @@ import { makeNodeGitLayer } from "../../infra/git.js";
 import { FileSystem } from "../../ports/fs.js";
 import { NoopSystemTelemetryLayer } from "../../ports/systemTelemetry.js";
 import { ProviderVariables } from "../../schemas/providerVariables.js";
-import {
-  defineCommand,
-  reject,
-  strip,
-  Written,
-  written,
-} from "../commandLibrary/contract/index.js";
+import { reject, strip, Written, written } from "../commandLibrary/contract/index.js";
 import { makeProviderBackendLayer, makeRepoRootedFileSystemLayer } from "../commands/runLayers.js";
-import { configured, exposeMessage, MessageFields, phaxHomeOfRun } from "./shared.js";
+import {
+  configured,
+  exposeMessage,
+  MessageFields,
+  usableHomeOf,
+  defineHomeCommand,
+} from "./shared.js";
 
 const Evidence = Schema.Union([
   Schema.Struct({ reason: Schema.Literal("spec-changed"), specPath: Schema.String }),
@@ -83,16 +83,16 @@ const PlansStatusFlags = Schema.Struct({
 
 const message = (error: { readonly message: string }): string => error.message;
 
-export const plansStatusCommand = defineCommand({
+export const plansStatusCommand = defineHomeCommand({
   name: "status",
   summary: "Report every Approved plan's staleness against its recorded approval",
   help: "Reports every live, Approved plan's staleness against the ground it was approved against: the declared source spec's content, the plan's own content, and the files changed since the recorded baseline intersected with the plan's footprint. Each stale entry names its reasons (spec-changed, ground-changed, self-changed) with evidence; a plan with no approval record — or one whose baseline commit no longer exists — reports missing-record, which renders as stale. In a project that declares a code link, ground-changed is judged in the code repository from the approval's code baseline. This is a report, not a gate: it exits 0 whether or not stale plans exist. Use --apply to flip stale-computed plans Approved -> Stale as an explicit gesture (the flip is never automatic). Use --json for machine-readable output.\n\nSide effects: read-only unless --apply is set, in which case it writes the flipped plans' frontmatter status key.",
   examples: ["phax plans status", "phax plans status --apply", "phax plans status --json"],
   input: { flags: reject(PlansStatusFlags), env: strip(ProviderVariables) },
   output: reject(PlansStatusOutput),
-  run: ({ input, programEnv }) =>
+  run: ({ input, preflight }) =>
     Effect.gen(function* () {
-      const config = yield* configured(phaxHomeOfRun(programEnv));
+      const config = yield* configured(yield* usableHomeOf(preflight, "plans status"));
       const layer = Layer.mergeAll(
         makeProviderBackendLayer(DEFAULT_PROVIDER_CONFIG, input.env),
         makeRepoRootedFileSystemLayer(config),

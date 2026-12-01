@@ -5,7 +5,7 @@ import { Result } from "effect";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { loadTelemetryConfig } from "../../src/app/loadTelemetryConfig.js";
 import { phaxHomeOf } from "../../src/app/phaxHome.js";
-import { phaxHomeFile } from "../../src/domain/phaxHome.js";
+import { testHome } from "../helpers/testHome.js";
 
 let tmpDir: string;
 let configPath: string;
@@ -23,7 +23,7 @@ describe("loadTelemetryConfig", () => {
   it("returns enabled:true and scaffolds the file when absent", () => {
     expect(existsSync(configPath)).toBe(false);
 
-    const result = loadTelemetryConfig(configPath);
+    const result = loadTelemetryConfig(testHome(tmpDir));
 
     expect(Result.isSuccess(result)).toBe(true);
     if (Result.isSuccess(result)) {
@@ -39,7 +39,7 @@ describe("loadTelemetryConfig", () => {
     const custom = JSON.stringify({ enabled: false });
     writeFileSync(configPath, custom);
 
-    const result = loadTelemetryConfig(configPath);
+    const result = loadTelemetryConfig(testHome(tmpDir));
 
     expect(Result.isSuccess(result)).toBe(true);
     if (Result.isSuccess(result)) {
@@ -52,7 +52,7 @@ describe("loadTelemetryConfig", () => {
   it("decodes a valid present file", () => {
     writeFileSync(configPath, JSON.stringify({ enabled: false }));
 
-    const result = loadTelemetryConfig(configPath);
+    const result = loadTelemetryConfig(testHome(tmpDir));
 
     expect(Result.isSuccess(result)).toBe(true);
     if (Result.isSuccess(result)) {
@@ -63,7 +63,7 @@ describe("loadTelemetryConfig", () => {
   it("returns a ConfigValidationError for an invalid file", () => {
     writeFileSync(configPath, JSON.stringify({ enabled: "yes" }));
 
-    const result = loadTelemetryConfig(configPath);
+    const result = loadTelemetryConfig(testHome(tmpDir));
 
     expect(Result.isFailure(result)).toBe(true);
     if (Result.isFailure(result)) {
@@ -74,7 +74,7 @@ describe("loadTelemetryConfig", () => {
   it("returns a ConfigValidationError for a malformed JSON file", () => {
     writeFileSync(configPath, "{ not valid json }");
 
-    const result = loadTelemetryConfig(configPath);
+    const result = loadTelemetryConfig(testHome(tmpDir));
 
     expect(Result.isFailure(result)).toBe(true);
     if (Result.isFailure(result)) {
@@ -89,7 +89,7 @@ describe("telemetry.json in the phax home", () => {
     const resolved = phaxHomeOf({ PHAX_HOME: home });
     expect(resolved).toEqual({ path: home, from: "PHAX_HOME" });
 
-    const result = loadTelemetryConfig(phaxHomeFile(resolved, "telemetry.json"));
+    const result = loadTelemetryConfig(testHome(resolved.path));
 
     expect(result).toEqual(Result.succeed({ enabled: true }));
     expect(readFileSync(join(home, "telemetry.json"), "utf8")).toBe('{\n  "enabled": true\n}\n');
@@ -100,9 +100,7 @@ describe("telemetry.json in the phax home", () => {
     mkdirSync(home);
     writeFileSync(join(home, "telemetry.json"), JSON.stringify({ enabled: false }));
 
-    const result = loadTelemetryConfig(
-      phaxHomeFile(phaxHomeOf({ PHAX_HOME: home }), "telemetry.json"),
-    );
+    const result = loadTelemetryConfig(testHome(phaxHomeOf({ PHAX_HOME: home }).path));
 
     expect(result).toEqual(Result.succeed({ enabled: false }));
   });

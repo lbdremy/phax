@@ -13,7 +13,7 @@ import { NodeGitHubLayer } from "../../infra/github.js";
 import type { Git } from "../../ports/git.js";
 import type { GitHub } from "../../ports/github.js";
 import { NoopSystemTelemetryLayer } from "../../ports/systemTelemetry.js";
-import { defineCommand, reject } from "../commandLibrary/contract/index.js";
+import { reject } from "../commandLibrary/contract/index.js";
 import { makeRepoRootedFileSystemLayer } from "../commands/runLayers.js";
 import { readPackageVersion } from "../commands/usage.js";
 import {
@@ -27,7 +27,7 @@ import {
   reviewResolved,
 } from "./review.js";
 import { outputPortOf } from "./runOutcome.js";
-import { exposeMessage, phaxHomeOfRun, ShortNameArg } from "./shared.js";
+import { exposeMessage, usableHomeOf, ShortNameArg, defineHomeCommand } from "./shared.js";
 
 /** Layers a test swaps for fakes; each defaults to the real adapter. */
 export interface PublishPrDeps {
@@ -45,16 +45,16 @@ const PUBLISH_PR_HELP =
   "Pushes the final worktree branch to the GitHub remote and creates a pull request, or reuses an existing PR for the same branch. Requires a GitHub remote and gh CLI authentication.\n\nSide effects: git push to remote, GitHub API call to create or update a pull request.";
 
 export function makePublishPrCommand(deps: PublishPrDeps = {}) {
-  return defineCommand({
+  return defineHomeCommand({
     name: "publish-pr",
     summary: "Push the final branch and create (or reuse) a GitHub PR for a review_open run",
     help: PUBLISH_PR_HELP,
     examples: ["phax publish-pr usage-cli"],
     input: { args: reject(Schema.Tuple([ShortNameArg])) },
     output: reject(PublishPrOutput),
-    run: ({ input, program, say, progress, programEnv }) =>
+    run: ({ input, program, say, progress, preflight }) =>
       Effect.gen(function* () {
-        const home = phaxHomeOfRun(programEnv);
+        const home = yield* usableHomeOf(preflight, "publish-pr");
         const config = yield* reviewConfigured(home);
         const { namespace, shortName, info, crossProject } = yield* reviewResolved(
           input.args[0],

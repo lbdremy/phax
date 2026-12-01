@@ -32,14 +32,14 @@ import { NoopSystemTelemetryLayer } from "../../ports/systemTelemetry.js";
 import type { ResolvedConfig } from "../../schemas/phaxConfig.js";
 import { DEFAULT_SHELL, shellToOpen } from "../../domain/session/shell.js";
 import { ProviderVariables } from "../../schemas/providerVariables.js";
-import { defineCommand, reject, strip } from "../commandLibrary/contract/index.js";
+import { reject, strip } from "../commandLibrary/contract/index.js";
 import {
   exitCodeForError,
   makeProviderBackendLayer,
   makeRepoRootedFileSystemLayer,
 } from "../commands/runLayers.js";
-import type { PhaxHome } from "../../domain/phaxHome.js";
-import { exposeMessage, phaxHomeOfRun, ShortNameArg } from "./shared.js";
+import type { UsableHome } from "../../app/phaxHome.js";
+import { exposeMessage, usableHomeOf, ShortNameArg, defineHomeCommand } from "./shared.js";
 
 // ── What the commands that hand over the terminal share ─────────────────────────
 
@@ -128,7 +128,7 @@ export interface ResolvedTarget {
 /** The run `ref` names, in the project of the invocation directory or, with a qualified name,
  *  in another; or `HandoverRefusedError` with the resolver's sentence. Without a project, the
  *  runs are looked for in `home`. */
-export function resolveTarget(ref: string, home: PhaxHome, config?: ResolvedConfig | undefined) {
+export function resolveTarget(ref: string, home: UsableHome, config?: ResolvedConfig | undefined) {
   return Effect.suspend(() => {
     const loaded = config === undefined ? loadConfig(process.cwd(), home) : undefined;
     const project =
@@ -202,7 +202,7 @@ const ENTER_HELP =
   "Attaches to the kept-open agent session in the final worktree, so you can review the agent's work, ask follow-up questions, or apply manual fixes interactively.";
 
 export function makeEnterCommand(deps: EnterDeps = {}) {
-  return defineCommand({
+  return defineHomeCommand({
     name: "enter",
     summary: "Resume the final phase's agent session interactively",
     help: ENTER_HELP,
@@ -212,9 +212,9 @@ export function makeEnterCommand(deps: EnterDeps = {}) {
     // The session is a person's terminal.
     prompts: () => true,
     unprompted: "phax session-info <run> --json names the session",
-    run: ({ input, say, programEnv }) =>
+    run: ({ input, say, preflight }) =>
       Effect.gen(function* () {
-        const target = yield* resolveTarget(input.args[0], phaxHomeOfRun(programEnv));
+        const target = yield* resolveTarget(input.args[0], yield* usableHomeOf(preflight, "enter"));
         const { info, qualifiedName, crossProject } = target;
         const binding = yield* Effect.promise(() =>
           readAgentBinding(join(info.runPath, info.finalPhaseId)),
@@ -272,7 +272,7 @@ const ENTER_PHASE_HELP =
   "Continues a phase's agent session interactively in the phase's worktree: claude-code with `claude --resume` and codex with `codex resume`; mistral-vibe has no verified interactive resume. The session carries the phase's own filesystem, network and MCP posture, rebuilt from its security.json; a phase whose security.json cannot be read is refused rather than opened unconfined. Useful for inspecting intermediate state or debugging a phase that has not yet been committed to main.\n\nAt the stopped phase of a run in awaiting_review, it continues the stop's current session, or starts a fresh session with the stop's fresh-start command when no session is current or the provider's resume is unverified. --new-session first runs a new read-only first turn there under the run lock, makes its session current (keeping the earlier ones in interactive-session.json) and refreshes review-stop.json; a held lock refuses it with exit 7. A turn that fails or is refused leaves the previous session current. Once the run's close has started, enter-phase refuses the stopped phase until the close ends. At a held stop the current session is the builder's own, continued by default; --new-session starts a read-only look in a fresh session and refreshes only the session and the continue command of review-stop.json. --new-session on a phase that is not stopped is refused with exit 1.";
 
 export function makeEnterPhaseCommand(deps: EnterPhaseDeps = {}) {
-  return defineCommand({
+  return defineHomeCommand({
     name: "enter-phase",
     summary: "Resume a specific phase's agent session interactively",
     help: ENTER_PHASE_HELP,
@@ -305,10 +305,10 @@ export function makeEnterPhaseCommand(deps: EnterPhaseDeps = {}) {
     output: reject(HandedOver),
     prompts: () => true,
     unprompted: "phax session-info <run> --json names the session",
-    run: ({ input, say, progress, programEnv }) =>
+    run: ({ input, say, progress, preflight }) =>
       Effect.gen(function* () {
         const phaseId = input.args[1];
-        const home = phaxHomeOfRun(programEnv);
+        const home = yield* usableHomeOf(preflight, "enter-phase");
         const target = yield* resolveTarget(input.args[0], home);
         const { config, info, qualifiedName, crossProject, namespace, shortName, stateRoot } =
           target;
@@ -405,7 +405,7 @@ const ShellFlag = Schema.optionalKey(Schema.String).annotateKey({
 });
 
 export function makeShellCommand(deps: EnterDeps = {}) {
-  return defineCommand({
+  return defineHomeCommand({
     name: "shell",
     summary: "Open a shell in the final worktree",
     help: SHELL_HELP,
@@ -418,9 +418,9 @@ export function makeShellCommand(deps: EnterDeps = {}) {
     output: reject(HandedOver),
     prompts: () => true,
     unprompted: "phax path <run> --json names the worktree",
-    run: ({ input, say, programEnv }) =>
+    run: ({ input, say, preflight }) =>
       Effect.gen(function* () {
-        const target = yield* resolveTarget(input.args[0], phaxHomeOfRun(programEnv));
+        const target = yield* resolveTarget(input.args[0], yield* usableHomeOf(preflight, "shell"));
         const { info, qualifiedName, crossProject } = target;
         if (!info.worktreePath) {
           return yield* Effect.fail(
@@ -462,7 +462,7 @@ const OPEN_HELP =
   "Opens the final worktree with the system's default opener (`open` on macOS, `xdg-open` elsewhere), as if you ran that opener on the worktree path. For a run in awaiting_review it opens the stopped phase's worktree. To open the worktree in an editor of your choice, run that editor on the path that `phax path <run>` prints.";
 
 export function makeOpenCommand(deps: OpenDeps = {}) {
-  return defineCommand({
+  return defineHomeCommand({
     name: "open",
     summary: "Open the final worktree with the system's default opener",
     help: OPEN_HELP,
@@ -472,9 +472,9 @@ export function makeOpenCommand(deps: OpenDeps = {}) {
     // Refused under `--json` as a hand-over, though the detached opener never takes the terminal.
     prompts: () => true,
     unprompted: "phax path <run> --json names the worktree",
-    run: ({ input, programEnv }) =>
+    run: ({ input, preflight }) =>
       Effect.gen(function* () {
-        const target = yield* resolveTarget(input.args[0], phaxHomeOfRun(programEnv));
+        const target = yield* resolveTarget(input.args[0], yield* usableHomeOf(preflight, "open"));
         const { info, qualifiedName, crossProject } = target;
         if (!info.worktreePath) {
           return yield* Effect.fail(

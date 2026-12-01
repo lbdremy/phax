@@ -29,8 +29,9 @@ import {
   exposeMessage,
   findGitRoot,
   MessageFields,
-  phaxHomeOfRun,
+  usableHomeOf,
   writtenRecords,
+  defineHomeCommand,
 } from "./shared.js";
 
 const Commit = Schema.Struct({ hash: Schema.String, subject: Schema.String });
@@ -159,7 +160,7 @@ export const artifactMigrateApprovalsCommand = defineCommand({
     value.kind === "migrated" ? value.orphans.map(renderOrphanRecordWarning).join("\n") : "",
 });
 
-export const artifactMigrateDocumentsCommand = defineCommand({
+export const artifactMigrateDocumentsCommand = defineHomeCommand({
   name: "migrate-documents",
   summary:
     "Rewrite every live spec and plan sidecar below its current shape, re-rendering its body (one-time)",
@@ -170,9 +171,9 @@ export const artifactMigrateDocumentsCommand = defineCommand({
   ],
   input: { flags: MigrateDocumentsFlags },
   output: reject(DocumentMigrationOutput),
-  run: ({ input, programEnv }) =>
+  run: ({ input, preflight }) =>
     Effect.gen(function* () {
-      const home = phaxHomeOfRun(programEnv);
+      const home = yield* usableHomeOf(preflight, "artifact migrate-documents");
       const config = yield* configured(home);
       const gateProfile = input.flags.gateProfile ?? null;
       // The named profile is checked before anything is read or written.

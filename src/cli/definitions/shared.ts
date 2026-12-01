@@ -6,15 +6,19 @@ import { isAbsolute, relative, resolve, sep } from "node:path";
 import { Data, Effect, Result } from "effect";
 import * as Schema from "effect/Schema";
 import { loadConfig } from "../../app/loadConfig.js";
-import { phaxHomeOf } from "../../app/phaxHome.js";
+import type { UsableHome } from "../../app/phaxHome.js";
 import { ArtifactCommitFailedError, type ConfigValidationError } from "../../domain/errors.js";
-import type { PhaxHome } from "../../domain/phaxHome.js";
 import { makeRootedNodeFileSystemLayer } from "../../infra/fs.js";
 import { FileSystem } from "../../ports/fs.js";
 import type { ResolvedConfig } from "../../schemas/phaxConfig.js";
 import type { FormatId } from "../../schemas/schemaUrl.js";
 import { currentSchemaUrl } from "../../schemas/persisted.js";
-import { CompleterAnnotationId, Written, written } from "../commandLibrary/contract/index.js";
+import {
+  CompleterAnnotationId,
+  defineCommand,
+  Written,
+  written,
+} from "../commandLibrary/contract/index.js";
 import { exitCodeForAuthoringError } from "../commands/runLayers.js";
 import { splitFollowUps } from "../commands/sessionFailureOutput.js";
 
@@ -31,16 +35,28 @@ export function exposeMessage<E extends { readonly _tag: string; readonly messag
   return error.message === "" ? error : { ...error, message: error.message };
 }
 
-/** The phax home of this call: computed once, at the top of a command's run, from the program
- *  variables the runner decoded (its context's `programEnv`), never from the process
- *  environment. */
-export function phaxHomeOfRun(programEnv: Readonly<Record<string, unknown>>): PhaxHome {
-  return phaxHomeOf(programEnv);
+/** How a phax command is defined: its run reads the home the program preflight checked, as its
+ *  context's `preflight`. */
+export const defineHomeCommand = defineCommand.expecting<UsableHome>();
+
+/** The phax home of this call: `preflight`, its run context's, the home the program preflight
+ *  checked, never recomputed. Its absence is a defect naming `command`: only a free command
+ *  (`completions`) runs without the preflight, and it reads no home. */
+export function usableHomeOf(
+  preflight: UsableHome | undefined,
+  command: string,
+): Effect.Effect<UsableHome> {
+  const home = preflight;
+  return home === undefined
+    ? Effect.die(
+        new Error(`phax ${command} was handed no checked home: the program preflight did not run`),
+      )
+    : Effect.succeed(home);
 }
 
 /** The configuration of the invocation directory's repository, its overlay read from `home`, or
  *  the error that refused it. */
-export function configured(home: PhaxHome): Effect.Effect<ResolvedConfig, ConfigValidationError> {
+export function configured(home: UsableHome): Effect.Effect<ResolvedConfig, ConfigValidationError> {
   return Effect.suspend(() => {
     const config = loadConfig(process.cwd(), home);
     return Result.isFailure(config) ? Effect.fail(config.failure) : Effect.succeed(config.success);

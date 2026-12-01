@@ -27,13 +27,7 @@ import { FileSystem } from "../../ports/fs.js";
 import type { GitHub } from "../../ports/github.js";
 import { type Effort, resolveAuthoringSelection } from "../../schemas/phaxConfig.js";
 import { ProviderVariables, type ProviderVariablesValue } from "../../schemas/providerVariables.js";
-import {
-  defineCommand,
-  reject,
-  type StdinDocument,
-  strip,
-  Written,
-} from "../commandLibrary/contract/index.js";
+import { reject, type StdinDocument, strip, Written } from "../commandLibrary/contract/index.js";
 import { makeProviderBackendLayer } from "../commands/runLayers.js";
 import {
   isSessionFailureError,
@@ -45,7 +39,7 @@ import {
   exposeMessage,
   findGitRoot,
   MessageFields,
-  phaxHomeOfRun,
+  usableHomeOf,
   RecordOutcome,
   recordNotes,
   recordOutcome,
@@ -56,8 +50,9 @@ import {
   sessionCommandTexts,
   sessionFailure,
   writtenRecords,
+  defineHomeCommand,
 } from "./shared.js";
-import type { PhaxHome } from "../../domain/phaxHome.js";
+import type { UsableHome } from "../../app/phaxHome.js";
 
 /** Layers a test swaps for fakes; each defaults to the real adapter. */
 export interface ArtifactNewDeps {
@@ -186,7 +181,7 @@ interface NewContext {
   readonly backendLayer: Layer.Layer<Backend> | undefined;
   readonly githubLayer: Layer.Layer<GitHub> | undefined;
   /** The call's phax home, computed once from its program variables. */
-  readonly home: PhaxHome;
+  readonly home: UsableHome;
   /** The provider variables the command decoded, for the backend's store roots. */
   readonly providerVariables: ProviderVariablesValue;
 }
@@ -424,7 +419,7 @@ function runNew(context: NewContext) {
 }
 
 export function makeArtifactNewSpecCommand(deps: ArtifactNewDeps = {}) {
-  return defineCommand({
+  return defineHomeCommand({
     name: "spec",
     summary: "Create a Draft spec at docs/specs/<YYMMDDHHMM>-<slug>.md",
     help: "Creates a Draft spec at docs/specs/<YYMMDDHHMM>-<slug>.md, with a frontmatter-only skeleton (status, date, audience, scope). The slug must match `[a-z0-9]+(-[a-z0-9]+)*`.\n\nSide effects: writes the new spec file. Does not commit — transition commands (phax artifact approve) commit, creation does not.\n\nPass --headless --brief <file|-> (experimental) to author the spec itself instead of writing a blank skeleton: phax spawns a recorded agent session with the phax-spec skill and the spec document JSON Schema, accepts a schema-valid document as the session's only output, renders it to the canonical Markdown, and writes the rendered spec plus its JSON sidecar. --model and --effort override the resolved authoring model/effort (flag, then phax.json's authoring.spec, then the catalog default). Side effects: spawns a provider session; on success, writes and commits the spec and its sidecar in one commit; nothing lands on a refusal or an invalid session result. When records are configured, every session that ran — committed or failed — writes one authoring record (key authoring/<YYMMDDHHMM>-<slug>) on phax/records/v1, and `phax records explain <commit>` resolves it through the artifact commit's Authoring-Id trailer.",
@@ -434,19 +429,21 @@ export function makeArtifactNewSpecCommand(deps: ArtifactNewDeps = {}) {
     ],
     input: { args: SlugArg, flags: SpecFlags, stdin: BriefStdin, env: strip(ProviderVariables) },
     output: reject(NewOutput),
-    run: ({ input, document, say, progress, programEnv }) =>
-      runNew({
-        kind: "spec",
-        slug: input.args[0],
-        flags: input.flags,
-        brief: input.stdin === undefined ? undefined : document,
-        say,
-        progress,
-        backendLayer: deps.backendLayer,
-        githubLayer: deps.githubLayer,
-        home: phaxHomeOfRun(programEnv),
-        providerVariables: input.env,
-      }),
+    run: ({ input, document, say, progress, preflight }) =>
+      Effect.flatMap(usableHomeOf(preflight, "artifact new spec"), (home) =>
+        runNew({
+          kind: "spec",
+          slug: input.args[0],
+          flags: input.flags,
+          brief: input.stdin === undefined ? undefined : document,
+          say,
+          progress,
+          backendLayer: deps.backendLayer,
+          githubLayer: deps.githubLayer,
+          home,
+          providerVariables: input.env,
+        }),
+      ),
     exits,
     errors,
     texts,
@@ -456,7 +453,7 @@ export function makeArtifactNewSpecCommand(deps: ArtifactNewDeps = {}) {
 }
 
 export function makeArtifactNewPlanCommand(deps: ArtifactNewDeps = {}) {
-  return defineCommand({
+  return defineHomeCommand({
     name: "plan",
     summary: "Create a Draft plan at docs/plans/<YYMMDDHHMM>-<slug>-plan.md",
     help: "Creates a Draft plan at docs/plans/<YYMMDDHHMM>-<slug>-plan.md, with a frontmatter-only skeleton (status, source-spec, and completes-spec when a spec is bound). Pass --spec <path> to bind an existing spec as the plan's source-spec; the path must classify as a spec (live or archived), exist, and pass artifact validation. With --spec, pass exactly one of --last or --not-last: --last writes completes-spec: true (this plan is the spec's last, and its run completes the spec), --not-last writes completes-spec: false (more plans of the spec follow, and its run leaves the spec live). Every plan of a spec except the last says --not-last; no default is ever inferred. Without --spec, source-spec is written as null with no completes-spec, and both flags are refused. The slug must match `[a-z0-9]+(-[a-z0-9]+)*`.\n\nSide effects: writes the new plan file. Does not commit — transition commands (phax artifact approve) commit, creation does not.\n\nPass --headless --brief <file|-> (experimental) to author the plan itself instead of writing a blank skeleton: phax spawns a recorded agent session with the phax-planning skill and the plan document JSON Schema (the extracted-plan shape plus informational content), accepts a schema-valid document as the session's only output, renders it to the phax-planning Markdown shape, writes the rendered plan plus its JSON sidecar, and seeds the extraction cache so phax run never re-extracts it. --model and --effort override the resolved authoring model/effort (flag, then phax.json's authoring.plan, then the catalog default). Side effects: spawns a provider session; on success, writes and commits the plan and its sidecar in one commit and seeds the extraction cache; nothing lands on a refusal or an invalid session result. When records are configured, every session that ran — committed or failed — writes one authoring record (key authoring/<YYMMDDHHMM>-<slug>) on phax/records/v1, and `phax records explain <commit>` resolves it through the artifact commit's Authoring-Id trailer.",
@@ -468,19 +465,21 @@ export function makeArtifactNewPlanCommand(deps: ArtifactNewDeps = {}) {
     ],
     input: { args: SlugArg, flags: PlanFlags, stdin: BriefStdin, env: strip(ProviderVariables) },
     output: reject(NewOutput),
-    run: ({ input, document, say, progress, programEnv }) =>
-      runNew({
-        kind: "plan",
-        slug: input.args[0],
-        flags: input.flags,
-        brief: input.stdin === undefined ? undefined : document,
-        say,
-        progress,
-        backendLayer: deps.backendLayer,
-        githubLayer: deps.githubLayer,
-        home: phaxHomeOfRun(programEnv),
-        providerVariables: input.env,
-      }),
+    run: ({ input, document, say, progress, preflight }) =>
+      Effect.flatMap(usableHomeOf(preflight, "artifact new plan"), (home) =>
+        runNew({
+          kind: "plan",
+          slug: input.args[0],
+          flags: input.flags,
+          brief: input.stdin === undefined ? undefined : document,
+          say,
+          progress,
+          backendLayer: deps.backendLayer,
+          githubLayer: deps.githubLayer,
+          home,
+          providerVariables: input.env,
+        }),
+      ),
     exits,
     errors,
     texts,

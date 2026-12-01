@@ -16,7 +16,7 @@ import { reviseArtifact } from "../../app/reviseArtifact.js";
 import { revisionRecordPushWarning, revisionRecordWarning } from "../../app/writeRevisionRecord.js";
 import type { ArtifactKind } from "../../domain/artifact/status.js";
 import { AgentInvocationError } from "../../domain/errors.js";
-import type { PhaxHome } from "../../domain/phaxHome.js";
+import type { UsableHome } from "../../app/phaxHome.js";
 import { definedGateProfiles } from "../../domain/gate/gateProfile.js";
 import { makeRootedNodeFileSystemLayer } from "../../infra/fs.js";
 import { makeNodeGitLayer } from "../../infra/git.js";
@@ -29,13 +29,7 @@ import type { GitHub } from "../../ports/github.js";
 import type { Session } from "../../ports/session.js";
 import type { Terminal } from "../../ports/terminal.js";
 import { ProviderVariables, type ProviderVariablesValue } from "../../schemas/providerVariables.js";
-import {
-  defineCommand,
-  reject,
-  type StdinDocument,
-  strip,
-  Written,
-} from "../commandLibrary/contract/index.js";
+import { reject, type StdinDocument, strip, Written } from "../commandLibrary/contract/index.js";
 import { makeProviderBackendLayer, renderAgentInvocationError } from "../commands/runLayers.js";
 import {
   isSessionFailureError,
@@ -45,7 +39,7 @@ import {
 import { defaultBundleRoot } from "./skills.js";
 import {
   exposeMessage,
-  phaxHomeOfRun,
+  usableHomeOf,
   RecordOutcome,
   recordNotes,
   recordOutcome,
@@ -56,6 +50,7 @@ import {
   sessionCommandTexts,
   sessionFailure,
   writtenRecords,
+  defineHomeCommand,
 } from "./shared.js";
 
 /** Layers a test swaps for fakes; each defaults to the real adapter. */
@@ -216,7 +211,7 @@ interface ReviseCall {
   readonly say: (text: string) => Effect.Effect<void>;
   readonly progress: (text: string) => Effect.Effect<void>;
   /** The call's phax home, computed once from its program variables. */
-  readonly home: PhaxHome;
+  readonly home: UsableHome;
   /** The provider variables the command decoded, for the backend's store roots. */
   readonly providerVariables: ProviderVariablesValue;
 }
@@ -335,7 +330,7 @@ const REVISE_HELP =
   "Revises a Draft spec or plan that was authored headlessly (its JSON sidecar beside the .md, in sync with it) from an amendment: a change request in prose, read from a file or from stdin (-; a terminal on stdin is refused with exit 64, and so is an empty amendment). A hand-authored artifact has no sidecar and is refused: edit it directly.\n\nOne headless writer session returns the whole revised document, carrying the amendment wherever it applies and leaving everything else as it is. It resumes the artifact's kept authoring session when that session ran on the writer's provider in this checkout, and starts a new one otherwise (a new session also gets the kind's authoring skill and the kept brief as background), and says which. The model is --model and --effort, else phax.json's authoring.<kind> (which carries the catalog default when phax.json sets none), routed to a provider like headless authoring: a model with no equivalent on the selected provider runs as the concrete model routing chose, and the report names it beside the requested one. The writer runs read-only on whatever provider routing selects, Mistral Vibe included; no model is refused for its provider. The effort is low, medium or high.\n\nphax checks the answer: the document carries its kind's current `$schema` and decodes, every existing question stays unchanged and in place (an arbitrated question, its verdict and history included, and every open question as it was), and new open questions are only appended, with ids new to the artifact. It asks once more, resuming the same session, when the check fails. The frontmatter is kept byte for byte. When the revised body renders the same as the current one, nothing is written and no commit is made (exit 0, the report says the amendment changed nothing). Otherwise phax writes the .md and its sidecar, re-seeds a plan's extraction cache, and commits both in one commit without asking. The artifact stays Draft: read the body diff, decide every question still open (`phax artifact decide`; the report's status line names them), then approve. The commit body carries the amendment verbatim, followed by the trailers Artifact, Revised-By and Revision-Id.\n\n--by operator | machine:<grant> names who asked for the revision; without it the operator is assumed when stdin is a terminal, and a call without a terminal needs --by. A full committing git identity (a name and an email, as git resolves them) is required in every case, since the revision commits.\n\nBefore any session it refuses, writing nothing (exit 12): a live sidecar not yet migrated (`phax artifact migrate-documents`), an artifact that is not Draft (an Approved or Stale one names `phax artifact reopen <path>`), a hand-authored, diverged or invalid sidecar, uncommitted changes on the artifact or its sidecar, an unusable --by, no committing git identity, and a model or effort it cannot use.\n\nWith --json it prints the report as one indented JSON object on stdout (artifact, status, session, provider, model, requestedModel, effort, newQuestions, openQuestions, the ids of every question open after the revision, diff, commit, revisionId, written, the files its commit holds, and record, the revision record's outcome); progress and warnings are note lines on stderr. commit is null when nothing changed.\n\nExit codes: 0 revised and committed, or nothing changed; 1 inside a phase worktree, where the phase guard refuses it; 5 no document, not JSON, an answer not stamped with its current shape, or one refused by the schema or its checks (after the one corrective resume), or a failed agent session, with nothing written; 8 a provider rate or usage limit, with nothing written; 12 a refusal, the artifact changed during the session (its change left in place), or a failed commit (the files left written but uncommitted); 14 the provider unreachable (a network failure), with nothing written; 64 an amendment that cannot be read or is empty, or a terminal on stdin for -, before anything runs.\n\nSide effects: spawns one headless writer session, read-only whatever the security profile; keeps the amendment, prompts, answer, body diff and transcripts under the state root's revise/<authoringId>/<NN>/; on a change, writes the artifact and its sidecar and commits exactly those paths in one commit with a `Revision-Id: <authoringId>/<NN>` trailer. When records are configured, every writer session that ran — committed, unchanged or failed — writes one revision record (key revision/<authoringId>/<NN>) on phax/records/v1, and `phax records explain <commit>` resolves the commit to it.";
 
 export function makeArtifactReviseCommand(deps: ArtifactReviseDeps = {}) {
-  return defineCommand({
+  return defineHomeCommand({
     name: "revise",
     summary:
       "Revise a Draft headless-authored spec or plan from an amendment, in one writer session",
@@ -351,20 +346,22 @@ export function makeArtifactReviseCommand(deps: ArtifactReviseDeps = {}) {
       env: strip(ProviderVariables),
     },
     output: reject(ReviseOutput),
-    run: ({ input, document, say, progress, programEnv }) =>
+    run: ({ input, document, say, progress, preflight }) =>
       document === undefined
         ? Effect.fail(sessionCommandRefusal(12, "--amendment <file|-> is required"))
-        : runRevise(
-            {
-              pathArg: input.args[0],
-              flags: input.flags,
-              amendment: document,
-              say,
-              progress,
-              home: phaxHomeOfRun(programEnv),
-              providerVariables: input.env,
-            },
-            deps,
+        : Effect.flatMap(usableHomeOf(preflight, "artifact revise"), (home) =>
+            runRevise(
+              {
+                pathArg: input.args[0],
+                flags: input.flags,
+                amendment: document,
+                say,
+                progress,
+                home,
+                providerVariables: input.env,
+              },
+              deps,
+            ),
           ),
     exits: sessionCommandExits,
     errors: sessionCommandErrors,

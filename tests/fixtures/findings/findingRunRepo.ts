@@ -28,6 +28,7 @@ import { phaxPlanJson } from "../../helpers/costHistory.js";
 import { phaseStatusFile } from "../../helpers/phaseStatusFixture.js";
 import { disableGitAutoMaintenance, removeTempDir } from "../../helpers/tempGit.js";
 import { boundedOutput, GIT_BOUND_MS } from "../../helpers/boundedSpawn.js";
+import { checkedHome } from "../../helpers/testHome.js";
 
 // A project for the acceptance tests of `phax finding list`: a git repository in a temporary
 // directory with its own identity, a phax.json with records in-repo (no push) and the code
@@ -289,7 +290,7 @@ export async function reviewOnce(
   record: "written" | "write-failed" = "written",
 ): Promise<void> {
   // The default home under the suite's isolated HOME, as a command handed no PHAX_HOME uses.
-  const home = phaxHomeOf({});
+  const home = checkedHome(phaxHomeOf({}));
   const config = loadConfig(repo.repoDir, home);
   if (Result.isFailure(config)) throw new Error(config.failure.message);
   const resolved = resolveRun(

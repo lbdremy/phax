@@ -6,12 +6,14 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Effect } from "effect";
 import { defineGroup } from "../../../src/cli/commandLibrary/contract/index.js";
+import { phaxHomeOf } from "../../../src/app/phaxHome.js";
 import { makeRecordsInitCommand } from "../../../src/cli/definitions/records.js";
 import { FAKE_PROMPT_CANCEL, makeFakePrompt } from "../../../src/infra/fakes/prompt.js";
 import { makeFakeGitHub } from "../../../src/infra/fakes/github.js";
 import { isolateGit } from "../../helpers/isolateGit.js";
 import { isolatePhaxHome } from "../../helpers/isolatePhaxHome.js";
 import { runnerCall } from "../../helpers/runnerCall.js";
+import { checkedHome } from "../../helpers/testHome.js";
 import { removeTempDir } from "../../helpers/tempGit.js";
 
 // A temporary home for the modules that compute their ~/.phax paths at import.
@@ -77,6 +79,7 @@ describe("phax records init answers the file it configured", () => {
         input: { flags: {} },
         program: {},
         programEnv: {},
+        preflight: checkedHome(phaxHomeOf({})),
         progress: () => Effect.void,
         say: () => Effect.void,
       }),

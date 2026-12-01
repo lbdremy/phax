@@ -51,7 +51,7 @@ import type { ProviderConfig } from "../schemas/providerConfig.js";
 import type { RunHold } from "../schemas/status.js";
 import { assignmentBoundFindings } from "./assignmentBounds.js";
 import { loadModelRouting, loadProviderConfig } from "./loadRouting.js";
-import type { PhaxHome } from "../domain/phaxHome.js";
+import type { UsableHome } from "./phaxHome.js";
 import { checkRecordsRunPreflight } from "./recordsSync.js";
 import { skillEditConsentRefusal, skillEditProtectedRefusal } from "./skillEditConsent.js";
 import { checkCleanWorkingTree } from "./worktree.js";
@@ -472,7 +472,7 @@ export interface FreshRunPreflightInput {
   readonly hold: HoldRequest;
   readonly priorityOverride?: NonEmptyArray<ProviderId> | undefined;
   /** The command's phax home: the routing table and provider catalog are read from it. */
-  readonly home: PhaxHome;
+  readonly home: UsableHome;
 }
 
 /**

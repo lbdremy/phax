@@ -6,7 +6,12 @@
 import { Effect, type Layer } from "effect";
 import * as Schema from "effect/Schema";
 import { isInPhaseWorktree } from "../../app/loadConfig.js";
-import { checkPhaxHome, PHAX_HOME_DEFAULT_NOTE, phaxHomeOf } from "../../app/phaxHome.js";
+import {
+  checkPhaxHome,
+  PHAX_HOME_DEFAULT_NOTE,
+  phaxHomeOf,
+  type UsableHome,
+} from "../../app/phaxHome.js";
 import { invalidPhaxHomeMessage, phaxHomeNotice } from "../../domain/phaxHome.js";
 import { phaseGuardRefusal } from "../../domain/security/phaseGuard.js";
 import type { FileSystem } from "../../ports/fs.js";
@@ -123,8 +128,12 @@ export function makePhaxProgram(deps: { readonly fileSystemLayer?: Layer.Layer<F
     env: phaxProgramEnv,
     envFree: PHAX_ENV_FREE,
     // A PHAX_HOME that names an existing non-directory is refused once the command's input is
-    // decoded, with the same sentence and exit as the decode's refusal.
-    preflight: (call) =>
+    // decoded, with the same sentence and exit as the decode's refusal. It succeeds with the home it
+    // checked, the UsableHome every command's run reads as its `preflight`. The call is typed by
+    // hand so that the program's preflight value is inferred from what it answers.
+    preflight: (call: {
+      readonly env: (typeof PhaxHomeVariables)["Type"];
+    }): Effect.Effect<UsableHome, PreflightRefused> =>
       checkPhaxHome(phaxHomeOf(call.env)).pipe(
         Effect.provide(fileSystemLayer),
         Effect.mapError(

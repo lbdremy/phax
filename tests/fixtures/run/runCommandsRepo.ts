@@ -11,9 +11,14 @@ import { dirname, join } from "node:path";
 import { Effect, Result, Layer } from "effect";
 import { createRunFolder } from "../../../src/app/runFolder.js";
 import { loadConfig } from "../../../src/app/loadConfig.js";
-import { phaxHomeOf } from "../../../src/app/phaxHome.js";
+import { phaxHomeOf, type UsableHome } from "../../../src/app/phaxHome.js";
 import { setRunStatus } from "../../../src/app/registry.js";
-import { type Command, defineProgram } from "../../../src/cli/commandLibrary/contract/index.js";
+import {
+  type Command,
+  defineProgram,
+  type Program,
+} from "../../../src/cli/commandLibrary/contract/index.js";
+import { phaxProgram } from "../../../src/cli/definitions/program.js";
 import { decodeShortName } from "../../../src/domain/branded.js";
 import { finalizeExtractedPlan } from "../../../src/domain/plan/finalize.js";
 import { extractPlanDeterministic } from "../../../src/domain/plan/parsePlanMarkdown.js";
@@ -30,6 +35,7 @@ import { isolateGit } from "../../helpers/isolateGit.js";
 import { isolatePhaxHome } from "../../helpers/isolatePhaxHome.js";
 import { disableGitAutoMaintenance, removeTempDir } from "../../helpers/tempGit.js";
 import { boundedOutput, GIT_BOUND_MS } from "../../helpers/boundedSpawn.js";
+import { checkedHome } from "../../helpers/testHome.js";
 
 // The world of tests/integration/runCommandsAnswers.test.ts: a git repository in a temporary
 // directory with its own identity, a phax.json with one gate profile and a state root of its
@@ -176,7 +182,7 @@ export interface RunCommandsRepo {
   /** A runner program holding `commands`, with phax's exit codes and refusal hint. */
   readonly program: (
     commands: ReadonlyArray<Command<any>>, // oxlint-disable-line typescript/no-explicit-any
-  ) => ReturnType<typeof defineProgram>;
+  ) => Program<unknown, UsableHome>;
   readonly dispose: () => void;
 }
 
@@ -212,7 +218,7 @@ export async function makeRunCommandsRepo(): Promise<RunCommandsRepo> {
   git("commit", "-q", "-m", "seed");
 
   // The resumable run, made as `phax run` makes a run folder, then left interrupted.
-  const config = Result.getOrThrow(loadConfig(repoDir, phaxHomeOf({}, home.home)));
+  const config = Result.getOrThrow(loadConfig(repoDir, checkedHome(phaxHomeOf({}, home.home))));
   const extracted = Result.getOrThrow(extractPlanDeterministic(RESUMABLE_PLAN));
   const { plan } = Result.getOrThrow(finalizeExtractedPlan(extracted, RESUMABLE_PLAN));
   const shortName = Result.getOrThrow(decodeShortName(plan.run.shortName));
@@ -286,6 +292,9 @@ export async function makeRunCommandsRepo(): Promise<RunCommandsRepo> {
         version: "1.0.0",
         exits: { refused: 64, defect: 70 },
         refusalHint: "Run `phax --help` for usage.",
+        // phax's variables and preflight: the home is checked and handed to each command's run.
+        ...(phaxProgram.env === undefined ? {} : { env: phaxProgram.env }),
+        ...(phaxProgram.preflight === undefined ? {} : { preflight: phaxProgram.preflight }),
         commands,
       }),
     dispose: () => {

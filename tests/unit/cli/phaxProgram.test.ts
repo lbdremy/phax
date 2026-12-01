@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { Effect } from "effect";
+import { Cause, Effect, Exit } from "effect";
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vitest";
 import {
@@ -18,6 +18,7 @@ import {
   PHAX_LICENSE,
   phaxProgram,
 } from "../../../src/cli/definitions/program.js";
+import { defineHomeCommand, usableHomeOf } from "../../../src/cli/definitions/shared.js";
 import { makeFakeFileSystem } from "../../../src/infra/fakes/fs.js";
 import { PHAX_RELEASE } from "../../../src/schemas/release.js";
 import { AGENT_PITCH } from "../../../site/build/positioning.js";
@@ -135,6 +136,47 @@ describe("makePhaxProgram", () => {
         exit: 2,
       },
     ]);
+  });
+
+  it("hands the home its preflight checked to the command's run", async () => {
+    const fake = makeFakeFileSystem();
+    fake.impl.addDir("/phax-home-test/dir");
+    const phax = makePhaxProgram({ fileSystemLayer: fake.layer });
+    const handed: unknown[] = [];
+    const probe = defineHomeCommand({
+      name: "probe",
+      summary: "Answer the home handed to the run",
+      input: {},
+      output: strip(Schema.String),
+      exits: {},
+      run: ({ preflight }) =>
+        Effect.map(usableHomeOf(preflight, "probe"), (home) => {
+          handed.push(home);
+          return home.path;
+        }),
+    });
+    const program = defineProgram({
+      name: "phax",
+      version: "1.0.0",
+      exits: { refused: 64, defect: 70 },
+      ...(phax.env === undefined ? {} : { env: phax.env }),
+      ...(phax.preflight === undefined ? {} : { preflight: phax.preflight }),
+      commands: [probe],
+    });
+    const result = await call(program, {
+      argv: ["probe"],
+      env: { PHAX_HOME: "/phax-home-test/dir" },
+    });
+    expect(result.code).toBe(0);
+    expect(handed).toEqual([{ path: "/phax-home-test/dir", from: "PHAX_HOME" }]);
+  });
+
+  it("a run handed no home dies naming the command, never recomputing one", async () => {
+    const exit = await Effect.runPromiseExit(usableHomeOf(undefined, "probe"));
+    expect(Exit.isFailure(exit) && Cause.hasDies(exit.cause)).toBe(true);
+    expect(String(Exit.isFailure(exit) ? Cause.squash(exit.cause) : "")).toContain(
+      "phax probe was handed no checked home",
+    );
   });
 
   it("declares PHAX_HOME as its one variable and completions as its one free command", () => {

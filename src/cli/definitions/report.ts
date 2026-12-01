@@ -7,9 +7,15 @@ import { loadConfig } from "../../app/loadConfig.js";
 import { report } from "../../app/report.js";
 import { NodeFileSystemLayer } from "../../infra/fs.js";
 import { makeNodeGitHubLayer } from "../../infra/github.js";
-import { defineCommand, reject } from "../commandLibrary/contract/index.js";
+import { reject } from "../commandLibrary/contract/index.js";
 import { readPackageVersion } from "../commands/usage.js";
-import { exposeMessage, MessageFields, phaxHomeOfRun, ShortNameArg } from "./shared.js";
+import {
+  exposeMessage,
+  MessageFields,
+  usableHomeOf,
+  ShortNameArg,
+  defineHomeCommand,
+} from "./shared.js";
 
 /** The configuration did not decode, so the run's state root is unknown. */
 class ReportConfigError extends Data.TaggedError("ReportConfigError")<{
@@ -31,7 +37,7 @@ const ReportFlags = Schema.Struct({
   ),
 });
 
-export const reportCommand = defineCommand({
+export const reportCommand = defineHomeCommand({
   name: "report",
   summary: "Open a GitHub issue from local telemetry (run semantic.jsonl or latest daily journal)",
   help: "Creates a GitHub issue from local run telemetry. By default, uploads the full log as a secret GitHub gist and links it in the issue body. Use --no-gist to inline the log directly.\n\nSide effects: GitHub API calls — creates a GitHub issue and, unless --no-gist is set, a secret gist.",
@@ -41,10 +47,10 @@ export const reportCommand = defineCommand({
     flags: reject(ReportFlags),
   },
   output: reject(ReportOutput),
-  run: ({ input, programEnv }) =>
+  run: ({ input, preflight }) =>
     Effect.gen(function* () {
       const shortName = input.args[0];
-      const home = phaxHomeOfRun(programEnv);
+      const home = yield* usableHomeOf(preflight, "report");
       let stateRoot: string | undefined;
       if (shortName !== undefined) {
         const configResult = loadConfig(process.cwd(), home);

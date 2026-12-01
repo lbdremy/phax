@@ -9,7 +9,7 @@
 // only that state query precedes one.
 import { Data, Effect } from "effect";
 import type { RegistryCorruptionError } from "../domain/errors.js";
-import type { PhaxHome } from "../domain/phaxHome.js";
+import type { UsableHome } from "./phaxHome.js";
 import { isFindingId } from "../domain/findings/fixCall.js";
 import type { FileSystem, FsError } from "../ports/fs.js";
 import type { Git, GitError } from "../ports/git.js";
@@ -97,7 +97,7 @@ export function postFindings(input: {
   readonly operands: readonly string[];
   readonly config: ResolvedConfig;
   /** The command's phax home (resolveFindingRun's). */
-  readonly home: PhaxHome;
+  readonly home: UsableHome;
 }): Effect.Effect<FindingPostAnswer, FindingPostError, FileSystem | Git | GitHub> {
   return Effect.gen(function* () {
     const { config, home } = input;

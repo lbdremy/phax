@@ -24,15 +24,16 @@ import { withSchemaUrl } from "../../schemas/persisted.js";
 import type { RegistryEntry } from "../../schemas/registry.js";
 import { type RunListFile, RunListFileSchema, type RunListRow } from "../../schemas/runList.js";
 import { RunStateSchema } from "../../schemas/status.js";
-import { defineCommand, document, reject } from "../commandLibrary/contract/index.js";
+import { document, reject } from "../commandLibrary/contract/index.js";
 import { makeRepoRootedFileSystemLayer } from "../commands/runLayers.js";
-import type { PhaxHome } from "../../domain/phaxHome.js";
+import type { UsableHome } from "../../app/phaxHome.js";
 import {
   configured,
   exposeMessage,
   MessageFields,
-  phaxHomeOfRun,
+  usableHomeOf,
   publishedFormat,
+  defineHomeCommand,
 } from "./shared.js";
 
 const isRunState = EffectSchema.is(RunStateSchema);
@@ -148,7 +149,7 @@ function lockStateOf(
 }
 
 /** The run list `phax ls` answers for `flags`, the overlay read from `home`. */
-function listRuns(flags: LsFlags, home: PhaxHome) {
+function listRuns(flags: LsFlags, home: UsableHome) {
   return Effect.gen(function* () {
     const config = yield* configured(home);
     const { stateRoot } = config;
@@ -306,7 +307,7 @@ function completionLines(list: RunListFile): string {
   return list.runs.map((row) => `${row.shortName}:${row.state}\n`).join("");
 }
 
-export const lsCommand = defineCommand({
+export const lsCommand = defineHomeCommand({
   name: "ls",
   summary: "List runs from the registry",
   help: "Lists runs from the local registry (~/.phax/runs/). With no filter flags, shows all runs. Use status filters to narrow output: --active (created or running), --failed, --review-open (finished, open for human review), --awaiting-review (stopped at an interactive phase), or --archived. A run waiting at a stop reads awaiting_review (declared) or awaiting_review (held), and its PHASE column names the stopped phase. Use --json for the versioned run list: one run-list document (a $schema and a runs array) whose runs carry qualifiedName, namespace, shortName, state, branch, currentPhase, gateProfile, updatedAt, lockState, recordsPending, archivePath, stop and pullRequest. A value that is unknown is null, stop is the run's review-stop document, or null when the run is not waiting at a stop, and pullRequest is the URL of the pull request phax opened for the run, or null when it opened none.",
@@ -318,8 +319,11 @@ export const lsCommand = defineCommand({
   ],
   input: { flags: reject(LsFlags) },
   output: reject(RunListFileSchema.annotate(publishedFormat("run-list"))),
-  run: ({ input, programEnv }) =>
-    listRuns(input.flags, phaxHomeOfRun(programEnv)).pipe(Effect.mapError(exposeMessage)),
+  run: ({ input, preflight }) =>
+    usableHomeOf(preflight, "ls").pipe(
+      Effect.flatMap((home) => listRuns(input.flags, home)),
+      Effect.mapError(exposeMessage),
+    ),
   exits: { ConfigValidationError: 1, FsError: 1, RegistryCorruptionError: 1 },
   errors: {
     ConfigValidationError: MessageFields,

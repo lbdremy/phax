@@ -24,15 +24,9 @@ import {
   RelationshipSchema,
   ThinkingLevelSchema,
 } from "../../schemas/modelRouting.js";
-import {
-  defineCommand,
-  defineGroup,
-  reject,
-  Written,
-  written,
-} from "../commandLibrary/contract/index.js";
-import type { PhaxHome } from "../../domain/phaxHome.js";
-import { exposeMessage, MessageFields, phaxHomeOfRun } from "./shared.js";
+import { defineGroup, reject, Written, written } from "../commandLibrary/contract/index.js";
+import type { UsableHome } from "../../app/phaxHome.js";
+import { exposeMessage, MessageFields, usableHomeOf, defineHomeCommand } from "./shared.js";
 
 /** The layers a test swaps: the program instance gets the real ones. */
 export interface AgentLayers {
@@ -79,7 +73,7 @@ const configFields = { RoutingConfigError: MessageFields } as const;
 const configTexts = { RoutingConfigError: (error: { readonly message: string }) => error.message };
 
 /** Both routing configurations in `home`, or the error that refused them. */
-function loadConfigs(layers: AgentLayers, home: PhaxHome) {
+function loadConfigs(layers: AgentLayers, home: UsableHome) {
   return Effect.all({
     routing: loadModelRouting(home),
     providerConfig: loadProviderConfig(home),
@@ -148,14 +142,17 @@ const AgentModelsOutput = Schema.Struct({
 });
 
 function makeAgentModelsCommand(layers: AgentLayers) {
-  return defineCommand({
+  return defineHomeCommand({
     name: "models",
     summary: "Print the routing table and provider priority",
     input: {},
     output: reject(AgentModelsOutput),
-    run: ({ programEnv }) =>
+    run: ({ preflight }) =>
       Effect.gen(function* () {
-        const { routing, providerConfig } = yield* loadConfigs(layers, phaxHomeOfRun(programEnv));
+        const { routing, providerConfig } = yield* loadConfigs(
+          layers,
+          yield* usableHomeOf(preflight, "agent models"),
+        );
         return {
           providerPriority: [...routing.providerPriority],
           allowDowngrade: routing.allowDowngrade,
@@ -242,7 +239,7 @@ const AgentResolveOutput = Schema.Struct({
 });
 
 export function makeAgentResolveCommand(layers: AgentLayers) {
-  return defineCommand({
+  return defineHomeCommand({
     name: "resolve",
     summary: "Show how a model+effort request resolves to a provider and concrete model",
     input: {
@@ -261,7 +258,7 @@ export function makeAgentResolveCommand(layers: AgentLayers) {
       ),
     },
     output: reject(AgentResolveOutput),
-    run: ({ input, programEnv }) =>
+    run: ({ input, preflight }) =>
       Effect.gen(function* () {
         const { model, effort } = input.flags;
         if (!THINKING_LEVELS.includes(effort)) {
@@ -271,7 +268,10 @@ export function makeAgentResolveCommand(layers: AgentLayers) {
             }),
           );
         }
-        const { routing, providerConfig } = yield* loadConfigs(layers, phaxHomeOfRun(programEnv));
+        const { routing, providerConfig } = yield* loadConfigs(
+          layers,
+          yield* usableHomeOf(preflight, "agent resolve"),
+        );
         return resolveModel({ model, effort: effort as ThinkingLevel }, routing, providerConfig);
       }).pipe(Effect.mapError(exposeMessage)),
     exits: { ...configErrors, InvalidEffortError: 2 },
@@ -310,15 +310,18 @@ const AgentProbeOutput = Schema.Struct({
 
 /** `agent probe` over the shell that runs each provider's `--version`. */
 function makeAgentProbeCommand(layers: AgentLayers) {
-  return defineCommand({
+  return defineHomeCommand({
     name: "probe",
     summary:
       "Check which provider executables are available on PATH; never throws on an unavailable provider",
     input: {},
     output: reject(AgentProbeOutput),
-    run: ({ programEnv }) =>
+    run: ({ preflight }) =>
       Effect.gen(function* () {
-        const { providerConfig } = yield* loadConfigs(layers, phaxHomeOfRun(programEnv));
+        const { providerConfig } = yield* loadConfigs(
+          layers,
+          yield* usableHomeOf(preflight, "agent probe"),
+        );
         const results = yield* probeProviders(providerConfig).pipe(Effect.provide(layers.shell));
         return {
           providers: results.map(({ provider, available }) => ({
@@ -362,7 +365,7 @@ const AgentSetupProvidersOutput = Schema.Struct({
 });
 
 function makeAgentSetupProvidersCommand(layers: AgentLayers) {
-  return defineCommand({
+  return defineHomeCommand({
     name: "providers",
     summary:
       "Write providers.json in the phax home from live executable probes; a first write enables the installed providers, an existing file keeps its flags (dry-run by default)",
@@ -389,7 +392,7 @@ function makeAgentSetupProvidersCommand(layers: AgentLayers) {
       ),
     },
     output: reject(AgentSetupProvidersOutput),
-    run: ({ input, programEnv }) =>
+    run: ({ input, preflight }) =>
       Effect.gen(function* () {
         const write = input.flags.write ?? false;
         const withRouting = input.flags.withRouting ?? false;
@@ -397,7 +400,7 @@ function makeAgentSetupProvidersCommand(layers: AgentLayers) {
           write,
           prune: input.flags.prune ?? false,
           withRouting,
-          home: phaxHomeOfRun(programEnv),
+          home: yield* usableHomeOf(preflight, "agent providers"),
         }).pipe(
           Effect.provide(Layer.merge(layers.fileSystem, layers.shell)),
           Effect.mapError(

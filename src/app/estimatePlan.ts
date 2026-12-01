@@ -36,7 +36,7 @@ import type { PhaxPlanPhase } from "../schemas/phaxPlan.js";
 import { backfillCostLedgers } from "./costBackfill.js";
 import { readEstimateHistory, type SkippedHistory } from "./estimateHistory.js";
 import { loadModelRouting, loadProviderConfig } from "./loadRouting.js";
-import type { PhaxHome } from "../domain/phaxHome.js";
+import type { UsableHome } from "./phaxHome.js";
 import { probeWindows } from "./probeWindows.js";
 
 export interface EstimatePlanOptions {
@@ -148,7 +148,7 @@ export function estimatePlanCost(
   opts: EstimatePlanOptions & {
     readonly nowIso: string;
     readonly probe: boolean;
-    readonly home: PhaxHome;
+    readonly home: UsableHome;
   },
 ): Effect.Effect<EstimatePlanResult, EstimatePlanError, FileSystem | Git | Backend | Lock> {
   const { config, nowIso, home } = opts;

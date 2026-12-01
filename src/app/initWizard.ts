@@ -13,7 +13,7 @@ import { buildPhaxConfig, type WizardAnswers } from "../domain/init/buildConfig.
 import { askRecordsAnswers } from "./configureRecords.js";
 import { reconcileRecordsSync } from "./recordsSync.js";
 import { effectiveStateRoot } from "./projectContext.js";
-import type { PhaxHome } from "../domain/phaxHome.js";
+import type { UsableHome } from "./phaxHome.js";
 import {
   serializePhaxConfigSchema,
   serializePhaxUserOverlaySchema,
@@ -33,7 +33,7 @@ export function runInitWizard(input: {
   force?: boolean;
   interactive: boolean;
   /** The command's phax home: where the runs live, as phax init writes no state.root. */
-  home: PhaxHome;
+  home: UsableHome;
 }): Effect.Effect<
   InitResult,
   FsError | GitError | GitHubError | PromptError | PromptCancelled,

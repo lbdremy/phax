@@ -4,6 +4,8 @@ import { Result } from "effect";
 import { ConfigValidationError } from "../domain/errors.js";
 import { decodeTelemetryConfig, type TelemetryConfig } from "../schemas/telemetryConfig.js";
 import { formatParseError } from "../schemas/formatError.js";
+import { phaxHomeFile } from "../domain/phaxHome.js";
+import type { UsableHome } from "./phaxHome.js";
 
 const DEFAULT_TELEMETRY_CONFIG: TelemetryConfig = { enabled: true };
 const DEFAULT_TELEMETRY_CONFIG_JSON = JSON.stringify(DEFAULT_TELEMETRY_CONFIG, null, 2) + "\n";
@@ -11,12 +13,13 @@ const DEFAULT_TELEMETRY_CONFIG_JSON = JSON.stringify(DEFAULT_TELEMETRY_CONFIG, n
 export type LoadTelemetryConfigError = ConfigValidationError;
 
 /**
- * The telemetry config at `configPath` (telemetry.json in the phax home). A missing file is
- * scaffolded there, enabled, creating its directory.
+ * The telemetry config of `home` (its telemetry.json). A missing file is scaffolded there,
+ * enabled, creating its directory.
  */
 export function loadTelemetryConfig(
-  configPath: string,
+  home: UsableHome,
 ): Result.Result<TelemetryConfig, LoadTelemetryConfigError> {
+  const configPath = phaxHomeFile(home, "telemetry.json");
   if (!existsSync(configPath)) {
     try {
       mkdirSync(dirname(configPath), { recursive: true });

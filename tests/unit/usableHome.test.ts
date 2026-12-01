@@ -28,7 +28,7 @@ function recordingFs(): {
 }
 
 describe("checkPhaxHome yields a usable home", () => {
-  it.fails("the default home is usable as <user home>/.phax, with no disk read", async () => {
+  it("the default home is usable as <user home>/.phax, with no disk read", async () => {
     const { fs, layer } = recordingFs();
     const home = phaxHomeOf({}, USER_HOME);
     const usable = await Effect.runPromise(checkPhaxHome(home).pipe(Effect.provide(layer)));
@@ -36,7 +36,7 @@ describe("checkPhaxHome yields a usable home", () => {
     expect(fs.entryKindCalls).toEqual([]);
   });
 
-  it.fails("a PHAX_HOME naming an existing directory is usable as that path", async () => {
+  it("a PHAX_HOME naming an existing directory is usable as that path", async () => {
     const { fs, layer } = recordingFs();
     const directory = "/srv/phax-home";
     fs.addDir(directory);
@@ -46,7 +46,7 @@ describe("checkPhaxHome yields a usable home", () => {
     expect(fs.entryKindCalls).toEqual([directory]);
   });
 
-  it.fails("a PHAX_HOME naming an absent path is usable as that path", async () => {
+  it("a PHAX_HOME naming an absent path is usable as that path", async () => {
     const { fs, layer } = recordingFs();
     const absent = "/srv/not-yet-created";
     const home = phaxHomeOf({ PHAX_HOME: absent }, USER_HOME);

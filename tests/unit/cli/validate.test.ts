@@ -11,6 +11,7 @@ import type { ResolvedConfig } from "../../../src/schemas/phaxConfig.js";
 import type { PhaxPlan, PhaxPlanPhase } from "../../../src/schemas/phaxPlan.js";
 import { schemaUrl } from "../../../src/schemas/schemaUrl.js";
 import { phaxCall } from "../../helpers/runnerCall.js";
+import { checkedHome } from "../../helpers/testHome.js";
 
 vi.mock("../../../src/app/loadConfig.js", () => ({
   loadConfig: vi.fn(),
@@ -515,7 +516,7 @@ describe("runValidate", () => {
       const { loadConfig } = await vi.importActual<typeof import("../../../src/app/loadConfig.js")>(
         "../../../src/app/loadConfig.js",
       );
-      const refused = loadConfig(repoDir, phaxHomeOf({}, repoDir));
+      const refused = loadConfig(repoDir, checkedHome(phaxHomeOf({}, repoDir)));
       expect(Result.isFailure(refused)).toBe(true);
       if (Result.isFailure(refused)) {
         expect(exitCodeForError(refused.failure)).toBe(2);
@@ -542,7 +543,7 @@ describe("runValidate", () => {
       const { loadConfig } = await vi.importActual<typeof import("../../../src/app/loadConfig.js")>(
         "../../../src/app/loadConfig.js",
       );
-      const refused = loadConfig(repoDir, phaxHomeOf({}, repoDir));
+      const refused = loadConfig(repoDir, checkedHome(phaxHomeOf({}, repoDir)));
       expect(Result.isFailure(refused)).toBe(true);
       if (Result.isFailure(refused)) {
         expect(exitCodeForError(refused.failure)).toBe(2);

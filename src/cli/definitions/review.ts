@@ -25,7 +25,7 @@ import {
 } from "../../app/reviewEntry.js";
 import { generateReviewHandoff } from "../../app/reviewHandoff.js";
 import { ReviewHandoffArtifactMissingError } from "../../domain/errors.js";
-import type { PhaxHome } from "../../domain/phaxHome.js";
+import type { UsableHome } from "../../app/phaxHome.js";
 import {
   COMPLIANCE_EARLIER_REVIEW_KEPT,
   complianceFailureReason,
@@ -50,7 +50,7 @@ import { Session } from "../../ports/session.js";
 import { NoopSystemTelemetryLayer } from "../../ports/systemTelemetry.js";
 import type { ResolvedCodeReviewConfig, ResolvedConfig } from "../../schemas/phaxConfig.js";
 import { ProviderVariables, type ProviderVariablesValue } from "../../schemas/providerVariables.js";
-import { defineCommand, reject, strip, Written } from "../commandLibrary/contract/index.js";
+import { reject, strip, Written } from "../commandLibrary/contract/index.js";
 import {
   makeGlobalTelemetryJournalLayerOrNoop,
   makeProviderBackendLayer,
@@ -62,9 +62,10 @@ import {
   configured,
   exposeMessage,
   MessageFields,
-  phaxHomeOfRun,
+  usableHomeOf,
   ShortNameArg,
   writtenRecords,
+  defineHomeCommand,
 } from "./shared.js";
 
 // ── What the review and publication commands share ──────────────────────────────
@@ -110,7 +111,7 @@ function targeted(
 
 /** The configuration of the invocation directory, its overlay read from `home`, or
  *  `ReviewConfigError`. */
-export function reviewConfigured(home: PhaxHome) {
+export function reviewConfigured(home: UsableHome) {
   return configured(home).pipe(
     Effect.mapError(
       (error) => new ReviewConfigError({ message: `Config error: ${error.message}` }),
@@ -235,7 +236,7 @@ const ReviewHandoffOutput = Schema.Struct({
 });
 
 export function makeReviewHandoffCommand() {
-  return defineCommand({
+  return defineHomeCommand({
     name: "review-handoff",
     summary: "Regenerate review-handoff.md and global file reconciliation for a review_open run",
     input: {
@@ -251,9 +252,9 @@ export function makeReviewHandoffCommand() {
       ),
     },
     output: reject(ReviewHandoffOutput),
-    run: ({ input, programEnv }) =>
+    run: ({ input, preflight }) =>
       Effect.gen(function* () {
-        const home = phaxHomeOfRun(programEnv);
+        const home = yield* usableHomeOf(preflight, "review-handoff");
         const config = yield* reviewConfigured(home);
         const { namespace, shortName, info, crossProject } = yield* reviewResolved(
           input.args[0],
@@ -379,16 +380,16 @@ function outputOf(call: {
 }
 
 export function makeReviewComplianceCommand(deps: ReviewDeps = {}) {
-  return defineCommand({
+  return defineHomeCommand({
     name: "review-compliance",
     summary: "Run a plan-compliance review for a review_open run and record its result",
     help: REVIEW_COMPLIANCE_HELP,
     examples: ["phax review-compliance usage-cli"],
     input: { args: reject(Schema.Tuple([ShortNameArg])), env: strip(ProviderVariables) },
     output: reject(ReviewComplianceOutput),
-    run: ({ input, program, say, progress, programEnv }) =>
+    run: ({ input, program, say, progress, preflight }) =>
       Effect.gen(function* () {
-        const home = phaxHomeOfRun(programEnv);
+        const home = yield* usableHomeOf(preflight, "review-compliance");
         const config = yield* reviewConfigured(home);
         if (!config.complianceReview.enabled) {
           return yield* Effect.fail(new ReviewDisabledError({ message: COMPLIANCE_DISABLED }));
@@ -599,7 +600,7 @@ const ReviewCodeFlags = reject(
 interface HeadlessCall {
   readonly config: ResolvedConfig;
   /** The call's phax home. */
-  readonly home: PhaxHome;
+  readonly home: UsableHome;
   readonly effectiveConfig: ResolvedCodeReviewConfig;
   readonly namespace: string;
   readonly info: RunReviewInfo;
@@ -788,7 +789,7 @@ function runInteractive(
 }
 
 export function makeReviewCodeCommand(deps: ReviewDeps = {}) {
-  return defineCommand({
+  return defineHomeCommand({
     name: "review-code",
     summary:
       "Open an interactive, pre-prompted code-review session for a review_open run, or run the review headless with --headless",
@@ -803,9 +804,9 @@ export function makeReviewCodeCommand(deps: ReviewDeps = {}) {
     // The interactive review hands the terminal to a session; the headless one never waits.
     prompts: (input) => input.flags.headless !== true,
     unprompted: "pass --headless",
-    run: ({ input, say, progress, programEnv }) =>
+    run: ({ input, say, progress, preflight }) =>
       Effect.gen(function* () {
-        const home = phaxHomeOfRun(programEnv);
+        const home = yield* usableHomeOf(preflight, "review-code");
         const config = yield* reviewConfigured(home);
         const flags = input.flags;
         if (flags.effort !== undefined && !isValidEffort(flags.effort)) {

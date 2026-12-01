@@ -9,8 +9,15 @@ import { resolveRunRef } from "../../app/resolveRunRef.js";
 import { runKey } from "../../domain/runRef.js";
 import { makeNodeLockLayer } from "../../infra/lock.js";
 import { Lock } from "../../ports/lock.js";
-import { defineCommand, reject } from "../commandLibrary/contract/index.js";
-import { configured, exposeMessage, MessageFields, phaxHomeOfRun, ShortNameArg } from "./shared.js";
+import { reject } from "../commandLibrary/contract/index.js";
+import {
+  configured,
+  exposeMessage,
+  MessageFields,
+  usableHomeOf,
+  ShortNameArg,
+  defineHomeCommand,
+} from "./shared.js";
 
 /** The configuration did not load. */
 class UnlockConfigError extends Data.TaggedError("UnlockConfigError")<{
@@ -58,7 +65,7 @@ function unlockSentence(value: UnlockOutput): string {
   }
 }
 
-export const unlockCommand = defineCommand({
+export const unlockCommand = defineHomeCommand({
   name: "unlock",
   summary: "Remove a stale run lock; use --force to remove any lock",
   input: {
@@ -72,9 +79,9 @@ export const unlockCommand = defineCommand({
     ),
   },
   output: reject(UnlockOutput),
-  run: ({ input, programEnv }) =>
+  run: ({ input, preflight }) =>
     Effect.gen(function* () {
-      const config = yield* configured(phaxHomeOfRun(programEnv)).pipe(
+      const config = yield* configured(yield* usableHomeOf(preflight, "unlock")).pipe(
         Effect.mapError(
           (error) => new UnlockConfigError({ message: `Config error: ${error.message}` }),
         ),

@@ -2,7 +2,8 @@ import { Effect } from "effect";
 import { FileSystem, type FsError } from "../ports/fs.js";
 import { Shell } from "../ports/shell.js";
 import { ConfigValidationError } from "../domain/errors.js";
-import { type PhaxHome, phaxHomeFile } from "../domain/phaxHome.js";
+import { phaxHomeFile } from "../domain/phaxHome.js";
+import type { UsableHome } from "./phaxHome.js";
 import { readProviderConfigFile } from "./loadRouting.js";
 import { DEFAULT_MODEL_ROUTING } from "../domain/routing/defaults.js";
 import { planProviderConfig, type ProviderConfigPlan } from "../domain/routing/providerSetup.js";
@@ -13,7 +14,7 @@ export interface ProviderSetupOptions {
   readonly prune: boolean;
   readonly withRouting: boolean;
   /** The command's phax home, holding providers.json and model-routing.json. */
-  readonly home: PhaxHome;
+  readonly home: UsableHome;
 }
 
 export interface ProviderSetupResult {

@@ -13,12 +13,19 @@ import { runKey } from "../../domain/runRef.js";
 import { makeNodeGitLayer } from "../../infra/git.js";
 import { makeNodeLockLayer } from "../../infra/lock.js";
 import { NodeShellLayer } from "../../infra/shell.js";
-import { defineCommand, reject } from "../commandLibrary/contract/index.js";
+import { reject } from "../commandLibrary/contract/index.js";
 import {
   makeGlobalTelemetryJournalLayerOrNoop,
   makeRepoRootedFileSystemLayer,
 } from "../commands/runLayers.js";
-import { configured, exposeMessage, MessageFields, phaxHomeOfRun, ShortNameArg } from "./shared.js";
+import {
+  configured,
+  exposeMessage,
+  MessageFields,
+  usableHomeOf,
+  ShortNameArg,
+  defineHomeCommand,
+} from "./shared.js";
 
 /** The configuration did not load. */
 class ArchiveConfigError extends Data.TaggedError("ArchiveConfigError")<{
@@ -60,7 +67,7 @@ function targeted(error: ArchiveRefused | ArchiveFailed, sentence: string) {
   return error.crossProject ? { out: `Target: ${error.qualifiedName}`, err: sentence } : sentence;
 }
 
-export const archiveCommand = defineCommand({
+export const archiveCommand = defineHomeCommand({
   name: "archive",
   summary: "Archive a run that is not running; --force is required for an unfinished run",
   help: "Archives a run by moving its worktrees under ~/.phax/archive/<namespace>.<short-name>/ and marking it archived in the registry. Nothing is destructively deleted — every phase's working state is preserved.\n\nFinished runs (review_open, completed) archive by default. Unfinished runs (created, failed, interrupted, rate_limited, stopped, awaiting_review) are refused unless --force is set; the refusal message names the run's current state and the flag. Archiving a run in awaiting_review with --force removes its review-stop.json and moves its worktrees, uncommitted corrections included, to the archive. Running, locked, and already-archived runs are never archivable regardless of --force.\n\nThe run's stoppedReason and lastError survive archival intact.\n\nWithout --force on a finished run, the final worktree must be clean. With --force, no cleanliness check runs.\n\nSide effects: moves worktrees on the filesystem, updates ~/.phax/runs/.",
@@ -83,9 +90,9 @@ export const archiveCommand = defineCommand({
     ),
   },
   output: reject(ArchiveOutput),
-  run: ({ input, programEnv }) =>
+  run: ({ input, preflight }) =>
     Effect.gen(function* () {
-      const home = phaxHomeOfRun(programEnv);
+      const home = yield* usableHomeOf(preflight, "archive");
       const config = yield* configured(home).pipe(
         Effect.mapError(
           (error) => new ArchiveConfigError({ message: `Config error: ${error.message}` }),
