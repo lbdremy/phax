@@ -162,6 +162,8 @@ Config version 2. Old `tiers`, `normalization`, and `defaultTier` fields are rej
 
 **Non-breaking default**: `mistral-vibe` and `codex-cli` ship `enabled: false` in the default provider config. Resolution skips disabled providers, so every phase routes through Claude Code on a clean install. Enabling them via `phax agent setup providers --write` activates the richer routing with no config edit.
 
+`phax run` and `phax resume <run> --yes` both load `model-routing.json` and `providers.json` from the home as part of their preflight, and both refuse rather than resume on the defaults when either file does not load: `Failed to load routing config: <reason>`, exit 2. Repair the file, then resume again.
+
 ## Default provider config (`~/.phax/providers.json`)
 
 ```json
