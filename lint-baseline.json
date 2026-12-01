@@ -4401,7 +4401,7 @@
       "kind": "diagnostic",
       "file": "tests/unit/cli/resume.test.ts",
       "rule": "typescript/no-unsafe-type-assertion",
-      "count": 10,
+      "count": 9,
       "reason": "debt"
     },
     {

@@ -521,7 +521,7 @@ function runRunCommand(call: RunCall, deps: RunDeps): Effect.Effect<RunAnswer, R
       }
       return yield* refuse(exitCodeForError(err), `phax run failed: ${err.message}`);
     }
-    const { routing, providerConfig, hold } = preflightResult.success;
+    const { cleared, hold } = preflightResult.success;
 
     // The slug may already name an existing run (in this namespace); bump it so
     // we never clobber a prior run. Uniqueness is scoped to the namespace via the
@@ -565,21 +565,17 @@ function runRunCommand(call: RunCall, deps: RunDeps): Effect.Effect<RunAnswer, R
           Effect.flatMap(readBundledReviewSkillForRun(config, out), (bundledReviewSkill) =>
             executePlan({
               bundledReviewSkill,
+              cleared,
               shortName,
+              // The run's identity, bumped with its short name: the plan was cleared before.
+              branch: runPlan.run.branch,
               namespace,
-              plan: runPlan,
-              planMd,
               config,
               home,
-              gateProfileId,
-              allowDirty: flags.allowDirty ?? false,
               runPath,
               runId,
-              startIndex: 0,
               phaxVersion: readPackageVersion(),
               output: out,
-              routing,
-              providerConfig,
               securityMode: effectiveSecurityMode,
               allowSkillEdits: flags.allowSkillEdits ?? false,
               verbose: call.verbose,
@@ -594,7 +590,7 @@ function runRunCommand(call: RunCall, deps: RunDeps): Effect.Effect<RunAnswer, R
         program,
         config,
         telemetryLayer,
-        providerConfig,
+        cleared.providerConfig,
         call.providerVariables,
         deps,
       ),

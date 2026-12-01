@@ -20,6 +20,7 @@ import {
   resolvePublishConfig,
   type ResolvedConfig,
 } from "../../../src/schemas/phaxConfig.js";
+import { clearedPlan } from "../../helpers/clearPlan.js";
 import { planMdFor } from "../../helpers/planMarkdown.js";
 import { testHome } from "../../helpers/testHome.js";
 import { liftFixturePhaxPlanToCurrent } from "../../helpers/liftFixturePhaxPlan.js";
@@ -161,15 +162,12 @@ describe("executePlan — semantic telemetry end-to-end", () => {
           output: processOutput,
           shortName,
           namespace: "test-project",
-          plan,
-          planMd: planMdFor(plan),
+          cleared: await clearedPlan({ plan, config, gateProfileId: "full" }),
+          branch: plan.run.branch,
           config,
           home: testHome(config.stateRoot),
-          gateProfileId: "full",
-          allowDirty: false,
           runPath,
           runId,
-          startIndex: 0,
         }).pipe(Effect.provide(layers)),
       ),
     );

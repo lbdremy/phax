@@ -4,15 +4,13 @@ import { basename, join } from "node:path";
 import { Effect, Result, Layer } from "effect";
 import { executePlan, type ClosedStop } from "../../src/app/executePlan.js";
 import { withRunLock } from "../../src/app/lock.js";
+import { clearPlan } from "./clearPlan.js";
 import { inspectResumeOnDisk } from "./inspectResume.js";
 import { testHome } from "./testHome.js";
 import { createRunFolder } from "../../src/app/runFolder.js";
 import { decodeShortName, type ClaudeSessionId, type RunId } from "../../src/domain/branded.js";
 import { AgentInvocationError, RateLimitError } from "../../src/domain/errors.js";
-import {
-  DEFAULT_MODEL_ROUTING,
-  DEFAULT_PROVIDER_CONFIG,
-} from "../../src/domain/routing/defaults.js";
+import { DEFAULT_PROVIDER_CONFIG } from "../../src/domain/routing/defaults.js";
 import { makeFakeGitHub } from "../../src/infra/fakes/github.js";
 import { makeFakeLock } from "../../src/infra/fakes/lock.js";
 import { NodeFileSystemLayer } from "../../src/infra/fs.js";
@@ -520,26 +518,34 @@ function executeHeldRun(
   startIndex: number,
 ): Promise<Result.Result<unknown, unknown>> {
   const shortName = Result.getOrThrow(decodeShortName(SHORT));
-  const program = withRunLock(
-    RUN_KEY,
-    executePlan({
-      phaxVersion: "0.0.0-test",
-      output: processOutput,
-      shortName,
-      namespace: NAMESPACE,
-      plan: run.plan,
-      planMd: run.planMd,
-      config: run.config,
-      home: testHome(run.config.stateRoot),
-      gateProfileId: "standard",
-      allowDirty: false,
-      runPath: run.runPath,
-      runId: run.runId,
-      startIndex,
-      routing: DEFAULT_MODEL_ROUTING,
-      providerConfig: run.providerConfig,
-      onStopClosed: (closed) => run.closed.push(closed),
-    }),
+  // Cleared from `startIndex` as the command clears it; a refusal is the run's result. The fake
+  // home holds no routing file (the built-in table) and the run's provider catalog.
+  const clearing = clearPlan({
+    plan: run.plan,
+    planMd: run.planMd,
+    config: run.config,
+    gateProfileId: "standard",
+    namespace: NAMESPACE,
+    startIndex,
+    providerConfig: run.providerConfig,
+  });
+  const program = Effect.flatMap(clearing, (cleared) =>
+    withRunLock(
+      RUN_KEY,
+      executePlan({
+        phaxVersion: "0.0.0-test",
+        output: processOutput,
+        cleared,
+        shortName,
+        branch: run.plan.run.branch,
+        namespace: NAMESPACE,
+        config: run.config,
+        home: testHome(run.config.stateRoot),
+        runPath: run.runPath,
+        runId: run.runId,
+        onStopClosed: (closed) => run.closed.push(closed),
+      }),
+    ),
   );
   return Effect.runPromise(
     Effect.result(

@@ -29,6 +29,7 @@ import {
 } from "../../src/schemas/phaxConfig.js";
 import { CURRENT_STAMPS } from "../../src/schemas/release.js";
 import { schemaUrl } from "../../src/schemas/schemaUrl.js";
+import { clearedPlan } from "../helpers/clearPlan.js";
 import { planMdFor } from "../helpers/planMarkdown.js";
 import { testHome } from "../helpers/testHome.js";
 import { liftFixturePhaxPlanToCurrent } from "../helpers/liftFixturePhaxPlan.js";
@@ -207,23 +208,20 @@ async function startRun(rawPlan: unknown, layers: ReturnType<typeof makeFakes>["
   const { runPath, runId } = await Effect.runPromise(
     createRunFolder(shortName, planMdFor(plan), plan, config).pipe(Effect.provide(layers)),
   );
-  const execute = (withLayers: typeof layers) =>
+  const execute = async (withLayers: typeof layers) =>
     Effect.runPromise(
       Effect.result(
         executePlan({
           phaxVersion: "0.0.0-test",
           output: processOutput,
+          cleared: await clearedPlan({ plan, config, gateProfileId: "full" }),
           shortName,
+          branch: plan.run.branch,
           namespace: "test-project",
-          plan,
-          planMd: planMdFor(plan),
           config,
           home: testHome(config.stateRoot),
-          gateProfileId: "full",
-          allowDirty: false,
           runPath,
           runId,
-          startIndex: 0,
         }).pipe(Effect.provide(withLayers)),
       ),
     );

@@ -53,6 +53,7 @@ import {
 import type { ProviderConfig } from "../../src/schemas/providerConfig.js";
 import { withTelemetryCapture } from "./helpers/telemetry.js";
 import { testHome } from "../helpers/testHome.js";
+import { clearedPlan } from "../helpers/clearPlan.js";
 import { planMdFor } from "../helpers/planMarkdown.js";
 import { liftFixturePhaxPlanToCurrent } from "../helpers/liftFixturePhaxPlan.js";
 import { processOutput } from "../helpers/processOutput.js";
@@ -254,19 +255,21 @@ describe.skipIf(!shouldRun)("E2E semantic trace — per-provider snapshots", () 
           executePlan({
             phaxVersion: "0.0.0-test",
             output: processOutput,
+            cleared: await clearedPlan({
+              plan,
+              config,
+              namespace: "test-project",
+              gateProfileId: "full",
+              routing: routingForcing(testCase.providerPriority),
+              providerConfig: providerConfigEnabling(testCase.enable),
+            }),
             namespace: "test-project",
             shortName,
-            plan,
-            planMd: planMdFor(plan),
+            branch: plan.run.branch,
             config,
             home: testHome(config.stateRoot),
-            gateProfileId: "full",
-            allowDirty: false,
             runPath,
             runId,
-            startIndex: 0,
-            routing: routingForcing(testCase.providerPriority),
-            providerConfig: providerConfigEnabling(testCase.enable),
             securityMode: testCase.securityMode,
           }).pipe(Effect.provide(layers)),
         ),

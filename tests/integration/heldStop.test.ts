@@ -5,10 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderStop } from "../../src/cli/commands/stopOutput.js";
 import { exitCodeForError } from "../../src/cli/commands/runLayers.js";
 import { AwaitingReviewStopError, type HeldStopReport } from "../../src/domain/errors.js";
-import {
-  DEFAULT_MODEL_ROUTING,
-  DEFAULT_PROVIDER_CONFIG,
-} from "../../src/domain/routing/defaults.js";
+import { DEFAULT_MODEL_ROUTING } from "../../src/domain/routing/defaults.js";
 import { decodeReviewStopFile } from "../../src/schemas/reviewStop.js";
 import { mistralSessionAdapter } from "../../src/domain/session/mistral.js";
 import { heldReviewStop } from "../helpers/phaseStatusFixture.js";
@@ -36,7 +33,6 @@ import {
 vi.mock("../../src/app/loadRouting.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../src/app/loadRouting.js")>()),
   loadModelRouting: () => Effect.succeed(DEFAULT_MODEL_ROUTING),
-  loadProviderConfig: () => Effect.succeed(DEFAULT_PROVIDER_CONFIG),
 }));
 
 const HOLD_PHASE_02 = { selection: "listed", phases: ["phase-02"] } as const;

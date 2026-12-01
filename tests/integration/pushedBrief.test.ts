@@ -37,6 +37,7 @@ import {
 import { PHAX_RELEASE } from "../../src/schemas/release.js";
 import { schemaUrl } from "../../src/schemas/schemaUrl.js";
 import { planMdFor } from "../helpers/planMarkdown.js";
+import { clearPlan } from "../helpers/clearPlan.js";
 import { testHome } from "../helpers/testHome.js";
 import { liftFixturePhaxPlanToCurrent } from "../helpers/liftFixturePhaxPlan.js";
 import { processOutput } from "../helpers/processOutput.js";
@@ -294,21 +295,28 @@ async function startRun(rawPlan: unknown, brief: BriefConfig | undefined, layers
   const execute = (withLayers: Fakes["layers"], startIndex = 0) =>
     Effect.runPromise(
       Effect.result(
-        executePlan({
-          phaxVersion: "0.0.0-test",
-          output: processOutput,
-          shortName,
-          namespace: "test-project",
-          plan,
-          planMd: planMdFor(plan),
-          config,
-          home: testHome(config.stateRoot),
-          gateProfileId: "full",
-          allowDirty: false,
-          runPath,
-          runId,
-          startIndex,
-        }).pipe(Effect.provide(withLayers)),
+        Effect.flatMap(
+          clearPlan({
+            plan,
+            config,
+            namespace: "test-project",
+            gateProfileId: "full",
+            startIndex,
+          }),
+          (cleared) =>
+            executePlan({
+              phaxVersion: "0.0.0-test",
+              output: processOutput,
+              cleared,
+              shortName,
+              branch: plan.run.branch,
+              namespace: "test-project",
+              config,
+              home: testHome(config.stateRoot),
+              runPath,
+              runId,
+            }),
+        ).pipe(Effect.provide(withLayers)),
       ),
     );
   return { runPath, execute };

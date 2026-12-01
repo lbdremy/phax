@@ -23,6 +23,7 @@ import {
 } from "../../src/schemas/phaxConfig.js";
 import type { PhaxPlan } from "../../src/schemas/phaxPlan.js";
 import { decodeRunStatusFile } from "../../src/schemas/status.js";
+import { clearPlan } from "../helpers/clearPlan.js";
 import { planMdFor } from "../helpers/planMarkdown.js";
 import { testHome } from "../helpers/testHome.js";
 import { liftFixturePhaxPlanToCurrent } from "../helpers/liftFixturePhaxPlan.js";
@@ -174,6 +175,8 @@ describe("executePlan — skill edit consent preflight", () => {
     await rm(stateRoot, { recursive: true, force: true });
   });
 
+  // Clears the plan from `startIndex` (the shared run preflight set, where the consent is
+  // checked), then executes it: a refusal stops before executePlan, so before any work.
   function run(
     plan: PhaxPlan,
     layer: ReturnType<typeof makeLayers>["layer"],
@@ -183,23 +186,30 @@ describe("executePlan — skill edit consent preflight", () => {
     allowSkillEdits?: boolean,
     protectedGlobs?: readonly string[],
   ) {
+    const config = makeConfig(stateRoot, protectedGlobs);
     return Effect.runPromise(
       Effect.result(
-        executePlan({
-          phaxVersion: "0.0.0-test",
-          output: processOutput,
-          shortName,
-          namespace: "test-project",
-          plan,
-          planMd: planMdFor(plan),
-          config: makeConfig(stateRoot, protectedGlobs),
-          home: testHome(stateRoot),
-          gateProfileId: "full",
-          allowDirty: false,
-          runPath,
-          runId,
-          startIndex,
-          ...(allowSkillEdits !== undefined ? { allowSkillEdits } : {}),
+        Effect.gen(function* () {
+          const cleared = yield* clearPlan({
+            plan,
+            config,
+            gateProfileId: "full",
+            startIndex,
+            allowSkillEdits: allowSkillEdits ?? false,
+          });
+          return yield* executePlan({
+            phaxVersion: "0.0.0-test",
+            output: processOutput,
+            cleared,
+            shortName,
+            branch: plan.run.branch,
+            namespace: "test-project",
+            config,
+            home: testHome(stateRoot),
+            runPath,
+            runId,
+            ...(allowSkillEdits !== undefined ? { allowSkillEdits } : {}),
+          });
         }).pipe(Effect.provide(layer)),
       ),
     );

@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { executePlan } from "../../src/app/executePlan.js";
 import { inspectResumeOnDisk } from "../helpers/inspectResume.js";
+import { clearedPlan } from "../helpers/clearPlan.js";
 import { testHome } from "../helpers/testHome.js";
 import { createRunFolder } from "../../src/app/runFolder.js";
 import { decodeShortName } from "../../src/domain/branded.js";
@@ -164,17 +165,19 @@ describe("executePlan — rate-limit detection and resume", () => {
         executePlan({
           phaxVersion: "0.0.0-test",
           output: processOutput,
+          cleared: await clearedPlan({
+            plan,
+            config,
+            namespace: "test-project",
+            gateProfileId: "full",
+          }),
           shortName,
+          branch: plan.run.branch,
           namespace: "test-project",
-          plan,
-          planMd: planMdFor(plan),
           config,
           home: testHome(config.stateRoot),
-          gateProfileId: "full",
-          allowDirty: false,
           runPath,
           runId,
-          startIndex: 0,
         }).pipe(Effect.provide(layers)),
       ),
     );
@@ -238,17 +241,19 @@ describe("executePlan — rate-limit detection and resume", () => {
         executePlan({
           phaxVersion: "0.0.0-test",
           output: processOutput,
+          cleared: await clearedPlan({
+            plan,
+            config,
+            namespace: "test-project",
+            gateProfileId: "full",
+          }),
           shortName,
+          branch: plan.run.branch,
           namespace: "test-project",
-          plan,
-          planMd: planMdFor(plan),
           config,
           home: testHome(config.stateRoot),
-          gateProfileId: "full",
-          allowDirty: false,
           runPath,
           runId,
-          startIndex: 0,
         }).pipe(Effect.provide(layers)),
       ),
     );
@@ -421,16 +426,19 @@ describe("executePlan — rate-limit detection and resume", () => {
           phaxVersion: "0.0.0-test",
           output: processOutput,
           shortName,
+          cleared: await clearedPlan({
+            plan,
+            config,
+            namespace: "test-project",
+            gateProfileId: "full",
+            startIndex: decision.success.nextPhaseIndex,
+          }),
+          branch: plan.run.branch,
           namespace: "test-project",
-          plan,
-          planMd: planMdFor(plan),
           config,
           home: testHome(config.stateRoot),
-          gateProfileId: "full",
-          allowDirty: true,
           runPath,
           runId,
-          startIndex: decision.success.nextPhaseIndex,
         }).pipe(Effect.provide(resumeLayers)),
       ),
     );
@@ -516,20 +524,22 @@ describe("executePlan — rate-limit detection and resume", () => {
       phaxVersion: "0.0.0-test",
       output: processOutput,
       shortName,
+      branch: plan.run.branch,
       namespace: "test-project",
-      plan,
-      planMd: planMdFor(plan),
       config,
       home: testHome(config.stateRoot),
-      gateProfileId: "full",
-      allowDirty: true,
       runPath,
       runId,
-      startIndex: 0,
     };
+    const clearFrom = (startIndex: number) =>
+      clearedPlan({ plan, config, namespace: "test-project", gateProfileId: "full", startIndex });
 
     const first = await Effect.runPromise(
-      Effect.result(executePlan(executeOptions).pipe(Effect.provide(firstLayers))),
+      Effect.result(
+        executePlan({ ...executeOptions, cleared: await clearFrom(0) }).pipe(
+          Effect.provide(firstLayers),
+        ),
+      ),
     );
     expect(Result.isFailure(first) && first.failure instanceof RateLimitError).toBe(true);
     expect(firstBackend.impl.resumeCalls.map((call) => call.options.outputJsonlPath)).toEqual([
@@ -591,7 +601,10 @@ describe("executePlan — rate-limit detection and resume", () => {
 
     const resumed = await Effect.runPromise(
       Effect.result(
-        executePlan({ ...executeOptions, startIndex: decision.success.nextPhaseIndex }).pipe(
+        executePlan({
+          ...executeOptions,
+          cleared: await clearFrom(decision.success.nextPhaseIndex),
+        }).pipe(
           Effect.provide(
             Layer.mergeAll(
               resumeGit.layer,
@@ -686,19 +699,21 @@ describe("executePlan — rate-limit detection and resume", () => {
       phaxVersion: "0.0.0-test",
       output: processOutput,
       shortName,
+      branch: plan.run.branch,
       namespace: "test-project",
-      plan,
-      planMd: planMdFor(plan),
       config,
       home: testHome(config.stateRoot),
-      gateProfileId: "full",
-      allowDirty: true,
       runPath,
       runId,
-      startIndex: 0,
     };
+    const clearFrom = (startIndex: number) =>
+      clearedPlan({ plan, config, namespace: "test-project", gateProfileId: "full", startIndex });
     const first = await Effect.runPromise(
-      Effect.result(executePlan(executeOptions).pipe(Effect.provide(firstLayers))),
+      Effect.result(
+        executePlan({ ...executeOptions, cleared: await clearFrom(0) }).pipe(
+          Effect.provide(firstLayers),
+        ),
+      ),
     );
     expect(Result.isFailure(first) && first.failure).toBeInstanceOf(UsageLimitError);
 
@@ -725,9 +740,10 @@ describe("executePlan — rate-limit detection and resume", () => {
     }
     const resumed = await Effect.runPromise(
       Effect.result(
-        executePlan({ ...executeOptions, startIndex: decision.success.nextPhaseIndex }).pipe(
-          Effect.provide(layersFor(resumeBackend, resumeGit)),
-        ),
+        executePlan({
+          ...executeOptions,
+          cleared: await clearFrom(decision.success.nextPhaseIndex),
+        }).pipe(Effect.provide(layersFor(resumeBackend, resumeGit))),
       ),
     );
 

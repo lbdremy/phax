@@ -32,6 +32,7 @@ import {
 import { decodeSecurityPosture } from "../../src/schemas/securityPosture.js";
 import { liftFixturePhaxPlanToCurrent } from "../helpers/liftFixturePhaxPlan.js";
 import { testHome } from "../helpers/testHome.js";
+import { clearedPlan } from "../helpers/clearPlan.js";
 import { planMdFor } from "../helpers/planMarkdown.js";
 import { processOutput } from "../helpers/processOutput.js";
 
@@ -220,27 +221,30 @@ function makeRun(
     makeFakeGitHub().layer,
   );
 
-  const execute = (runPath: string, runId: RunId, startIndex: number) =>
+  const execute = async (runPath: string, runId: RunId, startIndex: number) =>
     Effect.runPromise(
       Effect.result(
         executePlan({
           phaxVersion: "0.0.0-test",
           output: processOutput,
+          cleared: await clearedPlan({
+            plan,
+            planMd,
+            config,
+            gateProfileId: "full",
+            startIndex,
+            ...(opts.provider === undefined
+              ? {}
+              : { routing: DEFAULT_MODEL_ROUTING, providerConfig: onlyProvider(opts.provider) }),
+          }),
           shortName,
+          branch: plan.run.branch,
           namespace: "test-project",
-          plan,
-          planMd,
           config,
           home: testHome(config.stateRoot),
-          gateProfileId: "full",
-          allowDirty: startIndex > 0,
           runPath,
           runId,
-          startIndex,
           ...(opts.secure === true ? { securityMode: "secure" as const } : {}),
-          ...(opts.provider === undefined
-            ? {}
-            : { routing: DEFAULT_MODEL_ROUTING, providerConfig: onlyProvider(opts.provider) }),
         }).pipe(Effect.provide(layers)),
       ),
     );

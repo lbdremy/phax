@@ -22,6 +22,7 @@ import { NoopSystemTelemetryLayer } from "../../src/ports/systemTelemetry.js";
 import type { ResolvedConfig } from "../../src/schemas/phaxConfig.js";
 import { schemaUrl } from "../../src/schemas/schemaUrl.js";
 import { planMdFor } from "../helpers/planMarkdown.js";
+import { clearedPlan } from "../helpers/clearPlan.js";
 import {
   createPreflightRepo,
   FIXTURE_EFFORT,
@@ -293,17 +294,20 @@ describe("executePlan — resume from startIndex: 1", () => {
         executePlan({
           phaxVersion: "0.0.0-test",
           output: processOutput,
+          cleared: await clearedPlan({
+            plan,
+            config,
+            namespace: "test-project",
+            gateProfileId: "full",
+            startIndex: 1,
+          }),
           shortName,
+          branch: plan.run.branch,
           namespace: "test-project",
-          plan,
-          planMd: planMdFor(plan),
           config,
           home: checkedHome(phaxHomeOf({}, home.home)),
-          gateProfileId: "full",
-          allowDirty: true,
           runPath,
           runId,
-          startIndex: 1,
         }).pipe(Effect.provide(resumeLayers)),
       ),
     );
@@ -493,17 +497,20 @@ describe("executePlan — resume from startIndex: 1", () => {
         executePlan({
           phaxVersion: "0.0.0-test",
           output: processOutput,
+          cleared: await clearedPlan({
+            plan,
+            config,
+            namespace: "test-project",
+            gateProfileId: "full",
+            startIndex: 1,
+          }),
           shortName,
+          branch: plan.run.branch,
           namespace: "test-project",
-          plan,
-          planMd: planMdFor(plan),
           config,
           home: checkedHome(phaxHomeOf({}, home.home)),
-          gateProfileId: "full",
-          allowDirty: true,
           runPath,
           runId,
-          startIndex: 1,
         }).pipe(Effect.provide(resumeLayers)),
       ),
     );

@@ -11,10 +11,7 @@ import {
   HandoffPausedError,
   HoldPointPausedError,
 } from "../../src/domain/errors.js";
-import {
-  DEFAULT_MODEL_ROUTING,
-  DEFAULT_PROVIDER_CONFIG,
-} from "../../src/domain/routing/defaults.js";
+import { DEFAULT_MODEL_ROUTING } from "../../src/domain/routing/defaults.js";
 import {
   backendCalls,
   createHeldWorld,
@@ -39,7 +36,6 @@ import {
 vi.mock("../../src/app/loadRouting.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../src/app/loadRouting.js")>()),
   loadModelRouting: () => Effect.succeed(DEFAULT_MODEL_ROUTING),
-  loadProviderConfig: () => Effect.succeed(DEFAULT_PROVIDER_CONFIG),
 }));
 
 const HOLD_PHASE_02 = { selection: "listed", phases: ["phase-02"] } as const;

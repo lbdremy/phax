@@ -43,6 +43,7 @@ import {
   type ResolvedConfig,
 } from "../../src/schemas/phaxConfig.js";
 import { readPhaseStatusFile } from "../../src/schemas/persisted.js";
+import { clearedPlan } from "../helpers/clearPlan.js";
 import { planMdFor } from "../helpers/planMarkdown.js";
 import { phaseStatusFile } from "../helpers/phaseStatusFixture.js";
 import { liftFixturePhaxPlanToCurrent } from "../helpers/liftFixturePhaxPlan.js";
@@ -440,17 +441,14 @@ describe("executePlan — per-phase branch regression", () => {
         executePlan({
           phaxVersion: "0.0.0-test",
           output: processOutput,
+          cleared: await clearedPlan({ plan, config, gateProfileId: "full" }),
           shortName,
+          branch: plan.run.branch,
           namespace: "test-project",
-          plan,
-          planMd: planMdFor(plan),
           config,
           home: testHome(config.stateRoot),
-          gateProfileId: "full",
-          allowDirty: false,
           runPath,
           runId,
-          startIndex: 0,
         }).pipe(Effect.provide(layers)),
       ),
     );
@@ -614,7 +612,7 @@ describe("executePlan — per-phase branch regression", () => {
     const phase02WorktreePath = join(stateRoot, "worktrees", "test-project.my-run", "phase-02");
 
     const fakeGit = makeFakeGit();
-    fakeGit.impl.setRepoIsClean(false); // would fail prepareRunBranch if called
+    fakeGit.impl.setRepoIsClean(false); // a resume checks no working tree
     fakeGit.impl.enqueueWorktreeIsClean(phase02WorktreePath, false);
 
     const fakeShell = makeFakeShell();
@@ -653,17 +651,14 @@ describe("executePlan — per-phase branch regression", () => {
         executePlan({
           phaxVersion: "0.0.0-test",
           output: processOutput,
+          cleared: await clearedPlan({ plan, config, gateProfileId: "full", startIndex: 1 }),
           shortName,
+          branch: plan.run.branch,
           namespace: "test-project",
-          plan,
-          planMd: planMdFor(plan),
           config,
           home: testHome(config.stateRoot),
-          gateProfileId: "full",
-          allowDirty: true,
           runPath,
           runId,
-          startIndex: 1,
         }).pipe(Effect.provide(resumeLayers)),
       ),
     );
@@ -673,7 +668,7 @@ describe("executePlan — per-phase branch regression", () => {
       Result.isFailure(result) ? `executePlan resume failed: ${String(result.failure)}` : "",
     ).toBe(true);
 
-    // On resume from startIndex=1, prepareRunBranch is NOT called (isClean not checked).
+    // On resume from startIndex=1, prepareRunBranch is NOT called, and no working tree is checked.
     const isCleanCalls = fakeGit.impl.calls.filter((c) => c.method === "isClean");
     expect(isCleanCalls).toHaveLength(0);
 

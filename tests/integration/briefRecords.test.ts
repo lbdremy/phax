@@ -35,6 +35,7 @@ import {
   type ResolvedConfig,
 } from "../../src/schemas/phaxConfig.js";
 import { decodeSecurityPosture } from "../../src/schemas/securityPosture.js";
+import { clearedPlan } from "../helpers/clearPlan.js";
 import { planMdFor } from "../helpers/planMarkdown.js";
 import { testHome } from "../helpers/testHome.js";
 import { liftFixturePhaxPlanToCurrent } from "../helpers/liftFixturePhaxPlan.js";
@@ -222,23 +223,20 @@ async function startRun(config: ResolvedConfig, layers: Fakes["layers"]) {
       Effect.provide(layers),
     ),
   );
-  const execute = (withLayers: Fakes["layers"]) =>
+  const execute = async (withLayers: Fakes["layers"]) =>
     Effect.runPromise(
       Effect.result(
         executePlan({
           phaxVersion: "0.0.0-test",
           output: processOutput,
+          cleared: await clearedPlan({ plan, config, gateProfileId: "full" }),
           shortName,
+          branch: plan.run.branch,
           namespace: "test-project",
-          plan,
-          planMd: planMdFor(plan),
           config,
           home: testHome(config.stateRoot),
-          gateProfileId: "full",
-          allowDirty: false,
           runPath,
           runId,
-          startIndex: 0,
           securityMode: config.security.profile,
         }).pipe(Effect.provide(withLayers)),
       ),

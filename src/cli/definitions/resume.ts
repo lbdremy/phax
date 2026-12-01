@@ -15,7 +15,6 @@ import { Effect, Result, type Layer } from "effect";
 import * as Schema from "effect/Schema";
 import { executePlan } from "../../app/executePlan.js";
 import { loadConfig } from "../../app/loadConfig.js";
-import { loadModelRouting, loadProviderConfig } from "../../app/loadRouting.js";
 import { loadPlan } from "../../app/loadPlan.js";
 import { loadTelemetryConfig } from "../../app/loadTelemetryConfig.js";
 import type { UsableHome } from "../../app/phaxHome.js";
@@ -23,8 +22,13 @@ import { withRunLock } from "../../app/lock.js";
 import { resolvePlanLink } from "../../app/planLink.js";
 import { resolveRunRef } from "../../app/resolveRunRef.js";
 import { inspectResumeOfRun } from "../../app/resume.js";
+import { runPreflights } from "../../app/runPreflight.js";
 import { decodeRunId, decodeShortName, type RunId } from "../../domain/branded.js";
-import { AwaitingReviewStopError, StopCloseRefusedError } from "../../domain/errors.js";
+import {
+  AwaitingReviewStopError,
+  ConfigValidationError,
+  StopCloseRefusedError,
+} from "../../domain/errors.js";
 import {
   acceptanceSkipRefusal,
   stopSkipAcceptanceRefusal,
@@ -33,15 +37,14 @@ import {
   resolveGateProfileById,
   undefinedGateProfileMessage,
 } from "../../domain/gate/gateProfile.js";
-import { DEFAULT_MODEL_ROUTING, DEFAULT_PROVIDER_CONFIG } from "../../domain/routing/defaults.js";
 import {
-  applyProviderPriorityOverride,
   type NonEmptyArray,
   parseProviderPriority,
 } from "../../domain/routing/priorityOverride.js";
 import type { ProviderId } from "../../domain/routing/types.js";
 import { runKey } from "../../domain/runRef.js";
 import { makeNodeGitLayer } from "../../infra/git.js";
+import { NodeShellLayer } from "../../infra/shell.js";
 import type { Backend } from "../../ports/backend.js";
 import type { GitHub } from "../../ports/github.js";
 import type { Shell } from "../../ports/shell.js";
@@ -315,17 +318,50 @@ function runResumeCommand(
     if (Result.isFailure(runIdResult)) return yield* refuse(2, `Invalid runId in run-status.json`);
     const runId = runIdResult.success;
 
-    const routingResult = yield* Effect.result(
-      Effect.all({ routing: loadModelRouting(home), providerConfig: loadProviderConfig(home) }),
-    ).pipe(Effect.provide(makeRepoRootedFileSystemLayer(config)));
-    const { routing: loadedRouting, providerConfig } = Result.isSuccess(routingResult)
-      ? routingResult.success
-      : { routing: undefined, providerConfig: DEFAULT_PROVIDER_CONFIG };
+    // The invoked command, as a failure outside a pause names it for a retry.
+    const retry = retryCommandLine([
+      "resume",
+      call.runRefArg,
+      ...(call.yes ? ["--yes"] : []),
+      ...(call.providerPriority === undefined
+        ? []
+        : ["--provider-priority", call.providerPriority]),
+      ...(call.skipAcceptance ? ["--skip-acceptance"] : []),
+    ]);
 
-    const routing =
-      priorityOverride !== undefined
-        ? applyProviderPriorityOverride(loadedRouting ?? DEFAULT_MODEL_ROUTING, priorityOverride)
-        : loadedRouting;
+    // Clear the plan again from its next phase, before the run lock or any work: the
+    // configuration may have changed since the run started. A routing configuration that
+    // does not load is refused as `phax run` refuses it; every other refusal reads as it
+    // did when executePlan ran the shared set itself.
+    const clearedResult = yield* Effect.result(
+      runPreflights({
+        plan,
+        planMd,
+        planPath: planMdPath,
+        config,
+        gateProfileId,
+        workspaceId: undefined,
+        namespace,
+        // Skill edit consent is given only at `phax run`; resume inherits it.
+        allowSkillEdits: runStatus.allowSkillEdits === true,
+        startIndex: decision.nextPhaseIndex,
+        home,
+        priorityOverride,
+      }).pipe(
+        Effect.provide(makeRepoRootedFileSystemLayer(config)),
+        Effect.provide(deps.shellLayer ?? NodeShellLayer),
+      ),
+    );
+    if (Result.isFailure(clearedResult)) {
+      const err = clearedResult.failure;
+      if (err instanceof ConfigValidationError) {
+        return yield* refuse(2, `Failed to load routing config: ${err.message}`);
+      }
+      return yield* Effect.fail(
+        runErrorOf(err, failureLines(err, [], "phax resume failed", retry), shortName),
+      );
+    }
+    const cleared = clearedResult.success;
 
     const telemetryLayer = telemetryEnabled
       ? buildSystemTelemetryLayer(
@@ -341,23 +377,17 @@ function runResumeCommand(
       Effect.flatMap(readBundledReviewSkillForRun(config, out), (bundledReviewSkill) =>
         executePlan({
           bundledReviewSkill,
+          cleared,
           shortName,
+          branch: plan.run.branch,
           namespace,
-          plan,
-          planMd,
           config,
           home,
-          gateProfileId,
-          workspaceId: undefined,
-          allowDirty: true,
           runPath,
           runId,
-          startIndex: decision.nextPhaseIndex,
           skipAcceptance: call.skipAcceptance,
           phaxVersion: readPackageVersion(),
           output: out,
-          routing,
-          providerConfig,
           // Skill edit consent is given only at `phax run`; resume inherits it.
           allowSkillEdits: runStatus.allowSkillEdits === true,
           verbose: call.verbose,
@@ -381,7 +411,7 @@ function runResumeCommand(
         program,
         config,
         telemetryLayer,
-        providerConfig,
+        cleared.providerConfig,
         call.providerVariables,
         deps,
       ),
@@ -401,11 +431,14 @@ function runResumeCommand(
         limitVerb: "paused again",
       };
       if (err instanceof StopCloseRefusedError) {
-        const retry = resumeRetryCommand(call.runRefArg, call.providerPriority ?? null);
         const answer: RunAnswer = {
           qualifiedName,
           crossProject,
-          outcome: closeRefusedPause(err, pauseContext, retry),
+          outcome: closeRefusedPause(
+            err,
+            pauseContext,
+            resumeRetryCommand(call.runRefArg, call.providerPriority ?? null),
+          ),
         };
         return answer;
       }
@@ -416,15 +449,6 @@ function runResumeCommand(
       }
       // A failure outside a pause (a stop's close, for one) keeps the
       // invoked command as its retry hint.
-      const retry = retryCommandLine([
-        "resume",
-        call.runRefArg,
-        ...(call.yes ? ["--yes"] : []),
-        ...(call.providerPriority === undefined
-          ? []
-          : ["--provider-priority", call.providerPriority]),
-        ...(call.skipAcceptance ? ["--skip-acceptance"] : []),
-      ]);
       return yield* Effect.fail(
         runErrorOf(err, failureLines(err, followUps, "phax resume failed", retry), shortName),
       );

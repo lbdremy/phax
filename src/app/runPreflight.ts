@@ -2,15 +2,16 @@
  * The shared run preflight set: every preflight that does not need the run's
  * own state (its folder, registry entry or branch).
  *
- * executePlan's preflight block is exactly this set — it is the resume
- * re-check, so the inputs that can change between two invocations are checked
- * again before any branch, worktree or agent work. `phax run` runs the same
- * set before it names the run, so a refusal leaves nothing behind.
+ * It answers a ClearedPlan, the proof executePlan requires: `phax run` clears
+ * its plan before it names the run, so a refusal leaves nothing behind, and
+ * `phax resume` clears it again from its next phase, so the inputs that can
+ * change between two invocations are checked again before any branch,
+ * worktree or agent work. executePlan runs no preflight itself.
  *
  * A check that needs the run's folder, registry entry or branch must be
  * declared outside this set, explicitly.
  */
-import { Effect, Result } from "effect";
+import { type Brand, Effect, Result } from "effect";
 import {
   AssignmentPreflightError,
   type ConfigValidationError,
@@ -54,6 +55,7 @@ import { loadModelRouting, loadProviderConfig } from "./loadRouting.js";
 import type { UsableHome } from "./phaxHome.js";
 import { checkRecordsRunPreflight } from "./recordsSync.js";
 import { skillEditConsentRefusal, skillEditProtectedRefusal } from "./skillEditConsent.js";
+import { definePreflight } from "./proof.js";
 import { checkCleanWorkingTree } from "./worktree.js";
 
 export const RUN_PREFLIGHT_CHECKS = [
@@ -81,11 +83,47 @@ export interface RunPreflightInput {
   readonly gateProfileId: string;
   readonly workspaceId?: string | undefined;
   readonly namespace: string;
-  readonly routing: ModelRouting;
-  readonly providerConfig: ProviderConfig;
   readonly allowSkillEdits: boolean;
   /** Index of the first phase still to run; skill edit consent covers only those. */
   readonly startIndex: number;
+  /** The command's phax home: the routing table and provider catalog are read from it. */
+  readonly home: UsableHome;
+  /** `--provider-priority`, applied to the routing table the home holds. */
+  readonly priorityOverride?: NonEmptyArray<ProviderId> | undefined;
+}
+
+interface ClearedPlanFields {
+  readonly plan: PhaxPlan;
+  /** The plan.md the phases were located in. */
+  readonly planMd: string;
+  readonly planPath: string;
+  /** Index of the first phase still to run. */
+  readonly startIndex: number;
+  readonly gateProfileId: string;
+  readonly workspaceId: string | undefined;
+  /** The gate profile's steps, resolved. */
+  readonly gateSteps: readonly GateStep[];
+  /** Every phase's section in plan.md, located. */
+  readonly planSections: PlanSections;
+  /** The routing table the phase models were checked against, override applied. */
+  readonly routing: ModelRouting;
+  /** The provider catalog the phase models were checked against. */
+  readonly providerConfig: ProviderConfig;
+}
+
+/**
+ * The proof that a plan was cleared to run from `startIndex`: the plan as the
+ * shared run preflight set checked it, with what the checks resolved (the gate
+ * steps, the located sections) and the routing table and provider catalog they
+ * checked it against, loaded from the home. executePlan requires one, so no
+ * run executes a plan that was not cleared. Minted only by runPreflights.
+ */
+export type ClearedPlan = ClearedPlanFields & Brand.Brand<"ClearedPlan">;
+
+/** What each check reads: the input, with the routing and catalog loaded from its home. */
+interface CheckInput extends RunPreflightInput {
+  readonly routing: ModelRouting;
+  readonly providerConfig: ProviderConfig;
 }
 
 export type RunPreflightRefusal =
@@ -130,7 +168,7 @@ export function mcpAllowlistPreflight(mcp: {
   });
 }
 
-function resolveGateSteps(input: RunPreflightInput): GateSteps {
+function resolveGateSteps(input: CheckInput): GateSteps {
   const { config, gateProfileId, workspaceId } = input;
   return Effect.suspend(() =>
     Result.match(resolveGateProfileById(config.raw, gateProfileId, workspaceId), {
@@ -239,7 +277,7 @@ function withLabelFailures(
   return merged;
 }
 
-function locateSections(input: RunPreflightInput): LocatedSections {
+function locateSections(input: CheckInput): LocatedSections {
   return Effect.suspend(() =>
     Result.match(locatePlanSections(input.planMd, input.plan.phases), {
       onFailure: (phases) => Effect.fail(planSectionsRefusal(phases, input.planPath)),
@@ -417,7 +455,7 @@ const checks = {
 } satisfies Record<
   RunPreflightCheck,
   (
-    input: RunPreflightInput,
+    input: CheckInput,
     gateSteps: GateSteps,
     planSections: LocatedSections,
     headers: readonly PhaseHeader[],
@@ -425,29 +463,55 @@ const checks = {
 >;
 
 /**
- * Run every check in RUN_PREFLIGHT_CHECKS order, stopping at the first refusal.
- * Reads only through the FileSystem port, runs only the architecture provider
- * (through the Shell port, when a part bound is declared), and writes nothing.
- * On success yields the resolved gate steps and the located plan sections.
+ * Clear a plan to run from `startIndex`. First loads the routing table and the
+ * provider catalog from the home (a file that does not load fails with the
+ * loader's ConfigValidationError, before any check) and applies the priority
+ * override; then runs every check in RUN_PREFLIGHT_CHECKS order, stopping at
+ * the first refusal. Reads only through the FileSystem port, runs only the
+ * architecture provider (through the Shell port, when a part bound is
+ * declared), and writes nothing. On success yields the ClearedPlan: the only
+ * way to one.
  */
-export function runPreflights(
-  input: RunPreflightInput,
-): Effect.Effect<
-  { readonly gateSteps: readonly GateStep[]; readonly planSections: PlanSections },
-  RunPreflightError,
-  FileSystem | Shell
-> {
-  return Effect.gen(function* () {
-    // Each resolved once, by the first check that needs it, and shared with the rest.
-    const gateSteps = yield* Effect.cached(resolveGateSteps(input));
-    const planSections = yield* Effect.cached(locateSections(input));
-    const headers = readPhaseHeaders(input.planMd);
-    for (const id of RUN_PREFLIGHT_CHECKS) {
-      yield* checks[id](input, gateSteps, planSections, headers);
-    }
-    return { gateSteps: yield* gateSteps, planSections: yield* planSections };
-  });
-}
+export const runPreflights = definePreflight<ClearedPlan>()(
+  (
+    input: RunPreflightInput,
+  ): Effect.Effect<
+    ClearedPlanFields,
+    RunPreflightError | ConfigValidationError,
+    FileSystem | Shell
+  > =>
+    Effect.gen(function* () {
+      const loaded = yield* Effect.all({
+        routing: loadModelRouting(input.home),
+        providerConfig: loadProviderConfig(input.home),
+      });
+      const routing =
+        input.priorityOverride === undefined
+          ? loaded.routing
+          : applyProviderPriorityOverride(loaded.routing, input.priorityOverride);
+      const checked: CheckInput = { ...input, routing, providerConfig: loaded.providerConfig };
+
+      // Each resolved once, by the first check that needs it, and shared with the rest.
+      const gateSteps = yield* Effect.cached(resolveGateSteps(checked));
+      const planSections = yield* Effect.cached(locateSections(checked));
+      const headers = readPhaseHeaders(input.planMd);
+      for (const id of RUN_PREFLIGHT_CHECKS) {
+        yield* checks[id](checked, gateSteps, planSections, headers);
+      }
+      return {
+        plan: input.plan,
+        planMd: input.planMd,
+        planPath: input.planPath,
+        startIndex: input.startIndex,
+        gateProfileId: input.gateProfileId,
+        workspaceId: input.workspaceId,
+        gateSteps: yield* gateSteps,
+        planSections: yield* planSections,
+        routing,
+        providerConfig: loaded.providerConfig,
+      };
+    }),
+);
 
 /**
  * Every step `phax run` takes before it names a fresh run: the routing config
@@ -477,15 +541,15 @@ export interface FreshRunPreflightInput {
 
 /**
  * Clear a fresh `phax run` to be named, or fail with its first refusal. The
- * order reproduces today's first refusal: skill edit consent, the routing
- * config load, the shared run preflight set, the hold, then the clean-tree check. Writes
- * nothing. On success yields the (overridden) routing and provider config that
- * executePlan needs.
+ * order reproduces today's first refusal: skill edit consent over every phase,
+ * the shared run preflight set from phase 0 (the routing config load, then its
+ * checks), the hold, then the clean-tree check. Writes nothing. On success
+ * yields the plan cleared from its first phase, which executePlan requires,
+ * beside the resolved hold.
  */
 export function freshRunPreflight(input: FreshRunPreflightInput): Effect.Effect<
   {
-    readonly routing: ModelRouting;
-    readonly providerConfig: ProviderConfig;
+    readonly cleared: ClearedPlan;
     readonly hold: RunHold;
   },
   HoldPreflightError | RunPreflightError | ConfigValidationError | GitError,
@@ -501,17 +565,7 @@ export function freshRunPreflight(input: FreshRunPreflightInput): Effect.Effect<
     );
     if (protectedRefusal !== undefined) return yield* Effect.fail(protectedRefusal);
 
-    const loaded = yield* Effect.all({
-      routing: loadModelRouting(input.home),
-      providerConfig: loadProviderConfig(input.home),
-    });
-    const routing =
-      input.priorityOverride === undefined
-        ? loaded.routing
-        : applyProviderPriorityOverride(loaded.routing, input.priorityOverride);
-    const { providerConfig } = loaded;
-
-    yield* runPreflights({
+    const cleared = yield* runPreflights({
       plan: input.plan,
       planMd: input.planMd,
       planPath: input.planPath,
@@ -519,10 +573,10 @@ export function freshRunPreflight(input: FreshRunPreflightInput): Effect.Effect<
       gateProfileId: input.gateProfileId,
       workspaceId: input.workspaceId,
       namespace: input.namespace,
-      routing,
-      providerConfig,
       allowSkillEdits: input.allowSkillEdits,
       startIndex: 0,
+      home: input.home,
+      priorityOverride: input.priorityOverride,
     });
 
     const resolved = resolveHold(input.hold, input.plan.phases);
@@ -541,6 +595,6 @@ export function freshRunPreflight(input: FreshRunPreflightInput): Effect.Effect<
 
     yield* checkCleanWorkingTree(input.config.repoRoot, input.allowDirty);
 
-    return { routing, providerConfig, hold: resolved.hold };
+    return { cleared, hold: resolved.hold };
   });
 }

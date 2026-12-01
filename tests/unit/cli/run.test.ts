@@ -28,18 +28,14 @@ vi.mock("../../../src/app/loadOrExtractPlan.js", () => ({ loadOrExtractPlan: vi.
 vi.mock("../../../src/app/runFolder.js", () => ({ createRunFolder: vi.fn() }));
 vi.mock("../../../src/app/executePlan.js", () => ({ executePlan: vi.fn() }));
 vi.mock("../../../src/app/lock.js", () => ({ withRunLock: vi.fn((_key, effect) => effect) }));
+// What the mocked preflight answers as its cleared plan. executePlan and the run layers are
+// mocked too, so nothing reads it: the test only follows it from the preflight to executePlan.
+const preflightAnswer = vi.hoisted(() => ({ cleared: { clearedBy: "the mocked preflight" } }));
 vi.mock("../../../src/app/runPreflight.js", async () => {
   const effect = await import("effect");
-  const { DEFAULT_MODEL_ROUTING, DEFAULT_PROVIDER_CONFIG } =
-    await import("../../../src/domain/routing/defaults.js");
   // Every happy-path run clears the preflight; refusal tests fail it once.
   return {
-    freshRunPreflight: vi.fn(() =>
-      effect.Effect.succeed({
-        routing: DEFAULT_MODEL_ROUTING,
-        providerConfig: DEFAULT_PROVIDER_CONFIG,
-      }),
-    ),
+    freshRunPreflight: vi.fn(() => effect.Effect.succeed(preflightAnswer)),
   };
 });
 vi.mock("../../../src/cli/commands/runLayers.js", async () => {
@@ -528,7 +524,7 @@ describe("runRun — the plan's declared gate profile", () => {
     expect(executePlan).not.toHaveBeenCalled();
   });
 
-  it("passes the declared id to the preflight and executePlan", async () => {
+  it("passes the declared id to the preflight, and the plan it cleared to executePlan", async () => {
     await setupSuccessRun();
     const { out } = makeOutput();
     const code = await runRun({ plan: "plan.md" }, out);
@@ -537,7 +533,7 @@ describe("runRun — the plan's declared gate profile", () => {
     const { freshRunPreflight } = vi.mocked(await import("../../../src/app/runPreflight.js"));
     const { executePlan } = vi.mocked(await import("../../../src/app/executePlan.js"));
     expect(freshRunPreflight.mock.calls[0]?.[0].gateProfileId).toBe("full");
-    expect(executePlan.mock.calls[0]?.[0].gateProfileId).toBe("full");
+    expect(executePlan.mock.calls[0]?.[0].cleared).toBe(preflightAnswer.cleared);
   });
 });
 

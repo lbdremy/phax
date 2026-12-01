@@ -34,6 +34,7 @@ import {
 } from "../../src/schemas/phaxConfig.js";
 import { withTelemetryCapture } from "./helpers/telemetry.js";
 import { testHome } from "../helpers/testHome.js";
+import { clearedPlan } from "../helpers/clearPlan.js";
 import { planMdFor } from "../helpers/planMarkdown.js";
 import { liftFixturePhaxPlanToCurrent } from "../helpers/liftFixturePhaxPlan.js";
 import { processOutput } from "../helpers/processOutput.js";
@@ -178,17 +179,19 @@ describe.skipIf(!shouldRun)("E2E semantic trace — happy-path snapshot", () => 
         executePlan({
           phaxVersion: "0.0.0-test",
           output: processOutput,
+          cleared: await clearedPlan({
+            plan,
+            config,
+            namespace: "test-project",
+            gateProfileId: "full",
+          }),
           namespace: "test-project",
           shortName,
-          plan,
-          planMd: planMdFor(plan),
+          branch: plan.run.branch,
           config,
           home: testHome(config.stateRoot),
-          gateProfileId: "full",
-          allowDirty: false,
           runPath,
           runId,
-          startIndex: 0,
         }).pipe(Effect.provide(layers)),
       ),
     );

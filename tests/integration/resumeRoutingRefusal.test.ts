@@ -143,7 +143,7 @@ afterEach(() => {
 
 describe("phax resume with a routing configuration it cannot load", { timeout: 120_000 }, () => {
   // ac-resume-routing
-  it.fails("refuses with the fresh run's sentence and exit 2, and resumes no phase", async () => {
+  it("refuses with the fresh run's sentence and exit 2, and resumes no phase", async () => {
     const r = createPreflightRepo({
       plan: { phases: [{}, {}] },
       files: { ".gitignore": ".phax-context/\n" },

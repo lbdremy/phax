@@ -1,21 +1,16 @@
-import { Effect, Result, Layer } from "effect";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { executePlan } from "../../src/app/executePlan.js";
-import { createRunFolder } from "../../src/app/runFolder.js";
+// A dirty working tree is refused once, by the fresh-run preflight, before the run is named.
+// Branch creation trusts that clearance (q-defence: trust): prepareRunBranch no longer asks git
+// whether the tree is clean.
+import { Effect, Result } from "effect";
+import { describe, expect, it } from "vitest";
 import { freshRunPreflight } from "../../src/app/runPreflight.js";
+import { prepareRunBranch } from "../../src/app/worktree.js";
 import { exitCodeForError } from "../../src/cli/commands/runLayers.js";
 import { decodeShortName } from "../../src/domain/branded.js";
 import { UnsafeGitStateError } from "../../src/domain/errors.js";
-import { makeFakeBackend } from "../../src/infra/fakes/backend.js";
 import { makeFakeFileSystem } from "../../src/infra/fakes/fs.js";
 import { makeFakeGit } from "../../src/infra/fakes/git.js";
-import { makeFakeGitHub } from "../../src/infra/fakes/github.js";
 import { makeFakeShell } from "../../src/infra/fakes/shell.js";
-import { NodeFileSystemLayer } from "../../src/infra/fs.js";
-import { NoopSystemTelemetryLayer } from "../../src/ports/systemTelemetry.js";
 import {
   resolveAuthoringConfig,
   resolveCodeReviewConfig,
@@ -27,9 +22,10 @@ import type { PhaxPlan } from "../../src/schemas/phaxPlan.js";
 import { planMdFor } from "../helpers/planMarkdown.js";
 import { testHome } from "../helpers/testHome.js";
 import { liftFixturePhaxPlanToCurrent } from "../helpers/liftFixturePhaxPlan.js";
-import { processOutput } from "../helpers/processOutput.js";
 
 const DIRTY_MESSAGE = "Working tree is not clean. Commit or stash changes, or pass --allow-dirty.";
+const STATE_ROOT = "/state";
+const REPO_ROOT = "/repo";
 
 const shortName = Result.getOrThrow(decodeShortName("dirty-run"));
 
@@ -64,19 +60,19 @@ function makePlan(): PhaxPlan {
   ).plan;
 }
 
-function makeConfig(stateRoot: string): ResolvedConfig {
+function makeConfig(): ResolvedConfig {
   return {
     raw: {
       version: 1,
       name: "test-project",
-      state: { root: stateRoot },
+      state: { root: STATE_ROOT },
       gateProfiles: {
         full: [{ command: "true", surface: "local", firing: "every-phase", output: "log" }],
       },
     },
-    stateRoot,
+    stateRoot: STATE_ROOT,
     namespace: "test-project",
-    repoRoot: stateRoot,
+    repoRoot: REPO_ROOT,
     maxFixAttempts: 1,
     extractPlanModel: "claude-haiku-4-5-20251001",
     extractPlanEffort: "low" as const,
@@ -101,28 +97,15 @@ function makeConfig(stateRoot: string): ResolvedConfig {
   };
 }
 
-describe("phax run — dirty tree at branch creation is still refused (spec Q2)", () => {
-  let stateRoot: string;
-
-  beforeEach(async () => {
-    stateRoot = await mkdtemp(join(tmpdir(), "phax-dirty-branch-"));
-  });
-
-  afterEach(async () => {
-    await rm(stateRoot, { recursive: true, force: true });
-  });
-
-  it("refuses with the dirty-tree error and exit 3 before any branch is created", async () => {
+describe("phax run — a dirty tree is refused by the fresh-run preflight, not at branch creation", () => {
+  it("the fresh-run preflight refuses a dirty tree with exit 3 and today's sentence, asking git only isClean", async () => {
     const plan = makePlan();
-    const config = makeConfig(stateRoot);
+    const config = makeConfig();
     const fakeGit = makeFakeGit();
-    fakeGit.impl.setRepoIsClean(true);
-    const fakeShell = makeFakeShell();
-    fakeShell.impl.setResponse("true", { exitCode: 0, stdout: "", stderr: "" });
-    const fakeBackend = makeFakeBackend();
+    fakeGit.impl.setRepoIsClean(false);
 
-    // The fresh-run preflight sees a clean tree. Its routing load reads an
-    // in-memory filesystem, so the developer's ~/.phax is never consulted.
+    // The routing load reads an in-memory filesystem, so the developer's ~/.phax is never
+    // consulted.
     const preflight = await Effect.runPromise(
       Effect.result(
         freshRunPreflight({
@@ -130,7 +113,7 @@ describe("phax run — dirty tree at branch creation is still refused (spec Q2)"
           planMd: planMdFor(plan),
           planPath: "plan.md",
           config,
-          home: testHome(config.stateRoot),
+          home: testHome("/phax-home"),
           gateProfileId: "full",
           namespace: "test-project",
           allowSkillEdits: false,
@@ -139,59 +122,30 @@ describe("phax run — dirty tree at branch creation is still refused (spec Q2)"
         }).pipe(
           Effect.provide(makeFakeFileSystem().layer),
           Effect.provide(fakeGit.layer),
-          Effect.provide(fakeShell.layer),
+          Effect.provide(makeFakeShell().layer),
         ),
       ),
     );
-    expect(Result.isSuccess(preflight)).toBe(true);
-    if (Result.isFailure(preflight)) return;
-    const { routing, providerConfig } = preflight.success;
 
-    // The tree turns dirty between the preflight and branch creation.
+    expect(Result.isFailure(preflight)).toBe(true);
+    if (Result.isFailure(preflight)) {
+      expect(preflight.failure).toBeInstanceOf(UnsafeGitStateError);
+      expect(preflight.failure.message).toBe(DIRTY_MESSAGE);
+      expect(exitCodeForError(preflight.failure)).toBe(3);
+    }
+    expect(fakeGit.impl.calls).toEqual([{ method: "isClean", repo: REPO_ROOT }]);
+  });
+
+  it("branch creation does not re-check the tree: a tree that turned dirty after the preflight gets its run branch", async () => {
+    const fakeGit = makeFakeGit();
     fakeGit.impl.setRepoIsClean(false);
 
-    const layer = Layer.mergeAll(
-      fakeGit.layer,
-      fakeShell.layer,
-      fakeBackend.layer,
-      makeFakeGitHub().layer,
-      NodeFileSystemLayer,
-      NoopSystemTelemetryLayer,
-    );
-    const result = await Effect.runPromise(
-      Effect.result(
-        createRunFolder(shortName, planMdFor(plan), plan, config).pipe(
-          Effect.flatMap(({ runPath, runId }) =>
-            executePlan({
-              phaxVersion: "0.0.0-test",
-              output: processOutput,
-              shortName,
-              namespace: "test-project",
-              plan,
-              planMd: planMdFor(plan),
-              config,
-              home: testHome(config.stateRoot),
-              gateProfileId: "full",
-              allowDirty: false,
-              runPath,
-              runId,
-              startIndex: 0,
-              routing,
-              providerConfig,
-            }),
-          ),
-          Effect.provide(layer),
-        ),
-      ),
+    const branch = await Effect.runPromise(
+      prepareRunBranch(shortName, "phax/dirty-run", REPO_ROOT).pipe(Effect.provide(fakeGit.layer)),
     );
 
-    expect(Result.isFailure(result)).toBe(true);
-    if (Result.isFailure(result)) {
-      expect(result.failure).toBeInstanceOf(UnsafeGitStateError);
-      expect(result.failure.message).toBe(DIRTY_MESSAGE);
-      expect(exitCodeForError(result.failure)).toBe(3);
-    }
-    expect(fakeGit.impl.calls.filter((c) => c.method === "createBranch")).toEqual([]);
-    expect(fakeBackend.impl.runCalls).toHaveLength(0);
+    expect(branch).toBe("phax/dirty-run");
+    expect(fakeGit.impl.calls.filter((c) => c.method === "isClean")).toEqual([]);
+    expect(fakeGit.impl.calls.filter((c) => c.method === "createBranch")).toHaveLength(1);
   });
 });

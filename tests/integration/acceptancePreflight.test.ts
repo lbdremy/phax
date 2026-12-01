@@ -14,10 +14,7 @@ import {
   resolvePublishConfig,
   type ResolvedConfig,
 } from "../../src/schemas/phaxConfig.js";
-import {
-  DEFAULT_MODEL_ROUTING,
-  DEFAULT_PROVIDER_CONFIG,
-} from "../../src/domain/routing/defaults.js";
+import { testHome } from "../helpers/testHome.js";
 import {
   ACCEPTANCE_FILE,
   acHeaderOldPlan,
@@ -166,10 +163,10 @@ function makeInput(planMd: string): RunPreflightInput {
     config: makeConfig(),
     gateProfileId: "standard",
     namespace: "test-project",
-    routing: DEFAULT_MODEL_ROUTING,
-    providerConfig: DEFAULT_PROVIDER_CONFIG,
     allowSkillEdits: false,
     startIndex: 0,
+    // A path the fake filesystem does not hold: the built-in routing table and catalog load.
+    home: testHome("/fake-home/.phax"),
   };
 }
 

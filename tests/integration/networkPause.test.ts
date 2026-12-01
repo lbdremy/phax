@@ -1,5 +1,6 @@
 import { GIT_BOUND_MS, boundedOutput } from "../helpers/boundedSpawn.js";
 import { testHome } from "../helpers/testHome.js";
+import { clearedPlan } from "../helpers/clearPlan.js";
 import {
   existsSync,
   mkdirSync,
@@ -33,10 +34,7 @@ import {
   AgentSessionFailedError,
   HandoffPausedError,
 } from "../../src/domain/errors.js";
-import {
-  DEFAULT_MODEL_ROUTING,
-  DEFAULT_PROVIDER_CONFIG,
-} from "../../src/domain/routing/defaults.js";
+import { DEFAULT_PROVIDER_CONFIG } from "../../src/domain/routing/defaults.js";
 import { sessionFailureError } from "../../src/domain/session/failureError.js";
 import type { FailureKind, SessionFailure } from "../../src/domain/session/outcome.js";
 import { storelessNodeBackendLayer } from "../helpers/providerStoreRoots.js";
@@ -334,25 +332,26 @@ async function startRun(
   return { harness, result: await execute(harness, 0) };
 }
 
-function execute(harness: Harness, startIndex: number) {
+async function execute(harness: Harness, startIndex: number) {
   return Effect.runPromise(
     Effect.result(
       executePlan({
         phaxVersion: "0.0.0-test",
         output: processOutput,
+        cleared: await clearedPlan({
+          plan: harness.plan,
+          planMd: harness.planMd,
+          config: harness.config,
+          gateProfileId: "standard",
+          startIndex,
+        }),
         shortName: harness.shortName,
+        branch: harness.plan.run.branch,
         namespace: NAMESPACE,
-        plan: harness.plan,
-        planMd: harness.planMd,
         config: harness.config,
         home: testHome(harness.config.stateRoot),
-        gateProfileId: "standard",
-        allowDirty: false,
         runPath: harness.runPath,
         runId: harness.runId,
-        startIndex,
-        routing: DEFAULT_MODEL_ROUTING,
-        providerConfig: DEFAULT_PROVIDER_CONFIG,
       }).pipe(
         Effect.provide(
           Layer.mergeAll(

@@ -129,6 +129,9 @@ function makeConfig(overrides: Partial<ResolvedConfig> = {}): ResolvedConfig {
 
 const PLAN_PATH = "docs/plans/foo.md";
 
+/** The phax home the routing table is read from: a path only the fake filesystem knows. */
+const HOME = testHome("/fake-home/.phax");
+
 function makeInput(overrides: Partial<RunPreflightInput> = {}): RunPreflightInput {
   const plan = overrides.plan ?? makePlan();
   return {
@@ -138,10 +141,9 @@ function makeInput(overrides: Partial<RunPreflightInput> = {}): RunPreflightInpu
     config: makeConfig(),
     gateProfileId: "standard",
     namespace: NAMESPACE,
-    routing: DEFAULT_MODEL_ROUTING,
-    providerConfig: DEFAULT_PROVIDER_CONFIG,
     allowSkillEdits: false,
     startIndex: 0,
+    home: HOME,
     ...overrides,
   };
 }
@@ -573,6 +575,68 @@ describe("runPreflights", () => {
     }
   });
 
+  it("answers the cleared plan: the plan from its first phase still to run, the gate steps, the sections, and the routing and catalog loaded from the home", async () => {
+    const fs = makeFakeFileSystem();
+    const routing = { ...DEFAULT_MODEL_ROUTING, providerPriority: ["mistral-vibe", "claude-code"] };
+    fs.impl.setFile(phaxHomeFile(HOME, "model-routing.json"), JSON.stringify(routing));
+    const input = makeInput({ plan: twoPhasePlan, startIndex: 1 });
+    const result = await run(input, fs);
+    expect(Result.isSuccess(result)).toBe(true);
+    if (Result.isSuccess(result)) {
+      const cleared = result.success;
+      expect(cleared.plan).toBe(twoPhasePlan);
+      expect(cleared.planMd).toBe(input.planMd);
+      expect(cleared.planPath).toBe(PLAN_PATH);
+      expect(cleared.startIndex).toBe(1);
+      expect(cleared.gateProfileId).toBe("standard");
+      expect(cleared.workspaceId).toBeUndefined();
+      expect(cleared.gateSteps).toEqual(makeConfig().raw.gateProfiles["standard"]);
+      expect([...cleared.planSections.sections.keys()]).toEqual(["phase-01", "phase-02"]);
+      expect(cleared.routing).toEqual(routing);
+      expect(cleared.providerConfig).toEqual(DEFAULT_PROVIDER_CONFIG);
+    }
+  });
+
+  it("applies the provider priority override to the routing it loaded", async () => {
+    const result = await run(makeInput({ priorityOverride: ["codex-cli"] }));
+    expect(Result.isSuccess(result)).toBe(true);
+    if (Result.isSuccess(result)) {
+      expect(result.success.routing).toEqual({
+        ...DEFAULT_MODEL_ROUTING,
+        providerPriority: ["codex-cli"],
+      });
+    }
+  });
+
+  it.each([
+    ["an undecodable model-routing.json", "model-routing.json"],
+    ["an undecodable providers.json", "providers.json"],
+  ] as const)(
+    "refuses %s under the home with the loader's error, before any check",
+    async (_name, file) => {
+      const fs = makeFakeFileSystem();
+      fs.impl.setFile(phaxHomeFile(HOME, file), "[]");
+      const shell = makeFakeShell();
+      // Every check would refuse this input: the gate profile is undefined, a command is
+      // missing, and a part bound would run the architecture provider.
+      const result = await run(
+        makeInput({
+          plan: makePlan([refundPhase], ["pnpm lint"]),
+          gateProfileId: "nope",
+          config: boundsConfig([DOCS_PART], true),
+        }),
+        fs,
+        shell,
+      );
+      expect(Result.isFailure(result)).toBe(true);
+      if (Result.isFailure(result)) {
+        expect(result.failure).toBeInstanceOf(ConfigValidationError);
+        expect(result.failure.message).toContain(phaxHomeFile(HOME, file));
+      }
+      expect(shell.impl.calls).toEqual([]);
+    },
+  );
+
   it("returns the located plan sections on success", async () => {
     const result = await run(makeInput({ plan: twoPhasePlan }));
     expect(Result.isSuccess(result)).toBe(true);
@@ -728,9 +792,6 @@ describe("checkCleanWorkingTree", () => {
   });
 });
 
-/** The phax home the routing table is read from: a path only the fake filesystem knows. */
-const HOME = testHome("/fake-home/.phax");
-
 function makeFreshInput(overrides: Partial<FreshRunPreflightInput> = {}): FreshRunPreflightInput {
   const plan = overrides.plan ?? makePlan();
   return {
@@ -827,20 +888,25 @@ describe("freshRunPreflight", () => {
     expect(git.impl.calls).toEqual([]);
   });
 
-  it("returns the loaded routing and provider config", async () => {
-    const result = await runFresh(makeFreshInput());
+  it("returns the plan cleared from phase 0, with the loaded routing and provider config", async () => {
+    const input = makeFreshInput();
+    const result = await runFresh(input);
     expect(Result.isSuccess(result)).toBe(true);
     if (Result.isSuccess(result)) {
-      expect(result.success.routing).toEqual(DEFAULT_MODEL_ROUTING);
-      expect(result.success.providerConfig).toEqual(DEFAULT_PROVIDER_CONFIG);
+      const { cleared, hold } = result.success;
+      expect(cleared.plan).toBe(input.plan);
+      expect(cleared.startIndex).toBe(0);
+      expect(cleared.routing).toEqual(DEFAULT_MODEL_ROUTING);
+      expect(cleared.providerConfig).toEqual(DEFAULT_PROVIDER_CONFIG);
+      expect(hold).toEqual({ selection: "none" });
     }
   });
 
-  it("applies the provider priority override to the returned routing", async () => {
+  it("applies the provider priority override to the cleared plan's routing", async () => {
     const result = await runFresh(makeFreshInput({ priorityOverride: ["codex-cli"] }));
     expect(Result.isSuccess(result)).toBe(true);
     if (Result.isSuccess(result)) {
-      expect(result.success.routing.providerPriority).toEqual(["codex-cli"]);
+      expect(result.success.cleared.routing.providerPriority).toEqual(["codex-cli"]);
     }
   });
 });
