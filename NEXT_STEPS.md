@@ -36,7 +36,7 @@ on the 13 commands that build a provider backend, the identity asked of `git var
 PHAX_VIBE_SPAWN_TIMEOUT_MS removed; review: the provider store roots made a required service, so
 no backend runs a confined Vibe session with its accept-edits override unchecked; spec and plan
 completed; both baselines lifted for the run, #284, restored by #286; the guard reading the
-environment only at the boundary is #287, open on 2026-11-30).
+environment only at the boundary, #287).
 
 ## The queue, as of 2026-11-23
 
@@ -68,8 +68,11 @@ The files where items collide, which set the order below: `src/infra/git.ts` and
       (`docs/model-catalog.md`'s checklist). phax also does not know which models an account
       serves: a free ChatGPT-account Codex serves `gpt-6-luna`, `gpt-5.6-terra` and `gpt-5.6-luna`
       only (`~/.codex/models_cache.json`), so most anchors fail there with Codex's refusal.
-- [ ] **`preflight-proofs`** — `docs/briefs/preflight-proofs.md` (2026-11-30), spec to author;
-      env-at-the-boundary landed (#285). A use case's preflight lives in app, returns a proof
+- [ ] **`preflight-proofs`** — `docs/briefs/preflight-proofs.md` (2026-11-30); spec drafted and
+      its six questions decided 2026-12-01 (`docs/specs/2611301942-preflight-proofs.md`: proofs
+      minted only by `definePreflight` in `src/app/proof.ts`, a guard registry of one module per
+      proof, the program preflight's value handed to run, input validation in the interface and a
+      use case's precondition as a proof type, after Meyer 1992), awaiting approval. A use case's preflight lives in app, returns a proof
       (`UsableHome`, a located run, …) and the use case requires that proof, so no client (CLI,
       desktop app, test) can skip it; the CLI only gives the slot and the order. Proofs are
       unforgeable, per process, never persisted; tests reach them through the real preflight.
