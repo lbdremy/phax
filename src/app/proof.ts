@@ -11,6 +11,9 @@ type ProofKeys<P> = P extends Brand.Brand<infer K> ? K : never;
  * A preflight for the proof `P`: `definePreflight<P>()(check)` answers a function that runs
  * `check` over its input and, when it succeeds, brands the value it succeeded with as a `P`. A
  * check that fails fails the preflight with its own error, and nothing is branded.
+ *
+ * Annotate the check's parameter (`(home: PhaxHome) => …`): left unannotated, `I` is inferred as
+ * `unknown` and the preflight then accepts any input, with no type error.
  */
 export function definePreflight<P extends Brand.Brand<ProofKeys<P>>>(): <I, E, R>(
   check: (input: I) => Effect.Effect<Brand.Brand.Unbranded<P>, E, R>,
