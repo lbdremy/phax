@@ -106,6 +106,14 @@ The files where items collide, which set the order below: `src/infra/git.ts` and
 
 ### Then, one at a time (they share the hot files)
 
+- [ ] **`type-escapes`** — `docs/briefs/type-escapes.md` (2026-12-01), spec to author;
+      cross-cutting, runs alone. Every way out of the type checker refused by default and allowed
+      only by a named `lint-baseline.json` entry, as narrowing `as` already is (153 in `src/`):
+      turn on `no-non-null-assertion` (147), the `no-unsafe-*` family for a flowing `any` (41) and
+      `ban-ts-comment`, each with its baseline as `debt`; a rule of phax's own for type predicates
+      (81, no linter has one); reasons other than `debt` for wanted exceptions (a proof's
+      constructor, `tests/type/`). `as unknown` stays free. Settles how `preflight-proofs` mints a
+      proof (`as` with a named entry, or a guarded `Brand.nominal`).
 - [ ] **`machine-slots`** — `docs/briefs/machine-slots.md`, spec to author. The steps phax runs
       itself (a phase's setup, its gate) take one of a bounded number of slots shared by every run
       of a state root; a step that finds none waits, says so, and its wait is recorded apart from
