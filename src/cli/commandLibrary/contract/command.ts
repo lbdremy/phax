@@ -139,8 +139,9 @@ export interface StdinDocument {
   readonly text: string;
 }
 
-/** What `run` is handed beside its input. */
-export interface RunContext<I extends Inputs> {
+/** What `run` is handed beside its input. `P` is the value the command expects of the program's
+ *  preflight (gain, see `preflight`); `unknown` for a command that reads none. */
+export interface RunContext<I extends Inputs, P = unknown> {
   readonly input: Parsed<I>;
   /** Gain carried for upstream (progress notes): a line for the person reading, written on
    *  stderr at once — a `note` line under `--json` — while `run` runs, never the output itself. */
@@ -163,14 +164,24 @@ export interface RunContext<I extends Inputs> {
    *  preflight and the notice are handed; `{}` for a free command and for a program that declares
    *  none. */
   readonly programEnv: Readonly<Record<string, unknown>>;
+  /** Gain carried for upstream (the preflight's value): the value the program's preflight
+   *  succeeded with for this call, as it answered it; the runner never reads it. The key is
+   *  present only when the program's preflight ran for this call, so it is absent for a free
+   *  command (`Program.envFree`) and for a program that declares no preflight. A command fixes
+   *  `P` through `defineCommand.expecting<P>()`, and `defineProgram` refuses by its types a command whose
+   *  `P` the program's preflight does not answer. */
+  readonly preflight?: P;
 }
 
+/** A command as written. `P` (gain, the preflight's value) is the value its run expects of the
+ *  program's preflight as `RunContext.preflight`; `unknown` for a command that reads none. */
 export interface CommandDef<
   I extends Inputs,
   A,
   E extends Tagged,
   O extends Source<Schema.Top> | undefined,
   R,
+  P = unknown,
 > {
   readonly name: string;
   readonly summary: string;
@@ -203,7 +214,7 @@ export interface CommandDef<
    *  holds, else 0. A code equal to 0 or to the program's `refused` or `defect` stops the
    *  program. */
   readonly verdicts?: { readonly [code: number]: (value: Shown<O, A>) => boolean };
-  readonly run: (context: RunContext<I>) => Effect.Effect<Shown<O, A>, E, R>;
+  readonly run: (context: RunContext<I, P>) => Effect.Effect<Shown<O, A>, E, R>;
   /** A pure view: the reduced output in, text out. Without it, the runner prints the output's
    *  encoded form. Gain carried for upstream (an empty render): the empty text writes nothing on
    *  stdout, not even a newline; the notes are written as always. */
@@ -257,17 +268,23 @@ export interface CommandDef<
   readonly handsOver?: (value: Shown<O, A>) => ExitCode;
 }
 
-/** A command as a runner reads it; `R`, the services its run needs. */
-export type Command<R = never> = CommandDef<any, any, any, any, R>;
+/** A command as a runner reads it; `R`, the services its run needs. `P` (gain, the preflight's
+ *  value) is the value its run expects of the program's preflight: `run` takes it, so a command
+ *  expecting `P` stands where one expecting less is asked for, never the other way. `any` by
+ *  default, for a runner, which hands the value without reading it. */
+export type Command<R = never, P = any> = CommandDef<any, any, any, any, R, P>;
 
 /** Commands under one word: `<program> <group> <command>`. Each command keeps its own input,
  *  codes, `--json` and `--json-schema`; the group is only its parent in the help, the usage spec
  *  and the catalogue. A group called alone writes its help on stderr and is refused.
  *
  *  Gain carried for upstream (groups holding groups): a group holds groups beside its commands,
- *  `<program> <group> <group> <command>`, and a group called alone is refused at any depth. */
-export interface Group<R = never> extends Grouping {
-  readonly commands: ReadonlyArray<Command<R> | Group<R>>;
+ *  `<program> <group> <group> <command>`, and a group called alone is refused at any depth.
+ *
+ *  Gain carried for upstream (the preflight's value): `P`, what every command of the group expects
+ *  of the program's preflight, as `Command`'s. */
+export interface Group<R = never, P = any> extends Grouping {
+  readonly commands: ReadonlyArray<Command<R, P> | Group<R, P>>;
 }
 
 export type Services<C> =
@@ -383,7 +400,10 @@ export interface PreflightCall {
   readonly document: StdinDocument | undefined;
 }
 
-export interface Program<R> {
+/** A program. Gain carried for upstream (the preflight's value): `P`, the value its preflight
+ *  succeeds with, which every command it holds expects at most; `any` by default, for a runner,
+ *  which hands the value without reading it. */
+export interface Program<R, P = any> {
   readonly name: string;
   readonly version: string;
   /** Gain carried for upstream (root help): what the program is, written under the usage line of
@@ -416,7 +436,7 @@ export interface Program<R> {
   readonly notice?: (call: GuardedCall) => string | undefined;
   readonly exits: ProgramExits;
   /** Every command, in the order declared; a command of a group carries its `group`. */
-  readonly commands: ReadonlyArray<Command<R>>;
+  readonly commands: ReadonlyArray<Command<R, P>>;
   /** Gain carried for upstream: the program's usage flag. Without it, `--usage-spec`. */
   readonly usage?: ProgramUsage;
   /** Gain carried for upstream (options for every command): options the call may give wherever
@@ -446,8 +466,11 @@ export interface Program<R> {
    *  decoded, the command's decoded input and its document as read. Its `PreflightRefused` is
    *  written as its text then a newline without `--json`, as one `refused` line with its source,
    *  path, expected, text and exit with it, and the call exits its code; nothing after it runs.
-   *  Any other failure, or a death, is a defect. */
-  readonly preflight?: (call: PreflightCall) => Effect.Effect<void, PreflightRefused, R>;
+   *  Any other failure, or a death, is a defect.
+   *
+   *  Gain carried for upstream (the preflight's value): the value it succeeds with is handed,
+   *  unread and as it is, to the command's run as `RunContext.preflight`. */
+  readonly preflight?: (call: PreflightCall) => Effect.Effect<P, PreflightRefused, R>;
   /** Gain carried for upstream (free commands): the full
    *  names, their words, of the commands that decode no program variable and run no preflight;
    *  their run is handed `programEnv` `{}`, and their catalogue entry's `env` holds only their

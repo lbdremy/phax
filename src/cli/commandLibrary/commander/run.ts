@@ -98,6 +98,10 @@ interface Ready<R> {
   readonly out: Out;
   /** The stdin document as read (gain), when one was read. */
   readonly document: StdinDocument | undefined;
+  /** What the program's preflight succeeded with (gain, the preflight's value), held unread in a
+   *  box so that a preflight answering `undefined` still says it ran; absent when no preflight
+   *  ran: a free command, a program without one, or before it is asked. */
+  readonly handed?: { readonly preflight: unknown };
 }
 
 /** Commander's help or version: the call ends here, with 0. */
@@ -1030,6 +1034,9 @@ function execute<R>(
     document: ready.document,
     program: ready.program,
     programEnv: ready.programEnv,
+    // Gain (the preflight's value): handed as the preflight answered it, the key present only
+    // when it ran.
+    ...(ready.handed === undefined ? {} : { preflight: ready.handed.preflight }),
   };
   return Effect.suspend(() => ready.command.run(context)).pipe(
     Effect.matchCauseEffect({
@@ -1634,11 +1641,11 @@ function prepareThenRun<R>(
       onFailure: (refused) => refusedOut(io, program, json, refused),
       onSuccess: (ready) => {
         if (ready.tag === "Displayed") return io.out(ready.text).pipe(Effect.as(0));
-        const checked = (): Effect.Effect<ExitCode, never, R> =>
-          promptThenCheck(program, io, ready, json);
-        if (hooked === undefined) return checked();
-        return preflightThen(program, io, ready, json, hooked, () =>
-          noticeThen(program, io, json, hooked.asked, checked),
+        if (hooked === undefined) return promptThenCheck(program, io, ready, json);
+        return preflightThen(program, io, ready, json, hooked, (handed) =>
+          noticeThen(program, io, json, hooked.asked, () =>
+            promptThenCheck(program, io, handed, json),
+          ),
         );
       },
     }),
@@ -1667,17 +1674,21 @@ function promptThenCheck<R>(
  *  decoded, with its words, the options given, the program's variables, its decoded input and its
  *  document as read; never for a free command. Its `PreflightRefused` is written as its text then
  *  a newline without `--json`, as one `refused` line with it, and exited with its code; any other
- *  failure, or a death, is a defect. Nothing runs after a refusal. */
+ *  failure, or a death, is a defect. Nothing runs after a refusal.
+ *
+ *  Gain carried for upstream (the preflight's value): `next` is handed the call with what the
+ *  preflight succeeded with, unread (`Ready.handed`); with the call as it is when no preflight
+ *  runs. */
 function preflightThen<R>(
   program: Program<R>,
   io: Io,
   ready: Ready<R>,
   json: boolean,
   hooked: Hooked,
-  next: () => Effect.Effect<ExitCode, never, R>,
+  next: (ready: Ready<R>) => Effect.Effect<ExitCode, never, R>,
 ): Effect.Effect<ExitCode, never, R> {
   const preflight = program.preflight;
-  if (preflight === undefined || hooked.free) return next();
+  if (preflight === undefined || hooked.free) return next(ready);
   const call: PreflightCall = {
     words: hooked.asked.words,
     options: hooked.asked.options,
@@ -1687,7 +1698,7 @@ function preflightThen<R>(
   };
   return Effect.suspend(() => preflight(call)).pipe(
     Effect.matchCauseEffect({
-      onSuccess: next,
+      onSuccess: (value: unknown) => next({ ...ready, handed: { preflight: value } }),
       onFailure: (cause) => {
         const failure = Option.getOrUndefined(Cause.findErrorOption(cause));
         if (!(failure instanceof PreflightRefused)) {

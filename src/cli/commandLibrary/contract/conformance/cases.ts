@@ -3449,6 +3449,85 @@ function deciding(refuse: PreflightRefused | undefined, checkRefuses: boolean) {
   return { hooks, program: made };
 }
 
+/** Gain (the preflight's value): what the suite's preflight answers, a home it has cleared. */
+interface Cleared {
+  readonly home: string;
+}
+
+/** `program.preflight-value`: `decide`, whose run keeps the value it is handed as `preflight`
+ *  and whether it is handed the key at all, and `free`, a free command whose run keeps whether it
+ *  is handed the key, in a program whose preflight succeeds with `cleared`; or, when `cleared` is
+ *  null, in a program without a preflight, whose `decide` expects nothing of one. Each hook and
+ *  run writes itself into `order`. */
+function valuing(cleared: Cleared | null) {
+  const order: string[] = [];
+  const handed: unknown[] = [];
+  const keyed: boolean[] = [];
+  const plain = defineCommand({
+    name: "decide",
+    summary: "the decide command",
+    input: {},
+    output: strip(Str),
+    exits: {},
+    run: (context) =>
+      Effect.sync(() => {
+        order.push("run");
+        keyed.push("preflight" in context);
+        return "decide";
+      }),
+    render: (text) => text,
+  });
+  const defineClearedCommand = defineCommand.expecting<Cleared>();
+  const decide = defineClearedCommand({
+    name: "decide",
+    summary: "the decide command",
+    input: {},
+    output: strip(Str),
+    exits: {},
+    run: (context) =>
+      Effect.sync(() => {
+        order.push("run");
+        handed.push(context.preflight);
+        keyed.push("preflight" in context);
+        return "decide";
+      }),
+    render: (text) => text,
+  });
+  const free = defineCommand({
+    name: "free",
+    summary: "the free command",
+    input: {},
+    output: strip(Str),
+    exits: {},
+    run: (context) =>
+      Effect.sync(() => {
+        order.push("free");
+        keyed.push("preflight" in context);
+        return "free";
+      }),
+    render: (text) => text,
+  });
+  const base = {
+    name: "suite",
+    version: "9.9.9",
+    exits: { refused: REFUSED, defect: DEFECT },
+    envFree: [["free"]],
+  };
+  const made: Program<never> =
+    cleared === null
+      ? defineProgram({ ...base, commands: [plain, free] })
+      : defineProgram({
+          ...base,
+          commands: [decide, free],
+          preflight: () =>
+            Effect.sync(() => {
+              order.push("preflight");
+              return cleared;
+            }),
+        });
+  return { order, handed, keyed, program: made };
+}
+
 /** What a call wrote on stdout, parsed; `undefined` when it is no JSON. */
 function parsedOut(called: Called): unknown {
   try {
@@ -3721,6 +3800,41 @@ const environmentGainCases: ReadonlyArray<Case> = [
             "hooks asked when the check refuses",
             ["guard", "preflight", "notice", "check"],
             checked.hooks.order,
+          ),
+        );
+      }),
+  },
+  {
+    // Gain: the preflight's value. What the program's preflight succeeds with is handed to the
+    // command's run as `preflight`, the very value, unread. A free command's preflight is never
+    // asked and its run is handed no `preflight` key; nor is the run of a program that declares
+    // no preflight.
+    id: "program.preflight-value",
+    check: (runner) =>
+      Effect.gen(function* () {
+        const cleared: Cleared = { home: HOME };
+        const valued = valuing(cleared);
+        const decided = yield* callProgram(runner, valued.program, ["decide"]);
+        const freed = valuing(cleared);
+        const free = yield* callProgram(runner, freed.program, ["free"]);
+        const preflightless = valuing(null);
+        const unhanded = yield* callProgram(runner, preflightless.program, ["decide"]);
+        return verdict(
+          ended(decided, 0),
+          is("hooks asked when the preflight answers a value", ["preflight", "run"], valued.order),
+          valued.handed.length === 1 && valued.handed[0] === cleared
+            ? undefined
+            : `the run should be handed the preflight's very value ${show(cleared)}, got ${show(valued.handed)}`,
+          is("whether the run is handed a preflight key", [true], valued.keyed),
+          ended(free, 0),
+          is("hooks asked for a free command", ["free"], freed.order),
+          is("whether a free command's run is handed a preflight key", [false], freed.keyed),
+          ended(unhanded, 0),
+          is("hooks asked without a preflight", ["run"], preflightless.order),
+          is(
+            "whether a run is handed a preflight key without a preflight",
+            [false],
+            preflightless.keyed,
           ),
         );
       }),
