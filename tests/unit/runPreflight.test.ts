@@ -799,7 +799,11 @@ function makeFreshInput(overrides: Partial<FreshRunPreflightInput> = {}): FreshR
     planMd: planMdFor(plan),
     planPath: PLAN_PATH,
     config: makeConfig(),
-    gateProfileId: "standard",
+    // A loose plan: no staleness read.
+    planLink: { kind: "loose" },
+    planRepoRelPath: "plan.md",
+    shortNameArg: undefined,
+    stalenessFileSystem: makeFakeFileSystem().layer,
     namespace: NAMESPACE,
     allowSkillEdits: false,
     allowDirty: false,
@@ -841,9 +845,10 @@ describe("freshRunPreflight", () => {
     if (Result.isFailure(result)) expect(result.failure).toBeInstanceOf(SkillEditConsentError);
   });
 
-  it("a routing load failure beats a gate profile or required commands failure", async () => {
+  // The declared gate profile is a plan check, before the routing load: see freshRunPreflight.test.ts.
+  it("a routing load failure beats a required commands failure", async () => {
     const result = await runFresh(
-      makeFreshInput({ plan: makePlan(undefined, ["pnpm lint"]), gateProfileId: "nope" }),
+      makeFreshInput({ plan: makePlan(undefined, ["pnpm lint"]) }),
       fsWithBrokenRouting(),
     );
     expect(Result.isFailure(result)).toBe(true);

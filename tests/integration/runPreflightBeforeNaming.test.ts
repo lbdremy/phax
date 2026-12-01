@@ -48,15 +48,23 @@ import { checkedHome } from "../helpers/testHome.js";
 /** `phax run --plan <plan>` through phax's program; stdout lands in `port.log` and stderr in
  *  `port.error` (the runner no longer tells a warning from an error). */
 async function runRun(
-  opts: { plan: string; trace?: boolean; allowSkillEdits?: boolean },
+  opts: {
+    plan: string;
+    shortName?: string;
+    trace?: boolean;
+    allowSkillEdits?: boolean;
+    dryRun?: boolean;
+  },
   port: ReturnType<typeof recordingOutput>["port"],
 ): Promise<number> {
   const result = await phaxCall([
     "run",
+    ...(opts.shortName === undefined ? [] : [opts.shortName]),
     "--plan",
     opts.plan,
     ...(opts.allowSkillEdits === true ? ["--allow-skill-edits"] : []),
     ...(opts.trace === true ? ["--trace"] : []),
+    ...(opts.dryRun === true ? ["--dry-run"] : []),
   ]);
   // One message per write: a multi-line sentence is one write.
   for (const write of result.writes) {
@@ -94,9 +102,9 @@ vi.mock("../../src/infra/providers/dispatcher.js", async (importOriginal) => {
   const fakes = await import("../../src/infra/fakes/backend.js");
   return { ...actual, makeNodeBackendLayer: vi.fn(() => fakes.makeFakeBackend().layer) };
 });
-// `phax run` refuses an undefined declared profile before the preflight, so the
-// gate-profile scenario forces the preflight's own refusal through this
-// pass-through spy: the run's check passes, the preflight's resolution fails.
+// The plan checks refuse an undefined declared profile before the shared set,
+// so the gate-profile scenario forces the shared set's own refusal through this
+// pass-through spy: the plan checks' resolution passes, the shared set's fails.
 vi.mock("../../src/domain/gate/gateProfile.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../src/domain/gate/gateProfile.js")>();
   return { ...actual, resolveGateProfileById: vi.fn(actual.resolveGateProfileById) };
@@ -116,6 +124,7 @@ const RECORDS_CONFIG = {
   autoPush: false,
 };
 const UNKNOWN_MODEL = "claude-nope-9";
+const STALE_PLAN = "docs/plans/2612011200-foo-plan.md";
 const ROUTING_PARSE_ERROR = `Failed to parse "/fixture-home/.phax/model-routing.json": SyntaxError: Unexpected token`;
 
 const REQUIRED_COMMANDS_MESSAGE = [
@@ -194,14 +203,60 @@ interface RefusalScenario {
   readonly fixture?: Fixture;
   /** Runs after the fixture commit and before the snapshot. */
   readonly arrange?: (roots: PreflightRepo) => void;
+  /** The plan `phax run --plan` is given; plan.md when absent. */
+  readonly plan?: string;
   readonly exitCode: number;
-  /** Extra `phax run` flags. */
-  readonly flags?: { readonly allowSkillEdits?: boolean };
+  /** Extra `phax run` flags, and the short-name argument. */
+  readonly flags?: { readonly allowSkillEdits?: boolean; readonly shortName?: string };
   /** The single error line `phax run` prints: the unchanged message and prefix. */
   readonly errorLine: (roots: PreflightRepo) => string;
 }
 
+/** Commits plan.md's copy under docs/plans/ with no approval record: a stale repo-tracked plan. */
+function commitStalePlan(roots: PreflightRepo): void {
+  writeFixtureFile(roots.repo, STALE_PLAN, readFileSync(join(roots.repo, "plan.md"), "utf8"));
+  git(["add", "-A"], roots.repo);
+  git(["commit", "-q", "-m", "chore: a repo-tracked plan"], roots.repo);
+}
+
+/** Declares the `nightly` gate profile, which phax.json does not define, in plan.md, committed. */
+function declareUndefinedGateProfile(roots: PreflightRepo): void {
+  const path = join(roots.repo, "plan.md");
+  writeFixtureFile(
+    roots.repo,
+    "plan.md",
+    readFileSync(path, "utf8").replace("`standard`", "`nightly`"),
+  );
+  git(["commit", "-q", "-am", "chore: declare an undefined gate profile"], roots.repo);
+}
+
+// The plan checks: the dry run runs them too.
+const PLAN_CHECK_SCENARIOS = {
+  "plan-staleness": {
+    arrange: commitStalePlan,
+    plan: STALE_PLAN,
+    exitCode: 12,
+    errorLine: () =>
+      `${STALE_PLAN} is stale: no approval record exists for this plan — re-approve with "phax artifact approve ${STALE_PLAN}"`,
+  },
+  "short-name": {
+    flags: { shortName: "bar" },
+    exitCode: 2,
+    errorLine: () => 'Short name mismatch: argument "bar" does not match plan short name "foo"',
+  },
+  "declared-gate-profile": {
+    arrange: declareUndefinedGateProfile,
+    exitCode: 2,
+    errorLine: () =>
+      [
+        'gate profile "nightly" is not defined in phax.json (defined: standard)',
+        "  the plan declares it under ## Gate profile; no worktree was created",
+      ].join("\n"),
+  },
+} satisfies Record<"plan-staleness" | "short-name" | "declared-gate-profile", RefusalScenario>;
+
 const SCENARIOS = {
+  ...PLAN_CHECK_SCENARIOS,
   "skill-edit-consent": {
     fixture: { plan: { phases: [{ plannedFilesToCreate: [SKILL_FILE] }] } },
     exitCode: 11,
@@ -236,8 +291,13 @@ const SCENARIOS = {
         .mockImplementationOnce((_config, id) => Result.fail({ id, defined: [] }));
     },
     exitCode: 2,
+    // On a fresh run the shared set resolves the profile the plan declares, as the plan checks
+    // did, so its refusal reads as the declared profile's.
     errorLine: () =>
-      `phax run failed: gate profile "standard" is not defined in phax.json (defined: none)`,
+      [
+        'gate profile "standard" is not defined in phax.json (defined: none)',
+        "  the plan declares it under ## Gate profile; no worktree was created",
+      ].join("\n"),
   },
   "required-commands": {
     fixture: { plan: { requiredCommands: ["make deploy"] } },
@@ -450,7 +510,10 @@ describe("phax run — a preflight refusal precedes naming", () => {
       const before = snapshotRepo(r);
       const out = recordingOutput();
 
-      const code = await runRun({ plan: "plan.md", trace: true, ...scenario.flags }, out.port);
+      const code = await runRun(
+        { plan: scenario.plan ?? "plan.md", trace: true, ...scenario.flags },
+        out.port,
+      );
 
       expect(code).toBe(scenario.exitCode);
       expect(out.errors).toEqual([scenario.errorLine(r)]);
@@ -466,6 +529,29 @@ describe("phax run — a preflight refusal precedes naming", () => {
       // Spec §5.7: the clean-tree refusal is read-only — porcelain identical.
       expect(after.status).toBe(before.status);
       expect(after.semanticJsonl).toEqual([]);
+    },
+  );
+
+  it.each(Object.entries(PLAN_CHECK_SCENARIOS))(
+    "%s: a dry run refuses it too, before printing its report",
+    async (_step, scenario: RefusalScenario) => {
+      const r = enter(scenario.fixture);
+      scenario.arrange?.(r);
+      const before = snapshotRepo(r);
+      const out = recordingOutput();
+
+      const code = await runRun(
+        { plan: scenario.plan ?? "plan.md", dryRun: true, ...scenario.flags },
+        out.port,
+      );
+
+      expect(code).toBe(scenario.exitCode);
+      expect(out.errors).toEqual([scenario.errorLine(r)]);
+      expect(out.logs.filter((l) => l.includes("Dry run:"))).toEqual([]);
+      const after = snapshotRepo(r);
+      expect(after.runs).toEqual([]);
+      expect(after.registry).toEqual(before.registry);
+      expect(after.phaxBranches).toBe("");
     },
   );
 

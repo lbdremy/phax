@@ -23,29 +23,28 @@ import { loadOrExtractPlan } from "../../app/loadOrExtractPlan.js";
 import { loadTelemetryConfig } from "../../app/loadTelemetryConfig.js";
 import type { UsableHome } from "../../app/phaxHome.js";
 import { withRunLock } from "../../app/lock.js";
-import { resolveCodeLink } from "../../app/codeLink.js";
 import { type PlanLink, resolvePlanLink } from "../../app/planLink.js";
-import { computeStalenessForPlan } from "../../app/planStaleness.js";
 import { createRunFolder } from "../../app/runFolder.js";
-import { freshRunPreflight } from "../../app/runPreflight.js";
-import { classifyArtifactPath } from "../../domain/artifact/document.js";
-import { decodeShortName, type RunId, type ShortName } from "../../domain/branded.js";
+import {
+  type FreshRunClearance,
+  freshRunPreflight,
+  runnablePlanChecks,
+} from "../../app/runPreflight.js";
+import type { RunId, ShortName } from "../../domain/branded.js";
 import {
   AwaitingReviewStopError,
   ConfigValidationError,
+  GateProfileUndefinedError,
+  InvalidShortNameError,
   PlanStaleError,
+  PlanStalenessReadError,
   RateLimitError,
+  ShortNameMismatchError,
   SkillEditConsentError,
   SkillEditProtectedError,
   UsageLimitError,
 } from "../../domain/errors.js";
-import {
-  resolveGateProfileById,
-  undefinedGateProfileMessage,
-} from "../../domain/gate/gateProfile.js";
 import { type HoldRequest, parseHoldValue } from "../../domain/hold.js";
-import { buildFootprint } from "../../domain/planOverlap/compute.js";
-import { planInputFromPhaxPlan } from "../../domain/planOverlap/fromPhaxPlan.js";
 import { DEFAULT_PROVIDER_CONFIG } from "../../domain/routing/defaults.js";
 import {
   type NonEmptyArray,
@@ -252,6 +251,48 @@ interface RunCall {
 const refuse = (code: number, lines: string | ReadonlyArray<string>) =>
   Effect.fail(runError(code, lines));
 
+type PlanCheckRefusal =
+  | PlanStaleError
+  | PlanStalenessReadError
+  | ShortNameMismatchError
+  | InvalidShortNameError
+  | GateProfileUndefinedError;
+
+const isPlanCheckRefusal = (err: Error): err is PlanCheckRefusal =>
+  err instanceof PlanStaleError ||
+  err instanceof PlanStalenessReadError ||
+  err instanceof ShortNameMismatchError ||
+  err instanceof InvalidShortNameError ||
+  err instanceof GateProfileUndefinedError;
+
+/** A plan check's refusal, as `phax run` and its dry run print it. */
+function planCheckRefusal(err: PlanCheckRefusal): RunCommandError {
+  if (err instanceof PlanStalenessReadError) {
+    return runError(exitCodeForError(err), `phax run refused: ${err.message}`);
+  }
+  // On a fresh run the shared set resolves the same declared profile the plan checks did, so
+  // an undefined one is always the plan's declaration.
+  if (err instanceof GateProfileUndefinedError) {
+    return runError(exitCodeForError(err), [
+      err.message,
+      "  the plan declares it under ## Gate profile; no worktree was created",
+    ]);
+  }
+  return runError(exitCodeForError(err), err.message);
+}
+
+/** A fresh run's clearance refused: its code and its lines. */
+function freshRunRefusal(err: Error): RunCommandError {
+  if (isPlanCheckRefusal(err)) return planCheckRefusal(err);
+  if (err instanceof SkillEditConsentError || err instanceof SkillEditProtectedError) {
+    return runError(exitCodeForError(err), err.message);
+  }
+  if (err instanceof ConfigValidationError) {
+    return runError(2, `Failed to load routing config: ${err.message}`);
+  }
+  return runError(exitCodeForError(err), `phax run failed: ${err.message}`);
+}
+
 function runRunCommand(call: RunCall, deps: RunDeps): Effect.Effect<RunAnswer, RunCommandError> {
   return Effect.gen(function* () {
     const { flags } = call;
@@ -404,76 +445,32 @@ function runRunCommand(call: RunCall, deps: RunDeps): Effect.Effect<RunAnswer, R
     for (const w of warnings) yield* call.progress(`extract warning: ${w}`);
     const planMd = readFileSync(planMdPath, "utf8");
 
-    // Gate on staleness for repo-tracked artifact plans, reusing the extraction
-    // we already paid for. Loose plan.md files outside docs/plans/ cannot carry
-    // an approval record, so they skip this gate entirely (same scope as the
-    // lifecycle-status gate above). A plan of a linked process repository is gated there, as
-    // that repository's artifact, against the code it links.
+    // The plan checks (staleness, short name, declared gate profile) are the app's: the dry run
+    // runs them alone, the run as the first steps of its clearance. A linked plan's staleness is
+    // read in its process repository, any other's in this one.
     const planRepoRel = relative(config.repoRoot, planMdPath).split(sep).join("/");
-    const gatePath = planLink.kind === "linked" ? planLink.planPath : planRepoRel;
-    if (planLink.kind === "linked" || classifyArtifactPath(planRepoRel) !== null) {
-      const footprint = buildFootprint(planInputFromPhaxPlan(plan, gatePath, gatePath));
-      const staleness =
+    const planChecks = {
+      plan,
+      planMd,
+      config,
+      planLink,
+      planRepoRelPath: planRepoRel,
+      shortNameArg: call.shortNameArg,
+      stalenessFileSystem:
         planLink.kind === "linked"
-          ? computeStalenessForPlan(gatePath, planMd, Array.from(footprint.all), {
-              repoRoot: planLink.processRoot,
-              codeLink: planLink.link,
-            }).pipe(Effect.provide(makeRootedNodeFileSystemLayer(planLink.processRoot)))
-          : Effect.gen(function* () {
-              const codeLink = yield* resolveCodeLink(config);
-              return yield* computeStalenessForPlan(gatePath, planMd, Array.from(footprint.all), {
-                repoRoot: config.repoRoot,
-                codeLink,
-              });
-            }).pipe(Effect.provide(makeRepoRootedFileSystemLayer(config)));
-      const stalenessResult = yield* Effect.result(
-        staleness.pipe(Effect.provide(makeNodeGitLayer())),
-      );
-      if (Result.isFailure(stalenessResult)) {
-        const err = stalenessResult.failure;
-        return yield* refuse(
-          exitCodeForError(err),
-          `phax run refused: ${err instanceof Error ? err.message : String(err)}`,
-        );
-      }
-      const verdict = stalenessResult.success;
-      if (verdict.kind !== "fresh") {
-        const staleError = new PlanStaleError({ path: gatePath, verdict });
-        return yield* refuse(exitCodeForError(staleError), staleError.message);
-      }
-    }
-
-    if (call.shortNameArg !== undefined && call.shortNameArg !== plan.run.shortName) {
-      return yield* refuse(
-        2,
-        `Short name mismatch: argument "${call.shortNameArg}" does not match plan short name "${plan.run.shortName}"`,
-      );
-    }
-    const shortNameResult = decodeShortName(plan.run.shortName);
-    if (Result.isFailure(shortNameResult)) {
-      return yield* refuse(
-        2,
-        `Invalid short name "${plan.run.shortName}" in plan: must match ^[a-z][a-z0-9-]*$ (1–64 chars)`,
-      );
-    }
-
-    // The run's gate profile is the one the plan declares, resolved by the one rule
-    // (top level, as the run gates). An undefined one is refused before the dry run,
-    // the preflight and the run's naming, so no state is written.
-    const gateProfileId = plan.run.gateProfile;
-    const declaredProfile = resolveGateProfileById(config.raw, gateProfileId, undefined);
-    if (Result.isFailure(declaredProfile)) {
-      return yield* refuse(2, [
-        undefinedGateProfileMessage(declaredProfile.failure),
-        "  the plan declares it under ## Gate profile; no worktree was created",
-      ]);
-    }
+          ? makeRootedNodeFileSystemLayer(planLink.processRoot)
+          : makeRepoRootedFileSystemLayer(config),
+    };
 
     if (flags.dryRun === true) {
+      const checked = yield* Effect.result(
+        runnablePlanChecks(planChecks).pipe(Effect.provide(makeNodeGitLayer())),
+      );
+      if (Result.isFailure(checked)) return yield* Effect.fail(planCheckRefusal(checked.failure));
       const report = buildDryRunReport(
         plan,
         config,
-        gateProfileId,
+        plan.run.gateProfile,
         priorityOverride !== undefined ? [...priorityOverride] : undefined,
         effectiveSecurityMode,
         flags.allowSkillEdits ?? false,
@@ -494,11 +491,8 @@ function runRunCommand(call: RunCall, deps: RunDeps): Effect.Effect<RunAnswer, R
     // or telemetry file holding the slug.
     const preflightResult = yield* Effect.result(
       freshRunPreflight({
-        plan,
-        planMd,
+        ...planChecks,
         planPath: flags.plan,
-        config,
-        gateProfileId,
         namespace,
         allowSkillEdits: flags.allowSkillEdits ?? false,
         allowDirty: flags.allowDirty ?? false,
@@ -512,28 +506,22 @@ function runRunCommand(call: RunCall, deps: RunDeps): Effect.Effect<RunAnswer, R
       ),
     );
     if (Result.isFailure(preflightResult)) {
-      const err = preflightResult.failure;
-      if (err instanceof SkillEditConsentError || err instanceof SkillEditProtectedError) {
-        return yield* refuse(exitCodeForError(err), err.message);
-      }
-      if (err instanceof ConfigValidationError) {
-        return yield* refuse(2, `Failed to load routing config: ${err.message}`);
-      }
-      return yield* refuse(exitCodeForError(err), `phax run failed: ${err.message}`);
+      return yield* Effect.fail(freshRunRefusal(preflightResult.failure));
     }
-    const { cleared, hold } = preflightResult.success;
+    const clearance: FreshRunClearance = preflightResult.success;
+    const { cleared, hold } = clearance;
 
     // The slug may already name an existing run (in this namespace); bump it so
     // we never clobber a prior run. Uniqueness is scoped to the namespace via the
     // registry (covering archived runs), plus a bare-folder check for the interim.
-    const shortName = ensureUniqueShortName(config.stateRoot, namespace, shortNameResult.success);
+    const shortName = ensureUniqueShortName(config.stateRoot, namespace, clearance.shortName);
     const runPlan: PhaxPlan =
-      shortName === shortNameResult.success
+      shortName === clearance.shortName
         ? plan
         : { ...plan, run: { ...plan.run, shortName, branch: `phax/${shortName}` } };
-    if (shortName !== shortNameResult.success) {
+    if (shortName !== clearance.shortName) {
       yield* call.progress(
-        `Run "${runKey(namespace, shortNameResult.success)}" already exists; using "${runKey(namespace, shortName)}" instead.`,
+        `Run "${runKey(namespace, clearance.shortName)}" already exists; using "${runKey(namespace, shortName)}" instead.`,
       );
     }
     const qualifiedName = runKey(namespace, shortName);

@@ -11,22 +11,30 @@
  * A check that needs the run's folder, registry entry or branch must be
  * declared outside this set, explicitly.
  */
-import { type Brand, Effect, Result } from "effect";
+import { type Brand, Effect, type Layer, Result } from "effect";
+import { classifyArtifactPath } from "../domain/artifact/document.js";
+import { decodeShortName, type ShortName } from "../domain/branded.js";
 import {
   AssignmentPreflightError,
   type ConfigValidationError,
   GateProfileUndefinedError,
   HoldPreflightError,
   InteractivePreflightError,
+  InvalidShortNameError,
   ModelPreflightError,
   AcceptancePreflightError,
   PlanSectionsPreflightError,
+  PlanStaleError,
+  PlanStalenessReadError,
   RecordsSyncRequiredError,
   SecurityPreflightError,
+  ShortNameMismatchError,
   type SkillEditConsentError,
   type SkillEditProtectedError,
   type UnsafeGitStateError,
 } from "../domain/errors.js";
+import { buildFootprint } from "../domain/planOverlap/compute.js";
+import { planInputFromPhaxPlan } from "../domain/planOverlap/fromPhaxPlan.js";
 import { resolveHold, type HoldRequest } from "../domain/hold.js";
 import { interactiveFindings } from "../domain/plan/interactiveCheck.js";
 import { reasonLabelFindings, type LintFinding } from "../domain/plan/lint.js";
@@ -51,8 +59,11 @@ import type { PhaxPlan } from "../schemas/phaxPlan.js";
 import type { ProviderConfig } from "../schemas/providerConfig.js";
 import type { RunHold } from "../schemas/status.js";
 import { assignmentBoundFindings } from "./assignmentBounds.js";
+import { resolveCodeLink } from "./codeLink.js";
 import { loadModelRouting, loadProviderConfig } from "./loadRouting.js";
 import type { UsableHome } from "./phaxHome.js";
+import type { PlanLink } from "./planLink.js";
+import { computeStalenessForPlan } from "./planStaleness.js";
 import { checkRecordsRunPreflight } from "./recordsSync.js";
 import { skillEditConsentRefusal, skillEditProtectedRefusal } from "./skillEditConsent.js";
 import { definePreflight } from "./proof.js";
@@ -514,21 +525,132 @@ export const runPreflights = definePreflight<ClearedPlan>()(
 );
 
 /**
- * Every step `phax run` takes before it names a fresh run: the routing config
- * load, the shared set and the read-only clean-tree check. Phase 3's guard
+ * Every step `phax run` takes before it names a fresh run: the plan checks
+ * (staleness, short name, declared gate profile), the routing config load, the
+ * shared set, the hold and the read-only clean-tree check. Phase 3's guard
  * table is keyed by this type.
  */
-export type FreshRunPreflightStep = "routing-config" | RunPreflightCheck | "hold" | "clean-tree";
+export type FreshRunPreflightStep =
+  | "plan-staleness"
+  | "short-name"
+  | "declared-gate-profile"
+  | "routing-config"
+  | RunPreflightCheck
+  | "hold"
+  | "clean-tree";
 
-export interface FreshRunPreflightInput {
+export interface RunnablePlanChecksInput {
   readonly plan: PhaxPlan;
-  /** The plan.md the phases are located in. */
+  /** The plan.md the plan was extracted from: its staleness is computed over it. */
   readonly planMd: string;
+  readonly config: ResolvedConfig;
+  /** Whether the plan is a linked process repository's artifact, gated there, or loose. */
+  readonly planLink: PlanLink;
+  /** The plan's path relative to the run's repository, `/`-separated. */
+  readonly planRepoRelPath: string;
+  /** The short name `phax run` was given, if any: it must match the plan's. */
+  readonly shortNameArg: string | undefined;
+  /**
+   * The FileSystem the staleness read goes through, and nothing else: rooted at
+   * the process repository for a linked plan, else at the run's repository.
+   */
+  readonly stalenessFileSystem: Layer.Layer<FileSystem>;
+}
+
+type RunnablePlanRefusal =
+  | PlanStaleError
+  | PlanStalenessReadError
+  | ShortNameMismatchError
+  | InvalidShortNameError
+  | GateProfileUndefinedError;
+
+// A repo-tracked plan (under docs/plans/) or a linked process repository's plan
+// must be fresh against its approval record. A loose plan.md cannot carry an
+// approval record, so it is not gated. A linked plan is gated as its process
+// repository's artifact, against the code it links.
+function planStaleness(
+  input: RunnablePlanChecksInput,
+): Effect.Effect<void, PlanStaleError | PlanStalenessReadError, Git> {
+  const { plan, planMd, planLink, config } = input;
+  if (planLink.kind !== "linked" && classifyArtifactPath(input.planRepoRelPath) === null) {
+    return Effect.void;
+  }
+  const gatePath = planLink.kind === "linked" ? planLink.planPath : input.planRepoRelPath;
+  const footprint = Array.from(buildFootprint(planInputFromPhaxPlan(plan, gatePath, gatePath)).all);
+  const verdict =
+    planLink.kind === "linked"
+      ? computeStalenessForPlan(gatePath, planMd, footprint, {
+          repoRoot: planLink.processRoot,
+          codeLink: planLink.link,
+        })
+      : Effect.flatMap(resolveCodeLink(config), (codeLink) =>
+          computeStalenessForPlan(gatePath, planMd, footprint, {
+            repoRoot: config.repoRoot,
+            codeLink,
+          }),
+        );
+  return verdict.pipe(
+    Effect.provide(input.stalenessFileSystem),
+    Effect.mapError(
+      (cause) => new PlanStalenessReadError({ path: gatePath, cause, message: cause.message }),
+    ),
+    Effect.flatMap((v) =>
+      v.kind === "fresh"
+        ? Effect.void
+        : Effect.fail(new PlanStaleError({ path: gatePath, verdict: v })),
+    ),
+  );
+}
+
+/**
+ * The checks a fresh run makes on its plan before anything else: the plan's
+ * staleness (a repo-tracked or linked plan only), the short-name argument's
+ * match with the plan, the plan's short name's validity, then the gate profile
+ * the plan declares (resolved at the top level, as the run gates). Each refusal
+ * is a typed error carrying the sentence `phax run` prints. On success yields
+ * the plan's short name, decoded. Reads only to compute the staleness, through
+ * `stalenessFileSystem` and the Git port; writes nothing. `--dry-run` runs these
+ * alone; freshRunPreflight runs them first.
+ */
+export function runnablePlanChecks(
+  input: RunnablePlanChecksInput,
+): Effect.Effect<ShortName, RunnablePlanRefusal, Git> {
+  return Effect.gen(function* () {
+    yield* planStaleness(input);
+
+    const planShortName = input.plan.run.shortName;
+    if (input.shortNameArg !== undefined && input.shortNameArg !== planShortName) {
+      return yield* Effect.fail(
+        new ShortNameMismatchError({ argument: input.shortNameArg, planShortName }),
+      );
+    }
+    const shortName = decodeShortName(planShortName);
+    if (Result.isFailure(shortName)) {
+      return yield* Effect.fail(new InvalidShortNameError({ shortName: planShortName }));
+    }
+
+    const declared = resolveGateProfileById(
+      input.config.raw,
+      input.plan.run.gateProfile,
+      undefined,
+    );
+    if (Result.isFailure(declared)) {
+      const u = declared.failure;
+      return yield* Effect.fail(
+        new GateProfileUndefinedError({
+          id: u.id,
+          defined: u.defined,
+          message: undefinedGateProfileMessage(u),
+        }),
+      );
+    }
+    return shortName.success;
+  });
+}
+
+export interface FreshRunPreflightInput extends RunnablePlanChecksInput {
   /** The path a phase-sections refusal tells the operator to lint. */
   readonly planPath: string;
-  readonly config: ResolvedConfig;
-  readonly gateProfileId: string;
-  readonly workspaceId?: string | undefined;
   readonly namespace: string;
   readonly allowSkillEdits: boolean;
   readonly allowDirty: boolean;
@@ -539,62 +661,80 @@ export interface FreshRunPreflightInput {
   readonly home: UsableHome;
 }
 
+interface FreshRunClearanceFields {
+  /** The plan cleared from its first phase, under the gate profile it declares. */
+  readonly cleared: ClearedPlan;
+  readonly hold: RunHold;
+  /** The plan's short name, decoded: the base the run's unique name is bumped from. */
+  readonly shortName: ShortName;
+}
+
+/**
+ * The proof that a fresh `phax run` may be named: its plan passed the plan
+ * checks and the shared run preflight set from phase 0, its hold resolved and
+ * its working tree is clean (or --allow-dirty). Minted only by freshRunPreflight.
+ */
+export type FreshRunClearance = FreshRunClearanceFields & Brand.Brand<"FreshRunClearance">;
+
 /**
  * Clear a fresh `phax run` to be named, or fail with its first refusal. The
- * order reproduces today's first refusal: skill edit consent over every phase,
- * the shared run preflight set from phase 0 (the routing config load, then its
- * checks), the hold, then the clean-tree check. Writes nothing. On success
- * yields the plan cleared from its first phase, which executePlan requires,
- * beside the resolved hold.
+ * order reproduces today's first refusal: the plan checks (runnablePlanChecks),
+ * skill edit consent over every phase, the shared run preflight set from phase
+ * 0 (the routing config load, then its checks), the hold, then the clean-tree
+ * check. Writes nothing. On success yields the FreshRunClearance: the plan
+ * cleared from its first phase, which executePlan requires, the resolved hold
+ * and the plan's short name.
  */
-export function freshRunPreflight(input: FreshRunPreflightInput): Effect.Effect<
-  {
-    readonly cleared: ClearedPlan;
-    readonly hold: RunHold;
-  },
-  HoldPreflightError | RunPreflightError | ConfigValidationError | GitError,
-  FileSystem | Git | Shell
-> {
-  return Effect.gen(function* () {
-    const refusal = skillEditConsentRefusal(input.plan.phases, input.allowSkillEdits);
-    if (refusal !== undefined) return yield* Effect.fail(refusal);
-    const protectedRefusal = skillEditProtectedRefusal(
-      input.plan.phases,
-      input.allowSkillEdits,
-      input.config.protectedPaths,
-    );
-    if (protectedRefusal !== undefined) return yield* Effect.fail(protectedRefusal);
+export const freshRunPreflight = definePreflight<FreshRunClearance>()(
+  (
+    input: FreshRunPreflightInput,
+  ): Effect.Effect<
+    FreshRunClearanceFields,
+    RunnablePlanRefusal | HoldPreflightError | RunPreflightError | ConfigValidationError | GitError,
+    FileSystem | Git | Shell
+  > =>
+    Effect.gen(function* () {
+      const shortName = yield* runnablePlanChecks(input);
 
-    const cleared = yield* runPreflights({
-      plan: input.plan,
-      planMd: input.planMd,
-      planPath: input.planPath,
-      config: input.config,
-      gateProfileId: input.gateProfileId,
-      workspaceId: input.workspaceId,
-      namespace: input.namespace,
-      allowSkillEdits: input.allowSkillEdits,
-      startIndex: 0,
-      home: input.home,
-      priorityOverride: input.priorityOverride,
-    });
-
-    const resolved = resolveHold(input.hold, input.plan.phases);
-    if (resolved.hold === null) {
-      const { findings } = resolved;
-      return yield* Effect.fail(
-        new HoldPreflightError({
-          message: [
-            `Hold preflight failed: ${findings.length} error(s).`,
-            ...findings.map((f) => `  ${f.phase ?? "-"}  ${f.message}`),
-          ].join("\n"),
-          findings,
-        }),
+      const refusal = skillEditConsentRefusal(input.plan.phases, input.allowSkillEdits);
+      if (refusal !== undefined) return yield* Effect.fail(refusal);
+      const protectedRefusal = skillEditProtectedRefusal(
+        input.plan.phases,
+        input.allowSkillEdits,
+        input.config.protectedPaths,
       );
-    }
+      if (protectedRefusal !== undefined) return yield* Effect.fail(protectedRefusal);
 
-    yield* checkCleanWorkingTree(input.config.repoRoot, input.allowDirty);
+      const cleared = yield* runPreflights({
+        plan: input.plan,
+        planMd: input.planMd,
+        planPath: input.planPath,
+        config: input.config,
+        // The gate profile the plan declares, which the plan checks resolved.
+        gateProfileId: input.plan.run.gateProfile,
+        namespace: input.namespace,
+        allowSkillEdits: input.allowSkillEdits,
+        startIndex: 0,
+        home: input.home,
+        priorityOverride: input.priorityOverride,
+      });
 
-    return { cleared, hold: resolved.hold };
-  });
-}
+      const resolved = resolveHold(input.hold, input.plan.phases);
+      if (resolved.hold === null) {
+        const { findings } = resolved;
+        return yield* Effect.fail(
+          new HoldPreflightError({
+            message: [
+              `Hold preflight failed: ${findings.length} error(s).`,
+              ...findings.map((f) => `  ${f.phase ?? "-"}  ${f.message}`),
+            ].join("\n"),
+            findings,
+          }),
+        );
+      }
+
+      yield* checkCleanWorkingTree(input.config.repoRoot, input.allowDirty);
+
+      return { cleared, hold: resolved.hold, shortName };
+    }),
+);
