@@ -25,7 +25,8 @@
       "`prepareRunBranch` loses its second clean-tree check and its `allowDirty` parameter (q-defence: trust). `executePlan` loses `allowDirty`, `routing`, `providerConfig`, `gateProfileId`, `startIndex`, `plan` and `planMd`, and takes them from the `ClearedPlan` instead. The run's identity (short name, branch) stays an `executePlan` input, because a fresh run may bump the short name after the plan is cleared.",
       "The golden refusal tests and the frozen-in-place regression tests that phase-01 writes are ordinary tests (they pass on today's code, so they cannot carry an expected-failure marker). Later phases keep them unchanged: an edit to them shows up as a file-plan deviation."
     ],
-    "openQuestions": [
+    "openQuestions": [],
+    "arbitratedQuestions": [
       {
         "id": "q-resume-io-allowlist",
         "question": "Phase-09 moves resume's last direct reads (run-status.json, publication.json, plan.md) into the app, so `src/cli/definitions/resume.ts` stops importing `node:fs`. The operator's direct-I/O guard keeps its allowlist honest, so it then fails on the stale `src/cli/definitions/resume.ts` entry. Removing the entry before the run instead fails phases 01–08, where resume.ts still reads directly. How does the run get past it?",
@@ -47,10 +48,33 @@
           }
         ],
         "recommendation": "operator-relax",
-        "rationale": "The guard is the operator's, and the migration's end state is resume.ts with no direct I/O, which is the honest allowlist. Relaxing one entry's honesty for the run's duration keeps every phase gate-verifiable without bending §5.3. The operator closes it with a one-line removal after the run."
+        "rationale": "The guard is the operator's, and the migration's end state is resume.ts with no direct I/O, which is the honest allowlist. Relaxing one entry's honesty for the run's duration keeps every phase gate-verifiable without bending §5.3. The operator closes it with a one-line removal after the run.",
+        "verdict": {
+          "kind": "decided",
+          "chosen": "operator-relax",
+          "abandoned": [
+            "keep-plan-md-read",
+            "hold-and-edit"
+          ],
+          "why": "The guard is the operator's, and the migration's end state is resume.ts with no direct I/O, which is the honest allowlist. Relaxing one entry's honesty for the run's duration keeps every phase gate-verifiable without bending §5.3. The operator closes it with a one-line removal after the run.",
+          "advocate": "The strongest case for hold-and-edit: the allowlist's honesty check is never loosened, since the entry is removed at the very point where resume.ts stops reading directly, with no cleanup left to remember after the run.",
+          "principles": [
+            "E0",
+            "C3",
+            "C4"
+          ],
+          "reversibility": "cheap",
+          "by": {
+            "kind": "operator",
+            "name": "Rémy Loubradou"
+          },
+          "at": "2026-12-01T10:30:30.787Z",
+          "revised": [],
+          "phase": "phase-09"
+        },
+        "history": []
       }
-    ],
-    "arbitratedQuestions": []
+    ]
   },
   "phases": [
     {
