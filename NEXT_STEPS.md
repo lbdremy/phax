@@ -427,6 +427,13 @@ desktop — none is promised by the announcement.
       command; the 13 real definitions each pass `input.env` to `makeProviderBackendLayer`, checked
       by hand. A test through the real program: one provider command with a decoded `VIBE_HOME`
       holding `agents/accept-edits.toml`, refused before any session starts.
+- [ ] **The located run through the FileSystem port (preflight-proofs F2).** `resumePreflight`
+      locates the run with `resolveRunRef` and rereads `phax-plan.json` with `loadPlan`, both on
+      `node:fs`, while its status reads go through the injected FileSystem: a desktop app or a test
+      with a fake FileSystem cannot drive the locate and plan-reread refusals, and the CLI answers
+      an unreadable run-status.json from `resolveRunRef` (exit 1) before `RunStatusUnreadableError`
+      (exit 2) is reached. The `LocatedRun` proof migration (reset-phase, enter-phase, the session
+      commands, archive, review, publish, finding) moves both onto the port.
 - [ ] **Route only to the Codex models the account serves (after `catalog-refresh`).** The refresh
       turns Codex's refusal of an unserved model into a clear phax refusal; the next step, decided
       2026-12-01, is `phax agent setup providers --write` filling the served `openai-gpt` models
