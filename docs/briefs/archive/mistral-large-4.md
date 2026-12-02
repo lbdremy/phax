@@ -1,3 +1,5 @@
+Status: landed, 2026-12-02 (#292, `catalog-refresh`), anchored on Haiku 5.5 by FrontierCode-AA 2.0 and reached by name only. Owner: roadmap session.
+
 Write the phax spec `mistral-large-4`: phax's catalog lists Mistral Large 4 (Vibe's alias `mistral-large-4-0`), a
 plan phase or a configured job can name it, its equivalence edges say honestly where it sits on the Claude ladder,
 and a provider the operator disabled is never the one that runs.

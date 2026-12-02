@@ -1,6 +1,6 @@
 # Brief — refresh the Codex catalog, and route only to models the account serves
 
-Status: brief, 2026-11-30, spec to author. Owner: roadmap session.
+Status: landed, 2026-12-02 (#292, `catalog-refresh`). Owner: roadmap session.
 
 ## Why
 

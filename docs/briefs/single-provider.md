@@ -10,7 +10,7 @@ but only one model key at a time. Several jobs cannot reach it at all.
 
 A second question sits under the first. Today's routing matches **levels**: a Claude model asked for, and a spoke model
 of the same level. Only a provider of the same generation can be `equivalent`. Codex and Claude match that way; Mistral
-Large 4, a generation below (`docs/briefs/mistral-large-4.md`), can only ever be a `downgrade`.
+Large 4, a generation below (`docs/briefs/archive/mistral-large-4.md`), can only ever be a `downgrade`.
 
 What the operator actually knows is about **tasks**: planning, the hardest task, ran well on Claude Opus 4.5. The model a
 plan names is mostly a default, not a requirement. `PHASE_MODEL_POLICY` puts Sonnet 5.5 `medium` on every phase because it

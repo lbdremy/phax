@@ -43,6 +43,16 @@ environment only at the boundary, #287).
 unloadable routing configuration; review: a proof carries a class mark no spread copies; the
 baselines and resume.ts's allowlist check lifted for the run, #288, restored with the guard on where
 proofs are minted, #290).
+`catalog-refresh` (#292: Codex re-read from codex 0.165.0 with GPT-6.2 Sol and Astra added, efforts
+passed straight across, a clear phax refusal naming the served models when the account does not
+serve one; Mistral Large 4 in a `mistral-large` family with the new `by-name` status, anchored on
+Haiku 5.5 as `downgrade` on FrontierCode-AA 2.0; `mistral-medium-3.5` and `gpt-5.5` deprecated;
+Fable 5.2 first in the Claude hub, read on AA v5.0.2; a disabled provider never runs, a disabled
+spoke goes through its Claude anchor in priority order, and the route is named in resolve and in
+the authoring, revision and review manifests; review: setup no longer turns on a provider the file
+left out, the routing docs match what the code routes, the record manifests cover their routing
+constraints for the release cut, and the Vibe e2e runs on Large 4; real e2e: Codex 17/17, Vibe's
+refusals pass; the baselines and the schemas closure check lifted for the run, #291).
 
 ## The queue, as of 2026-11-23
 
@@ -68,18 +78,6 @@ The files where items collide, which set the order below: `src/infra/git.ts` and
 
 ### Wave 2 — now (the security slice merged, #265)
 
-- [x] **`catalog-refresh`** — Done by this refresh (`phax/catalog-refresh`, 2026-12-02;
-      `docs/specs/2612011048-catalog-refresh.md`, figures from
-      `docs/research/catalog-reading-2026-12-01.md`). It closes the briefs `codex-catalog-refresh`
-      and `mistral-large-4` and the catalog refresh on AA v5.0.1, read on v5.0.2 instead (AA moved
-      on): Codex re-read from codex 0.165.0 with GPT-6.2 Sol and Astra added, efforts passed
-      straight across, a clear phax refusal for a model the account does not serve; Mistral Large 4
-      in a new `mistral-large` family, `by-name`, anchored on Haiku 5.5 as `downgrade` on
-      FrontierCode-AA 2.0 (not the `equivalent` to Sonnet 5.5 `low` first planned);
-      `mistral-medium-3.5` and `gpt-5.5` deprecated; the Claude hub re-read with Fable 5.2; a
-      disabled provider never runs, a disabled spoke goes through its Claude anchor in priority
-      order; the built-in defaults re-checked on cost, none moved. The real e2e
-      (`vibeSecure`, `codexServedEfforts`) is the operator's to run after the merge.
 - [ ] **`gate-tolerances`, tightening first** — `docs/briefs/gate-tolerances.md`, spec to author,
       next in wave 2 (moved up 2026-11-30). A command `phax.json` declares, run between a
       phase's commit and its gate, the only thing in a run that writes the protected tolerance files:
@@ -436,6 +434,17 @@ desktop — none is promised by the announcement.
       an unreadable run-status.json from `resolveRunRef` (exit 1) before `RunStatusUnreadableError`
       (exit 2) is reached. The `LocatedRun` proof migration (reset-phase, enter-phase, the session
       commands, archive, review, publish, finding) moves both onto the port.
+- [ ] **Run the Vibe secure e2e at `medium` (catalog-refresh F7).** On `mistral-large-4-0 @ low`,
+      Large 4 does not always run the commands the suite asks for: `read-only resume` failed 2 of 3
+      times on "git status ran", and `secure confined` and `protected paths` failed once each before
+      passing. Every security refusal held; the cases test the model's compliance. Move the Vibe
+      pair in `tests/e2e/helpers/providers.ts` and the suite's plan to `medium`, and rerun.
+- [ ] **A request naming a deprecated model is substituted silently.** Found 2026-12-02: with
+      codex-cli enabled, `phax agent resolve --model gpt-5.5 --effort xhigh` runs `gpt-6.2-sol` and
+      reports `equivalent`, because an exact id whose entry is deprecated resolves to the family's
+      first active entry. Preflight refuses such a phase, but a configured job (review, authoring)
+      is not preflighted. Decide whether a job naming a deprecated id should run its Claude anchor,
+      be refused, or say the substitution in the route.
 - [ ] **Declare the served Codex models through setup (after `catalog-refresh`).** The refresh
       turns Codex's refusal of an unserved model into a clear phax refusal at the session; the next
       step, decided 2026-12-01, is `phax agent setup providers --write` declaring the served
