@@ -526,3 +526,61 @@ describe("equivalentFor (star lookup)", () => {
     expect(sub?.relation).toBe("equivalent");
   });
 });
+
+describe("equivalentFor — by-name spokes", () => {
+  const providerCfg: ProviderConfig = {
+    providers: {
+      "claude-code": {
+        enabled: true,
+        executable: "claude",
+        families: {
+          "claude-haiku": {
+            models: [
+              {
+                id: "claude-haiku-5-5",
+                efforts: ["low", "medium", "high", "max"],
+                status: "active",
+              },
+            ],
+          },
+        },
+      },
+      "mistral-vibe": {
+        enabled: true,
+        executable: "vibe",
+        families: {
+          "mistral-large": {
+            models: [{ id: "mistral-large-4-0", efforts: ["off", "high"], status: "by-name" }],
+          },
+        },
+      },
+    },
+  };
+  const routing: ModelRouting = {
+    version: 2,
+    providerPriority: ["mistral-vibe", "claude-code"],
+    allowDowngrade: true,
+    equivalence: {
+      "mistral-large-4-0": {
+        off: { claude: "claude-haiku-5-5", effort: "low", relation: "downgrade" },
+        high: { claude: "claude-haiku-5-5", effort: "high", relation: "downgrade" },
+      },
+    },
+    requestedModelNormalization: {},
+  };
+
+  it.each(["low", "medium", "high", "max"] as const)(
+    "hub → spoke: claude-haiku-5-5 at %s never reaches the by-name spoke",
+    (effort) => {
+      expect(
+        equivalentFor("claude-haiku-5-5", effort, "mistral-large", routing, providerCfg),
+      ).toBeUndefined();
+    },
+  );
+
+  it("spoke → hub: a by-name spoke falls back to its Claude anchor", () => {
+    expect(
+      equivalentFor("mistral-large-4-0", "high", "claude-haiku", routing, providerCfg),
+    ).toEqual({ id: "claude-haiku-5-5", effort: "high", relation: "upgrade" });
+  });
+});

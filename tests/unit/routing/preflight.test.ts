@@ -511,3 +511,75 @@ describe("preflightPhaseModels — empty phases", () => {
     expect(result.failures).toHaveLength(0);
   });
 });
+
+describe("preflightPhaseModels — by-name entries", () => {
+  const mistralConfig: ProviderConfig = {
+    providers: {
+      "claude-code": {
+        enabled: true,
+        executable: "claude",
+        families: {
+          "claude-sonnet": {
+            models: [
+              { id: "claude-sonnet-4-6", efforts: ["low", "medium", "high"], status: "active" },
+            ],
+          },
+        },
+      },
+      "mistral-vibe": {
+        enabled: true,
+        executable: "vibe",
+        families: {
+          "mistral-large": {
+            models: [
+              { id: "mistral-large-4-0", efforts: ["off", "high"], status: "by-name" },
+              { id: "mistral-large-old", efforts: ["off"], status: "deprecated" },
+            ],
+          },
+          "mistral-medium": {
+            models: [
+              { id: "mistral-medium-3.6", efforts: ["high"], status: "active" },
+              { id: "mistral-medium-3.5", efforts: ["off", "high"], status: "deprecated" },
+            ],
+          },
+        },
+      },
+    },
+  };
+
+  it("accepts a by-name entry like an active one", () => {
+    const result = preflightPhaseModels(
+      [{ id: "phase-01", model: "mistral-large-4-0", effort: "high" }],
+      minimalRouting,
+      mistralConfig,
+    );
+    expect(result.failures).toEqual([]);
+  });
+
+  it("offers the provider's non-deprecated entries of other families for a deprecated model", () => {
+    const result = preflightPhaseModels(
+      [{ id: "phase-01", model: "mistral-medium-3.5", effort: "off" }],
+      minimalRouting,
+      mistralConfig,
+    );
+    expect(result.failures).toHaveLength(1);
+    expect(result.failures[0]?.reasons).toEqual(['model "mistral-medium-3.5" is deprecated']);
+    // mistral-medium-3.6 does not serve `off`, so the same family offers nothing.
+    // The by-name Large entry comes with all its efforts; a deprecated entry never.
+    expect(result.failures[0]?.alternatives).toEqual([
+      { id: "mistral-large-4-0", family: "mistral-large", efforts: ["off", "high"] },
+    ]);
+  });
+
+  it("lists the same-family active entries before the other families", () => {
+    const result = preflightPhaseModels(
+      [{ id: "phase-01", model: "mistral-medium-3.5", effort: "high" }],
+      minimalRouting,
+      mistralConfig,
+    );
+    expect(result.failures[0]?.alternatives.map((a) => a.id)).toEqual([
+      "mistral-medium-3.6",
+      "mistral-large-4-0",
+    ]);
+  });
+});

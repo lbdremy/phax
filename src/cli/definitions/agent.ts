@@ -118,7 +118,7 @@ const AgentModelsOutput = Schema.Struct({
           models: Schema.Array(
             Schema.Struct({
               id: Schema.String,
-              status: Schema.Literals(["active", "deprecated"]),
+              status: Schema.Literals(["active", "by-name", "deprecated"]),
               efforts: Schema.Array(ThinkingLevelSchema),
             }),
           ),
@@ -194,7 +194,7 @@ function makeAgentModelsCommand(layers: AgentLayers) {
         for (const family of provider.families) {
           lines.push(`    ${family.family}:`);
           for (const model of family.models) {
-            const statusFlag = model.status === "deprecated" ? " (deprecated)" : "";
+            const statusFlag = model.status === "active" ? "" : ` (${model.status})`;
             lines.push(`      ${model.id}${statusFlag}  efforts: ${model.efforts.join(", ")}`);
           }
         }

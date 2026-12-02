@@ -1,7 +1,7 @@
 import { Schema } from "effect";
 import { ThinkingLevelSchema } from "./modelRouting.js";
 
-const CatalogEntryStatusSchema = Schema.Literals(["active", "deprecated"]);
+const CatalogEntryStatusSchema = Schema.Literals(["active", "by-name", "deprecated"]);
 
 const CatalogEntrySchema = Schema.Struct({
   id: Schema.NonEmptyString,

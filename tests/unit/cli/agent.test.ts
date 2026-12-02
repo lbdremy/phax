@@ -63,6 +63,39 @@ describe("phax agent Models", () => {
     // Reset to default
     loadModelRouting.mockReturnValue(Effect.succeed(DEFAULT_MODEL_ROUTING));
   });
+
+  it("marks by-name and deprecated entries beside their id", async () => {
+    const { loadProviderConfig } = vi.mocked(await import("../../../src/app/loadRouting.js"));
+    loadProviderConfig.mockReturnValue(
+      Effect.succeed({
+        providers: {
+          "mistral-vibe": {
+            enabled: true,
+            executable: "vibe",
+            families: {
+              "mistral-large": {
+                models: [{ id: "mistral-large-4-0", efforts: ["off", "high"], status: "by-name" }],
+              },
+              "mistral-medium": {
+                models: [
+                  { id: "mistral-medium-3.6", efforts: ["high"], status: "active" },
+                  { id: "mistral-medium-3.5", efforts: ["off", "high"], status: "deprecated" },
+                ],
+              },
+            },
+          },
+        },
+      }),
+    );
+
+    const { code, outLines: lines } = await phaxCall(["agent", "models"]);
+    expect(code).toBe(0);
+    expect(lines).toContain("      mistral-large-4-0 (by-name)  efforts: off, high");
+    expect(lines).toContain("      mistral-medium-3.6  efforts: high");
+    expect(lines).toContain("      mistral-medium-3.5 (deprecated)  efforts: off, high");
+
+    loadProviderConfig.mockReturnValue(Effect.succeed(DEFAULT_PROVIDER_CONFIG));
+  });
 });
 
 describe("phax agent Resolve", () => {

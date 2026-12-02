@@ -321,7 +321,7 @@
       },
       "expected": {
         "ok": false,
-        "refusal": "  providers.claude-code.families.claude-opus.models.0.status: Expected \"active\" | \"deprecated\", actual \"retired\""
+        "refusal": "  providers.claude-code.families.claude-opus.models.0.status: Expected \"active\" | \"by-name\" | \"deprecated\", actual \"retired\""
       }
     },
     {

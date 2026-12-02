@@ -653,3 +653,130 @@ describe("resolveModel — reason and skippedForSecurity", () => {
     expect(result.reason).not.toMatch(/Skipped for security/);
   });
 });
+
+describe("resolveModel — by-name entries", () => {
+  const byNameConfig = (
+    largeStatus: "active" | "by-name",
+    mistralEnabled: boolean,
+  ): ProviderConfig => ({
+    providers: {
+      "claude-code": {
+        enabled: true,
+        executable: "claude",
+        families: {
+          "claude-haiku": {
+            models: [
+              {
+                id: "claude-haiku-5-5",
+                efforts: ["low", "medium", "high", "max"],
+                status: "active",
+              },
+            ],
+          },
+        },
+      },
+      "mistral-vibe": {
+        enabled: mistralEnabled,
+        executable: "vibe",
+        families: {
+          "mistral-large": {
+            models: [
+              { id: "mistral-large-4-0", efforts: ["off", "high"], status: largeStatus },
+              { id: "mistral-large-3-0", efforts: ["off", "high"], status: "active" },
+            ],
+          },
+        },
+      },
+    },
+  });
+
+  const byNameRouting = (allowDowngrade: boolean): ModelRouting => ({
+    version: 2,
+    providerPriority: ["mistral-vibe", "claude-code"],
+    allowDowngrade,
+    equivalence: {
+      "mistral-large-4-0": {
+        off: { claude: "claude-haiku-5-5", effort: "low", relation: "downgrade" },
+        high: { claude: "claude-haiku-5-5", effort: "high", relation: "downgrade" },
+      },
+    },
+    requestedModelNormalization: { large: "mistral-large" },
+  });
+
+  const claudeEfforts = ["low", "medium", "high", "max"] as const;
+  const cases = claudeEfforts.flatMap((effort) =>
+    [true, false].map((allowDowngrade) => ({ effort, allowDowngrade })),
+  );
+
+  it.each(cases)(
+    "a Claude request at $effort (allowDowngrade $allowDowngrade) never reaches the by-name spoke",
+    ({ effort, allowDowngrade }) => {
+      const result = resolveModel(
+        { model: "claude-haiku-5-5", effort },
+        byNameRouting(allowDowngrade),
+        byNameConfig("by-name", true),
+      );
+      expect(result.selected.concreteModel).not.toBe("mistral-large-4-0");
+      expect(result.selected.provider).toBe("claude-code");
+      expect(result.selected.concreteModel).toBe("claude-haiku-5-5");
+    },
+  );
+
+  it("the same spoke, active, is reached from Claude (control for the table above)", () => {
+    const result = resolveModel(
+      { model: "claude-haiku-5-5", effort: "high" },
+      byNameRouting(true),
+      byNameConfig("active", true),
+    );
+    expect(result.selected.provider).toBe("mistral-vibe");
+    expect(result.selected.concreteModel).toBe("mistral-large-4-0");
+  });
+
+  it("a by-name entry named by its own id resolves to itself exactly", () => {
+    const result = resolveModel(
+      { model: "mistral-large-4-0", effort: "high" },
+      byNameRouting(false),
+      byNameConfig("by-name", true),
+    );
+    expect(result.selected.provider).toBe("mistral-vibe");
+    expect(result.selected.family).toBe("mistral-large");
+    expect(result.selected.concreteModel).toBe("mistral-large-4-0");
+    expect(result.selected.thinking).toBe("high");
+    expect(result.relationship).toBe("exact");
+  });
+
+  it("a by-name entry falls back to its Claude anchor when its provider is disabled", () => {
+    const result = resolveModel(
+      { model: "mistral-large-4-0", effort: "high" },
+      byNameRouting(false),
+      byNameConfig("by-name", false),
+    );
+    expect(result.selected.provider).toBe("claude-code");
+    expect(result.selected.family).toBe("claude-haiku");
+    expect(result.selected.concreteModel).toBe("claude-haiku-5-5");
+    expect(result.selected.thinking).toBe("high");
+    expect(result.relationship).toBe("upgrade");
+  });
+
+  it("an alias of the family never picks the by-name entry", () => {
+    const result = resolveModel(
+      { model: "large", effort: "high" },
+      byNameRouting(true),
+      byNameConfig("by-name", true),
+    );
+    expect(result.requested.family).toBe("mistral-large");
+    expect(result.selected.concreteModel).toBe("mistral-large-3-0");
+  });
+
+  it("an uncatalogued Mistral id falls to the mistral-large family by heuristic", () => {
+    const result = resolveModel(
+      { model: "mistral-large-9-9", effort: "high" },
+      byNameRouting(true),
+      byNameConfig("by-name", true),
+    );
+    expect(result.requested.family).toBe("mistral-large");
+    expect(result.selected.provider).toBe("mistral-vibe");
+    expect(result.selected.concreteModel).toBe("mistral-large-3-0");
+    expect(result.reason).toContain('(heuristic from "mistral-large-9-9")');
+  });
+});

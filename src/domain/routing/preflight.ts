@@ -42,6 +42,29 @@ function activeEntriesForFamily(
   return result;
 }
 
+// Every non-deprecated (active or by-name) entry the provider serves outside
+// `family`, in catalog order, with all its efforts. A deprecated model's line
+// may be replaced by another family of the same provider (Mistral Medium by
+// Large), so those entries are offered after the same-family ones.
+function otherFamilyEntriesOfProvider(
+  provider: string,
+  family: ModelFamily,
+  providerCfg: ProviderConfig,
+): PreflightAlternative[] {
+  const result: PreflightAlternative[] = [];
+  const families = providerCfg.providers[provider]?.families ?? {};
+  for (const familyEntry of Object.values(families)) {
+    for (const entry of familyEntry.models) {
+      if (entry.status === "deprecated") continue;
+      // entryFor types the family key; the catalog keys it as a plain string.
+      const location = entryFor(entry.id, providerCfg);
+      if (!location || location.provider !== provider || location.family === family) continue;
+      result.push({ id: entry.id, family: location.family, efforts: entry.efforts });
+    }
+  }
+  return result;
+}
+
 function hasPermittedCrossFamilyRoute(
   model: string,
   effort: ThinkingLevel,
@@ -109,7 +132,10 @@ export function preflightPhaseModels(
 
     if (entry.status === "deprecated") {
       reasons.push(`model "${phase.model}" is deprecated`);
-      const actives = activeEntriesForFamily(family, effort, providerConfig);
+      const actives = [
+        ...activeEntriesForFamily(family, effort, providerConfig),
+        ...otherFamilyEntriesOfProvider(provider, family, providerConfig),
+      ];
       for (const alt of actives) {
         if (!alternatives.some((a) => a.id === alt.id)) {
           alternatives.push(alt);

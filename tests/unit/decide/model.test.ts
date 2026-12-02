@@ -53,7 +53,7 @@ describe("resolveDecideModel", () => {
   });
 
   it("refuses a model outside the Claude Code catalog, naming Claude Code", () => {
-    for (const model of ["gpt-6-sol", "phax-mistral-medium-3.5-high", "opus", "claude-opus-9"]) {
+    for (const model of ["gpt-6-sol", "mistral-medium-3.5", "opus", "claude-opus-9"]) {
       const resolved = resolveDecideModel(model, undefined);
       expect(Result.isFailure(resolved), model).toBe(true);
       if (Result.isFailure(resolved)) {
@@ -174,14 +174,13 @@ describe("resolveVerdictsModel", () => {
         "mistral-vibe": { ...DEFAULT_PROVIDER_CONFIG.providers["mistral-vibe"]!, enabled: true },
       },
     };
-    for (const model of ["claude-sonnet-4-6", "phax-mistral-medium-3.5-high"]) {
+    for (const model of ["claude-sonnet-4-6", "mistral-medium-3.5"]) {
       const resolved = resolveVerdictsModel(model, "medium", ROUTING, vibeEnabled);
       expect(Result.isSuccess(resolved), model).toBe(true);
     }
     expect(
-      Result.getOrThrow(
-        resolveVerdictsModel("phax-mistral-medium-3.5-high", "medium", ROUTING, vibeEnabled),
-      ).provider,
+      Result.getOrThrow(resolveVerdictsModel("mistral-medium-3.5", "medium", ROUTING, vibeEnabled))
+        .provider,
     ).toBe("mistral-vibe");
     // The built-in default still routes to Claude Code with Vibe enabled.
     expect(
