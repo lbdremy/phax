@@ -491,7 +491,9 @@ function makeAgentSetupProvidersCommand(layers: AgentLayers) {
         );
       }
       if (value.catalogAdded.length > 0) {
-        lines.push(`  added from phax's catalog: ${value.catalogAdded.join(", ")}`);
+        lines.push(
+          `  ${value.write ? "added" : "would add"} from phax's catalog: ${value.catalogAdded.join(", ")}`,
+        );
       }
       const upToDate = value.enabled.length === 0 && value.disabled.length === 0;
       if (!value.write) {
