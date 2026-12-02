@@ -545,3 +545,48 @@ Other price facts from the same pages:
 - **Background requests:** eligible background requests are 30% below Standard for the 2h completion window and 40% below for the 8h window.
 - **Regional processing:** 10% uplift.
 - **AA:** the AA model pages embed the same prices (8 / 40 / 0.4 and 2 / 10 / 0.1) and list a context window of 1,000,000.
+
+## 4. FrontierCode-AA 2.0, the code-writing component (added 2026-12-02)
+
+The Coding Agent Index v2.1 is the equal-weight mean of three benchmarks: FrontierCode-AA 2.0 (writing code), Terminal-Bench 4.1 (terminal tasks) and SWE-Atlas-QnA-AA (answering questions about a codebase). phax's jobs write code, so the operator chose on 2026-12-02 to place Mistral Large 4 on FrontierCode-AA 2.0 (q-ml4-code-placement in the spec). AA shows these scores as integers.
+
+Sources:
+
+- Claude Code and Codex rows: https://artificialanalysis.ai/agents/coding-agents/comparisons/claude-code-vs-codex, its "Models" table (Index, FrontierCode-AA 2.0, Terminal-Bench 4.1, SWE-Atlas-QnA-AA, cost per task), read 2026-12-02. It gives no harness version.
+- Mistral Vibe rows: AA's "FrontierCode-AA 2.0 Benchmark Score" chart of 2026-12-01, as the operator saved it. The chart gives FrontierCode only; Vibe's Terminal-Bench and QnA scores were not read.
+
+| Harness | Model | Effort | FrontierCode-AA 2.0 | Terminal-Bench 4.1 | SWE-Atlas-QnA-AA | Index | Cost / task |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Claude Code | Claude Fable 5.2 | xhigh | 49 | 64 | 62 | 58 | $15.47 |
+| Claude Code | Claude Fable 5.2 | high | 49 | 64 | 62 | 58 | $7.51 |
+| Claude Code | Claude Opus 5.5 | max | 44 | 65 | 66 | 58 | $12.61 |
+| Claude Code | Claude Fable 5.2 | max | 44 | 63 | 60 | 56 | $44.22 |
+| Claude Code | Claude Sonnet 5.5 | max | 39 | 66 | 64 | 56 | $11.40 |
+| Claude Code | Claude Fable 5.2 | medium | 36 | 60 | 64 | 53 | $2.89 |
+| Claude Code | Claude Fable 5.1 | max | 33 | 58 | 66 | 52 | $11.70 |
+| Claude Code | Claude Fable 5.2 | low | 31 | 53 | 60 | 48 | $2.49 |
+| Claude Code | Claude Haiku 5.5 | max | 23 | 32 | 34 | 30 | $2.25 |
+| Claude Code | GPT-6 Luna | max | 22 | 10 | 34 | 22 | $0.18 |
+| Codex | GPT-6.2 Astra | max | 42 | 64 | 55 | 53 | $5.12 |
+| Codex | GPT-6.2 Astra | xhigh | 43 | 62 | 54 | 53 | $3.20 |
+| Codex | GPT-6.2 Astra | high | 42 | 60 | 55 | 52 | $2.37 |
+| Codex | GPT-6.2 Astra | medium | 40 | 54 | 54 | 49 | $1.20 |
+| Codex | GPT-6.2 Astra | low | 27 | 44 | 36 | 36 | $0.70 |
+| Codex | GPT-6.2 Sol | max | 42 | 58 | 46 | 49 | $1.22 |
+| Codex | GPT-6.2 Sol | xhigh | 40 | 58 | 51 | 50 | $0.90 |
+| Codex | GPT-6.2 Sol | high | 38 | 54 | 51 | 47 | $0.76 |
+| Codex | GPT-6.2 Sol | medium | 36 | 49 | 50 | 45 | $0.57 |
+| Codex | GPT-6.2 Sol | low | 28 | 41 | 42 | 37 | $0.33 |
+| Codex | GPT-6 Astra | max | 43 | 58 | 59 | 53 | $7.63 |
+| Codex | GPT-6.1 Sol | max | 42 | 54 | 60 | 52 | $1.51 |
+| Codex | GPT-6.1 Terra | max | 41 | 51 | 54 | 49 | $1.53 |
+| Codex | GPT-6 Luna | max | 24 | 15 | 38 | 26 | $0.19 |
+| Mistral Vibe | Mistral Large 4 | high | 20 | not read | not read | 41 (40.59, §2) | $1.34 (§2) |
+| Mistral Vibe | Mistral Large 4 | medium | 18 | not read | not read | 30 (29.61, §2) | $1.02 (§2) |
+| Mistral Vibe | GPT-6 Luna | max | 18 | not read | not read | 21 (21.35, §2) | $0.23 (§2) |
+
+Reading:
+
+- Mistral Large 4 at high (20) writes code at about half the level of Claude Sonnet 5.5 at max (39), and slightly below Claude Haiku 5.5 at max (23) and GPT-6 Luna in Codex (24). Its composite Index (41) rests on the two other components.
+- On FrontierCode, Mistral Large 4 sits in Haiku 5.5's class, below it. Its Claude anchor is claude-haiku-5-5, efforts straight across, relation `downgrade`; no Claude request reaches it by equivalence (q-ml4-code-placement).
+- Haiku 5.5 and Sonnet 5.5 have a max row only, and Large 4 has no low row: the placement compares the rows both sides have.
