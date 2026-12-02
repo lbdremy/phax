@@ -1,6 +1,6 @@
 import { SecurityEnforcementError } from "../errors.js";
 import type { PhaseAgentBinding } from "../../schemas/phaseAgentBinding.js";
-import { buildCodexSecurityFlags, mapReasoningEffort } from "./codexFlags.js";
+import { buildCodexSecurityFlags, codexEffortOf } from "./codexFlags.js";
 import type {
   ContinueCommandOpts,
   FreshStartCommandOpts,
@@ -25,12 +25,18 @@ function postureFlags(posture: StopPosture): readonly string[] | { readonly unsu
   }
 }
 
-const modelFlags = (model: string, effort: string): string[] => [
-  "-m",
-  model,
-  "-c",
-  `model_reasoning_effort="${mapReasoningEffort(effort)}"`,
-];
+// The routed effort goes to codex unchanged; an effort codex has no
+// counterpart for (none, off, ultracode) is `unsupported`.
+function modelFlags(
+  model: string,
+  effort: string,
+): readonly string[] | { readonly unsupported: string } {
+  const level = codexEffortOf(effort);
+  if (level === null) {
+    return { unsupported: `codex refused: ${model} has no codex effort for "${effort}"` };
+  }
+  return ["-m", model, "-c", `model_reasoning_effort="${level}"`];
+}
 
 // codex-cli: `codex resume <id>` is the verified interactive resume. The
 // automated path uses `codex exec resume <id>` (non-interactive); `phax enter`
@@ -42,9 +48,11 @@ export const codexSessionAdapter: SessionAdapter = {
   buildContinueCommand(opts: ContinueCommandOpts): StopCommandResult {
     const flags = postureFlags(opts.posture);
     if ("unsupported" in flags) return flags;
+    const model = modelFlags(opts.model, opts.effort);
+    if ("unsupported" in model) return model;
     return {
       executable: "codex",
-      args: ["resume", opts.sessionId, ...modelFlags(opts.model, opts.effort), ...flags],
+      args: ["resume", opts.sessionId, ...model, ...flags],
       cwd: opts.cwd,
       env: {},
     };
@@ -57,9 +65,11 @@ export const codexSessionAdapter: SessionAdapter = {
   buildFreshStartCommand(opts: FreshStartCommandOpts): StopCommandResult {
     const flags = postureFlags(opts.posture);
     if ("unsupported" in flags) return flags;
+    const model = modelFlags(opts.model, opts.effort);
+    if ("unsupported" in model) return model;
     return {
       executable: "codex",
-      args: [...modelFlags(opts.model, opts.effort), ...flags, opts.prompt],
+      args: [...model, ...flags, opts.prompt],
       cwd: opts.cwd,
       env: {},
     };

@@ -197,7 +197,7 @@ describe("claude continue and fresh-start commands", () => {
 describe("codex continue and fresh-start commands", () => {
   const opts = { cwd: WORKTREE, model: "gpt-6-luna", effort: "xhigh" };
 
-  it("continues with the model, the clamped effort and the sandbox flags with on-request approvals", () => {
+  it("continues with the model, the routed effort and the sandbox flags with on-request approvals", () => {
     const result = command(
       codexSessionAdapter.buildContinueCommand({
         ...opts,
@@ -214,7 +214,7 @@ describe("codex continue and fresh-start commands", () => {
       "-m",
       "gpt-6-luna",
       "-c",
-      'model_reasoning_effort="high"',
+      'model_reasoning_effort="xhigh"',
       "-c",
       'sandbox_mode="workspace-write"',
       "-c",
@@ -256,7 +256,7 @@ describe("codex continue and fresh-start commands", () => {
       "-m",
       "gpt-6-luna",
       "-c",
-      'model_reasoning_effort="high"',
+      'model_reasoning_effort="xhigh"',
     ]);
   });
 
@@ -281,7 +281,7 @@ describe("codex continue and fresh-start commands", () => {
       "-m",
       "gpt-6-luna",
       "-c",
-      'model_reasoning_effort="high"',
+      'model_reasoning_effort="xhigh"',
     ]);
     expect(result.args).not.toContain("resume");
     expect(result.args).toContain('approval_policy="on-request"');

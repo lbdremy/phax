@@ -117,7 +117,7 @@ describe("codex routed effort and refusals (acceptance)", () => {
 
   describe("ac-codex-effort-across: the routed effort is passed to codex unchanged", () => {
     for (const effort of ["xhigh", "max", "ultra"] as const) {
-      it.fails(`starts gpt-6-sol with model_reasoning_effort="${effort}"`, async () => {
+      it(`starts gpt-6-sol with model_reasoning_effort="${effort}"`, async () => {
         cli.setScript({ sessionId: SESSION, finalText: "done" });
         await Effect.runPromise(runCodexAgent("ask", options("gpt-6-sol", effort), entry()));
         expect(cli.invocations()).toHaveLength(1);
@@ -134,7 +134,7 @@ describe("codex routed effort and refusals (acceptance)", () => {
       { model: "gpt-6-sol", effort: "none", listed: SOL_EFFORTS },
     ] as const;
     for (const { model, effort, listed } of cases) {
-      it.fails(`refuses ${model} at ${effort} without starting codex`, async () => {
+      it(`refuses ${model} at ${effort} without starting codex`, async () => {
         cli.setScript({ sessionId: SESSION, finalText: "done" });
         const message = await failureMessage(model, effort);
         expect(cli.invocations()).toEqual([]);
@@ -146,7 +146,7 @@ describe("codex routed effort and refusals (acceptance)", () => {
   });
 
   describe("ac-codex-unserved: Codex's unserved-model refusal names the served models", () => {
-    it.fails("names the visible served slugs from the model cache and nothing from auth.json", async () => {
+    it("names the visible served slugs from the model cache and nothing from auth.json", async () => {
       cli.setScript({ sessionId: SESSION, finalText: "", exitCode: 1, stderr: UNSERVED_STDERR });
       writeFileSync(join(codexDir(), "models_cache.json"), JSON.stringify(MODELS_CACHE));
       writeAuthSentinel();
@@ -160,7 +160,7 @@ describe("codex routed effort and refusals (acceptance)", () => {
   });
 
   describe("ac-codex-unserved-no-cache: without a readable model cache the refusal says so", () => {
-    it.fails("says the served models could not be read when the cache is absent", async () => {
+    it("says the served models could not be read when the cache is absent", async () => {
       cli.setScript({ sessionId: SESSION, finalText: "", exitCode: 1, stderr: UNSERVED_STDERR });
       writeAuthSentinel();
 
@@ -171,7 +171,7 @@ describe("codex routed effort and refusals (acceptance)", () => {
       expect(message).not.toContain(SENTINEL_TOKEN);
     });
 
-    it.fails("says the served models could not be read when the cache is not JSON", async () => {
+    it("says the served models could not be read when the cache is not JSON", async () => {
       cli.setScript({ sessionId: SESSION, finalText: "", exitCode: 1, stderr: UNSERVED_STDERR });
       writeFileSync(join(codexDir(), "models_cache.json"), "{ not json");
       writeAuthSentinel();

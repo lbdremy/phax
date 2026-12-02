@@ -20,13 +20,14 @@ import {
   SecurityEnforcementError,
   type UsageLimitError,
 } from "../../domain/errors.js";
-import { buildCodexSecurityFlags, mapReasoningEffort } from "../../domain/session/codexFlags.js";
+import { buildCodexSecurityFlags, checkCodexEffort } from "../../domain/session/codexFlags.js";
 import {
   CODEX_NETWORK_WATCH_START,
   type CodexNetworkWatch,
   codexNetworkFailure,
   stepCodexNetworkWatch,
 } from "../../domain/session/codexNetworkWatch.js";
+import { renderUnservedRefusal, unservedCodexModel } from "../../domain/session/codexUnserved.js";
 import { sessionFailureError } from "../../domain/session/failureError.js";
 import {
   readCodexOutcome,
@@ -35,6 +36,8 @@ import {
 } from "../../domain/session/outcome.js";
 import type { AnswerSchemaRequest } from "../../domain/session/structuredCalls.js";
 import type { ProviderConfig } from "../../schemas/providerConfig.js";
+import { codexModelsCachePath } from "../providerStoreRoots.js";
+import { readCodexServedModels } from "./codexModelsCache.js";
 import { persistSessionId } from "./sessionWriter.js";
 import { answerSessionId, failSession, sessionEndOf, writeAgentErrorLog } from "./agentErrorLog.js";
 import { captureFromStore, listStoreNames, notFound, readStoreFile } from "./transcriptStore.js";
@@ -108,6 +111,56 @@ function withAnswerSchemaFile<A, E, R>(
   );
 }
 
+/**
+ * The efforts the provider entry lists for `model` (the first family listing
+ * it), or null when no family lists it.
+ */
+function listedEfforts(entry: CodexProviderEntry, model: string): readonly string[] | null {
+  for (const family of Object.values(entry.families ?? {})) {
+    const found = family.models.find((candidate) => candidate.id === model);
+    if (found !== undefined) return found.efforts;
+  }
+  return null;
+}
+
+/**
+ * The refusal of a codex call at an effort the routed entry does not list or
+ * codex has no counterpart for, raised before any process starts; null when
+ * codex may run it.
+ */
+function effortRefusal(
+  entry: CodexProviderEntry,
+  options: { readonly model: string; readonly effort: string },
+): string | null {
+  const check = checkCodexEffort(
+    options.model,
+    options.effort,
+    listedEfforts(entry, options.model),
+  );
+  return check.kind === "refused" ? check.message : null;
+}
+
+/**
+ * A failure Codex reports for a model the account does not serve, with its
+ * message replaced by phax's refusal naming the served models read from
+ * ~/.codex/models_cache.json (or saying they could not be read). The kind
+ * stays; every other failure is returned unchanged.
+ */
+function explainUnserved(failure: SessionFailure, stderr: string): Effect.Effect<SessionFailure> {
+  // codex-cli prints the refusal on stderr and may emit no JSON event, so the
+  // failure's own message can be a generic one: both are read.
+  const model = unservedCodexModel(failure.message) ?? unservedCodexModel(stderr);
+  if (model === null) return Effect.succeed(failure);
+  const cachePath = codexModelsCachePath();
+  return Effect.map(
+    Effect.promise(() => readCodexServedModels(cachePath)),
+    (served): SessionFailure => ({
+      ...failure,
+      message: renderUnservedRefusal(model, served, cachePath),
+    }),
+  );
+}
+
 const outputSchemaFlags = (schemaPath: string | undefined): string[] =>
   schemaPath === undefined ? [] : ["--output-schema", schemaPath];
 
@@ -129,7 +182,7 @@ export function buildCodexArgs(
     "-m",
     model,
     "-c",
-    `model_reasoning_effort="${mapReasoningEffort(options.effort)}"`,
+    `model_reasoning_effort="${options.effort}"`,
   ];
   if (resumeSessionId) {
     return ["exec", "resume", resumeSessionId, ...commonFlags];
@@ -263,7 +316,7 @@ export function buildCodexCompletionArgs(
     "-m",
     model,
     "-c",
-    `model_reasoning_effort="${mapReasoningEffort(options.effort)}"`,
+    `model_reasoning_effort="${options.effort}"`,
   ];
 }
 
@@ -291,6 +344,10 @@ function runCodexCompletionWith(
 > {
   const args = buildCodexCompletionArgs(options, schemaPath);
   const argv = [entry.executable, ...args];
+  const refusal = effortRefusal(entry, options);
+  if (refusal !== null) {
+    return Effect.fail(new AgentInvocationError({ message: refusal, argv }));
+  }
 
   return Effect.gen(function* () {
     const { lines, stderr, end, watchdogFailure } = yield* Effect.tryPromise({
@@ -309,8 +366,9 @@ function runCodexCompletionWith(
     }
     const outcome = readCodexOutcome({ lines, stderr, end });
     if (outcome.kind === "failure") {
+      const failure = yield* explainUnserved(outcome.failure, stderr);
       return yield* Effect.fail(
-        sessionFailureError(outcome.failure, { agentErrorLog: null, transcript: null }),
+        sessionFailureError(failure, { agentErrorLog: null, transcript: null }),
       );
     }
     return { finalText: outcome.text, structured: outcome.structured };
@@ -427,6 +485,17 @@ function runCodexSession(
     throw err;
   }
   const argv = [entry.executable, ...args];
+  const refusal = effortRefusal(entry, options);
+  if (refusal !== null) {
+    writeAgentErrorLog(options.phaseFolderPath, { argv, stderr: refusal });
+    return Effect.fail(
+      new AgentInvocationError({
+        message: refusal,
+        argv,
+        phaseFolderPath: options.phaseFolderPath,
+      }),
+    );
+  }
 
   return Effect.gen(function* () {
     const { lines, stderr, end, watchdogFailure } = yield* Effect.tryPromise({
@@ -456,7 +525,9 @@ function runCodexSession(
     }
     const outcome = readCodexOutcome({ lines, stderr, end });
     if (outcome.kind === "failure") {
-      return yield* Effect.fail(failSession(outcome.failure, failed));
+      return yield* Effect.fail(
+        failSession(yield* explainUnserved(outcome.failure, stderr), failed),
+      );
     }
     const sessionIdResult = answerSessionId(outcome);
     if (Result.isFailure(sessionIdResult)) {
