@@ -1,5 +1,5 @@
 ---
-status: Draft
+status: Abandoned
 source-spec: docs/specs/2612011048-catalog-refresh.md
 completes-spec: true
 ---
