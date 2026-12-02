@@ -109,6 +109,35 @@ describe("codexSessionAdapter", () => {
   });
 });
 
+describe("codexSessionAdapter stop commands carry the routed effort", () => {
+  const stopOpts = (effort: string) =>
+    ({ cwd: "/tmp/worktree", model: "gpt-6-sol", effort, posture: "none" }) as const;
+  const commands = (effort: string) => [
+    codexSessionAdapter.buildContinueCommand({ ...stopOpts(effort), sessionId: "sess-1" }),
+    codexSessionAdapter.buildFreshStartCommand({ ...stopOpts(effort), prompt: "go on" }),
+  ];
+
+  for (const effort of ["low", "medium", "high", "xhigh", "max", "ultra"]) {
+    it(`passes ${effort} unchanged`, () => {
+      for (const command of commands(effort)) {
+        expect("args" in command ? command.args : command).toContain(
+          `model_reasoning_effort="${effort}"`,
+        );
+      }
+    });
+  }
+
+  for (const effort of ["none", "off", "ultracode"]) {
+    it(`reports ${effort} unsupported, naming the model and the effort`, () => {
+      for (const command of commands(effort)) {
+        expect("unsupported" in command ? command.unsupported : command).toBe(
+          `codex refused: gpt-6-sol has no codex effort for "${effort}"`,
+        );
+      }
+    });
+  }
+});
+
 describe("mistralSessionAdapter", () => {
   it("always returns unsupported (interactive resume not verified)", () => {
     const binding: PhaseAgentBinding = {

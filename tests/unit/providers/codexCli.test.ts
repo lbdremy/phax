@@ -11,7 +11,11 @@ import {
   runCodexCompletion,
 } from "../../../src/infra/providers/codexCli.js";
 import { makeFakeProviderCli, type FakeProviderCli } from "../../helpers/fakeProviderCli.js";
-import { AgentSessionFailedError, SecurityEnforcementError } from "../../../src/domain/errors.js";
+import {
+  AgentInvocationError,
+  AgentSessionFailedError,
+  SecurityEnforcementError,
+} from "../../../src/domain/errors.js";
 import type { AgentRunOptions, CompletionOptions } from "../../../src/ports/backend.js";
 import type { SecurityPolicy } from "../../../src/domain/security/types.js";
 import { readCodexOutcome } from "../../../src/domain/session/outcome.js";
@@ -86,20 +90,16 @@ describe("buildCodexArgs — unsafe mode", () => {
     expect(args).toContain('model_reasoning_effort="medium"');
   });
 
-  it("maps openai-gpt effort levels to codex reasoning effort", () => {
-    const effortValue = (effort: string): string => {
-      const args = buildCodexArgs(baseOptions(unsafePolicy, effort));
-      const idx = args.indexOf("-c");
-      return args[idx + 1] ?? "";
-    };
-    expect(effortValue("low")).toBe('model_reasoning_effort="low"');
-    expect(effortValue("medium")).toBe('model_reasoning_effort="medium"');
-    expect(effortValue("high")).toBe('model_reasoning_effort="high"');
-    // xhigh is not accepted by codex; clamp to high
-    expect(effortValue("xhigh")).toBe('model_reasoning_effort="high"');
-    // legacy synonyms
-    expect(effortValue("off")).toBe('model_reasoning_effort="low"');
-    expect(effortValue("max")).toBe('model_reasoning_effort="high"');
+  it("passes the routed effort to codex unchanged, on exec, resume and completion", () => {
+    for (const effort of ["low", "medium", "high", "xhigh", "max", "ultra"]) {
+      const expected = `model_reasoning_effort="${effort}"`;
+      const exec = buildCodexArgs(baseOptions(unsafePolicy, effort));
+      const resume = buildCodexArgs(baseOptions(unsafePolicy, effort), "session-abc-123");
+      const completion = buildCodexCompletionArgs(completionOptions(effort));
+      for (const args of [exec, resume, completion]) {
+        expect(args.filter((arg) => arg.startsWith("model_reasoning_effort="))).toEqual([expected]);
+      }
+    }
   });
 });
 
@@ -572,5 +572,85 @@ describe("readCodexOutcome on a turn.failed exiting 0", () => {
         resetAt: null,
       },
     });
+  });
+});
+
+describe("the routed effort on a resume and a completion", () => {
+  let root: string;
+  let cli: FakeProviderCli;
+  const SESSION = "019a2f6e-0000-4000-8000-0000000000dd";
+
+  beforeEach(() => {
+    root = realpathSync(mkdtempSync(join(tmpdir(), "phax-codex-effort-")));
+    cli = makeFakeProviderCli(join(root, "cli"));
+    vi.stubEnv("PHAX_FAKE_CLI_LOG", cli.env["PHAX_FAKE_CLI_LOG"] ?? "");
+    vi.stubEnv("PHAX_FAKE_CLI_SCRIPT", cli.env["PHAX_FAKE_CLI_SCRIPT"] ?? "");
+    vi.stubEnv("HOME", cli.env["HOME"] ?? "");
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  const entry = () => ({ ...baseEntry, executable: cli.codexPath });
+  const effortArgs = (index: number): readonly string[] =>
+    (cli.invocations()[index]?.argv ?? []).filter((arg) =>
+      arg.startsWith("model_reasoning_effort="),
+    );
+  const invocationMessage = (outcome: Result.Result<unknown, unknown>): string => {
+    const error = Result.isFailure(outcome) ? outcome.failure : undefined;
+    expect(error).toBeInstanceOf(AgentInvocationError);
+    return error instanceof AgentInvocationError ? error.message : "";
+  };
+
+  it("starts a resume and a completion at the routed xhigh", async () => {
+    cli.setScripts([
+      { sessionId: SESSION, finalText: "done" },
+      { sessionId: SESSION, finalText: "done" },
+    ]);
+    await Effect.runPromise(
+      runCodexAgent("ask", { ...baseOptions(unsafePolicy, "xhigh"), cwd: root }, entry(), SESSION),
+    );
+    await Effect.runPromise(
+      runCodexCompletion("ask", { ...completionOptions("xhigh"), cwd: root }, entry()),
+    );
+    expect(cli.invocations()[0]?.argv.slice(0, 3)).toEqual(["exec", "resume", SESSION]);
+    expect(effortArgs(0)).toEqual([`model_reasoning_effort="xhigh"`]);
+    expect(effortArgs(1)).toEqual([`model_reasoning_effort="xhigh"`]);
+  });
+
+  it("refuses a resume and a completion at an unlisted effort before codex starts", async () => {
+    cli.setScript({ sessionId: SESSION, finalText: "done" });
+    const resumed = await Effect.runPromise(
+      Effect.result(
+        runCodexAgent("ask", { ...baseOptions(unsafePolicy, "max"), cwd: root }, entry(), SESSION),
+      ),
+    );
+    const completed = await Effect.runPromise(
+      Effect.result(runCodexCompletion("ask", { ...completionOptions("off"), cwd: root }, entry())),
+    );
+    expect(cli.invocations()).toEqual([]);
+    expect(invocationMessage(resumed)).toBe(
+      'codex refused: gpt-5.5 has no effort "max" (it takes low, medium, high, xhigh)',
+    );
+    expect(invocationMessage(completed)).toBe(
+      'codex refused: gpt-5.5 has no effort "off" (it takes low, medium, high, xhigh)',
+    );
+  });
+
+  it("refuses a model the entry does not list before codex starts", async () => {
+    cli.setScript({ sessionId: SESSION, finalText: "done" });
+    const outcome = await Effect.runPromise(
+      Effect.result(
+        runCodexAgent(
+          "ask",
+          { ...baseOptions(unsafePolicy), model: "gpt-unknown", cwd: root },
+          entry(),
+        ),
+      ),
+    );
+    expect(cli.invocations()).toEqual([]);
+    expect(invocationMessage(outcome)).toContain("gpt-unknown");
   });
 });

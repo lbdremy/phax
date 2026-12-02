@@ -803,7 +803,7 @@ async function driveClosingTurn(provider: ProviderId, table?: StructuredCallsTab
   try {
     const run = await stopRun(stopped, {
       provider,
-      model: provider === "codex-cli" ? "gpt-6" : "claude-sonnet-5-5",
+      model: provider === "codex-cli" ? "gpt-6-luna" : "claude-sonnet-5-5",
       sessionId: SESSION,
     });
     writeFileSync(

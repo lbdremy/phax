@@ -1,26 +1,58 @@
 import { SecurityEnforcementError } from "../errors.js";
 import type { SecurityPolicy } from "../security/types.js";
 
+/** The `model_reasoning_effort` levels codex runs, passed to it unchanged. */
+export type CodexEffort = "low" | "medium" | "high" | "xhigh" | "max" | "ultra";
+
 /**
- * Map a resolved effort (already an openai-gpt level: low|medium|high|xhigh,
- * with the legacy off|max kept as safe synonyms) to the value codex accepts
- * for `model_reasoning_effort`. Codex does not accept `xhigh`; clamp it to
- * `high`.
+ * The codex level a routed effort runs at: the same word for low, medium,
+ * high, xhigh, max and ultra; null for an effort codex has no counterpart for
+ * (none, off, ultracode, or anything else).
  */
-export function mapReasoningEffort(effort: string): string {
+export function codexEffortOf(effort: string): CodexEffort | null {
   switch (effort) {
-    case "off":
     case "low":
-      return "low";
     case "medium":
-      return "medium";
     case "high":
     case "xhigh":
     case "max":
-      return "high";
+    case "ultra":
+      return effort;
     default:
-      return "medium";
+      return null;
   }
+}
+
+/** The answer of {@link checkCodexEffort}: the level codex runs at, or why it is refused. */
+export type CodexEffortCheck =
+  | { readonly kind: "level"; readonly level: CodexEffort }
+  | { readonly kind: "refused"; readonly message: string };
+
+/**
+ * Whether codex may run `model` at `effort`, given the efforts its routed
+ * catalog entry lists (null when no entry lists the model). An effort the
+ * entry does not list, or codex has no counterpart for, is refused, naming
+ * the model, the effort and the efforts codex can run the model at.
+ */
+export function checkCodexEffort(
+  model: string,
+  effort: string,
+  listed: readonly string[] | null,
+): CodexEffortCheck {
+  if (listed === null) {
+    return {
+      kind: "refused",
+      message: `codex refused: ${model} is not listed in the codex-cli catalog of providers.json`,
+    };
+  }
+  const level = codexEffortOf(effort);
+  if (level !== null && listed.includes(effort)) return { kind: "level", level };
+  const runnable = listed.filter((listedEffort) => codexEffortOf(listedEffort) !== null);
+  const takes = runnable.length === 0 ? "no effort codex runs" : runnable.join(", ");
+  return {
+    kind: "refused",
+    message: `codex refused: ${model} has no effort "${effort}" (it takes ${takes})`,
+  };
 }
 
 /**
