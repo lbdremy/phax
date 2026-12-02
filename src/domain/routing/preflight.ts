@@ -1,4 +1,6 @@
-import { entryFor, equivalentFor, nearestEfforts } from "./catalog.js";
+import { entryFor, nearestEfforts } from "./catalog.js";
+import { renderRefusal } from "./refusal.js";
+import { resolveModel } from "./resolve.js";
 import type { ModelFamily, ThinkingLevel } from "./types.js";
 import type { ModelRouting } from "../../schemas/modelRouting.js";
 import type { ProviderConfig } from "../../schemas/providerConfig.js";
@@ -65,34 +67,13 @@ function otherFamilyEntriesOfProvider(
   return result;
 }
 
-function hasPermittedCrossFamilyRoute(
-  model: string,
-  effort: ThinkingLevel,
-  routing: ModelRouting,
-  providerCfg: ProviderConfig,
-): boolean {
-  for (const providerEntry of Object.values(providerCfg.providers)) {
-    if (!providerEntry.enabled) continue;
-    if (!providerEntry.families) continue;
-    for (const family of Object.keys(providerEntry.families) as ModelFamily[]) {
-      const sub = equivalentFor(model, effort, family, routing, providerCfg);
-      if (!sub) continue;
-      if (
-        !routing.allowDowngrade &&
-        (sub.relation === "downgrade" || sub.relation === "no_equivalent")
-      ) {
-        continue;
-      }
-      return true;
-    }
-  }
-  return false;
-}
-
 /**
  * Validate every phase's model and effort against the catalog and equivalence
  * table. Returns structured failures with catalog-derived alternatives for
- * each offending phase so the planning agent can self-correct.
+ * each offending phase so the planning agent can self-correct. A phase that
+ * routing refuses (no enabled provider serves it) fails with the refusal's
+ * lines as its reasons, naming `providersPath`, the providers.json of the phax
+ * home in use — so the run preflight and `phax plans lint` agree with execution.
  *
  * Pure — no I/O. Must be called before any agent or git work begins.
  */
@@ -100,6 +81,7 @@ export function preflightPhaseModels(
   phases: readonly PreflightPhase[],
   routing: ModelRouting,
   providerConfig: ProviderConfig,
+  providersPath: string,
 ): { readonly failures: readonly PreflightFailure[] } {
   const failures: PreflightFailure[] = [];
 
@@ -143,19 +125,10 @@ export function preflightPhaseModels(
       }
     }
 
-    const providerEnabled = providerConfig.providers[provider]?.enabled ?? false;
-    if (!providerEnabled) {
-      const hasCrossFamily = hasPermittedCrossFamilyRoute(
-        phase.model,
-        effort,
-        routing,
-        providerConfig,
-      );
-      if (!hasCrossFamily) {
-        reasons.push(
-          `provider "${provider}" is disabled and no permitted cross-family equivalence route exists`,
-        );
-      }
+    const outcome = resolveModel({ model: phase.model, effort }, routing, providerConfig);
+    if (outcome.kind === "refused") {
+      // One reason per line, without the indentation the refusal's own block carries.
+      reasons.push(...renderRefusal(outcome.refusal, providersPath).map((line) => line.trim()));
     }
 
     if (reasons.length > 0) {

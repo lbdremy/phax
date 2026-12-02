@@ -12,6 +12,7 @@ import type {
 } from "../domain/branded.js";
 import { decodeBranchName, decodePhaseId, decodeWorktreePath } from "../domain/branded.js";
 import type { UsableHome } from "./phaxHome.js";
+import { phaxHomeFile } from "../domain/phaxHome.js";
 import { selectGateSteps } from "../domain/gate/selectSteps.js";
 import { lastRecordedAttemptLogName } from "../domain/gate/attemptFiles.js";
 import {
@@ -29,6 +30,8 @@ import {
   HandoffPausedError,
   HoldPointPausedError,
   ModelPreflightError,
+  type RoutingRefusedError,
+  routingRefusedError,
   PhaseHadNoChangesError,
   type PhaxContextRefusedError,
   type AssignmentPreflightError,
@@ -422,6 +425,7 @@ export type ExecutePlanError =
   | SkillEditConsentError
   | SkillEditProtectedError
   | ModelPreflightError
+  | RoutingRefusedError
   | PlanSectionsPreflightError
   | GateProfileUndefinedError
   | AssignmentPreflightError
@@ -436,6 +440,12 @@ export type ExecutePlanError =
   | HoldPointPausedError
   | StopRecordPausedError
   | InvalidTransitionError;
+
+// A run-end review routing refused: it starts no session and, like a failed
+// review, leaves the run in review_open; the warning carries the refusal.
+function refusedReviewWarning(review: string, refused: RoutingRefusedError, retry: string): string {
+  return `[phax] Warning: ${review} not run — rerun it with \`${retry}\` once a provider serves it\n${refused.message}`;
+}
 
 // What the record of a declared phase needs: its routed assignment, with
 // the effort the close computes (`model.effort ?? phase.effort`); on a
@@ -499,6 +509,8 @@ export function executePlan(
     gateSteps,
     planSections,
   } = cleared;
+  // The providers.json a routing refusal names: the one this run's catalog came from.
+  const providersPath = phaxHomeFile(opts.home, "providers.json");
   // The run-end reviews' lines keep their `[phax] ` prefix, on stderr like every warning here.
   const reviewOutput: OutputPort = {
     log: (message) => output.warn(`[phax] ${message}`),
@@ -875,12 +887,17 @@ export function executePlan(
         worktreePath: args.worktreePath,
         config: config.security,
       });
-      const resolution = resolveModel(
+      const outcome = resolveModel(
         { model: phase.model, effort: phase.effort },
         routing,
         providerConfig,
         securityFilterFor(securityPolicy),
       );
+      // Refused before any agent starts: nothing enabled serves the phase.
+      if (outcome.kind === "refused") {
+        return yield* Effect.fail(routingRefusedError(outcome.refusal, providersPath));
+      }
+      const resolution = outcome.resolution;
 
       yield* telemetry.recordEvent(
         makeModelResolvedTelemetryEvent({
@@ -2859,43 +2876,54 @@ export function executePlan(
             worktreePath: infoResult.success.worktreePath,
             config: config.security,
           });
-          const reviewResolution = resolveModel(
+          const reviewOutcome = resolveModel(
             { model: config.complianceReview.model, effort: config.complianceReview.effort },
             routing,
             providerConfig,
             securityFilterFor(reviewPolicy),
           );
           // The entry is committed here, before publish: publish's own records
-          // push carries it, so no push is made now.
-          yield* reviewComplianceAndRecord(
-            infoResult.success,
-            config.complianceReview,
-            reviewResolution,
-            { mode: securityMode, config: config.security },
-            runEndReviewRecordTarget(config, namespace),
-            {
-              ...(opts.verbose !== undefined ? { verbose: opts.verbose } : {}),
-              output: reviewOutput,
-            },
-          ).pipe(
-            Effect.tap((outcome) =>
-              Effect.sync(() => {
-                if (outcome.review.kind === "failed") {
-                  output.warn(
-                    `[phax] Warning: compliance review failed: ${complianceFailureReason(outcome.review.failureReason, outcome.review.earlierReviewKept)} — rerun it with \`phax review-compliance ${shortName}\``,
-                  );
-                }
-                for (const warning of reviewEntryWarnings(
-                  outcome,
-                  "compliance-review",
-                  `phax review-compliance ${shortName}`,
-                )) {
-                  output.warn(`[phax] Warning: ${warning}`);
-                }
-              }),
-            ),
-            Effect.catch(() => Effect.void),
-          );
+          // push carries it, so no push is made now. A refused review starts no
+          // session and, like a failed one, leaves the run in review_open.
+          if (reviewOutcome.kind === "refused") {
+            output.warn(
+              refusedReviewWarning(
+                "compliance review",
+                routingRefusedError(reviewOutcome.refusal, providersPath),
+                `phax review-compliance ${shortName}`,
+              ),
+            );
+          } else {
+            yield* reviewComplianceAndRecord(
+              infoResult.success,
+              config.complianceReview,
+              reviewOutcome.resolution,
+              { mode: securityMode, config: config.security },
+              runEndReviewRecordTarget(config, namespace),
+              {
+                ...(opts.verbose !== undefined ? { verbose: opts.verbose } : {}),
+                output: reviewOutput,
+              },
+            ).pipe(
+              Effect.tap((outcome) =>
+                Effect.sync(() => {
+                  if (outcome.review.kind === "failed") {
+                    output.warn(
+                      `[phax] Warning: compliance review failed: ${complianceFailureReason(outcome.review.failureReason, outcome.review.earlierReviewKept)} — rerun it with \`phax review-compliance ${shortName}\``,
+                    );
+                  }
+                  for (const warning of reviewEntryWarnings(
+                    outcome,
+                    "compliance-review",
+                    `phax review-compliance ${shortName}`,
+                  )) {
+                    output.warn(`[phax] Warning: ${warning}`);
+                  }
+                }),
+              ),
+              Effect.catch(() => Effect.void),
+            );
+          }
         }
 
         // Headless code review: after the compliance review, before publish, so
@@ -2914,49 +2942,63 @@ export function executePlan(
               worktreePath: infoResult.success.worktreePath,
               config: config.security,
             });
-            const codeReviewResolution = resolveModel(
+            const codeReviewOutcome = resolveModel(
               { model: config.codeReview.model, effort: config.codeReview.effort },
               routing,
               providerConfig,
               securityFilterFor(codeReviewPolicy),
             );
             const retryCommand = `phax review-code ${shortName} --headless`;
-            yield* reviewCodeAndRecord(
-              infoResult.success,
-              config.codeReview,
-              codeReviewResolution,
-              { mode: securityMode, config: config.security },
-              runEndReviewRecordTarget(config, namespace),
-              {
-                bundledReviewSkill: opts.bundledReviewSkill,
-                nowIso: new Date().toISOString(),
-                output: reviewOutput,
-              },
-            ).pipe(
-              Effect.tap((outcome) =>
-                Effect.sync(() => {
-                  if (outcome.review.kind === "failed") {
-                    output.warn(
-                      `[phax] Warning: code review failed: ${outcome.review.reason} — rerun it with \`${retryCommand}\``,
-                    );
-                  } else {
-                    const findings = outcome.review.review.findings;
-                    const fixHint = codeReviewFixHint(
-                      findings.length,
-                      outcome.review.session,
-                      shortName,
-                    );
-                    output.warn(
-                      `[phax] Code review: ${describeFindingCounts(findings)}${fixHint !== undefined ? ` — ${fixHint}` : ""}`,
-                    );
-                  }
-                  for (const warning of reviewEntryWarnings(outcome, "code-review", retryCommand)) {
-                    output.warn(`[phax] Warning: ${warning}`);
-                  }
-                }),
-              ),
-              Effect.catch(() => Effect.void),
-            );
+            if (codeReviewOutcome.kind === "refused") {
+              output.warn(
+                refusedReviewWarning(
+                  "code review",
+                  routingRefusedError(codeReviewOutcome.refusal, providersPath),
+                  retryCommand,
+                ),
+              );
+            } else {
+              yield* reviewCodeAndRecord(
+                infoResult.success,
+                config.codeReview,
+                codeReviewOutcome.resolution,
+                { mode: securityMode, config: config.security },
+                runEndReviewRecordTarget(config, namespace),
+                {
+                  bundledReviewSkill: opts.bundledReviewSkill,
+                  nowIso: new Date().toISOString(),
+                  output: reviewOutput,
+                },
+              ).pipe(
+                Effect.tap((outcome) =>
+                  Effect.sync(() => {
+                    if (outcome.review.kind === "failed") {
+                      output.warn(
+                        `[phax] Warning: code review failed: ${outcome.review.reason} — rerun it with \`${retryCommand}\``,
+                      );
+                    } else {
+                      const findings = outcome.review.review.findings;
+                      const fixHint = codeReviewFixHint(
+                        findings.length,
+                        outcome.review.session,
+                        shortName,
+                      );
+                      output.warn(
+                        `[phax] Code review: ${describeFindingCounts(findings)}${fixHint !== undefined ? ` — ${fixHint}` : ""}`,
+                      );
+                    }
+                    for (const warning of reviewEntryWarnings(
+                      outcome,
+                      "code-review",
+                      retryCommand,
+                    )) {
+                      output.warn(`[phax] Warning: ${warning}`);
+                    }
+                  }),
+                ),
+                Effect.catch(() => Effect.void),
+              );
+            }
           }
         }
 

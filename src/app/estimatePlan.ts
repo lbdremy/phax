@@ -25,6 +25,7 @@ import {
 import { finalizeDisplayedPlan } from "../domain/plan/finalize.js";
 import { readPlanForDisplay } from "../domain/plan/parsePlanMarkdown.js";
 import { resolveModel } from "../domain/routing/resolve.js";
+import type { RoutingRefusal } from "../domain/routing/types.js";
 import { securityFilterFor } from "../domain/security/capabilities.js";
 import { resolveSecurityPolicy } from "../domain/security/resolvePolicy.js";
 import type { Backend } from "../ports/backend.js";
@@ -164,38 +165,54 @@ export function estimatePlanCost(
         config: config.security,
       }),
     );
-    const phases: PlanPhaseInput[] = planned.map(
-      ({ phase, editBytes, optionalBytes, createCount }) => {
-        const { selected } = resolveModel(
-          { model: phase.model, effort: phase.effort },
+    // A phase routing refuses cannot run, so it is not priced: it is left out
+    // of the phases and named in a warning with the refusal's headline.
+    const refusedWarnings: string[] = [];
+    const phases: PlanPhaseInput[] = [];
+    for (const { phase, editBytes, optionalBytes, createCount } of planned) {
+      const outcome = resolveModel(
+        { model: phase.model, effort: phase.effort },
+        routing,
+        providerConfig,
+        filter,
+      );
+      if (outcome.kind === "refused") {
+        refusedWarnings.push(`${phase.id} is not estimated: ${refusalHeadline(outcome.refusal)}`);
+        continue;
+      }
+      phases.push({
+        id: phase.id,
+        provider: outcome.resolution.selected.provider,
+        model: outcome.resolution.selected.concreteModel,
+        effort: phase.effort,
+        mode: phase.mode,
+        editBytes,
+        optionalBytes,
+        createCount,
+      });
+    }
+
+    // Routed as `executePlan` routes the review once the run's phases are done;
+    // a refused review starts no session there, so it costs nothing here.
+    const complianceOutcome = config.complianceReview.enabled
+      ? resolveModel(
+          { model: config.complianceReview.model, effort: config.complianceReview.effort },
           routing,
           providerConfig,
           filter,
-        );
-        return {
-          id: phase.id,
-          provider: selected.provider,
-          model: selected.concreteModel,
-          effort: phase.effort,
-          mode: phase.mode,
-          editBytes,
-          optionalBytes,
-          createCount,
-        };
-      },
-    );
-
-    // Routed as `executePlan` routes the review once the run's phases are done.
-    const compliance: ComplianceInput = !config.complianceReview.enabled
-      ? { kind: "disabled" }
-      : resolveModel(
-            { model: config.complianceReview.model, effort: config.complianceReview.effort },
-            routing,
-            providerConfig,
-            filter,
-          ).selected.provider === "claude-code"
-        ? { kind: "claude-code" }
-        : { kind: "other-provider" };
+        )
+      : undefined;
+    if (complianceOutcome?.kind === "refused") {
+      refusedWarnings.push(
+        `the compliance review would not run: ${refusalHeadline(complianceOutcome.refusal)}`,
+      );
+    }
+    const compliance: ComplianceInput =
+      complianceOutcome === undefined || complianceOutcome.kind === "refused"
+        ? { kind: "disabled" }
+        : complianceOutcome.resolution.selected.provider === "claude-code"
+          ? { kind: "claude-code" }
+          : { kind: "other-provider" };
 
     const backfill = yield* backfillCostLedgers({ stateRoot: config.stateRoot }).pipe(
       Effect.map((result) => ({ written: result.written.length, failure: null })),
@@ -223,6 +240,7 @@ export function estimatePlanCost(
       nowMs,
     });
     const warnings = [
+      ...refusedWarnings,
       ...report.warnings,
       ...(backfill.failure === null
         ? []
@@ -231,6 +249,13 @@ export function estimatePlanCost(
     ];
     return { report: { ...report, warnings }, backfilledLedgers: backfill.written };
   });
+}
+
+/** `<model> @ <effort> cannot run: no enabled provider serves it (<provider>, … disabled)`. */
+function refusalHeadline(refusal: RoutingRefusal): string {
+  const { model, effort } = refusal.requested;
+  const disabled = refusal.blocked.map((blocked) => blocked.provider).join(", ");
+  return `${model} @ ${effort} cannot run: no enabled provider serves it${disabled === "" ? "" : ` (${disabled} disabled)`}`;
 }
 
 const SKIPPED_PATHS_SHOWN = 3;

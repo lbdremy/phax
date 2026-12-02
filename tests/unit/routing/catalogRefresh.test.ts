@@ -12,7 +12,7 @@ import {
   phaseModelPolicyFindings,
 } from "../../../src/domain/routing/phaseModelPolicy.js";
 import { preflightPhaseModels } from "../../../src/domain/routing/preflight.js";
-import { resolveModel } from "../../../src/domain/routing/resolve.js";
+import { resolvedModel } from "../../helpers/resolution.js";
 import type { ThinkingLevel } from "../../../src/domain/routing/types.js";
 import type { ModelRouting } from "../../../src/schemas/modelRouting.js";
 import type { ProviderConfig } from "../../../src/schemas/providerConfig.js";
@@ -149,7 +149,7 @@ describe("ac-codex-entries: the Codex catalog is codex 0.165.0's, plus GPT-6.2",
 
 describe("ac-fable-5-2: Claude Fable 5.2 is the current Fable", () => {
   it("the fable alias at high resolves to claude-fable-5-2", () => {
-    const resolution = resolveModel(
+    const resolution = resolvedModel(
       { model: "fable", effort: "high" },
       { ...DEFAULT_MODEL_ROUTING, providerPriority: ["claude-code"] },
       DEFAULT_PROVIDER_CONFIG,
@@ -172,6 +172,7 @@ describe("ac-fable-5-2: Claude Fable 5.2 is the current Fable", () => {
       efforts.map((effort) => ({ id: `phase-${effort}`, model: "claude-fable-5-2", effort })),
       DEFAULT_MODEL_ROUTING,
       DEFAULT_PROVIDER_CONFIG,
+      "/phax-home/providers.json",
     );
     expect(result.failures).toEqual([]);
   });
@@ -185,6 +186,7 @@ describe("ac-ml4-lint: Mistral Large 4 passes lint at the levels it serves", () 
       [{ id: "phase-01", model: "mistral-large-4-0", effort }],
       DEFAULT_MODEL_ROUTING,
       vibeOn,
+      "/phax-home/providers.json",
     );
     expect(result.failures).toEqual([]);
   });
@@ -196,6 +198,7 @@ describe("ac-ml4-lint: Mistral Large 4 passes lint at the levels it serves", () 
         [{ id: "phase-01", model: "mistral-large-4-0", effort }],
         DEFAULT_MODEL_ROUTING,
         vibeOn,
+        "/phax-home/providers.json",
       );
       expect(result.failures).toHaveLength(1);
       expect(result.failures[0]?.reasons).toContain(
@@ -218,7 +221,7 @@ describe("ac-ml4-no-implicit: no Claude request reaches Mistral Large 4", () => 
       for (const entry of family.models) {
         if (entry.status !== "active") continue;
         for (const effort of entry.efforts) {
-          const resolution = resolveModel({ model: entry.id, effort }, routing, config);
+          const resolution = resolvedModel({ model: entry.id, effort }, routing, config);
           expect(resolution.selected.concreteModel, `${entry.id}/${effort}`).not.toBe(
             "mistral-large-4-0",
           );
@@ -242,6 +245,7 @@ describe("ac-medium-deprecated: mistral-medium-3.5 is deprecated in favour of La
       [{ id: "phase-01", model: "mistral-medium-3.5", effort: "high" }],
       vibeFirst,
       vibeOn,
+      "/phax-home/providers.json",
     );
     expect(result.failures).toHaveLength(1);
     expect(result.failures[0]?.reasons).toContain('model "mistral-medium-3.5" is deprecated');
@@ -249,7 +253,7 @@ describe("ac-medium-deprecated: mistral-medium-3.5 is deprecated in favour of La
   });
 
   it("claude-haiku-4-5-20251001 at none with Vibe first does not select it", () => {
-    const resolution = resolveModel(
+    const resolution = resolvedModel(
       { model: "claude-haiku-4-5-20251001", effort: "none" },
       vibeFirst,
       vibeOn,
@@ -290,7 +294,7 @@ describe("ac-ml4-fallback-haiku: Large 4 is anchored on Claude Haiku 5.5", () =>
   });
 
   it("mistral-large-4-0 at high with only claude-code enabled lands on claude-haiku-5-5 at high", () => {
-    const resolution = resolveModel(
+    const resolution = resolvedModel(
       { model: "mistral-large-4-0", effort: "high" },
       DEFAULT_MODEL_ROUTING,
       withEnabled({ "claude-code": true }),

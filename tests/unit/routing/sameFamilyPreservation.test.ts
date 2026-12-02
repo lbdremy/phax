@@ -3,7 +3,7 @@ import {
   DEFAULT_MODEL_ROUTING,
   DEFAULT_PROVIDER_CONFIG,
 } from "../../../src/domain/routing/defaults.js";
-import { resolveModel } from "../../../src/domain/routing/resolve.js";
+import { resolvedModel } from "../../helpers/resolution.js";
 import type { ModelRouting } from "../../../src/schemas/modelRouting.js";
 import type { ProviderConfig } from "../../../src/schemas/providerConfig.js";
 
@@ -32,7 +32,7 @@ const allEnabled: ProviderConfig = {
 
 describe("same-family passthrough preserves Sonnet for sonnet requests", () => {
   it("claude-only resolution keeps Sonnet for sonnet/low", () => {
-    const result = resolveModel(
+    const result = resolvedModel(
       { model: "claude-sonnet-4-6", effort: "low" },
       claudeOnly,
       DEFAULT_PROVIDER_CONFIG,
@@ -47,7 +47,7 @@ describe("same-family passthrough preserves Sonnet for sonnet requests", () => {
   it("clean-install default keeps Sonnet for sonnet/low even with mistral+codex first", () => {
     // Both non-Claude providers are disabled by default; the walk falls
     // through to claude-code native.
-    const result = resolveModel(
+    const result = resolvedModel(
       { model: "claude-sonnet-4-6", effort: "low" },
       DEFAULT_MODEL_ROUTING,
       DEFAULT_PROVIDER_CONFIG,
@@ -59,7 +59,7 @@ describe("same-family passthrough preserves Sonnet for sonnet requests", () => {
 
 describe("same-family passthrough preserves Opus for opus requests", () => {
   it("claude-only resolution keeps Opus for opus/low", () => {
-    const result = resolveModel(
+    const result = resolvedModel(
       { model: "claude-opus-4-8", effort: "low" },
       claudeOnly,
       DEFAULT_PROVIDER_CONFIG,
@@ -74,7 +74,7 @@ describe("same-family passthrough preserves Opus for opus requests", () => {
   it("every Opus effort resolves natively on claude-code (exact)", () => {
     const efforts = ["low", "medium", "high", "xhigh", "max", "ultracode"] as const;
     for (const effort of efforts) {
-      const result = resolveModel(
+      const result = resolvedModel(
         { model: "claude-opus-4-8", effort },
         claudeOnly,
         DEFAULT_PROVIDER_CONFIG,
@@ -96,7 +96,7 @@ describe("claude-haiku-5-5 reaches gpt-6-luna when codex comes first, never Vibe
   ] as const) {
     it(`every effort up to max reaches gpt-6-luna with ${name} priority and all providers enabled`, () => {
       for (const effort of efforts) {
-        const result = resolveModel({ model: "claude-haiku-5-5", effort }, routing, allEnabled);
+        const result = resolvedModel({ model: "claude-haiku-5-5", effort }, routing, allEnabled);
         expect(result.selected.provider).toBe("codex-cli");
         expect(result.selected.family).toBe("openai-gpt");
         expect(result.selected.concreteModel).toBe("gpt-6-luna");
@@ -106,7 +106,7 @@ describe("claude-haiku-5-5 reaches gpt-6-luna when codex comes first, never Vibe
     });
 
     it(`ultracode stays on claude-code with ${name} priority and all providers enabled`, () => {
-      const result = resolveModel(
+      const result = resolvedModel(
         { model: "claude-haiku-5-5", effort: "ultracode" },
         routing,
         allEnabled,
@@ -120,7 +120,7 @@ describe("claude-haiku-5-5 reaches gpt-6-luna when codex comes first, never Vibe
 
   it("stays on claude-code at every effort when allowDowngrade is false (Luna sits below Haiku 5.5)", () => {
     for (const effort of [...efforts, "ultracode"] as const) {
-      const result = resolveModel(
+      const result = resolvedModel(
         { model: "claude-haiku-5-5", effort },
         { ...codexPriority, allowDowngrade: false },
         allEnabled,
@@ -132,7 +132,7 @@ describe("claude-haiku-5-5 reaches gpt-6-luna when codex comes first, never Vibe
   });
 
   it("claude-haiku-4-5-20251001/none no longer routes to the deprecated Vibe off alias", () => {
-    const result = resolveModel(
+    const result = resolvedModel(
       { model: "claude-haiku-4-5-20251001", effort: "none" },
       mistralPriority,
       allEnabled,
@@ -145,7 +145,7 @@ describe("claude-haiku-5-5 reaches gpt-6-luna when codex comes first, never Vibe
 
 describe("opus/ultracode has no default spoke equivalent", () => {
   it("resolves to claude-code/claude-opus/ultracode with mistral priority enabled", () => {
-    const result = resolveModel(
+    const result = resolvedModel(
       { model: "claude-opus-4-8", effort: "ultracode" },
       mistralPriority,
       allEnabled,
@@ -158,7 +158,7 @@ describe("opus/ultracode has no default spoke equivalent", () => {
   });
 
   it("never silently downgrades ultracode to a non-Claude provider in the default routing", () => {
-    const result = resolveModel(
+    const result = resolvedModel(
       { model: "claude-opus-4-8", effort: "ultracode" },
       mistralPriority,
       allEnabled,
@@ -170,7 +170,7 @@ describe("opus/ultracode has no default spoke equivalent", () => {
   });
 
   it("never silently downgrades claude-fable-5-1/ultracode to a non-Claude provider", () => {
-    const result = resolveModel(
+    const result = resolvedModel(
       { model: "claude-fable-5-1", effort: "ultracode" },
       mistralPriority,
       allEnabled,
@@ -181,7 +181,7 @@ describe("opus/ultracode has no default spoke equivalent", () => {
   });
 
   it("never silently downgrades claude-sonnet-5-5/ultracode to a non-Claude provider", () => {
-    const result = resolveModel(
+    const result = resolvedModel(
       { model: "claude-sonnet-5-5", effort: "ultracode" },
       mistralPriority,
       allEnabled,
@@ -193,7 +193,7 @@ describe("opus/ultracode has no default spoke equivalent", () => {
   });
 
   it("never silently downgrades claude-sonnet-5/ultracode to a non-Claude provider", () => {
-    const result = resolveModel(
+    const result = resolvedModel(
       { model: "claude-sonnet-5", effort: "ultracode" },
       mistralPriority,
       allEnabled,
@@ -204,7 +204,7 @@ describe("opus/ultracode has no default spoke equivalent", () => {
   });
 
   it("never silently downgrades claude-fable-5-1/ultracode to codex-cli even with codex first and enabled", () => {
-    const result = resolveModel(
+    const result = resolvedModel(
       { model: "claude-fable-5-1", effort: "ultracode" },
       codexPriority,
       allEnabled,
@@ -215,7 +215,7 @@ describe("opus/ultracode has no default spoke equivalent", () => {
   });
 
   it("never silently downgrades claude-sonnet-5-5/ultracode to codex-cli even with codex first and enabled", () => {
-    const result = resolveModel(
+    const result = resolvedModel(
       { model: "claude-sonnet-5-5", effort: "ultracode" },
       codexPriority,
       allEnabled,
@@ -227,7 +227,7 @@ describe("opus/ultracode has no default spoke equivalent", () => {
   });
 
   it("gpt-6-sol/ultra falls back to claude-opus-5/max, never to ultracode", () => {
-    const result = resolveModel(
+    const result = resolvedModel(
       { model: "gpt-6-sol", effort: "ultra" },
       mistralPriority,
       DEFAULT_PROVIDER_CONFIG,
@@ -240,7 +240,7 @@ describe("opus/ultracode has no default spoke equivalent", () => {
   });
 
   it("never silently downgrades claude-opus-5-5/ultracode to a non-Claude provider", () => {
-    const result = resolveModel(
+    const result = resolvedModel(
       { model: "claude-opus-5-5", effort: "ultracode" },
       mistralPriority,
       allEnabled,

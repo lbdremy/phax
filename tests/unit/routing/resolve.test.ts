@@ -4,6 +4,7 @@ import {
   DEFAULT_PROVIDER_CONFIG,
 } from "../../../src/domain/routing/defaults.js";
 import { resolveModel } from "../../../src/domain/routing/resolve.js";
+import { resolvedModel, withProviderEnabled } from "../../helpers/resolution.js";
 import type { ModelRouting } from "../../../src/schemas/modelRouting.js";
 import type { ProviderConfig } from "../../../src/schemas/providerConfig.js";
 
@@ -50,7 +51,7 @@ const allEnabledActiveMedium: ProviderConfig = {
 
 describe("resolveModel — native same-family passthrough", () => {
   it("Claude request on claude-code runs the versioned id directly (exact)", () => {
-    const result = resolveModel(
+    const result = resolvedModel(
       { model: "claude-sonnet-4-6", effort: "medium" },
       claudeOnly,
       DEFAULT_PROVIDER_CONFIG,
@@ -64,7 +65,7 @@ describe("resolveModel — native same-family passthrough", () => {
   });
 
   it("Opus request on claude-code preserves the requested effort (exact)", () => {
-    const result = resolveModel(
+    const result = resolvedModel(
       { model: "claude-opus-4-8", effort: "ultracode" },
       claudeOnly,
       DEFAULT_PROVIDER_CONFIG,
@@ -78,7 +79,7 @@ describe("resolveModel — native same-family passthrough", () => {
 
   it("clamps a Sonnet request whose effort is not in the entry's efforts (equivalent)", () => {
     // claude-sonnet-4-6 supports low/medium/high/max but not xhigh; nearest is high.
-    const result = resolveModel(
+    const result = resolvedModel(
       { model: "claude-sonnet-4-6", effort: "xhigh" },
       claudeOnly,
       DEFAULT_PROVIDER_CONFIG,
@@ -89,7 +90,7 @@ describe("resolveModel — native same-family passthrough", () => {
   });
 
   it("clean-install default resolves same-family Claude natively (mistral/codex disabled)", () => {
-    const result = resolveModel(
+    const result = resolvedModel(
       { model: "claude-sonnet-4-6", effort: "medium" },
       DEFAULT_MODEL_ROUTING,
       DEFAULT_PROVIDER_CONFIG,
@@ -100,7 +101,7 @@ describe("resolveModel — native same-family passthrough", () => {
   });
 
   it("resolves a spoke id on its own spoke provider natively (exact)", () => {
-    const result = resolveModel(
+    const result = resolvedModel(
       { model: "gpt-6-luna", effort: "medium" },
       codexPriority,
       allEnabled,
@@ -115,7 +116,7 @@ describe("resolveModel — native same-family passthrough", () => {
 
 describe("resolveModel — cross-family translation via the Claude hub", () => {
   it("claude-sonnet-5-5/medium translates to codex-cli/gpt-6.1-terra/medium (upgrade)", () => {
-    const result = resolveModel(
+    const result = resolvedModel(
       { model: "claude-sonnet-5-5", effort: "medium" },
       codexPriority,
       allEnabled,
@@ -128,7 +129,7 @@ describe("resolveModel — cross-family translation via the Claude hub", () => {
   });
 
   it("claude-sonnet/high with mistral priority selects mistral's high alias (equivalent)", () => {
-    const result = resolveModel(
+    const result = resolvedModel(
       { model: "claude-sonnet-4-6", effort: "high" },
       mistralPriority,
       allEnabledActiveMedium,
@@ -141,7 +142,7 @@ describe("resolveModel — cross-family translation via the Claude hub", () => {
   });
 
   it("claude-sonnet/medium with mistral priority runs mistral's high alias as an upgrade", () => {
-    const result = resolveModel(
+    const result = resolvedModel(
       { model: "claude-sonnet-4-6", effort: "medium" },
       mistralPriority,
       allEnabledActiveMedium,
@@ -153,7 +154,7 @@ describe("resolveModel — cross-family translation via the Claude hub", () => {
   });
 
   it("claude-sonnet-4-6 reaches no spoke on the built-in catalog: its spokes are deprecated", () => {
-    const result = resolveModel(
+    const result = resolvedModel(
       { model: "claude-sonnet-4-6", effort: "high" },
       mistralPriority,
       allEnabled,
@@ -164,7 +165,7 @@ describe("resolveModel — cross-family translation via the Claude hub", () => {
   });
 
   it("claude-opus/medium translates to codex-cli/gpt-6.2-sol/medium via the hub (upgrade)", () => {
-    const result = resolveModel(
+    const result = resolvedModel(
       { model: "claude-opus-5-5", effort: "medium" },
       codexPriority,
       allEnabled,
@@ -176,21 +177,36 @@ describe("resolveModel — cross-family translation via the Claude hub", () => {
     expect(result.relationship).toBe("upgrade");
   });
 
-  it("gpt-5.5/medium translates to claude-code/claude-sonnet-4-6/medium via inverted hub edge", () => {
+  it("gpt-5.5/medium with codex-cli disabled runs claude-sonnet-4-6/medium through its anchor", () => {
     // gpt-5.5 medium is anchored to claude-sonnet-4-6/medium (equivalent).
-    const result = resolveModel({ model: "gpt-5.5", effort: "medium" }, claudeOnly, allEnabled);
+    const codexOff = withProviderEnabled(allEnabled, "codex-cli", false);
+    const result = resolvedModel({ model: "gpt-5.5", effort: "medium" }, claudeOnly, codexOff);
     expect(result.selected.provider).toBe("claude-code");
     expect(result.selected.family).toBe("claude-sonnet");
     expect(result.selected.concreteModel).toBe("claude-sonnet-4-6");
     expect(result.selected.thinking).toBe("medium");
     // spoke→hub inverts the stored relation; equivalent is self-inverse.
     expect(result.relationship).toBe("equivalent");
+    expect(result.route).toEqual({
+      kind: "anchor",
+      anchor: { model: "claude-sonnet-4-6", effort: "medium" },
+      toAnchor: "equivalent",
+      fromAnchor: "exact",
+    });
+  });
+
+  it("gpt-5.5/medium with codex-cli enabled runs on codex-cli whatever the priority says", () => {
+    // A spoke request whose own provider is enabled runs there natively: gpt-5.5 is
+    // deprecated, so its family's first active entry is picked.
+    const result = resolvedModel({ model: "gpt-5.5", effort: "medium" }, claudeOnly, allEnabled);
+    expect(result.selected.provider).toBe("codex-cli");
+    expect(result.route).toEqual({ kind: "direct" });
   });
 });
 
 describe("resolveModel — Claude Fable 5.1, Opus 5.5 and Opus 5 native resolution", () => {
   it("claude-opus-5-5/xhigh resolves natively on claude-code (exact)", () => {
-    const result = resolveModel(
+    const result = resolvedModel(
       { model: "claude-opus-5-5", effort: "xhigh" },
       claudeOnly,
       DEFAULT_PROVIDER_CONFIG,
@@ -203,7 +219,7 @@ describe("resolveModel — Claude Fable 5.1, Opus 5.5 and Opus 5 native resoluti
   });
 
   it("claude-opus-5/xhigh resolves natively on claude-code (exact)", () => {
-    const result = resolveModel(
+    const result = resolvedModel(
       { model: "claude-opus-5", effort: "xhigh" },
       claudeOnly,
       DEFAULT_PROVIDER_CONFIG,
@@ -216,7 +232,7 @@ describe("resolveModel — Claude Fable 5.1, Opus 5.5 and Opus 5 native resoluti
   });
 
   it("claude-fable-5-1/ultracode resolves natively on claude-code (exact)", () => {
-    const result = resolveModel(
+    const result = resolvedModel(
       { model: "claude-fable-5-1", effort: "ultracode" },
       claudeOnly,
       DEFAULT_PROVIDER_CONFIG,
@@ -229,7 +245,7 @@ describe("resolveModel — Claude Fable 5.1, Opus 5.5 and Opus 5 native resoluti
   });
 
   it("claude-opus-4-8/ultracode still resolves to itself by exact id, despite not being first in family order", () => {
-    const result = resolveModel(
+    const result = resolvedModel(
       { model: "claude-opus-4-8", effort: "ultracode" },
       claudeOnly,
       DEFAULT_PROVIDER_CONFIG,
@@ -242,7 +258,7 @@ describe("resolveModel — Claude Fable 5.1, Opus 5.5 and Opus 5 native resoluti
   });
 
   it("claude-sonnet-4-6/medium still resolves to itself by exact id, despite not being first in family order", () => {
-    const result = resolveModel(
+    const result = resolvedModel(
       { model: "claude-sonnet-4-6", effort: "medium" },
       claudeOnly,
       DEFAULT_PROVIDER_CONFIG,
@@ -257,7 +273,7 @@ describe("resolveModel — Claude Fable 5.1, Opus 5.5 and Opus 5 native resoluti
 
 describe("resolveModel — alias resolution picks the newest-first entry", () => {
   it("opus/high resolves to claude-opus-5-5 via requestedModelNormalization", () => {
-    const result = resolveModel(
+    const result = resolvedModel(
       { model: "opus", effort: "high" },
       claudeOnly,
       DEFAULT_PROVIDER_CONFIG,
@@ -270,7 +286,7 @@ describe("resolveModel — alias resolution picks the newest-first entry", () =>
   });
 
   it("sonnet/medium resolves to claude-sonnet-5-5 via requestedModelNormalization", () => {
-    const result = resolveModel(
+    const result = resolvedModel(
       { model: "sonnet", effort: "medium" },
       claudeOnly,
       DEFAULT_PROVIDER_CONFIG,
@@ -283,7 +299,7 @@ describe("resolveModel — alias resolution picks the newest-first entry", () =>
   });
 
   it("claude-sonnet-5-5/medium resolves exactly to claude-code claude-sonnet-5-5", () => {
-    const result = resolveModel(
+    const result = resolvedModel(
       { model: "claude-sonnet-5-5", effort: "medium" },
       claudeOnly,
       DEFAULT_PROVIDER_CONFIG,
@@ -296,7 +312,7 @@ describe("resolveModel — alias resolution picks the newest-first entry", () =>
   });
 
   it("claude-sonnet-5/medium keeps its own exact resolution after Sonnet 5.5 is added", () => {
-    const result = resolveModel(
+    const result = resolvedModel(
       { model: "claude-sonnet-5", effort: "medium" },
       claudeOnly,
       DEFAULT_PROVIDER_CONFIG,
@@ -308,7 +324,7 @@ describe("resolveModel — alias resolution picks the newest-first entry", () =>
   });
 
   it("haiku/medium resolves to claude-haiku-5-5 via requestedModelNormalization", () => {
-    const result = resolveModel(
+    const result = resolvedModel(
       { model: "haiku", effort: "medium" },
       claudeOnly,
       DEFAULT_PROVIDER_CONFIG,
@@ -321,7 +337,7 @@ describe("resolveModel — alias resolution picks the newest-first entry", () =>
   });
 
   it("haiku/none clamps to claude-haiku-5-5 at low (Haiku 5.5 has no none)", () => {
-    const result = resolveModel(
+    const result = resolvedModel(
       { model: "haiku", effort: "none" },
       claudeOnly,
       DEFAULT_PROVIDER_CONFIG,
@@ -332,7 +348,7 @@ describe("resolveModel — alias resolution picks the newest-first entry", () =>
   });
 
   it("claude-haiku-5-5/low resolves exactly", () => {
-    const result = resolveModel(
+    const result = resolvedModel(
       { model: "claude-haiku-5-5", effort: "low" },
       claudeOnly,
       DEFAULT_PROVIDER_CONFIG,
@@ -343,7 +359,7 @@ describe("resolveModel — alias resolution picks the newest-first entry", () =>
   });
 
   it("claude-haiku-4-5-20251001/none keeps its own exact resolution after Haiku 5.5 is added", () => {
-    const result = resolveModel(
+    const result = resolvedModel(
       { model: "claude-haiku-4-5-20251001", effort: "none" },
       claudeOnly,
       DEFAULT_PROVIDER_CONFIG,
@@ -354,7 +370,7 @@ describe("resolveModel — alias resolution picks the newest-first entry", () =>
   });
 
   it("the undated claude-haiku-4-5/none resolves by heuristic to claude-haiku-5-5 at low", () => {
-    const result = resolveModel(
+    const result = resolvedModel(
       { model: "claude-haiku-4-5", effort: "none" },
       claudeOnly,
       DEFAULT_PROVIDER_CONFIG,
@@ -365,7 +381,7 @@ describe("resolveModel — alias resolution picks the newest-first entry", () =>
   });
 
   it("fable/high resolves to claude-fable-5-2 via requestedModelNormalization", () => {
-    const result = resolveModel(
+    const result = resolvedModel(
       { model: "fable", effort: "high" },
       claudeOnly,
       DEFAULT_PROVIDER_CONFIG,
@@ -380,7 +396,7 @@ describe("resolveModel — alias resolution picks the newest-first entry", () =>
 
 describe("resolveModel — GPT-6 Astra anchored to Opus 5.5, GPT-6.2 Astra to Fable 5.2", () => {
   it("gpt-6-astra/ultra resolves natively on codex-cli when codex is first and enabled (exact)", () => {
-    const result = resolveModel(
+    const result = resolvedModel(
       { model: "gpt-6-astra", effort: "ultra" },
       codexPriority,
       allEnabled,
@@ -393,7 +409,7 @@ describe("resolveModel — GPT-6 Astra anchored to Opus 5.5, GPT-6.2 Astra to Fa
   });
 
   it("gpt-6-astra/high falls back to claude-opus-5-5/high when codex is disabled (downgrade)", () => {
-    const result = resolveModel(
+    const result = resolvedModel(
       { model: "gpt-6-astra", effort: "high" },
       DEFAULT_MODEL_ROUTING,
       DEFAULT_PROVIDER_CONFIG,
@@ -411,7 +427,11 @@ describe("resolveModel — GPT-6 Astra anchored to Opus 5.5, GPT-6.2 Astra to Fa
       providerPriority: ["codex-cli", "claude-code"],
       allowDowngrade: true,
     };
-    const result = resolveModel({ model: "claude-fable-5-2", effort: "high" }, routing, allEnabled);
+    const result = resolvedModel(
+      { model: "claude-fable-5-2", effort: "high" },
+      routing,
+      allEnabled,
+    );
     expect(result.selected.provider).toBe("codex-cli");
     expect(result.selected.family).toBe("openai-gpt");
     expect(result.selected.concreteModel).toBe("gpt-6.2-astra");
@@ -425,7 +445,7 @@ describe("resolveModel — GPT-6 Astra anchored to Opus 5.5, GPT-6.2 Astra to Fa
       providerPriority: ["codex-cli", "claude-code"],
       allowDowngrade: false,
     };
-    const result = resolveModel(
+    const result = resolvedModel(
       { model: "claude-fable-5-2", effort: "xhigh" },
       routing,
       allEnabled,
@@ -443,7 +463,11 @@ describe("resolveModel — GPT-6 Astra anchored to Opus 5.5, GPT-6.2 Astra to Fa
       providerPriority: ["codex-cli", "claude-code"],
       allowDowngrade: false,
     };
-    const result = resolveModel({ model: "claude-fable-5-2", effort: "high" }, routing, allEnabled);
+    const result = resolvedModel(
+      { model: "claude-fable-5-2", effort: "high" },
+      routing,
+      allEnabled,
+    );
     expect(result.selected.provider).toBe("claude-code");
     expect(result.selected.concreteModel).toBe("claude-fable-5-2");
     expect(result.relationship).toBe("exact");
@@ -457,7 +481,7 @@ describe("resolveModel — GPT-6.2 Sol, GPT-6.1 Terra, GPT-6 Sol and Luna", () =
       providerPriority: ["codex-cli", "claude-code"],
       allowDowngrade: true,
     };
-    const result = resolveModel({ model: "claude-opus-5-5", effort: "high" }, routing, allEnabled);
+    const result = resolvedModel({ model: "claude-opus-5-5", effort: "high" }, routing, allEnabled);
     expect(result.selected.provider).toBe("codex-cli");
     expect(result.selected.family).toBe("openai-gpt");
     expect(result.selected.concreteModel).toBe("gpt-6.2-sol");
@@ -471,7 +495,7 @@ describe("resolveModel — GPT-6.2 Sol, GPT-6.1 Terra, GPT-6 Sol and Luna", () =
       providerPriority: ["codex-cli", "claude-code"],
       allowDowngrade: false,
     };
-    const result = resolveModel({ model: "claude-opus-5-5", effort: "max" }, routing, allEnabled);
+    const result = resolvedModel({ model: "claude-opus-5-5", effort: "max" }, routing, allEnabled);
     expect(result.selected.provider).toBe("claude-code");
     expect(result.selected.family).toBe("claude-opus");
     expect(result.selected.concreteModel).toBe("claude-opus-5-5");
@@ -480,7 +504,7 @@ describe("resolveModel — GPT-6.2 Sol, GPT-6.1 Terra, GPT-6 Sol and Luna", () =
   });
 
   it("claude-haiku-5-5/medium routes to codex-cli/gpt-6-luna/medium (downgrade)", () => {
-    const result = resolveModel(
+    const result = resolvedModel(
       { model: "claude-haiku-5-5", effort: "medium" },
       codexPriority,
       allEnabled,
@@ -498,7 +522,7 @@ describe("resolveModel — GPT-6.2 Sol, GPT-6.1 Terra, GPT-6 Sol and Luna", () =
       providerPriority: ["codex-cli", "claude-code"],
       allowDowngrade: true,
     };
-    const result = resolveModel(
+    const result = resolvedModel(
       { model: "claude-sonnet-5-5", effort: "xhigh" },
       routing,
       allEnabled,
@@ -516,7 +540,7 @@ describe("resolveModel — GPT-6.2 Sol, GPT-6.1 Terra, GPT-6 Sol and Luna", () =
       providerPriority: ["codex-cli", "claude-code"],
       allowDowngrade: false,
     };
-    const result = resolveModel(
+    const result = resolvedModel(
       { model: "claude-sonnet-5-5", effort: "xhigh" },
       routing,
       allEnabled,
@@ -534,7 +558,7 @@ describe("resolveModel — GPT-6.2 Sol, GPT-6.1 Terra, GPT-6 Sol and Luna", () =
       providerPriority: ["codex-cli", "claude-code"],
       allowDowngrade: false,
     };
-    const result = resolveModel(
+    const result = resolvedModel(
       { model: "claude-sonnet-5-5", effort: "medium" },
       routing,
       allEnabled,
@@ -547,7 +571,7 @@ describe("resolveModel — GPT-6.2 Sol, GPT-6.1 Terra, GPT-6 Sol and Luna", () =
   });
 
   it("gpt-6-sol/max falls back to claude-opus-5/max when codex is disabled (equivalent)", () => {
-    const result = resolveModel(
+    const result = resolvedModel(
       { model: "gpt-6-sol", effort: "max" },
       DEFAULT_MODEL_ROUTING,
       DEFAULT_PROVIDER_CONFIG,
@@ -560,7 +584,7 @@ describe("resolveModel — GPT-6.2 Sol, GPT-6.1 Terra, GPT-6 Sol and Luna", () =
   });
 
   it("gpt-6.1-terra/medium falls back to claude-sonnet-5-5/medium when codex is disabled (downgrade)", () => {
-    const result = resolveModel(
+    const result = resolvedModel(
       { model: "gpt-6.1-terra", effort: "medium" },
       DEFAULT_MODEL_ROUTING,
       DEFAULT_PROVIDER_CONFIG,
@@ -587,7 +611,7 @@ describe("resolveModel — allowDowngrade floor", () => {
         },
       },
     };
-    const result = resolveModel({ model: "claude-opus-4-8", effort: "max" }, routing, allEnabled);
+    const result = resolvedModel({ model: "claude-opus-4-8", effort: "max" }, routing, allEnabled);
     expect(result.selected.provider).toBe("claude-code");
     expect(result.selected.family).toBe("claude-opus");
     expect(result.relationship).toBe("exact");
@@ -606,7 +630,7 @@ describe("resolveModel — allowDowngrade floor", () => {
         },
       },
     };
-    const result = resolveModel({ model: "claude-opus-4-8", effort: "max" }, routing, allEnabled);
+    const result = resolvedModel({ model: "claude-opus-4-8", effort: "max" }, routing, allEnabled);
     expect(result.selected.provider).toBe("codex-cli");
     expect(result.selected.family).toBe("openai-gpt");
     expect(result.selected.thinking).toBe("xhigh");
@@ -616,7 +640,7 @@ describe("resolveModel — allowDowngrade floor", () => {
   it("skips a no_equivalent edge when allowDowngrade=false", () => {
     // Opus/ultracode has no gpt-5.5 anchor in the default table → codex-cli
     // fails to translate and we fall through to claude-code.
-    const result = resolveModel(
+    const result = resolvedModel(
       { model: "claude-opus-4-8", effort: "ultracode" },
       { ...codexPriority, allowDowngrade: false },
       allEnabled,
@@ -628,11 +652,45 @@ describe("resolveModel — allowDowngrade floor", () => {
   });
 });
 
+describe("resolveModel — claude-code is the terminal only while enabled", () => {
+  const claudeOff = withProviderEnabled(DEFAULT_PROVIDER_CONFIG, "claude-code", false);
+
+  it("refuses a Claude request no enabled provider serves, naming claude-code as its own", () => {
+    const outcome = resolveModel(
+      { model: "claude-sonnet-5-5", effort: "medium" },
+      mistralPriority,
+      claudeOff,
+    );
+    expect(outcome).toEqual({
+      kind: "refused",
+      refusal: {
+        requested: { model: "claude-sonnet-5-5", family: "claude-sonnet", effort: "medium" },
+        anchor: null,
+        blocked: [
+          { role: "own", provider: "claude-code", model: "claude-sonnet-5-5", effort: "medium" },
+          { role: "linked", provider: "codex-cli", model: "gpt-6.1-terra", effort: "medium" },
+        ],
+        skippedForSecurity: [],
+      },
+    });
+  });
+
+  it("refuses an alias with claude-code off, naming the family's current entry", () => {
+    const outcome = resolveModel({ model: "opus", effort: "high" }, claudeOnly, claudeOff);
+    expect(outcome.kind === "refused" && outcome.refusal.blocked[0]).toEqual({
+      role: "own",
+      provider: "claude-code",
+      model: "claude-opus-5-5",
+      effort: "high",
+    });
+  });
+});
+
 describe("resolveModel — terminal claude-code fallback", () => {
   it("skips a disabled provider even when its family entry exists", () => {
     // mistral-vibe is disabled in DEFAULT_PROVIDER_CONFIG; the walk falls
     // through to claude-code native.
-    const result = resolveModel(
+    const result = resolvedModel(
       { model: "claude-sonnet-4-6", effort: "medium" },
       mistralPriority,
       DEFAULT_PROVIDER_CONFIG,
@@ -643,7 +701,7 @@ describe("resolveModel — terminal claude-code fallback", () => {
   });
 
   it("falls to claude-code when every non-Claude provider is disabled", () => {
-    const result = resolveModel(
+    const result = resolvedModel(
       { model: "claude-opus-4-8", effort: "ultracode" },
       mistralPriority,
       DEFAULT_PROVIDER_CONFIG,
@@ -655,7 +713,7 @@ describe("resolveModel — terminal claude-code fallback", () => {
   });
 
   it("routes unknown ids through the substring heuristic to claude-code", () => {
-    const result = resolveModel(
+    const result = resolvedModel(
       { model: "totally-unknown-model", effort: "medium" },
       claudeOnly,
       DEFAULT_PROVIDER_CONFIG,
@@ -668,7 +726,7 @@ describe("resolveModel — terminal claude-code fallback", () => {
   });
 
   it("preserves selected family when heuristic matches (e.g., unknown opus id)", () => {
-    const result = resolveModel(
+    const result = resolvedModel(
       { model: "claude-opus-9-9", effort: "high" },
       claudeOnly,
       DEFAULT_PROVIDER_CONFIG,
@@ -683,7 +741,7 @@ describe("resolveModel — terminal claude-code fallback", () => {
 
 describe("resolveModel — reason and skippedForSecurity", () => {
   it("mentions the selected provider and family in the reason", () => {
-    const result = resolveModel(
+    const result = resolvedModel(
       { model: "claude-sonnet-4-6", effort: "high" },
       mistralPriority,
       allEnabledActiveMedium,
@@ -693,7 +751,7 @@ describe("resolveModel — reason and skippedForSecurity", () => {
   });
 
   it("omits skippedForSecurity when no securityFilter is supplied", () => {
-    const result = resolveModel(
+    const result = resolvedModel(
       { model: "claude-sonnet-4-6", effort: "medium" },
       mistralPriority,
       allEnabled,
@@ -760,7 +818,7 @@ describe("resolveModel — by-name entries", () => {
   it.each(cases)(
     "a Claude request at $effort (allowDowngrade $allowDowngrade) never reaches the by-name spoke",
     ({ effort, allowDowngrade }) => {
-      const result = resolveModel(
+      const result = resolvedModel(
         { model: "claude-haiku-5-5", effort },
         byNameRouting(allowDowngrade),
         byNameConfig("by-name", true),
@@ -772,7 +830,7 @@ describe("resolveModel — by-name entries", () => {
   );
 
   it("the same spoke, active, is reached from Claude (control for the table above)", () => {
-    const result = resolveModel(
+    const result = resolvedModel(
       { model: "claude-haiku-5-5", effort: "high" },
       byNameRouting(true),
       byNameConfig("active", true),
@@ -782,7 +840,7 @@ describe("resolveModel — by-name entries", () => {
   });
 
   it("a by-name entry named by its own id resolves to itself exactly", () => {
-    const result = resolveModel(
+    const result = resolvedModel(
       { model: "mistral-large-4-0", effort: "high" },
       byNameRouting(false),
       byNameConfig("by-name", true),
@@ -795,7 +853,7 @@ describe("resolveModel — by-name entries", () => {
   });
 
   it("a by-name entry falls back to its Claude anchor when its provider is disabled", () => {
-    const result = resolveModel(
+    const result = resolvedModel(
       { model: "mistral-large-4-0", effort: "high" },
       byNameRouting(false),
       byNameConfig("by-name", false),
@@ -808,7 +866,7 @@ describe("resolveModel — by-name entries", () => {
   });
 
   it("an alias of the family never picks the by-name entry", () => {
-    const result = resolveModel(
+    const result = resolvedModel(
       { model: "large", effort: "high" },
       byNameRouting(true),
       byNameConfig("by-name", true),
@@ -818,7 +876,7 @@ describe("resolveModel — by-name entries", () => {
   });
 
   it("an uncatalogued Mistral id falls to the mistral-large family by heuristic", () => {
-    const result = resolveModel(
+    const result = resolvedModel(
       { model: "mistral-large-9-9", effort: "high" },
       byNameRouting(true),
       byNameConfig("by-name", true),

@@ -17,6 +17,8 @@ import { effectiveStateRoot } from "../../app/projectContext.js";
 import { recordsClonePath } from "../../app/recordsSync.js";
 import type { ArtifactKind } from "../../domain/artifact/status.js";
 import { definedGateProfiles } from "../../domain/gate/gateProfile.js";
+import { routingRefusedError } from "../../domain/errors.js";
+import { phaxHomeFile } from "../../domain/phaxHome.js";
 import { resolveModel } from "../../domain/routing/resolve.js";
 import { makeRootedNodeFileSystemLayer } from "../../infra/fs.js";
 import { makeNodeGitLayer } from "../../infra/git.js";
@@ -297,12 +299,18 @@ function author(context: NewContext) {
       );
     }
     const { routing, providerConfig } = routed.success;
-    const resolution = resolveModel(
+    const outcome = resolveModel(
       { model: selection.model, effort: selection.effort },
       routing,
       providerConfig,
       () => ({ allowed: true }),
     );
+    // Refused before any session: nothing enabled serves the authoring model.
+    if (outcome.kind === "refused") {
+      const refused = routingRefusedError(outcome.refusal, phaxHomeFile(home, "providers.json"));
+      return yield* Effect.fail(sessionCommandRefusal(1, refused.message));
+    }
+    const resolution = outcome.resolution;
 
     const layer = Layer.mergeAll(
       fsGitLayer,

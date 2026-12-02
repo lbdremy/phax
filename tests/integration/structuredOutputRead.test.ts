@@ -213,6 +213,7 @@ describe("a headless spec authoring session answered through structured_output",
       thinking: "high",
     },
     relationship: "exact",
+    route: { kind: "direct" },
     reason: "exact match",
   };
   const security: ResolvedSecurityConfig = {

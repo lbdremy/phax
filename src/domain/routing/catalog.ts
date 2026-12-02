@@ -120,7 +120,8 @@ function invertRelation(rel: Relationship): Relationship {
   return RELATION_INVERSE[rel];
 }
 
-function composeRelations(a: Relationship, b: Relationship): Relationship {
+/** The relation of two steps taken one after the other: the weaker step wins. */
+export function composeRelations(a: Relationship, b: Relationship): Relationship {
   if (a === "no_equivalent" || b === "no_equivalent") return "no_equivalent";
   if (a === "fallback" || b === "fallback") return "fallback";
   if (a === "downgrade" || b === "downgrade") return "downgrade";
@@ -218,40 +219,115 @@ function hubToSpoke(
   providerCfg: ProviderConfig,
 ): EquivalentSubstitution | undefined {
   let nearest: { readonly sub: EquivalentSubstitution; readonly distance: number } | undefined;
-  for (const [spokeId, byEffort] of Object.entries(routing.equivalence)) {
-    const spokeLocation = entryFor(spokeId, providerCfg);
-    if (!spokeLocation || spokeLocation.family !== targetFamily) continue;
-    // A deprecated or by-name spoke keeps its edges for spoke → hub
-    // fallback, but is never a valid destination in this direction.
-    if (spokeLocation.entry.status !== "active") continue;
-    for (const [spokeEffort, edge] of Object.entries(byEffort)) {
-      if (edge.claude !== claudeId) continue;
-      if (edge.effort === claudeEffort) {
-        return {
-          id: spokeId,
-          effort: spokeEffort as ThinkingLevel,
-          relation: edge.relation,
-        };
-      }
-      if (claudeEffort === "ultracode") continue;
-      const shift = EFFORT_ORDINAL[edge.effort] - EFFORT_ORDINAL[claudeEffort];
-      const distance = Math.abs(shift);
-      const closer =
-        nearest === undefined ||
-        distance < nearest.distance ||
-        (distance === nearest.distance && shift < 0);
-      if (!closer) continue;
-      nearest = {
-        sub: {
-          id: spokeId,
-          effort: spokeEffort as ThinkingLevel,
-          relation: composeRelations(edge.relation, shift < 0 ? "downgrade" : "upgrade"),
-        },
-        distance,
-      };
+  for (const { location, spokeEffort, edge } of activeEdgesOn(claudeId, routing, providerCfg)) {
+    if (location.family !== targetFamily) continue;
+    if (edge.effort === claudeEffort) {
+      return { id: location.entry.id, effort: spokeEffort, relation: edge.relation };
     }
+    if (claudeEffort === "ultracode") continue;
+    const shift = EFFORT_ORDINAL[edge.effort] - EFFORT_ORDINAL[claudeEffort];
+    const distance = Math.abs(shift);
+    const closer =
+      nearest === undefined ||
+      distance < nearest.distance ||
+      (distance === nearest.distance && shift < 0);
+    if (!closer) continue;
+    nearest = {
+      sub: {
+        id: location.entry.id,
+        effort: spokeEffort,
+        relation: composeRelations(edge.relation, shift < 0 ? "downgrade" : "upgrade"),
+      },
+      distance,
+    };
   }
   return nearest?.sub;
+}
+
+// Every edge anchored on `claudeId` whose spoke is an active catalog entry, in table order. A
+// deprecated or by-name spoke keeps its edges for spoke → hub fallback, but is never a valid
+// destination from the hub.
+function* activeEdgesOn(
+  claudeId: string,
+  routing: ModelRouting,
+  providerCfg: ProviderConfig,
+): Generator<{
+  readonly location: CatalogLocation;
+  readonly spokeEffort: ThinkingLevel;
+  readonly edge: ModelRouting["equivalence"][string][string];
+}> {
+  for (const [spokeId, byEffort] of Object.entries(routing.equivalence)) {
+    const location = entryFor(spokeId, providerCfg);
+    if (location?.entry.status !== "active") continue;
+    for (const [spokeEffort, edge] of Object.entries(byEffort)) {
+      if (edge.claude !== claudeId) continue;
+      // The record keys efforts as plain strings; every key the table holds is a ThinkingLevel.
+      yield { location, spokeEffort: spokeEffort as ThinkingLevel, edge };
+    }
+  }
+}
+
+/** The Claude anchor of a spoke at one effort, with the spoke → anchor relation. */
+export interface SpokeAnchor {
+  readonly model: string;
+  readonly family: ModelFamily;
+  readonly effort: ThinkingLevel;
+  /** Stated from the spoke's side: the stored hub-centric relation, inverted. */
+  readonly toAnchor: Relationship;
+}
+
+/**
+ * The Claude anchor of `spokeId` at exactly `effort`: its edge's Claude entry and effort, or
+ * undefined when the spoke has no edge at that effort or the edge names an uncatalogued id.
+ */
+export function anchorFor(
+  spokeId: string,
+  effort: ThinkingLevel,
+  routing: ModelRouting,
+  providerCfg: ProviderConfig,
+): SpokeAnchor | undefined {
+  const edge = routing.equivalence[spokeId]?.[effort];
+  if (!edge) return undefined;
+  const claudeLocation = entryFor(edge.claude, providerCfg);
+  if (!claudeLocation || !isClaudeFamily(claudeLocation.family)) return undefined;
+  return {
+    model: edge.claude,
+    family: claudeLocation.family,
+    effort: edge.effort,
+    toAnchor: invertRelation(edge.relation),
+  };
+}
+
+/** A spoke linked from a Claude anchor, with the anchor → spoke relation. */
+export interface LinkedSpoke {
+  readonly id: string;
+  readonly family: ModelFamily;
+  readonly effort: ThinkingLevel;
+  readonly relation: Relationship;
+}
+
+/**
+ * The spoke of `provider` linked from the Claude anchor `(claudeId, claudeEffort)`: the first
+ * active entry in table order with an edge on exactly that anchor and effort. Only an exact edge
+ * links: the anchor path never shifts effort, and never reaches a by-name or deprecated entry.
+ */
+export function linkedSpoke(
+  provider: ProviderId,
+  claudeId: string,
+  claudeEffort: ThinkingLevel,
+  routing: ModelRouting,
+  providerCfg: ProviderConfig,
+): LinkedSpoke | undefined {
+  for (const { location, spokeEffort, edge } of activeEdgesOn(claudeId, routing, providerCfg)) {
+    if (location.provider !== provider || edge.effort !== claudeEffort) continue;
+    return {
+      id: location.entry.id,
+      family: location.family,
+      effort: spokeEffort,
+      relation: edge.relation,
+    };
+  }
+  return undefined;
 }
 
 function spokeToHub(

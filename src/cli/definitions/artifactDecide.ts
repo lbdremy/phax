@@ -28,6 +28,7 @@ import {
   verdictsStampViolation,
 } from "../../domain/decide/verdicts.js";
 import { AgentInvocationError } from "../../domain/errors.js";
+import { phaxHomeFile } from "../../domain/phaxHome.js";
 import { makeRootedNodeFileSystemLayer } from "../../infra/fs.js";
 import { makeNodeGitLayer } from "../../infra/git.js";
 import { NodeGitHubLayer } from "../../infra/github.js";
@@ -436,6 +437,7 @@ function runDecide(call: DecideCall, deps: ArtifactDecideDeps) {
             by: flags.by,
             routing,
             providerConfig: providerConfig.success,
+            providersPath: phaxHomeFile(home, "providers.json"),
             bundledSkills: yield* bundledSkills,
           });
         }).pipe(Effect.provide(layer)),

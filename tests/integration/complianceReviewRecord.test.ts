@@ -362,6 +362,7 @@ describe("compliance review entry by hand (real git)", () => {
       thinking: "medium",
     },
     relationship: "exact",
+    route: { kind: "direct" },
     reason: "exact match",
   };
   const security = {

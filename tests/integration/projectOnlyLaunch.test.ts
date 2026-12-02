@@ -120,6 +120,7 @@ function resolutionOn(model: string): RoutingResolution {
       thinking: "high",
     },
     relationship: "exact",
+    route: { kind: "direct" },
     reason: "exact match",
   };
 }

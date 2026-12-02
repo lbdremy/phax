@@ -250,8 +250,9 @@ export function modelFindings(
   phases: readonly PreflightPhase[],
   routing: ModelRouting,
   providerConfig: ProviderConfig,
+  providersPath: string,
 ): readonly LintFinding[] {
-  const { failures } = preflightPhaseModels(phases, routing, providerConfig);
+  const { failures } = preflightPhaseModels(phases, routing, providerConfig, providersPath);
   return failures.map((failure) => {
     const alternatives =
       failure.alternatives.length > 0

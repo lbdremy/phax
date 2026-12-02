@@ -102,7 +102,8 @@ function headline(model: string, effort: string): string {
 
 /** What every refusal states about the setting that turns a provider on. */
 function expectNamesTheSetting(err: string): void {
-  expect(err).toContain('"enabled": true');
+  // With --json the refusal reaches stderr as a JSON string, its quotes escaped.
+  expect(err.replaceAll('\\"', '"')).toContain('"enabled": true');
   expect(err).toContain("providers.json");
 }
 
@@ -114,7 +115,7 @@ beforeEach(async () => {
 
 describe("phax agent resolve — anchor path (ac-ml4-fallback-haiku, ac-claude-terminal)", () => {
   for (const effort of ["low", "medium", "high"]) {
-    it.fails(`Large 4 @ ${effort} with Vibe and Codex off runs on Haiku 5.5 through its anchor`, async () => {
+    it(`Large 4 @ ${effort} with Vibe and Codex off runs on Haiku 5.5 through its anchor`, async () => {
       await useConfigs({ "mistral-vibe": false, "codex-cli": false, "claude-code": true });
       const { code, out } = await resolveJson(ML4, effort);
       expect(code).toBe(0);
@@ -135,7 +136,7 @@ describe("phax agent resolve — anchor path (ac-ml4-fallback-haiku, ac-claude-t
 
 describe("phax agent resolve — anchor path to Codex (ac-mistral-via-anchor-to-codex)", () => {
   for (const claudeEnabled of [true, false]) {
-    it.fails(`Large 4 @ high with Vibe off runs on the Codex model linked from Haiku 5.5 @ high (claude-code ${claudeEnabled ? "on" : "off"})`, async () => {
+    it(`Large 4 @ high with Vibe off runs on the Codex model linked from Haiku 5.5 @ high (claude-code ${claudeEnabled ? "on" : "off"})`, async () => {
       await useConfigs({
         "mistral-vibe": false,
         "codex-cli": true,
@@ -162,7 +163,7 @@ describe("phax agent resolve — anchor path to Codex (ac-mistral-via-anchor-to-
     });
   }
 
-  it.fails("the text output names the anchor", async () => {
+  it("the text output names the anchor", async () => {
     await useConfigs({ "mistral-vibe": false, "codex-cli": true, "claude-code": true });
     const { code, outLines } = await phaxCall([
       "agent",
@@ -180,7 +181,7 @@ describe("phax agent resolve — anchor path to Codex (ac-mistral-via-anchor-to-
 });
 
 describe("phax agent resolve — priority orders the substitutes (ac-disabled-spoke-priority)", () => {
-  it.fails("with claude-code before codex-cli, Large 4 @ high runs on claude-code at its anchor", async () => {
+  it("with claude-code before codex-cli, Large 4 @ high runs on claude-code at its anchor", async () => {
     await useConfigs(
       { "mistral-vibe": false, "codex-cli": true, "claude-code": true },
       { ...DEFAULT_MODEL_ROUTING, providerPriority: ["mistral-vibe", "claude-code", "codex-cli"] },
@@ -195,7 +196,7 @@ describe("phax agent resolve — priority orders the substitutes (ac-disabled-sp
 });
 
 describe("phax agent resolve — direct route", () => {
-  it.fails("a Claude request served natively names a direct route", async () => {
+  it("a Claude request served natively names a direct route", async () => {
     await useConfigs({ "mistral-vibe": true, "codex-cli": false, "claude-code": true });
     const { code, out } = await resolveJson("claude-sonnet-5-5", "low");
     expect(code).toBe(0);
@@ -210,7 +211,7 @@ describe("phax agent resolve — direct route", () => {
 // ── Refusals ────────────────────────────────────────────────────────────────────
 
 describe("phax agent resolve — a by-name spoke is never a substitute (ac-ml4-stays-by-name)", () => {
-  it.fails("a Codex request with Codex and Claude off is refused, never landing on Large 4", async () => {
+  it("a Codex request with Codex and Claude off is refused, never landing on Large 4", async () => {
     await useConfigs({ "mistral-vibe": true, "codex-cli": false, "claude-code": false });
     const linked = codexEdgeOn(HAIKU, "high");
     const { code, out, err } = await resolveJson(linked.id, "high");
@@ -225,7 +226,7 @@ describe("phax agent resolve — a by-name spoke is never a substitute (ac-ml4-s
 });
 
 describe("phax agent resolve — nothing enabled on the path (ac-disabled-refused)", () => {
-  it.fails("Large 4 @ high with every provider off is refused naming each one", async () => {
+  it("Large 4 @ high with every provider off is refused naming each one", async () => {
     await useConfigs({ "mistral-vibe": false, "codex-cli": false, "claude-code": false });
     const { code, out, err } = await resolveJson(ML4, "high");
     expect(code).toBe(1);
@@ -238,7 +239,7 @@ describe("phax agent resolve — nothing enabled on the path (ac-disabled-refuse
     expectNamesTheSetting(err);
   });
 
-  it.fails("Large 4 @ high with Codex on but no spoke linked from its anchor is refused", async () => {
+  it("Large 4 @ high with Codex on but no spoke linked from its anchor is refused", async () => {
     // Every other spoke's edge on Haiku 5.5 @ high is dropped; Large 4 keeps its own anchor.
     await useConfigs(
       { "mistral-vibe": false, "codex-cli": true, "claude-code": false },
@@ -258,7 +259,7 @@ describe("phax agent resolve — nothing enabled on the path (ac-disabled-refuse
 });
 
 describe("phax agent resolve — a disabled claude-code never serves (ac-disabled-claude-never)", () => {
-  it.fails("Opus 5.5 @ high with claude-code off and no Codex edge on it is refused", async () => {
+  it("Opus 5.5 @ high with claude-code off and no Codex edge on it is refused", async () => {
     await useConfigs(
       { "mistral-vibe": false, "codex-cli": true, "claude-code": false },
       routingWithout((_spoke, edge) => edge.claude === OPUS),

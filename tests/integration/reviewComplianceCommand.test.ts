@@ -67,6 +67,7 @@ const fakeResolution: RoutingResolution = {
     thinking: "medium",
   },
   relationship: "exact",
+  route: { kind: "direct" },
   reason: "exact match",
 };
 

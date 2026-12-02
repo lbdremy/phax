@@ -42,6 +42,7 @@ import { acceptanceFindings } from "../domain/plan/acceptanceCheck.js";
 import { resolveGateProfileById, undefinedGateProfileMessage } from "../domain/gate/gateProfile.js";
 import { readPhaseHeaders, type PhaseHeader } from "../domain/plan/phaseHeader.js";
 import { locatePlanSections, type PlanSections } from "../domain/plan/sections.js";
+import { phaxHomeFile } from "../domain/phaxHome.js";
 import { preflightPhaseModels } from "../domain/routing/preflight.js";
 import {
   applyProviderPriorityOverride,
@@ -369,6 +370,7 @@ const checks = {
       input.plan.phases,
       input.routing,
       input.providerConfig,
+      phaxHomeFile(input.home, "providers.json"),
     );
     const failures = withLabelFailures(modelPreflight.failures, input.plan, headers);
     if (failures.length === 0) return Effect.void;

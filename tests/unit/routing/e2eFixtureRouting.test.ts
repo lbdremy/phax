@@ -4,7 +4,7 @@ import {
   DEFAULT_MODEL_ROUTING,
   DEFAULT_PROVIDER_CONFIG,
 } from "../../../src/domain/routing/defaults.js";
-import { resolveModel } from "../../../src/domain/routing/resolve.js";
+import { resolvedModel } from "../../helpers/resolution.js";
 import { ThinkingLevelSchema } from "../../../src/schemas/modelRouting.js";
 import { E2E_PROVIDERS } from "../../e2e/helpers/providers.js";
 
@@ -33,7 +33,7 @@ describe("the real e2e suites' phase models", () => {
         model: provider.phaseModel.model,
         effort: decodeEffort(provider.phaseModel.effort),
       };
-      const resolution = resolveModel(request, routing, allEnabled);
+      const resolution = resolvedModel(request, routing, allEnabled);
       expect(resolution.selected.provider, resolution.reason).toBe(provider.id);
     });
   }
@@ -42,7 +42,7 @@ describe("the real e2e suites' phase models", () => {
     const codex = E2E_PROVIDERS.find((p) => p.id === "codex-cli");
     expect(codex?.phaseModel).toEqual({ model: "claude-haiku-5-5", effort: "medium" });
     const routing = { ...DEFAULT_MODEL_ROUTING, providerPriority: ["codex-cli"] as const };
-    const resolution = resolveModel(
+    const resolution = resolvedModel(
       { model: codex?.phaseModel.model ?? "", effort: decodeEffort(codex?.phaseModel.effort) },
       routing,
       allEnabled,
@@ -55,7 +55,7 @@ describe("the real e2e suites' phase models", () => {
     const vibe = E2E_PROVIDERS.find((p) => p.id === "mistral-vibe");
     expect(vibe?.phaseModel).toEqual({ model: "mistral-large-4-0", effort: "low" });
     const routing = { ...DEFAULT_MODEL_ROUTING, providerPriority: ["mistral-vibe"] as const };
-    const resolution = resolveModel(
+    const resolution = resolvedModel(
       { model: vibe?.phaseModel.model ?? "", effort: decodeEffort(vibe?.phaseModel.effort) },
       routing,
       allEnabled,

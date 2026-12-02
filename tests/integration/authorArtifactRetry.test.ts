@@ -104,6 +104,7 @@ const resolution: RoutingResolution = {
     thinking: "high",
   },
   relationship: "exact",
+  route: { kind: "direct" },
   reason: "exact match",
 };
 

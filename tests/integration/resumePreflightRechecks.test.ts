@@ -11,6 +11,7 @@
  */
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import { Effect, Result, Layer } from "effect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -184,10 +185,15 @@ async function pauseAfterPhase01(roots: PreflightRepo): Promise<string> {
   return shortName;
 }
 
+/** A phase routing refuses with every provider off: the refusal's lines, naming the providers.json
+ *  of the test's phax home (`~/.phax` under the mocked home). */
 function modelFailure(phaseId: string): string {
   return [
     `\n  ${phaseId} (${FIXTURE_MODEL}/${FIXTURE_EFFORT}):`,
-    `    - provider "claude-code" is disabled and no permitted cross-family equivalence route exists`,
+    `    - ✗ ${FIXTURE_MODEL} @ ${FIXTURE_EFFORT} cannot run: no enabled provider serves it`,
+    `    - claude-code serves it, and is disabled`,
+    `    - codex-cli, linked from ${FIXTURE_MODEL} @ ${FIXTURE_EFFORT}, is disabled`,
+    `    - Enable one with "enabled": true under "providers" in ${join(homedir(), ".phax", "providers.json")}`,
   ].join("\n");
 }
 

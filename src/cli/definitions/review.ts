@@ -24,7 +24,9 @@ import {
   reviewRecordTargetFor,
 } from "../../app/reviewEntry.js";
 import { generateReviewHandoff } from "../../app/reviewHandoff.js";
-import { ReviewHandoffArtifactMissingError } from "../../domain/errors.js";
+import { ReviewHandoffArtifactMissingError, routingRefusedError } from "../../domain/errors.js";
+import { phaxHomeFile } from "../../domain/phaxHome.js";
+import type { RoutingRefusal } from "../../domain/routing/types.js";
 import type { UsableHome } from "../../app/phaxHome.js";
 import {
   COMPLIANCE_EARLIER_REVIEW_KEPT,
@@ -137,6 +139,13 @@ export function notOpenSentence(
     `Run "${name}" is in state "${info.runState}", not "review_open". ` +
     `The ${command} command only operates on runs in review_open state.`
   );
+}
+
+/** A review routing refused, before any session: `✗ <review> refused: <request> cannot run…`,
+ *  then the refusal's lines, naming the providers.json of `home`. */
+function reviewRefusal(review: string, refusal: RoutingRefusal, home: UsableHome): string {
+  const { message } = routingRefusedError(refusal, phaxHomeFile(home, "providers.json"));
+  return message.replace(/^✗ /, `✗ ${review} refused: `);
 }
 
 /** The fields and sentences of the errors every one of these commands declares. */
@@ -422,12 +431,16 @@ export function makeReviewComplianceCommand(deps: ReviewDeps = {}) {
           return yield* fail(`Failed to load routing config: ${routingResult.failure.message}`);
         }
         const { routing, providerConfig } = routingResult.success;
-        const resolution = resolveModel(
+        const routed = resolveModel(
           { model: config.complianceReview.model, effort: config.complianceReview.effort },
           routing,
           providerConfig,
           () => ({ allowed: true }),
         );
+        if (routed.kind === "refused") {
+          return yield* fail(reviewRefusal("compliance review", routed.refusal, home));
+        }
+        const resolution = routed.resolution;
 
         const layer = Layer.mergeAll(
           deps.backendLayer ?? makeProviderBackendLayer(providerConfig, input.env),
@@ -631,12 +644,16 @@ function runHeadless(call: HeadlessCall, deps: ReviewDeps) {
       return yield* fail(`Failed to load routing config: ${routingResult.failure.message}`);
     }
     const { routing, providerConfig } = routingResult.success;
-    const resolution = resolveModel(
+    const routed = resolveModel(
       { model: effectiveConfig.model, effort: effectiveConfig.effort },
       routing,
       providerConfig,
       () => ({ allowed: true }),
     );
+    if (routed.kind === "refused") {
+      return yield* fail(reviewRefusal("code review", routed.refusal, home));
+    }
+    const resolution = routed.resolution;
 
     const reviewed = yield* Effect.result(
       Effect.gen(function* () {

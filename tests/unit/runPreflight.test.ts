@@ -198,6 +198,7 @@ function expectedModelMessage(plan: PhaxPlan): string {
     plan.phases,
     DEFAULT_MODEL_ROUTING,
     DEFAULT_PROVIDER_CONFIG,
+    "/phax-home/providers.json",
   );
   const lines = [
     `Model preflight failed: ${failures.length} phase(s) have invalid model configuration.`,

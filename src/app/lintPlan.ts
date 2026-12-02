@@ -39,6 +39,7 @@ import { assignmentBoundFindings } from "./assignmentBounds.js";
 import { queryPlanAuditor } from "./planAuditor.js";
 import { resolveGateProfileById, undefinedGateProfileMessage } from "../domain/gate/gateProfile.js";
 import { loadModelRouting, loadProviderConfig } from "./loadRouting.js";
+import { phaxHomeFile } from "../domain/phaxHome.js";
 
 export interface LintReport {
   /** The plan path as the caller wants it reported — `LintPlanOptions.reportPath`. */
@@ -242,7 +243,9 @@ export function lintPlan(
     // Models: the catalog as the run would read it.
     const routing = yield* loadModelRouting(home);
     const providerConfig = yield* loadProviderConfig(home);
-    findings.push(...modelFindings(plan.phases, routing, providerConfig));
+    findings.push(
+      ...modelFindings(plan.phases, routing, providerConfig, phaxHomeFile(home, "providers.json")),
+    );
     // The owner's bounds, or the policy default: the run preflight refuses on
     // exactly the errors among these.
     findings.push(

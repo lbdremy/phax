@@ -5,6 +5,8 @@ import type { InteractiveSession } from "../schemas/interactiveSession.js";
 import type { DeclaredReviewStop, HeldReviewStop, LastClose } from "../schemas/reviewStop.js";
 import type { LintFinding } from "./plan/lint.js";
 import type { PruneRefusal } from "./prune.js";
+import { renderRefusal } from "./routing/refusal.js";
+import type { RoutingRefusal } from "./routing/types.js";
 import type { NonEmptyProtectedChanges, ProtectedChange } from "./security/protectedPaths.js";
 import type { SessionFailure } from "./session/outcome.js";
 
@@ -530,6 +532,27 @@ export class ModelPreflightError extends Data.TaggedError("ModelPreflightError")
     }[];
   }[];
 }> {}
+
+/**
+ * A routed request no enabled provider serves, refused before any agent starts. `message` is the
+ * refusal rendered by `renderRefusal` (src/domain/routing/refusal.ts), naming the providers.json
+ * of the phax home in use.
+ */
+export class RoutingRefusedError extends Data.TaggedError("RoutingRefusedError")<{
+  message: string;
+  refusal: RoutingRefusal;
+}> {}
+
+/** The RoutingRefusedError of `refusal`, its message naming `providersPath`. */
+export function routingRefusedError(
+  refusal: RoutingRefusal,
+  providersPath: string,
+): RoutingRefusedError {
+  return new RoutingRefusedError({
+    refusal,
+    message: renderRefusal(refusal, providersPath).join("\n"),
+  });
+}
 
 // The run's gate profile is not one phax.json defines; `defined` lists every id it does.
 export class GateProfileUndefinedError extends Data.TaggedError("GateProfileUndefinedError")<{

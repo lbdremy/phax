@@ -67,6 +67,7 @@ function resolutionOn(provider: "claude-code" | "codex-cli" | "mistral-vibe"): R
       thinking: "high",
     },
     relationship: "exact",
+    route: { kind: "direct" },
     reason: "exact match",
   };
 }

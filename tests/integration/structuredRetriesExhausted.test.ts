@@ -104,6 +104,7 @@ describe("a headless authoring session that ends with exhausted structured-outpu
       thinking: "high",
     },
     relationship: "exact",
+    route: { kind: "direct" },
     reason: "exact match",
   };
   const security: ResolvedSecurityConfig = {
