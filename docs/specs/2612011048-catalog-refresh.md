@@ -450,14 +450,6 @@ Given the refreshed catalog and a free account serving only gpt-6-luna, gpt-5.6-
 
 ## 9. Open questions
 
-### q-ml4-code-placement — On which measure is Mistral Large 4 placed, and which Claude entry anchors it?
-
-- frontiercode-haiku — Place Large 4 on FrontierCode-AA 2.0: anchor claude-haiku-5-5, efforts straight across (low, medium, high), relation downgrade; no equivalent edge, so no Claude request reaches Large 4 by equivalence and Large 4 runs by name only — abandons: the q-ml4-anchor route by which a Sonnet 5.5 low request could run on Large 4, which costs less than Sonnet 5.5
-- intelligence-sonnet-low — Keep the q-ml4-anchor verdict: Large 4 high equivalent to Sonnet 5.5 low on the Intelligence Index — abandons: a placement on code writing: a Sonnet 5.5 low phase would run on a model that writes code at about half Sonnet 5.5's level on FrontierCode
-- coding-agent-haiku-max — Place Large 4 on the Coding Agent Index composite: medium equivalent to Haiku 5.5 max (29.61 against 29.59) — abandons: the same placement on code writing: the composite is carried by question answering, and Haiku 5.5 max would run on a model below it on FrontierCode
-
-Recommendation: frontiercode-haiku — phax's jobs write code. FrontierCode-AA 2.0 is the component that measures it, and on it Large 4 sits in Haiku 5.5's class, below it. This question supersedes the placement decided in q-ml4-anchor; the body follows this recommendation.
-
 ### q-ml4-by-name-route — Today a hub request takes a downgrade edge whenever allowDowngrade is true (as Sonnet 5.5 high reaches gpt-6-sol). How are Large 4's downgrade edges kept from carrying a Claude request to it, while still serving its fallback to Haiku 5.5?
 
 - status-by-name — A third catalog status for an entry reached by name only: hub → spoke routing skips it as it skips a deprecated entry, while preflight and the spoke → hub fallback accept it — abandons: a two-value status: every providers.json, the planner table, setup and the docs learn a third value, and mistral-large-4-0 is no longer plain active
@@ -550,6 +542,17 @@ Recommendation: new-family — It is a different model line. A family's first ac
 Decision: new-family — by operator (Rémy Loubradou), 2026-12-01
 Why: It is a different model line. A family's first active entry is what an alias resolves to, so mixing the two lines would make `mistral-medium` mean Large. The new literal is explicit per variant, as the schema policy wants. Advocate: The strongest case for join-medium: no new family literal enters routing or run records. Principles: S1, E0. Reversibility: costly. Revised: none.
 
+### q-ml4-code-placement — On which measure is Mistral Large 4 placed, and which Claude entry anchors it?
+
+- frontiercode-haiku — Place Large 4 on FrontierCode-AA 2.0: anchor claude-haiku-5-5, efforts straight across (low, medium, high), relation downgrade; no equivalent edge, so no Claude request reaches Large 4 by equivalence and Large 4 runs by name only — abandons: the q-ml4-anchor route by which a Sonnet 5.5 low request could run on Large 4, which costs less than Sonnet 5.5
+- intelligence-sonnet-low — Keep the q-ml4-anchor verdict: Large 4 high equivalent to Sonnet 5.5 low on the Intelligence Index — abandons: a placement on code writing: a Sonnet 5.5 low phase would run on a model that writes code at about half Sonnet 5.5's level on FrontierCode
+- coding-agent-haiku-max — Place Large 4 on the Coding Agent Index composite: medium equivalent to Haiku 5.5 max (29.61 against 29.59) — abandons: the same placement on code writing: the composite is carried by question answering, and Haiku 5.5 max would run on a model below it on FrontierCode
+
+Recommendation: frontiercode-haiku — phax's jobs write code. FrontierCode-AA 2.0 is the component that measures it, and on it Large 4 sits in Haiku 5.5's class, below it. This question supersedes the placement decided in q-ml4-anchor; the body follows this recommendation.
+
+Decision: frontiercode-haiku — by operator (Rémy Loubradou), 2026-12-02
+Why: Decided by the operator on 2026-12-02 after reading the components of AA's Coding Agent Index: Large 4's composite is carried by question answering (SWE-Atlas-QnA-AA), while on FrontierCode-AA 2.0, the component that measures writing code, it scores 20 at high against 39 for Sonnet 5.5 max and 23 for Haiku 5.5 max. phax's jobs write code, so Large 4 is anchored on Haiku 5.5, straight across, as downgrade, and is reached by name only. This supersedes the placement of q-ml4-anchor. Advocate: The strongest case for intelligence-sonnet-low: it keeps the placement on the same scale as the other anchors, where Large 4 high ties Sonnet 5.5 low, and lets a Sonnet 5.5 low request run on a model that costs less. Principles: S1, E0. Reversibility: cheap. Revised: none.
+
 ## 10. Implementation-planning note
 
 Settled:
@@ -616,3 +619,4 @@ $ phax agent resolve --model mistral-large-4-0 --effort high   # mistral-vibe an
 - 2026-12-01 q-ml4-off decided leave-out — operator (Rémy Loubradou)
 - 2026-12-01 q-disabled-provider decided claude-while-enabled — operator (Rémy Loubradou)
 - 2026-12-01 q-mistral-family decided new-family — operator (Rémy Loubradou)
+- 2026-12-02 q-ml4-code-placement decided frontiercode-haiku — operator (Rémy Loubradou)
