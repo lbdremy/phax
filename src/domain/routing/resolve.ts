@@ -32,7 +32,7 @@ function resolveFamily(
   if (lower.includes("opus")) return { family: "claude-opus", source: "heuristic" };
   if (lower.includes("haiku")) return { family: "claude-haiku", source: "heuristic" };
   if (lower.includes("fable")) return { family: "claude-fable", source: "heuristic" };
-  if (lower.includes("mistral")) return { family: "mistral-medium", source: "heuristic" };
+  if (lower.includes("mistral")) return { family: "mistral-large", source: "heuristic" };
   if (lower.includes("gpt") || lower.includes("openai") || lower.includes("chatgpt")) {
     return { family: "openai-gpt", source: "heuristic" };
   }
@@ -44,6 +44,7 @@ function resolveFamily(
 // DEFAULT_PROVIDER_CONFIG in defaults.ts), so the first active entry is the
 // family's current model. This is what an unresolved id (an alias like
 // `opus`, a heuristic match, or the terminal Sonnet fallback) resolves to.
+// A by-name entry is reached only by its exact id, never through an alias.
 function pickActiveEntry(
   provider: ProviderId,
   family: ModelFamily,
@@ -52,7 +53,9 @@ function pickActiveEntry(
 ): CatalogEntry | undefined {
   const familyEntry = providerCfg.providers[provider]?.families?.[family];
   if (!familyEntry) return undefined;
-  const exact = familyEntry.models.find((m) => m.id === requestedId && m.status === "active");
+  const exact = familyEntry.models.find(
+    (m) => m.id === requestedId && (m.status === "active" || m.status === "by-name"),
+  );
   if (exact) return exact;
   const anyActive = familyEntry.models.find((m) => m.status === "active");
   if (anyActive) return anyActive;

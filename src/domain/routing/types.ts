@@ -5,6 +5,7 @@ export type ModelFamily =
   | "claude-sonnet"
   | "claude-opus"
   | "claude-fable"
+  | "mistral-large"
   | "mistral-medium"
   | "openai-gpt";
 

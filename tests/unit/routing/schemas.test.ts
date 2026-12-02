@@ -98,6 +98,8 @@ describe("literal schemas", () => {
       "claude-haiku",
       "claude-sonnet",
       "claude-opus",
+      "claude-fable",
+      "mistral-large",
       "mistral-medium",
       "openai-gpt",
     ];
@@ -305,6 +307,26 @@ describe("ProviderConfigSchema (per-entry efforts)", () => {
     });
     expect(Result.isFailure(result)).toBe(true);
   });
+
+  it.each(["active", "by-name", "deprecated"])(
+    "accepts a catalog entry with status %s",
+    (status) => {
+      const result = decodeProviderConfig({
+        providers: {
+          "mistral-vibe": {
+            enabled: true,
+            executable: "vibe",
+            families: {
+              "mistral-large": {
+                models: [{ id: "mistral-large-4-0", efforts: ["off", "high"], status }],
+              },
+            },
+          },
+        },
+      });
+      expect(Result.isSuccess(result)).toBe(true);
+    },
+  );
 
   it("accepts coexisting versions as distinct catalog entries", () => {
     const result = decodeProviderConfig({
