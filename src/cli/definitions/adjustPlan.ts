@@ -36,7 +36,8 @@ function isValidEffort(value: string): value is ValidEffort {
   return (VALID_EFFORT_VALUES as readonly string[]).includes(value);
 }
 
-// cheaper per token than Opus 5, scores above Fable 5.1 from medium effort up
+// docs/model-catalog.md §4, 2026-12-01 read: 51.79 at high on AA v5.0.2;
+// Sonnet 5.5 matches it only at max, Fable 5.2 costs 2× per token
 export const DEFAULT_MODEL = "claude-opus-5-5";
 export const DEFAULT_EFFORT: ValidEffort = "high";
 

@@ -11,7 +11,8 @@ a row to the refresh log at the bottom.
 
 **State described:** the catalog as it stands after
 `docs/plans/2612020810-catalog-refresh-plan.md` landed (§1–§3: the catalog
-data and anchors of the 2026-12-01 reading). Every figure in §1–§3 comes from
+data and anchors of the 2026-12-01 reading; §4: the built-in defaults
+re-checked on the same reading). Every figure in §1–§4 comes from
 `docs/research/catalog-reading-2026-12-01.md`; a figure not there is not used.
 
 ## 1. Sources of truth
@@ -229,106 +230,109 @@ request whose provider is disabled falls back spoke → hub to
 
 ## 4. Cost basis and phax's built-in defaults
 
-Per-token prices are Claude Code's embedded `pricing` tiers (equal to
-Anthropic's list prices). `effort_cost_index` is Claude Code's relative
-token-spend multiplier per effort (`high` = 1). Intelligence Index, cost per
-task and output tokens are from the Artificial Analysis model pages for the
-max-effort variant (read 2026-09-07). AA's cost-per-task figures come from
-different index revisions and are **not comparable across models**; they are
-listed for completeness, not used to rank.
+Every figure in this section comes from
+`docs/research/catalog-reading-2026-12-01.md`, read 2026-12-01 (FrontierCode
+rows of Claude Code and Codex 2026-12-02); the figures of the earlier reads
+(the 2026-09-07, 2026-09-23, 2026-10-05 and 2026-10-13 scales) are dropped,
+because AA's Intelligence Index v5.0.2 is not comparable with them.
 
-`claude-opus-5-5` is the exception: its figure is from the 2026-09-23 read,
-after AA **re-scaled** the index (Fable 5.1 at max went from 57 to 53), so it
-is not comparable with the 2026-09-07 figures in the rest of the column. On
-the 2026-09-23 scale, low/medium/high/xhigh/max: Opus 5.5 42/51/54/56/58,
-Fable 5.1 47/49/51/53/53. Claude Code does not publish an
-`effort_cost_index` for Opus 5.5 yet; token spend comes from Anthropic's
-launch page (<https://www.anthropic.com/claude-opus-5-5>, read 2026-09-23):
-~40% lower cost than Opus 5 on typical workloads, and one customer matched
-Opus 5's quality in about half the output tokens. These are vendor figures,
-not independent measurements.
+- **Per-token prices**: Anthropic's pricing page (reading §2.4) for the
+  Claude entries, equal to Claude Code 2.1.332's `pricing` tiers; OpenAI's
+  pricing page for GPT-6.2 (reading §3.5).
+- **Intelligence Index**: AA v5.0.2, per effort, from each model's page
+  (reading §2.1 and §3.3).
+- **Coding Agent Index v2.1**: AA's harness runs (reading §2.2 and §3.4), the
+  index score and the mean cost per task. AA ran most models at `max` only.
+- **FrontierCode-AA 2.0**: the code-writing component of the Coding Agent
+  Index (reading §4), with SWE-Atlas-QnA-AA, its codebase-questions
+  component, where a job reads code rather than writes it.
+- **Tokens generated** (the energy proxy, §1): the reading has no output-token
+  count and no `effort_cost_index`. Where AA ran two models at the same effort
+  in the same harness, the ratio of their mean cost per task to their
+  per-token price stands in for their ratio of tokens; nowhere else is a token
+  figure used.
 
-Sonnet 5.5's figures are from the 2026-10-05 read, on the same scale as
-2026-09-23. On that scale, low/medium/high/xhigh/max, with max-effort index
-tokens:
-
-- Sonnet 5.5: 36/41/47/52/56, 420M.
-- Sonnet 5: 24/28/32/34/38, 370M; AA now lists it deprecated.
-- Opus 5.5: 42/51/54/56/58, 260M.
-- Fable 5.1: 47/49/51/53/53, 190M.
-
-Claude Code 2.1.289 publishes no `effort_cost_index` for Sonnet 5.5.
-Anthropic's announcement (<https://www.anthropic.com/claude-sonnet-5-5>, read
-2026-10-05) claims it is 30%+ faster than Sonnet 5 and up to 30% cheaper per
-task; these are vendor figures. The announcement also lists breaking API
-changes from Sonnet 5, including that forced tool use now errors.
-
-Haiku 5.5's figures are from the 2026-10-13 read, on the same scale as
-2026-09-23. Low/medium/high/xhigh/max: 29/34/38/41/43. Tokens and cost: 32M
-tokens and $0.02/task at `low`; 97M and $0.08 at `high`; 180M and $0.12 at
-`xhigh`; 440M and $0.21 at `max`. For comparison, Sonnet 5.5 at `medium`
-scores 41, with 31M tokens and $0.48/task. AA has no score for Haiku 4.5 on
-this scale. Claude Code 2.1.296 publishes no `effort_cost_index` for Haiku
-5.5. Anthropic's page (<https://www.anthropic.com/claude-haiku-5-5>, read
-2026-10-13): released 2026-10-07; $0.10 / $0.50 per million input / output
-tokens for prompts up to 100k tokens and $0.50 / $2.50 above, with cache
-reads at $0.01 / $0.05; the first Haiku with an adjustable effort setting.
-Against Haiku 4.5 it costs around 75% less to run on average, with slightly
-more tokens per task from an updated tokenizer. Anthropic says Sonnet 5.5 and
-Opus 5.5 remain better choices for complex agentic coding (Terminal-Bench
-4.0: Haiku 5.5 39.2%, Sonnet 5.5 70.6%). These are vendor figures.
-
-| Model                       | $/1M in / out | AA Intelligence (max) | AA $/task | Output tokens on index run | effort_cost_index low / medium / high / xhigh / max |
-| --------------------------- | ------------- | --------------------- | --------- | -------------------------- | --------------------------------------------------- |
-| `claude-haiku-5-5`          | 0.10 / 0.50 (≤100k prompt; 0.50 / 2.50 above; cache read 0.01 / 0.05) | 43 (2026-10-13 scale) | 0.21 (2026-10-13) | 440M (2026-10-13) | not published |
-| `claude-haiku-4-5-20251001` | 1 / 5         | —                     | —         | —                          | no ladder                                           |
-| `claude-sonnet-4-6`         | 3 / 15        | 29                    | n/a (AA: deprecated) | n/a              | 0.47 / 0.74 / 1 / 2.41 / 5.59                       |
-| `claude-sonnet-5-5`         | 2 / 10        | 56 (2026-10-05 scale) | —         | 420M (2026-10-05)          | not published                                       |
-| `claude-sonnet-5`           | 2 / 10        | 45 (2026-09-07 scale) | 3.31      | 320M (2026-09-07)          | 0.47 / 0.74 / 1 / 2.41 / 5.59                       |
-| `claude-opus-4-8`           | 5 / 25        | 48                    | 2.60      | 130M                       | 0.72 / 0.90 / 1 / 1.65 / 1.88                       |
-| `claude-opus-5`             | 5 / 25        | 54                    | 4.21      | 120M                       | 0.67 / 0.76 / 1 / 1.60 / 1.70                       |
-| `claude-opus-5-5`           | 4 / 20 (cache read 0.20) | 58 (2026-09-23 scale) | —   | 260M (2026-10-05)          | not published                                       |
-| `claude-fable-5`            | 10 / 50       | 53                    | —         | —                          | 0.60 / 0.77 / 1 / 1.74 / 1.91                       |
-| `claude-fable-5-1`          | 10 / 50 (cache read 0.25) | 57        | 6.12      | 160M                       | 0.60 / 0.77 / 1 / 1.74 / 1.91                       |
+| Model                       | $/1M in / out (reading §2.4, §3.5) | AA Intelligence Index v5.0.2, read 2026-12-01: low / medium / high / xhigh / max | Coding Agent Index v2.1 (score, $/task), read 2026-12-01 | FrontierCode-AA 2.0 (reading §4) |
+| --------------------------- | ---------------------------------- | ------------------------------------------------------------------------------- | -------------------------------------------------------- | -------------------------------- |
+| `claude-haiku-5-5`          | 0.10 / 0.50 (prompt ≤100K; 0.50 / 2.50 above; cache hit 0.01 / 0.05) | 18.62 / 24.60 / 29.98 / 34.59 / 36.54 | max 29.59, $2.25 (tiered pricing) | max 23 (SWE-Atlas-QnA-AA 34) |
+| `claude-haiku-4-5-20251001` | 1 / 5                              | not placed: only a "Reasoning" variant with no effort level, 7.43               | no row                                                   | no row                           |
+| `claude-sonnet-5-5`         | 2 / 10 (cache hit 0.10)            | 25.60 / 30.87 / 41.48 / 49.87 / 54.73                                           | max 56.33, $11.40                                        | max 39 (SWE-Atlas-QnA-AA 64)     |
+| `claude-sonnet-5`           | 2 / 10                             | not scored                                                                      | no row                                                   | no row                           |
+| `claude-sonnet-4-6`         | 3 / 15                             | not scored                                                                      | no row                                                   | no row                           |
+| `claude-opus-5-5`           | 4 / 20 (cache hit 0.20)            | 34.75 / 48.26 / 51.79 / 57.52 / 59.12                                           | max 58.16, $12.61                                        | max 44 (SWE-Atlas-QnA-AA 66)     |
+| `claude-opus-5`             | 5 / 25                             | max only, 44.16                                                                 | no row                                                   | no row                           |
+| `claude-opus-4-8`           | 5 / 25                             | not scored                                                                      | no row                                                   | no row                           |
+| `claude-fable-5-2`          | 8 / 40 (cache hit 0.20)            | 53.89 / 56.32 / 61.87 / 62.22 / 64.77                                           | low 47.96, $2.49; medium 53.04, $2.89; high 58.24, $7.51; xhigh 58.47, $15.47; max 55.74, $44.22 | low 31, medium 36, high 49, xhigh 49, max 44 |
+| `claude-fable-5-1`          | 10 / 50 (cache hit 0.25)           | 38.68 / 43.22 / 47.17 / 50.04 / 49.28                                           | max 52.49, $11.70                                        | max 33                           |
+| `claude-fable-5`            | 10 / 50                            | not scored                                                                      | no row                                                   | no row                           |
+| `gpt-6.2-sol`               | 2 / 10 (cached 0.10)               | 40.55 / 52.43 / 54.84 / 55.63 / 57.26                                           | Codex: low 37.16, $0.33; medium 45.35, $0.57; high 47.46, $0.76; xhigh 49.79, $0.90; max 48.62, $1.22 | low 28, medium 36, high 38, xhigh 40, max 42 |
+| `gpt-6.2-astra`             | 8 / 40 (cached 0.40)               | 45.65 / 57.05 / 60.29 / 61.76 / 62.19                                           | Codex: low 35.58, $0.70; medium 49.06, $1.20; high 52.28, $2.37; xhigh 53.12, $3.20; max 53.47, $5.12 | low 27, medium 40, high 42, xhigh 43, max 42 |
 
 Rule for a default: **the cheapest entry that does the job at least as well
 as the current default**, judged on per-token price first, then tokens
 generated (the energy proxy), then the index. Efforts change only when the
 data says so.
 
+The candidates are the Claude entries. phax's own jobs run on `claude-code`,
+the default provider and the fallback; a Codex default would be refused on an
+account that does not serve it (the operator's free ChatGPT account refuses
+GPT-6.2 Sol and Astra, reading §3), and Vibe's only active entry is
+`by-name`. The GPT-6.2 rows above are listed for comparison: GPT-6.2 Sol at
+the Sonnet 5.5 price scores above Opus 5.5 from `low` to `high`, which a
+project with Codex first already gets through routing (§3).
+
+Re-checked on the 2026-12-01 reading: no default moves.
+
 | Job                | Where                                                      | Default                        | Effort   | Justification                                                                                                                                                          | Previous            |
 | ------------------ | ---------------------------------------------------------- | ------------------------------ | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
-| Code review        | `DEFAULT_CODE_REVIEW_MODEL`, `src/schemas/phaxConfig.ts`   | `claude-opus-5-5`              | `high`   | 20% cheaper per token than Opus 5 (4/20 vs 5/25). On the 2026-09-23 index it beats Fable 5.1 from `medium` up (54 vs 51 at `high`); Opus 5 is no longer listed. Fewer tokens too: Anthropic's launch page reports a ~40% cost drop vs Opus 5 on typical workloads and Opus 5 quality in about half the output tokens. Fable 5.1 rejected: 2.5× per token for a lower score at `high`; a customer migration on the launch page cost 51% less on Opus 5.5. Re-checked 2026-10-05, unchanged: Sonnet 5.5 beats Opus 5.5 `high` (54) only at `max` (56), where Sonnet 5's cost index was 5.59× `high`, and it spent 420M index tokens against Opus 5.5's 260M. Re-checked 2026-10-13, unchanged: Haiku 5.5 tops out at 43 (`max`), below Opus 5.5 `high` (54). | `claude-opus-5`     |
-| Plan adjustment    | `DEFAULT_MODEL`, `src/cli/commands/adjustPlan.ts`          | `claude-opus-5-5`              | `high`   | Same reasoning as code review. Re-checked 2026-10-05, unchanged: Sonnet 5.5 beats Opus 5.5 `high` (54) only at `max` (56), where Sonnet 5's cost index was 5.59× `high`, and it spent 420M index tokens against Opus 5.5's 260M. Re-checked 2026-10-13, unchanged: Haiku 5.5 tops out at 43 (`max`), below Opus 5.5 `high` (54). | `claude-opus-5`     |
-| Decide             | `DEFAULT_DECIDE_MODEL`, `src/schemas/phaxConfig.ts`        | `claude-opus-5-5`              | `high`   | Same reasoning as plan adjustment, the other interactive judgment session. Claude Code only: decide has no interactive launch for Codex or Vibe. `--model` and `--effort` override it; no `phax.json` key. Accepted loss: about twice Sonnet 5.5's per-token price (4/20 vs 2/10) on every decide session. | —                   |
-| Compliance review  | `DEFAULT_COMPLIANCE_REVIEW_MODEL`, `src/schemas/phaxConfig.ts` | `claude-sonnet-5-5`        | `medium` | Same $2/$10 per token as Sonnet 5, and 41 vs 28 at `medium` on the 2026-10-05 index. Accepted loss: about 13% more output tokens on the max-effort index run (420M vs 370M); no per-effort figure exists. Opus 5.5 is still 2× per token. Re-checked 2026-10-13, unchanged: Haiku 5.5 reaches the same 41 only at `xhigh`. That is about 4× cheaper per task ($0.12 vs $0.48), but it generates about 6× the tokens (180M vs 31M), the energy proxy, and Anthropic ranks Haiku below Sonnet for agentic work. | `claude-sonnet-5`   |
-| Plan extraction    | `DEFAULT_EXTRACT_MODEL`, `src/schemas/phaxConfig.ts`       | `claude-haiku-5-5`             | `low`    | A tenth of Haiku 4.5's per-token price (0.10/0.50 vs 1/5 for prompts up to 100k; still half above 100k) for a newer model. It is the cheapest scored entry: 29 at `low` on the 2026-10-13 index, with 32M tokens and $0.02/task. Accepted loss: slightly more tokens per task from the new tokenizer (a vendor figure). Haiku 4.5 has no score on this scale. | `claude-haiku-4-5-20251001` |
-| Planning skill default phase assignment | `PHASE_MODEL_POLICY`, `src/domain/routing/phaseModelPolicy.ts` | `claude-sonnet-5-5` | `medium` | Guidance rendered into the phax-planning skill by `pnpm gen:model-catalog`; phax never applies it to a phase. Chosen after a strong planner's plan carried Sonnet 5.5 (half Opus 5.5's per-token price, 2/10 vs 4/20) and Haiku 5.5. The policy also names `claude-opus-5-5` as the stronger model and `claude-haiku-5-5` as the lighter one. | `claude-opus-5-5` (skill prose) |
+| Code review        | `DEFAULT_CODE_REVIEW_MODEL`, `src/schemas/phaxConfig.ts`   | `claude-opus-5-5`              | `high`   | Re-checked on the 2026-12-01 reading, unchanged. Opus 5.5 `high` scores 51.79 on AA Intelligence Index v5.0.2 at 4/20 per token. Haiku 5.5 (0.10/0.50) never reaches it: 36.54 at `max`. Sonnet 5.5 (2/10) reaches it only at `max` (54.73), where its Coding Agent Index v2.1 run cost $11.40 per task against Opus 5.5 `max`'s $12.61 at twice the per-token price: about 1.8× the tokens of Opus 5.5 at `max`, itself above Opus 5.5 at `high`. On SWE-Atlas-QnA-AA, the codebase-questions component a review leans on, Sonnet 5.5 `max` scores 64 against Opus 5.5 `max`'s 66. Fable 5.2 beats it from `low` (53.89) at 2× the per-token price (8/40). | `claude-opus-5-5` `high` (unchanged) |
+| Plan adjustment    | `DEFAULT_MODEL`, `src/cli/definitions/adjustPlan.ts`       | `claude-opus-5-5`              | `high`   | Re-checked on the 2026-12-01 reading, unchanged, on the code review's figures: Opus 5.5 `high` 51.79 on AA Intelligence Index v5.0.2; Haiku 5.5 tops out at 36.54; Sonnet 5.5 reaches it only at `max` (54.73), at about 1.8× Opus 5.5 `max`'s tokens on the Coding Agent Index v2.1 run ($11.40 at 2/10 vs $12.61 at 4/20); Fable 5.2 is 2× per token. | `claude-opus-5-5` `high` (unchanged) |
+| Decide             | `DEFAULT_DECIDE_MODEL`, `src/schemas/phaxConfig.ts`        | `claude-opus-5-5`              | `high`   | Re-checked on the 2026-12-01 reading, unchanged: the other interactive judgment session beside plan adjustment, on the same figures (Opus 5.5 `high` 51.79 on AA Intelligence Index v5.0.2; Sonnet 5.5 only at `max`, 54.73, at about 1.8× the tokens). Claude Code only: decide has no interactive launch for Codex or Vibe. `--model` and `--effort` override it; no `phax.json` key. Accepted loss: twice Sonnet 5.5's per-token price (4/20 vs 2/10) on every decide session. | `claude-opus-5-5` `high` (unchanged) |
+| Decide verdicts    | `DEFAULT_VERDICTS_MODEL`, `src/schemas/phaxConfig.ts`      | `claude-sonnet-5-5`            | `medium` | Re-checked on the 2026-12-01 reading, unchanged. `phax artifact decide --verdicts` transcribes decisions a person made, so it takes compliance review's tier: Sonnet 5.5 `medium`, 30.87 on AA Intelligence Index v5.0.2 at 2/10. Haiku 5.5 (0.10/0.50) reaches that score only at `xhigh` (34.59), and the reading has no token figure for it at `xhigh`; run in Claude Code, its Coding Agent Index v2.1 score is 29.59 at `max` against Sonnet 5.5's 56.33. Accepted loss: on the Intelligence Index alone, Haiku 5.5 `xhigh` would score 3.72 points higher at a twentieth of the per-token price. Claude Code only, like decide; `--model` and `--effort` override it. | `claude-sonnet-5-5` `medium` (unchanged) |
+| Compliance review  | `DEFAULT_COMPLIANCE_REVIEW_MODEL`, `src/schemas/phaxConfig.ts` | `claude-sonnet-5-5`        | `medium` | Re-checked on the 2026-12-01 reading, unchanged. Sonnet 5.5 `medium` scores 30.87 on AA Intelligence Index v5.0.2 at 2/10. Haiku 5.5 (0.10/0.50 up to 100K prompt tokens, 0.50/2.50 above) reaches it only at `xhigh` (34.59); a compliance review reads code against its spec, and on SWE-Atlas-QnA-AA, answering questions about a codebase, Haiku 5.5 scores 34 at `max` against Sonnet 5.5's 64. Haiku's Coding Agent Index v2.1 run is tier-priced, so its $2.25 per task gives no token ratio. Opus 5.5 is 2× per token. Accepted loss: on the Intelligence Index alone, Haiku 5.5 `xhigh` would score 3.72 points higher at a twentieth of the per-token price. | `claude-sonnet-5-5` `medium` (unchanged) |
+| Headless authoring | `DEFAULT_AUTHORING_MODEL`, `DEFAULT_AUTHORING_EFFORT`, `src/schemas/phaxConfig.ts` | `claude-opus-5-5` | `high` | Re-checked on the 2026-12-01 reading, unchanged. Writing a spec or a plan is judgment work, on the code review's figures: Opus 5.5 `high` 51.79 on AA Intelligence Index v5.0.2 at 4/20; Haiku 5.5 tops out at 36.54; Sonnet 5.5 (2/10) reaches it only at `max` (54.73), at about 1.8× Opus 5.5 `max`'s tokens on the Coding Agent Index v2.1 run ($11.40 vs $12.61); Fable 5.2 is 2× per token (8/40). `authoring.spec` and `authoring.plan` in `phax.json`, and `--model`/`--effort`, override it. | `claude-opus-5-5` `high` (unchanged) |
+| Plan extraction    | `DEFAULT_EXTRACT_MODEL`, `src/schemas/phaxConfig.ts`       | `claude-haiku-5-5`             | `low`    | Re-checked on the 2026-12-01 reading, unchanged. The cheapest Claude entry per token (0.10/0.50 up to 100K prompt tokens, 0.50/2.50 above), scoring 18.62 at `low` on AA Intelligence Index v5.0.2. Haiku 4.5 costs 1/5 and is placed only on a "Reasoning" variant with no effort level (7.43). Claude Code only. | `claude-haiku-5-5` `low` (unchanged) |
+| Planning skill default phase assignment | `PHASE_MODEL_POLICY`, `src/domain/routing/phaseModelPolicy.ts` | `claude-sonnet-5-5` | `medium` | Re-checked on the 2026-12-01 reading, unchanged. Guidance rendered into the phax-planning skill by `pnpm gen:model-catalog`; phax never applies it to a phase. Sonnet 5.5 `medium` scores 30.87 on AA Intelligence Index v5.0.2 at 2/10. Haiku 5.5 reaches that score only at `xhigh` (34.59), and a phase writes code: on FrontierCode-AA 2.0 Haiku 5.5 scores 23 at `max` against Sonnet 5.5's 39. The policy keeps `claude-opus-5-5` as the stronger model (48.26 at `medium`, FrontierCode-AA 2.0 44 at `max`, 2× per token) and `claude-haiku-5-5` as the lighter one. Claude models only. | `claude-sonnet-5-5` `medium` (unchanged) |
 
-Explicit `review.code`, `review.compliance` and `agent.extractPlan` settings
-in `phax.json` always win over these defaults. Decide has no `phax.json`
-key: only its flags override it.
+Explicit `review.code`, `review.compliance`, `authoring.spec`,
+`authoring.plan` and `agent.extractPlan` settings in `phax.json` always win
+over these defaults. Decide and its verdicts have no `phax.json` key: only
+their flags override them.
 
 ## 5. Refresh checklist
 
 Run through this each time a provider ships or retires a model:
 
-1. Read the ground truth for each provider (section 1); note the client
+1. Write the reading first: one document under `docs/research/`, named for
+   the day it was read (`catalog-reading-<date>.md`), holding every figure
+   the refresh uses (the installed clients' tables, the real calls, the index
+   scores per effort, the prices) with its source. The refresh takes its
+   figures from that document only; a figure not in it is not used, and the
+   steps below cite it.
+2. Read the ground truth for each provider (section 1); note the client
    version you read it from. Check `upgrade` pointers and `visibility` for
    retirements; a retired id becomes `status: "deprecated"`, never deleted.
-2. Add entries newest-first inside their family (prepend); the first active
-   entry is what an alias resolves to. Efforts exactly as read.
-3. Anchor every new spoke effort straight across to the closest Claude entry
+3. Add entries newest-first inside their family (prepend); the first active
+   entry is what an alias resolves to. Efforts exactly as read. A model that
+   should run only when a phase or a job names it gets `status: "by-name"`: no
+   alias picks it and hub → spoke skips it, while preflight accepts it and its
+   spoke → hub edges serve its fallback.
+4. Anchor every new spoke effort straight across to the closest Claude entry
    on one capability axis; record the numbers and the relation in section 3.
-   Keep `ultracode` unanchored.
-4. Rebuild the cost table in section 4 and re-apply the default rule to each
+   Keep `ultracode` unanchored. When the Intelligence Index misplaces a model
+   on code (its composite rests on components other than writing code), place
+   it on FrontierCode-AA 2.0, the code-writing component of the Coding Agent
+   Index, and record its other scores beside the anchor as documentation.
+5. Rebuild the cost table in section 4 and re-apply the default rule to each
    job; record the pick, the previous value and the justification.
-5. `pnpm gen:model-catalog` renders the planner's catalog table and the
+6. `pnpm gen:model-catalog` renders the planner's catalog table and the
    phase model policy block, and fails when the policy names a model or effort
    the catalog does not list. If a help string changed, also run
    `pnpm gen:usage-spec` + `pnpm docs:cli`.
-6. Update `docs/model-routing.md` if a family or effort value was added, and
-   append a row to the refresh log below.
+7. Update `docs/model-routing.md` if a family or effort value was added, and
+   append a row to the refresh log below. `phax agent setup providers --write`
+   brings the new built-in entries into an existing `providers.json` (it lists
+   them as added), so an upgrade note need only tell operators to run it.
 
 ## 6. Refresh log
 
@@ -342,3 +346,4 @@ Run through this each time a provider ships or retires a model:
 | 2026-10-19 | No catalog change; the planning skill's default phase assignment → Sonnet 5.5 `medium` (was Opus 5.5), stronger Opus 5.5, lighter Haiku 5.5, from `PHASE_MODEL_POLICY`, rendered and drift-checked by `pnpm gen:model-catalog` | `phax/planning-skill-defaults` |
 | 2026-10-28 | Mistral Vibe keeps only `phax-mistral-medium-3.5-off` and `-high` (the API refuses low, medium and max reasoning); hub → spoke takes the anchor's nearest-effort edge when no exact one exists, recording `upgrade`/`downgrade` (never for `ultracode`); a providers.json listing a dropped id is refused | `phax/mistral-vibe-3` |
 | 2026-11-18 | The `phax-mistral-medium-3.5-*` alias ids are retired: `mistral-medium-3.5` (efforts `off`, `high`) replaces them, and Vibe is driven with `--model`/`--thinking` instead of installed aliases | `phax/vibe-model-and-thinking-level-by-vibe-s-own-flags` |
+| 2026-12-01 | One refresh on AA Intelligence Index v5.0.2, from `docs/research/catalog-reading-2026-12-01.md`: Codex re-read from codex 0.165.0 with GPT-6.2 Sol and Astra added; Codex efforts passed straight across and a clear refusal of a model the account does not serve; Claude Fable 5.2 (`fable` → 5.2); Mistral Large 4 (`low`/`medium`/`high`, anchored on Haiku 5.5 as `downgrade` on FrontierCode-AA 2.0, `by-name` only); `mistral-medium-3.5` and `gpt-5.5` deprecated; every active anchor re-read; a disabled provider never runs, and a disabled spoke goes through its Claude anchor in `providerPriority` order; defaults re-checked on cost, none moved | `phax/catalog-refresh` |
