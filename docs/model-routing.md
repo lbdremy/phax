@@ -6,7 +6,7 @@ This page explains how routing works. Why the catalog contains what it contains 
 
 ## Model families
 
-Six families span the three providers:
+Seven families span the three providers:
 
 | Family           | Providers                                                       |
 | ---------------- | --------------------------------------------------------------- |
@@ -14,8 +14,11 @@ Six families span the three providers:
 | `claude-sonnet`  | claude-code, mistral-vibe (equivalent), codex-cli (equivalent) |
 | `claude-opus`    | claude-code, codex-cli (equivalent)                             |
 | `claude-fable`   | claude-code, codex-cli (equivalent)                             |
+| `mistral-large`  | mistral-vibe (`by-name` only — see below)                       |
 | `mistral-medium` | mistral-vibe                                                    |
 | `openai-gpt`     | codex-cli                                                       |
+
+`mistral-large` is Mistral's current line: Vibe's default model, Mistral API id `mistral-large-4-0` (alias `mistral-large`). It is listed before `mistral-medium` because it is the line Mistral replaces Medium with; `mistral-medium-3.5` is deprecated.
 
 ## Versioned catalog
 
@@ -50,9 +53,25 @@ The provider config (`~/.phax/providers.json`) holds the catalog. Every entry is
 
 Efforts are **per catalog entry** (per versioned id), not per family. A deprecated entry stays in the catalog so existing plans referencing it get an actionable error with current alternatives rather than a silent miss.
 
-Entries within a family are listed newest-first; a family alias (`opus`, `sonnet`, `fable`, `haiku`, `gpt`) or any unrecognized id resolves to the first active entry, so it always means the family's current model.
+Entries within a family are listed newest-first; a family alias (`opus`, `sonnet`, `fable`, `haiku`, `gpt`, `mistral`) or any unrecognized id resolves to the first **`active`** entry of its family — never a `by-name` one — so it always means the family's current model. An uncatalogued Mistral id resolves to `mistral-large`, the family Mistral replaces Medium with.
 
 Valid effort values: `none | off | low | medium | high | xhigh | max | ultracode | ultra`. Different entries support different subsets.
+
+**Status `by-name`.** An entry marked `status: "by-name"` runs only when a phase or a configured job names its id directly — `pickActiveEntry` resolves that exact id to itself, same as an `active` entry, but an alias or an uncatalogued id never lands on it. Hub → spoke equivalence lookups skip a `by-name` entry exactly as they skip a `deprecated` one, so no Claude request reaches it by substitution; the spoke → hub direction still works, so a phase that names it falls back to its Claude anchor when its own provider is disabled. Mistral Large 4 (`mistral-large-4-0`) is the only `by-name` entry today — see [Mistral Large 4](#mistral-large-4) below.
+
+## Mistral Large 4
+
+Mistral Large 4 (`mistral-large-4-0`) runs only when a plan or a configured job names it — no Claude request reaches it, since its entry is `by-name` (see above). On the measure that matches what phax's jobs do, writing code, it sits below Claude Haiku 5.5, so its Claude anchor is `claude-haiku-5-5` at the same effort, `downgrade`, straight across every effort it offers:
+
+| Measure (reading 2026-12-01) | Mistral Large 4 | Claude neighbour |
+| --- | --- | --- |
+| FrontierCode-AA 2.0 (writing code) | high 20, medium 18 | Haiku 5.5 max 23, Sonnet 5.5 max 39 |
+| AA Intelligence Index v5.0.2 (model alone) | high 26.12 | Sonnet 5.5 low 25.60 |
+| AA Coding Agent Index v2.1 (composite) | high 40.59 | — |
+
+The model-alone index puts Large 4 high level with Sonnet 5.5 low, but that composite is carried by question-answering and terminal-task components, not code writing; anchoring on it would send a substituted Claude request to a model that writes code markedly worse than the one asked for. FrontierCode-AA 2.0 is the component that measures code writing, so Large 4 is anchored there instead, on `claude-haiku-5-5`, as a `downgrade`. See [`docs/model-catalog.md`](model-catalog.md) for the full reading and every other anchor.
+
+When `mistral-vibe` is disabled, a request naming `mistral-large-4-0` falls back along its anchor path — see below.
 
 ## Claude-hub equivalence table
 
@@ -82,21 +101,83 @@ Resolution uses this table in three directions:
 
 A hub → spoke lookup **never selects a spoke whose catalog entry is `status: "deprecated"`**; the spoke → hub direction ignores status, so a phase that still names a retired id keeps its Claude fallback.
 
-The shipped table anchors `gpt-6-sol` → `claude-sonnet-5-5`, `equivalent` at `medium` and `downgrade` at every other effort (and uses `downgrade` for `gpt-6-luna` at `low`): under `allowDowngrade: false` a `claude-sonnet-5-5` phase reaches Codex only at `medium` and otherwise stays on Claude Code, while a `gpt-6-sol` phase always falls back to `claude-sonnet-5-5` because the inverted spoke → hub direction is `equivalent` or an `upgrade`. `claude-opus-5-5` has no Codex spoke, so an Opus 5.5 phase never leaves Claude Code. `gpt-6-astra` → `claude-fable-5-1` is `equivalent`, so it routes under both settings.
+On the 2026-12-01 catalog, hub → spoke picks the first exact edge in table order: `claude-fable-5-2` → `gpt-6.2-astra`, `claude-opus-5-5` → `gpt-6.2-sol`, `claude-sonnet-5-5` → `gpt-6.1-terra`, `claude-opus-5` → `gpt-6-sol`, and `claude-haiku-5-5` → `gpt-6-luna` (`downgrade` at every effort — see [Mistral Large 4](#mistral-large-4) and the anchor path below for how Haiku 5.5 carries both Codex and Vibe substitutes). `claude-sonnet-4-6`, `claude-sonnet-5`, `claude-fable-5-1`, `claude-fable-5` and `claude-haiku-4-5-20251001` have no active Codex spoke left (their spokes are deprecated and serve the spoke → hub fallback only), so a phase on one of those entries never leaves Claude Code through this table — it still reaches Codex through its anchor path if it is itself a disabled spoke. Under `allowDowngrade: false`, only `equivalent` or `upgrade` edges route; see [`docs/model-catalog.md`](model-catalog.md#3-cross-provider-anchors) for the full table and every relation by effort.
 
 ## Resolution algorithm
 
 ```
-resolveModel(request, routing, providerCfg, securityFilter?) → RoutingResolution
+resolveModel(request, routing, providerCfg, securityFilter?) → RoutingOutcome
 ```
 
-1. **Derive plan family** from `request.model`: catalog lookup → `requestedModelNormalization` → substring heuristic → default `claude-sonnet`.
-2. **Walk `routing.providerPriority`**; for each provider skip it when `providers.json` has `enabled: false` or a caller-supplied `securityFilter` returns `allowed: false`.
-3. **Same-family provider**: if the provider serves the plan family, resolve the concrete id and effort directly from the catalog. Relationship is `exact` (id + effort match) or `equivalent` (effort clamped to the entry's supported set).
-4. **Cross-family provider**: look up the equivalent via the Claude hub using `equivalentFor`. Skip when `allowDowngrade: false` and the relation is `downgrade` or `no_equivalent`.
-5. **Terminal `claude-code` fallback**: if no priority provider resolves, fall back to `claude-code`. Same-family Claude requests resolve natively; spoke requests translate through the hub. Relationship `no_equivalent` on a complete miss.
+`RoutingOutcome` is `{ kind: "resolved", resolution }` or `{ kind: "refused", refusal }` — **`resolveModel` is no longer total**: a request nothing enabled serves is refused rather than silently defaulted to Claude. Every caller refuses before starting an agent; see [Refusals](#refusals) below.
 
-`resolveModel` is total — it never throws and always returns a `RoutingResolution`.
+1. **Derive plan family** from `request.model`: catalog lookup → `requestedModelNormalization` → substring heuristic → default `claude-sonnet`.
+2. **Own provider first**: if the request names a spoke whose own provider is enabled, it runs there natively, whatever `providerPriority` says — `providerPriority` orders only the substitutes, not a spoke's own enabled provider.
+3. **Same-family provider**: otherwise, walk `routing.providerPriority`, skipping a provider that is disabled or that a caller-supplied `securityFilter` refuses. If the provider serves the plan family, resolve the concrete id and effort directly from the catalog. Relationship is `exact` (id + effort match) or `equivalent` (effort clamped to the entry's supported set).
+4. **Cross-family provider**: look up the equivalent via the Claude hub using `equivalentFor`. Skip when `allowDowngrade: false` and the relation is `downgrade` or `no_equivalent`.
+5. **A disabled spoke's own provider**: when the request names a spoke whose own provider is disabled, resolution follows its **anchor path** (see below) instead of the terminal fallback directly.
+6. **Terminal `claude-code` fallback**: for a Claude request, if no priority provider resolves, fall back to `claude-code` — but only while `claude-code` is enabled; a disabled `claude-code` is no longer used as a silent fallback. Same-family Claude requests resolve natively; spoke requests translate through the hub. Relationship `no_equivalent` on a complete miss.
+7. **Refusal**: if nothing enabled is reachable, `resolveModel` answers `{ kind: "refused", refusal }` instead of resolving.
+
+## The `route` field
+
+Every resolution names its route in a required `route` field, either:
+
+- `{ kind: "direct" }` — the selected provider serves the request itself, natively or through a hub → spoke edge.
+- `{ kind: "anchor", anchor: { model, effort }, toAnchor, fromAnchor }` — the request's own provider was disabled, so resolution went through the spoke's Claude anchor. `toAnchor` is the requested spoke → anchor relation, stated from the spoke's side; `fromAnchor` is the anchor → selected relation (`exact` when `claude-code` runs the anchor itself, else the hub → spoke edge's relation).
+
+The top-level `relationship` keeps its existing meaning: the composition of the route's steps. `phax agent resolve` shows the anchor step as `Through anchor:   <model> @ <effort> (<toAnchor>)`, and the anchor → selected step is under `route.fromAnchor` (shown in `--json`, not on its own line in the text output — the `Relationship:` line is the composed relation, not the last step). See the anchor-path example below.
+
+## Anchor path of a disabled spoke
+
+A request naming a spoke whose own provider is disabled is served along its **anchor path**: through its Claude anchor at the anchored effort, to either `claude-code` running that anchor or another spoke linked from that anchor at that effort. Among the enabled providers reachable this way, **`providerPriority` order picks the first** — exactly as it orders substitutes for a Claude request. The path never lands on a `by-name` entry, and `claude-code` is the terminal only while it is itself enabled.
+
+For example, with `mistral-vibe` disabled, `codex-cli` and `claude-code` enabled, and the default priority (`mistral-vibe`, `codex-cli`, `claude-code`), a request for `mistral-large-4-0` at `high` goes through its Claude anchor `claude-haiku-5-5` at `high` (`upgrade`), then to `codex-cli`, which is reached from that anchor as `gpt-6-luna` at `high` (`equivalent`) and comes before `claude-code` in priority:
+
+```
+$ phax agent resolve --model mistral-large-4-0 --effort high
+Requested:        mistral-large-4-0 (mistral-large) @ high
+Through anchor:   claude-haiku-5-5 @ high (upgrade)
+Selected provider: codex-cli
+Selected family:  openai-gpt
+Selected thinking: high
+Concrete model:   gpt-6-luna
+Relationship:     equivalent
+Reason:           mistral-vibe is disabled; mistral-large/high went through its Claude anchor claude-haiku-5-5/high (upgrade) to codex-cli, first in provider priority, as gpt-6-luna/high (equivalent).
+```
+
+With `claude-code` ahead of `codex-cli` in priority instead, the same request resolves to `claude-code` running the anchor itself, `claude-haiku-5-5` at `high`, relationship `upgrade`, route `fromAnchor: "exact"`.
+
+## Refusals
+
+A request nothing enabled serves is refused before any agent starts — no silent fallback to Claude. The refusal names the request and every disabled provider its path met, with its role (the request's own provider, `claude-code` as fallback on the anchor, or a spoke linked from the anchor):
+
+```
+$ phax agent resolve --model mistral-large-4-0 --effort high   # mistral-vibe, claude-code and codex-cli disabled
+✗ mistral-large-4-0 @ high cannot run: no enabled provider serves it
+  mistral-vibe serves it, and is disabled
+  claude-code, its fallback (claude-haiku-5-5 @ high), is disabled
+  codex-cli, linked from claude-haiku-5-5 @ high, is disabled
+  Enable one with "enabled": true under "providers" in ~/.phax/providers.json
+$ echo $?
+1
+```
+
+Every caller of `resolveModel` — `phax run` preflight, `phax agent resolve`, headless authoring and revise, code review, compliance review, decide verdicts — refuses the same way before starting an agent; a routed job prints `✗ <job> refused: <same message>`.
+
+A separate refusal covers a Codex model your account does not serve. Codex runs at exactly the effort routing chose; when it refuses a model outright, phax turns that into its own refusal naming the served models read from `~/.codex/models_cache.json` (slugs and visibility only — no credential is read, and `CODEX_HOME` is not consulted):
+
+```
+✗ codex refused gpt-6-sol: your Codex account does not serve it
+  served: gpt-6-luna, gpt-5.6-terra, gpt-5.6-luna (~/.codex/models_cache.json)
+```
+
+With no readable model cache:
+
+```
+✗ codex refused gpt-6-sol: your Codex account does not serve it
+  the served models could not be read from ~/.codex/models_cache.json
+```
 
 ## Relationship semantics
 
@@ -255,7 +336,7 @@ With `allowDowngrade: false` the `downgrade` edge is skipped and the request fal
 
 **To enable Mistral Vibe** as first priority:
 
-1. Run `uv tool upgrade mistral-vibe` (phax needs Vibe 3.1.3 or later) and `phax agent setup providers --write`. The second command lists `mistral-medium-3.5` (efforts `off` and `high`, the two reasoning levels the Mistral API serves for it), and drops `modelEnvVar` and the old `phax-mistral-medium-3.5-*` ids from an older `providers.json`. It turns `mistral-vibe` on only when it writes `providers.json` for the first time: in an existing file, an entry with `"enabled": false` stays off, so set it to `true` by hand.
+1. Run `uv tool upgrade mistral-vibe` (phax needs Vibe 3.1.3 or later) and `phax agent setup providers --write`. The second command lists `mistral-medium-3.5` (efforts `off` and `high`, the two reasoning levels the Mistral API serves for it), and drops `modelEnvVar` and the old `phax-mistral-medium-3.5-*` ids from an older `providers.json`. It also brings any catalog entry your `providers.json` does not yet list into its family, in built-in order with built-in efforts and status — the file's own extra entries and families are kept, and `catalogAdded` reports every id it added: `added from phax's catalog: claude-fable-5-2, mistral-large-4-0`. It turns `mistral-vibe` on only when it writes `providers.json` for the first time: in an existing file, an entry with `"enabled": false` stays off, so set it to `true` by hand.
 2. Set `providerPriority: ["mistral-vibe", "claude-code"]` in `~/.phax/model-routing.json`.
 
 phax picks the model and level with Vibe's own flags. Each new session runs:
@@ -303,4 +384,5 @@ phax agent models                             # print catalog + provider priorit
 phax agent resolve --model claude-sonnet-4-6 --effort medium [--json]
 phax agent probe                              # check provider executable availability
 phax agent setup providers [--write]          # write providers.json; a first write enables the installed providers
+                                               # also brings catalog additions into an existing file, reporting catalogAdded
 ```

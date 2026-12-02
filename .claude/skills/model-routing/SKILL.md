@@ -14,7 +14,8 @@ src/domain/routing/         ← PURE — no IO, no Effect, no infra imports
   types.ts                  ← ProviderId, ModelFamily, EffortLevel, ThinkingLevel, Relationship literals
   defaults.ts               ← DEFAULT_MODEL_ROUTING, DEFAULT_PROVIDER_CONFIG constants
   catalog.ts                ← pure catalog helpers: familyOfId, entryFor, effortsFor, isDeprecated, nearestEfforts, equivalentFor, isClaudeFamily
-  resolve.ts                ← resolveModel(request, routing, providerCfg, securityFilter?): RoutingResolution (total, pure)
+  resolve.ts                ← resolveModel(request, routing, providerCfg, securityFilter?): RoutingOutcome (pure; resolved or refused)
+  refusal.ts                 ← renderRefusal(refusal, providersPath): the lines phax prints for a request nothing enabled serves
   preflight.ts              ← preflightPhaseModels(phases, routing, providerConfig): { failures } (pure)
 
 src/schemas/
@@ -50,7 +51,11 @@ src/cli/definitions/agent.ts ← phax agent models|resolve|probe|setup commands
 
 **Efforts are per catalog entry**: each versioned model id has its own `efforts` array. There is no family-wide effort set. The preflight validates that a phase's effort is in its entry's supported set before any agent spawns.
 
-**Terminal `claude-code` fallback**: `resolveModel` is total. If no provider in `providerPriority` resolves, the function falls through to `claude-code` — natively for Claude families, via the equivalence hub for non-Claude families.
+**`resolveModel` is no longer total**: it returns `{ kind: "resolved", resolution }` or `{ kind: "refused", refusal }`. Every caller refuses before starting an agent; a disabled `claude-code` is no longer used as a silent fallback.
+
+**A spoke's own enabled provider always wins**: a request naming a spoke whose own provider is enabled runs there natively, whatever `providerPriority` says — the priority list orders only the substitutes (a disabled spoke's anchor path, or a Claude request's cross-family candidates).
+
+**Anchor path for a disabled spoke**: a request naming a spoke whose own provider is disabled is served along its Claude anchor — `claude-code` running that anchor, or another spoke linked from it — picking the first reachable enabled provider in `providerPriority` order. Every resolution's required `route` field names this: `{ kind: "direct" }` when the selected provider serves the request itself, or `{ kind: "anchor", anchor, toAnchor, fromAnchor }` otherwise. `toAnchor` is the spoke → anchor relation; `fromAnchor` is the anchor → selected relation (`exact` when `claude-code` runs the anchor, else the hub → spoke edge's relation). `relationship` stays the composition of the two steps. The path never lands on a `by-name` entry, and never falls to `claude-code` once it is itself disabled.
 
 **Telemetry never fails a run**: the `agent.model.resolved` event is emitted via `telemetry.recordEvent` and errors are swallowed.
 
@@ -73,10 +78,12 @@ src/cli/definitions/agent.ts ← phax agent models|resolve|probe|setup commands
 ## Resolution pipeline
 
 1. Derive plan family from `request.model`: catalog lookup → `requestedModelNormalization` → substring heuristic → default `claude-sonnet`.
-2. Walk `routing.providerPriority`; skip disabled providers and security-filtered providers.
-3. If the provider serves the plan family, resolve natively from its catalog (relationship `exact` or `equivalent` if effort is clamped).
+2. If the request names a spoke whose own provider is enabled, resolve it there natively (route `direct`) before consulting `providerPriority`.
+3. Otherwise walk `routing.providerPriority`; skip disabled providers and security-filtered providers. If the provider serves the plan family, resolve natively from its catalog (relationship `exact` or `equivalent` if effort is clamped).
 4. Otherwise translate through the Claude hub via `equivalentFor`; skip when `allowDowngrade: false` and relation is `downgrade` or `no_equivalent`.
-5. Terminal `claude-code`: same-family natively, or spoke → hub via equivalence table. Relationship `no_equivalent` on a complete miss.
+5. A disabled spoke follows its anchor path: through its Claude anchor, to the first enabled provider reachable from it in `providerPriority` order (`claude-code` running the anchor, or another linked spoke) — route `anchor`.
+6. Terminal `claude-code`, only while it is enabled: same-family natively, or spoke → hub via equivalence table. Relationship `no_equivalent` on a complete miss.
+7. Nothing enabled reachable → `{ kind: "refused", refusal }`, never a silent default.
 
 ## Adding a new provider
 
@@ -111,10 +118,12 @@ Valid ids: `claude-code`, `mistral-vibe`, `codex-cli`. The list is parsed by `pa
 
 ## Worked examples
 
-| Request                               | Priority           | allowDowngrade | Result                                                                     |
-| ------------------------------------- | ------------------ | -------------- | -------------------------------------------------------------------------- |
-| `claude-sonnet-4-6` / `medium`        | claude-code only   | —              | claude-code, `claude-sonnet-4-6`, `medium`, `exact`                        |
-| `claude-sonnet-4-6` / `medium`        | mistral-vibe first | —              | mistral-vibe, `mistral-medium-3.5`, `high`, `upgrade` (nearest edge) |
-| `gpt-5.5` / `xhigh`                  | codex-cli first    | —              | codex-cli, `gpt-5.5`, `xhigh`, `exact`                                    |
-| `gpt-5.5` / `xhigh` (codex disabled) | —                  | true           | claude-code, `claude-opus-4-8`, `medium`, `equivalent` (hub translation)   |
-| `claude-opus-4-8` / `ultracode`       | any                | any            | claude-code, `claude-opus-4-8`, `ultracode`, `exact`                       |
+| Request                                  | Priority                              | allowDowngrade | Result                                                                                                     |
+| ----------------------------------------- | -------------------------------------- | -------------- | ------------------------------------------------------------------------------------------------------------ |
+| `mistral-large-4-0` / `high`              | mistral-vibe enabled, any order       | —              | mistral-vibe, `mistral-large-4-0`, `high`, `exact`, route `direct` — a spoke's own enabled provider always wins, whatever priority says |
+| `mistral-large-4-0` / `high` (vibe off)   | codex-cli, claude-code enabled, default priority | —    | codex-cli, `gpt-6-luna`, `high`, `downgrade`, route `anchor` (anchor `claude-haiku-5-5`/`high`, `toAnchor: upgrade`, `fromAnchor: downgrade`) — the anchor path, codex-cli reached from the anchor before claude-code in priority |
+| `mistral-large-4-0` / `high` (vibe, codex, claude-code all off) | — | — | **refused**: `mistral-large-4-0 @ high cannot run: no enabled provider serves it`, naming each disabled provider and its role |
+| `gpt-6-sol` / `low` (account doesn't serve it) | codex-cli first                  | —              | **refused**: `codex refused gpt-6-sol: your Codex account does not serve it`, plus the served models from `~/.codex/models_cache.json` |
+| `claude-haiku-5-5` / `medium`             | codex-cli first                       | true           | codex-cli, `gpt-6-luna`, `medium`, `downgrade`, route `direct` — Haiku 5.5's hub → spoke edge to Luna |
+| `claude-opus-5-5` / `ultracode`           | any                                    | any            | claude-code, `claude-opus-5-5`, `ultracode`, `exact`, route `direct` |
+| `fable` (alias)                           | claude-code only                       | —              | resolves to the family's current entry, `claude-fable-5-2` |
