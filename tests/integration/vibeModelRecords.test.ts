@@ -81,7 +81,7 @@ describe("Vibe model ids in records and cost ledgers", () => {
     return JSON.parse(text) as Record<string, unknown>;
   }
 
-  it("a new Vibe phase record names mistral-medium-3.5, and a record naming the old alias reads unchanged", async () => {
+  it("a new Vibe phase record names Vibe's own model id, and a record naming the old alias reads unchanged", async () => {
     const providers = {
       providers: {
         ...DEFAULT_PROVIDER_CONFIG.providers,
@@ -89,7 +89,7 @@ describe("Vibe model ids in records and cost ledgers", () => {
       },
     };
     const resolved = resolveModel(
-      { model: "claude-sonnet-4-6", effort: "high" },
+      { model: "mistral-large-4-0", effort: "high" },
       { ...DEFAULT_MODEL_ROUTING, providerPriority: ["mistral-vibe", "claude-code"] },
       providers,
     );
@@ -99,7 +99,7 @@ describe("Vibe model ids in records and cost ledgers", () => {
       Effect.provide(writeRecord(input("phase-01", resolved.selected.concreteModel)), LAYER),
     );
     // Each phase's record commit holds that phase's tree, so read it right after.
-    expect(readManifest("phase-01")["model"]).toBe("mistral-medium-3.5");
+    expect(readManifest("phase-01")["model"]).toBe("mistral-large-4-0");
 
     await Effect.runPromise(
       Effect.provide(writeRecord(input("phase-02", "phax-mistral-medium-3.5-high")), LAYER),

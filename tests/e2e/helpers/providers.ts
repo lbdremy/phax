@@ -22,10 +22,8 @@ export interface E2EProvider {
    */
   readonly securityMode: E2ESecurityMode;
   /**
-   * The model and effort the suite's fixture phases recommend: a pair the routing table
-   * sends to this provider when it is forced. Codex takes claude-sonnet-5 at medium,
-   * anchored to gpt-6-luna, which a ChatGPT-account Codex serves (gpt-6-sol and gpt-5.5
-   * are refused there); Claude Code and Vibe keep the cheap Haiku pair (Vibe's `off`).
+   * The model and effort the suite's fixture phases recommend: a pair that runs on this
+   * provider when it is forced. Claude Code keeps the cheap Haiku pair.
    */
   readonly phaseModel: { readonly model: string; readonly effort: string };
 }
@@ -41,13 +39,19 @@ export const E2E_PROVIDERS: readonly E2EProvider[] = [
     id: "mistral-vibe",
     executable: "vibe",
     securityMode: "secure",
-    phaseModel: { model: "claude-haiku-4-5-20251001", effort: "none" },
+    // Named directly: mistral-large-4-0 is `by-name`, so no Claude pair routes to it, and
+    // mistral-medium-3.5, which Haiku 4.5 at none used to reach, is deprecated.
+    phaseModel: { model: "mistral-large-4-0", effort: "low" },
   },
   {
     id: "codex-cli",
     executable: "codex",
     securityMode: "secure",
-    phaseModel: { model: "claude-sonnet-5", effort: "medium" },
+    // claude-haiku-5-5 is anchored by gpt-6-luna (AA Intelligence Index v5.0.2, read
+    // 2026-12-01), so with codex-cli forced first it runs as gpt-6-luna. Any ChatGPT account
+    // tier serves Luna, the free one included; the Sol, Astra and Terra models are refused
+    // on a free account.
+    phaseModel: { model: "claude-haiku-5-5", effort: "medium" },
   },
 ];
 

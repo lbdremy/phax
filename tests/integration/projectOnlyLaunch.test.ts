@@ -48,6 +48,10 @@ import {
 import { disableGitAutoMaintenance } from "../helpers/tempGit.js";
 import { FILE_VALID, SPEC, SPEC_PATH } from "../unit/decide/verdictsFixtures.js";
 
+// The harness runs' phase model: no active Codex spoke anchors Opus 4.8, so the
+// harness (Codex enabled and first) keeps it on Claude Code.
+const CLAUDE_ONLY = "claude-opus-4-8";
+
 vi.mock("node:os", async (importOriginal) =>
   (await import("../helpers/isolatePhaxHome.js")).isolatedOs(await importOriginal()),
 );
@@ -423,7 +427,7 @@ describe("ac-phase-argv", () => {
       fake.cli.setScripts([...phaseScripts("phase-01", SESSION, { fix: false })]);
 
       const run = await runHeadlessPlan(fake, {
-        phases: [{ id: "phase-01", model: "claude-opus-5-5" }],
+        phases: [{ id: "phase-01", model: CLAUDE_ONLY }],
         gate: "pass",
         records: false,
       });
@@ -487,7 +491,7 @@ const KINDS: readonly LaunchKind[] = [
     drive: async () => {
       fake.cli.setScripts([...phaseScripts("phase-01", SESSION, { fix: false })]);
       await runHeadlessPlan(fake, {
-        phases: [{ id: "phase-01", model: "claude-opus-5-5" }],
+        phases: [{ id: "phase-01", model: CLAUDE_ONLY }],
         gate: "pass",
         records: false,
       });
@@ -566,7 +570,7 @@ describe("ac-resume", () => {
       fake.cli.setScripts([...phaseScripts("phase-01", SESSION, { fix: true })]);
 
       const run = await runHeadlessPlan(fake, {
-        phases: [{ id: "phase-01", model: "claude-opus-5-5" }],
+        phases: [{ id: "phase-01", model: CLAUDE_ONLY }],
         gate: "fail-once",
         records: false,
       });

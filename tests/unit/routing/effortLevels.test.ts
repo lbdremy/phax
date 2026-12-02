@@ -150,7 +150,7 @@ describe("per-entry efforts in DEFAULT_PROVIDER_CONFIG", () => {
     }
   });
 
-  it("every catalog entry is marked status active", () => {
+  it("every current catalog entry is marked status active", () => {
     const ids = [
       "claude-haiku-5-5",
       "claude-haiku-4-5-20251001",
@@ -160,18 +160,29 @@ describe("per-entry efforts in DEFAULT_PROVIDER_CONFIG", () => {
       "claude-opus-5-5",
       "claude-fable-5",
       "claude-fable-5-1",
+      "claude-fable-5-2",
       "claude-sonnet-5",
       "claude-sonnet-5-5",
-      "gpt-5.5",
+      "gpt-6.2-sol",
+      "gpt-6.2-astra",
+      "gpt-6.1-sol",
+      "gpt-6.1-terra",
       "gpt-6-astra",
       "gpt-6-sol",
       "gpt-6-luna",
-      "mistral-medium-3.5",
     ];
     for (const id of ids) {
       const loc = entryFor(id, DEFAULT_PROVIDER_CONFIG);
-      expect(loc?.entry.status).toBe("active");
+      expect(loc?.entry.status, id).toBe("active");
     }
+  });
+
+  it("gpt-5.5 and mistral-medium-3.5 are deprecated, mistral-large-4-0 is by-name", () => {
+    expect(entryFor("gpt-5.5", DEFAULT_PROVIDER_CONFIG)?.entry.status).toBe("deprecated");
+    expect(entryFor("mistral-medium-3.5", DEFAULT_PROVIDER_CONFIG)?.entry.status).toBe(
+      "deprecated",
+    );
+    expect(entryFor("mistral-large-4-0", DEFAULT_PROVIDER_CONFIG)?.entry.status).toBe("by-name");
   });
 
   it("the GPT-5.6 variants are kept, marked deprecated, with their efforts intact", () => {

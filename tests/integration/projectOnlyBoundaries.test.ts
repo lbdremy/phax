@@ -33,6 +33,9 @@ const fake = useFakeClaude();
 
 const SWITCH = "CLAUDE_CODE_DISABLE_AUTO_MEMORY";
 const OPUS = "claude-opus-5-5";
+// The run's phase model: no active Codex spoke anchors Opus 4.8, so the harness
+// (Codex enabled and first) keeps it on Claude Code.
+const CLAUDE_ONLY = "claude-opus-4-8";
 
 const securePolicy: SecurityPolicy = {
   mode: "secure",
@@ -46,7 +49,7 @@ const securePolicy: SecurityPolicy = {
 async function runOnePhase(): Promise<Awaited<ReturnType<typeof runHeadlessPlan>>> {
   fake.cli.setScripts([...phaseScripts("phase-01", SESSION, { fix: false })]);
   const run = await runHeadlessPlan(fake, {
-    phases: [{ id: "phase-01", model: OPUS }],
+    phases: [{ id: "phase-01", model: CLAUDE_ONLY }],
     gate: "pass",
     records: false,
   });

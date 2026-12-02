@@ -87,33 +87,59 @@ describe("same-family passthrough preserves Opus for opus requests", () => {
   });
 });
 
-describe("claude-haiku-5-5 stays Claude-only", () => {
-  const efforts = ["low", "medium", "high", "xhigh", "max", "ultracode"] as const;
+describe("claude-haiku-5-5 reaches gpt-6-luna when codex comes first, never Vibe", () => {
+  const efforts = ["low", "medium", "high", "xhigh", "max"] as const;
 
   for (const [name, routing] of [
     ["mistral", mistralPriority],
     ["codex", codexPriority],
   ] as const) {
-    it(`every effort stays on claude-code with ${name} priority and all providers enabled`, () => {
+    it(`every effort up to max reaches gpt-6-luna with ${name} priority and all providers enabled`, () => {
       for (const effort of efforts) {
         const result = resolveModel({ model: "claude-haiku-5-5", effort }, routing, allEnabled);
-        expect(result.selected.provider).toBe("claude-code");
-        expect(result.selected.family).toBe("claude-haiku");
-        expect(result.selected.concreteModel).toBe("claude-haiku-5-5");
+        expect(result.selected.provider).toBe("codex-cli");
+        expect(result.selected.family).toBe("openai-gpt");
+        expect(result.selected.concreteModel).toBe("gpt-6-luna");
         expect(result.selected.thinking).toBe(effort);
-        expect(result.relationship).toBe("exact");
+        expect(result.relationship).toBe("downgrade");
       }
+    });
+
+    it(`ultracode stays on claude-code with ${name} priority and all providers enabled`, () => {
+      const result = resolveModel(
+        { model: "claude-haiku-5-5", effort: "ultracode" },
+        routing,
+        allEnabled,
+      );
+      expect(result.selected.provider).toBe("claude-code");
+      expect(result.selected.concreteModel).toBe("claude-haiku-5-5");
+      expect(result.selected.thinking).toBe("ultracode");
+      expect(result.relationship).toBe("exact");
     });
   }
 
-  it("claude-haiku-4-5-20251001/none still routes to the Vibe off alias", () => {
+  it("stays on claude-code at every effort when allowDowngrade is false (Luna sits below Haiku 5.5)", () => {
+    for (const effort of [...efforts, "ultracode"] as const) {
+      const result = resolveModel(
+        { model: "claude-haiku-5-5", effort },
+        { ...codexPriority, allowDowngrade: false },
+        allEnabled,
+      );
+      expect(result.selected.provider).toBe("claude-code");
+      expect(result.selected.concreteModel).toBe("claude-haiku-5-5");
+      expect(result.relationship).toBe("exact");
+    }
+  });
+
+  it("claude-haiku-4-5-20251001/none no longer routes to the deprecated Vibe off alias", () => {
     const result = resolveModel(
       { model: "claude-haiku-4-5-20251001", effort: "none" },
       mistralPriority,
       allEnabled,
     );
-    expect(result.selected.provider).toBe("mistral-vibe");
-    expect(result.selected.concreteModel).toBe("mistral-medium-3.5");
+    expect(result.selected.provider).toBe("claude-code");
+    expect(result.selected.concreteModel).toBe("claude-haiku-4-5-20251001");
+    expect(result.relationship).toBe("exact");
   });
 });
 
@@ -200,15 +226,15 @@ describe("opus/ultracode has no default spoke equivalent", () => {
     expect(result.selected.thinking).toBe("ultracode");
   });
 
-  it("gpt-6-sol/ultra falls back to claude-sonnet-5-5/max, never to ultracode", () => {
+  it("gpt-6-sol/ultra falls back to claude-opus-5/max, never to ultracode", () => {
     const result = resolveModel(
       { model: "gpt-6-sol", effort: "ultra" },
       mistralPriority,
       DEFAULT_PROVIDER_CONFIG,
     );
     expect(result.selected.provider).toBe("claude-code");
-    expect(result.selected.family).toBe("claude-sonnet");
-    expect(result.selected.concreteModel).toBe("claude-sonnet-5-5");
+    expect(result.selected.family).toBe("claude-opus");
+    expect(result.selected.concreteModel).toBe("claude-opus-5");
     expect(result.selected.thinking).toBe("max");
     expect(result.selected.thinking).not.toBe("ultracode");
   });

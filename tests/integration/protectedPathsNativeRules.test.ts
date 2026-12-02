@@ -239,10 +239,17 @@ function providerConfigOf(provider: ProviderName, vibePath: string): ProviderCon
         enabled: provider === "codex-cli",
         executable: cli.codexPath,
       },
+      // mistral-medium-3.5 still active, as a providers.json written before the
+      // 2026-12-01 refresh lists it: the Vibe phase keeps the recorded exports.
       "mistral-vibe": {
         ...base["mistral-vibe"]!,
         enabled: provider === "mistral-vibe",
         executable: vibePath,
+        families: {
+          "mistral-medium": {
+            models: [{ id: "mistral-medium-3.5", efforts: ["off", "high"], status: "active" }],
+          },
+        },
       },
     },
   } as ProviderConfig;

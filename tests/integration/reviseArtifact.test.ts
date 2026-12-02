@@ -413,8 +413,9 @@ describe("revise — a writer routed to Vibe runs read-only", { timeout: 30_000 
     const head = world.headSha();
     const h = world.harness({ runAnswers: [json(SPEC_ANSWER_REVISED)] });
 
+    // No Claude model reaches Vibe on the built-in catalog: the writer names Large 4.
     const done = succeeded(
-      await h.run(spec.path, { model: "claude-sonnet-4-6", providerConfig: VIBE_ENABLED }),
+      await h.run(spec.path, { model: "mistral-large-4-0", providerConfig: VIBE_ENABLED }),
     );
 
     expect(done).toMatchObject({ kind: "committed", provider: "mistral-vibe" });

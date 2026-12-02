@@ -55,7 +55,8 @@ describe("ac-record", () => {
 
       const run = await runHeadlessPlan(fake, {
         phases: [
-          { id: "phase-01", model: "claude-opus-5-5" },
+          // Opus 4.8 has no active Codex spoke, so phase-01 stays on Claude Code.
+          { id: "phase-01", model: "claude-opus-4-8" },
           { id: "phase-02", model: "gpt-6-luna" },
         ],
         gate: "pass",

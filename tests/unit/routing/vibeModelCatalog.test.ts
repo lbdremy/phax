@@ -14,8 +14,8 @@ import {
 import { resolveModel } from "../../../src/domain/routing/resolve.js";
 import { makeFakeFileSystem } from "../../../src/infra/fakes/fs.js";
 
-describe("Vibe catalog: mistral-medium-3.5 (acceptance)", () => {
-  it("Claude requests reach mistral-medium-3.5", async () => {
+describe("Vibe catalog: mistral-large-4-0 by name, mistral-medium-3.5 deprecated (acceptance)", () => {
+  it("no Claude request reaches Vibe; Large 4 runs when named", async () => {
     const { layer } = makeFakeFileSystem();
     const routing = await Effect.runPromise(loadModelRouting(HOME).pipe(Effect.provide(layer)));
     const loaded = await Effect.runPromise(loadProviderConfig(HOME).pipe(Effect.provide(layer)));
@@ -28,32 +28,49 @@ describe("Vibe catalog: mistral-medium-3.5 (acceptance)", () => {
     };
     expect(routing.providerPriority[0]).toBe("mistral-vibe");
 
+    // mistral-medium-3.5 is deprecated: its anchors no longer draw Claude requests.
     const high = resolveModel({ model: "claude-sonnet-4-6", effort: "high" }, routing, providers);
-    expect(high.selected.provider).toBe("mistral-vibe");
-    expect(high.selected.family).toBe("mistral-medium");
-    expect(high.selected.concreteModel).toBe("mistral-medium-3.5");
-    expect(high.selected.thinking).toBe("high");
-    expect(high.relationship).toBe("equivalent");
+    expect(high.selected.provider).toBe("claude-code");
+    expect(high.selected.concreteModel).toBe("claude-sonnet-4-6");
 
     const off = resolveModel(
       { model: "claude-haiku-4-5-20251001", effort: "none" },
       routing,
       providers,
     );
-    expect(off.selected.concreteModel).toBe("mistral-medium-3.5");
-    expect(off.selected.thinking).toBe("off");
-    expect(off.relationship).toBe("equivalent");
+    expect(off.selected.provider).toBe("claude-code");
+    expect(off.selected.concreteModel).toBe("claude-haiku-4-5-20251001");
 
-    expect(
-      DEFAULT_PROVIDER_CONFIG.providers["mistral-vibe"]?.families?.["mistral-medium"]?.models,
-    ).toEqual([{ id: "mistral-medium-3.5", efforts: ["off", "high"], status: "active" }]);
+    // mistral-large-4-0 is by-name: named, it runs natively on Vibe.
+    const large = resolveModel({ model: "mistral-large-4-0", effort: "low" }, routing, providers);
+    expect(large.selected.provider).toBe("mistral-vibe");
+    expect(large.selected.family).toBe("mistral-large");
+    expect(large.selected.concreteModel).toBe("mistral-large-4-0");
+    expect(large.selected.thinking).toBe("low");
+    expect(large.relationship).toBe("exact");
+
+    expect(DEFAULT_PROVIDER_CONFIG.providers["mistral-vibe"]?.families).toEqual({
+      "mistral-large": {
+        models: [
+          { id: "mistral-large-4-0", efforts: ["low", "medium", "high"], status: "by-name" },
+        ],
+      },
+      "mistral-medium": {
+        models: [{ id: "mistral-medium-3.5", efforts: ["off", "high"], status: "deprecated" }],
+      },
+    });
   });
 
-  it("the built-in equivalence keys Vibe's edges on mistral-medium-3.5", () => {
+  it("the built-in equivalence keeps mistral-medium-3.5's edges and anchors Large 4 on Haiku 5.5", () => {
     const equivalence: Record<string, unknown> = DEFAULT_MODEL_ROUTING.equivalence;
     expect(equivalence["mistral-medium-3.5"]).toEqual({
       off: { claude: "claude-haiku-4-5-20251001", effort: "none", relation: "equivalent" },
       high: { claude: "claude-sonnet-4-6", effort: "high", relation: "equivalent" },
+    });
+    expect(equivalence["mistral-large-4-0"]).toEqual({
+      low: { claude: "claude-haiku-5-5", effort: "low", relation: "downgrade" },
+      medium: { claude: "claude-haiku-5-5", effort: "medium", relation: "downgrade" },
+      high: { claude: "claude-haiku-5-5", effort: "high", relation: "downgrade" },
     });
     expect(
       Object.keys(DEFAULT_MODEL_ROUTING.equivalence).filter((k) =>

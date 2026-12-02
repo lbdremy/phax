@@ -1098,8 +1098,9 @@ describe("decide --verdicts — the writer's session and model", { timeout: 30_0
     };
     const h = world.harness({ runAnswers: [JSON.stringify(ANSWER_FOLLOW)] });
 
+    // No Claude model reaches Vibe on the built-in catalog: the job names Large 4.
     const done = Result.getOrThrow(
-      await h.run({ model: "claude-sonnet-4-6", providerConfig: vibeEnabled }),
+      await h.run({ model: "mistral-large-4-0", providerConfig: vibeEnabled }),
     );
 
     expect(done).toMatchObject({ provider: "mistral-vibe" });

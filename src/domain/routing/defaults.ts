@@ -6,58 +6,94 @@ export const DEFAULT_MODEL_ROUTING: ModelRouting = {
   providerPriority: ["mistral-vibe", "codex-cli", "claude-code"],
   allowDowngrade: true,
   equivalence: {
-    // OpenAI Codex — each supported effort of gpt-5.5 is anchored to the
-    // Claude entry it is capability-equivalent to; edges are stated relative
-    // to the Claude hub.
-    "gpt-5.5": {
-      low: { claude: "claude-sonnet-4-6", effort: "low", relation: "equivalent" },
-      medium: { claude: "claude-sonnet-4-6", effort: "medium", relation: "equivalent" },
-      high: { claude: "claude-sonnet-4-6", effort: "high", relation: "equivalent" },
-      xhigh: { claude: "claude-opus-4-8", effort: "medium", relation: "equivalent" },
+    // Keys are listed newest first, in catalog order: hub → spoke takes the
+    // first exact edge in this order, so a Claude entry anchored by several
+    // spokes reaches the newest one.
+    //
+    // Every active Codex spoke is anchored on the Artificial Analysis
+    // Intelligence Index v5.0.2, read 2026-12-01
+    // (docs/research/catalog-reading-2026-12-01.md), to the Claude entry
+    // closest on the efforts both sides score. Efforts map straight across and
+    // `ultra` anchors to `max`, so `ultracode` stays Claude-only. `equivalent`
+    // within one point; otherwise the honest relation, stated hub → spoke (a
+    // spoke above its anchor is an `upgrade`). An effort AA does not score
+    // (every `ultra`, GPT-6 Sol below `max`) takes the relation measured at its
+    // nearest scored effort and is marked inferred in docs/model-catalog.md §3.
+    //
+    // GPT-6.2 Sol, low/medium/high/xhigh/max: 40.55/52.43/54.84/55.63/57.26 vs
+    // Opus 5.5 34.75/48.26/51.79/57.52/59.12.
+    "gpt-6.2-sol": {
+      low: { claude: "claude-opus-5-5", effort: "low", relation: "upgrade" },
+      medium: { claude: "claude-opus-5-5", effort: "medium", relation: "upgrade" },
+      high: { claude: "claude-opus-5-5", effort: "high", relation: "upgrade" },
+      xhigh: { claude: "claude-opus-5-5", effort: "xhigh", relation: "downgrade" },
+      max: { claude: "claude-opus-5-5", effort: "max", relation: "downgrade" },
+      ultra: { claude: "claude-opus-5-5", effort: "max", relation: "downgrade" },
     },
-    // OpenAI GPT-6 Sol — anchored straight across to claude-sonnet-5-5 on the
-    // Artificial Analysis Intelligence Index (leaderboard read 2026-10-05, on
-    // the same scale as the 2026-09-23 read): Sol 34/40/43/44/48 vs Sonnet 5.5
-    // 36/41/47/52/56 at low/medium/high/xhigh/max. Sol was anchored to Opus
-    // 5.5 (42/51/54/56/58); Sonnet 5.5 is closer at every effort. `medium` is
-    // within a point, hence `equivalent`; elsewhere `downgrade`. `ultra`
-    // anchors to `max` so `ultracode` stays Claude-only. No edge targets Opus
-    // 5.5 any more, so Opus 5.5 has no Codex route.
-    "gpt-6-sol": {
-      low: { claude: "claude-sonnet-5-5", effort: "low", relation: "downgrade" },
-      medium: { claude: "claude-sonnet-5-5", effort: "medium", relation: "equivalent" },
-      high: { claude: "claude-sonnet-5-5", effort: "high", relation: "downgrade" },
+    // GPT-6.2 Astra: 45.65/57.05/60.29/61.76/62.19 vs Fable 5.2
+    // 53.89/56.32/61.87/62.22/64.77.
+    "gpt-6.2-astra": {
+      low: { claude: "claude-fable-5-2", effort: "low", relation: "downgrade" },
+      medium: { claude: "claude-fable-5-2", effort: "medium", relation: "equivalent" },
+      high: { claude: "claude-fable-5-2", effort: "high", relation: "downgrade" },
+      xhigh: { claude: "claude-fable-5-2", effort: "xhigh", relation: "equivalent" },
+      max: { claude: "claude-fable-5-2", effort: "max", relation: "downgrade" },
+      ultra: { claude: "claude-fable-5-2", effort: "max", relation: "downgrade" },
+    },
+    // GPT-6.1 Sol: 34.80/46.35/50.28/52.41/54.66 vs Opus 5.5
+    // 34.75/48.26/51.79/57.52/59.12.
+    "gpt-6.1-sol": {
+      low: { claude: "claude-opus-5-5", effort: "low", relation: "equivalent" },
+      medium: { claude: "claude-opus-5-5", effort: "medium", relation: "downgrade" },
+      high: { claude: "claude-opus-5-5", effort: "high", relation: "downgrade" },
+      xhigh: { claude: "claude-opus-5-5", effort: "xhigh", relation: "downgrade" },
+      max: { claude: "claude-opus-5-5", effort: "max", relation: "downgrade" },
+      ultra: { claude: "claude-opus-5-5", effort: "max", relation: "downgrade" },
+    },
+    // GPT-6.1 Terra: 29.42/38.11/42.54/45.25/51.39 vs Sonnet 5.5
+    // 25.60/30.87/41.48/49.87/54.73.
+    "gpt-6.1-terra": {
+      low: { claude: "claude-sonnet-5-5", effort: "low", relation: "upgrade" },
+      medium: { claude: "claude-sonnet-5-5", effort: "medium", relation: "upgrade" },
+      high: { claude: "claude-sonnet-5-5", effort: "high", relation: "upgrade" },
       xhigh: { claude: "claude-sonnet-5-5", effort: "xhigh", relation: "downgrade" },
       max: { claude: "claude-sonnet-5-5", effort: "max", relation: "downgrade" },
       ultra: { claude: "claude-sonnet-5-5", effort: "max", relation: "downgrade" },
     },
-    // OpenAI GPT-6 Luna — anchored straight across to claude-sonnet-5 on the
-    // same 2026-09-23 read: Luna 21/29/32/34/37 vs Sonnet 5 24/28/32/34/38.
-    // Within a point from `medium` up, hence `equivalent`; at `low` Luna is 3
-    // points under, hence `downgrade`. Luna's ladder caps at `max`.
+    // GPT-6 Sol: AA scores `max` only, 44.10, against Opus 5 `max` 44.16, the
+    // closest Claude entry scored there. Every other effort is inferred from
+    // `max`.
+    "gpt-6-sol": {
+      low: { claude: "claude-opus-5", effort: "low", relation: "equivalent" },
+      medium: { claude: "claude-opus-5", effort: "medium", relation: "equivalent" },
+      high: { claude: "claude-opus-5", effort: "high", relation: "equivalent" },
+      xhigh: { claude: "claude-opus-5", effort: "xhigh", relation: "equivalent" },
+      max: { claude: "claude-opus-5", effort: "max", relation: "equivalent" },
+      ultra: { claude: "claude-opus-5", effort: "max", relation: "equivalent" },
+    },
+    // GPT-6 Luna: 9.67/18.45/21.48/23.45/27.86 vs Haiku 5.5
+    // 18.62/24.60/29.98/34.59/36.54, the closest Claude entry, 6 to 11 points
+    // above. Luna's ladder caps at `max`.
     "gpt-6-luna": {
-      low: { claude: "claude-sonnet-5", effort: "low", relation: "downgrade" },
-      medium: { claude: "claude-sonnet-5", effort: "medium", relation: "equivalent" },
-      high: { claude: "claude-sonnet-5", effort: "high", relation: "equivalent" },
-      xhigh: { claude: "claude-sonnet-5", effort: "xhigh", relation: "equivalent" },
-      max: { claude: "claude-sonnet-5", effort: "max", relation: "equivalent" },
+      low: { claude: "claude-haiku-5-5", effort: "low", relation: "downgrade" },
+      medium: { claude: "claude-haiku-5-5", effort: "medium", relation: "downgrade" },
+      high: { claude: "claude-haiku-5-5", effort: "high", relation: "downgrade" },
+      xhigh: { claude: "claude-haiku-5-5", effort: "xhigh", relation: "downgrade" },
+      max: { claude: "claude-haiku-5-5", effort: "max", relation: "downgrade" },
     },
-    // OpenAI GPT-6 Astra — anchored straight across to claude-fable-5-1 on the
-    // Artificial Analysis Intelligence Index (leaderboard read 2026-09-23, a
-    // re-scaled revision): Astra 46/50/51/52/53 vs Fable 5.1 47/49/51/53/53 at
-    // low/medium/high/xhigh/max — within 1 point everywhere, so `equivalent`.
-    // (Plan 59's `downgrade` came from the older 2026-09-07 index revision.)
-    // `ultra` anchors to `max` so `ultracode` stays Claude-only.
+    // GPT-6 Astra: 43.49/51.71/54.90/55.36/56.85 vs Opus 5.5
+    // 34.75/48.26/51.79/57.52/59.12. GPT-6.2 Sol, earlier in this table, takes
+    // Opus 5.5's hub → spoke route.
     "gpt-6-astra": {
-      low: { claude: "claude-fable-5-1", effort: "low", relation: "equivalent" },
-      medium: { claude: "claude-fable-5-1", effort: "medium", relation: "equivalent" },
-      high: { claude: "claude-fable-5-1", effort: "high", relation: "equivalent" },
-      xhigh: { claude: "claude-fable-5-1", effort: "xhigh", relation: "equivalent" },
-      max: { claude: "claude-fable-5-1", effort: "max", relation: "equivalent" },
-      ultra: { claude: "claude-fable-5-1", effort: "max", relation: "equivalent" },
+      low: { claude: "claude-opus-5-5", effort: "low", relation: "upgrade" },
+      medium: { claude: "claude-opus-5-5", effort: "medium", relation: "upgrade" },
+      high: { claude: "claude-opus-5-5", effort: "high", relation: "upgrade" },
+      xhigh: { claude: "claude-opus-5-5", effort: "xhigh", relation: "downgrade" },
+      max: { claude: "claude-opus-5-5", effort: "max", relation: "downgrade" },
+      ultra: { claude: "claude-opus-5-5", effort: "max", relation: "downgrade" },
     },
-    // OpenAI GPT-5.6 (Sol / Terra / Luna variants) — deprecated upstream in
-    // codex 0.156.1 (Sol and Terra carry `upgrade.model: gpt-6-sol`, Luna
+    // OpenAI GPT-5.6 (Sol / Terra / Luna variants) — deprecated upstream (codex
+    // 0.165.0 still gives Sol and Terra `upgrade: gpt-6-sol`, Luna
     // `gpt-6-luna`). Their entries and edges are kept, never deleted: a
     // deprecated spoke still falls back to its Claude anchor (spoke → hub),
     // while `hubToSpoke` skips it, so a Claude phase is never routed onto one.
@@ -69,13 +105,12 @@ export const DEFAULT_MODEL_ROUTING: ModelRouting = {
     // each variant's top `ultra` tier anchors to its Claude peer's `max`. (Not
     // opus/ultracode: ultracode stays Claude's exclusive ceiling, never routed
     // cross-provider — see sameFamilyPreservation tests.)
-    "gpt-5.6-sol": {
-      low: { claude: "claude-fable-5", effort: "low", relation: "equivalent" },
-      medium: { claude: "claude-fable-5", effort: "medium", relation: "equivalent" },
-      high: { claude: "claude-fable-5", effort: "high", relation: "equivalent" },
-      xhigh: { claude: "claude-fable-5", effort: "xhigh", relation: "equivalent" },
-      max: { claude: "claude-fable-5", effort: "max", relation: "equivalent" },
-      ultra: { claude: "claude-fable-5", effort: "max", relation: "equivalent" },
+    "gpt-5.6-luna": {
+      low: { claude: "claude-sonnet-5", effort: "low", relation: "equivalent" },
+      medium: { claude: "claude-sonnet-5", effort: "medium", relation: "equivalent" },
+      high: { claude: "claude-sonnet-5", effort: "high", relation: "equivalent" },
+      xhigh: { claude: "claude-sonnet-5", effort: "xhigh", relation: "equivalent" },
+      max: { claude: "claude-sonnet-5", effort: "max", relation: "equivalent" },
     },
     "gpt-5.6-terra": {
       low: { claude: "claude-opus-4-8", effort: "low", relation: "equivalent" },
@@ -85,18 +120,39 @@ export const DEFAULT_MODEL_ROUTING: ModelRouting = {
       max: { claude: "claude-opus-4-8", effort: "max", relation: "equivalent" },
       ultra: { claude: "claude-opus-4-8", effort: "max", relation: "equivalent" },
     },
-    "gpt-5.6-luna": {
-      low: { claude: "claude-sonnet-5", effort: "low", relation: "equivalent" },
-      medium: { claude: "claude-sonnet-5", effort: "medium", relation: "equivalent" },
-      high: { claude: "claude-sonnet-5", effort: "high", relation: "equivalent" },
-      xhigh: { claude: "claude-sonnet-5", effort: "xhigh", relation: "equivalent" },
-      max: { claude: "claude-sonnet-5", effort: "max", relation: "equivalent" },
+    "gpt-5.6-sol": {
+      low: { claude: "claude-fable-5", effort: "low", relation: "equivalent" },
+      medium: { claude: "claude-fable-5", effort: "medium", relation: "equivalent" },
+      high: { claude: "claude-fable-5", effort: "high", relation: "equivalent" },
+      xhigh: { claude: "claude-fable-5", effort: "xhigh", relation: "equivalent" },
+      max: { claude: "claude-fable-5", effort: "max", relation: "equivalent" },
+      ultra: { claude: "claude-fable-5", effort: "max", relation: "equivalent" },
     },
-    // Mistral Vibe's own `mistral-medium-3.5` alias at the two levels the
-    // Mistral API serves (`off` and `high`), chosen per run with `--thinking`.
-    // A Claude effort with no edge here takes the nearest edge of its anchor
-    // (see hubToSpoke in catalog.ts): Sonnet 4.6 low and medium run `high` as
-    // an upgrade, max as a downgrade.
+    // OpenAI GPT-5.5 — deprecated (codex 0.165.0 gives it `upgrade:
+    // gpt-6-sol`). Its original spec §12 edges are kept for the spoke → hub
+    // fallback only.
+    "gpt-5.5": {
+      low: { claude: "claude-sonnet-4-6", effort: "low", relation: "equivalent" },
+      medium: { claude: "claude-sonnet-4-6", effort: "medium", relation: "equivalent" },
+      high: { claude: "claude-sonnet-4-6", effort: "high", relation: "equivalent" },
+      xhigh: { claude: "claude-opus-4-8", effort: "medium", relation: "equivalent" },
+    },
+    // Mistral Large 4 — placed on FrontierCode-AA 2.0, the code-writing
+    // component of AA's Coding Agent Index v2.1 (reading §4): high 20 and
+    // medium 18 against Haiku 5.5 `max` 23, so it sits in Haiku 5.5's class,
+    // below it. Straight across, `downgrade`; `low` has no FrontierCode row
+    // and is placed with the other two. The entry is `by-name`: hub → spoke
+    // skips it, so no Claude request reaches it; these edges serve its
+    // spoke → hub fallback only.
+    "mistral-large-4-0": {
+      low: { claude: "claude-haiku-5-5", effort: "low", relation: "downgrade" },
+      medium: { claude: "claude-haiku-5-5", effort: "medium", relation: "downgrade" },
+      high: { claude: "claude-haiku-5-5", effort: "high", relation: "downgrade" },
+    },
+    // Mistral Vibe's `mistral-medium-3.5` at the two levels the Mistral API
+    // serves (`off` and `high`), chosen per run with `--thinking`. Deprecated
+    // (Mistral: since 2026-10-31, retiring 2027-04-30, replaced by Large 4):
+    // its edges are kept for the spoke → hub fallback only.
     "mistral-medium-3.5": {
       off: { claude: "claude-haiku-4-5-20251001", effort: "none", relation: "equivalent" },
       high: { claude: "claude-sonnet-4-6", effort: "high", relation: "equivalent" },
@@ -150,10 +206,10 @@ export const DEFAULT_PROVIDER_CONFIG: ProviderConfig = {
       // Entries within a family are listed newest-first: `pickActiveEntry`
       // (src/domain/routing/resolve.ts) resolves an alias or unknown id to
       // the first active entry of its family, so the first entry is the
-      // family's current model.
+      // family's current model. Every entry is active: Claude Code 2.1.332's
+      // embedded table, read 2026-12-01, still lists each one.
       families: {
-        // Haiku 4.5 stays active: Mistral Vibe's `mistral-medium-3.5` at `off` anchors to it at
-        // `none`, which Haiku 5.5 does not offer.
+        // Haiku 4.5 stays active: it is the only Claude entry offering `none`.
         "claude-haiku": {
           models: [
             {
@@ -206,8 +262,15 @@ export const DEFAULT_PROVIDER_CONFIG: ProviderConfig = {
             },
           ],
         },
+        // Claude Fable 5.2 is `latest_per_family.fable` in Claude Code
+        // 2.1.332 (`xhigh_effort` and `max_effort`), so `fable` resolves to it.
         "claude-fable": {
           models: [
+            {
+              id: "claude-fable-5-2",
+              efforts: ["low", "medium", "high", "xhigh", "max", "ultracode"],
+              status: "active",
+            },
             {
               id: "claude-fable-5-1",
               efforts: ["low", "medium", "high", "xhigh", "max", "ultracode"],
@@ -227,8 +290,20 @@ export const DEFAULT_PROVIDER_CONFIG: ProviderConfig = {
       executable: "vibe",
       defaultAgent: "auto-approve",
       families: {
+        // Mistral Large 4 serves low, medium and high (real calls of
+        // 2026-11-24); xhigh and max are refused with HTTP 400, and `off`,
+        // which the API accepts but Vibe's own table omits, is left out. It is
+        // `by-name`: a phase or job that names it runs it, and no Claude
+        // request reaches it.
+        "mistral-large": {
+          models: [
+            { id: "mistral-large-4-0", efforts: ["low", "medium", "high"], status: "by-name" },
+          ],
+        },
+        // Deprecated by Mistral since 2026-10-31 (retiring 2027-04-30),
+        // replaced by Large 4. Kept, never deleted.
         "mistral-medium": {
-          models: [{ id: "mistral-medium-3.5", efforts: ["off", "high"], status: "active" }],
+          models: [{ id: "mistral-medium-3.5", efforts: ["off", "high"], status: "deprecated" }],
         },
       },
     },
@@ -237,12 +312,38 @@ export const DEFAULT_PROVIDER_CONFIG: ProviderConfig = {
       executable: "codex",
       families: {
         // Newest-first, like the Claude families: `pickActiveEntry` resolves
-        // the `gpt` alias and unknown gpt ids to the first active entry. The
-        // GPT-5.6 variants stay listed as `deprecated` — codex 0.156.1 points
-        // each of them at a GPT-6 replacement, and a retired id is never
-        // deleted from the catalog.
+        // the `gpt` alias and unknown gpt ids to the first active entry. Ids
+        // and efforts are read from codex 0.165.0's bundled catalog (read
+        // 2026-12-01), every slug with `visibility: list`; hidden slugs are not
+        // listed. A slug carrying an `upgrade` pointer (the GPT-5.6 variants
+        // and gpt-5.5) is `deprecated`, never deleted.
+        //
+        // GPT-6.2 Sol and Astra are not in codex 0.165.0 (codex 0.171.0 added
+        // them). They are catalogued on the operator's decision of 2026-12-01,
+        // their efforts from OpenAI's guidance and AA's variants, unconfirmed
+        // by a bundled catalog or a real call.
         "openai-gpt": {
           models: [
+            {
+              id: "gpt-6.2-sol",
+              efforts: ["low", "medium", "high", "xhigh", "max", "ultra"],
+              status: "active",
+            },
+            {
+              id: "gpt-6.2-astra",
+              efforts: ["low", "medium", "high", "xhigh", "max", "ultra"],
+              status: "active",
+            },
+            {
+              id: "gpt-6.1-sol",
+              efforts: ["low", "medium", "high", "xhigh", "max", "ultra"],
+              status: "active",
+            },
+            {
+              id: "gpt-6.1-terra",
+              efforts: ["low", "medium", "high", "xhigh", "max", "ultra"],
+              status: "active",
+            },
             {
               id: "gpt-6-sol",
               efforts: ["low", "medium", "high", "xhigh", "max", "ultra"],
@@ -276,7 +377,7 @@ export const DEFAULT_PROVIDER_CONFIG: ProviderConfig = {
             {
               id: "gpt-5.5",
               efforts: ["low", "medium", "high", "xhigh"],
-              status: "active",
+              status: "deprecated",
             },
           ],
         },

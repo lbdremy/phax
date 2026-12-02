@@ -41,6 +41,25 @@ const providerCfgWithDeprecated: ProviderConfig = {
   },
 };
 
+// The built-in catalog with mistral-medium-3.5 still active, as a providers.json
+// written before the 2026-12-01 refresh lists it: the Vibe hub → spoke edges
+// below are exercised on it, since the refreshed built-in has no active Vibe
+// spoke.
+const providerCfgWithActiveMedium: ProviderConfig = {
+  providers: {
+    ...DEFAULT_PROVIDER_CONFIG.providers,
+    "mistral-vibe": {
+      enabled: false,
+      executable: "vibe",
+      families: {
+        "mistral-medium": {
+          models: [{ id: "mistral-medium-3.5", efforts: ["off", "high"], status: "active" }],
+        },
+      },
+    },
+  },
+};
+
 describe("familyOfId", () => {
   it("returns the family for a Claude id in the catalog", () => {
     expect(familyOfId("claude-sonnet-4-6", DEFAULT_PROVIDER_CONFIG)).toBe("claude-sonnet");
@@ -58,6 +77,8 @@ describe("familyOfId", () => {
     expect(familyOfId("gpt-6-sol", DEFAULT_PROVIDER_CONFIG)).toBe("openai-gpt");
     expect(familyOfId("gpt-6-luna", DEFAULT_PROVIDER_CONFIG)).toBe("openai-gpt");
     expect(familyOfId("mistral-medium-3.5", DEFAULT_PROVIDER_CONFIG)).toBe("mistral-medium");
+    expect(familyOfId("mistral-large-4-0", DEFAULT_PROVIDER_CONFIG)).toBe("mistral-large");
+    expect(familyOfId("gpt-6.2-sol", DEFAULT_PROVIDER_CONFIG)).toBe("openai-gpt");
   });
 
   it("returns undefined for an id not in the catalog", () => {
@@ -135,6 +156,11 @@ describe("isDeprecated", () => {
     expect(isDeprecated("gpt-5.6-terra", DEFAULT_PROVIDER_CONFIG)).toBe(true);
     expect(isDeprecated("gpt-5.6-luna", DEFAULT_PROVIDER_CONFIG)).toBe(true);
   });
+
+  it("marks gpt-5.5 and mistral-medium-3.5 deprecated in the shipped catalog", () => {
+    expect(isDeprecated("gpt-5.5", DEFAULT_PROVIDER_CONFIG)).toBe(true);
+    expect(isDeprecated("mistral-medium-3.5", DEFAULT_PROVIDER_CONFIG)).toBe(true);
+  });
 });
 
 describe("nearestEfforts", () => {
@@ -173,17 +199,23 @@ describe("equivalentFor (star lookup)", () => {
   const routing = DEFAULT_MODEL_ROUTING;
 
   it("hub → spoke: Claude id + effort finds the anchored spoke entry with stored relation", () => {
-    // gpt-5.5/medium is anchored to claude-sonnet-4-6/medium (equivalent).
+    // gpt-6.2-astra/medium is anchored to claude-fable-5-2/medium (equivalent).
     const sub = equivalentFor(
-      "claude-sonnet-4-6",
+      "claude-fable-5-2",
       "medium",
       "openai-gpt",
       routing,
       DEFAULT_PROVIDER_CONFIG,
     );
-    expect(sub?.id).toBe("gpt-5.5");
+    expect(sub?.id).toBe("gpt-6.2-astra");
     expect(sub?.effort).toBe("medium");
     expect(sub?.relation).toBe("equivalent");
+  });
+
+  it("hub → spoke: a deprecated spoke's anchor gets no route (gpt-5.5 on claude-sonnet-4-6)", () => {
+    expect(
+      equivalentFor("claude-sonnet-4-6", "medium", "openai-gpt", routing, DEFAULT_PROVIDER_CONFIG),
+    ).toBeUndefined();
   });
 
   it("hub → spoke: falls back to undefined when no anchor matches", () => {
@@ -204,20 +236,29 @@ describe("equivalentFor (star lookup)", () => {
       "medium",
       "mistral-medium",
       routing,
-      DEFAULT_PROVIDER_CONFIG,
+      providerCfgWithActiveMedium,
     );
     expect(mistralSub?.id).toBe("mistral-medium-3.5");
     expect(mistralSub?.effort).toBe("high");
     expect(mistralSub?.relation).toBe("upgrade");
 
     const codexSub = equivalentFor(
-      "claude-sonnet-4-6",
+      "claude-haiku-5-5",
       "medium",
       "openai-gpt",
       routing,
       DEFAULT_PROVIDER_CONFIG,
     );
-    expect(codexSub?.id).toBe("gpt-5.5");
+    expect(codexSub?.id).toBe("gpt-6-luna");
+    expect(
+      equivalentFor(
+        "claude-haiku-5-5",
+        "medium",
+        "mistral-large",
+        routing,
+        DEFAULT_PROVIDER_CONFIG,
+      ),
+    ).toBeUndefined();
   });
 
   it("spoke → hub: direct lookup with inverted relation (equivalent is self-inverse)", () => {
@@ -233,9 +274,23 @@ describe("equivalentFor (star lookup)", () => {
     expect(sub?.relation).toBe("equivalent");
   });
 
-  it("claude-haiku-5-5 has no Codex or Vibe spoke at any effort", () => {
+  it("claude-haiku-5-5 reaches gpt-6-luna as a downgrade up to max, and no Vibe spoke", () => {
+    for (const effort of ["low", "medium", "high", "xhigh", "max"] as const) {
+      expect(
+        equivalentFor("claude-haiku-5-5", effort, "openai-gpt", routing, DEFAULT_PROVIDER_CONFIG),
+      ).toEqual({ id: "gpt-6-luna", effort, relation: "downgrade" });
+    }
+    expect(
+      equivalentFor(
+        "claude-haiku-5-5",
+        "ultracode",
+        "openai-gpt",
+        routing,
+        DEFAULT_PROVIDER_CONFIG,
+      ),
+    ).toBeUndefined();
     for (const effort of ["low", "medium", "high", "xhigh", "max", "ultracode"] as const) {
-      for (const family of ["openai-gpt", "mistral-medium"] as const) {
+      for (const family of ["mistral-large", "mistral-medium"] as const) {
         expect(
           equivalentFor("claude-haiku-5-5", effort, family, routing, DEFAULT_PROVIDER_CONFIG),
         ).toBeUndefined();
@@ -286,7 +341,7 @@ describe("equivalentFor (star lookup)", () => {
       "high",
       "mistral-medium",
       routing,
-      DEFAULT_PROVIDER_CONFIG,
+      providerCfgWithActiveMedium,
     );
     expect(sub?.id).toBe("mistral-medium-3.5");
     expect(sub?.effort).toBe("high");
@@ -306,7 +361,7 @@ describe("equivalentFor (star lookup)", () => {
         effort,
         "mistral-medium",
         routing,
-        DEFAULT_PROVIDER_CONFIG,
+        providerCfgWithActiveMedium,
       );
       expect(sub, effort).toEqual({ id: "mistral-medium-3.5", effort: "high", relation });
     }
@@ -317,7 +372,7 @@ describe("equivalentFor (star lookup)", () => {
         "none",
         "mistral-medium",
         routing,
-        DEFAULT_PROVIDER_CONFIG,
+        providerCfgWithActiveMedium,
       ),
     ).toEqual({ id: "mistral-medium-3.5", effort: "off", relation: "equivalent" });
   });
@@ -356,43 +411,51 @@ describe("equivalentFor (star lookup)", () => {
     expect(sub).toBeUndefined();
   });
 
-  it("hub → spoke: claude-fable-5-1/xhigh anchors to gpt-6-astra/xhigh (equivalent)", () => {
+  it("hub → spoke: claude-fable-5-2/xhigh anchors to gpt-6.2-astra/xhigh (equivalent)", () => {
     const sub = equivalentFor(
-      "claude-fable-5-1",
+      "claude-fable-5-2",
       "xhigh",
       "openai-gpt",
       routing,
       DEFAULT_PROVIDER_CONFIG,
     );
-    expect(sub?.id).toBe("gpt-6-astra");
+    expect(sub?.id).toBe("gpt-6.2-astra");
     expect(sub?.effort).toBe("xhigh");
     expect(sub?.relation).toBe("equivalent");
   });
 
-  it("spoke → hub: gpt-6-astra/max inverts to claude-fable-5-1/max (equivalent is self-inverse)", () => {
+  it("spoke → hub: gpt-6-astra/max inverts its downgrade to claude-opus-5-5/max (upgrade)", () => {
     const sub = equivalentFor(
       "gpt-6-astra",
       "max",
-      "claude-fable",
+      "claude-opus",
       routing,
       DEFAULT_PROVIDER_CONFIG,
     );
-    expect(sub?.id).toBe("claude-fable-5-1");
+    expect(sub?.id).toBe("claude-opus-5-5");
     expect(sub?.effort).toBe("max");
-    expect(sub?.relation).toBe("equivalent");
+    expect(sub?.relation).toBe("upgrade");
   });
 
-  it("spoke → hub: gpt-6-astra/ultra anchors to claude-fable-5-1/max (equivalent)", () => {
+  it("spoke → hub: gpt-6.2-astra/ultra anchors to claude-fable-5-2/max, never ultracode", () => {
     const sub = equivalentFor(
-      "gpt-6-astra",
+      "gpt-6.2-astra",
       "ultra",
       "claude-fable",
       routing,
       DEFAULT_PROVIDER_CONFIG,
     );
-    expect(sub?.id).toBe("claude-fable-5-1");
+    expect(sub?.id).toBe("claude-fable-5-2");
     expect(sub?.effort).toBe("max");
-    expect(sub?.relation).toBe("equivalent");
+    expect(sub?.relation).toBe("upgrade");
+  });
+
+  it("hub → spoke: claude-fable-5-1 has no codex route now that gpt-6-astra anchors Opus 5.5", () => {
+    for (const effort of ["low", "medium", "high", "xhigh", "max"] as const) {
+      expect(
+        equivalentFor("claude-fable-5-1", effort, "openai-gpt", routing, DEFAULT_PROVIDER_CONFIG),
+      ).toBeUndefined();
+    }
   });
 
   it("hub → spoke: claude-fable-5-1/ultracode has no anchor into openai-gpt", () => {
@@ -406,38 +469,48 @@ describe("equivalentFor (star lookup)", () => {
     expect(sub).toBeUndefined();
   });
 
-  it("hub → spoke: claude-opus-5-5 has no openai-gpt anchor at any effort", () => {
-    const efforts = ["low", "medium", "high", "xhigh", "max", "ultracode"] as const;
-    for (const effort of efforts) {
+  it.each([
+    ["low", "upgrade"],
+    ["medium", "upgrade"],
+    ["high", "upgrade"],
+    ["xhigh", "downgrade"],
+    ["max", "downgrade"],
+  ] as const)(
+    "hub → spoke: claude-opus-5-5/%s takes gpt-6.2-sol, its first exact edge in table order (%s)",
+    (effort, relation) => {
+      expect(
+        equivalentFor("claude-opus-5-5", effort, "openai-gpt", routing, DEFAULT_PROVIDER_CONFIG),
+      ).toEqual({ id: "gpt-6.2-sol", effort, relation });
+    },
+  );
+
+  it("hub → spoke: claude-opus-5-5/ultracode has no anchor into openai-gpt", () => {
+    expect(
+      equivalentFor("claude-opus-5-5", "ultracode", "openai-gpt", routing, DEFAULT_PROVIDER_CONFIG),
+    ).toBeUndefined();
+  });
+
+  it.each([
+    ["low", "upgrade"],
+    ["medium", "upgrade"],
+    ["high", "upgrade"],
+    ["xhigh", "downgrade"],
+    ["max", "downgrade"],
+  ] as const)(
+    "hub → spoke: claude-sonnet-5-5/%s anchors to gpt-6.1-terra (%s)",
+    (effort, relation) => {
       const sub = equivalentFor(
-        "claude-opus-5-5",
+        "claude-sonnet-5-5",
         effort,
         "openai-gpt",
         routing,
         DEFAULT_PROVIDER_CONFIG,
       );
-      expect(sub).toBeUndefined();
-    }
-  });
-
-  it.each([
-    ["low", "downgrade"],
-    ["medium", "equivalent"],
-    ["high", "downgrade"],
-    ["xhigh", "downgrade"],
-    ["max", "downgrade"],
-  ] as const)("hub → spoke: claude-sonnet-5-5/%s anchors to gpt-6-sol (%s)", (effort, relation) => {
-    const sub = equivalentFor(
-      "claude-sonnet-5-5",
-      effort,
-      "openai-gpt",
-      routing,
-      DEFAULT_PROVIDER_CONFIG,
-    );
-    expect(sub?.id).toBe("gpt-6-sol");
-    expect(sub?.effort).toBe(effort);
-    expect(sub?.relation).toBe(relation);
-  });
+      expect(sub?.id).toBe("gpt-6.1-terra");
+      expect(sub?.effort).toBe(effort);
+      expect(sub?.relation).toBe(relation);
+    },
+  );
 
   it("hub → spoke: claude-sonnet-5-5/ultracode has no anchor into openai-gpt", () => {
     const sub = equivalentFor(
@@ -450,22 +523,22 @@ describe("equivalentFor (star lookup)", () => {
     expect(sub).toBeUndefined();
   });
 
-  it("spoke → hub: gpt-6-sol/medium inverts to claude-sonnet-5-5/medium (equivalent)", () => {
+  it("spoke → hub: gpt-6-sol/medium inverts to claude-opus-5/medium (equivalent)", () => {
     const sub = equivalentFor(
       "gpt-6-sol",
       "medium",
-      "claude-sonnet",
+      "claude-opus",
       routing,
       DEFAULT_PROVIDER_CONFIG,
     );
-    expect(sub?.id).toBe("claude-sonnet-5-5");
+    expect(sub?.id).toBe("claude-opus-5");
     expect(sub?.effort).toBe("medium");
     expect(sub?.relation).toBe("equivalent");
   });
 
-  it("spoke → hub: gpt-6-sol/high inverts to claude-sonnet-5-5/high (upgrade)", () => {
+  it("spoke → hub: gpt-6.1-terra/high inverts to claude-sonnet-5-5/high (downgrade)", () => {
     const sub = equivalentFor(
-      "gpt-6-sol",
+      "gpt-6.1-terra",
       "high",
       "claude-sonnet",
       routing,
@@ -473,33 +546,15 @@ describe("equivalentFor (star lookup)", () => {
     );
     expect(sub?.id).toBe("claude-sonnet-5-5");
     expect(sub?.effort).toBe("high");
-    expect(sub?.relation).toBe("upgrade");
-  });
-
-  it("hub → spoke: claude-sonnet-5/medium anchors to gpt-6-luna, not the deprecated gpt-5.6-luna", () => {
-    const sub = equivalentFor(
-      "claude-sonnet-5",
-      "medium",
-      "openai-gpt",
-      routing,
-      DEFAULT_PROVIDER_CONFIG,
-    );
-    expect(sub?.id).toBe("gpt-6-luna");
-    expect(sub?.effort).toBe("medium");
-    expect(sub?.relation).toBe("equivalent");
-  });
-
-  it("hub → spoke: claude-sonnet-5/low anchors to gpt-6-luna/low as a downgrade", () => {
-    const sub = equivalentFor(
-      "claude-sonnet-5",
-      "low",
-      "openai-gpt",
-      routing,
-      DEFAULT_PROVIDER_CONFIG,
-    );
-    expect(sub?.id).toBe("gpt-6-luna");
-    expect(sub?.effort).toBe("low");
     expect(sub?.relation).toBe("downgrade");
+  });
+
+  it("hub → spoke: claude-sonnet-5 has no codex route: gpt-6-luna re-anchored, gpt-5.6-luna deprecated", () => {
+    for (const effort of ["low", "medium", "high", "xhigh", "max"] as const) {
+      expect(
+        equivalentFor("claude-sonnet-5", effort, "openai-gpt", routing, DEFAULT_PROVIDER_CONFIG),
+      ).toBeUndefined();
+    }
   });
 
   it("hub → spoke: claude-fable-5 has no codex route now that gpt-5.6-sol is deprecated", () => {
