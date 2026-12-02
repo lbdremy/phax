@@ -18,6 +18,7 @@ import type { ArtifactKind } from "../../domain/artifact/status.js";
 import { AgentInvocationError } from "../../domain/errors.js";
 import type { UsableHome } from "../../app/phaxHome.js";
 import { definedGateProfiles } from "../../domain/gate/gateProfile.js";
+import { phaxHomeFile } from "../../domain/phaxHome.js";
 import { makeRootedNodeFileSystemLayer } from "../../infra/fs.js";
 import { makeNodeGitLayer } from "../../infra/git.js";
 import { NodeGitHubLayer } from "../../infra/github.js";
@@ -280,6 +281,7 @@ function runRevise(call: ReviseCall, deps: ArtifactReviseDeps) {
           authoring: { spec: config.authoring.spec, plan: config.authoring.plan },
           routing,
           providerConfig: providerConfig.success,
+          providersPath: phaxHomeFile(home, "providers.json"),
           skills,
           gateProfiles: definedGateProfiles(config.raw, undefined),
           security: config.security,

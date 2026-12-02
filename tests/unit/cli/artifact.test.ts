@@ -905,6 +905,7 @@ const FAKE_RESOLUTION = {
     thinking: "medium",
   },
   relationship: "exact",
+  route: { kind: "direct" },
   reason: "exact match",
 } as const;
 
@@ -944,7 +945,7 @@ describe("artifact new --headless", () => {
     loadProviderConfig.mockReturnValue(Effect.succeed({ providers: {} }));
 
     const { resolveModel } = vi.mocked(await import("../../../src/domain/routing/resolve.js"));
-    resolveModel.mockReturnValue(FAKE_RESOLUTION);
+    resolveModel.mockReturnValue({ kind: "resolved", resolution: FAKE_RESOLUTION });
   }
 
   it("exits 12 without calling authorArtifact when --brief is missing", async () => {
@@ -976,6 +977,33 @@ describe("artifact new --headless", () => {
       "commit a1b2c3d — docs(specs): draft plan-prune",
       "record authoring/2609230835-plan-prune",
     ]);
+  });
+
+  it("refuses before any session, exit 1, when no enabled provider serves the authoring model", async () => {
+    await mockHappyPathConfig();
+    const { resolveModel } = vi.mocked(await import("../../../src/domain/routing/resolve.js"));
+    resolveModel.mockReturnValue({
+      kind: "refused",
+      refusal: {
+        requested: { model: "config-spec-model", family: "claude-opus", effort: "medium" },
+        anchor: null,
+        blocked: [
+          { role: "own", provider: "claude-code", model: "config-spec-model", effort: "medium" },
+        ],
+        skippedForSecurity: [],
+      },
+    });
+    const { authorArtifact } = vi.mocked(await import("../../../src/app/authorArtifact.js"));
+
+    const { code, errors } = await headless("spec", ["plan-prune", "--headless", "--brief", "-"]);
+
+    expect(code).toBe(1);
+    expect(errors).toContain(
+      "✗ config-spec-model @ medium cannot run: no enabled provider serves it",
+    );
+    expect(errors).toContain("  claude-code serves it, and is disabled");
+    expect(errors.join("\n")).toContain('"enabled": true under "providers"');
+    expect(authorArtifact).not.toHaveBeenCalled();
   });
 
   it("success with records off prints `record off`", async () => {

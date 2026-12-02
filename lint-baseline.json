@@ -838,21 +838,14 @@
       "kind": "diagnostic",
       "file": "src/domain/routing/catalog.ts",
       "rule": "typescript/no-unsafe-type-assertion",
-      "count": 4,
-      "reason": "debt"
-    },
-    {
-      "kind": "diagnostic",
-      "file": "src/domain/routing/preflight.ts",
-      "rule": "typescript/no-unsafe-type-assertion",
-      "count": 1,
+      "count": 3,
       "reason": "debt"
     },
     {
       "kind": "diagnostic",
       "file": "src/domain/routing/resolve.ts",
       "rule": "typescript/no-unsafe-type-assertion",
-      "count": 2,
+      "count": 1,
       "reason": "debt"
     },
     {

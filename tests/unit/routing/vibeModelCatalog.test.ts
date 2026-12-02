@@ -11,7 +11,7 @@ import {
   DEFAULT_MODEL_ROUTING,
   DEFAULT_PROVIDER_CONFIG,
 } from "../../../src/domain/routing/defaults.js";
-import { resolveModel } from "../../../src/domain/routing/resolve.js";
+import { resolvedModel } from "../../helpers/resolution.js";
 import { makeFakeFileSystem } from "../../../src/infra/fakes/fs.js";
 
 describe("Vibe catalog: mistral-large-4-0 by name, mistral-medium-3.5 deprecated (acceptance)", () => {
@@ -29,11 +29,11 @@ describe("Vibe catalog: mistral-large-4-0 by name, mistral-medium-3.5 deprecated
     expect(routing.providerPriority[0]).toBe("mistral-vibe");
 
     // mistral-medium-3.5 is deprecated: its anchors no longer draw Claude requests.
-    const high = resolveModel({ model: "claude-sonnet-4-6", effort: "high" }, routing, providers);
+    const high = resolvedModel({ model: "claude-sonnet-4-6", effort: "high" }, routing, providers);
     expect(high.selected.provider).toBe("claude-code");
     expect(high.selected.concreteModel).toBe("claude-sonnet-4-6");
 
-    const off = resolveModel(
+    const off = resolvedModel(
       { model: "claude-haiku-4-5-20251001", effort: "none" },
       routing,
       providers,
@@ -42,7 +42,7 @@ describe("Vibe catalog: mistral-large-4-0 by name, mistral-medium-3.5 deprecated
     expect(off.selected.concreteModel).toBe("claude-haiku-4-5-20251001");
 
     // mistral-large-4-0 is by-name: named, it runs natively on Vibe.
-    const large = resolveModel({ model: "mistral-large-4-0", effort: "low" }, routing, providers);
+    const large = resolvedModel({ model: "mistral-large-4-0", effort: "low" }, routing, providers);
     expect(large.selected.provider).toBe("mistral-vibe");
     expect(large.selected.family).toBe("mistral-large");
     expect(large.selected.concreteModel).toBe("mistral-large-4-0");

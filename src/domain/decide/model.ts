@@ -10,7 +10,7 @@ import {
 } from "../../schemas/phaxConfig.js";
 import { DEFAULT_PROVIDER_CONFIG } from "../routing/defaults.js";
 import { resolveModel } from "../routing/resolve.js";
-import type { ProviderId, Relationship, ThinkingLevel } from "../routing/types.js";
+import type { ProviderId, Relationship, RoutingRefusal, ThinkingLevel } from "../routing/types.js";
 
 /** The model and effort a decide session runs with, and where each came from. */
 export interface DecideModel {
@@ -81,26 +81,38 @@ function isEffort(value: string): value is Effort {
   return (EFFORTS as readonly string[]).includes(value);
 }
 
+/** Why the verdicts-mode writer has no model: an effort it refuses, or routing's refusal. */
+export type VerdictsModelFailure =
+  | { readonly kind: "effort"; readonly message: string }
+  | { readonly kind: "refused"; readonly refusal: RoutingRefusal };
+
 /**
  * The verdicts-mode writer's model: `--model` and `--effort` when given, else
  * the built-in defaults (claude-sonnet-5-5 at medium), routed through
- * `resolveModel` like headless authoring. Routing never fails: a model with no
- * equivalent on the selected provider falls back, and the writer runs on the
- * concrete model routing chose, `model` keeping the one asked for. It refuses
- * an effort outside `low | medium | high`.
+ * `resolveModel` like headless authoring. A model with no equivalent on the
+ * selected provider falls back, and the writer runs on the concrete model
+ * routing chose, `model` keeping the one asked for. It refuses an effort
+ * outside `low | medium | high`, and a model no enabled provider serves.
  */
 export function resolveVerdictsModel(
   flagModel: string | undefined,
   flagEffort: string | undefined,
   routing: ModelRouting,
   providerConfig: ProviderConfig,
-): Result.Result<VerdictsModel, string> {
+): Result.Result<VerdictsModel, VerdictsModelFailure> {
   const model = flagModel ?? DEFAULT_VERDICTS_MODEL;
   const effort = flagEffort ?? DEFAULT_VERDICTS_EFFORT;
   if (!isEffort(effort)) {
-    return Result.fail(`--effort ${effort} is not an effort — use ${EFFORTS.join(", ")}`);
+    return Result.fail({
+      kind: "effort",
+      message: `--effort ${effort} is not an effort — use ${EFFORTS.join(", ")}`,
+    });
   }
-  const { selected, relationship } = resolveModel({ model, effort }, routing, providerConfig);
+  const outcome = resolveModel({ model, effort }, routing, providerConfig);
+  if (outcome.kind === "refused") {
+    return Result.fail({ kind: "refused", refusal: outcome.refusal });
+  }
+  const { selected, relationship } = outcome.resolution;
   return Result.succeed({
     model,
     effort,

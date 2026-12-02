@@ -206,6 +206,7 @@ function resolutionOn(provider: ProviderId, model: string): RoutingResolution {
     requested: { model, family: "claude-opus", effort: "high" },
     selected: { provider, family: "claude-opus", concreteModel: model, thinking: "high" },
     relationship: "exact",
+    route: { kind: "direct" },
     reason: "exact match",
   };
 }
@@ -386,6 +387,7 @@ async function decideVerdicts(options: {
   const result = await h.run({
     model: options.provider === "codex-cli" ? "gpt-6-luna" : "claude-opus-5-5",
     providerConfig: providerConfig(),
+    providersPath: "/phax-home/providers.json",
     routing: DEFAULT_MODEL_ROUTING,
   });
   return { h, result };

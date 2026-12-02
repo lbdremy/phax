@@ -78,6 +78,7 @@ function resolutionOn(provider: ProviderId): RoutingResolution {
       thinking: "medium",
     },
     relationship: "exact",
+    route: { kind: "direct" },
     reason: "exact match",
   };
 }

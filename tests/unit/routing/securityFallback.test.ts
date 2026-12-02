@@ -4,6 +4,7 @@ import {
   DEFAULT_PROVIDER_CONFIG,
 } from "../../../src/domain/routing/defaults.js";
 import { resolveModel } from "../../../src/domain/routing/resolve.js";
+import { resolvedModel, withProviderEnabled } from "../../helpers/resolution.js";
 import { securityFilterFor } from "../../../src/domain/security/capabilities.js";
 import type { SecurityPolicy } from "../../../src/domain/security/types.js";
 import type { ProviderId, SecurityFilter } from "../../../src/domain/routing/types.js";
@@ -52,7 +53,7 @@ const denyProviders =
 
 describe("resolveModel — security fallback", () => {
   it("skips a filtered provider to the next priority and records the reason", () => {
-    const result = resolveModel(
+    const result = resolvedModel(
       { model: "claude-sonnet-4-6", effort: "medium" },
       mistralFirst,
       allEnabled,
@@ -69,7 +70,7 @@ describe("resolveModel — security fallback", () => {
   });
 
   it("falls through to terminal claude-code when every non-Claude provider is filtered", () => {
-    const result = resolveModel(
+    const result = resolvedModel(
       { model: "claude-sonnet-4-6", effort: "medium" },
       mistralFirst,
       allEnabled,
@@ -86,7 +87,7 @@ describe("resolveModel — security fallback", () => {
   });
 
   it("records the default reason when the filter rejects without supplying one", () => {
-    const result = resolveModel(
+    const result = resolvedModel(
       { model: "claude-sonnet-4-6", effort: "medium" },
       mistralFirst,
       allEnabled,
@@ -106,7 +107,7 @@ describe("resolveModel — security fallback", () => {
       return { allowed: false, reason: "deny-all" };
     };
 
-    const result = resolveModel(
+    const result = resolvedModel(
       { model: "claude-sonnet-4-6", effort: "medium" },
       mistralFirst,
       allEnabled,
@@ -123,7 +124,7 @@ describe("resolveModel — security fallback", () => {
   });
 
   it("returns an unchanged resolution when the filter permits the top-priority provider", () => {
-    const result = resolveModel(
+    const result = resolvedModel(
       { model: "claude-sonnet-4-6", effort: "medium" },
       mistralFirst,
       allEnabled,
@@ -133,6 +134,27 @@ describe("resolveModel — security fallback", () => {
     expect(result.selected.provider).toBe("mistral-vibe");
     expect(result.skippedForSecurity).toBeUndefined();
     expect(result.reason).not.toMatch(/Skipped for security/);
+  });
+});
+
+describe("resolveModel — a refusal names the providers the security filter skipped", () => {
+  it("refuses a spoke whose own provider is filtered when claude-code is off, listing the skip", () => {
+    const claudeOff = withProviderEnabled(allEnabled, "claude-code", false);
+    const outcome = resolveModel(
+      { model: "gpt-5.5", effort: "medium" },
+      mistralFirst,
+      claudeOff,
+      denyProviders(["codex-cli"], "no sandbox"),
+    );
+    expect(outcome.kind).toBe("refused");
+    if (outcome.kind !== "refused") return;
+    expect(outcome.refusal.skippedForSecurity).toEqual([
+      { provider: "codex-cli", reason: "no sandbox" },
+    ]);
+    // codex-cli is enabled, so it is not named as disabled; claude-code is, on the anchor.
+    expect(outcome.refusal.blocked).toEqual([
+      { role: "fallback", provider: "claude-code", model: "claude-sonnet-4-6", effort: "medium" },
+    ]);
   });
 });
 
@@ -147,7 +169,7 @@ describe("resolveModel — strict secure routing on the recorded capabilities", 
   };
 
   it("lands on mistral-vibe ahead of claude-code and skips none", () => {
-    const result = resolveModel(
+    const result = resolvedModel(
       { model: "claude-sonnet-4-6", effort: "medium" },
       { ...DEFAULT_MODEL_ROUTING, providerPriority: ["mistral-vibe", "claude-code"] },
       allEnabled,

@@ -7,12 +7,15 @@
 // successor ids it listed in their place (`retiredReplaced`) and the fields phax no longer reads
 // that it dropped (`fieldsDropped`), and the catalog ids it added to an existing file
 // (`catalogAdded`). A configuration that does not load, an effort outside the thinking levels and a
-// failed setup exit 2 with today's sentences.
+// failed setup exit 2 with today's sentences; a request `agent resolve` finds no enabled provider
+// for exits 1 with the refusal's lines, naming the providers.json of the phax home in use.
 import { Data, Effect, Layer } from "effect";
 import * as Schema from "effect/Schema";
 import { loadModelRouting, loadProviderConfig } from "../../app/loadRouting.js";
 import { probeProviders } from "../../app/providerProbe.js";
 import { providerSetup } from "../../app/providerSetup.js";
+import { routingRefusedError } from "../../domain/errors.js";
+import { phaxHomeFile } from "../../domain/phaxHome.js";
 import { resolveModel } from "../../domain/routing/resolve.js";
 import type { ThinkingLevel } from "../../domain/routing/types.js";
 import { NodeFileSystemLayer } from "../../infra/fs.js";
@@ -233,6 +236,15 @@ const AgentResolveOutput = Schema.Struct({
     concreteModel: Schema.String,
   }),
   relationship: RelationshipSchema,
+  route: Schema.Union([
+    Schema.Struct({ kind: Schema.Literal("direct") }),
+    Schema.Struct({
+      kind: Schema.Literal("anchor"),
+      anchor: Schema.Struct({ model: Schema.String, effort: ThinkingLevelSchema }),
+      toAnchor: RelationshipSchema,
+      fromAnchor: RelationshipSchema,
+    }),
+  ]),
   reason: Schema.String,
   skippedForSecurity: Schema.optionalKey(
     Schema.Array(Schema.Struct({ provider: ProviderIdSchema, reason: Schema.String })),
@@ -269,21 +281,44 @@ export function makeAgentResolveCommand(layers: AgentLayers) {
             }),
           );
         }
-        const { routing, providerConfig } = yield* loadConfigs(
-          layers,
-          yield* usableHomeOf(preflight, "agent resolve"),
+        const home = yield* usableHomeOf(preflight, "agent resolve");
+        const { routing, providerConfig } = yield* loadConfigs(layers, home);
+        const outcome = resolveModel(
+          { model, effort: effort as ThinkingLevel },
+          routing,
+          providerConfig,
         );
-        return resolveModel({ model, effort: effort as ThinkingLevel }, routing, providerConfig);
+        if (outcome.kind === "refused") {
+          return yield* Effect.fail(
+            routingRefusedError(outcome.refusal, phaxHomeFile(home, "providers.json")),
+          );
+        }
+        return outcome.resolution;
       }).pipe(Effect.mapError(exposeMessage)),
-    exits: { ...configErrors, InvalidEffortError: 2 },
-    errors: { ...configFields, InvalidEffortError: MessageFields },
-    texts: { ...configTexts, InvalidEffortError: (error) => error.message },
+    exits: { ...configErrors, InvalidEffortError: 2, RoutingRefusedError: 1 },
+    errors: {
+      ...configFields,
+      InvalidEffortError: MessageFields,
+      RoutingRefusedError: MessageFields,
+    },
+    texts: {
+      ...configTexts,
+      InvalidEffortError: (error) => error.message,
+      RoutingRefusedError: (error) => error.message,
+    },
     render: (value) => {
       const lines = [
         `Requested:        ${value.requested.model} (${value.requested.family}) @ ${value.requested.effort}`,
+      ];
+      if (value.route.kind === "anchor") {
+        lines.push(
+          `Through anchor:   ${value.route.anchor.model} @ ${value.route.anchor.effort} (${value.route.toAnchor})`,
+        );
+      }
+      lines.push(
         `Selected provider: ${value.selected.provider}`,
         `Selected family:  ${value.selected.family}`,
-      ];
+      );
       if (value.selected.thinking !== undefined) {
         lines.push(`Selected thinking: ${value.selected.thinking}`);
       }

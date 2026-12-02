@@ -14,7 +14,7 @@ import {
   DEFAULT_MODEL_ROUTING,
   DEFAULT_PROVIDER_CONFIG,
 } from "../../src/domain/routing/defaults.js";
-import { resolveModel } from "../../src/domain/routing/resolve.js";
+import { resolvedModel } from "../helpers/resolution.js";
 import type { ThinkingLevel } from "../../src/domain/routing/types.js";
 import { NodeFileSystemLayer } from "../../src/infra/fs.js";
 import { makeFakeShell } from "../../src/infra/fakes/shell.js";
@@ -133,7 +133,7 @@ describe("agent resolve --json", () => {
   it.each(REQUESTS)(
     "writes JSON.stringify of the resolution for %s @ %s",
     async (model, effort) => {
-      const expected = resolveModel(
+      const expected = resolvedModel(
         { model, effort },
         DEFAULT_MODEL_ROUTING,
         DEFAULT_PROVIDER_CONFIG,
@@ -151,7 +151,7 @@ describe("agent resolve --json", () => {
       unknown,
       unknown
     >;
-    const base = resolveModel(
+    const base = resolvedModel(
       { model: "claude-sonnet-4-6", effort: "medium" },
       DEFAULT_MODEL_ROUTING,
       DEFAULT_PROVIDER_CONFIG,

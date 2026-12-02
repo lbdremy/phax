@@ -244,6 +244,7 @@ function harnessIn(world: DecideRepo, opts: HarnessOptions) {
           effort: undefined,
           routing: DEFAULT_MODEL_ROUTING,
           providerConfig: DEFAULT_PROVIDER_CONFIG,
+          providersPath: "/phax-home/providers.json",
           bundledSkills: { spec: SKILL_SPEC, plan: SKILL_PLAN },
           security: SECURITY,
           repoRoot: world.repoDir,

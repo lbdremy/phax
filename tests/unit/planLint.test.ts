@@ -424,6 +424,7 @@ describe("modelFindings", () => {
         [{ id: "phase-01", model: "claude-sonnet-5", effort: "medium" }],
         DEFAULT_MODEL_ROUTING,
         DEFAULT_PROVIDER_CONFIG,
+        "/phax-home/providers.json",
       ),
     ).toEqual([]);
   });
@@ -434,6 +435,7 @@ describe("modelFindings", () => {
         [{ id: "phase-02", model: "claude-imaginary-9", effort: "medium" }],
         DEFAULT_MODEL_ROUTING,
         DEFAULT_PROVIDER_CONFIG,
+        "/phax-home/providers.json",
       ),
     ).toEqual([
       {
@@ -450,6 +452,7 @@ describe("modelFindings", () => {
       [{ id: "phase-01", model: "claude-sonnet-5", effort: "none" }],
       DEFAULT_MODEL_ROUTING,
       DEFAULT_PROVIDER_CONFIG,
+      "/phax-home/providers.json",
     );
 
     expect(findings).toHaveLength(1);

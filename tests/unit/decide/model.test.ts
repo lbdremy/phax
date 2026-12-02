@@ -193,8 +193,10 @@ describe("resolveVerdictsModel", () => {
       const resolved = resolveVerdictsModel(undefined, effort, ROUTING, DEFAULT_PROVIDER_CONFIG);
       expect(Result.isFailure(resolved), effort).toBe(true);
       if (Result.isFailure(resolved)) {
-        expect(resolved.failure).toContain(`--effort ${effort}`);
-        expect(resolved.failure).toContain("low, medium, high");
+        expect(resolved.failure.kind).toBe("effort");
+        const message = resolved.failure.kind === "effort" ? resolved.failure.message : "";
+        expect(message).toContain(`--effort ${effort}`);
+        expect(message).toContain("low, medium, high");
       }
     }
   });

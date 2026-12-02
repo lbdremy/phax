@@ -28,8 +28,10 @@ import {
   type ArtifactCommitFailedError,
   DecideDocumentError,
   type DecideRefusedError,
+  type RoutingRefusedError,
   failWithFollowUps,
   isSessionFailureCause,
+  routingRefusedError,
 } from "../domain/errors.js";
 import type { ProviderId } from "../domain/routing/types.js";
 import { resolveReviewSecurityPolicy } from "../domain/security/resolveReviewPolicy.js";
@@ -107,6 +109,8 @@ export interface DecideVerdictsInput {
   /** The loaded model routing and provider catalog the writer's model is routed through. */
   readonly routing: ModelRouting;
   readonly providerConfig: ProviderConfig;
+  /** The providers.json the catalog came from, named by a routing refusal. */
+  readonly providersPath: string;
   /** The bundled `SKILL.md` of each kind's doctrine skill, verbatim. */
   readonly bundledSkills: Readonly<Record<ArtifactKind, string>>;
   readonly security: ResolvedSecurityConfig;
@@ -161,7 +165,7 @@ export interface DecideVerdictsResult {
 }
 
 /** Interactive decide's errors, bar its prompt's; an unreadable stdin is a refusal. */
-export type DecideVerdictsError = Exclude<DecideArtifactError, PromptError>;
+export type DecideVerdictsError = Exclude<DecideArtifactError, PromptError> | RoutingRefusedError;
 
 // ── The writer session ─────────────────────────────────────────────────────
 
@@ -407,7 +411,12 @@ export function decideVerdicts(
       input.routing,
       input.providerConfig,
     );
-    if (Result.isFailure(model)) return yield* refused("model", model.failure);
+    if (Result.isFailure(model)) {
+      const failure = model.failure;
+      return yield* failure.kind === "refused"
+        ? Effect.fail(routingRefusedError(failure.refusal, input.providersPath))
+        : Effect.fail(refused("model", failure.message));
+    }
     const routed = model.success;
     const doctrine = yield* resolveDoctrine({
       kind,

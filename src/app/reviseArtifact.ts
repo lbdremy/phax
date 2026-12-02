@@ -16,6 +16,8 @@ import {
   type RateLimitError,
   ReviseDocumentError,
   ReviseRefusedError,
+  type RoutingRefusedError,
+  routingRefusedError,
   type SecurityEnforcementError,
   type UsageLimitError,
   failWithFollowUps,
@@ -105,6 +107,8 @@ export interface ReviseArtifactInput {
   /** The loaded model routing and provider catalog the writer's model is routed through. */
   readonly routing: ModelRouting;
   readonly providerConfig: ProviderConfig;
+  /** The providers.json the catalog came from, named by a routing refusal. */
+  readonly providersPath: string;
   /** The bundled `phax-spec` and `phax-planning` `SKILL.md` texts, verbatim. */
   readonly skills: Readonly<Record<ArtifactKind, string>>;
   /** The gate profiles phax.json defines, read by the caller; only a plan's prompt lists them. */
@@ -162,6 +166,7 @@ export interface ReviseArtifactResult {
 /** The errors a revision ends with: its own two, and what the shared writer path raises. */
 export type ReviseArtifactError =
   | ReviseRefusedError
+  | RoutingRefusedError
   | ReviseDocumentError
   | DocumentMigrationRequiredError
   | ArtifactValidationError
@@ -335,7 +340,11 @@ export function reviseArtifact(
       ...(input.effort === undefined ? {} : { flagEffort: input.effort as Effort }),
       configured: input.authoring[kind],
     });
-    const { selected } = resolveModel(selection, input.routing, input.providerConfig);
+    const outcome = resolveModel(selection, input.routing, input.providerConfig);
+    if (outcome.kind === "refused") {
+      return yield* Effect.fail(routingRefusedError(outcome.refusal, input.providersPath));
+    }
+    const { selected } = outcome.resolution;
     const effort = selected.thinking ?? selection.effort;
     const configuredSource: ReviseSource = kind === "spec" ? "authoring.spec" : "authoring.plan";
     const modelSource: ReviseSource = input.model === undefined ? configuredSource : "flag";

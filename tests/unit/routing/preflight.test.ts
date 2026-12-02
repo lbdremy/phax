@@ -42,6 +42,7 @@ describe("preflightPhaseModels — no failures", () => {
       [{ id: "phase-01", model: "claude-sonnet-4-6", effort: "medium" }],
       minimalRouting,
       minimalProviderConfig,
+      "/phax-home/providers.json",
     );
     expect(result.failures).toHaveLength(0);
   });
@@ -55,6 +56,7 @@ describe("preflightPhaseModels — no failures", () => {
       ],
       DEFAULT_MODEL_ROUTING,
       DEFAULT_PROVIDER_CONFIG,
+      "/phax-home/providers.json",
     );
     expect(result.failures).toHaveLength(0);
   });
@@ -67,6 +69,7 @@ describe("preflightPhaseModels — no failures", () => {
       ],
       minimalRouting,
       minimalProviderConfig,
+      "/phax-home/providers.json",
     );
     expect(result.failures).toHaveLength(1);
     expect(result.failures[0]?.phaseId).toBe("phase-02");
@@ -79,6 +82,7 @@ describe("preflightPhaseModels — id not found", () => {
       [{ id: "phase-01", model: "unknown-model-99", effort: "medium" }],
       minimalRouting,
       minimalProviderConfig,
+      "/phax-home/providers.json",
     );
     expect(result.failures).toHaveLength(1);
     const failure = result.failures[0]!;
@@ -94,6 +98,7 @@ describe("preflightPhaseModels — id not found", () => {
       [{ id: "phase-01", model: "ghost-model", effort: "ultracode" }],
       minimalRouting,
       minimalProviderConfig,
+      "/phax-home/providers.json",
     );
     expect(result.failures[0]?.reasons).toHaveLength(1);
     expect(result.failures[0]?.reasons[0]).toContain("not found in catalog");
@@ -114,6 +119,7 @@ describe("preflightPhaseModels — retired Mistral aliases", () => {
       ],
       DEFAULT_MODEL_ROUTING,
       { providers: { ...DEFAULT_PROVIDER_CONFIG.providers, "mistral-vibe": vibeEnabled() } },
+      "/phax-home/providers.json",
     );
     expect(result.failures.map((f) => [f.phaseId, f.reasons])).toEqual([
       ["phase-01", ['model id "phax-mistral-medium-3.5-low" not found in catalog']],
@@ -129,6 +135,7 @@ describe("preflightPhaseModels — retired Mistral aliases", () => {
       [{ id: "phase-01", model: "mistral-medium-3.5", effort: "medium" }],
       DEFAULT_MODEL_ROUTING,
       { providers: { ...DEFAULT_PROVIDER_CONFIG.providers, "mistral-vibe": vibeEnabled() } },
+      "/phax-home/providers.json",
     );
     expect(result.failures[0]?.reasons[0]).toBe(
       'effort "medium" is not supported by mistral-medium-3.5 (supports: off, high)',
@@ -146,6 +153,7 @@ describe("preflightPhaseModels — unsupported effort", () => {
       [{ id: "phase-01", model: "claude-sonnet-4-6", effort: "ultracode" }],
       minimalRouting,
       minimalProviderConfig,
+      "/phax-home/providers.json",
     );
     expect(result.failures).toHaveLength(1);
     const failure = result.failures[0]!;
@@ -161,6 +169,7 @@ describe("preflightPhaseModels — unsupported effort", () => {
       [{ id: "phase-01", model: "claude-sonnet-4-6", effort: "xhigh" }],
       minimalRouting,
       minimalProviderConfig,
+      "/phax-home/providers.json",
     );
     const reason = result.failures[0]?.reasons[0] ?? "";
     expect(reason).toContain("low, medium, high, max");
@@ -198,6 +207,7 @@ describe("preflightPhaseModels — deprecated model", () => {
       [{ id: "phase-01", model: "claude-sonnet-4-5", effort: "medium" }],
       minimalRouting,
       configWithDeprecated,
+      "/phax-home/providers.json",
     );
     expect(result.failures).toHaveLength(1);
     const failure = result.failures[0]!;
@@ -210,6 +220,7 @@ describe("preflightPhaseModels — deprecated model", () => {
       [{ id: "phase-01", model: "claude-sonnet-4-5", effort: "medium" }],
       minimalRouting,
       configWithDeprecated,
+      "/phax-home/providers.json",
     );
     const altIds = result.failures[0]?.alternatives.map((a) => a.id) ?? [];
     expect(altIds).not.toContain("claude-sonnet-4-5");
@@ -244,6 +255,7 @@ describe("preflightPhaseModels — deprecated model", () => {
       [{ id: "phase-01", model: "claude-sonnet-4-5", effort: "high" }],
       minimalRouting,
       configNoMatch,
+      "/phax-home/providers.json",
     );
     // claude-sonnet-4-6 only has low/medium, not high → no alternatives
     const altIds = result.failures[0]?.alternatives.map((a) => a.id) ?? [];
@@ -280,16 +292,19 @@ describe("preflightPhaseModels — disabled provider", () => {
     requestedModelNormalization: {},
   };
 
-  it("fails when the provider is disabled and no cross-family equivalence exists", () => {
+  it("fails with the refusal's lines when the provider is disabled and nothing else serves it", () => {
     const result = preflightPhaseModels(
       [{ id: "phase-01", model: "gpt-5.5", effort: "medium" }],
       routingNoEquivalence,
       disabledProviderConfig,
+      "/phax-home/providers.json",
     );
     expect(result.failures).toHaveLength(1);
-    const failure = result.failures[0]!;
-    expect(failure.reasons.some((r) => r.includes("disabled"))).toBe(true);
-    expect(failure.reasons.some((r) => r.includes("no permitted cross-family"))).toBe(true);
+    expect(result.failures[0]!.reasons).toEqual([
+      "✗ gpt-5.5 @ medium cannot run: no enabled provider serves it",
+      "codex-cli serves it, and is disabled",
+      'Enable one with "enabled": true under "providers" in /phax-home/providers.json',
+    ]);
   });
 
   it("passes when the provider is disabled but an equivalence route exists", () => {
@@ -299,16 +314,18 @@ describe("preflightPhaseModels — disabled provider", () => {
       [{ id: "phase-01", model: "gpt-6-luna", effort: "medium" }],
       DEFAULT_MODEL_ROUTING,
       DEFAULT_PROVIDER_CONFIG,
+      "/phax-home/providers.json",
     );
     // codex-cli is disabled in DEFAULT_PROVIDER_CONFIG, but there's an equivalence
     // route to claude-code which is enabled → no failure
     expect(result.failures).toHaveLength(0);
   });
 
-  it("fails when allowDowngrade is false and routing to Claude is a downgrade (spoke is better)", () => {
+  it("passes when allowDowngrade blocks the anchor but claude-code, enabled, is the terminal", () => {
     // relation: "upgrade" means the spoke (gpt-5.5) is BETTER than the Claude hub.
-    // Routing from disabled codex-cli to Claude inverts the relation: upgrade → downgrade.
-    // allowDowngrade: false blocks the "downgrade" hop → no permitted route → preflight fails.
+    // Routing from disabled codex-cli to its anchor inverts the relation: upgrade → downgrade.
+    // allowDowngrade: false blocks the anchor, but claude-code is enabled, so its terminal
+    // default serves the phase (no_equivalent), as execution routes it: no failure.
     const routingWithDowngrade: ModelRouting = {
       version: 2,
       providerPriority: ["codex-cli", "claude-code"],
@@ -352,11 +369,9 @@ describe("preflightPhaseModels — disabled provider", () => {
       [{ id: "phase-01", model: "gpt-5.5", effort: "medium" }],
       routingWithDowngrade,
       configWithClaude,
+      "/phax-home/providers.json",
     );
-    expect(result.failures).toHaveLength(1);
-    expect(result.failures[0]?.reasons.some((r) => r.includes("no permitted cross-family"))).toBe(
-      true,
-    );
+    expect(result.failures).toEqual([]);
   });
 
   it("passes when allowDowngrade is false but the equivalence is equivalent (not downgrade)", () => {
@@ -403,6 +418,7 @@ describe("preflightPhaseModels — disabled provider", () => {
       [{ id: "phase-01", model: "gpt-5.5", effort: "medium" }],
       routingEquiv,
       configWithClaude,
+      "/phax-home/providers.json",
     );
     expect(result.failures).toHaveLength(0);
   });
@@ -412,6 +428,7 @@ describe("preflightPhaseModels — disabled provider", () => {
       [{ id: "phase-01", model: "gpt-5.6-terra", effort: "high" }],
       DEFAULT_MODEL_ROUTING,
       DEFAULT_PROVIDER_CONFIG,
+      "/phax-home/providers.json",
     );
     expect(result.failures).toHaveLength(1);
     expect(result.failures[0]?.reasons.some((r) => r.includes("deprecated"))).toBe(true);
@@ -429,11 +446,14 @@ describe("preflightPhaseModels — disabled provider", () => {
       [{ id: "phase-01", model: "claude-fable-5", effort: "high" }],
       DEFAULT_MODEL_ROUTING,
       codexOnly,
+      "/phax-home/providers.json",
     );
     expect(result.failures).toHaveLength(1);
-    expect(result.failures[0]?.reasons.some((r) => r.includes("no permitted cross-family"))).toBe(
-      true,
-    );
+    expect(result.failures[0]?.reasons).toEqual([
+      "✗ claude-fable-5 @ high cannot run: no enabled provider serves it",
+      "claude-code serves it, and is disabled",
+      'Enable one with "enabled": true under "providers" in /phax-home/providers.json',
+    ]);
   });
 
   it("passes a claude-fable-5-2 phase when only codex is enabled (gpt-6.2-astra route)", () => {
@@ -448,6 +468,7 @@ describe("preflightPhaseModels — disabled provider", () => {
       [{ id: "phase-01", model: "claude-fable-5-2", effort: "high" }],
       DEFAULT_MODEL_ROUTING,
       codexOnly,
+      "/phax-home/providers.json",
     );
     expect(result.failures).toHaveLength(0);
   });
@@ -461,6 +482,7 @@ describe("preflightPhaseModels — disabled provider", () => {
       [{ id: "phase-01", model: "gpt-6-astra", effort: "ultra" }],
       routing,
       DEFAULT_PROVIDER_CONFIG,
+      "/phax-home/providers.json",
     );
     expect(result.failures).toHaveLength(0);
   });
@@ -496,6 +518,7 @@ describe("preflightPhaseModels — multiple failures per phase", () => {
       [{ id: "phase-01", model: "claude-sonnet-4-5", effort: "xhigh" }],
       minimalRouting,
       configWithDeprecatedAndBadEffort,
+      "/phax-home/providers.json",
     );
     expect(result.failures).toHaveLength(1);
     const failure = result.failures[0]!;
@@ -507,7 +530,12 @@ describe("preflightPhaseModels — multiple failures per phase", () => {
 
 describe("preflightPhaseModels — empty phases", () => {
   it("returns empty failures for an empty phase list", () => {
-    const result = preflightPhaseModels([], minimalRouting, minimalProviderConfig);
+    const result = preflightPhaseModels(
+      [],
+      minimalRouting,
+      minimalProviderConfig,
+      "/phax-home/providers.json",
+    );
     expect(result.failures).toHaveLength(0);
   });
 });
@@ -552,6 +580,7 @@ describe("preflightPhaseModels — by-name entries", () => {
       [{ id: "phase-01", model: "mistral-large-4-0", effort: "high" }],
       minimalRouting,
       mistralConfig,
+      "/phax-home/providers.json",
     );
     expect(result.failures).toEqual([]);
   });
@@ -561,6 +590,7 @@ describe("preflightPhaseModels — by-name entries", () => {
       [{ id: "phase-01", model: "mistral-medium-3.5", effort: "off" }],
       minimalRouting,
       mistralConfig,
+      "/phax-home/providers.json",
     );
     expect(result.failures).toHaveLength(1);
     expect(result.failures[0]?.reasons).toEqual(['model "mistral-medium-3.5" is deprecated']);
@@ -576,6 +606,7 @@ describe("preflightPhaseModels — by-name entries", () => {
       [{ id: "phase-01", model: "mistral-medium-3.5", effort: "high" }],
       minimalRouting,
       mistralConfig,
+      "/phax-home/providers.json",
     );
     expect(result.failures[0]?.alternatives.map((a) => a.id)).toEqual([
       "mistral-medium-3.6",

@@ -16,7 +16,7 @@ import {
   DEFAULT_MODEL_ROUTING,
   DEFAULT_PROVIDER_CONFIG,
 } from "../../src/domain/routing/defaults.js";
-import { resolveModel } from "../../src/domain/routing/resolve.js";
+import { resolvedModel } from "../helpers/resolution.js";
 import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
 
 const fakeGitHub = makeFakeGitHub();
@@ -88,7 +88,7 @@ describe("Vibe model ids in records and cost ledgers", () => {
         "mistral-vibe": { ...DEFAULT_PROVIDER_CONFIG.providers["mistral-vibe"]!, enabled: true },
       },
     };
-    const resolved = resolveModel(
+    const resolved = resolvedModel(
       { model: "mistral-large-4-0", effort: "high" },
       { ...DEFAULT_MODEL_ROUTING, providerPriority: ["mistral-vibe", "claude-code"] },
       providers,

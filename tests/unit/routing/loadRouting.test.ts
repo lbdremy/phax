@@ -13,7 +13,7 @@ import {
   DEFAULT_MODEL_ROUTING,
   DEFAULT_PROVIDER_CONFIG,
 } from "../../../src/domain/routing/defaults.js";
-import { resolveModel } from "../../../src/domain/routing/resolve.js";
+import { resolvedModel } from "../../helpers/resolution.js";
 import { FakeFileSystemImpl, makeFakeFileSystem } from "../../../src/infra/fakes/fs.js";
 import { FileSystem, type FsError } from "../../../src/ports/fs.js";
 import { ConfigValidationError } from "../../../src/domain/errors.js";
@@ -356,7 +356,7 @@ describe("with PHAX_HOME set", () => {
     expect(config).toEqual(DEFAULT_PROVIDER_CONFIG);
     const routing = await run(loadModelRouting(MOVED).pipe(Effect.provide(layer)));
     const forced = { ...routing, providerPriority: ["mistral-vibe", "claude-code"] as const };
-    const resolution = resolveModel(
+    const resolution = resolvedModel(
       { model: "claude-sonnet-4-6", effort: "medium" },
       forced,
       config,
