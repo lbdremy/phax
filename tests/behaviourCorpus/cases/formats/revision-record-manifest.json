@@ -3599,6 +3599,1626 @@
         "ok": false,
         "refusal": "routing.route.anchor: is missing"
       }
+    },
+    {
+      "name": "constraint routing required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/revision-record-manifest/0.45.0.json",
+        "kind": "revision",
+        "revisionId": "2610160930-example/01",
+        "artifact": "docs/specs/2610160930-example.md",
+        "artifactKind": "spec",
+        "session": "new",
+        "requester": {
+          "kind": "operator",
+          "name": "Ada Example"
+        },
+        "newQuestions": [
+          "q-scope"
+        ],
+        "sourceSha": "abc1234",
+        "shape": "skeleton",
+        "provider": "claude-code",
+        "model": "example-model",
+        "requestedModel": "example-model",
+        "effort": "medium",
+        "usage": {
+          "available": true,
+          "usage": {
+            "provider": "claude-code",
+            "inputTokens": 1,
+            "cacheCreationInputTokens": 1,
+            "cacheReadInputTokens": 1,
+            "outputTokens": 1,
+            "totalCostUsd": 1
+          }
+        },
+        "outcome": "committed",
+        "commit": "def5678"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "routing: is missing"
+      }
+    },
+    {
+      "name": "constraint routing.relationship enum",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/revision-record-manifest/0.45.0.json",
+        "kind": "revision",
+        "revisionId": "2610160930-example/01",
+        "artifact": "docs/specs/2610160930-example.md",
+        "artifactKind": "spec",
+        "session": "new",
+        "requester": {
+          "kind": "operator",
+          "name": "Ada Example"
+        },
+        "newQuestions": [
+          "q-scope"
+        ],
+        "sourceSha": "abc1234",
+        "shape": "skeleton",
+        "provider": "claude-code",
+        "model": "example-model",
+        "requestedModel": "example-model",
+        "effort": "medium",
+        "routing": {
+          "requested": {
+            "model": "mistral-large-4-0",
+            "effort": "high"
+          },
+          "route": {
+            "kind": "anchor",
+            "anchor": {
+              "model": "claude-haiku-5-5",
+              "effort": "high"
+            },
+            "toAnchor": "upgrade",
+            "fromAnchor": "equivalent"
+          },
+          "selected": {
+            "provider": "codex-cli",
+            "model": "gpt-6-luna",
+            "effort": "high"
+          },
+          "relationship": "not-a-value"
+        },
+        "usage": {
+          "available": true,
+          "usage": {
+            "provider": "claude-code",
+            "inputTokens": 1,
+            "cacheCreationInputTokens": 1,
+            "cacheReadInputTokens": 1,
+            "outputTokens": 1,
+            "totalCostUsd": 1
+          }
+        },
+        "outcome": "committed",
+        "commit": "def5678"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "routing.relationship: Expected \"exact\" | \"equivalent\" | \"upgrade\" | \"fallback\" | \"downgrade\" | \"no_equivalent\", actual \"not-a-value\""
+      }
+    },
+    {
+      "name": "constraint routing.relationship required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/revision-record-manifest/0.45.0.json",
+        "kind": "revision",
+        "revisionId": "2610160930-example/01",
+        "artifact": "docs/specs/2610160930-example.md",
+        "artifactKind": "spec",
+        "session": "new",
+        "requester": {
+          "kind": "operator",
+          "name": "Ada Example"
+        },
+        "newQuestions": [
+          "q-scope"
+        ],
+        "sourceSha": "abc1234",
+        "shape": "skeleton",
+        "provider": "claude-code",
+        "model": "example-model",
+        "requestedModel": "example-model",
+        "effort": "medium",
+        "routing": {
+          "requested": {
+            "model": "mistral-large-4-0",
+            "effort": "high"
+          },
+          "route": {
+            "kind": "anchor",
+            "anchor": {
+              "model": "claude-haiku-5-5",
+              "effort": "high"
+            },
+            "toAnchor": "upgrade",
+            "fromAnchor": "equivalent"
+          },
+          "selected": {
+            "provider": "codex-cli",
+            "model": "gpt-6-luna",
+            "effort": "high"
+          }
+        },
+        "usage": {
+          "available": true,
+          "usage": {
+            "provider": "claude-code",
+            "inputTokens": 1,
+            "cacheCreationInputTokens": 1,
+            "cacheReadInputTokens": 1,
+            "outputTokens": 1,
+            "totalCostUsd": 1
+          }
+        },
+        "outcome": "committed",
+        "commit": "def5678"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "routing.relationship: is missing"
+      }
+    },
+    {
+      "name": "constraint routing.requested required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/revision-record-manifest/0.45.0.json",
+        "kind": "revision",
+        "revisionId": "2610160930-example/01",
+        "artifact": "docs/specs/2610160930-example.md",
+        "artifactKind": "spec",
+        "session": "new",
+        "requester": {
+          "kind": "operator",
+          "name": "Ada Example"
+        },
+        "newQuestions": [
+          "q-scope"
+        ],
+        "sourceSha": "abc1234",
+        "shape": "skeleton",
+        "provider": "claude-code",
+        "model": "example-model",
+        "requestedModel": "example-model",
+        "effort": "medium",
+        "routing": {
+          "route": {
+            "kind": "anchor",
+            "anchor": {
+              "model": "claude-haiku-5-5",
+              "effort": "high"
+            },
+            "toAnchor": "upgrade",
+            "fromAnchor": "equivalent"
+          },
+          "selected": {
+            "provider": "codex-cli",
+            "model": "gpt-6-luna",
+            "effort": "high"
+          },
+          "relationship": "upgrade"
+        },
+        "usage": {
+          "available": true,
+          "usage": {
+            "provider": "claude-code",
+            "inputTokens": 1,
+            "cacheCreationInputTokens": 1,
+            "cacheReadInputTokens": 1,
+            "outputTokens": 1,
+            "totalCostUsd": 1
+          }
+        },
+        "outcome": "committed",
+        "commit": "def5678"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "routing.requested: is missing"
+      }
+    },
+    {
+      "name": "constraint routing.requested.effort minLength",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/revision-record-manifest/0.45.0.json",
+        "kind": "revision",
+        "revisionId": "2610160930-example/01",
+        "artifact": "docs/specs/2610160930-example.md",
+        "artifactKind": "spec",
+        "session": "new",
+        "requester": {
+          "kind": "operator",
+          "name": "Ada Example"
+        },
+        "newQuestions": [
+          "q-scope"
+        ],
+        "sourceSha": "abc1234",
+        "shape": "skeleton",
+        "provider": "claude-code",
+        "model": "example-model",
+        "requestedModel": "example-model",
+        "effort": "medium",
+        "routing": {
+          "requested": {
+            "model": "mistral-large-4-0",
+            "effort": ""
+          },
+          "route": {
+            "kind": "anchor",
+            "anchor": {
+              "model": "claude-haiku-5-5",
+              "effort": "high"
+            },
+            "toAnchor": "upgrade",
+            "fromAnchor": "equivalent"
+          },
+          "selected": {
+            "provider": "codex-cli",
+            "model": "gpt-6-luna",
+            "effort": "high"
+          },
+          "relationship": "upgrade"
+        },
+        "usage": {
+          "available": true,
+          "usage": {
+            "provider": "claude-code",
+            "inputTokens": 1,
+            "cacheCreationInputTokens": 1,
+            "cacheReadInputTokens": 1,
+            "outputTokens": 1,
+            "totalCostUsd": 1
+          }
+        },
+        "outcome": "committed",
+        "commit": "def5678"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "routing.requested.effort: Expected a non empty string, actual \"\""
+      }
+    },
+    {
+      "name": "constraint routing.requested.effort required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/revision-record-manifest/0.45.0.json",
+        "kind": "revision",
+        "revisionId": "2610160930-example/01",
+        "artifact": "docs/specs/2610160930-example.md",
+        "artifactKind": "spec",
+        "session": "new",
+        "requester": {
+          "kind": "operator",
+          "name": "Ada Example"
+        },
+        "newQuestions": [
+          "q-scope"
+        ],
+        "sourceSha": "abc1234",
+        "shape": "skeleton",
+        "provider": "claude-code",
+        "model": "example-model",
+        "requestedModel": "example-model",
+        "effort": "medium",
+        "routing": {
+          "requested": {
+            "model": "mistral-large-4-0"
+          },
+          "route": {
+            "kind": "anchor",
+            "anchor": {
+              "model": "claude-haiku-5-5",
+              "effort": "high"
+            },
+            "toAnchor": "upgrade",
+            "fromAnchor": "equivalent"
+          },
+          "selected": {
+            "provider": "codex-cli",
+            "model": "gpt-6-luna",
+            "effort": "high"
+          },
+          "relationship": "upgrade"
+        },
+        "usage": {
+          "available": true,
+          "usage": {
+            "provider": "claude-code",
+            "inputTokens": 1,
+            "cacheCreationInputTokens": 1,
+            "cacheReadInputTokens": 1,
+            "outputTokens": 1,
+            "totalCostUsd": 1
+          }
+        },
+        "outcome": "committed",
+        "commit": "def5678"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "routing.requested.effort: is missing"
+      }
+    },
+    {
+      "name": "constraint routing.requested.model minLength",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/revision-record-manifest/0.45.0.json",
+        "kind": "revision",
+        "revisionId": "2610160930-example/01",
+        "artifact": "docs/specs/2610160930-example.md",
+        "artifactKind": "spec",
+        "session": "new",
+        "requester": {
+          "kind": "operator",
+          "name": "Ada Example"
+        },
+        "newQuestions": [
+          "q-scope"
+        ],
+        "sourceSha": "abc1234",
+        "shape": "skeleton",
+        "provider": "claude-code",
+        "model": "example-model",
+        "requestedModel": "example-model",
+        "effort": "medium",
+        "routing": {
+          "requested": {
+            "model": "",
+            "effort": "high"
+          },
+          "route": {
+            "kind": "anchor",
+            "anchor": {
+              "model": "claude-haiku-5-5",
+              "effort": "high"
+            },
+            "toAnchor": "upgrade",
+            "fromAnchor": "equivalent"
+          },
+          "selected": {
+            "provider": "codex-cli",
+            "model": "gpt-6-luna",
+            "effort": "high"
+          },
+          "relationship": "upgrade"
+        },
+        "usage": {
+          "available": true,
+          "usage": {
+            "provider": "claude-code",
+            "inputTokens": 1,
+            "cacheCreationInputTokens": 1,
+            "cacheReadInputTokens": 1,
+            "outputTokens": 1,
+            "totalCostUsd": 1
+          }
+        },
+        "outcome": "committed",
+        "commit": "def5678"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "routing.requested.model: Expected a non empty string, actual \"\""
+      }
+    },
+    {
+      "name": "constraint routing.requested.model required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/revision-record-manifest/0.45.0.json",
+        "kind": "revision",
+        "revisionId": "2610160930-example/01",
+        "artifact": "docs/specs/2610160930-example.md",
+        "artifactKind": "spec",
+        "session": "new",
+        "requester": {
+          "kind": "operator",
+          "name": "Ada Example"
+        },
+        "newQuestions": [
+          "q-scope"
+        ],
+        "sourceSha": "abc1234",
+        "shape": "skeleton",
+        "provider": "claude-code",
+        "model": "example-model",
+        "requestedModel": "example-model",
+        "effort": "medium",
+        "routing": {
+          "requested": {
+            "effort": "high"
+          },
+          "route": {
+            "kind": "anchor",
+            "anchor": {
+              "model": "claude-haiku-5-5",
+              "effort": "high"
+            },
+            "toAnchor": "upgrade",
+            "fromAnchor": "equivalent"
+          },
+          "selected": {
+            "provider": "codex-cli",
+            "model": "gpt-6-luna",
+            "effort": "high"
+          },
+          "relationship": "upgrade"
+        },
+        "usage": {
+          "available": true,
+          "usage": {
+            "provider": "claude-code",
+            "inputTokens": 1,
+            "cacheCreationInputTokens": 1,
+            "cacheReadInputTokens": 1,
+            "outputTokens": 1,
+            "totalCostUsd": 1
+          }
+        },
+        "outcome": "committed",
+        "commit": "def5678"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "routing.requested.model: is missing"
+      }
+    },
+    {
+      "name": "constraint routing.route required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/revision-record-manifest/0.45.0.json",
+        "kind": "revision",
+        "revisionId": "2610160930-example/01",
+        "artifact": "docs/specs/2610160930-example.md",
+        "artifactKind": "spec",
+        "session": "new",
+        "requester": {
+          "kind": "operator",
+          "name": "Ada Example"
+        },
+        "newQuestions": [
+          "q-scope"
+        ],
+        "sourceSha": "abc1234",
+        "shape": "skeleton",
+        "provider": "claude-code",
+        "model": "example-model",
+        "requestedModel": "example-model",
+        "effort": "medium",
+        "routing": {
+          "requested": {
+            "model": "mistral-large-4-0",
+            "effort": "high"
+          },
+          "selected": {
+            "provider": "codex-cli",
+            "model": "gpt-6-luna",
+            "effort": "high"
+          },
+          "relationship": "upgrade"
+        },
+        "usage": {
+          "available": true,
+          "usage": {
+            "provider": "claude-code",
+            "inputTokens": 1,
+            "cacheCreationInputTokens": 1,
+            "cacheReadInputTokens": 1,
+            "outputTokens": 1,
+            "totalCostUsd": 1
+          }
+        },
+        "outcome": "committed",
+        "commit": "def5678"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "routing.route: is missing"
+      }
+    },
+    {
+      "name": "constraint routing.route.anchor required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/revision-record-manifest/0.45.0.json",
+        "kind": "revision",
+        "revisionId": "2610160930-example/01",
+        "artifact": "docs/specs/2610160930-example.md",
+        "artifactKind": "spec",
+        "session": "new",
+        "requester": {
+          "kind": "operator",
+          "name": "Ada Example"
+        },
+        "newQuestions": [
+          "q-scope"
+        ],
+        "sourceSha": "abc1234",
+        "shape": "skeleton",
+        "provider": "claude-code",
+        "model": "example-model",
+        "requestedModel": "example-model",
+        "effort": "medium",
+        "routing": {
+          "requested": {
+            "model": "mistral-large-4-0",
+            "effort": "high"
+          },
+          "route": {
+            "kind": "anchor",
+            "toAnchor": "upgrade",
+            "fromAnchor": "equivalent"
+          },
+          "selected": {
+            "provider": "codex-cli",
+            "model": "gpt-6-luna",
+            "effort": "high"
+          },
+          "relationship": "upgrade"
+        },
+        "usage": {
+          "available": true,
+          "usage": {
+            "provider": "claude-code",
+            "inputTokens": 1,
+            "cacheCreationInputTokens": 1,
+            "cacheReadInputTokens": 1,
+            "outputTokens": 1,
+            "totalCostUsd": 1
+          }
+        },
+        "outcome": "committed",
+        "commit": "def5678"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "routing.route.anchor: is missing"
+      }
+    },
+    {
+      "name": "constraint routing.route.anchor.effort minLength",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/revision-record-manifest/0.45.0.json",
+        "kind": "revision",
+        "revisionId": "2610160930-example/01",
+        "artifact": "docs/specs/2610160930-example.md",
+        "artifactKind": "spec",
+        "session": "new",
+        "requester": {
+          "kind": "operator",
+          "name": "Ada Example"
+        },
+        "newQuestions": [
+          "q-scope"
+        ],
+        "sourceSha": "abc1234",
+        "shape": "skeleton",
+        "provider": "claude-code",
+        "model": "example-model",
+        "requestedModel": "example-model",
+        "effort": "medium",
+        "routing": {
+          "requested": {
+            "model": "mistral-large-4-0",
+            "effort": "high"
+          },
+          "route": {
+            "kind": "anchor",
+            "anchor": {
+              "model": "claude-haiku-5-5",
+              "effort": ""
+            },
+            "toAnchor": "upgrade",
+            "fromAnchor": "equivalent"
+          },
+          "selected": {
+            "provider": "codex-cli",
+            "model": "gpt-6-luna",
+            "effort": "high"
+          },
+          "relationship": "upgrade"
+        },
+        "usage": {
+          "available": true,
+          "usage": {
+            "provider": "claude-code",
+            "inputTokens": 1,
+            "cacheCreationInputTokens": 1,
+            "cacheReadInputTokens": 1,
+            "outputTokens": 1,
+            "totalCostUsd": 1
+          }
+        },
+        "outcome": "committed",
+        "commit": "def5678"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "routing.route.anchor.effort: Expected a non empty string, actual \"\""
+      }
+    },
+    {
+      "name": "constraint routing.route.anchor.effort required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/revision-record-manifest/0.45.0.json",
+        "kind": "revision",
+        "revisionId": "2610160930-example/01",
+        "artifact": "docs/specs/2610160930-example.md",
+        "artifactKind": "spec",
+        "session": "new",
+        "requester": {
+          "kind": "operator",
+          "name": "Ada Example"
+        },
+        "newQuestions": [
+          "q-scope"
+        ],
+        "sourceSha": "abc1234",
+        "shape": "skeleton",
+        "provider": "claude-code",
+        "model": "example-model",
+        "requestedModel": "example-model",
+        "effort": "medium",
+        "routing": {
+          "requested": {
+            "model": "mistral-large-4-0",
+            "effort": "high"
+          },
+          "route": {
+            "kind": "anchor",
+            "anchor": {
+              "model": "claude-haiku-5-5"
+            },
+            "toAnchor": "upgrade",
+            "fromAnchor": "equivalent"
+          },
+          "selected": {
+            "provider": "codex-cli",
+            "model": "gpt-6-luna",
+            "effort": "high"
+          },
+          "relationship": "upgrade"
+        },
+        "usage": {
+          "available": true,
+          "usage": {
+            "provider": "claude-code",
+            "inputTokens": 1,
+            "cacheCreationInputTokens": 1,
+            "cacheReadInputTokens": 1,
+            "outputTokens": 1,
+            "totalCostUsd": 1
+          }
+        },
+        "outcome": "committed",
+        "commit": "def5678"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "routing.route.anchor.effort: is missing"
+      }
+    },
+    {
+      "name": "constraint routing.route.anchor.model minLength",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/revision-record-manifest/0.45.0.json",
+        "kind": "revision",
+        "revisionId": "2610160930-example/01",
+        "artifact": "docs/specs/2610160930-example.md",
+        "artifactKind": "spec",
+        "session": "new",
+        "requester": {
+          "kind": "operator",
+          "name": "Ada Example"
+        },
+        "newQuestions": [
+          "q-scope"
+        ],
+        "sourceSha": "abc1234",
+        "shape": "skeleton",
+        "provider": "claude-code",
+        "model": "example-model",
+        "requestedModel": "example-model",
+        "effort": "medium",
+        "routing": {
+          "requested": {
+            "model": "mistral-large-4-0",
+            "effort": "high"
+          },
+          "route": {
+            "kind": "anchor",
+            "anchor": {
+              "model": "",
+              "effort": "high"
+            },
+            "toAnchor": "upgrade",
+            "fromAnchor": "equivalent"
+          },
+          "selected": {
+            "provider": "codex-cli",
+            "model": "gpt-6-luna",
+            "effort": "high"
+          },
+          "relationship": "upgrade"
+        },
+        "usage": {
+          "available": true,
+          "usage": {
+            "provider": "claude-code",
+            "inputTokens": 1,
+            "cacheCreationInputTokens": 1,
+            "cacheReadInputTokens": 1,
+            "outputTokens": 1,
+            "totalCostUsd": 1
+          }
+        },
+        "outcome": "committed",
+        "commit": "def5678"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "routing.route.anchor.model: Expected a non empty string, actual \"\""
+      }
+    },
+    {
+      "name": "constraint routing.route.anchor.model required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/revision-record-manifest/0.45.0.json",
+        "kind": "revision",
+        "revisionId": "2610160930-example/01",
+        "artifact": "docs/specs/2610160930-example.md",
+        "artifactKind": "spec",
+        "session": "new",
+        "requester": {
+          "kind": "operator",
+          "name": "Ada Example"
+        },
+        "newQuestions": [
+          "q-scope"
+        ],
+        "sourceSha": "abc1234",
+        "shape": "skeleton",
+        "provider": "claude-code",
+        "model": "example-model",
+        "requestedModel": "example-model",
+        "effort": "medium",
+        "routing": {
+          "requested": {
+            "model": "mistral-large-4-0",
+            "effort": "high"
+          },
+          "route": {
+            "kind": "anchor",
+            "anchor": {
+              "effort": "high"
+            },
+            "toAnchor": "upgrade",
+            "fromAnchor": "equivalent"
+          },
+          "selected": {
+            "provider": "codex-cli",
+            "model": "gpt-6-luna",
+            "effort": "high"
+          },
+          "relationship": "upgrade"
+        },
+        "usage": {
+          "available": true,
+          "usage": {
+            "provider": "claude-code",
+            "inputTokens": 1,
+            "cacheCreationInputTokens": 1,
+            "cacheReadInputTokens": 1,
+            "outputTokens": 1,
+            "totalCostUsd": 1
+          }
+        },
+        "outcome": "committed",
+        "commit": "def5678"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "routing.route.anchor.model: is missing"
+      }
+    },
+    {
+      "name": "constraint routing.route.fromAnchor enum",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/revision-record-manifest/0.45.0.json",
+        "kind": "revision",
+        "revisionId": "2610160930-example/01",
+        "artifact": "docs/specs/2610160930-example.md",
+        "artifactKind": "spec",
+        "session": "new",
+        "requester": {
+          "kind": "operator",
+          "name": "Ada Example"
+        },
+        "newQuestions": [
+          "q-scope"
+        ],
+        "sourceSha": "abc1234",
+        "shape": "skeleton",
+        "provider": "claude-code",
+        "model": "example-model",
+        "requestedModel": "example-model",
+        "effort": "medium",
+        "routing": {
+          "requested": {
+            "model": "mistral-large-4-0",
+            "effort": "high"
+          },
+          "route": {
+            "kind": "anchor",
+            "anchor": {
+              "model": "claude-haiku-5-5",
+              "effort": "high"
+            },
+            "toAnchor": "upgrade",
+            "fromAnchor": "not-a-value"
+          },
+          "selected": {
+            "provider": "codex-cli",
+            "model": "gpt-6-luna",
+            "effort": "high"
+          },
+          "relationship": "upgrade"
+        },
+        "usage": {
+          "available": true,
+          "usage": {
+            "provider": "claude-code",
+            "inputTokens": 1,
+            "cacheCreationInputTokens": 1,
+            "cacheReadInputTokens": 1,
+            "outputTokens": 1,
+            "totalCostUsd": 1
+          }
+        },
+        "outcome": "committed",
+        "commit": "def5678"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "routing.route.fromAnchor: Expected \"exact\" | \"equivalent\" | \"upgrade\" | \"fallback\" | \"downgrade\" | \"no_equivalent\", actual \"not-a-value\""
+      }
+    },
+    {
+      "name": "constraint routing.route.fromAnchor required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/revision-record-manifest/0.45.0.json",
+        "kind": "revision",
+        "revisionId": "2610160930-example/01",
+        "artifact": "docs/specs/2610160930-example.md",
+        "artifactKind": "spec",
+        "session": "new",
+        "requester": {
+          "kind": "operator",
+          "name": "Ada Example"
+        },
+        "newQuestions": [
+          "q-scope"
+        ],
+        "sourceSha": "abc1234",
+        "shape": "skeleton",
+        "provider": "claude-code",
+        "model": "example-model",
+        "requestedModel": "example-model",
+        "effort": "medium",
+        "routing": {
+          "requested": {
+            "model": "mistral-large-4-0",
+            "effort": "high"
+          },
+          "route": {
+            "kind": "anchor",
+            "anchor": {
+              "model": "claude-haiku-5-5",
+              "effort": "high"
+            },
+            "toAnchor": "upgrade"
+          },
+          "selected": {
+            "provider": "codex-cli",
+            "model": "gpt-6-luna",
+            "effort": "high"
+          },
+          "relationship": "upgrade"
+        },
+        "usage": {
+          "available": true,
+          "usage": {
+            "provider": "claude-code",
+            "inputTokens": 1,
+            "cacheCreationInputTokens": 1,
+            "cacheReadInputTokens": 1,
+            "outputTokens": 1,
+            "totalCostUsd": 1
+          }
+        },
+        "outcome": "committed",
+        "commit": "def5678"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "routing.route.fromAnchor: is missing"
+      }
+    },
+    {
+      "name": "constraint routing.route.kind enum",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/revision-record-manifest/0.45.0.json",
+        "kind": "revision",
+        "revisionId": "2610160930-example/01",
+        "artifact": "docs/specs/2610160930-example.md",
+        "artifactKind": "spec",
+        "session": "new",
+        "requester": {
+          "kind": "operator",
+          "name": "Ada Example"
+        },
+        "newQuestions": [
+          "q-scope"
+        ],
+        "sourceSha": "abc1234",
+        "shape": "skeleton",
+        "provider": "claude-code",
+        "model": "example-model",
+        "requestedModel": "example-model",
+        "effort": "medium",
+        "routing": {
+          "requested": {
+            "model": "mistral-large-4-0",
+            "effort": "high"
+          },
+          "route": {
+            "kind": "not-a-value",
+            "anchor": {
+              "model": "claude-haiku-5-5",
+              "effort": "high"
+            },
+            "toAnchor": "upgrade",
+            "fromAnchor": "equivalent"
+          },
+          "selected": {
+            "provider": "codex-cli",
+            "model": "gpt-6-luna",
+            "effort": "high"
+          },
+          "relationship": "upgrade"
+        },
+        "usage": {
+          "available": true,
+          "usage": {
+            "provider": "claude-code",
+            "inputTokens": 1,
+            "cacheCreationInputTokens": 1,
+            "cacheReadInputTokens": 1,
+            "outputTokens": 1,
+            "totalCostUsd": 1
+          }
+        },
+        "outcome": "committed",
+        "commit": "def5678"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "routing.route.kind: Expected \"direct\" | \"anchor\", actual \"not-a-value\""
+      }
+    },
+    {
+      "name": "constraint routing.route.kind required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/revision-record-manifest/0.45.0.json",
+        "kind": "revision",
+        "revisionId": "2610160930-example/01",
+        "artifact": "docs/specs/2610160930-example.md",
+        "artifactKind": "spec",
+        "session": "new",
+        "requester": {
+          "kind": "operator",
+          "name": "Ada Example"
+        },
+        "newQuestions": [
+          "q-scope"
+        ],
+        "sourceSha": "abc1234",
+        "shape": "skeleton",
+        "provider": "claude-code",
+        "model": "example-model",
+        "requestedModel": "example-model",
+        "effort": "medium",
+        "routing": {
+          "requested": {
+            "model": "mistral-large-4-0",
+            "effort": "high"
+          },
+          "route": {
+            "anchor": {
+              "model": "claude-haiku-5-5",
+              "effort": "high"
+            },
+            "toAnchor": "upgrade",
+            "fromAnchor": "equivalent"
+          },
+          "selected": {
+            "provider": "codex-cli",
+            "model": "gpt-6-luna",
+            "effort": "high"
+          },
+          "relationship": "upgrade"
+        },
+        "usage": {
+          "available": true,
+          "usage": {
+            "provider": "claude-code",
+            "inputTokens": 1,
+            "cacheCreationInputTokens": 1,
+            "cacheReadInputTokens": 1,
+            "outputTokens": 1,
+            "totalCostUsd": 1
+          }
+        },
+        "outcome": "committed",
+        "commit": "def5678"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "routing.route.kind: is missing"
+      }
+    },
+    {
+      "name": "constraint routing.route.toAnchor enum",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/revision-record-manifest/0.45.0.json",
+        "kind": "revision",
+        "revisionId": "2610160930-example/01",
+        "artifact": "docs/specs/2610160930-example.md",
+        "artifactKind": "spec",
+        "session": "new",
+        "requester": {
+          "kind": "operator",
+          "name": "Ada Example"
+        },
+        "newQuestions": [
+          "q-scope"
+        ],
+        "sourceSha": "abc1234",
+        "shape": "skeleton",
+        "provider": "claude-code",
+        "model": "example-model",
+        "requestedModel": "example-model",
+        "effort": "medium",
+        "routing": {
+          "requested": {
+            "model": "mistral-large-4-0",
+            "effort": "high"
+          },
+          "route": {
+            "kind": "anchor",
+            "anchor": {
+              "model": "claude-haiku-5-5",
+              "effort": "high"
+            },
+            "toAnchor": "not-a-value",
+            "fromAnchor": "equivalent"
+          },
+          "selected": {
+            "provider": "codex-cli",
+            "model": "gpt-6-luna",
+            "effort": "high"
+          },
+          "relationship": "upgrade"
+        },
+        "usage": {
+          "available": true,
+          "usage": {
+            "provider": "claude-code",
+            "inputTokens": 1,
+            "cacheCreationInputTokens": 1,
+            "cacheReadInputTokens": 1,
+            "outputTokens": 1,
+            "totalCostUsd": 1
+          }
+        },
+        "outcome": "committed",
+        "commit": "def5678"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "routing.route.toAnchor: Expected \"exact\" | \"equivalent\" | \"upgrade\" | \"fallback\" | \"downgrade\" | \"no_equivalent\", actual \"not-a-value\""
+      }
+    },
+    {
+      "name": "constraint routing.route.toAnchor required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/revision-record-manifest/0.45.0.json",
+        "kind": "revision",
+        "revisionId": "2610160930-example/01",
+        "artifact": "docs/specs/2610160930-example.md",
+        "artifactKind": "spec",
+        "session": "new",
+        "requester": {
+          "kind": "operator",
+          "name": "Ada Example"
+        },
+        "newQuestions": [
+          "q-scope"
+        ],
+        "sourceSha": "abc1234",
+        "shape": "skeleton",
+        "provider": "claude-code",
+        "model": "example-model",
+        "requestedModel": "example-model",
+        "effort": "medium",
+        "routing": {
+          "requested": {
+            "model": "mistral-large-4-0",
+            "effort": "high"
+          },
+          "route": {
+            "kind": "anchor",
+            "anchor": {
+              "model": "claude-haiku-5-5",
+              "effort": "high"
+            },
+            "fromAnchor": "equivalent"
+          },
+          "selected": {
+            "provider": "codex-cli",
+            "model": "gpt-6-luna",
+            "effort": "high"
+          },
+          "relationship": "upgrade"
+        },
+        "usage": {
+          "available": true,
+          "usage": {
+            "provider": "claude-code",
+            "inputTokens": 1,
+            "cacheCreationInputTokens": 1,
+            "cacheReadInputTokens": 1,
+            "outputTokens": 1,
+            "totalCostUsd": 1
+          }
+        },
+        "outcome": "committed",
+        "commit": "def5678"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "routing.route.toAnchor: is missing"
+      }
+    },
+    {
+      "name": "constraint routing.selected required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/revision-record-manifest/0.45.0.json",
+        "kind": "revision",
+        "revisionId": "2610160930-example/01",
+        "artifact": "docs/specs/2610160930-example.md",
+        "artifactKind": "spec",
+        "session": "new",
+        "requester": {
+          "kind": "operator",
+          "name": "Ada Example"
+        },
+        "newQuestions": [
+          "q-scope"
+        ],
+        "sourceSha": "abc1234",
+        "shape": "skeleton",
+        "provider": "claude-code",
+        "model": "example-model",
+        "requestedModel": "example-model",
+        "effort": "medium",
+        "routing": {
+          "requested": {
+            "model": "mistral-large-4-0",
+            "effort": "high"
+          },
+          "route": {
+            "kind": "anchor",
+            "anchor": {
+              "model": "claude-haiku-5-5",
+              "effort": "high"
+            },
+            "toAnchor": "upgrade",
+            "fromAnchor": "equivalent"
+          },
+          "relationship": "upgrade"
+        },
+        "usage": {
+          "available": true,
+          "usage": {
+            "provider": "claude-code",
+            "inputTokens": 1,
+            "cacheCreationInputTokens": 1,
+            "cacheReadInputTokens": 1,
+            "outputTokens": 1,
+            "totalCostUsd": 1
+          }
+        },
+        "outcome": "committed",
+        "commit": "def5678"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "routing.selected: is missing"
+      }
+    },
+    {
+      "name": "constraint routing.selected.effort minLength",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/revision-record-manifest/0.45.0.json",
+        "kind": "revision",
+        "revisionId": "2610160930-example/01",
+        "artifact": "docs/specs/2610160930-example.md",
+        "artifactKind": "spec",
+        "session": "new",
+        "requester": {
+          "kind": "operator",
+          "name": "Ada Example"
+        },
+        "newQuestions": [
+          "q-scope"
+        ],
+        "sourceSha": "abc1234",
+        "shape": "skeleton",
+        "provider": "claude-code",
+        "model": "example-model",
+        "requestedModel": "example-model",
+        "effort": "medium",
+        "routing": {
+          "requested": {
+            "model": "mistral-large-4-0",
+            "effort": "high"
+          },
+          "route": {
+            "kind": "anchor",
+            "anchor": {
+              "model": "claude-haiku-5-5",
+              "effort": "high"
+            },
+            "toAnchor": "upgrade",
+            "fromAnchor": "equivalent"
+          },
+          "selected": {
+            "provider": "codex-cli",
+            "model": "gpt-6-luna",
+            "effort": ""
+          },
+          "relationship": "upgrade"
+        },
+        "usage": {
+          "available": true,
+          "usage": {
+            "provider": "claude-code",
+            "inputTokens": 1,
+            "cacheCreationInputTokens": 1,
+            "cacheReadInputTokens": 1,
+            "outputTokens": 1,
+            "totalCostUsd": 1
+          }
+        },
+        "outcome": "committed",
+        "commit": "def5678"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "routing.selected.effort: Expected a non empty string, actual \"\""
+      }
+    },
+    {
+      "name": "constraint routing.selected.effort required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/revision-record-manifest/0.45.0.json",
+        "kind": "revision",
+        "revisionId": "2610160930-example/01",
+        "artifact": "docs/specs/2610160930-example.md",
+        "artifactKind": "spec",
+        "session": "new",
+        "requester": {
+          "kind": "operator",
+          "name": "Ada Example"
+        },
+        "newQuestions": [
+          "q-scope"
+        ],
+        "sourceSha": "abc1234",
+        "shape": "skeleton",
+        "provider": "claude-code",
+        "model": "example-model",
+        "requestedModel": "example-model",
+        "effort": "medium",
+        "routing": {
+          "requested": {
+            "model": "mistral-large-4-0",
+            "effort": "high"
+          },
+          "route": {
+            "kind": "anchor",
+            "anchor": {
+              "model": "claude-haiku-5-5",
+              "effort": "high"
+            },
+            "toAnchor": "upgrade",
+            "fromAnchor": "equivalent"
+          },
+          "selected": {
+            "provider": "codex-cli",
+            "model": "gpt-6-luna"
+          },
+          "relationship": "upgrade"
+        },
+        "usage": {
+          "available": true,
+          "usage": {
+            "provider": "claude-code",
+            "inputTokens": 1,
+            "cacheCreationInputTokens": 1,
+            "cacheReadInputTokens": 1,
+            "outputTokens": 1,
+            "totalCostUsd": 1
+          }
+        },
+        "outcome": "committed",
+        "commit": "def5678"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "routing.selected.effort: is missing"
+      }
+    },
+    {
+      "name": "constraint routing.selected.model minLength",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/revision-record-manifest/0.45.0.json",
+        "kind": "revision",
+        "revisionId": "2610160930-example/01",
+        "artifact": "docs/specs/2610160930-example.md",
+        "artifactKind": "spec",
+        "session": "new",
+        "requester": {
+          "kind": "operator",
+          "name": "Ada Example"
+        },
+        "newQuestions": [
+          "q-scope"
+        ],
+        "sourceSha": "abc1234",
+        "shape": "skeleton",
+        "provider": "claude-code",
+        "model": "example-model",
+        "requestedModel": "example-model",
+        "effort": "medium",
+        "routing": {
+          "requested": {
+            "model": "mistral-large-4-0",
+            "effort": "high"
+          },
+          "route": {
+            "kind": "anchor",
+            "anchor": {
+              "model": "claude-haiku-5-5",
+              "effort": "high"
+            },
+            "toAnchor": "upgrade",
+            "fromAnchor": "equivalent"
+          },
+          "selected": {
+            "provider": "codex-cli",
+            "model": "",
+            "effort": "high"
+          },
+          "relationship": "upgrade"
+        },
+        "usage": {
+          "available": true,
+          "usage": {
+            "provider": "claude-code",
+            "inputTokens": 1,
+            "cacheCreationInputTokens": 1,
+            "cacheReadInputTokens": 1,
+            "outputTokens": 1,
+            "totalCostUsd": 1
+          }
+        },
+        "outcome": "committed",
+        "commit": "def5678"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "routing.selected.model: Expected a non empty string, actual \"\""
+      }
+    },
+    {
+      "name": "constraint routing.selected.model required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/revision-record-manifest/0.45.0.json",
+        "kind": "revision",
+        "revisionId": "2610160930-example/01",
+        "artifact": "docs/specs/2610160930-example.md",
+        "artifactKind": "spec",
+        "session": "new",
+        "requester": {
+          "kind": "operator",
+          "name": "Ada Example"
+        },
+        "newQuestions": [
+          "q-scope"
+        ],
+        "sourceSha": "abc1234",
+        "shape": "skeleton",
+        "provider": "claude-code",
+        "model": "example-model",
+        "requestedModel": "example-model",
+        "effort": "medium",
+        "routing": {
+          "requested": {
+            "model": "mistral-large-4-0",
+            "effort": "high"
+          },
+          "route": {
+            "kind": "anchor",
+            "anchor": {
+              "model": "claude-haiku-5-5",
+              "effort": "high"
+            },
+            "toAnchor": "upgrade",
+            "fromAnchor": "equivalent"
+          },
+          "selected": {
+            "provider": "codex-cli",
+            "effort": "high"
+          },
+          "relationship": "upgrade"
+        },
+        "usage": {
+          "available": true,
+          "usage": {
+            "provider": "claude-code",
+            "inputTokens": 1,
+            "cacheCreationInputTokens": 1,
+            "cacheReadInputTokens": 1,
+            "outputTokens": 1,
+            "totalCostUsd": 1
+          }
+        },
+        "outcome": "committed",
+        "commit": "def5678"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "routing.selected.model: is missing"
+      }
+    },
+    {
+      "name": "constraint routing.selected.provider enum",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/revision-record-manifest/0.45.0.json",
+        "kind": "revision",
+        "revisionId": "2610160930-example/01",
+        "artifact": "docs/specs/2610160930-example.md",
+        "artifactKind": "spec",
+        "session": "new",
+        "requester": {
+          "kind": "operator",
+          "name": "Ada Example"
+        },
+        "newQuestions": [
+          "q-scope"
+        ],
+        "sourceSha": "abc1234",
+        "shape": "skeleton",
+        "provider": "claude-code",
+        "model": "example-model",
+        "requestedModel": "example-model",
+        "effort": "medium",
+        "routing": {
+          "requested": {
+            "model": "mistral-large-4-0",
+            "effort": "high"
+          },
+          "route": {
+            "kind": "anchor",
+            "anchor": {
+              "model": "claude-haiku-5-5",
+              "effort": "high"
+            },
+            "toAnchor": "upgrade",
+            "fromAnchor": "equivalent"
+          },
+          "selected": {
+            "provider": "not-a-value",
+            "model": "gpt-6-luna",
+            "effort": "high"
+          },
+          "relationship": "upgrade"
+        },
+        "usage": {
+          "available": true,
+          "usage": {
+            "provider": "claude-code",
+            "inputTokens": 1,
+            "cacheCreationInputTokens": 1,
+            "cacheReadInputTokens": 1,
+            "outputTokens": 1,
+            "totalCostUsd": 1
+          }
+        },
+        "outcome": "committed",
+        "commit": "def5678"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "routing.selected.provider: Expected \"claude-code\" | \"codex-cli\" | \"mistral-vibe\", actual \"not-a-value\""
+      }
+    },
+    {
+      "name": "constraint routing.selected.provider required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/revision-record-manifest/0.45.0.json",
+        "kind": "revision",
+        "revisionId": "2610160930-example/01",
+        "artifact": "docs/specs/2610160930-example.md",
+        "artifactKind": "spec",
+        "session": "new",
+        "requester": {
+          "kind": "operator",
+          "name": "Ada Example"
+        },
+        "newQuestions": [
+          "q-scope"
+        ],
+        "sourceSha": "abc1234",
+        "shape": "skeleton",
+        "provider": "claude-code",
+        "model": "example-model",
+        "requestedModel": "example-model",
+        "effort": "medium",
+        "routing": {
+          "requested": {
+            "model": "mistral-large-4-0",
+            "effort": "high"
+          },
+          "route": {
+            "kind": "anchor",
+            "anchor": {
+              "model": "claude-haiku-5-5",
+              "effort": "high"
+            },
+            "toAnchor": "upgrade",
+            "fromAnchor": "equivalent"
+          },
+          "selected": {
+            "model": "gpt-6-luna",
+            "effort": "high"
+          },
+          "relationship": "upgrade"
+        },
+        "usage": {
+          "available": true,
+          "usage": {
+            "provider": "claude-code",
+            "inputTokens": 1,
+            "cacheCreationInputTokens": 1,
+            "cacheReadInputTokens": 1,
+            "outputTokens": 1,
+            "totalCostUsd": 1
+          }
+        },
+        "outcome": "committed",
+        "commit": "def5678"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "routing.selected.provider: is missing"
+      }
     }
   ],
   "shapes": {

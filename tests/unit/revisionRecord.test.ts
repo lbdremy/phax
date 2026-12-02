@@ -12,7 +12,6 @@ import {
   isRevisionRecordManifest,
   type WrittenRevisionRecordManifest,
 } from "../../src/schemas/revisionRecord.js";
-import { PHAX_RELEASE } from "../../src/schemas/release.js";
 import { schemaUrl } from "../../src/schemas/schemaUrl.js";
 import { directRouting } from "../helpers/routingRecord.js";
 
@@ -73,7 +72,6 @@ describe("the revision record manifest", () => {
     const written = file(manifest);
     expect(Object.keys(written)[0]).toBe("$schema");
     expect(written["$schema"]).toBe(currentSchemaUrl("revision-record-manifest"));
-    expect(written["$schema"]).toBe(schemaUrl("revision-record-manifest", PHAX_RELEASE));
     const decoded = decodeRevisionRecordManifestFile(written);
     if (Result.isFailure(decoded)) throw new Error("decode failed");
     const { $schema: _schema, ...rest } = decoded.success;
