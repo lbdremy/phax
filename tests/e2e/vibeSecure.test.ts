@@ -145,8 +145,8 @@ A probe for Mistral Vibe in secure mode.
 
 ## phase-01 — Probe {#phase-01-probe}
 
-**Recommended model:** claude-haiku-4-5-20251001
-**Recommended effort:** none
+**Recommended model:** mistral-large-4-0
+**Recommended effort:** low
 
 ### Objective
 
