@@ -375,6 +375,35 @@ describe("phax agent SetupProviders", () => {
     });
   });
 
+  it("a dry run says which ids it would add from phax's catalog", async () => {
+    const { providerSetup } = vi.mocked(await import("../../../src/app/providerSetup.js"));
+    vi.mocked(providerSetup).mockReturnValue(
+      Effect.succeed({
+        plan: {
+          config: { providers: {} },
+          enabled: [],
+          disabled: [],
+          unchanged: ["claude-code", "mistral-vibe", "codex-cli"],
+          retiredRemoved: [],
+          retiredReplaced: [],
+          fieldsDropped: [],
+          catalogAdded: ["claude-fable-5-2", "mistral-large-4-0"],
+        },
+        written: false,
+        backupPath: undefined,
+        routingScaffolded: false,
+        providerConfigPath: PROVIDER_CONFIG_PATH,
+        modelRoutingPath: MODEL_ROUTING_PATH,
+      }),
+    );
+
+    const { code, outLines } = await phaxCall(["agent", "setup", "providers"]);
+    expect(code).toBe(0);
+    expect(outLines).toContain(
+      "  would add from phax's catalog: claude-fable-5-2, mistral-large-4-0",
+    );
+  });
+
   it("prints no catalog line when setup added no id", async () => {
     const { providerSetup } = vi.mocked(await import("../../../src/app/providerSetup.js"));
     vi.mocked(providerSetup).mockReturnValue(
