@@ -546,31 +546,7 @@
       ]
     }
   ],
-  "openQuestions": [
-    {
-      "id": "q-ml4-by-name-route",
-      "question": "Today a hub request takes a downgrade edge whenever allowDowngrade is true (as Sonnet 5.5 high reaches gpt-6-sol). How are Large 4's downgrade edges kept from carrying a Claude request to it, while still serving its fallback to Haiku 5.5?",
-      "options": [
-        {
-          "id": "status-by-name",
-          "label": "A third catalog status for an entry reached by name only: hub → spoke routing skips it as it skips a deprecated entry, while preflight and the spoke → hub fallback accept it",
-          "abandons": "a two-value status: every providers.json, the planner table, setup and the docs learn a third value, and mistral-large-4-0 is no longer plain active"
-        },
-        {
-          "id": "downgrade-never-hub-first",
-          "label": "No hub → spoke route ever follows a downgrade edge, whatever allowDowngrade says",
-          "abandons": "the Sol routes on downgrade edges (Sonnet 5.5 at low, high, xhigh and max to Codex), and allowDowngrade's meaning, which this spec keeps"
-        },
-        {
-          "id": "built-in-list",
-          "label": "A fixed list in phax of spokes reached by name only, outside the catalog and the routing file",
-          "abandons": "visibility: neither providers.json nor model-routing.json says how the entry routes, and a second mechanism stands beside deprecated status"
-        }
-      ],
-      "recommendation": "status-by-name",
-      "rationale": "It states the rule on the entry itself, as an explicit enum value, and reuses the skip that deprecated entries already get, with no new field. The other two either change Codex routing, which this spec does not touch, or hide the rule in code where the operator cannot see it."
-    }
-  ],
+  "openQuestions": [],
   "arbitratedQuestions": [
     {
       "id": "q-codex-served",
@@ -956,6 +932,51 @@
           "name": "Rémy Loubradou"
         },
         "at": "2026-12-02T07:47:41.079Z",
+        "revised": []
+      },
+      "history": []
+    },
+    {
+      "id": "q-ml4-by-name-route",
+      "question": "Today a hub request takes a downgrade edge whenever allowDowngrade is true (as Sonnet 5.5 high reaches gpt-6-sol). How are Large 4's downgrade edges kept from carrying a Claude request to it, while still serving its fallback to Haiku 5.5?",
+      "options": [
+        {
+          "id": "status-by-name",
+          "label": "A third catalog status for an entry reached by name only: hub → spoke routing skips it as it skips a deprecated entry, while preflight and the spoke → hub fallback accept it",
+          "abandons": "a two-value status: every providers.json, the planner table, setup and the docs learn a third value, and mistral-large-4-0 is no longer plain active"
+        },
+        {
+          "id": "downgrade-never-hub-first",
+          "label": "No hub → spoke route ever follows a downgrade edge, whatever allowDowngrade says",
+          "abandons": "the Sol routes on downgrade edges (Sonnet 5.5 at low, high, xhigh and max to Codex), and allowDowngrade's meaning, which this spec keeps"
+        },
+        {
+          "id": "built-in-list",
+          "label": "A fixed list in phax of spokes reached by name only, outside the catalog and the routing file",
+          "abandons": "visibility: neither providers.json nor model-routing.json says how the entry routes, and a second mechanism stands beside deprecated status"
+        }
+      ],
+      "recommendation": "status-by-name",
+      "rationale": "It states the rule on the entry itself, as an explicit enum value, and reuses the skip that deprecated entries already get, with no new field. The other two either change Codex routing, which this spec does not touch, or hide the rule in code where the operator cannot see it.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "status-by-name",
+        "abandoned": [
+          "downgrade-never-hub-first",
+          "built-in-list"
+        ],
+        "why": "Decided by the operator on 2026-12-02. The rule reads on the entry itself, in providers.json, as an explicit enum value, and reuses the skip that deprecated entries already get on hub-to-spoke routing; preflight and the spoke-to-hub fallback accept the entry. This settles the plan's q-ml4-hub-first, which the revised plan drops.",
+        "advocate": "The strongest case for downgrade-never-hub-first: it adds no status value, and one general rule would keep every request from silently landing on a weaker model.",
+        "principles": [
+          "S1",
+          "E0"
+        ],
+        "reversibility": "costly",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-02T07:55:52.343Z",
         "revised": []
       },
       "history": []

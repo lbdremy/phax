@@ -450,13 +450,7 @@ Given the refreshed catalog and a free account serving only gpt-6-luna, gpt-5.6-
 
 ## 9. Open questions
 
-### q-ml4-by-name-route — Today a hub request takes a downgrade edge whenever allowDowngrade is true (as Sonnet 5.5 high reaches gpt-6-sol). How are Large 4's downgrade edges kept from carrying a Claude request to it, while still serving its fallback to Haiku 5.5?
-
-- status-by-name — A third catalog status for an entry reached by name only: hub → spoke routing skips it as it skips a deprecated entry, while preflight and the spoke → hub fallback accept it — abandons: a two-value status: every providers.json, the planner table, setup and the docs learn a third value, and mistral-large-4-0 is no longer plain active
-- downgrade-never-hub-first — No hub → spoke route ever follows a downgrade edge, whatever allowDowngrade says — abandons: the Sol routes on downgrade edges (Sonnet 5.5 at low, high, xhigh and max to Codex), and allowDowngrade's meaning, which this spec keeps
-- built-in-list — A fixed list in phax of spokes reached by name only, outside the catalog and the routing file — abandons: visibility: neither providers.json nor model-routing.json says how the entry routes, and a second mechanism stands beside deprecated status
-
-Recommendation: status-by-name — It states the rule on the entry itself, as an explicit enum value, and reuses the skip that deprecated entries already get, with no new field. The other two either change Codex routing, which this spec does not touch, or hide the rule in code where the operator cannot see it.
+None.
 
 ## 9b. Arbitrated questions
 
@@ -553,6 +547,17 @@ Recommendation: frontiercode-haiku — phax's jobs write code. FrontierCode-AA 2
 Decision: frontiercode-haiku — by operator (Rémy Loubradou), 2026-12-02
 Why: Decided by the operator on 2026-12-02 after reading the components of AA's Coding Agent Index: Large 4's composite is carried by question answering (SWE-Atlas-QnA-AA), while on FrontierCode-AA 2.0, the component that measures writing code, it scores 20 at high against 39 for Sonnet 5.5 max and 23 for Haiku 5.5 max. phax's jobs write code, so Large 4 is anchored on Haiku 5.5, straight across, as downgrade, and is reached by name only. This supersedes the placement of q-ml4-anchor. Advocate: The strongest case for intelligence-sonnet-low: it keeps the placement on the same scale as the other anchors, where Large 4 high ties Sonnet 5.5 low, and lets a Sonnet 5.5 low request run on a model that costs less. Principles: S1, E0. Reversibility: cheap. Revised: none.
 
+### q-ml4-by-name-route — Today a hub request takes a downgrade edge whenever allowDowngrade is true (as Sonnet 5.5 high reaches gpt-6-sol). How are Large 4's downgrade edges kept from carrying a Claude request to it, while still serving its fallback to Haiku 5.5?
+
+- status-by-name — A third catalog status for an entry reached by name only: hub → spoke routing skips it as it skips a deprecated entry, while preflight and the spoke → hub fallback accept it — abandons: a two-value status: every providers.json, the planner table, setup and the docs learn a third value, and mistral-large-4-0 is no longer plain active
+- downgrade-never-hub-first — No hub → spoke route ever follows a downgrade edge, whatever allowDowngrade says — abandons: the Sol routes on downgrade edges (Sonnet 5.5 at low, high, xhigh and max to Codex), and allowDowngrade's meaning, which this spec keeps
+- built-in-list — A fixed list in phax of spokes reached by name only, outside the catalog and the routing file — abandons: visibility: neither providers.json nor model-routing.json says how the entry routes, and a second mechanism stands beside deprecated status
+
+Recommendation: status-by-name — It states the rule on the entry itself, as an explicit enum value, and reuses the skip that deprecated entries already get, with no new field. The other two either change Codex routing, which this spec does not touch, or hide the rule in code where the operator cannot see it.
+
+Decision: status-by-name — by operator (Rémy Loubradou), 2026-12-02
+Why: Decided by the operator on 2026-12-02. The rule reads on the entry itself, in providers.json, as an explicit enum value, and reuses the skip that deprecated entries already get on hub-to-spoke routing; preflight and the spoke-to-hub fallback accept the entry. This settles the plan's q-ml4-hub-first, which the revised plan drops. Advocate: The strongest case for downgrade-never-hub-first: it adds no status value, and one general rule would keep every request from silently landing on a weaker model. Principles: S1, E0. Reversibility: costly. Revised: none.
+
 ## 10. Implementation-planning note
 
 Settled:
@@ -620,3 +625,4 @@ $ phax agent resolve --model mistral-large-4-0 --effort high   # mistral-vibe an
 - 2026-12-01 q-disabled-provider decided claude-while-enabled — operator (Rémy Loubradou)
 - 2026-12-01 q-mistral-family decided new-family — operator (Rémy Loubradou)
 - 2026-12-02 q-ml4-code-placement decided frontiercode-haiku — operator (Rémy Loubradou)
+- 2026-12-02 q-ml4-by-name-route decided status-by-name — operator (Rémy Loubradou)
