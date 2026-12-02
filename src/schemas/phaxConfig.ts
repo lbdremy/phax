@@ -202,8 +202,8 @@ export const DEFAULT_AUTHORING_MODEL = "claude-opus-5-5";
 export const DEFAULT_AUTHORING_EFFORT: Effort = "high";
 
 // The other interactive judgment session beside plan adjustment, on the same
-// basis: cheaper per token than Opus 5, scores above Fable 5.1 from medium
-// effort up. `--model`/`--effort` override it; no phax.json key.
+// basis (docs/model-catalog.md §4, 2026-12-01 read). `--model`/`--effort`
+// override it; no phax.json key.
 export const DEFAULT_DECIDE_MODEL = "claude-opus-5-5";
 export const DEFAULT_DECIDE_EFFORT: Effort = "high";
 
@@ -248,7 +248,8 @@ export interface ResolvedComplianceReviewConfig {
   readonly effort: Effort;
 }
 
-// $2/$10, same as Sonnet 5; 41 vs 28 at medium on AA (2026-10-05 read)
+// docs/model-catalog.md §4, 2026-12-01 read: 30.87 at medium on AA v5.0.2 at $2/$10;
+// Haiku 5.5 matches it only at xhigh and answers codebase questions at about half its level
 export const DEFAULT_COMPLIANCE_REVIEW_MODEL = "claude-sonnet-5-5";
 
 export function resolveComplianceReviewConfig(
@@ -340,7 +341,8 @@ const PhaxConfigSchema = Schema.Struct({
 
 export type PhaxConfig = Schema.Schema.Type<typeof PhaxConfigSchema>;
 
-// a tenth of Haiku 4.5's per-token price ($0.10/$0.50 vs $1/$5); 29 at low on AA (2026-10-13 read)
+// docs/model-catalog.md §4, 2026-12-01 read: the cheapest Claude entry per token ($0.10/$0.50);
+// 18.62 at low on AA v5.0.2
 export const DEFAULT_EXTRACT_MODEL = "claude-haiku-5-5";
 
 export interface ResolvedCodeReviewConfig {
@@ -349,7 +351,8 @@ export interface ResolvedCodeReviewConfig {
   readonly effort: Effort;
 }
 
-// cheaper per token than Opus 5, scores above Fable 5.1 from medium effort up
+// docs/model-catalog.md §4, 2026-12-01 read: 51.79 at high on AA v5.0.2;
+// Sonnet 5.5 matches it only at max, Fable 5.2 costs 2× per token
 export const DEFAULT_CODE_REVIEW_MODEL = "claude-opus-5-5";
 
 export function resolveCodeReviewConfig(

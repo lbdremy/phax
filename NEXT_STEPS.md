@@ -68,14 +68,18 @@ The files where items collide, which set the order below: `src/infra/git.ts` and
 
 ### Wave 2 — now (the security slice merged, #265)
 
-- [ ] **`catalog-refresh`** — `docs/specs/2612011048-catalog-refresh.md`, Draft, its eight
-      questions decided 2026-12-01, awaiting approval. One refresh of the catalog for every provider
-      (from the briefs `codex-catalog-refresh` and `mistral-large-4`, and the AA v5.0.1 re-read):
-      Codex re-read from the installed binary, every new model catalogued, efforts mapped straight
-      across, a clear phax refusal for a model the account does not serve; Mistral Large 4 in a new
-      `mistral-large` family, its `high` equivalent to Sonnet 5.5 `low`, `mistral-medium-3.5`
-      deprecated; the Claude hub re-read on AA v5.0.1 with Fable 5.2; a disabled provider never
-      runs (Claude the fallback only while enabled).
+- [x] **`catalog-refresh`** — Done by this refresh (`phax/catalog-refresh`, 2026-12-02;
+      `docs/specs/2612011048-catalog-refresh.md`, figures from
+      `docs/research/catalog-reading-2026-12-01.md`). It closes the briefs `codex-catalog-refresh`
+      and `mistral-large-4` and the catalog refresh on AA v5.0.1, read on v5.0.2 instead (AA moved
+      on): Codex re-read from codex 0.165.0 with GPT-6.2 Sol and Astra added, efforts passed
+      straight across, a clear phax refusal for a model the account does not serve; Mistral Large 4
+      in a new `mistral-large` family, `by-name`, anchored on Haiku 5.5 as `downgrade` on
+      FrontierCode-AA 2.0 (not the `equivalent` to Sonnet 5.5 `low` first planned);
+      `mistral-medium-3.5` and `gpt-5.5` deprecated; the Claude hub re-read with Fable 5.2; a
+      disabled provider never runs, a disabled spoke goes through its Claude anchor in priority
+      order; the built-in defaults re-checked on cost, none moved. The real e2e
+      (`vibeSecure`, `codexServedEfforts`) is the operator's to run after the merge.
 - [ ] **`gate-tolerances`, tightening first** — `docs/briefs/gate-tolerances.md`, spec to author,
       next in wave 2 (moved up 2026-11-30). A command `phax.json` declares, run between a
       phase's commit and its gate, the only thing in a run that writes the protected tolerance files:
@@ -432,11 +436,12 @@ desktop — none is promised by the announcement.
       an unreadable run-status.json from `resolveRunRef` (exit 1) before `RunStatusUnreadableError`
       (exit 2) is reached. The `LocatedRun` proof migration (reset-phase, enter-phase, the session
       commands, archive, review, publish, finding) moves both onto the port.
-- [ ] **Route only to the Codex models the account serves (after `catalog-refresh`).** The refresh
-      turns Codex's refusal of an unserved model into a clear phax refusal; the next step, decided
-      2026-12-01, is `phax agent setup providers --write` filling the served `openai-gpt` models
-      from `~/.codex/models_cache.json` (models only, never credentials), with routing and preflight
-      honouring that list (the spec's declare-via-setup option).
+- [ ] **Declare the served Codex models through setup (after `catalog-refresh`).** The refresh
+      turns Codex's refusal of an unserved model into a clear phax refusal at the session; the next
+      step, decided 2026-12-01, is `phax agent setup providers --write` declaring the served
+      `openai-gpt` models from `~/.codex/models_cache.json` (slugs and visibility only, never
+      credentials), with routing honouring that list and preflight naming a phase's model the list
+      does not hold before the run starts (the spec's declare-via-setup option).
 - [ ] **Declare per-command variables as usage `env` nodes.** usage merged a per-command
       `env` node on 2026-11-30 (https://github.com/jdx/usage/pull/1689, after 7.4.1): docs-only,
       rendered under **Environment** on the command's page, in `usage generate json` as `envs`,
