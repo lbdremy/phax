@@ -15,7 +15,6 @@ import {
   type ReviewRecordKind,
   type ReviewRecordManifest,
 } from "../../src/schemas/reviewRecord.js";
-import { PHAX_RELEASE } from "../../src/schemas/release.js";
 import { schemaUrl } from "../../src/schemas/schemaUrl.js";
 import { directRouting } from "../helpers/routingRecord.js";
 
@@ -42,7 +41,6 @@ describe("the review record manifest", () => {
     const written = file(review);
     expect(Object.keys(written)).toEqual(["$schema", "kind", "runId", "review", "routing"]);
     expect(written["$schema"]).toBe(currentSchemaUrl("review-record-manifest"));
-    expect(written["$schema"]).toBe(schemaUrl("review-record-manifest", PHAX_RELEASE));
     expect(Result.isSuccess(decodeReviewRecordManifestFile(written))).toBe(true);
   });
 
