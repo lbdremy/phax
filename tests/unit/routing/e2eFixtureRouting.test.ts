@@ -38,9 +38,9 @@ describe("the real e2e suites' phase models", () => {
     });
   }
 
-  it("codex runs gpt-6-luna, the model a ChatGPT-account Codex serves", () => {
+  it("codex runs gpt-6-luna, the model any ChatGPT-account Codex serves", () => {
     const codex = E2E_PROVIDERS.find((p) => p.id === "codex-cli");
-    expect(codex).toBeDefined();
+    expect(codex?.phaseModel).toEqual({ model: "claude-haiku-5-5", effort: "medium" });
     const routing = { ...DEFAULT_MODEL_ROUTING, providerPriority: ["codex-cli"] as const };
     const resolution = resolveModel(
       { model: codex?.phaseModel.model ?? "", effort: decodeEffort(codex?.phaseModel.effort) },
@@ -48,5 +48,20 @@ describe("the real e2e suites' phase models", () => {
       allEnabled,
     );
     expect(resolution.selected.concreteModel).toBe("gpt-6-luna");
+    expect(resolution.selected.thinking).toBe("medium");
+  });
+
+  it("vibe runs mistral-large-4-0 at low, named directly", () => {
+    const vibe = E2E_PROVIDERS.find((p) => p.id === "mistral-vibe");
+    expect(vibe?.phaseModel).toEqual({ model: "mistral-large-4-0", effort: "low" });
+    const routing = { ...DEFAULT_MODEL_ROUTING, providerPriority: ["mistral-vibe"] as const };
+    const resolution = resolveModel(
+      { model: vibe?.phaseModel.model ?? "", effort: decodeEffort(vibe?.phaseModel.effort) },
+      routing,
+      allEnabled,
+    );
+    expect(resolution.selected.concreteModel).toBe("mistral-large-4-0");
+    expect(resolution.selected.thinking).toBe("low");
+    expect(resolution.relationship).toBe("exact");
   });
 });

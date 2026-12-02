@@ -15,12 +15,33 @@ const mistralFirst: ModelRouting = {
   providerPriority: ["mistral-vibe", "codex-cli", "claude-code"],
 };
 
-// All non-Claude providers enabled so the priority walk actually reaches them.
+// All non-Claude providers enabled so the priority walk actually reaches them,
+// with mistral-medium-3.5 and gpt-5.5 still active, as a providers.json written
+// before the 2026-12-01 refresh lists them: both anchor claude-sonnet-4-6, so a
+// Sonnet 4.6 request has a route on every provider of the walk.
 const allEnabled: ProviderConfig = {
   providers: {
     ...DEFAULT_PROVIDER_CONFIG.providers,
-    "mistral-vibe": { ...DEFAULT_PROVIDER_CONFIG.providers["mistral-vibe"]!, enabled: true },
-    "codex-cli": { ...DEFAULT_PROVIDER_CONFIG.providers["codex-cli"]!, enabled: true },
+    "mistral-vibe": {
+      ...DEFAULT_PROVIDER_CONFIG.providers["mistral-vibe"]!,
+      enabled: true,
+      families: {
+        "mistral-medium": {
+          models: [{ id: "mistral-medium-3.5", efforts: ["off", "high"], status: "active" }],
+        },
+      },
+    },
+    "codex-cli": {
+      ...DEFAULT_PROVIDER_CONFIG.providers["codex-cli"]!,
+      enabled: true,
+      families: {
+        "openai-gpt": {
+          models: [
+            { id: "gpt-5.5", efforts: ["low", "medium", "high", "xhigh"], status: "active" },
+          ],
+        },
+      },
+    },
   },
 };
 

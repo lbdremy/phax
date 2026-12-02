@@ -336,8 +336,9 @@ export async function runHeadlessPlan(fake: FakeClaude, options: PlanRunOptions)
     Effect.result(
       Effect.flatMap(
         // Under the default priority Codex comes first: a gpt model runs on it
-        // natively, and so does a Claude Sonnet model through the equivalence
-        // table. Claude Opus 5.5 has no Codex route, so it stays on Claude Code.
+        // natively, and so does a Claude model an active Codex spoke anchors
+        // (Opus 5.5, Sonnet 5.5, Haiku 5.5, ...). Claude Opus 4.8's only Codex
+        // spokes are deprecated, so it stays on Claude Code.
         // The fake home holds no routing file (the built-in table) and this catalog.
         clearPlan({
           plan,

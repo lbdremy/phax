@@ -178,9 +178,9 @@ describe("phax agent Resolve", () => {
       "agent",
       "resolve",
       "--model",
-      "claude-sonnet-4-6",
+      "mistral-large-4-0",
       "--effort",
-      "medium",
+      "high",
     ]);
     expect(code).toBe(0);
     expect(lines.join("\n")).toContain("mistral-vibe");

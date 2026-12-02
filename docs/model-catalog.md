@@ -10,20 +10,22 @@ Update it in the same change that touches the catalog or a default, and append
 a row to the refresh log at the bottom.
 
 **State described:** the catalog as it stands after
-`docs/plans/archive/2610131358-catalog-haiku-5-5-plan.md` landed.
+`docs/plans/2612020810-catalog-refresh-plan.md` landed (§1–§3: the catalog
+data and anchors of the 2026-12-01 reading). Every figure in §1–§3 comes from
+`docs/research/catalog-reading-2026-12-01.md`; a figure not there is not used.
 
 ## 1. Sources of truth
 
 Never add an id or effort from memory. Read it from the provider, then cite it
 here.
 
-| Provider   | Ground truth                                                                                                                                                                                                                                                                                                                                                                                         |
-| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Claude Code | The `claude` binary embeds a model table (`id:"claude-…",family:…,capabilities:[…],pricing:"tier_…",effort_cost_index:{…}`). `xhigh_effort` / `max_effort` in `capabilities` give the effort ladder; `pricing` names the per-token tier; `latest_per_family` says which id an alias resolves to. `ultracode` is xhigh + dynamic workflows and is refused only when xhigh is not allowed for the model or org. |
-| Codex      | `~/.codex/models_cache.json` is the account-served registry (per slug: `supported_reasoning_levels`, `visibility`, `upgrade`, `minimal_client_version`); it can omit slugs the plan tier hides. The codex binary bundles OpenAI's full catalog (`npm pack @openai/codex@<ver>-<platform>`, then search the binary for `"slug": "`). A slug with an `upgrade` pointer is deprecated upstream. |
-| Mistral Vibe | `mistral-medium-3.5` is a model alias built into Vibe; phax passes it with `--model` and the effort with `--thinking`. A real call per level is the check: the API answers 400 `reasoning_effort … is not supported` for a level it does not serve.                                                                                                                                                                                                                       |
-| Capability axis | Artificial Analysis Intelligence Index (`artificialanalysis.ai/leaderboards/models`) gives per-effort scores for both vendors on one axis. The Agentic Index used in July 2026 no longer exposes per-model numbers.                                                                                                                                                                              |
-| Energy     | No provider publishes per-model energy or carbon figures (checked 2026-09-07: Anthropic and OpenAI disclose aggregate data-centre numbers only; third-party estimates cover older models). Inference energy scales with tokens generated, so **output tokens per task** (AA "verbosity" on the Intelligence Index run) and Claude Code's `effort_cost_index` are the proxy.                        |
+| Provider        | Ground truth |
+| --------------- | ------------ |
+| Claude Code     | Claude Code 2.1.332's embedded model table, read from the installed binary (`~/.local/share/claude/versions/2.1.332`), not run. Per id: `family`, the `pricing` tier, the `effort` / `xhigh_effort` / `max_effort` capabilities and the default effort. `latest_per_family` says which id an alias resolves to: fable → `claude-fable-5-2`, opus → `claude-opus-5-5`, sonnet → `claude-sonnet-5-5`, haiku → `claude-haiku-5-5`. `ultracode` is xhigh + dynamic workflows and is refused only when xhigh is not allowed for the model or org. |
+| Codex           | The bundled catalog of the installed codex 0.165.0, read from the binary (`/opt/homebrew/Caskroom/codex/0.165.0/bin/codex`, the `"models": [` JSON it embeds), not run and not npm-packed: per slug the efforts, default effort, `visibility`, `upgrade` and `minimal_client_version`. A slug with an `upgrade` pointer is deprecated upstream; a `hide` slug is not catalogued. The account's served set is `~/.codex/models_cache.json`, read for model slugs and visibility only (no credential was read). A real call per level (`codex exec --skip-git-repo-check -s read-only --model <slug> -c model_reasoning_effort="<level>"`, 2026-12-01, codex 0.165.0) is the check of an effort: Codex's header line `reasoning effort: <level>` confirms the level it sent, and an unserved model is refused before any turn. |
+| Mistral Vibe    | Vibe 3.1.3; phax passes the model with `--model` and the level with `--thinking`. A real call per level is the check: the API answers HTTP 400 for a level it does not serve. Mistral Large 4's levels come from the real calls of 2026-11-24 (`docs/briefs/mistral-large-4.md`); Mistral's models overview gives `mistral-medium-3.5`'s deprecation. |
+| Capability axis | Artificial Analysis Intelligence Index **v5.0.2**, per effort from each model's page (`artificialanalysis.ai/models/<slug>`), read 2026-12-01, places every active Codex spoke and the Claude hub. Its code-writing component **FrontierCode-AA 2.0** (one of the three components of AA's Coding Agent Index v2.1), read 2026-12-01 (Vibe rows) and 2026-12-02 (Claude Code and Codex rows), places Mistral Large 4. The Epoch AI Capabilities Index (**ECI**, `epoch.ai/data/eci_scores.csv`, one score per model, not per effort) is recorded beside Large 4 as documentation. |
+| Energy          | No provider publishes per-model energy or carbon figures (checked 2026-09-07: Anthropic and OpenAI disclose aggregate data-centre numbers only; third-party estimates cover older models). Inference energy scales with tokens generated, so **output tokens per task** (AA "verbosity" on the Intelligence Index run) and Claude Code's `effort_cost_index` are the proxy. |
 
 ## 2. Catalog entries and where each came from
 
@@ -31,130 +33,199 @@ Efforts are per entry, never per family. Status `active` unless stated.
 
 ### claude-code
 
+No Claude effort was confirmed by a real call in this refresh: every id and
+effort below is read from Claude Code 2.1.332's embedded table (`effort` /
+`xhigh_effort` / `max_effort`), with `ultracode` on every entry that offers
+`xhigh`. Every entry stays `active`: 2.1.332's table still lists each one.
+
 | Id                          | Family          | Efforts                                          | Read from                                                                                              | Since                    |
 | --------------------------- | --------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------ | ------------------------ |
-| `claude-haiku-5-5`          | `claude-haiku`  | `low medium high xhigh max ultracode`            | Claude Code 2.1.296 table, `effort` + `xhigh_effort` + `max_effort` + `adaptive_thinking` + `rejects_disabled_thinking` (no `none`), `default_effort: medium`, `fallback_3p: claude-haiku-4-5`, 1M context (`native_1m`), 128k max output, no `effort_cost_index`; released 2026-10-07; no dated variant | 2026-10-13 refresh |
-| `claude-haiku-4-5-20251001` | `claude-haiku`  | `none`                                           | No effort ladder in Claude Code. Kept `active` on purpose: Claude Code 2.1.296 still serves it and Mistral Vibe's `off` alias anchors to it at `none`, an effort Haiku 5.5 does not offer | initial catalog; kept active 2026-10-13 |
-| `claude-sonnet-5-5`         | `claude-sonnet` | `low medium high xhigh max ultracode`            | Claude Code 2.1.289 table, `xhigh_effort` + `max_effort`, `pricing: tier_2_10`, `default_effort: medium`, `fallback_3p: claude-sonnet-5`, 1M context, 128k max output; released 2026-09-28; no dated variant | 2026-10-05 refresh |
-| `claude-sonnet-5`           | `claude-sonnet` | `low medium high xhigh max ultracode`            | `xhigh_effort`; `ultracode` added when Claude Code 2.1.263 was confirmed to gate it on xhigh only. Kept `active` on purpose: Claude Code 2.1.289 still serves it, Anthropic lists it as Legacy (still available) with no deprecation date, AA now lists it deprecated, and it anchors GPT-6 Luna. | `0667c17`; ultracode 2026-09-07 refresh; kept active 2026-10-05 |
-| `claude-sonnet-4-6`         | `claude-sonnet` | `low medium high max`                            | No `xhigh_effort` capability, hence no `ultracode`                                                     | initial catalog          |
-| `claude-opus-5-5`           | `claude-opus`   | `low medium high xhigh max ultracode`            | Claude Code 2.1.280 table, `xhigh_effort`, knowledge cutoff June 2026, `latest_per_family.opus`         | 2026-09-23 refresh |
-| `claude-opus-5`             | `claude-opus`   | `low medium high xhigh max ultracode`            | Claude Code 2.1.263 table, `xhigh_effort`, knowledge cutoff May 2026; kept active — still served by Claude Code 2.1.280, no longer on the AA index | 2026-09-07 refresh                 |
-| `claude-opus-4-8`           | `claude-opus`   | `low medium high xhigh max ultracode`            | `xhigh_effort`                                                                                          | initial catalog          |
-| `claude-fable-5-1`          | `claude-fable`  | `low medium high xhigh max ultracode`            | Claude Code 2.1.257+ (`latest_per_family.fable`), released 2026-09-01, `xhigh_effort`                  | 2026-09-07 refresh                 |
-| `claude-fable-5`            | `claude-fable`  | `low medium high xhigh max ultracode`            | `xhigh_effort`; ultracode added in the 2026-09-07 refresh                                                                | `0667c17`; ultracode 2026-09-07 refresh |
+| `claude-haiku-5-5`          | `claude-haiku`  | `low medium high xhigh max ultracode`            | Claude Code 2.1.332 table: effort / xhigh / max yes, default `medium`, pricing `haiku_55`; `latest_per_family.haiku` | 2026-10-13 refresh; re-read 2026-12-01 |
+| `claude-haiku-4-5-20251001` | `claude-haiku`  | `none`                                           | Claude Code 2.1.332 lists it (as `claude-haiku-4-5`, pricing `haiku_45`) with no effort capability, so no ladder. Kept `active` on purpose: it is the only Claude entry offering `none` | initial catalog; kept active 2026-10-13 |
+| `claude-sonnet-5-5`         | `claude-sonnet` | `low medium high xhigh max ultracode`            | Claude Code 2.1.332 table: effort / xhigh / max yes, default `medium`, pricing `tier_2_10_cache_read_0_10`; `latest_per_family.sonnet` | 2026-10-05 refresh; re-read 2026-12-01 |
+| `claude-sonnet-5`           | `claude-sonnet` | `low medium high xhigh max ultracode`            | Claude Code 2.1.332 table: effort / xhigh / max yes, default `high`, pricing `tier_2_10`. AA v5.0.2 scores none of its variants | `0667c17`; ultracode 2026-09-07 refresh; re-read 2026-12-01 |
+| `claude-sonnet-4-6`         | `claude-sonnet` | `low medium high max`                            | Claude Code 2.1.332 table: effort yes, xhigh no, max yes, pricing `tier_3_15`; no xhigh, hence no `ultracode` | initial catalog; re-read 2026-12-01 |
+| `claude-opus-5-5`           | `claude-opus`   | `low medium high xhigh max ultracode`            | Claude Code 2.1.332 table: effort / xhigh / max yes, default `medium`, pricing `tier_4_20_cache_read_0_20`; `latest_per_family.opus` | 2026-09-23 refresh; re-read 2026-12-01 |
+| `claude-opus-5`             | `claude-opus`   | `low medium high xhigh max ultracode`            | Claude Code 2.1.332 table: effort / xhigh / max yes, default `high`, pricing `tier_5_25`. AA v5.0.2 scores its `max` only (44.16) | 2026-09-07 refresh; re-read 2026-12-01 |
+| `claude-opus-4-8`           | `claude-opus`   | `low medium high xhigh max ultracode`            | Claude Code 2.1.332 table: effort / xhigh / max yes, default `high`, pricing `tier_5_25`                | initial catalog; re-read 2026-12-01 |
+| `claude-fable-5-2`          | `claude-fable`  | `low medium high xhigh max ultracode`            | Claude Code 2.1.332 table: effort / xhigh / max yes, default `medium`, pricing `tier_8_40_cache_read_0_20`; `latest_per_family.fable` | 2026-12-01 refresh |
+| `claude-fable-5-1`          | `claude-fable`  | `low medium high xhigh max ultracode`            | Claude Code 2.1.332 table: effort / xhigh / max yes, default `high`, pricing `tier_10_50_cache_read_0_25` | 2026-09-07 refresh; re-read 2026-12-01 |
+| `claude-fable-5`            | `claude-fable`  | `low medium high xhigh max ultracode`            | Claude Code 2.1.332 table: effort / xhigh / max yes, default `high`, pricing `tier_10_50`               | `0667c17`; ultracode 2026-09-07 refresh; re-read 2026-12-01 |
 
 Order inside a family is newest first: `pickActiveEntry` resolves an alias
 (`opus`, `sonnet`, `fable`, `haiku`, `gpt`, …) or any id it doesn't recognize
 to the first active entry, so the first entry is the family's current model.
-`opus` now resolves to `claude-opus-5-5`, `sonnet` to `claude-sonnet-5-5`,
-`fable` to `claude-fable-5-1` and `haiku` to `claude-haiku-5-5`. Adding a
+`opus` resolves to `claude-opus-5-5`, `sonnet` to `claude-sonnet-5-5`,
+`fable` to `claude-fable-5-2` and `haiku` to `claude-haiku-5-5`. Adding a
 version means prepending it, never appending.
 
 Haiku 5.5 has no `none` effort, so a `haiku` request at `none` resolves to
 `claude-haiku-5-5` at `low` (`equivalent`): `nearestSupportedEffort` clamps to
 the nearest effort, ties going to the lower one. The undated `claude-haiku-4-5`
-(Claude Code's `fallback_3p` for Haiku 5.5) is not a catalog id, so the
-heuristic resolves it to Haiku 5.5 as well. To get Haiku 4.5 at `none`, name
+(the id Claude Code's table uses) is not a catalog id, so the heuristic
+resolves it to Haiku 5.5 as well. To get Haiku 4.5 at `none`, name
 `claude-haiku-4-5-20251001`.
 
 ### codex-cli
 
-Rows are newest-first, same rule as the Claude families.
+Rows are newest first, same rule as the Claude families. The last column says
+whether a real call of 2026-12-01 confirmed the efforts. Only the three models
+this operator's free ChatGPT account serves could be called: the models cache
+lists `gpt-6-luna`, `gpt-5.6-terra` and `gpt-5.6-luna` (and hides `gpt-reserve`
+and `codex-auto-review`). Every level of every other model is as read, not
+confirmed.
 
-| Id              | Efforts                            | Status       | Read from                                                                 | Since     |
-| --------------- | ---------------------------------- | ------------ | ------------------------------------------------------------------------- | --------- |
-| `gpt-6-sol`     | `low medium high xhigh max ultra`  | `active`     | codex 0.156.1 bundled catalog (`npm @openai/codex`, published 2026-09-23, `darwin-arm64`); "Workhorse model for coding and everyday work", default `medium`, `visibility: list`, `minimal_client_version` 0.155.0 | 2026-09-23 refresh |
-| `gpt-6-luna`    | `low medium high xhigh max`        | `active`     | codex 0.156.1 bundled catalog; "Fast and affordable model for easier tasks", default `medium`, `visibility: list`, `minimal_client_version` 0.155.0 | 2026-09-23 refresh |
-| `gpt-6-astra`   | `low medium high xhigh max ultra`  | `active`     | codex 0.153.4 bundled catalog; `minimal_client_version` 0.153.0; released 2026-09-03; unchanged in 0.156.1 | 2026-09-07 refresh |
-| `gpt-5.6-luna`  | `low medium high xhigh max`        | `deprecated` | codex registry (caps at `max`); 0.156.1 gives it `upgrade.model: gpt-6-luna`, `retirement_at: null` | `0667c17`; deprecated 2026-09-23 refresh |
-| `gpt-5.6-terra` | `low medium high xhigh max ultra`  | `deprecated` | codex registry; 0.156.1 gives it `upgrade.model: gpt-6-sol`                | `0667c17`; deprecated 2026-09-23 refresh |
-| `gpt-5.6-sol`   | `low medium high xhigh max ultra`  | `deprecated` | codex registry (0.144.x); 0.156.1 gives it `upgrade.model: gpt-6-sol`     | `0667c17`; deprecated 2026-09-23 refresh |
-| `gpt-5.5`       | `low medium high xhigh`            | `active`     | codex registry; no `upgrade` pointer in 0.156.1, so it stays active        | initial   |
+| Id              | Efforts                            | Status       | Read from                                                                 | Real call, 2026-12-01 | Since     |
+| --------------- | ---------------------------------- | ------------ | ------------------------------------------------------------------------- | --------------------- | --------- |
+| `gpt-6.2-sol`   | `low medium high xhigh max ultra`  | `active`     | **Not in codex 0.165.0's bundled catalog** (codex 0.171.0, 2026-11-20, added it). Catalogued on the operator's decision of 2026-12-01: efforts from OpenAI's GPT-6.2 guidance (Low, Medium, High, Extra High, Ultra; no per-model list is published) and AA's variants (low to max); minimal client version not published | not confirmed by a real call: `low` was refused, the account does not serve the model (plans Plus and up) | 2026-12-01 refresh |
+| `gpt-6.2-astra` | `low medium high xhigh max ultra`  | `active`     | **Not in codex 0.165.0's bundled catalog**, same as GPT-6.2 Sol: OpenAI's guidance and AA's variants, on the operator's decision of 2026-12-01 | not confirmed by a real call: `low` was refused, the account does not serve the model | 2026-12-01 refresh |
+| `gpt-6.1-sol`   | `low medium high xhigh max ultra`  | `active`     | codex 0.165.0 bundled catalog: `visibility: list`, default `low`, `minimal_client_version` 0.153.0, 272,000 context | not confirmed by a real call: `low` was refused, the account does not serve the model | 2026-12-01 refresh |
+| `gpt-6.1-terra` | `low medium high xhigh max ultra`  | `active`     | codex 0.165.0 bundled catalog: `visibility: list`, default `low`, `minimal_client_version` 0.153.0, 500,000 context | not confirmed by a real call: the account does not serve the model | 2026-12-01 refresh |
+| `gpt-6-sol`     | `low medium high xhigh max ultra`  | `active`     | codex 0.165.0 bundled catalog: `visibility: list`, default `medium`, `minimal_client_version` 0.155.0 | not confirmed by a real call: `low` was refused, the account does not serve the model | 2026-09-23 refresh; re-read 2026-12-01 |
+| `gpt-6-luna`    | `low medium high xhigh max`        | `active`     | codex 0.165.0 bundled catalog: `visibility: list`, default `medium`, `minimal_client_version` 0.155.0 | confirmed by a real call on 2026-12-01: `low medium high xhigh max`. It also accepted `ultra`, which its bundled entry does not list: an API leniency, not catalogued | 2026-09-23 refresh; re-read 2026-12-01 |
+| `gpt-6-astra`   | `low medium high xhigh max ultra`  | `active`     | codex 0.165.0 bundled catalog: `visibility: list`, default `low`, `minimal_client_version` 0.153.0 | not confirmed by a real call: the account does not serve the model | 2026-09-07 refresh; re-read 2026-12-01 |
+| `gpt-5.6-luna`  | `low medium high xhigh max`        | `deprecated` | codex 0.165.0 bundled catalog: `upgrade: gpt-6-luna`, no `retirement_at` | confirmed by a real call on 2026-12-01: `low medium high xhigh max` | `0667c17`; deprecated 2026-09-23 refresh |
+| `gpt-5.6-terra` | `low medium high xhigh max ultra`  | `deprecated` | codex 0.165.0 bundled catalog: `upgrade: gpt-6-sol`, no `retirement_at` | confirmed by a real call on 2026-12-01: `low medium high xhigh max ultra` | `0667c17`; deprecated 2026-09-23 refresh |
+| `gpt-5.6-sol`   | `low medium high xhigh max ultra`  | `deprecated` | codex 0.165.0 bundled catalog: `upgrade: gpt-6-sol`, no `retirement_at` | not confirmed by a real call: the account does not serve the model | `0667c17`; deprecated 2026-09-23 refresh |
+| `gpt-5.5`       | `low medium high xhigh`            | `deprecated` | codex 0.165.0 bundled catalog: `upgrade: gpt-6-sol`, default `medium`, `minimal_client_version` 0.124.0 | not confirmed by a real call: the account does not serve the model | initial; deprecated 2026-12-01 refresh |
 
-The installed codex is 0.153.4 and its account registry
-(`~/.codex/models_cache.json`, fetched 2026-09-20) lists neither GPT-6 Sol nor
-Luna; both were read from 0.156.1's bundled catalog. They need codex ≥ 0.155.0
-to run, so no live e2e covers them yet.
+**GPT-6.2 departs from the installed-client rule.** The installed codex
+0.165.0 does not ship GPT-6.2 Sol or Astra; they are catalogued anyway on the
+operator's decision of 2026-12-01. Their two entries rest on vendor
+documentation, not on the client phax drives: their efforts are unconfirmed by
+a bundled catalog and by a real call, and a level codex 0.171+ does not list
+fails its phase loudly.
 
-Not catalogued on purpose: `gpt-5.4` / `gpt-5.4-mini` (upstream `upgrade`
-pointers to Terra / Luna), `gpt-5.6-pro` and `gpt-5.5-pro` (not in the codex
-picker), hidden internal slugs (`gpt-reserve`, `codex-auto-review`,
-`gpt-daybreak-*`).
+New since the previous Codex read (codex 0.156.1, 2026-09-23): `gpt-6.1-sol`
+and `gpt-6.1-terra`, both listed. `gpt-5.5` now carries `upgrade: gpt-6-sol`,
+so it is `deprecated`. No slug is deleted.
+
+Not catalogued on purpose: hidden slugs (`gpt-daybreak-blue-latest`,
+`gpt-daybreak-red-latest` and `codex-auto-review` in the bundled catalog,
+`gpt-reserve` in the models cache), and, from earlier reads, `gpt-5.4` /
+`gpt-5.4-mini` (upstream `upgrade` pointers to Terra / Luna), `gpt-5.6-pro`
+and `gpt-5.5-pro` (not in the codex picker).
 
 ### mistral-vibe
 
-One entry, `mistral-medium-3.5`, with the two reasoning levels the Mistral API
-serves, efforts `off` and `high`.
-`low`, `medium` and `max` were dropped on 2026-10-28: a real call to each
-got HTTP 400 "reasoning_effort low (medium, max) is not supported for this
-model, supported values: high, none". `off` anchors Haiku 4.5 at `none`, and
-`high` anchors Sonnet 4.6 at `high`. A Sonnet 4.6 request at another effort
-takes the nearest edge of that anchor: `high`, an `upgrade` from `low` and
-`medium`, a `downgrade` from `max`.
+| Id                   | Family           | Efforts            | Status       | Read from | Real call | Since |
+| -------------------- | ---------------- | ------------------ | ------------ | --------- | --------- | ----- |
+| `mistral-large-4-0`  | `mistral-large`  | `low medium high`  | `by-name`    | Vibe 3.1.3's default model; Mistral API id `mistral-large-4-0` (alias `mistral-large`, v26.10) | confirmed by real calls on 2026-11-24: `low`, `medium` and `high` served; `xhigh` and `max` refused with HTTP 400. `off` was accepted but Vibe's own table omits it, so it is not catalogued (q-ml4-off) | 2026-12-01 refresh |
+| `mistral-medium-3.5` | `mistral-medium` | `off high`         | `deprecated` | Mistral: deprecated since 2026-10-31, retiring 2027-04-30, replaced by Mistral Large 4 | confirmed by real calls on 2026-10-28: `low`, `medium` and `max` refused with HTTP 400 ("supported values: high, none") | 2026-11-18; deprecated 2026-12-01 refresh |
+
+`mistral-large` is listed before `mistral-medium`: it is the line Mistral
+replaces Medium with, and the heuristic for an uncatalogued Mistral id picks
+it.
+
+**`by-name`.** Mistral Large 4 is reached only by its id: a phase or a
+configured job that names `mistral-large-4-0` runs it, natively on Vibe. Hub →
+spoke routing skips a `by-name` entry as it skips a `deprecated` one, and an
+alias never picks it, so no Claude request reaches Large 4 by equivalence.
+Preflight accepts it, and its spoke → hub edges serve its fallback when Vibe
+is disabled. Large 4 is the only `by-name` entry.
 
 ## 3. Cross-provider anchors
 
 Every spoke edge is stated hub-centric (`spoke id + effort → claude id +
-effort + relation`); `equivalentFor` inverts `downgrade ↔ upgrade` for
-spoke → hub lookups. Rules that have held since July 2026:
+effort + relation`), the relation read from the Claude side: a spoke above its
+anchor is an `upgrade`, below it a `downgrade`. `equivalentFor` inverts
+`downgrade ↔ upgrade` for spoke → hub lookups. Rules:
 
 - Efforts map straight across; a spoke's `ultra` anchors to its peer's `max`.
 - `ultracode` is never an anchor target: it stays Claude-only and is never
   routed cross-provider (`tests/unit/routing/sameFamilyPreservation.test.ts`).
-- `equivalent` is used when the two sit within about one index point;
-  otherwise the honest relation is stored and `allowDowngrade` decides.
+- `equivalent` is used when the two sit within about one index point (here:
+  at most 1.00 on the two-decimal figures); otherwise the honest relation is
+  stored and `allowDowngrade` decides.
+- An active spoke anchors on the Claude entry closest to it on the efforts both
+  sides score (the smallest mean gap). An effort AA does not score takes the
+  relation measured at its nearest scored effort and is marked **inferred**.
+  AA has no `ultra` variant for any model, so every `ultra` edge is inferred
+  from `max`.
+- Keys are listed newest first, in catalog order. Hub → spoke takes the first
+  exact edge in that order, so a Claude entry anchored by several spokes
+  reaches the newest one.
 
-The Intelligence Index was **re-scaled** between the 2026-09-07 and the
-2026-09-23 reads (Fable 5.1 at max was 57, now 53), so numbers are only
-comparable within a single read. The 2026-10-05 read is on the 2026-09-23
-scale (Opus 5.5 and Fable 5.1 unchanged). The 2026-10-13 read is on the
-2026-09-23 scale too (Sonnet 5.5 unchanged: 56 at `max`, 420M tokens).
+**One read.** Every active anchor rests on the AA Intelligence Index v5.0.2,
+read 2026-12-01 (v5.0.2: Terminal-Bench 4.1 replaced 4.0 and FrontierCode-AA
+2.0 was regraded). Figures from the earlier reads (the 2026-09-07 and
+2026-09-23 scales) are not comparable with it; they survive only in the basis
+of deprecated spokes.
 
-| Spoke           | Anchor              | Relation     | Basis                                                                                                                                                             | Since     |
-| --------------- | ------------------- | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
-| `gpt-5.5`       | `claude-sonnet-4-6` (low/medium/high), `claude-opus-4-8` medium (xhigh) | `equivalent` | Original spec §12 table                                                                                                                                            | initial   |
-| `gpt-6-sol`     | `claude-sonnet-5-5` | `equivalent` at `medium`, else `downgrade` | AA Intelligence Index, low/medium/high/xhigh/max: Sol 34/40/43/44/48 (2026-09-23 read) vs Sonnet 5.5 36/41/47/52/56 (2026-10-05 read, same scale). It was anchored to Opus 5.5 (42/51/54/56/58); Sonnet 5.5 is closer at every effort. `ultra` anchors to `max`. | 2026-09-23 refresh; re-anchored 2026-10-05 refresh |
-| `gpt-6-luna`    | `claude-sonnet-5`   | `downgrade` at `low`, else `equivalent` | AA Intelligence Index, 2026-09-23: Luna 21/29/32/34/37 vs Sonnet 5 24/28/32/34/38 — within a point from `medium` up, 3 points under at `low`. | 2026-09-23 refresh |
-| `gpt-6-astra`   | `claude-fable-5-1`  | `equivalent` | AA Intelligence Index, 2026-09-23: Astra 46/50/51/52/53 vs Fable 5.1 47/49/51/53/53 — within 1 point everywhere. Was `downgrade` on the 2026-09-07 revision (Astra 49/52/53/54/55 vs Fable 5.1 51/53/54/56/57). | 2026-09-07 refresh; `equivalent` 2026-09-23 refresh |
-| `gpt-5.6-sol`   | `claude-fable-5`    | `equivalent` | AA Agentic Index, July 2026: Sol 54.0 vs Fable 5 52.8. Spoke deprecated — edge kept for fallback only.                                                            | `0667c17` |
-| `gpt-5.6-terra` | `claude-opus-4-8`   | `equivalent` | AA Agentic Index, July 2026: Terra 47.4 vs Opus 4.8 47.2. Spoke deprecated — edge kept for fallback only.                                                         | `0667c17` |
-| `gpt-5.6-luna`  | `claude-sonnet-5`   | `equivalent` | AA Agentic Index, July 2026: Luna 45.6 vs Sonnet 5 46.7. Spoke deprecated — edge kept for fallback only.                                                          | `0667c17` |
+The Claude hub on that read, low/medium/high/xhigh/max:
 
-**Deprecated spokes are one-way.** `hubToSpoke`
-(`src/domain/routing/catalog.ts`) skips any spoke whose catalog entry is
-`status: "deprecated"`, so a Claude phase is never routed onto a retired
-provider model; `spokeToHub` does not check status, so a phase that still
-names a deprecated id falls back to its Claude anchor. (Naming one in a plan
-is a separate preflight failure.)
+- `claude-fable-5-2`: 53.89/56.32/61.87/62.22/64.77.
+- `claude-opus-5-5`: 34.75/48.26/51.79/57.52/59.12.
+- `claude-sonnet-5-5`: 25.60/30.87/41.48/49.87/54.73.
+- `claude-fable-5-1`: 38.68/43.22/47.17/50.04/49.28.
+- `claude-haiku-5-5`: 18.62/24.60/29.98/34.59/36.54.
+- `claude-opus-5`: `max` only, 44.16.
+- Not scored: `claude-fable-5`, `claude-opus-4-8`, `claude-sonnet-5`,
+  `claude-sonnet-4-6`. `claude-haiku-4-5-20251001` is scored only on a
+  "Reasoning" variant with no effort level (7.43), so it cannot be placed
+  straight across.
 
-Which Claude entries lost their codex route when the GPT-5.6 variants were
-deprecated: `claude-fable-5` (its only codex anchor was `gpt-5.6-sol`) and
-`claude-opus-4-8` at `low`/`high`/`xhigh`/`max` (anchored only by
-`gpt-5.6-terra`). Opus 4.8 keeps `medium`, via `gpt-5.5` at `xhigh`.
-`claude-opus-5-5` lost its only codex route when Sol re-anchored to Sonnet
-5.5 (2026-10-05). An Opus 5.5 phase therefore never reaches codex, whatever
-the priority or `allowDowngrade` says. The planning skill's default phase
-assignment, `claude-sonnet-5-5` at `medium`, does: it reaches codex as
-`gpt-6-sol`, `equivalent`. In `claude-opus`, only Opus 4.8 at `medium` keeps a codex route, via
-`gpt-5.5` at `xhigh`.
+| Spoke                | Anchor                      | Edges: spoke vs anchor, relation | Basis | Since |
+| -------------------- | --------------------------- | -------------------------------- | ----- | ----- |
+| `gpt-6.2-sol`        | `claude-opus-5-5`           | low 40.55 vs 34.75 `upgrade`; medium 52.43 vs 48.26 `upgrade`; high 54.84 vs 51.79 `upgrade`; xhigh 55.63 vs 57.52 `downgrade`; max 57.26 vs 59.12 `downgrade`; ultra → max `downgrade` (inferred) | AA Intelligence Index v5.0.2, read 2026-12-01 (reading §3). Mean gap 3.35 to Opus 5.5; Fable 5.1 6.46, Fable 5.2 7.67 | 2026-12-01 refresh |
+| `gpt-6.2-astra`      | `claude-fable-5-2`          | low 45.65 vs 53.89 `downgrade`; medium 57.05 vs 56.32 `equivalent`; high 60.29 vs 61.87 `downgrade`; xhigh 61.76 vs 62.22 `equivalent`; max 62.19 vs 64.77 `downgrade`; ultra → max `downgrade` (inferred) | AA Intelligence Index v5.0.2, read 2026-12-01 (reading §3). Mean gap 2.72 to Fable 5.2; Opus 5.5 7.10 | 2026-12-01 refresh |
+| `gpt-6.1-sol`        | `claude-opus-5-5`           | low 34.80 vs 34.75 `equivalent`; medium 46.35 vs 48.26 `downgrade`; high 50.28 vs 51.79 `downgrade`; xhigh 52.41 vs 57.52 `downgrade`; max 54.66 vs 59.12 `downgrade`; ultra → max `downgrade` (inferred) | AA Intelligence Index v5.0.2, read 2026-12-01. Mean gap 2.61 to Opus 5.5; Fable 5.1 3.57, Sonnet 5.5 7.22 | 2026-12-01 refresh |
+| `gpt-6.1-terra`      | `claude-sonnet-5-5`         | low 29.42 vs 25.60 `upgrade`; medium 38.11 vs 30.87 `upgrade`; high 42.54 vs 41.48 `upgrade`; xhigh 45.25 vs 49.87 `downgrade`; max 51.39 vs 54.73 `downgrade`; ultra → max `downgrade` (inferred) | AA Intelligence Index v5.0.2, read 2026-12-01. Mean gap 4.02 to Sonnet 5.5; Fable 5.1 5.18, Opus 5 (max only) 7.23, Opus 5.5 8.95 | 2026-12-01 refresh |
+| `gpt-6-sol`          | `claude-opus-5`             | max 44.10 vs 44.16 `equivalent`; low, medium, high, xhigh `equivalent` (inferred from max); ultra → max `equivalent` (inferred) | AA Intelligence Index v5.0.2, read 2026-12-01: AA scores GPT-6 Sol at `max` only. Closest scored there: Opus 5 (gap 0.06); Fable 5.1 5.18, Haiku 5.5 7.56, Sonnet 5.5 10.63 | 2026-09-23 refresh; re-anchored 2026-12-01 refresh |
+| `gpt-6-luna`         | `claude-haiku-5-5`          | low 9.67 vs 18.62 `downgrade`; medium 18.45 vs 24.60 `downgrade`; high 21.48 vs 29.98 `downgrade`; xhigh 23.45 vs 34.59 `downgrade`; max 27.86 vs 36.54 `downgrade` | AA Intelligence Index v5.0.2, read 2026-12-01. Mean gap 8.68 to Haiku 5.5, the closest Claude entry; Sonnet 5.5 20.33 | 2026-09-23 refresh; re-anchored 2026-12-01 refresh |
+| `gpt-6-astra`        | `claude-opus-5-5`           | low 43.49 vs 34.75 `upgrade`; medium 51.71 vs 48.26 `upgrade`; high 54.90 vs 51.79 `upgrade`; xhigh 55.36 vs 57.52 `downgrade`; max 56.85 vs 59.12 `downgrade`; ultra → max `downgrade` (inferred) | AA Intelligence Index v5.0.2, read 2026-12-01. Mean gap 3.95 to Opus 5.5; Fable 5.1 6.78, Fable 5.2 7.35 | 2026-09-07 refresh; re-anchored 2026-12-01 refresh |
+| `mistral-large-4-0`  | `claude-haiku-5-5`          | low → low `downgrade` (inferred: no FrontierCode row at low); medium → medium `downgrade` (18 vs Haiku 5.5 max 23); high → high `downgrade` (20 vs 23) | FrontierCode-AA 2.0, the code-writing component of AA's Coding Agent Index v2.1 (reading §4): Large 4 high 20, medium 18 against Haiku 5.5 max 23 (Haiku 5.5 has a max row only). Beside it, as documentation: AA Intelligence Index v5.0.2 high 26.12, medium 23.08; Coding Agent Index v2.1 high 40.59, medium 29.61; ECI 154.60 (CI 151.88–157.42). Placed on code writing by q-ml4-code-placement (2026-12-02). `by-name`: edges serve the spoke → hub fallback only | 2026-12-01 refresh |
+| `gpt-5.6-luna`       | `claude-sonnet-5`           | `equivalent` at every effort | AA Agentic Index, July 2026: Luna 45.6 vs Sonnet 5 46.7. Spoke deprecated — edge kept for fallback only. | `0667c17` |
+| `gpt-5.6-terra`      | `claude-opus-4-8`           | `equivalent` at every effort; ultra → max | AA Agentic Index, July 2026: Terra 47.4 vs Opus 4.8 47.2. Spoke deprecated — edge kept for fallback only. | `0667c17` |
+| `gpt-5.6-sol`        | `claude-fable-5`            | `equivalent` at every effort; ultra → max | AA Agentic Index, July 2026: Sol 54.0 vs Fable 5 52.8. Spoke deprecated — edge kept for fallback only. | `0667c17` |
+| `gpt-5.5`            | `claude-sonnet-4-6` (low/medium/high), `claude-opus-4-8` medium (xhigh) | `equivalent` | Original spec §12 table. Spoke deprecated 2026-12-01 — edge kept for fallback only. | initial |
+| `mistral-medium-3.5` | `claude-haiku-4-5-20251001` none (off), `claude-sonnet-4-6` high (high) | `equivalent` | Kept as set by the 2026-10-28 and 2026-11-18 refreshes (§2), not re-read. The ECI of 2026-12-01 puts it below its high anchor (141.65 against Sonnet 4.6's 152.88). Spoke deprecated — edge kept for fallback only. | 2026-10-28 refresh |
 
-Consequence of the `downgrade` edges — Sol at every effort except `medium`,
-and Luna at `low`: with `allowDowngrade: true` (the default) and codex first
-in priority, a Sonnet 5.5 phase reaches codex as `gpt-6-sol`, labelled
-`equivalent` at `medium` and `downgrade` at `low`/`high`/`xhigh`/`max`; with
-`false` it reaches codex only at `medium`. In the other direction a Sol phase
-falling back to Claude lands on Sonnet 5.5, `equivalent` at `medium` and
-`upgrade` elsewhere, under both settings. Astra ↔ Fable 5.1 and Luna ↔ Sonnet
-5 above `low` are `equivalent`, so those route under both settings.
+**Deprecated and by-name spokes are one-way.** `hubToSpoke`
+(`src/domain/routing/catalog.ts`) skips any spoke whose catalog entry is not
+`active`, so a Claude phase is never routed onto a retired provider model nor
+onto one reached only by name; `spokeToHub` does not check status, so a phase
+that names a deprecated or by-name id falls back to its Claude anchor. (Naming
+a deprecated id in a plan is a separate preflight failure; a by-name id
+passes.)
 
-**Considered and not used: Claude Haiku 5.5 (2026-10-13).** GPT-6 Luna
-(21/29/32/34/37) stays anchored to Sonnet 5 (24/28/32/34/38), because Haiku
-5.5 (29/34/38/41/43, 2026-10-13 read, same scale) is not closer. Haiku 5.5
-gets no Codex spoke. Mistral Vibe's `off` effort keeps anchoring
-`claude-haiku-4-5-20251001` at `none`, an effort Haiku 5.5 does not offer.
-Haiku 5.5 is therefore Claude-only: a Haiku 5.5 phase never reaches Codex or
-Vibe.
+**Which Claude entries reach Codex** (hub → spoke, the first exact edge in
+table order):
+
+| Claude entry        | Codex spoke     | Relation by effort (low / medium / high / xhigh / max) |
+| ------------------- | --------------- | ------------------------------------------------------ |
+| `claude-fable-5-2`  | `gpt-6.2-astra` | `downgrade` / `equivalent` / `downgrade` / `equivalent` / `downgrade` |
+| `claude-opus-5-5`   | `gpt-6.2-sol`   | `upgrade` / `upgrade` / `upgrade` / `downgrade` / `downgrade` |
+| `claude-sonnet-5-5` | `gpt-6.1-terra` | `upgrade` / `upgrade` / `upgrade` / `downgrade` / `downgrade` |
+| `claude-opus-5`     | `gpt-6-sol`     | `equivalent` at every effort (inferred below `max`) |
+| `claude-haiku-5-5`  | `gpt-6-luna`    | `downgrade` at every effort |
+
+`gpt-6.1-sol` and `gpt-6-astra` also anchor Opus 5.5, but `gpt-6.2-sol` comes
+first in table order and takes every Opus 5.5 effort; their edges serve their
+own spoke → hub fallback. No Codex route: `claude-fable-5-1` (GPT-6 Astra now
+sits closer to Opus 5.5), `claude-sonnet-5` (GPT-6 Luna now anchors Haiku 5.5),
+`claude-fable-5`, `claude-opus-4-8`, `claude-sonnet-4-6` and
+`claude-haiku-4-5-20251001` (their only spokes are deprecated), and `ultracode`
+on every entry.
+
+With `allowDowngrade: false`, only the `equivalent` and `upgrade` edges route:
+Opus 5.5 and Sonnet 5.5 at `low`/`medium`/`high`, Fable 5.2 at
+`medium`/`xhigh`, and Opus 5 at every effort. The planning skill's default
+phase assignment, `claude-sonnet-5-5` at `medium`, reaches Codex as
+`gpt-6.1-terra` (`upgrade`) under both settings.
+
+**Haiku 5.5 reaches Codex through GPT-6 Luna.** On v5.0.2 Luna sits closest to
+Haiku 5.5, 6 to 11 points below it at every effort, so a Haiku 5.5 phase with
+Codex first runs as `gpt-6-luna`, labelled `downgrade`; with `allowDowngrade:
+false` it stays on Claude. Luna is the one active Codex model every ChatGPT
+account tier serves (the free one included), so it carries the real e2e's
+Codex pair (`claude-haiku-5-5` at `medium`). Haiku 5.5 is no longer
+Claude-only, as the 2026-10-13 refresh had it.
+
+**No Claude request reaches Vibe.** `mistral-large-4-0` is `by-name` and
+`mistral-medium-3.5` is deprecated, and hub → spoke skips both. A Large 4
+request whose provider is disabled falls back spoke → hub to
+`claude-haiku-5-5` at the same effort, labelled `upgrade`.
 
 ## 4. Cost basis and phax's built-in defaults
 

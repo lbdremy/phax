@@ -132,8 +132,10 @@ describe("pre-upgrade providers.json", () => {
     const vibe = readProviders().providers["mistral-vibe"] as {
       families: Record<string, { models: unknown }>;
     };
+    // The successor is written as the built-in catalog states it: deprecated since the
+    // 2026-12-01 refresh.
     expect(vibe.families["mistral-medium"]?.models).toEqual([
-      { id: SUCCESSOR, efforts: ["off", "high"], status: "active" },
+      { id: SUCCESSOR, efforts: ["off", "high"], status: "deprecated" },
     ]);
 
     const text = `${result.out}\n${result.errLines.join("\n")}`;

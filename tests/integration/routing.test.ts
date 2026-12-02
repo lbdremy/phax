@@ -20,6 +20,7 @@ import { NodeFileSystemLayer } from "../../src/infra/fs.js";
 import { SystemTelemetry } from "../../src/ports/systemTelemetry.js";
 import type { TelemetryAttributes } from "../../src/ports/systemTelemetry.js";
 import type { ResolvedConfig } from "../../src/schemas/phaxConfig.js";
+import type { ProviderConfig } from "../../src/schemas/providerConfig.js";
 import { planMdFor } from "../helpers/planMarkdown.js";
 import { clearedPlan } from "../helpers/clearPlan.js";
 import { testHome } from "../helpers/testHome.js";
@@ -209,10 +210,21 @@ describe("executePlan routing — mistral-vibe priority", () => {
       createRunFolder(shortName, planMdFor(plan), plan, config).pipe(Effect.provide(layers)),
     );
 
-    const mistralEnabledProviderConfig = {
+    // mistral-medium-3.5 still active, as a providers.json written before the
+    // 2026-12-01 refresh lists it: the built-in catalog deprecates it, and no
+    // other Vibe entry is reached from a Claude request.
+    const mistralEnabledProviderConfig: ProviderConfig = {
       providers: {
         ...DEFAULT_PROVIDER_CONFIG.providers,
-        "mistral-vibe": { ...DEFAULT_PROVIDER_CONFIG.providers["mistral-vibe"]!, enabled: true },
+        "mistral-vibe": {
+          ...DEFAULT_PROVIDER_CONFIG.providers["mistral-vibe"]!,
+          enabled: true,
+          families: {
+            "mistral-medium": {
+              models: [{ id: "mistral-medium-3.5", efforts: ["off", "high"], status: "active" }],
+            },
+          },
+        },
       },
     };
 

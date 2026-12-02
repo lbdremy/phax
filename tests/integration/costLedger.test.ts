@@ -67,7 +67,7 @@ const SHORT_NAME = "ledger-run";
 const shortName = Result.getOrThrow(decodeShortName(SHORT_NAME));
 const GATE = "node scripts/example-check.mjs";
 
-function rawPlan(phase02Model: string) {
+function rawPlan(phase02Model: string, phase01Model = "claude-opus-5-5") {
   return {
     version: 1,
     run: {
@@ -80,7 +80,7 @@ function rawPlan(phase02Model: string) {
       {
         id: "phase-01",
         title: "First Phase",
-        model: "claude-opus-5-5",
+        model: phase01Model,
         effort: "low" as const,
         planMarkdownAnchor: "#phase-01-first",
         plannedFilesToCreate: [],
@@ -354,6 +354,7 @@ describe("cost ledger at run time", () => {
   }
 
   async function runPlan(opts: {
+    readonly phase01Model?: string;
     readonly phase02Model: string;
     readonly complianceReview: boolean;
     readonly gateFailsOnce: boolean;
@@ -361,7 +362,11 @@ describe("cost ledger at run time", () => {
     readonly prepare?: (backend: ReturnType<typeof makeFakeBackend>) => void;
   }) {
     const plan = Result.getOrThrow(
-      liftFixturePhaxPlanToCurrent("phax-plan.json", rawPlan(opts.phase02Model), "full"),
+      liftFixturePhaxPlanToCurrent(
+        "phax-plan.json",
+        rawPlan(opts.phase02Model, opts.phase01Model),
+        "full",
+      ),
     ).plan;
     const config = makeConfig(stateRoot, opts.complianceReview);
     const { backend, layers } = fakes(opts.gateFailsOnce);
@@ -454,6 +459,8 @@ describe("cost ledger at run time", () => {
 
   it("writes no entry for a phase routed to codex-cli", async () => {
     const { runPath, outcome, backend } = await runPlan({
+      // Opus 4.8 has no active Codex spoke, so phase-01 stays on Claude Code.
+      phase01Model: "claude-opus-4-8",
       phase02Model: "gpt-6-sol",
       complianceReview: false,
       gateFailsOnce: false,

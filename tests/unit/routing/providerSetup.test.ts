@@ -82,7 +82,12 @@ function withVibeModels(models: ProviderConfig["providers"][string]["families"])
   };
 }
 
-const SUCCESSOR_ENTRY = { id: "mistral-medium-3.5", efforts: ["off", "high"], status: "active" };
+// The built-in entry of the retired aliases' successor, deprecated since the 2026-12-01 refresh.
+const SUCCESSOR_ENTRY = {
+  id: "mistral-medium-3.5",
+  efforts: ["off", "high"],
+  status: "deprecated",
+};
 
 describe("planProviderConfig", () => {
   it("with no file (the built-in catalog), enables an available-but-disabled provider", () => {

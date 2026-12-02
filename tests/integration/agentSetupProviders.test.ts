@@ -166,8 +166,12 @@ describe("providerSetup integration", () => {
         "mistral-vibe": {
           ...existing.providers["mistral-vibe"],
           families: {
+            // The successor as the built-in catalog states it: deprecated since the
+            // 2026-12-01 refresh.
             "mistral-medium": {
-              models: [{ id: "mistral-medium-3.5", efforts: ["off", "high"], status: "active" }],
+              models: [
+                { id: "mistral-medium-3.5", efforts: ["off", "high"], status: "deprecated" },
+              ],
             },
           },
         },

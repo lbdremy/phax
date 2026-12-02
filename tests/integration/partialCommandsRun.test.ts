@@ -504,8 +504,8 @@ describe("partial commands in a run (acceptance)", () => {
     for (const [provider, model] of [
       ["claude-code", "claude-sonnet-4-6"],
       ["codex-cli", "gpt-6-sol"],
-      // A plan names Claude-hub or catalog ids; Vibe serves a Claude id through its alias.
-      ["mistral-vibe", "claude-sonnet-4-6"],
+      // No Claude id reaches Vibe on the built-in catalog: the plan names Large 4.
+      ["mistral-vibe", "mistral-large-4-0"],
     ] as const) {
       const at = join(root, provider);
       await mkdir(at, { recursive: true });

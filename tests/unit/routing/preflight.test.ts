@@ -109,8 +109,8 @@ describe("preflightPhaseModels — retired Mistral aliases", () => {
         { id: "phase-03", model: "phax-mistral-medium-3.5-max", effort: "max" },
         { id: "phase-04", model: "phax-mistral-medium-3.5-high", effort: "high" },
         { id: "phase-05", model: "phax-mistral-medium-3.5-off", effort: "off" },
-        { id: "phase-06", model: "mistral-medium-3.5", effort: "off" },
-        { id: "phase-07", model: "mistral-medium-3.5", effort: "high" },
+        { id: "phase-06", model: "mistral-large-4-0", effort: "low" },
+        { id: "phase-07", model: "mistral-large-4-0", effort: "high" },
       ],
       DEFAULT_MODEL_ROUTING,
       { providers: { ...DEFAULT_PROVIDER_CONFIG.providers, "mistral-vibe": vibeEnabled() } },
@@ -293,10 +293,10 @@ describe("preflightPhaseModels — disabled provider", () => {
   });
 
   it("passes when the provider is disabled but an equivalence route exists", () => {
-    // gpt-5.5 has equivalence to claude-sonnet-4-6 in DEFAULT_MODEL_ROUTING,
+    // gpt-6-luna has equivalence to claude-haiku-5-5 in DEFAULT_MODEL_ROUTING,
     // and claude-code is enabled in DEFAULT_PROVIDER_CONFIG.
     const result = preflightPhaseModels(
-      [{ id: "phase-01", model: "gpt-5.5", effort: "medium" }],
+      [{ id: "phase-01", model: "gpt-6-luna", effort: "medium" }],
       DEFAULT_MODEL_ROUTING,
       DEFAULT_PROVIDER_CONFIG,
     );
@@ -436,7 +436,7 @@ describe("preflightPhaseModels — disabled provider", () => {
     );
   });
 
-  it("passes a claude-fable-5-1 phase when only codex is enabled (gpt-6-astra route)", () => {
+  it("passes a claude-fable-5-2 phase when only codex is enabled (gpt-6.2-astra route)", () => {
     const codexOnly: ProviderConfig = {
       providers: {
         ...DEFAULT_PROVIDER_CONFIG.providers,
@@ -445,14 +445,14 @@ describe("preflightPhaseModels — disabled provider", () => {
       },
     };
     const result = preflightPhaseModels(
-      [{ id: "phase-01", model: "claude-fable-5-1", effort: "high" }],
+      [{ id: "phase-01", model: "claude-fable-5-2", effort: "high" }],
       DEFAULT_MODEL_ROUTING,
       codexOnly,
     );
     expect(result.failures).toHaveLength(0);
   });
 
-  it("passes for gpt-6-astra/ultra when codex is disabled and allowDowngrade is false (spoke→hub is equivalent)", () => {
+  it("passes for gpt-6-astra/ultra when codex is disabled and allowDowngrade is false (spoke→hub is an upgrade)", () => {
     const routing: ModelRouting = {
       ...DEFAULT_MODEL_ROUTING,
       allowDowngrade: false,

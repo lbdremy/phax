@@ -59,7 +59,8 @@ function makePlan(plannedFilesToEdit: readonly string[]): PhaxPlan {
           {
             id: "phase-01",
             title: "Phase 1",
-            model: "claude-sonnet-4-6",
+            // gpt-6.1-terra anchors Sonnet 5.5, so with codex enabled the phase routes there.
+            model: "claude-sonnet-5-5",
             effort: "low",
             planMarkdownAnchor: "#phase-01",
             plannedFilesToCreate: [],
