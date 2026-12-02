@@ -97,10 +97,11 @@ const phase: Frozen = (stamp, usage) =>
     "gateProfile",
   );
 
+// No frozen authoring shape records the session's routing.
 const authoring: Frozen = (stamp, usage) =>
   withKey(
     withKey(
-      validDocuments["authoring-record-manifest"],
+      withoutKey(validDocuments["authoring-record-manifest"], "routing"),
       "$schema",
       schemaUrl("authoring-record-manifest", stamp),
     ),
@@ -172,7 +173,9 @@ function expectedValue(format: FormatId, usageKey: string, lifted: Doc): Doc {
   const { $schema: _schema, ...recorded } = currentOf(format) as Doc & { $schema: unknown };
   // A frozen phase manifest recorded no gate profile: it lifts to null, never a guessed id.
   const profile = format === "phase-record-manifest" ? { gateProfile: null } : {};
-  return { ...recorded, ...profile, [usageKey]: lifted };
+  // A frozen authoring manifest recorded no routing: it lifts to null, never a guessed route.
+  const routing = format === "authoring-record-manifest" ? { routing: null } : {};
+  return { ...recorded, ...profile, ...routing, [usageKey]: lifted };
 }
 
 describe("a record stamped below 0.30.0 reads through its frozen decoder (phax)", () => {

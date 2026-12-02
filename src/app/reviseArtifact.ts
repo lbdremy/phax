@@ -49,6 +49,7 @@ import { type Effort, resolveAuthoringSelection } from "../schemas/phaxConfig.js
 import { currentSchemaUrl } from "../schemas/persisted.js";
 import type { ProviderConfig } from "../schemas/providerConfig.js";
 import type { ResolvedRecordsConfig } from "../schemas/recordsConfig.js";
+import { routingRecordOf } from "../schemas/routeRecord.js";
 import type { ResolvedSecurityConfig } from "../schemas/securityConfig.js";
 import { AUTHORING_BRIEF_FILENAME, authoringSessionFolder } from "./authorArtifact.js";
 import { nextDecisionIndex } from "./decideArtifact.js";
@@ -444,6 +445,7 @@ export function reviseArtifact(
       model: selected.concreteModel,
       requestedModel: selection.model,
       effort,
+      routing: routingRecordOf(outcome.resolution),
       end,
       retried: observed.retried,
       turnSessionIds: observed.sessionIds,

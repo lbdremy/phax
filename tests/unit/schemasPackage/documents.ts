@@ -46,12 +46,13 @@ import {
 } from "../../../src/schemas/decisionRecord.js";
 import {
   ReviewRecordManifestFileSchema,
-  type ReviewRecordManifest,
+  type ReviewRecordManifestFile,
 } from "../../../src/schemas/reviewRecord.js";
 import {
   RevisionRecordManifestFileSchema,
-  type RevisionRecordManifest,
+  type WrittenRevisionRecordManifest,
 } from "../../../src/schemas/revisionRecord.js";
+import type { RoutingRecord } from "../../../src/schemas/routeRecord.js";
 import {
   DecideVerdictsFileSchema,
   type DecideVerdicts,
@@ -503,10 +504,31 @@ const decideVerdicts: DecideVerdicts = {
   ],
 };
 
-const reviewRecordManifest: ReviewRecordManifest = {
+// A spoke whose provider is disabled, reached through its Claude anchor.
+const anchorRouting: RoutingRecord = {
+  requested: { model: "mistral-large-4-0", effort: "high" },
+  route: {
+    kind: "anchor",
+    anchor: { model: "claude-haiku-5-5", effort: "high" },
+    toAnchor: "upgrade",
+    fromAnchor: "exact",
+  },
+  selected: { provider: "claude-code", model: "claude-haiku-5-5", effort: "high" },
+  relationship: "upgrade",
+};
+
+const directRouting: RoutingRecord = {
+  requested: { model: "example-model", effort: "medium" },
+  route: { kind: "direct" },
+  selected: { provider: "claude-code", model: "example-model", effort: "medium" },
+  relationship: "exact",
+};
+
+const reviewRecordManifest: Omit<ReviewRecordManifestFile, "$schema"> = {
   kind: "review",
   runId: "2610270900-example",
   review: "compliance-review",
+  routing: anchorRouting,
 };
 
 const decisionRecordManifest: DecisionRecordManifest = {
@@ -533,7 +555,7 @@ const decisionRecordManifest: DecisionRecordManifest = {
   usage: { available: false },
 };
 
-const revisionRecordManifest: RevisionRecordManifest = {
+const revisionRecordManifest: WrittenRevisionRecordManifest = {
   kind: "revision",
   revisionId: "2610160930-example/01",
   artifact: "docs/specs/2610160930-example.md",
@@ -547,6 +569,7 @@ const revisionRecordManifest: RevisionRecordManifest = {
   model: "example-model",
   requestedModel: "example-model",
   effort: "medium",
+  routing: directRouting,
   usage: { available: false },
   outcome: "committed",
   commit: "def5678",
@@ -1091,6 +1114,7 @@ export const validDocuments: { readonly [F in FormatId]: Doc } = {
       ...stepped(authoringRecordManifest),
       usage: liftFrozenTokenUsage(authoringRecordManifest.usage),
       retry: "none",
+      routing: directRouting,
     }),
   ),
   "gate-attribution": encoded(

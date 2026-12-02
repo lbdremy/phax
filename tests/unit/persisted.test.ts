@@ -1163,14 +1163,16 @@ describe("format readers", () => {
     "readRecordManifestFile reads both %s shapes to the same in-memory value",
     (id, label, file) => {
       const { version: _version, ...recorded } = preSchemaDocuments[id];
-      // A pre-schema authoring session was never retried: it upgrades with retry none.
+      // A pre-schema authoring session was never retried and recorded no routing: it
+      // upgrades with retry none and routing null (not recorded). The current one names
+      // the routing phax wrote.
       // A pre-schema phase manifest predates oracle phases, stops, userConfig
       // and the gate profile: it upgrades with acceptance null, mode headless,
       // stop null, userConfig loaded and gateProfile null (not recorded). The
       // current one names the profile phax wrote.
       const expected =
         id === "authoring-record-manifest"
-          ? { ...recorded, retry: "none" }
+          ? { ...recorded, retry: "none", routing: null }
           : {
               ...recorded,
               userConfig: "loaded",
@@ -1183,7 +1185,9 @@ describe("format readers", () => {
       const fromCurrent = right(readRecordManifestFile(file, validDocuments[id]));
       expect(fromPreSchema).toEqual(expected);
       expect(fromCurrent).toEqual(
-        id === "authoring-record-manifest" ? expected : { ...expected, gateProfile: "standard" },
+        id === "authoring-record-manifest"
+          ? { ...expected, routing: validDocuments[id]["routing"] }
+          : { ...expected, gateProfile: "standard" },
       );
       expect(fromCurrent).not.toHaveProperty("$schema");
       expect(fromPreSchema).not.toHaveProperty("version");
@@ -1603,9 +1607,10 @@ describe("documents from another release", () => {
     const document = !below
       ? validDocuments[id]
       : id === "authoring-record-manifest"
-        ? compareReleases(release, "0.23.0") >= 0
-          ? validDocuments[id]
-          : withoutKey(validDocuments[id], "retry")
+        ? // No frozen authoring shape records the session's routing.
+          compareReleases(release, "0.23.0") >= 0
+          ? withoutKey(validDocuments[id], "routing")
+          : withoutKey(withoutKey(validDocuments[id], "retry"), "routing")
         : id === "phase-record-manifest"
           ? compareReleases(release, "0.34.0") >= 0
             ? withoutKey(validDocuments[id], "gateProfile")

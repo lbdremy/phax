@@ -59,6 +59,7 @@ import { seedPlanCache } from "./planCacheStore.js";
 import { readSpecCriteria } from "./sourceSpecCriteria.js";
 import { pushRecordsBranch, type RecordsPushResult } from "./recordsSync.js";
 import { writeAuthoringRecord, type WriteAuthoringRecordResult } from "./writeAuthoringRecord.js";
+import { routingRecordOf } from "../schemas/routeRecord.js";
 import { describeRecordsPushFailure } from "./recordsBranch.js";
 
 /**
@@ -583,6 +584,7 @@ function recordSession(
     provider: session.binding.provider,
     model: session.binding.model,
     effort: session.binding.effort,
+    routing: routingRecordOf(input.resolution),
     outcome: session.sourceSha === undefined ? "failed" : "committed",
     retry,
     records: input.records,

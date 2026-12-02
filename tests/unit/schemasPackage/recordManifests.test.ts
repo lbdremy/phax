@@ -23,6 +23,7 @@ import { decodeAuthoringRecordManifestFile } from "../../../src/schemas/authorin
 import { decodeDecisionRecordManifestFile } from "../../../src/schemas/decisionRecord.js";
 import { decodeReviewRecordManifestFile } from "../../../src/schemas/reviewRecord.js";
 import { decodeRevisionRecordManifestFile } from "../../../src/schemas/revisionRecord.js";
+import { currentSchemaUrl } from "../../../src/schemas/persisted.js";
 import { schemaUrl } from "../../../src/schemas/schemaUrl.js";
 import {
   belowOwnReleaseMessage,
@@ -80,23 +81,50 @@ describe("the authoring record manifest", () => {
     });
   });
 
-  it("upgrades both shapes to the same value, keeping kind authoring", () => {
+  it("upgrades both shapes to the same value but for the routing, keeping kind authoring", () => {
     const before = parseAuthoringRecordManifest(authoring);
     const after = parseAuthoringRecordManifest(writtenAuthoring);
     if (!before.ok || !after.ok) throw new Error("expected both manifests to parse");
     const latest = toLatestAuthoringRecordManifest(after.value);
-    expect(latest).toEqual(toLatestAuthoringRecordManifest(before.value));
+    // The pre-schema manifest recorded no routing: not recorded, never guessed.
+    expect({ ...latest, routing: null }).toEqual(toLatestAuthoringRecordManifest(before.value));
+    expect(latest.routing).toEqual(writtenAuthoring["routing"]);
     expect(latest).not.toHaveProperty("$schema");
     expect(latest.kind).toBe("authoring");
   });
 
+  it("parses a 0.30.0 manifest, which recorded no routing, and upgrades it with routing null", () => {
+    const older = withKey(
+      withoutKey(writtenAuthoring, "routing"),
+      "$schema",
+      schemaUrl("authoring-record-manifest", "0.30.0"),
+    );
+    const parsed = parseAuthoringRecordManifest(older);
+    expect(parsed.ok && parsed.shape).toBe("0.30.0");
+    if (!parsed.ok) return;
+    expect(toLatestAuthoringRecordManifest(parsed.value)).toEqual({
+      ...withoutKey(older, "$schema"),
+      routing: null,
+    });
+    // A 0.30.0 manifest never carried a routing: one that does is not that shape.
+    expect(
+      parseAuthoringRecordManifest(
+        withKey(writtenAuthoring, "$schema", schemaUrl("authoring-record-manifest", "0.30.0")),
+      ).ok,
+    ).toBe(false);
+  });
+
   it.each(AUTHORING)(
-    "upgrades a manifest %s by dropping version and adding retry none, never adding sourceSha",
+    "upgrades a manifest %s by dropping version and adding retry none and routing null, never adding sourceSha",
     (_label, document) => {
       const result = parseAuthoringRecordManifest(document);
       if (!result.ok) throw new Error("document rejected");
       const latest = toLatestAuthoringRecordManifest(result.value);
-      expect(latest).toEqual({ ...withoutKey(document, "version"), retry: "none" });
+      expect(latest).toEqual({
+        ...withoutKey(document, "version"),
+        retry: "none",
+        routing: null,
+      });
       expect(Object.hasOwn(latest, "version")).toBe(false);
       expect(Object.hasOwn(latest, "sourceSha")).toBe(Object.hasOwn(document, "sourceSha"));
     },
@@ -184,9 +212,25 @@ describe("the decision record manifest", () => {
 });
 
 describe("the review record manifest", () => {
-  it("parses a manifest phax writes as its current shape, at the 0.29.0 stamp", () => {
+  it("parses a 0.29.0 manifest, which recorded no routing, and upgrades it with routing null", () => {
+    const older = withKey(
+      withoutKey(writtenReview, "routing"),
+      "$schema",
+      schemaUrl("review-record-manifest", "0.29.0"),
+    );
+    const parsed = parseReviewRecordManifest(older);
+    expect(parsed.ok && parsed.shape).toBe("0.29.0");
+    if (!parsed.ok) return;
+    expect(toLatestReviewRecordManifest(parsed.value)).toEqual({
+      ...withoutKey(older, "$schema"),
+      routing: null,
+    });
+  });
+
+  it("parses a manifest phax writes as its current shape, naming its routing", () => {
     expect(Object.keys(writtenReview)[0]).toBe("$schema");
-    expect(writtenReview["$schema"]).toBe(schemaUrl("review-record-manifest", "0.29.0"));
+    expect(writtenReview["$schema"]).toBe(currentSchemaUrl("review-record-manifest"));
+    expect(writtenReview["routing"]).toMatchObject({ route: { kind: "anchor" } });
     const phax = decodeReviewRecordManifestFile(writtenReview);
     if (Result.isFailure(phax)) throw new Error("document rejected by phax");
     expect(parseReviewRecordManifest(writtenReview)).toEqual({
@@ -219,9 +263,25 @@ describe("the review record manifest", () => {
 });
 
 describe("the revision record manifest", () => {
-  it("parses a manifest phax writes as its current shape, at the 0.38.0 stamp", () => {
+  it("parses a 0.38.0 manifest, which recorded no routing, and upgrades it with routing null", () => {
+    const older = withKey(
+      withoutKey(writtenRevision, "routing"),
+      "$schema",
+      schemaUrl("revision-record-manifest", "0.38.0"),
+    );
+    const parsed = parseRevisionRecordManifest(older);
+    expect(parsed.ok && parsed.shape).toBe("0.38.0");
+    if (!parsed.ok) return;
+    expect(toLatestRevisionRecordManifest(parsed.value)).toEqual({
+      ...withoutKey(older, "$schema"),
+      routing: null,
+    });
+  });
+
+  it("parses a manifest phax writes as its current shape, naming its routing", () => {
     expect(Object.keys(writtenRevision)[0]).toBe("$schema");
-    expect(writtenRevision["$schema"]).toBe(schemaUrl("revision-record-manifest", "0.38.0"));
+    expect(writtenRevision["$schema"]).toBe(currentSchemaUrl("revision-record-manifest"));
+    expect(writtenRevision["routing"]).toMatchObject({ route: { kind: "direct" } });
     const phax = decodeRevisionRecordManifestFile(writtenRevision);
     if (Result.isFailure(phax)) throw new Error("document rejected by phax");
     expect(parseRevisionRecordManifest(writtenRevision)).toEqual({

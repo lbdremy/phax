@@ -5,7 +5,10 @@ import { describe, expect, it } from "vitest";
 import { FORMAT_DEFINITIONS } from "../../../packages/schemas/build/jsonSchemas.js";
 import * as entry from "../../../packages/schemas/src/index.js";
 import * as authoringRecordManifestV0_17_0 from "../../../src/schemas/history/authoring-record-manifest/0.17.0.js";
+import * as authoringRecordManifestV0_30_0 from "../../../src/schemas/history/authoring-record-manifest/0.30.0.js";
 import * as briefRecordV0_20_0 from "../../../src/schemas/history/brief-record/0.20.0.js";
+import * as reviewRecordManifestV0_29_0 from "../../../src/schemas/history/review-record-manifest/0.29.0.js";
+import * as revisionRecordManifestV0_38_0 from "../../../src/schemas/history/revision-record-manifest/0.38.0.js";
 import * as planDocumentV0_17_0 from "../../../src/schemas/history/plan-document/0.17.0.js";
 import * as planDocumentV0_20_0 from "../../../src/schemas/history/plan-document/0.20.0.js";
 import * as planDocumentV0_25_0 from "../../../src/schemas/history/plan-document/0.25.0.js";
@@ -85,6 +88,7 @@ describe("schemas package entry", () => {
       "AuthoringRecordManifestSchema",
       "AuthoringRecordManifestV0_17_0Schema",
       "AuthoringRecordManifestV0_23_0Schema",
+      "AuthoringRecordManifestV0_30_0Schema",
       "BriefRecordSchema",
       "BriefRecordV0_20_0Schema",
       "BriefReportSchema",
@@ -179,9 +183,11 @@ describe("schemas package entry", () => {
       "RegistrySchema",
       "RegistryV0_17_0Schema",
       "ReviewRecordManifestSchema",
+      "ReviewRecordManifestV0_29_0Schema",
       "ReviewStopSchema",
       "ReviewStopV0_26_0Schema",
       "RevisionRecordManifestSchema",
+      "RevisionRecordManifestV0_38_0Schema",
       "RunListSchema",
       "RunListV0_26_0Schema",
       "RunListV0_30_0Schema",
@@ -461,6 +467,21 @@ describe("schemas package entry", () => {
     expect(entry.RunListV0_26_0Schema).toBe(runListV0_26_0.RunListV0_26_0Schema);
     expect(runListV0_26_0.decodeRunListV0_26_0).toBeDefined();
     expect(Object.keys(entry)).not.toContain("decodeRunListV0_26_0");
+  });
+
+  it("re-exports the record manifests' unrouted frozen modules' schemas, never a copy, and never their decoders", () => {
+    expect(entry.AuthoringRecordManifestV0_30_0Schema).toBe(
+      authoringRecordManifestV0_30_0.AuthoringRecordManifestV0_30_0Schema,
+    );
+    expect(entry.ReviewRecordManifestV0_29_0Schema).toBe(
+      reviewRecordManifestV0_29_0.ReviewRecordManifestV0_29_0Schema,
+    );
+    expect(entry.RevisionRecordManifestV0_38_0Schema).toBe(
+      revisionRecordManifestV0_38_0.RevisionRecordManifestV0_38_0Schema,
+    );
+    expect(Object.keys(entry)).not.toContain("decodeAuthoringRecordManifestV0_30_0");
+    expect(Object.keys(entry)).not.toContain("decodeReviewRecordManifestV0_29_0");
+    expect(Object.keys(entry)).not.toContain("decodeRevisionRecordManifestV0_38_0");
   });
 
   it("re-exports the brief-record 0.20.0 frozen module's schema, never a copy, and never its decoder", () => {

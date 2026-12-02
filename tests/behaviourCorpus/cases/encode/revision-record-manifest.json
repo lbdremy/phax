@@ -4,7 +4,7 @@
     {
       "name": "accepts a committed revision",
       "input": {
-        "$schema": "https://docs.phax.run/schemas/revision-record-manifest/0.38.0.json",
+        "$schema": "https://docs.phax.run/schemas/revision-record-manifest/0.45.0.json",
         "kind": "revision",
         "revisionId": "2610160930-example/01",
         "artifact": "docs/specs/2610160930-example.md",
@@ -23,6 +23,21 @@
         "model": "example-model",
         "requestedModel": "example-model",
         "effort": "medium",
+        "routing": {
+          "requested": {
+            "model": "example-model",
+            "effort": "high"
+          },
+          "route": {
+            "kind": "direct"
+          },
+          "selected": {
+            "provider": "claude-code",
+            "model": "example-model",
+            "effort": "high"
+          },
+          "relationship": "exact"
+        },
         "usage": {
           "available": true,
           "usage": {
@@ -40,7 +55,7 @@
       "expected": {
         "ok": true,
         "value": {
-          "$schema": "https://docs.phax.run/schemas/revision-record-manifest/0.38.0.json",
+          "$schema": "https://docs.phax.run/schemas/revision-record-manifest/0.45.0.json",
           "kind": "revision",
           "revisionId": "2610160930-example/01",
           "artifact": "docs/specs/2610160930-example.md",
@@ -59,6 +74,21 @@
           "model": "example-model",
           "requestedModel": "example-model",
           "effort": "medium",
+          "routing": {
+            "requested": {
+              "model": "example-model",
+              "effort": "high"
+            },
+            "route": {
+              "kind": "direct"
+            },
+            "selected": {
+              "provider": "claude-code",
+              "model": "example-model",
+              "effort": "high"
+            },
+            "relationship": "exact"
+          },
           "usage": {
             "available": true,
             "usage": {
@@ -78,7 +108,7 @@
     {
       "name": "accepts an unchanged revision by a machine requester",
       "input": {
-        "$schema": "https://docs.phax.run/schemas/revision-record-manifest/0.38.0.json",
+        "$schema": "https://docs.phax.run/schemas/revision-record-manifest/0.45.0.json",
         "kind": "revision",
         "revisionId": "2610160930-example/02",
         "artifact": "docs/plans/2610160930-example.md",
@@ -95,6 +125,27 @@
         "model": "example-model",
         "requestedModel": "example-model",
         "effort": "high",
+        "routing": {
+          "requested": {
+            "model": "mistral-large-4-0",
+            "effort": "high"
+          },
+          "route": {
+            "kind": "anchor",
+            "anchor": {
+              "model": "claude-haiku-5-5",
+              "effort": "high"
+            },
+            "toAnchor": "upgrade",
+            "fromAnchor": "equivalent"
+          },
+          "selected": {
+            "provider": "codex-cli",
+            "model": "gpt-6-luna",
+            "effort": "high"
+          },
+          "relationship": "upgrade"
+        },
         "usage": {
           "available": true,
           "usage": {
@@ -111,7 +162,7 @@
       "expected": {
         "ok": true,
         "value": {
-          "$schema": "https://docs.phax.run/schemas/revision-record-manifest/0.38.0.json",
+          "$schema": "https://docs.phax.run/schemas/revision-record-manifest/0.45.0.json",
           "kind": "revision",
           "revisionId": "2610160930-example/02",
           "artifact": "docs/plans/2610160930-example.md",
@@ -128,6 +179,27 @@
           "model": "example-model",
           "requestedModel": "example-model",
           "effort": "high",
+          "routing": {
+            "requested": {
+              "model": "mistral-large-4-0",
+              "effort": "high"
+            },
+            "route": {
+              "kind": "anchor",
+              "anchor": {
+                "model": "claude-haiku-5-5",
+                "effort": "high"
+              },
+              "toAnchor": "upgrade",
+              "fromAnchor": "equivalent"
+            },
+            "selected": {
+              "provider": "codex-cli",
+              "model": "gpt-6-luna",
+              "effort": "high"
+            },
+            "relationship": "upgrade"
+          },
           "usage": {
             "available": true,
             "usage": {
@@ -146,7 +218,7 @@
     {
       "name": "accepts a failed revision",
       "input": {
-        "$schema": "https://docs.phax.run/schemas/revision-record-manifest/0.38.0.json",
+        "$schema": "https://docs.phax.run/schemas/revision-record-manifest/0.45.0.json",
         "kind": "revision",
         "revisionId": "2610160930-example/03",
         "artifact": "docs/specs/2610160930-example.md",
@@ -163,6 +235,21 @@
         "model": "example-model",
         "requestedModel": "example-model",
         "effort": "low",
+        "routing": {
+          "requested": {
+            "model": "example-model",
+            "effort": "high"
+          },
+          "route": {
+            "kind": "direct"
+          },
+          "selected": {
+            "provider": "claude-code",
+            "model": "example-model",
+            "effort": "high"
+          },
+          "relationship": "exact"
+        },
         "usage": {
           "available": true,
           "usage": {
@@ -180,7 +267,7 @@
       "expected": {
         "ok": true,
         "value": {
-          "$schema": "https://docs.phax.run/schemas/revision-record-manifest/0.38.0.json",
+          "$schema": "https://docs.phax.run/schemas/revision-record-manifest/0.45.0.json",
           "kind": "revision",
           "revisionId": "2610160930-example/03",
           "artifact": "docs/specs/2610160930-example.md",
@@ -197,6 +284,21 @@
           "model": "example-model",
           "requestedModel": "example-model",
           "effort": "low",
+          "routing": {
+            "requested": {
+              "model": "example-model",
+              "effort": "high"
+            },
+            "route": {
+              "kind": "direct"
+            },
+            "selected": {
+              "provider": "claude-code",
+              "model": "example-model",
+              "effort": "high"
+            },
+            "relationship": "exact"
+          },
           "usage": {
             "available": true,
             "usage": {
@@ -216,7 +318,7 @@
     {
       "name": "accepts a revision whose usage is unavailable",
       "input": {
-        "$schema": "https://docs.phax.run/schemas/revision-record-manifest/0.38.0.json",
+        "$schema": "https://docs.phax.run/schemas/revision-record-manifest/0.45.0.json",
         "kind": "revision",
         "revisionId": "2610160930-example/04",
         "artifact": "docs/specs/2610160930-example.md",
@@ -235,6 +337,27 @@
         "model": "example-model",
         "requestedModel": "example-model",
         "effort": "medium",
+        "routing": {
+          "requested": {
+            "model": "mistral-large-4-0",
+            "effort": "high"
+          },
+          "route": {
+            "kind": "anchor",
+            "anchor": {
+              "model": "claude-haiku-5-5",
+              "effort": "high"
+            },
+            "toAnchor": "upgrade",
+            "fromAnchor": "equivalent"
+          },
+          "selected": {
+            "provider": "codex-cli",
+            "model": "gpt-6-luna",
+            "effort": "high"
+          },
+          "relationship": "upgrade"
+        },
         "usage": {
           "available": false
         },
@@ -244,7 +367,7 @@
       "expected": {
         "ok": true,
         "value": {
-          "$schema": "https://docs.phax.run/schemas/revision-record-manifest/0.38.0.json",
+          "$schema": "https://docs.phax.run/schemas/revision-record-manifest/0.45.0.json",
           "kind": "revision",
           "revisionId": "2610160930-example/04",
           "artifact": "docs/specs/2610160930-example.md",
@@ -263,6 +386,27 @@
           "model": "example-model",
           "requestedModel": "example-model",
           "effort": "medium",
+          "routing": {
+            "requested": {
+              "model": "mistral-large-4-0",
+              "effort": "high"
+            },
+            "route": {
+              "kind": "anchor",
+              "anchor": {
+                "model": "claude-haiku-5-5",
+                "effort": "high"
+              },
+              "toAnchor": "upgrade",
+              "fromAnchor": "equivalent"
+            },
+            "selected": {
+              "provider": "codex-cli",
+              "model": "gpt-6-luna",
+              "effort": "high"
+            },
+            "relationship": "upgrade"
+          },
           "usage": {
             "available": false
           },

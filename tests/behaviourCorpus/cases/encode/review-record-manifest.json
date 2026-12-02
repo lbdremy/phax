@@ -4,17 +4,47 @@
     {
       "name": "accepts a typical document",
       "input": {
-        "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.29.0.json",
+        "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.45.0.json",
         "kind": "review",
         "runId": "2610270900-example",
-        "review": "compliance-review"
+        "review": "compliance-review",
+        "routing": {
+          "requested": {
+            "model": "example-model",
+            "effort": "high"
+          },
+          "route": {
+            "kind": "direct"
+          },
+          "selected": {
+            "provider": "claude-code",
+            "model": "example-model",
+            "effort": "high"
+          },
+          "relationship": "exact"
+        }
       },
       "expected": {
         "ok": true,
         "value": {
-          "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.29.0.json",
+          "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.45.0.json",
           "kind": "review",
           "review": "compliance-review",
+          "routing": {
+            "requested": {
+              "model": "example-model",
+              "effort": "high"
+            },
+            "route": {
+              "kind": "direct"
+            },
+            "selected": {
+              "provider": "claude-code",
+              "model": "example-model",
+              "effort": "high"
+            },
+            "relationship": "exact"
+          },
           "runId": "2610270900-example"
         }
       }
@@ -22,17 +52,59 @@
     {
       "name": "accepts a document setting every field",
       "input": {
-        "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.29.0.json",
+        "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.45.0.json",
         "kind": "review",
         "runId": "2610270900-example",
-        "review": "compliance-review"
+        "review": "compliance-review",
+        "routing": {
+          "requested": {
+            "model": "mistral-large-4-0",
+            "effort": "high"
+          },
+          "route": {
+            "kind": "anchor",
+            "anchor": {
+              "model": "claude-haiku-5-5",
+              "effort": "high"
+            },
+            "toAnchor": "upgrade",
+            "fromAnchor": "equivalent"
+          },
+          "selected": {
+            "provider": "codex-cli",
+            "model": "gpt-6-luna",
+            "effort": "high"
+          },
+          "relationship": "upgrade"
+        }
       },
       "expected": {
         "ok": true,
         "value": {
-          "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.29.0.json",
+          "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.45.0.json",
           "kind": "review",
           "review": "compliance-review",
+          "routing": {
+            "requested": {
+              "model": "mistral-large-4-0",
+              "effort": "high"
+            },
+            "route": {
+              "kind": "anchor",
+              "anchor": {
+                "model": "claude-haiku-5-5",
+                "effort": "high"
+              },
+              "toAnchor": "upgrade",
+              "fromAnchor": "equivalent"
+            },
+            "selected": {
+              "provider": "codex-cli",
+              "model": "gpt-6-luna",
+              "effort": "high"
+            },
+            "relationship": "upgrade"
+          },
           "runId": "2610270900-example"
         }
       }
@@ -40,17 +112,47 @@
     {
       "name": "accepts a document with only its required fields",
       "input": {
-        "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.29.0.json",
+        "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.45.0.json",
         "kind": "review",
         "runId": "2610270900-example",
-        "review": "compliance-review"
+        "review": "compliance-review",
+        "routing": {
+          "requested": {
+            "model": "example-model",
+            "effort": "high"
+          },
+          "route": {
+            "kind": "direct"
+          },
+          "selected": {
+            "provider": "claude-code",
+            "model": "example-model",
+            "effort": "high"
+          },
+          "relationship": "exact"
+        }
       },
       "expected": {
         "ok": true,
         "value": {
-          "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.29.0.json",
+          "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.45.0.json",
           "kind": "review",
           "review": "compliance-review",
+          "routing": {
+            "requested": {
+              "model": "example-model",
+              "effort": "high"
+            },
+            "route": {
+              "kind": "direct"
+            },
+            "selected": {
+              "provider": "claude-code",
+              "model": "example-model",
+              "effort": "high"
+            },
+            "relationship": "exact"
+          },
           "runId": "2610270900-example"
         }
       }

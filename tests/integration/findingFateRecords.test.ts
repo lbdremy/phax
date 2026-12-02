@@ -26,6 +26,7 @@ import type { FindingFateEntry } from "../../src/schemas/findingFateRecord.js";
 import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import type { ResolvedRecordsConfig } from "../../src/schemas/recordsConfig.js";
 import { isolateGit } from "../helpers/isolateGit.js";
+import { directRouting } from "../helpers/routingRecord.js";
 import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
 import { writeFileSync } from "node:fs";
 
@@ -215,6 +216,7 @@ describe("fate records on the records branch (real git)", () => {
         runId: RUN_ID,
         runPath: runFolder,
         review: "code-review",
+        routing: directRouting(),
       }).pipe(Effect.provide(layers)),
     );
     await write("F1", fixed("a"));

@@ -845,6 +845,18 @@ export {
   type AuthoringRecordManifestV0_23_0,
 } from "../../../src/schemas/history/authoring-record-manifest/0.23.0.js";
 export {
+  AuthoringRecordManifestV0_30_0Schema,
+  type AuthoringRecordManifestV0_30_0,
+} from "../../../src/schemas/history/authoring-record-manifest/0.30.0.js";
+export {
+  ReviewRecordManifestV0_29_0Schema,
+  type ReviewRecordManifestV0_29_0,
+} from "../../../src/schemas/history/review-record-manifest/0.29.0.js";
+export {
+  RevisionRecordManifestV0_38_0Schema,
+  type RevisionRecordManifestV0_38_0,
+} from "../../../src/schemas/history/revision-record-manifest/0.38.0.js";
+export {
   PlanApprovalRecordV0_19_0Schema,
   type PlanApprovalRecordV0_19_0,
 } from "../../../src/schemas/history/plan-approval-record/0.19.0.js";

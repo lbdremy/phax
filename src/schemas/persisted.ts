@@ -99,6 +99,7 @@ import {
 import {
   decodeAuthoringRecordManifestFile,
   decodeRecordManifestFile,
+  withUnrecordedAuthoringRouting,
   type RecordManifest,
   type RecordManifestFile,
 } from "./authoringRecord.js";
@@ -126,11 +127,16 @@ import {
 import { decodeCostLedgerFile, type CostLedger } from "./costLedger.js";
 import { decodeDecisionRecordManifestFile, liftFrozenDecisionManifest } from "./decisionRecord.js";
 import { decodeReviewRecordManifestFile } from "./reviewRecord.js";
+import { decodeReviewRecordManifestV0_29_0 } from "./history/review-record-manifest/0.29.0.js";
+import { decodeRevisionRecordManifestV0_38_0 } from "./history/revision-record-manifest/0.38.0.js";
 import {
   decodeFindingFateRecordManifestFile,
   type FindingFateRecordManifest,
 } from "./findingFateRecord.js";
-import { decodeRevisionRecordManifestFile } from "./revisionRecord.js";
+import {
+  decodeRevisionRecordManifestFile,
+  withUnrecordedRevisionRouting,
+} from "./revisionRecord.js";
 import { decodeFirstReadingFile, type FirstReadingFile } from "./firstReading.js";
 import { formatFirstViolation, formatPlanDocumentViolation } from "./formatError.js";
 import { decodeGateAttributionFile, type GateAttribution } from "./gateAttribution.js";
@@ -143,6 +149,7 @@ import {
 } from "./handDecisionAnswer.js";
 import { decodeAuthoringRecordManifestV0_17_0 } from "./history/authoring-record-manifest/0.17.0.js";
 import { decodeAuthoringRecordManifestV0_23_0 } from "./history/authoring-record-manifest/0.23.0.js";
+import { decodeAuthoringRecordManifestV0_30_0 } from "./history/authoring-record-manifest/0.30.0.js";
 import { decodeAuthoringRecordManifestPreSchema } from "./history/authoring-record-manifest/pre-schema.js";
 import { decodeComplianceReviewV0_17_0 } from "./history/compliance-review/0.17.0.js";
 import { decodeComplianceReviewV0_32_0 } from "./history/compliance-review/0.32.0.js";
@@ -2055,15 +2062,28 @@ function fromRecordManifestFile({ $schema: _schema, ...manifest }: RecordManifes
 }
 
 // An authoring manifest stamped below the format's current stamp is read by
-// the frozen 0.23.0 decoder when stamped 0.23.0 or later, else by the frozen
-// 0.17.0 decoder. One written before `retry` (pre-schema, or read by the
-// 0.17.0 decoder) is upgraded with `retry: "none"`: no phax before it ever
-// resumed a headless session. Every lift turns a Vibe usage into unavailable.
-// An absent `sourceSha` stays absent.
+// the frozen 0.30.0 decoder when stamped 0.30.0 or later, by the frozen 0.23.0
+// decoder when stamped 0.23.0 or later, else by the frozen 0.17.0 decoder. One
+// written before `retry` (pre-schema, or read by the 0.17.0 decoder) is
+// upgraded with `retry: "none"`: no phax before it ever resumed a headless
+// session. No older shape recorded the session's routing: every lift inserts
+// `routing: null` (not recorded) after `effort`, never a guessed route. Every
+// lift turns a frozen Vibe usage into unavailable. An absent `sourceSha` stays
+// absent.
 const readAuthoringRecordManifest: Reader<RecordManifest> = (file, input) => {
   if (isDocumentObject(input) && isStampedBelowCurrent("authoring-record-manifest", input)) {
     // `isStampedBelowCurrent` has parsed the stamp, so the release is there.
     const release = parseSchemaUrl(input["$schema"])?.release ?? "0.0.0";
+    if (compareReleases(release, "0.30.0") >= 0) {
+      const older = decodeAuthoringRecordManifestV0_30_0(input);
+      if (Result.isFailure(older)) {
+        return Result.fail(
+          readError(file, "authoring-record-manifest", formatFirstViolation(older.failure)),
+        );
+      }
+      const { $schema: _schema, ...manifest } = older.success;
+      return Result.succeed(withUnrecordedAuthoringRouting(manifest));
+    }
     if (compareReleases(release, "0.23.0") >= 0) {
       const older = decodeAuthoringRecordManifestV0_23_0(input);
       if (Result.isFailure(older)) {
@@ -2072,7 +2092,9 @@ const readAuthoringRecordManifest: Reader<RecordManifest> = (file, input) => {
         );
       }
       const { $schema: _schema, usage, ...manifest } = older.success;
-      return Result.succeed({ ...manifest, usage: liftFrozenTokenUsage(usage) });
+      return Result.succeed(
+        withUnrecordedAuthoringRouting({ ...manifest, usage: liftFrozenTokenUsage(usage) }),
+      );
     }
     const older = decodeAuthoringRecordManifestV0_17_0(input);
     if (Result.isFailure(older)) {
@@ -2081,7 +2103,13 @@ const readAuthoringRecordManifest: Reader<RecordManifest> = (file, input) => {
       );
     }
     const { $schema: _schema, usage, ...manifest } = older.success;
-    return Result.succeed({ ...manifest, usage: liftFrozenTokenUsage(usage), retry: "none" });
+    return Result.succeed(
+      withUnrecordedAuthoringRouting({
+        ...manifest,
+        usage: liftFrozenTokenUsage(usage),
+        retry: "none",
+      }),
+    );
   }
   return readPersisted(input, {
     format: "authoring-record-manifest",
@@ -2092,9 +2120,15 @@ const readAuthoringRecordManifest: Reader<RecordManifest> = (file, input) => {
     // unexpected one, so the whole union would name the phase manifest's missing keys first.
     decodeCurrent: decodeAuthoringRecordManifestFile,
     decodePreSchema: decodeAuthoringRecordManifestPreSchema,
-    fromCurrent: fromRecordManifestFile,
+    fromCurrent: ({ $schema: _schema, ...manifest }) => manifest,
     fromPreSchema: ({ version: _version, usage, ...manifest }) =>
-      Result.succeed({ ...manifest, usage: liftFrozenTokenUsage(usage), retry: "none" }),
+      Result.succeed(
+        withUnrecordedAuthoringRouting({
+          ...manifest,
+          usage: liftFrozenTokenUsage(usage),
+          retry: "none",
+        }),
+      ),
   });
 };
 
@@ -2305,27 +2339,54 @@ const readDecisionRecordManifest: Reader<RecordManifest> = (file, input) => {
   });
 };
 
-// Born with `$schema`, with no older shape: a review manifest without one is
-// unreadable.
-const readReviewRecordManifest: Reader<RecordManifest> = (file, input) =>
-  readSchemaBornPersisted(input, {
+// Born with `$schema`: a review manifest without one is unreadable. One
+// stamped below the format's current stamp is read by the frozen 0.29.0
+// decoder, the shape the format was born with, which recorded no routing: its
+// lift gets `routing: null` (not recorded), never a guessed route.
+const readReviewRecordManifest: Reader<RecordManifest> = (file, input) => {
+  if (isDocumentObject(input) && isStampedBelowCurrent("review-record-manifest", input)) {
+    const older = decodeReviewRecordManifestV0_29_0(input);
+    if (Result.isFailure(older)) {
+      return Result.fail(
+        readError(file, "review-record-manifest", formatFirstViolation(older.failure)),
+      );
+    }
+    const { $schema: _schema, ...manifest } = older.success;
+    return Result.succeed({ ...manifest, routing: null });
+  }
+  return readSchemaBornPersisted(input, {
     format: "review-record-manifest",
     label: "review record manifest",
     file,
     decodeCurrent: decodeReviewRecordManifestFile,
     fromCurrent: ({ $schema: _schema, ...manifest }) => manifest,
   });
+};
 
-// Born with `$schema`, with no older shape: a revision manifest without one is
-// unreadable.
-const readRevisionRecordManifest: Reader<RecordManifest> = (file, input) =>
-  readSchemaBornPersisted(input, {
+// Born with `$schema`: a revision manifest without one is unreadable. One
+// stamped below the format's current stamp is read by the frozen 0.38.0
+// decoder, the shape the format was born with, which recorded no routing: its
+// lift inserts `routing: null` (not recorded) after `effort`, never a guessed
+// route.
+const readRevisionRecordManifest: Reader<RecordManifest> = (file, input) => {
+  if (isDocumentObject(input) && isStampedBelowCurrent("revision-record-manifest", input)) {
+    const older = decodeRevisionRecordManifestV0_38_0(input);
+    if (Result.isFailure(older)) {
+      return Result.fail(
+        readError(file, "revision-record-manifest", formatFirstViolation(older.failure)),
+      );
+    }
+    const { $schema: _schema, ...manifest } = older.success;
+    return Result.succeed(withUnrecordedRevisionRouting(manifest));
+  }
+  return readSchemaBornPersisted(input, {
     format: "revision-record-manifest",
     label: "revision record manifest",
     file,
     decodeCurrent: decodeRevisionRecordManifestFile,
     fromCurrent: ({ $schema: _schema, ...manifest }) => manifest,
   });
+};
 
 /**
  * Reads a finding's fate record `record.json`. Born with `$schema`, so one

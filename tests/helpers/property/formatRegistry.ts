@@ -102,6 +102,9 @@ import {
 import { decodeHandAnswer } from "../../../src/domain/decide/handAuthored.js";
 import { AuthoringRecordManifestV0_17_0Schema } from "../../../src/schemas/history/authoring-record-manifest/0.17.0.js";
 import { AuthoringRecordManifestV0_23_0Schema } from "../../../src/schemas/history/authoring-record-manifest/0.23.0.js";
+import { AuthoringRecordManifestV0_30_0Schema } from "../../../src/schemas/history/authoring-record-manifest/0.30.0.js";
+import { ReviewRecordManifestV0_29_0Schema } from "../../../src/schemas/history/review-record-manifest/0.29.0.js";
+import { RevisionRecordManifestV0_38_0Schema } from "../../../src/schemas/history/revision-record-manifest/0.38.0.js";
 import { AuthoringRecordManifestPreSchemaSchema } from "../../../src/schemas/history/authoring-record-manifest/pre-schema.js";
 import { BriefRecordV0_20_0Schema } from "../../../src/schemas/history/brief-record/0.20.0.js";
 import { CodeReviewV0_29_0Schema } from "../../../src/schemas/history/code-review/0.29.0.js";
@@ -908,6 +911,7 @@ const FROZEN_SPECS: { readonly [F in FormatId]?: ReadonlyArray<FrozenSpec> } = {
     shape("pre-schema", AuthoringRecordManifestPreSchemaSchema),
     shape("0.17.0", AuthoringRecordManifestV0_17_0Schema),
     shape("0.23.0", AuthoringRecordManifestV0_23_0Schema),
+    shape("0.30.0", AuthoringRecordManifestV0_30_0Schema),
   ],
   "gate-attribution": [
     shape("pre-schema", GateAttributionPreSchemaSchema, { repairs: [stepsPassOrFail] }),
@@ -954,6 +958,8 @@ const FROZEN_SPECS: { readonly [F in FormatId]?: ReadonlyArray<FrozenSpec> } = {
     shape("0.28.0", DecisionRecordManifestV0_28_0Schema),
     shape("0.30.0", DecisionRecordManifestV0_30_0Schema),
   ],
+  "review-record-manifest": [shape("0.29.0", ReviewRecordManifestV0_29_0Schema)],
+  "revision-record-manifest": [shape("0.38.0", RevisionRecordManifestV0_38_0Schema)],
   "cost-ledger": [
     shape("0.25.0", CostLedgerV0_25_0Schema),
     shape("0.26.0", CostLedgerV0_26_0Schema),

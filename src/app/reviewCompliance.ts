@@ -6,6 +6,7 @@ import { join } from "node:path";
 import type { RunReviewInfo } from "../domain/runReviewInfo.js";
 import type { ResolvedComplianceReviewConfig } from "../schemas/phaxConfig.js";
 import type { RoutingResolution } from "../domain/routing/types.js";
+import { routingRecordOf } from "../schemas/routeRecord.js";
 import type { SecurityMode } from "../domain/security/types.js";
 import type { ResolvedSecurityConfig } from "../schemas/securityConfig.js";
 import {
@@ -485,6 +486,7 @@ export function reviewComplianceAndRecord(
       runId: info.runId,
       runPath: info.runPath,
       review: "compliance-review",
+      routing: routingRecordOf(resolution),
     });
     return { review, ...entry };
   });

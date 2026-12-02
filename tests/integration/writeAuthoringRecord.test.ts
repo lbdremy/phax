@@ -16,6 +16,7 @@ import {
 import { decodeAuthoringRecordManifestFile } from "../../src/schemas/authoringRecord.js";
 import type { ResolvedRecordsConfig } from "../../src/schemas/recordsConfig.js";
 import { currentSchemaUrl } from "../../src/schemas/persisted.js";
+import { directRouting } from "../helpers/routingRecord.js";
 import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
 import {
   VIBE3_EXPORT_LONG,
@@ -117,6 +118,7 @@ describe("writeAuthoringRecord (real git)", () => {
       provider: "claude-code",
       model: "claude-opus-5-5",
       effort: "high",
+      routing: directRouting(),
       outcome: "committed",
       retry: "none",
       records: inRepoConfig(true),
@@ -176,6 +178,7 @@ describe("writeAuthoringRecord (real git)", () => {
       provider: "claude-code",
       model: "claude-opus-5-5",
       effort: "high",
+      routing: directRouting(),
       outcome: "committed",
       retry: "none",
       usage: {
