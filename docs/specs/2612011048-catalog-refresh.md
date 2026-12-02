@@ -1,11 +1,8 @@
 ---
-status: Approved
+status: Draft
 date: 2026-12-01
 audience: implementation planning with Claude Code
 scope: functional behavior and consumption surface
-approved:
-  date: 2026-12-01
-  baseline: 7c65c9d
 ---
 # Catalog refresh: Codex, Claude Fable 5.2 and Mistral Large 4 on one AA v5.0.1 read, a clear refusal for Codex models the account does not serve, and a disabled provider that never runs
 
