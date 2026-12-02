@@ -9,6 +9,7 @@ import {
 } from "../../../src/domain/routing/providerSetup.js";
 import {
   DEFAULT_MODEL_ROUTING,
+  DEFAULT_PROVIDER_CONFIG,
   RETIRED_MODEL_IDS,
   RETIRED_MODEL_SUCCESSORS,
 } from "../../../src/domain/routing/defaults.js";
@@ -89,6 +90,94 @@ const SUCCESSOR_ENTRY = {
   status: "deprecated",
 };
 
+type ProviderEntry = ProviderConfig["providers"][string];
+
+/** The built-in entry of `key`; the test fails here if the built-in catalog lacks it. */
+function builtIn(key: string): ProviderEntry {
+  const entry = DEFAULT_PROVIDER_CONFIG.providers[key];
+  if (entry === undefined) throw new Error(`no built-in provider ${key}`);
+  return entry;
+}
+
+/** The models `config` lists for `provider` in `family`, in order; none when it lists no such family. */
+const modelsOf = (config: ProviderConfig, provider: string, family: string) =>
+  config.providers[provider]?.families?.[family]?.models ?? [];
+
+const BUILT_IN_CLAUDE = builtIn("claude-code");
+const BUILT_IN_VIBE = builtIn("mistral-vibe");
+const BUILT_IN_CODEX = builtIn("codex-cli");
+const LARGE_ENTRY = {
+  id: "mistral-large-4-0",
+  efforts: ["low", "medium", "high"],
+  status: "by-name",
+} as const;
+
+/** Every catalog id of `config`, in config order. */
+const idsOf = (config: ProviderConfig): string[] =>
+  Object.values(config.providers).flatMap((entry) =>
+    Object.values(entry.families ?? {}).flatMap((family) => family.models.map((m) => m.id)),
+  );
+
+/** The built-in catalog with the given providers' enabled flags. */
+const withFlags = (flags: Record<string, boolean>): ProviderConfig => ({
+  providers: Object.fromEntries(
+    Object.entries(DEFAULT_PROVIDER_CONFIG.providers).map(([key, entry]) => [
+      key,
+      { ...entry, enabled: flags[key] ?? entry.enabled },
+    ]),
+  ),
+});
+
+const UP_TO_ULTRA = ["low", "medium", "high", "xhigh", "max", "ultra"] as const;
+const UP_TO_MAX = ["low", "medium", "high", "xhigh", "max"] as const;
+
+// A providers.json written before the 2026-12-01 refresh: no claude-fable-5-2, no mistral-large
+// family, mistral-medium-3.5 active, the old Codex list; mistral-vibe on, claude-code off.
+const PRE_REFRESH: ProviderConfig = {
+  providers: {
+    "claude-code": {
+      ...BUILT_IN_CLAUDE,
+      enabled: false,
+      families: {
+        ...BUILT_IN_CLAUDE.families,
+        "claude-fable": {
+          models: [
+            { id: "claude-fable-5-1", efforts: ["low", "medium", "high"], status: "active" },
+            { id: "claude-fable-5", efforts: ["low", "medium", "high"], status: "active" },
+          ],
+        },
+      },
+    },
+    "mistral-vibe": {
+      enabled: true,
+      executable: "vibe",
+      defaultAgent: "auto-approve",
+      families: {
+        "mistral-medium": {
+          models: [{ id: "mistral-medium-3.5", efforts: ["off", "high"], status: "active" }],
+        },
+      },
+    },
+    "codex-cli": {
+      enabled: false,
+      executable: "codex",
+      families: {
+        "openai-gpt": {
+          models: [
+            { id: "gpt-6-sol", efforts: [...UP_TO_ULTRA], status: "active" },
+            { id: "gpt-6-luna", efforts: [...UP_TO_MAX], status: "active" },
+            { id: "gpt-6-astra", efforts: [...UP_TO_ULTRA], status: "active" },
+            { id: "gpt-5.6-luna", efforts: [...UP_TO_MAX], status: "deprecated" },
+            { id: "gpt-5.6-terra", efforts: [...UP_TO_ULTRA], status: "deprecated" },
+            { id: "gpt-5.6-sol", efforts: [...UP_TO_ULTRA], status: "deprecated" },
+            { id: "gpt-5.5", efforts: ["low", "medium", "high", "xhigh"], status: "active" },
+          ],
+        },
+      },
+    },
+  },
+};
+
 describe("planProviderConfig", () => {
   it("with no file (the built-in catalog), enables an available-but-disabled provider", () => {
     const plan = planProviderConfig(BASE_CONFIG, [probe("mistral-vibe", true)], {
@@ -112,7 +201,9 @@ describe("planProviderConfig", () => {
     expect(plan.enabled).toEqual([]);
     expect(plan.disabled).toEqual([]);
     expect(plan.unchanged).toEqual(["claude-code", "mistral-vibe", "codex-cli"]);
-    expect(plan.config).toEqual(BASE_CONFIG);
+    expect(
+      Object.fromEntries(Object.entries(plan.config.providers).map(([k, e]) => [k, e.enabled])),
+    ).toEqual({ "claude-code": true, "mistral-vibe": false, "codex-cli": false });
   });
 
   // source × enabled × available × prune → the provider's new flag, and the list it lands in.
@@ -145,10 +236,13 @@ describe("planProviderConfig", () => {
         fieldsDropped: [],
       });
 
+      // The built-in providers the config lacks are added, unprobed, so they land in `unchanged`.
       expect(plan.config.providers["codex-cli"]?.enabled).toBe(nextEnabled);
       expect(plan.enabled).toEqual(list === "enabled" ? ["codex-cli"] : []);
       expect(plan.disabled).toEqual(list === "disabled" ? ["codex-cli"] : []);
-      expect(plan.unchanged).toEqual(list === "unchanged" ? ["codex-cli"] : []);
+      expect(plan.unchanged.filter((p) => p === "codex-cli")).toEqual(
+        list === "unchanged" ? ["codex-cli"] : [],
+      );
     },
   );
 
@@ -200,11 +294,8 @@ describe("planProviderConfig", () => {
     expect(entry.enabled).toBe(true);
     expect(entry.executable).toBe("/usr/local/bin/vibe");
     expect(entry.defaultAgent).toBe("custom-agent");
-    expect(entry.families).toEqual({
-      "mistral-medium": {
-        models: [{ id: "mistral-medium-3.5", efforts: ["high"], status: "active" }],
-      },
-    });
+    // The catalog entries are the built-in ones: setup overwrites a hand edit to a built-in entry.
+    expect(entry.families).toEqual(BUILT_IN_VIBE.families);
   });
 
   it.each(["file", "built-in"] as const)(
@@ -294,8 +385,14 @@ describe("planProviderConfig — retired model ids", () => {
       "phax-mistral-medium-3.5-low",
       "phax-mistral-medium-3.5-max",
     ]);
-    expect(plan.config.providers["mistral-vibe"]).toEqual(vibe);
-    expect(plan.config.providers["claude-code"]).toEqual(BASE_CONFIG.providers["claude-code"]);
+    expect(plan.config.providers["mistral-vibe"]).toEqual({
+      ...vibe,
+      families: BUILT_IN_VIBE.families,
+    });
+    expect(modelsOf(plan.config, "claude-code", "claude-opus").map((m) => m.id)).toEqual([
+      ...modelsOf(DEFAULT_PROVIDER_CONFIG, "claude-code", "claude-opus").map((m) => m.id),
+      "claude-opus-4-7",
+    ]);
   });
 
   it("lists the successor in a family every model of which is retired", () => {
@@ -308,13 +405,14 @@ describe("planProviderConfig — retired model ids", () => {
     const plan = planProviderConfig(older, [], { prune: false, ...noFields });
 
     expect(plan.config.providers["mistral-vibe"]!.families).toEqual({
+      "mistral-large": { models: [LARGE_ENTRY] },
       "mistral-medium": { models: [SUCCESSOR_ENTRY] },
     });
     expect(plan.retiredRemoved).toEqual(["phax-mistral-medium-3.5-low"]);
     expect(plan.retiredReplaced).toEqual(["mistral-medium-3.5"]);
   });
 
-  it("lists the successor once, where the first retired id stood, when both aliases retire", () => {
+  it("lists the successor once, as the family's built-in entry ahead of its own entries, when both aliases retire", () => {
     const older = withVibeModels({
       "mistral-medium": {
         models: [
@@ -330,7 +428,7 @@ describe("planProviderConfig — retired model ids", () => {
 
     expect(
       plan.config.providers["mistral-vibe"]!.families!["mistral-medium"]!.models.map((m) => m.id),
-    ).toEqual(["custom-first", "mistral-medium-3.5", "custom-middle"]);
+    ).toEqual(["mistral-medium-3.5", "custom-first", "custom-middle"]);
     expect(plan.retiredReplaced).toEqual(["mistral-medium-3.5"]);
     expect(plan.retiredRemoved).toEqual([
       "phax-mistral-medium-3.5-off",
@@ -350,11 +448,7 @@ describe("planProviderConfig — retired model ids", () => {
 
     const plan = planProviderConfig(older, [], { prune: false, ...noFields });
 
-    expect(plan.config.providers["mistral-vibe"]!.families).toEqual({
-      "mistral-medium": {
-        models: [{ id: "mistral-medium-3.5", efforts: ["high"], status: "active" }],
-      },
-    });
+    expect(plan.config.providers["mistral-vibe"]!.families).toEqual(BUILT_IN_VIBE.families);
     expect(plan.retiredReplaced).toEqual([]);
     expect(plan.retiredRemoved).toEqual(["phax-mistral-medium-3.5-off"]);
   });
@@ -393,6 +487,124 @@ describe("planProviderConfig — retired model ids", () => {
     );
     expect(new Set(Object.values(RETIRED_MODEL_SUCCESSORS))).toEqual(
       new Set(["mistral-medium-3.5"]),
+    );
+  });
+});
+
+describe("planProviderConfig — the built-in catalog merged into an existing file", () => {
+  const probes = [
+    probe("claude-code", true),
+    probe("mistral-vibe", true),
+    probe("codex-cli", true),
+  ];
+
+  it("writes every built-in entry over a pre-refresh file, keeps both flags and names every added id", () => {
+    const plan = planProviderConfig(PRE_REFRESH, probes, { prune: false, ...noFields });
+
+    expect(plan.config).toEqual(withFlags({ "claude-code": false, "mistral-vibe": true }));
+    expect(modelsOf(plan.config, "claude-code", "claude-fable").map((m) => m.id)).toEqual([
+      "claude-fable-5-2",
+      "claude-fable-5-1",
+      "claude-fable-5",
+    ]);
+    expect(modelsOf(plan.config, "mistral-vibe", "mistral-large")).toEqual([LARGE_ENTRY]);
+    expect(modelsOf(plan.config, "mistral-vibe", "mistral-medium")).toEqual([SUCCESSOR_ENTRY]);
+    expect(plan.config.providers["codex-cli"]?.families).toEqual(BUILT_IN_CODEX.families);
+    expect(plan.enabled).toEqual([]);
+    expect(plan.disabled).toEqual([]);
+
+    const preIds = new Set(idsOf(PRE_REFRESH));
+    expect(plan.catalogAdded).toEqual(idsOf(plan.config).filter((id) => !preIds.has(id)));
+    expect(plan.catalogAdded.slice(0, 2)).toEqual(["claude-fable-5-2", "mistral-large-4-0"]);
+    expect(plan.catalogAdded).not.toContain("mistral-medium-3.5");
+  });
+
+  it("is idempotent: planning the plan's config again changes nothing and adds no id", () => {
+    const first = planProviderConfig(PRE_REFRESH, probes, { prune: false, ...noFields });
+    const second = planProviderConfig(first.config, probes, { prune: false, ...noFields });
+
+    expect(second.config).toEqual(first.config);
+    expect(second.catalogAdded).toEqual([]);
+  });
+
+  it("adds no id when the starting config is the built-in catalog", () => {
+    const plan = planProviderConfig(DEFAULT_PROVIDER_CONFIG, probes, {
+      prune: false,
+      source: "built-in",
+      fieldsDropped: [],
+    });
+
+    expect(plan.catalogAdded).toEqual([]);
+    expect(idsOf(plan.config)).toEqual(idsOf(DEFAULT_PROVIDER_CONFIG));
+  });
+
+  it("keeps the file's own entries, families and providers outside the built-in catalog", () => {
+    const custom = { id: "gpt-custom", efforts: ["high"], status: "active" } as const;
+    const local = { id: "local-model", efforts: ["high"], status: "active" } as const;
+    const file: ProviderConfig = {
+      providers: {
+        "my-provider": {
+          enabled: true,
+          executable: "mine",
+          families: { mine: { models: [local] } },
+        },
+        "codex-cli": {
+          enabled: true,
+          executable: "/opt/codex",
+          output: "json",
+          families: {
+            "openai-gpt": {
+              models: [custom, { id: "gpt-5.5", efforts: ["low"], status: "active" }],
+            },
+            "openai-local": { models: [{ ...local, id: "gpt-local" }] },
+          },
+        },
+      },
+    };
+
+    const plan = planProviderConfig(file, [], { prune: false, ...noFields });
+
+    expect(plan.config.providers["my-provider"]).toEqual(file.providers["my-provider"]);
+    expect(plan.config.providers["codex-cli"]).toEqual({
+      enabled: true,
+      executable: "/opt/codex",
+      output: "json",
+      families: {
+        "openai-gpt": {
+          models: [...modelsOf(DEFAULT_PROVIDER_CONFIG, "codex-cli", "openai-gpt"), custom],
+        },
+        "openai-local": { models: [{ ...local, id: "gpt-local" }] },
+      },
+    });
+    expect(Object.keys(plan.config.providers)).toEqual([
+      "my-provider",
+      "codex-cli",
+      "claude-code",
+      "mistral-vibe",
+    ]);
+    expect(plan.config.providers["claude-code"]).toEqual(BUILT_IN_CLAUDE);
+    expect(plan.config.providers["mistral-vibe"]).toEqual(BUILT_IN_VIBE);
+    const fileIds = new Set(idsOf(file));
+    expect(plan.catalogAdded).toEqual(idsOf(plan.config).filter((id) => !fileIds.has(id)));
+    expect(plan.catalogAdded).not.toContain("gpt-5.5");
+  });
+
+  it("does not list again an entry the file keeps under another family", () => {
+    const file: ProviderConfig = {
+      providers: {
+        "mistral-vibe": {
+          enabled: false,
+          executable: "vibe",
+          families: { "mistral-medium": { models: [{ ...LARGE_ENTRY, status: "active" }] } },
+        },
+      },
+    };
+
+    const plan = planProviderConfig(file, [], { prune: false, ...noFields });
+
+    expect(plan.config.providers["mistral-vibe"]?.families).toEqual(BUILT_IN_VIBE.families);
+    expect(plan.catalogAdded).toEqual(
+      idsOf(plan.config).filter((id) => id !== "mistral-large-4-0"),
     );
   });
 });
