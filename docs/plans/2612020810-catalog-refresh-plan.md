@@ -1,7 +1,10 @@
 ---
-status: Draft
+status: Approved
 source-spec: docs/specs/2612011048-catalog-refresh.md
 completes-spec: true
+approved:
+  date: 2026-12-02
+  baseline: 7d94914
 ---
 # Catalog refresh
 
