@@ -231,11 +231,14 @@ describe("agent setup written files", () => {
       retiredRemoved: unknown[];
       retiredReplaced: unknown[];
       fieldsDropped: unknown[];
+      catalogAdded: unknown[];
     };
     expect(json.written).toEqual([]);
     expect(json.retiredRemoved).toEqual([]);
     expect(json.retiredReplaced).toEqual([]);
     expect(json.fieldsDropped).toEqual([]);
+    // No providers.json yet: the built-in catalog is the starting config, so nothing is added.
+    expect(json.catalogAdded).toEqual([]);
   });
 });
 

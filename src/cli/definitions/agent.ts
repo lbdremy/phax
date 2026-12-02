@@ -5,7 +5,8 @@
 // the use case did and the files it wrote (providers.json, its backup and a scaffolded
 // model-routing.json), each with an absolute path since they live outside any repository. `setup providers` also answers the retired ids it dropped (`retiredRemoved`), the
 // successor ids it listed in their place (`retiredReplaced`) and the fields phax no longer reads
-// that it dropped (`fieldsDropped`). A configuration that does not load, an effort outside the thinking levels and a
+// that it dropped (`fieldsDropped`), and the catalog ids it added to an existing file
+// (`catalogAdded`). A configuration that does not load, an effort outside the thinking levels and a
 // failed setup exit 2 with today's sentences.
 import { Data, Effect, Layer } from "effect";
 import * as Schema from "effect/Schema";
@@ -354,6 +355,7 @@ const AgentSetupProvidersOutput = Schema.Struct({
   retiredRemoved: Schema.Array(Schema.String),
   retiredReplaced: Schema.Array(Schema.String),
   fieldsDropped: Schema.Array(Schema.String),
+  catalogAdded: Schema.Array(Schema.String),
   enabled: Schema.Array(Schema.String),
   disabled: Schema.Array(Schema.String),
   unchanged: Schema.Array(Schema.String),
@@ -415,6 +417,7 @@ function makeAgentSetupProvidersCommand(layers: AgentLayers) {
           retiredRemoved: [...plan.retiredRemoved],
           retiredReplaced: [...plan.retiredReplaced],
           fieldsDropped: [...plan.fieldsDropped],
+          catalogAdded: [...plan.catalogAdded],
           enabled: [...plan.enabled],
           disabled: [...plan.disabled],
           unchanged: [...plan.unchanged],
@@ -451,6 +454,9 @@ function makeAgentSetupProvidersCommand(layers: AgentLayers) {
         lines.push(
           `${value.write ? "Dropped" : "Would drop"} fields phax no longer reads (${value.fieldsDropped.length}): ${value.fieldsDropped.join(", ")}`,
         );
+      }
+      if (value.catalogAdded.length > 0) {
+        lines.push(`  added from phax's catalog: ${value.catalogAdded.join(", ")}`);
       }
       const upToDate = value.enabled.length === 0 && value.disabled.length === 0;
       if (!value.write) {

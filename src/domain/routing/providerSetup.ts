@@ -26,6 +26,11 @@ export interface ProviderConfigPlan {
   readonly retiredReplaced: readonly string[];
   /** Dotted paths of the fields the file carried and phax no longer reads, dropped from the plan's config. */
   readonly fieldsDropped: readonly string[];
+  /**
+   * Every catalog id the plan's config lists that the starting config did not, in config order.
+   * Empty when the starting config is the built-in catalog.
+   */
+  readonly catalogAdded: readonly string[];
 }
 
 /** A field phax no longer reads, found in a raw providers.json: where, and why. */
@@ -153,11 +158,50 @@ function withoutRetiredModels(
   return { entry: { ...entry, families }, replaced };
 }
 
+/**
+ * `entry` with the built-in catalog of `providerKey` merged in. Each built-in family comes first,
+ * in built-in order, listing its built-in entries (id, efforts, status) in built-in order, then
+ * the entries of that family in `entry` that the provider's built-in catalog does not list, in
+ * `entry` order. The families of `entry` the built-in catalog lacks follow, minus any entry the
+ * built-in catalog lists elsewhere, and a family so emptied is dropped. Every other field of
+ * `entry` stays. A provider the built-in catalog does not define comes back as it is.
+ */
+function withBuiltInCatalog(providerKey: string, entry: ProviderEntry): ProviderEntry {
+  const builtInFamilies = DEFAULT_PROVIDER_CONFIG.providers[providerKey]?.families;
+  if (builtInFamilies === undefined) return entry;
+  const builtInIds = new Set(
+    Object.values(builtInFamilies).flatMap((family) => family.models.map((m) => m.id)),
+  );
+  const fileFamilies = entry.families ?? {};
+  const extras = (name: string): CatalogEntry[] =>
+    (fileFamilies[name]?.models ?? []).filter((m) => !builtInIds.has(m.id));
+  const families: Record<string, FamilyEntry> = {};
+  for (const [name, family] of Object.entries(builtInFamilies)) {
+    const [first, ...rest] = family.models;
+    families[name] = { models: [first, ...rest, ...extras(name)] };
+  }
+  for (const name of Object.keys(fileFamilies)) {
+    if (name in builtInFamilies) continue;
+    const [first, ...rest] = extras(name);
+    if (first !== undefined) families[name] = { models: [first, ...rest] };
+  }
+  return { ...entry, families };
+}
+
+/** Every catalog id `config` lists, in config order. */
+function catalogIds(config: ProviderConfig): readonly string[] {
+  return Object.values(config.providers).flatMap((entry) =>
+    Object.values(entry.families ?? {}).flatMap((family) => family.models.map((m) => m.id)),
+  );
+}
+
 /** Where setup's starting config came from: the person's providers.json, or the built-in catalog (no file). */
 export type ProviderConfigSource = "file" | "built-in";
 
 /**
- * Each provider's flag from the probes. Only a config from the built-in catalog (no file yet) has
+ * The starting config with its retired ids handled and the built-in catalog merged into each
+ * provider (`withBuiltInCatalog`); a built-in provider the config lacks is added with its
+ * built-in entry, after the config's own providers. Each provider's flag from the probes. Only a config from the built-in catalog (no file yet) has
  * its installed providers turned on: an `enabled: false` in the person's file is their choice and
  * stays. `prune` turns off an enabled provider whose executable is unavailable, whatever the source.
  */
@@ -178,10 +222,16 @@ export function planProviderConfig(
   const retiredReplaced = new Set<string>();
   const newProviders: Record<string, ProviderConfig["providers"][string]> = {};
 
-  for (const [key, listed] of Object.entries(current.providers)) {
+  const listedProviders: Record<string, ProviderEntry> = { ...current.providers };
+  for (const [key, builtIn] of Object.entries(DEFAULT_PROVIDER_CONFIG.providers)) {
+    if (!(key in listedProviders)) listedProviders[key] = builtIn;
+  }
+
+  for (const [key, listed] of Object.entries(listedProviders)) {
     const available = probeMap.get(key);
-    const { entry, replaced } = withoutRetiredModels(key, listed);
+    const { entry: kept, replaced } = withoutRetiredModels(key, listed);
     for (const id of replaced) retiredReplaced.add(id);
+    const entry = withBuiltInCatalog(key, kept);
 
     if (available === true && !entry.enabled && opts.source === "built-in") {
       newProviders[key] = { ...entry, enabled: true };
@@ -195,13 +245,17 @@ export function planProviderConfig(
     }
   }
 
+  const config: ProviderConfig = { providers: newProviders };
+  const startingIds = new Set(catalogIds(current));
   return {
-    config: { providers: newProviders },
+    config,
     enabled,
     disabled,
     unchanged,
     retiredRemoved: retiredModelIds(current),
     retiredReplaced: [...retiredReplaced],
     fieldsDropped: opts.fieldsDropped,
+    catalogAdded:
+      opts.source === "built-in" ? [] : catalogIds(config).filter((id) => !startingIds.has(id)),
   };
 }

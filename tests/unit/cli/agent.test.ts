@@ -229,6 +229,7 @@ describe("phax agent SetupProviders", () => {
           retiredRemoved: [],
           retiredReplaced: [],
           fieldsDropped: [],
+          catalogAdded: [],
         },
         written: false,
         backupPath: undefined,
@@ -257,6 +258,7 @@ describe("phax agent SetupProviders", () => {
           retiredRemoved: ["phax-mistral-medium-3.5-low", "phax-mistral-medium-3.5-max"],
           retiredReplaced: ["mistral-medium-3.5"],
           fieldsDropped: ["providers.mistral-vibe.modelEnvVar"],
+          catalogAdded: [],
         },
         written: true,
         backupPath: undefined,
@@ -290,6 +292,7 @@ describe("phax agent SetupProviders", () => {
           retiredRemoved: ["phax-mistral-medium-3.5-off"],
           retiredReplaced: ["mistral-medium-3.5"],
           fieldsDropped: ["providers.mistral-vibe.modelEnvVar"],
+          catalogAdded: [],
         },
         written: false,
         backupPath: undefined,
@@ -320,6 +323,7 @@ describe("phax agent SetupProviders", () => {
           retiredRemoved: ["phax-mistral-medium-3.5-off"],
           retiredReplaced: ["mistral-medium-3.5"],
           fieldsDropped: ["providers.mistral-vibe.modelEnvVar"],
+          catalogAdded: [],
         },
         written: false,
         backupPath: undefined,
@@ -336,6 +340,68 @@ describe("phax agent SetupProviders", () => {
     expect(answer["fieldsDropped"]).toEqual(["providers.mistral-vibe.modelEnvVar"]);
   });
 
+  it("--write says which ids it added from phax's catalog, and --json answers catalogAdded", async () => {
+    const { providerSetup } = vi.mocked(await import("../../../src/app/providerSetup.js"));
+    vi.mocked(providerSetup).mockReturnValue(
+      Effect.succeed({
+        plan: {
+          config: { providers: {} },
+          enabled: [],
+          disabled: [],
+          unchanged: ["claude-code", "mistral-vibe", "codex-cli"],
+          retiredRemoved: [],
+          retiredReplaced: [],
+          fieldsDropped: [],
+          catalogAdded: ["claude-fable-5-2", "mistral-large-4-0"],
+        },
+        written: true,
+        backupPath: undefined,
+        routingScaffolded: false,
+        providerConfigPath: PROVIDER_CONFIG_PATH,
+        modelRoutingPath: MODEL_ROUTING_PATH,
+      }),
+    );
+
+    const text = await phaxCall(["agent", "setup", "providers", "--write"]);
+    expect(text.code).toBe(0);
+    expect(text.outLines).toContain(
+      "  added from phax's catalog: claude-fable-5-2, mistral-large-4-0",
+    );
+
+    const json = await phaxCall(["agent", "setup", "providers", "--write", "--json"]);
+    expect(json.code).toBe(0);
+    expect(JSON.parse(json.out)).toMatchObject({
+      catalogAdded: ["claude-fable-5-2", "mistral-large-4-0"],
+    });
+  });
+
+  it("prints no catalog line when setup added no id", async () => {
+    const { providerSetup } = vi.mocked(await import("../../../src/app/providerSetup.js"));
+    vi.mocked(providerSetup).mockReturnValue(
+      Effect.succeed({
+        plan: {
+          config: { providers: {} },
+          enabled: [],
+          disabled: [],
+          unchanged: ["claude-code"],
+          retiredRemoved: [],
+          retiredReplaced: [],
+          fieldsDropped: [],
+          catalogAdded: [],
+        },
+        written: true,
+        backupPath: undefined,
+        routingScaffolded: false,
+        providerConfigPath: PROVIDER_CONFIG_PATH,
+        modelRoutingPath: MODEL_ROUTING_PATH,
+      }),
+    );
+
+    const { code, out } = await phaxCall(["agent", "setup", "providers", "--write"]);
+    expect(code).toBe(0);
+    expect(out).not.toContain("added from phax's catalog");
+  });
+
   it("--write prints enabled providers and config path", async () => {
     const { providerSetup } = vi.mocked(await import("../../../src/app/providerSetup.js"));
     vi.mocked(providerSetup).mockReturnValue(
@@ -348,6 +414,7 @@ describe("phax agent SetupProviders", () => {
           retiredRemoved: [],
           retiredReplaced: [],
           fieldsDropped: [],
+          catalogAdded: [],
         },
         written: true,
         backupPath: undefined,
@@ -377,6 +444,7 @@ describe("phax agent SetupProviders", () => {
           retiredRemoved: [],
           retiredReplaced: [],
           fieldsDropped: [],
+          catalogAdded: [],
         },
         written: true,
         backupPath,
