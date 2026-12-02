@@ -703,6 +703,7 @@ const CLOSURE_SRC_ALLOWLIST = [
   "src/schemas/handDecisionAnswer.ts",
   "src/schemas/history/authoring-record-manifest/0.17.0.ts",
   "src/schemas/history/authoring-record-manifest/0.23.0.ts",
+  "src/schemas/history/authoring-record-manifest/0.30.0.ts",
   "src/schemas/history/authoring-record-manifest/pre-schema.ts",
   "src/schemas/history/brief-record/0.20.0.ts",
   "src/schemas/history/code-review/0.29.0.ts",
@@ -764,7 +765,9 @@ const CLOSURE_SRC_ALLOWLIST = [
   "src/schemas/history/plan-lint/0.34.0.ts",
   "src/schemas/history/registry/0.17.0.ts",
   "src/schemas/history/registry/pre-schema.ts",
+  "src/schemas/history/review-record-manifest/0.29.0.ts",
   "src/schemas/history/review-stop/0.26.0.ts",
+  "src/schemas/history/revision-record-manifest/0.38.0.ts",
   "src/schemas/history/run-list/0.26.0.ts",
   "src/schemas/history/run-list/0.30.0.ts",
   "src/schemas/history/run-status/0.17.0.ts",
@@ -797,6 +800,7 @@ const CLOSURE_SRC_ALLOWLIST = [
   "src/schemas/reviewRecord.ts",
   "src/schemas/reviewStop.ts",
   "src/schemas/revisionRecord.ts",
+  "src/schemas/routeRecord.ts",
   "src/schemas/runList.ts",
   "src/schemas/runRecord.ts",
   "src/schemas/schemaUrl.ts",
@@ -807,15 +811,6 @@ const CLOSURE_SRC_ALLOWLIST = [
   "src/schemas/strictString.ts",
   "src/schemas/surface.ts",
   "src/schemas/testLine.ts",
-];
-// Lifted for the catalog-refresh run: its phase-08 adds these modules to the closure (the route
-// in the record manifests, and each manifest's current shape frozen). The restore after the run
-// moves them into CLOSURE_SRC_ALLOWLIST and removes this list.
-const CLOSURE_SRC_PENDING = [
-  "src/schemas/history/authoring-record-manifest/0.30.0.ts",
-  "src/schemas/history/review-record-manifest/0.29.0.ts",
-  "src/schemas/history/revision-record-manifest/0.38.0.ts",
-  "src/schemas/routeRecord.ts",
 ];
 const CLOSURE_FORBIDDEN_DIRS = ["src/app/", "src/ports/", "src/infra/", "src/cli/"];
 // The bridge reads phax's own files; it is phax's, never published.
@@ -875,9 +870,7 @@ describe("architectural guard: schemas package closure", () => {
   });
 
   it("reaches exactly the allowlisted src/ modules", () => {
-    expect(
-      files.filter((rel) => rel.startsWith("src/") && !CLOSURE_SRC_PENDING.includes(rel)),
-    ).toEqual(CLOSURE_SRC_ALLOWLIST);
+    expect(files.filter((rel) => rel.startsWith("src/"))).toEqual(CLOSURE_SRC_ALLOWLIST);
   });
 
   it("imports no Node or @effect/platform module and references no Deno global", () => {
