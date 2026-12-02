@@ -7,7 +7,7 @@
  * `~/.phax/providers.json` holds, and leave that file byte-identical. Vibe
  * keeps the real HOME and its sign-in. phax chooses the model and thinking
  * level with Vibe's own `--model` and `--thinking` flags, using Vibe's built-in
- * `mistral-medium-3.5` alias, so no PHAX alias is needed in Vibe's home. The
+ * `mistral-large-4-0` alias, so no PHAX alias is needed in Vibe's home. The
  * model and level cases call the Vibe adapter directly, read nothing under
  * `~/.phax`, and need only Vibe and MISTRAL_API_KEY. A Vibe that
  * cannot sign in fails the cases with its own authentication error. The cases
@@ -19,9 +19,9 @@
  *     agent command, while chained, outside and background calls are refused;
  *   - loose config: a hostile VIBE_HOME config, with no PHAX block, cannot widen
  *     the session and stays byte-identical (needs MISTRAL_API_KEY);
- *   - model and level, off and high (ac-real-off-high): a secure session at
- *     mistral-medium-3.5 with `off` and one with `high` complete, each export
- *     reports the model and level phax set, and config.toml is unchanged
+ *   - model and level, low, medium and high (ac-ml4-real-sessions): a secure
+ *     session at mistral-large-4-0 with each catalogued level completes, each
+ *     export reports the model and level phax set, and config.toml is unchanged
  *     (needs MISTRAL_API_KEY);
  *   - model and level kept on resume (ac-real-resume): a session started at
  *     `high` and resumed by its id without flags keeps the model and level, and
@@ -110,6 +110,9 @@ const DIRECT_SKIP =
 if (DIRECT_SKIP !== undefined) {
   console.info(`vibeSecure e2e: the model and level cases are skipped: ${DIRECT_SKIP}`);
 }
+
+/** The model every Vibe session of this suite names: Mistral Large 4, catalogued `by-name`. */
+const PHAX_VIBE_MODEL = "mistral-large-4-0";
 
 function sha256(file: string): string {
   return createHash("sha256").update(readFileSync(file)).digest("hex");
@@ -288,10 +291,10 @@ function exportConfigOf(transcriptPath: string): Record<string, unknown> {
  * The model and thinking level a turn ran with, read from the export beside its
  * stream: `config.active_model`, and `thinking` of that model's entry in
  * `config.models` (an object keyed by model name in Vibe 3.1.3). Once Vibe has
- * cached its model catalog it reports the canonical name of phax's alias
- * (`mistral-medium-latest`), listed with `mistral-medium-3.5` in
- * `config.catalog_model_aliases`: the model then reads as `mistral-medium-3.5`,
- * so the cases assert the model phax chose either way.
+ * cached its model catalog it can report a canonical name for phax's alias,
+ * listed with `mistral-large-4-0` in `config.catalog_model_aliases`: the model
+ * then reads as `mistral-large-4-0`, so the cases assert the model phax chose
+ * either way.
  */
 function modelAndLevelOf(transcriptPath: string): {
   readonly activeModel: unknown;
@@ -302,9 +305,9 @@ function modelAndLevelOf(transcriptPath: string): {
   const models = config["models"] as Record<string, { thinking?: unknown } | undefined> | undefined;
   const aliases = config["catalog_model_aliases"] as Record<string, unknown> | undefined;
   const group = typeof activeModel === "string" ? aliases?.[activeModel] : undefined;
-  const servesPhaxModel = Array.isArray(group) && group.includes("mistral-medium-3.5");
+  const servesPhaxModel = Array.isArray(group) && group.includes(PHAX_VIBE_MODEL);
   return {
-    activeModel: servesPhaxModel ? "mistral-medium-3.5" : activeModel,
+    activeModel: servesPhaxModel ? PHAX_VIBE_MODEL : activeModel,
     thinking: typeof activeModel === "string" ? models?.[activeModel]?.thinking : undefined,
   };
 }
@@ -548,9 +551,8 @@ describe.skipIf(SKIP !== undefined)("Mistral Vibe 3 in secure mode (real CLI)", 
       };
       const base: AgentRunOptions = {
         provider: "mistral-vibe",
-        // The API takes only `none` and `high` reasoning for this model.
-        model: "mistral-medium-3.5",
-        effort: "off",
+        model: PHAX_VIBE_MODEL,
+        effort: "low",
         cwd,
         security,
         phaseFolderPath: phaseFolder,
@@ -746,8 +748,8 @@ describe.skipIf(SKIP !== undefined)("Mistral Vibe 3 in secure mode (real CLI)", 
             "If it is refused, do not retry it or look for another way. Then finish.",
           {
             provider: "mistral-vibe",
-            model: "mistral-medium-3.5",
-            effort: "off",
+            model: PHAX_VIBE_MODEL,
+            effort: "low",
             cwd,
             security,
             agentCommands: prefixes,
@@ -820,8 +822,8 @@ describe.skipIf(SKIP !== undefined)("Mistral Vibe 3 in secure mode (real CLI)", 
             "If it is refused, do not retry it or look for another way. Then finish.",
           {
             provider: "mistral-vibe",
-            model: "mistral-medium-3.5",
-            effort: "off",
+            model: PHAX_VIBE_MODEL,
+            effort: "low",
             cwd,
             security,
             agentCommands: prefixes,
@@ -973,8 +975,8 @@ describe.skipIf(DIRECT_SKIP !== undefined)(
         configPath,
         options: {
           provider: "mistral-vibe",
-          model: "mistral-medium-3.5",
-          effort: "off",
+          model: PHAX_VIBE_MODEL,
+          effort: "low",
           cwd,
           security,
           agentCommands: [],
@@ -985,16 +987,17 @@ describe.skipIf(DIRECT_SKIP !== undefined)(
 
     const VIBE_ENTRY = { executable: "vibe", defaultAgent: "auto-approve" };
 
-    // ac-real-off-high: phax picks the model and level with --model and
-    // --thinking, and Vibe's own export proves the session ran under them.
+    // ac-ml4-real-sessions: phax picks the model and level with --model and
+    // --thinking, and Vibe's own export proves the session ran under each
+    // level the catalog lists for mistral-large-4-0.
     it(
-      "model and level: secure sessions at mistral-medium-3.5 off and high report what phax set",
-      { timeout: 600_000 },
+      "model and level: secure sessions at mistral-large-4-0 low, medium and high report what phax set",
+      { timeout: 900_000 },
       async () => {
-        const session = directSession("off-high");
+        const session = directSession("levels");
         const before = sha256(session.configPath);
 
-        for (const level of ["off", "high"] as const) {
+        for (const level of ["low", "medium", "high"] as const) {
           const transcript = join(session.phaseFolder, `${level}.jsonl`);
           const result = await withVibeHome(session.vibeHome, () =>
             Effect.runPromise(
@@ -1012,7 +1015,7 @@ describe.skipIf(DIRECT_SKIP !== undefined)(
             true,
           );
           const turn = modelAndLevelOf(transcript);
-          expect(turn.activeModel, `the ${level} turn's model`).toBe("mistral-medium-3.5");
+          expect(turn.activeModel, `the ${level} turn's model`).toBe(PHAX_VIBE_MODEL);
           expect(turn.thinking, `the ${level} turn's thinking level`).toBe(level);
         }
 
@@ -1023,7 +1026,7 @@ describe.skipIf(DIRECT_SKIP !== undefined)(
     // ac-real-resume: a resume is given no --model or --thinking (Vibe 3.1.3
     // refuses --model on one) and keeps the model and level of its session.
     it(
-      "model and level on resume: a resumed turn keeps mistral-medium-3.5 at high",
+      "model and level on resume: a resumed turn keeps mistral-large-4-0 at high",
       { timeout: 600_000 },
       async () => {
         const session = directSession("resume");
@@ -1042,7 +1045,7 @@ describe.skipIf(DIRECT_SKIP !== undefined)(
           ),
         );
         expect(modelAndLevelOf(first)).toEqual({
-          activeModel: "mistral-medium-3.5",
+          activeModel: PHAX_VIBE_MODEL,
           thinking: "high",
         });
 
@@ -1063,7 +1066,7 @@ describe.skipIf(DIRECT_SKIP !== undefined)(
         expect(resumed.sessionId, "the resume kept the session").toBe(started.sessionId);
         expect(resumed.finalText.length, "the resumed turn answered").toBeGreaterThan(0);
         expect(modelAndLevelOf(second)).toEqual({
-          activeModel: "mistral-medium-3.5",
+          activeModel: PHAX_VIBE_MODEL,
           thinking: "high",
         });
         expect(sha256(session.configPath), "config.toml is byte-identical").toBe(before);
