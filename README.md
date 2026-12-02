@@ -703,7 +703,7 @@ phax agent setup providers --write                   # write providers.json; a f
 
 **Vibe.** Mistral Large 4 (`mistral-large-4-0`) runs only when a plan or a configured job names it by that id: it is reached by name only, so no Claude request is ever substituted onto it. `mistral-medium-3.5` is deprecated; name `mistral-large-4-0` in new plans instead.
 
-**Codex.** Codex runs at exactly the effort routing chose, or refuses before any turn starts — phax no longer clamps or guesses an effort Codex doesn't serve. When your Codex account does not serve the requested model, phax reads the account's served models from `~/.codex/models_cache.json` and refuses with `codex refused <model>: your Codex account does not serve it`, naming the models the account does serve (or that the cache could not be read). A free ChatGPT account typically serves a narrower slice of the catalog than a paid one; `phax agent probe` and a failed resolve name what's actually available.
+**Codex.** Codex runs at exactly the effort routing chose, or refuses before any turn starts — phax no longer clamps or guesses an effort Codex doesn't serve. When your Codex account does not serve the requested model, phax reads the account's served models from `~/.codex/models_cache.json` and refuses with `codex refused <model>: your Codex account does not serve it`, naming the models the account does serve (or that the cache could not be read). A free ChatGPT account typically serves a narrower slice of the catalog than a paid one; the served models appear in that refusal, when Codex rejects a model in a session.
 
 ### Security modes
 
