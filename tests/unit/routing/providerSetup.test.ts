@@ -498,6 +498,19 @@ describe("planProviderConfig — the built-in catalog merged into an existing fi
     probe("codex-cli", true),
   ];
 
+  it("adds a built-in provider the file leaves out as disabled, so setup never turns on Claude", () => {
+    const codexOnly: ProviderConfig = {
+      providers: { "codex-cli": { ...BUILT_IN_CODEX, enabled: true } },
+    };
+    const plan = planProviderConfig(codexOnly, probes, { prune: false, ...noFields });
+
+    expect(plan.config.providers["claude-code"]?.enabled).toBe(false);
+    expect(plan.config.providers["mistral-vibe"]?.enabled).toBe(false);
+    expect(plan.config.providers["codex-cli"]?.enabled).toBe(true);
+    expect(plan.enabled).toEqual([]);
+    expect(plan.catalogAdded).toContain("claude-fable-5-2");
+  });
+
   it("writes every built-in entry over a pre-refresh file, keeps both flags and names every added id", () => {
     const plan = planProviderConfig(PRE_REFRESH, probes, { prune: false, ...noFields });
 
@@ -582,8 +595,8 @@ describe("planProviderConfig — the built-in catalog merged into an existing fi
       "claude-code",
       "mistral-vibe",
     ]);
-    expect(plan.config.providers["claude-code"]).toEqual(BUILT_IN_CLAUDE);
-    expect(plan.config.providers["mistral-vibe"]).toEqual(BUILT_IN_VIBE);
+    expect(plan.config.providers["claude-code"]).toEqual({ ...BUILT_IN_CLAUDE, enabled: false });
+    expect(plan.config.providers["mistral-vibe"]).toEqual({ ...BUILT_IN_VIBE, enabled: false });
     const fileIds = new Set(idsOf(file));
     expect(plan.catalogAdded).toEqual(idsOf(plan.config).filter((id) => !fileIds.has(id)));
     expect(plan.catalogAdded).not.toContain("gpt-5.5");

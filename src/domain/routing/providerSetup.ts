@@ -201,7 +201,7 @@ export type ProviderConfigSource = "file" | "built-in";
 /**
  * The starting config with its retired ids handled and the built-in catalog merged into each
  * provider (`withBuiltInCatalog`); a built-in provider the config lacks is added with its
- * built-in entry, after the config's own providers. Each provider's flag from the probes. Only a config from the built-in catalog (no file yet) has
+ * built-in entry, after the config's own providers, disabled when the config is a file. Each provider's flag from the probes. Only a config from the built-in catalog (no file yet) has
  * its installed providers turned on: an `enabled: false` in the person's file is their choice and
  * stays. `prune` turns off an enabled provider whose executable is unavailable, whatever the source.
  */
@@ -223,8 +223,12 @@ export function planProviderConfig(
   const newProviders: Record<string, ProviderConfig["providers"][string]> = {};
 
   const listedProviders: Record<string, ProviderEntry> = { ...current.providers };
+  // A built-in provider a file leaves out is off for routing today (no entry, not enabled); it is
+  // added in that state, so a setup run never turns on a provider the person had left off.
   for (const [key, builtIn] of Object.entries(DEFAULT_PROVIDER_CONFIG.providers)) {
-    if (!(key in listedProviders)) listedProviders[key] = builtIn;
+    if (!(key in listedProviders)) {
+      listedProviders[key] = opts.source === "file" ? { ...builtIn, enabled: false } : builtIn;
+    }
   }
 
   for (const [key, listed] of Object.entries(listedProviders)) {
