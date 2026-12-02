@@ -1,0 +1,182 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "phax review record manifest",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "pattern": "^https:\\/\\/docs\\.phax\\.run\\/schemas\\/review-record-manifest\\/(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.json$",
+      "description": "The review-record-manifest format's shape, named by the phax release that last changed it (not necessarily the release that wrote this file): https://docs.phax.run/schemas/review-record-manifest/<X.Y.Z>.json"
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "review"
+      ]
+    },
+    "runId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "review": {
+      "type": "string",
+      "enum": [
+        "compliance-review",
+        "code-review"
+      ]
+    },
+    "routing": {
+      "type": "object",
+      "properties": {
+        "requested": {
+          "type": "object",
+          "properties": {
+            "model": {
+              "type": "string",
+              "minLength": 1
+            },
+            "effort": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "model",
+            "effort"
+          ],
+          "additionalProperties": false
+        },
+        "route": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "direct"
+                  ]
+                }
+              },
+              "required": [
+                "kind"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "anchor"
+                  ]
+                },
+                "anchor": {
+                  "type": "object",
+                  "properties": {
+                    "model": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "effort": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "required": [
+                    "model",
+                    "effort"
+                  ],
+                  "additionalProperties": false
+                },
+                "toAnchor": {
+                  "type": "string",
+                  "enum": [
+                    "exact",
+                    "equivalent",
+                    "upgrade",
+                    "fallback",
+                    "downgrade",
+                    "no_equivalent"
+                  ]
+                },
+                "fromAnchor": {
+                  "type": "string",
+                  "enum": [
+                    "exact",
+                    "equivalent",
+                    "upgrade",
+                    "fallback",
+                    "downgrade",
+                    "no_equivalent"
+                  ]
+                }
+              },
+              "required": [
+                "kind",
+                "anchor",
+                "toAnchor",
+                "fromAnchor"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "selected": {
+          "type": "object",
+          "properties": {
+            "provider": {
+              "type": "string",
+              "enum": [
+                "claude-code",
+                "codex-cli",
+                "mistral-vibe"
+              ]
+            },
+            "model": {
+              "type": "string",
+              "minLength": 1
+            },
+            "effort": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "provider",
+            "model",
+            "effort"
+          ],
+          "additionalProperties": false
+        },
+        "relationship": {
+          "type": "string",
+          "enum": [
+            "exact",
+            "equivalent",
+            "upgrade",
+            "fallback",
+            "downgrade",
+            "no_equivalent"
+          ]
+        }
+      },
+      "required": [
+        "requested",
+        "route",
+        "selected",
+        "relationship"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "$schema",
+    "kind",
+    "runId",
+    "review",
+    "routing"
+  ],
+  "additionalProperties": false
+}

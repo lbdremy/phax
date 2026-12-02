@@ -42,6 +42,7 @@ import {
 import { schemaUrl } from "../../src/schemas/schemaUrl.js";
 import type { ResolvedRecordsConfig } from "../../src/schemas/recordsConfig.js";
 import { isolatePhaxHome } from "../helpers/isolatePhaxHome.js";
+import { directRouting } from "../helpers/routingRecord.js";
 import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
 
 // A temporary home for the modules that compute their ~/.phax paths at import.
@@ -1268,6 +1269,7 @@ describe("records explain and list (real git)", () => {
             provider: "claude-code",
             model: "claude-opus-5-5",
             effort: "high",
+            routing: directRouting(),
             outcome: "committed",
             retry: "none",
             records: IN_REPO_CONFIG,
@@ -1786,6 +1788,7 @@ describe("records explain and list (real git)", () => {
             model: "claude-opus-5-5",
             requestedModel: "claude-opus-5-5",
             effort: "high",
+            routing: directRouting(),
             end,
             retried: false,
             turnSessionIds: [],
@@ -1830,7 +1833,7 @@ describe("records explain and list (real git)", () => {
       expect(JSON.parse(manifestText)).toMatchObject({
         $schema: expect.stringContaining("revision-record-manifest") as unknown,
       });
-      expect(JSON.parse(manifestText).$schema).toContain("0.38.0");
+      expect(JSON.parse(manifestText).$schema).toBe(currentSchemaUrl("revision-record-manifest"));
       expect(outcome.record.files).toEqual([
         "amendment.md",
         "body.diff",
@@ -1950,6 +1953,7 @@ describe("records explain and list (real git)", () => {
             runId,
             runPath: runFolder,
             review: "compliance-review",
+            routing: directRouting(),
           }),
           Layer.mergeAll(NodeFileSystemLayer, NodeGitLayer, makeFakeGitHub().layer),
         ),
@@ -2099,6 +2103,7 @@ describe("records explain and list (real git)", () => {
           kind: "review",
           runId: RUN_ID,
           review: "compliance-review",
+          routing: directRouting(),
         },
         phaseRecordMessage(RUN_ID, "phase-01", "committed", "skeleton"),
         {},

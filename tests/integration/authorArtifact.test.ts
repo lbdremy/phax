@@ -1009,6 +1009,24 @@ describe("authorArtifact — authoring record", () => {
     expect(write?.message).toContain("\nAuthoring-Id: 2609230835-plan-prune\n");
     expect(write?.message).toContain(`\nArtifact: ${SPEC_PATH}\n`);
 
+    // The manifest names the routing the session ran on.
+    const entries = Effect.runSync(git.readTree(REPO_ROOT, "phax/records/v1"));
+    const manifestEntry = entries.find(
+      (entry) => entry.path === "authoring/2609230835-plan-prune/record.json",
+    );
+    if (manifestEntry === undefined) throw new Error("no record.json in the record");
+    const manifest: unknown = JSON.parse(
+      new TextDecoder().decode(Effect.runSync(git.readBlob(REPO_ROOT, manifestEntry.oid))),
+    );
+    expect(manifest).toMatchObject({
+      routing: {
+        requested: { model: "claude-opus-5-5", effort: "high" },
+        route: { kind: "direct" },
+        selected: { provider: "claude-code", model: "claude-opus-5-5", effort: "high" },
+        relationship: "exact",
+      },
+    });
+
     // The artifact commit precedes the record write.
     const commitIndex = git.calls.findIndex((call) => call.method === "commitPaths");
     const recordIndex = git.calls.findIndex((call) => call.method === "writeTreeCommit");

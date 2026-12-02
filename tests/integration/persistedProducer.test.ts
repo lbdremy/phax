@@ -66,6 +66,7 @@ import { CURRENT_STAMPS } from "../../src/schemas/release.js";
 import { FORMAT_IDS, schemaUrl, type FormatId } from "../../src/schemas/schemaUrl.js";
 import type { ResolvedSecurityConfig } from "../../src/schemas/securityConfig.js";
 import { processOutput } from "../helpers/processOutput.js";
+import { directRouting } from "../helpers/routingRecord.js";
 
 const STATE_ROOT = "/state";
 const REPO_ROOT = "/work/example-repo";
@@ -723,6 +724,7 @@ async function driveWriters(): Promise<ReadonlyArray<Written>> {
       provider: "claude-code",
       model: "example-model",
       requestedModel: "example-model",
+      routing: directRouting("example-model"),
       effort: "medium",
       end: { outcome: "unchanged", commit: null },
       retried: false,
@@ -798,6 +800,7 @@ async function driveWriters(): Promise<ReadonlyArray<Written>> {
       runId: created.success.runId,
       runPath: RUN_PATH,
       review: "compliance-review",
+      routing: directRouting(),
     }),
   );
   if (Result.isFailure(reviewEntry) || reviewEntry.success.kind !== "written") {
@@ -837,6 +840,7 @@ async function driveWriters(): Promise<ReadonlyArray<Written>> {
       runId: created.success.runId,
       runPath: RUN_PATH,
       review: "code-review",
+      routing: directRouting(),
     }),
   );
   if (Result.isFailure(codeReviewEntry) || codeReviewEntry.success.kind !== "written") {

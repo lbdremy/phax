@@ -10,8 +10,9 @@ import type { ResolvedRecordsConfig } from "../schemas/recordsConfig.js";
 import {
   encodeRevisionRecordManifest,
   type RevisionFailure,
-  type RevisionRecordManifest,
+  type WrittenRevisionRecordManifest,
 } from "../schemas/revisionRecord.js";
+import type { RoutingRecord } from "../schemas/routeRecord.js";
 import {
   commitRecordTree,
   computeSessionUsage,
@@ -89,6 +90,8 @@ export interface WriteRevisionRecordInput {
   /** The model asked for, by flag or configuration. */
   readonly requestedModel: string;
   readonly effort: string;
+  /** The routing the session ran on: `routingRecordOf` its resolution. */
+  readonly routing: RoutingRecord;
   readonly end: RevisionRecordEnd;
   /** Whether the writer was resumed once more for a refused document. */
   readonly retried: boolean;
@@ -139,7 +142,7 @@ export function writeRevisionRecord(
       ],
     });
 
-    const manifest: RevisionRecordManifest = {
+    const manifest: WrittenRevisionRecordManifest = {
       kind: "revision",
       revisionId: input.revisionId,
       artifact: input.artifact,
@@ -153,6 +156,7 @@ export function writeRevisionRecord(
       model: input.model,
       requestedModel: input.requestedModel,
       effort: input.effort,
+      routing: input.routing,
       usage,
       ...input.end,
     };

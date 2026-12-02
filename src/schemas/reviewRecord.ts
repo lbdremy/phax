@@ -1,4 +1,5 @@
-import { Schema } from "effect";
+import { Schema, type Types } from "effect";
+import { RoutingRecordSchema, type RoutingRecord } from "./routeRecord.js";
 import { schemaUrlField } from "./schemaUrl.js";
 
 /**
@@ -21,16 +22,28 @@ export const REVIEW_RECORD_FILES: { readonly [K in ReviewRecordKind]: string } =
  * The manifest (`record.json`) of one review entry, keyed `<runId>/<review>` on
  * `phax/records/v1` beside the run's phase records. A distinct kind beside the
  * phase, authoring and decision manifests. It records no shape, usage or source
- * sha: the review's own file is the entry's only other file.
+ * sha: the review's own file is the entry's only other file. `routing` names
+ * the routing the review's session ran on.
  */
 const reviewRecordManifestFields = {
   kind: Schema.Literal("review"),
   runId: Schema.NonEmptyString,
   review: ReviewRecordKindSchema,
+  /** The routing the review ran on: the model asked for, the route, and the relationship. */
+  routing: RoutingRecordSchema,
 };
 
-/** A review record manifest in memory: never a `$schema`. */
-export type ReviewRecordManifest = Schema.Struct.Type<typeof reviewRecordManifestFields>;
+/** A review record manifest as phax writes it, without `$schema`: its routing recorded. */
+type WrittenReviewRecordManifest = Schema.Struct.Type<typeof reviewRecordManifestFields>;
+
+/**
+ * A review record manifest in memory: never a `$schema`. `routing` is null
+ * (not recorded) for a manifest of a shape older than the field: phax never
+ * guesses the route an older review ran on, and always writes one.
+ */
+export type ReviewRecordManifest = Types.Simplify<
+  Omit<WrittenReviewRecordManifest, "routing"> & { readonly routing: RoutingRecord | null }
+>;
 
 /**
  * A review record's `record.json` as phax writes it: `$schema` first, then the

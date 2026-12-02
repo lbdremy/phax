@@ -10,8 +10,9 @@ import {
   decodeRecordManifestFile,
   encodeAuthoringRecordManifest,
   isAuthoringRecordManifest,
-  type AuthoringRecordManifest,
+  type WrittenAuthoringRecordManifest,
 } from "../../src/schemas/authoringRecord.js";
+import { directRouting } from "../helpers/routingRecord.js";
 import { AuthoringRecordManifestV0_17_0Schema } from "../../src/schemas/history/authoring-record-manifest/0.17.0.js";
 import {
   currentSchemaUrl,
@@ -23,7 +24,7 @@ import { schemaUrl } from "../../src/schemas/schemaUrl.js";
 
 const encodeV0_17_0 = Schema.encodeSync(AuthoringRecordManifestV0_17_0Schema);
 
-const inMemoryAuthoringManifest: AuthoringRecordManifest = {
+const inMemoryAuthoringManifest: WrittenAuthoringRecordManifest = {
   kind: "authoring",
   authoringId: "2609230835-plan-prune",
   artifact: "docs/specs/2609230835-plan-prune.md",
@@ -33,6 +34,7 @@ const inMemoryAuthoringManifest: AuthoringRecordManifest = {
   provider: "claude-code",
   model: "claude-opus-5-5",
   effort: "high",
+  routing: directRouting(),
   outcome: "committed",
   retry: "none",
   usage: UNAVAILABLE_TOKEN_USAGE,
@@ -196,7 +198,11 @@ describe("the authoring manifest's retry", () => {
   it("a manifest stamped 0.17.0 is read by phax and upgraded with retry none", () => {
     const { $schema: _schema, ...recorded } = v0_17_0;
     const read = readRecordManifestFile(FILE, v0_17_0);
-    expect(Result.isSuccess(read) && read.success).toEqual({ ...recorded, retry: "none" });
+    expect(Result.isSuccess(read) && read.success).toEqual({
+      ...recorded,
+      retry: "none",
+      routing: null,
+    });
     // A 0.17.0 manifest never carried a retry: one that does is not that shape.
     expect(Result.isFailure(readRecordManifestFile(FILE, { ...v0_17_0, retry: "none" }))).toBe(
       true,
@@ -208,19 +214,60 @@ describe("the authoring manifest's retry", () => {
     expect(parsed.ok && parsed.shape).toBe("0.17.0");
     if (!parsed.ok) return;
     const { $schema: _schema, ...recorded } = v0_17_0;
-    expect(toLatestAuthoringRecordManifest(parsed.value)).toEqual({ ...recorded, retry: "none" });
+    expect(toLatestAuthoringRecordManifest(parsed.value)).toEqual({
+      ...recorded,
+      retry: "none",
+      routing: null,
+    });
   });
 
   it("a pre-schema manifest is upgraded with retry none, by phax and by the package", () => {
-    const { $schema: _schema, retry: _retry, ...recorded } = authoringManifest;
+    const { $schema: _schema, retry: _retry, routing: _routing, ...recorded } = authoringManifest;
     const preSchema = { version: 1, ...recorded };
     const read = readRecordManifestFile(FILE, preSchema);
-    expect(Result.isSuccess(read) && read.success).toEqual({ ...recorded, retry: "none" });
+    expect(Result.isSuccess(read) && read.success).toEqual({
+      ...recorded,
+      retry: "none",
+      routing: null,
+    });
     const parsed = parseAuthoringRecordManifest(preSchema);
     expect(parsed.ok && toLatestAuthoringRecordManifest(parsed.value)).toEqual({
       ...recorded,
       retry: "none",
+      routing: null,
     });
+  });
+
+  it("a manifest stamped 0.30.0 recorded no routing: phax and the package read it as not recorded", () => {
+    const { routing: _routing, ...older } = {
+      ...authoringManifest,
+      $schema: schemaUrl("authoring-record-manifest", "0.30.0"),
+    };
+    const { $schema: _schema, ...recorded } = older;
+    const expected = { ...recorded, routing: null };
+    const read = readRecordManifestFile(FILE, older);
+    expect(Result.isSuccess(read) && read.success).toEqual(expected);
+    // `routing: null` sits right after `effort`, where a current manifest names it.
+    expect(Result.isSuccess(read) && Object.keys(read.success)).toEqual(
+      Object.keys(inMemoryAuthoringManifest),
+    );
+    const parsed = parseAuthoringRecordManifest(older);
+    expect(parsed.ok && parsed.shape).toBe("0.30.0");
+    expect(parsed.ok && toLatestAuthoringRecordManifest(parsed.value)).toEqual(expected);
+    // A 0.30.0 stamp never carries a routing: the frozen shape refuses the key.
+    expect(
+      Result.isFailure(
+        readRecordManifestFile(FILE, {
+          ...authoringManifest,
+          $schema: schemaUrl("authoring-record-manifest", "0.30.0"),
+        }),
+      ),
+    ).toBe(true);
+  });
+
+  it("is refused at the current stamp without its routing", () => {
+    const { routing: _routing, ...unrouted } = authoringManifest;
+    expect(readError(unrouted)).toContain("routing");
   });
 
   it("a manifest at the current stamp is the package's current shape and keeps its retry", () => {

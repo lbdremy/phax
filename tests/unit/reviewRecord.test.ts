@@ -15,30 +15,62 @@ import {
   type ReviewRecordKind,
   type ReviewRecordManifest,
 } from "../../src/schemas/reviewRecord.js";
+import { PHAX_RELEASE } from "../../src/schemas/release.js";
 import { schemaUrl } from "../../src/schemas/schemaUrl.js";
+import { directRouting } from "../helpers/routingRecord.js";
 
 // The review record manifest (spec headless-code-review §5.25): born with
-// `$schema`, every key required, one shape for both reviews.
+// `$schema`, every key required, one shape for both reviews. It names the
+// routing the review ran on; the 0.29.0 shape it was born with is frozen.
 
 const REVIEWS: readonly ReviewRecordKind[] = ["compliance-review", "code-review"];
 
 function manifest(review: ReviewRecordKind): ReviewRecordManifest {
-  return { kind: "review", runId: "2610270900-example", review };
+  return { kind: "review", runId: "2610270900-example", review, routing: directRouting() };
 }
 
 function file(review: ReviewRecordKind): Record<string, unknown> {
   return {
-    ...encodeReviewRecordManifest(withSchemaUrl("review-record-manifest", manifest(review))),
+    ...encodeReviewRecordManifest(
+      withSchemaUrl("review-record-manifest", { ...manifest(review), routing: directRouting() }),
+    ),
   };
 }
 
 describe("the review record manifest", () => {
   it.each(REVIEWS)("decodes a %s manifest and writes $schema first", (review) => {
     const written = file(review);
-    expect(Object.keys(written)).toEqual(["$schema", "kind", "runId", "review"]);
+    expect(Object.keys(written)).toEqual(["$schema", "kind", "runId", "review", "routing"]);
     expect(written["$schema"]).toBe(currentSchemaUrl("review-record-manifest"));
-    expect(written["$schema"]).toBe(schemaUrl("review-record-manifest", "0.29.0"));
+    expect(written["$schema"]).toBe(schemaUrl("review-record-manifest", PHAX_RELEASE));
     expect(Result.isSuccess(decodeReviewRecordManifestFile(written))).toBe(true);
+  });
+
+  it("refuses a current manifest without its routing", () => {
+    const { routing: _routing, ...unrouted } = file("code-review");
+    expect(Result.isFailure(decodeReviewRecordManifestFile(unrouted))).toBe(true);
+    expect(Result.isFailure(readRecordManifestFile("record.json", unrouted))).toBe(true);
+  });
+
+  it("reads a 0.29.0 manifest, which recorded no routing, as not recorded", () => {
+    const { routing: _routing, ...unrouted } = file("compliance-review");
+    const older = { ...unrouted, $schema: schemaUrl("review-record-manifest", "0.29.0") };
+    const read = readRecordManifestFile("record.json", older);
+    expect(Result.isSuccess(read) && read.success).toEqual({
+      kind: "review",
+      runId: "2610270900-example",
+      review: "compliance-review",
+      routing: null,
+    });
+    // A 0.29.0 stamp never carries a routing: the frozen shape refuses the key.
+    expect(
+      Result.isFailure(
+        readRecordManifestFile("record.json", {
+          ...file("compliance-review"),
+          $schema: schemaUrl("review-record-manifest", "0.29.0"),
+        }),
+      ),
+    ).toBe(true);
   });
 
   it("names each review's file by its kind", () => {

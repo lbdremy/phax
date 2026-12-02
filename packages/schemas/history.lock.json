@@ -1,6 +1,7 @@
 {
   "src/schemas/history/authoring-record-manifest/0.17.0.ts": "c7059d817873c5c49be8aa8389048c6243fa4a223ad904e25796803be53ee53f",
   "src/schemas/history/authoring-record-manifest/0.23.0.ts": "940d2bc8916dc335f4eeaef810fbe0cf62d6503b1e66de0717e230cf17469069",
+  "src/schemas/history/authoring-record-manifest/0.30.0.ts": "5c490f4dd82d650ab93caae120a40c110bb29b344c9d8991e0ba343b6a6f01dc",
   "src/schemas/history/authoring-record-manifest/pre-schema.ts": "1d8d08bc09cc4723935c54d4e34f595d32f5517166a6c2dcab6874cea089d405",
   "src/schemas/history/brief-record/0.20.0.ts": "13a66777b62fa9eae12f350ab25eb8a242acd7b1835ab8c2036dd8ead2d09562",
   "src/schemas/history/code-review/0.29.0.ts": "ee57d57308c613823548d983cc936c2aacd8711c68fcf2ec9c810ed0db47d752",
@@ -62,7 +63,9 @@
   "src/schemas/history/plan-lint/0.34.0.ts": "884f062239c67b860949ae20d718e1c8bb9d984cb593e63149f0081ef63baa26",
   "src/schemas/history/registry/0.17.0.ts": "b405c599ee0a09ffdb9d023cd1cae1f98d66bcf36079b5241ee62c21f7b27fcc",
   "src/schemas/history/registry/pre-schema.ts": "8b9f030f81fbebbdb0af4e166880ea23518859bfe70f66e8dc7441cc430704a1",
+  "src/schemas/history/review-record-manifest/0.29.0.ts": "6f523c01f0cfdf715d1fe2f5bfdd5b8eb0796dd4eb3a3afef305cf96784d2154",
   "src/schemas/history/review-stop/0.26.0.ts": "da3100776bc8199d0f4bd8009c2506d8a4ab994e1aa8635fa22ed65213927df8",
+  "src/schemas/history/revision-record-manifest/0.38.0.ts": "70853f138137975d44f93f35a9ff26d9656a1f1421d292d7e851e0f6fcdb7c8b",
   "src/schemas/history/run-list/0.26.0.ts": "e24c973936b291a8756d8fa23a7e18b78f6b3ba552cf65d0954fd90507dc09c0",
   "src/schemas/history/run-list/0.30.0.ts": "f738ac9b1fbe3eab49a8c049223b843bbfa43d7f1087ad65c74788fbb9d5b436",
   "src/schemas/history/run-status/0.17.0.ts": "1c0f70214abdcbb738ae2240a587e13dbec09c796ec38257e90e898440be9eb1",

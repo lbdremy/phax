@@ -3,6 +3,7 @@ import { DecisionRecordManifestFileSchema, type DecisionRecordManifest } from ".
 import { ReviewRecordManifestFileSchema, type ReviewRecordManifest } from "./reviewRecord.js";
 import { RevisionRecordManifestFileSchema, type RevisionRecordManifest } from "./revisionRecord.js";
 import { ProviderIdSchema } from "./providerId.js";
+import { RoutingRecordSchema, type RoutingRecord } from "./routeRecord.js";
 import {
   RecordShapeSchema,
   RunRecordManifestFileSchema,
@@ -48,16 +49,62 @@ const authoringRecordManifestFields = {
   provider: ProviderIdSchema,
   model: Schema.NonEmptyString,
   effort: Schema.NonEmptyString,
+  /** The routing the session ran on: the model asked for, the route, and the relationship. */
+  routing: RoutingRecordSchema,
   outcome: AuthoringRecordOutcomeSchema,
   retry: AuthoringRecordRetrySchema,
   /** Every turn of the session: the first answer and, when retried, the retry. */
   usage: TokenUsageSchema,
 };
 
-/** An authoring record manifest in memory: never a `version`, never a `$schema`. */
-export type AuthoringRecordManifest = Types.Simplify<
+/** An authoring record manifest as phax writes it, without `$schema`: its routing recorded. */
+export type WrittenAuthoringRecordManifest = Types.Simplify<
   Schema.Struct.Type<typeof authoringRecordManifestFields>
 >;
+
+/**
+ * An authoring record manifest in memory: never a `version`, never a
+ * `$schema`. `routing` is null (not recorded) for a manifest of a shape older
+ * than the field: phax never guesses the route an older session ran on, and
+ * always writes one.
+ */
+export type AuthoringRecordManifest = Types.Simplify<
+  Omit<WrittenAuthoringRecordManifest, "routing"> & { readonly routing: RoutingRecord | null }
+>;
+
+/**
+ * An authoring manifest of a frozen shape, which recorded no routing, with
+ * `routing: null` (not recorded) right after `effort`.
+ */
+export function withUnrecordedAuthoringRouting(
+  manifest: Omit<AuthoringRecordManifest, "routing">,
+): AuthoringRecordManifest {
+  const {
+    kind,
+    authoringId,
+    artifact,
+    artifactKind,
+    shape,
+    sourceSha,
+    provider,
+    model,
+    effort,
+    ...tail
+  } = manifest;
+  return {
+    kind,
+    authoringId,
+    artifact,
+    artifactKind,
+    shape,
+    ...(sourceSha !== undefined ? { sourceSha } : {}),
+    provider,
+    model,
+    effort,
+    routing: null,
+    ...tail,
+  };
+}
 
 /**
  * An authoring record's `record.json` as phax writes it: `$schema` first, then

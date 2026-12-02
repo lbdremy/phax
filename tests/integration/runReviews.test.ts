@@ -23,6 +23,7 @@ import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import type { ResolvedRecordsConfig } from "../../src/schemas/recordsConfig.js";
 import { schemaUrl } from "../../src/schemas/schemaUrl.js";
 import { isolateGit } from "../helpers/isolateGit.js";
+import { directRouting } from "../helpers/routingRecord.js";
 import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
 
 const RUN_ID = "2610270900-by-hand";
@@ -100,6 +101,7 @@ describe("readRunReviews (real git)", () => {
         runId: RUN_ID,
         runPath: runFolder,
         review,
+        routing: directRouting(),
       }).pipe(Effect.provide(layers)),
     );
   }

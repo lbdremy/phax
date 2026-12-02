@@ -5,6 +5,7 @@ import { type GitHub } from "../ports/github.js";
 import type { RecordsBranchReading } from "../domain/records/branchState.js";
 import { withSchemaUrl } from "../schemas/persisted.js";
 import type { ResolvedRecordsConfig } from "../schemas/recordsConfig.js";
+import type { RoutingRecord } from "../schemas/routeRecord.js";
 import {
   encodeReviewRecordManifest,
   REVIEW_RECORD_FILES,
@@ -31,6 +32,8 @@ export interface WriteReviewRecordInput {
   /** The run folder, which holds the review's file. */
   readonly runPath: string;
   readonly review: ReviewRecordKind;
+  /** The routing the review's session ran on: `routingRecordOf` its resolution. */
+  readonly routing: RoutingRecord;
 }
 
 /**
@@ -71,7 +74,8 @@ export function reviewRecordKey(runId: string, review: ReviewRecordKind): string
 
 /**
  * Write one run-level review file as one commit on `phax/records/v1`, keyed
- * `<runId>/<review>`: the review's file, byte for byte, and a review manifest.
+ * `<runId>/<review>`: the review's file, byte for byte, and a review manifest
+ * naming the routing the review ran on.
  * Same destination policy and tree-only plumbing as every record; records off
  * is a total no-op. Never fails: the error channel is `never`.
  */
@@ -109,6 +113,7 @@ export function writeReviewRecord(
           kind: "review",
           runId: input.runId,
           review: input.review,
+          routing: input.routing,
         }),
       ),
       message,

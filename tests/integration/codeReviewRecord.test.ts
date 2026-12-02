@@ -3,7 +3,7 @@
 // `code-review` key beside the phase records, replaced by a later review with
 // the first still in the branch's history, and nothing at all with records off.
 // Real git in a temporary repository; nothing reaches GitHub or a provider.
-import { Effect, Layer } from "effect";
+import { Effect, Layer, Result } from "effect";
 import { GIT_BOUND_MS, boundedOutput } from "../helpers/boundedSpawn.js";
 import { mkdtempSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
@@ -22,14 +22,21 @@ import { makeFakeGitHub } from "../../src/infra/fakes/github.js";
 import { NodeFileSystemLayer } from "../../src/infra/fs.js";
 import { NodeGitLayer } from "../../src/infra/git.js";
 import { NoopSystemTelemetryLayer } from "../../src/ports/systemTelemetry.js";
-import { currentSchemaUrl } from "../../src/schemas/persisted.js";
+import {
+  DEFAULT_MODEL_ROUTING,
+  DEFAULT_PROVIDER_CONFIG,
+} from "../../src/domain/routing/defaults.js";
+import { currentSchemaUrl, readRecordManifestFile } from "../../src/schemas/persisted.js";
 import type { ResolvedRecordsConfig } from "../../src/schemas/recordsConfig.js";
 import { CURRENT_STAMPS } from "../../src/schemas/release.js";
 import { schemaUrl } from "../../src/schemas/schemaUrl.js";
 import type { ResolvedSecurityConfig } from "../../src/schemas/securityConfig.js";
 import { isolateGit } from "../helpers/isolateGit.js";
+import { resolvedModel, withProviderEnabled } from "../helpers/resolution.js";
+import { directRouting } from "../helpers/routingRecord.js";
 import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
 
+const ML4 = "mistral-large-4-0";
 const RUN_ID = "2610270900-by-hand";
 const KEY = `${RUN_ID}/code-review`;
 
@@ -146,6 +153,7 @@ describe("code review entry (real git)", () => {
     messages: readonly string[],
     records: ResolvedRecordsConfig = RECORDS,
     warnings: string[] = [],
+    ranOn: RoutingResolution = resolution,
   ) {
     const backend = makeFakeBackend();
     backend.impl.addRunResponse({
@@ -163,8 +171,8 @@ describe("code review entry (real git)", () => {
     return Effect.runPromise(
       reviewCodeAndRecord(
         info(),
-        { enabled: false, model: "claude-opus-5-5", effort: "high" },
-        resolution,
+        { enabled: false, model: ranOn.requested.model, effort: "high" },
+        ranOn,
         security,
         { kind: "project", records, repoRoot: repoDir, publishRemote: "origin", push: null },
         {
@@ -218,6 +226,7 @@ describe("code review entry (real git)", () => {
           runId: RUN_ID,
           runPath: olderRun,
           review: "code-review",
+          routing: directRouting(),
         }).pipe(
           Effect.provide(Layer.mergeAll(NodeFileSystemLayer, NodeGitLayer, fakeGitHub.layer)),
         ),
@@ -375,6 +384,94 @@ describe("code review entry (real git)", () => {
     expect(JSON.parse(await readFile(join(runPath, "code-review.json"), "utf8")).findings).toEqual([
       expect.objectContaining({ message: "second" }),
     ]);
+  });
+
+  /** The review entry's record.json on the records branch, read as phax reads it. */
+  function recordedManifest(): unknown {
+    const text = runGit(["show", `${RECORDS_BRANCH_NAME}:${KEY}/record.json`], repoDir);
+    const read = readRecordManifestFile(`${KEY}/record.json`, JSON.parse(text));
+    if (Result.isFailure(read)) throw new Error(read.failure.message);
+    return read.success;
+  }
+
+  it("names the routing the review ran on: a direct route records the model asked for and the one selected", async () => {
+    const outcome = await review("direct");
+    expect(outcome.record.kind).toBe("written");
+    expect(recordedManifest()).toEqual({
+      kind: "review",
+      runId: RUN_ID,
+      review: "code-review",
+      routing: {
+        requested: { model: "claude-opus-5-5", effort: "high" },
+        route: { kind: "direct" },
+        selected: { provider: "claude-code", model: "claude-opus-5-5", effort: "high" },
+        relationship: "exact",
+      },
+    });
+  });
+
+  // ac-mistral-via-anchor-to-codex: Large 4 asked for, Vibe off, Codex reached through the
+  // Claude anchor; the record names each step.
+  it("a review on Large 4 with Vibe off records Large 4, its anchor claude-haiku-5-5 at high, the Codex model selected and each step's relationship", async () => {
+    const vibeOffCodexOn = withProviderEnabled(
+      withProviderEnabled(DEFAULT_PROVIDER_CONFIG, "mistral-vibe", false),
+      "codex-cli",
+      true,
+    );
+    const ranOn = resolvedModel(
+      { model: ML4, effort: "high" },
+      DEFAULT_MODEL_ROUTING,
+      vibeOffCodexOn,
+    );
+    const outcome = await reviewAnswering(["via the anchor"], RECORDS, [], ranOn);
+    expect(outcome.record.kind).toBe("written");
+    // Large 4 → Haiku 5.5 is an upgrade from the spoke's side; Haiku 5.5 → GPT-6 Luna is the
+    // hub → spoke edge's own relation; `relationship` is the two steps composed.
+    expect(recordedManifest()).toEqual({
+      kind: "review",
+      runId: RUN_ID,
+      review: "code-review",
+      routing: {
+        requested: { model: ML4, effort: "high" },
+        route: {
+          kind: "anchor",
+          anchor: { model: "claude-haiku-5-5", effort: "high" },
+          toAnchor: "upgrade",
+          fromAnchor: "downgrade",
+        },
+        selected: { provider: "codex-cli", model: "gpt-6-luna", effort: "high" },
+        relationship: "downgrade",
+      },
+    });
+  });
+
+  // ac-claude-terminal: Large 4 asked for, only Claude enabled; claude-code runs the anchor
+  // itself, through the edge whose relation is downgrade (upgrade from the spoke's side).
+  it("a review on Large 4 with only Claude enabled records the substitution onto claude-haiku-5-5 through its anchor", async () => {
+    const claudeOnly = withProviderEnabled(
+      withProviderEnabled(DEFAULT_PROVIDER_CONFIG, "mistral-vibe", false),
+      "codex-cli",
+      false,
+    );
+    const ranOn = resolvedModel({ model: ML4, effort: "high" }, DEFAULT_MODEL_ROUTING, claudeOnly);
+    const outcome = await reviewAnswering(["on Claude"], RECORDS, [], ranOn);
+    expect(outcome.record.kind).toBe("written");
+    expect(recordedManifest()).toEqual({
+      kind: "review",
+      runId: RUN_ID,
+      review: "code-review",
+      routing: {
+        requested: { model: ML4, effort: "high" },
+        route: {
+          kind: "anchor",
+          anchor: { model: "claude-haiku-5-5", effort: "high" },
+          toAnchor: "upgrade",
+          fromAnchor: "exact",
+        },
+        selected: { provider: "claude-code", model: "claude-haiku-5-5", effort: "high" },
+        relationship: "upgrade",
+      },
+    });
   });
 
   it("records nothing with records off: only the run folder holds the review", async () => {

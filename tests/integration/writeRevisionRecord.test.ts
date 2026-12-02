@@ -18,6 +18,7 @@ import {
 import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import type { ResolvedRecordsConfig } from "../../src/schemas/recordsConfig.js";
 import { decodeRevisionRecordManifestFile } from "../../src/schemas/revisionRecord.js";
+import { directRouting } from "../helpers/routingRecord.js";
 import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
 
 // Real-git check of a revise writer session's record: the revision folder's
@@ -105,6 +106,7 @@ describe("writeRevisionRecord (real git)", () => {
       model: "claude-sonnet-5-5",
       requestedModel: "claude-sonnet-5-5",
       effort: "medium",
+      routing: directRouting("claude-sonnet-5-5", "medium"),
       end: { outcome: "committed", commit: "def5678" },
       retried: false,
       turnSessionIds: [FIRST_SESSION],
@@ -156,7 +158,6 @@ describe("writeRevisionRecord (real git)", () => {
     const manifest = JSON.parse(show("record.json")) as Record<string, unknown>;
     expect(Object.keys(manifest)[0]).toBe("$schema");
     expect(manifest["$schema"]).toBe(currentSchemaUrl("revision-record-manifest"));
-    expect(manifest["$schema"]).toContain("0.38.0");
     expect(Result.isSuccess(decodeRevisionRecordManifestFile(manifest))).toBe(true);
     expect(manifest).toMatchObject({
       kind: "revision",
@@ -168,6 +169,7 @@ describe("writeRevisionRecord (real git)", () => {
       outcome: "committed",
       commit: "def5678",
       shape: "full",
+      routing: directRouting("claude-sonnet-5-5", "medium"),
       usage: {
         available: true,
         usage: { provider: "claude-code", inputTokens: 1200, outputTokens: 450 },

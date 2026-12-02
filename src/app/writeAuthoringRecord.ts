@@ -7,13 +7,14 @@ import { type Git, type GitError } from "../ports/git.js";
 import { type GitHub } from "../ports/github.js";
 import {
   encodeAuthoringRecordManifest,
-  type AuthoringRecordManifest,
   type AuthoringRecordOutcome,
   type AuthoringRecordRetry,
+  type WrittenAuthoringRecordManifest,
 } from "../schemas/authoringRecord.js";
 import { withSchemaUrl } from "../schemas/persisted.js";
 import type { ProviderId } from "../schemas/providerId.js";
 import type { ResolvedRecordsConfig } from "../schemas/recordsConfig.js";
+import type { RoutingRecord } from "../schemas/routeRecord.js";
 import {
   commitRecordTree,
   computeSessionUsage,
@@ -57,6 +58,8 @@ export interface WriteAuthoringRecordInput {
   readonly provider: ProviderId;
   readonly model: string;
   readonly effort: string;
+  /** The routing the session ran on: `routingRecordOf` its resolution. */
+  readonly routing: RoutingRecord;
   readonly outcome: AuthoringRecordOutcome;
   /** Whether the session was resumed to retry a refused document. */
   readonly retry: AuthoringRecordRetry;
@@ -114,7 +117,7 @@ export function writeAuthoringRecord(
       ],
     });
 
-    const manifest: AuthoringRecordManifest = {
+    const manifest: WrittenAuthoringRecordManifest = {
       kind: "authoring",
       authoringId: input.authoringId,
       artifact: input.artifact,
@@ -124,6 +127,7 @@ export function writeAuthoringRecord(
       provider: input.provider,
       model: input.model,
       effort: input.effort,
+      routing: input.routing,
       outcome: input.outcome,
       retry: input.retry,
       usage,

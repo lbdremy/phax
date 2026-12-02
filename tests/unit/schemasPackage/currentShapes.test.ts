@@ -444,6 +444,7 @@ const UPGRADED_ALIKE = PRE_SCHEMA_FORMAT_IDS.filter(
   (id) =>
     id !== "plan-document" &&
     id !== "phase-record-manifest" &&
+    id !== "authoring-record-manifest" &&
     id !== "phase-status" &&
     id !== "spec-document" &&
     id !== "phax-plan" &&
@@ -754,6 +755,22 @@ describe("phax's bridge and the package agree", () => {
       );
     },
   );
+
+  it("authoring-record-manifest: the package upgrades a pre-schema document alike but for its routing, not recorded", () => {
+    const id = "authoring-record-manifest";
+    const fromPreSchema = PACKAGE_LATEST[id](preSchemaDocuments[id]);
+    // The same document at the 0.30.0 stamp, which recorded no routing.
+    const unrouted = withKey(
+      withoutKey(validDocuments[id], "routing"),
+      "$schema",
+      schemaUrl(id, "0.30.0"),
+    );
+    expect(PACKAGE_LATEST[id](validDocuments[id])).toMatchObject({
+      routing: validDocuments[id]["routing"],
+    });
+    expect(fromPreSchema).toMatchObject({ routing: null });
+    expect(fromPreSchema).toEqual(PACKAGE_LATEST[id](unrouted));
+  });
 
   it("phase-record-manifest: the package upgrades a pre-schema document alike but for its gate profile, not recorded", () => {
     const id = "phase-record-manifest";

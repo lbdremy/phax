@@ -4,7 +4,7 @@
     {
       "name": "accepts a typical document",
       "input": {
-        "$schema": "https://docs.phax.run/schemas/authoring-record-manifest/0.30.0.json",
+        "$schema": "https://docs.phax.run/schemas/authoring-record-manifest/0.45.0.json",
         "kind": "authoring",
         "authoringId": "authoring-0001",
         "artifact": "docs/specs/example.md",
@@ -14,6 +14,21 @@
         "provider": "codex-cli",
         "model": "example-model",
         "effort": "medium",
+        "routing": {
+          "requested": {
+            "model": "example-model",
+            "effort": "high"
+          },
+          "route": {
+            "kind": "direct"
+          },
+          "selected": {
+            "provider": "claude-code",
+            "model": "example-model",
+            "effort": "high"
+          },
+          "relationship": "exact"
+        },
         "outcome": "committed",
         "retry": "none",
         "usage": {
@@ -30,11 +45,26 @@
       "expected": {
         "ok": true,
         "value": {
-          "$schema": "https://docs.phax.run/schemas/authoring-record-manifest/0.30.0.json",
+          "$schema": "https://docs.phax.run/schemas/authoring-record-manifest/0.45.0.json",
           "artifact": "docs/specs/example.md",
           "artifactKind": "spec",
           "authoringId": "authoring-0001",
           "effort": "medium",
+          "routing": {
+            "requested": {
+              "model": "example-model",
+              "effort": "high"
+            },
+            "route": {
+              "kind": "direct"
+            },
+            "selected": {
+              "provider": "claude-code",
+              "model": "example-model",
+              "effort": "high"
+            },
+            "relationship": "exact"
+          },
           "kind": "authoring",
           "model": "example-model",
           "outcome": "committed",
@@ -58,7 +88,7 @@
     {
       "name": "accepts a document setting every field",
       "input": {
-        "$schema": "https://docs.phax.run/schemas/authoring-record-manifest/0.30.0.json",
+        "$schema": "https://docs.phax.run/schemas/authoring-record-manifest/0.45.0.json",
         "kind": "authoring",
         "authoringId": "authoring-0001",
         "artifact": "docs/specs/example.md",
@@ -68,6 +98,27 @@
         "provider": "codex-cli",
         "model": "example-model",
         "effort": "medium",
+        "routing": {
+          "requested": {
+            "model": "mistral-large-4-0",
+            "effort": "high"
+          },
+          "route": {
+            "kind": "anchor",
+            "anchor": {
+              "model": "claude-haiku-5-5",
+              "effort": "high"
+            },
+            "toAnchor": "upgrade",
+            "fromAnchor": "equivalent"
+          },
+          "selected": {
+            "provider": "codex-cli",
+            "model": "gpt-6-luna",
+            "effort": "high"
+          },
+          "relationship": "upgrade"
+        },
         "outcome": "committed",
         "retry": "none",
         "usage": {
@@ -85,11 +136,32 @@
       "expected": {
         "ok": true,
         "value": {
-          "$schema": "https://docs.phax.run/schemas/authoring-record-manifest/0.30.0.json",
+          "$schema": "https://docs.phax.run/schemas/authoring-record-manifest/0.45.0.json",
           "artifact": "docs/specs/example.md",
           "artifactKind": "spec",
           "authoringId": "authoring-0001",
           "effort": "medium",
+          "routing": {
+            "requested": {
+              "model": "mistral-large-4-0",
+              "effort": "high"
+            },
+            "route": {
+              "kind": "anchor",
+              "anchor": {
+                "model": "claude-haiku-5-5",
+                "effort": "high"
+              },
+              "toAnchor": "upgrade",
+              "fromAnchor": "equivalent"
+            },
+            "selected": {
+              "provider": "codex-cli",
+              "model": "gpt-6-luna",
+              "effort": "high"
+            },
+            "relationship": "upgrade"
+          },
           "kind": "authoring",
           "model": "example-model",
           "outcome": "committed",
@@ -114,7 +186,7 @@
     {
       "name": "accepts a document setting every field, variant 2",
       "input": {
-        "$schema": "https://docs.phax.run/schemas/authoring-record-manifest/0.30.0.json",
+        "$schema": "https://docs.phax.run/schemas/authoring-record-manifest/0.45.0.json",
         "kind": "authoring",
         "authoringId": "authoring-0001",
         "artifact": "docs/specs/example.md",
@@ -124,6 +196,21 @@
         "provider": "codex-cli",
         "model": "example-model",
         "effort": "medium",
+        "routing": {
+          "requested": {
+            "model": "example-model",
+            "effort": "high"
+          },
+          "route": {
+            "kind": "direct"
+          },
+          "selected": {
+            "provider": "claude-code",
+            "model": "example-model",
+            "effort": "high"
+          },
+          "relationship": "exact"
+        },
         "outcome": "committed",
         "retry": "none",
         "usage": {
@@ -140,11 +227,26 @@
       "expected": {
         "ok": true,
         "value": {
-          "$schema": "https://docs.phax.run/schemas/authoring-record-manifest/0.30.0.json",
+          "$schema": "https://docs.phax.run/schemas/authoring-record-manifest/0.45.0.json",
           "artifact": "docs/specs/example.md",
           "artifactKind": "spec",
           "authoringId": "authoring-0001",
           "effort": "medium",
+          "routing": {
+            "requested": {
+              "model": "example-model",
+              "effort": "high"
+            },
+            "route": {
+              "kind": "direct"
+            },
+            "selected": {
+              "provider": "claude-code",
+              "model": "example-model",
+              "effort": "high"
+            },
+            "relationship": "exact"
+          },
           "kind": "authoring",
           "model": "example-model",
           "outcome": "committed",
@@ -168,7 +270,7 @@
     {
       "name": "accepts a document with only its required fields",
       "input": {
-        "$schema": "https://docs.phax.run/schemas/authoring-record-manifest/0.30.0.json",
+        "$schema": "https://docs.phax.run/schemas/authoring-record-manifest/0.45.0.json",
         "kind": "authoring",
         "authoringId": "authoring-0001",
         "artifact": "docs/specs/example.md",
@@ -177,6 +279,27 @@
         "provider": "codex-cli",
         "model": "example-model",
         "effort": "medium",
+        "routing": {
+          "requested": {
+            "model": "mistral-large-4-0",
+            "effort": "high"
+          },
+          "route": {
+            "kind": "anchor",
+            "anchor": {
+              "model": "claude-haiku-5-5",
+              "effort": "high"
+            },
+            "toAnchor": "upgrade",
+            "fromAnchor": "equivalent"
+          },
+          "selected": {
+            "provider": "codex-cli",
+            "model": "gpt-6-luna",
+            "effort": "high"
+          },
+          "relationship": "upgrade"
+        },
         "outcome": "committed",
         "retry": "none",
         "usage": {
@@ -194,11 +317,32 @@
       "expected": {
         "ok": true,
         "value": {
-          "$schema": "https://docs.phax.run/schemas/authoring-record-manifest/0.30.0.json",
+          "$schema": "https://docs.phax.run/schemas/authoring-record-manifest/0.45.0.json",
           "artifact": "docs/specs/example.md",
           "artifactKind": "spec",
           "authoringId": "authoring-0001",
           "effort": "medium",
+          "routing": {
+            "requested": {
+              "model": "mistral-large-4-0",
+              "effort": "high"
+            },
+            "route": {
+              "kind": "anchor",
+              "anchor": {
+                "model": "claude-haiku-5-5",
+                "effort": "high"
+              },
+              "toAnchor": "upgrade",
+              "fromAnchor": "equivalent"
+            },
+            "selected": {
+              "provider": "codex-cli",
+              "model": "gpt-6-luna",
+              "effort": "high"
+            },
+            "relationship": "upgrade"
+          },
           "kind": "authoring",
           "model": "example-model",
           "outcome": "committed",

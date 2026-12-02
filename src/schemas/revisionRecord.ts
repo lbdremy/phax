@@ -1,5 +1,6 @@
-import { Schema } from "effect";
+import { Schema, type Types } from "effect";
 import { ProviderIdSchema } from "./providerId.js";
+import { RoutingRecordSchema, type RoutingRecord } from "./routeRecord.js";
 import { RecordShapeSchema, TokenUsageSchema } from "./runRecord.js";
 import { refusalLabel } from "./refusal/adapter.js";
 import { schemaUrlField } from "./schemaUrl.js";
@@ -76,6 +77,8 @@ const revisionRecordManifestFields = {
   /** The model asked for, by flag or configuration: routing may have chosen another. */
   requestedModel: Schema.NonEmptyString,
   effort: Schema.NonEmptyString,
+  /** The routing the session ran on: the model asked for, the route, and the relationship. */
+  routing: RoutingRecordSchema,
   /** The session's turns: the first answer and, when retried, the retry. */
   usage: TokenUsageSchema,
 };
@@ -114,12 +117,73 @@ export type RevisionRecordManifestFile = Schema.Schema.Type<
   typeof RevisionRecordManifestFileSchema
 >;
 
-/** A revision record manifest in memory: the file's fields without `$schema`. */
-export type RevisionRecordManifest = RevisionRecordManifestFile extends infer F
+/** A revision record manifest as phax writes it: the file's fields without `$schema`. */
+export type WrittenRevisionRecordManifest = RevisionRecordManifestFile extends infer F
   ? F extends unknown
     ? Omit<F, "$schema">
     : never
   : never;
+
+/**
+ * A revision record manifest in memory: the file's fields without `$schema`.
+ * `routing` is null (not recorded) for a manifest of a shape older than the
+ * field: phax never guesses the route an older session ran on, and always
+ * writes one.
+ */
+export type RevisionRecordManifest = WrittenRevisionRecordManifest extends infer F
+  ? F extends unknown
+    ? Types.Simplify<Omit<F, "routing"> & { readonly routing: RoutingRecord | null }>
+    : never
+  : never;
+
+/** A revision manifest of a shape that recorded no routing: the in-memory value less `routing`. */
+type UnroutedRevisionRecordManifest = RevisionRecordManifest extends infer F
+  ? F extends unknown
+    ? Omit<F, "routing">
+    : never
+  : never;
+
+/**
+ * A revision manifest of a frozen shape, which recorded no routing, with
+ * `routing: null` (not recorded) right after `effort`.
+ */
+export function withUnrecordedRevisionRouting(
+  manifest: UnroutedRevisionRecordManifest,
+): RevisionRecordManifest {
+  const {
+    kind,
+    revisionId,
+    artifact,
+    artifactKind,
+    session,
+    requester,
+    newQuestions,
+    sourceSha,
+    shape,
+    provider,
+    model,
+    requestedModel,
+    effort,
+    ...tail
+  } = manifest;
+  return {
+    kind,
+    revisionId,
+    artifact,
+    artifactKind,
+    session,
+    requester,
+    newQuestions,
+    sourceSha,
+    shape,
+    provider,
+    model,
+    requestedModel,
+    effort,
+    routing: null,
+    ...tail,
+  };
+}
 
 export const decodeRevisionRecordManifestFile = Schema.decodeUnknownResult(
   RevisionRecordManifestFileSchema,

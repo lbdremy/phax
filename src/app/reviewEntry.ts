@@ -2,6 +2,7 @@ import { Effect, Result } from "effect";
 import type { RunReviewInfo } from "../domain/runReviewInfo.js";
 import type { ResolvedConfig } from "../schemas/phaxConfig.js";
 import type { ResolvedRecordsConfig } from "../schemas/recordsConfig.js";
+import type { RoutingRecord } from "../schemas/routeRecord.js";
 import { REVIEW_RECORD_FILES, type ReviewRecordKind } from "../schemas/reviewRecord.js";
 import type { FileSystem } from "../ports/fs.js";
 import type { Git } from "../ports/git.js";
@@ -60,6 +61,8 @@ export function recordReviewEntry(input: {
   readonly runId: string;
   readonly runPath: string;
   readonly review: ReviewRecordKind;
+  /** The routing the review's session ran on. */
+  readonly routing: RoutingRecord;
 }): Effect.Effect<ReviewEntryOutcome, never, Git | FileSystem | GitHub> {
   return Effect.gen(function* () {
     const { target } = input;
@@ -77,6 +80,7 @@ export function recordReviewEntry(input: {
       runId: input.runId,
       runPath: input.runPath,
       review: input.review,
+      routing: input.routing,
     });
     let push: ReviewRecordPush = { kind: "no-record" };
     if (record.kind === "written") {

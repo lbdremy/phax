@@ -592,6 +592,18 @@ describe("compliance review entry by hand (real git)", () => {
       ).summary;
     expect(summaryAt(repoDir, commits[0] ?? "")).toBe("first review");
     expect(summaryAt(repoDir, commits[1] ?? "")).toBe("second review");
+    // The entry's manifest names the routing the review ran on.
+    const manifest: unknown = JSON.parse(
+      runGit(["show", `${commits[1] ?? ""}:${key}/record.json`], repoDir),
+    );
+    expect(manifest).toMatchObject({
+      routing: {
+        requested: { model: "claude-sonnet-4-6", effort: "medium" },
+        route: { kind: "direct" },
+        selected: { provider: "claude-code", model: "claude-sonnet-4-6", effort: "medium" },
+        relationship: "exact",
+      },
+    });
 
     // The remote's branch holds both.
     const remoteCommits = runGit(["rev-list", "--reverse", RECORDS_BRANCH_NAME], remoteDir)

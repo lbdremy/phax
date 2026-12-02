@@ -448,6 +448,13 @@ describe("revise — the revision is explained", { timeout: 30_000 }, () => {
       newQuestions: [],
       outcome: "committed",
       commit: done.commit?.hash,
+      // The routing the writer ran on: the configured model, on its own provider.
+      routing: {
+        requested: { model: "claude-sonnet-5-5", effort: "high" },
+        route: { kind: "direct" },
+        selected: { provider: "claude-code", model: "claude-sonnet-5-5", effort: "high" },
+        relationship: "exact",
+      },
     });
     expect(record?.["$schema"]).toBe(currentSchemaUrl("revision-record-manifest"));
   });

@@ -27,6 +27,7 @@ import {
   type ReviewRecordKind,
 } from "../../src/schemas/reviewRecord.js";
 import { isolateGit } from "../helpers/isolateGit.js";
+import { directRouting } from "../helpers/routingRecord.js";
 import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
 
 // Real-git acceptance for a review entry (spec headless-code-review §5.24,
@@ -90,6 +91,7 @@ describe("writeReviewRecord (real git)", () => {
       runId: RUN_ID,
       runPath,
       review,
+      routing: directRouting(),
       ...overrides,
     };
   }
@@ -147,12 +149,13 @@ describe("writeReviewRecord (real git)", () => {
     ) as {
       readonly $schema: string;
     };
-    expect(Object.keys(manifest)).toEqual(["$schema", "kind", "runId", "review"]);
+    expect(Object.keys(manifest)).toEqual(["$schema", "kind", "runId", "review", "routing"]);
     expect(manifest).toEqual({
       $schema: currentSchemaUrl("review-record-manifest"),
       kind: "review",
       runId: RUN_ID,
       review: "compliance-review",
+      routing: directRouting(),
     });
     expect(Result.isSuccess(decodeReviewRecordManifestFile(manifest))).toBe(true);
 
@@ -360,6 +363,7 @@ describe("writeReviewRecord when the records commit fails", () => {
           runId: RUN_ID,
           runPath: "/runs/example",
           review: "compliance-review",
+          routing: directRouting(),
         }),
         Layer.mergeAll(fs.layer, fakeGit.layer, github.layer),
       ),

@@ -298,7 +298,688 @@
         "ok": false,
         "refusal": "runId: is missing"
       }
+    },
+    {
+      "name": "accepts a record routed directly",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.45.0.json",
+        "kind": "review",
+        "runId": "2610270900-example",
+        "review": "compliance-review",
+        "routing": {
+          "requested": {
+            "model": "example-model",
+            "effort": "high"
+          },
+          "route": {
+            "kind": "direct"
+          },
+          "selected": {
+            "provider": "claude-code",
+            "model": "example-model",
+            "effort": "high"
+          },
+          "relationship": "exact"
+        }
+      },
+      "expected": {
+        "ok": true,
+        "shape": "next",
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.45.0.json",
+          "kind": "review",
+          "runId": "2610270900-example",
+          "review": "compliance-review",
+          "routing": {
+            "requested": {
+              "model": "example-model",
+              "effort": "high"
+            },
+            "route": {
+              "kind": "direct"
+            },
+            "selected": {
+              "provider": "claude-code",
+              "model": "example-model",
+              "effort": "high"
+            },
+            "relationship": "exact"
+          }
+        }
+      }
+    },
+    {
+      "name": "accepts a record routed through an anchor",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.45.0.json",
+        "kind": "review",
+        "runId": "2610270900-example",
+        "review": "compliance-review",
+        "routing": {
+          "requested": {
+            "model": "mistral-large-4-0",
+            "effort": "high"
+          },
+          "route": {
+            "kind": "anchor",
+            "anchor": {
+              "model": "claude-haiku-5-5",
+              "effort": "high"
+            },
+            "toAnchor": "upgrade",
+            "fromAnchor": "equivalent"
+          },
+          "selected": {
+            "provider": "codex-cli",
+            "model": "gpt-6-luna",
+            "effort": "high"
+          },
+          "relationship": "upgrade"
+        }
+      },
+      "expected": {
+        "ok": true,
+        "shape": "next",
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.45.0.json",
+          "kind": "review",
+          "runId": "2610270900-example",
+          "review": "compliance-review",
+          "routing": {
+            "requested": {
+              "model": "mistral-large-4-0",
+              "effort": "high"
+            },
+            "route": {
+              "kind": "anchor",
+              "anchor": {
+                "model": "claude-haiku-5-5",
+                "effort": "high"
+              },
+              "toAnchor": "upgrade",
+              "fromAnchor": "equivalent"
+            },
+            "selected": {
+              "provider": "codex-cli",
+              "model": "gpt-6-luna",
+              "effort": "high"
+            },
+            "relationship": "upgrade"
+          }
+        }
+      }
+    },
+    {
+      "name": "accepts a next-shaped typical document",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.45.0.json",
+        "kind": "review",
+        "runId": "2610270900-example",
+        "review": "compliance-review",
+        "routing": {
+          "requested": {
+            "model": "mistral-large-4-0",
+            "effort": "high"
+          },
+          "route": {
+            "kind": "anchor",
+            "anchor": {
+              "model": "claude-haiku-5-5",
+              "effort": "high"
+            },
+            "toAnchor": "upgrade",
+            "fromAnchor": "equivalent"
+          },
+          "selected": {
+            "provider": "codex-cli",
+            "model": "gpt-6-luna",
+            "effort": "high"
+          },
+          "relationship": "upgrade"
+        }
+      },
+      "expected": {
+        "ok": true,
+        "shape": "next",
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.45.0.json",
+          "kind": "review",
+          "runId": "2610270900-example",
+          "review": "compliance-review",
+          "routing": {
+            "requested": {
+              "model": "mistral-large-4-0",
+              "effort": "high"
+            },
+            "route": {
+              "kind": "anchor",
+              "anchor": {
+                "model": "claude-haiku-5-5",
+                "effort": "high"
+              },
+              "toAnchor": "upgrade",
+              "fromAnchor": "equivalent"
+            },
+            "selected": {
+              "provider": "codex-cli",
+              "model": "gpt-6-luna",
+              "effort": "high"
+            },
+            "relationship": "upgrade"
+          }
+        }
+      }
+    },
+    {
+      "name": "accepts a next-shaped document setting every field",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.45.0.json",
+        "kind": "review",
+        "runId": "2610270900-example",
+        "review": "compliance-review",
+        "routing": {
+          "requested": {
+            "model": "example-model",
+            "effort": "high"
+          },
+          "route": {
+            "kind": "direct"
+          },
+          "selected": {
+            "provider": "claude-code",
+            "model": "example-model",
+            "effort": "high"
+          },
+          "relationship": "exact"
+        }
+      },
+      "expected": {
+        "ok": true,
+        "shape": "next",
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.45.0.json",
+          "kind": "review",
+          "runId": "2610270900-example",
+          "review": "compliance-review",
+          "routing": {
+            "requested": {
+              "model": "example-model",
+              "effort": "high"
+            },
+            "route": {
+              "kind": "direct"
+            },
+            "selected": {
+              "provider": "claude-code",
+              "model": "example-model",
+              "effort": "high"
+            },
+            "relationship": "exact"
+          }
+        }
+      }
+    },
+    {
+      "name": "accepts a next-shaped document with only its required fields",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.45.0.json",
+        "kind": "review",
+        "runId": "2610270900-example",
+        "review": "compliance-review",
+        "routing": {
+          "requested": {
+            "model": "mistral-large-4-0",
+            "effort": "high"
+          },
+          "route": {
+            "kind": "anchor",
+            "anchor": {
+              "model": "claude-haiku-5-5",
+              "effort": "high"
+            },
+            "toAnchor": "upgrade",
+            "fromAnchor": "equivalent"
+          },
+          "selected": {
+            "provider": "codex-cli",
+            "model": "gpt-6-luna",
+            "effort": "high"
+          },
+          "relationship": "upgrade"
+        }
+      },
+      "expected": {
+        "ok": true,
+        "shape": "next",
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.45.0.json",
+          "kind": "review",
+          "runId": "2610270900-example",
+          "review": "compliance-review",
+          "routing": {
+            "requested": {
+              "model": "mistral-large-4-0",
+              "effort": "high"
+            },
+            "route": {
+              "kind": "anchor",
+              "anchor": {
+                "model": "claude-haiku-5-5",
+                "effort": "high"
+              },
+              "toAnchor": "upgrade",
+              "fromAnchor": "equivalent"
+            },
+            "selected": {
+              "provider": "codex-cli",
+              "model": "gpt-6-luna",
+              "effort": "high"
+            },
+            "relationship": "upgrade"
+          }
+        }
+      }
+    },
+    {
+      "name": "refuses a next-shaped record without routing",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.45.0.json",
+        "kind": "review",
+        "runId": "2610270900-example",
+        "review": "compliance-review"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "routing: is missing"
+      }
+    },
+    {
+      "name": "refuses a routing whose relationship is not a relation",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.45.0.json",
+        "kind": "review",
+        "runId": "2610270900-example",
+        "review": "compliance-review",
+        "routing": {
+          "requested": {
+            "model": "example-model",
+            "effort": "high"
+          },
+          "route": {
+            "kind": "direct"
+          },
+          "selected": {
+            "provider": "claude-code",
+            "model": "example-model",
+            "effort": "high"
+          },
+          "relationship": "sideways"
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "routing.relationship: Expected \"exact\" | \"equivalent\" | \"upgrade\" | \"fallback\" | \"downgrade\" | \"no_equivalent\", actual \"sideways\""
+      }
+    },
+    {
+      "name": "refuses a routing whose requested model is empty",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.45.0.json",
+        "kind": "review",
+        "runId": "2610270900-example",
+        "review": "compliance-review",
+        "routing": {
+          "requested": {
+            "model": "",
+            "effort": "high"
+          },
+          "route": {
+            "kind": "direct"
+          },
+          "selected": {
+            "provider": "claude-code",
+            "model": "example-model",
+            "effort": "high"
+          },
+          "relationship": "exact"
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "routing.requested.model: Expected a non empty string, actual \"\""
+      }
+    },
+    {
+      "name": "refuses a routing whose route kind is unknown",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.45.0.json",
+        "kind": "review",
+        "runId": "2610270900-example",
+        "review": "compliance-review",
+        "routing": {
+          "requested": {
+            "model": "example-model",
+            "effort": "high"
+          },
+          "route": {
+            "kind": "guessed"
+          },
+          "selected": {
+            "provider": "claude-code",
+            "model": "example-model",
+            "effort": "high"
+          },
+          "relationship": "exact"
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "routing.route.kind: Expected \"direct\" | \"anchor\", actual \"guessed\""
+      }
+    },
+    {
+      "name": "refuses a routing that names no selection",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.45.0.json",
+        "kind": "review",
+        "runId": "2610270900-example",
+        "review": "compliance-review",
+        "routing": {
+          "requested": {
+            "model": "example-model",
+            "effort": "high"
+          },
+          "route": {
+            "kind": "direct"
+          },
+          "relationship": "exact"
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "routing.selected: is missing"
+      }
+    },
+    {
+      "name": "refuses a routing whose selected provider is unknown",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.45.0.json",
+        "kind": "review",
+        "runId": "2610270900-example",
+        "review": "compliance-review",
+        "routing": {
+          "requested": {
+            "model": "example-model",
+            "effort": "high"
+          },
+          "route": {
+            "kind": "direct"
+          },
+          "selected": {
+            "provider": "some-cli",
+            "model": "example-model",
+            "effort": "high"
+          },
+          "relationship": "exact"
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "routing.selected.provider: Expected \"claude-code\" | \"codex-cli\" | \"mistral-vibe\", actual \"some-cli\""
+      }
+    },
+    {
+      "name": "refuses an anchor route without its anchor",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.45.0.json",
+        "kind": "review",
+        "runId": "2610270900-example",
+        "review": "compliance-review",
+        "routing": {
+          "requested": {
+            "model": "mistral-large-4-0",
+            "effort": "high"
+          },
+          "route": {
+            "kind": "anchor",
+            "toAnchor": "upgrade",
+            "fromAnchor": "exact"
+          },
+          "selected": {
+            "provider": "codex-cli",
+            "model": "gpt-6-luna",
+            "effort": "high"
+          },
+          "relationship": "upgrade"
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "routing.route.anchor: is missing"
+      }
     }
   ],
-  "shapes": {}
+  "shapes": {
+    "0.29.0": [
+      {
+        "name": "accepts a typical document",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.29.0.json",
+          "kind": "review",
+          "runId": "2610270900-example",
+          "review": "compliance-review"
+        },
+        "expected": {
+          "ok": true,
+          "value": {
+            "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.29.0.json",
+            "kind": "review",
+            "runId": "2610270900-example",
+            "review": "compliance-review"
+          }
+        }
+      },
+      {
+        "name": "accepts a document setting every field",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.29.0.json",
+          "kind": "review",
+          "runId": "2610270900-example",
+          "review": "compliance-review"
+        },
+        "expected": {
+          "ok": true,
+          "value": {
+            "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.29.0.json",
+            "kind": "review",
+            "runId": "2610270900-example",
+            "review": "compliance-review"
+          }
+        }
+      },
+      {
+        "name": "accepts a document with only its required fields",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.29.0.json",
+          "kind": "review",
+          "runId": "2610270900-example",
+          "review": "compliance-review"
+        },
+        "expected": {
+          "ok": true,
+          "value": {
+            "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.29.0.json",
+            "kind": "review",
+            "runId": "2610270900-example",
+            "review": "compliance-review"
+          }
+        }
+      },
+      {
+        "name": "refuses a document missing kind",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.29.0.json",
+          "runId": "2610270900-example",
+          "review": "compliance-review"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "kind: is missing"
+        }
+      },
+      {
+        "name": "refuses an unexpected key",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.29.0.json",
+          "kind": "review",
+          "runId": "2610270900-example",
+          "review": "compliance-review",
+          "unexpectedKey": 1
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "unexpectedKey: is unexpected, expected: \"$schema\" | \"kind\" | \"runId\" | \"review\""
+        }
+      },
+      {
+        "name": "refuses runId of the wrong type",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.29.0.json",
+          "kind": "review",
+          "runId": 42,
+          "review": "compliance-review"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "runId: Expected string, actual 42"
+        }
+      },
+      {
+        "name": "refuses kind outside its value",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.29.0.json",
+          "kind": "bogus-value",
+          "runId": "2610270900-example",
+          "review": "compliance-review"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "kind: Expected \"review\", actual \"bogus-value\""
+        }
+      },
+      {
+        "name": "refuses runId when empty",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.29.0.json",
+          "kind": "review",
+          "runId": "",
+          "review": "compliance-review"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "runId: Expected a non empty string, actual \"\""
+        }
+      },
+      {
+        "name": "constraint $schema pattern",
+        "input": {
+          "$schema": "",
+          "kind": "review",
+          "runId": "2610270900-example",
+          "review": "compliance-review"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "$schema: Expected a string matching the pattern ^https:\\/\\/docs\\.phax\\.run\\/schemas\\/review-record-manifest\\/(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.json$, actual \"\""
+        }
+      },
+      {
+        "name": "constraint $schema required",
+        "input": {
+          "kind": "review",
+          "runId": "2610270900-example",
+          "review": "compliance-review"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "$schema: is missing"
+        }
+      },
+      {
+        "name": "constraint kind enum",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.29.0.json",
+          "kind": "bogus-value",
+          "runId": "2610270900-example",
+          "review": "compliance-review"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "kind: Expected \"review\", actual \"bogus-value\""
+        }
+      },
+      {
+        "name": "constraint kind required",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.29.0.json",
+          "runId": "2610270900-example",
+          "review": "compliance-review"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "kind: is missing"
+        }
+      },
+      {
+        "name": "constraint review enum",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.29.0.json",
+          "kind": "review",
+          "runId": "2610270900-example",
+          "review": "bogus-value"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "review: Expected \"compliance-review\" | \"code-review\", actual \"bogus-value\""
+        }
+      },
+      {
+        "name": "constraint review required",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.29.0.json",
+          "kind": "review",
+          "runId": "2610270900-example"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "review: is missing"
+        }
+      },
+      {
+        "name": "constraint runId minLength",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.29.0.json",
+          "kind": "review",
+          "runId": "",
+          "review": "compliance-review"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "runId: Expected a non empty string, actual \"\""
+        }
+      },
+      {
+        "name": "constraint runId required",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/review-record-manifest/0.29.0.json",
+          "kind": "review",
+          "review": "compliance-review"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "runId: is missing"
+        }
+      }
+    ]
+  }
 }
