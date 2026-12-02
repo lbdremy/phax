@@ -39,7 +39,7 @@ Both commands are already in `security.agentCommands` in phax.json: `pnpm gen:mo
 - Acceptance tests sit on stable entries that exist today: `phax agent resolve` driven in-process through `phaxCall` with the configs mocked, and `runCodexAgent` with the stand-in codex from tests/helpers/fakeProviderCli.ts. No stub module is planned, so knip's production run sees no test-only export. ac-disabled-claude-never's resolve test uses a routing fixture where claude-opus-5-5 has no Codex edge, the condition the criterion states, because the refreshed table may give Opus 5.5 one (GPT-6.2 Sol sits closest to it). The model cache shape is frozen in the codex acceptance tests as stated above.
 - Operator lifts before the run (protected files). These assume q-route-in-records = manifest-field; another answer revises the plan first. (1) tests/unit/architecturalGuards.test.ts CLOSURE_SRC_ALLOWLIST gains src/schemas/routeRecord.ts, src/schemas/history/authoring-record-manifest/0.30.0.ts, src/schemas/history/review-record-manifest/0.29.0.ts and src/schemas/history/revision-record-manifest/0.38.0.ts (phase-08). (2) lint-baseline.json: entries a phase is likely to lower: src/domain/routing/catalog.ts no-unsafe-type-assertion (4, phases 01/07), src/domain/routing/resolve.ts no-unsafe-type-assertion (2, phases 01/07), src/domain/routing/preflight.ts no-unsafe-type-assertion (1, phases 01/07), src/cli/definitions/agent.ts no-unsafe-type-assertion and no-unnecessary-type-assertion (phases 05/07), src/infra/providers/codexCli.ts (2, phase-04), tests/e2e/vibeSecure.test.ts (3, phase-09), and the tests/unit/routing/*.test.ts and tests/unit/providers/codexCli.test.ts entries edited in phases 01, 02, 04 and 07. (3) knip-baseline.json: src/domain/routing/catalog.ts `isDeprecated` (phase-01 may use or drop it). A phase never edits a baseline. A finding it adds is fixed in the code, and a lowered entry is reported in its handoff.
 
-## Open questions
+## Arbitrated questions
 
 ### q-route-in-records — Where do the authoring, revision and review records name the route (requested model, Claude anchor, selected model, each step's relationship) that spec §5.18 requires? The phase record already carries model-resolution.json, which gains `route` in phase-07.
 
@@ -47,6 +47,13 @@ Both commands are already in `security.agentCommands` in phax.json: `pnpm gen:mo
 - resolution-file — Write model-resolution.json, made a new versioned format `model-resolution` born with `$schema`, into every authoring, revision and review record entry beside its existing files; the manifests stay as they are — abandons: the manifest as the one place a record's facts live: `phax records explain` on a manifest alone cannot say what was asked or which anchor was used, and the review entry stops carrying only its review file, a documented invariant readers rely on
 
 Recommendation: manifest-field — The authoring and revision manifests already state provider, model and effort, and readers look there. Putting the route beside them, required and explicit per variant, follows the schema policy, while a side file splits one record's facts across two files. The cost is the frozen-shape machinery, which phax already has. The plan's phase-08 is written for this option, and the guard lift in the Technical arbitrations assumes it. Another answer revises phase-08 and that lift before approval.
+
+Decision: manifest-field — by operator (Rémy Loubradou), 2026-12-02
+Why: The authoring and revision manifests already state provider, model and effort, and readers look there. Putting the route beside them, required and explicit per variant, follows the schema policy, while a side file splits one record's facts across two files. The cost is the frozen-shape machinery, which phax already has. The plan's phase-08 is written for this option, and the guard lift in the Technical arbitrations assumes it. Another answer revises phase-08 and that lift before approval. Advocate: The strongest case for resolution-file: the three manifest formats keep their shapes, so no frozen module, release entry or guard lift is needed and an older phax goes on reading the manifests, while the records reuse the same resolution file the phase record already carries. Principles: E0, C1, C5. Reversibility: costly. Revised: none. Phase: phase-08.
+
+## Decision log
+
+- 2026-12-02 q-route-in-records decided manifest-field — operator (Rémy Loubradou)
 
 ---
 

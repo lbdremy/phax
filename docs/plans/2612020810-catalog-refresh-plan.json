@@ -28,7 +28,8 @@
       "Acceptance tests sit on stable entries that exist today: `phax agent resolve` driven in-process through `phaxCall` with the configs mocked, and `runCodexAgent` with the stand-in codex from tests/helpers/fakeProviderCli.ts. No stub module is planned, so knip's production run sees no test-only export. ac-disabled-claude-never's resolve test uses a routing fixture where claude-opus-5-5 has no Codex edge, the condition the criterion states, because the refreshed table may give Opus 5.5 one (GPT-6.2 Sol sits closest to it). The model cache shape is frozen in the codex acceptance tests as stated above.",
       "Operator lifts before the run (protected files). These assume q-route-in-records = manifest-field; another answer revises the plan first. (1) tests/unit/architecturalGuards.test.ts CLOSURE_SRC_ALLOWLIST gains src/schemas/routeRecord.ts, src/schemas/history/authoring-record-manifest/0.30.0.ts, src/schemas/history/review-record-manifest/0.29.0.ts and src/schemas/history/revision-record-manifest/0.38.0.ts (phase-08). (2) lint-baseline.json: entries a phase is likely to lower: src/domain/routing/catalog.ts no-unsafe-type-assertion (4, phases 01/07), src/domain/routing/resolve.ts no-unsafe-type-assertion (2, phases 01/07), src/domain/routing/preflight.ts no-unsafe-type-assertion (1, phases 01/07), src/cli/definitions/agent.ts no-unsafe-type-assertion and no-unnecessary-type-assertion (phases 05/07), src/infra/providers/codexCli.ts (2, phase-04), tests/e2e/vibeSecure.test.ts (3, phase-09), and the tests/unit/routing/*.test.ts and tests/unit/providers/codexCli.test.ts entries edited in phases 01, 02, 04 and 07. (3) knip-baseline.json: src/domain/routing/catalog.ts `isDeprecated` (phase-01 may use or drop it). A phase never edits a baseline. A finding it adds is fixed in the code, and a lowered entry is reported in its handoff."
     ],
-    "openQuestions": [
+    "openQuestions": [],
+    "arbitratedQuestions": [
       {
         "id": "q-route-in-records",
         "question": "Where do the authoring, revision and review records name the route (requested model, Claude anchor, selected model, each step's relationship) that spec §5.18 requires? The phase record already carries model-resolution.json, which gains `route` in phase-07.",
@@ -45,10 +46,32 @@
           }
         ],
         "recommendation": "manifest-field",
-        "rationale": "The authoring and revision manifests already state provider, model and effort, and readers look there. Putting the route beside them, required and explicit per variant, follows the schema policy, while a side file splits one record's facts across two files. The cost is the frozen-shape machinery, which phax already has. The plan's phase-08 is written for this option, and the guard lift in the Technical arbitrations assumes it. Another answer revises phase-08 and that lift before approval."
+        "rationale": "The authoring and revision manifests already state provider, model and effort, and readers look there. Putting the route beside them, required and explicit per variant, follows the schema policy, while a side file splits one record's facts across two files. The cost is the frozen-shape machinery, which phax already has. The plan's phase-08 is written for this option, and the guard lift in the Technical arbitrations assumes it. Another answer revises phase-08 and that lift before approval.",
+        "verdict": {
+          "kind": "decided",
+          "chosen": "manifest-field",
+          "abandoned": [
+            "resolution-file"
+          ],
+          "why": "The authoring and revision manifests already state provider, model and effort, and readers look there. Putting the route beside them, required and explicit per variant, follows the schema policy, while a side file splits one record's facts across two files. The cost is the frozen-shape machinery, which phax already has. The plan's phase-08 is written for this option, and the guard lift in the Technical arbitrations assumes it. Another answer revises phase-08 and that lift before approval.",
+          "advocate": "The strongest case for resolution-file: the three manifest formats keep their shapes, so no frozen module, release entry or guard lift is needed and an older phax goes on reading the manifests, while the records reuse the same resolution file the phase record already carries.",
+          "principles": [
+            "E0",
+            "C1",
+            "C5"
+          ],
+          "reversibility": "costly",
+          "by": {
+            "kind": "operator",
+            "name": "Rémy Loubradou"
+          },
+          "at": "2026-12-02T08:28:00.556Z",
+          "revised": [],
+          "phase": "phase-08"
+        },
+        "history": []
       }
-    ],
-    "arbitratedQuestions": []
+    ]
   },
   "phases": [
     {
