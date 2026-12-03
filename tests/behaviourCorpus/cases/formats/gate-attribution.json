@@ -1169,10 +1169,10 @@
       }
     },
     {
-      "name": "constraint phase minLength",
+      "name": "constraint beforeGate required",
       "input": {
-        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
-        "phase": "",
+        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
+        "phase": "phase-01",
         "time": {
           "kind": "measured",
           "startedAt": "2026-01-01T09:00:00.000Z",
@@ -1188,11 +1188,93 @@
               "startedAt": "2026-01-01T09:00:00.000Z",
               "durationMs": 1500
             }
+          }
+        ],
+        "gateWrites": {
+          "result": "fail",
+          "command": "node gen-check.mjs",
+          "changed": [
+            "src/generated.ts"
+          ]
+        },
+        "protectedPaths": {
+          "result": "fail",
+          "changes": [
+            {
+              "path": "docs/specs/example.md",
+              "kind": "edited",
+              "entry": "docs/specs/**"
+            }
+          ],
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          }
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "beforeGate: is missing"
+      }
+    },
+    {
+      "name": "constraint beforeGate[].changed required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
+        "phase": "phase-01",
+        "time": {
+          "kind": "measured",
+          "startedAt": "2026-01-01T09:00:00.000Z",
+          "durationMs": 1500
+        },
+        "beforeGate": [
+          {
+            "id": "fmt",
+            "command": "pnpm format",
+            "exitCode": 0,
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "pass"
           },
           {
-            "command": "pnpm test",
-            "surface": "local",
-            "result": "fail",
+            "id": "prune-debt",
+            "command": [
+              "node tools/prune-debt.mjs",
+              "pnpm exec oxfmt debt-baseline.json"
+            ],
+            "exitCode": 0,
+            "changed": [
+              "debt-baseline.json",
+              "old-baseline.json"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "accepted",
+            "treeBefore": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+            "written": [
+              {
+                "path": "debt-baseline.json",
+                "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+              },
+              {
+                "path": "old-baseline.json",
+                "blob": null
+              }
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "command": "pnpm typecheck",
+            "surface": "structural",
+            "result": "pass",
             "time": {
               "kind": "measured",
               "startedAt": "2026-01-01T09:00:00.000Z",
@@ -1200,7 +1282,3026 @@
             }
           }
         ],
-        "protectedPaths": null
+        "gateWrites": {
+          "result": "fail",
+          "command": "node gen-check.mjs",
+          "changed": [
+            "src/generated.ts"
+          ]
+        },
+        "protectedPaths": {
+          "result": "fail",
+          "changes": [
+            {
+              "path": "docs/specs/example.md",
+              "kind": "edited",
+              "entry": "docs/specs/**"
+            }
+          ],
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          }
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "beforeGate.0.changed: is missing"
+      }
+    },
+    {
+      "name": "constraint beforeGate[].changed[] minLength",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
+        "phase": "phase-01",
+        "time": {
+          "kind": "measured",
+          "startedAt": "2026-01-01T09:00:00.000Z",
+          "durationMs": 1500
+        },
+        "beforeGate": [
+          {
+            "id": "fmt",
+            "command": "pnpm format",
+            "exitCode": 0,
+            "changed": [
+              ""
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "pass"
+          },
+          {
+            "id": "prune-debt",
+            "command": [
+              "node tools/prune-debt.mjs",
+              "pnpm exec oxfmt debt-baseline.json"
+            ],
+            "exitCode": 0,
+            "changed": [
+              "debt-baseline.json",
+              "old-baseline.json"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "accepted",
+            "treeBefore": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+            "written": [
+              {
+                "path": "debt-baseline.json",
+                "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+              },
+              {
+                "path": "old-baseline.json",
+                "blob": null
+              }
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "command": "pnpm typecheck",
+            "surface": "structural",
+            "result": "pass",
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            }
+          }
+        ],
+        "gateWrites": {
+          "result": "fail",
+          "command": "node gen-check.mjs",
+          "changed": [
+            "src/generated.ts"
+          ]
+        },
+        "protectedPaths": {
+          "result": "fail",
+          "changes": [
+            {
+              "path": "docs/specs/example.md",
+              "kind": "edited",
+              "entry": "docs/specs/**"
+            }
+          ],
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          }
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "beforeGate.0.changed.0: Expected a non empty string, actual \"\""
+      }
+    },
+    {
+      "name": "constraint beforeGate[].command minItems",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
+        "phase": "phase-01",
+        "time": {
+          "kind": "measured",
+          "startedAt": "2026-01-01T09:00:00.000Z",
+          "durationMs": 1500
+        },
+        "beforeGate": [
+          {
+            "id": "fmt",
+            "command": "pnpm format",
+            "exitCode": 0,
+            "changed": [
+              "src/totals.ts"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "pass"
+          },
+          {
+            "id": "prune-debt",
+            "command": [],
+            "exitCode": 0,
+            "changed": [
+              "debt-baseline.json",
+              "old-baseline.json"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "accepted",
+            "treeBefore": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+            "written": [
+              {
+                "path": "debt-baseline.json",
+                "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+              },
+              {
+                "path": "old-baseline.json",
+                "blob": null
+              }
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "command": "pnpm typecheck",
+            "surface": "structural",
+            "result": "pass",
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            }
+          }
+        ],
+        "gateWrites": {
+          "result": "fail",
+          "command": "node gen-check.mjs",
+          "changed": [
+            "src/generated.ts"
+          ]
+        },
+        "protectedPaths": {
+          "result": "fail",
+          "changes": [
+            {
+              "path": "docs/specs/example.md",
+              "kind": "edited",
+              "entry": "docs/specs/**"
+            }
+          ],
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          }
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "beforeGate.1.command.0: is missing"
+      }
+    },
+    {
+      "name": "constraint beforeGate[].command minLength",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
+        "phase": "phase-01",
+        "time": {
+          "kind": "measured",
+          "startedAt": "2026-01-01T09:00:00.000Z",
+          "durationMs": 1500
+        },
+        "beforeGate": [
+          {
+            "id": "fmt",
+            "command": "",
+            "exitCode": 0,
+            "changed": [
+              "src/totals.ts"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "pass"
+          },
+          {
+            "id": "prune-debt",
+            "command": [
+              "node tools/prune-debt.mjs",
+              "pnpm exec oxfmt debt-baseline.json"
+            ],
+            "exitCode": 0,
+            "changed": [
+              "debt-baseline.json",
+              "old-baseline.json"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "accepted",
+            "treeBefore": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+            "written": [
+              {
+                "path": "debt-baseline.json",
+                "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+              },
+              {
+                "path": "old-baseline.json",
+                "blob": null
+              }
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "command": "pnpm typecheck",
+            "surface": "structural",
+            "result": "pass",
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            }
+          }
+        ],
+        "gateWrites": {
+          "result": "fail",
+          "command": "node gen-check.mjs",
+          "changed": [
+            "src/generated.ts"
+          ]
+        },
+        "protectedPaths": {
+          "result": "fail",
+          "changes": [
+            {
+              "path": "docs/specs/example.md",
+              "kind": "edited",
+              "entry": "docs/specs/**"
+            }
+          ],
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          }
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "beforeGate.0.command: Expected a non empty string, actual \"\""
+      }
+    },
+    {
+      "name": "constraint beforeGate[].command required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
+        "phase": "phase-01",
+        "time": {
+          "kind": "measured",
+          "startedAt": "2026-01-01T09:00:00.000Z",
+          "durationMs": 1500
+        },
+        "beforeGate": [
+          {
+            "id": "fmt",
+            "exitCode": 0,
+            "changed": [
+              "src/totals.ts"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "pass"
+          },
+          {
+            "id": "prune-debt",
+            "command": [
+              "node tools/prune-debt.mjs",
+              "pnpm exec oxfmt debt-baseline.json"
+            ],
+            "exitCode": 0,
+            "changed": [
+              "debt-baseline.json",
+              "old-baseline.json"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "accepted",
+            "treeBefore": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+            "written": [
+              {
+                "path": "debt-baseline.json",
+                "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+              },
+              {
+                "path": "old-baseline.json",
+                "blob": null
+              }
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "command": "pnpm typecheck",
+            "surface": "structural",
+            "result": "pass",
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            }
+          }
+        ],
+        "gateWrites": {
+          "result": "fail",
+          "command": "node gen-check.mjs",
+          "changed": [
+            "src/generated.ts"
+          ]
+        },
+        "protectedPaths": {
+          "result": "fail",
+          "changes": [
+            {
+              "path": "docs/specs/example.md",
+              "kind": "edited",
+              "entry": "docs/specs/**"
+            }
+          ],
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          }
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "beforeGate.0.command: is missing"
+      }
+    },
+    {
+      "name": "constraint beforeGate[].command[] minLength",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
+        "phase": "phase-01",
+        "time": {
+          "kind": "measured",
+          "startedAt": "2026-01-01T09:00:00.000Z",
+          "durationMs": 1500
+        },
+        "beforeGate": [
+          {
+            "id": "fmt",
+            "command": "pnpm format",
+            "exitCode": 0,
+            "changed": [
+              "src/totals.ts"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "pass"
+          },
+          {
+            "id": "prune-debt",
+            "command": [
+              "",
+              "pnpm exec oxfmt debt-baseline.json"
+            ],
+            "exitCode": 0,
+            "changed": [
+              "debt-baseline.json",
+              "old-baseline.json"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "accepted",
+            "treeBefore": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+            "written": [
+              {
+                "path": "debt-baseline.json",
+                "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+              },
+              {
+                "path": "old-baseline.json",
+                "blob": null
+              }
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "command": "pnpm typecheck",
+            "surface": "structural",
+            "result": "pass",
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            }
+          }
+        ],
+        "gateWrites": {
+          "result": "fail",
+          "command": "node gen-check.mjs",
+          "changed": [
+            "src/generated.ts"
+          ]
+        },
+        "protectedPaths": {
+          "result": "fail",
+          "changes": [
+            {
+              "path": "docs/specs/example.md",
+              "kind": "edited",
+              "entry": "docs/specs/**"
+            }
+          ],
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          }
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "beforeGate.1.command.0: Expected a non empty string, actual \"\""
+      }
+    },
+    {
+      "name": "constraint beforeGate[].exitCode required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
+        "phase": "phase-01",
+        "time": {
+          "kind": "measured",
+          "startedAt": "2026-01-01T09:00:00.000Z",
+          "durationMs": 1500
+        },
+        "beforeGate": [
+          {
+            "id": "fmt",
+            "command": "pnpm format",
+            "changed": [
+              "src/totals.ts"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "pass"
+          },
+          {
+            "id": "prune-debt",
+            "command": [
+              "node tools/prune-debt.mjs",
+              "pnpm exec oxfmt debt-baseline.json"
+            ],
+            "exitCode": 0,
+            "changed": [
+              "debt-baseline.json",
+              "old-baseline.json"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "accepted",
+            "treeBefore": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+            "written": [
+              {
+                "path": "debt-baseline.json",
+                "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+              },
+              {
+                "path": "old-baseline.json",
+                "blob": null
+              }
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "command": "pnpm typecheck",
+            "surface": "structural",
+            "result": "pass",
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            }
+          }
+        ],
+        "gateWrites": {
+          "result": "fail",
+          "command": "node gen-check.mjs",
+          "changed": [
+            "src/generated.ts"
+          ]
+        },
+        "protectedPaths": {
+          "result": "fail",
+          "changes": [
+            {
+              "path": "docs/specs/example.md",
+              "kind": "edited",
+              "entry": "docs/specs/**"
+            }
+          ],
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          }
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "beforeGate.0.exitCode: is missing"
+      }
+    },
+    {
+      "name": "constraint beforeGate[].id minLength",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
+        "phase": "phase-01",
+        "time": {
+          "kind": "measured",
+          "startedAt": "2026-01-01T09:00:00.000Z",
+          "durationMs": 1500
+        },
+        "beforeGate": [
+          {
+            "id": "",
+            "command": "pnpm format",
+            "exitCode": 0,
+            "changed": [
+              "src/totals.ts"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "pass"
+          },
+          {
+            "id": "prune-debt",
+            "command": [
+              "node tools/prune-debt.mjs",
+              "pnpm exec oxfmt debt-baseline.json"
+            ],
+            "exitCode": 0,
+            "changed": [
+              "debt-baseline.json",
+              "old-baseline.json"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "accepted",
+            "treeBefore": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+            "written": [
+              {
+                "path": "debt-baseline.json",
+                "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+              },
+              {
+                "path": "old-baseline.json",
+                "blob": null
+              }
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "command": "pnpm typecheck",
+            "surface": "structural",
+            "result": "pass",
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            }
+          }
+        ],
+        "gateWrites": {
+          "result": "fail",
+          "command": "node gen-check.mjs",
+          "changed": [
+            "src/generated.ts"
+          ]
+        },
+        "protectedPaths": {
+          "result": "fail",
+          "changes": [
+            {
+              "path": "docs/specs/example.md",
+              "kind": "edited",
+              "entry": "docs/specs/**"
+            }
+          ],
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          }
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "beforeGate.0.id: Expected a non empty string, actual \"\""
+      }
+    },
+    {
+      "name": "constraint beforeGate[].id required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
+        "phase": "phase-01",
+        "time": {
+          "kind": "measured",
+          "startedAt": "2026-01-01T09:00:00.000Z",
+          "durationMs": 1500
+        },
+        "beforeGate": [
+          {
+            "command": "pnpm format",
+            "exitCode": 0,
+            "changed": [
+              "src/totals.ts"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "pass"
+          },
+          {
+            "id": "prune-debt",
+            "command": [
+              "node tools/prune-debt.mjs",
+              "pnpm exec oxfmt debt-baseline.json"
+            ],
+            "exitCode": 0,
+            "changed": [
+              "debt-baseline.json",
+              "old-baseline.json"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "accepted",
+            "treeBefore": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+            "written": [
+              {
+                "path": "debt-baseline.json",
+                "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+              },
+              {
+                "path": "old-baseline.json",
+                "blob": null
+              }
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "command": "pnpm typecheck",
+            "surface": "structural",
+            "result": "pass",
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            }
+          }
+        ],
+        "gateWrites": {
+          "result": "fail",
+          "command": "node gen-check.mjs",
+          "changed": [
+            "src/generated.ts"
+          ]
+        },
+        "protectedPaths": {
+          "result": "fail",
+          "changes": [
+            {
+              "path": "docs/specs/example.md",
+              "kind": "edited",
+              "entry": "docs/specs/**"
+            }
+          ],
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          }
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "beforeGate.0.id: is missing"
+      }
+    },
+    {
+      "name": "constraint beforeGate[].outcome enum",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
+        "phase": "phase-01",
+        "time": {
+          "kind": "measured",
+          "startedAt": "2026-01-01T09:00:00.000Z",
+          "durationMs": 1500
+        },
+        "beforeGate": [
+          {
+            "id": "fmt",
+            "command": "pnpm format",
+            "exitCode": 0,
+            "changed": [
+              "src/totals.ts"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "bogus-value"
+          },
+          {
+            "id": "prune-debt",
+            "command": [
+              "node tools/prune-debt.mjs",
+              "pnpm exec oxfmt debt-baseline.json"
+            ],
+            "exitCode": 0,
+            "changed": [
+              "debt-baseline.json",
+              "old-baseline.json"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "accepted",
+            "treeBefore": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+            "written": [
+              {
+                "path": "debt-baseline.json",
+                "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+              },
+              {
+                "path": "old-baseline.json",
+                "blob": null
+              }
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "command": "pnpm typecheck",
+            "surface": "structural",
+            "result": "pass",
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            }
+          }
+        ],
+        "gateWrites": {
+          "result": "fail",
+          "command": "node gen-check.mjs",
+          "changed": [
+            "src/generated.ts"
+          ]
+        },
+        "protectedPaths": {
+          "result": "fail",
+          "changes": [
+            {
+              "path": "docs/specs/example.md",
+              "kind": "edited",
+              "entry": "docs/specs/**"
+            }
+          ],
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          }
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "beforeGate.0.outcome: Expected \"accepted\" | \"refused\" | \"fail\", actual \"bogus-value\""
+      }
+    },
+    {
+      "name": "constraint beforeGate[].outcome required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
+        "phase": "phase-01",
+        "time": {
+          "kind": "measured",
+          "startedAt": "2026-01-01T09:00:00.000Z",
+          "durationMs": 1500
+        },
+        "beforeGate": [
+          {
+            "id": "fmt",
+            "command": "pnpm format",
+            "exitCode": 0,
+            "changed": [
+              "src/totals.ts"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            }
+          },
+          {
+            "id": "prune-debt",
+            "command": [
+              "node tools/prune-debt.mjs",
+              "pnpm exec oxfmt debt-baseline.json"
+            ],
+            "exitCode": 0,
+            "changed": [
+              "debt-baseline.json",
+              "old-baseline.json"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "accepted",
+            "treeBefore": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+            "written": [
+              {
+                "path": "debt-baseline.json",
+                "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+              },
+              {
+                "path": "old-baseline.json",
+                "blob": null
+              }
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "command": "pnpm typecheck",
+            "surface": "structural",
+            "result": "pass",
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            }
+          }
+        ],
+        "gateWrites": {
+          "result": "fail",
+          "command": "node gen-check.mjs",
+          "changed": [
+            "src/generated.ts"
+          ]
+        },
+        "protectedPaths": {
+          "result": "fail",
+          "changes": [
+            {
+              "path": "docs/specs/example.md",
+              "kind": "edited",
+              "entry": "docs/specs/**"
+            }
+          ],
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          }
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "beforeGate.0.outcome: is missing"
+      }
+    },
+    {
+      "name": "constraint beforeGate[].time required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
+        "phase": "phase-01",
+        "time": {
+          "kind": "measured",
+          "startedAt": "2026-01-01T09:00:00.000Z",
+          "durationMs": 1500
+        },
+        "beforeGate": [
+          {
+            "id": "fmt",
+            "command": "pnpm format",
+            "exitCode": 0,
+            "changed": [
+              "src/totals.ts"
+            ],
+            "outcome": "pass"
+          },
+          {
+            "id": "prune-debt",
+            "command": [
+              "node tools/prune-debt.mjs",
+              "pnpm exec oxfmt debt-baseline.json"
+            ],
+            "exitCode": 0,
+            "changed": [
+              "debt-baseline.json",
+              "old-baseline.json"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "accepted",
+            "treeBefore": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+            "written": [
+              {
+                "path": "debt-baseline.json",
+                "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+              },
+              {
+                "path": "old-baseline.json",
+                "blob": null
+              }
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "command": "pnpm typecheck",
+            "surface": "structural",
+            "result": "pass",
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            }
+          }
+        ],
+        "gateWrites": {
+          "result": "fail",
+          "command": "node gen-check.mjs",
+          "changed": [
+            "src/generated.ts"
+          ]
+        },
+        "protectedPaths": {
+          "result": "fail",
+          "changes": [
+            {
+              "path": "docs/specs/example.md",
+              "kind": "edited",
+              "entry": "docs/specs/**"
+            }
+          ],
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          }
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "beforeGate.0.time: is missing"
+      }
+    },
+    {
+      "name": "constraint beforeGate[].time.durationMs required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
+        "phase": "phase-01",
+        "time": {
+          "kind": "measured",
+          "startedAt": "2026-01-01T09:00:00.000Z",
+          "durationMs": 1500
+        },
+        "beforeGate": [
+          {
+            "id": "fmt",
+            "command": "pnpm format",
+            "exitCode": 0,
+            "changed": [
+              "src/totals.ts"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z"
+            },
+            "outcome": "pass"
+          },
+          {
+            "id": "prune-debt",
+            "command": [
+              "node tools/prune-debt.mjs",
+              "pnpm exec oxfmt debt-baseline.json"
+            ],
+            "exitCode": 0,
+            "changed": [
+              "debt-baseline.json",
+              "old-baseline.json"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "accepted",
+            "treeBefore": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+            "written": [
+              {
+                "path": "debt-baseline.json",
+                "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+              },
+              {
+                "path": "old-baseline.json",
+                "blob": null
+              }
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "command": "pnpm typecheck",
+            "surface": "structural",
+            "result": "pass",
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            }
+          }
+        ],
+        "gateWrites": {
+          "result": "fail",
+          "command": "node gen-check.mjs",
+          "changed": [
+            "src/generated.ts"
+          ]
+        },
+        "protectedPaths": {
+          "result": "fail",
+          "changes": [
+            {
+              "path": "docs/specs/example.md",
+              "kind": "edited",
+              "entry": "docs/specs/**"
+            }
+          ],
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          }
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "beforeGate.0.time.durationMs: is missing"
+      }
+    },
+    {
+      "name": "constraint beforeGate[].time.kind enum",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
+        "phase": "phase-01",
+        "time": {
+          "kind": "measured",
+          "startedAt": "2026-01-01T09:00:00.000Z",
+          "durationMs": 1500
+        },
+        "beforeGate": [
+          {
+            "id": "fmt",
+            "command": "pnpm format",
+            "exitCode": 0,
+            "changed": [
+              "src/totals.ts"
+            ],
+            "time": {
+              "kind": "bogus-value",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "pass"
+          },
+          {
+            "id": "prune-debt",
+            "command": [
+              "node tools/prune-debt.mjs",
+              "pnpm exec oxfmt debt-baseline.json"
+            ],
+            "exitCode": 0,
+            "changed": [
+              "debt-baseline.json",
+              "old-baseline.json"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "accepted",
+            "treeBefore": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+            "written": [
+              {
+                "path": "debt-baseline.json",
+                "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+              },
+              {
+                "path": "old-baseline.json",
+                "blob": null
+              }
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "command": "pnpm typecheck",
+            "surface": "structural",
+            "result": "pass",
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            }
+          }
+        ],
+        "gateWrites": {
+          "result": "fail",
+          "command": "node gen-check.mjs",
+          "changed": [
+            "src/generated.ts"
+          ]
+        },
+        "protectedPaths": {
+          "result": "fail",
+          "changes": [
+            {
+              "path": "docs/specs/example.md",
+              "kind": "edited",
+              "entry": "docs/specs/**"
+            }
+          ],
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          }
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "beforeGate.0.time.kind: Expected \"measured\", actual \"bogus-value\""
+      }
+    },
+    {
+      "name": "constraint beforeGate[].time.kind required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
+        "phase": "phase-01",
+        "time": {
+          "kind": "measured",
+          "startedAt": "2026-01-01T09:00:00.000Z",
+          "durationMs": 1500
+        },
+        "beforeGate": [
+          {
+            "id": "fmt",
+            "command": "pnpm format",
+            "exitCode": 0,
+            "changed": [
+              "src/totals.ts"
+            ],
+            "time": {
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "pass"
+          },
+          {
+            "id": "prune-debt",
+            "command": [
+              "node tools/prune-debt.mjs",
+              "pnpm exec oxfmt debt-baseline.json"
+            ],
+            "exitCode": 0,
+            "changed": [
+              "debt-baseline.json",
+              "old-baseline.json"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "accepted",
+            "treeBefore": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+            "written": [
+              {
+                "path": "debt-baseline.json",
+                "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+              },
+              {
+                "path": "old-baseline.json",
+                "blob": null
+              }
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "command": "pnpm typecheck",
+            "surface": "structural",
+            "result": "pass",
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            }
+          }
+        ],
+        "gateWrites": {
+          "result": "fail",
+          "command": "node gen-check.mjs",
+          "changed": [
+            "src/generated.ts"
+          ]
+        },
+        "protectedPaths": {
+          "result": "fail",
+          "changes": [
+            {
+              "path": "docs/specs/example.md",
+              "kind": "edited",
+              "entry": "docs/specs/**"
+            }
+          ],
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          }
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "beforeGate.0.time.kind: is missing"
+      }
+    },
+    {
+      "name": "constraint beforeGate[].time.startedAt pattern",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
+        "phase": "phase-01",
+        "time": {
+          "kind": "measured",
+          "startedAt": "2026-01-01T09:00:00.000Z",
+          "durationMs": 1500
+        },
+        "beforeGate": [
+          {
+            "id": "fmt",
+            "command": "pnpm format",
+            "exitCode": 0,
+            "changed": [
+              "src/totals.ts"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01 09:00",
+              "durationMs": 1500
+            },
+            "outcome": "pass"
+          },
+          {
+            "id": "prune-debt",
+            "command": [
+              "node tools/prune-debt.mjs",
+              "pnpm exec oxfmt debt-baseline.json"
+            ],
+            "exitCode": 0,
+            "changed": [
+              "debt-baseline.json",
+              "old-baseline.json"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "accepted",
+            "treeBefore": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+            "written": [
+              {
+                "path": "debt-baseline.json",
+                "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+              },
+              {
+                "path": "old-baseline.json",
+                "blob": null
+              }
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "command": "pnpm typecheck",
+            "surface": "structural",
+            "result": "pass",
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            }
+          }
+        ],
+        "gateWrites": {
+          "result": "fail",
+          "command": "node gen-check.mjs",
+          "changed": [
+            "src/generated.ts"
+          ]
+        },
+        "protectedPaths": {
+          "result": "fail",
+          "changes": [
+            {
+              "path": "docs/specs/example.md",
+              "kind": "edited",
+              "entry": "docs/specs/**"
+            }
+          ],
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          }
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "beforeGate.0.time.startedAt: Expected a string matching the pattern ^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$, actual \"2026-01-01 09:00\""
+      }
+    },
+    {
+      "name": "constraint beforeGate[].time.startedAt required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
+        "phase": "phase-01",
+        "time": {
+          "kind": "measured",
+          "startedAt": "2026-01-01T09:00:00.000Z",
+          "durationMs": 1500
+        },
+        "beforeGate": [
+          {
+            "id": "fmt",
+            "command": "pnpm format",
+            "exitCode": 0,
+            "changed": [
+              "src/totals.ts"
+            ],
+            "time": {
+              "kind": "measured",
+              "durationMs": 1500
+            },
+            "outcome": "pass"
+          },
+          {
+            "id": "prune-debt",
+            "command": [
+              "node tools/prune-debt.mjs",
+              "pnpm exec oxfmt debt-baseline.json"
+            ],
+            "exitCode": 0,
+            "changed": [
+              "debt-baseline.json",
+              "old-baseline.json"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "accepted",
+            "treeBefore": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+            "written": [
+              {
+                "path": "debt-baseline.json",
+                "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+              },
+              {
+                "path": "old-baseline.json",
+                "blob": null
+              }
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "command": "pnpm typecheck",
+            "surface": "structural",
+            "result": "pass",
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            }
+          }
+        ],
+        "gateWrites": {
+          "result": "fail",
+          "command": "node gen-check.mjs",
+          "changed": [
+            "src/generated.ts"
+          ]
+        },
+        "protectedPaths": {
+          "result": "fail",
+          "changes": [
+            {
+              "path": "docs/specs/example.md",
+              "kind": "edited",
+              "entry": "docs/specs/**"
+            }
+          ],
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          }
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "beforeGate.0.time.startedAt: is missing"
+      }
+    },
+    {
+      "name": "constraint beforeGate[].treeBefore pattern",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
+        "phase": "phase-01",
+        "time": {
+          "kind": "measured",
+          "startedAt": "2026-01-01T09:00:00.000Z",
+          "durationMs": 1500
+        },
+        "beforeGate": [
+          {
+            "id": "fmt",
+            "command": "pnpm format",
+            "exitCode": 0,
+            "changed": [
+              "src/totals.ts"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "pass"
+          },
+          {
+            "id": "prune-debt",
+            "command": [
+              "node tools/prune-debt.mjs",
+              "pnpm exec oxfmt debt-baseline.json"
+            ],
+            "exitCode": 0,
+            "changed": [
+              "debt-baseline.json",
+              "old-baseline.json"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "accepted",
+            "treeBefore": "HEAD",
+            "written": [
+              {
+                "path": "debt-baseline.json",
+                "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+              },
+              {
+                "path": "old-baseline.json",
+                "blob": null
+              }
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "command": "pnpm typecheck",
+            "surface": "structural",
+            "result": "pass",
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            }
+          }
+        ],
+        "gateWrites": {
+          "result": "fail",
+          "command": "node gen-check.mjs",
+          "changed": [
+            "src/generated.ts"
+          ]
+        },
+        "protectedPaths": {
+          "result": "fail",
+          "changes": [
+            {
+              "path": "docs/specs/example.md",
+              "kind": "edited",
+              "entry": "docs/specs/**"
+            }
+          ],
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          }
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "beforeGate.1.treeBefore: Expected a string matching the pattern ^[0-9a-f]{40}(?:[0-9a-f]{24})?$, actual \"HEAD\""
+      }
+    },
+    {
+      "name": "constraint beforeGate[].treeBefore required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
+        "phase": "phase-01",
+        "time": {
+          "kind": "measured",
+          "startedAt": "2026-01-01T09:00:00.000Z",
+          "durationMs": 1500
+        },
+        "beforeGate": [
+          {
+            "id": "fmt",
+            "command": "pnpm format",
+            "exitCode": 0,
+            "changed": [
+              "src/totals.ts"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "pass"
+          },
+          {
+            "id": "prune-debt",
+            "command": [
+              "node tools/prune-debt.mjs",
+              "pnpm exec oxfmt debt-baseline.json"
+            ],
+            "exitCode": 0,
+            "changed": [
+              "debt-baseline.json",
+              "old-baseline.json"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "accepted",
+            "written": [
+              {
+                "path": "debt-baseline.json",
+                "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+              },
+              {
+                "path": "old-baseline.json",
+                "blob": null
+              }
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "command": "pnpm typecheck",
+            "surface": "structural",
+            "result": "pass",
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            }
+          }
+        ],
+        "gateWrites": {
+          "result": "fail",
+          "command": "node gen-check.mjs",
+          "changed": [
+            "src/generated.ts"
+          ]
+        },
+        "protectedPaths": {
+          "result": "fail",
+          "changes": [
+            {
+              "path": "docs/specs/example.md",
+              "kind": "edited",
+              "entry": "docs/specs/**"
+            }
+          ],
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          }
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "beforeGate.1.treeBefore: is missing"
+      }
+    },
+    {
+      "name": "constraint beforeGate[].written required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
+        "phase": "phase-01",
+        "time": {
+          "kind": "measured",
+          "startedAt": "2026-01-01T09:00:00.000Z",
+          "durationMs": 1500
+        },
+        "beforeGate": [
+          {
+            "id": "fmt",
+            "command": "pnpm format",
+            "exitCode": 0,
+            "changed": [
+              "src/totals.ts"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "pass"
+          },
+          {
+            "id": "prune-debt",
+            "command": [
+              "node tools/prune-debt.mjs",
+              "pnpm exec oxfmt debt-baseline.json"
+            ],
+            "exitCode": 0,
+            "changed": [
+              "debt-baseline.json",
+              "old-baseline.json"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "accepted",
+            "treeBefore": "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
+          }
+        ],
+        "steps": [
+          {
+            "command": "pnpm typecheck",
+            "surface": "structural",
+            "result": "pass",
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            }
+          }
+        ],
+        "gateWrites": {
+          "result": "fail",
+          "command": "node gen-check.mjs",
+          "changed": [
+            "src/generated.ts"
+          ]
+        },
+        "protectedPaths": {
+          "result": "fail",
+          "changes": [
+            {
+              "path": "docs/specs/example.md",
+              "kind": "edited",
+              "entry": "docs/specs/**"
+            }
+          ],
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          }
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "beforeGate.1.written: is missing"
+      }
+    },
+    {
+      "name": "constraint beforeGate[].written[].blob pattern",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
+        "phase": "phase-01",
+        "time": {
+          "kind": "measured",
+          "startedAt": "2026-01-01T09:00:00.000Z",
+          "durationMs": 1500
+        },
+        "beforeGate": [
+          {
+            "id": "fmt",
+            "command": "pnpm format",
+            "exitCode": 0,
+            "changed": [
+              "src/totals.ts"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "pass"
+          },
+          {
+            "id": "prune-debt",
+            "command": [
+              "node tools/prune-debt.mjs",
+              "pnpm exec oxfmt debt-baseline.json"
+            ],
+            "exitCode": 0,
+            "changed": [
+              "debt-baseline.json",
+              "old-baseline.json"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "accepted",
+            "treeBefore": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+            "written": [
+              {
+                "path": "debt-baseline.json",
+                "blob": "HEAD"
+              },
+              {
+                "path": "old-baseline.json",
+                "blob": null
+              }
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "command": "pnpm typecheck",
+            "surface": "structural",
+            "result": "pass",
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            }
+          }
+        ],
+        "gateWrites": {
+          "result": "fail",
+          "command": "node gen-check.mjs",
+          "changed": [
+            "src/generated.ts"
+          ]
+        },
+        "protectedPaths": {
+          "result": "fail",
+          "changes": [
+            {
+              "path": "docs/specs/example.md",
+              "kind": "edited",
+              "entry": "docs/specs/**"
+            }
+          ],
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          }
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "beforeGate.1.written.0.blob: Expected a string matching the pattern ^[0-9a-f]{40}(?:[0-9a-f]{24})?$, actual \"HEAD\""
+      }
+    },
+    {
+      "name": "constraint beforeGate[].written[].blob required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
+        "phase": "phase-01",
+        "time": {
+          "kind": "measured",
+          "startedAt": "2026-01-01T09:00:00.000Z",
+          "durationMs": 1500
+        },
+        "beforeGate": [
+          {
+            "id": "fmt",
+            "command": "pnpm format",
+            "exitCode": 0,
+            "changed": [
+              "src/totals.ts"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "pass"
+          },
+          {
+            "id": "prune-debt",
+            "command": [
+              "node tools/prune-debt.mjs",
+              "pnpm exec oxfmt debt-baseline.json"
+            ],
+            "exitCode": 0,
+            "changed": [
+              "debt-baseline.json",
+              "old-baseline.json"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "accepted",
+            "treeBefore": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+            "written": [
+              {
+                "path": "debt-baseline.json"
+              },
+              {
+                "path": "old-baseline.json",
+                "blob": null
+              }
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "command": "pnpm typecheck",
+            "surface": "structural",
+            "result": "pass",
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            }
+          }
+        ],
+        "gateWrites": {
+          "result": "fail",
+          "command": "node gen-check.mjs",
+          "changed": [
+            "src/generated.ts"
+          ]
+        },
+        "protectedPaths": {
+          "result": "fail",
+          "changes": [
+            {
+              "path": "docs/specs/example.md",
+              "kind": "edited",
+              "entry": "docs/specs/**"
+            }
+          ],
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          }
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "beforeGate.1.written.0.blob: is missing"
+      }
+    },
+    {
+      "name": "constraint beforeGate[].written[].path minLength",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
+        "phase": "phase-01",
+        "time": {
+          "kind": "measured",
+          "startedAt": "2026-01-01T09:00:00.000Z",
+          "durationMs": 1500
+        },
+        "beforeGate": [
+          {
+            "id": "fmt",
+            "command": "pnpm format",
+            "exitCode": 0,
+            "changed": [
+              "src/totals.ts"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "pass"
+          },
+          {
+            "id": "prune-debt",
+            "command": [
+              "node tools/prune-debt.mjs",
+              "pnpm exec oxfmt debt-baseline.json"
+            ],
+            "exitCode": 0,
+            "changed": [
+              "debt-baseline.json",
+              "old-baseline.json"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "accepted",
+            "treeBefore": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+            "written": [
+              {
+                "path": "",
+                "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+              },
+              {
+                "path": "old-baseline.json",
+                "blob": null
+              }
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "command": "pnpm typecheck",
+            "surface": "structural",
+            "result": "pass",
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            }
+          }
+        ],
+        "gateWrites": {
+          "result": "fail",
+          "command": "node gen-check.mjs",
+          "changed": [
+            "src/generated.ts"
+          ]
+        },
+        "protectedPaths": {
+          "result": "fail",
+          "changes": [
+            {
+              "path": "docs/specs/example.md",
+              "kind": "edited",
+              "entry": "docs/specs/**"
+            }
+          ],
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          }
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "beforeGate.1.written.0.path: Expected a non empty string, actual \"\""
+      }
+    },
+    {
+      "name": "constraint beforeGate[].written[].path required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
+        "phase": "phase-01",
+        "time": {
+          "kind": "measured",
+          "startedAt": "2026-01-01T09:00:00.000Z",
+          "durationMs": 1500
+        },
+        "beforeGate": [
+          {
+            "id": "fmt",
+            "command": "pnpm format",
+            "exitCode": 0,
+            "changed": [
+              "src/totals.ts"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "pass"
+          },
+          {
+            "id": "prune-debt",
+            "command": [
+              "node tools/prune-debt.mjs",
+              "pnpm exec oxfmt debt-baseline.json"
+            ],
+            "exitCode": 0,
+            "changed": [
+              "debt-baseline.json",
+              "old-baseline.json"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "accepted",
+            "treeBefore": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+            "written": [
+              {
+                "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+              },
+              {
+                "path": "old-baseline.json",
+                "blob": null
+              }
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "command": "pnpm typecheck",
+            "surface": "structural",
+            "result": "pass",
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            }
+          }
+        ],
+        "gateWrites": {
+          "result": "fail",
+          "command": "node gen-check.mjs",
+          "changed": [
+            "src/generated.ts"
+          ]
+        },
+        "protectedPaths": {
+          "result": "fail",
+          "changes": [
+            {
+              "path": "docs/specs/example.md",
+              "kind": "edited",
+              "entry": "docs/specs/**"
+            }
+          ],
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          }
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "beforeGate.1.written.0.path: is missing"
+      }
+    },
+    {
+      "name": "constraint gateWrites required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
+        "phase": "phase-01",
+        "time": {
+          "kind": "measured",
+          "startedAt": "2026-01-01T09:00:00.000Z",
+          "durationMs": 1500
+        },
+        "beforeGate": [
+          {
+            "id": "fmt",
+            "command": "pnpm format",
+            "exitCode": 0,
+            "changed": [
+              "src/totals.ts"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "pass"
+          },
+          {
+            "id": "prune-debt",
+            "command": [
+              "node tools/prune-debt.mjs",
+              "pnpm exec oxfmt debt-baseline.json"
+            ],
+            "exitCode": 0,
+            "changed": [
+              "debt-baseline.json",
+              "old-baseline.json"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "accepted",
+            "treeBefore": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+            "written": [
+              {
+                "path": "debt-baseline.json",
+                "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+              },
+              {
+                "path": "old-baseline.json",
+                "blob": null
+              }
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "command": "pnpm typecheck",
+            "surface": "structural",
+            "result": "pass",
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            }
+          }
+        ],
+        "protectedPaths": {
+          "result": "fail",
+          "changes": [
+            {
+              "path": "docs/specs/example.md",
+              "kind": "edited",
+              "entry": "docs/specs/**"
+            }
+          ],
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          }
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "gateWrites: is missing"
+      }
+    },
+    {
+      "name": "constraint gateWrites.changed minItems",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
+        "phase": "phase-01",
+        "time": {
+          "kind": "measured",
+          "startedAt": "2026-01-01T09:00:00.000Z",
+          "durationMs": 1500
+        },
+        "beforeGate": [
+          {
+            "id": "fmt",
+            "command": "pnpm format",
+            "exitCode": 0,
+            "changed": [
+              "src/totals.ts"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "pass"
+          },
+          {
+            "id": "prune-debt",
+            "command": [
+              "node tools/prune-debt.mjs",
+              "pnpm exec oxfmt debt-baseline.json"
+            ],
+            "exitCode": 0,
+            "changed": [
+              "debt-baseline.json",
+              "old-baseline.json"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "accepted",
+            "treeBefore": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+            "written": [
+              {
+                "path": "debt-baseline.json",
+                "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+              },
+              {
+                "path": "old-baseline.json",
+                "blob": null
+              }
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "command": "pnpm typecheck",
+            "surface": "structural",
+            "result": "pass",
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            }
+          }
+        ],
+        "gateWrites": {
+          "result": "fail",
+          "command": "node gen-check.mjs",
+          "changed": []
+        },
+        "protectedPaths": {
+          "result": "fail",
+          "changes": [
+            {
+              "path": "docs/specs/example.md",
+              "kind": "edited",
+              "entry": "docs/specs/**"
+            }
+          ],
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          }
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "gateWrites.changed.0: is missing"
+      }
+    },
+    {
+      "name": "constraint gateWrites.changed required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
+        "phase": "phase-01",
+        "time": {
+          "kind": "measured",
+          "startedAt": "2026-01-01T09:00:00.000Z",
+          "durationMs": 1500
+        },
+        "beforeGate": [
+          {
+            "id": "fmt",
+            "command": "pnpm format",
+            "exitCode": 0,
+            "changed": [
+              "src/totals.ts"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "pass"
+          },
+          {
+            "id": "prune-debt",
+            "command": [
+              "node tools/prune-debt.mjs",
+              "pnpm exec oxfmt debt-baseline.json"
+            ],
+            "exitCode": 0,
+            "changed": [
+              "debt-baseline.json",
+              "old-baseline.json"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "accepted",
+            "treeBefore": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+            "written": [
+              {
+                "path": "debt-baseline.json",
+                "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+              },
+              {
+                "path": "old-baseline.json",
+                "blob": null
+              }
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "command": "pnpm typecheck",
+            "surface": "structural",
+            "result": "pass",
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            }
+          }
+        ],
+        "gateWrites": {
+          "result": "fail",
+          "command": "node gen-check.mjs"
+        },
+        "protectedPaths": {
+          "result": "fail",
+          "changes": [
+            {
+              "path": "docs/specs/example.md",
+              "kind": "edited",
+              "entry": "docs/specs/**"
+            }
+          ],
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          }
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "gateWrites.changed: is missing"
+      }
+    },
+    {
+      "name": "constraint gateWrites.changed[] minLength",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
+        "phase": "phase-01",
+        "time": {
+          "kind": "measured",
+          "startedAt": "2026-01-01T09:00:00.000Z",
+          "durationMs": 1500
+        },
+        "beforeGate": [
+          {
+            "id": "fmt",
+            "command": "pnpm format",
+            "exitCode": 0,
+            "changed": [
+              "src/totals.ts"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "pass"
+          },
+          {
+            "id": "prune-debt",
+            "command": [
+              "node tools/prune-debt.mjs",
+              "pnpm exec oxfmt debt-baseline.json"
+            ],
+            "exitCode": 0,
+            "changed": [
+              "debt-baseline.json",
+              "old-baseline.json"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "accepted",
+            "treeBefore": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+            "written": [
+              {
+                "path": "debt-baseline.json",
+                "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+              },
+              {
+                "path": "old-baseline.json",
+                "blob": null
+              }
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "command": "pnpm typecheck",
+            "surface": "structural",
+            "result": "pass",
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            }
+          }
+        ],
+        "gateWrites": {
+          "result": "fail",
+          "command": "node gen-check.mjs",
+          "changed": [
+            ""
+          ]
+        },
+        "protectedPaths": {
+          "result": "fail",
+          "changes": [
+            {
+              "path": "docs/specs/example.md",
+              "kind": "edited",
+              "entry": "docs/specs/**"
+            }
+          ],
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          }
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "gateWrites.changed.0: Expected a non empty string, actual \"\""
+      }
+    },
+    {
+      "name": "constraint gateWrites.command minLength",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
+        "phase": "phase-01",
+        "time": {
+          "kind": "measured",
+          "startedAt": "2026-01-01T09:00:00.000Z",
+          "durationMs": 1500
+        },
+        "beforeGate": [
+          {
+            "id": "fmt",
+            "command": "pnpm format",
+            "exitCode": 0,
+            "changed": [
+              "src/totals.ts"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "pass"
+          },
+          {
+            "id": "prune-debt",
+            "command": [
+              "node tools/prune-debt.mjs",
+              "pnpm exec oxfmt debt-baseline.json"
+            ],
+            "exitCode": 0,
+            "changed": [
+              "debt-baseline.json",
+              "old-baseline.json"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "accepted",
+            "treeBefore": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+            "written": [
+              {
+                "path": "debt-baseline.json",
+                "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+              },
+              {
+                "path": "old-baseline.json",
+                "blob": null
+              }
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "command": "pnpm typecheck",
+            "surface": "structural",
+            "result": "pass",
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            }
+          }
+        ],
+        "gateWrites": {
+          "result": "fail",
+          "command": "",
+          "changed": [
+            "src/generated.ts"
+          ]
+        },
+        "protectedPaths": {
+          "result": "fail",
+          "changes": [
+            {
+              "path": "docs/specs/example.md",
+              "kind": "edited",
+              "entry": "docs/specs/**"
+            }
+          ],
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          }
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "gateWrites.command: Expected a non empty string, actual \"\""
+      }
+    },
+    {
+      "name": "constraint gateWrites.command required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
+        "phase": "phase-01",
+        "time": {
+          "kind": "measured",
+          "startedAt": "2026-01-01T09:00:00.000Z",
+          "durationMs": 1500
+        },
+        "beforeGate": [
+          {
+            "id": "fmt",
+            "command": "pnpm format",
+            "exitCode": 0,
+            "changed": [
+              "src/totals.ts"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "pass"
+          },
+          {
+            "id": "prune-debt",
+            "command": [
+              "node tools/prune-debt.mjs",
+              "pnpm exec oxfmt debt-baseline.json"
+            ],
+            "exitCode": 0,
+            "changed": [
+              "debt-baseline.json",
+              "old-baseline.json"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "accepted",
+            "treeBefore": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+            "written": [
+              {
+                "path": "debt-baseline.json",
+                "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+              },
+              {
+                "path": "old-baseline.json",
+                "blob": null
+              }
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "command": "pnpm typecheck",
+            "surface": "structural",
+            "result": "pass",
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            }
+          }
+        ],
+        "gateWrites": {
+          "result": "fail",
+          "changed": [
+            "src/generated.ts"
+          ]
+        },
+        "protectedPaths": {
+          "result": "fail",
+          "changes": [
+            {
+              "path": "docs/specs/example.md",
+              "kind": "edited",
+              "entry": "docs/specs/**"
+            }
+          ],
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          }
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "gateWrites.command: is missing"
+      }
+    },
+    {
+      "name": "constraint gateWrites.result enum",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
+        "phase": "phase-01",
+        "time": {
+          "kind": "measured",
+          "startedAt": "2026-01-01T09:00:00.000Z",
+          "durationMs": 1500
+        },
+        "beforeGate": [
+          {
+            "id": "fmt",
+            "command": "pnpm format",
+            "exitCode": 0,
+            "changed": [
+              "src/totals.ts"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "pass"
+          },
+          {
+            "id": "prune-debt",
+            "command": [
+              "node tools/prune-debt.mjs",
+              "pnpm exec oxfmt debt-baseline.json"
+            ],
+            "exitCode": 0,
+            "changed": [
+              "debt-baseline.json",
+              "old-baseline.json"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "accepted",
+            "treeBefore": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+            "written": [
+              {
+                "path": "debt-baseline.json",
+                "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+              },
+              {
+                "path": "old-baseline.json",
+                "blob": null
+              }
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "command": "pnpm typecheck",
+            "surface": "structural",
+            "result": "pass",
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            }
+          }
+        ],
+        "gateWrites": {
+          "result": "bogus-value",
+          "command": "node gen-check.mjs",
+          "changed": [
+            "src/generated.ts"
+          ]
+        },
+        "protectedPaths": {
+          "result": "fail",
+          "changes": [
+            {
+              "path": "docs/specs/example.md",
+              "kind": "edited",
+              "entry": "docs/specs/**"
+            }
+          ],
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          }
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "gateWrites.result: Expected \"pass\" | \"fail\", actual \"bogus-value\""
+      }
+    },
+    {
+      "name": "constraint gateWrites.result required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
+        "phase": "phase-01",
+        "time": {
+          "kind": "measured",
+          "startedAt": "2026-01-01T09:00:00.000Z",
+          "durationMs": 1500
+        },
+        "beforeGate": [
+          {
+            "id": "fmt",
+            "command": "pnpm format",
+            "exitCode": 0,
+            "changed": [
+              "src/totals.ts"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "pass"
+          },
+          {
+            "id": "prune-debt",
+            "command": [
+              "node tools/prune-debt.mjs",
+              "pnpm exec oxfmt debt-baseline.json"
+            ],
+            "exitCode": 0,
+            "changed": [
+              "debt-baseline.json",
+              "old-baseline.json"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "accepted",
+            "treeBefore": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+            "written": [
+              {
+                "path": "debt-baseline.json",
+                "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+              },
+              {
+                "path": "old-baseline.json",
+                "blob": null
+              }
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "command": "pnpm typecheck",
+            "surface": "structural",
+            "result": "pass",
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            }
+          }
+        ],
+        "gateWrites": {
+          "command": "node gen-check.mjs",
+          "changed": [
+            "src/generated.ts"
+          ]
+        },
+        "protectedPaths": {
+          "result": "fail",
+          "changes": [
+            {
+              "path": "docs/specs/example.md",
+              "kind": "edited",
+              "entry": "docs/specs/**"
+            }
+          ],
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          }
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "gateWrites.result: is missing"
+      }
+    },
+    {
+      "name": "constraint phase minLength",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
+        "phase": "",
+        "time": {
+          "kind": "measured",
+          "startedAt": "2026-01-01T09:00:00.000Z",
+          "durationMs": 1500
+        },
+        "beforeGate": [
+          {
+            "id": "fmt",
+            "command": "pnpm format",
+            "exitCode": 0,
+            "changed": [
+              "src/totals.ts"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "pass"
+          },
+          {
+            "id": "prune-debt",
+            "command": [
+              "node tools/prune-debt.mjs",
+              "pnpm exec oxfmt debt-baseline.json"
+            ],
+            "exitCode": 0,
+            "changed": [
+              "debt-baseline.json",
+              "old-baseline.json"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "accepted",
+            "treeBefore": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+            "written": [
+              {
+                "path": "debt-baseline.json",
+                "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+              },
+              {
+                "path": "old-baseline.json",
+                "blob": null
+              }
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "command": "pnpm typecheck",
+            "surface": "structural",
+            "result": "pass",
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            }
+          }
+        ],
+        "gateWrites": {
+          "result": "fail",
+          "command": "node gen-check.mjs",
+          "changed": [
+            "src/generated.ts"
+          ]
+        },
+        "protectedPaths": {
+          "result": "fail",
+          "changes": [
+            {
+              "path": "docs/specs/example.md",
+              "kind": "edited",
+              "entry": "docs/specs/**"
+            }
+          ],
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          }
+        }
       },
       "expected": {
         "ok": false,
@@ -1210,12 +4311,57 @@
     {
       "name": "constraint phase required",
       "input": {
-        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
         "time": {
           "kind": "measured",
           "startedAt": "2026-01-01T09:00:00.000Z",
           "durationMs": 1500
         },
+        "beforeGate": [
+          {
+            "id": "fmt",
+            "command": "pnpm format",
+            "exitCode": 0,
+            "changed": [
+              "src/totals.ts"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "pass"
+          },
+          {
+            "id": "prune-debt",
+            "command": [
+              "node tools/prune-debt.mjs",
+              "pnpm exec oxfmt debt-baseline.json"
+            ],
+            "exitCode": 0,
+            "changed": [
+              "debt-baseline.json",
+              "old-baseline.json"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "accepted",
+            "treeBefore": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+            "written": [
+              {
+                "path": "debt-baseline.json",
+                "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+              },
+              {
+                "path": "old-baseline.json",
+                "blob": null
+              }
+            ]
+          }
+        ],
         "steps": [
           {
             "command": "pnpm typecheck",
@@ -1226,19 +4372,30 @@
               "startedAt": "2026-01-01T09:00:00.000Z",
               "durationMs": 1500
             }
-          },
-          {
-            "command": "pnpm test",
-            "surface": "local",
-            "result": "fail",
-            "time": {
-              "kind": "measured",
-              "startedAt": "2026-01-01T09:00:00.000Z",
-              "durationMs": 1500
-            }
           }
         ],
-        "protectedPaths": null
+        "gateWrites": {
+          "result": "fail",
+          "command": "node gen-check.mjs",
+          "changed": [
+            "src/generated.ts"
+          ]
+        },
+        "protectedPaths": {
+          "result": "fail",
+          "changes": [
+            {
+              "path": "docs/specs/example.md",
+              "kind": "edited",
+              "entry": "docs/specs/**"
+            }
+          ],
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          }
+        }
       },
       "expected": {
         "ok": false,
@@ -1248,51 +4405,58 @@
     {
       "name": "constraint protectedPaths required",
       "input": {
-        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
         "phase": "phase-01",
         "time": {
           "kind": "measured",
           "startedAt": "2026-01-01T09:00:00.000Z",
           "durationMs": 1500
         },
-        "steps": [
+        "beforeGate": [
           {
-            "command": "pnpm typecheck",
-            "surface": "structural",
-            "result": "pass",
+            "id": "fmt",
+            "command": "pnpm format",
+            "exitCode": 0,
+            "changed": [
+              "src/totals.ts"
+            ],
             "time": {
               "kind": "measured",
               "startedAt": "2026-01-01T09:00:00.000Z",
               "durationMs": 1500
-            }
+            },
+            "outcome": "pass"
           },
           {
-            "command": "pnpm test",
-            "surface": "local",
-            "result": "fail",
+            "id": "prune-debt",
+            "command": [
+              "node tools/prune-debt.mjs",
+              "pnpm exec oxfmt debt-baseline.json"
+            ],
+            "exitCode": 0,
+            "changed": [
+              "debt-baseline.json",
+              "old-baseline.json"
+            ],
             "time": {
               "kind": "measured",
               "startedAt": "2026-01-01T09:00:00.000Z",
               "durationMs": 1500
-            }
+            },
+            "outcome": "accepted",
+            "treeBefore": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+            "written": [
+              {
+                "path": "debt-baseline.json",
+                "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+              },
+              {
+                "path": "old-baseline.json",
+                "blob": null
+              }
+            ]
           }
-        ]
-      },
-      "expected": {
-        "ok": false,
-        "refusal": "protectedPaths: is missing"
-      }
-    },
-    {
-      "name": "constraint protectedPaths.changes minItems",
-      "input": {
-        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
-        "phase": "phase-01",
-        "time": {
-          "kind": "measured",
-          "startedAt": "2026-01-01T09:00:00.000Z",
-          "durationMs": 1500
-        },
+        ],
         "steps": [
           {
             "command": "pnpm typecheck",
@@ -1305,6 +4469,93 @@
             }
           }
         ],
+        "gateWrites": {
+          "result": "fail",
+          "command": "node gen-check.mjs",
+          "changed": [
+            "src/generated.ts"
+          ]
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "protectedPaths: is missing"
+      }
+    },
+    {
+      "name": "constraint protectedPaths.changes minItems",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
+        "phase": "phase-01",
+        "time": {
+          "kind": "measured",
+          "startedAt": "2026-01-01T09:00:00.000Z",
+          "durationMs": 1500
+        },
+        "beforeGate": [
+          {
+            "id": "fmt",
+            "command": "pnpm format",
+            "exitCode": 0,
+            "changed": [
+              "src/totals.ts"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "pass"
+          },
+          {
+            "id": "prune-debt",
+            "command": [
+              "node tools/prune-debt.mjs",
+              "pnpm exec oxfmt debt-baseline.json"
+            ],
+            "exitCode": 0,
+            "changed": [
+              "debt-baseline.json",
+              "old-baseline.json"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "accepted",
+            "treeBefore": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+            "written": [
+              {
+                "path": "debt-baseline.json",
+                "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+              },
+              {
+                "path": "old-baseline.json",
+                "blob": null
+              }
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "command": "pnpm typecheck",
+            "surface": "structural",
+            "result": "pass",
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            }
+          }
+        ],
+        "gateWrites": {
+          "result": "fail",
+          "command": "node gen-check.mjs",
+          "changed": [
+            "src/generated.ts"
+          ]
+        },
         "protectedPaths": {
           "result": "fail",
           "changes": [],
@@ -1323,13 +4574,58 @@
     {
       "name": "constraint protectedPaths.changes required",
       "input": {
-        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
         "phase": "phase-01",
         "time": {
           "kind": "measured",
           "startedAt": "2026-01-01T09:00:00.000Z",
           "durationMs": 1500
         },
+        "beforeGate": [
+          {
+            "id": "fmt",
+            "command": "pnpm format",
+            "exitCode": 0,
+            "changed": [
+              "src/totals.ts"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "pass"
+          },
+          {
+            "id": "prune-debt",
+            "command": [
+              "node tools/prune-debt.mjs",
+              "pnpm exec oxfmt debt-baseline.json"
+            ],
+            "exitCode": 0,
+            "changed": [
+              "debt-baseline.json",
+              "old-baseline.json"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "accepted",
+            "treeBefore": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+            "written": [
+              {
+                "path": "debt-baseline.json",
+                "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+              },
+              {
+                "path": "old-baseline.json",
+                "blob": null
+              }
+            ]
+          }
+        ],
         "steps": [
           {
             "command": "pnpm typecheck",
@@ -1342,6 +4638,13 @@
             }
           }
         ],
+        "gateWrites": {
+          "result": "fail",
+          "command": "node gen-check.mjs",
+          "changed": [
+            "src/generated.ts"
+          ]
+        },
         "protectedPaths": {
           "result": "fail",
           "time": {
@@ -1359,13 +4662,58 @@
     {
       "name": "constraint protectedPaths.changes[].entry minLength",
       "input": {
-        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
         "phase": "phase-01",
         "time": {
           "kind": "measured",
           "startedAt": "2026-01-01T09:00:00.000Z",
           "durationMs": 1500
         },
+        "beforeGate": [
+          {
+            "id": "fmt",
+            "command": "pnpm format",
+            "exitCode": 0,
+            "changed": [
+              "src/totals.ts"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "pass"
+          },
+          {
+            "id": "prune-debt",
+            "command": [
+              "node tools/prune-debt.mjs",
+              "pnpm exec oxfmt debt-baseline.json"
+            ],
+            "exitCode": 0,
+            "changed": [
+              "debt-baseline.json",
+              "old-baseline.json"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "accepted",
+            "treeBefore": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+            "written": [
+              {
+                "path": "debt-baseline.json",
+                "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+              },
+              {
+                "path": "old-baseline.json",
+                "blob": null
+              }
+            ]
+          }
+        ],
         "steps": [
           {
             "command": "pnpm typecheck",
@@ -1378,12 +4726,19 @@
             }
           }
         ],
+        "gateWrites": {
+          "result": "fail",
+          "command": "node gen-check.mjs",
+          "changed": [
+            "src/generated.ts"
+          ]
+        },
         "protectedPaths": {
           "result": "fail",
           "changes": [
             {
-              "path": "text-3",
-              "kind": "created",
+              "path": "docs/specs/example.md",
+              "kind": "edited",
               "entry": ""
             }
           ],
@@ -1402,13 +4757,58 @@
     {
       "name": "constraint protectedPaths.changes[].entry required",
       "input": {
-        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
         "phase": "phase-01",
         "time": {
           "kind": "measured",
           "startedAt": "2026-01-01T09:00:00.000Z",
           "durationMs": 1500
         },
+        "beforeGate": [
+          {
+            "id": "fmt",
+            "command": "pnpm format",
+            "exitCode": 0,
+            "changed": [
+              "src/totals.ts"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "pass"
+          },
+          {
+            "id": "prune-debt",
+            "command": [
+              "node tools/prune-debt.mjs",
+              "pnpm exec oxfmt debt-baseline.json"
+            ],
+            "exitCode": 0,
+            "changed": [
+              "debt-baseline.json",
+              "old-baseline.json"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "accepted",
+            "treeBefore": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+            "written": [
+              {
+                "path": "debt-baseline.json",
+                "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+              },
+              {
+                "path": "old-baseline.json",
+                "blob": null
+              }
+            ]
+          }
+        ],
         "steps": [
           {
             "command": "pnpm typecheck",
@@ -1421,12 +4821,19 @@
             }
           }
         ],
+        "gateWrites": {
+          "result": "fail",
+          "command": "node gen-check.mjs",
+          "changed": [
+            "src/generated.ts"
+          ]
+        },
         "protectedPaths": {
           "result": "fail",
           "changes": [
             {
-              "path": "text-3",
-              "kind": "created"
+              "path": "docs/specs/example.md",
+              "kind": "edited"
             }
           ],
           "time": {
@@ -1444,13 +4851,58 @@
     {
       "name": "constraint protectedPaths.changes[].kind enum",
       "input": {
-        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
         "phase": "phase-01",
         "time": {
           "kind": "measured",
           "startedAt": "2026-01-01T09:00:00.000Z",
           "durationMs": 1500
         },
+        "beforeGate": [
+          {
+            "id": "fmt",
+            "command": "pnpm format",
+            "exitCode": 0,
+            "changed": [
+              "src/totals.ts"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "pass"
+          },
+          {
+            "id": "prune-debt",
+            "command": [
+              "node tools/prune-debt.mjs",
+              "pnpm exec oxfmt debt-baseline.json"
+            ],
+            "exitCode": 0,
+            "changed": [
+              "debt-baseline.json",
+              "old-baseline.json"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "accepted",
+            "treeBefore": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+            "written": [
+              {
+                "path": "debt-baseline.json",
+                "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+              },
+              {
+                "path": "old-baseline.json",
+                "blob": null
+              }
+            ]
+          }
+        ],
         "steps": [
           {
             "command": "pnpm typecheck",
@@ -1463,13 +4915,20 @@
             }
           }
         ],
+        "gateWrites": {
+          "result": "fail",
+          "command": "node gen-check.mjs",
+          "changed": [
+            "src/generated.ts"
+          ]
+        },
         "protectedPaths": {
           "result": "fail",
           "changes": [
             {
-              "path": "text-3",
+              "path": "docs/specs/example.md",
               "kind": "bogus-value",
-              "entry": "text-4"
+              "entry": "docs/specs/**"
             }
           ],
           "time": {
@@ -1487,13 +4946,58 @@
     {
       "name": "constraint protectedPaths.changes[].kind required",
       "input": {
-        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
         "phase": "phase-01",
         "time": {
           "kind": "measured",
           "startedAt": "2026-01-01T09:00:00.000Z",
           "durationMs": 1500
         },
+        "beforeGate": [
+          {
+            "id": "fmt",
+            "command": "pnpm format",
+            "exitCode": 0,
+            "changed": [
+              "src/totals.ts"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "pass"
+          },
+          {
+            "id": "prune-debt",
+            "command": [
+              "node tools/prune-debt.mjs",
+              "pnpm exec oxfmt debt-baseline.json"
+            ],
+            "exitCode": 0,
+            "changed": [
+              "debt-baseline.json",
+              "old-baseline.json"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "accepted",
+            "treeBefore": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+            "written": [
+              {
+                "path": "debt-baseline.json",
+                "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+              },
+              {
+                "path": "old-baseline.json",
+                "blob": null
+              }
+            ]
+          }
+        ],
         "steps": [
           {
             "command": "pnpm typecheck",
@@ -1506,12 +5010,19 @@
             }
           }
         ],
+        "gateWrites": {
+          "result": "fail",
+          "command": "node gen-check.mjs",
+          "changed": [
+            "src/generated.ts"
+          ]
+        },
         "protectedPaths": {
           "result": "fail",
           "changes": [
             {
-              "path": "text-3",
-              "entry": "text-4"
+              "path": "docs/specs/example.md",
+              "entry": "docs/specs/**"
             }
           ],
           "time": {
@@ -1529,13 +5040,58 @@
     {
       "name": "constraint protectedPaths.changes[].path minLength",
       "input": {
-        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
         "phase": "phase-01",
         "time": {
           "kind": "measured",
           "startedAt": "2026-01-01T09:00:00.000Z",
           "durationMs": 1500
         },
+        "beforeGate": [
+          {
+            "id": "fmt",
+            "command": "pnpm format",
+            "exitCode": 0,
+            "changed": [
+              "src/totals.ts"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "pass"
+          },
+          {
+            "id": "prune-debt",
+            "command": [
+              "node tools/prune-debt.mjs",
+              "pnpm exec oxfmt debt-baseline.json"
+            ],
+            "exitCode": 0,
+            "changed": [
+              "debt-baseline.json",
+              "old-baseline.json"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "accepted",
+            "treeBefore": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+            "written": [
+              {
+                "path": "debt-baseline.json",
+                "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+              },
+              {
+                "path": "old-baseline.json",
+                "blob": null
+              }
+            ]
+          }
+        ],
         "steps": [
           {
             "command": "pnpm typecheck",
@@ -1548,13 +5104,20 @@
             }
           }
         ],
+        "gateWrites": {
+          "result": "fail",
+          "command": "node gen-check.mjs",
+          "changed": [
+            "src/generated.ts"
+          ]
+        },
         "protectedPaths": {
           "result": "fail",
           "changes": [
             {
               "path": "",
-              "kind": "created",
-              "entry": "text-4"
+              "kind": "edited",
+              "entry": "docs/specs/**"
             }
           ],
           "time": {
@@ -1572,13 +5135,58 @@
     {
       "name": "constraint protectedPaths.changes[].path required",
       "input": {
-        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
         "phase": "phase-01",
         "time": {
           "kind": "measured",
           "startedAt": "2026-01-01T09:00:00.000Z",
           "durationMs": 1500
         },
+        "beforeGate": [
+          {
+            "id": "fmt",
+            "command": "pnpm format",
+            "exitCode": 0,
+            "changed": [
+              "src/totals.ts"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "pass"
+          },
+          {
+            "id": "prune-debt",
+            "command": [
+              "node tools/prune-debt.mjs",
+              "pnpm exec oxfmt debt-baseline.json"
+            ],
+            "exitCode": 0,
+            "changed": [
+              "debt-baseline.json",
+              "old-baseline.json"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "accepted",
+            "treeBefore": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+            "written": [
+              {
+                "path": "debt-baseline.json",
+                "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+              },
+              {
+                "path": "old-baseline.json",
+                "blob": null
+              }
+            ]
+          }
+        ],
         "steps": [
           {
             "command": "pnpm typecheck",
@@ -1591,12 +5199,19 @@
             }
           }
         ],
+        "gateWrites": {
+          "result": "fail",
+          "command": "node gen-check.mjs",
+          "changed": [
+            "src/generated.ts"
+          ]
+        },
         "protectedPaths": {
           "result": "fail",
           "changes": [
             {
-              "kind": "created",
-              "entry": "text-4"
+              "kind": "edited",
+              "entry": "docs/specs/**"
             }
           ],
           "time": {
@@ -1614,13 +5229,58 @@
     {
       "name": "constraint protectedPaths.result enum",
       "input": {
-        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
         "phase": "phase-01",
         "time": {
           "kind": "measured",
           "startedAt": "2026-01-01T09:00:00.000Z",
           "durationMs": 1500
         },
+        "beforeGate": [
+          {
+            "id": "fmt",
+            "command": "pnpm format",
+            "exitCode": 0,
+            "changed": [
+              "src/totals.ts"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "pass"
+          },
+          {
+            "id": "prune-debt",
+            "command": [
+              "node tools/prune-debt.mjs",
+              "pnpm exec oxfmt debt-baseline.json"
+            ],
+            "exitCode": 0,
+            "changed": [
+              "debt-baseline.json",
+              "old-baseline.json"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "accepted",
+            "treeBefore": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+            "written": [
+              {
+                "path": "debt-baseline.json",
+                "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+              },
+              {
+                "path": "old-baseline.json",
+                "blob": null
+              }
+            ]
+          }
+        ],
         "steps": [
           {
             "command": "pnpm typecheck",
@@ -1633,13 +5293,20 @@
             }
           }
         ],
+        "gateWrites": {
+          "result": "fail",
+          "command": "node gen-check.mjs",
+          "changed": [
+            "src/generated.ts"
+          ]
+        },
         "protectedPaths": {
           "result": "bogus-value",
           "changes": [
             {
-              "path": "text-3",
-              "kind": "created",
-              "entry": "text-4"
+              "path": "docs/specs/example.md",
+              "kind": "edited",
+              "entry": "docs/specs/**"
             }
           ],
           "time": {
@@ -1657,13 +5324,58 @@
     {
       "name": "constraint protectedPaths.result required",
       "input": {
-        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
         "phase": "phase-01",
         "time": {
           "kind": "measured",
           "startedAt": "2026-01-01T09:00:00.000Z",
           "durationMs": 1500
         },
+        "beforeGate": [
+          {
+            "id": "fmt",
+            "command": "pnpm format",
+            "exitCode": 0,
+            "changed": [
+              "src/totals.ts"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "pass"
+          },
+          {
+            "id": "prune-debt",
+            "command": [
+              "node tools/prune-debt.mjs",
+              "pnpm exec oxfmt debt-baseline.json"
+            ],
+            "exitCode": 0,
+            "changed": [
+              "debt-baseline.json",
+              "old-baseline.json"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "accepted",
+            "treeBefore": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+            "written": [
+              {
+                "path": "debt-baseline.json",
+                "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+              },
+              {
+                "path": "old-baseline.json",
+                "blob": null
+              }
+            ]
+          }
+        ],
         "steps": [
           {
             "command": "pnpm typecheck",
@@ -1676,12 +5388,19 @@
             }
           }
         ],
+        "gateWrites": {
+          "result": "fail",
+          "command": "node gen-check.mjs",
+          "changed": [
+            "src/generated.ts"
+          ]
+        },
         "protectedPaths": {
           "changes": [
             {
-              "path": "text-3",
-              "kind": "created",
-              "entry": "text-4"
+              "path": "docs/specs/example.md",
+              "kind": "edited",
+              "entry": "docs/specs/**"
             }
           ],
           "time": {
@@ -1699,13 +5418,58 @@
     {
       "name": "constraint protectedPaths.time required",
       "input": {
-        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
         "phase": "phase-01",
         "time": {
           "kind": "measured",
           "startedAt": "2026-01-01T09:00:00.000Z",
           "durationMs": 1500
         },
+        "beforeGate": [
+          {
+            "id": "fmt",
+            "command": "pnpm format",
+            "exitCode": 0,
+            "changed": [
+              "src/totals.ts"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "pass"
+          },
+          {
+            "id": "prune-debt",
+            "command": [
+              "node tools/prune-debt.mjs",
+              "pnpm exec oxfmt debt-baseline.json"
+            ],
+            "exitCode": 0,
+            "changed": [
+              "debt-baseline.json",
+              "old-baseline.json"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "accepted",
+            "treeBefore": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+            "written": [
+              {
+                "path": "debt-baseline.json",
+                "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+              },
+              {
+                "path": "old-baseline.json",
+                "blob": null
+              }
+            ]
+          }
+        ],
         "steps": [
           {
             "command": "pnpm typecheck",
@@ -1718,13 +5482,20 @@
             }
           }
         ],
+        "gateWrites": {
+          "result": "fail",
+          "command": "node gen-check.mjs",
+          "changed": [
+            "src/generated.ts"
+          ]
+        },
         "protectedPaths": {
           "result": "fail",
           "changes": [
             {
-              "path": "text-3",
-              "kind": "created",
-              "entry": "text-4"
+              "path": "docs/specs/example.md",
+              "kind": "edited",
+              "entry": "docs/specs/**"
             }
           ]
         }
@@ -1737,13 +5508,58 @@
     {
       "name": "constraint protectedPaths.time.durationMs required",
       "input": {
-        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
         "phase": "phase-01",
         "time": {
           "kind": "measured",
           "startedAt": "2026-01-01T09:00:00.000Z",
           "durationMs": 1500
         },
+        "beforeGate": [
+          {
+            "id": "fmt",
+            "command": "pnpm format",
+            "exitCode": 0,
+            "changed": [
+              "src/totals.ts"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "pass"
+          },
+          {
+            "id": "prune-debt",
+            "command": [
+              "node tools/prune-debt.mjs",
+              "pnpm exec oxfmt debt-baseline.json"
+            ],
+            "exitCode": 0,
+            "changed": [
+              "debt-baseline.json",
+              "old-baseline.json"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "accepted",
+            "treeBefore": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+            "written": [
+              {
+                "path": "debt-baseline.json",
+                "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+              },
+              {
+                "path": "old-baseline.json",
+                "blob": null
+              }
+            ]
+          }
+        ],
         "steps": [
           {
             "command": "pnpm typecheck",
@@ -1756,13 +5572,20 @@
             }
           }
         ],
+        "gateWrites": {
+          "result": "fail",
+          "command": "node gen-check.mjs",
+          "changed": [
+            "src/generated.ts"
+          ]
+        },
         "protectedPaths": {
           "result": "fail",
           "changes": [
             {
-              "path": "text-3",
-              "kind": "created",
-              "entry": "text-4"
+              "path": "docs/specs/example.md",
+              "kind": "edited",
+              "entry": "docs/specs/**"
             }
           ],
           "time": {
@@ -1779,13 +5602,58 @@
     {
       "name": "constraint protectedPaths.time.kind enum",
       "input": {
-        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
         "phase": "phase-01",
         "time": {
           "kind": "measured",
           "startedAt": "2026-01-01T09:00:00.000Z",
           "durationMs": 1500
         },
+        "beforeGate": [
+          {
+            "id": "fmt",
+            "command": "pnpm format",
+            "exitCode": 0,
+            "changed": [
+              "src/totals.ts"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "pass"
+          },
+          {
+            "id": "prune-debt",
+            "command": [
+              "node tools/prune-debt.mjs",
+              "pnpm exec oxfmt debt-baseline.json"
+            ],
+            "exitCode": 0,
+            "changed": [
+              "debt-baseline.json",
+              "old-baseline.json"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "accepted",
+            "treeBefore": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+            "written": [
+              {
+                "path": "debt-baseline.json",
+                "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+              },
+              {
+                "path": "old-baseline.json",
+                "blob": null
+              }
+            ]
+          }
+        ],
         "steps": [
           {
             "command": "pnpm typecheck",
@@ -1798,13 +5666,20 @@
             }
           }
         ],
+        "gateWrites": {
+          "result": "fail",
+          "command": "node gen-check.mjs",
+          "changed": [
+            "src/generated.ts"
+          ]
+        },
         "protectedPaths": {
           "result": "fail",
           "changes": [
             {
-              "path": "text-3",
-              "kind": "created",
-              "entry": "text-4"
+              "path": "docs/specs/example.md",
+              "kind": "edited",
+              "entry": "docs/specs/**"
             }
           ],
           "time": {
@@ -1822,13 +5697,58 @@
     {
       "name": "constraint protectedPaths.time.kind required",
       "input": {
-        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
         "phase": "phase-01",
         "time": {
           "kind": "measured",
           "startedAt": "2026-01-01T09:00:00.000Z",
           "durationMs": 1500
         },
+        "beforeGate": [
+          {
+            "id": "fmt",
+            "command": "pnpm format",
+            "exitCode": 0,
+            "changed": [
+              "src/totals.ts"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "pass"
+          },
+          {
+            "id": "prune-debt",
+            "command": [
+              "node tools/prune-debt.mjs",
+              "pnpm exec oxfmt debt-baseline.json"
+            ],
+            "exitCode": 0,
+            "changed": [
+              "debt-baseline.json",
+              "old-baseline.json"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "accepted",
+            "treeBefore": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+            "written": [
+              {
+                "path": "debt-baseline.json",
+                "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+              },
+              {
+                "path": "old-baseline.json",
+                "blob": null
+              }
+            ]
+          }
+        ],
         "steps": [
           {
             "command": "pnpm typecheck",
@@ -1841,13 +5761,20 @@
             }
           }
         ],
+        "gateWrites": {
+          "result": "fail",
+          "command": "node gen-check.mjs",
+          "changed": [
+            "src/generated.ts"
+          ]
+        },
         "protectedPaths": {
           "result": "fail",
           "changes": [
             {
-              "path": "text-3",
-              "kind": "created",
-              "entry": "text-4"
+              "path": "docs/specs/example.md",
+              "kind": "edited",
+              "entry": "docs/specs/**"
             }
           ],
           "time": {
@@ -1864,13 +5791,58 @@
     {
       "name": "constraint protectedPaths.time.startedAt pattern",
       "input": {
-        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
         "phase": "phase-01",
         "time": {
           "kind": "measured",
           "startedAt": "2026-01-01T09:00:00.000Z",
           "durationMs": 1500
         },
+        "beforeGate": [
+          {
+            "id": "fmt",
+            "command": "pnpm format",
+            "exitCode": 0,
+            "changed": [
+              "src/totals.ts"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "pass"
+          },
+          {
+            "id": "prune-debt",
+            "command": [
+              "node tools/prune-debt.mjs",
+              "pnpm exec oxfmt debt-baseline.json"
+            ],
+            "exitCode": 0,
+            "changed": [
+              "debt-baseline.json",
+              "old-baseline.json"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "accepted",
+            "treeBefore": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+            "written": [
+              {
+                "path": "debt-baseline.json",
+                "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+              },
+              {
+                "path": "old-baseline.json",
+                "blob": null
+              }
+            ]
+          }
+        ],
         "steps": [
           {
             "command": "pnpm typecheck",
@@ -1883,13 +5855,20 @@
             }
           }
         ],
+        "gateWrites": {
+          "result": "fail",
+          "command": "node gen-check.mjs",
+          "changed": [
+            "src/generated.ts"
+          ]
+        },
         "protectedPaths": {
           "result": "fail",
           "changes": [
             {
-              "path": "text-3",
-              "kind": "created",
-              "entry": "text-4"
+              "path": "docs/specs/example.md",
+              "kind": "edited",
+              "entry": "docs/specs/**"
             }
           ],
           "time": {
@@ -1907,13 +5886,58 @@
     {
       "name": "constraint protectedPaths.time.startedAt required",
       "input": {
-        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
         "phase": "phase-01",
         "time": {
           "kind": "measured",
           "startedAt": "2026-01-01T09:00:00.000Z",
           "durationMs": 1500
         },
+        "beforeGate": [
+          {
+            "id": "fmt",
+            "command": "pnpm format",
+            "exitCode": 0,
+            "changed": [
+              "src/totals.ts"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "pass"
+          },
+          {
+            "id": "prune-debt",
+            "command": [
+              "node tools/prune-debt.mjs",
+              "pnpm exec oxfmt debt-baseline.json"
+            ],
+            "exitCode": 0,
+            "changed": [
+              "debt-baseline.json",
+              "old-baseline.json"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "accepted",
+            "treeBefore": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+            "written": [
+              {
+                "path": "debt-baseline.json",
+                "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+              },
+              {
+                "path": "old-baseline.json",
+                "blob": null
+              }
+            ]
+          }
+        ],
         "steps": [
           {
             "command": "pnpm typecheck",
@@ -1926,13 +5950,20 @@
             }
           }
         ],
+        "gateWrites": {
+          "result": "fail",
+          "command": "node gen-check.mjs",
+          "changed": [
+            "src/generated.ts"
+          ]
+        },
         "protectedPaths": {
           "result": "fail",
           "changes": [
             {
-              "path": "text-3",
-              "kind": "created",
-              "entry": "text-4"
+              "path": "docs/specs/example.md",
+              "kind": "edited",
+              "entry": "docs/specs/**"
             }
           ],
           "time": {
@@ -1949,14 +5980,80 @@
     {
       "name": "constraint steps required",
       "input": {
-        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
         "phase": "phase-01",
         "time": {
           "kind": "measured",
           "startedAt": "2026-01-01T09:00:00.000Z",
           "durationMs": 1500
         },
-        "protectedPaths": null
+        "beforeGate": [
+          {
+            "id": "fmt",
+            "command": "pnpm format",
+            "exitCode": 0,
+            "changed": [
+              "src/totals.ts"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "pass"
+          },
+          {
+            "id": "prune-debt",
+            "command": [
+              "node tools/prune-debt.mjs",
+              "pnpm exec oxfmt debt-baseline.json"
+            ],
+            "exitCode": 0,
+            "changed": [
+              "debt-baseline.json",
+              "old-baseline.json"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "accepted",
+            "treeBefore": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+            "written": [
+              {
+                "path": "debt-baseline.json",
+                "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+              },
+              {
+                "path": "old-baseline.json",
+                "blob": null
+              }
+            ]
+          }
+        ],
+        "gateWrites": {
+          "result": "fail",
+          "command": "node gen-check.mjs",
+          "changed": [
+            "src/generated.ts"
+          ]
+        },
+        "protectedPaths": {
+          "result": "fail",
+          "changes": [
+            {
+              "path": "docs/specs/example.md",
+              "kind": "edited",
+              "entry": "docs/specs/**"
+            }
+          ],
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          }
+        }
       },
       "expected": {
         "ok": false,
@@ -1966,13 +6063,58 @@
     {
       "name": "constraint steps[].command minLength",
       "input": {
-        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
         "phase": "phase-01",
         "time": {
           "kind": "measured",
           "startedAt": "2026-01-01T09:00:00.000Z",
           "durationMs": 1500
         },
+        "beforeGate": [
+          {
+            "id": "fmt",
+            "command": "pnpm format",
+            "exitCode": 0,
+            "changed": [
+              "src/totals.ts"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "pass"
+          },
+          {
+            "id": "prune-debt",
+            "command": [
+              "node tools/prune-debt.mjs",
+              "pnpm exec oxfmt debt-baseline.json"
+            ],
+            "exitCode": 0,
+            "changed": [
+              "debt-baseline.json",
+              "old-baseline.json"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "accepted",
+            "treeBefore": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+            "written": [
+              {
+                "path": "debt-baseline.json",
+                "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+              },
+              {
+                "path": "old-baseline.json",
+                "blob": null
+              }
+            ]
+          }
+        ],
         "steps": [
           {
             "command": "",
@@ -1983,19 +6125,30 @@
               "startedAt": "2026-01-01T09:00:00.000Z",
               "durationMs": 1500
             }
-          },
-          {
-            "command": "pnpm test",
-            "surface": "local",
-            "result": "fail",
-            "time": {
-              "kind": "measured",
-              "startedAt": "2026-01-01T09:00:00.000Z",
-              "durationMs": 1500
-            }
           }
         ],
-        "protectedPaths": null
+        "gateWrites": {
+          "result": "fail",
+          "command": "node gen-check.mjs",
+          "changed": [
+            "src/generated.ts"
+          ]
+        },
+        "protectedPaths": {
+          "result": "fail",
+          "changes": [
+            {
+              "path": "docs/specs/example.md",
+              "kind": "edited",
+              "entry": "docs/specs/**"
+            }
+          ],
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          }
+        }
       },
       "expected": {
         "ok": false,
@@ -2005,13 +6158,58 @@
     {
       "name": "constraint steps[].command required",
       "input": {
-        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
         "phase": "phase-01",
         "time": {
           "kind": "measured",
           "startedAt": "2026-01-01T09:00:00.000Z",
           "durationMs": 1500
         },
+        "beforeGate": [
+          {
+            "id": "fmt",
+            "command": "pnpm format",
+            "exitCode": 0,
+            "changed": [
+              "src/totals.ts"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "pass"
+          },
+          {
+            "id": "prune-debt",
+            "command": [
+              "node tools/prune-debt.mjs",
+              "pnpm exec oxfmt debt-baseline.json"
+            ],
+            "exitCode": 0,
+            "changed": [
+              "debt-baseline.json",
+              "old-baseline.json"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "accepted",
+            "treeBefore": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+            "written": [
+              {
+                "path": "debt-baseline.json",
+                "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+              },
+              {
+                "path": "old-baseline.json",
+                "blob": null
+              }
+            ]
+          }
+        ],
         "steps": [
           {
             "surface": "structural",
@@ -2021,19 +6219,30 @@
               "startedAt": "2026-01-01T09:00:00.000Z",
               "durationMs": 1500
             }
-          },
-          {
-            "command": "pnpm test",
-            "surface": "local",
-            "result": "fail",
-            "time": {
-              "kind": "measured",
-              "startedAt": "2026-01-01T09:00:00.000Z",
-              "durationMs": 1500
-            }
           }
         ],
-        "protectedPaths": null
+        "gateWrites": {
+          "result": "fail",
+          "command": "node gen-check.mjs",
+          "changed": [
+            "src/generated.ts"
+          ]
+        },
+        "protectedPaths": {
+          "result": "fail",
+          "changes": [
+            {
+              "path": "docs/specs/example.md",
+              "kind": "edited",
+              "entry": "docs/specs/**"
+            }
+          ],
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          }
+        }
       },
       "expected": {
         "ok": false,
@@ -2043,13 +6252,58 @@
     {
       "name": "constraint steps[].result enum",
       "input": {
-        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
         "phase": "phase-01",
         "time": {
           "kind": "measured",
           "startedAt": "2026-01-01T09:00:00.000Z",
           "durationMs": 1500
         },
+        "beforeGate": [
+          {
+            "id": "fmt",
+            "command": "pnpm format",
+            "exitCode": 0,
+            "changed": [
+              "src/totals.ts"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "pass"
+          },
+          {
+            "id": "prune-debt",
+            "command": [
+              "node tools/prune-debt.mjs",
+              "pnpm exec oxfmt debt-baseline.json"
+            ],
+            "exitCode": 0,
+            "changed": [
+              "debt-baseline.json",
+              "old-baseline.json"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "accepted",
+            "treeBefore": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+            "written": [
+              {
+                "path": "debt-baseline.json",
+                "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+              },
+              {
+                "path": "old-baseline.json",
+                "blob": null
+              }
+            ]
+          }
+        ],
         "steps": [
           {
             "command": "pnpm typecheck",
@@ -2060,19 +6314,30 @@
               "startedAt": "2026-01-01T09:00:00.000Z",
               "durationMs": 1500
             }
-          },
-          {
-            "command": "pnpm test",
-            "surface": "local",
-            "result": "fail",
-            "time": {
-              "kind": "measured",
-              "startedAt": "2026-01-01T09:00:00.000Z",
-              "durationMs": 1500
-            }
           }
         ],
-        "protectedPaths": null
+        "gateWrites": {
+          "result": "fail",
+          "command": "node gen-check.mjs",
+          "changed": [
+            "src/generated.ts"
+          ]
+        },
+        "protectedPaths": {
+          "result": "fail",
+          "changes": [
+            {
+              "path": "docs/specs/example.md",
+              "kind": "edited",
+              "entry": "docs/specs/**"
+            }
+          ],
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          }
+        }
       },
       "expected": {
         "ok": false,
@@ -2082,13 +6347,58 @@
     {
       "name": "constraint steps[].result required",
       "input": {
-        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
         "phase": "phase-01",
         "time": {
           "kind": "measured",
           "startedAt": "2026-01-01T09:00:00.000Z",
           "durationMs": 1500
         },
+        "beforeGate": [
+          {
+            "id": "fmt",
+            "command": "pnpm format",
+            "exitCode": 0,
+            "changed": [
+              "src/totals.ts"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "pass"
+          },
+          {
+            "id": "prune-debt",
+            "command": [
+              "node tools/prune-debt.mjs",
+              "pnpm exec oxfmt debt-baseline.json"
+            ],
+            "exitCode": 0,
+            "changed": [
+              "debt-baseline.json",
+              "old-baseline.json"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "accepted",
+            "treeBefore": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+            "written": [
+              {
+                "path": "debt-baseline.json",
+                "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+              },
+              {
+                "path": "old-baseline.json",
+                "blob": null
+              }
+            ]
+          }
+        ],
         "steps": [
           {
             "command": "pnpm typecheck",
@@ -2098,19 +6408,30 @@
               "startedAt": "2026-01-01T09:00:00.000Z",
               "durationMs": 1500
             }
-          },
-          {
-            "command": "pnpm test",
-            "surface": "local",
-            "result": "fail",
-            "time": {
-              "kind": "measured",
-              "startedAt": "2026-01-01T09:00:00.000Z",
-              "durationMs": 1500
-            }
           }
         ],
-        "protectedPaths": null
+        "gateWrites": {
+          "result": "fail",
+          "command": "node gen-check.mjs",
+          "changed": [
+            "src/generated.ts"
+          ]
+        },
+        "protectedPaths": {
+          "result": "fail",
+          "changes": [
+            {
+              "path": "docs/specs/example.md",
+              "kind": "edited",
+              "entry": "docs/specs/**"
+            }
+          ],
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          }
+        }
       },
       "expected": {
         "ok": false,
@@ -2120,13 +6441,58 @@
     {
       "name": "constraint steps[].surface enum",
       "input": {
-        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
         "phase": "phase-01",
         "time": {
           "kind": "measured",
           "startedAt": "2026-01-01T09:00:00.000Z",
           "durationMs": 1500
         },
+        "beforeGate": [
+          {
+            "id": "fmt",
+            "command": "pnpm format",
+            "exitCode": 0,
+            "changed": [
+              "src/totals.ts"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "pass"
+          },
+          {
+            "id": "prune-debt",
+            "command": [
+              "node tools/prune-debt.mjs",
+              "pnpm exec oxfmt debt-baseline.json"
+            ],
+            "exitCode": 0,
+            "changed": [
+              "debt-baseline.json",
+              "old-baseline.json"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "accepted",
+            "treeBefore": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+            "written": [
+              {
+                "path": "debt-baseline.json",
+                "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+              },
+              {
+                "path": "old-baseline.json",
+                "blob": null
+              }
+            ]
+          }
+        ],
         "steps": [
           {
             "command": "pnpm typecheck",
@@ -2137,19 +6503,30 @@
               "startedAt": "2026-01-01T09:00:00.000Z",
               "durationMs": 1500
             }
-          },
-          {
-            "command": "pnpm test",
-            "surface": "local",
-            "result": "fail",
-            "time": {
-              "kind": "measured",
-              "startedAt": "2026-01-01T09:00:00.000Z",
-              "durationMs": 1500
-            }
           }
         ],
-        "protectedPaths": null
+        "gateWrites": {
+          "result": "fail",
+          "command": "node gen-check.mjs",
+          "changed": [
+            "src/generated.ts"
+          ]
+        },
+        "protectedPaths": {
+          "result": "fail",
+          "changes": [
+            {
+              "path": "docs/specs/example.md",
+              "kind": "edited",
+              "entry": "docs/specs/**"
+            }
+          ],
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          }
+        }
       },
       "expected": {
         "ok": false,
@@ -2159,13 +6536,58 @@
     {
       "name": "constraint steps[].surface required",
       "input": {
-        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
         "phase": "phase-01",
         "time": {
           "kind": "measured",
           "startedAt": "2026-01-01T09:00:00.000Z",
           "durationMs": 1500
         },
+        "beforeGate": [
+          {
+            "id": "fmt",
+            "command": "pnpm format",
+            "exitCode": 0,
+            "changed": [
+              "src/totals.ts"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "pass"
+          },
+          {
+            "id": "prune-debt",
+            "command": [
+              "node tools/prune-debt.mjs",
+              "pnpm exec oxfmt debt-baseline.json"
+            ],
+            "exitCode": 0,
+            "changed": [
+              "debt-baseline.json",
+              "old-baseline.json"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "accepted",
+            "treeBefore": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+            "written": [
+              {
+                "path": "debt-baseline.json",
+                "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+              },
+              {
+                "path": "old-baseline.json",
+                "blob": null
+              }
+            ]
+          }
+        ],
         "steps": [
           {
             "command": "pnpm typecheck",
@@ -2175,19 +6597,30 @@
               "startedAt": "2026-01-01T09:00:00.000Z",
               "durationMs": 1500
             }
-          },
-          {
-            "command": "pnpm test",
-            "surface": "local",
-            "result": "fail",
-            "time": {
-              "kind": "measured",
-              "startedAt": "2026-01-01T09:00:00.000Z",
-              "durationMs": 1500
-            }
           }
         ],
-        "protectedPaths": null
+        "gateWrites": {
+          "result": "fail",
+          "command": "node gen-check.mjs",
+          "changed": [
+            "src/generated.ts"
+          ]
+        },
+        "protectedPaths": {
+          "result": "fail",
+          "changes": [
+            {
+              "path": "docs/specs/example.md",
+              "kind": "edited",
+              "entry": "docs/specs/**"
+            }
+          ],
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          }
+        }
       },
       "expected": {
         "ok": false,
@@ -2197,13 +6630,58 @@
     {
       "name": "constraint steps[].time required",
       "input": {
-        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
         "phase": "phase-01",
         "time": {
           "kind": "measured",
           "startedAt": "2026-01-01T09:00:00.000Z",
           "durationMs": 1500
         },
+        "beforeGate": [
+          {
+            "id": "fmt",
+            "command": "pnpm format",
+            "exitCode": 0,
+            "changed": [
+              "src/totals.ts"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "pass"
+          },
+          {
+            "id": "prune-debt",
+            "command": [
+              "node tools/prune-debt.mjs",
+              "pnpm exec oxfmt debt-baseline.json"
+            ],
+            "exitCode": 0,
+            "changed": [
+              "debt-baseline.json",
+              "old-baseline.json"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "accepted",
+            "treeBefore": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+            "written": [
+              {
+                "path": "debt-baseline.json",
+                "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+              },
+              {
+                "path": "old-baseline.json",
+                "blob": null
+              }
+            ]
+          }
+        ],
         "steps": [
           {
             "command": "pnpm typecheck",
@@ -2211,13 +6689,20 @@
             "result": "pass"
           }
         ],
+        "gateWrites": {
+          "result": "fail",
+          "command": "node gen-check.mjs",
+          "changed": [
+            "src/generated.ts"
+          ]
+        },
         "protectedPaths": {
           "result": "fail",
           "changes": [
             {
-              "path": "text-3",
-              "kind": "created",
-              "entry": "text-4"
+              "path": "docs/specs/example.md",
+              "kind": "edited",
+              "entry": "docs/specs/**"
             }
           ],
           "time": {
@@ -2235,13 +6720,58 @@
     {
       "name": "constraint steps[].time.durationMs required",
       "input": {
-        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
         "phase": "phase-01",
         "time": {
           "kind": "measured",
           "startedAt": "2026-01-01T09:00:00.000Z",
           "durationMs": 1500
         },
+        "beforeGate": [
+          {
+            "id": "fmt",
+            "command": "pnpm format",
+            "exitCode": 0,
+            "changed": [
+              "src/totals.ts"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "pass"
+          },
+          {
+            "id": "prune-debt",
+            "command": [
+              "node tools/prune-debt.mjs",
+              "pnpm exec oxfmt debt-baseline.json"
+            ],
+            "exitCode": 0,
+            "changed": [
+              "debt-baseline.json",
+              "old-baseline.json"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "accepted",
+            "treeBefore": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+            "written": [
+              {
+                "path": "debt-baseline.json",
+                "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+              },
+              {
+                "path": "old-baseline.json",
+                "blob": null
+              }
+            ]
+          }
+        ],
         "steps": [
           {
             "command": "pnpm typecheck",
@@ -2253,13 +6783,20 @@
             }
           }
         ],
+        "gateWrites": {
+          "result": "fail",
+          "command": "node gen-check.mjs",
+          "changed": [
+            "src/generated.ts"
+          ]
+        },
         "protectedPaths": {
           "result": "fail",
           "changes": [
             {
-              "path": "text-3",
-              "kind": "created",
-              "entry": "text-4"
+              "path": "docs/specs/example.md",
+              "kind": "edited",
+              "entry": "docs/specs/**"
             }
           ],
           "time": {
@@ -2277,13 +6814,58 @@
     {
       "name": "constraint steps[].time.kind enum",
       "input": {
-        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
         "phase": "phase-01",
         "time": {
           "kind": "measured",
           "startedAt": "2026-01-01T09:00:00.000Z",
           "durationMs": 1500
         },
+        "beforeGate": [
+          {
+            "id": "fmt",
+            "command": "pnpm format",
+            "exitCode": 0,
+            "changed": [
+              "src/totals.ts"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "pass"
+          },
+          {
+            "id": "prune-debt",
+            "command": [
+              "node tools/prune-debt.mjs",
+              "pnpm exec oxfmt debt-baseline.json"
+            ],
+            "exitCode": 0,
+            "changed": [
+              "debt-baseline.json",
+              "old-baseline.json"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "accepted",
+            "treeBefore": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+            "written": [
+              {
+                "path": "debt-baseline.json",
+                "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+              },
+              {
+                "path": "old-baseline.json",
+                "blob": null
+              }
+            ]
+          }
+        ],
         "steps": [
           {
             "command": "pnpm typecheck",
@@ -2296,13 +6878,20 @@
             }
           }
         ],
+        "gateWrites": {
+          "result": "fail",
+          "command": "node gen-check.mjs",
+          "changed": [
+            "src/generated.ts"
+          ]
+        },
         "protectedPaths": {
           "result": "fail",
           "changes": [
             {
-              "path": "text-3",
-              "kind": "created",
-              "entry": "text-4"
+              "path": "docs/specs/example.md",
+              "kind": "edited",
+              "entry": "docs/specs/**"
             }
           ],
           "time": {
@@ -2320,13 +6909,58 @@
     {
       "name": "constraint steps[].time.kind required",
       "input": {
-        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
         "phase": "phase-01",
         "time": {
           "kind": "measured",
           "startedAt": "2026-01-01T09:00:00.000Z",
           "durationMs": 1500
         },
+        "beforeGate": [
+          {
+            "id": "fmt",
+            "command": "pnpm format",
+            "exitCode": 0,
+            "changed": [
+              "src/totals.ts"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "pass"
+          },
+          {
+            "id": "prune-debt",
+            "command": [
+              "node tools/prune-debt.mjs",
+              "pnpm exec oxfmt debt-baseline.json"
+            ],
+            "exitCode": 0,
+            "changed": [
+              "debt-baseline.json",
+              "old-baseline.json"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "accepted",
+            "treeBefore": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+            "written": [
+              {
+                "path": "debt-baseline.json",
+                "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+              },
+              {
+                "path": "old-baseline.json",
+                "blob": null
+              }
+            ]
+          }
+        ],
         "steps": [
           {
             "command": "pnpm typecheck",
@@ -2338,13 +6972,20 @@
             }
           }
         ],
+        "gateWrites": {
+          "result": "fail",
+          "command": "node gen-check.mjs",
+          "changed": [
+            "src/generated.ts"
+          ]
+        },
         "protectedPaths": {
           "result": "fail",
           "changes": [
             {
-              "path": "text-3",
-              "kind": "created",
-              "entry": "text-4"
+              "path": "docs/specs/example.md",
+              "kind": "edited",
+              "entry": "docs/specs/**"
             }
           ],
           "time": {
@@ -2362,13 +7003,58 @@
     {
       "name": "constraint steps[].time.startedAt pattern",
       "input": {
-        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
         "phase": "phase-01",
         "time": {
           "kind": "measured",
           "startedAt": "2026-01-01T09:00:00.000Z",
           "durationMs": 1500
         },
+        "beforeGate": [
+          {
+            "id": "fmt",
+            "command": "pnpm format",
+            "exitCode": 0,
+            "changed": [
+              "src/totals.ts"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "pass"
+          },
+          {
+            "id": "prune-debt",
+            "command": [
+              "node tools/prune-debt.mjs",
+              "pnpm exec oxfmt debt-baseline.json"
+            ],
+            "exitCode": 0,
+            "changed": [
+              "debt-baseline.json",
+              "old-baseline.json"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "accepted",
+            "treeBefore": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+            "written": [
+              {
+                "path": "debt-baseline.json",
+                "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+              },
+              {
+                "path": "old-baseline.json",
+                "blob": null
+              }
+            ]
+          }
+        ],
         "steps": [
           {
             "command": "pnpm typecheck",
@@ -2381,13 +7067,20 @@
             }
           }
         ],
+        "gateWrites": {
+          "result": "fail",
+          "command": "node gen-check.mjs",
+          "changed": [
+            "src/generated.ts"
+          ]
+        },
         "protectedPaths": {
           "result": "fail",
           "changes": [
             {
-              "path": "text-3",
-              "kind": "created",
-              "entry": "text-4"
+              "path": "docs/specs/example.md",
+              "kind": "edited",
+              "entry": "docs/specs/**"
             }
           ],
           "time": {
@@ -2405,13 +7098,58 @@
     {
       "name": "constraint steps[].time.startedAt required",
       "input": {
-        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
         "phase": "phase-01",
         "time": {
           "kind": "measured",
           "startedAt": "2026-01-01T09:00:00.000Z",
           "durationMs": 1500
         },
+        "beforeGate": [
+          {
+            "id": "fmt",
+            "command": "pnpm format",
+            "exitCode": 0,
+            "changed": [
+              "src/totals.ts"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "pass"
+          },
+          {
+            "id": "prune-debt",
+            "command": [
+              "node tools/prune-debt.mjs",
+              "pnpm exec oxfmt debt-baseline.json"
+            ],
+            "exitCode": 0,
+            "changed": [
+              "debt-baseline.json",
+              "old-baseline.json"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "accepted",
+            "treeBefore": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+            "written": [
+              {
+                "path": "debt-baseline.json",
+                "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+              },
+              {
+                "path": "old-baseline.json",
+                "blob": null
+              }
+            ]
+          }
+        ],
         "steps": [
           {
             "command": "pnpm typecheck",
@@ -2423,13 +7161,20 @@
             }
           }
         ],
+        "gateWrites": {
+          "result": "fail",
+          "command": "node gen-check.mjs",
+          "changed": [
+            "src/generated.ts"
+          ]
+        },
         "protectedPaths": {
           "result": "fail",
           "changes": [
             {
-              "path": "text-3",
-              "kind": "created",
-              "entry": "text-4"
+              "path": "docs/specs/example.md",
+              "kind": "edited",
+              "entry": "docs/specs/**"
             }
           ],
           "time": {
@@ -2447,8 +7192,53 @@
     {
       "name": "constraint time required",
       "input": {
-        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
         "phase": "phase-01",
+        "beforeGate": [
+          {
+            "id": "fmt",
+            "command": "pnpm format",
+            "exitCode": 0,
+            "changed": [
+              "src/totals.ts"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "pass"
+          },
+          {
+            "id": "prune-debt",
+            "command": [
+              "node tools/prune-debt.mjs",
+              "pnpm exec oxfmt debt-baseline.json"
+            ],
+            "exitCode": 0,
+            "changed": [
+              "debt-baseline.json",
+              "old-baseline.json"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "accepted",
+            "treeBefore": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+            "written": [
+              {
+                "path": "debt-baseline.json",
+                "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+              },
+              {
+                "path": "old-baseline.json",
+                "blob": null
+              }
+            ]
+          }
+        ],
         "steps": [
           {
             "command": "pnpm typecheck",
@@ -2461,13 +7251,20 @@
             }
           }
         ],
+        "gateWrites": {
+          "result": "fail",
+          "command": "node gen-check.mjs",
+          "changed": [
+            "src/generated.ts"
+          ]
+        },
         "protectedPaths": {
           "result": "fail",
           "changes": [
             {
-              "path": "text-3",
-              "kind": "created",
-              "entry": "text-4"
+              "path": "docs/specs/example.md",
+              "kind": "edited",
+              "entry": "docs/specs/**"
             }
           ],
           "time": {
@@ -2485,12 +7282,57 @@
     {
       "name": "constraint time.durationMs required",
       "input": {
-        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
         "phase": "phase-01",
         "time": {
           "kind": "measured",
           "startedAt": "2026-01-01T09:00:00.000Z"
         },
+        "beforeGate": [
+          {
+            "id": "fmt",
+            "command": "pnpm format",
+            "exitCode": 0,
+            "changed": [
+              "src/totals.ts"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "pass"
+          },
+          {
+            "id": "prune-debt",
+            "command": [
+              "node tools/prune-debt.mjs",
+              "pnpm exec oxfmt debt-baseline.json"
+            ],
+            "exitCode": 0,
+            "changed": [
+              "debt-baseline.json",
+              "old-baseline.json"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "accepted",
+            "treeBefore": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+            "written": [
+              {
+                "path": "debt-baseline.json",
+                "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+              },
+              {
+                "path": "old-baseline.json",
+                "blob": null
+              }
+            ]
+          }
+        ],
         "steps": [
           {
             "command": "pnpm typecheck",
@@ -2503,13 +7345,20 @@
             }
           }
         ],
+        "gateWrites": {
+          "result": "fail",
+          "command": "node gen-check.mjs",
+          "changed": [
+            "src/generated.ts"
+          ]
+        },
         "protectedPaths": {
           "result": "fail",
           "changes": [
             {
-              "path": "text-3",
-              "kind": "created",
-              "entry": "text-4"
+              "path": "docs/specs/example.md",
+              "kind": "edited",
+              "entry": "docs/specs/**"
             }
           ],
           "time": {
@@ -2527,13 +7376,58 @@
     {
       "name": "constraint time.kind enum",
       "input": {
-        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
         "phase": "phase-01",
         "time": {
           "kind": "bogus-value",
           "startedAt": "2026-01-01T09:00:00.000Z",
           "durationMs": 1500
         },
+        "beforeGate": [
+          {
+            "id": "fmt",
+            "command": "pnpm format",
+            "exitCode": 0,
+            "changed": [
+              "src/totals.ts"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "pass"
+          },
+          {
+            "id": "prune-debt",
+            "command": [
+              "node tools/prune-debt.mjs",
+              "pnpm exec oxfmt debt-baseline.json"
+            ],
+            "exitCode": 0,
+            "changed": [
+              "debt-baseline.json",
+              "old-baseline.json"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "accepted",
+            "treeBefore": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+            "written": [
+              {
+                "path": "debt-baseline.json",
+                "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+              },
+              {
+                "path": "old-baseline.json",
+                "blob": null
+              }
+            ]
+          }
+        ],
         "steps": [
           {
             "command": "pnpm typecheck",
@@ -2546,13 +7440,20 @@
             }
           }
         ],
+        "gateWrites": {
+          "result": "fail",
+          "command": "node gen-check.mjs",
+          "changed": [
+            "src/generated.ts"
+          ]
+        },
         "protectedPaths": {
           "result": "fail",
           "changes": [
             {
-              "path": "text-3",
-              "kind": "created",
-              "entry": "text-4"
+              "path": "docs/specs/example.md",
+              "kind": "edited",
+              "entry": "docs/specs/**"
             }
           ],
           "time": {
@@ -2570,12 +7471,57 @@
     {
       "name": "constraint time.kind required",
       "input": {
-        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
         "phase": "phase-01",
         "time": {
           "startedAt": "2026-01-01T09:00:00.000Z",
           "durationMs": 1500
         },
+        "beforeGate": [
+          {
+            "id": "fmt",
+            "command": "pnpm format",
+            "exitCode": 0,
+            "changed": [
+              "src/totals.ts"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "pass"
+          },
+          {
+            "id": "prune-debt",
+            "command": [
+              "node tools/prune-debt.mjs",
+              "pnpm exec oxfmt debt-baseline.json"
+            ],
+            "exitCode": 0,
+            "changed": [
+              "debt-baseline.json",
+              "old-baseline.json"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "accepted",
+            "treeBefore": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+            "written": [
+              {
+                "path": "debt-baseline.json",
+                "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+              },
+              {
+                "path": "old-baseline.json",
+                "blob": null
+              }
+            ]
+          }
+        ],
         "steps": [
           {
             "command": "pnpm typecheck",
@@ -2588,13 +7534,20 @@
             }
           }
         ],
+        "gateWrites": {
+          "result": "fail",
+          "command": "node gen-check.mjs",
+          "changed": [
+            "src/generated.ts"
+          ]
+        },
         "protectedPaths": {
           "result": "fail",
           "changes": [
             {
-              "path": "text-3",
-              "kind": "created",
-              "entry": "text-4"
+              "path": "docs/specs/example.md",
+              "kind": "edited",
+              "entry": "docs/specs/**"
             }
           ],
           "time": {
@@ -2612,13 +7565,58 @@
     {
       "name": "constraint time.startedAt pattern",
       "input": {
-        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
         "phase": "phase-01",
         "time": {
           "kind": "measured",
           "startedAt": "2026-01-01 09:00",
           "durationMs": 1500
         },
+        "beforeGate": [
+          {
+            "id": "fmt",
+            "command": "pnpm format",
+            "exitCode": 0,
+            "changed": [
+              "src/totals.ts"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "pass"
+          },
+          {
+            "id": "prune-debt",
+            "command": [
+              "node tools/prune-debt.mjs",
+              "pnpm exec oxfmt debt-baseline.json"
+            ],
+            "exitCode": 0,
+            "changed": [
+              "debt-baseline.json",
+              "old-baseline.json"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "accepted",
+            "treeBefore": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+            "written": [
+              {
+                "path": "debt-baseline.json",
+                "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+              },
+              {
+                "path": "old-baseline.json",
+                "blob": null
+              }
+            ]
+          }
+        ],
         "steps": [
           {
             "command": "pnpm typecheck",
@@ -2631,13 +7629,20 @@
             }
           }
         ],
+        "gateWrites": {
+          "result": "fail",
+          "command": "node gen-check.mjs",
+          "changed": [
+            "src/generated.ts"
+          ]
+        },
         "protectedPaths": {
           "result": "fail",
           "changes": [
             {
-              "path": "text-3",
-              "kind": "created",
-              "entry": "text-4"
+              "path": "docs/specs/example.md",
+              "kind": "edited",
+              "entry": "docs/specs/**"
             }
           ],
           "time": {
@@ -2655,12 +7660,57 @@
     {
       "name": "constraint time.startedAt required",
       "input": {
-        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
         "phase": "phase-01",
         "time": {
           "kind": "measured",
           "durationMs": 1500
         },
+        "beforeGate": [
+          {
+            "id": "fmt",
+            "command": "pnpm format",
+            "exitCode": 0,
+            "changed": [
+              "src/totals.ts"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "pass"
+          },
+          {
+            "id": "prune-debt",
+            "command": [
+              "node tools/prune-debt.mjs",
+              "pnpm exec oxfmt debt-baseline.json"
+            ],
+            "exitCode": 0,
+            "changed": [
+              "debt-baseline.json",
+              "old-baseline.json"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "accepted",
+            "treeBefore": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+            "written": [
+              {
+                "path": "debt-baseline.json",
+                "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+              },
+              {
+                "path": "old-baseline.json",
+                "blob": null
+              }
+            ]
+          }
+        ],
         "steps": [
           {
             "command": "pnpm typecheck",
@@ -2673,13 +7723,20 @@
             }
           }
         ],
+        "gateWrites": {
+          "result": "fail",
+          "command": "node gen-check.mjs",
+          "changed": [
+            "src/generated.ts"
+          ]
+        },
         "protectedPaths": {
           "result": "fail",
           "changes": [
             {
-              "path": "text-3",
-              "kind": "created",
-              "entry": "text-4"
+              "path": "docs/specs/example.md",
+              "kind": "edited",
+              "entry": "docs/specs/**"
             }
           ],
           "time": {
@@ -3381,6 +8438,266 @@
       "expected": {
         "ok": false,
         "refusal": "gateWrites.changed.0: is missing"
+      }
+    },
+    {
+      "name": "accepts a document whose before-gate step changed a protected path, with no gate run",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
+        "phase": "phase-01",
+        "time": {
+          "kind": "measured",
+          "startedAt": "2026-01-01T09:00:00.000Z",
+          "durationMs": 1500
+        },
+        "beforeGate": [
+          {
+            "id": "fmt",
+            "command": "pnpm format",
+            "exitCode": 0,
+            "changed": [
+              "docs/specs/example.md"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "protected"
+          }
+        ],
+        "steps": [],
+        "gateWrites": null,
+        "protectedPaths": {
+          "result": "fail",
+          "changes": [
+            {
+              "path": "docs/specs/example.md",
+              "kind": "edited",
+              "entry": "docs/specs/**"
+            },
+            {
+              "path": "vendor/lib",
+              "kind": "nested-repository",
+              "entry": "vendor/**"
+            }
+          ],
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "shape": "next",
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
+          "beforeGate": [
+            {
+              "changed": [
+                "docs/specs/example.md"
+              ],
+              "command": "pnpm format",
+              "exitCode": 0,
+              "id": "fmt",
+              "outcome": "protected",
+              "time": {
+                "durationMs": 1500,
+                "kind": "measured",
+                "startedAt": "2026-01-01T09:00:00.000Z"
+              }
+            }
+          ],
+          "gateWrites": null,
+          "phase": "phase-01",
+          "protectedPaths": {
+            "changes": [
+              {
+                "entry": "docs/specs/**",
+                "kind": "edited",
+                "path": "docs/specs/example.md"
+              },
+              {
+                "entry": "vendor/**",
+                "kind": "nested-repository",
+                "path": "vendor/lib"
+              }
+            ],
+            "result": "fail",
+            "time": {
+              "durationMs": 1500,
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z"
+            }
+          },
+          "steps": [],
+          "time": {
+            "durationMs": 1500,
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z"
+          }
+        }
+      }
+    },
+    {
+      "name": "accepts a document whose protected-paths check passed after a protected writer",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
+        "phase": "phase-01",
+        "time": {
+          "kind": "measured",
+          "startedAt": "2026-01-01T09:00:00.000Z",
+          "durationMs": 1500
+        },
+        "beforeGate": [
+          {
+            "id": "fmt",
+            "command": "pnpm format",
+            "exitCode": 0,
+            "changed": [
+              "src/totals.ts"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "pass"
+          },
+          {
+            "id": "prune-debt",
+            "command": [
+              "node tools/prune-debt.mjs",
+              "pnpm exec oxfmt debt-baseline.json"
+            ],
+            "exitCode": 0,
+            "changed": [
+              "debt-baseline.json",
+              "old-baseline.json"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "accepted",
+            "treeBefore": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+            "written": [
+              {
+                "path": "debt-baseline.json",
+                "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+              },
+              {
+                "path": "old-baseline.json",
+                "blob": null
+              }
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "command": "pnpm typecheck",
+            "surface": "structural",
+            "result": "pass",
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            }
+          }
+        ],
+        "gateWrites": {
+          "result": "pass"
+        },
+        "protectedPaths": {
+          "result": "pass",
+          "changes": [],
+          "time": {
+            "kind": "unknown"
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "shape": "next",
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
+          "beforeGate": [
+            {
+              "changed": [
+                "src/totals.ts"
+              ],
+              "command": "pnpm format",
+              "exitCode": 0,
+              "id": "fmt",
+              "outcome": "pass",
+              "time": {
+                "durationMs": 1500,
+                "kind": "measured",
+                "startedAt": "2026-01-01T09:00:00.000Z"
+              }
+            },
+            {
+              "changed": [
+                "debt-baseline.json",
+                "old-baseline.json"
+              ],
+              "command": [
+                "node tools/prune-debt.mjs",
+                "pnpm exec oxfmt debt-baseline.json"
+              ],
+              "exitCode": 0,
+              "id": "prune-debt",
+              "outcome": "accepted",
+              "time": {
+                "durationMs": 1500,
+                "kind": "measured",
+                "startedAt": "2026-01-01T09:00:00.000Z"
+              },
+              "treeBefore": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+              "written": [
+                {
+                  "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+                  "path": "debt-baseline.json"
+                },
+                {
+                  "blob": null,
+                  "path": "old-baseline.json"
+                }
+              ]
+            }
+          ],
+          "gateWrites": {
+            "result": "pass"
+          },
+          "phase": "phase-01",
+          "protectedPaths": {
+            "changes": [],
+            "result": "pass",
+            "time": {
+              "kind": "unknown"
+            }
+          },
+          "steps": [
+            {
+              "command": "pnpm typecheck",
+              "result": "pass",
+              "surface": "structural",
+              "time": {
+                "durationMs": 1500,
+                "kind": "measured",
+                "startedAt": "2026-01-01T09:00:00.000Z"
+              }
+            }
+          ],
+          "time": {
+            "durationMs": 1500,
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z"
+          }
+        }
       }
     }
   ],
