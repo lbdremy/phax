@@ -2693,6 +2693,695 @@
         "ok": false,
         "refusal": "time.startedAt: is missing"
       }
+    },
+    {
+      "name": "accepts a document recording a plain step, a protected writer and a passing gate-write check",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
+        "phase": "phase-01",
+        "time": {
+          "kind": "measured",
+          "startedAt": "2026-01-01T09:00:00.000Z",
+          "durationMs": 1500
+        },
+        "beforeGate": [
+          {
+            "id": "fmt",
+            "command": "pnpm format",
+            "exitCode": 0,
+            "changed": [
+              "src/totals.ts"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "pass"
+          },
+          {
+            "id": "prune-debt",
+            "command": [
+              "node tools/prune-debt.mjs",
+              "pnpm exec oxfmt debt-baseline.json"
+            ],
+            "exitCode": 0,
+            "changed": [
+              "debt-baseline.json",
+              "old-baseline.json"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "accepted",
+            "treeBefore": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+            "written": [
+              {
+                "path": "debt-baseline.json",
+                "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+              },
+              {
+                "path": "old-baseline.json",
+                "blob": null
+              }
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "command": "pnpm typecheck",
+            "surface": "structural",
+            "result": "pass",
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            }
+          },
+          {
+            "command": "pnpm test",
+            "surface": "local",
+            "result": "fail",
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            }
+          }
+        ],
+        "gateWrites": {
+          "result": "pass"
+        },
+        "protectedPaths": null
+      },
+      "expected": {
+        "ok": true,
+        "shape": "next",
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
+          "phase": "phase-01",
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          },
+          "beforeGate": [
+            {
+              "id": "fmt",
+              "command": "pnpm format",
+              "exitCode": 0,
+              "changed": [
+                "src/totals.ts"
+              ],
+              "time": {
+                "kind": "measured",
+                "startedAt": "2026-01-01T09:00:00.000Z",
+                "durationMs": 1500
+              },
+              "outcome": "pass"
+            },
+            {
+              "id": "prune-debt",
+              "command": [
+                "node tools/prune-debt.mjs",
+                "pnpm exec oxfmt debt-baseline.json"
+              ],
+              "exitCode": 0,
+              "changed": [
+                "debt-baseline.json",
+                "old-baseline.json"
+              ],
+              "time": {
+                "kind": "measured",
+                "startedAt": "2026-01-01T09:00:00.000Z",
+                "durationMs": 1500
+              },
+              "outcome": "accepted",
+              "treeBefore": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+              "written": [
+                {
+                  "path": "debt-baseline.json",
+                  "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+                },
+                {
+                  "path": "old-baseline.json",
+                  "blob": null
+                }
+              ]
+            }
+          ],
+          "steps": [
+            {
+              "command": "pnpm typecheck",
+              "surface": "structural",
+              "result": "pass",
+              "time": {
+                "kind": "measured",
+                "startedAt": "2026-01-01T09:00:00.000Z",
+                "durationMs": 1500
+              }
+            },
+            {
+              "command": "pnpm test",
+              "surface": "local",
+              "result": "fail",
+              "time": {
+                "kind": "measured",
+                "startedAt": "2026-01-01T09:00:00.000Z",
+                "durationMs": 1500
+              }
+            }
+          ],
+          "gateWrites": {
+            "result": "pass"
+          },
+          "protectedPaths": null
+        }
+      }
+    },
+    {
+      "name": "accepts a document whose gate step wrote beside a protected writer",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
+        "phase": "phase-01",
+        "time": {
+          "kind": "measured",
+          "startedAt": "2026-01-01T09:00:00.000Z",
+          "durationMs": 1500
+        },
+        "beforeGate": [
+          {
+            "id": "prune-debt",
+            "command": [
+              "node tools/prune-debt.mjs",
+              "pnpm exec oxfmt debt-baseline.json"
+            ],
+            "exitCode": 0,
+            "changed": [
+              "debt-baseline.json",
+              "old-baseline.json"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "accepted",
+            "treeBefore": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+            "written": [
+              {
+                "path": "debt-baseline.json",
+                "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+              },
+              {
+                "path": "old-baseline.json",
+                "blob": null
+              }
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "command": "pnpm typecheck",
+            "surface": "structural",
+            "result": "pass",
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            }
+          },
+          {
+            "command": "pnpm test",
+            "surface": "local",
+            "result": "fail",
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            }
+          }
+        ],
+        "gateWrites": {
+          "result": "fail",
+          "command": "node gen-check.mjs",
+          "changed": [
+            "src/generated.ts"
+          ]
+        },
+        "protectedPaths": null
+      },
+      "expected": {
+        "ok": true,
+        "shape": "next",
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
+          "phase": "phase-01",
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          },
+          "beforeGate": [
+            {
+              "id": "prune-debt",
+              "command": [
+                "node tools/prune-debt.mjs",
+                "pnpm exec oxfmt debt-baseline.json"
+              ],
+              "exitCode": 0,
+              "changed": [
+                "debt-baseline.json",
+                "old-baseline.json"
+              ],
+              "time": {
+                "kind": "measured",
+                "startedAt": "2026-01-01T09:00:00.000Z",
+                "durationMs": 1500
+              },
+              "outcome": "accepted",
+              "treeBefore": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+              "written": [
+                {
+                  "path": "debt-baseline.json",
+                  "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+                },
+                {
+                  "path": "old-baseline.json",
+                  "blob": null
+                }
+              ]
+            }
+          ],
+          "steps": [
+            {
+              "command": "pnpm typecheck",
+              "surface": "structural",
+              "result": "pass",
+              "time": {
+                "kind": "measured",
+                "startedAt": "2026-01-01T09:00:00.000Z",
+                "durationMs": 1500
+              }
+            },
+            {
+              "command": "pnpm test",
+              "surface": "local",
+              "result": "fail",
+              "time": {
+                "kind": "measured",
+                "startedAt": "2026-01-01T09:00:00.000Z",
+                "durationMs": 1500
+              }
+            }
+          ],
+          "gateWrites": {
+            "result": "fail",
+            "command": "node gen-check.mjs",
+            "changed": [
+              "src/generated.ts"
+            ]
+          },
+          "protectedPaths": null
+        }
+      }
+    },
+    {
+      "name": "accepts a document whose writer was refused, with no gate run",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
+        "phase": "phase-01",
+        "time": {
+          "kind": "measured",
+          "startedAt": "2026-01-01T09:00:00.000Z",
+          "durationMs": 1500
+        },
+        "beforeGate": [
+          {
+            "id": "prune-debt",
+            "command": [
+              "node tools/prune-debt.mjs",
+              "pnpm exec oxfmt debt-baseline.json"
+            ],
+            "exitCode": 0,
+            "changed": [
+              ".ruleset.json"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "refused",
+            "treeBefore": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+            "written": [
+              {
+                "path": "debt-baseline.json",
+                "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+              },
+              {
+                "path": "old-baseline.json",
+                "blob": null
+              }
+            ]
+          }
+        ],
+        "steps": [],
+        "gateWrites": null,
+        "protectedPaths": null
+      },
+      "expected": {
+        "ok": true,
+        "shape": "next",
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
+          "phase": "phase-01",
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          },
+          "beforeGate": [
+            {
+              "id": "prune-debt",
+              "command": [
+                "node tools/prune-debt.mjs",
+                "pnpm exec oxfmt debt-baseline.json"
+              ],
+              "exitCode": 0,
+              "changed": [
+                ".ruleset.json"
+              ],
+              "time": {
+                "kind": "measured",
+                "startedAt": "2026-01-01T09:00:00.000Z",
+                "durationMs": 1500
+              },
+              "outcome": "refused",
+              "treeBefore": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+              "written": [
+                {
+                  "path": "debt-baseline.json",
+                  "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+                },
+                {
+                  "path": "old-baseline.json",
+                  "blob": null
+                }
+              ]
+            }
+          ],
+          "steps": [],
+          "gateWrites": null,
+          "protectedPaths": null
+        }
+      }
+    },
+    {
+      "name": "refuses a current document missing beforeGate",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
+        "phase": "phase-01",
+        "time": {
+          "kind": "measured",
+          "startedAt": "2026-01-01T09:00:00.000Z",
+          "durationMs": 1500
+        },
+        "steps": [
+          {
+            "command": "pnpm typecheck",
+            "surface": "structural",
+            "result": "pass",
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            }
+          },
+          {
+            "command": "pnpm test",
+            "surface": "local",
+            "result": "fail",
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            }
+          }
+        ],
+        "gateWrites": null,
+        "protectedPaths": null
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "beforeGate: is missing"
+      }
+    },
+    {
+      "name": "refuses a current document missing gateWrites",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
+        "phase": "phase-01",
+        "time": {
+          "kind": "measured",
+          "startedAt": "2026-01-01T09:00:00.000Z",
+          "durationMs": 1500
+        },
+        "beforeGate": [],
+        "steps": [
+          {
+            "command": "pnpm typecheck",
+            "surface": "structural",
+            "result": "pass",
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            }
+          },
+          {
+            "command": "pnpm test",
+            "surface": "local",
+            "result": "fail",
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            }
+          }
+        ],
+        "protectedPaths": null
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "gateWrites: is missing"
+      }
+    },
+    {
+      "name": "refuses a writer entry whose treeBefore is not an object id",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
+        "phase": "phase-01",
+        "time": {
+          "kind": "measured",
+          "startedAt": "2026-01-01T09:00:00.000Z",
+          "durationMs": 1500
+        },
+        "beforeGate": [
+          {
+            "id": "prune-debt",
+            "command": [
+              "node tools/prune-debt.mjs",
+              "pnpm exec oxfmt debt-baseline.json"
+            ],
+            "exitCode": 0,
+            "changed": [
+              "debt-baseline.json",
+              "old-baseline.json"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "accepted",
+            "treeBefore": "HEAD",
+            "written": [
+              {
+                "path": "debt-baseline.json",
+                "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+              },
+              {
+                "path": "old-baseline.json",
+                "blob": null
+              }
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "command": "pnpm typecheck",
+            "surface": "structural",
+            "result": "pass",
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            }
+          },
+          {
+            "command": "pnpm test",
+            "surface": "local",
+            "result": "fail",
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            }
+          }
+        ],
+        "gateWrites": {
+          "result": "pass"
+        },
+        "protectedPaths": null
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "beforeGate.0.treeBefore: Expected a string matching the pattern ^[0-9a-f]{40}(?:[0-9a-f]{24})?$, actual \"HEAD\""
+      }
+    },
+    {
+      "name": "refuses a before-gate entry with an unknown outcome",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
+        "phase": "phase-01",
+        "time": {
+          "kind": "measured",
+          "startedAt": "2026-01-01T09:00:00.000Z",
+          "durationMs": 1500
+        },
+        "beforeGate": [
+          {
+            "id": "fmt",
+            "command": "pnpm format",
+            "exitCode": 0,
+            "changed": [
+              "src/totals.ts"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "skipped"
+          }
+        ],
+        "steps": [
+          {
+            "command": "pnpm typecheck",
+            "surface": "structural",
+            "result": "pass",
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            }
+          },
+          {
+            "command": "pnpm test",
+            "surface": "local",
+            "result": "fail",
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            }
+          }
+        ],
+        "gateWrites": null,
+        "protectedPaths": null
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "beforeGate.0.outcome: Expected \"accepted\" | \"refused\" | \"fail\", actual \"skipped\""
+      }
+    },
+    {
+      "name": "refuses a gate-write failure that names no changed path",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
+        "phase": "phase-01",
+        "time": {
+          "kind": "measured",
+          "startedAt": "2026-01-01T09:00:00.000Z",
+          "durationMs": 1500
+        },
+        "beforeGate": [
+          {
+            "id": "prune-debt",
+            "command": [
+              "node tools/prune-debt.mjs",
+              "pnpm exec oxfmt debt-baseline.json"
+            ],
+            "exitCode": 0,
+            "changed": [
+              "debt-baseline.json",
+              "old-baseline.json"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "accepted",
+            "treeBefore": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+            "written": [
+              {
+                "path": "debt-baseline.json",
+                "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+              },
+              {
+                "path": "old-baseline.json",
+                "blob": null
+              }
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "command": "pnpm typecheck",
+            "surface": "structural",
+            "result": "pass",
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            }
+          },
+          {
+            "command": "pnpm test",
+            "surface": "local",
+            "result": "fail",
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            }
+          }
+        ],
+        "gateWrites": {
+          "result": "fail",
+          "command": "node gen-check.mjs",
+          "changed": []
+        },
+        "protectedPaths": null
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "gateWrites.changed.0: is missing"
+      }
     }
   ],
   "shapes": {
@@ -6135,6 +6824,2305 @@
         "expected": {
           "ok": false,
           "refusal": "steps[0].surface: is missing"
+        }
+      }
+    ],
+    "0.43.0": [
+      {
+        "name": "accepts a typical document",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+          "phase": "phase-01",
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          },
+          "steps": [
+            {
+              "command": "pnpm typecheck",
+              "surface": "structural",
+              "result": "pass",
+              "time": {
+                "kind": "measured",
+                "startedAt": "2026-01-01T09:00:00.000Z",
+                "durationMs": 1500
+              }
+            },
+            {
+              "command": "pnpm test",
+              "surface": "local",
+              "result": "fail",
+              "time": {
+                "kind": "measured",
+                "startedAt": "2026-01-01T09:00:00.000Z",
+                "durationMs": 1500
+              }
+            }
+          ],
+          "protectedPaths": null
+        },
+        "expected": {
+          "ok": true,
+          "value": {
+            "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+            "phase": "phase-01",
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "steps": [
+              {
+                "command": "pnpm typecheck",
+                "surface": "structural",
+                "result": "pass",
+                "time": {
+                  "kind": "measured",
+                  "startedAt": "2026-01-01T09:00:00.000Z",
+                  "durationMs": 1500
+                }
+              },
+              {
+                "command": "pnpm test",
+                "surface": "local",
+                "result": "fail",
+                "time": {
+                  "kind": "measured",
+                  "startedAt": "2026-01-01T09:00:00.000Z",
+                  "durationMs": 1500
+                }
+              }
+            ],
+            "protectedPaths": null
+          }
+        }
+      },
+      {
+        "name": "accepts a document setting every field",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+          "phase": "phase-01",
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          },
+          "steps": [
+            {
+              "command": "pnpm typecheck",
+              "surface": "structural",
+              "result": "pass",
+              "time": {
+                "kind": "measured",
+                "startedAt": "2026-01-01T09:00:00.000Z",
+                "durationMs": 1500
+              }
+            }
+          ],
+          "protectedPaths": {
+            "result": "fail",
+            "changes": [
+              {
+                "path": "text-3",
+                "kind": "created",
+                "entry": "text-4"
+              }
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            }
+          }
+        },
+        "expected": {
+          "ok": true,
+          "value": {
+            "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+            "phase": "phase-01",
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "steps": [
+              {
+                "command": "pnpm typecheck",
+                "surface": "structural",
+                "result": "pass",
+                "time": {
+                  "kind": "measured",
+                  "startedAt": "2026-01-01T09:00:00.000Z",
+                  "durationMs": 1500
+                }
+              }
+            ],
+            "protectedPaths": {
+              "result": "fail",
+              "changes": [
+                {
+                  "path": "text-3",
+                  "kind": "created",
+                  "entry": "text-4"
+                }
+              ],
+              "time": {
+                "kind": "measured",
+                "startedAt": "2026-01-01T09:00:00.000Z",
+                "durationMs": 1500
+              }
+            }
+          }
+        }
+      },
+      {
+        "name": "accepts a document with only its required fields",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+          "phase": "phase-01",
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          },
+          "steps": [
+            {
+              "command": "pnpm typecheck",
+              "surface": "structural",
+              "result": "pass",
+              "time": {
+                "kind": "measured",
+                "startedAt": "2026-01-01T09:00:00.000Z",
+                "durationMs": 1500
+              }
+            }
+          ],
+          "protectedPaths": {
+            "result": "fail",
+            "changes": [
+              {
+                "path": "text-3",
+                "kind": "created",
+                "entry": "text-4"
+              }
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            }
+          }
+        },
+        "expected": {
+          "ok": true,
+          "value": {
+            "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+            "phase": "phase-01",
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "steps": [
+              {
+                "command": "pnpm typecheck",
+                "surface": "structural",
+                "result": "pass",
+                "time": {
+                  "kind": "measured",
+                  "startedAt": "2026-01-01T09:00:00.000Z",
+                  "durationMs": 1500
+                }
+              }
+            ],
+            "protectedPaths": {
+              "result": "fail",
+              "changes": [
+                {
+                  "path": "text-3",
+                  "kind": "created",
+                  "entry": "text-4"
+                }
+              ],
+              "time": {
+                "kind": "measured",
+                "startedAt": "2026-01-01T09:00:00.000Z",
+                "durationMs": 1500
+              }
+            }
+          }
+        }
+      },
+      {
+        "name": "refuses a document missing phase",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          },
+          "steps": [
+            {
+              "command": "pnpm typecheck",
+              "surface": "structural",
+              "result": "pass",
+              "time": {
+                "kind": "measured",
+                "startedAt": "2026-01-01T09:00:00.000Z",
+                "durationMs": 1500
+              }
+            },
+            {
+              "command": "pnpm test",
+              "surface": "local",
+              "result": "fail",
+              "time": {
+                "kind": "measured",
+                "startedAt": "2026-01-01T09:00:00.000Z",
+                "durationMs": 1500
+              }
+            }
+          ],
+          "protectedPaths": null
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "phase: is missing"
+        }
+      },
+      {
+        "name": "refuses phase of the wrong type",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+          "phase": 42,
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          },
+          "steps": [
+            {
+              "command": "pnpm typecheck",
+              "surface": "structural",
+              "result": "pass",
+              "time": {
+                "kind": "measured",
+                "startedAt": "2026-01-01T09:00:00.000Z",
+                "durationMs": 1500
+              }
+            },
+            {
+              "command": "pnpm test",
+              "surface": "local",
+              "result": "fail",
+              "time": {
+                "kind": "measured",
+                "startedAt": "2026-01-01T09:00:00.000Z",
+                "durationMs": 1500
+              }
+            }
+          ],
+          "protectedPaths": null
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "phase: Expected string, actual 42"
+        }
+      },
+      {
+        "name": "refuses steps[0].surface outside its values",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+          "phase": "phase-01",
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          },
+          "steps": [
+            {
+              "command": "pnpm typecheck",
+              "surface": "bogus-value",
+              "result": "pass",
+              "time": {
+                "kind": "measured",
+                "startedAt": "2026-01-01T09:00:00.000Z",
+                "durationMs": 1500
+              }
+            },
+            {
+              "command": "pnpm test",
+              "surface": "local",
+              "result": "fail",
+              "time": {
+                "kind": "measured",
+                "startedAt": "2026-01-01T09:00:00.000Z",
+                "durationMs": 1500
+              }
+            }
+          ],
+          "protectedPaths": null
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "steps[0].surface: Expected \"acceptance\", actual \"bogus-value\""
+        }
+      },
+      {
+        "name": "refuses phase when empty",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+          "phase": "",
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          },
+          "steps": [
+            {
+              "command": "pnpm typecheck",
+              "surface": "structural",
+              "result": "pass",
+              "time": {
+                "kind": "measured",
+                "startedAt": "2026-01-01T09:00:00.000Z",
+                "durationMs": 1500
+              }
+            },
+            {
+              "command": "pnpm test",
+              "surface": "local",
+              "result": "fail",
+              "time": {
+                "kind": "measured",
+                "startedAt": "2026-01-01T09:00:00.000Z",
+                "durationMs": 1500
+              }
+            }
+          ],
+          "protectedPaths": null
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "phase: Expected a non empty string, actual \"\""
+        }
+      },
+      {
+        "name": "accepts an unexpected key without reading it",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+          "phase": "phase-01",
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          },
+          "steps": [
+            {
+              "command": "pnpm typecheck",
+              "surface": "structural",
+              "result": "pass",
+              "time": {
+                "kind": "measured",
+                "startedAt": "2026-01-01T09:00:00.000Z",
+                "durationMs": 1500
+              }
+            },
+            {
+              "command": "pnpm test",
+              "surface": "local",
+              "result": "fail",
+              "time": {
+                "kind": "measured",
+                "startedAt": "2026-01-01T09:00:00.000Z",
+                "durationMs": 1500
+              }
+            }
+          ],
+          "protectedPaths": null,
+          "unexpectedKey": 1
+        },
+        "expected": {
+          "ok": true,
+          "value": {
+            "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+            "phase": "phase-01",
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "steps": [
+              {
+                "command": "pnpm typecheck",
+                "surface": "structural",
+                "result": "pass",
+                "time": {
+                  "kind": "measured",
+                  "startedAt": "2026-01-01T09:00:00.000Z",
+                  "durationMs": 1500
+                }
+              },
+              {
+                "command": "pnpm test",
+                "surface": "local",
+                "result": "fail",
+                "time": {
+                  "kind": "measured",
+                  "startedAt": "2026-01-01T09:00:00.000Z",
+                  "durationMs": 1500
+                }
+              }
+            ],
+            "protectedPaths": null
+          }
+        }
+      },
+      {
+        "name": "accepts a skipped acceptance step that did not run",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+          "phase": "phase-01",
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          },
+          "steps": [
+            {
+              "command": "pnpm typecheck",
+              "surface": "structural",
+              "result": "pass",
+              "time": {
+                "kind": "measured",
+                "startedAt": "2026-01-01T09:00:00.000Z",
+                "durationMs": 1500
+              }
+            },
+            {
+              "command": "node oracles.mjs",
+              "surface": "acceptance",
+              "result": "skipped",
+              "time": {
+                "kind": "not-run"
+              }
+            }
+          ],
+          "protectedPaths": null
+        },
+        "expected": {
+          "ok": true,
+          "value": {
+            "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+            "phase": "phase-01",
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "steps": [
+              {
+                "command": "pnpm typecheck",
+                "surface": "structural",
+                "result": "pass",
+                "time": {
+                  "kind": "measured",
+                  "startedAt": "2026-01-01T09:00:00.000Z",
+                  "durationMs": 1500
+                }
+              },
+              {
+                "command": "node oracles.mjs",
+                "surface": "acceptance",
+                "result": "skipped",
+                "time": {
+                  "kind": "not-run"
+                }
+              }
+            ],
+            "protectedPaths": null
+          }
+        }
+      },
+      {
+        "name": "accepts a time no one recorded",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+          "phase": "phase-01",
+          "time": {
+            "kind": "unknown"
+          },
+          "steps": [
+            {
+              "command": "pnpm typecheck",
+              "surface": "structural",
+              "result": "pass",
+              "time": {
+                "kind": "measured",
+                "startedAt": "2026-01-01T09:00:00.000Z",
+                "durationMs": 1500
+              }
+            },
+            {
+              "command": "pnpm test",
+              "surface": "local",
+              "result": "fail",
+              "time": {
+                "kind": "measured",
+                "startedAt": "2026-01-01T09:00:00.000Z",
+                "durationMs": 1500
+              }
+            }
+          ],
+          "protectedPaths": null
+        },
+        "expected": {
+          "ok": true,
+          "value": {
+            "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+            "phase": "phase-01",
+            "time": {
+              "kind": "unknown"
+            },
+            "steps": [
+              {
+                "command": "pnpm typecheck",
+                "surface": "structural",
+                "result": "pass",
+                "time": {
+                  "kind": "measured",
+                  "startedAt": "2026-01-01T09:00:00.000Z",
+                  "durationMs": 1500
+                }
+              },
+              {
+                "command": "pnpm test",
+                "surface": "local",
+                "result": "fail",
+                "time": {
+                  "kind": "measured",
+                  "startedAt": "2026-01-01T09:00:00.000Z",
+                  "durationMs": 1500
+                }
+              }
+            ],
+            "protectedPaths": null
+          }
+        }
+      },
+      {
+        "name": "refuses a skipped acceptance step with a measured time",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+          "phase": "phase-01",
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          },
+          "steps": [
+            {
+              "command": "pnpm typecheck",
+              "surface": "structural",
+              "result": "pass",
+              "time": {
+                "kind": "measured",
+                "startedAt": "2026-01-01T09:00:00.000Z",
+                "durationMs": 1500
+              }
+            },
+            {
+              "command": "node oracles.mjs",
+              "surface": "acceptance",
+              "result": "skipped",
+              "time": {
+                "kind": "measured",
+                "startedAt": "2026-01-01T09:00:00.000Z",
+                "durationMs": 1500
+              }
+            }
+          ],
+          "protectedPaths": null
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "steps[1].time.kind: Expected \"not-run\", actual \"measured\""
+        }
+      },
+      {
+        "name": "refuses an acceptance step that ran with a not-run time",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+          "phase": "phase-01",
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          },
+          "steps": [
+            {
+              "command": "pnpm typecheck",
+              "surface": "structural",
+              "result": "pass",
+              "time": {
+                "kind": "measured",
+                "startedAt": "2026-01-01T09:00:00.000Z",
+                "durationMs": 1500
+              }
+            },
+            {
+              "command": "node oracles.mjs",
+              "surface": "acceptance",
+              "result": "pass",
+              "time": {
+                "kind": "not-run"
+              }
+            }
+          ],
+          "protectedPaths": null
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "steps[1].time.kind: Expected \"measured\" | \"unknown\", actual \"not-run\""
+        }
+      },
+      {
+        "name": "refuses a step without its time",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+          "phase": "phase-01",
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          },
+          "steps": [
+            {
+              "command": "pnpm typecheck",
+              "surface": "structural",
+              "result": "pass",
+              "time": {
+                "kind": "measured",
+                "startedAt": "2026-01-01T09:00:00.000Z",
+                "durationMs": 1500
+              }
+            },
+            {
+              "command": "pnpm test",
+              "surface": "local",
+              "result": "pass"
+            }
+          ],
+          "protectedPaths": null
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "steps[1].time: is missing"
+        }
+      },
+      {
+        "name": "constraint $schema pattern",
+        "input": {
+          "$schema": "",
+          "phase": "phase-01",
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          },
+          "steps": [
+            {
+              "command": "pnpm typecheck",
+              "surface": "structural",
+              "result": "pass",
+              "time": {
+                "kind": "measured",
+                "startedAt": "2026-01-01T09:00:00.000Z",
+                "durationMs": 1500
+              }
+            },
+            {
+              "command": "pnpm test",
+              "surface": "local",
+              "result": "fail",
+              "time": {
+                "kind": "measured",
+                "startedAt": "2026-01-01T09:00:00.000Z",
+                "durationMs": 1500
+              }
+            }
+          ],
+          "protectedPaths": null
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "$schema: Expected a string matching the pattern ^https:\\/\\/docs\\.phax\\.run\\/schemas\\/gate-attribution\\/(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.json$, actual \"\""
+        }
+      },
+      {
+        "name": "constraint $schema required",
+        "input": {
+          "phase": "phase-01",
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          },
+          "steps": [
+            {
+              "command": "pnpm typecheck",
+              "surface": "structural",
+              "result": "pass",
+              "time": {
+                "kind": "measured",
+                "startedAt": "2026-01-01T09:00:00.000Z",
+                "durationMs": 1500
+              }
+            },
+            {
+              "command": "pnpm test",
+              "surface": "local",
+              "result": "fail",
+              "time": {
+                "kind": "measured",
+                "startedAt": "2026-01-01T09:00:00.000Z",
+                "durationMs": 1500
+              }
+            }
+          ],
+          "protectedPaths": null
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "$schema: is missing"
+        }
+      },
+      {
+        "name": "constraint phase minLength",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+          "phase": "",
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          },
+          "steps": [
+            {
+              "command": "pnpm typecheck",
+              "surface": "structural",
+              "result": "pass",
+              "time": {
+                "kind": "measured",
+                "startedAt": "2026-01-01T09:00:00.000Z",
+                "durationMs": 1500
+              }
+            },
+            {
+              "command": "pnpm test",
+              "surface": "local",
+              "result": "fail",
+              "time": {
+                "kind": "measured",
+                "startedAt": "2026-01-01T09:00:00.000Z",
+                "durationMs": 1500
+              }
+            }
+          ],
+          "protectedPaths": null
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "phase: Expected a non empty string, actual \"\""
+        }
+      },
+      {
+        "name": "constraint phase required",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          },
+          "steps": [
+            {
+              "command": "pnpm typecheck",
+              "surface": "structural",
+              "result": "pass",
+              "time": {
+                "kind": "measured",
+                "startedAt": "2026-01-01T09:00:00.000Z",
+                "durationMs": 1500
+              }
+            },
+            {
+              "command": "pnpm test",
+              "surface": "local",
+              "result": "fail",
+              "time": {
+                "kind": "measured",
+                "startedAt": "2026-01-01T09:00:00.000Z",
+                "durationMs": 1500
+              }
+            }
+          ],
+          "protectedPaths": null
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "phase: is missing"
+        }
+      },
+      {
+        "name": "constraint protectedPaths required",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+          "phase": "phase-01",
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          },
+          "steps": [
+            {
+              "command": "pnpm typecheck",
+              "surface": "structural",
+              "result": "pass",
+              "time": {
+                "kind": "measured",
+                "startedAt": "2026-01-01T09:00:00.000Z",
+                "durationMs": 1500
+              }
+            },
+            {
+              "command": "pnpm test",
+              "surface": "local",
+              "result": "fail",
+              "time": {
+                "kind": "measured",
+                "startedAt": "2026-01-01T09:00:00.000Z",
+                "durationMs": 1500
+              }
+            }
+          ]
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "protectedPaths: is missing"
+        }
+      },
+      {
+        "name": "constraint protectedPaths.changes minItems",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+          "phase": "phase-01",
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          },
+          "steps": [
+            {
+              "command": "pnpm typecheck",
+              "surface": "structural",
+              "result": "pass",
+              "time": {
+                "kind": "measured",
+                "startedAt": "2026-01-01T09:00:00.000Z",
+                "durationMs": 1500
+              }
+            }
+          ],
+          "protectedPaths": {
+            "result": "fail",
+            "changes": [],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            }
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "protectedPaths.changes[0]: is missing"
+        }
+      },
+      {
+        "name": "constraint protectedPaths.changes required",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+          "phase": "phase-01",
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          },
+          "steps": [
+            {
+              "command": "pnpm typecheck",
+              "surface": "structural",
+              "result": "pass",
+              "time": {
+                "kind": "measured",
+                "startedAt": "2026-01-01T09:00:00.000Z",
+                "durationMs": 1500
+              }
+            }
+          ],
+          "protectedPaths": {
+            "result": "fail",
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            }
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "protectedPaths.changes: is missing"
+        }
+      },
+      {
+        "name": "constraint protectedPaths.changes[].entry minLength",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+          "phase": "phase-01",
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          },
+          "steps": [
+            {
+              "command": "pnpm typecheck",
+              "surface": "structural",
+              "result": "pass",
+              "time": {
+                "kind": "measured",
+                "startedAt": "2026-01-01T09:00:00.000Z",
+                "durationMs": 1500
+              }
+            }
+          ],
+          "protectedPaths": {
+            "result": "fail",
+            "changes": [
+              {
+                "path": "text-3",
+                "kind": "created",
+                "entry": ""
+              }
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            }
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "protectedPaths.changes[0].entry: Expected a non empty string, actual \"\""
+        }
+      },
+      {
+        "name": "constraint protectedPaths.changes[].entry required",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+          "phase": "phase-01",
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          },
+          "steps": [
+            {
+              "command": "pnpm typecheck",
+              "surface": "structural",
+              "result": "pass",
+              "time": {
+                "kind": "measured",
+                "startedAt": "2026-01-01T09:00:00.000Z",
+                "durationMs": 1500
+              }
+            }
+          ],
+          "protectedPaths": {
+            "result": "fail",
+            "changes": [
+              {
+                "path": "text-3",
+                "kind": "created"
+              }
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            }
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "protectedPaths.changes[0].entry: is missing"
+        }
+      },
+      {
+        "name": "constraint protectedPaths.changes[].kind enum",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+          "phase": "phase-01",
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          },
+          "steps": [
+            {
+              "command": "pnpm typecheck",
+              "surface": "structural",
+              "result": "pass",
+              "time": {
+                "kind": "measured",
+                "startedAt": "2026-01-01T09:00:00.000Z",
+                "durationMs": 1500
+              }
+            }
+          ],
+          "protectedPaths": {
+            "result": "fail",
+            "changes": [
+              {
+                "path": "text-3",
+                "kind": "bogus-value",
+                "entry": "text-4"
+              }
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            }
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "protectedPaths.changes[0].kind: Expected \"created\" | \"edited\" | \"deleted\" | \"renamed\" | \"symlink\" | \"nested-repository\", actual \"bogus-value\""
+        }
+      },
+      {
+        "name": "constraint protectedPaths.changes[].kind required",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+          "phase": "phase-01",
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          },
+          "steps": [
+            {
+              "command": "pnpm typecheck",
+              "surface": "structural",
+              "result": "pass",
+              "time": {
+                "kind": "measured",
+                "startedAt": "2026-01-01T09:00:00.000Z",
+                "durationMs": 1500
+              }
+            }
+          ],
+          "protectedPaths": {
+            "result": "fail",
+            "changes": [
+              {
+                "path": "text-3",
+                "entry": "text-4"
+              }
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            }
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "protectedPaths.changes[0].kind: is missing"
+        }
+      },
+      {
+        "name": "constraint protectedPaths.changes[].path minLength",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+          "phase": "phase-01",
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          },
+          "steps": [
+            {
+              "command": "pnpm typecheck",
+              "surface": "structural",
+              "result": "pass",
+              "time": {
+                "kind": "measured",
+                "startedAt": "2026-01-01T09:00:00.000Z",
+                "durationMs": 1500
+              }
+            }
+          ],
+          "protectedPaths": {
+            "result": "fail",
+            "changes": [
+              {
+                "path": "",
+                "kind": "created",
+                "entry": "text-4"
+              }
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            }
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "protectedPaths.changes[0].path: Expected a non empty string, actual \"\""
+        }
+      },
+      {
+        "name": "constraint protectedPaths.changes[].path required",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+          "phase": "phase-01",
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          },
+          "steps": [
+            {
+              "command": "pnpm typecheck",
+              "surface": "structural",
+              "result": "pass",
+              "time": {
+                "kind": "measured",
+                "startedAt": "2026-01-01T09:00:00.000Z",
+                "durationMs": 1500
+              }
+            }
+          ],
+          "protectedPaths": {
+            "result": "fail",
+            "changes": [
+              {
+                "kind": "created",
+                "entry": "text-4"
+              }
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            }
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "protectedPaths.changes[0].path: is missing"
+        }
+      },
+      {
+        "name": "constraint protectedPaths.result enum",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+          "phase": "phase-01",
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          },
+          "steps": [
+            {
+              "command": "pnpm typecheck",
+              "surface": "structural",
+              "result": "pass",
+              "time": {
+                "kind": "measured",
+                "startedAt": "2026-01-01T09:00:00.000Z",
+                "durationMs": 1500
+              }
+            }
+          ],
+          "protectedPaths": {
+            "result": "bogus-value",
+            "changes": [
+              {
+                "path": "text-3",
+                "kind": "created",
+                "entry": "text-4"
+              }
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            }
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "protectedPaths.result: Expected \"pass\" | \"fail\", actual \"bogus-value\""
+        }
+      },
+      {
+        "name": "constraint protectedPaths.result required",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+          "phase": "phase-01",
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          },
+          "steps": [
+            {
+              "command": "pnpm typecheck",
+              "surface": "structural",
+              "result": "pass",
+              "time": {
+                "kind": "measured",
+                "startedAt": "2026-01-01T09:00:00.000Z",
+                "durationMs": 1500
+              }
+            }
+          ],
+          "protectedPaths": {
+            "changes": [
+              {
+                "path": "text-3",
+                "kind": "created",
+                "entry": "text-4"
+              }
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            }
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "protectedPaths.result: is missing"
+        }
+      },
+      {
+        "name": "constraint protectedPaths.time required",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+          "phase": "phase-01",
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          },
+          "steps": [
+            {
+              "command": "pnpm typecheck",
+              "surface": "structural",
+              "result": "pass",
+              "time": {
+                "kind": "measured",
+                "startedAt": "2026-01-01T09:00:00.000Z",
+                "durationMs": 1500
+              }
+            }
+          ],
+          "protectedPaths": {
+            "result": "fail",
+            "changes": [
+              {
+                "path": "text-3",
+                "kind": "created",
+                "entry": "text-4"
+              }
+            ]
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "protectedPaths.time: is missing"
+        }
+      },
+      {
+        "name": "constraint protectedPaths.time.durationMs required",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+          "phase": "phase-01",
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          },
+          "steps": [
+            {
+              "command": "pnpm typecheck",
+              "surface": "structural",
+              "result": "pass",
+              "time": {
+                "kind": "measured",
+                "startedAt": "2026-01-01T09:00:00.000Z",
+                "durationMs": 1500
+              }
+            }
+          ],
+          "protectedPaths": {
+            "result": "fail",
+            "changes": [
+              {
+                "path": "text-3",
+                "kind": "created",
+                "entry": "text-4"
+              }
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z"
+            }
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "protectedPaths.time.durationMs: is missing"
+        }
+      },
+      {
+        "name": "constraint protectedPaths.time.kind enum",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+          "phase": "phase-01",
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          },
+          "steps": [
+            {
+              "command": "pnpm typecheck",
+              "surface": "structural",
+              "result": "pass",
+              "time": {
+                "kind": "measured",
+                "startedAt": "2026-01-01T09:00:00.000Z",
+                "durationMs": 1500
+              }
+            }
+          ],
+          "protectedPaths": {
+            "result": "fail",
+            "changes": [
+              {
+                "path": "text-3",
+                "kind": "created",
+                "entry": "text-4"
+              }
+            ],
+            "time": {
+              "kind": "bogus-value",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            }
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "protectedPaths.time.kind: Expected \"measured\" | \"unknown\", actual \"bogus-value\""
+        }
+      },
+      {
+        "name": "constraint protectedPaths.time.kind required",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+          "phase": "phase-01",
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          },
+          "steps": [
+            {
+              "command": "pnpm typecheck",
+              "surface": "structural",
+              "result": "pass",
+              "time": {
+                "kind": "measured",
+                "startedAt": "2026-01-01T09:00:00.000Z",
+                "durationMs": 1500
+              }
+            }
+          ],
+          "protectedPaths": {
+            "result": "fail",
+            "changes": [
+              {
+                "path": "text-3",
+                "kind": "created",
+                "entry": "text-4"
+              }
+            ],
+            "time": {
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            }
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "protectedPaths.time.kind: is missing"
+        }
+      },
+      {
+        "name": "constraint protectedPaths.time.startedAt pattern",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+          "phase": "phase-01",
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          },
+          "steps": [
+            {
+              "command": "pnpm typecheck",
+              "surface": "structural",
+              "result": "pass",
+              "time": {
+                "kind": "measured",
+                "startedAt": "2026-01-01T09:00:00.000Z",
+                "durationMs": 1500
+              }
+            }
+          ],
+          "protectedPaths": {
+            "result": "fail",
+            "changes": [
+              {
+                "path": "text-3",
+                "kind": "created",
+                "entry": "text-4"
+              }
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01 09:00",
+              "durationMs": 1500
+            }
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "protectedPaths.time.startedAt: Expected a string matching the pattern ^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$, actual \"2026-01-01 09:00\""
+        }
+      },
+      {
+        "name": "constraint protectedPaths.time.startedAt required",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+          "phase": "phase-01",
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          },
+          "steps": [
+            {
+              "command": "pnpm typecheck",
+              "surface": "structural",
+              "result": "pass",
+              "time": {
+                "kind": "measured",
+                "startedAt": "2026-01-01T09:00:00.000Z",
+                "durationMs": 1500
+              }
+            }
+          ],
+          "protectedPaths": {
+            "result": "fail",
+            "changes": [
+              {
+                "path": "text-3",
+                "kind": "created",
+                "entry": "text-4"
+              }
+            ],
+            "time": {
+              "kind": "measured",
+              "durationMs": 1500
+            }
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "protectedPaths.time.startedAt: is missing"
+        }
+      },
+      {
+        "name": "constraint steps required",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+          "phase": "phase-01",
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          },
+          "protectedPaths": null
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "steps: is missing"
+        }
+      },
+      {
+        "name": "constraint steps[].command minLength",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+          "phase": "phase-01",
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          },
+          "steps": [
+            {
+              "command": "",
+              "surface": "structural",
+              "result": "pass",
+              "time": {
+                "kind": "measured",
+                "startedAt": "2026-01-01T09:00:00.000Z",
+                "durationMs": 1500
+              }
+            },
+            {
+              "command": "pnpm test",
+              "surface": "local",
+              "result": "fail",
+              "time": {
+                "kind": "measured",
+                "startedAt": "2026-01-01T09:00:00.000Z",
+                "durationMs": 1500
+              }
+            }
+          ],
+          "protectedPaths": null
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "steps[0].command: Expected a non empty string, actual \"\""
+        }
+      },
+      {
+        "name": "constraint steps[].command required",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+          "phase": "phase-01",
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          },
+          "steps": [
+            {
+              "surface": "structural",
+              "result": "pass",
+              "time": {
+                "kind": "measured",
+                "startedAt": "2026-01-01T09:00:00.000Z",
+                "durationMs": 1500
+              }
+            },
+            {
+              "command": "pnpm test",
+              "surface": "local",
+              "result": "fail",
+              "time": {
+                "kind": "measured",
+                "startedAt": "2026-01-01T09:00:00.000Z",
+                "durationMs": 1500
+              }
+            }
+          ],
+          "protectedPaths": null
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "steps[0].command: is missing"
+        }
+      },
+      {
+        "name": "constraint steps[].result enum",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+          "phase": "phase-01",
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          },
+          "steps": [
+            {
+              "command": "pnpm typecheck",
+              "surface": "structural",
+              "result": "bogus-value",
+              "time": {
+                "kind": "measured",
+                "startedAt": "2026-01-01T09:00:00.000Z",
+                "durationMs": 1500
+              }
+            },
+            {
+              "command": "pnpm test",
+              "surface": "local",
+              "result": "fail",
+              "time": {
+                "kind": "measured",
+                "startedAt": "2026-01-01T09:00:00.000Z",
+                "durationMs": 1500
+              }
+            }
+          ],
+          "protectedPaths": null
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "steps[0].result: Expected \"skipped\", actual \"bogus-value\""
+        }
+      },
+      {
+        "name": "constraint steps[].result required",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+          "phase": "phase-01",
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          },
+          "steps": [
+            {
+              "command": "pnpm typecheck",
+              "surface": "structural",
+              "time": {
+                "kind": "measured",
+                "startedAt": "2026-01-01T09:00:00.000Z",
+                "durationMs": 1500
+              }
+            },
+            {
+              "command": "pnpm test",
+              "surface": "local",
+              "result": "fail",
+              "time": {
+                "kind": "measured",
+                "startedAt": "2026-01-01T09:00:00.000Z",
+                "durationMs": 1500
+              }
+            }
+          ],
+          "protectedPaths": null
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "steps[0].result: is missing"
+        }
+      },
+      {
+        "name": "constraint steps[].surface enum",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+          "phase": "phase-01",
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          },
+          "steps": [
+            {
+              "command": "pnpm typecheck",
+              "surface": "bogus-value",
+              "result": "pass",
+              "time": {
+                "kind": "measured",
+                "startedAt": "2026-01-01T09:00:00.000Z",
+                "durationMs": 1500
+              }
+            },
+            {
+              "command": "pnpm test",
+              "surface": "local",
+              "result": "fail",
+              "time": {
+                "kind": "measured",
+                "startedAt": "2026-01-01T09:00:00.000Z",
+                "durationMs": 1500
+              }
+            }
+          ],
+          "protectedPaths": null
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "steps[0].surface: Expected \"acceptance\", actual \"bogus-value\""
+        }
+      },
+      {
+        "name": "constraint steps[].surface required",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+          "phase": "phase-01",
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          },
+          "steps": [
+            {
+              "command": "pnpm typecheck",
+              "result": "pass",
+              "time": {
+                "kind": "measured",
+                "startedAt": "2026-01-01T09:00:00.000Z",
+                "durationMs": 1500
+              }
+            },
+            {
+              "command": "pnpm test",
+              "surface": "local",
+              "result": "fail",
+              "time": {
+                "kind": "measured",
+                "startedAt": "2026-01-01T09:00:00.000Z",
+                "durationMs": 1500
+              }
+            }
+          ],
+          "protectedPaths": null
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "steps[0].surface: is missing"
+        }
+      },
+      {
+        "name": "constraint steps[].time required",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+          "phase": "phase-01",
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          },
+          "steps": [
+            {
+              "command": "pnpm typecheck",
+              "surface": "structural",
+              "result": "pass"
+            }
+          ],
+          "protectedPaths": {
+            "result": "fail",
+            "changes": [
+              {
+                "path": "text-3",
+                "kind": "created",
+                "entry": "text-4"
+              }
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            }
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "steps[0].time: is missing"
+        }
+      },
+      {
+        "name": "constraint steps[].time.durationMs required",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+          "phase": "phase-01",
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          },
+          "steps": [
+            {
+              "command": "pnpm typecheck",
+              "surface": "structural",
+              "result": "pass",
+              "time": {
+                "kind": "measured",
+                "startedAt": "2026-01-01T09:00:00.000Z"
+              }
+            }
+          ],
+          "protectedPaths": {
+            "result": "fail",
+            "changes": [
+              {
+                "path": "text-3",
+                "kind": "created",
+                "entry": "text-4"
+              }
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            }
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "steps[0].time.durationMs: is missing"
+        }
+      },
+      {
+        "name": "constraint steps[].time.kind enum",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+          "phase": "phase-01",
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          },
+          "steps": [
+            {
+              "command": "pnpm typecheck",
+              "surface": "structural",
+              "result": "pass",
+              "time": {
+                "kind": "bogus-value",
+                "startedAt": "2026-01-01T09:00:00.000Z",
+                "durationMs": 1500
+              }
+            }
+          ],
+          "protectedPaths": {
+            "result": "fail",
+            "changes": [
+              {
+                "path": "text-3",
+                "kind": "created",
+                "entry": "text-4"
+              }
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            }
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "steps[0].time.kind: Expected \"measured\" | \"unknown\", actual \"bogus-value\""
+        }
+      },
+      {
+        "name": "constraint steps[].time.kind required",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+          "phase": "phase-01",
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          },
+          "steps": [
+            {
+              "command": "pnpm typecheck",
+              "surface": "structural",
+              "result": "pass",
+              "time": {
+                "startedAt": "2026-01-01T09:00:00.000Z",
+                "durationMs": 1500
+              }
+            }
+          ],
+          "protectedPaths": {
+            "result": "fail",
+            "changes": [
+              {
+                "path": "text-3",
+                "kind": "created",
+                "entry": "text-4"
+              }
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            }
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "steps[0].time.kind: is missing"
+        }
+      },
+      {
+        "name": "constraint steps[].time.startedAt pattern",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+          "phase": "phase-01",
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          },
+          "steps": [
+            {
+              "command": "pnpm typecheck",
+              "surface": "structural",
+              "result": "pass",
+              "time": {
+                "kind": "measured",
+                "startedAt": "2026-01-01 09:00",
+                "durationMs": 1500
+              }
+            }
+          ],
+          "protectedPaths": {
+            "result": "fail",
+            "changes": [
+              {
+                "path": "text-3",
+                "kind": "created",
+                "entry": "text-4"
+              }
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            }
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "steps[0].time.startedAt: Expected a string matching the pattern ^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$, actual \"2026-01-01 09:00\""
+        }
+      },
+      {
+        "name": "constraint steps[].time.startedAt required",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+          "phase": "phase-01",
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          },
+          "steps": [
+            {
+              "command": "pnpm typecheck",
+              "surface": "structural",
+              "result": "pass",
+              "time": {
+                "kind": "measured",
+                "durationMs": 1500
+              }
+            }
+          ],
+          "protectedPaths": {
+            "result": "fail",
+            "changes": [
+              {
+                "path": "text-3",
+                "kind": "created",
+                "entry": "text-4"
+              }
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            }
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "steps[0].time.startedAt: is missing"
+        }
+      },
+      {
+        "name": "constraint time required",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+          "phase": "phase-01",
+          "steps": [
+            {
+              "command": "pnpm typecheck",
+              "surface": "structural",
+              "result": "pass",
+              "time": {
+                "kind": "measured",
+                "startedAt": "2026-01-01T09:00:00.000Z",
+                "durationMs": 1500
+              }
+            }
+          ],
+          "protectedPaths": {
+            "result": "fail",
+            "changes": [
+              {
+                "path": "text-3",
+                "kind": "created",
+                "entry": "text-4"
+              }
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            }
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "time: is missing"
+        }
+      },
+      {
+        "name": "constraint time.durationMs required",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+          "phase": "phase-01",
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z"
+          },
+          "steps": [
+            {
+              "command": "pnpm typecheck",
+              "surface": "structural",
+              "result": "pass",
+              "time": {
+                "kind": "measured",
+                "startedAt": "2026-01-01T09:00:00.000Z",
+                "durationMs": 1500
+              }
+            }
+          ],
+          "protectedPaths": {
+            "result": "fail",
+            "changes": [
+              {
+                "path": "text-3",
+                "kind": "created",
+                "entry": "text-4"
+              }
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            }
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "time.durationMs: is missing"
+        }
+      },
+      {
+        "name": "constraint time.kind enum",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+          "phase": "phase-01",
+          "time": {
+            "kind": "bogus-value",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          },
+          "steps": [
+            {
+              "command": "pnpm typecheck",
+              "surface": "structural",
+              "result": "pass",
+              "time": {
+                "kind": "measured",
+                "startedAt": "2026-01-01T09:00:00.000Z",
+                "durationMs": 1500
+              }
+            }
+          ],
+          "protectedPaths": {
+            "result": "fail",
+            "changes": [
+              {
+                "path": "text-3",
+                "kind": "created",
+                "entry": "text-4"
+              }
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            }
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "time.kind: Expected \"measured\" | \"unknown\", actual \"bogus-value\""
+        }
+      },
+      {
+        "name": "constraint time.kind required",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+          "phase": "phase-01",
+          "time": {
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          },
+          "steps": [
+            {
+              "command": "pnpm typecheck",
+              "surface": "structural",
+              "result": "pass",
+              "time": {
+                "kind": "measured",
+                "startedAt": "2026-01-01T09:00:00.000Z",
+                "durationMs": 1500
+              }
+            }
+          ],
+          "protectedPaths": {
+            "result": "fail",
+            "changes": [
+              {
+                "path": "text-3",
+                "kind": "created",
+                "entry": "text-4"
+              }
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            }
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "time.kind: is missing"
+        }
+      },
+      {
+        "name": "constraint time.startedAt pattern",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+          "phase": "phase-01",
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01 09:00",
+            "durationMs": 1500
+          },
+          "steps": [
+            {
+              "command": "pnpm typecheck",
+              "surface": "structural",
+              "result": "pass",
+              "time": {
+                "kind": "measured",
+                "startedAt": "2026-01-01T09:00:00.000Z",
+                "durationMs": 1500
+              }
+            }
+          ],
+          "protectedPaths": {
+            "result": "fail",
+            "changes": [
+              {
+                "path": "text-3",
+                "kind": "created",
+                "entry": "text-4"
+              }
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            }
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "time.startedAt: Expected a string matching the pattern ^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$, actual \"2026-01-01 09:00\""
+        }
+      },
+      {
+        "name": "constraint time.startedAt required",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+          "phase": "phase-01",
+          "time": {
+            "kind": "measured",
+            "durationMs": 1500
+          },
+          "steps": [
+            {
+              "command": "pnpm typecheck",
+              "surface": "structural",
+              "result": "pass",
+              "time": {
+                "kind": "measured",
+                "startedAt": "2026-01-01T09:00:00.000Z",
+                "durationMs": 1500
+              }
+            }
+          ],
+          "protectedPaths": {
+            "result": "fail",
+            "changes": [
+              {
+                "path": "text-3",
+                "kind": "created",
+                "entry": "text-4"
+              }
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            }
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "time.startedAt: is missing"
         }
       }
     ]

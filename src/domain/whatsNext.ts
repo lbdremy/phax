@@ -51,7 +51,8 @@ export type WhatsNextScenario =
       readonly kind: "gate_refused";
       readonly shortName: string;
       readonly phaseId: string;
-      readonly failedStep: "configured" | "acceptance";
+      /** `before-gate`: phax refused a before-gate step, whose id `command` holds. */
+      readonly failedStep: "configured" | "acceptance" | "before-gate";
       readonly command: string;
       readonly reason: string;
       readonly remedy: string;
@@ -314,6 +315,26 @@ export function buildWhatsNext(scenario: WhatsNextScenario, now: Date): WhatsNex
       };
     }
     case "gate_refused": {
+      if (scenario.failedStep === "before-gate") {
+        return {
+          headline: [
+            `${scenario.phaseId}: before-gate step "${scenario.command}" refused: ${scenario.reason}`,
+            "  the worktree is back as it was before the step; no fix attempt was counted",
+            `  phax resume ${scenario.shortName} --yes runs the agent check, the before-gate steps and the gate again`,
+          ].join("\n"),
+          steps: [
+            {
+              title: "Fix the step or its declaration",
+              detail: [scenario.remedy],
+            },
+            {
+              title:
+                "Resume — the agent check, the before-gate steps and the gate run again, with the full fix budget",
+              command: `phax resume ${scenario.shortName} --yes`,
+            },
+          ],
+        };
+      }
       return {
         headline: [
           `${scenario.phaseId} gate: \`${scenario.command}\` refused to run: ${scenario.reason}`,

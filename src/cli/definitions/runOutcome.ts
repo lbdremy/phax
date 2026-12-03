@@ -528,7 +528,9 @@ export function pauseOf(err: unknown, ctx: PauseContext): PausedOutcome | null {
       resetAt: null,
       resumeInstructions: instructions,
       lines: [
-        `Run "${ctx.qualifiedName}" paused: a gate step refused to run.`,
+        err.failedStep === "before-gate"
+          ? `Run "${ctx.qualifiedName}" paused: phax refused a before-gate step.`
+          : `Run "${ctx.qualifiedName}" paused: a gate step refused to run.`,
         renderWhatsNext(
           buildWhatsNext(
             {

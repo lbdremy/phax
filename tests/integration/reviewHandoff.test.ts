@@ -143,6 +143,7 @@ function oracleAttribution(phaseId: string, result: "pass" | "fail" | "skipped")
     withSchemaUrl("gate-attribution", {
       phase: phaseId,
       time: MEASURED,
+      beforeGate: [],
       steps: [
         { command: "pnpm test", surface: "local", result: "pass", time: MEASURED },
         {
@@ -152,6 +153,7 @@ function oracleAttribution(phaseId: string, result: "pass" | "fail" | "skipped")
           time: result === "skipped" ? { kind: "not-run" } : MEASURED,
         },
       ],
+      gateWrites: null,
       protectedPaths: null,
     }),
   );

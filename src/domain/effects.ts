@@ -44,8 +44,9 @@ interface ResumeContext {
   readonly rawMessage?: string | undefined;
   /** The refused step, its reason and its remedy; set for kind `gate_refused`. */
   readonly refusal?: GateRefusal | undefined;
-  /** Which step stopped the phase; set for kinds `gates_exhausted` and `gate_refused`. */
-  readonly failedStep?: "configured" | "acceptance" | "protected-paths" | undefined;
+  /** Which step stopped the phase; set for kinds `gates_exhausted` and `gate_refused`
+   *  (`before-gate` for a before-gate step phax refused). */
+  readonly failedStep?: "configured" | "acceptance" | "protected-paths" | "before-gate" | undefined;
   /** The protected paths still changed; set for kinds `gates_exhausted`, `gate_refused` and `protected_paths_changed`. */
   readonly protectedChanges?: readonly ProtectedChange[] | undefined;
   /** The last fix transcript of the phase, or null when none was made; set for kind `gates_exhausted`. */

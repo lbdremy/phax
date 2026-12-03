@@ -511,9 +511,12 @@ describe.each<ProviderName>(["claude-code", "codex-cli", "mistral-vibe"])(
           $schema: currentSchemaUrl("gate-attribution"),
           phase: "phase-01",
           time: measured,
+          // No before-gate step declared: none ran and no gate-write check did.
+          beforeGate: [],
           steps: [
             { command: "node scripts/gate.mjs", surface: "local", result: "pass", time: measured },
           ],
+          gateWrites: null,
           protectedPaths: null,
         });
       },

@@ -211,6 +211,7 @@ import type {
   GateAttributionV0_21_0,
   GateAttributionV0_26_0,
   GateAttributionV0_33_0,
+  GateAttributionV0_43_0,
   PhaseRecordManifestV0_17_0,
   PhaseRecordManifestV0_26_0,
   PhaseRecordManifestV0_33_0,
@@ -504,6 +505,7 @@ import type { CostLedgerV0_26_0 as FrozenCostLedgerV0_26_0 } from "../../src/sch
 import type { GateAttributionV0_21_0 as FrozenGateAttributionV0_21_0 } from "../../src/schemas/history/gate-attribution/0.21.0.js";
 import type { GateAttributionV0_26_0 as FrozenGateAttributionV0_26_0 } from "../../src/schemas/history/gate-attribution/0.26.0.js";
 import type { GateAttributionV0_31_0 as FrozenGateAttributionV0_31_0 } from "../../src/schemas/history/gate-attribution/0.31.0.js";
+import type { GateAttributionV0_43_0 as FrozenGateAttributionV0_43_0 } from "../../src/schemas/history/gate-attribution/0.43.0.js";
 import type { GateAttributionV0_33_0 as FrozenGateAttributionV0_33_0 } from "../../src/schemas/history/gate-attribution/0.33.0.js";
 import type { PhaseRecordManifestV0_17_0 as FrozenPhaseRecordManifestV0_17_0 } from "../../src/schemas/history/phase-record-manifest/0.17.0.js";
 import type { PhaseRecordManifestV0_26_0 as FrozenPhaseRecordManifestV0_26_0 } from "../../src/schemas/history/phase-record-manifest/0.26.0.js";
@@ -933,6 +935,7 @@ const eachShapeId: [
     | "0.26.0"
     | "0.31.0"
     | "0.33.0"
+    | "0.43.0"
     | Current<"gate-attribution">
   >,
   Equals<
@@ -1055,6 +1058,7 @@ const parseValues: [
     | FrozenGateAttributionV0_26_0
     | FrozenGateAttributionV0_31_0
     | FrozenGateAttributionV0_33_0
+    | FrozenGateAttributionV0_43_0
     | PhaxGateAttributionFile
   >,
   Equals<
@@ -2047,6 +2051,7 @@ const toLatestParameters: [
         | FrozenGateAttributionV0_26_0
         | FrozenGateAttributionV0_31_0
         | FrozenGateAttributionV0_33_0
+        | FrozenGateAttributionV0_43_0
         | PhaxGateAttributionFile,
     ]
   >,
@@ -2378,6 +2383,9 @@ void gateAttributionV0_26_0IsFrozen;
 const gateAttributionV0_33_0IsFrozen: Equals<GateAttributionV0_33_0, FrozenGateAttributionV0_33_0> =
   true;
 void gateAttributionV0_33_0IsFrozen;
+const gateAttributionV0_43_0IsFrozen: Equals<GateAttributionV0_43_0, FrozenGateAttributionV0_43_0> =
+  true;
+void gateAttributionV0_43_0IsFrozen;
 const phaseFileReconciliationV0_17_0IsFrozen: Equals<
   PhaseFileReconciliationV0_17_0,
   FrozenPhaseFileReconciliationV0_17_0
@@ -2424,3 +2432,12 @@ const upgradedGateAttributionV0_33_0IsLatest: Equals<
 > = true;
 void upgradedGateAttributionV0_33_0;
 void upgradedGateAttributionV0_33_0IsLatest;
+// A 0.43.0 gate attribution upgrades to the latest value, with no before-gate step.
+declare const gateAttributionV0_43_0: GateAttributionV0_43_0;
+const upgradedGateAttributionV0_43_0 = toLatestGateAttribution(gateAttributionV0_43_0);
+const upgradedGateAttributionV0_43_0IsLatest: Equals<
+  typeof upgradedGateAttributionV0_43_0,
+  LatestGateAttribution
+> = true;
+void upgradedGateAttributionV0_43_0;
+void upgradedGateAttributionV0_43_0IsLatest;

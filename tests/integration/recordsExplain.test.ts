@@ -171,6 +171,7 @@ function attribution(phase: string, result: "pass" | "fail" | "skipped"): string
     withSchemaUrl("gate-attribution", {
       phase,
       time: measured,
+      beforeGate: [],
       steps: [
         { command: "pnpm test", surface: "local", result: "pass", time: measured },
         {
@@ -180,6 +181,7 @@ function attribution(phase: string, result: "pass" | "fail" | "skipped"): string
           time: result === "skipped" ? { kind: "not-run" } : measured,
         },
       ],
+      gateWrites: null,
       protectedPaths: null,
     }),
   );
@@ -673,10 +675,18 @@ describe("records explain and list (real git)", () => {
     describe("gate attempt times", () => {
       const at = (startedAt: string, durationMs: number) =>
         ({ kind: "measured", startedAt, durationMs }) as const;
-      const timedRecord = (fields: Omit<GateAttribution, "phase">): string =>
+      // An attempt that ran no before-gate step and so no gate-write check.
+      const timedRecord = (
+        fields: Omit<GateAttribution, "phase" | "beforeGate" | "gateWrites">,
+      ): string =>
         JSON.stringify(
           encodeGateAttributionFile(
-            withSchemaUrl("gate-attribution", { phase: "phase-01", ...fields }),
+            withSchemaUrl("gate-attribution", {
+              phase: "phase-01",
+              beforeGate: [],
+              gateWrites: null,
+              ...fields,
+            }),
           ),
         );
       const gatesBlock = (logs: readonly string[]): readonly string[] => {

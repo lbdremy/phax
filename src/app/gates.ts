@@ -1,9 +1,10 @@
 import { Clock, Effect, Result } from "effect";
 import { basename, join } from "node:path";
 import type { GateStep, ResolvedConfig } from "../schemas/phaxConfig.js";
-import { GateFailedError, GateStepRefusedError } from "../domain/errors.js";
+import { GateFailedError, GateStepRefusedError, GateStepWroteError } from "../domain/errors.js";
 import { Shell, type ShellError, type ShellRunResult } from "../ports/shell.js";
 import { FileSystem, type FsError } from "../ports/fs.js";
+import type { GitError } from "../ports/git.js";
 import {
   currentSchemaUrl,
   describeReportError,
@@ -17,13 +18,17 @@ import { reportPathFor } from "../domain/gate/reportPath.js";
 import { encodeRunStatus } from "../schemas/status.js";
 import {
   encodeGateAttributionFile,
+  type BeforeGateEntry,
+  type GateAttribution,
   type GateStepResult,
+  type GateWritesResult,
   type MeasuredTime,
 } from "../schemas/gateAttribution.js";
 import { measuredTime, timed } from "./gateTime.js";
 import { requestPathFor } from "../domain/gate/gateRequest.js";
 import { stepRecordPathFor } from "../domain/gate/attemptFiles.js";
 import { commandWords } from "../domain/gate/commandWords.js";
+import { GATE_ONLY_READS } from "../domain/gate/beforeGate.js";
 import { resolveGateProfileById, undefinedGateProfileMessage } from "../domain/gate/gateProfile.js";
 import { encodeGateRequestFile, type GateRequest } from "../schemas/gateRequest.js";
 import {
@@ -33,10 +38,43 @@ import {
 import { acceptanceRequestPathFor } from "../domain/gate/acceptanceRequest.js";
 import type { RecordedSurface } from "../schemas/surface.js";
 
-export interface GateOutcome {
+/** What a passing run of the gate's steps answers. */
+export interface GateRunOutcome {
   readonly attemptLogPath: string;
   /** The steps that ran, in order, each with its result: the attempt's step record. */
   readonly steps: readonly GateStepResult[];
+}
+
+/**
+ * The before-gate steps of the passing attempt, as the phase's commits read
+ * them: `phaseTree` is the worktree's tree just before the first protected
+ * writer ran (null when none ran: the phase commit takes the whole worktree),
+ * and `writers` each writer that ran, in run order, with the tree it ran on,
+ * the tree it left and the paths it changed.
+ */
+interface GateBeforeGateOutcome {
+  readonly phaseTree: string | null;
+  readonly writers: readonly {
+    readonly id: string;
+    readonly treeBefore: string;
+    readonly treeAfter: string;
+    readonly changed: readonly string[];
+  }[];
+}
+
+/** What the fix loop answers once an attempt passes. */
+export interface GateOutcome extends GateRunOutcome {
+  readonly beforeGate: GateBeforeGateOutcome;
+}
+
+/**
+ * How the gate checks that it only reads, in a run whose order holds a
+ * protected writer: the worktree's tree, taken before each step and after it,
+ * and the paths two trees differ in.
+ */
+export interface GateWriteWatch {
+  readonly tree: () => Effect.Effect<string, GitError>;
+  readonly changed: (before: string, after: string) => Effect.Effect<readonly string[], GitError>;
 }
 
 /** A report step's stdout that is no JSON document at all, as the reader's malformed error. */
@@ -114,6 +152,18 @@ export interface RunGatesOptions {
    *  `skipped` step spawns nothing and writes no request: it is recorded as
    *  `skipped`, last, and the attempt passes. */
   readonly acceptanceStep?: AcceptanceGateStep;
+  /** The attempt's start, when the fix loop checked the agent's changes and ran
+   *  the before-gate steps first; the gate's own start otherwise. */
+  readonly attemptStartedAt?: number;
+  /** The attempt's before-gate steps, recorded as the record's `beforeGate`; none by default. */
+  readonly beforeGate?: readonly BeforeGateEntry[];
+  /** Lines the attempt log starts with: one per before-gate step that ran. */
+  readonly logPreamble?: readonly string[];
+  /** Set in a run whose order holds a protected writer: the first step that
+   *  changes the worktree fails the attempt with a GateStepWroteError, and
+   *  the record's `gateWrites` holds the check. Unset, the record's
+   *  `gateWrites` is null and the steps run as they always have. */
+  readonly gateOnlyReads?: GateWriteWatch;
 }
 
 /** The acceptance step: run with its command, serialized request and time cap, or
@@ -127,50 +177,118 @@ export type AcceptanceGateStep =
     }
   | { readonly kind: "skipped"; readonly command: string };
 
+/**
+ * Writes an attempt's log and, when `phaseId` is given, its step record
+ * beside it and, when asked, the phase's `gate-attribution.json`: one
+ * document. Shared by `runGates` and the fix loop's attempts that stop
+ * before the gate.
+ */
+export function persistAttempt(input: {
+  readonly attemptLogPath: string;
+  readonly logLines: readonly string[];
+  readonly attributionPath?: string | undefined;
+  readonly attribution: GateAttribution | undefined;
+}): Effect.Effect<void, FsError, FileSystem> {
+  return Effect.gen(function* () {
+    const fs = yield* FileSystem;
+    yield* fs.writeAtomic(input.attemptLogPath, input.logLines.join("\n"));
+    if (input.attribution === undefined) return;
+    const document = JSON.stringify(
+      encodeGateAttributionFile(withSchemaUrl("gate-attribution", input.attribution)),
+      null,
+      2,
+    );
+    yield* fs.writeAtomic(stepRecordPathFor(input.attemptLogPath), document);
+    if (input.attributionPath !== undefined) yield* fs.writeAtomic(input.attributionPath, document);
+  });
+}
+
 export function runGates(
   opts: RunGatesOptions,
 ): Effect.Effect<
-  GateOutcome,
-  GateFailedError | GateStepRefusedError | FsError | ShellError,
+  GateRunOutcome,
+  GateFailedError | GateStepRefusedError | GateStepWroteError | FsError | ShellError | GitError,
   Shell | FileSystem
 > {
   const { steps, cwd, attemptLogPath, attributionPath, phaseId, gateRequest, acceptanceStep } =
     opts;
+  const watch = opts.gateOnlyReads;
   const requestPath = requestPathFor(attemptLogPath);
   return Effect.gen(function* () {
     const shell = yield* Shell;
     const fs = yield* FileSystem;
 
-    // The attempt's start: before its first gate-request write.
-    const attemptStartedAt = yield* Clock.currentTimeMillis;
+    // The attempt's start: the fix loop's, or before the first gate-request write.
+    const attemptStartedAt = opts.attemptStartedAt ?? (yield* Clock.currentTimeMillis);
 
-    const logLines: string[] = [];
+    const logLines: string[] = [...(opts.logPreamble ?? [])];
     const stepResults: GateStepResult[] = [];
     let requestWritten = false;
+    // The gate-only-reads check: null when unwatched, a pass until a step writes.
+    let gateWrites: GateWritesResult = watch === undefined ? null : { result: "pass" };
+    // The worktree's tree before the next step, taken once and kept while no step writes.
+    let treeBeforeStep = watch === undefined ? undefined : yield* watch.tree();
 
     /** Ends the attempt, once its last step is judged: reads the attempt's end,
      *  writes the attempt log, then the attempt's step record beside it and,
      *  when asked, the phase's `gate-attribution.json`: one document, the
      *  steps that ran and the attempt's time. */
-    function persistAttempt(): Effect.Effect<void, FsError> {
+    function persistGateAttempt(): Effect.Effect<void, FsError> {
       return Effect.gen(function* () {
         const attemptEndedAt = yield* Clock.currentTimeMillis;
-        yield* fs.writeAtomic(attemptLogPath, logLines.join("\n"));
-        if (phaseId === undefined) return;
-        const document = JSON.stringify(
-          encodeGateAttributionFile(
-            withSchemaUrl("gate-attribution", {
-              phase: phaseId,
-              time: measuredTime(attemptStartedAt, attemptEndedAt),
-              steps: stepResults,
-              protectedPaths: null,
-            }),
-          ),
-          null,
-          2,
+        yield* persistAttempt({
+          attemptLogPath,
+          logLines,
+          attributionPath,
+          attribution:
+            phaseId === undefined
+              ? undefined
+              : {
+                  phase: phaseId,
+                  time: measuredTime(attemptStartedAt, attemptEndedAt),
+                  beforeGate: opts.beforeGate ?? [],
+                  steps: stepResults,
+                  gateWrites,
+                  protectedPaths: null,
+                },
+        }).pipe(Effect.provideService(FileSystem, fs));
+      });
+    }
+
+    /**
+     * After a step ran: in a watched gate, the paths it changed. The first
+     * step that changed any is recorded as failed, the attempt persisted, and
+     * the gate fails with a GateStepWroteError naming it and its paths.
+     */
+    function checkWrites(params: {
+      readonly rawCommand: string;
+      readonly surface: RecordedSurface;
+      readonly exitCode: number;
+      readonly time: MeasuredTime;
+    }): Effect.Effect<void, GateStepWroteError | GitError | FsError> {
+      return Effect.gen(function* () {
+        if (watch === undefined || treeBeforeStep === undefined) return;
+        const after = yield* watch.tree();
+        if (after === treeBeforeStep) return;
+        const [first, ...rest] = yield* watch.changed(treeBeforeStep, after);
+        treeBeforeStep = after;
+        if (first === undefined) return;
+        const changed: readonly [string, ...string[]] = [first, ...rest];
+        const { rawCommand, surface, exitCode, time } = params;
+        gateWrites = { result: "fail", command: rawCommand, changed };
+        logLines.push(`gate step "${rawCommand}" changed ${changed.join(", ")}`);
+        logLines.push(GATE_ONLY_READS, "");
+        stepResults.push({ command: rawCommand, surface, result: "fail", time });
+        yield* persistGateAttempt();
+        yield* Effect.fail(
+          new GateStepWroteError({
+            message: `Gate step "${rawCommand}" changed ${changed.join(", ")}: ${GATE_ONLY_READS}`,
+            command: rawCommand,
+            exitCode,
+            changed,
+            logPath: attemptLogPath,
+          }),
         );
-        yield* fs.writeAtomic(stepRecordPathFor(attemptLogPath), document);
-        if (attributionPath !== undefined) yield* fs.writeAtomic(attributionPath, document);
       });
     }
 
@@ -189,7 +307,7 @@ export function runGates(
       readonly stderr: string;
     }): Effect.Effect<never, GateFailedError | FsError> {
       return Effect.gen(function* () {
-        yield* persistAttempt();
+        yield* persistGateAttempt();
         return yield* Effect.fail(
           new GateFailedError({
             message: params.message,
@@ -271,7 +389,7 @@ export function runGates(
           // no later step runs, and the fix loop makes no attempt.
           logLines.push(`refused: ${report.reason} — remedy: ${report.remedy}`);
           stepResults.push({ command: rawCommand, surface, result: "refused", time });
-          yield* persistAttempt();
+          yield* persistGateAttempt();
           return yield* Effect.fail(
             new GateStepRefusedError({
               message: `Gate step "${rawCommand}" refused to run: ${report.reason} (remedy: ${report.remedy})`,
@@ -353,6 +471,7 @@ export function runGates(
       const result = outcome.success;
 
       const stdoutLine = logResult(result);
+      yield* checkWrites({ rawCommand, surface: step.surface, exitCode: result.exitCode, time });
 
       if (step.output === "gate-report") {
         yield* judgeReport({
@@ -422,17 +541,19 @@ export function runGates(
         });
       }
       const result = spawned.success;
+      const stdoutLine = logResult(result);
+      yield* checkWrites({ rawCommand, surface: "acceptance", exitCode: result.exitCode, time });
       yield* judgeReport({
         rawCommand,
         surface: "acceptance",
         position: steps.length + 1,
         result,
-        stdoutLine: logResult(result),
+        stdoutLine,
         time,
       });
     }
 
-    yield* persistAttempt();
+    yield* persistGateAttempt();
     return { attemptLogPath, steps: stepResults };
   });
 }

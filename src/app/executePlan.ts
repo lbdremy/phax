@@ -2468,11 +2468,15 @@ export function executePlan(
         );
         // The protected list is checked against the base read before the
         // agent's turn, never re-derived from git or re-read after the turn; a
-        // project that declares none checks nothing.
+        // project that declares none checks nothing. Every attempt runs the
+        // run order's before-gate steps between the agent check and the gate.
+        // The phase commit below still takes the whole worktree, the writers'
+        // changes included: `gateOutcome.beforeGate` carries their trees.
         const gateOutcome = yield* runGatesWithFixLoop({
           protectedPaths:
             runProtectedList === undefined ? null : { list: runProtectedList, base: phaseBase },
           steps: phaseSteps,
+          beforeGate: runBeforeGate,
           cwd: worktreePath,
           phaseFolderPath,
           sessionId,

@@ -328,6 +328,34 @@ export interface GitOps {
     toTree: string,
   ): Effect.Effect<readonly ChangedPath[], GitError>;
   /**
+   * The tree id of the worktree at `path`'s whole state, as a commit of it
+   * would take it: the real index's entries (path, mode and object only: no
+   * stat data, no assume-unchanged or skip-worktree bit) copied into a
+   * temporary index, then `git add -A` and `git write-tree` there. Every
+   * tracked change and every untracked file git does not ignore is in it; an
+   * untracked ignored file never is. `.phax-context/` keeps HEAD's entries,
+   * and an untracked nested repository is left out. The real index is never
+   * touched.
+   */
+  worktreeTree(path: string): Effect.Effect<string, GitError>;
+  /**
+   * Put the worktree at `path` back from tree `from` to tree `to`: every path
+   * that differs between the two (`changedPathsBetween`) is written with its
+   * content in `to`, or deleted when `to` lacks it. Other paths, ignored files,
+   * `.phax-context/` and the real index are left alone.
+   */
+  restoreWorktreeToTree(path: string, from: string, to: string): Effect.Effect<void, GitError>;
+  /**
+   * The blob id of each of `paths` in `tree`, keyed by the path as given. A
+   * path `tree` does not hold as a file (absent, a directory or a submodule)
+   * has no key.
+   */
+  blobIds(
+    path: string,
+    tree: string,
+    paths: readonly string[],
+  ): Effect.Effect<Readonly<Record<string, string>>, GitError>;
+  /**
    * The worktree at `path`, as it stands on disk, against commit `base`.
    * `entries` is the name-status, with renames, of `base` against a tree of
    * the worktree built in a temporary index seeded from HEAD, `.phax-context/`

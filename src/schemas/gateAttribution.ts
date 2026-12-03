@@ -103,10 +103,78 @@ const ProtectedPathsResultSchema = Schema.NullOr(
 
 export type ProtectedPathsResult = Schema.Schema.Type<typeof ProtectedPathsResultSchema>;
 
+/** A full git object id: SHA-1, or SHA-256 in a repository that uses it. */
+const ObjectIdSchema = Schema.String.check(isExportedPattern(/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/));
+
+/** A before-gate step's `command` as phax.json writes it: one command, or a list run in order. */
+const StepCommandSchema = Schema.Union([
+  Schema.NonEmptyString,
+  Schema.NonEmptyArray(Schema.NonEmptyString),
+]);
+
+const beforeGateEntryFields = {
+  id: Schema.NonEmptyString,
+  command: StepCommandSchema,
+  /** The last command's exit code: the first non-zero one, or 0 when every command ran. */
+  exitCode: Schema.Int,
+  /** The paths the step changed, from the tree taken before it to the tree after it, sorted. */
+  changed: Schema.Array(Schema.NonEmptyString),
+  time: MeasuredTimeSchema,
+};
+
+/**
+ * A protected writer that ran: `accepted`, `refused` (it changed a protected
+ * path outside its `protectedWrites`, and was undone) or `fail` (a command
+ * exited non-zero). `treeBefore` is the worktree's tree it ran on; `written`
+ * holds each changed path with its blob id after the step, or null when the
+ * step deleted it.
+ */
+const WriterEntrySchema = Schema.Struct({
+  ...beforeGateEntryFields,
+  outcome: Schema.Literals(["accepted", "refused", "fail"]),
+  treeBefore: ObjectIdSchema,
+  written: Schema.Array(
+    Schema.Struct({ path: Schema.NonEmptyString, blob: Schema.NullOr(ObjectIdSchema) }),
+  ),
+});
+
+/** A plain step that ran: `pass`, `fail` (a command exited non-zero) or `protected` (it changed a protected path). */
+const PlainEntrySchema = Schema.Struct({
+  ...beforeGateEntryFields,
+  outcome: Schema.Literals(["pass", "fail", "protected"]),
+});
+
+/** One before-gate step that ran in the attempt; a writer is read first, as it carries more. */
+const BeforeGateEntrySchema = Schema.Union([WriterEntrySchema, PlainEntrySchema]);
+
+export type BeforeGateEntry = Schema.Schema.Type<typeof BeforeGateEntrySchema>;
+
+/**
+ * The gate-only-reads check of an attempt: `null` when it did not run (no
+ * protected writer in the run order, or the attempt stopped before the
+ * gate), else a pass, or a fail naming the gate step that changed the
+ * worktree and the paths it changed.
+ */
+const GateWritesSchema = Schema.NullOr(
+  Schema.Union([
+    Schema.Struct({ result: Schema.Literal("pass") }),
+    Schema.Struct({
+      result: Schema.Literal("fail"),
+      command: Schema.NonEmptyString,
+      changed: Schema.NonEmptyArray(Schema.NonEmptyString),
+    }),
+  ]),
+);
+
+export type GateWritesResult = Schema.Schema.Type<typeof GateWritesSchema>;
+
 const gateAttributionFields = {
   phase: Schema.NonEmptyString,
   time: RecordedTimeSchema,
+  /** The before-gate steps that ran, in run order, up to the one that stopped them. */
+  beforeGate: Schema.Array(BeforeGateEntrySchema),
   steps: Schema.Array(GateStepResultSchema),
+  gateWrites: GateWritesSchema,
   protectedPaths: ProtectedPathsResultSchema,
 };
 

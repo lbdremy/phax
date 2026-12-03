@@ -603,7 +603,10 @@ export function interpret(state: PhaxState, event: PhaxEvent): Disposition<PhaxS
                   patch: {
                     run: {
                       stoppedReason: "gates_exhausted",
-                      lastError: `Gate step refused: ${event.command} — ${event.reason}`,
+                      lastError:
+                        event.failedStep === "before-gate"
+                          ? `Before-gate step "${event.command}" refused: ${event.reason}`
+                          : `Gate step refused: ${event.command} — ${event.reason}`,
                     },
                   },
                 },

@@ -29,8 +29,9 @@ export interface ResumeInstructionsInput {
   readonly rawMessage?: string | undefined;
   /** The refused step, its reason and its remedy (kind `gate_refused`). */
   readonly refusal?: GateRefusal | undefined;
-  /** Which step stopped the phase (kinds `gates_exhausted` and `gate_refused`). */
-  readonly failedStep?: "configured" | "acceptance" | "protected-paths" | undefined;
+  /** Which step stopped the phase (kinds `gates_exhausted` and `gate_refused`);
+   *  `before-gate` for a before-gate step phax refused. */
+  readonly failedStep?: "configured" | "acceptance" | "protected-paths" | "before-gate" | undefined;
   /** The protected paths still changed (kinds `gates_exhausted` and `gate_refused`). */
   readonly protectedChanges?: readonly ProtectedChange[] | undefined;
   /** The phase's last fix transcript, or null when none was made (kind `gates_exhausted`). */
@@ -145,7 +146,10 @@ function protectedPathsSection(
 
 function buildGateExhaustionInstructions(input: ResumeInstructionsInput): string {
   const phaseId = input.phaseId ?? "(unknown)";
-  const failedStep = input.failedStep ?? "configured";
+  // Only a refusal is a before-gate step's own: an exhausted before-gate step
+  // is recorded as a configured one.
+  const failedStep =
+    input.failedStep === "before-gate" ? "configured" : (input.failedStep ?? "configured");
   const protectedChanges = input.protectedChanges ?? [];
   const lastFixTranscript = input.lastFixTranscript ?? null;
   const wn = buildWhatsNext(
@@ -195,6 +199,48 @@ function buildGateExhaustionInstructions(input: ResumeInstructionsInput): string
   return lines.join("\n");
 }
 
+/**
+ * A before-gate step phax refused: what it changed, that it was undone with no
+ * fix attempt counted, and that a resume runs the agent check, the before-gate
+ * steps and the gate again (spec gate-tolerances §6).
+ */
+function buildBeforeGateRefusalInstructions(
+  input: ResumeInstructionsInput,
+  refusal: GateRefusal,
+): string {
+  const phaseId = input.phaseId ?? "(unknown)";
+  const wn = buildWhatsNext(
+    {
+      kind: "gate_refused",
+      shortName: input.shortName,
+      phaseId,
+      failedStep: "before-gate",
+      protectedChanges: [],
+      ...refusal,
+    },
+    input.now,
+  );
+  return [
+    `# Resume Instructions: ${input.shortName}`,
+    "",
+    `This run paused because phax refused the before-gate step \`${refusal.command}\`: ${refusal.reason}.`,
+    "The worktree is back as it was before the step; no fix attempt was counted.",
+    `\`phax resume ${input.shortName} --yes\` runs the agent check, the before-gate steps and the gate again, with the full fix budget.`,
+    "",
+    "## Why it stopped",
+    "",
+    `- **Reason:** ${input.reason}`,
+    `- **Before-gate step:** \`${refusal.command}\``,
+    `- **Refused because:** ${refusal.reason}`,
+    `- **Remedy:** ${refusal.remedy}`,
+    `- **Current phase:** ${phaseId}`,
+    `- **Worktree:** ${input.worktreePath ?? "(not yet created)"}`,
+    `- **Claude session:** ${input.sessionId ?? "(not captured)"}`,
+    "",
+    ...stepsToMarkdown(wn.steps),
+  ].join("\n");
+}
+
 function buildGateRefusalInstructions(input: ResumeInstructionsInput): string {
   const phaseId = input.phaseId ?? "(unknown)";
   const refusal = input.refusal ?? {
@@ -202,6 +248,7 @@ function buildGateRefusalInstructions(input: ResumeInstructionsInput): string {
     reason: "(not recorded)",
     remedy: "(not recorded)",
   };
+  if (input.failedStep === "before-gate") return buildBeforeGateRefusalInstructions(input, refusal);
   // A refusal is a step's: it is never the protected-paths check.
   const failedStep = input.failedStep === "acceptance" ? "acceptance" : "configured";
   const protectedChanges = input.protectedChanges ?? [];

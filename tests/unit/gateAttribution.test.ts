@@ -22,6 +22,8 @@ describe("GateAttributionFileSchema", () => {
     const record: GateAttribution = {
       phase: "phase-01",
       time: MEASURED,
+      beforeGate: [],
+      gateWrites: null,
       protectedPaths: null,
       steps: [
         { command: "pnpm test", surface: "local", result: "pass", time: MEASURED },
@@ -46,7 +48,14 @@ describe("GateAttributionFileSchema", () => {
 
   it("decodes an empty steps array", () => {
     const decoded = decodeGateAttributionFile(
-      stamped({ phase: "phase-01", time: MEASURED, steps: [], protectedPaths: null }),
+      stamped({
+        phase: "phase-01",
+        time: MEASURED,
+        beforeGate: [],
+        steps: [],
+        gateWrites: null,
+        protectedPaths: null,
+      }),
     );
 
     expect(Result.isSuccess(decoded)).toBe(true);
@@ -66,6 +75,8 @@ describe("GateAttributionFileSchema", () => {
       stamped({
         phase: "phase-01",
         time: MEASURED,
+        beforeGate: [],
+        gateWrites: null,
         protectedPaths: null,
         steps: [{ command: "pnpm test", surface: "bogus", result: "pass", time: MEASURED }],
       }),
@@ -78,6 +89,8 @@ describe("GateAttributionFileSchema", () => {
     const record: GateAttribution = {
       phase: "phase-01",
       time: MEASURED,
+      beforeGate: [],
+      gateWrites: null,
       protectedPaths: null,
       steps: [
         { command: "pnpm test", surface: "local", result: "pass", time: MEASURED },
@@ -94,6 +107,8 @@ describe("GateAttributionFileSchema", () => {
     const record: GateAttribution = {
       phase: "phase-02",
       time: MEASURED,
+      beforeGate: [],
+      gateWrites: null,
       protectedPaths: null,
       steps: [
         { command: "pnpm test", surface: "local", result: "pass", time: MEASURED },
@@ -111,6 +126,8 @@ describe("GateAttributionFileSchema", () => {
       stamped({
         phase: "phase-01",
         time: MEASURED,
+        beforeGate: [],
+        gateWrites: null,
         protectedPaths: null,
         steps: [{ command: "pnpm test", surface: "unit", result: "pass", time: MEASURED }],
       }),
@@ -124,6 +141,8 @@ describe("GateAttributionFileSchema", () => {
       stamped({
         phase: "phase-01",
         time: MEASURED,
+        beforeGate: [],
+        gateWrites: null,
         protectedPaths: null,
         steps: [{ command: "pnpm test", surface: "local", result: "skipped", time: MEASURED }],
       }),
@@ -136,6 +155,8 @@ describe("GateAttributionFileSchema", () => {
     const record: GateAttribution = {
       phase: "phase-03",
       time: MEASURED,
+      beforeGate: [],
+      gateWrites: null,
       protectedPaths: null,
       steps: [
         { command: "pnpm test", surface: "local", result: "pass", time: MEASURED },
@@ -158,5 +179,46 @@ describe("GateAttributionFileSchema", () => {
     const decoded = decodeGateAttributionFile(stamped({ steps: [], protectedPaths: null }));
 
     expect(Result.isFailure(decoded)).toBe(true);
+  });
+
+  it("rejects a document missing beforeGate or gateWrites", () => {
+    const whole = {
+      phase: "phase-01",
+      time: MEASURED,
+      beforeGate: [],
+      steps: [],
+      gateWrites: null,
+      protectedPaths: null,
+    };
+    expect(Result.isSuccess(decodeGateAttributionFile(stamped(whole)))).toBe(true);
+    const { beforeGate: _beforeGate, ...noBeforeGate } = whole;
+    const { gateWrites: _gateWrites, ...noGateWrites } = whole;
+    expect(Result.isFailure(decodeGateAttributionFile(stamped(noBeforeGate)))).toBe(true);
+    expect(Result.isFailure(decodeGateAttributionFile(stamped(noGateWrites)))).toBe(true);
+  });
+
+  it("reads a writer entry before a plain one, keeping its tree and written blobs", () => {
+    const writer = {
+      id: "prune-debt",
+      command: "node tools/prune-debt.mjs",
+      exitCode: 0,
+      changed: ["debt-baseline.json"],
+      time: MEASURED,
+      outcome: "accepted",
+      treeBefore: "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+      written: [{ path: "debt-baseline.json", blob: "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391" }],
+    } as const;
+    const decoded = decodeGateAttributionFile(
+      stamped({
+        phase: "phase-01",
+        time: MEASURED,
+        beforeGate: [writer],
+        steps: [],
+        gateWrites: { result: "pass" },
+        protectedPaths: null,
+      }),
+    );
+    expect(Result.isSuccess(decoded)).toBe(true);
+    if (Result.isSuccess(decoded)) expect(decoded.success.beforeGate).toEqual([writer]);
   });
 });

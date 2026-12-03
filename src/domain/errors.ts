@@ -188,10 +188,23 @@ export class GateAttemptsExhaustedError extends Data.TaggedError("GateAttemptsEx
   lastFixTranscript: string | null;
 }> {}
 
-/** A report step printed a refused gate report: the phase stops without a fix
- *  attempt, and the operator acts on the remedy. */
+/** A gate step changed the worktree in a run whose order holds a protected
+ *  writer, where a gate only reads: the attempt fails into the fix loop. */
+export class GateStepWroteError extends Data.TaggedError("GateStepWroteError")<{
+  message: string;
+  command: string;
+  exitCode: number;
+  /** The paths the step changed, sorted. */
+  changed: readonly [string, ...string[]];
+  logPath: string;
+}> {}
+
+/** A report step printed a refused gate report, or phax refused a before-gate
+ *  step: the phase stops without a fix attempt, and the operator acts on the
+ *  remedy. */
 export class GateStepRefusedError extends Data.TaggedError("GateStepRefusedError")<{
   message: string;
+  /** The refused gate step's command; a refused before-gate step's id. */
   command: string;
   reason: string;
   remedy: string;
@@ -199,8 +212,9 @@ export class GateStepRefusedError extends Data.TaggedError("GateStepRefusedError
   exitCode: number;
   logPath: string;
   phaseId: string;
-  /** Which step refused: a configured gate step, or the acceptance step. */
-  failedStep: "configured" | "acceptance";
+  /** Which step refused: a configured gate step, the acceptance step, or a
+   *  before-gate step phax refused (`command` is then its id). */
+  failedStep: "configured" | "acceptance" | "before-gate";
   /** The protected changes the same attempt found, possibly none. */
   protectedChanges: readonly ProtectedChange[];
 }> {}

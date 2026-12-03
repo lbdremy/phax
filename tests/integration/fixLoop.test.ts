@@ -9,6 +9,7 @@ import {
   GateStepRefusedError,
 } from "../../src/domain/errors.js";
 import { InMemoryTelemetry } from "../../src/infra/telemetry/inMemory.js";
+import { Shell } from "../../src/ports/shell.js";
 import { SystemTelemetry, type TelemetryAttributes } from "../../src/ports/systemTelemetry.js";
 import { makeFakeBackend } from "../../src/infra/fakes/backend.js";
 import { makeFakeFileSystem } from "../../src/infra/fakes/fs.js";
@@ -105,6 +106,7 @@ const baseOpts = {
   runPath,
   gateRequest,
   protectedPaths: null,
+  beforeGate: [],
 };
 
 /** The spec's made-up node:fs finding in src/greet.ts, at the given line. */
@@ -145,10 +147,12 @@ function stepRecord(
       $schema: currentSchemaUrl("gate-attribution"),
       phase: "phase-01",
       time: measured,
+      beforeGate: [],
       steps: steps.map((step) => ({
         ...step,
         time: step.result === "skipped" ? { kind: "not-run" } : measured,
       })),
+      gateWrites: null,
       protectedPaths: null,
     },
     null,
@@ -322,7 +326,7 @@ describe("runGatesWithFixLoop", () => {
       links: [],
     } as const;
 
-    it("fails a green attempt for the check alone, with no error report, and records the result", async () => {
+    it("fails an attempt at the agent check, before any step, with no error report, and records the result", async () => {
       const { layer, fakeFs, fakeShell, fakeBackend, fakeGit, fakeTelemetry } = makeLayers();
       seedStatusFiles(fakeFs);
       fakeShell.impl.setDefaultResponse({ exitCode: 0, stdout: "ok", stderr: "" });
@@ -353,10 +357,12 @@ describe("runGatesWithFixLoop", () => {
         ]);
         expect(err.lastFixTranscript).toBeNull();
       }
-      // The check ran after each of the two attempts, against the phase base.
+      // The check ran first in each of the two attempts, against the phase
+      // base, and failed it before any step ran.
       const observed = fakeGit.impl.calls.filter((call) => call.method === "observeWorktree");
       expect(observed).toHaveLength(2);
       expect(observed[0]).toMatchObject({ path: cwd, base });
+      expect(fakeShell.impl.calls).toEqual([]);
       expect(fakeBackend.impl.resumeCalls).toHaveLength(1);
       expect(fakeBackend.impl.resumeCalls[0]!.prompt).toContain("**Failed step:** protected paths");
       expect(fakeBackend.impl.resumeCalls[0]!.prompt).toContain(
@@ -378,9 +384,11 @@ describe("runGatesWithFixLoop", () => {
         ],
         time: MEASURED_TIME,
       });
-      // The check's rewrite keeps the attempt's and the step's times.
+      // The attempt is timed; no gate step ran, so the record lists none.
       expect(record.time).toEqual(MEASURED_TIME);
-      expect(record.steps[0].time).toEqual(MEASURED_TIME);
+      expect(record.steps).toEqual([]);
+      expect(record.beforeGate).toEqual([]);
+      expect(record.gateWrites).toBeNull();
       // The phase's record is the last attempt's step record (two attempts, one fix).
       expect(
         JSON.parse(fakeFs.impl.getFile(`${phaseFolderPath}/checks-attempt-02.attribution.json`)!),
@@ -391,13 +399,27 @@ describe("runGatesWithFixLoop", () => {
       ).toMatchObject({ protectedPaths: { result: "fail", time: MEASURED_TIME } });
     });
 
-    it("keeps a failed step's own kind and carries the change too", async () => {
-      const { layer, fakeFs, fakeShell, fakeBackend, fakeGit, fakeTelemetry } = makeLayers();
+    it("keeps a failed step's own kind and carries the change the step made too", async () => {
+      const { fakeFs, fakeShell, fakeBackend, fakeGit, fakeTelemetry } = makeLayers();
       seedStatusFiles(fakeFs);
       fakeShell.impl.setDefaultResponse({ exitCode: 1, stdout: "", stderr: "red" });
       fakeBackend.impl.addResumeResponse(makeResumeResult());
-      fakeGit.impl.setObservation(cwd, changed);
       const base = await seedBase(fakeGit);
+      // The agent's changes pass the check before the steps; the red step
+      // then changes the protected file, which the check after the gate finds.
+      const writingShell = Layer.succeed(Shell, {
+        run: (options) => {
+          fakeGit.impl.setObservation(cwd, changed);
+          return fakeShell.impl.run(options);
+        },
+      });
+      const layer = Layer.mergeAll(
+        fakeFs.layer,
+        writingShell,
+        fakeBackend.layer,
+        fakeGit.layer,
+        fakeTelemetry.layer,
+      );
 
       const result = await Effect.runPromise(
         Effect.result(
@@ -408,18 +430,26 @@ describe("runGatesWithFixLoop", () => {
       );
 
       if (Result.isSuccess(result)) throw new Error("the gate was expected to stay red");
-      expect((result.failure as GateAttemptsExhaustedError).failure).toMatchObject({
-        failedStep: "configured",
-        command: "pnpm test",
-        exitCode: 1,
-        protectedChanges: [{ path: "packages/a/steme.baseline.json" }],
-      });
       const prompt = fakeBackend.impl.resumeCalls[0]!.prompt;
       expect(prompt).toContain("**Failed command:** `pnpm test`");
       expect(prompt).toContain("## Protected paths changed");
       expect(prompt).toContain(`to its content at base commit ${base}`);
       // The step failed, so its error report is still made.
       expect(fakeTelemetry.impl.errors().map((e) => e.operation)).toContain("gate.pnpm test");
+      // Attempt 1 recorded the failed step and the change beside it.
+      expect(
+        JSON.parse(fakeFs.impl.getFile(`${phaseFolderPath}/checks-attempt-01.attribution.json`)!),
+      ).toMatchObject({
+        steps: [{ command: "pnpm test", result: "fail" }],
+        protectedPaths: { result: "fail", changes: [{ path: "packages/a/steme.baseline.json" }] },
+      });
+      // The fix turn left the change, so attempt 2 failed at the agent check,
+      // before any step ran.
+      expect((result.failure as GateAttemptsExhaustedError).failure).toMatchObject({
+        failedStep: "protected-paths",
+        protectedChanges: [{ path: "packages/a/steme.baseline.json" }],
+      });
+      expect(fakeShell.impl.calls).toHaveLength(1);
     });
 
     it("passes when nothing protected changed, and records the pass", async () => {

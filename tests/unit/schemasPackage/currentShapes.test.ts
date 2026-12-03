@@ -506,10 +506,11 @@ describe("phax's bridge and the package agree", () => {
   });
 
   // Where they part: a pre-schema gate attribution ran no protected-paths
-  // check and recorded no time. The package keeps it as recorded, without
-  // either field; phax lifts it with `protectedPaths: null` and every time
-  // `unknown`.
-  it("gate-attribution: a pre-schema document keeps no protectedPaths or times in the package, null and unknown in phax", () => {
+  // check and no before-gate step, and recorded no time. The package keeps it
+  // as recorded, without any of those fields; phax lifts it with
+  // `protectedPaths: null`, no before-gate entry, `gateWrites: null` and
+  // every time `unknown`.
+  it("gate-attribution: a pre-schema document keeps no protectedPaths, before-gate steps or times in the package, null, empty and unknown in phax", () => {
     const document = preSchemaDocuments["gate-attribution"];
     const kept = PACKAGE_LATEST["gate-attribution"](document) as {
       readonly phase: string;
@@ -517,6 +518,8 @@ describe("phax's bridge and the package agree", () => {
     };
     expect(kept).not.toHaveProperty("protectedPaths");
     expect(kept).not.toHaveProperty("time");
+    expect(kept).not.toHaveProperty("beforeGate");
+    expect(kept).not.toHaveProperty("gateWrites");
     const unknown = { kind: "unknown" };
     expect(
       BRIDGE_READERS["gate-attribution"]?.("/work/example-repo/gate-attribution.json", document),
@@ -524,7 +527,9 @@ describe("phax's bridge and the package agree", () => {
       Result.succeed({
         phase: kept.phase,
         time: unknown,
+        beforeGate: [],
         steps: kept.steps.map((step) => ({ ...step, time: unknown })),
+        gateWrites: null,
         protectedPaths: null,
       }),
     );

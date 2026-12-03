@@ -1,6 +1,14 @@
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { delimiter, dirname, join } from "node:path";
 import { Effect, Layer, Result } from "effect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { executePlan } from "../../src/app/executePlan.js";
@@ -45,7 +53,9 @@ import { testHome } from "../helpers/testHome.js";
 // §5.35, §5.36 and the §6 surfaces), on the spec's §6 phax.json example in a
 // made-up repository: security.json's origins, `phax validate`'s lines, the
 // agent's commands, Claude Code's native deny rules and the runsFrom check.
-// The gate's own steps are replaced by one committed script that passes.
+// The gate's own steps are replaced by one committed script that passes, and
+// the example's before-gate tools (`npm`, `other-tool`, `oxfmt`), which every
+// attempt now runs, by stubs on PATH that change nothing and exit 0.
 
 const NAMESPACE = "shop";
 const SHORT = "totals";
@@ -141,6 +151,13 @@ beforeEach(() => {
 
   cli = makeFakeProviderCli(root);
   for (const [name, value] of Object.entries(cli.env)) vi.stubEnv(name, value);
+  const stubs = join(root, "tool-stubs");
+  mkdirSync(stubs, { recursive: true });
+  for (const tool of ["npm", "other-tool", "oxfmt"]) {
+    writeFileSync(join(stubs, tool), "#!/bin/sh\nexit 0\n");
+    chmodSync(join(stubs, tool), 0o755);
+  }
+  vi.stubEnv("PATH", `${stubs}${delimiter}${process.env["PATH"] ?? ""}`);
 });
 
 afterEach(() => {
