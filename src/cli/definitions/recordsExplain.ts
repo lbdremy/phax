@@ -135,8 +135,13 @@ const PhaseExplained = Schema.Struct({
   effort: Schema.String,
   /** The gate profile that gated the phase's run, null for a record that did not record it. */
   gateProfile: Schema.NullOr(Schema.String),
-  /** Whether the commit explained is the phase's own or a held phase's review commit. */
-  addressedBy: Schema.Literals(["phase-commit", "review-commit"]),
+  /**
+   * Whether the commit explained is the phase's own, a held phase's review
+   * commit, or a protected writer's step commit after the phase commit.
+   */
+  addressedBy: Schema.Literals(["phase-commit", "review-commit", "step-commit"]),
+  /** The before-gate step whose step commit was explained; null for any other commit. */
+  beforeGateStep: Schema.NullOr(Schema.String),
   stop: RecordStopSchema,
   shape: Shape,
   /** The size of the transcript the record carries, 0 when it carries none. */
@@ -367,6 +372,7 @@ function phaseFacts(record: ExplainedRecord, flags: Flags): PhaseFacts {
     effort: manifest.effort,
     gateProfile: manifest.gateProfile,
     addressedBy: record.addressedBy,
+    beforeGateStep: record.beforeGateStep,
     stop: manifest.stop,
     shape: manifest.shape,
     transcriptBytes: artifacts.get("output.jsonl")?.length ?? 0,
@@ -650,6 +656,13 @@ function renderPhase(facts: PhaseFacts): string[] {
       ? ` · found from review commit${stop?.cause === "held" && "reviewCommit" in stop ? ` ${shortSha(stop.reviewCommit)}` : ""}`
       : "";
   const lines = [
+    // A step commit is never the phase's own: it names its step, then the
+    // phase's record follows.
+    ...(facts.addressedBy === "step-commit"
+      ? [
+          `the before-gate step ${facts.beforeGateStep ?? "(unnamed)"}'s commit after phase ${facts.phaseId} of run ${facts.runId}; the record below is ${facts.phaseId}'s`,
+        ]
+      : []),
     `${facts.phaseId} · ${facts.provider} (${facts.model}, ${facts.effort})${foundFrom}`,
     ...stopLines(facts),
     `run      ${facts.runId}`,

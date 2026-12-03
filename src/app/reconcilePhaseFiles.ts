@@ -16,6 +16,9 @@ export interface ReconcilePhaseFilesOptions {
   readonly phase: PhaxPlanPhase;
   readonly worktreePath: WorktreePath;
   readonly phaseFolderPath: string;
+  /** The commit reconciled against its parent; HEAD by default. A phase whose
+   *  protected writers wrote has step commits after its own: it names it. */
+  readonly commit?: string | undefined;
   readonly runId: string;
   readonly fileReconciliationMode: "report_only" | "warn";
   /** The acceptance test files the phase passes (`passedAcceptanceTestFiles`),
@@ -48,7 +51,7 @@ export function reconcilePhaseFiles(
 ): Effect.Effect<ReconciliationResult, GitError | FsError, Git | FileSystem | SystemTelemetry> {
   return Effect.gen(function* () {
     const git = yield* Git;
-    const entries = yield* git.diffNameStatus(opts.worktreePath);
+    const entries = yield* git.diffNameStatus(opts.worktreePath, opts.commit);
     const result =
       opts.kind === "review" ? reconcileReview(entries) : reconcile(plannedFilesOf(opts), entries);
     yield* writeReconciliation(opts, result);

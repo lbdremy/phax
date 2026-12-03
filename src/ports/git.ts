@@ -150,7 +150,14 @@ export interface GitOps {
   ): Effect.Effect<string, GitError>;
   worktreeIsClean(path: WorktreePath): Effect.Effect<boolean, GitError>;
   pruneWorktrees(repo: string): Effect.Effect<void, GitError>;
-  diffNameStatus(path: WorktreePath): Effect.Effect<readonly NameStatusEntry[], GitError>;
+  /**
+   * The name-status, with renames, of `commit` (HEAD by default) against its
+   * first parent (`git diff <commit>^ <commit>`).
+   */
+  diffNameStatus(
+    path: WorktreePath,
+    commit?: string,
+  ): Effect.Effect<readonly NameStatusEntry[], GitError>;
   remoteExists(remote: string, repo: string): Effect.Effect<boolean, GitError>;
   pushBranch(branch: BranchName, remote: string, repo: string): Effect.Effect<void, GitError>;
   headCommit(repo: string): Effect.Effect<string, GitError>;

@@ -32,6 +32,7 @@ import { reviewRecordKey } from "./writeReviewRecord.js";
 import type { ResolvedRecordsConfig } from "../schemas/recordsConfig.js";
 import { parseReportName } from "../domain/gate/reportPath.js";
 import { stepRecordPathFor } from "../domain/gate/attemptFiles.js";
+import { stepOfCommitMessage } from "../domain/gate/stepCommit.js";
 
 /** The records branch as a local ref — same value in the source repo (in-repo
  * destination) or the local records clone (dedicated repo destination): both
@@ -63,8 +64,13 @@ export interface ExplainedRecord {
   readonly manifest: RunRecordManifest;
   readonly recordCommitSha: string;
   readonly foundVia: "local" | "remote-refresh";
-  /** The commit the record was found from: the phase's own, or a held phase's review commit. */
-  readonly addressedBy: "phase-commit" | "review-commit";
+  /**
+   * The commit the record was found from: the phase's own, a held phase's
+   * review commit, or a protected writer's step commit after the phase commit.
+   */
+  readonly addressedBy: "phase-commit" | "review-commit" | "step-commit";
+  /** The before-gate step whose step commit was explained; null for any other commit. */
+  readonly beforeGateStep: string | null;
   /** Whether `manifest.sourceSha` still resolves in the source repo. Absent
    * when the manifest carries no `sourceSha` at all (the phase never committed). */
   readonly sourceCommitReachable?: boolean;
@@ -340,6 +346,7 @@ type RecordAddress =
       readonly runId: string;
       readonly phaseId: string;
       readonly addressedBy: ExplainedRecord["addressedBy"];
+      readonly beforeGateStep: string | null;
     }
   | { readonly kind: "authoring"; readonly authoringId: string }
   | { readonly kind: "decision"; readonly decisionId: string }
@@ -364,17 +371,69 @@ function addressFromTrailers(trailers: ReadonlyMap<string, string>): RecordAddre
   const runId = trailers.get("Run-Id");
   const phaseId = trailers.get("Phase-Id");
   if (runId !== undefined && phaseId !== undefined) {
-    return { kind: "phase", runId, phaseId, addressedBy: "phase-commit" };
+    return { kind: "phase", runId, phaseId, addressedBy: "phase-commit", beforeGateStep: null };
   }
   const heldPhase = trailers.get("Held-Phase");
   if (runId !== undefined && heldPhase !== undefined) {
-    return { kind: "phase", runId, phaseId: heldPhase, addressedBy: "review-commit" };
+    return {
+      kind: "phase",
+      runId,
+      phaseId: heldPhase,
+      addressedBy: "review-commit",
+      beforeGateStep: null,
+    };
   }
   const authoringId = trailers.get("Authoring-Id");
   if (authoringId !== undefined) return { kind: "authoring", authoringId };
   const decisionId = trailers.get("Decision-Id");
   if (decisionId !== undefined) return { kind: "decision", decisionId };
   return null;
+}
+
+/** How far back a step commit's first parents are walked to find its phase commit. */
+const STEP_COMMIT_WALK = 64;
+
+/**
+ * A protected writer's step commit (`Run-Id` + `Phax-Before-Gate`, and no
+ * `Phase-Id`) addresses the record of the phase it follows, never as that
+ * phase's own commit. The phase is the one whose commit (this run's `Run-Id`
+ * with a `Phase-Id`) the first parents reach through this run's step commits
+ * only; failing that, the one its subject names (`chore(phax): <id> after
+ * <phase>`). Null for any other commit, or a step commit naming no phase.
+ */
+function stepCommitAddress(
+  git: GitOps,
+  repo: string,
+  sha: string,
+  message: string,
+  trailers: ReadonlyMap<string, string>,
+): Effect.Effect<RecordAddress | null, ShellError | GitError, Shell> {
+  return Effect.gen(function* () {
+    const runId = trailers.get("Run-Id");
+    const step = runId === undefined ? null : stepOfCommitMessage(message, runId);
+    if (runId === undefined || step === null) return null;
+    const address = (phaseId: string): RecordAddress => ({
+      kind: "phase",
+      runId,
+      phaseId,
+      addressedBy: "step-commit",
+      beforeGateStep: step,
+    });
+    let cursor = sha;
+    for (let i = 0; i < STEP_COMMIT_WALK; i++) {
+      const parent = yield* git.resolveRef(repo, `${cursor}^`);
+      if (parent === null) break;
+      const parentTrailers = parseTrailers(yield* readCommitMessage(repo, parent));
+      if (parentTrailers.get("Run-Id") !== runId) break;
+      const phaseId = parentTrailers.get("Phase-Id");
+      if (phaseId !== undefined) return address(phaseId);
+      if (!parentTrailers.has("Phax-Before-Gate")) break;
+      cursor = parent;
+    }
+    const subject = message.trim().split("\n")[0] ?? "";
+    const named = /^chore\(phax\): \S+ after (\S+)$/.exec(subject)?.[1];
+    return named === undefined ? null : address(named);
+  });
 }
 
 /**
@@ -620,6 +679,7 @@ function explainPhaseRecord(
     readonly runId: string;
     readonly phaseId: string;
     readonly addressedBy: ExplainedRecord["addressedBy"];
+    readonly beforeGateStep: string | null;
   },
   recordCommitSha: string,
   foundVia: "local" | "remote-refresh",
@@ -645,6 +705,7 @@ function explainPhaseRecord(
     runId: address.runId,
     phaseId: address.phaseId,
     addressedBy: address.addressedBy,
+    beforeGateStep: address.beforeGateStep,
     manifest,
     recordCommitSha,
     foundVia,
@@ -766,7 +827,10 @@ export function explainRecord(
 
     const message = yield* readCommitMessage(input.repoRoot, resolvedSha);
     const trailers = parseTrailers(message);
-    const address = addressFromLastParagraph(message) ?? addressFromTrailers(trailers);
+    const address =
+      addressFromLastParagraph(message) ??
+      addressFromTrailers(trailers) ??
+      (yield* stepCommitAddress(git, input.repoRoot, resolvedSha, message, trailers));
     if (address === null) {
       const entry = reviewEntryFromTrailers(trailers);
       if (entry !== null) return { kind: "review-entry", resolvedSha, ...entry } as const;

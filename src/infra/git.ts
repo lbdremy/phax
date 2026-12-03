@@ -1333,8 +1333,8 @@ const nodeGitOps: GitOps = {
   pruneWorktrees: (repo) =>
     gitRun(["worktree", "prune"], repo).pipe(Effect.asVoid, Effect.ensuring(invalidateGuard)),
 
-  diffNameStatus: (path) =>
-    gitRun(["diff", "--name-status", "HEAD^", "HEAD"], path as string).pipe(
+  diffNameStatus: (path, commit = "HEAD") =>
+    gitRun(["diff", "--name-status", `${commit}^`, commit, "--"], path as string).pipe(
       Effect.map(({ stdout }) => parseNameStatus(stdout)),
     ),
 

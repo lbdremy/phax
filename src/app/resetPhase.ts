@@ -35,6 +35,7 @@ import {
   type AnyShapePhaxPlan,
 } from "../schemas/persisted.js";
 import type { PhaseStatus, RunStatus } from "../schemas/status.js";
+import { stepCommitsAfter, type StepCommit } from "./commit.js";
 import { dispatch } from "./dispatcher.js";
 import { withRunLock } from "./lock.js";
 import { readPhaxContextFile } from "./phaxContext.js";
@@ -81,6 +82,14 @@ export interface ResetPreview {
    * stop (a headless phase), null at a declared stop or away from one.
    */
   readonly phaseCommit: string | null;
+  /** The phase commit's subject, when `phaseCommit` names one its worktree holds; else null. */
+  readonly phaseCommitSubject: string | null;
+  /**
+   * The step commits after the phase commit, oldest first, which the reset
+   * discards with it: each protected writer's (`Phax-Before-Gate`), found in
+   * git. Empty when `phaseCommit` is null or no writer wrote.
+   */
+  readonly stepCommits: readonly StepCommit[];
   /** The stopped phase's worktree; null away from a stop. */
   readonly worktree: string | null;
 }
@@ -288,6 +297,8 @@ export function previewResetPhase(
         corrections: [],
         personHandoff: null,
         phaseCommit: null,
+        phaseCommitSubject: null,
+        stepCommits: [],
         worktree: null,
       };
     }
@@ -301,9 +312,21 @@ export function previewResetPhase(
         corrections: [],
         personHandoff: null,
         phaseCommit,
+        phaseCommitSubject: null,
+        stepCommits: [],
         worktree: worktree ?? null,
       };
     }
+    // The phase commit and the step commits after it, which the reset
+    // discards with the phase's branch.
+    const phaseCommitSubject =
+      phaseCommit === null
+        ? null
+        : ((yield* git.commitMessage(worktree, phaseCommit)).trim().split("\n")[0] ?? null);
+    const stepCommits =
+      phaseCommit === null
+        ? []
+        : yield* stepCommitsAfter({ worktree, phaseCommit, runId: info.runId });
     const head = yield* git.headTree(worktree);
     const snapshot = yield* git.snapshotWorktree(worktree);
     const corrections =
@@ -321,6 +344,8 @@ export function previewResetPhase(
       corrections,
       personHandoff,
       phaseCommit,
+      phaseCommitSubject,
+      stepCommits,
       worktree,
     };
   });

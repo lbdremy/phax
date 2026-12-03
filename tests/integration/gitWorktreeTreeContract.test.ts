@@ -219,6 +219,47 @@ describe.each([
     });
     expect(await world.run((git) => git.blobIds(world.worktree, after, []))).toEqual({});
   });
+
+  it("commits a given tree onto HEAD, leaving the worktree as it stands", async () => {
+    world.write("src/totals.ts", "export const total = 42;\n");
+    const phaseTree = await tree();
+    world.write("debt-baseline.json", '{"debt":[]}\n');
+    const after = await tree();
+    const headTree = () => world.run((git) => git.headTree(world.worktree));
+    const message = (sha: string) =>
+      world.run((git) => git.commitMessage(world.worktree, sha)).then((text) => text.trim());
+
+    const phaseCommit = await world.run((git) =>
+      git.commitTree(
+        world.worktree,
+        phaseTree,
+        "feat(totals): print order totals",
+        "Made-up body.",
+      ),
+    );
+
+    expect(await world.run((git) => git.headCommit(world.worktree))).toBe(phaseCommit);
+    expect(await headTree()).toBe(phaseTree);
+    expect(world.read("debt-baseline.json")).toBe('{"debt":[]}\n');
+    expect(world.read("src/totals.ts")).toBe("export const total = 42;\n");
+    expect(await tree()).toBe(after);
+
+    const stepCommit = await world.run((git) =>
+      git.commitTree(
+        world.worktree,
+        after,
+        "chore(phax): prune-debt after phase-01",
+        "Phax-Before-Gate: prune-debt",
+      ),
+    );
+
+    expect(stepCommit).not.toBe(phaseCommit);
+    expect(await headTree()).toBe(after);
+    expect(await message(stepCommit)).toBe(
+      "chore(phax): prune-debt after phase-01\n\nPhax-Before-Gate: prune-debt",
+    );
+    expect(await message(phaseCommit)).toBe("feat(totals): print order totals\n\nMade-up body.");
+  });
 });
 
 describe("NodeGitLayer.worktreeTree and restoreWorktreeToTree beside the real index", () => {
@@ -276,6 +317,21 @@ describe("NodeGitLayer.worktreeTree and restoreWorktreeToTree beside the real in
       { status: "M", path: "debt-baseline.json" },
       { status: "M", path: "src/totals.ts" },
     ]);
+  });
+
+  it("leaves the index equal to the worktree once the worktree's own tree is committed", async () => {
+    world.write("src/totals.ts", "export const total = 42;\n");
+    const phaseTree = await world.run((g) => g.worktreeTree(world.worktree));
+    world.write("debt-baseline.json", '{"debt":[]}\n');
+    world.write("src/added.ts", "export const added = true;\n");
+    const after = await world.run((g) => g.worktreeTree(world.worktree));
+
+    await world.run((g) => g.commitTree(world.worktree, phaseTree, "phase", "body"));
+    expect(git("status", "--porcelain")).not.toBe("");
+    await world.run((g) => g.commitTree(world.worktree, after, "step", "body"));
+
+    expect(git("status", "--porcelain")).toBe("");
+    expect(git("log", "--format=%s")).toBe("step\nphase\nbase\n");
   });
 
   it("leaves out an untracked nested repository rather than failing", async () => {

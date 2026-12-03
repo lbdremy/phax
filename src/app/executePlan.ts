@@ -107,7 +107,17 @@ import { resolveSecurityPolicy } from "../domain/security/resolvePolicy.js";
 import { phaseSkillEditGrants } from "../domain/security/skillEditGrants.js";
 import { effectiveProtectedList, protectedEnforcement } from "../domain/security/protectedPaths.js";
 import { cleanupPhase } from "./cleanup.js";
-import { commitPhase } from "./commit.js";
+import {
+  commitPhase,
+  commitPhaseSequence,
+  lastPhaseCommit,
+  readAttemptBeforeGate,
+  recordedWrites,
+  sequenceFromGate,
+  sequenceFromRecord,
+  unadmittedChanges,
+  type CommitSequence,
+} from "./commit.js";
 import { writeRecord, type RecordUsageSource } from "./writeRecord.js";
 import { recordsClonePath } from "./recordsSync.js";
 import type { ClearedPlan } from "./runPreflight.js";
@@ -1219,7 +1229,6 @@ export function executePlan(
 
   const program = Effect.gen(function* () {
     const telemetry = yield* SystemTelemetry;
-    const git = yield* Git;
     // The hold recorded when the run was named: every invocation holds
     // exactly these phases, and no caller passes another.
     const hold = yield* readRunHold(runPath);
@@ -1860,12 +1869,17 @@ export function executePlan(
         currentModel = undefined;
         currentEffort = undefined;
         // The worktree may have changed since the pause: a protected path that
-        // differs from the phase commit pauses the phase as a failed handoff,
-        // before anything runs and with no stop opened.
+        // differs from the phase's last commit (its last step commit, else
+        // the phase commit) pauses the phase as a failed handoff, before
+        // anything runs and with no stop opened.
         if (runProtectedList !== undefined) {
           const changes = yield* checkProtectedPaths({
             worktree: holdPointReentry.worktree,
-            base: yield* notedPhaseCommit(heldFolder),
+            base: yield* lastPhaseCommit({
+              worktree: holdPointReentry.worktree,
+              phaseCommit: yield* notedPhaseCommit(heldFolder),
+              runId,
+            }),
             list: runProtectedList,
           });
           if (Arr.isReadonlyArrayNonEmpty(changes)) {
@@ -2442,6 +2456,14 @@ export function executePlan(
       // attempt when the gate runs during this entry, else (a commit-only
       // resume) the highest recorded attempt, or null when none is recorded.
       let gateLogPath: string | null = null;
+      // The commits a passing attempt that ran a protected writer asks for,
+      // or null for one commit of the whole worktree; and, on a commit-only
+      // resume, each path its writers wrote with the recorded blob.
+      let commitSequence: CommitSequence | null = null;
+      let writesOnRecord: ReadonlyMap<string, string | null> = new Map();
+      // The commit the file reconciliation diffs: HEAD (undefined), or the
+      // phase commit when step commits follow it.
+      let reconciledCommit: string | undefined;
 
       if (
         !isResumeFromHandoff &&
@@ -2470,8 +2492,9 @@ export function executePlan(
         // agent's turn, never re-derived from git or re-read after the turn; a
         // project that declares none checks nothing. Every attempt runs the
         // run order's before-gate steps between the agent check and the gate.
-        // The phase commit below still takes the whole worktree, the writers'
-        // changes included: `gateOutcome.beforeGate` carries their trees.
+        // Beside a protected writer, the phase commit below holds the tree
+        // before the first writer, and each writer that changed anything gets
+        // a step commit: `gateOutcome.beforeGate` carries their trees.
         const gateOutcome = yield* runGatesWithFixLoop({
           protectedPaths:
             runProtectedList === undefined ? null : { list: runProtectedList, base: phaseBase },
@@ -2490,10 +2513,15 @@ export function executePlan(
           ...(isResumeFromGate ? { worktreePath } : {}),
         });
         gateLogPath = gateOutcome.attemptLogPath;
+        commitSequence = sequenceFromGate(gateOutcome.beforeGate);
       } else if (isResumeFromCommit) {
         const fs = yield* FileSystem;
         const logName = lastRecordedAttemptLogName(yield* fs.list(phaseFolderPath));
         gateLogPath = logName === undefined ? null : join(phaseFolderPath, logName);
+        // The passing attempt's record: its writers' trees and writes.
+        const passing = gateLogPath === null ? [] : yield* readAttemptBeforeGate(gateLogPath);
+        commitSequence = sequenceFromRecord(passing);
+        writesOnRecord = recordedWrites(passing);
       }
 
       if (!isResumeFromHandoff && !isResumeFromCleanup && !isResumeFromCompletion) {
@@ -2536,12 +2564,18 @@ export function executePlan(
 
         // A commit-only resume commits what the worktree holds now, which may
         // differ from what the gate checked before the pause: refuse a
-        // protected change against the phase base, commit nothing.
+        // protected change against the phase base, commit nothing. Only a
+        // write the passing attempt's writers recorded, with the recorded
+        // content, is admitted.
         if (isResumeFromCommit && runProtectedList !== undefined) {
-          const changes = yield* checkProtectedPaths({
+          const changes = yield* unadmittedChanges({
             worktree: worktreePath,
-            base: phaseBase,
-            list: runProtectedList,
+            changes: yield* checkProtectedPaths({
+              worktree: worktreePath,
+              base: phaseBase,
+              list: runProtectedList,
+            }),
+            writes: writesOnRecord,
           });
           if (changes.length > 0) {
             const reason = `protected paths changed: ${changes
@@ -2551,7 +2585,7 @@ export function executePlan(
           }
         }
 
-        yield* commitPhase({
+        const commitOptions = {
           phase,
           worktreePath,
           phaseFolderPath,
@@ -2561,7 +2595,12 @@ export function executePlan(
           gateLogPath,
           repoRoot: config.repoRoot,
           runPath,
-        }).pipe(
+        };
+        const committed = yield* (
+          commitSequence === null
+            ? commitPhase(commitOptions)
+            : commitPhaseSequence({ ...commitOptions, sequence: commitSequence, phaseBase })
+        ).pipe(
           // A worktree whose .git pointer was rewritten is no commit failure to
           // resume: it fails the run, so `phax reset-phase` can recover it.
           Effect.catchIf(
@@ -2570,6 +2609,8 @@ export function executePlan(
             (e) => pauseAsCommitFailed(e instanceof Error ? e.message : String(e), e),
           ),
         );
+        // Step commits follow the phase commit: reconcile the phase commit itself.
+        if (commitSequence !== null) reconciledCommit = committed.commitHash;
 
         yield* telemetry.recordEvent(
           makeAdapterCallSucceededTelemetryEvent({
@@ -2608,11 +2649,13 @@ export function executePlan(
                 hasDeviations: false,
               };
         } else {
-          // Reconcile after commit so diffNameStatus diffs HEAD^ against HEAD.
+          // Reconcile after commit: the phase commit against its parent, never
+          // a step commit after it (HEAD when a protected writer wrote).
           reconciliation = yield* reconcilePhaseFiles({
             phase,
             worktreePath,
             phaseFolderPath,
+            commit: reconciledCommit,
             runId,
             fileReconciliationMode: config.fileReconciliationMode,
             acceptanceTestFiles: passedAcceptanceTestFiles(plan.phases, phase.id),
@@ -2622,14 +2665,19 @@ export function executePlan(
         yield* telemetry.recordEvent(
           makeStepStartedTelemetryEvent({ runId, operationId: phase.id, step: "handoff.generate" }),
         );
-        // The handoff turn is checked against the phase commit status.json
-        // records (the first handoff and every resume out of a failed one).
+        // The handoff turn is checked against the phase's last commit: the
+        // phase commit status.json records, or the last step commit after it
+        // (the first handoff and every resume out of a failed one).
         const handoffProtectedPaths =
           runProtectedList === undefined
             ? null
             : {
                 list: runProtectedList,
-                phaseCommit: yield* notedPhaseCommit(phaseFolderPath),
+                lastCommit: yield* lastPhaseCommit({
+                  worktree: worktreePath,
+                  phaseCommit: yield* notedPhaseCommit(phaseFolderPath),
+                  runId,
+                }),
               };
         yield* generatePhaseHandoff({
           sessionId,
@@ -2786,14 +2834,16 @@ export function executePlan(
       // Terminal committed outcome: assemble and write this phase's record onto
       // phax/records/v1 before any run-completion bookkeeping, so no record is
       // ever written for phax's own archival commit (spec §5.1). The source sha
-      // is the phase commit, resolved from the worktree HEAD; a lookup failure
-      // simply omits the back-reference rather than failing the phase. A phase
-      // pauses in cleanup only after its record was written, so a cleanup
-      // re-entry writes none.
+      // is the phase commit status.json notes, never HEAD (a step commit when a
+      // protected writer wrote); a lookup failure simply omits the
+      // back-reference rather than failing the phase. A phase pauses in
+      // cleanup only after its record was written, so a cleanup re-entry
+      // writes none.
       if (config.records.enabled && !isResumeFromCleanup) {
-        const recordSourceSha = yield* git
-          .headCommit(worktreePath as string)
-          .pipe(Effect.orElseSucceed(() => undefined as string | undefined));
+        const recordSourceSha = yield* readPhaseStatus(phaseFolderPath).pipe(
+          Effect.map((status): string | undefined => status.commitHash),
+          Effect.orElseSucceed((): string | undefined => undefined),
+        );
         yield* writeRecordForPhase({
           phaseId: phase.id,
           phaseFolderPath,
