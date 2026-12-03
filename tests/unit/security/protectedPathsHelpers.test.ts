@@ -1,28 +1,33 @@
 import { describe, expect, it } from "vitest";
 import {
+  effectiveProtectedList,
   mirroredAtTarget,
   nativeProtectedGlobs,
   protectedChanges,
-  protectedList,
   reachesBelow,
   submoduleConflict,
+  type ProtectedList,
   type ProtectedObservation,
 } from "../../../src/domain/security/protectedPaths.js";
 
+/** The list a run protects when phax.json declares `globs` as its global `protectedPaths`. */
+const globalList = (globs: readonly string[]): ProtectedList =>
+  effectiveProtectedList(
+    { configPath: "phax.json", global: globs, beforeGate: [], profiles: {} },
+    "standard",
+  ) ?? [];
+
 describe("nativeProtectedGlobs", () => {
   it("classifies literal and any-depth globs in list order, leaving the rest out", () => {
-    const list = protectedList(
-      [
-        "**/steme.baseline.json",
-        "config/*.json",
-        "locks/[a].json",
-        "a/**/b.json",
-        "**/x/?.json",
-        "**/config/limits.json",
-        "docs/limits.json",
-      ],
-      "phax.json",
-    )!;
+    const list = globalList([
+      "**/steme.baseline.json",
+      "config/*.json",
+      "locks/[a].json",
+      "a/**/b.json",
+      "**/x/?.json",
+      "**/config/limits.json",
+      "docs/limits.json",
+    ]);
     expect(nativeProtectedGlobs(list)).toEqual([
       { glob: "**/steme.baseline.json", form: "any-depth", path: "steme.baseline.json" },
       { glob: "**/config/limits.json", form: "any-depth", path: "config/limits.json" },
@@ -33,7 +38,7 @@ describe("nativeProtectedGlobs", () => {
 });
 
 describe("protectedChanges precedence", () => {
-  const list = protectedList(["**/steme.baseline.json"], "phax.json")!;
+  const list = globalList(["**/steme.baseline.json"]);
   const path = "packages/c/steme.baseline.json";
   const table: readonly [string, ProtectedObservation, string][] = [
     [
@@ -131,7 +136,7 @@ const observe = (links: ProtectedObservation["links"]): ProtectedObservation => 
 });
 
 describe("protectedChanges on links", () => {
-  const list = protectedList(["config/limits.json", "**/steme.baseline.json"], "phax.json")!;
+  const list = globalList(["config/limits.json", "**/steme.baseline.json"]);
 
   it("names each link the first reaching entry reaches below, by its type", () => {
     expect(
@@ -149,18 +154,21 @@ describe("protectedChanges on links", () => {
         kind: "symlink",
         entry: "protectedPaths[0]",
         glob: "config/limits.json",
+        origin: "global",
       },
       {
         path: "packages/e",
         kind: "symlink",
         entry: "protectedPaths[1]",
         glob: "**/steme.baseline.json",
+        origin: "global",
       },
       {
         path: "vendor/n",
         kind: "nested-repository",
         entry: "protectedPaths[1]",
         glob: "**/steme.baseline.json",
+        origin: "global",
       },
     ]);
   });

@@ -136,14 +136,14 @@ const globalPlace = (index: number) => new RegExp(`(^|[^.\\w])beforeGate\\[${ind
 
 // ac-missing-key-refused
 describe("a protected writer declares protectedWrites and runsFrom together (§5.5)", () => {
-  it.fails("refuses a step with protectedWrites and no runsFrom, naming both keys", () => {
+  it("refuses a step with protectedWrites and no runsFrom, naming both keys", () => {
     const { runsFrom: _runsFrom, ...withoutRunsFrom } = pruneDebt;
     const message = refusal(project({ standard: { beforeGate: [withoutRunsFrom] } }));
     expect(message).toContain("protectedWrites");
     expect(message).toContain("runsFrom");
   });
 
-  it.fails("refuses a step with runsFrom and no protectedWrites, naming both keys", () => {
+  it("refuses a step with runsFrom and no protectedWrites, naming both keys", () => {
     const { protectedWrites: _protectedWrites, ...withoutWrites } = pruneDebt;
     const message = refusal(project({ standard: { beforeGate: [withoutWrites] } }));
     expect(message).toContain("protectedWrites");
@@ -153,7 +153,7 @@ describe("a protected writer declares protectedWrites and runsFrom together (§5
 
 // ac-command-list-empty
 describe("an empty command list is refused (§5.8)", () => {
-  it.fails("refuses the step prune-other whose command is [], naming the step", () => {
+  it("refuses the step prune-other whose command is [], naming the step", () => {
     const message = refusal(
       project({ standard: { beforeGate: [{ ...pruneOther, command: [] }] } }),
     );
@@ -163,14 +163,14 @@ describe("an empty command list is refused (§5.8)", () => {
 
 // ac-duplicate-id
 describe("no step shadows another (§5.10)", () => {
-  it.fails("refuses fmt in the global list and in the profile's, naming the id and both places", () => {
+  it("refuses fmt in the global list and in the profile's, naming the id and both places", () => {
     const message = refusal(project({ beforeGate: [fmt], standard: { beforeGate: [fmt] } }));
     expect(message).toContain("fmt");
     expect(message).toMatch(globalPlace(0));
     expect(message).toContain("gateProfiles.standard.beforeGate[0]");
   });
 
-  it.fails("refuses fmt twice in one list, naming the id and both places", () => {
+  it("refuses fmt twice in one list, naming the id and both places", () => {
     const message = refusal(project({ beforeGate: [fmt, fmt] }));
     expect(message).toContain("fmt");
     expect(message).toMatch(globalPlace(0));
@@ -180,12 +180,12 @@ describe("no step shadows another (§5.10)", () => {
 
 // ac-writer-shape
 describe("writer paths are literal, single-owned and apart from the code (§5.11)", () => {
-  it.fails("refuses a protectedWrites entry that is a glob, naming the entry", () => {
+  it("refuses a protectedWrites entry that is a glob, naming the entry", () => {
     const writer = { ...pruneDebt, protectedWrites: ["baselines/*.json"] };
     expect(refusal(project({ standard: { beforeGate: [writer] } }))).toContain("baselines/*.json");
   });
 
-  it.fails("refuses a path two writers name, naming the path", () => {
+  it("refuses a path two writers name, naming the path", () => {
     const second = { ...pruneOther, protectedWrites: ["debt-baseline.json"] };
     const message = refusal(
       project({ beforeGate: [pruneDebt], standard: { beforeGate: [second] } }),
@@ -193,7 +193,7 @@ describe("writer paths are literal, single-owned and apart from the code (§5.11
     expect(message).toContain("debt-baseline.json");
   });
 
-  it.fails("refuses a protectedWrites path a runsFrom glob matches, naming the entry", () => {
+  it("refuses a protectedWrites path a runsFrom glob matches, naming the entry", () => {
     const writer = {
       ...pruneDebt,
       protectedWrites: ["scripts/debt-baseline.json"],
@@ -203,7 +203,7 @@ describe("writer paths are literal, single-owned and apart from the code (§5.11
     expect(message).toContain("scripts/debt-baseline.json");
   });
 
-  it.fails("refuses phax.json in protectedWrites, naming phax.json", () => {
+  it("refuses phax.json in protectedWrites, naming phax.json", () => {
     const writer = { ...pruneDebt, protectedWrites: ["phax.json"] };
     expect(refusal(project({ standard: { beforeGate: [writer] } }))).toContain("phax.json");
   });
@@ -211,13 +211,13 @@ describe("writer paths are literal, single-owned and apart from the code (§5.11
 
 // ac-writer-last
 describe("protected writers run after every plain step (§5.12)", () => {
-  it.fails("refuses a profile listing the writer prune-debt then the plain step fmt-again", () => {
+  it("refuses a profile listing the writer prune-debt then the plain step fmt-again", () => {
     const message = refusal(project({ standard: { beforeGate: [pruneDebt, fmtAgain] } }));
     expect(message).toContain("fmt-again");
     expect(message).toContain("prune-debt");
   });
 
-  it.fails("refuses a global writer followed by a plain step in the profile", () => {
+  it("refuses a global writer followed by a plain step in the profile", () => {
     const message = refusal(
       project({ beforeGate: [pruneDebt], standard: { beforeGate: [fmtAgain] } }),
     );
@@ -228,13 +228,13 @@ describe("protected writers run after every plain step (§5.12)", () => {
 
 // ac-overlay-refused
 describe("an overlay cannot declare protection (§5.13)", () => {
-  it.fails("refuses a phax.local.json profile step with protectedWrites, naming the overlay and the key", () => {
+  it("refuses a phax.local.json profile step with protectedWrites, naming the overlay and the key", () => {
     const message = refusal(project(), { local: overlayProfile({ beforeGate: [pruneDebt] }) });
     expect(message).toContain("phax.local.json");
     expect(message).toContain("protectedWrites");
   });
 
-  it.fails("refuses a phax.local.json profile with protectedPaths, naming the overlay and the key", () => {
+  it("refuses a phax.local.json profile with protectedPaths, naming the overlay and the key", () => {
     const message = refusal(project(), {
       local: overlayProfile({ protectedPaths: ["scripts/debt.ts"] }),
     });
@@ -245,7 +245,7 @@ describe("an overlay cannot declare protection (§5.13)", () => {
   // An overlay's top-level `beforeGate` is already refused by the overlay decode (phase-01),
   // naming the overlay and the key, so it cannot carry the expected-failure marker here.
 
-  it.fails("refuses the same from ~/.phax/config.json, naming the overlay and the key", () => {
+  it("refuses the same from ~/.phax/config.json, naming the overlay and the key", () => {
     const message = refusal(project(), { global: overlayProfile({ beforeGate: [pruneDebt] }) });
     expect(message).toContain(join(".phax", "config.json"));
     expect(message).toContain("protectedWrites");

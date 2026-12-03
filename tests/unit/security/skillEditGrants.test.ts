@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { protectedList } from "../../../src/domain/security/protectedPaths.js";
+import { effectiveProtectedList } from "../../../src/domain/security/protectedPaths.js";
+
+/** The list a run protects when phax.json declares `globs` as its global `protectedPaths`. */
+const protectedList = (globs: readonly string[]) =>
+  effectiveProtectedList(
+    { configPath: "phax.json", global: globs, beforeGate: [], profiles: {} },
+    "standard",
+  ) ?? [];
 import {
   checkSkillEditConsent,
   formatSkillEditProtectedRefusal,
@@ -124,7 +131,7 @@ describe("resolveSkillEditGrants", () => {
 });
 
 describe("skillEditProtectedConflicts", () => {
-  const list = protectedList([".claude/skills/release/**", "docs/*.md"], "phax.json") ?? [];
+  const list = protectedList([".claude/skills/release/**", "docs/*.md"]);
   const phases = [
     phase("phase-01", ["src/x.ts", ".claude/skills/foo/SKILL.md"]),
     phase("phase-02", [".claude/skills/release/SKILL.md"], [".claude/skills/release/ref/a.md"]),
@@ -148,14 +155,14 @@ describe("skillEditProtectedConflicts", () => {
   });
 
   it("matches case-folded, like the check", () => {
-    const folded = protectedList([".CLAUDE/skills/foo/**"], "phax.json") ?? [];
+    const folded = protectedList([".CLAUDE/skills/foo/**"]);
     expect(skillEditProtectedConflicts(phases, folded).map((c) => c.file)).toEqual([
       ".claude/skills/foo/SKILL.md",
     ]);
   });
 
   it("is empty when no granted file is protected", () => {
-    const other = protectedList(["docs/*.md"], "phax.json") ?? [];
+    const other = protectedList(["docs/*.md"]);
     expect(skillEditProtectedConflicts(phases, other)).toEqual([]);
   });
 

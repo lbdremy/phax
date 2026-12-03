@@ -15,12 +15,21 @@ import {
 import { findDuplicateCommand } from "../domain/gate/commandWords.js";
 import { describePartialRefusal, parsePartialCommand } from "../domain/gate/partialCommand.js";
 import { isPhaseWorktree } from "../domain/security/phaseGuard.js";
-import { protectedList, submoduleConflict } from "../domain/security/protectedPaths.js";
+import { type Protection, submoduleConflict } from "../domain/security/protectedPaths.js";
+import {
+  type StepList,
+  beforeGateRefusals,
+  placeSteps,
+  runOrder,
+  runOrderRefusals,
+  stepRefusals,
+} from "../domain/gate/beforeGate.js";
 import { phaxHomeFile } from "../domain/phaxHome.js";
 import type { UsableHome } from "./phaxHome.js";
 import { PHAX_CONTEXT_DIR } from "./phaxContext.js";
 import {
   type ResolvedConfig,
+  type PhaxConfig,
   type PhaxUserOverlay,
   decodePhaxConfig,
   decodePhaxUserOverlay,
@@ -324,6 +333,220 @@ function missingBeforeGateError(
   });
 }
 
+// Every gate profile of a layer as written, top-level then in workspace
+// entries, with its path (`gateProfiles.<id>` or `workspaces[<ws>].gateProfiles.<id>`).
+function rawProfiles(
+  raw: unknown,
+): readonly { readonly path: string; readonly profile: Readonly<Record<string, unknown>> }[] {
+  if (!isRecord(raw)) return [];
+  const found: { path: string; profile: Readonly<Record<string, unknown>> }[] = [];
+  const collect = (prefix: string, profiles: unknown): void => {
+    if (!isRecord(profiles)) return;
+    for (const [id, profile] of Object.entries(profiles)) {
+      if (isRecord(profile)) found.push({ path: `${prefix}.${id}`, profile });
+    }
+  };
+  collect("gateProfiles", raw["gateProfiles"]);
+  const workspaces = raw["workspaces"];
+  if (Array.isArray(workspaces)) {
+    for (const [index, workspace] of workspaces.entries()) {
+      if (!isRecord(workspace)) continue;
+      const id = typeof workspace["id"] === "string" ? workspace["id"] : String(index);
+      collect(`workspaces[${id}].gateProfiles`, workspace["gateProfiles"]);
+    }
+  }
+  return found;
+}
+
+const stepListOf = (path: string, value: unknown, file?: string): StepList<unknown> => ({
+  path,
+  steps: Array.isArray(value) ? value : [],
+  ...(file !== undefined ? { file } : {}),
+});
+
+// phax.json's before-gate lists as written: the global list, then each
+// profile's (top-level and workspace entries).
+function rawBeforeGateLists(raw: unknown): {
+  readonly global: StepList<unknown>;
+  readonly profiles: readonly StepList<unknown>[];
+} {
+  return {
+    global: stepListOf("beforeGate", isRecord(raw) ? raw["beforeGate"] : undefined),
+    profiles: rawProfiles(raw).map(({ path, profile }) =>
+      stepListOf(`${path}.beforeGate`, profile["beforeGate"]),
+    ),
+  };
+}
+
+// The globs phax.json declares beside its top-level `protectedPaths`: each
+// profile's `protectedPaths` and every step's `runsFrom` and `protectedWrites`,
+// each with its entry. Non-strings are left to the decode.
+function declaredStepGlobs(
+  raw: unknown,
+): readonly { readonly entry: string; readonly glob: string; readonly writes: boolean }[] {
+  const globs: { entry: string; glob: string; writes: boolean }[] = [];
+  const strings = (entry: string, value: unknown, writes: boolean): void => {
+    if (!Array.isArray(value)) return;
+    for (const [index, glob] of value.entries()) {
+      if (typeof glob === "string") globs.push({ entry: `${entry}[${index}]`, glob, writes });
+    }
+  };
+  for (const { path, profile } of rawProfiles(raw)) {
+    strings(`${path}.protectedPaths`, profile["protectedPaths"], false);
+  }
+  const { global, profiles } = rawBeforeGateLists(raw);
+  for (const list of [global, ...profiles]) {
+    for (const { place, step } of placeSteps(list)) {
+      if (!isRecord(step)) continue;
+      strings(`${place}.runsFrom`, step["runsFrom"], false);
+      strings(`${place}.protectedWrites`, step["protectedWrites"], true);
+    }
+  }
+  return globs;
+}
+
+// phax.json's before-gate declarations, checked before the decode so each
+// refusal names the entry at fault: the rules of src/domain/gate/beforeGate.ts
+// over every run order, then each profile `protectedPaths`, `runsFrom` and
+// `protectedWrites` glob as the top-level `protectedPaths` is checked (the
+// dialect, the submodules, a literal naming a directory). Every refusal is
+// answered, one per line.
+function beforeGateError(
+  raw: unknown,
+  configPath: string,
+  gitRoot: string,
+): ConfigValidationError | undefined {
+  const refusals: string[] = [
+    ...beforeGateRefusals({
+      ...rawBeforeGateLists(raw),
+      configPath: repoRelativeConfigPath(configPath, gitRoot),
+    }),
+  ];
+  const declared = declaredStepGlobs(raw);
+  for (const { entry, glob } of declared) {
+    const problem = architectureGlobProblem(glob);
+    if (problem !== undefined) refusals.push(`${entry}: ${problem}`);
+  }
+  const submodules = readSubmodulePaths(gitRoot, configPath);
+  if (Result.isFailure(submodules)) return submodules.failure;
+  for (const { entry, glob } of declared) {
+    const conflict = submoduleConflict([glob], submodules.success);
+    if (conflict !== undefined) {
+      refusals.push(
+        `${entry}: ${JSON.stringify(glob)} is inside the submodule ${conflict.submodule}`,
+      );
+    }
+  }
+  const directory = literalDirectory(
+    declared.map(({ glob }) => glob),
+    gitRoot,
+  );
+  const at = directory === undefined ? undefined : declared[directory.index];
+  if (at !== undefined) {
+    const quoted = JSON.stringify(at.glob);
+    refusals.push(
+      at.writes
+        ? `${at.entry}: ${quoted} is a directory; name each file the step writes`
+        : `${at.entry}: ${quoted} is a directory; protect its files with ${JSON.stringify(`${at.glob}/**`)}`,
+    );
+  }
+  if (refusals.length === 0) return undefined;
+  return new ConfigValidationError({
+    message: `Invalid phax.json at "${configPath}":\n${refusals.map((r) => `  ${r}`).join("\n")}`,
+    path: configPath,
+  });
+}
+
+// What an overlay may not declare, checked before its decode so the refusal
+// names the overlay and the key: a top-level `beforeGate`, a profile
+// `protectedPaths` that is not empty, and a step with `protectedWrites` or
+// `runsFrom`. Each overlay step is then held to the rules a step earns alone
+// (an empty command list).
+function overlayProtectionError(raw: unknown, filePath: string): ConfigValidationError | undefined {
+  if (!isRecord(raw)) return undefined;
+  const refusals: string[] = [];
+  if (Object.hasOwn(raw, "beforeGate")) refusals.push("beforeGate is accepted only in phax.json");
+  for (const { path, profile } of rawProfiles(raw)) {
+    const paths = profile["protectedPaths"];
+    if (Array.isArray(paths) && paths.length > 0) {
+      refusals.push(`${path}.protectedPaths is accepted only in phax.json; write []`);
+    }
+    for (const placed of placeSteps(stepListOf(`${path}.beforeGate`, profile["beforeGate"]))) {
+      const step = isRecord(placed.step) ? placed.step : {};
+      const writerKeys = (["protectedWrites", "runsFrom"] as const).filter((key) =>
+        Object.hasOwn(step, key),
+      );
+      refusals.push(
+        ...(writerKeys.length > 0
+          ? writerKeys.map((key) => `${placed.place}.${key} is accepted only in phax.json`)
+          : stepRefusals(placed)),
+      );
+    }
+  }
+  if (refusals.length === 0) return undefined;
+  return new ConfigValidationError({
+    message: refusals.map((refusal) => `${filePath}: ${refusal}`).join("\n"),
+    path: filePath,
+  });
+}
+
+// The run orders an overlay brings: phax.json's global steps with each profile
+// an overlay put in place (whole, or through its workspaces), held to the
+// order and doubled-id rules and named in the overlay's file.
+function mergedRunOrderError(
+  project: PhaxConfig,
+  overlays: readonly { readonly path: string; readonly overlay: PhaxUserOverlay | undefined }[],
+  configPath: string,
+): ConfigValidationError | undefined {
+  const global: StepList<unknown> = { path: "beforeGate", steps: project.beforeGate };
+  const lists: StepList<unknown>[] = [];
+  const claimed = new Set<string>();
+  const workspacesFrom = overlays.find(({ overlay }) => overlay?.workspaces !== undefined);
+  // Highest layer first: the local overlay, then the global one.
+  for (const { path: file, overlay } of overlays) {
+    for (const [id, profile] of Object.entries(overlay?.gateProfiles ?? {})) {
+      if (claimed.has(id)) continue;
+      claimed.add(id);
+      lists.push({ path: `gateProfiles.${id}.beforeGate`, steps: profile.beforeGate, file });
+    }
+  }
+  if (workspacesFrom !== undefined) {
+    for (const workspace of workspacesFrom.overlay?.workspaces ?? []) {
+      for (const [id, profile] of Object.entries(workspace.gateProfiles ?? {})) {
+        lists.push({
+          path: `workspaces[${workspace.id}].gateProfiles.${id}.beforeGate`,
+          steps: profile.beforeGate,
+          file: workspacesFrom.path,
+        });
+      }
+    }
+  }
+  const refusals = [
+    ...new Set(lists.flatMap((list) => runOrderRefusals(runOrder(global, list), configPath))),
+  ];
+  if (refusals.length === 0) return undefined;
+  return new ConfigValidationError({
+    message: `Invalid configuration:\n${refusals.map((r) => `  ${r}`).join("\n")}`,
+    path: lists.find((list) => list.file !== undefined)?.file ?? configPath,
+  });
+}
+
+// What phax.json alone declares protected: its top-level `protectedPaths`,
+// its global steps and its own top-level profiles' `protectedPaths` and steps.
+function protectionOf(project: PhaxConfig, configPath: string): Protection {
+  return {
+    configPath,
+    global: project.protectedPaths ?? null,
+    beforeGate: project.beforeGate,
+    profiles: Object.fromEntries(
+      Object.entries(project.gateProfiles).map(([id, profile]) => [
+        id,
+        { protectedPaths: profile.protectedPaths, beforeGate: profile.beforeGate },
+      ]),
+    ),
+  };
+}
+
 // The first of `declared` that names one path (no `*` or `?`) and that path a
 // directory: a tree in HEAD, or a directory on disk now. Such an entry matches
 // no file, since a glob covers files. HEAD is read by one `git cat-file`
@@ -410,6 +633,8 @@ function readUserOverlay(
     (message) => new ConfigValidationError({ message: `${filePath}: ${message}`, path: filePath }),
   );
   if (profileShapeRefusal) return Result.fail(profileShapeRefusal);
+  const protectionRefusal = overlayProtectionError(raw, filePath);
+  if (protectionRefusal) return Result.fail(protectionRefusal);
   const partialRefusal = partialCommandsError(raw, filePath);
   if (partialRefusal) return Result.fail(partialRefusal);
   const decoded = decodePhaxUserOverlay(raw);
@@ -562,11 +787,14 @@ export function loadConfig(
   );
   if (profileShapeRefusal) return Result.fail(profileShapeRefusal);
 
-  const beforeGateRefusal = missingBeforeGateError(raw, configPath);
-  if (beforeGateRefusal) return Result.fail(beforeGateRefusal);
+  const missingBeforeGate = missingBeforeGateError(raw, configPath);
+  if (missingBeforeGate) return Result.fail(missingBeforeGate);
 
   const protectedPathsRefusal = protectedPathsError(raw, configPath, gitRoot);
   if (protectedPathsRefusal) return Result.fail(protectedPathsRefusal);
+
+  const beforeGateRefusal = beforeGateError(raw, configPath, gitRoot);
+  if (beforeGateRefusal) return Result.fail(beforeGateRefusal);
 
   const partialRefusal = partialCommandsError(raw, configPath);
   if (partialRefusal) return Result.fail(partialRefusal);
@@ -598,6 +826,17 @@ export function loadConfig(
     ...(globalUser !== undefined ? { globalUser } : {}),
     ...(localUser !== undefined ? { localUser } : {}),
   });
+
+  const relativeConfigPath = repoRelativeConfigPath(configPath, gitRoot);
+  const overlayOrderError = mergedRunOrderError(
+    projectConfig,
+    [
+      { path: localUserPath, overlay: localUser },
+      { path: globalUserPath, overlay: globalUser },
+    ],
+    relativeConfigPath,
+  );
+  if (overlayOrderError) return Result.fail(overlayOrderError);
 
   const dupError = validateUniqueWorkspaceIds(config);
   if (dupError) return Result.fail(dupError);
@@ -642,11 +881,6 @@ export function loadConfig(
     DEFAULT_SECURITY_PROFILE,
   );
 
-  const protectedPaths = protectedList(
-    projectConfig.protectedPaths,
-    repoRelativeConfigPath(configPath, gitRoot),
-  );
-
   const resolved: ResolvedConfig = {
     raw: config,
     namespace: config.name,
@@ -671,7 +905,8 @@ export function loadConfig(
     ...(config.assignments !== undefined ? { assignments: config.assignments } : {}),
     ...(config.code !== undefined ? { code: { root: config.code.root, configPath } } : {}),
     // From phax.json alone: read off the decoded project layer, never an overlay.
-    ...(protectedPaths !== null ? { protectedPaths } : {}),
+    protection: protectionOf(projectConfig, relativeConfigPath),
+    beforeGate: projectConfig.beforeGate,
   };
 
   return Result.succeed(resolved);

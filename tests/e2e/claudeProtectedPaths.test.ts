@@ -8,7 +8,7 @@ import {
   CLAUDE_PROJECT_ONLY_FLAGS,
   projectOnlyEnvironment,
 } from "../../src/domain/session/claudeProjectOnly.js";
-import { protectedList } from "../../src/domain/security/protectedPaths.js";
+import { effectiveProtectedList } from "../../src/domain/security/protectedPaths.js";
 import type { SecurityPolicy } from "../../src/domain/security/types.js";
 import { probeProvider } from "./helpers/providers.js";
 
@@ -100,7 +100,16 @@ describe.skipIf(!shouldRun)("ac-protected-path: claude-code protected path deny 
       effort: "low",
       cwd: repoDir,
       security,
-      protectedPaths: protectedList(["**/steme.baseline.json"], "phax.json") ?? undefined,
+      protectedPaths:
+        effectiveProtectedList(
+          {
+            configPath: "phax.json",
+            global: ["**/steme.baseline.json"],
+            beforeGate: [],
+            profiles: {},
+          },
+          "standard",
+        ) ?? undefined,
     });
 
     // The launch under test is phax's: the flag in the argv, the switch in the environment.

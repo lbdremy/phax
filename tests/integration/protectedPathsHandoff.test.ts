@@ -8,7 +8,7 @@ import {
   HandoffPausedError,
 } from "../../src/domain/errors.js";
 import { DEFAULT_MODEL_ROUTING } from "../../src/domain/routing/defaults.js";
-import { protectedList } from "../../src/domain/security/protectedPaths.js";
+import type { Protection } from "../../src/domain/security/protectedPaths.js";
 import {
   backendCalls,
   createHeldWorld,
@@ -63,7 +63,13 @@ afterEach(() => {
 
 /** Declare the project's protected list on the run's config (phax.json alone). */
 const declare = (held: HeldRun): void => {
-  Object.assign(held.config, { protectedPaths: protectedList([GLOB], "phax.json") });
+  const protection: Protection = {
+    configPath: "phax.json",
+    global: [GLOB],
+    beforeGate: [],
+    profiles: {},
+  };
+  Object.assign(held.config, { protection });
 };
 
 function failedWith<E>(result: Result.Result<unknown, unknown>, type: new (...a: never[]) => E): E {

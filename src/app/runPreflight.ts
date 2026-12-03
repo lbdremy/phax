@@ -67,8 +67,16 @@ import type { PlanLink } from "./planLink.js";
 import { computeStalenessForPlan } from "./planStaleness.js";
 import { checkRecordsRunPreflight } from "./recordsSync.js";
 import { skillEditConsentRefusal, skillEditProtectedRefusal } from "./skillEditConsent.js";
+import { effectiveProtectedList, type ProtectedList } from "../domain/security/protectedPaths.js";
 import { definePreflight, type Proof } from "./proof.js";
 import { checkCleanWorkingTree } from "./worktree.js";
+
+// The protected list a run under `profileId` holds, or undefined when the
+// config declares nothing.
+function runProtectedList(config: ResolvedConfig, profileId: string): ProtectedList | undefined {
+  if (config.protection === undefined) return undefined;
+  return effectiveProtectedList(config.protection, profileId) ?? undefined;
+}
 
 export const RUN_PREFLIGHT_CHECKS = [
   "gate-profile",
@@ -333,7 +341,11 @@ const checks = {
     const remaining = input.plan.phases.slice(input.startIndex);
     const refusal =
       skillEditConsentRefusal(remaining, input.allowSkillEdits) ??
-      skillEditProtectedRefusal(remaining, input.allowSkillEdits, input.config.protectedPaths);
+      skillEditProtectedRefusal(
+        remaining,
+        input.allowSkillEdits,
+        runProtectedList(input.config, input.gateProfileId),
+      );
     return refusal === undefined ? Effect.void : Effect.fail(refusal);
   },
 
@@ -703,7 +715,8 @@ export const freshRunPreflight = definePreflight<FreshRunClearanceFields, "Fresh
       const protectedRefusal = skillEditProtectedRefusal(
         input.plan.phases,
         input.allowSkillEdits,
-        input.config.protectedPaths,
+        // The list of the gate profile the plan declares.
+        runProtectedList(input.config, input.plan.run.gateProfile),
       );
       if (protectedRefusal !== undefined) return yield* Effect.fail(protectedRefusal);
 

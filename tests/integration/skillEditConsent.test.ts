@@ -7,7 +7,6 @@ import { executePlan } from "../../src/app/executePlan.js";
 import { createRunFolder } from "../../src/app/runFolder.js";
 import { decodeShortName, type RunId } from "../../src/domain/branded.js";
 import { SkillEditConsentError, SkillEditProtectedError } from "../../src/domain/errors.js";
-import { protectedList } from "../../src/domain/security/protectedPaths.js";
 import { makeFakeBackend } from "../../src/infra/fakes/backend.js";
 import { makeFakeGit } from "../../src/infra/fakes/git.js";
 import { makeFakeGitHub } from "../../src/infra/fakes/github.js";
@@ -75,9 +74,13 @@ function makePlan(skillPhaseIndex: number): PhaxPlan {
 }
 
 function makeConfig(stateRoot: string, protectedGlobs?: readonly string[]): ResolvedConfig {
-  const list = protectedList(protectedGlobs, "phax.json");
   return {
-    ...(list === null ? {} : { protectedPaths: list }),
+    protection: {
+      configPath: "phax.json",
+      global: protectedGlobs ?? null,
+      beforeGate: [],
+      profiles: {},
+    },
     raw: {
       version: 1,
       name: "test-project",

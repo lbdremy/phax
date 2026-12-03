@@ -11,6 +11,7 @@ import { makeNodeGitLayer } from "../../infra/git.js";
 import { loadPlan } from "../../app/loadPlan.js";
 import { ConfigValidationError } from "../../domain/errors.js";
 import { partialPrefixesByProfile } from "../../domain/gate/partialCommand.js";
+import { effectiveProtectedList } from "../../domain/security/protectedPaths.js";
 import { reject } from "../commandLibrary/contract/index.js";
 import { makeRepoRootedFileSystemLayer } from "../commands/runLayers.js";
 import { exposeMessage, usableHomeOf, defineHomeCommand } from "./shared.js";
@@ -155,7 +156,12 @@ export const validateCommand = defineHomeCommand({
                 local: sources.localOverlay ?? null,
                 global: sources.globalOverlay ?? null,
               },
-        protectedPaths: config.protectedPaths?.map((entry) => entry.glob) ?? null,
+        // One flat list, the globs every run protects whatever its profile: the
+        // global ones and the loaded phax.json (no profile id is empty).
+        protectedPaths:
+          (config.protection === undefined ? null : effectiveProtectedList(config.protection, ""))
+            ?.filter((entry) => entry.origin === "global" || entry.origin === "config")
+            .map((entry) => entry.glob) ?? null,
         partialPrefixes: partialPrefixesByProfile(config.raw),
         assignments,
         plan: null,

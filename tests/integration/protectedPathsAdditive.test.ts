@@ -16,7 +16,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { executePlan } from "../../src/app/executePlan.js";
 import { createRunFolder } from "../../src/app/runFolder.js";
 import { decodeShortName } from "../../src/domain/branded.js";
-import { protectedList } from "../../src/domain/security/protectedPaths.js";
 import {
   DEFAULT_MODEL_ROUTING,
   DEFAULT_PROVIDER_CONFIG,
@@ -191,9 +190,13 @@ function planOf(model: string, effort: "medium" | "high"): { plan: PhaxPlan; pla
 }
 
 function configOf(protectedPaths?: readonly string[]): ResolvedConfig {
-  const declared = protectedPaths === undefined ? null : protectedList(protectedPaths, "phax.json");
   return {
-    ...(declared === null ? {} : { protectedPaths: declared }),
+    protection: {
+      configPath: "phax.json",
+      global: protectedPaths ?? null,
+      beforeGate: [],
+      profiles: {},
+    },
     raw: {
       version: 1,
       name: NAMESPACE,

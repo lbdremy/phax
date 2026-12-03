@@ -101,7 +101,7 @@ import { partialAllowPrefixes } from "../domain/gate/partialCommand.js";
 import { computeFrozenAgentCommands } from "../domain/security/agentCommands.js";
 import { resolveSecurityPolicy } from "../domain/security/resolvePolicy.js";
 import { phaseSkillEditGrants } from "../domain/security/skillEditGrants.js";
-import { protectedEnforcement } from "../domain/security/protectedPaths.js";
+import { effectiveProtectedList, protectedEnforcement } from "../domain/security/protectedPaths.js";
 import { cleanupPhase } from "./cleanup.js";
 import { commitPhase } from "./commit.js";
 import { writeRecord, type RecordUsageSource } from "./writeRecord.js";
@@ -520,6 +520,13 @@ export function executePlan(
 
   // Use the passed securityMode if provided, otherwise fall back to config
   const securityMode = passedSecurityMode ?? config.security.profile;
+  // The run's protected list, once: what phax.json declares for the run's
+  // gate profile (whatever an overlay replaced), or undefined when it declares
+  // nothing, so nothing is checked.
+  const runProtectedList =
+    config.protection === undefined
+      ? undefined
+      : (effectiveProtectedList(config.protection, gateProfileId) ?? undefined);
 
   // Tracked as the loop progresses so the rate-limit catch handler knows which
   // phase, worktree, and session were in flight when the limit was hit. These
@@ -962,11 +969,11 @@ export function executePlan(
         skillEditGrants: [...args.skillEditGrants],
         // A declared list always holds the loaded phax.json, so it is never empty.
         protectedPaths:
-          config.protectedPaths !== undefined && Arr.isReadonlyArrayNonEmpty(config.protectedPaths)
+          runProtectedList !== undefined && Arr.isReadonlyArrayNonEmpty(runProtectedList)
             ? {
-                globs: Arr.map(config.protectedPaths, (entry) => entry.glob),
+                globs: Arr.map(runProtectedList, (entry) => entry.glob),
                 enforcement: protectedEnforcement(
-                  config.protectedPaths,
+                  runProtectedList,
                   resolution.selected.provider,
                   securityPolicy.mode,
                 ),
@@ -1844,11 +1851,11 @@ export function executePlan(
         // The worktree may have changed since the pause: a protected path that
         // differs from the phase commit pauses the phase as a failed handoff,
         // before anything runs and with no stop opened.
-        if (config.protectedPaths !== undefined) {
+        if (runProtectedList !== undefined) {
           const changes = yield* checkProtectedPaths({
             worktree: holdPointReentry.worktree,
             base: yield* notedPhaseCommit(heldFolder),
-            list: config.protectedPaths,
+            list: runProtectedList,
           });
           if (Arr.isReadonlyArrayNonEmpty(changes)) {
             yield* dispatch(
@@ -2174,7 +2181,7 @@ export function executePlan(
           security: securityPolicy,
           agentCommands: resumeFrozenResult.records.map((r) => r.command),
           skillEditGrants,
-          ...(config.protectedPaths === undefined ? {} : { protectedPaths: config.protectedPaths }),
+          ...(runProtectedList === undefined ? {} : { protectedPaths: runProtectedList }),
           outputJsonlPath: join(phaseFolderPath, "output.jsonl"),
           phaseFolderPath,
         };
@@ -2288,9 +2295,9 @@ export function executePlan(
           gateSteps: phaseSteps,
           briefSection,
           acceptanceRole: acceptanceRoleOf(plan.phases, phase.id),
-          ...(config.protectedPaths === undefined
+          ...(runProtectedList === undefined
             ? {}
-            : { protectedPaths: config.protectedPaths.map((entry) => entry.glob) }),
+            : { protectedPaths: runProtectedList.map((entry) => entry.glob) }),
         });
 
         yield* fs.writeAtomic(join(phaseFolderPath, "prompt.md"), promptText);
@@ -2340,7 +2347,7 @@ export function executePlan(
           security: securityPolicy,
           agentCommands: frozenResult.records.map((r) => r.command),
           skillEditGrants,
-          ...(config.protectedPaths === undefined ? {} : { protectedPaths: config.protectedPaths }),
+          ...(runProtectedList === undefined ? {} : { protectedPaths: runProtectedList }),
           outputJsonlPath: join(phaseFolderPath, "output.jsonl"),
           phaseFolderPath,
         };
@@ -2451,9 +2458,7 @@ export function executePlan(
         // project that declares none checks nothing.
         const gateOutcome = yield* runGatesWithFixLoop({
           protectedPaths:
-            config.protectedPaths === undefined
-              ? null
-              : { list: config.protectedPaths, base: phaseBase },
+            runProtectedList === undefined ? null : { list: runProtectedList, base: phaseBase },
           steps: phaseSteps,
           cwd: worktreePath,
           phaseFolderPath,
@@ -2515,11 +2520,11 @@ export function executePlan(
         // A commit-only resume commits what the worktree holds now, which may
         // differ from what the gate checked before the pause: refuse a
         // protected change against the phase base, commit nothing.
-        if (isResumeFromCommit && config.protectedPaths !== undefined) {
+        if (isResumeFromCommit && runProtectedList !== undefined) {
           const changes = yield* checkProtectedPaths({
             worktree: worktreePath,
             base: phaseBase,
-            list: config.protectedPaths,
+            list: runProtectedList,
           });
           if (changes.length > 0) {
             const reason = `protected paths changed: ${changes
@@ -2603,10 +2608,10 @@ export function executePlan(
         // The handoff turn is checked against the phase commit status.json
         // records (the first handoff and every resume out of a failed one).
         const handoffProtectedPaths =
-          config.protectedPaths === undefined
+          runProtectedList === undefined
             ? null
             : {
-                list: config.protectedPaths,
+                list: runProtectedList,
                 phaseCommit: yield* notedPhaseCommit(phaseFolderPath),
               };
         yield* generatePhaseHandoff({

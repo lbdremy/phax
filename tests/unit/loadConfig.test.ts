@@ -10,6 +10,7 @@ import type { UsableHome } from "../../src/app/phaxHome.js";
 import { isolateGit } from "../helpers/isolateGit.js";
 import { isolatePhaxHome } from "../helpers/isolatePhaxHome.js";
 import { ConfigValidationError } from "../../src/domain/errors.js";
+import { effectiveProtectedList } from "../../src/domain/security/protectedPaths.js";
 import {
   DEFAULT_EXTRACT_MODEL,
   DEFAULT_CODE_REVIEW_MODEL,
@@ -610,28 +611,32 @@ function loadFailure(cwd: string): ConfigValidationError {
 
 // phax.json `protectedPaths`: the files whose change is the operator's decision.
 describe("loadConfig protectedPaths", () => {
+  /** The list a run under the `fast` profile protects, as loaded from `cwd`. */
+  const fastList = (cwd: string) => {
+    const result = loadConfig(cwd, userHome());
+    if (Result.isFailure(result)) throw new Error(result.failure.message);
+    const { protection } = result.success;
+    return protection === undefined ? undefined : effectiveProtectedList(protection, "fast");
+  };
+
   it("resolves no list for a project that declares none", () => {
     writePhaxJson(baseConfig);
-    const result = loadConfig(repoDir, userHome());
-    expect(Result.isSuccess(result)).toBe(true);
-    expect(Result.isSuccess(result) && result.success.protectedPaths).toBeUndefined();
+    expect(fastList(repoDir)).toBeNull();
   });
 
   it("resolves the declared globs, then the loaded phax.json by its repo-relative path", () => {
     writePhaxJson({ ...baseConfig, protectedPaths: ["**/steme.baseline.json", "docs/*.md"] });
-    const result = loadConfig(repoDir, userHome());
-    expect(Result.isSuccess(result) && result.success.protectedPaths).toEqual([
-      { glob: "**/steme.baseline.json", entry: "protectedPaths[0]" },
-      { glob: "docs/*.md", entry: "protectedPaths[1]" },
-      { glob: "phax.json", entry: "phax.json" },
+    expect(fastList(repoDir)).toEqual([
+      { glob: "**/steme.baseline.json", entry: "protectedPaths[0]", origin: "global" },
+      { glob: "docs/*.md", entry: "protectedPaths[1]", origin: "global" },
+      { glob: "phax.json", entry: "phax.json", origin: "config" },
     ]);
   });
 
   it("does not repeat phax.json when a declared glob is exactly its path", () => {
     writePhaxJson({ ...baseConfig, protectedPaths: ["phax.json"] });
-    const result = loadConfig(repoDir, userHome());
-    expect(Result.isSuccess(result) && result.success.protectedPaths).toEqual([
-      { glob: "phax.json", entry: "protectedPaths[0]" },
+    expect(fastList(repoDir)).toEqual([
+      { glob: "phax.json", entry: "protectedPaths[0]", origin: "global" },
     ]);
   });
 
@@ -641,12 +646,40 @@ describe("loadConfig protectedPaths", () => {
       join(repoDir, "pkg", "phax.json"),
       JSON.stringify({ ...baseConfig, protectedPaths: ["**/steme.baseline.json"] }),
     );
-    const result = loadConfig(join(repoDir, "pkg"), userHome());
-    const list = Result.isSuccess(result) ? result.success.protectedPaths : undefined;
-    expect(list).toEqual([
-      { glob: "**/steme.baseline.json", entry: "protectedPaths[0]" },
-      { glob: "pkg/phax.json", entry: "pkg/phax.json" },
+    expect(fastList(join(repoDir, "pkg"))).toEqual([
+      { glob: "**/steme.baseline.json", entry: "protectedPaths[0]", origin: "global" },
+      { glob: "pkg/phax.json", entry: "pkg/phax.json", origin: "config" },
     ]);
+  });
+
+  it("keeps phax.json's own declarations when an overlay replaces the profile", () => {
+    const writer = {
+      id: "prune-debt",
+      command: "node tools/prune-debt.mjs",
+      protectedWrites: ["debt-baseline.json"],
+      runsFrom: ["tools/prune-debt.mjs"],
+    };
+    writePhaxJson({
+      ...baseConfig,
+      beforeGate: [{ id: "fmt", command: "pnpm format" }],
+      gateProfiles: {
+        fast: { ...baseConfig.gateProfiles.fast, beforeGate: [writer] },
+      },
+    });
+    writeFileSync(
+      join(repoDir, "phax.local.json"),
+      JSON.stringify({ gateProfiles: { fast: baseConfig.gateProfiles.fast } }),
+    );
+    const result = loadConfig(repoDir, userHome());
+    if (Result.isFailure(result)) throw new Error(result.failure.message);
+    expect(result.success.raw.gateProfiles["fast"]?.beforeGate).toEqual([]);
+    expect(result.success.beforeGate).toEqual([{ id: "fmt", command: "pnpm format" }]);
+    expect(result.success.protection).toEqual({
+      configPath: "phax.json",
+      global: null,
+      beforeGate: [{ id: "fmt", command: "pnpm format" }],
+      profiles: { fast: { protectedPaths: [], beforeGate: [writer] } },
+    });
   });
 
   it.each([
