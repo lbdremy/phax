@@ -32,7 +32,7 @@ A gate profile is an object in `phax.json`, named by its id. A project can defin
 
 A profile is defined when it has at least one entry in `steps`. All three keys are required; a profile written as a bare array is refused with exit 2 (see [Upgrading](upgrading.md#0460)). A plan writes the id as one word, so an id it can declare holds no space and no backtick. The order of the entries chooses nothing.
 
-`phax.local.json` and `~/.phax/config.json` can add profiles, and replace one under the same id. A `workspaces` entry can also hold its own `gateProfiles`, which replace the top-level list under the same id for that workspace. `phax run`, `phax plans lint` and `phax resume` select no workspace, so they read the top-level `gateProfiles`.
+`phax.local.json` and `~/.phax/config.json` can add profiles, and replace one under the same id. A `workspaces` entry can also hold its own `gateProfiles`, which replace the top-level list under the same id for that workspace. `phax run`, `phax plans lint` and `phax resume` select no workspace, so they read the top-level `gateProfiles`. Since no command selects a workspace, a workspace entry's profile holds gate steps only: a `protectedPaths` or `beforeGate` that is not empty there is refused at load time, in phax.json and in an overlay alike.
 
 ## Declare the profile in the plan
 
