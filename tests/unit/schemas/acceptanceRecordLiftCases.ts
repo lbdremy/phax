@@ -160,6 +160,8 @@ export const liftCases: ReadonlyArray<LiftCase> = [
     expected: {
       phase: "phase-03",
       time: UNKNOWN_TIME,
+      beforeGate: [],
+      gateWrites: null,
       steps: [
         { command: "pnpm typecheck", surface: "structural", result: "pass", time: UNKNOWN_TIME },
         { command: "oracles", surface: "acceptance", result: "pass", time: UNKNOWN_TIME },
@@ -182,6 +184,8 @@ export const liftCases: ReadonlyArray<LiftCase> = [
     expected: {
       phase: "phase-03",
       time: UNKNOWN_TIME,
+      beforeGate: [],
+      gateWrites: null,
       steps: [
         { command: "pnpm test", surface: "local", result: "fail", time: UNKNOWN_TIME },
         { command: "oracles", surface: "acceptance", result: "skipped", time: NOT_RUN_TIME },
@@ -203,6 +207,8 @@ export const liftCases: ReadonlyArray<LiftCase> = [
     expected: {
       phase: "phase-03",
       time: UNKNOWN_TIME,
+      beforeGate: [],
+      gateWrites: null,
       steps: [
         { command: "pnpm typecheck", surface: "structural", result: "pass", time: UNKNOWN_TIME },
         { command: "oracles", surface: "acceptance", result: "fail", time: UNKNOWN_TIME },
@@ -352,6 +358,8 @@ export const stampCases: ReadonlyArray<StampCase> = [
     expected: {
       phase: "phase-03",
       time: UNKNOWN_TIME,
+      beforeGate: [],
+      gateWrites: null,
       steps: [
         { command: "pnpm typecheck", surface: "structural", result: "pass", time: UNKNOWN_TIME },
         { command: "acceptance", surface: "acceptance", result: "pass", time: UNKNOWN_TIME },

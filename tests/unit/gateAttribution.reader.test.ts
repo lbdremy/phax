@@ -6,6 +6,7 @@ import {
   encodeGateAttributionFile,
   type GateAttribution,
 } from "../../src/schemas/gateAttribution.js";
+import type { BeforeGatelessAttribution } from "../../src/schemas/gateTimeLift.js";
 import {
   currentSchemaUrl,
   readGateAttributionFile,
@@ -22,6 +23,8 @@ const MEASURED = {
   startedAt: "2026-11-23T10:00:00.000Z",
   durationMs: 1200,
 } as const;
+/** An attempt that ran no before-gate step and so no gate-write check. */
+const NO_BEFORE_GATE = { beforeGate: [], gateWrites: null } as const;
 
 describe("aggregateVerifiedSurfaces", () => {
   it("unions verified surfaces across phases", async () => {
@@ -58,6 +61,7 @@ describe("aggregateVerifiedSurfaces", () => {
         withSchemaUrl("gate-attribution", {
           phase: "phase-01",
           time: MEASURED,
+          ...NO_BEFORE_GATE,
           steps: [{ command: "pnpm lint", surface: "structural", result: "pass", time: MEASURED }],
           protectedPaths: null,
         }),
@@ -119,6 +123,7 @@ describe("aggregateVerifiedSurfaces", () => {
         withSchemaUrl("gate-attribution", {
           phase: "phase-02",
           time: MEASURED,
+          ...NO_BEFORE_GATE,
           steps: [
             { command: "pnpm test", surface: "local", result: "pass", time: MEASURED },
             {
@@ -138,6 +143,7 @@ describe("aggregateVerifiedSurfaces", () => {
         withSchemaUrl("gate-attribution", {
           phase: "phase-03",
           time: MEASURED,
+          ...NO_BEFORE_GATE,
           steps: [
             { command: "pnpm test", surface: "local", result: "pass", time: MEASURED },
             {
@@ -180,12 +186,14 @@ describe("readGateAttributionFile", () => {
     const pass: GateAttribution = {
       phase: "phase-01",
       time: MEASURED,
+      ...NO_BEFORE_GATE,
       steps,
       protectedPaths: { result: "pass", changes: [], time: MEASURED },
     };
     const fail: GateAttribution = {
       phase: "phase-02",
       time: MEASURED,
+      ...NO_BEFORE_GATE,
       steps,
       protectedPaths: {
         result: "fail",
@@ -198,11 +206,87 @@ describe("readGateAttributionFile", () => {
         JSON.stringify(encodeGateAttributionFile(withSchemaUrl("gate-attribution", attribution))),
       );
       expect(written.$schema).toBe(currentSchemaUrl("gate-attribution"));
-      expect(Object.keys(written)).toEqual(["$schema", "phase", "time", "steps", "protectedPaths"]);
+      expect(Object.keys(written)).toEqual([
+        "$schema",
+        "phase",
+        "time",
+        "beforeGate",
+        "steps",
+        "gateWrites",
+        "protectedPaths",
+      ]);
       expect(readGateAttributionFile("gate-attribution.json", written)).toEqual(
         Result.succeed(attribution),
       );
     }
+  });
+
+  it("round-trips the before-gate steps of an attempt and its gate-write check", () => {
+    const tree = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
+    const blob = "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391";
+    const attribution: GateAttribution = {
+      phase: "phase-01",
+      time: MEASURED,
+      beforeGate: [
+        {
+          id: "fmt",
+          command: "pnpm format",
+          exitCode: 0,
+          changed: ["src/totals.ts"],
+          time: MEASURED,
+          outcome: "pass",
+        },
+        {
+          id: "prune-debt",
+          command: ["node tools/prune-debt.mjs", "pnpm exec oxfmt debt-baseline.json"],
+          exitCode: 0,
+          changed: ["debt-baseline.json", "old-baseline.json"],
+          time: MEASURED,
+          outcome: "accepted",
+          treeBefore: tree,
+          written: [
+            { path: "debt-baseline.json", blob },
+            { path: "old-baseline.json", blob: null },
+          ],
+        },
+      ],
+      steps: [{ command: "node gen-check.mjs", surface: "local", result: "fail", time: MEASURED }],
+      gateWrites: { result: "fail", command: "node gen-check.mjs", changed: ["src/generated.ts"] },
+      protectedPaths: { result: "pass", changes: [], time: MEASURED },
+    };
+    const written = JSON.parse(
+      JSON.stringify(encodeGateAttributionFile(withSchemaUrl("gate-attribution", attribution))),
+    );
+    expect(readGateAttributionFile("gate-attribution.json", written)).toEqual(
+      Result.succeed(attribution),
+    );
+  });
+
+  it("refuses a writer's tree that is not a full object id, naming the field", () => {
+    const read = readGateAttributionFile(
+      "phase-01/gate-attribution.json",
+      withSchemaUrl("gate-attribution", {
+        phase: "phase-01",
+        time: MEASURED,
+        beforeGate: [
+          {
+            id: "prune-debt",
+            command: "node tools/prune-debt.mjs",
+            exitCode: 0,
+            changed: [],
+            time: MEASURED,
+            outcome: "accepted",
+            treeBefore: "HEAD",
+            written: [],
+          },
+        ],
+        steps: [],
+        gateWrites: null,
+        protectedPaths: null,
+      }),
+    );
+    expect(Result.isFailure(read)).toBe(true);
+    if (Result.isFailure(read)) expect(read.failure.message).toMatch(/\btreeBefore\b/);
   });
 
   it("refuses a failed check that lists no change", () => {
@@ -211,6 +295,7 @@ describe("readGateAttributionFile", () => {
       withSchemaUrl("gate-attribution", {
         phase: "phase-01",
         time: MEASURED,
+        ...NO_BEFORE_GATE,
         steps: [],
         protectedPaths: { result: "fail", changes: [], time: MEASURED },
       }),
@@ -224,6 +309,7 @@ describe("readGateAttributionFile", () => {
       withSchemaUrl("gate-attribution", {
         phase: "phase-01",
         time: MEASURED,
+        ...NO_BEFORE_GATE,
         steps: [{ command: "pnpm test", surface: "local", result: "pass" }],
         protectedPaths: null,
       }),
@@ -249,6 +335,7 @@ describe("readGateAttributionFile", () => {
         withSchemaUrl("gate-attribution", {
           phase: "phase-01",
           time: MEASURED,
+          ...NO_BEFORE_GATE,
           steps: [configured, step],
           protectedPaths: null,
         }),
@@ -271,6 +358,7 @@ describe("readGateAttributionFile", () => {
       Result.succeed({
         phase: "phase-02",
         time: UNKNOWN,
+        ...NO_BEFORE_GATE,
         steps: [
           { command: "pnpm test", surface: "local", result: "pass", time: UNKNOWN },
           { command: "node oracles.mjs", surface: "acceptance", result: "skipped", time: NOT_RUN },
@@ -280,11 +368,47 @@ describe("readGateAttributionFile", () => {
     );
   });
 
+  it("reads a 0.43.0 attribution with its times kept, no before-gate step and no gate-write check", () => {
+    const steps = [
+      { command: "pnpm test", surface: "local", result: "pass", time: MEASURED },
+      { command: "node oracles.mjs", surface: "acceptance", result: "skipped", time: NOT_RUN },
+    ] as const;
+    const protectedPaths = { result: "pass", changes: [], time: MEASURED } as const;
+    const read = readGateAttributionFile("phase-02/gate-attribution.json", {
+      $schema: schemaUrl("gate-attribution", "0.43.0"),
+      phase: "phase-02",
+      time: MEASURED,
+      steps,
+      protectedPaths,
+    });
+    expect(read).toEqual(
+      Result.succeed({
+        phase: "phase-02",
+        time: MEASURED,
+        beforeGate: [],
+        steps,
+        gateWrites: null,
+        protectedPaths,
+      }),
+    );
+  });
+
+  it("refuses a 0.43.0 attribution whose step has no time", () => {
+    const read = readGateAttributionFile("phase-02/gate-attribution.json", {
+      $schema: schemaUrl("gate-attribution", "0.43.0"),
+      phase: "phase-02",
+      time: MEASURED,
+      steps: [{ command: "pnpm test", surface: "local", result: "pass" }],
+      protectedPaths: null,
+    });
+    expect(Result.isFailure(read)).toBe(true);
+  });
+
   const change = { path: "phax.json", kind: "edited", entry: "phax.json" };
   const olderStamps: ReadonlyArray<{
     readonly stamp: string;
     readonly document: Record<string, unknown>;
-    readonly expected: GateAttribution;
+    readonly expected: BeforeGatelessAttribution;
   }> = [
     {
       stamp: "pre-schema",
@@ -317,7 +441,7 @@ describe("readGateAttributionFile", () => {
         time: UNKNOWN,
         steps: [{ command: "pnpm test", surface: "local", result: "pass", time: UNKNOWN }],
         protectedPaths: null,
-      } satisfies GateAttribution,
+      } satisfies BeforeGatelessAttribution,
     })),
     {
       stamp: "0.21.0",
@@ -411,7 +535,7 @@ describe("readGateAttributionFile", () => {
     "reads a $stamp attribution with every time unknown, a skipped acceptance step not-run",
     ({ document, expected }) => {
       expect(readGateAttributionFile("gate-attribution.json", document)).toEqual(
-        Result.succeed(expected),
+        Result.succeed({ ...expected, ...NO_BEFORE_GATE }),
       );
     },
   );

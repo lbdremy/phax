@@ -1,11 +1,13 @@
-// The lift of the gate-times change (spec gate-step-times): an attribution of a
-// shape before step times (0.33.0 and earlier, its steps' surfaces already
-// lifted) turned into the current shape, every time `unknown` except a skipped
-// acceptance step's `not-run`. Shared by phax's reader
-// (src/schemas/persisted.ts) and the schemas package's `toLatestGateAttribution`,
-// so the two cannot disagree on the same document. Imports only `effect` and
-// types from src/schemas, because the schemas package publishes it. Every other
-// fact is kept as it was recorded.
+// The lifts of older gate attributions into the current shape. The gate-times
+// change (spec gate-step-times): an attribution of a shape before step times
+// (0.33.0 and earlier, its steps' surfaces already lifted), every time
+// `unknown` except a skipped acceptance step's `not-run`. The before-gate
+// change (spec gate-tolerances): an attribution of a shape before before-gate
+// steps (0.43.0 and earlier), with no before-gate step and no gate-write check.
+// Shared by phax's reader (src/schemas/persisted.ts) and the schemas package's
+// `toLatestGateAttribution`, so the two cannot disagree on the same document.
+// Imports only `effect` and types from src/schemas, because the schemas
+// package publishes it. Every other fact is kept as it was recorded.
 import type { GateAttribution, GateStepResult, ProtectedPathsResult } from "./gateAttribution.js";
 import type { RecordedSurface } from "./surface.js";
 
@@ -75,10 +77,31 @@ function liftUntimedProtectedPaths(
  * acceptance step `not-run`. Keys in the current shape's order.
  */
 export function liftUntimedGateAttribution(untimed: UntimedGateAttribution): GateAttribution {
-  return {
+  return liftBeforeGatelessAttribution({
     phase: untimed.phase,
     time: UNKNOWN,
     steps: untimed.steps.map(liftUntimedStep),
     protectedPaths: liftUntimedProtectedPaths(untimed.protectedPaths),
+  });
+}
+
+/** A gate attribution as a timed shape before before-gate steps recorded it. */
+export type BeforeGatelessAttribution = Omit<GateAttribution, "beforeGate" | "gateWrites">;
+
+/**
+ * A timed attribution with no before-gate record, in the current shape: no
+ * before-gate step ran and no gate-write check did (`gateWrites: null`). Keys
+ * in the current shape's order.
+ */
+export function liftBeforeGatelessAttribution(
+  recorded: BeforeGatelessAttribution,
+): GateAttribution {
+  return {
+    phase: recorded.phase,
+    time: recorded.time,
+    beforeGate: [],
+    steps: recorded.steps,
+    gateWrites: null,
+    protectedPaths: recorded.protectedPaths,
   };
 }

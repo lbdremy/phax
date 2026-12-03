@@ -53,7 +53,7 @@ const hex = expect.stringMatching(/^[0-9a-f]{7,64}$/);
 const measured = expect.objectContaining({ kind: "measured" });
 
 describe("the order of an attempt's steps (§5.9)", () => {
-  it.fails(
+  it(
     "runs the global step, then the profile's, and only then the first gate step",
     { timeout: 60_000 },
     async () => {
@@ -79,7 +79,7 @@ describe("a step whose command is a list (§5.6)", () => {
   const AFTER_PRUNE = '{"other":["b"]}\n';
   const AFTER_FORMAT = '{ "other": ["b"] }\n';
 
-  it.fails(
+  it(
     "runs each command in order with the step's rights and checks once, after the last",
     { timeout: 60_000 },
     async () => {
@@ -126,7 +126,7 @@ describe("a step whose command is a list (§5.6)", () => {
 });
 
 describe("a command list whose first command exits 1 (§5.7)", () => {
-  it.fails(
+  it(
     "runs no later command or step, and the fix prompt names the step and its log",
     { timeout: 60_000 },
     async () => {
@@ -165,7 +165,7 @@ describe("a command list whose first command exits 1 (§5.7)", () => {
 });
 
 describe("a before-gate step that exits 1 (§5.23)", () => {
-  it.fails(
+  it(
     "fails the attempt into the fix loop with no later step run, naming the step and its log",
     { timeout: 60_000 },
     async () => {
@@ -194,7 +194,7 @@ describe("a before-gate step that exits 1 (§5.23)", () => {
 });
 
 describe("a plain step that writes a protected file (§5.22)", () => {
-  it.fails(
+  it(
     "fails the attempt as a protected-paths failure naming the step and the path",
     { timeout: 60_000 },
     async () => {
@@ -228,7 +228,7 @@ describe("a plain step that writes a protected file (§5.22)", () => {
 });
 
 describe("the record of a phase passing on attempt 2 (§5.30)", () => {
-  it.fails(
+  it(
     "lists each before-gate step per attempt, and the writer with its tree and a blob per written path",
     { timeout: 60_000 },
     async () => {

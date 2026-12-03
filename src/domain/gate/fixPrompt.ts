@@ -1,5 +1,6 @@
 import type { GateFinding } from "../../schemas/gateReport.js";
 import { renderReportLocation as renderLocation } from "../reportLocation.js";
+import { GATE_ONLY_READS } from "./beforeGate.js";
 import { onOneLine } from "../reportText.js";
 import {
   describeProtectedChange,
@@ -33,16 +34,45 @@ interface StepFailurePromptInput {
   readonly protectedBase: string | null;
 }
 
-/** Every step passed, yet the attempt changed protected paths. */
+/** The attempt changed protected paths: the agent's turn, a gate step, or a plain before-gate step. */
 interface ProtectedOnlyPromptInput {
   readonly attempt: number;
   readonly failedStep: "protected-paths";
   readonly protectedChanges: NonEmptyProtectedChanges;
   /** The phase base commit the protected paths are checked against. */
   readonly protectedBase: string;
+  /** The plain before-gate step whose own changes they are, with its log's
+   *  name, or null (or absent) when they were found against the phase base. */
+  readonly beforeGateStep?: { readonly id: string; readonly log: string } | null;
 }
 
-export type BuildFixPromptInput = StepFailurePromptInput | ProtectedOnlyPromptInput;
+/** A before-gate step exited non-zero: no later before-gate or gate step ran. */
+interface BeforeGateFailurePromptInput {
+  readonly attempt: number;
+  readonly failedStep: "before-gate";
+  readonly id: string;
+  /** The step's command that exited non-zero. */
+  readonly command: string;
+  readonly exitCode: number;
+  /** The step's own log, and what it holds. */
+  readonly logPath: string;
+  readonly logContent: string;
+}
+
+/** A gate step changed the worktree, in a run whose order holds a protected writer. */
+interface GateWritePromptInput {
+  readonly attempt: number;
+  readonly failedStep: "gate-write";
+  readonly command: string;
+  readonly changed: readonly string[];
+  readonly logPath: string;
+}
+
+export type BuildFixPromptInput =
+  | StepFailurePromptInput
+  | ProtectedOnlyPromptInput
+  | BeforeGateFailurePromptInput
+  | GateWritePromptInput;
 
 /**
  * What the agent does about protected paths: they are the operator's decision,
@@ -114,17 +144,79 @@ function renderFinding(printed: GateFinding, stillFailing: ReadonlySet<string>):
 
 export function buildFixPrompt(input: BuildFixPromptInput): string {
   if (input.failedStep === "protected-paths") {
+    const step = input.beforeGateStep ?? null;
     return [
       "# Gate checks failed — fix required",
       "",
       `Gate run (attempt ${input.attempt}) failed.`,
       "",
-      "**Failed step:** protected paths",
+      step === null
+        ? "**Failed step:** protected paths"
+        : `**Failed step:** protected paths, changed by the before-gate step \`${step.id}\` (its log: ${step.log})`,
       "",
       ...protectedSection(input.protectedChanges, input.protectedBase),
       "## Required action",
       "",
+      ...(step === null
+        ? []
+        : [
+            `phax runs the before-gate step \`${step.id}\` after each of your turns, before the gate. It declares no protectedWrites, so it may not change a protected path: what made it change these is part of the hole to fix.`,
+          ]),
       ...putBack(input.protectedBase),
+      "The gate run will be re-attempted automatically after your changes.",
+    ].join("\n");
+  }
+
+  if (input.failedStep === "before-gate") {
+    return [
+      "# Gate checks failed — fix required",
+      "",
+      `Gate run (attempt ${input.attempt}) failed.`,
+      "",
+      `**Failed before-gate step:** \`${input.id}\``,
+      `**Failed command:** \`${input.command}\``,
+      `**Exit code:** ${input.exitCode}`,
+      "",
+      "## Step output",
+      "",
+      "```",
+      input.logContent,
+      "```",
+      "",
+      `Full output: ${input.logPath}`,
+      "",
+      "## Required action",
+      "",
+      `phax runs the before-gate step \`${input.id}\` after each of your turns, before the gate; no later before-gate or gate step ran in this attempt.`,
+      "Fix all issues revealed by the step's output above.",
+      "Make the minimum changes required to pass the gate.",
+      "Do not change unrelated code or introduce new features.",
+      "",
+      "The gate run, before-gate steps first, will be re-attempted automatically after your changes.",
+    ].join("\n");
+  }
+
+  if (input.failedStep === "gate-write") {
+    return [
+      "# Gate checks failed — fix required",
+      "",
+      `Gate run (attempt ${input.attempt}) failed.`,
+      "",
+      `**Failed step:** \`${input.command}\` changed the worktree`,
+      "",
+      "## Paths it changed",
+      "",
+      ...input.changed.map((path) => `- ${path}`),
+      "",
+      GATE_ONLY_READS,
+      "",
+      `Full output: ${input.logPath}`,
+      "",
+      "## Required action",
+      "",
+      "This run's before-gate steps hold a protected writer, so its gate only reads. Moving the step to beforeGate is a change to phax.json, the operator's, not yours.",
+      `Leave \`${input.command}\` nothing to change: bring the paths above to what it writes, or, if it cannot leave them unchanged, leave the gate failing and say so.`,
+      "phax put the worktree back as it was before the run's first protected writer.",
       "The gate run will be re-attempted automatically after your changes.",
     ].join("\n");
   }

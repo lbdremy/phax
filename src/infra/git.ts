@@ -647,6 +647,59 @@ function snapshotWorktreeEffect(worktree: string): Effect.Effect<string, GitErro
   );
 }
 
+// The worktree's whole state as a commit of it would take it. The real index
+// is only read: `ls-files --stage` lists its entries, and `update-index
+// --index-info` puts them in the temporary index with no stat data and no
+// assume-unchanged or skip-worktree bit, so `add -A` compares every file's
+// content and no flag of the real index can hide a change. Untracked nested
+// repositories are left out, as `observeWorktree` leaves them out.
+function worktreeTreeEffect(worktree: string): Effect.Effect<string, GitError> {
+  return withTempIndex("phax-worktree-tree-index-", (env) =>
+    Effect.gen(function* () {
+      const { stdout: staged } = yield* gitRun(["ls-files", "--stage", "-z"], worktree);
+      if (staged !== "") {
+        yield* gitRun(["update-index", "-z", "--index-info"], worktree, { env, input: staged });
+      }
+      const { repositories: nested } = splitOthers(
+        (yield* gitRun(["ls-files", "-z", "--others", "--exclude-standard"], worktree, { env }))
+          .stdout,
+      );
+      return yield* stageSeededIndex(worktree, env, nested);
+    }),
+  );
+}
+
+function changedPathsBetweenEffect(
+  worktree: string,
+  fromTree: string,
+  toTree: string,
+): Effect.Effect<readonly ChangedPath[], GitError> {
+  const args = ["diff-tree", "-r", "-z", "--name-status", "--no-renames", fromTree, toTree];
+  return gitRun(args, worktree).pipe(
+    Effect.flatMap(({ stdout }) => parseDiffTreeNameStatusZ(stdout, `git ${args.join(" ")}`)),
+  );
+}
+
+// Each wanted path's blob id in `tree`, read from one `ls-tree -r` of it; a
+// submodule's entry is a commit, not a blob, and is left out.
+function blobIdsEffect(
+  worktree: string,
+  tree: string,
+  paths: readonly string[],
+): Effect.Effect<Readonly<Record<string, string>>, GitError> {
+  if (paths.length === 0) return Effect.succeed({});
+  return gitRun(["ls-tree", "-r", "-z", tree], worktree).pipe(
+    Effect.map(({ stdout }) => {
+      const wanted = new Set(paths);
+      const ids: Record<string, string> = {};
+      for (const entry of parseLsTreeZ(stdout)) {
+        if (entry.mode !== MODE_SUBMODULE && wanted.has(entry.path)) ids[entry.path] = entry.oid;
+      }
+      return ids;
+    }),
+  );
+}
+
 function restorePathsEffect(
   worktree: string,
   tree: string,
@@ -1530,12 +1583,25 @@ const nodeGitOps: GitOps = {
   patchIds: (repo, commits) =>
     commits.length === 0 ? Effect.succeed(new Map()) : patchIdsEffect(repo, commits),
 
-  changedPathsBetween: (path, fromTree, toTree) => {
-    const args = ["diff-tree", "-r", "-z", "--name-status", "--no-renames", fromTree, toTree];
-    return gitRun(args, path).pipe(
-      Effect.flatMap(({ stdout }) => parseDiffTreeNameStatusZ(stdout, `git ${args.join(" ")}`)),
-    );
-  },
+  changedPathsBetween: (path, fromTree, toTree) =>
+    changedPathsBetweenEffect(path, fromTree, toTree),
+
+  worktreeTree: (path) => worktreeTreeEffect(path),
+
+  restoreWorktreeToTree: (path, from, to) =>
+    from === to
+      ? Effect.void
+      : changedPathsBetweenEffect(path, from, to).pipe(
+          Effect.flatMap((changed) =>
+            restorePathsEffect(
+              path,
+              to,
+              changed.map((entry) => entry.path),
+            ),
+          ),
+        ),
+
+  blobIds: (path, tree, paths) => blobIdsEffect(path, tree, paths),
 
   observeWorktree: (path, base, isProtected) => observeWorktreeEffect(path, base, isProtected),
 

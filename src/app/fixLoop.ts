@@ -1,6 +1,6 @@
-import { Array as Arr, Effect, Result } from "effect";
+import { Array as Arr, Clock, Effect, Result } from "effect";
 import { randomUUID } from "node:crypto";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import type { ClaudeSessionId, PhaseId, RunId, WorktreePath } from "../domain/branded.js";
 import {
   type AgentInvocationError,
@@ -9,6 +9,7 @@ import {
   GateAttemptsExhaustedError,
   GateFailedError,
   GateStepRefusedError,
+  GateStepWroteError,
   type RateLimitError,
   type RegistryCorruptionError,
   type SecurityEnforcementError,
@@ -16,10 +17,11 @@ import {
   type UsageLimitError,
 } from "../domain/errors.js";
 import type { PhaxEvent, PhaxEventBase } from "../domain/events.js";
-import type {
-  NonEmptyProtectedChanges,
-  ProtectedChange,
-  ProtectedList,
+import {
+  describeProtectedChange,
+  type NonEmptyProtectedChanges,
+  type ProtectedChange,
+  type ProtectedList,
 } from "../domain/security/protectedPaths.js";
 import { Backend, type AgentRunOptions } from "../ports/backend.js";
 import { FileSystem, type FsError } from "../ports/fs.js";
@@ -35,8 +37,16 @@ import { makeSystemErrorReport } from "../domain/telemetry/errors.js";
 import { isAgentFailure, reportAgentFailure } from "./telemetry/reportBuilders.js";
 import { withInvocationCost } from "./costLedger.js";
 import { dispatch } from "./dispatcher.js";
-import { runGates, type AcceptanceGateStep, type GateOutcome } from "./gates.js";
-import type { GateStep } from "../schemas/phaxConfig.js";
+import {
+  persistAttempt,
+  runGates,
+  type AcceptanceGateStep,
+  type GateOutcome,
+  type GateRunOutcome,
+  type GateWriteWatch,
+} from "./gates.js";
+import type { BeforeGateStep, GateStep } from "../schemas/phaxConfig.js";
+import type { MeasuredTime } from "../schemas/gateAttribution.js";
 import { buildFixPrompt } from "../domain/gate/fixPrompt.js";
 import { reportPathFor } from "../domain/gate/reportPath.js";
 import {
@@ -48,15 +58,24 @@ import {
   stepRecordPathFor,
 } from "../domain/gate/attemptFiles.js";
 import { sameCommand } from "../domain/gate/commandWords.js";
+import { hasProtectedWriter } from "../domain/gate/beforeGate.js";
 import { readGateAttributionFile, readGateReport } from "../schemas/persisted.js";
-import { recordProtectedPaths } from "./gateAttribution.js";
+import { protectedPathsResult, recordProtectedPaths } from "./gateAttribution.js";
 import { checkProtectedPaths } from "./protectedPathsCheck.js";
-import { timed } from "./gateTime.js";
+import { measuredTime, timed } from "./gateTime.js";
+import {
+  beforeGateLogLine,
+  runBeforeGateSteps,
+  type BeforeGateRun,
+  type BeforeGateStepRun,
+} from "./beforeGate.js";
 
 /**
  * What failed an attempt: a configured or acceptance step (with the protected
- * changes the same attempt found, possibly none), or the protected-paths check
- * alone, when every step passed.
+ * changes the same attempt found, possibly none); the protected-paths check,
+ * of the agent's changes or of a plain before-gate step's (`beforeGateStep`);
+ * a before-gate step that exited non-zero; or a gate step that changed the
+ * worktree beside a protected writer.
  */
 type AttemptFailure = { readonly logPath: string } & (
   | {
@@ -70,6 +89,21 @@ type AttemptFailure = { readonly logPath: string } & (
   | {
       readonly failedStep: "protected-paths";
       readonly protectedChanges: NonEmptyProtectedChanges;
+      /** The plain before-gate step that made the changes, or null for the agent's. */
+      readonly beforeGateStep: { readonly id: string; readonly logPath: string } | null;
+    }
+  | {
+      readonly failedStep: "before-gate";
+      readonly id: string;
+      /** The command of the step that exited non-zero. */
+      readonly command: string;
+      readonly exitCode: number;
+    }
+  | {
+      readonly failedStep: "gate-write";
+      readonly command: string;
+      readonly exitCode: number;
+      readonly changed: readonly [string, ...string[]];
     }
 );
 
@@ -77,8 +111,74 @@ function pathsOf(changes: readonly ProtectedChange[]): string {
   return changes.map((change) => change.path).join(", ");
 }
 
+/** The configured-step form of a failure, as the gate's events and errors carry it. */
+function asStepFailure(failure: AttemptFailure):
+  | {
+      readonly failedStep: "configured" | "acceptance";
+      readonly command: string;
+      readonly exitCode: number;
+      readonly protectedChanges: readonly ProtectedChange[];
+    }
+  | {
+      readonly failedStep: "protected-paths";
+      readonly protectedChanges: NonEmptyProtectedChanges;
+    } {
+  switch (failure.failedStep) {
+    case "protected-paths":
+      return { failedStep: "protected-paths", protectedChanges: failure.protectedChanges };
+    case "before-gate":
+    case "gate-write":
+      return {
+        failedStep: "configured",
+        command: failure.command,
+        exitCode: failure.exitCode,
+        protectedChanges: [],
+      };
+    default:
+      return {
+        failedStep: failure.failedStep,
+        command: failure.command,
+        exitCode: failure.exitCode,
+        protectedChanges: failure.protectedChanges,
+      };
+  }
+}
+
+/** What the exhaustion message says failed last. */
+function describeFailure(failure: AttemptFailure): string {
+  switch (failure.failedStep) {
+    case "protected-paths":
+      return `protected paths changed (${pathsOf(failure.protectedChanges)})${
+        failure.beforeGateStep === null
+          ? ""
+          : ` by the before-gate step "${failure.beforeGateStep.id}"`
+      }`;
+    case "before-gate":
+      return `before-gate step "${failure.id}": ${failure.command} (exit ${failure.exitCode})`;
+    case "gate-write":
+      return `gate step "${failure.command}" changed ${failure.changed.join(", ")}`;
+    default:
+      return `${failure.command} (exit ${failure.exitCode})${
+        failure.protectedChanges.length === 0
+          ? ""
+          : ` and protected paths changed (${pathsOf(failure.protectedChanges)})`
+      }`;
+  }
+}
+
+/** Why phax refused a protected writer: the protected paths outside its protectedWrites it changed. */
+function refusalReason(changes: readonly ProtectedChange[]): string {
+  const paths = pathsOf(changes);
+  return changes.length === 1
+    ? `it changed ${paths}, a protected path outside its protectedWrites`
+    : `it changed ${paths}, protected paths outside its protectedWrites`;
+}
+
 export interface RunGatesWithFixLoopOptions {
   readonly steps: readonly GateStep[];
+  /** The run order's before-gate steps: phax.json's global ones, then the
+   *  profile's. Every attempt runs them after the agent check, before the gate. */
+  readonly beforeGate: readonly BeforeGateStep[];
   readonly cwd: string;
   readonly phaseFolderPath: string;
   readonly sessionId: ClaudeSessionId;
@@ -105,6 +205,21 @@ export interface RunGatesWithFixLoopOptions {
   } | null;
 }
 
+/**
+ * The gate of a phase, attempt after attempt, with a fix turn between two
+ * (spec gate-tolerances §5.21 to §5.27). An attempt:
+ * 1. checks the agent's changes against the phase base; a protected change
+ *    fails it before any step runs;
+ * 2. runs the before-gate steps in run order (`runBeforeGateSteps`); a step
+ *    that exits non-zero, or a plain step's protected change, fails it, and a
+ *    refused writer pauses the phase with no fix attempt counted;
+ * 3. runs the gate's steps; beside a protected writer, a step that changes
+ *    the worktree fails it;
+ * 4. without a protected writer, checks the protected paths again after the
+ *    gate, as before.
+ * A failed attempt in which a writer ran has the worktree put back to the
+ * tree it held just before the first writer, before the next turn or pause.
+ */
 export function runGatesWithFixLoop(
   opts: RunGatesWithFixLoopOptions,
 ): Effect.Effect<
@@ -126,6 +241,7 @@ export function runGatesWithFixLoop(
 > {
   const {
     steps,
+    beforeGate,
     cwd,
     phaseFolderPath,
     sessionId,
@@ -139,6 +255,10 @@ export function runGatesWithFixLoop(
     protectedPaths,
   } = opts;
   const resolvedWorktreePath = opts.worktreePath ?? cwd;
+  const attributionPath = join(phaseFolderPath, "gate-attribution.json");
+  // Beside a protected writer, the gate only reads, and the per-step and
+  // gate-write checks replace the protected check after the gate.
+  const writerInOrder = hasProtectedWriter(beforeGate);
 
   const dispatchCtx = {
     runPath,
@@ -154,6 +274,69 @@ export function runGatesWithFixLoop(
       run: run as RunId,
       phase: phaseId as PhaseId,
     };
+  }
+
+  /**
+   * A refusal goes to the operator: the gate is recorded as failed then
+   * refused, and the phase pauses with no fix prompt and no fix attempt
+   * counted. A refused gate step and a refused before-gate writer both end here.
+   */
+  function pauseOnRefusal(input: {
+    readonly attempt: number;
+    readonly sessionId: ClaudeSessionId;
+    readonly message: string;
+    readonly command: string;
+    readonly reason: string;
+    readonly remedy: string;
+    readonly exitCode: number;
+    readonly logPath: string;
+    readonly failedStep: "configured" | "acceptance" | "before-gate";
+    readonly protectedChanges: readonly ProtectedChange[];
+  }) {
+    return Effect.gen(function* () {
+      yield* dispatch(
+        {
+          ...eventBase(),
+          type: "GateFailed",
+          failedStep: input.failedStep === "acceptance" ? "acceptance" : "configured",
+          command: input.command,
+          exitCode: input.exitCode,
+          protectedChanges: input.protectedChanges,
+          logPath: input.logPath,
+          attempt: input.attempt,
+        },
+        dispatchCtx,
+      );
+      yield* dispatch(
+        {
+          ...eventBase(),
+          type: "GateStepRefused",
+          attempt: input.attempt,
+          phaseId: phaseId as PhaseId,
+          worktreePath: resolvedWorktreePath as WorktreePath,
+          sessionId: input.sessionId,
+          command: input.command,
+          reason: input.reason,
+          remedy: input.remedy,
+          failedStep: input.failedStep,
+          protectedChanges: input.protectedChanges,
+        },
+        dispatchCtx,
+      );
+      return yield* Effect.fail(
+        new GateStepRefusedError({
+          message: input.message,
+          command: input.command,
+          reason: input.reason,
+          remedy: input.remedy,
+          exitCode: input.exitCode,
+          logPath: input.logPath,
+          phaseId,
+          failedStep: input.failedStep,
+          protectedChanges: input.protectedChanges,
+        }),
+      );
+    });
   }
 
   function logPath(attempt: number): string {
@@ -206,15 +389,13 @@ export function runGatesWithFixLoop(
     }).pipe(Effect.orElseSucceed(() => none));
   }
 
-  /**
-   * The attempt's protected changes against the phase base, recorded in its
-   * step record and the phase's gate-attribution.json. Nothing at all (no
-   * observation, no rewrite) when the project declares no list.
-   */
-  function checkAttempt(
-    attempt: number,
-  ): Effect.Effect<readonly ProtectedChange[], GitError | FsError, Git | FileSystem> {
-    if (protectedPaths === null) return Effect.succeed([]);
+  /** The protected paths changed against the phase base now, with the check's time; null when the project declares none. */
+  function protectedCheck(): Effect.Effect<
+    { readonly changes: readonly ProtectedChange[]; readonly time: MeasuredTime } | null,
+    GitError,
+    Git
+  > {
+    if (protectedPaths === null) return Effect.succeed(null);
     return Effect.gen(function* () {
       const [checked, time] = yield* timed(
         checkProtectedPaths({
@@ -224,14 +405,56 @@ export function runGatesWithFixLoop(
         }),
       );
       if (Result.isFailure(checked)) return yield* Effect.fail(checked.failure);
-      const changes = checked.success;
-      yield* recordProtectedPaths({
-        stepRecordPath: stepRecordPathFor(logPath(attempt)),
-        attributionPath: join(phaseFolderPath, "gate-attribution.json"),
-        changes,
-        time,
+      return { changes: checked.success, time };
+    });
+  }
+
+  /**
+   * An attempt that stopped before the gate: its log (the agent check's
+   * changes, or a line per before-gate step that ran) and its record, with
+   * no gate step, no gate-write check and the agent check's result.
+   */
+  function persistStoppedAttempt(input: {
+    readonly attempt: number;
+    readonly startedAt: number;
+    readonly logLines: readonly string[];
+    readonly beforeGateRun: BeforeGateRun | null;
+    readonly agentCheck: {
+      readonly changes: readonly ProtectedChange[];
+      readonly time: MeasuredTime;
+    } | null;
+  }): Effect.Effect<void, FsError, FileSystem> {
+    return Effect.gen(function* () {
+      const endedAt = yield* Clock.currentTimeMillis;
+      yield* persistAttempt({
+        attemptLogPath: logPath(input.attempt),
+        logLines: input.logLines,
+        attributionPath,
+        attribution: {
+          phase: phaseId,
+          time: measuredTime(input.startedAt, endedAt),
+          beforeGate: input.beforeGateRun?.steps.map((step) => step.entry) ?? [],
+          steps: [],
+          gateWrites: null,
+          protectedPaths:
+            input.agentCheck === null
+              ? null
+              : protectedPathsResult(input.agentCheck.changes, input.agentCheck.time),
+        },
       });
-      return changes;
+    });
+  }
+
+  /** The record's protected-paths result, rewritten after the gate ran. */
+  function recordCheck(
+    attempt: number,
+    check: { readonly changes: readonly ProtectedChange[]; readonly time: MeasuredTime },
+  ): Effect.Effect<void, FsError, FileSystem> {
+    return recordProtectedPaths({
+      stepRecordPath: stepRecordPathFor(logPath(attempt)),
+      attributionPath,
+      changes: check.changes,
+      time: check.time,
     });
   }
 
@@ -257,91 +480,19 @@ export function runGatesWithFixLoop(
   > {
     return Effect.gen(function* () {
       const telemetry = yield* SystemTelemetry;
+      const git = yield* Git;
       const runId = run as unknown as RunId;
       // Numbered from the folder at every attempt, so numbering continues
       // across every entry into the gate and no existing file is overwritten.
       const attempt = nextAttemptNumber(yield* phaseFolderNames());
+      const attemptStartedAt = yield* Clock.currentTimeMillis;
 
       yield* telemetry.recordEvent(
         makeStepStartedTelemetryEvent({ runId, operationId: phaseId, step: `gate.run` }),
       );
-      const gateResult = yield* Effect.result(
-        runGates({
-          steps,
-          cwd,
-          attemptLogPath: logPath(attempt),
-          attributionPath: join(phaseFolderPath, "gate-attribution.json"),
-          phaseId,
-          gateRequest,
-          ...(acceptanceStep === undefined ? {} : { acceptanceStep }),
-        }),
-      );
 
-      // The protected-paths check runs after the steps, whatever they did: a
-      // pass, a failure or a refusal alike. A fault of the run itself (a shell
-      // or file error) is judged by nothing and goes up unchecked.
-      const judged =
-        Result.isSuccess(gateResult) ||
-        gateResult.failure instanceof GateFailedError ||
-        gateResult.failure instanceof GateStepRefusedError;
-      const changes = judged ? yield* checkAttempt(attempt) : [];
-
-      let failure: AttemptFailure;
-      if (Result.isSuccess(gateResult)) {
-        if (!Arr.isReadonlyArrayNonEmpty(changes)) {
-          yield* telemetry.recordEvent(
-            makeStepCompletedTelemetryEvent({
-              runId,
-              operationId: phaseId,
-              step: `gate.run`,
-              result: "success",
-            }),
-          );
-          yield* telemetry.recordEvent(
-            makeGateEvaluatedTelemetryEvent({
-              runId,
-              operationId: phaseId,
-              gate: "checks",
-              result: "accepted",
-            }),
-          );
-          const gatePassedEvent: PhaxEvent = {
-            ...eventBase(),
-            type: "GatePassed",
-            attempt,
-          };
-          yield* dispatch(gatePassedEvent, dispatchCtx);
-          return gateResult.success;
-        }
-        // Every step passed, yet the attempt changed protected paths: it fails
-        // for the check alone. No command failed, so no error report.
-        failure = {
-          failedStep: "protected-paths",
-          protectedChanges: changes,
-          logPath: gateResult.success.attemptLogPath,
-        };
-        yield* telemetry.recordEvent(
-          makeStepCompletedTelemetryEvent({
-            runId,
-            operationId: phaseId,
-            step: `gate.run`,
-            result: "failure",
-          }),
-        );
-        yield* telemetry.recordEvent(
-          makeGateEvaluatedTelemetryEvent({
-            runId,
-            operationId: phaseId,
-            gate: "checks",
-            result: "rejected",
-            reason: `protected paths: ${changes.length} changed`,
-          }),
-        );
-      } else {
-        const error = gateResult.failure;
-        if (error instanceof GateStepRefusedError) {
-          // A refusal goes to the operator: the gate is recorded as rejected and
-          // the phase pauses, with no fix prompt and no fix attempt counted.
+      const recordRejected = (reason: string) =>
+        Effect.gen(function* () {
           yield* telemetry.recordEvent(
             makeStepCompletedTelemetryEvent({
               runId,
@@ -356,59 +507,217 @@ export function runGatesWithFixLoop(
               operationId: phaseId,
               gate: "checks",
               result: "rejected",
-              reason: `refused: ${error.command}`,
+              reason,
             }),
           );
-          const gateFailedEvent: PhaxEvent = {
-            ...eventBase(),
-            type: "GateFailed",
-            failedStep: error.failedStep,
-            command: error.command,
-            exitCode: error.exitCode,
-            protectedChanges: changes,
-            logPath: error.logPath,
+        });
+
+      let failure: AttemptFailure | undefined;
+      let refused: BeforeGateStepRun | undefined;
+      let passed: GateRunOutcome | undefined;
+      let beforeGateRun: BeforeGateRun | null = null;
+
+      // 1. The agent's changes, against the phase base, before any step.
+      const agentCheck = yield* protectedCheck();
+      if (agentCheck !== null && Arr.isReadonlyArrayNonEmpty(agentCheck.changes)) {
+        yield* persistStoppedAttempt({
+          attempt,
+          startedAt: attemptStartedAt,
+          logLines: [
+            "protected paths changed before any step ran:",
+            ...agentCheck.changes.map((change) => `- ${describeProtectedChange(change)}`),
+            "",
+          ],
+          beforeGateRun: null,
+          agentCheck,
+        });
+        failure = {
+          failedStep: "protected-paths",
+          protectedChanges: agentCheck.changes,
+          beforeGateStep: null,
+          logPath: logPath(attempt),
+        };
+        yield* recordRejected(`protected paths: ${agentCheck.changes.length} changed`);
+      } else {
+        // 2. The before-gate steps, in run order.
+        beforeGateRun = yield* runBeforeGateSteps({
+          steps: beforeGate,
+          cwd,
+          attemptLogPath: logPath(attempt),
+          list: protectedPaths?.list ?? null,
+        });
+        const preamble =
+          beforeGateRun.steps.length === 0
+            ? []
+            : [...beforeGateRun.steps.map(beforeGateLogLine), ""];
+        const stopped = beforeGateRun.stoppedAt;
+        if (stopped !== null) {
+          yield* persistStoppedAttempt({
             attempt,
+            startedAt: attemptStartedAt,
+            logLines: preamble,
+            beforeGateRun,
+            agentCheck,
+          });
+          const [atFault, ...moreAtFault] = stopped.atFault;
+          if (stopped.entry.outcome === "refused") {
+            refused = stopped;
+          } else if (stopped.entry.outcome === "protected" && atFault !== undefined) {
+            failure = {
+              failedStep: "protected-paths",
+              protectedChanges: [atFault, ...moreAtFault],
+              beforeGateStep: { id: stopped.id, logPath: stopped.logPath },
+              logPath: logPath(attempt),
+            };
+            yield* recordRejected(
+              `before-gate ${stopped.id}: protected paths: ${stopped.atFault.length} changed`,
+            );
+          } else {
+            const command =
+              stopped.failedCommand ??
+              (typeof stopped.entry.command === "string"
+                ? stopped.entry.command
+                : stopped.entry.command.join(" && "));
+            failure = {
+              failedStep: "before-gate",
+              id: stopped.id,
+              command,
+              exitCode: stopped.entry.exitCode,
+              logPath: stopped.logPath,
+            };
+            yield* recordRejected(`before-gate ${stopped.id}: exit ${stopped.entry.exitCode}`);
+          }
+        } else {
+          // 3. The gate. Beside a protected writer it only reads.
+          const watch: GateWriteWatch = {
+            tree: () => git.worktreeTree(cwd),
+            changed: (before, after) =>
+              git
+                .changedPathsBetween(cwd, before, after)
+                .pipe(Effect.map((changes) => changes.map((change) => change.path))),
           };
-          yield* dispatch(gateFailedEvent, dispatchCtx);
-          const refusedEvent: PhaxEvent = {
-            ...eventBase(),
-            type: "GateStepRefused",
-            attempt,
-            phaseId: phaseId as PhaseId,
-            worktreePath: resolvedWorktreePath as WorktreePath,
-            sessionId: currentSessionId,
-            command: error.command,
-            reason: error.reason,
-            remedy: error.remedy,
-            failedStep: error.failedStep,
-            protectedChanges: changes,
-          };
-          yield* dispatch(refusedEvent, dispatchCtx);
-          return yield* Effect.fail(
-            new GateStepRefusedError({
-              message: error.message,
-              command: error.command,
-              reason: error.reason,
-              remedy: error.remedy,
-              exitCode: error.exitCode,
-              logPath: error.logPath,
-              phaseId: error.phaseId,
-              failedStep: error.failedStep,
-              protectedChanges: changes,
+          const gateResult = yield* Effect.result(
+            runGates({
+              steps,
+              cwd,
+              attemptLogPath: logPath(attempt),
+              attributionPath,
+              phaseId,
+              gateRequest,
+              ...(acceptanceStep === undefined ? {} : { acceptanceStep }),
+              attemptStartedAt,
+              beforeGate: beforeGateRun.steps.map((step) => step.entry),
+              logPreamble: preamble,
+              ...(writerInOrder ? { gateOnlyReads: watch } : {}),
             }),
           );
-        }
 
-        if (!(error instanceof GateFailedError)) {
-          return yield* Effect.fail(error);
-        }
+          // 4. Without a writer, the protected-paths check runs again after
+          // the steps, whatever they did: a pass, a failure or a refusal
+          // alike. Beside a writer, the record keeps the agent check's
+          // result. A fault of the run itself (a shell, git or file error) is
+          // judged by nothing and goes up unchecked.
+          const judged =
+            Result.isSuccess(gateResult) ||
+            gateResult.failure instanceof GateFailedError ||
+            gateResult.failure instanceof GateStepRefusedError ||
+            gateResult.failure instanceof GateStepWroteError;
+          let changes: readonly ProtectedChange[] = [];
+          if (judged && agentCheck !== null) {
+            if (writerInOrder) {
+              yield* recordCheck(attempt, agentCheck);
+            } else {
+              const after = yield* protectedCheck();
+              if (after !== null) {
+                yield* recordCheck(attempt, after);
+                changes = after.changes;
+              }
+            }
+          }
 
+          if (Result.isSuccess(gateResult)) {
+            if (Arr.isReadonlyArrayNonEmpty(changes)) {
+              // Every step passed, yet the attempt changed protected paths: it
+              // fails for the check alone. No command failed, so no error report.
+              failure = {
+                failedStep: "protected-paths",
+                protectedChanges: changes,
+                beforeGateStep: null,
+                logPath: gateResult.success.attemptLogPath,
+              };
+              yield* recordRejected(`protected paths: ${changes.length} changed`);
+            } else {
+              passed = gateResult.success;
+            }
+          } else {
+            const error = gateResult.failure;
+            if (error instanceof GateStepRefusedError) {
+              // A refusal goes to the operator: the gate is recorded as
+              // rejected and the phase pauses, with no fix prompt and no fix
+              // attempt counted.
+              yield* recordRejected(`refused: ${error.command}`);
+              return yield* pauseOnRefusal({
+                attempt,
+                sessionId: currentSessionId,
+                message: error.message,
+                command: error.command,
+                reason: error.reason,
+                remedy: error.remedy,
+                exitCode: error.exitCode,
+                logPath: error.logPath,
+                failedStep: error.failedStep,
+                protectedChanges: changes,
+              });
+            }
+
+            if (error instanceof GateStepWroteError) {
+              failure = {
+                failedStep: "gate-write",
+                command: error.command,
+                exitCode: error.exitCode,
+                changed: error.changed,
+                logPath: error.logPath,
+              };
+              yield* recordRejected(`gate write: ${error.command}`);
+            } else if (error instanceof GateFailedError) {
+              yield* recordRejected(`exit ${error.exitCode}: ${error.command}`);
+              yield* telemetry.recordError(
+                makeSystemErrorReport({
+                  type: "gate.failed",
+                  runId,
+                  operationId: phaseId,
+                  adapter: "shell",
+                  operation: `gate.${error.command}`,
+                  exitCode: error.exitCode,
+                  ...(error.stderrExcerpt !== undefined
+                    ? { stderrExcerpt: error.stderrExcerpt }
+                    : {}),
+                  cause: error,
+                }),
+              );
+              failure = {
+                failedStep: error.failedStep,
+                command: error.command,
+                exitCode: error.exitCode,
+                reportFindings: error.reportFindings,
+                stderrExcerpt: error.stderrExcerpt,
+                protectedChanges: changes,
+                logPath: error.logPath,
+              };
+            } else {
+              return yield* Effect.fail(error);
+            }
+          }
+        }
+      }
+
+      if (passed !== undefined) {
         yield* telemetry.recordEvent(
           makeStepCompletedTelemetryEvent({
             runId,
             operationId: phaseId,
             step: `gate.run`,
-            result: "failure",
+            result: "success",
           }),
         );
         yield* telemetry.recordEvent(
@@ -416,54 +725,89 @@ export function runGatesWithFixLoop(
             runId,
             operationId: phaseId,
             gate: "checks",
-            result: "rejected",
-            reason: `exit ${error.exitCode}: ${error.command}`,
+            result: "accepted",
           }),
         );
-        yield* telemetry.recordError(
-          makeSystemErrorReport({
-            type: "gate.failed",
-            runId,
-            operationId: phaseId,
-            adapter: "shell",
-            operation: `gate.${error.command}`,
-            exitCode: error.exitCode,
-            ...(error.stderrExcerpt !== undefined ? { stderrExcerpt: error.stderrExcerpt } : {}),
-            cause: error,
-          }),
-        );
-        failure = {
-          failedStep: error.failedStep,
-          command: error.command,
-          exitCode: error.exitCode,
-          reportFindings: error.reportFindings,
-          stderrExcerpt: error.stderrExcerpt,
-          protectedChanges: changes,
-          logPath: error.logPath,
+        yield* dispatch({ ...eventBase(), type: "GatePassed", attempt }, dispatchCtx);
+        return {
+          ...passed,
+          beforeGate: {
+            phaseTree: beforeGateRun?.firstWriterTree ?? null,
+            writers: (beforeGateRun?.steps ?? []).flatMap((step) =>
+              "treeBefore" in step.entry
+                ? [
+                    {
+                      id: step.id,
+                      treeBefore: step.treeBefore,
+                      treeAfter: step.treeAfter,
+                      changed: step.entry.changed,
+                    },
+                  ]
+                : [],
+            ),
+          },
         };
       }
 
-      const gateFailedEvent: PhaxEvent =
-        failure.failedStep === "protected-paths"
+      // A failed attempt's tightening is not kept: the worktree goes back to
+      // the tree it held just before the first writer ran, before the next
+      // turn or the pause (§5.27).
+      const firstWriterTree = beforeGateRun?.firstWriterTree ?? null;
+      if (firstWriterTree !== null) {
+        const now = yield* git.worktreeTree(cwd);
+        yield* git.restoreWorktreeToTree(cwd, now, firstWriterTree);
+      }
+
+      if (refused !== undefined) {
+        // phax refused a protected writer: it was undone, the gate is
+        // recorded as rejected and the phase pauses, with no fix prompt and
+        // no fix attempt counted, as for a refused gate step.
+        const reason = refusalReason(refused.atFault);
+        const remedy = `make the before-gate step "${refused.id}" write only its protectedWrites, or name the path in them in phax.json`;
+        yield* recordRejected(`refused: before-gate ${refused.id}`);
+        return yield* pauseOnRefusal({
+          attempt,
+          sessionId: currentSessionId,
+          message: `before-gate step "${refused.id}" refused: ${reason}`,
+          command: refused.id,
+          reason,
+          remedy,
+          exitCode: refused.entry.exitCode,
+          logPath: refused.logPath,
+          failedStep: "before-gate",
+          protectedChanges: [],
+        });
+      }
+
+      if (failure === undefined) {
+        return yield* Effect.die(
+          new Error("A gate attempt ended with neither a pass nor a failure"),
+        );
+      }
+
+      const eventFailure = asStepFailure(failure);
+      yield* dispatch(
+        eventFailure.failedStep === "protected-paths"
           ? {
               ...eventBase(),
               type: "GateFailed",
-              failedStep: failure.failedStep,
-              protectedChanges: failure.protectedChanges,
+              failedStep: eventFailure.failedStep,
+              protectedChanges: eventFailure.protectedChanges,
               logPath: failure.logPath,
               attempt,
             }
           : {
               ...eventBase(),
               type: "GateFailed",
-              failedStep: failure.failedStep,
-              command: failure.command,
-              exitCode: failure.exitCode,
-              protectedChanges: failure.protectedChanges,
+              failedStep: eventFailure.failedStep,
+              command: eventFailure.command,
+              exitCode: eventFailure.exitCode,
+              protectedChanges: eventFailure.protectedChanges,
               logPath: failure.logPath,
               attempt,
-            };
-      yield* dispatch(gateFailedEvent, dispatchCtx);
+            },
+        dispatchCtx,
+      );
 
       if (fixesUsed >= maxFixAttempts) {
         // The highest-numbered fix transcript of the phase folder, which an
@@ -480,51 +824,30 @@ export function runGatesWithFixLoop(
           sessionId: currentSessionId,
           lastFixTranscript,
         } as const;
-        const exhaustedEvent: PhaxEvent =
-          failure.failedStep === "protected-paths"
+        yield* dispatch(
+          eventFailure.failedStep === "protected-paths"
             ? {
                 ...exhaustedBase,
-                failedStep: failure.failedStep,
-                protectedChanges: failure.protectedChanges,
+                failedStep: eventFailure.failedStep,
+                protectedChanges: eventFailure.protectedChanges,
               }
             : {
                 ...exhaustedBase,
-                failedStep: failure.failedStep,
-                command: failure.command,
-                protectedChanges: failure.protectedChanges,
-              };
-        yield* dispatch(exhaustedEvent, dispatchCtx);
-        const budget = `after ${maxFixAttempts} fix attempt(s)`;
+                failedStep: eventFailure.failedStep,
+                command: eventFailure.command,
+                protectedChanges: eventFailure.protectedChanges,
+              },
+          dispatchCtx,
+        );
         return yield* Effect.fail(
-          failure.failedStep === "protected-paths"
-            ? new GateAttemptsExhaustedError({
-                message: `Gate attempts exhausted: protected paths changed (${pathsOf(failure.protectedChanges)}) ${budget}`,
-                logPath: failure.logPath,
-                attempt,
-                phaseId,
-                failure: {
-                  failedStep: failure.failedStep,
-                  protectedChanges: failure.protectedChanges,
-                },
-                lastFixTranscript,
-              })
-            : new GateAttemptsExhaustedError({
-                message: `Gate attempts exhausted: ${failure.command} (exit ${failure.exitCode})${
-                  failure.protectedChanges.length === 0
-                    ? ""
-                    : ` and protected paths changed (${pathsOf(failure.protectedChanges)})`
-                } ${budget}`,
-                logPath: failure.logPath,
-                attempt,
-                phaseId,
-                failure: {
-                  failedStep: failure.failedStep,
-                  command: failure.command,
-                  exitCode: failure.exitCode,
-                  protectedChanges: failure.protectedChanges,
-                },
-                lastFixTranscript,
-              }),
+          new GateAttemptsExhaustedError({
+            message: `Gate attempts exhausted: ${describeFailure(failure)} after ${maxFixAttempts} fix attempt(s)`,
+            logPath: failure.logPath,
+            attempt,
+            phaseId,
+            failure: eventFailure,
+            lastFixTranscript,
+          }),
         );
       }
 
@@ -535,34 +858,7 @@ export function runGatesWithFixLoop(
       };
       yield* dispatch(fixStartedEvent, dispatchCtx);
 
-      const fs = yield* FileSystem;
-      const fixPrompt =
-        failure.failedStep === "protected-paths"
-          ? buildFixPrompt({
-              attempt,
-              failedStep: failure.failedStep,
-              protectedChanges: failure.protectedChanges,
-              // Only a declared list fails an attempt on the check alone.
-              protectedBase:
-                protectedPaths === null
-                  ? yield* Effect.die(new Error("A protected-paths failure with no protected list"))
-                  : protectedPaths.base,
-            })
-          : buildFixPrompt({
-              command: failure.command,
-              exitCode: failure.exitCode,
-              attempt,
-              logContent: yield* fs.readText(logPath(attempt)),
-              logPath: failure.logPath,
-              reportFindings: failure.reportFindings,
-              stillFailing:
-                failure.reportFindings === null
-                  ? new Set<string>()
-                  : yield* previousFindingIds(attempt, failure.command),
-              failedStep: failure.failedStep,
-              protectedChanges: failure.protectedChanges,
-              protectedBase: protectedPaths?.base ?? null,
-            });
+      const fixPrompt = yield* fixPromptFor(failure, attempt);
 
       yield* telemetry.recordEvent(
         makeStepStartedTelemetryEvent({ runId, operationId: phaseId, step: "fix-loop" }),
@@ -616,6 +912,67 @@ export function runGatesWithFixLoop(
       );
 
       return yield* loop(fixResult.sessionId, fixesUsed + 1);
+    });
+  }
+
+  /** The fix prompt of a failed attempt. */
+  function fixPromptFor(
+    failure: AttemptFailure,
+    attempt: number,
+  ): Effect.Effect<string, FsError, FileSystem> {
+    return Effect.gen(function* () {
+      const fs = yield* FileSystem;
+      switch (failure.failedStep) {
+        case "protected-paths":
+          return buildFixPrompt({
+            attempt,
+            failedStep: failure.failedStep,
+            protectedChanges: failure.protectedChanges,
+            // Only a declared list fails an attempt on the check alone.
+            protectedBase:
+              protectedPaths === null
+                ? yield* Effect.die(new Error("A protected-paths failure with no protected list"))
+                : protectedPaths.base,
+            beforeGateStep:
+              failure.beforeGateStep === null
+                ? null
+                : { id: failure.beforeGateStep.id, log: basename(failure.beforeGateStep.logPath) },
+          });
+        case "before-gate":
+          return buildFixPrompt({
+            attempt,
+            failedStep: failure.failedStep,
+            id: failure.id,
+            command: failure.command,
+            exitCode: failure.exitCode,
+            logPath: failure.logPath,
+            logContent: yield* fs.readText(failure.logPath),
+          });
+        case "gate-write":
+          return buildFixPrompt({
+            attempt,
+            failedStep: failure.failedStep,
+            command: failure.command,
+            changed: failure.changed,
+            logPath: failure.logPath,
+          });
+        default:
+          return buildFixPrompt({
+            command: failure.command,
+            exitCode: failure.exitCode,
+            attempt,
+            logContent: yield* fs.readText(logPath(attempt)),
+            logPath: failure.logPath,
+            reportFindings: failure.reportFindings,
+            stillFailing:
+              failure.reportFindings === null
+                ? new Set<string>()
+                : yield* previousFindingIds(attempt, failure.command),
+            failedStep: failure.failedStep,
+            protectedChanges: failure.protectedChanges,
+            protectedBase: protectedPaths?.base ?? null,
+          });
+      }
     });
   }
 

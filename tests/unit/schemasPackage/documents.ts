@@ -986,14 +986,17 @@ export const EXAMPLE_SURFACE_SUMMARY = "An operator can run the example.";
  */
 export function phaxLatestPreSchema(id: PreSchemaFormatId): Doc {
   const lifted = liftPreSchema(id, SURFACE_SUMMARY_PLACEHOLDER);
-  // A pre-schema attribution ran no protected-paths check and recorded no
-  // time: phax's reader lifts it with `null` and every time `unknown`, the
+  // A pre-schema attribution ran no protected-paths check, no before-gate
+  // step and recorded no time: phax's reader lifts it with `null`, no
+  // before-gate entry, no gate-write check and every time `unknown`; the
   // package keeps the recorded value as it is.
   if (id !== "gate-attribution") return lifted;
   return {
     phase: gateAttribution.phase,
     time: UNKNOWN_TIME,
+    beforeGate: [],
     steps: gateAttribution.steps.map((step) => ({ ...step, time: UNKNOWN_TIME })),
+    gateWrites: null,
     protectedPaths: null,
   };
 }
@@ -1124,7 +1127,9 @@ export const validDocuments: { readonly [F in FormatId]: Doc } = {
     withSchemaUrl("gate-attribution", {
       phase: gateAttribution.phase,
       time: UNKNOWN_TIME,
+      beforeGate: [],
       steps: gateAttribution.steps.map((step) => ({ ...step, time: UNKNOWN_TIME })),
+      gateWrites: null,
       protectedPaths: null,
     }),
   ),

@@ -24,7 +24,26 @@
 //   `protectedWrites` path a `runsFrom` glob of the order matches, or equal to
 //   `configPath` (case-folded); a plain step after a writer (naming both).
 //   A writer is a step declaring `protectedWrites` or `runsFrom`.
+// - `judgeStepChanges(step, changed, list)` judges the paths one step changed,
+//   between the tree taken before it and the tree after its last command. Its
+//   protected paths are those of `changed` an entry of the effective list
+//   matches (`matchProtected`; none when the list is null). A plain step (no
+//   `protectedWrites`) gives `protected` naming them when there is any, else
+//   `pass`. A writer gives `refused` naming those its `protectedWrites` does
+//   not hold, case-folded, when there is any, else `accepted`. Either names
+//   its paths in `changed`'s order.
+// - `hasProtectedWriter(steps)`: some step declares `protectedWrites`.
+// - `stepProtectedChanges(changes, atFault, list)` is the protected change of
+//   each path of `atFault`, in its order: `created` for an added path,
+//   `deleted` for a deleted one, `edited` otherwise, with the list entry that
+//   matches it.
 import { matchesGlob } from "../architecture/glob.js";
+import type { ChangedPath } from "../interactive/worktreeChange.js";
+import {
+  matchProtected,
+  type ProtectedChange,
+  type ProtectedList,
+} from "../security/protectedPaths.js";
 
 /** One list of before-gate steps as declared, at `path` (such as `beforeGate`
  *  or `gateProfiles.standard.beforeGate`), in `file` when an overlay holds it. */
@@ -256,6 +275,74 @@ export function runOrderRefusals(
     }
   }
   return refusals;
+}
+
+/** A decoded before-gate step as the judgement reads it: a writer declares `protectedWrites`. */
+interface JudgedStep {
+  readonly protectedWrites?: readonly string[] | undefined;
+}
+
+/** What one step's changes come to. `atFault` names the protected paths that decided it. */
+export type StepJudgement =
+  | { readonly outcome: "pass" | "accepted" }
+  | { readonly outcome: "protected" | "refused"; readonly atFault: readonly [string, ...string[]] };
+
+/**
+ * Judges one before-gate step by the paths it changed, from the tree taken
+ * before it to the tree after it (spec gate-tolerances §5.22, §5.24, §5.25):
+ * a plain step that changed a protected path is `protected`; a writer that
+ * changed a protected path outside its own `protectedWrites` (matched
+ * case-folded) is `refused`; any other step passes (`pass`, or `accepted`
+ * for a writer). With no protected list, nothing is protected.
+ */
+export function judgeStepChanges(
+  step: JudgedStep,
+  changed: readonly string[],
+  list: ProtectedList | null,
+): StepJudgement {
+  const touched =
+    list === null ? [] : changed.filter((path) => matchProtected(list, path) !== undefined);
+  if (step.protectedWrites === undefined) {
+    const [first, ...rest] = touched;
+    return first === undefined
+      ? { outcome: "pass" }
+      : { outcome: "protected", atFault: [first, ...rest] };
+  }
+  const own = new Set(step.protectedWrites.map((path) => path.toLowerCase()));
+  const [first, ...rest] = touched.filter((path) => !own.has(path.toLowerCase()));
+  return first === undefined
+    ? { outcome: "accepted" }
+    : { outcome: "refused", atFault: [first, ...rest] };
+}
+
+/** What phax says of a gate step that changed the worktree beside a protected writer. */
+export const GATE_ONLY_READS =
+  "a gate only reads in a profile with a protected writer; move this step to beforeGate";
+
+/** Whether some step of a run order is a protected writer. */
+export function hasProtectedWriter(steps: readonly JudgedStep[]): boolean {
+  return steps.some((step) => step.protectedWrites !== undefined);
+}
+
+/**
+ * The protected changes a judged step is at fault for, as the protected-paths
+ * check names them: each path with its kind from the step's own diff (`A`
+ * created, `D` deleted, anything else edited), and the list entry, glob and
+ * origin that protect it.
+ */
+export function stepProtectedChanges(
+  changes: readonly ChangedPath[],
+  atFault: readonly string[],
+  list: ProtectedList,
+): readonly ProtectedChange[] {
+  const statusOf = new Map(changes.map((change) => [change.path, change.status]));
+  return atFault.flatMap((path): readonly ProtectedChange[] => {
+    const matched = matchProtected(list, path);
+    if (matched === undefined) return [];
+    const status = statusOf.get(path);
+    const kind = status === "A" ? "created" : status === "D" ? "deleted" : "edited";
+    return [{ path, kind, entry: matched.entry, glob: matched.glob, origin: matched.origin }];
+  });
 }
 
 /**

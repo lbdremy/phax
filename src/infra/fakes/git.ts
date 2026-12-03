@@ -1,4 +1,5 @@
 import { Effect, Layer } from "effect";
+import { createHash } from "node:crypto";
 import type { BranchName, WorktreePath } from "../../domain/branded.js";
 import {
   Git,
@@ -28,6 +29,12 @@ function fakeOidFromBytes(bytes: Uint8Array): string {
 
 function fakeOidFromString(input: string): string {
   return fakeOidFromBytes(new TextEncoder().encode(input));
+}
+
+// The id git gives a blob of `bytes` (`git hash-object`), so a modelled
+// worktree's blob ids match the real adapter's.
+function gitBlobId(bytes: Uint8Array): string {
+  return createHash("sha1").update(`blob ${bytes.length}\0`).update(bytes).digest("hex");
 }
 
 export interface FakeAuthor {
@@ -110,6 +117,9 @@ export type GitCall =
   | { method: "commitsSince"; repo: string; tip: string; since: string }
   | { method: "patchIds"; repo: string; commits: readonly string[] }
   | { method: "changedPathsBetween"; path: string; fromTree: string; toTree: string }
+  | { method: "worktreeTree"; path: string }
+  | { method: "restoreWorktreeToTree"; path: string; from: string; to: string }
+  | { method: "blobIds"; path: string; tree: string; paths: readonly string[] }
   | { method: "observeWorktree"; path: string; base: string }
   | { method: "restorePaths"; path: string; tree: string; paths: readonly string[] }
   | { method: "diffTrees"; repo: string; fromTree: string; toTree: string }
@@ -995,8 +1005,126 @@ export class FakeGitImpl implements GitOps {
     toTree: string,
   ): Effect.Effect<readonly ChangedPath[], GitError> {
     this.calls.push({ method: "changedPathsBetween", path, fromTree, toTree });
-    if (fromTree === toTree) return Effect.succeed([]);
-    return Effect.succeed(this.treeChanges.get(`${fromTree}..${toTree}`) ?? []);
+    return Effect.succeed(this.changesBetween(fromTree, toTree));
+  }
+
+  /** Scripted changes for the pair, else the diff of two trees the fake holds, else none. */
+  private changesBetween(fromTree: string, toTree: string): readonly ChangedPath[] {
+    if (fromTree === toTree) return [];
+    const scripted = this.treeChanges.get(`${fromTree}..${toTree}`);
+    if (scripted !== undefined) return scripted;
+    const from = this.fakeTrees.get(fromTree);
+    const to = this.fakeTrees.get(toTree);
+    if (from === undefined || to === undefined) return [];
+    const before = new Map(from.map((entry) => [entry.path, entry]));
+    const after = new Map(to.map((entry) => [entry.path, entry]));
+    const changes: ChangedPath[] = [];
+    for (const path of [...new Set([...before.keys(), ...after.keys()])].toSorted()) {
+      const a = before.get(path);
+      const b = after.get(path);
+      if (a === undefined) changes.push({ status: "A", path });
+      else if (b === undefined) changes.push({ status: "D", path });
+      else if (a.mode !== b.mode) changes.push({ status: "T", path });
+      else if (a.oid !== b.oid) changes.push({ status: "M", path });
+    }
+    return changes;
+  }
+
+  /**
+   * The modelled worktrees: per worktree path, the files git sees (tracked or
+   * untracked and not ignored) and, apart, the ignored ones. A worktree with no
+   * model is empty.
+   */
+  private readonly worktreeFiles = new Map<string, Map<string, string>>();
+  private readonly ignoredWorktreeFiles = new Map<string, Map<string, string>>();
+
+  private filesOf(worktree: string, ignored = false): Map<string, string> {
+    const models = ignored ? this.ignoredWorktreeFiles : this.worktreeFiles;
+    const files = models.get(worktree) ?? new Map<string, string>();
+    models.set(worktree, files);
+    return files;
+  }
+
+  /** Writes (or, with null, deletes) a file git sees in the modelled worktree. */
+  setWorktreeFile(worktree: string, path: string, content: string | null): void {
+    if (content === null) this.filesOf(worktree).delete(path);
+    else this.filesOf(worktree).set(path, content);
+  }
+
+  /** Writes a file git ignores in the modelled worktree: no tree holds it, no restore touches it. */
+  setIgnoredWorktreeFile(worktree: string, path: string, content: string): void {
+    this.filesOf(worktree, true).set(path, content);
+  }
+
+  /** A modelled worktree file's content, ignored or not, or null when there is none. */
+  worktreeFile(worktree: string, path: string): string | null {
+    return this.filesOf(worktree).get(path) ?? this.filesOf(worktree, true).get(path) ?? null;
+  }
+
+  /** The modelled worktree as a tree the fake holds, `.phax-context/` left out. */
+  worktreeTree(path: string): Effect.Effect<string, GitError> {
+    this.calls.push({ method: "worktreeTree", path });
+    const entries: GitTreeEntry[] = [...this.filesOf(path)]
+      .filter(([file]) => file !== ".phax-context" && !file.startsWith(".phax-context/"))
+      .map(([file, content]) => {
+        const bytes = new TextEncoder().encode(content);
+        const oid = gitBlobId(bytes);
+        this.fakeBlobs.set(oid, bytes);
+        return { mode: "100644", type: "blob" as const, oid, path: file };
+      })
+      .toSorted((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+    const tree = fakeOidFromString(`tree:${entries.map((e) => `${e.oid} ${e.path}`).join("\n")}`);
+    this.fakeTrees.set(tree, entries);
+    return Effect.succeed(tree);
+  }
+
+  /** Brings `paths` of the modelled worktree to their content in `tree`, deleting the ones it lacks. */
+  private restoreModelled(worktree: string, tree: string, paths: readonly string[]): void {
+    const entries = new Map((this.fakeTrees.get(tree) ?? []).map((entry) => [entry.path, entry]));
+    for (const path of paths) {
+      if (path === ".phax-context" || path.startsWith(".phax-context/")) continue;
+      const entry = entries.get(path);
+      const bytes = entry === undefined ? undefined : this.fakeBlobs.get(entry.oid);
+      this.setWorktreeFile(
+        worktree,
+        path,
+        bytes === undefined ? null : new TextDecoder().decode(bytes),
+      );
+    }
+  }
+
+  restoreWorktreeToTree(path: string, from: string, to: string): Effect.Effect<void, GitError> {
+    this.calls.push({ method: "restoreWorktreeToTree", path, from, to });
+    if (!this.fakeTrees.has(to)) {
+      return Effect.fail(
+        new GitError({ message: `unknown tree: ${to}`, command: `git read-tree ${to}` }),
+      );
+    }
+    this.restoreModelled(
+      path,
+      to,
+      this.changesBetween(from, to).map((change) => change.path),
+    );
+    return Effect.void;
+  }
+
+  blobIds(
+    path: string,
+    tree: string,
+    paths: readonly string[],
+  ): Effect.Effect<Readonly<Record<string, string>>, GitError> {
+    this.calls.push({ method: "blobIds", path, tree, paths: [...paths] });
+    if (paths.length === 0) return Effect.succeed({});
+    return this.treeEntriesOf(tree).pipe(
+      Effect.map((entries) => {
+        const wanted = new Set(paths);
+        const ids: Record<string, string> = {};
+        for (const entry of entries) {
+          if (entry.mode !== "160000" && wanted.has(entry.path)) ids[entry.path] = entry.oid;
+        }
+        return ids;
+      }),
+    );
   }
 
   private readonly observations = new Map<string, ProtectedObservation>();
@@ -1034,6 +1162,9 @@ export class FakeGitImpl implements GitOps {
     paths: readonly string[],
   ): Effect.Effect<void, GitError> {
     this.calls.push({ method: "restorePaths", path, tree, paths: [...paths] });
+    if (this.worktreeFiles.has(path) && this.fakeTrees.has(tree)) {
+      this.restoreModelled(path, tree, paths);
+    }
     return Effect.void;
   }
 

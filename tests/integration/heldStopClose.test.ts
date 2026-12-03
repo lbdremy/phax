@@ -440,6 +440,8 @@ describe("closing a held stop", () => {
       $schema: currentSchemaUrl("gate-attribution"),
       phase: "phase-02",
       time: measured(t0, 13_000),
+      // A stop's close runs no before-gate step and no gate-write check.
+      beforeGate: [],
       steps: [
         { command: "pnpm typecheck", surface: "local", result: "pass", time: measured(t0, 4_000) },
         {
@@ -449,6 +451,7 @@ describe("closing a held stop", () => {
           time: measured(t0 + 4_000, 9_000),
         },
       ],
+      gateWrites: null,
       protectedPaths: null,
     });
   });

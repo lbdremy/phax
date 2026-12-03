@@ -3,16 +3,18 @@
  * Every per-attempt file carries its attempt's number, in two or more digits:
  * `checks-attempt-NN.log`, `.request.json`, `.acceptance-request.json` (the
  * acceptance step's request; `.oracle-request.json` before 0.33.0),
- * `.attribution.json` (the step record), `.report-SS.json`,
- * and the fix transcript `fix-attempt-NN.jsonl`.
+ * `.attribution.json` (the step record), `.report-SS.json`, a before-gate
+ * step's log `.before-gate.<id>.log`, and the fix transcript
+ * `fix-attempt-NN.jsonl`.
  * An attempt is recorded when its log exists; one cut short before its log
  * was written is not. The per-phase `gate-attribution.json` carries no number.
  */
 
 const CHECKS_FILE =
-  /^checks-attempt-(\d{2,})\.(?:log|request\.json|acceptance-request\.json|oracle-request\.json|attribution\.json|report-\d{2,}\.json)$/;
+  /^checks-attempt-(\d{2,})\.(?:log|request\.json|acceptance-request\.json|oracle-request\.json|attribution\.json|report-\d{2,}\.json|before-gate\.[^/]+\.log)$/;
 const FIX_TRANSCRIPT = /^fix-attempt-(\d{2,})\.jsonl$/;
 const ATTEMPT_LOG = /^checks-attempt-(\d{2,})\.log$/;
+const BEFORE_GATE_LOG = /^checks-attempt-(\d{2,})\.before-gate\.[^/]+\.log$/;
 
 /** The attempt number of a per-attempt file name, or undefined for any other name. */
 export function attemptNumberOf(name: string): number | undefined {
@@ -25,9 +27,13 @@ export function isAttemptFile(name: string): boolean {
   return CHECKS_FILE.test(name) || FIX_TRANSCRIPT.test(name);
 }
 
-/** Whether `name` is an attempt's gate log `checks-attempt-NN.log` or fix transcript `fix-attempt-NN.jsonl`. */
+/**
+ * Whether `name` is what an attempt's commands or agent printed: its gate log
+ * `checks-attempt-NN.log`, a before-gate step's log
+ * `checks-attempt-NN.before-gate.<id>.log`, or its fix transcript `fix-attempt-NN.jsonl`.
+ */
 export function isAttemptTranscript(name: string): boolean {
-  return ATTEMPT_LOG.test(name) || FIX_TRANSCRIPT.test(name);
+  return ATTEMPT_LOG.test(name) || BEFORE_GATE_LOG.test(name) || FIX_TRANSCRIPT.test(name);
 }
 
 /**
@@ -93,6 +99,19 @@ export function stepRecordPathFor(attemptLogPath: string): string {
     ? attemptLogPath.slice(0, -".log".length)
     : attemptLogPath;
   return `${base}.attribution.json`;
+}
+
+/**
+ * Names a before-gate step's log beside its attempt's log, `.before-gate.<id>.log`
+ * in place of `.log`: `checks-attempt-01.log` and `fmt` →
+ * `checks-attempt-01.before-gate.fmt.log`. The id is percent-encoded
+ * (`encodeURIComponent`), so an id holding `/` names no other folder.
+ */
+export function beforeGateLogPathFor(attemptLogPath: string, id: string): string {
+  const base = attemptLogPath.endsWith(".log")
+    ? attemptLogPath.slice(0, -".log".length)
+    : attemptLogPath;
+  return `${base}.before-gate.${encodeURIComponent(id)}.log`;
 }
 
 /** The name of the highest-numbered fix transcript, or undefined when no fix was made. */

@@ -4,13 +4,29 @@
     {
       "name": "accepts a typical document",
       "input": {
-        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
         "phase": "phase-01",
         "time": {
           "kind": "measured",
           "startedAt": "2026-01-01T09:00:00.000Z",
           "durationMs": 1500
         },
+        "beforeGate": [
+          {
+            "id": "fmt",
+            "command": "pnpm format",
+            "exitCode": 0,
+            "changed": [
+              "src/totals.ts"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "pass"
+          }
+        ],
         "steps": [
           {
             "command": "pnpm typecheck",
@@ -33,18 +49,35 @@
             }
           }
         ],
+        "gateWrites": null,
         "protectedPaths": null
       },
       "expected": {
         "ok": true,
         "value": {
-          "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+          "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
           "phase": "phase-01",
           "time": {
             "kind": "measured",
             "startedAt": "2026-01-01T09:00:00.000Z",
             "durationMs": 1500
           },
+          "beforeGate": [
+            {
+              "id": "fmt",
+              "command": "pnpm format",
+              "exitCode": 0,
+              "changed": [
+                "src/totals.ts"
+              ],
+              "time": {
+                "kind": "measured",
+                "startedAt": "2026-01-01T09:00:00.000Z",
+                "durationMs": 1500
+              },
+              "outcome": "pass"
+            }
+          ],
           "steps": [
             {
               "command": "pnpm typecheck",
@@ -67,6 +100,7 @@
               }
             }
           ],
+          "gateWrites": null,
           "protectedPaths": null
         }
       }
@@ -74,13 +108,58 @@
     {
       "name": "accepts a document setting every field",
       "input": {
-        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
         "phase": "phase-01",
         "time": {
           "kind": "measured",
           "startedAt": "2026-01-01T09:00:00.000Z",
           "durationMs": 1500
         },
+        "beforeGate": [
+          {
+            "id": "fmt",
+            "command": "pnpm format",
+            "exitCode": 0,
+            "changed": [
+              "src/totals.ts"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "pass"
+          },
+          {
+            "id": "prune-debt",
+            "command": [
+              "node tools/prune-debt.mjs",
+              "pnpm exec oxfmt debt-baseline.json"
+            ],
+            "exitCode": 0,
+            "changed": [
+              "debt-baseline.json",
+              "old-baseline.json"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "accepted",
+            "treeBefore": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+            "written": [
+              {
+                "path": "debt-baseline.json",
+                "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+              },
+              {
+                "path": "old-baseline.json",
+                "blob": null
+              }
+            ]
+          }
+        ],
         "steps": [
           {
             "command": "pnpm typecheck",
@@ -93,6 +172,13 @@
             }
           }
         ],
+        "gateWrites": {
+          "result": "fail",
+          "command": "node gen-check.mjs",
+          "changed": [
+            "src/generated.ts"
+          ]
+        },
         "protectedPaths": {
           "result": "fail",
           "changes": [
@@ -112,13 +198,58 @@
       "expected": {
         "ok": true,
         "value": {
-          "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+          "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
           "phase": "phase-01",
           "time": {
             "kind": "measured",
             "startedAt": "2026-01-01T09:00:00.000Z",
             "durationMs": 1500
           },
+          "beforeGate": [
+            {
+              "id": "fmt",
+              "command": "pnpm format",
+              "exitCode": 0,
+              "changed": [
+                "src/totals.ts"
+              ],
+              "time": {
+                "kind": "measured",
+                "startedAt": "2026-01-01T09:00:00.000Z",
+                "durationMs": 1500
+              },
+              "outcome": "pass"
+            },
+            {
+              "id": "prune-debt",
+              "command": [
+                "node tools/prune-debt.mjs",
+                "pnpm exec oxfmt debt-baseline.json"
+              ],
+              "exitCode": 0,
+              "changed": [
+                "debt-baseline.json",
+                "old-baseline.json"
+              ],
+              "time": {
+                "kind": "measured",
+                "startedAt": "2026-01-01T09:00:00.000Z",
+                "durationMs": 1500
+              },
+              "outcome": "accepted",
+              "treeBefore": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+              "written": [
+                {
+                  "path": "debt-baseline.json",
+                  "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+                },
+                {
+                  "path": "old-baseline.json",
+                  "blob": null
+                }
+              ]
+            }
+          ],
           "steps": [
             {
               "command": "pnpm typecheck",
@@ -131,6 +262,13 @@
               }
             }
           ],
+          "gateWrites": {
+            "result": "fail",
+            "command": "node gen-check.mjs",
+            "changed": [
+              "src/generated.ts"
+            ]
+          },
           "protectedPaths": {
             "result": "fail",
             "changes": [
@@ -152,13 +290,14 @@
     {
       "name": "accepts a document with only its required fields",
       "input": {
-        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
         "phase": "phase-01",
         "time": {
           "kind": "measured",
           "startedAt": "2026-01-01T09:00:00.000Z",
           "durationMs": 1500
         },
+        "beforeGate": [],
         "steps": [
           {
             "command": "pnpm typecheck",
@@ -171,6 +310,7 @@
             }
           }
         ],
+        "gateWrites": null,
         "protectedPaths": {
           "result": "fail",
           "changes": [
@@ -190,13 +330,14 @@
       "expected": {
         "ok": true,
         "value": {
-          "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+          "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
           "phase": "phase-01",
           "time": {
             "kind": "measured",
             "startedAt": "2026-01-01T09:00:00.000Z",
             "durationMs": 1500
           },
+          "beforeGate": [],
           "steps": [
             {
               "command": "pnpm typecheck",
@@ -209,6 +350,7 @@
               }
             }
           ],
+          "gateWrites": null,
           "protectedPaths": {
             "result": "fail",
             "changes": [
@@ -230,13 +372,14 @@
     {
       "name": "accepts an unexpected key without reading it",
       "input": {
-        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
         "phase": "phase-01",
         "time": {
           "kind": "measured",
           "startedAt": "2026-01-01T09:00:00.000Z",
           "durationMs": 1500
         },
+        "beforeGate": [],
         "steps": [
           {
             "command": "pnpm typecheck",
@@ -259,19 +402,23 @@
             }
           }
         ],
+        "gateWrites": {
+          "result": "pass"
+        },
         "protectedPaths": null,
         "unexpectedKey": 1
       },
       "expected": {
         "ok": true,
         "value": {
-          "$schema": "https://docs.phax.run/schemas/gate-attribution/0.43.0.json",
+          "$schema": "https://docs.phax.run/schemas/gate-attribution/0.45.0.json",
           "phase": "phase-01",
           "time": {
             "kind": "measured",
             "startedAt": "2026-01-01T09:00:00.000Z",
             "durationMs": 1500
           },
+          "beforeGate": [],
           "steps": [
             {
               "command": "pnpm typecheck",
@@ -294,6 +441,9 @@
               }
             }
           ],
+          "gateWrites": {
+            "result": "pass"
+          },
           "protectedPaths": null
         }
       }

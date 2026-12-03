@@ -83,7 +83,8 @@ const ACCEPT_DEBT = [
 ].join("\n");
 
 // A gate step that writes a protected file on its first run in a worktree and
-// puts it back on every later one, so a fix turn lets the phase pass.
+// puts it back on every later one. The agent check runs before any step
+// (spec gate-tolerances §5.21), so a fix turn has to put the file back first.
 const TOUCH_THEN_RESTORE = [
   'const fs = require("node:fs");',
   'const marker = ".phax-context/touched";',
@@ -100,6 +101,15 @@ const TOUCH_THEN_RESTORE = [
 const AUDIT_FAILS = [
   'console.error("audit: the invoice header is missing");',
   "process.exitCode = 1;",
+  "",
+].join("\n");
+
+// The agent check fails an attempt on the agent's own protected edit before
+// any step runs (spec gate-tolerances §5.21), so a step failure and a
+// protected edit meet in one attempt only when the step makes the edit.
+const TOUCH_RUST = [
+  'const fs = require("node:fs");',
+  `fs.writeFileSync("${BASELINE_RUST}", ${JSON.stringify(EDITED)});`,
   "",
 ].join("\n");
 
@@ -129,6 +139,8 @@ const REPO_FILES: Readonly<Record<string, string>> = {
   "scripts/touch-then-restore.js": TOUCH_THEN_RESTORE,
   "scripts/audit-fails.js": AUDIT_FAILS,
   "scripts/refuse.js": REFUSE,
+  "scripts/touch-then-audit-fails.js": TOUCH_RUST + AUDIT_FAILS,
+  "scripts/touch-then-refuse.js": TOUCH_RUST + REFUSE,
 };
 
 const step = (command: string, output: GateStep["output"] = "log"): GateStep => ({
@@ -476,7 +488,8 @@ describe("a protected edit by the agent's own tools", () => {
         steps: [step("node scripts/touch-then-restore.js")],
         turns: [
           { file: { path: "src/phase-01.ts", content: "export const phase01 = 1;\n" } },
-          { file: { path: "src/phase-01.ts", content: "export const phase01 = 2;\n" } },
+          // The fix turn puts the step's write back before attempt 2's agent check.
+          { file: { path: BASELINE_A, content: ORIGINAL } },
           { file: { path: ".phax-context/phase-handoff.md", content: HANDOFF } },
         ],
       });
@@ -642,22 +655,30 @@ describe("a step failure or refusal together with a protected edit", () => {
       const observed = await runPhase({
         provider: "codex-cli",
         globs: [GLOB],
-        steps: [step("node scripts/audit-fails.js")],
-        turns: [EDIT_RUST],
+        steps: [step("node scripts/touch-then-audit-fails.js")],
+        turns: [{ file: { path: "src/phase-01.ts", content: "export const phase01 = 1;\n" } }],
       });
 
       const error = exhaustedOf(observed);
-      expect(error.failure).toMatchObject({
-        failedStep: "configured",
-        command: "node scripts/audit-fails.js",
-        exitCode: 1,
-        protectedChanges: [{ path: BASELINE_RUST, kind: "edited" }],
-      });
+      // Attempt 1: the step edited the baseline and failed; the check after
+      // the gate found the edit, and the fix prompt carries both.
       const fixPrompt = observed.prompts[1] ?? "";
-      expect(fixPrompt).toContain("**Failed command:** `node scripts/audit-fails.js`");
+      expect(fixPrompt).toContain("**Failed command:** `node scripts/touch-then-audit-fails.js`");
       expect(fixPrompt).toContain("audit: the invoice header is missing");
       expect(fixPrompt).toContain("## Protected paths changed");
       expect(fixPrompt).toContain(`- ${BASELINE_RUST} — edited`);
+      expect(
+        readJson(join(observed.phaseFolder, "checks-attempt-01.attribution.json")),
+      ).toMatchObject({
+        steps: [{ command: "node scripts/touch-then-audit-fails.js", result: "fail" }],
+        protectedPaths: { result: "fail", changes: [{ path: BASELINE_RUST, kind: "edited" }] },
+      });
+      // Attempt 2: the edit was still there, so the agent check failed it
+      // before the step ran.
+      expect(error.failure).toMatchObject({
+        failedStep: "protected-paths",
+        protectedChanges: [{ path: BASELINE_RUST, kind: "edited" }],
+      });
     },
   );
 
@@ -668,15 +689,15 @@ describe("a step failure or refusal together with a protected edit", () => {
       const observed = await runPhase({
         provider: "codex-cli",
         globs: [GLOB],
-        steps: [step("node scripts/refuse.js", "gate-report")],
-        turns: [EDIT_RUST],
+        steps: [step("node scripts/touch-then-refuse.js", "gate-report")],
+        turns: [{ file: { path: "src/phase-01.ts", content: "export const phase01 = 1;\n" } }],
       });
 
       if (Result.isSuccess(observed.result)) throw new Error("the phase was expected to pause");
       const error = observed.result.failure;
       expect(error).toBeInstanceOf(GateStepRefusedError);
       expect(error).toMatchObject({
-        command: "node scripts/refuse.js",
+        command: "node scripts/touch-then-refuse.js",
         reason: REASON,
         protectedChanges: [{ path: BASELINE_RUST, kind: "edited", entry: "protectedPaths[0]" }],
       });
@@ -684,7 +705,9 @@ describe("a step failure or refusal together with a protected edit", () => {
       // The phase turn only: no fix attempt.
       expect(observed.prompts).toHaveLength(1);
       const instructions = readFileSync(join(observed.runPath, "resume-instructions.md"), "utf8");
-      expect(instructions).toContain("the gate step `node scripts/refuse.js` refused to run");
+      expect(instructions).toContain(
+        "the gate step `node scripts/touch-then-refuse.js` refused to run",
+      );
       expect(instructions).toContain(REASON);
       expect(instructions).toContain(
         `- ${BASELINE_RUST} — edited (protectedPaths[0] ${GLOB}, origin global)`,
@@ -785,11 +808,21 @@ describe("the gate-attribution record of a failed check", () => {
         $schema: string;
       };
       expect(attribution.$schema).toBe(currentSchemaUrl("gate-attribution"));
-      // The check's rewrite keeps the attempt's and the step's times, and adds its own.
       const measured = { kind: "measured" };
-      expect(attribution).toMatchObject({
+      const failed = {
+        result: "fail",
+        changes: [{ path: BASELINE_A, kind: "edited", entry: "protectedPaths[0]" }],
+        time: measured,
+      };
+      // Attempt 1: the step passed and the check after it failed. The check's
+      // rewrite keeps the attempt's and the step's times, and adds its own.
+      expect(
+        readJson(join(observed.phaseFolder, "checks-attempt-01.attribution.json")),
+      ).toMatchObject({
+        $schema: currentSchemaUrl("gate-attribution"),
         phase: "phase-01",
         time: measured,
+        beforeGate: [],
         steps: [
           {
             command: "node scripts/accept-debt.js",
@@ -798,11 +831,18 @@ describe("the gate-attribution record of a failed check", () => {
             time: measured,
           },
         ],
-        protectedPaths: {
-          result: "fail",
-          changes: [{ path: BASELINE_A, kind: "edited", entry: "protectedPaths[0]" }],
-          time: measured,
-        },
+        gateWrites: null,
+        protectedPaths: failed,
+      });
+      // Attempt 2: the step's write was still there, so the agent check failed
+      // the attempt before the step ran.
+      expect(attribution).toMatchObject({
+        phase: "phase-01",
+        time: measured,
+        beforeGate: [],
+        steps: [],
+        gateWrites: null,
+        protectedPaths: failed,
       });
       // The phase's record is the last attempt's step record, the same document.
       expect(readJson(join(observed.phaseFolder, "checks-attempt-02.attribution.json"))).toEqual(

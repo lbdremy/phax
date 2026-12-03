@@ -1,0 +1,181 @@
+// The before-gate runner (spec gate-tolerances §5.6, §5.7, §5.9, §5.22 to
+// §5.26, §5.30): one attempt's run order, global steps then the profile's,
+// each run to its end before the next starts, in the phase worktree.
+//
+// For each step: the worktree's tree is taken (`treeBefore`); each command of
+// the step runs through the Shell port as phax.json writes it, split on
+// whitespace with no shell, stdin not connected and nothing added, until the
+// first one that exits non-zero; its output goes to the step's own log beside
+// the attempt log (`beforeGateLogPathFor`). Then the tree after is taken, the
+// two are diffed, and the changed paths are judged (`judgeStepChanges`). A
+// writer's entry carries `treeBefore` and the blob of each path it changed. A
+// refused writer has the worktree put back to `treeBefore`. The first step
+// that does not pass (`fail`, `protected` or `refused`) is the last to run.
+import { Clock, Effect, Result } from "effect";
+import { basename } from "node:path";
+import { beforeGateLogPathFor } from "../domain/gate/attemptFiles.js";
+import { judgeStepChanges, stepProtectedChanges } from "../domain/gate/beforeGate.js";
+import { commandWords } from "../domain/gate/commandWords.js";
+import type { ProtectedChange, ProtectedList } from "../domain/security/protectedPaths.js";
+import { FileSystem, type FsError } from "../ports/fs.js";
+import { Git, type GitError } from "../ports/git.js";
+import { Shell, ShellError } from "../ports/shell.js";
+import type { BeforeGateEntry } from "../schemas/gateAttribution.js";
+import type { BeforeGateStep } from "../schemas/phaxConfig.js";
+import { measuredTime } from "./gateTime.js";
+
+/** One step that ran, as the fix loop reads it. */
+export interface BeforeGateStepRun {
+  /** The step's id, as phax.json declares it. */
+  readonly id: string;
+  /** Its record entry, as gate-attribution.json writes it. */
+  readonly entry: BeforeGateEntry;
+  /** The step's own log, beside the attempt log. */
+  readonly logPath: string;
+  /** The command that exited non-zero, or null when every command exited 0. */
+  readonly failedCommand: string | null;
+  /** The protected changes that decided a `protected` or `refused` outcome; none otherwise. */
+  readonly atFault: readonly ProtectedChange[];
+  /** The worktree's tree before the step and after its last command (before any undo). */
+  readonly treeBefore: string;
+  readonly treeAfter: string;
+}
+
+/** The run order's steps that ran in one attempt. */
+export interface BeforeGateRun {
+  /** Every step that ran, in run order; the last is the one that stopped them, if any did. */
+  readonly steps: readonly BeforeGateStepRun[];
+  /** The step that did not pass (`fail`, `protected` or `refused`), or null when every step passed. */
+  readonly stoppedAt: BeforeGateStepRun | null;
+  /** The worktree's tree just before the first protected writer ran, or null when none ran. */
+  readonly firstWriterTree: string | null;
+}
+
+export interface RunBeforeGateInput {
+  /** The run order: phax.json's global steps, then the run's profile's. */
+  readonly steps: readonly BeforeGateStep[];
+  /** The phase worktree. */
+  readonly cwd: string;
+  /** The attempt's log; each step's log is named after it. */
+  readonly attemptLogPath: string;
+  /** The run's effective protected list, or null when phax.json declares none. */
+  readonly list: ProtectedList | null;
+}
+
+/** The step's commands, as phax.json writes them. */
+function commandsOf(step: BeforeGateStep): readonly string[] {
+  return typeof step.command === "string" ? [step.command] : step.command;
+}
+
+export function runBeforeGateSteps(
+  input: RunBeforeGateInput,
+): Effect.Effect<BeforeGateRun, ShellError | GitError | FsError, Shell | Git | FileSystem> {
+  const { cwd, attemptLogPath, list } = input;
+  return Effect.gen(function* () {
+    const shell = yield* Shell;
+    const git = yield* Git;
+    const fs = yield* FileSystem;
+    const ran: BeforeGateStepRun[] = [];
+    let firstWriterTree: string | null = null;
+
+    for (const step of input.steps) {
+      const writer = step.protectedWrites !== undefined;
+      const treeBefore = yield* git.worktreeTree(cwd);
+      if (writer) firstWriterTree ??= treeBefore;
+      const logPath = beforeGateLogPathFor(attemptLogPath, step.id);
+      const logLines: string[] = [];
+
+      const startedAt = yield* Clock.currentTimeMillis;
+      let exitCode = 0;
+      let failedCommand: string | null = null;
+      for (const raw of commandsOf(step)) {
+        const [first, ...rest] = commandWords(raw);
+        if (first === undefined) {
+          return yield* Effect.fail(
+            new ShellError({ message: `Before-gate step "${step.id}" has an empty command` }),
+          );
+        }
+        logLines.push(`$ ${raw}`);
+        const outcome = yield* Effect.result(shell.run({ command: [first, ...rest], cwd }));
+        // A command that fails to spawn is a fault of the run, as a gate
+        // step's is: its ShellError goes up with the log written so far.
+        if (Result.isFailure(outcome)) {
+          yield* fs.writeAtomic(logPath, logLines.join("\n"));
+          return yield* Effect.fail(outcome.failure);
+        }
+        const result = outcome.success;
+        if (result.stdout) logLines.push(result.stdout.trimEnd());
+        if (result.stderr) logLines.push(result.stderr.trimEnd());
+        logLines.push(`exit ${result.exitCode}`, "");
+        exitCode = result.exitCode;
+        if (exitCode !== 0) {
+          failedCommand = raw;
+          break;
+        }
+      }
+      const endedAt = yield* Clock.currentTimeMillis;
+      yield* fs.writeAtomic(logPath, logLines.join("\n"));
+
+      const treeAfter = yield* git.worktreeTree(cwd);
+      const changes =
+        treeAfter === treeBefore ? [] : yield* git.changedPathsBetween(cwd, treeBefore, treeAfter);
+      const changed = changes.map((change) => change.path);
+      const judgement = judgeStepChanges(step, changed, list);
+      // A protected write decides the outcome over the exit code: it is what
+      // the operator, or the agent, has to act on.
+      const outcome =
+        judgement.outcome === "protected" || judgement.outcome === "refused"
+          ? judgement.outcome
+          : exitCode !== 0
+            ? "fail"
+            : judgement.outcome;
+      const atFault =
+        list === null || !("atFault" in judgement)
+          ? []
+          : stepProtectedChanges(changes, judgement.atFault, list);
+      const time = measuredTime(startedAt, endedAt);
+      const common = { id: step.id, command: step.command, exitCode, changed, time };
+
+      let entry: BeforeGateEntry;
+      if (writer) {
+        const blobs = yield* git.blobIds(cwd, treeAfter, changed);
+        entry = {
+          ...common,
+          outcome: outcome === "accepted" || outcome === "refused" ? outcome : "fail",
+          treeBefore,
+          written: changed.map((path) => ({ path, blob: blobs[path] ?? null })),
+        };
+      } else {
+        entry = {
+          ...common,
+          outcome: outcome === "pass" || outcome === "protected" ? outcome : "fail",
+        };
+      }
+      // A refused writer's changes are put back before anything else runs.
+      if (entry.outcome === "refused") {
+        yield* git.restoreWorktreeToTree(cwd, treeAfter, treeBefore);
+      }
+
+      const run: BeforeGateStepRun = {
+        id: step.id,
+        entry,
+        logPath,
+        failedCommand,
+        atFault,
+        treeBefore,
+        treeAfter,
+      };
+      ran.push(run);
+      if (entry.outcome !== "pass" && entry.outcome !== "accepted") {
+        return { steps: ran, stoppedAt: run, firstWriterTree };
+      }
+    }
+    return { steps: ran, stoppedAt: null, firstWriterTree };
+  });
+}
+
+/** The attempt log's line for one step that ran: its id, outcome, exit code and log. */
+export function beforeGateLogLine(run: BeforeGateStepRun): string {
+  const changed = run.entry.changed.length === 0 ? "" : `, changed ${run.entry.changed.join(", ")}`;
+  return `before-gate ${run.id}: ${run.entry.outcome} (exit ${run.entry.exitCode}${changed}) — ${basename(run.logPath)}`;
+}

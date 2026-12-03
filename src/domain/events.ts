@@ -137,8 +137,9 @@ export type FixAttemptsExhausted = FixAttemptsExhaustedFields &
       }
   );
 
-// A report step refused to run. Pauses the phase as FixAttemptsExhausted does,
-// with no fix attempt made.
+// A report step refused to run, or phax refused a before-gate step (`command`
+// is then its id). Pauses the phase as FixAttemptsExhausted does, with no fix
+// attempt made.
 export interface GateStepRefused extends PhaxEventBase {
   readonly type: "GateStepRefused";
   readonly attempt: number;
@@ -148,7 +149,7 @@ export interface GateStepRefused extends PhaxEventBase {
   readonly command: string;
   readonly reason: string;
   readonly remedy: string;
-  readonly failedStep: "configured" | "acceptance";
+  readonly failedStep: "configured" | "acceptance" | "before-gate";
   /** The protected changes the same attempt found, possibly none. */
   readonly protectedChanges: readonly ProtectedChange[];
 }

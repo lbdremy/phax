@@ -56,7 +56,7 @@ export function aggregateVerifiedSurfaces(
  * The record's form of a check's result, with the check's time: a pass with no
  * change, else a fail naming each.
  */
-function protectedPathsResult(
+export function protectedPathsResult(
   changes: readonly ProtectedChange[],
   time: MeasuredTime,
 ): ProtectedPathsResult {
@@ -68,10 +68,11 @@ function protectedPathsResult(
 
 /**
  * Rewrites an attempt's step record and the phase's gate-attribution.json with
- * the protected-paths check's result and time, the attempt's time and the
- * steps `runGates` recorded unchanged. Both files are the same document, so
- * the step record is read and written to both. A step record that cannot be
- * read as a gate attribution is a fault.
+ * the protected-paths check's result and time, the attempt's time, its
+ * before-gate steps, the steps `runGates` recorded and its gate-write check
+ * unchanged. Both files are the same document, so the step record is read and
+ * written to both. A step record that cannot be read as a gate attribution is
+ * a fault.
  */
 export function recordProtectedPaths(input: {
   readonly stepRecordPath: string;
@@ -95,9 +96,7 @@ export function recordProtectedPaths(input: {
       );
     }
     const attribution: GateAttribution = {
-      phase: record.success.phase,
-      time: record.success.time,
-      steps: record.success.steps,
+      ...record.success,
       protectedPaths: protectedPathsResult(input.changes, input.time),
     };
     const document = JSON.stringify(

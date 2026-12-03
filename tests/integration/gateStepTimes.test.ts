@@ -517,6 +517,7 @@ async function runLoop(
           runPath,
           gateRequest,
           protectedPaths: base === null ? null : { list: protectedList, base },
+          beforeGate: [],
         }).pipe(Effect.provide(layer)),
       ),
     ),
@@ -554,25 +555,29 @@ describe("the protected-paths check's time under a fixed clock", () => {
     expect(phaseFile(run, "gate-attribution.json")).toBe(recordText);
     const read = readGateAttributionFile(stepRecordPath, JSON.parse(recordText) as unknown);
     if (Result.isFailure(read)) throw new Error("step record unreadable");
-    // The attempt ended at t0 + 2000, before the check began.
+    // The agent check ran first, from t0 for 84 ms; the steps followed and
+    // the attempt ended at t0 + 2084, before the check after the gate began.
+    // With no protected writer, the record holds that later check.
     expect(read.success).toEqual({
       phase: phaseId,
-      time: measured(clock, t0, 2000),
+      time: measured(clock, t0, 2084),
+      beforeGate: [],
       steps: [
         {
           command: "pnpm format",
           surface: "local",
           result: "pass",
-          time: measured(clock, t0, 700),
+          time: measured(clock, t0 + 84, 700),
         },
         {
           command: "pnpm test",
           surface: "local",
           result: "pass",
-          time: measured(clock, t0 + 700, 1300),
+          time: measured(clock, t0 + 784, 1300),
         },
       ],
-      protectedPaths: { result: "pass", changes: [], time: measured(clock, t0 + 2000, 84) },
+      gateWrites: null,
+      protectedPaths: { result: "pass", changes: [], time: measured(clock, t0 + 2084, 84) },
     });
   });
 });

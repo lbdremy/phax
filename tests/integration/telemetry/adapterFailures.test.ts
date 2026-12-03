@@ -109,6 +109,7 @@ describe("shell adapter failure via runGatesWithFixLoop", () => {
           // No step declares an input, so the request is never read.
           gateRequest: "{}",
           protectedPaths: null,
+          beforeGate: [],
         }).pipe(Effect.provide(layer)),
       ),
     );

@@ -35,7 +35,7 @@ const PHASE_TURN = {
 };
 
 describe("a gate step that writes, in a profile with a protected writer (§5.2)", () => {
-  it.fails(
+  it(
     "fails the attempt naming the command and the path, and saying to move it to beforeGate",
     { timeout: 60_000 },
     async () => {
@@ -65,7 +65,7 @@ describe("a gate step that writes, in a profile with a protected writer (§5.2)"
 });
 
 describe("a writer that changes a protected path outside its protectedWrites (§5.24, §5.26)", () => {
-  it.fails(
+  it(
     "is refused and undone, and the phase pauses with no fix attempt counted",
     { timeout: 60_000 },
     async () => {
@@ -116,7 +116,7 @@ describe("a writer that changes a protected path outside its protectedWrites (§
 });
 
 describe("a failed attempt in which a writer ran (§5.27)", () => {
-  it.fails(
+  it(
     "puts back the tightening before the fix turn, and the next attempt runs the steps in order",
     { timeout: 60_000 },
     async () => {

@@ -176,10 +176,12 @@ describe("gate-attribution's released shapes", () => {
     expect(parsed).toEqual({ ok: true, shape: "0.26.0", value: document });
     if (!parsed.ok || parsed.shape !== "0.26.0") return;
     // The oracle step's surface is lifted to acceptance, a 0.26.0 attribution
-    // ran no protected-paths check, and it recorded no time.
+    // ran no protected-paths check and no before-gate step, and it recorded no time.
     expect(toLatestGateAttribution(parsed.value)).toEqual({
       phase: document.phase,
       time: UNKNOWN_TIME,
+      beforeGate: [],
+      gateWrites: null,
       steps: [
         {
           command: "node ./audit.mjs",
@@ -203,6 +205,8 @@ describe("gate-attribution's released shapes", () => {
       parseGateAttribution({
         ...stampedAt(CURRENT_STAMPS["gate-attribution"], "refused"),
         time: MEASURED_TIME,
+        beforeGate: [],
+        gateWrites: null,
       }),
     ).toMatchObject({ ok: false });
   });
@@ -211,9 +215,22 @@ describe("gate-attribution's released shapes", () => {
     expect(
       parseGateAttribution({
         ...stampedAt(CURRENT_STAMPS["gate-attribution"], "refused"),
+        beforeGate: [],
+        gateWrites: null,
         protectedPaths: null,
       }),
     ).toMatchObject({ ok: false, error: { path: "time" } });
+  });
+
+  it("refuses an attribution at the current stamp without its before-gate steps", () => {
+    expect(
+      parseGateAttribution({
+        ...stampedAt(CURRENT_STAMPS["gate-attribution"], "refused"),
+        time: MEASURED_TIME,
+        gateWrites: null,
+        protectedPaths: null,
+      }),
+    ).toMatchObject({ ok: false, error: { path: "beforeGate" } });
   });
 
   it("reads an attribution at the current stamp, refused included, as the current shape", () => {
@@ -221,6 +238,7 @@ describe("gate-attribution's released shapes", () => {
       $schema: currentSchemaUrl("gate-attribution"),
       phase: "phase-01",
       time: MEASURED_TIME,
+      beforeGate: [],
       steps: [
         {
           command: "node ./audit.mjs",
@@ -229,6 +247,7 @@ describe("gate-attribution's released shapes", () => {
           time: MEASURED_TIME,
         },
       ],
+      gateWrites: null,
       protectedPaths: null,
     };
     expect(parseGateAttribution(document)).toEqual({
@@ -236,6 +255,28 @@ describe("gate-attribution's released shapes", () => {
       shape: CURRENT_SHAPES["gate-attribution"],
       value: document,
     });
+  });
+
+  it("reads a 0.43.0 attribution as shape 0.43.0 and lifts it with no before-gate step, its times kept", () => {
+    const document = {
+      $schema: schemaUrl("gate-attribution", "0.43.0"),
+      phase: "phase-01",
+      time: MEASURED_TIME,
+      steps: [{ command: "pnpm test", surface: "local", result: "pass", time: MEASURED_TIME }],
+      protectedPaths: { result: "pass", changes: [], time: MEASURED_TIME },
+    };
+    const parsed = parseGateAttribution(document);
+    expect(parsed).toEqual({ ok: true, shape: "0.43.0", value: document });
+    if (!parsed.ok || parsed.shape !== "0.43.0") return;
+    const { $schema: _schema, ...recorded } = document;
+    expect(toLatestGateAttribution(parsed.value)).toEqual({
+      ...recorded,
+      beforeGate: [],
+      gateWrites: null,
+    });
+    const phax = readGateAttributionFile("gate-attribution.json", document);
+    if (Result.isFailure(phax)) throw new Error(phax.failure.message);
+    expect(toLatestGateAttribution(parsed.value)).toEqual(phax.success);
   });
 });
 
@@ -246,10 +287,12 @@ describe("gate-attribution times in the package", () => {
     $schema: currentSchemaUrl("gate-attribution"),
     phase: "phase-02",
     time: MEASURED_TIME,
+    beforeGate: [],
     steps: [
       { command: "pnpm test", surface: "local", result: "pass", time: MEASURED_TIME },
       { command: "node oracles.mjs", surface: "acceptance", result: "skipped", time: NOT_RUN },
     ],
+    gateWrites: null,
     protectedPaths: { result: "pass", changes: [], time: MEASURED_TIME },
   };
   const untimed = {
@@ -305,9 +348,11 @@ describe("gate-attribution times in the package", () => {
     expect(toLatestGateAttribution(parsed.value)).toEqual({
       phase: "phase-02",
       time: UNKNOWN_TIME,
+      beforeGate: [],
       steps: [
         { command: "node oracles.mjs", surface: "acceptance", result: "skipped", time: NOT_RUN },
       ],
+      gateWrites: null,
       protectedPaths: null,
     });
   });

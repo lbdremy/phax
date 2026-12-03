@@ -165,7 +165,8 @@ import { decodeDecisionRecordManifestV0_30_0 } from "./history/decision-record-m
 import { decodeGateAttributionV0_26_0 } from "./history/gate-attribution/0.26.0.js";
 import { decodeGateAttributionV0_31_0 } from "./history/gate-attribution/0.31.0.js";
 import { decodeGateAttributionV0_33_0 } from "./history/gate-attribution/0.33.0.js";
-import { liftUntimedGateAttribution } from "./gateTimeLift.js";
+import { decodeGateAttributionV0_43_0 } from "./history/gate-attribution/0.43.0.js";
+import { liftBeforeGatelessAttribution, liftUntimedGateAttribution } from "./gateTimeLift.js";
 import { decodeGateAttributionPreSchema } from "./history/gate-attribution/pre-schema.js";
 import { decodePhaseFileReconciliationV0_17_0 } from "./history/phase-file-reconciliation/0.17.0.js";
 import { decodePhaseFileReconciliationPreSchema } from "./history/phase-file-reconciliation/pre-schema.js";
@@ -1653,11 +1654,15 @@ function isPassOrFail<S extends { readonly result: string }>(
 }
 
 /**
- * Reads a phase's `gate-attribution.json` into the current, timed shape. It
- * never carried a `version`. Every shape below the current stamp was untimed
- * and is lifted by `liftUntimedGateAttribution`: every time `unknown`, a
- * skipped acceptance step's `not-run`. In order:
- * - stamped 0.33.0 or later, below the current stamp: the frozen 0.33.0 decoder;
+ * Reads a phase's `gate-attribution.json` into the current shape. It never
+ * carried a `version`. Every shape below the current stamp recorded no
+ * before-gate step: it is lifted with `beforeGate: []` and `gateWrites: null`
+ * (`liftBeforeGatelessAttribution`). The shapes below 0.43.0 were also
+ * untimed and are lifted by `liftUntimedGateAttribution`: every time
+ * `unknown`, a skipped acceptance step's `not-run`. In order:
+ * - stamped 0.43.0 or later, below the current stamp: the frozen 0.43.0
+ *   decoder, its times kept;
+ * - stamped 0.33.0 or later, below 0.43.0: the frozen 0.33.0 decoder;
  * - stamped 0.31.0 or later, below 0.33.0: the frozen 0.31.0 decoder, its
  *   `oracle` step surface lifted to `acceptance`;
  * - stamped earlier: the frozen 0.26.0 decoder, which every earlier stamp's
@@ -1668,6 +1673,14 @@ function isPassOrFail<S extends { readonly result: string }>(
  *   `protectedPaths: null`; any other is refused.
  */
 export const readGateAttributionFile: Reader<GateAttribution> = (file, input) => {
+  if (isDocumentObject(input) && isStampedAtOrAbove("gate-attribution", input, "0.43.0")) {
+    const older = decodeGateAttributionV0_43_0(input);
+    if (Result.isFailure(older)) {
+      return Result.fail(readError(file, "gate-attribution", formatFirstViolation(older.failure)));
+    }
+    const { $schema: _schema, ...attribution } = older.success;
+    return Result.succeed(liftBeforeGatelessAttribution(attribution));
+  }
   if (isDocumentObject(input) && isStampedAtOrAbove("gate-attribution", input, "0.33.0")) {
     const older = decodeGateAttributionV0_33_0(input);
     if (Result.isFailure(older)) {

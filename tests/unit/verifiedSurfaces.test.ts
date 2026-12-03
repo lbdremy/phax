@@ -18,7 +18,9 @@ const step = (
 const record = (phase: string, steps: readonly GateStepResult[]): GateAttribution => ({
   phase,
   time: UNKNOWN,
+  beforeGate: [],
   steps,
+  gateWrites: null,
   protectedPaths: null,
 });
 
