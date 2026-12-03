@@ -26,9 +26,12 @@ import {
   RunPhasesUnreadableError,
   RunPlanUnloadableError,
   RunRefUnresolvedError,
+  RunsFromMissingError,
   RunStatusUnreadableError,
   SkipAcceptanceRefusedError,
 } from "../../src/domain/errors.js";
+import { decodeBranchName } from "../../src/domain/branded.js";
+import { makeFakeGit } from "../../src/infra/fakes/git.js";
 import { FakeFileSystemImpl } from "../../src/infra/fakes/fs.js";
 import { makeFakeShell } from "../../src/infra/fakes/shell.js";
 import { NodeFileSystemLayer } from "../../src/infra/fs.js";
@@ -425,7 +428,11 @@ describe("clearResumedRun", () => {
         // A path the disk does not hold: the built-in routing table and catalog load.
         home: testHome(join(stateRoot, "no-home")),
         config: makeConfig(stateRoot),
-      }).pipe(Effect.provide(Layer.merge(NodeFileSystemLayer, makeFakeShell().layer))),
+      }).pipe(
+        Effect.provide(
+          Layer.mergeAll(NodeFileSystemLayer, makeFakeShell().layer, makeFakeGit().layer),
+        ),
+      ),
     );
 
     expect(cleared.runId).toBe("run-123");
@@ -444,12 +451,75 @@ describe("clearResumedRun", () => {
         clearResumedRun(run, {
           home: testHome(join(stateRoot, "no-home")),
           config: makeConfig(stateRoot),
-        }).pipe(Effect.provide(Layer.merge(NodeFileSystemLayer, makeFakeShell().layer))),
+        }).pipe(
+          Effect.provide(
+            Layer.mergeAll(NodeFileSystemLayer, makeFakeShell().layer, makeFakeGit().layer),
+          ),
+        ),
       ),
     );
 
     expect(Result.isFailure(result) && result.failure).toBeInstanceOf(PlanMdUnreadableError);
     const prefix = `Cannot read plan.md at "${join(runPath, "plan.md")}": ENOENT`;
     expect(Result.isFailure(result) && result.failure.message.startsWith(prefix)).toBe(true);
+  });
+
+  describe("the runsFrom check at the run branch's tip (§5.17)", () => {
+    const writer = {
+      id: "prune-debt",
+      command: "node tools/prune-debt.mjs",
+      protectedWrites: ["debt-baseline.json"] as const,
+      runsFrom: ["tools/prune-debt.mjs", "tools/debt/**"] as const,
+    };
+    function writerConfig(): ResolvedConfig {
+      const config = makeConfig(stateRoot);
+      const standard = config.raw.gateProfiles["standard"];
+      if (standard === undefined) throw new Error("expected the standard profile");
+      return {
+        ...config,
+        raw: {
+          ...config.raw,
+          gateProfiles: { standard: { ...standard, beforeGate: [writer] } },
+        },
+      };
+    }
+    async function clearAtTip(files: readonly string[]) {
+      const run = await resumable();
+      if (run.kind !== "resume") throw new Error("expected a run that resumes");
+      const git = makeFakeGit();
+      await Effect.runPromise(
+        git.impl.writeTreeCommit({
+          repo: stateRoot,
+          branch: Result.getOrThrow(decodeBranchName("phax/foo")),
+          message: "base",
+          files: files.map((path) => ({ path, content: new TextEncoder().encode(path) })),
+          parent: null,
+          expectedTip: null,
+        }),
+      );
+      return Effect.runPromise(
+        Effect.result(
+          clearResumedRun(run, {
+            home: testHome(join(stateRoot, "no-home")),
+            config: writerConfig(),
+          }).pipe(
+            Effect.provide(Layer.mergeAll(NodeFileSystemLayer, makeFakeShell().layer, git.layer)),
+          ),
+        ),
+      );
+    }
+
+    it("refuses a runsFrom glob that names no tracked file, naming the entry", async () => {
+      const result = await clearAtTip(["tools/prune-debt.mjs", "src/a.ts"]);
+      expect(Result.isFailure(result) && result.failure).toBeInstanceOf(RunsFromMissingError);
+      expect(Result.isFailure(result) && result.failure.message).toBe(
+        `gateProfiles.standard.beforeGate[0].runsFrom[1]: "tools/debt/**" matches no file at the run's base`,
+      );
+    });
+
+    it("clears a run whose runsFrom globs each name a tracked file, case-folded", async () => {
+      const result = await clearAtTip(["Tools/Prune-Debt.mjs", "tools/debt/rules.json"]);
+      expect(Result.isSuccess(result)).toBe(true);
+    });
   });
 });

@@ -592,7 +592,13 @@ describe("a protected snapshot rewritten by an allowlisted command", () => {
         protectedChanges: [{ path: SNAPSHOT, kind: "edited", entry: "protectedPaths[0]" }],
       });
       expect(readJson(join(observed.phaseFolder, "security.json"))).toMatchObject({
-        protectedPaths: { globs: [SNAPSHOT, "phax.json"], enforcement: "enforced" },
+        protectedPaths: {
+          globs: [
+            { glob: SNAPSHOT, origin: "global" },
+            { glob: "phax.json", origin: "config" },
+          ],
+          enforcement: "enforced",
+        },
       });
     },
   );

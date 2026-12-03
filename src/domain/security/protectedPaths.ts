@@ -242,6 +242,30 @@ export function effectiveProtectedList(
   });
 }
 
+/**
+ * What phax.json protects, split as `phax validate` shows it: the list every
+ * run holds whatever its profile (the global globs, the global steps' globs,
+ * the loaded phax.json), and, for each of phax.json's profiles whose run adds
+ * any, the globs its list holds beyond that one, in list order. Null when
+ * phax.json declares nothing.
+ */
+export function protectedListsByProfile(protection: Protection): {
+  readonly global: ProtectedList;
+  readonly profiles: readonly { readonly profile: string; readonly additions: ProtectedList }[];
+} | null {
+  // No profile id is empty, so this is the list without any profile's declarations.
+  const global = effectiveProtectedList(protection, "");
+  if (global === null) return null;
+  const inGlobal = new Set(global.map((entry) => entry.glob));
+  const profiles = Object.keys(protection.profiles).flatMap((profile) => {
+    const additions = (effectiveProtectedList(protection, profile) ?? []).filter(
+      (entry) => !inGlobal.has(entry.glob),
+    );
+    return additions.length === 0 ? [] : [{ profile, additions }];
+  });
+  return { global, profiles };
+}
+
 export function matchProtected(list: ProtectedList, path: string): ProtectedEntry | undefined {
   const folded = path.toLowerCase();
   return list.find((entry) => matchesGlob(entry.glob.toLowerCase(), folded));

@@ -255,8 +255,36 @@ const PLAN_CHECK_SCENARIOS = {
   },
 } satisfies Record<"plan-staleness" | "short-name" | "declared-gate-profile", RefusalScenario>;
 
+/** Gives the standard profile a protected writer whose `tools/debt/**` names no committed file. */
+function declareWriterWithMissingCode(roots: PreflightRepo): void {
+  const writer = {
+    id: "prune-debt",
+    command: "node tools/prune-debt.mjs",
+    protectedWrites: ["debt-baseline.json"],
+    runsFrom: ["tools/prune-debt.mjs", "tools/debt/**"],
+  };
+  // The standard profile's own beforeGate, the one followed by its steps.
+  const profileSteps = '"beforeGate": [],\n      "steps"';
+  const text = readFileSync(join(roots.repo, "phax.json"), "utf8");
+  if (!text.includes(profileSteps)) throw new Error("the fixture phax.json changed shape");
+  writeFixtureFile(
+    roots.repo,
+    "phax.json",
+    text.replace(profileSteps, `"beforeGate": ${JSON.stringify([writer])},\n      "steps"`),
+  );
+  writeFixtureFile(roots.repo, "tools/prune-debt.mjs", "// prunes the debt baseline\n");
+  git(["add", "-A"], roots.repo);
+  git(["commit", "-q", "-m", "chore: a writer whose code is missing"], roots.repo);
+}
+
 const SCENARIOS = {
   ...PLAN_CHECK_SCENARIOS,
+  "runs-from": {
+    arrange: declareWriterWithMissingCode,
+    exitCode: 2,
+    errorLine: () =>
+      `gateProfiles.standard.beforeGate[0].runsFrom[1]: "tools/debt/**" matches no file at the run's base`,
+  },
   "skill-edit-consent": {
     fixture: { plan: { phases: [{ plannedFilesToCreate: [SKILL_FILE] }] } },
     exitCode: 11,

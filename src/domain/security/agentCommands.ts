@@ -5,7 +5,7 @@ import type { ProviderId } from "../routing/types.js";
 
 export interface AgentCommandRecord {
   readonly command: string;
-  readonly source: "config" | "gate" | "partial" | "brief";
+  readonly source: "config" | "gate" | "before-gate" | "partial" | "brief";
   readonly explicit: boolean;
   readonly requiredByPlan: boolean;
   readonly enforcement: CommandEnforcement;
@@ -51,9 +51,37 @@ export function authoringAgentCommands(input: {
     : [];
 }
 
+/** A before-gate step as the agent's grant reads it. */
+interface GrantedBeforeGateStep {
+  readonly command: string | readonly string[];
+  readonly protectedWrites?: readonly string[] | undefined;
+  readonly runsFrom?: readonly string[] | undefined;
+}
+
+/**
+ * The commands of the plain before-gate steps of a run order, in order, each
+ * command of a list on its own. A protected writer (a step declaring
+ * `protectedWrites` or `runsFrom`) gives none: phax runs it alone and never
+ * grants its command to the agent. A configured allowance that happens to
+ * cover a writer's command is left as configured: a protected file the agent
+ * changes is caught by the check on the agent's changes.
+ */
+export function plainBeforeGateCommands(
+  steps: readonly GrantedBeforeGateStep[],
+): readonly string[] {
+  return steps.flatMap((step) => {
+    const writer = (step.protectedWrites?.length ?? 0) > 0 || (step.runsFrom?.length ?? 0) > 0;
+    if (writer) return [];
+    return typeof step.command === "string" ? [step.command] : [...step.command];
+  });
+}
+
 export function computeFrozenAgentCommands(input: {
   readonly configCommands: readonly string[];
   readonly gateCommands: readonly string[];
+  /** The run order's plain before-gate commands (`plainBeforeGateCommands`), after gate
+   *  entries. Absent: the run order has none. */
+  readonly beforeGateCommands?: readonly string[];
   /** Segment prefixes of the partial commands of the resolved gate profile, after gate entries. */
   readonly partialCommands: readonly string[];
   /** Granted by a configured brief provider (`phax brief`), after config and gate entries. */
@@ -65,7 +93,7 @@ export function computeFrozenAgentCommands(input: {
   const normalisedRequired = new Set(input.requiredCommands.map(normalise).filter(Boolean));
 
   // Build ordered, deduplicated map: config entries take precedence over gate
-  // entries, then partial entries, then brief entries.
+  // entries, then before-gate entries, then partial entries, then brief entries.
   const seen = new Map<string, { source: AgentCommandRecord["source"]; explicit: boolean }>();
 
   for (const raw of input.configCommands) {
@@ -79,6 +107,13 @@ export function computeFrozenAgentCommands(input: {
     const cmd = normalise(raw);
     if (cmd && !seen.has(cmd)) {
       seen.set(cmd, { source: "gate", explicit: false });
+    }
+  }
+
+  for (const raw of input.beforeGateCommands ?? []) {
+    const cmd = normalise(raw);
+    if (cmd && !seen.has(cmd)) {
+      seen.set(cmd, { source: "before-gate", explicit: false });
     }
   }
 

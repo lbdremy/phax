@@ -27,6 +27,7 @@ import {
   PlanStaleError,
   PlanStalenessReadError,
   RecordsSyncRequiredError,
+  RunsFromMissingError,
   SecurityPreflightError,
   ShortNameMismatchError,
   type SkillEditConsentError,
@@ -50,9 +51,10 @@ import {
 } from "../domain/routing/priorityOverride.js";
 import type { ProviderId } from "../domain/routing/types.js";
 import { checkRequiredCommands } from "../domain/security/agentCommands.js";
+import { missingRunsFrom, resolvedRunOrder } from "../domain/gate/beforeGate.js";
 import type { McpMode } from "../domain/security/types.js";
 import { FileSystem, type FsError } from "../ports/fs.js";
-import type { Git, GitError } from "../ports/git.js";
+import { Git, type GitError } from "../ports/git.js";
 import type { Shell } from "../ports/shell.js";
 import type { ModelRouting } from "../schemas/modelRouting.js";
 import type { GateStep, ResolvedConfig } from "../schemas/phaxConfig.js";
@@ -70,6 +72,38 @@ import { skillEditConsentRefusal, skillEditProtectedRefusal } from "./skillEditC
 import { effectiveProtectedList, type ProtectedList } from "../domain/security/protectedPaths.js";
 import { definePreflight, type Proof } from "./proof.js";
 import { checkCleanWorkingTree } from "./worktree.js";
+
+export interface RunsFromPreflightInput {
+  readonly config: ResolvedConfig;
+  readonly gateProfileId: string;
+  readonly workspaceId: string | undefined;
+  /** The run's base commit, whose tracked files the globs must name; asked only
+   *  when the run order declares a `runsFrom`. */
+  readonly base: Effect.Effect<string, GitError, Git>;
+}
+
+/**
+ * Refuse a run whose order holds a `runsFrom` glob that matches no tracked
+ * file at the run's base (spec §5.17), naming every such entry, one per line.
+ * Reads the base's tree through the Git port, only when the order declares a
+ * `runsFrom`; writes nothing.
+ */
+export function runsFromPreflight(
+  input: RunsFromPreflightInput,
+): Effect.Effect<void, RunsFromMissingError | GitError, Git> {
+  const order = resolvedRunOrder(input.config.raw, input.gateProfileId, input.workspaceId);
+  if (!order.some(({ step }) => (step.runsFrom?.length ?? 0) > 0)) return Effect.void;
+  return Effect.gen(function* () {
+    const base = yield* input.base;
+    const git = yield* Git;
+    const tree = yield* git.readTree(input.config.repoRoot, base);
+    const tracked = tree.filter((entry) => entry.type === "blob").map((entry) => entry.path);
+    const refusals = missingRunsFrom(order, tracked);
+    if (refusals.length > 0) {
+      yield* Effect.fail(new RunsFromMissingError({ message: refusals.join("\n"), refusals }));
+    }
+  });
+}
 
 // The protected list a run under `profileId` holds, or undefined when the
 // config declares nothing.
@@ -548,6 +582,7 @@ export type FreshRunPreflightStep =
   | "plan-staleness"
   | "short-name"
   | "declared-gate-profile"
+  | "runs-from"
   | "routing-config"
   | RunPreflightCheck
   | "hold"
@@ -693,6 +728,7 @@ export type FreshRunClearance = Proof<FreshRunClearanceFields, "FreshRunClearanc
 /**
  * Clear a fresh `phax run` to be named, or fail with its first refusal. The
  * order reproduces today's first refusal: the plan checks (runnablePlanChecks),
+ * the runsFrom check at the main checkout's HEAD (runsFromPreflight),
  * skill edit consent over every phase, the shared run preflight set from phase
  * 0 (the routing config load, then its checks), the hold, then the clean-tree
  * check. Writes nothing. On success yields the FreshRunClearance: the plan
@@ -704,11 +740,27 @@ export const freshRunPreflight = definePreflight<FreshRunClearanceFields, "Fresh
     input: FreshRunPreflightInput,
   ): Effect.Effect<
     FreshRunClearanceFields,
-    RunnablePlanRefusal | HoldPreflightError | RunPreflightError | ConfigValidationError | GitError,
+    | RunnablePlanRefusal
+    | RunsFromMissingError
+    | HoldPreflightError
+    | RunPreflightError
+    | ConfigValidationError
+    | GitError,
     FileSystem | Git | Shell
   > =>
     Effect.gen(function* () {
       const shortName = yield* runnablePlanChecks(input);
+
+      yield* runsFromPreflight({
+        config: input.config,
+        gateProfileId: input.plan.run.gateProfile,
+        workspaceId: undefined,
+        // The main checkout's HEAD, which the run branch starts from.
+        base: Effect.gen(function* () {
+          const git = yield* Git;
+          return yield* git.headCommit(input.config.repoRoot);
+        }),
+      });
 
       const refusal = skillEditConsentRefusal(input.plan.phases, input.allowSkillEdits);
       if (refusal !== undefined) return yield* Effect.fail(refusal);

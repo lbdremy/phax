@@ -39,6 +39,7 @@ import {
   PlanStaleError,
   PlanStalenessReadError,
   RateLimitError,
+  RunsFromMissingError,
   ShortNameMismatchError,
   SkillEditConsentError,
   SkillEditProtectedError,
@@ -284,7 +285,11 @@ function planCheckRefusal(err: PlanCheckRefusal): RunCommandError {
 /** A fresh run's clearance refused: its code and its lines. */
 function freshRunRefusal(err: Error): RunCommandError {
   if (isPlanCheckRefusal(err)) return planCheckRefusal(err);
-  if (err instanceof SkillEditConsentError || err instanceof SkillEditProtectedError) {
+  if (
+    err instanceof SkillEditConsentError ||
+    err instanceof SkillEditProtectedError ||
+    err instanceof RunsFromMissingError
+  ) {
     return runError(exitCodeForError(err), err.message);
   }
   if (err instanceof ConfigValidationError) {

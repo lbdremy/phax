@@ -273,9 +273,9 @@ describe("a runsFrom file is protected without being listed (§5.14)", () => {
       // The phase protected the whole declared union, phax.json included.
       const posture = JSON.parse(readFileSync(join(runPath, "phase-01", "security.json"), "utf8"));
       expect(posture.protectedPaths.globs).toEqual([
-        WRITER_CODE,
-        "debt-baseline.json",
-        "phax.json",
+        { glob: WRITER_CODE, origin: "beforeGate:prune-debt" },
+        { glob: "debt-baseline.json", origin: "beforeGate:prune-debt" },
+        { glob: "phax.json", origin: "config" },
       ]);
     },
   );

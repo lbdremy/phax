@@ -473,12 +473,12 @@ describe.each<ProviderName>(["claude-code", "codex-cli", "mistral-vibe"])(
         const observed = await runPhase(provider);
         if (Result.isFailure(observed.result)) throw observed.result.failure as Error;
 
-        // The records' values, spelled out: security.json at version 3 and
+        // The records' values, spelled out: security.json at version 4 and
         // gate-attribution.json at 0.33.0, each with `protectedPaths: null`.
         const worktree = join(world.stateRoot, "worktrees", `${NAMESPACE}.${SHORT}`, "phase-01");
         const commandPrecision = provider === "codex-cli";
         expect(readJson(join(observed.phaseFolder, "security.json"))).toEqual({
-          version: 3,
+          version: 4,
           mode: "secure",
           provider,
           sandboxEnabled: true,
@@ -533,9 +533,12 @@ describe("a phase on claude-code in a project that declares protectedPaths", () 
         version: number;
         protectedPaths: unknown;
       };
-      expect(posture.version).toBe(3);
+      expect(posture.version).toBe(4);
       expect(posture.protectedPaths).toEqual({
-        globs: ["**/steme.baseline.json", "phax.json"],
+        globs: [
+          { glob: "**/steme.baseline.json", origin: "global" },
+          { glob: "phax.json", origin: "config" },
+        ],
         enforcement: "enforced",
       });
       // The gate checks the phase's files: nothing protected changed.

@@ -25,7 +25,11 @@ vi.mock("../../../src/app/lock.js", () => ({
 // What the mocked shared run preflight set answers as its cleared plan. executePlan and the run
 // layers are mocked too, so nothing reads it: the test only follows it to executePlan.
 const clearedByPreflight = vi.hoisted(() => ({ clearedBy: "the mocked preflight" }));
-vi.mock("../../../src/app/runPreflight.js", () => ({ runPreflights: vi.fn() }));
+// The runsFrom check passes: the mocked config's run order declares no runsFrom.
+vi.mock("../../../src/app/runPreflight.js", async () => {
+  const effect = await import("effect");
+  return { runPreflights: vi.fn(), runsFromPreflight: vi.fn(() => effect.Effect.void) };
+});
 vi.mock("../../../src/cli/commands/runLayers.js", async () => {
   const { Layer } = await import("effect");
   // The resume preflight reads the run's files (run-status.json, publication.json) through the

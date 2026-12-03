@@ -8,7 +8,7 @@ import {
 } from "../../../src/schemas/securityPosture.js";
 
 const baseSecurePosture = {
-  version: 3 as const,
+  version: 4 as const,
   mode: "secure" as const,
   provider: "claude-code" as const,
   sandboxEnabled: true,
@@ -33,7 +33,7 @@ const baseSecurePosture = {
 };
 
 const unsafePosture = {
-  version: 3 as const,
+  version: 4 as const,
   mode: "unsafe" as const,
   provider: "codex-cli" as const,
   sandboxEnabled: false,
@@ -58,7 +58,7 @@ const unsafePosture = {
 };
 
 const downgradedVibePosture = {
-  version: 3 as const,
+  version: 4 as const,
   mode: "secure" as const,
   provider: "mistral-vibe" as const,
   sandboxEnabled: true,
@@ -83,7 +83,7 @@ const downgradedVibePosture = {
 };
 
 const withSkippedProviders = {
-  version: 3 as const,
+  version: 4 as const,
   mode: "secure" as const,
   provider: "claude-code" as const,
   sandboxEnabled: true,
@@ -385,15 +385,18 @@ describe("SecurityPostureSchema", () => {
       ],
     });
 
-    it.each(["config", "gate"])("accepts agentCommands source %s", (source) => {
-      const result = decodeSecurityPosture(postureWithSource(source));
-      expect(Result.isSuccess(result)).toBe(true);
-      if (Result.isSuccess(result)) {
-        expect(result.success.agentCommands[0]?.source).toBe(source);
-      }
-    });
+    it.each(["config", "gate", "partial", "brief", "before-gate"])(
+      "accepts agentCommands source %s",
+      (source) => {
+        const result = decodeSecurityPosture(postureWithSource(source));
+        expect(Result.isSuccess(result)).toBe(true);
+        if (Result.isSuccess(result)) {
+          expect(result.success.agentCommands[0]?.source).toBe(source);
+        }
+      },
+    );
 
-    it("rejects an agentCommands source outside config and gate", () => {
+    it("rejects an agentCommands source outside the known ones", () => {
       const result = decodeSecurityPosture(postureWithSource("plugin"));
       expect(Result.isFailure(result)).toBe(true);
     });
@@ -544,24 +547,63 @@ describe("SecurityPostureSchema", () => {
     } = baseSecurePosture;
     const v1 = { version: 1, ...v1Fields };
     const v2 = { version: 2, ...v1Fields, stop: null };
+    const v3 = { ...baseSecurePosture, version: 3 };
 
     it.each([
-      ["a version-3 file without protectedPaths", { ...v1Fields, version: 3, stop: null }],
-      ["a version-3 file with an extra key", { ...baseSecurePosture, extra: true }],
+      ["a version-4 file without protectedPaths", { ...v1Fields, version: 4, stop: null }],
+      ["a version-4 file with an extra key", { ...baseSecurePosture, extra: true }],
       [
-        "a version-3 file with an empty globs list",
+        "a version-4 file with an empty globs list",
         {
           ...baseSecurePosture,
           protectedPaths: { globs: [], enforcement: "enforced" },
         },
       ],
       [
-        "a version-3 file with an unknown enforcement",
+        "a version-4 file with an unknown enforcement",
         {
           ...baseSecurePosture,
-          protectedPaths: { globs: ["phax.json"], enforcement: "full" },
+          protectedPaths: { globs: [{ glob: "phax.json", origin: "config" }], enforcement: "full" },
         },
       ],
+      [
+        "a version-4 file with a bare glob",
+        {
+          ...baseSecurePosture,
+          protectedPaths: { globs: ["phax.json"], enforcement: "enforced" },
+        },
+      ],
+      [
+        "a version-4 file with an unknown origin",
+        {
+          ...baseSecurePosture,
+          protectedPaths: {
+            globs: [{ glob: "phax.json", origin: "overlay" }],
+            enforcement: "enforced",
+          },
+        },
+      ],
+      [
+        "a version-4 file with a beforeGate origin naming no step",
+        {
+          ...baseSecurePosture,
+          protectedPaths: {
+            globs: [{ glob: "phax.json", origin: "beforeGate:" }],
+            enforcement: "enforced",
+          },
+        },
+      ],
+      [
+        "a version-3 file with origins",
+        {
+          ...v3,
+          protectedPaths: {
+            globs: [{ glob: "phax.json", origin: "config" }],
+            enforcement: "enforced",
+          },
+        },
+      ],
+      ["a version-3 file with an extra key", { ...v3, extra: true }],
       ["a stop with an extra key", { ...baseSecurePosture, stop: { ...closedStop, extra: 1 } }],
       [
         "a turn that ran an agent command",
@@ -574,7 +616,7 @@ describe("SecurityPostureSchema", () => {
         },
       ],
       ["a version-2 file with an extra key", { ...v2, extra: true }],
-      ["a version-4 file", { ...baseSecurePosture, version: 4 }],
+      ["a version-5 file", { ...baseSecurePosture, version: 5 }],
     ])("readSecurityPosture refuses %s", (_label, input) => {
       expect(Result.isFailure(readSecurityPosture(input))).toBe(true);
     });
@@ -596,13 +638,47 @@ describe("SecurityPostureSchema", () => {
       });
     });
 
-    it("readSecurityPosture round-trips a version-3 file that declares protected paths", () => {
+    it("readSecurityPosture round-trips a version-4 file that declares protected paths with origins", () => {
       const posture = {
         ...baseSecurePosture,
-        protectedPaths: { globs: ["**/steme.baseline.json", "phax.json"], enforcement: "enforced" },
+        protectedPaths: {
+          globs: [
+            { glob: ".ruleset.json", origin: "global" },
+            { glob: "tools/prune-debt.mjs", origin: "beforeGate:prune-debt" },
+            { glob: "tools/debt/**", origin: "beforeGate:prune-debt" },
+            { glob: "debt-baseline.json", origin: "beforeGate:prune-debt" },
+            { glob: "src/locked.ts", origin: "profile" },
+            { glob: "phax.json", origin: "config" },
+          ],
+          enforcement: "partial",
+        },
       } as const;
       const read = readSecurityPosture(encodeSecurityPosture(posture));
       expect(Result.isSuccess(read) && read.success).toEqual(posture);
+    });
+
+    it("readSecurityPosture lifts a version-3 file, every glob with origin unrecorded", () => {
+      const read = readSecurityPosture({
+        ...v3,
+        protectedPaths: { globs: ["**/steme.baseline.json", "phax.json"], enforcement: "enforced" },
+        stop: closedStop,
+      });
+      expect(Result.isSuccess(read) && read.success).toEqual({
+        ...baseSecurePosture,
+        protectedPaths: {
+          globs: [
+            { glob: "**/steme.baseline.json", origin: "unrecorded" },
+            { glob: "phax.json", origin: "unrecorded" },
+          ],
+          enforcement: "enforced",
+        },
+        stop: closedStop,
+      });
+    });
+
+    it("readSecurityPosture lifts a version-3 file with no protected paths as null", () => {
+      const read = readSecurityPosture(v3);
+      expect(Result.isSuccess(read) && read.success).toEqual(baseSecurePosture);
     });
 
     it("keeps the keys in order, protectedPaths before providerSkippedForSecurity", () => {
@@ -612,7 +688,7 @@ describe("SecurityPostureSchema", () => {
       expect(keys.at(-1)).toBe("stop");
     });
 
-    it("readSecurityPosture reads a version-3 file as decodeSecurityPosture does", () => {
+    it("readSecurityPosture reads a version-4 file as decodeSecurityPosture does", () => {
       const posture = { ...baseSecurePosture, stop: closedStop };
       const read = readSecurityPosture(encodeSecurityPosture(posture));
       expect(Result.isSuccess(read) && read.success).toEqual(posture);

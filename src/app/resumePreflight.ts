@@ -22,9 +22,11 @@ import {
   RunPhasesUnreadableError,
   RunPlanUnloadableError,
   RunRefUnresolvedError,
+  type RunsFromMissingError,
   RunStatusUnreadableError,
   SkipAcceptanceRefusedError,
 } from "../domain/errors.js";
+import { Git, type GitError } from "../ports/git.js";
 import { resolveGateProfileById, undefinedGateProfileMessage } from "../domain/gate/gateProfile.js";
 import {
   acceptanceSkipRefusal,
@@ -46,7 +48,12 @@ import type { UsableHome } from "./phaxHome.js";
 import { definePreflight, type Proof } from "./proof.js";
 import { resolveRunRef } from "./resolveRunRef.js";
 import { inspectResumeOfRun, type ResumeInspection } from "./resume.js";
-import { type ClearedPlan, type RunPreflightError, runPreflights } from "./runPreflight.js";
+import {
+  type ClearedPlan,
+  type RunPreflightError,
+  runPreflights,
+  runsFromPreflight,
+} from "./runPreflight.js";
 
 export interface ResumePreflightInput {
   /** The run reference `phax resume` was given, qualified or not. */
@@ -308,7 +315,8 @@ export interface ClearedResumedRun {
  * have changed since the run started. Reads the run folder's plan.md through the FileSystem port
  * (PlanMdUnreadableError), decodes the run id run-status.json records (InvalidRunIdError), then
  * runs the shared run preflight set from the decision's next phase, with the recorded gate
- * profile and the skill edit consent the run recorded (given only at `phax run`). A routing
+ * profile and the skill edit consent the run recorded (given only at `phax run`), then checks
+ * the run order's `runsFrom` globs at the run branch's tip (RunsFromMissingError). A routing
  * configuration that does not load fails with the loader's ConfigValidationError. Mints no proof
  * of its own: the ClearedPlan is runPreflights'.
  */
@@ -317,8 +325,13 @@ export function clearResumedRun(
   options: ClearResumedRunOptions,
 ): Effect.Effect<
   ClearedResumedRun,
-  PlanMdUnreadableError | InvalidRunIdError | RunPreflightError | ConfigValidationError,
-  FileSystem | Shell
+  | PlanMdUnreadableError
+  | InvalidRunIdError
+  | RunPreflightError
+  | ConfigValidationError
+  | RunsFromMissingError
+  | GitError,
+  FileSystem | Shell | Git
 > {
   return Effect.gen(function* () {
     const { located, runStatus } = resumable;
@@ -348,6 +361,22 @@ export function clearResumedRun(
       startIndex: resumable.decision.nextPhaseIndex,
       home: options.home,
       priorityOverride: options.priorityOverride,
+    });
+
+    // The run's base: the run branch's tip, which the next phase branches from,
+    // or the main checkout's HEAD when the run branch was never created.
+    const repo = options.config.repoRoot;
+    const base = Effect.gen(function* () {
+      const git = yield* Git;
+      return (
+        (yield* git.resolveRef(repo, resumable.plan.run.branch)) ?? (yield* git.headCommit(repo))
+      );
+    });
+    yield* runsFromPreflight({
+      config: options.config,
+      gateProfileId: resumable.gateProfileId,
+      workspaceId: options.workspaceId,
+      base,
     });
     return { cleared, runId: runId.success };
   });

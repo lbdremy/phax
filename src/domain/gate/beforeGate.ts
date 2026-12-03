@@ -9,6 +9,10 @@
 //   followed by ` in <file>` when the list carries a file (an overlay's).
 // - `runOrder(global, profile)` is the global list's placed steps, then the
 //   profile's: the order a run executes them in.
+// - `resolvedRunOrder(config, profileId, workspaceId)` is the run order of a
+//   run gated by that profile, the profile entry picked as the gate picks it.
+// - `missingRunsFrom(order, tracked)` names each `runsFrom` glob of the order
+//   that matches no tracked path, case-folded.
 // - `beforeGateRefusals(input)` checks every list once (`stepRefusals`), then
 //   every run order (`runOrderRefusals`), and answers the refusals in that
 //   order, each text once.
@@ -44,6 +48,78 @@ export function placeSteps<S>(list: StepList<S>): readonly PlacedStep<S>[] {
 /** The steps a run executes, in order: the global steps, then the profile's. */
 export function runOrder<S>(global: StepList<S>, profile: StepList<S>): readonly PlacedStep<S>[] {
   return [...placeSteps(global), ...placeSteps(profile)];
+}
+
+type ProfileSteps<S> = Readonly<
+  Record<string, { readonly beforeGate: readonly S[]; readonly steps: readonly unknown[] }>
+>;
+
+/** The parts of the decoded configuration a run's order reads. */
+interface RunOrderConfig<S> {
+  readonly beforeGate: readonly S[];
+  readonly gateProfiles: ProfileSteps<S>;
+  readonly workspaces?:
+    | readonly { readonly id: string; readonly gateProfiles?: ProfileSteps<S> | undefined }[]
+    | undefined;
+}
+
+/**
+ * The run order of a run gated by `profileId`, as resolved: the global steps,
+ * then the steps of the profile entry the run uses (the workspace's entry
+ * under the id when it defines steps, as the gate's own resolution picks it,
+ * else the top-level one). A profile the configuration does not define adds
+ * no step.
+ */
+export function resolvedRunOrder<S>(
+  config: RunOrderConfig<S>,
+  profileId: string,
+  workspaceId: string | undefined,
+): readonly PlacedStep<S>[] {
+  const global = { path: "beforeGate", steps: config.beforeGate };
+  const workspaceIndex =
+    workspaceId === undefined
+      ? -1
+      : (config.workspaces ?? []).findIndex((w) => w.id === workspaceId);
+  const workspaceProfiles = config.workspaces?.[workspaceIndex]?.gateProfiles;
+  const own =
+    workspaceProfiles !== undefined && Object.hasOwn(workspaceProfiles, profileId)
+      ? workspaceProfiles[profileId]
+      : undefined;
+  if (own !== undefined && own.steps.length > 0) {
+    return runOrder(global, {
+      path: `workspaces[${workspaceIndex}].gateProfiles.${profileId}.beforeGate`,
+      steps: own.beforeGate,
+    });
+  }
+  const topLevel = Object.hasOwn(config.gateProfiles, profileId)
+    ? config.gateProfiles[profileId]
+    : undefined;
+  return runOrder(global, {
+    path: `gateProfiles.${profileId}.beforeGate`,
+    steps: topLevel?.beforeGate ?? [],
+  });
+}
+
+/**
+ * The refusal of each `runsFrom` glob of a run order that matches none of
+ * `tracked` (the repo-relative paths at the run's base), case-folded, in run
+ * order: `<place>.runsFrom[<j>]: "<glob>" matches no file at the run's base`.
+ */
+export function missingRunsFrom(
+  order: readonly PlacedStep<unknown>[],
+  tracked: readonly string[],
+): readonly string[] {
+  const folded = tracked.map((path) => path.toLowerCase());
+  return order.flatMap(({ place, step }) =>
+    view(step).runsFrom.flatMap((glob, index) => {
+      const pattern = glob.toLowerCase();
+      return folded.some((path) => matchesGlob(pattern, path))
+        ? []
+        : [
+            `${place}.runsFrom[${index}]: ${JSON.stringify(glob)} matches no file at the run's base`,
+          ];
+    }),
+  );
 }
 
 /** One run order to check: phax.json's global steps and one profile's. */
