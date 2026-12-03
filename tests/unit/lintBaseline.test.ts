@@ -1,9 +1,13 @@
 // The lint baseline (scripts/lintBaseline.ts): what a disable directive and an oxlint diagnostic are named
 // by, and when the check against lint-baseline.json fails. The command around it is
 // scripts/lint-baseline.ts.
+import { readFileSync } from "node:fs";
+
+import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
 import {
+  BASELINE_COMMENT,
   DEBT,
   FROZEN,
   UNUSED_DIRECTIVE,
@@ -19,6 +23,7 @@ import {
   renderBaseline,
   renderFailure,
   type Baseline,
+  type BaselineEntry,
   type Diagnostic,
   type Directive,
 } from "../../scripts/lintBaseline.js";
@@ -42,6 +47,41 @@ const diagnostic = (overrides: Partial<Diagnostic> = {}): Diagnostic => ({
 });
 
 const NONE: Baseline = { entries: [] };
+
+const PRUNE_SEED = 20_261_203;
+
+// Small pools, so that a generated report often matches a generated entry.
+const files = fc.constantFrom("src/a.ts", "src/b.ts", "tests/c.test.ts");
+const rules = fc.constantFrom("no-debugger", "typescript/no-explicit-any");
+
+const baselines: fc.Arbitrary<Baseline> = fc
+  .uniqueArray(
+    fc.record({
+      kind: fc.constantFrom("line" as const, "file" as const, "diagnostic" as const),
+      file: files,
+      rule: rules,
+      count: fc.integer({ min: 1, max: 4 }),
+      reason: fc.constantFrom(DEBT, FROZEN),
+    }),
+    { selector: ({ kind, file, rule }) => `${kind} ${file} ${rule}`, maxLength: 8 },
+  )
+  .map((entries) => ({ entries }));
+
+const generatedDirectives = fc.array(
+  fc
+    .record({
+      file: files,
+      kind: fc.constantFrom("line" as const, "file" as const),
+      rules: fc.uniqueArray(rules, { maxLength: 2 }),
+    })
+    .map((fields) => directive(fields)),
+  { maxLength: 12 },
+);
+
+const generatedDiagnostics = fc.array(
+  fc.record({ file: files, rule: rules }).map((fields) => diagnostic(fields)),
+  { maxLength: 12 },
+);
 
 describe("parseDirective", () => {
   it("reads the kind, the rules and the reason after ` -- `", () => {
@@ -284,6 +324,51 @@ describe("prune", () => {
     const baseline = initialBaseline([directive()], [diagnostic()], new Set());
     expect(prune(baseline, [], [diagnostic()]).entries).toMatchObject([{ kind: "diagnostic" }]);
   });
+
+  it("drops the stale entry, lowers the count and adds nothing for a new diagnostic, at once", () => {
+    const lowered: BaselineEntry = {
+      kind: "diagnostic",
+      file: "src/a.ts",
+      rule: "typescript/no-floating-promises",
+      count: 3,
+      reason: DEBT,
+    };
+    const stale: BaselineEntry = {
+      kind: "line",
+      file: "src/gone.ts",
+      rule: "typescript/no-explicit-any",
+      count: 1,
+      reason: "test data",
+    };
+    const report = [diagnostic(), diagnostic({ file: "src/new.ts", rule: "no-debugger" })];
+    expect(prune({ entries: [lowered, stale] }, [], report)).toEqual({
+      entries: [{ ...lowered, count: 1 }],
+    });
+  });
+
+  it("never gains an entry nor raises a count, whatever the baseline and the code", () => {
+    fc.assert(
+      fc.property(
+        baselines,
+        generatedDirectives,
+        generatedDiagnostics,
+        (baseline, directives, diagnostics) => {
+          for (const entry of prune(baseline, directives, diagnostics).entries) {
+            const before = baseline.entries.find(
+              (candidate) =>
+                candidate.kind === entry.kind &&
+                candidate.file === entry.file &&
+                candidate.rule === entry.rule,
+            );
+            expect(before).toBeDefined();
+            expect(entry.reason).toBe(before?.reason);
+            expect(entry.count).toBeLessThanOrEqual(before?.count ?? 0);
+          }
+        },
+      ),
+      { seed: PRUNE_SEED, numRuns: 300 },
+    );
+  });
 });
 
 describe("initialBaseline", () => {
@@ -305,6 +390,40 @@ describe("initialBaseline", () => {
 });
 
 describe("the baseline file", () => {
+  // `pnpm format:check` holds the committed file, so reproducing it byte for byte is writing it formatted.
+  it("renders the committed lint-baseline.json byte for byte", () => {
+    const committed = readFileSync(new URL("../../lint-baseline.json", import.meta.url), "utf8");
+    expect(renderBaseline(parseBaseline(committed))).toBe(committed);
+  });
+
+  it("writes a pruned baseline as the committed file is written", () => {
+    const entry: BaselineEntry = {
+      kind: "diagnostic",
+      file: "src/a.ts",
+      rule: "typescript/no-floating-promises",
+      count: 2,
+      reason: DEBT,
+    };
+    const pruned = prune(
+      { entries: [entry, { ...entry, file: "src/gone.ts" }] },
+      [],
+      [diagnostic()],
+    );
+    expect(renderBaseline(pruned)).toBe(`{
+  "$comment": ${JSON.stringify(BASELINE_COMMENT)},
+  "entries": [
+    {
+      "kind": "diagnostic",
+      "file": "src/a.ts",
+      "rule": "typescript/no-floating-promises",
+      "count": 1,
+      "reason": "debt"
+    }
+  ]
+}
+`);
+  });
+
   it("reads back what it writes", () => {
     const baseline = initialBaseline([directive()], [diagnostic(), diagnostic()], new Set());
     expect(parseBaseline(renderBaseline(baseline))).toEqual(baseline);
