@@ -37,8 +37,13 @@ describe("configureRecords", () => {
         {
           version: 1,
           name: "acme",
+          beforeGate: [],
           gateProfiles: {
-            fast: [{ command: "pnpm test", surface: "local", firing: "every-phase" }],
+            fast: {
+              protectedPaths: [],
+              beforeGate: [],
+              steps: [{ command: "pnpm test", surface: "local", firing: "every-phase" }],
+            },
           },
           ...extra,
         },

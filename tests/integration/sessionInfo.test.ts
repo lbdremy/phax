@@ -167,6 +167,7 @@ describe("runSessionInfo", () => {
           version: 1,
           name: "test",
           state: { root: stateRoot },
+          beforeGate: [],
           gateProfiles: {},
           commands: { setup: ["true"] },
         },

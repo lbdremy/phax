@@ -72,8 +72,13 @@ describe("executePlan — setup command failure", () => {
         version: 1,
         name: "test-project",
         state: { root: stateRoot },
+        beforeGate: [],
         gateProfiles: {
-          full: [{ command: "true", surface: "local", firing: "every-phase", output: "log" }],
+          full: {
+            protectedPaths: [],
+            beforeGate: [],
+            steps: [{ command: "true", surface: "local", firing: "every-phase", output: "log" }],
+          },
         },
         commands: { setup: ["false"] },
       },
@@ -156,8 +161,13 @@ describe("executePlan — setup command failure", () => {
         version: 1,
         name: "test-project",
         state: { root: stateRoot },
+        beforeGate: [],
         gateProfiles: {
-          full: [{ command: "true", surface: "local", firing: "every-phase", output: "log" }],
+          full: {
+            protectedPaths: [],
+            beforeGate: [],
+            steps: [{ command: "true", surface: "local", firing: "every-phase", output: "log" }],
+          },
         },
         commands: { setup: ["false"] },
       },
@@ -240,8 +250,13 @@ describe("executePlan — setup command failure", () => {
         version: 1,
         name: "test-project",
         state: { root: stateRoot },
+        beforeGate: [],
         gateProfiles: {
-          full: [{ command: "true", surface: "local", firing: "every-phase", output: "log" }],
+          full: {
+            protectedPaths: [],
+            beforeGate: [],
+            steps: [{ command: "true", surface: "local", firing: "every-phase", output: "log" }],
+          },
         },
         commands: { setup: ["false"] },
       },

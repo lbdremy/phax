@@ -9,7 +9,12 @@
       "effort": "low"
     }
   },
+  "beforeGate": [],
   "gateProfiles": {
-    "minimal": [{ "command": "node --version", "surface": "local", "firing": "every-phase" }]
+    "minimal": {
+      "protectedPaths": [],
+      "beforeGate": [],
+      "steps": [{ "command": "node --version", "surface": "local", "firing": "every-phase" }]
+    }
   }
 }

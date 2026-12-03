@@ -12,7 +12,6 @@ import { Result } from "effect";
 import { parseGateReport } from "../../packages/schemas/src/index.js";
 import { serializeAcceptanceRequest } from "../../src/app/gates.js";
 import { makeAcceptanceRequest } from "../../src/domain/gate/acceptanceRequest.js";
-import { decodePhaxConfig } from "../../src/schemas/phaxConfig.js";
 import {
   currentSchemaUrl,
   describeReportError,
@@ -662,9 +661,17 @@ describe("examples/vitest-acceptance, stability", () => {
 
 describe("phax's own acceptance declaration", () => {
   it("declares the example as the acceptance command and the example answers there", () => {
-    const decoded = decodePhaxConfig(JSON.parse(readFileSync(join(repoRoot, "phax.json"), "utf8")));
-    if (Result.isFailure(decoded)) throw new Error("phax.json does not decode");
-    const command = decoded.success.acceptance?.command;
+    // Read without the decode: this repository's phax.json keeps the array profiles the
+    // installed phax reads until the operator migrates it, and only `acceptance` matters here.
+    const parsed: unknown = JSON.parse(readFileSync(join(repoRoot, "phax.json"), "utf8"));
+    const acceptance =
+      typeof parsed === "object" && parsed !== null && "acceptance" in parsed
+        ? parsed.acceptance
+        : undefined;
+    const command =
+      typeof acceptance === "object" && acceptance !== null && "command" in acceptance
+        ? acceptance.command
+        : undefined;
     expect(command).toBe("node examples/vitest-acceptance/main.mjs");
 
     // The declared command, as an argument array: phax.json's value is pinned just above.

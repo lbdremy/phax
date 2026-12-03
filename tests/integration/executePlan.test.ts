@@ -191,8 +191,13 @@ describe("executePlan — happy-path 2-phase run", () => {
         version: 1,
         name: "test-project",
         state: { root: stateRoot },
+        beforeGate: [],
         gateProfiles: {
-          full: [{ command: "true", surface: "local", firing: "every-phase", output: "log" }],
+          full: {
+            protectedPaths: [],
+            beforeGate: [],
+            steps: [{ command: "true", surface: "local", firing: "every-phase", output: "log" }],
+          },
         },
         commands: { setup: ["true"], cleanup: ["true"] },
       },
@@ -364,8 +369,13 @@ describe("executePlan — happy-path 2-phase run", () => {
         version: 1,
         name: "test-project",
         state: { root: stateRoot },
+        beforeGate: [],
         gateProfiles: {
-          full: [{ command: "true", surface: "local", firing: "every-phase", output: "log" }],
+          full: {
+            protectedPaths: [],
+            beforeGate: [],
+            steps: [{ command: "true", surface: "local", firing: "every-phase", output: "log" }],
+          },
         },
         commands: { setup: ["true"], cleanup: ["true"] },
       },
@@ -483,8 +493,13 @@ describe("executePlan — happy-path 2-phase run", () => {
         version: 1,
         name: "test-project",
         state: { root: stateRoot },
+        beforeGate: [],
         gateProfiles: {
-          full: [{ command: "true", surface: "local", firing: "every-phase", output: "log" }],
+          full: {
+            protectedPaths: [],
+            beforeGate: [],
+            steps: [{ command: "true", surface: "local", firing: "every-phase", output: "log" }],
+          },
         },
         commands: { setup: ["true"], cleanup: ["true"] },
       },
@@ -605,8 +620,13 @@ describe("executePlan — happy-path 2-phase run", () => {
         version: 1,
         name: "test-project",
         state: { root: stateRoot },
+        beforeGate: [],
         gateProfiles: {
-          full: [{ command: "true", surface: "local", firing: "every-phase", output: "log" }],
+          full: {
+            protectedPaths: [],
+            beforeGate: [],
+            steps: [{ command: "true", surface: "local", firing: "every-phase", output: "log" }],
+          },
         },
         commands: { setup: ["true"], cleanup: ["true"] },
       },
@@ -696,8 +716,13 @@ function makeStatusTestConfig(root: string): ResolvedConfig {
       version: 1,
       name: "test-project",
       state: { root },
+      beforeGate: [],
       gateProfiles: {
-        full: [{ command: "true", surface: "local", firing: "every-phase", output: "log" }],
+        full: {
+          protectedPaths: [],
+          beforeGate: [],
+          steps: [{ command: "true", surface: "local", firing: "every-phase", output: "log" }],
+        },
       },
       commands: { setup: ["true"], cleanup: ["true"] },
     },
@@ -757,8 +782,13 @@ describe("executePlan — a run renamed after its plan was cleared", () => {
         version: 1,
         name: "test-project",
         state: { root: stateRoot },
+        beforeGate: [],
         gateProfiles: {
-          full: [{ command: "true", surface: "local", firing: "every-phase", output: "log" }],
+          full: {
+            protectedPaths: [],
+            beforeGate: [],
+            steps: [{ command: "true", surface: "local", firing: "every-phase", output: "log" }],
+          },
         },
         commands: { setup: ["true"], cleanup: ["true"] },
       },
@@ -887,16 +917,21 @@ describe("executePlan — firing scheduling", () => {
         version: 1,
         name: "test-project",
         state: { root: stateRoot },
+        beforeGate: [],
         gateProfiles: {
-          full: [
-            { command: "true", surface: "local", firing: "every-phase", output: "log" },
-            {
-              command: "echo terminal-step",
-              surface: "product",
-              firing: "terminal",
-              output: "log",
-            },
-          ],
+          full: {
+            protectedPaths: [],
+            beforeGate: [],
+            steps: [
+              { command: "true", surface: "local", firing: "every-phase", output: "log" },
+              {
+                command: "echo terminal-step",
+                surface: "product",
+                firing: "terminal",
+                output: "log",
+              },
+            ],
+          },
         },
         commands: { setup: ["true"], cleanup: ["true"] },
       },
@@ -1390,8 +1425,13 @@ describe("executePlan — resume from gates_exhausted", () => {
       version: 1,
       name: "test-project",
       state: { root: stateRoot },
+      beforeGate: [],
       gateProfiles: {
-        full: [{ command: "true", surface: "local", firing: "every-phase", output: "log" }],
+        full: {
+          protectedPaths: [],
+          beforeGate: [],
+          steps: [{ command: "true", surface: "local", firing: "every-phase", output: "log" }],
+        },
       },
       commands: { setup: ["true"], cleanup: ["true"] },
     },
@@ -1782,8 +1822,13 @@ function makePublishBaseConfig(
       version: 1,
       name: "test-project",
       state: { root: stateRootPath },
+      beforeGate: [],
       gateProfiles: {
-        full: [{ command: "true", surface: "local", firing: "every-phase", output: "log" }],
+        full: {
+          protectedPaths: [],
+          beforeGate: [],
+          steps: [{ command: "true", surface: "local", firing: "every-phase", output: "log" }],
+        },
       },
       commands: { setup: ["true"], cleanup: ["true"] },
     },
@@ -2076,8 +2121,15 @@ describe("executePlan — security preflight", () => {
         version: 1,
         name: "test-project",
         state: { root: stateRoot },
+        beforeGate: [],
         gateProfiles: {
-          full: [{ command: "pnpm test", surface: "local", firing: "every-phase", output: "log" }],
+          full: {
+            protectedPaths: [],
+            beforeGate: [],
+            steps: [
+              { command: "pnpm test", surface: "local", firing: "every-phase", output: "log" },
+            ],
+          },
         },
         commands: {},
       },
@@ -2170,8 +2222,13 @@ describe("executePlan — security preflight", () => {
         version: 1,
         name: "test-project",
         state: { root: stateRoot },
+        beforeGate: [],
         gateProfiles: {
-          full: [{ command: "true", surface: "local", firing: "every-phase", output: "log" }],
+          full: {
+            protectedPaths: [],
+            beforeGate: [],
+            steps: [{ command: "true", surface: "local", firing: "every-phase", output: "log" }],
+          },
         },
         commands: {},
       },
@@ -2323,8 +2380,13 @@ describe("executePlan — records destination refusal", () => {
         version: 1,
         name: "test-project",
         state: { root: stateRoot },
+        beforeGate: [],
         gateProfiles: {
-          full: [{ command: "true", surface: "local", firing: "every-phase", output: "log" }],
+          full: {
+            protectedPaths: [],
+            beforeGate: [],
+            steps: [{ command: "true", surface: "local", firing: "every-phase", output: "log" }],
+          },
         },
         commands: {},
       },
@@ -2508,8 +2570,13 @@ function makeBaselineScenario(root: string) {
     ...base,
     raw: {
       ...base.raw,
+      beforeGate: [],
       gateProfiles: {
-        full: [{ command: "pnpm test", surface: "local", firing: "every-phase", output: "log" }],
+        full: {
+          protectedPaths: [],
+          beforeGate: [],
+          steps: [{ command: "pnpm test", surface: "local", firing: "every-phase", output: "log" }],
+        },
       },
       commands: { setup: ["pnpm install"], cleanup: ["true"] },
     },
@@ -2815,8 +2882,15 @@ describe("executePlan — resumed-session prompts", () => {
       ...base,
       raw: {
         ...base.raw,
+        beforeGate: [],
         gateProfiles: {
-          full: [{ command: "pnpm test", surface: "local", firing: "every-phase", output: "log" }],
+          full: {
+            protectedPaths: [],
+            beforeGate: [],
+            steps: [
+              { command: "pnpm test", surface: "local", firing: "every-phase", output: "log" },
+            ],
+          },
         },
       },
     };
@@ -2916,15 +2990,20 @@ describe("executePlan — a green gate-report gate", () => {
       ...base,
       raw: {
         ...base.raw,
+        beforeGate: [],
         gateProfiles: {
-          full: [
-            {
-              command: "node ./audit.mjs",
-              surface: "local",
-              firing: "every-phase",
-              output: "gate-report",
-            },
-          ],
+          full: {
+            protectedPaths: [],
+            beforeGate: [],
+            steps: [
+              {
+                command: "node ./audit.mjs",
+                surface: "local",
+                firing: "every-phase",
+                output: "gate-report",
+              },
+            ],
+          },
         },
         commands: { setup: ["pnpm install"], cleanup: ["true"] },
       },

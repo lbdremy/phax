@@ -102,8 +102,13 @@ describe.skipIf(!shouldRun)("E2E reset-phase → resume fresh re-execution", () 
         version: 1,
         name: "test-project",
         state: { root: stateRoot },
+        beforeGate: [],
         gateProfiles: {
-          full: [{ command: "true", surface: "local", firing: "every-phase", output: "log" }],
+          full: {
+            protectedPaths: [],
+            beforeGate: [],
+            steps: [{ command: "true", surface: "local", firing: "every-phase", output: "log" }],
+          },
         },
       },
       stateRoot,

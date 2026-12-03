@@ -81,8 +81,13 @@ function makeConfig(stateRoot: string, gateCommand: string): ResolvedConfig {
       version: 1,
       name: "test-project",
       state: { root: stateRoot },
+      beforeGate: [],
       gateProfiles: {
-        full: [{ command: gateCommand, surface: "local", firing: "every-phase", output: "log" }],
+        full: {
+          protectedPaths: [],
+          beforeGate: [],
+          steps: [{ command: gateCommand, surface: "local", firing: "every-phase", output: "log" }],
+        },
       },
     },
     stateRoot,

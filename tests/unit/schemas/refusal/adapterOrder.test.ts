@@ -135,7 +135,14 @@ describe("refusalsOf on phax's real decoders", () => {
         version: 2,
         name: "",
         colour: 1,
-        gateProfiles: { standard: [{ surface: "remote", command: "pnpm test", output: "x" }] },
+        beforeGate: [],
+        gateProfiles: {
+          standard: {
+            protectedPaths: [],
+            beforeGate: [],
+            steps: [{ surface: "remote", command: "pnpm test", output: "x" }],
+          },
+        },
         brief: { push: "nope" },
         records: {
           transcript: false,
@@ -154,12 +161,12 @@ describe("refusalsOf on phax's real decoders", () => {
       { drop: ["brief"] },
       // One issue per gate-step variant, each refusing its `surface` literal.
       {
-        collapse: ["gateProfiles", "standard", 0, "surface"],
+        collapse: ["gateProfiles", "standard", "steps", 0, "surface"],
         into: { kind: "invalid-value", expected: '"local" | "structural" | "product"' },
       },
       // The optional `output`: two literals and `undefined`, which reads as one more literal.
       {
-        collapse: ["gateProfiles", "standard", 0, "output"],
+        collapse: ["gateProfiles", "standard", "steps", 0, "output"],
         into: { kind: "invalid-value", expected: '"log" | "gate-report" | undefined' },
       },
       // The optional `records`'s `Expected undefined`: its object member got deeper.

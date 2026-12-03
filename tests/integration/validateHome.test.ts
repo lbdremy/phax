@@ -22,7 +22,14 @@ import {
 const CONFIG = {
   version: 1,
   name: "validate-home",
-  gateProfiles: { standard: [{ command: "pnpm test", surface: "local", firing: "every-phase" }] },
+  beforeGate: [],
+  gateProfiles: {
+    standard: {
+      protectedPaths: [],
+      beforeGate: [],
+      steps: [{ command: "pnpm test", surface: "local", firing: "every-phase" }],
+    },
+  },
 };
 
 let repo: string;

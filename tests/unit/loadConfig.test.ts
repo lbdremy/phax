@@ -27,7 +27,14 @@ const baseConfig = {
   version: 1,
   name: "test",
   state: { root: "~/.phax" },
-  gateProfiles: { fast: [{ command: "pnpm test", surface: "local", firing: "every-phase" }] },
+  beforeGate: [],
+  gateProfiles: {
+    fast: {
+      protectedPaths: [],
+      beforeGate: [],
+      steps: [{ command: "pnpm test", surface: "local", firing: "every-phase" }],
+    },
+  },
 };
 
 // loadConfig reads homedir()/.phax/config.json: give it a temporary home.
@@ -133,7 +140,13 @@ function auditStep(output: string) {
 
 describe("loadConfig gate step output", () => {
   it("refuses a diagnostics step in a project profile, naming the step and both values", () => {
-    writePhaxJson({ ...baseConfig, gateProfiles: { fast: [auditStep("diagnostics")] } });
+    writePhaxJson({
+      ...baseConfig,
+      beforeGate: [],
+      gateProfiles: {
+        fast: { protectedPaths: [], beforeGate: [], steps: [auditStep("diagnostics")] },
+      },
+    });
     const result = loadConfig(repoDir, userHome());
     expect(Result.isFailure(result)).toBe(true);
     if (Result.isFailure(result)) {
@@ -151,10 +164,14 @@ describe("loadConfig gate step output", () => {
           name: "UI",
           path: ".",
           gateProfiles: {
-            fast: [
-              { command: "pnpm test", surface: "local", firing: "every-phase" },
-              auditStep("json"),
-            ],
+            fast: {
+              protectedPaths: [],
+              beforeGate: [],
+              steps: [
+                { command: "pnpm test", surface: "local", firing: "every-phase" },
+                auditStep("json"),
+              ],
+            },
           },
         },
       ],
@@ -167,11 +184,17 @@ describe("loadConfig gate step output", () => {
   });
 
   it("loads a gate-report step that declares no input", () => {
-    writePhaxJson({ ...baseConfig, gateProfiles: { fast: [auditStep("gate-report")] } });
+    writePhaxJson({
+      ...baseConfig,
+      beforeGate: [],
+      gateProfiles: {
+        fast: { protectedPaths: [], beforeGate: [], steps: [auditStep("gate-report")] },
+      },
+    });
     const result = loadConfig(repoDir, userHome());
     expect(Result.isSuccess(result)).toBe(true);
     if (Result.isSuccess(result)) {
-      expect(result.success.raw.gateProfiles["fast"]?.[0]).toEqual({
+      expect(result.success.raw.gateProfiles["fast"]?.steps[0]).toEqual({
         command: "node ./audit.mjs",
         surface: "local",
         firing: "every-phase",
@@ -189,8 +212,13 @@ describe("loadConfig duplicate gate commands", () => {
   it("refuses a profile that lists one command twice, naming the profile and the command", () => {
     writePhaxJson({
       ...baseConfig,
+      beforeGate: [],
       gateProfiles: {
-        default: [logStep("pnpm test"), logStep("node scripts/audit.mjs"), logStep("pnpm  test")],
+        default: {
+          protectedPaths: [],
+          beforeGate: [],
+          steps: [logStep("pnpm test"), logStep("node scripts/audit.mjs"), logStep("pnpm  test")],
+        },
       },
     });
     const result = loadConfig(repoDir, userHome());
@@ -198,9 +226,9 @@ describe("loadConfig duplicate gate commands", () => {
     if (Result.isFailure(result)) {
       expect(result.failure).toBeInstanceOf(ConfigValidationError);
       expect(result.failure.message).toBe(
-        'gateProfiles.default lists the command "pnpm test" twice (steps 1 and 3)',
+        'gateProfiles.default.steps lists the command "pnpm test" twice (steps 1 and 3)',
       );
-      expect(result.failure.path).toBe("gateProfiles.default");
+      expect(result.failure.path).toBe("gateProfiles.default.steps");
     }
   });
 
@@ -212,7 +240,13 @@ describe("loadConfig duplicate gate commands", () => {
           id: "ui",
           name: "UI",
           path: ".",
-          gateProfiles: { fast: [logStep("pnpm lint"), logStep(" pnpm lint ")] },
+          gateProfiles: {
+            fast: {
+              protectedPaths: [],
+              beforeGate: [],
+              steps: [logStep("pnpm lint"), logStep(" pnpm lint ")],
+            },
+          },
         },
       ],
     });
@@ -220,18 +254,23 @@ describe("loadConfig duplicate gate commands", () => {
     expect(Result.isFailure(result)).toBe(true);
     if (Result.isFailure(result)) {
       expect(result.failure.message).toBe(
-        'workspaces[ui].gateProfiles.fast lists the command "pnpm lint" twice (steps 1 and 2)',
+        'workspaces[ui].gateProfiles.fast.steps lists the command "pnpm lint" twice (steps 1 and 2)',
       );
-      expect(result.failure.path).toBe("workspaces[ui].gateProfiles.fast");
+      expect(result.failure.path).toBe("workspaces[ui].gateProfiles.fast.steps");
     }
   });
 
   it("loads profiles whose commands are distinct", () => {
     writePhaxJson({
       ...baseConfig,
+      beforeGate: [],
       gateProfiles: {
-        default: [logStep("pnpm test"), logStep("pnpm run test")],
-        fast: [logStep("pnpm test")],
+        default: {
+          protectedPaths: [],
+          beforeGate: [],
+          steps: [logStep("pnpm test"), logStep("pnpm run test")],
+        },
+        fast: { protectedPaths: [], beforeGate: [], steps: [logStep("pnpm test")] },
       },
     });
     expect(Result.isSuccess(loadConfig(repoDir, userHome()))).toBe(true);

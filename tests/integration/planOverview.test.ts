@@ -24,7 +24,7 @@ const baseConfig = {
   namespace: "test-project",
   extractPlanModel: "claude-sonnet-4-6",
   extractPlanEffort: "medium",
-  raw: { version: 1, name: "test-project", gateProfiles: {} },
+  raw: { version: 1, name: "test-project", beforeGate: [], gateProfiles: {} },
   repoRoot: REPO_ROOT,
 } as unknown as ResolvedConfig;
 

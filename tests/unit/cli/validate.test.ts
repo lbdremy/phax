@@ -34,7 +34,7 @@ vi.mock("../../../src/app/loadRouting.js", async (importOriginal) => {
 
 function makeConfig(namespace = "myproject"): ResolvedConfig {
   return {
-    raw: { gateProfiles: {} } as never,
+    raw: { beforeGate: [], gateProfiles: {} } as never,
     namespace,
     stateRoot: "/fake-state",
     repoRoot: "/fake-repo",
@@ -228,7 +228,13 @@ describe("runValidate", () => {
     loadConfig.mockReturnValue(
       Result.succeed({
         ...makeConfig(),
-        raw: { gateProfiles: { quick: [], standard: [lint] } } as never,
+        raw: {
+          beforeGate: [],
+          gateProfiles: {
+            quick: { protectedPaths: [], beforeGate: [], steps: [] },
+            standard: { protectedPaths: [], beforeGate: [], steps: [lint] },
+          },
+        } as never,
       }),
     );
     describeConfigSources.mockReturnValue({
@@ -508,8 +514,13 @@ describe("runValidate", () => {
       writeConfig({
         version: 1,
         name: "example",
+        beforeGate: [],
         gateProfiles: {
-          standard: [logStep, { ...logStep, command: "node ./audit.mjs", input: "stdin" }],
+          standard: {
+            protectedPaths: [],
+            beforeGate: [],
+            steps: [logStep, { ...logStep, command: "node ./audit.mjs", input: "stdin" }],
+          },
         },
       });
 
@@ -527,7 +538,7 @@ describe("runValidate", () => {
       expect(code).toBe(2);
       const combined = errors.join("\n");
       expect(combined).toContain(
-        'gateProfiles.standard.1.input: Expected "gate-request", actual "stdin"',
+        'gateProfiles.standard.steps.1.input: Expected "gate-request", actual "stdin"',
       );
     });
 
@@ -535,8 +546,13 @@ describe("runValidate", () => {
       writeConfig({
         version: 1,
         name: "example",
+        beforeGate: [],
         gateProfiles: {
-          standard: [logStep, { ...logStep, command: "node ./audit.mjs" }, logStep],
+          standard: {
+            protectedPaths: [],
+            beforeGate: [],
+            steps: [logStep, { ...logStep, command: "node ./audit.mjs" }, logStep],
+          },
         },
       });
 
@@ -554,9 +570,25 @@ describe("runValidate", () => {
       expect(code).toBe(2);
       const combined = errors.join("\n");
       expect(combined).toContain(
-        'gateProfiles.standard lists the command "pnpm test" twice (steps 1 and 3)',
+        'gateProfiles.standard.steps lists the command "pnpm test" twice (steps 1 and 3)',
       );
-      expect(combined).toContain("at: gateProfiles.standard");
+      expect(combined).toContain("at: gateProfiles.standard.steps");
+    });
+
+    it("refuses a profile written as a list of steps (exit 2), naming it and the upgrading guide", async () => {
+      writeConfig({
+        version: 1,
+        name: "example",
+        beforeGate: [],
+        gateProfiles: { standard: [logStep] },
+      });
+
+      const { code, errLines: errors } = await phaxCall(["validate"]);
+
+      expect(code).toBe(2);
+      const combined = errors.join("\n");
+      expect(combined).toContain("gateProfiles.standard is a list of steps");
+      expect(combined).toContain("docs/upgrading.md");
     });
 
     it("accepts a workspace profile with a declaring log step", async () => {
@@ -564,14 +596,19 @@ describe("runValidate", () => {
       writeConfig({
         version: 1,
         name: "example",
-        gateProfiles: { standard: [logStep] },
+        beforeGate: [],
+        gateProfiles: { standard: { protectedPaths: [], beforeGate: [], steps: [logStep] } },
         workspaces: [
           {
             id: "app",
             name: "App",
             path: "packages/app",
             gateProfiles: {
-              standard: [{ ...logStep, command: "node ./audit.mjs", input: "gate-request" }],
+              standard: {
+                protectedPaths: [],
+                beforeGate: [],
+                steps: [{ ...logStep, command: "node ./audit.mjs", input: "gate-request" }],
+              },
             },
           },
         ],
@@ -638,8 +675,13 @@ describe("runValidate", () => {
         JSON.stringify({
           version: 1,
           name: "acme-billing",
+          beforeGate: [],
           gateProfiles: {
-            standard: [{ command: "pnpm test", surface: "local", firing: "every-phase" }],
+            standard: {
+              protectedPaths: [],
+              beforeGate: [],
+              steps: [{ command: "pnpm test", surface: "local", firing: "every-phase" }],
+            },
           },
           ...(assignments !== undefined ? { assignments } : {}),
         }),
@@ -742,7 +784,8 @@ describe("runValidate", () => {
         JSON.stringify({
           version: 1,
           name: "acme-billing",
-          gateProfiles: { standard: [step] },
+          beforeGate: [],
+          gateProfiles: { standard: { protectedPaths: [], beforeGate: [], steps: [step] } },
           ...extra,
         }),
       );

@@ -68,14 +68,19 @@ export function initProject(input: { cwd: string; force?: boolean }): InitResult
     $schema: schemaReference,
     version: 1,
     name,
+    beforeGate: [],
     gateProfiles: {
-      fast: [
-        {
-          command: "echo 'replace with your gate commands in phax.json'",
-          surface: "local",
-          firing: "every-phase",
-        },
-      ],
+      fast: {
+        protectedPaths: [],
+        beforeGate: [],
+        steps: [
+          {
+            command: "echo 'replace with your gate commands in phax.json'",
+            surface: "local",
+            firing: "every-phase",
+          },
+        ],
+      },
     },
   };
 

@@ -189,15 +189,20 @@ function configOf(globs: readonly string[], profile: "secure" | "unsafe"): Resol
       version: 1,
       name: NAMESPACE,
       state: { root: world.stateRoot },
+      beforeGate: [],
       gateProfiles: {
-        standard: [
-          {
-            command: "node scripts/gate.mjs",
-            surface: "local",
-            firing: "every-phase",
-            output: "log",
-          },
-        ],
+        standard: {
+          protectedPaths: [],
+          beforeGate: [],
+          steps: [
+            {
+              command: "node scripts/gate.mjs",
+              surface: "local",
+              firing: "every-phase",
+              output: "log",
+            },
+          ],
+        },
       },
     },
     stateRoot: world.stateRoot,

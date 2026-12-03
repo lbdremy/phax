@@ -37,7 +37,14 @@ function seed(verdictsText: string): void {
     JSON.stringify({
       version: 1,
       name: "made-up",
-      gateProfiles: { fast: [{ command: "true", surface: "local", firing: "every-phase" }] },
+      beforeGate: [],
+      gateProfiles: {
+        fast: {
+          protectedPaths: [],
+          beforeGate: [],
+          steps: [{ command: "true", surface: "local", firing: "every-phase" }],
+        },
+      },
     }),
   );
   world.writeRepoFile(SPEC_PATH, SPEC_FRONTMATTER + renderSpecBody(SPEC.document as SpecDocument));
@@ -192,7 +199,14 @@ describe("phax artifact decide --verdicts", { timeout: 30_000 }, () => {
       JSON.stringify({
         version: 1,
         name: "made-up",
-        gateProfiles: { fast: [{ command: "true", surface: "local", firing: "every-phase" }] },
+        beforeGate: [],
+        gateProfiles: {
+          fast: {
+            protectedPaths: [],
+            beforeGate: [],
+            steps: [{ command: "true", surface: "local", firing: "every-phase" }],
+          },
+        },
         state: { root: world.stateRoot },
       }),
     );

@@ -112,8 +112,13 @@ describe("a run of a plan of a process repository", { timeout: 120_000 }, () => 
         JSON.stringify({
           version: 1,
           name: "other-process",
+          beforeGate: [],
           gateProfiles: {
-            standard: [{ command: "true", surface: "local", firing: "every-phase" }],
+            standard: {
+              protectedPaths: [],
+              beforeGate: [],
+              steps: [{ command: "true", surface: "local", firing: "every-phase" }],
+            },
           },
           code: { root: "elsewhere" },
         }),

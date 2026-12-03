@@ -24,8 +24,13 @@ const resolvedConfig: ResolvedConfig = {
     version: 1,
     name: "test-project",
     state: { root: stateRoot },
+    beforeGate: [],
     gateProfiles: {
-      fast: [{ command: "pnpm test", surface: "local", firing: "every-phase", output: "log" }],
+      fast: {
+        protectedPaths: [],
+        beforeGate: [],
+        steps: [{ command: "pnpm test", surface: "local", firing: "every-phase", output: "log" }],
+      },
     },
   },
   stateRoot,

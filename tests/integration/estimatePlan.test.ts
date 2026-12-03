@@ -46,7 +46,7 @@ const config = {
   stateRoot: STATE,
   namespace: "demo",
   repoRoot: REPO,
-  raw: { version: 1, name: "demo", state: { root: STATE }, gateProfiles: {} },
+  raw: { version: 1, name: "demo", state: { root: STATE }, beforeGate: [], gateProfiles: {} },
   security: {
     profile: "secure",
     filesystem: { allowRead: [], allowWrite: [] },

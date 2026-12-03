@@ -99,7 +99,14 @@ function writeConfig(file: "phax.json" | "phax.local.json", config: object): voi
 const projectConfig = (briefConfig?: { command: string; push: string }) => ({
   version: 1,
   name: "made-up",
-  gateProfiles: { fast: [{ command: "true", surface: "local", firing: "every-phase" }] },
+  beforeGate: [],
+  gateProfiles: {
+    fast: {
+      protectedPaths: [],
+      beforeGate: [],
+      steps: [{ command: "true", surface: "local", firing: "every-phase" }],
+    },
+  },
   ...(briefConfig !== undefined ? { brief: briefConfig } : {}),
 });
 

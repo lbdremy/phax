@@ -128,8 +128,13 @@ function makeConfig(namespace = "acme"): ResolvedConfig {
     // `full` is the profile every test plan declares: phax run refuses one phax.json
     // does not define with at least one step.
     raw: {
+      beforeGate: [],
       gateProfiles: {
-        full: [{ command: "true", surface: "local", firing: "every-phase", output: "log" }],
+        full: {
+          protectedPaths: [],
+          beforeGate: [],
+          steps: [{ command: "true", surface: "local", firing: "every-phase", output: "log" }],
+        },
       },
     } as never,
     namespace,

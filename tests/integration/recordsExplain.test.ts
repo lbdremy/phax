@@ -527,8 +527,13 @@ describe("records explain and list (real git)", () => {
         JSON.stringify({
           version: 1,
           name: "test",
+          beforeGate: [],
           gateProfiles: {
-            fast: [{ command: "pnpm test", surface: "local", firing: "every-phase" }],
+            fast: {
+              protectedPaths: [],
+              beforeGate: [],
+              steps: [{ command: "pnpm test", surface: "local", firing: "every-phase" }],
+            },
           },
           records: { transcript: false, destination: { kind: "in-repo" }, autoPush: false },
         }),
@@ -1313,8 +1318,13 @@ describe("records explain and list (real git)", () => {
         JSON.stringify({
           version: 1,
           name: "test",
+          beforeGate: [],
           gateProfiles: {
-            fast: [{ command: "pnpm test", surface: "local", firing: "every-phase" }],
+            fast: {
+              protectedPaths: [],
+              beforeGate: [],
+              steps: [{ command: "pnpm test", surface: "local", firing: "every-phase" }],
+            },
           },
           records: { transcript: false, destination: { kind: "in-repo" }, autoPush: false },
         }),
@@ -1631,8 +1641,13 @@ describe("records explain and list (real git)", () => {
         JSON.stringify({
           version: 1,
           name: "test",
+          beforeGate: [],
           gateProfiles: {
-            fast: [{ command: "pnpm test", surface: "local", firing: "every-phase" }],
+            fast: {
+              protectedPaths: [],
+              beforeGate: [],
+              steps: [{ command: "pnpm test", surface: "local", firing: "every-phase" }],
+            },
           },
           records: { transcript: true, destination: { kind: "in-repo" }, autoPush: false },
         }),
@@ -1927,8 +1942,13 @@ describe("records explain and list (real git)", () => {
         JSON.stringify({
           version: 1,
           name: "test",
+          beforeGate: [],
           gateProfiles: {
-            fast: [{ command: "pnpm test", surface: "local", firing: "every-phase" }],
+            fast: {
+              protectedPaths: [],
+              beforeGate: [],
+              steps: [{ command: "pnpm test", surface: "local", firing: "every-phase" }],
+            },
           },
           records: { transcript: false, destination: { kind: "in-repo" }, autoPush: false },
         }),

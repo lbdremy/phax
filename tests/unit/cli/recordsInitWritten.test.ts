@@ -50,8 +50,13 @@ describe("phax records init answers the file it configured", () => {
           version: 1,
           name: "acme",
           state: { root: join(base, "state") },
+          beforeGate: [],
           gateProfiles: {
-            fast: [{ command: "true", surface: "local", firing: "every-phase" }],
+            fast: {
+              protectedPaths: [],
+              beforeGate: [],
+              steps: [{ command: "true", surface: "local", firing: "every-phase" }],
+            },
           },
         },
         null,

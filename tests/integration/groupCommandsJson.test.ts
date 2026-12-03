@@ -133,7 +133,14 @@ beforeAll(() => {
     version: 1,
     name: NAMESPACE,
     state: { root: state },
-    gateProfiles: { fast: [{ command: "true", surface: "local", firing: "every-phase" }] },
+    beforeGate: [],
+    gateProfiles: {
+      fast: {
+        protectedPaths: [],
+        beforeGate: [],
+        steps: [{ command: "true", surface: "local", firing: "every-phase" }],
+      },
+    },
   });
   // A directory with no phax.json, for the commands that refuse without one.
   bare = join(base, "bare");

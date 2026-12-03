@@ -71,8 +71,13 @@ function makeConfig(): ResolvedConfig {
       version: 1,
       name: NAMESPACE,
       state: { root: "/state" },
+      beforeGate: [],
       gateProfiles: {
-        standard: [{ command: "true", surface: "local", firing: "every-phase", output: "log" }],
+        standard: {
+          protectedPaths: [],
+          beforeGate: [],
+          steps: [{ command: "true", surface: "local", firing: "every-phase", output: "log" }],
+        },
       },
     },
     stateRoot: "/state",

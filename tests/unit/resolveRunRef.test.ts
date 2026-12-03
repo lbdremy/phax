@@ -89,6 +89,7 @@ function makeConfig(namespace: string, stateRoot: string): ResolvedConfig {
     raw: {
       version: 1,
       name: namespace,
+      beforeGate: [],
       gateProfiles: {},
     },
   };

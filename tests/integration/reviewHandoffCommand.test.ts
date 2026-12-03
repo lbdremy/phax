@@ -110,8 +110,15 @@ describe("runReviewHandoff command", () => {
         version: 1,
         name: "test",
         state: { root: stateRoot },
+        beforeGate: [],
         gateProfiles: {
-          fast: [{ command: "pnpm test", surface: "local", firing: "every-phase", output: "log" }],
+          fast: {
+            protectedPaths: [],
+            beforeGate: [],
+            steps: [
+              { command: "pnpm test", surface: "local", firing: "every-phase", output: "log" },
+            ],
+          },
         },
       }),
     );

@@ -56,7 +56,14 @@ function writePhaxJson(extra: Record<string, unknown>): void {
       version: 1,
       name: "acme-billing",
       state: { root: join(base, "state") },
-      gateProfiles: { fast: [{ command: "true", surface: "local", firing: "every-phase" }] },
+      beforeGate: [],
+      gateProfiles: {
+        fast: {
+          protectedPaths: [],
+          beforeGate: [],
+          steps: [{ command: "true", surface: "local", firing: "every-phase" }],
+        },
+      },
       ...extra,
     }),
   );
@@ -86,7 +93,14 @@ describe("phax validate with a declared protectedPaths", { timeout: 60_000 }, ()
         version: 1,
         name: "acme-billing",
         state: { root: join(base, "state") },
-        gateProfiles: { fast: [{ command: "true", surface: "local", firing: "every-phase" }] },
+        beforeGate: [],
+        gateProfiles: {
+          fast: {
+            protectedPaths: [],
+            beforeGate: [],
+            steps: [{ command: "true", surface: "local", firing: "every-phase" }],
+          },
+        },
         protectedPaths: ["**/steme.baseline.json"],
       }),
     );

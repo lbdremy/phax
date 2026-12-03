@@ -128,8 +128,13 @@ function configAt(
       version: 1,
       name: "disabled-test",
       state: { root: stateRoot },
+      beforeGate: [],
       gateProfiles: {
-        full: [{ command: "true", surface: "local", firing: "every-phase", output: "log" }],
+        full: {
+          protectedPaths: [],
+          beforeGate: [],
+          steps: [{ command: "true", surface: "local", firing: "every-phase", output: "log" }],
+        },
       },
       commands: { setup: ["true"] },
     },

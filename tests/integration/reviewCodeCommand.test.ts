@@ -84,6 +84,7 @@ function makeBaseConfig(stateRootOverride: string) {
       version: 1 as const,
       project: { name: "test", type: "single-package" as const },
       state: { root: stateRootOverride },
+      beforeGate: [],
       gateProfiles: {},
       commands: { setup: ["true"] },
     },

@@ -137,8 +137,15 @@ function makeConfig(opts: {
       version: 1,
       name: "test-project",
       state: { root: stateRoot },
+      beforeGate: [],
       gateProfiles: {
-        full: [{ command: GATE_COMMAND, surface: "local", firing: "every-phase", output: "log" }],
+        full: {
+          protectedPaths: [],
+          beforeGate: [],
+          steps: [
+            { command: GATE_COMMAND, surface: "local", firing: "every-phase", output: "log" },
+          ],
+        },
       },
       commands: { setup: ["true"], cleanup: ["true"] },
     },

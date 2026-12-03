@@ -30,45 +30,53 @@
           }
         },
         "gateProfiles": {
-          "quick": [
-            {
-              "command": "pnpm typecheck",
-              "surface": "local",
-              "firing": "every-phase",
-              "output": "gate-report"
-            }
-          ]
+          "quick": {
+            "protectedPaths": [],
+            "beforeGate": [],
+            "steps": [
+              {
+                "command": "pnpm typecheck",
+                "surface": "local",
+                "firing": "every-phase",
+                "output": "gate-report"
+              }
+            ]
+          }
         }
       },
       "expected": {
         "ok": true,
         "value": {
+          "state": {
+            "root": "/tmp/phax"
+          },
           "agent": {
+            "maxFixAttempts": 2,
             "extractPlan": {
               "effort": "medium"
-            },
-            "maxFixAttempts": 2
+            }
           },
-          "gateProfiles": {
-            "quick": [
-              {
-                "command": "pnpm typecheck",
-                "firing": "every-phase",
-                "output": "gate-report",
-                "surface": "local"
-              }
-            ]
+          "security": {
+            "profile": "unsafe"
           },
           "review": {
             "code": {
               "enabled": true
             }
           },
-          "security": {
-            "profile": "unsafe"
-          },
-          "state": {
-            "root": "/tmp/phax"
+          "gateProfiles": {
+            "quick": {
+              "protectedPaths": [],
+              "beforeGate": [],
+              "steps": [
+                {
+                  "command": "pnpm typecheck",
+                  "surface": "local",
+                  "firing": "every-phase",
+                  "output": "gate-report"
+                }
+              ]
+            }
           }
         }
       }
@@ -173,14 +181,18 @@
       "name": "refuses a gate step output outside the enum, naming its command",
       "input": {
         "gateProfiles": {
-          "quick": [
-            {
-              "command": "pnpm lint",
-              "surface": "local",
-              "firing": "every-phase",
-              "output": "json"
-            }
-          ]
+          "quick": {
+            "protectedPaths": [],
+            "beforeGate": [],
+            "steps": [
+              {
+                "command": "pnpm lint",
+                "surface": "local",
+                "firing": "every-phase",
+                "output": "json"
+              }
+            ]
+          }
         }
       },
       "expected": {
@@ -194,6 +206,34 @@
       "expected": {
         "ok": false,
         "refusal": "  (root): Expected an object, actual \"phax\""
+      }
+    },
+    {
+      "name": "refuses a gate profile written as a list of steps",
+      "input": {
+        "gateProfiles": {
+          "quick": [
+            {
+              "command": "pnpm test",
+              "surface": "local",
+              "firing": "every-phase"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "  gateProfiles.quick: Expected an object, actual [{\"command\":\"pnpm test\",\"surface\":\"local\",\"firing\":\"every-phase\"}]"
+      }
+    },
+    {
+      "name": "refuses a top-level beforeGate",
+      "input": {
+        "beforeGate": []
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "  beforeGate: is unexpected, expected: \"state\" | \"agent\" | \"commands\" | \"fileReconciliation\" | \"security\" | \"publish\" | \"brief\" | \"planAuditor\" | \"architecture\" | \"acceptance\" | \"review\" | \"authoring\" | \"gateProfiles\" | \"workspaces\""
       }
     }
   ]

@@ -31,7 +31,8 @@ export function buildPhaxConfig(answers: WizardAnswers): PhaxConfig {
     $schema: "./phax.schema.json",
     version: 1,
     name: answers.name,
-    gateProfiles: { fast: stepList },
+    beforeGate: [],
+    gateProfiles: { fast: { protectedPaths: [], beforeGate: [], steps: stepList } },
     ...(answers.complianceEnabled ? { review: { compliance: { enabled: true } } } : {}),
     ...(answers.publishAuto
       ? {

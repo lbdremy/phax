@@ -77,7 +77,14 @@ export function buildFindingRunRepo(): FindingRunRepo {
         state: { root: stateRoot },
         review: { code: { enabled: true } },
         records: { transcript: false, destination: { kind: "in-repo" }, autoPush: false },
-        gateProfiles: { fast: [{ command: "true", surface: "local", firing: "every-phase" }] },
+        beforeGate: [],
+        gateProfiles: {
+          fast: {
+            protectedPaths: [],
+            beforeGate: [],
+            steps: [{ command: "true", surface: "local", firing: "every-phase" }],
+          },
+        },
       },
       null,
       2,

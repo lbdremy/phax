@@ -388,10 +388,13 @@ function configOf(): ResolvedConfig {
       version: 1,
       name: NAMESPACE,
       state: { root: stateRoot },
+      beforeGate: [],
       gateProfiles: {
-        standard: [
-          { command: "pnpm test", surface: "local", firing: "every-phase", output: "log" },
-        ],
+        standard: {
+          protectedPaths: [],
+          beforeGate: [],
+          steps: [{ command: "pnpm test", surface: "local", firing: "every-phase", output: "log" }],
+        },
       },
     },
     stateRoot,

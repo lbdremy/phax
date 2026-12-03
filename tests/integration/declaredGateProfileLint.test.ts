@@ -52,7 +52,10 @@ function phaxJson(r: PreflightRepo, profiles: readonly Profile[]): string {
         version: 1,
         name: r.namespace,
         state: { root: r.stateRoot },
-        gateProfiles: Object.fromEntries(profiles.map((id) => [id, STEPS[id]])),
+        beforeGate: [],
+        gateProfiles: Object.fromEntries(
+          profiles.map((id) => [id, { protectedPaths: [], beforeGate: [], steps: STEPS[id] }]),
+        ),
         publish: { auto: false },
         review: { compliance: { enabled: false } },
       },

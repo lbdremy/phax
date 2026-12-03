@@ -75,6 +75,7 @@ describe("getPhaxConfigJsonSchema", () => {
         "acceptance",
         "review",
         "authoring",
+        "beforeGate",
         "gateProfiles",
         "workspaces",
         "records",
@@ -82,6 +83,20 @@ describe("getPhaxConfigJsonSchema", () => {
         "code",
         "protectedPaths",
       ].toSorted(),
+    );
+  });
+
+  it("requires a top-level beforeGate and states each profile as an object with three required keys", () => {
+    const schema: unknown = getPhaxConfigJsonSchema();
+    expect(jsonKey(schema, "required")).toContain("beforeGate");
+    const profile = jsonKey(
+      jsonKey(jsonKey(jsonKey(schema, "properties"), "gateProfiles"), "patternProperties"),
+      "",
+    );
+    expect(jsonKey(profile, "type")).toBe("object");
+    const required = jsonKey(profile, "required");
+    expect(new Set(Array.isArray(required) ? required : [])).toEqual(
+      new Set(["protectedPaths", "beforeGate", "steps"]),
     );
   });
 
@@ -254,6 +269,46 @@ function contract(schema: unknown): unknown {
   return withoutAnnotations(inline(document));
 }
 
+// A key of a JSON object, read without asserting its type; undefined off an object.
+function jsonKey(node: unknown, key: string): unknown {
+  return typeof node === "object" && node !== null && !Array.isArray(node)
+    ? Object.entries(node).find(([k]) => k === key)?.[1]
+    : undefined;
+}
+
+function entriesOf(node: unknown): [string, unknown][] {
+  return typeof node === "object" && node !== null ? Object.entries(node) : [];
+}
+
+// The contract with the top-level `beforeGate` dropped and every `gateProfiles`
+// entry (top level and in workspace entries) replaced by its `steps` schema.
+function asArrayProfiles(schema: unknown): unknown {
+  const walk = (node: unknown, key: string | undefined): unknown => {
+    if (Array.isArray(node)) return node.map((item) => walk(item, undefined));
+    if (node === null || typeof node !== "object") return node;
+    if (key === "gateProfiles") {
+      const steps = jsonKey(
+        jsonKey(jsonKey(jsonKey(node, "patternProperties"), ""), "properties"),
+        "steps",
+      );
+      return { ...node, patternProperties: { "": walk(steps, undefined) } };
+    }
+    return Object.fromEntries(entriesOf(node).map(([k, v]) => [k, walk(v, k)]));
+  };
+  const lifted = walk(schema, undefined);
+  const properties = Object.fromEntries(
+    entriesOf(jsonKey(lifted, "properties")).filter(([key]) => key !== "beforeGate"),
+  );
+  const required = jsonKey(lifted, "required");
+  return {
+    ...Object.fromEntries(entriesOf(lifted)),
+    properties,
+    ...(Array.isArray(required)
+      ? { required: required.filter((key) => key !== "beforeGate") }
+      : {}),
+  };
+}
+
 describe("the editor schemas against 0.35.0's", () => {
   const fixtures = join(import.meta.dirname, "../fixtures/editorSchemas/0.35.0");
 
@@ -265,6 +320,10 @@ describe("the editor schemas against 0.35.0's", () => {
     const generated = JSON.parse(JSON.stringify(generate()));
     // 0.35.0 predates `code` (spec code-repository): leave it out of the generated schema.
     delete generated.properties?.code;
-    expect(contract(generated)).toEqual(contract(released));
+    // 0.35.0 predates profile objects and before-gate steps (spec gate-tolerances): the
+    // generated schema is compared with each profile read as its `steps` list, and
+    // without the top-level `beforeGate`.
+    const compared = asArrayProfiles(contract(generated));
+    expect(compared).toEqual(contract(released));
   });
 });

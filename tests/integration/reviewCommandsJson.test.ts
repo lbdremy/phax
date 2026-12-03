@@ -87,8 +87,15 @@ describe("review and publication commands", () => {
         name: "test",
         state: { root: stateRoot },
         review: { compliance: { enabled: true } },
+        beforeGate: [],
         gateProfiles: {
-          fast: [{ command: "pnpm test", surface: "local", firing: "every-phase", output: "log" }],
+          fast: {
+            protectedPaths: [],
+            beforeGate: [],
+            steps: [
+              { command: "pnpm test", surface: "local", firing: "every-phase", output: "log" },
+            ],
+          },
         },
       }),
     );

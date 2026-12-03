@@ -10,18 +10,23 @@
     "setup": ["pnpm install"],
     "cleanup": ["rm -rf node_modules"]
   },
+  "beforeGate": [],
   "gateProfiles": {
-    "standard": [
-      { "command": "pnpm typecheck", "surface": "local", "firing": "every-phase" },
-      { "command": "pnpm test", "surface": "local", "firing": "every-phase" },
-      { "command": "pnpm build", "surface": "product", "firing": "terminal" },
-      {
-        "command": "node ./audit.mjs",
-        "surface": "structural",
-        "firing": "every-phase",
-        "output": "gate-report",
-        "input": "gate-request"
-      }
-    ]
+    "standard": {
+      "protectedPaths": [],
+      "beforeGate": [],
+      "steps": [
+        { "command": "pnpm typecheck", "surface": "local", "firing": "every-phase" },
+        { "command": "pnpm test", "surface": "local", "firing": "every-phase" },
+        { "command": "pnpm build", "surface": "product", "firing": "terminal" },
+        {
+          "command": "node ./audit.mjs",
+          "surface": "structural",
+          "firing": "every-phase",
+          "output": "gate-report",
+          "input": "gate-request"
+        }
+      ]
+    }
   }
 }

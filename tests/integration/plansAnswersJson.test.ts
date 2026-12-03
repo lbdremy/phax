@@ -92,7 +92,14 @@ beforeAll(() => {
       name: "made-up",
       state: { root: state },
       // The profile the widget plan declares, so its lint finds no gate-profile error.
-      gateProfiles: { standard: [{ command: "true", surface: "local", firing: "every-phase" }] },
+      beforeGate: [],
+      gateProfiles: {
+        standard: {
+          protectedPaths: [],
+          beforeGate: [],
+          steps: [{ command: "true", surface: "local", firing: "every-phase" }],
+        },
+      },
     }),
   );
   writeFileSync(join(state, "registry.json"), JSON.stringify(LS_REGISTRY));

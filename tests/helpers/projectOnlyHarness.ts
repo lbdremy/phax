@@ -248,15 +248,20 @@ function configOf(repoRoot: string, stateRoot: string, options: PlanRunOptions):
       version: 1,
       name: NAMESPACE,
       state: { root: stateRoot },
+      beforeGate: [],
       gateProfiles: {
-        standard: [
-          {
-            command: "node scripts/gate.mjs",
-            surface: "local",
-            firing: "every-phase",
-            output: "log",
-          },
-        ],
+        standard: {
+          protectedPaths: [],
+          beforeGate: [],
+          steps: [
+            {
+              command: "node scripts/gate.mjs",
+              surface: "local",
+              firing: "every-phase",
+              output: "log",
+            },
+          ],
+        },
       },
     },
     stateRoot,

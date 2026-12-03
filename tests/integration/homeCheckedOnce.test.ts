@@ -19,7 +19,14 @@ import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js"
 const CONFIG = {
   version: 1,
   name: "home-checked-once",
-  gateProfiles: { standard: [{ command: "pnpm test", surface: "local", firing: "every-phase" }] },
+  beforeGate: [],
+  gateProfiles: {
+    standard: {
+      protectedPaths: [],
+      beforeGate: [],
+      steps: [{ command: "pnpm test", surface: "local", firing: "every-phase" }],
+    },
+  },
 };
 
 let repo: string;

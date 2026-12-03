@@ -95,8 +95,13 @@ function makeConfig(overrides: Partial<ResolvedConfig> = {}): ResolvedConfig {
       version: 1,
       name: NAMESPACE,
       state: { root: STATE_ROOT },
+      beforeGate: [],
       gateProfiles: {
-        standard: [{ command: "true", surface: "local", firing: "every-phase", output: "log" }],
+        standard: {
+          protectedPaths: [],
+          beforeGate: [],
+          steps: [{ command: "true", surface: "local", firing: "every-phase", output: "log" }],
+        },
       },
     },
     stateRoot: STATE_ROOT,
@@ -572,7 +577,7 @@ describe("runPreflights", () => {
     const result = await run(makeInput());
     expect(Result.isSuccess(result)).toBe(true);
     if (Result.isSuccess(result)) {
-      expect(result.success.gateSteps).toEqual(makeConfig().raw.gateProfiles["standard"]);
+      expect(result.success.gateSteps).toEqual(makeConfig().raw.gateProfiles["standard"]?.steps);
     }
   });
 
@@ -591,7 +596,7 @@ describe("runPreflights", () => {
       expect(cleared.startIndex).toBe(1);
       expect(cleared.gateProfileId).toBe("standard");
       expect(cleared.workspaceId).toBeUndefined();
-      expect(cleared.gateSteps).toEqual(makeConfig().raw.gateProfiles["standard"]);
+      expect(cleared.gateSteps).toEqual(makeConfig().raw.gateProfiles["standard"]?.steps);
       expect([...cleared.planSections.sections.keys()]).toEqual(["phase-01", "phase-02"]);
       expect(cleared.routing).toEqual(routing);
       expect(cleared.providerConfig).toEqual(DEFAULT_PROVIDER_CONFIG);

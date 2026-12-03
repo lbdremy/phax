@@ -348,7 +348,7 @@ describe("examples/hello-world phax.json", () => {
       const config = result.success;
       expect(config.brief).toEqual({ command: "node ./brief.mjs", push: "findings-and-rules" });
       expect(config.planAuditor?.command).toBe("node ./audit-plan.mjs");
-      const steps = config.gateProfiles?.["standard"] ?? [];
+      const steps = config.gateProfiles?.["standard"]?.steps ?? [];
       const reportStep = steps.find((s) => s.output === "gate-report");
       expect(reportStep?.command).toBe("node ./audit.mjs");
       expect(reportStep?.input).toBe("gate-request");

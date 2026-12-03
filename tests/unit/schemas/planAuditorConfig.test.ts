@@ -14,7 +14,14 @@ const decodePlanAuditorConfig = Schema.decodeUnknownResult(PlanAuditorConfigSche
 const minimalValidPhaxConfig = {
   version: 1,
   name: "test",
-  gateProfiles: { full: [{ command: "pnpm test", surface: "local", firing: "every-phase" }] },
+  beforeGate: [],
+  gateProfiles: {
+    full: {
+      protectedPaths: [],
+      beforeGate: [],
+      steps: [{ command: "pnpm test", surface: "local", firing: "every-phase" }],
+    },
+  },
 } as const;
 
 describe("PlanAuditorConfigSchema", () => {

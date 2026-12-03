@@ -100,8 +100,13 @@ const config: ResolvedConfig = {
     version: 1,
     name: NAMESPACE,
     state: { root: STATE_ROOT },
+    beforeGate: [],
     gateProfiles: {
-      fast: [{ command: "pnpm test", surface: "local", firing: "every-phase", output: "log" }],
+      fast: {
+        protectedPaths: [],
+        beforeGate: [],
+        steps: [{ command: "pnpm test", surface: "local", firing: "every-phase", output: "log" }],
+      },
     },
   },
   stateRoot: STATE_ROOT,

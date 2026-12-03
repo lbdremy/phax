@@ -10,7 +10,14 @@ const minimalValidPhaxConfig = {
   version: 1,
   name: "test",
   state: { root: ".phax" },
-  gateProfiles: { full: [{ command: "pnpm test", surface: "local", firing: "every-phase" }] },
+  beforeGate: [],
+  gateProfiles: {
+    full: {
+      protectedPaths: [],
+      beforeGate: [],
+      steps: [{ command: "pnpm test", surface: "local", firing: "every-phase" }],
+    },
+  },
 } as const;
 
 describe("review.code.enabled", () => {

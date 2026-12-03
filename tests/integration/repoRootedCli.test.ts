@@ -48,7 +48,14 @@ beforeEach(() => {
     JSON.stringify({
       version: 1,
       name: "test",
-      gateProfiles: { fast: [{ command: "pnpm test", surface: "local", firing: "every-phase" }] },
+      beforeGate: [],
+      gateProfiles: {
+        fast: {
+          protectedPaths: [],
+          beforeGate: [],
+          steps: [{ command: "pnpm test", surface: "local", firing: "every-phase" }],
+        },
+      },
     }),
   );
   mkdirSync(join(repoDir, "docs", "plans"), { recursive: true });
