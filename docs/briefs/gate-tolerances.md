@@ -1,7 +1,10 @@
-Write the phax spec `gate-tolerances`: a project can declare a command phax runs between a phase's commit and its
-gate, the one thing in a run allowed to write the protected files that record what the gate tolerates. It tightens
-them on its own, and loosens them only by what the approved plan declared for that phase. Each of its writes is a
-commit of its own, and the gate judges the result.
+Write the phax spec `gate-tolerances`: a gate only reads, and what writes the worktree before it runs is a
+`beforeGate` step, declared globally or by a gate profile. A step may be given protected paths no agent may write,
+the files that record what the gate tolerates; it is then the one thing in a run that writes them, it runs from
+files that are protected by being declared, and its writes are a commit of their own that the gate judges. This spec
+ships the tightening (a paid debt drops out of a baseline); loosening by the plan's declaration is
+`docs/briefs/gate-tolerances-loosening.md`. The sections from "The shape" on (2026-12-03) supersede the direction's
+single `phax.json` key.
 
 ## Why
 
@@ -156,34 +159,20 @@ The command is invoked directly, not through a `package.json` script: `package.j
 dependencies), and the files it runs from must be. What `node_modules` holds comes from a lockfile a phase can change;
 the spec states it as a limit, not a protection.
 
-## Loosening, thought through so the first spec's contract holds (2026-12-03)
+## The loosening is a brief of its own (2026-12-03)
 
-The loosening is the second spec, but it uses the contract the first one ships, so that contract is decided now.
+`docs/briefs/gate-tolerances-loosening.md` holds the second spec: the plan's declaration addressed to a step, the
+request that carries it to the command, and the acceptance's refusals. It changes no `phax.json` key, and the request
+it adds is an input a command written for this spec can ignore. The one thing this spec ships for it is the report:
 
-- **Only the plan can bound it.** The command must know what it may accept, or it accepts too much. The plan's phase
-  carries that, as data addressed to a `beforeGate` step by its `id`, which phax hands over unread. In practice the
-  step's identifiers (rule ids, entry kinds); what they mean is the command's. `phax plans lint` checks that each
-  declaration names a step the plan's profile has (global or its own) and that the step holds `protectedWrites`.
-- **No new `phax.json` key.** A declaration addressed to a step is all the loosening needs from the config. The shape
-  above does not change.
-- **A request from the first spec.** Every `beforeGate` step is given the path of a request file in an environment
-  variable; one that does not care, like the formatter, ignores it. The request is versioned (`$schema`) and holds
-  the phase, the move (`tighten` today, `loosen` added by the second spec), the declaration (`null` for a tightening)
-  and the files the run changed since its base. The first spec ships the fields the second fills, so a tightening
-  command written today does not change when loosening lands.
-- **A report from the first spec.** A step with `protectedWrites` writes a versioned report to a path phax gives: the
-  files it wrote, the failures it accepted (file and identifier), what it refused. In the first spec a report that
-  accepts anything is refused (no declaration), which is the "loosening with no declaration" refusal, already
-  enforced. The second spec adds what phax checks of an acceptance: it was declared for the phase, and none of its
-  files is one the run changed.
-- **One invocation per move, one commit per invocation.** A file the command writes in one call cannot be split into
-  a tightening commit and a loosening commit, so phax calls the step once per move: `tighten`, then `loosen` when the
-  phase declares something for it. Each call with writes is its own commit; the loosening's trailer names the
-  declaration it applied.
-- **What stays for the second spec**: the plan's entry and its place in the plan document's schema; whether a
-  declaration is a list of identifiers or free JSON; the refusals of an acceptance; a declaration given at
-  `phax resume`, or always `protected-path-exceptions`; the limit of a failure reaching an unchanged file through a
-  changed one.
+- **A report from the first spec.** A step with `protectedWrites` writes a versioned report (`$schema`) to a path phax
+  gives: the files it wrote, the failures it accepted (file and identifier), what it refused. It is the step's output,
+  which phax requires; adding it later would change every tightening command written meanwhile, where adding the
+  request does not. In this spec a report that accepts anything is refused, as there is no declaration to accept it
+  by: the "loosening with no declaration" refusal, enforced from the start.
+- **One invocation per move.** The command's output for one call cannot be split into a tightening commit and a
+  loosening commit, so the second spec calls the step once per move. This spec's single call is the tightening, and
+  its writes are one commit.
 
 ## Out of scope
 
@@ -198,9 +187,9 @@ The loosening is the second spec, but it uses the contract the first one ships, 
 - Whether the tightening needs any plan entry at all, or runs in every phase whose profile holds the step (the
   shape above leans to the latter: a tightening needs no declaration).
 - Whether a history that must be green commit by commit is a need: the phase's own commit, taken alone, is red.
-- How the request and the report reach the command (environment variables naming files, or stdin and a file), and
-  their schemas' names.
+- How the report's path reaches the command (an environment variable, an argument), and its schema's name.
 - The migration of `phax.json`: a profile from an array to an object, `pnpm format` moved to `beforeGate`, the
   baselines out of the global list; what `docs/upgrading.md` says and whether `phax schema upgrade` rewrites it.
 
-Settled since: one commit per invocation of a step, and a declaration at `phax resume` belongs to the loosening spec.
+Settled since: one commit per invocation of a step; the request and a declaration at `phax resume` belong to the
+loosening brief.
