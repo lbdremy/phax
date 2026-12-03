@@ -22,8 +22,13 @@ vi.mock("node:os", async (importOriginal) => ({
 const PHAX_JSON = {
   version: 1,
   name: "invoice-export",
+  beforeGate: [],
   gateProfiles: {
-    standard: [{ command: "true", surface: "local", firing: "every-phase", output: "log" }],
+    standard: {
+      protectedPaths: [],
+      beforeGate: [],
+      steps: [{ command: "true", surface: "local", firing: "every-phase", output: "log" }],
+    },
   },
 };
 

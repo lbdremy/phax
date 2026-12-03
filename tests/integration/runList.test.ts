@@ -296,7 +296,14 @@ describe("phax ls --json is today's output apart from pullRequest and the stamp"
         version: 1,
         name: "made-up",
         state: { root: state },
-        gateProfiles: { fast: [{ command: "true", surface: "local", firing: "every-phase" }] },
+        beforeGate: [],
+        gateProfiles: {
+          fast: {
+            protectedPaths: [],
+            beforeGate: [],
+            steps: [{ command: "true", surface: "local", firing: "every-phase" }],
+          },
+        },
       }),
     );
     writeFileSync(join(state, "registry.json"), JSON.stringify(LS_REGISTRY));

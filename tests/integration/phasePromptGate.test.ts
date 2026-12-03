@@ -116,22 +116,48 @@ function expectedLines(steps: readonly GateStep[]): string[] {
 
 async function standardProfile(): Promise<readonly GateStep[]> {
   const raw: unknown = JSON.parse(await readFile(join(process.cwd(), "phax.json"), "utf8"));
-  const config = Result.getOrThrow(decodePhaxConfig(raw));
-  const steps = config.gateProfiles["standard"];
-  if (steps === undefined) throw new Error("phax.json has no standard gate profile");
-  return steps;
+  const fields = new Map<string, unknown>(
+    typeof raw === "object" && raw !== null ? Object.entries(raw) : [],
+  );
+  const profiles = fields.get("gateProfiles");
+  // This repository's phax.json keeps the array profiles the installed phax reads until the
+  // operator migrates it: lift an array profile to the object shape before the decode. The
+  // array branch goes when phax.json holds object profiles.
+  const lifted = {
+    ...Object.fromEntries(fields),
+    beforeGate: fields.get("beforeGate") ?? [],
+    gateProfiles: Object.fromEntries(
+      Object.entries(typeof profiles === "object" && profiles !== null ? profiles : {}).map(
+        ([id, profile]: [string, unknown]) => [
+          id,
+          Array.isArray(profile) ? { protectedPaths: [], beforeGate: [], steps: profile } : profile,
+        ],
+      ),
+    ),
+  };
+  const config = Result.getOrThrow(decodePhaxConfig(lifted));
+  const profile = config.gateProfiles["standard"];
+  if (profile === undefined) throw new Error("phax.json has no standard gate profile");
+  return profile.steps;
 }
 
 function makeConfig(
   root: string,
-  gateProfiles: ResolvedConfig["raw"]["gateProfiles"],
+  stepsByProfile: Readonly<Record<string, readonly [GateStep, ...GateStep[]]>>,
   workspaces?: ResolvedConfig["raw"]["workspaces"],
 ): ResolvedConfig {
+  const gateProfiles = Object.fromEntries(
+    Object.entries(stepsByProfile).map(([id, steps]) => [
+      id,
+      { protectedPaths: [], beforeGate: [], steps },
+    ]),
+  );
   return {
     raw: {
       version: 1,
       name: "test-project",
       state: { root },
+      beforeGate: [],
       gateProfiles,
       ...(workspaces === undefined ? {} : { workspaces }),
       commands: { setup: ["true"], cleanup: ["true"] },
@@ -184,7 +210,7 @@ function makeRun(
   // Every gate command answers exit 0, except the one a test asks to fail.
   const fakeShell = makeFakeShell();
   const commands = new Set<string>(["true", "git diff HEAD^ HEAD"]);
-  for (const steps of [
+  for (const { steps } of [
     ...Object.values(config.raw.gateProfiles),
     ...(config.raw.workspaces ?? []).flatMap((w) => Object.values(w.gateProfiles ?? {})),
   ]) {
@@ -340,13 +366,17 @@ describe("phase prompt names the gate (acceptance)", () => {
           name: "Workspace",
           path: ".",
           gateProfiles: {
-            full: [
-              { ...baseStep("echo ws-a", "every-phase"), surface: "local" },
-              { ...baseStep("echo ws-b", "terminal"), surface: "product" },
-              { ...baseStep("echo ws-c", "every-phase"), surface: "structural" },
-              { ...baseStep("echo ws-d", "terminal"), surface: "product" },
-              { ...baseStep("echo ws-e", "every-phase"), surface: "local" },
-            ],
+            full: {
+              protectedPaths: [],
+              beforeGate: [],
+              steps: [
+                { ...baseStep("echo ws-a", "every-phase"), surface: "local" },
+                { ...baseStep("echo ws-b", "terminal"), surface: "product" },
+                { ...baseStep("echo ws-c", "every-phase"), surface: "structural" },
+                { ...baseStep("echo ws-d", "terminal"), surface: "product" },
+                { ...baseStep("echo ws-e", "every-phase"), surface: "local" },
+              ],
+            },
           },
         },
       ],

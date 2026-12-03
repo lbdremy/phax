@@ -6,31 +6,41 @@
       "input": {
         "version": 1,
         "name": "demo",
+        "beforeGate": [],
         "gateProfiles": {
-          "standard": [
-            {
-              "command": "pnpm test",
-              "surface": "local",
-              "firing": "every-phase"
-            }
-          ]
+          "standard": {
+            "protectedPaths": [],
+            "beforeGate": [],
+            "steps": [
+              {
+                "command": "pnpm test",
+                "surface": "local",
+                "firing": "every-phase"
+              }
+            ]
+          }
         }
       },
       "expected": {
         "ok": true,
         "value": {
-          "gateProfiles": {
-            "standard": [
-              {
-                "command": "pnpm test",
-                "firing": "every-phase",
-                "output": "log",
-                "surface": "local"
-              }
-            ]
-          },
+          "version": 1,
           "name": "demo",
-          "version": 1
+          "beforeGate": [],
+          "gateProfiles": {
+            "standard": {
+              "protectedPaths": [],
+              "beforeGate": [],
+              "steps": [
+                {
+                  "command": "pnpm test",
+                  "surface": "local",
+                  "firing": "every-phase",
+                  "output": "log"
+                }
+              ]
+            }
+          }
         }
       }
     },
@@ -124,36 +134,41 @@
             "effort": "medium"
           }
         },
+        "beforeGate": [],
         "gateProfiles": {
-          "standard": [
-            {
-              "command": "pnpm format",
-              "surface": "local",
-              "firing": "every-phase"
-            },
-            {
-              "command": "pnpm lint",
-              "surface": "local",
-              "firing": "every-phase",
-              "output": "log",
-              "partial": {
-                "files": "pnpm exec oxlint <files>",
-                "diff": "git diff --name-only | xargs oxlint"
+          "standard": {
+            "protectedPaths": [],
+            "beforeGate": [],
+            "steps": [
+              {
+                "command": "pnpm format",
+                "surface": "local",
+                "firing": "every-phase"
+              },
+              {
+                "command": "pnpm lint",
+                "surface": "local",
+                "firing": "every-phase",
+                "output": "log",
+                "partial": {
+                  "files": "pnpm exec oxlint <files>",
+                  "diff": "git diff --name-only | xargs oxlint"
+                }
+              },
+              {
+                "command": "./review.sh",
+                "surface": "structural",
+                "firing": "terminal",
+                "output": "gate-report",
+                "input": "gate-request"
+              },
+              {
+                "command": "pnpm build",
+                "surface": "product",
+                "firing": "terminal"
               }
-            },
-            {
-              "command": "./review.sh",
-              "surface": "structural",
-              "firing": "terminal",
-              "output": "gate-report",
-              "input": "gate-request"
-            },
-            {
-              "command": "pnpm build",
-              "surface": "product",
-              "firing": "terminal"
-            }
-          ]
+            ]
+          }
         },
         "workspaces": [
           {
@@ -161,13 +176,17 @@
             "name": "Site",
             "path": "site",
             "gateProfiles": {
-              "standard": [
-                {
-                  "command": "pnpm site:build",
-                  "surface": "product",
-                  "firing": "terminal"
-                }
-              ]
+              "standard": {
+                "protectedPaths": [],
+                "beforeGate": [],
+                "steps": [
+                  {
+                    "command": "pnpm site:build",
+                    "surface": "product",
+                    "firing": "terminal"
+                  }
+                ]
+              }
             }
           }
         ],
@@ -210,175 +229,184 @@
         "ok": true,
         "value": {
           "$schema": "./node_modules/phax/schemas/phax.schema.json",
-          "acceptance": {
-            "command": "./acceptance.sh"
+          "version": 1,
+          "name": "demo",
+          "state": {
+            "root": "~/.phax"
           },
           "agent": {
+            "maxFixAttempts": 3,
             "extractPlan": {
-              "effort": "low",
-              "model": "claude-haiku-5-5"
-            },
-            "maxFixAttempts": 3
-          },
-          "architecture": {
-            "command": "./architecture.sh"
-          },
-          "assignments": [
-            {
-              "effort": {
-                "max": "xhigh",
-                "min": "high"
-              },
-              "kind": "part",
-              "model": "claude-opus-5-5",
-              "part": "domain-core"
-            },
-            {
-              "effort": {
-                "max": "medium",
-                "min": "low"
-              },
-              "globs": [
-                "docs/**"
-              ],
-              "kind": "globs",
-              "model": "claude-sonnet-5-5"
+              "model": "claude-haiku-5-5",
+              "effort": "low"
             }
-          ],
-          "authoring": {
-            "plan": {
-              "effort": "medium"
-            },
-            "spec": {
-              "effort": "high",
-              "model": "claude-opus-5-5"
-            }
-          },
-          "brief": {
-            "command": "./brief.sh",
-            "push": "findings-and-rules"
           },
           "commands": {
-            "cleanup": [
-              "git clean -fdX"
-            ],
             "setup": [
               "pnpm install"
+            ],
+            "cleanup": [
+              "git clean -fdX"
             ]
           },
           "fileReconciliation": {
             "mode": "warn"
           },
-          "gateProfiles": {
-            "standard": [
-              {
-                "command": "pnpm format",
-                "firing": "every-phase",
-                "output": "log",
-                "surface": "local"
-              },
-              {
-                "command": "pnpm lint",
-                "firing": "every-phase",
-                "output": "log",
-                "partial": {
-                  "diff": "git diff --name-only | xargs oxlint",
-                  "files": "pnpm exec oxlint <files>"
-                },
-                "surface": "local"
-              },
-              {
-                "command": "./review.sh",
-                "firing": "terminal",
-                "input": "gate-request",
-                "output": "gate-report",
-                "surface": "structural"
-              },
-              {
-                "command": "pnpm build",
-                "firing": "terminal",
-                "output": "log",
-                "surface": "product"
-              }
-            ]
-          },
-          "name": "demo",
-          "planAuditor": {
-            "command": "./audit.sh"
-          },
-          "protectedPaths": [
-            "tests/corpus/**",
-            "scripts/ratchet.ts"
-          ],
-          "publish": {
-            "auto": false,
-            "baseBranch": "main",
-            "createPullRequest": true,
-            "provider": "github",
-            "pushBranch": true,
-            "remote": "origin",
-            "title": "phax run"
-          },
-          "records": {
-            "autoPush": true,
-            "destination": {
-              "kind": "repo",
-              "remote": "git@github.com:acme/records.git"
-            },
-            "transcript": false
-          },
-          "review": {
-            "code": {
-              "effort": "high",
-              "enabled": false
-            },
-            "compliance": {
-              "effort": "medium",
-              "enabled": true,
-              "model": "claude-sonnet-5-5"
-            }
-          },
           "security": {
-            "agentCommands": [
-              "pnpm add"
-            ],
+            "profile": "secure",
             "filesystem": {
               "allowRead": [
                 "~/.cache"
               ],
               "allowWrite": []
             },
-            "mcp": {
-              "allow": [
-                "context7"
-              ],
-              "mode": "allowlist"
-            },
             "network": {
               "profile": "dev-allowlist"
             },
-            "profile": "secure"
+            "mcp": {
+              "mode": "allowlist",
+              "allow": [
+                "context7"
+              ]
+            },
+            "agentCommands": [
+              "pnpm add"
+            ]
           },
-          "state": {
-            "root": "~/.phax"
+          "publish": {
+            "auto": false,
+            "remote": "origin",
+            "provider": "github",
+            "pushBranch": true,
+            "createPullRequest": true,
+            "baseBranch": "main",
+            "title": "phax run"
           },
-          "version": 1,
+          "brief": {
+            "command": "./brief.sh",
+            "push": "findings-and-rules"
+          },
+          "planAuditor": {
+            "command": "./audit.sh"
+          },
+          "architecture": {
+            "command": "./architecture.sh"
+          },
+          "acceptance": {
+            "command": "./acceptance.sh"
+          },
+          "review": {
+            "compliance": {
+              "enabled": true,
+              "model": "claude-sonnet-5-5",
+              "effort": "medium"
+            },
+            "code": {
+              "enabled": false,
+              "effort": "high"
+            }
+          },
+          "authoring": {
+            "spec": {
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            },
+            "plan": {
+              "effort": "medium"
+            }
+          },
+          "beforeGate": [],
+          "gateProfiles": {
+            "standard": {
+              "protectedPaths": [],
+              "beforeGate": [],
+              "steps": [
+                {
+                  "command": "pnpm format",
+                  "surface": "local",
+                  "firing": "every-phase",
+                  "output": "log"
+                },
+                {
+                  "command": "pnpm lint",
+                  "surface": "local",
+                  "firing": "every-phase",
+                  "output": "log",
+                  "partial": {
+                    "files": "pnpm exec oxlint <files>",
+                    "diff": "git diff --name-only | xargs oxlint"
+                  }
+                },
+                {
+                  "command": "./review.sh",
+                  "surface": "structural",
+                  "firing": "terminal",
+                  "output": "gate-report",
+                  "input": "gate-request"
+                },
+                {
+                  "command": "pnpm build",
+                  "surface": "product",
+                  "firing": "terminal",
+                  "output": "log"
+                }
+              ]
+            }
+          },
           "workspaces": [
             {
-              "gateProfiles": {
-                "standard": [
-                  {
-                    "command": "pnpm site:build",
-                    "firing": "terminal",
-                    "output": "log",
-                    "surface": "product"
-                  }
-                ]
-              },
               "id": "site",
               "name": "Site",
-              "path": "site"
+              "path": "site",
+              "gateProfiles": {
+                "standard": {
+                  "protectedPaths": [],
+                  "beforeGate": [],
+                  "steps": [
+                    {
+                      "command": "pnpm site:build",
+                      "surface": "product",
+                      "firing": "terminal",
+                      "output": "log"
+                    }
+                  ]
+                }
+              }
             }
+          ],
+          "records": {
+            "transcript": false,
+            "destination": {
+              "kind": "repo",
+              "remote": "git@github.com:acme/records.git"
+            },
+            "autoPush": true
+          },
+          "assignments": [
+            {
+              "kind": "part",
+              "part": "domain-core",
+              "model": "claude-opus-5-5",
+              "effort": {
+                "min": "high",
+                "max": "xhigh"
+              }
+            },
+            {
+              "kind": "globs",
+              "globs": [
+                "docs/**"
+              ],
+              "model": "claude-sonnet-5-5",
+              "effort": {
+                "min": "low",
+                "max": "medium"
+              }
+            }
+          ],
+          "protectedPaths": [
+            "tests/corpus/**",
+            "scripts/ratchet.ts"
           ]
         }
       }
@@ -388,14 +416,19 @@
       "input": {
         "version": 1,
         "name": "demo",
+        "beforeGate": [],
         "gateProfiles": {
-          "standard": [
-            {
-              "command": "pnpm test",
-              "surface": "local",
-              "firing": "every-phase"
-            }
-          ]
+          "standard": {
+            "protectedPaths": [],
+            "beforeGate": [],
+            "steps": [
+              {
+                "command": "pnpm test",
+                "surface": "local",
+                "firing": "every-phase"
+              }
+            ]
+          }
         },
         "records": {
           "transcript": true,
@@ -409,26 +442,31 @@
       "expected": {
         "ok": true,
         "value": {
-          "gateProfiles": {
-            "standard": [
-              {
-                "command": "pnpm test",
-                "firing": "every-phase",
-                "output": "log",
-                "surface": "local"
-              }
-            ]
-          },
+          "version": 1,
           "name": "demo",
-          "records": {
-            "autoPush": false,
-            "destination": {
-              "acknowledgedUnknownVisibility": true,
-              "kind": "in-repo"
-            },
-            "transcript": true
+          "beforeGate": [],
+          "gateProfiles": {
+            "standard": {
+              "protectedPaths": [],
+              "beforeGate": [],
+              "steps": [
+                {
+                  "command": "pnpm test",
+                  "surface": "local",
+                  "firing": "every-phase",
+                  "output": "log"
+                }
+              ]
+            }
           },
-          "version": 1
+          "records": {
+            "transcript": true,
+            "destination": {
+              "kind": "in-repo",
+              "acknowledgedUnknownVisibility": true
+            },
+            "autoPush": false
+          }
         }
       }
     },
@@ -440,21 +478,26 @@
       },
       "expected": {
         "ok": false,
-        "refusal": "  gateProfiles: is missing"
+        "refusal": "  beforeGate: is missing\n  gateProfiles: is missing"
       }
     },
     {
       "name": "refuses a missing name",
       "input": {
         "version": 1,
+        "beforeGate": [],
         "gateProfiles": {
-          "standard": [
-            {
-              "command": "pnpm test",
-              "surface": "local",
-              "firing": "every-phase"
-            }
-          ]
+          "standard": {
+            "protectedPaths": [],
+            "beforeGate": [],
+            "steps": [
+              {
+                "command": "pnpm test",
+                "surface": "local",
+                "firing": "every-phase"
+              }
+            ]
+          }
         }
       },
       "expected": {
@@ -467,20 +510,25 @@
       "input": {
         "version": 1,
         "name": "demo",
+        "beforeGate": [],
         "gateProfiles": {
-          "standard": [
-            {
-              "command": "pnpm test",
-              "surface": "local",
-              "firing": "every-phase"
-            }
-          ]
+          "standard": {
+            "protectedPaths": [],
+            "beforeGate": [],
+            "steps": [
+              {
+                "command": "pnpm test",
+                "surface": "local",
+                "firing": "every-phase"
+              }
+            ]
+          }
         },
         "colour": "blue"
       },
       "expected": {
         "ok": false,
-        "refusal": "  colour: is unexpected, expected: \"$schema\" | \"version\" | \"name\" | \"state\" | \"agent\" | \"commands\" | \"fileReconciliation\" | \"security\" | \"publish\" | \"brief\" | \"planAuditor\" | \"architecture\" | \"acceptance\" | \"review\" | \"authoring\" | \"gateProfiles\" | \"workspaces\" | \"records\" | \"assignments\" | \"code\" | \"protectedPaths\""
+        "refusal": "  colour: is unexpected, expected: \"$schema\" | \"version\" | \"name\" | \"state\" | \"agent\" | \"commands\" | \"fileReconciliation\" | \"security\" | \"publish\" | \"brief\" | \"planAuditor\" | \"architecture\" | \"acceptance\" | \"review\" | \"authoring\" | \"beforeGate\" | \"gateProfiles\" | \"workspaces\" | \"records\" | \"assignments\" | \"code\" | \"protectedPaths\""
       }
     },
     {
@@ -488,20 +536,25 @@
       "input": {
         "version": 1,
         "name": "demo",
+        "beforeGate": [],
         "gateProfiles": {
-          "standard": [
-            {
-              "command": "pnpm test",
-              "surface": "local",
-              "firing": "every-phase",
-              "timeout": 30
-            }
-          ]
+          "standard": {
+            "protectedPaths": [],
+            "beforeGate": [],
+            "steps": [
+              {
+                "command": "pnpm test",
+                "surface": "local",
+                "firing": "every-phase",
+                "timeout": 30
+              }
+            ]
+          }
         }
       },
       "expected": {
         "ok": false,
-        "refusal": "  gateProfiles.standard.0.timeout: is unexpected, expected: \"command\" | \"surface\" | \"firing\" | \"output\" | \"input\" | \"partial\""
+        "refusal": "  gateProfiles.standard.steps.0.timeout: is unexpected, expected: \"command\" | \"surface\" | \"firing\" | \"output\" | \"input\" | \"partial\""
       }
     },
     {
@@ -509,14 +562,19 @@
       "input": {
         "version": 1,
         "name": 42,
+        "beforeGate": [],
         "gateProfiles": {
-          "standard": [
-            {
-              "command": "pnpm test",
-              "surface": "local",
-              "firing": "every-phase"
-            }
-          ]
+          "standard": {
+            "protectedPaths": [],
+            "beforeGate": [],
+            "steps": [
+              {
+                "command": "pnpm test",
+                "surface": "local",
+                "firing": "every-phase"
+              }
+            ]
+          }
         }
       },
       "expected": {
@@ -529,14 +587,19 @@
       "input": {
         "version": 2,
         "name": "demo",
+        "beforeGate": [],
         "gateProfiles": {
-          "standard": [
-            {
-              "command": "pnpm test",
-              "surface": "local",
-              "firing": "every-phase"
-            }
-          ]
+          "standard": {
+            "protectedPaths": [],
+            "beforeGate": [],
+            "steps": [
+              {
+                "command": "pnpm test",
+                "surface": "local",
+                "firing": "every-phase"
+              }
+            ]
+          }
         }
       },
       "expected": {
@@ -549,19 +612,24 @@
       "input": {
         "version": 1,
         "name": "demo",
+        "beforeGate": [],
         "gateProfiles": {
-          "standard": [
-            {
-              "command": "pnpm test",
-              "surface": "remote",
-              "firing": "every-phase"
-            }
-          ]
+          "standard": {
+            "protectedPaths": [],
+            "beforeGate": [],
+            "steps": [
+              {
+                "command": "pnpm test",
+                "surface": "remote",
+                "firing": "every-phase"
+              }
+            ]
+          }
         }
       },
       "expected": {
         "ok": false,
-        "refusal": "  gateProfiles.standard.0.surface: Expected \"local\" | \"structural\" | \"product\", actual \"remote\""
+        "refusal": "  gateProfiles.standard.steps.0.surface: Expected \"local\" | \"structural\" | \"product\", actual \"remote\""
       }
     },
     {
@@ -569,19 +637,24 @@
       "input": {
         "version": 1,
         "name": "demo",
+        "beforeGate": [],
         "gateProfiles": {
-          "standard": [
-            {
-              "command": "pnpm test",
-              "surface": "local",
-              "firing": "always"
-            }
-          ]
+          "standard": {
+            "protectedPaths": [],
+            "beforeGate": [],
+            "steps": [
+              {
+                "command": "pnpm test",
+                "surface": "local",
+                "firing": "always"
+              }
+            ]
+          }
         }
       },
       "expected": {
         "ok": false,
-        "refusal": "  gateProfiles.standard.0.firing: Expected \"every-phase\" | \"terminal\", actual \"always\""
+        "refusal": "  gateProfiles.standard.steps.0.firing: Expected \"every-phase\" | \"terminal\", actual \"always\""
       }
     },
     {
@@ -589,15 +662,20 @@
       "input": {
         "version": 1,
         "name": "demo",
+        "beforeGate": [],
         "gateProfiles": {
-          "standard": [
-            {
-              "command": "pnpm test",
-              "surface": "local",
-              "firing": "every-phase",
-              "output": "stdout"
-            }
-          ]
+          "standard": {
+            "protectedPaths": [],
+            "beforeGate": [],
+            "steps": [
+              {
+                "command": "pnpm test",
+                "surface": "local",
+                "firing": "every-phase",
+                "output": "stdout"
+              }
+            ]
+          }
         }
       },
       "expected": {
@@ -610,14 +688,19 @@
       "input": {
         "version": 1,
         "name": "demo",
+        "beforeGate": [],
         "gateProfiles": {
-          "standard": [
-            {
-              "command": "pnpm test",
-              "surface": "local",
-              "firing": "every-phase"
-            }
-          ]
+          "standard": {
+            "protectedPaths": [],
+            "beforeGate": [],
+            "steps": [
+              {
+                "command": "pnpm test",
+                "surface": "local",
+                "firing": "every-phase"
+              }
+            ]
+          }
         },
         "brief": {
           "command": "./brief.sh"
@@ -633,14 +716,19 @@
       "input": {
         "version": 1,
         "name": "demo",
+        "beforeGate": [],
         "gateProfiles": {
-          "standard": [
-            {
-              "command": "pnpm test",
-              "surface": "local",
-              "firing": "every-phase"
-            }
-          ]
+          "standard": {
+            "protectedPaths": [],
+            "beforeGate": [],
+            "steps": [
+              {
+                "command": "pnpm test",
+                "surface": "local",
+                "firing": "every-phase"
+              }
+            ]
+          }
         },
         "brief": {
           "command": "./brief.sh",
@@ -657,14 +745,19 @@
       "input": {
         "version": 1,
         "name": "demo",
+        "beforeGate": [],
         "gateProfiles": {
-          "standard": [
-            {
-              "command": "pnpm test",
-              "surface": "local",
-              "firing": "every-phase"
-            }
-          ]
+          "standard": {
+            "protectedPaths": [],
+            "beforeGate": [],
+            "steps": [
+              {
+                "command": "pnpm test",
+                "surface": "local",
+                "firing": "every-phase"
+              }
+            ]
+          }
         },
         "agent": {
           "maxFixAttempts": 11
@@ -680,14 +773,19 @@
       "input": {
         "version": 1,
         "name": "demo",
+        "beforeGate": [],
         "gateProfiles": {
-          "standard": [
-            {
-              "command": "pnpm test",
-              "surface": "local",
-              "firing": "every-phase"
-            }
-          ]
+          "standard": {
+            "protectedPaths": [],
+            "beforeGate": [],
+            "steps": [
+              {
+                "command": "pnpm test",
+                "surface": "local",
+                "firing": "every-phase"
+              }
+            ]
+          }
         },
         "agent": {
           "maxFixAttempts": 2.5
@@ -703,13 +801,18 @@
       "input": {
         "version": 1,
         "name": "demo",
+        "beforeGate": [],
         "gateProfiles": {
-          "standard": []
+          "standard": {
+            "protectedPaths": [],
+            "beforeGate": [],
+            "steps": []
+          }
         }
       },
       "expected": {
         "ok": false,
-        "refusal": "  gateProfiles.standard.0: is missing"
+        "refusal": "  gateProfiles.standard.steps.0: is missing"
       }
     },
     {
@@ -717,19 +820,24 @@
       "input": {
         "version": 1,
         "name": "demo",
+        "beforeGate": [],
         "gateProfiles": {
-          "standard": [
-            {
-              "command": "",
-              "surface": "local",
-              "firing": "every-phase"
-            }
-          ]
+          "standard": {
+            "protectedPaths": [],
+            "beforeGate": [],
+            "steps": [
+              {
+                "command": "",
+                "surface": "local",
+                "firing": "every-phase"
+              }
+            ]
+          }
         }
       },
       "expected": {
         "ok": false,
-        "refusal": "  gateProfiles.standard.0.command: Expected a non empty string, actual \"\""
+        "refusal": "  gateProfiles.standard.steps.0.command: Expected a non empty string, actual \"\""
       }
     },
     {
@@ -737,20 +845,25 @@
       "input": {
         "version": 1,
         "name": "demo",
+        "beforeGate": [],
         "gateProfiles": {
-          "standard": [
-            {
-              "command": "pnpm test",
-              "surface": "local",
-              "firing": "every-phase",
-              "partial": {}
-            }
-          ]
+          "standard": {
+            "protectedPaths": [],
+            "beforeGate": [],
+            "steps": [
+              {
+                "command": "pnpm test",
+                "surface": "local",
+                "firing": "every-phase",
+                "partial": {}
+              }
+            ]
+          }
         }
       },
       "expected": {
         "ok": false,
-        "refusal": "  gateProfiles.standard.0.partial: declare \"files\", \"diff\" or both"
+        "refusal": "  gateProfiles.standard.steps.0.partial: declare \"files\", \"diff\" or both"
       }
     },
     {
@@ -758,14 +871,19 @@
       "input": {
         "version": 1,
         "name": "demo",
+        "beforeGate": [],
         "gateProfiles": {
-          "standard": [
-            {
-              "command": "pnpm test",
-              "surface": "local",
-              "firing": "every-phase"
-            }
-          ]
+          "standard": {
+            "protectedPaths": [],
+            "beforeGate": [],
+            "steps": [
+              {
+                "command": "pnpm test",
+                "surface": "local",
+                "firing": "every-phase"
+              }
+            ]
+          }
         },
         "protectedPaths": [
           "/etc/passwd"
@@ -781,14 +899,19 @@
       "input": {
         "version": 1,
         "name": "demo",
+        "beforeGate": [],
         "gateProfiles": {
-          "standard": [
-            {
-              "command": "pnpm test",
-              "surface": "local",
-              "firing": "every-phase"
-            }
-          ]
+          "standard": {
+            "protectedPaths": [],
+            "beforeGate": [],
+            "steps": [
+              {
+                "command": "pnpm test",
+                "surface": "local",
+                "firing": "every-phase"
+              }
+            ]
+          }
         },
         "protectedPaths": []
       },
@@ -802,14 +925,19 @@
       "input": {
         "version": 1,
         "name": "demo",
+        "beforeGate": [],
         "gateProfiles": {
-          "standard": [
-            {
-              "command": "pnpm test",
-              "surface": "local",
-              "firing": "every-phase"
-            }
-          ]
+          "standard": {
+            "protectedPaths": [],
+            "beforeGate": [],
+            "steps": [
+              {
+                "command": "pnpm test",
+                "surface": "local",
+                "firing": "every-phase"
+              }
+            ]
+          }
         },
         "assignments": []
       },
@@ -823,14 +951,19 @@
       "input": {
         "version": 1,
         "name": "demo",
+        "beforeGate": [],
         "gateProfiles": {
-          "standard": [
-            {
-              "command": "pnpm test",
-              "surface": "local",
-              "firing": "every-phase"
-            }
-          ]
+          "standard": {
+            "protectedPaths": [],
+            "beforeGate": [],
+            "steps": [
+              {
+                "command": "pnpm test",
+                "surface": "local",
+                "firing": "every-phase"
+              }
+            ]
+          }
         },
         "assignments": [
           {
@@ -856,14 +989,19 @@
       "input": {
         "version": 1,
         "name": "demo",
+        "beforeGate": [],
         "gateProfiles": {
-          "standard": [
-            {
-              "command": "pnpm test",
-              "surface": "local",
-              "firing": "every-phase"
-            }
-          ]
+          "standard": {
+            "protectedPaths": [],
+            "beforeGate": [],
+            "steps": [
+              {
+                "command": "pnpm test",
+                "surface": "local",
+                "firing": "every-phase"
+              }
+            ]
+          }
         },
         "assignments": [
           {
@@ -887,14 +1025,19 @@
       "input": {
         "version": 1,
         "name": "demo",
+        "beforeGate": [],
         "gateProfiles": {
-          "standard": [
-            {
-              "command": "pnpm test",
-              "surface": "local",
-              "firing": "every-phase"
-            }
-          ]
+          "standard": {
+            "protectedPaths": [],
+            "beforeGate": [],
+            "steps": [
+              {
+                "command": "pnpm test",
+                "surface": "local",
+                "firing": "every-phase"
+              }
+            ]
+          }
         },
         "assignments": [
           {
@@ -918,14 +1061,19 @@
       "input": {
         "version": 1,
         "name": "demo",
+        "beforeGate": [],
         "gateProfiles": {
-          "standard": [
-            {
-              "command": "pnpm test",
-              "surface": "local",
-              "firing": "every-phase"
-            }
-          ]
+          "standard": {
+            "protectedPaths": [],
+            "beforeGate": [],
+            "steps": [
+              {
+                "command": "pnpm test",
+                "surface": "local",
+                "firing": "every-phase"
+              }
+            ]
+          }
         },
         "records": {
           "transcript": false,
@@ -946,14 +1094,19 @@
       "input": {
         "version": 1,
         "name": "demo",
+        "beforeGate": [],
         "gateProfiles": {
-          "standard": [
-            {
-              "command": "pnpm test",
-              "surface": "local",
-              "firing": "every-phase"
-            }
-          ]
+          "standard": {
+            "protectedPaths": [],
+            "beforeGate": [],
+            "steps": [
+              {
+                "command": "pnpm test",
+                "surface": "local",
+                "firing": "every-phase"
+              }
+            ]
+          }
         },
         "security": {
           "profile": "lax"
@@ -969,14 +1122,19 @@
       "input": {
         "version": 1,
         "name": "demo",
+        "beforeGate": [],
         "gateProfiles": {
-          "standard": [
-            {
-              "command": "pnpm test",
-              "surface": "local",
-              "firing": "every-phase"
-            }
-          ]
+          "standard": {
+            "protectedPaths": [],
+            "beforeGate": [],
+            "steps": [
+              {
+                "command": "pnpm test",
+                "surface": "local",
+                "firing": "every-phase"
+              }
+            ]
+          }
         },
         "workspaces": [
           {
@@ -996,20 +1154,25 @@
         "version": 2,
         "name": "",
         "colour": "blue",
+        "beforeGate": [],
         "gateProfiles": {
-          "standard": [
-            {
-              "command": "pnpm test",
-              "surface": "remote",
-              "firing": "every-phase",
-              "output": "stdout"
-            }
-          ]
+          "standard": {
+            "protectedPaths": [],
+            "beforeGate": [],
+            "steps": [
+              {
+                "command": "pnpm test",
+                "surface": "remote",
+                "firing": "every-phase",
+                "output": "stdout"
+              }
+            ]
+          }
         }
       },
       "expected": {
         "ok": false,
-        "refusal": "  colour: is unexpected, expected: \"$schema\" | \"version\" | \"name\" | \"state\" | \"agent\" | \"commands\" | \"fileReconciliation\" | \"security\" | \"publish\" | \"brief\" | \"planAuditor\" | \"architecture\" | \"acceptance\" | \"review\" | \"authoring\" | \"gateProfiles\" | \"workspaces\" | \"records\" | \"assignments\" | \"code\" | \"protectedPaths\"\n  version: Expected 1, actual 2\n  name: Expected a non empty string, actual \"\"\n  gateProfiles.standard.0.surface: Expected \"local\" | \"structural\" | \"product\", actual \"remote\"\n  gate step \"pnpm test\": output must be \"log\" or \"gate-report\""
+        "refusal": "  colour: is unexpected, expected: \"$schema\" | \"version\" | \"name\" | \"state\" | \"agent\" | \"commands\" | \"fileReconciliation\" | \"security\" | \"publish\" | \"brief\" | \"planAuditor\" | \"architecture\" | \"acceptance\" | \"review\" | \"authoring\" | \"beforeGate\" | \"gateProfiles\" | \"workspaces\" | \"records\" | \"assignments\" | \"code\" | \"protectedPaths\"\n  version: Expected 1, actual 2\n  name: Expected a non empty string, actual \"\"\n  gateProfiles.standard.steps.0.surface: Expected \"local\" | \"structural\" | \"product\", actual \"remote\"\n  gate step \"pnpm test\": output must be \"log\" or \"gate-report\""
       }
     },
     {
@@ -1028,6 +1191,184 @@
       "expected": {
         "ok": false,
         "refusal": "  (root): Expected an object, actual null"
+      }
+    },
+    {
+      "name": "refuses a gate profile written as a list of steps",
+      "input": {
+        "version": 1,
+        "name": "demo",
+        "beforeGate": [],
+        "gateProfiles": {
+          "standard": [
+            {
+              "command": "pnpm test",
+              "surface": "local",
+              "firing": "every-phase"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "  gateProfiles.standard: Expected an object, actual [{\"command\":\"pnpm test\",\"surface\":\"local\",\"firing\":\"every-phase\"}]"
+      }
+    },
+    {
+      "name": "refuses a gate profile missing its steps",
+      "input": {
+        "version": 1,
+        "name": "demo",
+        "beforeGate": [],
+        "gateProfiles": {
+          "standard": {
+            "protectedPaths": [],
+            "beforeGate": []
+          }
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "  gateProfiles.standard.steps: is missing"
+      }
+    },
+    {
+      "name": "refuses a config missing its top-level beforeGate",
+      "input": {
+        "version": 1,
+        "name": "demo",
+        "gateProfiles": {
+          "standard": {
+            "protectedPaths": [],
+            "beforeGate": [],
+            "steps": [
+              {
+                "command": "pnpm test",
+                "surface": "local",
+                "firing": "every-phase"
+              }
+            ]
+          }
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "  beforeGate: is missing"
+      }
+    },
+    {
+      "name": "refuses a before-gate step whose command is an empty list",
+      "input": {
+        "version": 1,
+        "name": "demo",
+        "beforeGate": [
+          {
+            "id": "format",
+            "command": []
+          }
+        ],
+        "gateProfiles": {
+          "standard": {
+            "protectedPaths": [],
+            "beforeGate": [],
+            "steps": [
+              {
+                "command": "pnpm test",
+                "surface": "local",
+                "firing": "every-phase"
+              }
+            ]
+          }
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "  beforeGate.0.command.0: is missing"
+      }
+    },
+    {
+      "name": "accepts before-gate steps, a plain one and a protected writer",
+      "input": {
+        "version": 1,
+        "name": "demo",
+        "beforeGate": [
+          {
+            "id": "format",
+            "command": "pnpm format"
+          }
+        ],
+        "gateProfiles": {
+          "standard": {
+            "protectedPaths": [
+              "baseline.json"
+            ],
+            "beforeGate": [
+              {
+                "id": "prune",
+                "command": [
+                  "node",
+                  "scripts/prune.mjs"
+                ],
+                "protectedWrites": [
+                  "baseline.json"
+                ],
+                "runsFrom": [
+                  "scripts/prune.mjs"
+                ]
+              }
+            ],
+            "steps": [
+              {
+                "command": "pnpm test",
+                "surface": "local",
+                "firing": "every-phase"
+              }
+            ]
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "value": {
+          "version": 1,
+          "name": "demo",
+          "beforeGate": [
+            {
+              "id": "format",
+              "command": "pnpm format"
+            }
+          ],
+          "gateProfiles": {
+            "standard": {
+              "protectedPaths": [
+                "baseline.json"
+              ],
+              "beforeGate": [
+                {
+                  "id": "prune",
+                  "command": [
+                    "node",
+                    "scripts/prune.mjs"
+                  ],
+                  "protectedWrites": [
+                    "baseline.json"
+                  ],
+                  "runsFrom": [
+                    "scripts/prune.mjs"
+                  ]
+                }
+              ],
+              "steps": [
+                {
+                  "command": "pnpm test",
+                  "surface": "local",
+                  "firing": "every-phase",
+                  "output": "log"
+                }
+              ]
+            }
+          }
+        }
       }
     }
   ]

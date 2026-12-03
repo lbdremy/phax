@@ -66,19 +66,22 @@ describe("runInitWizard — non-interactive path", () => {
     expect(written).toBeDefined();
     const config = JSON.parse(written!);
     expect(config.name).toBe("my-app");
-    expect(config.gateProfiles?.fast).toContainEqual({
+    expect(config.beforeGate).toEqual([]);
+    expect(config.gateProfiles?.fast?.protectedPaths).toEqual([]);
+    expect(config.gateProfiles?.fast?.beforeGate).toEqual([]);
+    expect(config.gateProfiles?.fast?.steps).toContainEqual({
       command: "pnpm typecheck",
       surface: "local",
       firing: "every-phase",
       output: "log",
     });
-    expect(config.gateProfiles?.fast).toContainEqual({
+    expect(config.gateProfiles?.fast?.steps).toContainEqual({
       command: "pnpm lint",
       surface: "local",
       firing: "every-phase",
       output: "log",
     });
-    expect(config.gateProfiles?.fast).toContainEqual({
+    expect(config.gateProfiles?.fast?.steps).toContainEqual({
       command: "pnpm test:unit",
       surface: "local",
       firing: "every-phase",
@@ -151,7 +154,7 @@ describe("runInitWizard — non-interactive path", () => {
     await runWizard(fakeFs, fakePrompt, { interactive: false });
 
     const config = JSON.parse(fakeFs.impl.getFile(CONFIG_PATH)!);
-    expect(config.gateProfiles?.fast).toEqual([
+    expect(config.gateProfiles?.fast?.steps).toEqual([
       {
         command: "echo 'replace with your gate commands in phax.json'",
         surface: "local",
@@ -212,7 +215,7 @@ describe("runInitWizard — interactive path", () => {
 
     const config = JSON.parse(fakeFs.impl.getFile(CONFIG_PATH)!);
     expect(config.name).toBe("my-lib");
-    expect(config.gateProfiles?.fast).toEqual([
+    expect(config.gateProfiles?.fast?.steps).toEqual([
       { command: "pnpm typecheck", surface: "local", firing: "every-phase", output: "log" },
     ]);
     expect(config.review).toBeUndefined();
@@ -272,7 +275,7 @@ describe("runInitWizard — interactive path", () => {
     await runWizard(fakeFs, fakePrompt, { interactive: true });
 
     const config = JSON.parse(fakeFs.impl.getFile(CONFIG_PATH)!);
-    expect(config.gateProfiles?.fast).toEqual([
+    expect(config.gateProfiles?.fast?.steps).toEqual([
       { command: "pnpm run test", surface: "local", firing: "every-phase", output: "log" },
     ]);
   });
@@ -357,7 +360,14 @@ describe("runInitWizard — existing config, interactive reconfigure", () => {
       JSON.stringify({
         version: 1,
         name: "old-name",
-        gateProfiles: { fast: [{ command: "pnpm test", surface: "local", firing: "every-phase" }] },
+        beforeGate: [],
+        gateProfiles: {
+          fast: {
+            protectedPaths: [],
+            beforeGate: [],
+            steps: [{ command: "pnpm test", surface: "local", firing: "every-phase" }],
+          },
+        },
       }),
     );
     const fakePrompt = makeFakePrompt([false]); // confirm(reconfigure) = false
@@ -377,7 +387,14 @@ describe("runInitWizard — existing config, interactive reconfigure", () => {
         $schema: "./phax.schema.json",
         version: 1,
         name: "old-name",
-        gateProfiles: { fast: [{ command: "pnpm test", surface: "local", firing: "every-phase" }] },
+        beforeGate: [],
+        gateProfiles: {
+          fast: {
+            protectedPaths: [],
+            beforeGate: [],
+            steps: [{ command: "pnpm test", surface: "local", firing: "every-phase" }],
+          },
+        },
       }),
     );
     fakeFs.impl.setFile(PKG_PATH, PKG_WITH_SCRIPTS);

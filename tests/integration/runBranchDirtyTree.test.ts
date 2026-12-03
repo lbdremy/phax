@@ -66,8 +66,13 @@ function makeConfig(): ResolvedConfig {
       version: 1,
       name: "test-project",
       state: { root: STATE_ROOT },
+      beforeGate: [],
       gateProfiles: {
-        full: [{ command: "true", surface: "local", firing: "every-phase", output: "log" }],
+        full: {
+          protectedPaths: [],
+          beforeGate: [],
+          steps: [{ command: "true", surface: "local", firing: "every-phase", output: "log" }],
+        },
       },
     },
     stateRoot: STATE_ROOT,

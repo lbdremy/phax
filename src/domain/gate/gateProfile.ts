@@ -8,9 +8,15 @@
  * replaces the top-level one, and an empty entry is not defined.
  */
 import { Result } from "effect";
-import type { GateStep } from "../../schemas/phaxConfig.js";
+import type { GateProfile, GateStep } from "../../schemas/phaxConfig.js";
 
-type GateProfileEntries = Readonly<Record<string, readonly GateStep[]>>;
+/**
+ * A profile as phax.json declares it; the rule reads its `steps` alone, and
+ * accepts an empty list (which the schema refuses) as not defined.
+ */
+type GateProfileEntries = Readonly<
+  Record<string, { readonly steps: readonly GateProfile["steps"][number][] }>
+>;
 
 /** The parts of the decoded phax.json the rule reads; any entry may be empty. */
 interface GateProfileConfig {
@@ -48,13 +54,13 @@ export function definedGateProfiles(
       : config.workspaces?.find((w) => w.id === workspaceId)?.gateProfiles;
   const defined: DefinedGateProfile[] = [];
   for (const [id, topLevel] of Object.entries(config.gateProfiles)) {
-    const own = workspaceProfiles?.[id];
+    const own = workspaceProfiles?.[id]?.steps;
     if (nonEmpty(own)) defined.push({ id, steps: own });
-    else if (nonEmpty(topLevel)) defined.push({ id, steps: topLevel });
+    else if (nonEmpty(topLevel.steps)) defined.push({ id, steps: topLevel.steps });
   }
   for (const [id, own] of Object.entries(workspaceProfiles ?? {})) {
     if (Object.hasOwn(config.gateProfiles, id)) continue;
-    if (nonEmpty(own)) defined.push({ id, steps: own });
+    if (nonEmpty(own.steps)) defined.push({ id, steps: own.steps });
   }
   return defined;
 }

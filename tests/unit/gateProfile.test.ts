@@ -25,9 +25,10 @@ function makeConfig(overrides?: Partial<ResolvedConfig["raw"]>): ResolvedConfig 
     version: 1,
     name: "test-project",
     state: { root: "~/.phax" },
+    beforeGate: [],
     gateProfiles: {
-      fast: [step("pnpm test")],
-      full: [step("pnpm test"), step("pnpm lint")],
+      fast: { protectedPaths: [], beforeGate: [], steps: [step("pnpm test")] },
+      full: { protectedPaths: [], beforeGate: [], steps: [step("pnpm test"), step("pnpm lint")] },
     },
     ...overrides,
   };
@@ -84,7 +85,11 @@ describe("resolveGateProfile", () => {
           name: "Frontend",
           path: "./packages/ui",
           gateProfiles: {
-            fast: [step("pnpm test --filter=frontend")],
+            fast: {
+              protectedPaths: [],
+              beforeGate: [],
+              steps: [step("pnpm test --filter=frontend")],
+            },
           },
         },
       ],
@@ -101,7 +106,7 @@ describe("resolveGateProfile", () => {
           name: "Frontend",
           path: "./packages/ui",
           gateProfiles: {
-            custom: [step("pnpm custom")],
+            custom: { protectedPaths: [], beforeGate: [], steps: [step("pnpm custom")] },
           },
         },
       ],
@@ -134,11 +139,22 @@ type Row = {
   readonly expected: readonly { readonly id: string; readonly steps: readonly GateStep[] }[];
 };
 
+// Each row's step lists as profile objects, which the rule reads the `steps` of.
+const asProfiles = (profiles: Profiles) =>
+  Object.fromEntries(
+    Object.entries(profiles).map(([id, steps]) => [
+      id,
+      { protectedPaths: [], beforeGate: [], steps },
+    ]),
+  );
+
 // The schema refuses an empty profile, but the rule must still treat one as undefined.
 function gateConfig(topLevel: Profiles, workspace: Profiles | undefined) {
   return {
-    gateProfiles: topLevel,
-    workspaces: [{ id: "ws", ...(workspace === undefined ? {} : { gateProfiles: workspace }) }],
+    gateProfiles: asProfiles(topLevel),
+    workspaces: [
+      { id: "ws", ...(workspace === undefined ? {} : { gateProfiles: asProfiles(workspace) }) },
+    ],
   };
 }
 
@@ -278,8 +294,13 @@ describe("gate profile decode (attributed steps)", () => {
   it("accepts a profile of attributed steps", () => {
     const decoded = decodePhaxConfig({
       ...baseConfig,
+      beforeGate: [],
       gateProfiles: {
-        full: [{ command: "pnpm test", surface: "local", firing: "every-phase" }],
+        full: {
+          protectedPaths: [],
+          beforeGate: [],
+          steps: [{ command: "pnpm test", surface: "local", firing: "every-phase" }],
+        },
       },
     });
     expect(Result.isSuccess(decoded)).toBe(true);
@@ -288,8 +309,9 @@ describe("gate profile decode (attributed steps)", () => {
   it("rejects the old flat-array (command-string) profile form, naming the profile", () => {
     const decoded = decodePhaxConfig({
       ...baseConfig,
+      beforeGate: [],
       gateProfiles: {
-        full: ["pnpm test", "pnpm lint"],
+        full: { protectedPaths: [], beforeGate: [], steps: ["pnpm test", "pnpm lint"] },
       },
     });
     expect(Result.isFailure(decoded)).toBe(true);
@@ -302,11 +324,80 @@ describe("gate profile decode (attributed steps)", () => {
     }
   });
 
-  it("rejects a step whose surface is outside the closed enum", () => {
+  it("rejects a profile written as a list of steps", () => {
+    const decoded = decodePhaxConfig({
+      ...baseConfig,
+      beforeGate: [],
+      gateProfiles: { full: [{ command: "pnpm test", surface: "local", firing: "every-phase" }] },
+    });
+    expect(Result.isFailure(decoded)).toBe(true);
+  });
+
+  it.each(["protectedPaths", "beforeGate", "steps"])("rejects a profile without %s", (key) => {
+    const profile: Record<string, unknown> = {
+      protectedPaths: [],
+      beforeGate: [],
+      steps: [{ command: "pnpm test", surface: "local", firing: "every-phase" }],
+    };
+    delete profile[key];
+    const decoded = decodePhaxConfig({
+      ...baseConfig,
+      beforeGate: [],
+      gateProfiles: { full: profile },
+    });
+    expect(Result.isFailure(decoded)).toBe(true);
+  });
+
+  it("rejects a config without top-level beforeGate", () => {
     const decoded = decodePhaxConfig({
       ...baseConfig,
       gateProfiles: {
-        full: [{ command: "pnpm test", surface: "cosmic", firing: "every-phase" }],
+        full: {
+          protectedPaths: [],
+          beforeGate: [],
+          steps: [{ command: "pnpm test", surface: "local", firing: "every-phase" }],
+        },
+      },
+    });
+    expect(Result.isFailure(decoded)).toBe(true);
+  });
+
+  it("decodes before-gate steps with a string or a word-list command, and refuses an empty list", () => {
+    const withCommand = (command: unknown) =>
+      decodePhaxConfig({
+        ...baseConfig,
+        beforeGate: [{ id: "fmt", command }],
+        gateProfiles: {
+          full: {
+            protectedPaths: ["a.json"],
+            beforeGate: [
+              {
+                id: "prune",
+                command: "node prune.mjs",
+                protectedWrites: ["a.json"],
+                runsFrom: ["prune.mjs"],
+              },
+            ],
+            steps: [{ command: "pnpm test", surface: "local", firing: "every-phase" }],
+          },
+        },
+      });
+    expect(Result.isSuccess(withCommand("pnpm format"))).toBe(true);
+    expect(Result.isSuccess(withCommand(["pnpm", "format"]))).toBe(true);
+    expect(Result.isFailure(withCommand([]))).toBe(true);
+    expect(Result.isFailure(withCommand(""))).toBe(true);
+  });
+
+  it("rejects a step whose surface is outside the closed enum", () => {
+    const decoded = decodePhaxConfig({
+      ...baseConfig,
+      beforeGate: [],
+      gateProfiles: {
+        full: {
+          protectedPaths: [],
+          beforeGate: [],
+          steps: [{ command: "pnpm test", surface: "cosmic", firing: "every-phase" }],
+        },
       },
     });
     expect(Result.isFailure(decoded)).toBe(true);
@@ -315,8 +406,13 @@ describe("gate profile decode (attributed steps)", () => {
   it("rejects a step whose firing is outside the closed enum", () => {
     const decoded = decodePhaxConfig({
       ...baseConfig,
+      beforeGate: [],
       gateProfiles: {
-        full: [{ command: "pnpm test", surface: "local", firing: "sometimes" }],
+        full: {
+          protectedPaths: [],
+          beforeGate: [],
+          steps: [{ command: "pnpm test", surface: "local", firing: "sometimes" }],
+        },
       },
     });
     expect(Result.isFailure(decoded)).toBe(true);
@@ -325,8 +421,13 @@ describe("gate profile decode (attributed steps)", () => {
   it("rejects an unknown step key (onExcessProperty: error)", () => {
     const decoded = decodePhaxConfig({
       ...baseConfig,
+      beforeGate: [],
       gateProfiles: {
-        full: [{ command: "pnpm test", surface: "local", firing: "every-phase", extra: true }],
+        full: {
+          protectedPaths: [],
+          beforeGate: [],
+          steps: [{ command: "pnpm test", surface: "local", firing: "every-phase", extra: true }],
+        },
       },
     });
     expect(Result.isFailure(decoded)).toBe(true);
@@ -335,49 +436,64 @@ describe("gate profile decode (attributed steps)", () => {
   it("decodes a step without output to output: log", () => {
     const decoded = decodePhaxConfig({
       ...baseConfig,
+      beforeGate: [],
       gateProfiles: {
-        full: [{ command: "pnpm test", surface: "local", firing: "every-phase" }],
+        full: {
+          protectedPaths: [],
+          beforeGate: [],
+          steps: [{ command: "pnpm test", surface: "local", firing: "every-phase" }],
+        },
       },
     });
     expect(Result.isSuccess(decoded)).toBe(true);
     if (Result.isSuccess(decoded)) {
-      expect(decoded.success.gateProfiles["full"]?.[0]?.output).toBe("log");
+      expect(decoded.success.gateProfiles["full"]?.steps[0]?.output).toBe("log");
     }
   });
 
   it("decodes a step with output: gate-report and no input", () => {
     const decoded = decodePhaxConfig({
       ...baseConfig,
+      beforeGate: [],
       gateProfiles: {
-        full: [
-          {
-            command: "node ./audit.mjs",
-            surface: "local",
-            firing: "every-phase",
-            output: "gate-report",
-          },
-        ],
+        full: {
+          protectedPaths: [],
+          beforeGate: [],
+          steps: [
+            {
+              command: "node ./audit.mjs",
+              surface: "local",
+              firing: "every-phase",
+              output: "gate-report",
+            },
+          ],
+        },
       },
     });
     expect(Result.isSuccess(decoded)).toBe(true);
     if (Result.isSuccess(decoded)) {
-      expect(decoded.success.gateProfiles["full"]?.[0]?.output).toBe("gate-report");
-      expect(decoded.success.gateProfiles["full"]?.[0]?.input).toBeUndefined();
+      expect(decoded.success.gateProfiles["full"]?.steps[0]?.output).toBe("gate-report");
+      expect(decoded.success.gateProfiles["full"]?.steps[0]?.input).toBeUndefined();
     }
   });
 
   it("rejects a step with output: diagnostics", () => {
     const decoded = decodePhaxConfig({
       ...baseConfig,
+      beforeGate: [],
       gateProfiles: {
-        full: [
-          {
-            command: "node ./audit.mjs",
-            surface: "local",
-            firing: "every-phase",
-            output: "diagnostics",
-          },
-        ],
+        full: {
+          protectedPaths: [],
+          beforeGate: [],
+          steps: [
+            {
+              command: "node ./audit.mjs",
+              surface: "local",
+              firing: "every-phase",
+              output: "diagnostics",
+            },
+          ],
+        },
       },
     });
     expect(Result.isFailure(decoded)).toBe(true);
@@ -386,8 +502,15 @@ describe("gate profile decode (attributed steps)", () => {
   it("rejects a step whose output is outside the closed enum", () => {
     const decoded = decodePhaxConfig({
       ...baseConfig,
+      beforeGate: [],
       gateProfiles: {
-        full: [{ command: "pnpm test", surface: "local", firing: "every-phase", output: "json" }],
+        full: {
+          protectedPaths: [],
+          beforeGate: [],
+          steps: [
+            { command: "pnpm test", surface: "local", firing: "every-phase", output: "json" },
+          ],
+        },
       },
     });
     expect(Result.isFailure(decoded)).toBe(true);

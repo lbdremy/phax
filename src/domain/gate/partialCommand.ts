@@ -149,24 +149,31 @@ export interface ProfilePartialPrefixes {
   readonly prefixes: readonly string[];
 }
 
+type ProfileSteps = Readonly<Record<string, { readonly steps: readonly GateStep[] }>>;
+
 /**
  * The prefixes each gate profile's partial commands allow, for the profiles
  * that declare any: the top-level ones in order, then each workspace's.
  */
 export function partialPrefixesByProfile(config: {
-  readonly gateProfiles: Readonly<Record<string, readonly GateStep[]>>;
+  readonly gateProfiles: ProfileSteps;
   readonly workspaces?:
     | readonly {
         readonly id: string;
-        readonly gateProfiles?: Readonly<Record<string, readonly GateStep[]>> | undefined;
+        readonly gateProfiles?: ProfileSteps | undefined;
       }[]
     | undefined;
 }): readonly ProfilePartialPrefixes[] {
   const named: [string, readonly GateStep[]][] = [
-    ...Object.entries(config.gateProfiles),
+    ...Object.entries(config.gateProfiles).map(
+      ([profile, { steps }]): [string, readonly GateStep[]] => [profile, steps],
+    ),
     ...(config.workspaces ?? []).flatMap((workspace) =>
       Object.entries(workspace.gateProfiles ?? {}).map(
-        ([profile, steps]): [string, readonly GateStep[]] => [`${workspace.id}/${profile}`, steps],
+        ([profile, { steps }]): [string, readonly GateStep[]] => [
+          `${workspace.id}/${profile}`,
+          steps,
+        ],
       ),
     ),
   ];

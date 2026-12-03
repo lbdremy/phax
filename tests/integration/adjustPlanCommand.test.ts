@@ -80,6 +80,7 @@ function makeBaseConfig(stateRoot: string) {
       version: 1 as const,
       project: { name: NAMESPACE, type: "single-package" as const },
       state: { root: stateRoot },
+      beforeGate: [],
       gateProfiles: {},
       commands: { setup: ["true"] },
     },

@@ -123,7 +123,14 @@ beforeAll(() => {
     version: 1,
     name: NAMESPACE,
     state: { root: state },
-    gateProfiles: { fast: [{ command: "true", surface: "local", firing: "every-phase" }] },
+    beforeGate: [],
+    gateProfiles: {
+      fast: {
+        protectedPaths: [],
+        beforeGate: [],
+        steps: [{ command: "true", surface: "local", firing: "every-phase" }],
+      },
+    },
   };
   repo = join(base, "repo");
   initRepo(repo, common);

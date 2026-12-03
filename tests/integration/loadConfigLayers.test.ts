@@ -15,7 +15,14 @@ let originalHome: string | undefined;
 const baseConfig = {
   version: 1,
   name: "test",
-  gateProfiles: { fast: [{ command: "pnpm test", surface: "local", firing: "every-phase" }] },
+  beforeGate: [],
+  gateProfiles: {
+    fast: {
+      protectedPaths: [],
+      beforeGate: [],
+      steps: [{ command: "pnpm test", surface: "local", firing: "every-phase" }],
+    },
+  },
 };
 
 beforeEach(() => {
@@ -321,14 +328,18 @@ describe("loadConfig invalid user file error handling", () => {
     writeProjectConfig(baseConfig);
     writeLocalUserConfig({
       gateProfiles: {
-        fast: [
-          {
-            command: "node ./audit.mjs",
-            surface: "local",
-            firing: "every-phase",
-            output: "diagnostics",
-          },
-        ],
+        fast: {
+          protectedPaths: [],
+          beforeGate: [],
+          steps: [
+            {
+              command: "node ./audit.mjs",
+              surface: "local",
+              firing: "every-phase",
+              output: "diagnostics",
+            },
+          ],
+        },
       },
     });
     const result = loadConfig(repoDir, checkedHome(phaxHomeOf({}, tempHome)));
@@ -346,19 +357,23 @@ describe("loadConfig invalid user file error handling", () => {
     const step = { surface: "local", firing: "every-phase" };
     writeLocalUserConfig({
       gateProfiles: {
-        fast: [
-          { ...step, command: "pnpm lint" },
-          { ...step, command: "pnpm test" },
-          { ...step, command: "pnpm lint" },
-        ],
+        fast: {
+          protectedPaths: [],
+          beforeGate: [],
+          steps: [
+            { ...step, command: "pnpm lint" },
+            { ...step, command: "pnpm test" },
+            { ...step, command: "pnpm lint" },
+          ],
+        },
       },
     });
     const result = loadConfig(repoDir, checkedHome(phaxHomeOf({}, tempHome)));
     expect(Result.isFailure(result)).toBe(true);
     if (Result.isFailure(result)) {
-      expect(result.failure.path).toBe("gateProfiles.fast");
+      expect(result.failure.path).toBe("gateProfiles.fast.steps");
       expect(result.failure.message).toBe(
-        'gateProfiles.fast lists the command "pnpm lint" twice (steps 1 and 3)',
+        'gateProfiles.fast.steps lists the command "pnpm lint" twice (steps 1 and 3)',
       );
     }
   });

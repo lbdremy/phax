@@ -15,7 +15,14 @@ const decodeBriefConfig = Schema.decodeUnknownResult(BriefConfigSchema, {
 const minimalValidPhaxConfig = {
   version: 1,
   name: "test",
-  gateProfiles: { full: [{ command: "pnpm test", surface: "local", firing: "every-phase" }] },
+  beforeGate: [],
+  gateProfiles: {
+    full: {
+      protectedPaths: [],
+      beforeGate: [],
+      steps: [{ command: "pnpm test", surface: "local", firing: "every-phase" }],
+    },
+  },
 } as const;
 
 const PUSH_REFUSAL = '  brief.push must be "findings" or "findings-and-rules"';

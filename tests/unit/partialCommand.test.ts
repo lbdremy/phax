@@ -253,11 +253,16 @@ describe("partialPrefixesByProfile", () => {
     const lint = step("pnpm lint", { files: "pnpm exec oxlint <files>" });
     expect(
       partialPrefixesByProfile({
-        gateProfiles: { quick: [step("pnpm test")], standard: [lint] },
+        gateProfiles: {
+          quick: { steps: [step("pnpm test")] },
+          standard: { steps: [lint] },
+        },
         workspaces: [
           {
             id: "web",
-            gateProfiles: { standard: [step("pnpm test", { diff: "git diff --name-only" })] },
+            gateProfiles: {
+              standard: { steps: [step("pnpm test", { diff: "git diff --name-only" })] },
+            },
           },
           { id: "api" },
         ],

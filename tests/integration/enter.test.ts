@@ -151,6 +151,7 @@ describe("runEnter", () => {
           version: 1 as const,
           name: "test",
           state: { root: stateRoot },
+          beforeGate: [],
           gateProfiles: {},
           commands: { setup: ["true"] },
         },

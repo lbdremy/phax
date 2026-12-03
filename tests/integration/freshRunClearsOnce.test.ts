@@ -176,17 +176,26 @@ function phaxJson(r: PreflightRepo, marker: string): string {
         version: 1,
         name: r.namespace,
         state: { root: r.stateRoot },
+        beforeGate: [],
         gateProfiles: {
-          other: [
-            { command: "node scripts/fail-gate.mjs", surface: "local", firing: "every-phase" },
-          ],
-          standard: [
-            {
-              command: `node scripts/mark-gate.mjs ${marker}`,
-              surface: "local",
-              firing: "every-phase",
-            },
-          ],
+          other: {
+            protectedPaths: [],
+            beforeGate: [],
+            steps: [
+              { command: "node scripts/fail-gate.mjs", surface: "local", firing: "every-phase" },
+            ],
+          },
+          standard: {
+            protectedPaths: [],
+            beforeGate: [],
+            steps: [
+              {
+                command: `node scripts/mark-gate.mjs ${marker}`,
+                surface: "local",
+                firing: "every-phase",
+              },
+            ],
+          },
         },
         publish: { auto: false },
         review: { compliance: { enabled: false } },

@@ -40,8 +40,13 @@ const config = {
     version: 1,
     name: "test-project",
     state: { root: "/home/user/.phax" },
+    beforeGate: [],
     gateProfiles: {
-      standard: [{ command: "pnpm test", surface: "local", firing: "every-phase" }],
+      standard: {
+        protectedPaths: [],
+        beforeGate: [],
+        steps: [{ command: "pnpm test", surface: "local", firing: "every-phase" }],
+      },
     },
   },
   security: {

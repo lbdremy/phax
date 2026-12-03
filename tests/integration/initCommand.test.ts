@@ -1,8 +1,14 @@
 import { mkdtemp, rm, writeFile, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { Result } from "effect";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { loadConfig } from "../../src/app/loadConfig.js";
+import { phaxHomeOf } from "../../src/app/phaxHome.js";
+import { GIT_BOUND_MS, boundedOutput } from "../helpers/boundedSpawn.js";
 import { phaxCall } from "../helpers/runnerCall.js";
+import { disableGitAutoMaintenance } from "../helpers/tempGit.js";
+import { checkedHome } from "../helpers/testHome.js";
 
 const PKG_WITH_SCRIPTS = JSON.stringify({
   name: "@org/my-app",
@@ -46,14 +52,28 @@ describe("phax init --yes (non-interactive)", () => {
       expect(config["version"]).toBe(1);
       expect(config["$schema"]).toBe("./phax.schema.json");
 
+      expect(config["beforeGate"]).toEqual([]);
       const gateProfiles = config["gateProfiles"] as Record<string, unknown>;
-      const fastCommands = gateProfiles["fast"] as Array<{ command: string }>;
+      const fast = gateProfiles["fast"] as {
+        protectedPaths: unknown;
+        beforeGate: unknown;
+        steps: Array<{ command: string }>;
+      };
+      expect(fast.protectedPaths).toEqual([]);
+      expect(fast.beforeGate).toEqual([]);
+      const fastCommands = fast.steps;
       expect(fastCommands.some((s) => s.command.includes("typecheck"))).toBe(true);
       expect(fastCommands.some((s) => s.command.includes("lint"))).toBe(true);
       expect(fastCommands.some((s) => s.command.includes("test:unit"))).toBe(true);
 
       await readFile(join(tmpDir, "phax.schema.json"), "utf8");
       await readFile(join(tmpDir, "phax.user.schema.json"), "utf8");
+
+      // The written config loads back.
+      boundedOutput("git", ["init"], { boundMs: GIT_BOUND_MS, cwd: tmpDir });
+      disableGitAutoMaintenance(tmpDir);
+      const loaded = loadConfig(tmpDir, checkedHome(phaxHomeOf({}, tmpDir)));
+      expect(Result.isSuccess(loaded)).toBe(true);
     } finally {
       process.chdir(originalCwd);
     }
@@ -81,7 +101,14 @@ describe("phax init --yes (non-interactive)", () => {
       JSON.stringify({
         version: 1,
         name: "existing",
-        gateProfiles: { fast: [{ command: "echo ok", surface: "local", firing: "every-phase" }] },
+        beforeGate: [],
+        gateProfiles: {
+          fast: {
+            protectedPaths: [],
+            beforeGate: [],
+            steps: [{ command: "echo ok", surface: "local", firing: "every-phase" }],
+          },
+        },
       }),
       "utf8",
     );
@@ -104,7 +131,14 @@ describe("phax init --yes (non-interactive)", () => {
       JSON.stringify({
         version: 1,
         name: "old",
-        gateProfiles: { fast: [{ command: "echo old", surface: "local", firing: "every-phase" }] },
+        beforeGate: [],
+        gateProfiles: {
+          fast: {
+            protectedPaths: [],
+            beforeGate: [],
+            steps: [{ command: "echo old", surface: "local", firing: "every-phase" }],
+          },
+        },
       }),
       "utf8",
     );

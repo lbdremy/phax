@@ -98,8 +98,13 @@ describe.skipIf(!shouldRun)("E2E semantic trace — happy-path snapshot", () => 
         version: 1,
         name: "test-project",
         state: { root: stateRoot },
+        beforeGate: [],
         gateProfiles: {
-          full: [{ command: "true", surface: "local", firing: "every-phase", output: "log" }],
+          full: {
+            protectedPaths: [],
+            beforeGate: [],
+            steps: [{ command: "true", surface: "local", firing: "every-phase", output: "log" }],
+          },
         },
         commands: { setup: ["true"], cleanup: ["true"] },
       },

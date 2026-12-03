@@ -77,9 +77,14 @@ function isBriefPush(path: ReadonlyArray<PropertyKey>): boolean {
   return path.length === 2 && path[0] === "brief" && path[1] === "push";
 }
 
-// The step's command when `path` is `…gateProfiles.<profile>.<index>.output`.
+// The step's command when `path` is `…gateProfiles.<profile>.steps.<index>.output`.
 function gateStepOutputCommand(raw: unknown, path: ReadonlyArray<PropertyKey>): string | undefined {
-  if (path.length < 4 || path.at(-1) !== "output" || path.at(-4) !== "gateProfiles") {
+  if (
+    path.length < 5 ||
+    path.at(-1) !== "output" ||
+    path.at(-3) !== "steps" ||
+    path.at(-5) !== "gateProfiles"
+  ) {
     return undefined;
   }
   let step: unknown = raw;

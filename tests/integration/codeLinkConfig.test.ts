@@ -20,7 +20,14 @@ function sh(args: readonly string[], cwd: string): void {
 const BASE_CONFIG = {
   version: 1,
   name: "process-repo",
-  gateProfiles: { standard: [{ command: "pnpm test", surface: "local", firing: "every-phase" }] },
+  beforeGate: [],
+  gateProfiles: {
+    standard: {
+      protectedPaths: [],
+      beforeGate: [],
+      steps: [{ command: "pnpm test", surface: "local", firing: "every-phase" }],
+    },
+  },
 };
 
 let base: string;

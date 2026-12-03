@@ -67,8 +67,13 @@ describe("upgradeConfigSchema", () => {
     const phaxJson = JSON.stringify({
       version: 1,
       name: "example",
+      beforeGate: [],
       gateProfiles: {
-        standard: [{ command: "pnpm test", surface: "local", firing: "every-phase" }],
+        standard: {
+          protectedPaths: [],
+          beforeGate: [],
+          steps: [{ command: "pnpm test", surface: "local", firing: "every-phase" }],
+        },
       },
     });
     writeFileSync(join(repoDir, "phax.json"), phaxJson);
@@ -80,7 +85,9 @@ describe("upgradeConfigSchema", () => {
       required: string[];
       properties: Record<string, { enum?: unknown[]; default?: unknown; description?: string }>;
     };
-    type ProfilesSchema = { patternProperties: Record<string, { items: StepSchema }> };
+    type ProfilesSchema = {
+      patternProperties: Record<string, { properties: { steps: { items: StepSchema } } }>;
+    };
     for (const file of ["phax.schema.json", "phax.user.schema.json"]) {
       const schema = JSON.parse(readFileSync(join(repoDir, file), "utf8")) as {
         properties: {
@@ -89,8 +96,9 @@ describe("upgradeConfigSchema", () => {
         };
       };
       const steps = [
-        schema.properties.gateProfiles.patternProperties[""]!.items,
-        schema.properties.workspaces.items.properties.gateProfiles.patternProperties[""]!.items,
+        schema.properties.gateProfiles.patternProperties[""]!.properties.steps.items,
+        schema.properties.workspaces.items.properties.gateProfiles.patternProperties[""]!.properties
+          .steps.items,
       ];
       for (const step of steps) {
         const input = step.properties["input"];
@@ -106,8 +114,13 @@ describe("upgradeConfigSchema", () => {
     const phaxJson = JSON.stringify({
       version: 1,
       name: "example",
+      beforeGate: [],
       gateProfiles: {
-        standard: [{ command: "pnpm test", surface: "local", firing: "every-phase" }],
+        standard: {
+          protectedPaths: [],
+          beforeGate: [],
+          steps: [{ command: "pnpm test", surface: "local", firing: "every-phase" }],
+        },
       },
     });
     writeFileSync(join(repoDir, "phax.json"), phaxJson);

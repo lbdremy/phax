@@ -98,8 +98,13 @@ function makeOutput() {
 function makeConfig(stateRoot: string): ResolvedConfig {
   return {
     raw: {
+      beforeGate: [],
       gateProfiles: {
-        full: [{ command: "true", surface: "local", firing: "every-phase", output: "log" }],
+        full: {
+          protectedPaths: [],
+          beforeGate: [],
+          steps: [{ command: "true", surface: "local", firing: "every-phase", output: "log" }],
+        },
       },
     } as never,
     namespace: "test-ns",

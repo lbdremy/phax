@@ -101,10 +101,15 @@ function makeConfig(stateRoot: string): ResolvedConfig {
       version: 1,
       name: "hello-world",
       state: { root: stateRoot },
+      beforeGate: [],
       gateProfiles: {
-        full: [
-          { command: AUDIT, surface: "structural", firing: "every-phase", output: "gate-report" },
-        ],
+        full: {
+          protectedPaths: [],
+          beforeGate: [],
+          steps: [
+            { command: AUDIT, surface: "structural", firing: "every-phase", output: "gate-report" },
+          ],
+        },
       },
     },
     stateRoot,

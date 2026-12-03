@@ -147,9 +147,18 @@ beforeEach(() => {
       version: 1,
       name: "made-up",
       state: { root: stateRoot },
+      beforeGate: [],
       gateProfiles: {
-        fast: [{ command: "true", surface: "local", firing: "every-phase" }],
-        full: [{ command: "true", surface: "local", firing: "every-phase" }],
+        fast: {
+          protectedPaths: [],
+          beforeGate: [],
+          steps: [{ command: "true", surface: "local", firing: "every-phase" }],
+        },
+        full: {
+          protectedPaths: [],
+          beforeGate: [],
+          steps: [{ command: "true", surface: "local", firing: "every-phase" }],
+        },
       },
     }),
   );

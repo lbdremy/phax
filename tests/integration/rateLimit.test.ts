@@ -84,8 +84,13 @@ function makeConfig(stateRoot: string): ResolvedConfig {
       version: 1,
       name: "test-project",
       state: { root: stateRoot },
+      beforeGate: [],
       gateProfiles: {
-        full: [{ command: "true", surface: "local", firing: "every-phase", output: "log" }],
+        full: {
+          protectedPaths: [],
+          beforeGate: [],
+          steps: [{ command: "true", surface: "local", firing: "every-phase", output: "log" }],
+        },
       },
       commands: { setup: ["true"] },
     },
@@ -481,8 +486,15 @@ describe("executePlan — rate-limit detection and resume", () => {
       maxFixAttempts: 2,
       raw: {
         ...makeConfig(stateRoot).raw,
+        beforeGate: [],
         gateProfiles: {
-          full: [{ command: gateCommand, surface: "local", firing: "every-phase", output: "log" }],
+          full: {
+            protectedPaths: [],
+            beforeGate: [],
+            steps: [
+              { command: gateCommand, surface: "local", firing: "every-phase", output: "log" },
+            ],
+          },
         },
       },
     };

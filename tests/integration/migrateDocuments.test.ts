@@ -1310,7 +1310,14 @@ describe("phax artifact migrate-documents — the command", { timeout: 30_000 },
       JSON.stringify({
         version: 1,
         name: "test",
-        gateProfiles: { fast: [{ command: "true", surface: "local", firing: "every-phase" }] },
+        beforeGate: [],
+        gateProfiles: {
+          fast: {
+            protectedPaths: [],
+            beforeGate: [],
+            steps: [{ command: "true", surface: "local", firing: "every-phase" }],
+          },
+        },
       }),
     );
     commitAll("config");

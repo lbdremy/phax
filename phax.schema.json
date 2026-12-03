@@ -310,6 +310,59 @@
       },
       "additionalProperties": false
     },
+    "beforeGate": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The step's id, unique in the run order it joins; named in its records and logs."
+          },
+          "command": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            ],
+            "description": "The command, run from the phase worktree's root: a string split on whitespace with no shell, or a non-empty list of words passed as is."
+          },
+          "protectedWrites": {
+            "type": "array",
+            "minItems": 1,
+            "description": "The repo-relative files this writer alone may change in a run. They join the run's protected list. Declared together with runsFrom.",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "runsFrom": {
+            "type": "array",
+            "minItems": 1,
+            "description": "The files the writer's command runs from, which join the run's protected list so no phase changes the code that writes protected files. Declared together with protectedWrites. working-tree-root-relative POSIX paths, matched case-sensitively and the same on every host. `**` as a whole segment matches zero or more segments, `*` matches zero or more characters within a segment, `?` matches one character other than `/`. A leading dot is not special. Every other character is literal, `[`, `]` and `!` included. Braces are refused. A glob covers files: write `src/core/**` to cover a directory.",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Checked by phax's parser: no leading /, backslash, brace, backtick or control character, no empty, . or .. segment, and ** only as a whole segment."
+            }
+          }
+        },
+        "required": ["id", "command"],
+        "additionalProperties": false,
+        "description": "A step phax runs after each agent turn and before the gate. A plain step (no protectedWrites, no runsFrom) may change any file the agent may change. A protected writer declares both protectedWrites and runsFrom, and is the only thing in a run allowed to change the files it writes."
+      },
+      "description": "The before-gate steps every run executes, after each agent turn and before the gate, ahead of the run's gate profile's own beforeGate steps. Accepted in phax.json only."
+    },
     "gateProfiles": {
       "type": "object",
       "propertyNames": {
@@ -319,62 +372,132 @@
       "properties": {},
       "patternProperties": {
         "": {
-          "type": "array",
-          "minItems": 1,
-          "items": {
-            "type": "object",
-            "properties": {
-              "command": {
+          "type": "object",
+          "properties": {
+            "protectedPaths": {
+              "type": "array",
+              "items": {
                 "type": "string",
-                "minLength": 1
+                "minLength": 1,
+                "description": "Checked by phax's parser: no leading /, backslash, brace, backtick or control character, no empty, . or .. segment, and ** only as a whole segment."
               },
-              "surface": {
-                "type": "string",
-                "enum": ["local", "structural", "product"]
-              },
-              "firing": {
-                "type": "string",
-                "enum": ["every-phase", "terminal"]
-              },
-              "output": {
-                "type": "string",
-                "enum": ["log", "gate-report"],
-                "description": "\"log\" (default) streams raw command output. \"gate-report\": phax reads a gate report {\"$schema\": \"https://docs.phax.run/schemas/gate-report/<release>.json\", \"outcome\": \"checked\", \"findings\", \"review\"} on stdout, judges the step from it and saves it as printed as checks-attempt-NN.report-SS.json, SS being the step's position among the steps the attempt runs. Any finding fails the step whatever the exit code; an empty list passes on exit 0; anything else is a broken step that fails with the raw log. A report step does not have to declare input."
-              },
-              "input": {
-                "type": "string",
-                "enum": ["gate-request"],
-                "description": "Absent: the step's stdin is not connected. \"gate-request\": phax writes the gate request {$schema, phase, base, terminal, phases} on the step's stdin and saves it as checks-attempt-NN.request.json."
-              },
-              "partial": {
+              "description": "The files whose change is the operator's decision in a run gated by this profile, added to phax.json's top-level protectedPaths. working-tree-root-relative POSIX paths, matched case-sensitively and the same on every host. `**` as a whole segment matches zero or more segments, `*` matches zero or more characters within a segment, `?` matches one character other than `/`. A leading dot is not special. Every other character is literal, `[`, `]` and `!` included. Braces are refused. A glob covers files: write `src/core/**` to cover a directory."
+            },
+            "beforeGate": {
+              "type": "array",
+              "items": {
                 "type": "object",
                 "properties": {
-                  "files": {
+                  "id": {
                     "type": "string",
                     "minLength": 1,
-                    "description": "Checks the files the agent chooses. Holds a <name> placeholder (a lowercase word in angle brackets, for example <files>) that the agent replaces with those files. Commands are joined with | only."
+                    "description": "The step's id, unique in the run order it joins; named in its records and logs."
                   },
-                  "diff": {
-                    "type": "string",
-                    "minLength": 1,
-                    "description": "Checks the phase's current, uncommitted changes. Holds no placeholder. Commands are joined with | only."
+                  "command": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      {
+                        "type": "array",
+                        "minItems": 1,
+                        "items": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      }
+                    ],
+                    "description": "The command, run from the phase worktree's root: a string split on whitespace with no shell, or a non-empty list of words passed as is."
+                  },
+                  "protectedWrites": {
+                    "type": "array",
+                    "minItems": 1,
+                    "description": "The repo-relative files this writer alone may change in a run. They join the run's protected list. Declared together with runsFrom.",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "runsFrom": {
+                    "type": "array",
+                    "minItems": 1,
+                    "description": "The files the writer's command runs from, which join the run's protected list so no phase changes the code that writes protected files. Declared together with protectedWrites. working-tree-root-relative POSIX paths, matched case-sensitively and the same on every host. `**` as a whole segment matches zero or more segments, `*` matches zero or more characters within a segment, `?` matches one character other than `/`. A leading dot is not special. Every other character is literal, `[`, `]` and `!` included. Braces are refused. A glob covers files: write `src/core/**` to cover a directory.",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "Checked by phax's parser: no leading /, backslash, brace, backtick or control character, no empty, . or .. segment, and ** only as a whole segment."
+                    }
                   }
                 },
+                "required": ["id", "command"],
                 "additionalProperties": false,
-                "description": "Commands that check part of what this step checks. phax shows them in the phase prompt under the step and allows them in secure mode like the step, and never runs them.",
-                "anyOf": [
-                  {
-                    "required": ["files"]
-                  },
-                  {
-                    "required": ["diff"]
-                  }
-                ]
-              }
+                "description": "A step phax runs after each agent turn and before the gate. A plain step (no protectedWrites, no runsFrom) may change any file the agent may change. A protected writer declares both protectedWrites and runsFrom, and is the only thing in a run allowed to change the files it writes."
+              },
+              "description": "The profile's before-gate steps, run in order after phax.json's top-level beforeGate steps, after each agent turn and before the gate."
             },
-            "required": ["command", "surface", "firing"],
-            "additionalProperties": false
-          }
+            "steps": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "command": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "surface": {
+                    "type": "string",
+                    "enum": ["local", "structural", "product"]
+                  },
+                  "firing": {
+                    "type": "string",
+                    "enum": ["every-phase", "terminal"]
+                  },
+                  "output": {
+                    "type": "string",
+                    "enum": ["log", "gate-report"],
+                    "description": "\"log\" (default) streams raw command output. \"gate-report\": phax reads a gate report {\"$schema\": \"https://docs.phax.run/schemas/gate-report/<release>.json\", \"outcome\": \"checked\", \"findings\", \"review\"} on stdout, judges the step from it and saves it as printed as checks-attempt-NN.report-SS.json, SS being the step's position among the steps the attempt runs. Any finding fails the step whatever the exit code; an empty list passes on exit 0; anything else is a broken step that fails with the raw log. A report step does not have to declare input."
+                  },
+                  "input": {
+                    "type": "string",
+                    "enum": ["gate-request"],
+                    "description": "Absent: the step's stdin is not connected. \"gate-request\": phax writes the gate request {$schema, phase, base, terminal, phases} on the step's stdin and saves it as checks-attempt-NN.request.json."
+                  },
+                  "partial": {
+                    "type": "object",
+                    "properties": {
+                      "files": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "Checks the files the agent chooses. Holds a <name> placeholder (a lowercase word in angle brackets, for example <files>) that the agent replaces with those files. Commands are joined with | only."
+                      },
+                      "diff": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "Checks the phase's current, uncommitted changes. Holds no placeholder. Commands are joined with | only."
+                      }
+                    },
+                    "additionalProperties": false,
+                    "description": "Commands that check part of what this step checks. phax shows them in the phase prompt under the step and allows them in secure mode like the step, and never runs them.",
+                    "anyOf": [
+                      {
+                        "required": ["files"]
+                      },
+                      {
+                        "required": ["diff"]
+                      }
+                    ]
+                  }
+                },
+                "required": ["command", "surface", "firing"],
+                "additionalProperties": false
+              },
+              "description": "The gate's steps, run in order after the before-gate steps."
+            }
+          },
+          "required": ["protectedPaths", "beforeGate", "steps"],
+          "additionalProperties": false
         }
       }
     },
@@ -404,62 +527,132 @@
             "properties": {},
             "patternProperties": {
               "": {
-                "type": "array",
-                "minItems": 1,
-                "items": {
-                  "type": "object",
-                  "properties": {
-                    "command": {
+                "type": "object",
+                "properties": {
+                  "protectedPaths": {
+                    "type": "array",
+                    "items": {
                       "type": "string",
-                      "minLength": 1
+                      "minLength": 1,
+                      "description": "Checked by phax's parser: no leading /, backslash, brace, backtick or control character, no empty, . or .. segment, and ** only as a whole segment."
                     },
-                    "surface": {
-                      "type": "string",
-                      "enum": ["local", "structural", "product"]
-                    },
-                    "firing": {
-                      "type": "string",
-                      "enum": ["every-phase", "terminal"]
-                    },
-                    "output": {
-                      "type": "string",
-                      "enum": ["log", "gate-report"],
-                      "description": "\"log\" (default) streams raw command output. \"gate-report\": phax reads a gate report {\"$schema\": \"https://docs.phax.run/schemas/gate-report/<release>.json\", \"outcome\": \"checked\", \"findings\", \"review\"} on stdout, judges the step from it and saves it as printed as checks-attempt-NN.report-SS.json, SS being the step's position among the steps the attempt runs. Any finding fails the step whatever the exit code; an empty list passes on exit 0; anything else is a broken step that fails with the raw log. A report step does not have to declare input."
-                    },
-                    "input": {
-                      "type": "string",
-                      "enum": ["gate-request"],
-                      "description": "Absent: the step's stdin is not connected. \"gate-request\": phax writes the gate request {$schema, phase, base, terminal, phases} on the step's stdin and saves it as checks-attempt-NN.request.json."
-                    },
-                    "partial": {
+                    "description": "The files whose change is the operator's decision in a run gated by this profile, added to phax.json's top-level protectedPaths. working-tree-root-relative POSIX paths, matched case-sensitively and the same on every host. `**` as a whole segment matches zero or more segments, `*` matches zero or more characters within a segment, `?` matches one character other than `/`. A leading dot is not special. Every other character is literal, `[`, `]` and `!` included. Braces are refused. A glob covers files: write `src/core/**` to cover a directory."
+                  },
+                  "beforeGate": {
+                    "type": "array",
+                    "items": {
                       "type": "object",
                       "properties": {
-                        "files": {
+                        "id": {
                           "type": "string",
                           "minLength": 1,
-                          "description": "Checks the files the agent chooses. Holds a <name> placeholder (a lowercase word in angle brackets, for example <files>) that the agent replaces with those files. Commands are joined with | only."
+                          "description": "The step's id, unique in the run order it joins; named in its records and logs."
                         },
-                        "diff": {
-                          "type": "string",
-                          "minLength": 1,
-                          "description": "Checks the phase's current, uncommitted changes. Holds no placeholder. Commands are joined with | only."
+                        "command": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            {
+                              "type": "array",
+                              "minItems": 1,
+                              "items": {
+                                "type": "string",
+                                "minLength": 1
+                              }
+                            }
+                          ],
+                          "description": "The command, run from the phase worktree's root: a string split on whitespace with no shell, or a non-empty list of words passed as is."
+                        },
+                        "protectedWrites": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The repo-relative files this writer alone may change in a run. They join the run's protected list. Declared together with runsFrom.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "runsFrom": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The files the writer's command runs from, which join the run's protected list so no phase changes the code that writes protected files. Declared together with protectedWrites. working-tree-root-relative POSIX paths, matched case-sensitively and the same on every host. `**` as a whole segment matches zero or more segments, `*` matches zero or more characters within a segment, `?` matches one character other than `/`. A leading dot is not special. Every other character is literal, `[`, `]` and `!` included. Braces are refused. A glob covers files: write `src/core/**` to cover a directory.",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "description": "Checked by phax's parser: no leading /, backslash, brace, backtick or control character, no empty, . or .. segment, and ** only as a whole segment."
+                          }
                         }
                       },
+                      "required": ["id", "command"],
                       "additionalProperties": false,
-                      "description": "Commands that check part of what this step checks. phax shows them in the phase prompt under the step and allows them in secure mode like the step, and never runs them.",
-                      "anyOf": [
-                        {
-                          "required": ["files"]
-                        },
-                        {
-                          "required": ["diff"]
-                        }
-                      ]
-                    }
+                      "description": "A step phax runs after each agent turn and before the gate. A plain step (no protectedWrites, no runsFrom) may change any file the agent may change. A protected writer declares both protectedWrites and runsFrom, and is the only thing in a run allowed to change the files it writes."
+                    },
+                    "description": "The profile's before-gate steps, run in order after phax.json's top-level beforeGate steps, after each agent turn and before the gate."
                   },
-                  "required": ["command", "surface", "firing"],
-                  "additionalProperties": false
-                }
+                  "steps": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "command": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "surface": {
+                          "type": "string",
+                          "enum": ["local", "structural", "product"]
+                        },
+                        "firing": {
+                          "type": "string",
+                          "enum": ["every-phase", "terminal"]
+                        },
+                        "output": {
+                          "type": "string",
+                          "enum": ["log", "gate-report"],
+                          "description": "\"log\" (default) streams raw command output. \"gate-report\": phax reads a gate report {\"$schema\": \"https://docs.phax.run/schemas/gate-report/<release>.json\", \"outcome\": \"checked\", \"findings\", \"review\"} on stdout, judges the step from it and saves it as printed as checks-attempt-NN.report-SS.json, SS being the step's position among the steps the attempt runs. Any finding fails the step whatever the exit code; an empty list passes on exit 0; anything else is a broken step that fails with the raw log. A report step does not have to declare input."
+                        },
+                        "input": {
+                          "type": "string",
+                          "enum": ["gate-request"],
+                          "description": "Absent: the step's stdin is not connected. \"gate-request\": phax writes the gate request {$schema, phase, base, terminal, phases} on the step's stdin and saves it as checks-attempt-NN.request.json."
+                        },
+                        "partial": {
+                          "type": "object",
+                          "properties": {
+                            "files": {
+                              "type": "string",
+                              "minLength": 1,
+                              "description": "Checks the files the agent chooses. Holds a <name> placeholder (a lowercase word in angle brackets, for example <files>) that the agent replaces with those files. Commands are joined with | only."
+                            },
+                            "diff": {
+                              "type": "string",
+                              "minLength": 1,
+                              "description": "Checks the phase's current, uncommitted changes. Holds no placeholder. Commands are joined with | only."
+                            }
+                          },
+                          "additionalProperties": false,
+                          "description": "Commands that check part of what this step checks. phax shows them in the phase prompt under the step and allows them in secure mode like the step, and never runs them.",
+                          "anyOf": [
+                            {
+                              "required": ["files"]
+                            },
+                            {
+                              "required": ["diff"]
+                            }
+                          ]
+                        }
+                      },
+                      "required": ["command", "surface", "firing"],
+                      "additionalProperties": false
+                    },
+                    "description": "The gate's steps, run in order after the before-gate steps."
+                  }
+                },
+                "required": ["protectedPaths", "beforeGate", "steps"],
+                "additionalProperties": false
               }
             }
           }
@@ -666,6 +859,6 @@
       "description": "The files whose change is the operator's decision, which no phase of a run may create, change, delete or rename. The phax.json phax loads is protected too, by its repo-relative path. Accepted in phax.json only: a user overlay that carries it is refused. Globs are written in phax's glob dialect but matched ignoring letter case: working-tree-root-relative POSIX paths, matched case-sensitively and the same on every host. `**` as a whole segment matches zero or more segments, `*` matches zero or more characters within a segment, `?` matches one character other than `/`. A leading dot is not special. Every other character is literal, `[`, `]` and `!` included. Braces are refused. A glob covers files: write `src/core/**` to cover a directory."
     }
   },
-  "required": ["version", "name", "gateProfiles"],
+  "required": ["version", "name", "beforeGate", "gateProfiles"],
   "additionalProperties": false
 }

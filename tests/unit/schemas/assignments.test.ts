@@ -33,7 +33,14 @@ function configRefusal(assignments: unknown): string {
   const raw = {
     version: 1,
     name: "acme-billing",
-    gateProfiles: { fast: [{ command: "pnpm test", surface: "local", firing: "every-phase" }] },
+    beforeGate: [],
+    gateProfiles: {
+      fast: {
+        protectedPaths: [],
+        beforeGate: [],
+        steps: [{ command: "pnpm test", surface: "local", firing: "every-phase" }],
+      },
+    },
     assignments,
   };
   const decoded = decodePhaxConfig(raw);
@@ -116,11 +123,18 @@ describe("phax.json assignments decode messages", () => {
     const raw = {
       version: 1,
       name: "acme-billing",
-      gateProfiles: { fast: [{ command: "pnpm test", surface: "nowhere", firing: "every-phase" }] },
+      beforeGate: [],
+      gateProfiles: {
+        fast: {
+          protectedPaths: [],
+          beforeGate: [],
+          steps: [{ command: "pnpm test", surface: "nowhere", firing: "every-phase" }],
+        },
+      },
     };
     const decoded = decodePhaxConfig(raw);
     expect(Result.isFailure(decoded) && formatConfigParseError(raw, decoded.failure)).toMatch(
-      /^ {2}gateProfiles\.fast\.0\.surface: /,
+      /^ {2}gateProfiles\.fast\.steps\.0\.surface: /,
     );
   });
 });

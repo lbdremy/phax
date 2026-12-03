@@ -154,7 +154,14 @@ function writeConfig(extra: object = {}): void {
       version: 1,
       name: "made-up",
       state: { root: join(base, "state") },
-      gateProfiles: { fast: [{ command: "true", surface: "local", firing: "every-phase" }] },
+      beforeGate: [],
+      gateProfiles: {
+        fast: {
+          protectedPaths: [],
+          beforeGate: [],
+          steps: [{ command: "true", surface: "local", firing: "every-phase" }],
+        },
+      },
       ...extra,
     }),
   );

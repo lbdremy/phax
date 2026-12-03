@@ -78,8 +78,15 @@ function makeConfig(stateRoot: string): ResolvedConfig {
       version: 1,
       name: "test-project",
       state: { root: stateRoot },
+      beforeGate: [],
       gateProfiles: {
-        full: [{ command: GATE_COMMAND, surface: "local", firing: "every-phase", output: "log" }],
+        full: {
+          protectedPaths: [],
+          beforeGate: [],
+          steps: [
+            { command: GATE_COMMAND, surface: "local", firing: "every-phase", output: "log" },
+          ],
+        },
       },
     },
     stateRoot,
@@ -240,15 +247,20 @@ describe("executePlan — agent command grants in secure mode", () => {
       ...base,
       raw: {
         ...base.raw,
+        beforeGate: [],
         gateProfiles: {
-          full: [
-            {
-              command: reportCommand,
-              surface: "structural",
-              firing: "every-phase",
-              output: "gate-report",
-            },
-          ],
+          full: {
+            protectedPaths: [],
+            beforeGate: [],
+            steps: [
+              {
+                command: reportCommand,
+                surface: "structural",
+                firing: "every-phase",
+                output: "gate-report",
+              },
+            ],
+          },
         },
       },
     };

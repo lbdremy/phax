@@ -66,8 +66,13 @@ export function createPruneRepo(): PruneRepo {
         version: 1,
         name: PRUNE_NAMESPACE,
         state: { root: stateRoot },
+        beforeGate: [],
         gateProfiles: {
-          standard: [{ command: "true", surface: "local", firing: "every-phase" }],
+          standard: {
+            protectedPaths: [],
+            beforeGate: [],
+            steps: [{ command: "true", surface: "local", firing: "every-phase" }],
+          },
         },
         publish: { auto: false },
         review: { compliance: { enabled: false } },

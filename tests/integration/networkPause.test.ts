@@ -175,10 +175,15 @@ function configOf(): ResolvedConfig {
       version: 1,
       name: NAMESPACE,
       state: { root: world.stateRoot },
+      beforeGate: [],
       gateProfiles: {
-        standard: [
-          { command: "pnpm typecheck", surface: "local", firing: "every-phase", output: "log" },
-        ],
+        standard: {
+          protectedPaths: [],
+          beforeGate: [],
+          steps: [
+            { command: "pnpm typecheck", surface: "local", firing: "every-phase", output: "log" },
+          ],
+        },
       },
       commands: { setup: ["touch .setup-marker"], cleanup: ["pnpm cleanup"] },
     },

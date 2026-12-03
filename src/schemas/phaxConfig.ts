@@ -145,10 +145,51 @@ const GateStepSchema = Schema.Struct({
 });
 export type GateStep = Schema.Schema.Type<typeof GateStepSchema>;
 
-const GateProfilesSchema = Schema.Record(
-  Schema.NonEmptyString,
-  Schema.NonEmptyArray(GateStepSchema),
-);
+const BEFORE_GATE_STEP_DESCRIPTION =
+  "A step phax runs after each agent turn and before the gate. A plain step (no protectedWrites, no runsFrom) may change any file the agent may change. A protected writer declares both protectedWrites and runsFrom, and is the only thing in a run allowed to change the files it writes.";
+
+const BeforeGateStepSchema = Schema.Struct({
+  id: Schema.NonEmptyString.annotate({
+    description: "The step's id, unique in the run order it joins; named in its records and logs.",
+  }),
+  command: Schema.Union([
+    Schema.NonEmptyString,
+    Schema.NonEmptyArray(Schema.NonEmptyString),
+  ]).annotate({
+    description:
+      "The command, run from the phase worktree's root: a string split on whitespace with no shell, or a non-empty list of words passed as is.",
+  }),
+  protectedWrites: Schema.optionalKey(
+    Schema.NonEmptyArray(Schema.NonEmptyString).annotate({
+      description:
+        "The repo-relative files this writer alone may change in a run. They join the run's protected list. Declared together with runsFrom.",
+    }),
+  ),
+  runsFrom: Schema.optionalKey(
+    Schema.NonEmptyArray(ArchitectureGlobSchema).annotate({
+      description: `The files the writer's command runs from, which join the run's protected list so no phase changes the code that writes protected files. Declared together with protectedWrites. ${GLOB_DIALECT}`,
+    }),
+  ),
+}).annotate({ description: BEFORE_GATE_STEP_DESCRIPTION });
+export type BeforeGateStep = Schema.Schema.Type<typeof BeforeGateStepSchema>;
+
+const BeforeGateListSchema = Schema.Array(BeforeGateStepSchema);
+
+const GateProfileSchema = Schema.Struct({
+  protectedPaths: Schema.Array(ArchitectureGlobSchema).annotateKey({
+    description: `The files whose change is the operator's decision in a run gated by this profile, added to phax.json's top-level protectedPaths. ${GLOB_DIALECT}`,
+  }),
+  beforeGate: BeforeGateListSchema.annotateKey({
+    description:
+      "The profile's before-gate steps, run in order after phax.json's top-level beforeGate steps, after each agent turn and before the gate.",
+  }),
+  steps: Schema.NonEmptyArray(GateStepSchema).annotateKey({
+    description: "The gate's steps, run in order after the before-gate steps.",
+  }),
+});
+export type GateProfile = Schema.Schema.Type<typeof GateProfileSchema>;
+
+const GateProfilesSchema = Schema.Record(Schema.NonEmptyString, GateProfileSchema);
 
 const WorkspaceSchema = Schema.Struct({
   id: Schema.NonEmptyString,
@@ -323,6 +364,10 @@ const PhaxConfigSchema = Schema.Struct({
     }),
   ),
   authoring: Schema.optional(AuthoringConfigSchema),
+  beforeGate: BeforeGateListSchema.annotateKey({
+    description:
+      "The before-gate steps every run executes, after each agent turn and before the gate, ahead of the run's gate profile's own beforeGate steps. Accepted in phax.json only.",
+  }),
   gateProfiles: GateProfilesSchema,
   workspaces: Schema.optional(Schema.Array(WorkspaceSchema)),
   records: Schema.optional(RecordsConfigSchema),

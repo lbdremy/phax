@@ -88,7 +88,14 @@ describe("CLI error messages", { timeout: 30_000 }, () => {
           version: 1,
           name: "test",
           state: { root: join(repo, ".phax-state") },
-          gateProfiles: { fast: [{ command: "true", surface: "local", firing: "every-phase" }] },
+          beforeGate: [],
+          gateProfiles: {
+            fast: {
+              protectedPaths: [],
+              beforeGate: [],
+              steps: [{ command: "true", surface: "local", firing: "every-phase" }],
+            },
+          },
         }),
       );
       const planPath = join(tmpDir, "plan.md");
@@ -134,7 +141,14 @@ describe("CLI error messages", { timeout: 30_000 }, () => {
           version: 1,
           name: "test",
           state: { root: join(tmpRepoRoot, ".phax-state") },
-          gateProfiles: { fast: [{ command: "true", surface: "local", firing: "every-phase" }] },
+          beforeGate: [],
+          gateProfiles: {
+            fast: {
+              protectedPaths: [],
+              beforeGate: [],
+              steps: [{ command: "true", surface: "local", firing: "every-phase" }],
+            },
+          },
         }),
       );
 

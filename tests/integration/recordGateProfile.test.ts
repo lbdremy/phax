@@ -117,13 +117,18 @@ function builderBackend(): BackendOps {
 }
 
 function phaxJson(r: PreflightRepo): string {
-  const pass = [{ command: "node -e 0", surface: "local", firing: "every-phase" }];
+  const pass = {
+    protectedPaths: [],
+    beforeGate: [],
+    steps: [{ command: "node -e 0", surface: "local", firing: "every-phase" }],
+  };
   return (
     JSON.stringify(
       {
         version: 1,
         name: r.namespace,
         state: { root: r.stateRoot },
+        beforeGate: [],
         gateProfiles: { light: pass, standard: pass },
         publish: { auto: false },
         review: { compliance: { enabled: false } },

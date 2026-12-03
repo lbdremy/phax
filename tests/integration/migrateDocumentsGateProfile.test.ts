@@ -110,7 +110,14 @@ beforeEach(() => {
     JSON.stringify({
       version: 1,
       name: "test",
-      gateProfiles: { standard: [{ command: "true", surface: "local", firing: "every-phase" }] },
+      beforeGate: [],
+      gateProfiles: {
+        standard: {
+          protectedPaths: [],
+          beforeGate: [],
+          steps: [{ command: "true", surface: "local", firing: "every-phase" }],
+        },
+      },
     }),
   );
   commitAll("init");

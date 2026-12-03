@@ -122,8 +122,13 @@ describe("headless code review at run end", () => {
         version: 1,
         name: NAMESPACE,
         state: { root: stateRoot },
+        beforeGate: [],
         gateProfiles: {
-          full: [{ command: GATE, surface: "local", firing: "every-phase", output: "log" }],
+          full: {
+            protectedPaths: [],
+            beforeGate: [],
+            steps: [{ command: GATE, surface: "local", firing: "every-phase", output: "log" }],
+          },
         },
         commands: { setup: ["true"], cleanup: ["true"] },
       },

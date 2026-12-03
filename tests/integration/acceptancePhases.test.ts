@@ -185,11 +185,16 @@ function makeConfig(stateRoot: string, provider: boolean, publish: boolean): Res
       version: 1,
       name: NAMESPACE,
       state: { root: stateRoot },
+      beforeGate: [],
       gateProfiles: {
-        full: [
-          { command: "pnpm test", surface: "local", firing: "every-phase", output: "log" },
-          { command: "pnpm lint", surface: "structural", firing: "every-phase", output: "log" },
-        ],
+        full: {
+          protectedPaths: [],
+          beforeGate: [],
+          steps: [
+            { command: "pnpm test", surface: "local", firing: "every-phase", output: "log" },
+            { command: "pnpm lint", surface: "structural", firing: "every-phase", output: "log" },
+          ],
+        },
       },
     },
     stateRoot,

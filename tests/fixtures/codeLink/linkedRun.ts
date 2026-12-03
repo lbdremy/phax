@@ -132,7 +132,14 @@ export function createControlRepo(): ControlRepo {
         version: 1,
         name: "control-repo",
         state: { root: stateRoot },
-        gateProfiles: { standard: [{ command: "true", surface: "local", firing: "every-phase" }] },
+        beforeGate: [],
+        gateProfiles: {
+          standard: {
+            protectedPaths: [],
+            beforeGate: [],
+            steps: [{ command: "true", surface: "local", firing: "every-phase" }],
+          },
+        },
         publish: { auto: false },
         review: { compliance: { enabled: false } },
       },

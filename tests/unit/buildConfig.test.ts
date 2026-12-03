@@ -31,17 +31,22 @@ describe("buildPhaxConfig", () => {
     expect(config["type"]).toBeUndefined();
   });
 
-  it("places gate commands in the fast profile", () => {
+  it("places gate commands in the fast profile's steps, with no before-gate step", () => {
     const config = buildPhaxConfig(baseAnswers);
-    expect(config.gateProfiles["fast"]).toEqual([
-      { command: "pnpm typecheck", surface: "local", firing: "every-phase", output: "log" },
-      { command: "pnpm test:unit", surface: "local", firing: "every-phase", output: "log" },
-    ]);
+    expect(config.beforeGate).toEqual([]);
+    expect(config.gateProfiles["fast"]).toEqual({
+      protectedPaths: [],
+      beforeGate: [],
+      steps: [
+        { command: "pnpm typecheck", surface: "local", firing: "every-phase", output: "log" },
+        { command: "pnpm test:unit", surface: "local", firing: "every-phase", output: "log" },
+      ],
+    });
   });
 
   it("falls back to placeholder when gateCommands is empty", () => {
     const config = buildPhaxConfig({ ...baseAnswers, gateCommands: [] });
-    expect(config.gateProfiles["fast"]).toEqual([
+    expect(config.gateProfiles["fast"]?.steps).toEqual([
       {
         command: "echo 'replace with your gate commands in phax.json'",
         surface: "local",

@@ -1,5 +1,6 @@
 import type {
   AuthoringKindConfig,
+  BeforeGateStep,
   CodeReviewConfig,
   PhaxConfig,
   PhaxUserOverlay,
@@ -132,7 +133,8 @@ export function mergeConfigLayers(input: {
   const hasFilesystem = allowRead !== undefined || allowWrite !== undefined;
   const hasMcp = mcpMode !== undefined || mcpAllow !== undefined;
 
-  // gateProfiles: union by key; higher layer's value wins per key
+  // gateProfiles: union by key; higher layer's value wins per key, a whole
+  // profile object ({ protectedPaths, beforeGate, steps }) at a time
   const gateProfiles: GateProfiles = {
     ...project.gateProfiles,
     ...globalUser?.gateProfiles,
@@ -251,6 +253,9 @@ export function mergeConfigLayers(input: {
   // code: project-only, never overlaid (loadConfig refuses an overlay that carries it)
   const code = project.code;
 
+  // beforeGate: project-only, never overlaid (not part of PhaxUserOverlaySchema)
+  const beforeGate: readonly BeforeGateStep[] = project.beforeGate;
+
   return {
     ...(project.$schema !== undefined ? { $schema: project.$schema } : {}),
     version: project.version,
@@ -344,6 +349,7 @@ export function mergeConfigLayers(input: {
           },
         }
       : {}),
+    beforeGate,
     gateProfiles,
     ...(workspaces !== undefined ? { workspaces } : {}),
     ...(records !== undefined ? { records } : {}),

@@ -123,8 +123,13 @@ beforeAll(() => {
       version: 1,
       name: "made-up",
       state: { root: join(base, "state") },
+      beforeGate: [],
       gateProfiles: {
-        standard: [{ command: "pnpm test", surface: "local", firing: "every-phase" }],
+        standard: {
+          protectedPaths: [],
+          beforeGate: [],
+          steps: [{ command: "pnpm test", surface: "local", firing: "every-phase" }],
+        },
       },
     }),
   );

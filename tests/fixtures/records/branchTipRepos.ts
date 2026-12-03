@@ -240,7 +240,14 @@ function buildPathBoundPart(base: string): void {
         version: 1,
         name: NAMESPACE,
         state: { root: paths.stateRoot },
-        gateProfiles: { fast: [{ command: "true", surface: "local", firing: "every-phase" }] },
+        beforeGate: [],
+        gateProfiles: {
+          fast: {
+            protectedPaths: [],
+            beforeGate: [],
+            steps: [{ command: "true", surface: "local", firing: "every-phase" }],
+          },
+        },
         publish: { auto: false, remote: PUBLISH_REMOTE },
         records: {
           transcript: false,

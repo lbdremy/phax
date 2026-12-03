@@ -28,7 +28,14 @@ function seedPlan(status: "Draft" | "Approved" = "Draft"): void {
     JSON.stringify({
       version: 1,
       name: "made-up",
-      gateProfiles: { fast: [{ command: "true", surface: "local", firing: "every-phase" }] },
+      beforeGate: [],
+      gateProfiles: {
+        fast: {
+          protectedPaths: [],
+          beforeGate: [],
+          steps: [{ command: "true", surface: "local", firing: "every-phase" }],
+        },
+      },
     }),
   );
   world.seed({ kind: "plan", status, kept: false });

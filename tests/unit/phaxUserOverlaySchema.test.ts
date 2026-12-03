@@ -61,10 +61,18 @@ describe("decodePhaxUserOverlay", () => {
     }
   });
 
+  it("refuses a top-level beforeGate: it is phax.json's alone", () => {
+    expect(Result.isFailure(decodePhaxUserOverlay({ beforeGate: [] }))).toBe(true);
+  });
+
   it("accepts gateProfiles", () => {
     const result = decodePhaxUserOverlay({
       gateProfiles: {
-        fast: [{ command: "pnpm test:unit", surface: "local", firing: "every-phase" }],
+        fast: {
+          protectedPaths: [],
+          beforeGate: [],
+          steps: [{ command: "pnpm test:unit", surface: "local", firing: "every-phase" }],
+        },
       },
     });
     expect(Result.isSuccess(result)).toBe(true);

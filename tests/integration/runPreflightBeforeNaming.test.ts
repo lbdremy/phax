@@ -644,8 +644,13 @@ describe("phax run — a preflight refusal precedes naming", () => {
       "phax.json",
       JSON.stringify({
         ...phaxJson,
+        beforeGate: [],
         gateProfiles: {
-          standard: [{ command: "./fake-oracles", surface: "oracle", firing: "every-phase" }],
+          standard: {
+            protectedPaths: [],
+            beforeGate: [],
+            steps: [{ command: "./fake-oracles", surface: "oracle", firing: "every-phase" }],
+          },
         },
       }),
     );
@@ -657,7 +662,7 @@ describe("phax run — a preflight refusal precedes naming", () => {
     expect(code).toBe(2);
     expect(out.errors[0]).toMatch(/^Config error: Invalid phax\.json at /);
     expect(out.errors[0]).toContain(
-      'gateProfiles.standard.0.surface: Expected "local" | "structural" | "product", actual "oracle"',
+      'gateProfiles.standard.steps.0.surface: Expected "local" | "structural" | "product", actual "oracle"',
     );
     expect(out.logs.filter((l) => l.startsWith("Run: "))).toEqual([]);
     const after = snapshotRepo(r);

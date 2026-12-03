@@ -14,7 +14,7 @@ import { checkedHome } from "../helpers/testHome.js";
 // of the parser and the load-time refusals. Every test is an expected failure
 // until the plan's phase-02 makes it pass; then the markers come off.
 //
-// Base fixture: gateProfiles.standard has six steps. Step [3] is `pnpm lint`,
+// Base fixture: gateProfiles.standard.steps has six steps. Step [3] is `pnpm lint`,
 // step [5] is `pnpm build`. The overlay file is phax.local.json and its profile
 // is `overlay`.
 
@@ -62,7 +62,12 @@ function standardSteps(step3: Step = step("pnpm lint"), step5: Step = step("pnpm
 function writeProject(steps: Step[]): void {
   writeFileSync(
     join(repoDir, "phax.json"),
-    JSON.stringify({ version: 1, name: "test", gateProfiles: { standard: steps } }),
+    JSON.stringify({
+      version: 1,
+      name: "test",
+      beforeGate: [],
+      gateProfiles: { standard: { protectedPaths: [], beforeGate: [], steps } },
+    }),
   );
 }
 
@@ -75,8 +80,11 @@ function message(result: ReturnType<typeof loadConfig>): string {
   return Result.isFailure(result) ? result.failure.message : "";
 }
 
-function partialOf(steps: readonly unknown[] | undefined, index: number): unknown {
-  const found = steps?.[index];
+function partialOf(
+  profile: { readonly steps: readonly unknown[] } | undefined,
+  index: number,
+): unknown {
+  const found = profile?.steps[index];
   return (found as Record<string, unknown> | undefined)?.["partial"];
 }
 
@@ -90,7 +98,15 @@ describe("partial on a gate step: accepted", () => {
   it("loads both variants in phax.json and a files-only step in the user overlay", () => {
     writeProject(standardSteps(step("pnpm lint", { partial: BOTH })));
     const overlayPartial = { files: "pnpm exec vitest run <files>" };
-    writeOverlay({ gateProfiles: { overlay: [step("pnpm test", { partial: overlayPartial })] } });
+    writeOverlay({
+      gateProfiles: {
+        overlay: {
+          protectedPaths: [],
+          beforeGate: [],
+          steps: [step("pnpm test", { partial: overlayPartial })],
+        },
+      },
+    });
     const result = loadConfig(repoDir, checkedHome(phaxHomeOf({}, tempHome)));
     expect(Result.isSuccess(result)).toBe(true);
     if (Result.isSuccess(result)) {
@@ -106,7 +122,7 @@ describe("partial on a gate step: shape refusals", () => {
   it("refuses an empty partial, naming the bracketed step path", () => {
     writeProject(standardSteps(step("pnpm lint", { partial: {} })));
     expect(message(loadConfig(repoDir, checkedHome(phaxHomeOf({}, tempHome))))).toContain(
-      "gateProfiles.standard[3].partial",
+      "gateProfiles.standard.steps[3].partial",
     );
   });
 
@@ -114,7 +130,7 @@ describe("partial on a gate step: shape refusals", () => {
   it("refuses a partial with an unknown key, naming the bracketed step path", () => {
     writeProject(standardSteps(step("pnpm lint", { partial: { all: "pnpm exec oxlint ." } })));
     expect(message(loadConfig(repoDir, checkedHome(phaxHomeOf({}, tempHome))))).toContain(
-      "gateProfiles.standard[3].partial",
+      "gateProfiles.standard.steps[3].partial",
     );
   });
 });
@@ -129,7 +145,7 @@ describe("partial on a gate step: placeholders", () => {
       ),
     );
     expect(message(loadConfig(repoDir, checkedHome(phaxHomeOf({}, tempHome))))).toContain(
-      "gateProfiles.standard[5].partial.files",
+      "gateProfiles.standard.steps[5].partial.files",
     );
   });
 
@@ -139,7 +155,7 @@ describe("partial on a gate step: placeholders", () => {
       standardSteps(step("pnpm lint", { partial: { diff: "pnpm exec oxlint <files>" } })),
     );
     expect(message(loadConfig(repoDir, checkedHome(phaxHomeOf({}, tempHome))))).toContain(
-      "gateProfiles.standard[3].partial.diff",
+      "gateProfiles.standard.steps[3].partial.diff",
     );
   });
 });
@@ -166,7 +182,7 @@ describe("partial on a gate step: compound and nested constructs", () => {
   it.each(refused)("refuses %s in a diff command", (_name, command, construct) => {
     writeProject(standardSteps(step("pnpm lint", { partial: { diff: command } })));
     const text = message(loadConfig(repoDir, checkedHome(phaxHomeOf({}, tempHome))));
-    expect(text).toContain("gateProfiles.standard[3].partial.diff");
+    expect(text).toContain("gateProfiles.standard.steps[3].partial.diff");
     expect(text).toContain(construct);
   });
 
@@ -174,10 +190,16 @@ describe("partial on a gate step: compound and nested constructs", () => {
   it("names the overlay's profile path when the user overlay holds the refusal", () => {
     writeProject(standardSteps());
     writeOverlay({
-      gateProfiles: { overlay: [step("pnpm lint", { partial: { diff: "ls; ls" } })] },
+      gateProfiles: {
+        overlay: {
+          protectedPaths: [],
+          beforeGate: [],
+          steps: [step("pnpm lint", { partial: { diff: "ls; ls" } })],
+        },
+      },
     });
     const text = message(loadConfig(repoDir, checkedHome(phaxHomeOf({}, tempHome))));
-    expect(text).toContain("gateProfiles.overlay[0].partial.diff");
+    expect(text).toContain("gateProfiles.overlay.steps[0].partial.diff");
     expect(text).toContain('";"');
   });
 

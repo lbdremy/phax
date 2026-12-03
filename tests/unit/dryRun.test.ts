@@ -45,8 +45,13 @@ const minimalConfig: ResolvedConfig = {
     name: "test-project",
     state: { root: "/home/user/.phax" },
     agent: { extractPlan: { model: "claude-sonnet-4-6", effort: "medium" } },
+    beforeGate: [],
     gateProfiles: {
-      full: [{ command: "pnpm test", surface: "local", firing: "every-phase", output: "log" }],
+      full: {
+        protectedPaths: [],
+        beforeGate: [],
+        steps: [{ command: "pnpm test", surface: "local", firing: "every-phase", output: "log" }],
+      },
     },
   },
   security: {
@@ -155,19 +160,24 @@ describe("buildDryRunReport / formatDryRunReport", () => {
       ...minimalConfig,
       raw: {
         ...minimalConfig.raw,
+        beforeGate: [],
         gateProfiles: {
-          full: [
-            {
-              command: "pnpm lint",
-              surface: "local",
-              firing: "every-phase",
-              output: "log",
-              partial: {
-                files: "pnpm exec oxlint <files>",
-                diff: "git diff --name-only --diff-filter=d | xargs -r pnpm exec oxlint",
+          full: {
+            protectedPaths: [],
+            beforeGate: [],
+            steps: [
+              {
+                command: "pnpm lint",
+                surface: "local",
+                firing: "every-phase",
+                output: "log",
+                partial: {
+                  files: "pnpm exec oxlint <files>",
+                  diff: "git diff --name-only --diff-filter=d | xargs -r pnpm exec oxlint",
+                },
               },
-            },
-          ],
+            ],
+          },
         },
       },
     };
@@ -220,9 +230,16 @@ describe("buildDryRunReport / formatDryRunReport", () => {
       ...minimalConfig,
       raw: {
         ...minimalConfig.raw,
+        beforeGate: [],
         gateProfiles: {
           ...minimalConfig.raw.gateProfiles,
-          light: [{ command: "pnpm lint", surface: "local", firing: "every-phase", output: "log" }],
+          light: {
+            protectedPaths: [],
+            beforeGate: [],
+            steps: [
+              { command: "pnpm lint", surface: "local", firing: "every-phase", output: "log" },
+            ],
+          },
         },
       },
     };

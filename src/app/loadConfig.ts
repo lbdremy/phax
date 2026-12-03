@@ -136,10 +136,10 @@ function validateUniqueGateCommands(
       ),
     ];
   for (const { prefix, profiles } of profileSets) {
-    for (const [profile, steps] of Object.entries(profiles)) {
+    for (const [profile, { steps }] of Object.entries(profiles)) {
       const duplicate = findDuplicateCommand(steps);
       if (duplicate) {
-        const path = `${prefix}.${profile}`;
+        const path = `${prefix}.${profile}.steps`;
         return new ConfigValidationError({
           message: `${path} lists the command "${duplicate.command}" twice (steps ${duplicate.first} and ${duplicate.second})`,
           path,
@@ -226,11 +226,12 @@ function partialCommandsError(raw: unknown, configPath: string): ConfigValidatio
   const usage = 'declare "files", "diff" or both';
   const checkProfiles = (prefix: string, profiles: unknown): ConfigValidationError | undefined => {
     if (!isRecord(profiles)) return undefined;
-    for (const [profile, steps] of Object.entries(profiles)) {
+    for (const [profile, entry] of Object.entries(profiles)) {
+      const steps = isRecord(entry) ? entry["steps"] : undefined;
       if (!Array.isArray(steps)) continue;
       for (const [index, step] of steps.entries()) {
         if (!isRecord(step) || !Object.hasOwn(step, "partial")) continue;
-        const path = `${prefix}.${profile}[${index}].partial`;
+        const path = `${prefix}.${profile}.steps[${index}].partial`;
         const partial = step["partial"];
         if (!isRecord(partial)) return refuse(`${path}: ${usage}`);
         const unknownKey = Object.keys(partial).find((key) => key !== "files" && key !== "diff");
@@ -266,6 +267,61 @@ function partialCommandsError(raw: unknown, configPath: string): ConfigValidatio
     if (found) return found;
   }
   return undefined;
+}
+
+const PROFILE_KEYS = ["protectedPaths", "beforeGate", "steps"] as const;
+const PROFILE_SHAPE = `{ ${PROFILE_KEYS.map((key) => JSON.stringify(key)).join(", ")} }`;
+const UPGRADING_GUIDE = "docs/upgrading.md";
+
+// Every gate profile of a layer, top-level and in workspace entries, checked
+// before the decode: a profile written as a list of steps (the shape before
+// 0.43.0) or an object missing one of its three keys is refused naming the
+// profile's path and the upgrading guide, rather than as a decode mismatch.
+function gateProfileShapeError(raw: unknown, refuse: (message: string) => ConfigValidationError) {
+  const checkProfiles = (prefix: string, profiles: unknown): ConfigValidationError | undefined => {
+    if (!isRecord(profiles)) return undefined;
+    for (const [id, profile] of Object.entries(profiles)) {
+      const path = `${prefix}.${id}`;
+      if (Array.isArray(profile)) {
+        return refuse(
+          `${path} is a list of steps; a profile is now ${PROFILE_SHAPE} (see ${UPGRADING_GUIDE})`,
+        );
+      }
+      if (!isRecord(profile)) continue;
+      const missing = PROFILE_KEYS.find((key) => !Object.hasOwn(profile, key));
+      if (missing !== undefined) {
+        return refuse(
+          `${path} is missing "${missing}"; a profile is ${PROFILE_SHAPE} (see ${UPGRADING_GUIDE})`,
+        );
+      }
+    }
+    return undefined;
+  };
+  if (!isRecord(raw)) return undefined;
+  const top = checkProfiles("gateProfiles", raw["gateProfiles"]);
+  if (top) return top;
+  const workspaces = raw["workspaces"];
+  if (!Array.isArray(workspaces)) return undefined;
+  for (const [index, workspace] of workspaces.entries()) {
+    if (!isRecord(workspace)) continue;
+    const id = typeof workspace["id"] === "string" ? workspace["id"] : String(index);
+    const found = checkProfiles(`workspaces[${id}].gateProfiles`, workspace["gateProfiles"]);
+    if (found) return found;
+  }
+  return undefined;
+}
+
+// phax.json's required top-level `beforeGate`, refused by name when absent so
+// a configuration written before 0.43.0 is pointed at the upgrading guide.
+function missingBeforeGateError(
+  raw: unknown,
+  configPath: string,
+): ConfigValidationError | undefined {
+  if (!isRecord(raw) || Object.hasOwn(raw, "beforeGate")) return undefined;
+  return new ConfigValidationError({
+    message: `phax.json is missing "beforeGate"; write "beforeGate": [] to run no before-gate step (see ${UPGRADING_GUIDE})`,
+    path: configPath,
+  });
 }
 
 // The first of `declared` that names one path (no `*` or `?`) and that path a
@@ -349,6 +405,11 @@ function readUserOverlay(
       );
     }
   }
+  const profileShapeRefusal = gateProfileShapeError(
+    raw,
+    (message) => new ConfigValidationError({ message: `${filePath}: ${message}`, path: filePath }),
+  );
+  if (profileShapeRefusal) return Result.fail(profileShapeRefusal);
   const partialRefusal = partialCommandsError(raw, filePath);
   if (partialRefusal) return Result.fail(partialRefusal);
   const decoded = decodePhaxUserOverlay(raw);
@@ -494,6 +555,15 @@ export function loadConfig(
 
   const nameError = validateNameField(raw);
   if (nameError) return Result.fail(nameError);
+
+  const profileShapeRefusal = gateProfileShapeError(
+    raw,
+    (message) => new ConfigValidationError({ message, path: configPath }),
+  );
+  if (profileShapeRefusal) return Result.fail(profileShapeRefusal);
+
+  const beforeGateRefusal = missingBeforeGateError(raw, configPath);
+  if (beforeGateRefusal) return Result.fail(beforeGateRefusal);
 
   const protectedPathsRefusal = protectedPathsError(raw, configPath, gitRoot);
   if (protectedPathsRefusal) return Result.fail(protectedPathsRefusal);

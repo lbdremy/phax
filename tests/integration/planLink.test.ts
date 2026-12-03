@@ -33,7 +33,14 @@ function phaxJson(code: string | null): string {
   return JSON.stringify({
     version: 1,
     name: "process-repo",
-    gateProfiles: { standard: [{ command: "true", surface: "local", firing: "every-phase" }] },
+    beforeGate: [],
+    gateProfiles: {
+      standard: {
+        protectedPaths: [],
+        beforeGate: [],
+        steps: [{ command: "true", surface: "local", firing: "every-phase" }],
+      },
+    },
     ...(code === null ? {} : { code: { root: code } }),
   });
 }

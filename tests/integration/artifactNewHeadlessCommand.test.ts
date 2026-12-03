@@ -137,7 +137,14 @@ beforeEach(() => {
     JSON.stringify({
       version: 1,
       name: "test",
-      gateProfiles: { fast: [{ command: "true", surface: "local", firing: "every-phase" }] },
+      beforeGate: [],
+      gateProfiles: {
+        fast: {
+          protectedPaths: [],
+          beforeGate: [],
+          steps: [{ command: "true", surface: "local", firing: "every-phase" }],
+        },
+      },
     }),
   );
   writeFileSync(join(repoDir, "brief.md"), BRIEF);
@@ -233,7 +240,14 @@ describe("artifact new spec --headless (command)", () => {
       JSON.stringify({
         version: 1,
         name: "test",
-        gateProfiles: { fast: [{ command: "true", surface: "local", firing: "every-phase" }] },
+        beforeGate: [],
+        gateProfiles: {
+          fast: {
+            protectedPaths: [],
+            beforeGate: [],
+            steps: [{ command: "true", surface: "local", firing: "every-phase" }],
+          },
+        },
         // Transcript off: a skeleton record is safe in-repo whatever the
         // visibility, so the destination policy never asks `gh`.
         records: { transcript: false, destination: { kind: "in-repo" }, autoPush: false },
@@ -337,7 +351,11 @@ describe("artifact new plan --headless (command)", () => {
       JSON.stringify({
         version: 1,
         name: "test",
-        gateProfiles: { standard: [step("pnpm typecheck")], light: [step("pnpm lint")] },
+        beforeGate: [],
+        gateProfiles: {
+          standard: { protectedPaths: [], beforeGate: [], steps: [step("pnpm typecheck")] },
+          light: { protectedPaths: [], beforeGate: [], steps: [step("pnpm lint")] },
+        },
         records: { transcript: false, destination: { kind: "in-repo" }, autoPush: false },
       }),
     );

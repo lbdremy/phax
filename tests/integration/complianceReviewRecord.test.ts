@@ -123,8 +123,13 @@ describe("compliance review entry at run end", () => {
         version: 1,
         name: NAMESPACE,
         state: { root: stateRoot },
+        beforeGate: [],
         gateProfiles: {
-          full: [{ command: GATE, surface: "local", firing: "every-phase", output: "log" }],
+          full: {
+            protectedPaths: [],
+            beforeGate: [],
+            steps: [{ command: GATE, surface: "local", firing: "every-phase", output: "log" }],
+          },
         },
         commands: { setup: ["true"], cleanup: ["true"] },
       },
@@ -336,7 +341,14 @@ function phaxJson(name: string): string {
   return JSON.stringify({
     version: 1,
     name,
-    gateProfiles: { fast: [{ command: "true", surface: "local", firing: "every-phase" }] },
+    beforeGate: [],
+    gateProfiles: {
+      fast: {
+        protectedPaths: [],
+        beforeGate: [],
+        steps: [{ command: "true", surface: "local", firing: "every-phase" }],
+      },
+    },
     records: { transcript: false, destination: { kind: "in-repo" }, autoPush: true },
   });
 }

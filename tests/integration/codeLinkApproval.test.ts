@@ -91,7 +91,14 @@ const CONFIG = {
   version: 1,
   name: "process-repo",
   code: { root: "code" },
-  gateProfiles: { standard: [{ command: "pnpm test", surface: "local", firing: "every-phase" }] },
+  beforeGate: [],
+  gateProfiles: {
+    standard: {
+      protectedPaths: [],
+      beforeGate: [],
+      steps: [{ command: "pnpm test", surface: "local", firing: "every-phase" }],
+    },
+  },
 };
 
 let base: string;

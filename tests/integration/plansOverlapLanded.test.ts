@@ -65,6 +65,7 @@ function makeBaseConfig(stateRoot: string): ResolvedConfig {
       version: 1,
       name: NAMESPACE,
       state: { root: stateRoot },
+      beforeGate: [],
       gateProfiles: {},
       commands: { setup: ["true"] },
     },

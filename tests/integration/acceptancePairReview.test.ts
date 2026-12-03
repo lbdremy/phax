@@ -431,11 +431,15 @@ describe("a held oracle phase", { timeout: 60_000 }, () => {
     const step = join(world.root, "write-oracle");
     writeFileSync(step, `#!/bin/sh\nprintf 'extra\\n' >> ${ACCEPTANCE_FILE}\n`);
     chmodSync(step, 0o755);
-    const profiles = run.config.raw.gateProfiles as unknown as Record<string, unknown[]>;
-    profiles["standard"] = [
-      ...profiles["standard"]!,
-      { command: step, surface: "local", firing: "every-phase", output: "log" },
-    ];
+    const profiles = run.config.raw.gateProfiles as unknown as Record<string, { steps: unknown[] }>;
+    const standard = profiles["standard"]!;
+    profiles["standard"] = {
+      ...standard,
+      steps: [
+        ...standard.steps,
+        { command: step, surface: "local", firing: "every-phase", output: "log" },
+      ],
+    };
     writeIn(run, "phase-02", SOURCE, CORRECTED_SOURCE);
 
     const error = refusedClose(await resumeHeldRun(run));
@@ -653,7 +657,7 @@ describe("an authored close interrupted after its review commit", { timeout: 60_
             phase,
             phaseFolder,
             worktree: tree(run, "phase-02"),
-            gateSteps: run.config.raw.gateProfiles["standard"]!,
+            gateSteps: run.config.raw.gateProfiles["standard"]!.steps,
             gateRequest: Effect.succeed("{}"),
             fileReconciliationMode: "report_only",
             phases: run.plan.phases,
