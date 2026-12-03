@@ -1,7 +1,10 @@
 ---
-status: Draft
+status: Approved
 source-spec: docs/specs/2612031050-gate-tolerances.md
 completes-spec: true
+approved:
+  date: 2026-12-03
+  baseline: 8eff46d
 ---
 # Gate tolerances
 
