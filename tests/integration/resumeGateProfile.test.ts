@@ -287,6 +287,22 @@ describe("phax resume gates with the recorded gate profile", { timeout: 120_000 
     expect(readFileSync(snapshotPath, "utf8")).toBe(snapshotBefore);
   });
 
+  it("refuses a reload whose phax.json does not load with exit 1, keeping the snapshot", async () => {
+    const held = await heldAtPhase02();
+    const { r, marker, runPath } = held;
+    writeFileSync(join(r.repo, "phax.json"), "{ not json");
+    const snapshotPath = join(runPath, "config-snapshot.json");
+    const snapshotBefore = readFileSync(snapshotPath, "utf8");
+
+    const resumed = await phaxCall(["resume", "foo", "--yes", "--reload-config"]);
+
+    expect(resumed.code).toBe(1);
+    expect(resumed.err).toContain(join(r.repo, "phax.json"));
+    expect(readFileSync(marker, "utf8")).toBe("phase-01\nphase-02\n");
+    expect(newPhase02GateLogs(held)).toEqual([]);
+    expect(readFileSync(snapshotPath, "utf8")).toBe(snapshotBefore);
+  });
+
   it("refuses a run that recorded no gate profile with the archive remedy", async () => {
     const held = await heldAtPhase02();
     const { r, marker, runKey, runPath } = held;
