@@ -20,8 +20,8 @@ This repository protects `lint-baseline.json` and `knip-baseline.json`, the base
 
 Ground read:
 
-- `docs/briefs/gate-tolerances.md` — The brief: why, the direction, and the operator's decisions of 2026-11-30 and 2026-12-03 (the shape by profile, the report shipped now) that this spec does not reopen.
-- `docs/briefs/gate-tolerances-loosening.md` — The second spec's brief, read only to keep the report and the one-invocation-per-move contract compatible with it.
+- `docs/briefs/gate-tolerances.md` — The brief: why, the direction, and the operator's decisions of 2026-11-30 and 2026-12-03 (the shape by profile) that this spec does not reopen.
+- `docs/briefs/gate-tolerances-loosening.md` — The second spec's brief; the loosening hands its input to the command through a placeholder in the command line.
 - `phax.json` — This repository's config: `standard` is an array whose first step is `pnpm format`; both baselines sit in the global `protectedPaths`.
 - `src/schemas/phaxConfig.ts` — `GateProfilesSchema` is a record of non-empty step arrays; `protectedPaths` is top-level only and accepted in phax.json alone.
 - `src/domain/gate/gateProfile.ts` — How a run resolves its profile; a workspace entry replaces the top-level one under the same id.
@@ -559,12 +559,19 @@ Given a lint baseline holding one entry no diagnostic matches and one count abov
 
 ## 9. Open questions
 
+None.
+
+## 9b. Arbitrated questions
+
 ### q-config-source — What does "a run reads its configuration from the base" read: the main checkout's phax.json as it is on disk, or the file committed at the run's base commit? (§5 requirement config-main-checkout is written to the recommendation.)
 
 - main-checkout — The main checkout's phax.json and phax.local.json on disk, wherever the command is invoked from — abandons: a config pinned to a commit: an uncommitted edit in the main checkout applies to the run
 - base-commit — phax.json as committed at the run's base commit — abandons: fixing a run's config at a resume: the base commit never changes, so a fix made after the start is never read
 
 Recommendation: main-checkout — The threat is a phase worktree, and the main checkout is the operator's own tree. Reading it closes the gap and keeps the documented rule that a run uses the steps phax.json holds when it runs. An uncommitted edit there is the operator's act.
+
+Decision: other — by operator (Rémy Loubradou), 2026-12-03
+Why: Decided by the operator on 2026-12-03, as the amendment of the same day writes it: `phax run` reads phax.json and phax.local.json from the main checkout and saves the resolved configuration as a snapshot in the run's folder under the state root; every `phax resume` reads that snapshot and never a phax.json, wherever it is invoked from. `phax resume --reload-config` reads the main checkout again, replaces the snapshot and records the reload. A problem met mid-run is fixed with that flag, explicitly. Advocate: Reading the main checkout at every resume lets a fix to phax.json take effect with no extra flag and no snapshot to keep. Principles: E0, S2. Reversibility: costly. Revised: requirements, surface, acceptanceCriteria, terminology, productGoal, planningNote.
 
 ### q-report-path — How does a protected writer receive the path of its report?
 
@@ -573,12 +580,18 @@ Recommendation: main-checkout — The threat is a phase worktree, and the main c
 
 Recommendation: env — The loosening adds a request path. A second variable reaches a command written for this spec without changing its command line, and a command that ignores it keeps working.
 
+Decision: other — by operator (Rémy Loubradou), 2026-12-03
+Why: Decided by the operator on 2026-12-03: no report, in this spec or the loosening one. phax only knows files: it tells a step which protected paths it may write and checks that no other protected path changed. Whether a command tightens or loosens is the command's matter. A report would force a wrapper around every existing tool and prove nothing a command could not misreport. The loosening's input will be a placeholder in the command line, like `<files>`. Also correct the leftovers of the report: §1's line on docs/briefs/gate-tolerances.md ("the report shipped now") and on the loosening brief ("keep the report ... compatible") now say the shape by profile and that the loosening hands its input through a placeholder. Advocate: An environment variable gives phax a record of what a step accepted or refused without touching the operator's command line, which the loosening could build on. Principles: S5, S4. Reversibility: costly. Revised: ground, requirements, surface, acceptanceCriteria, terminology, productGoal, nonGoals, planningNote.
+
 ### q-failed-tightening — Is a tightening made in an attempt whose gate then failed kept into the next attempt? (§5 requirement failed-tightening-discarded is written to the recommendation.)
 
 - discard — Put the `protectedWrites` paths back to the phase base after a failed attempt, so each attempt tightens from the base — abandons: the agent seeing the tightened baseline during its fix turn
 - keep — Keep the tightening and judge the agent's next changes against the base plus the step's last writes — abandons: the simple rule that the agent's changes are judged against the phase base alone, as today
 
 Recommendation: discard — The step reruns on every attempt anyway. Discarding keeps the agent's check exactly as strict as today, and keeps a formatter on a later attempt from ever meeting a tightened file.
+
+Decision: discard — by operator (Rémy Loubradou), 2026-12-03
+Why: Decided by the operator on 2026-12-03: the step reruns on every attempt, and the agent's changes stay judged against the phase base alone. Advocate: Keeping the tightening lets the agent fix against the same files the gate just judged. Principles: S1, C1. Reversibility: cheap. Revised: none.
 
 ### q-green-history — The phase commit, taken alone, holds the paid debt without the pruned baseline, so its tree is red. Must every commit be green?
 
@@ -588,12 +601,18 @@ Recommendation: discard — The step reruns on every attempt anyway. Discarding 
 
 Recommendation: accept-red — No order of two commits is green at both. Folding loses the separation the operator asked for. A pull request is merged whole, so a red intermediate commit only costs a bisect step.
 
+Decision: accept-red — by operator (Rémy Loubradou), 2026-12-03
+Why: Decided by the operator on 2026-12-03: no order of two commits is green at both, and the separate step commit is wanted. The red phase commit is recognisable by the step commit's `Phax-Before-Gate` trailer that follows it. Advocate: One commit keeps every tree on the branch green, so a bisect never stops on a stale baseline. Principles: S1. Reversibility: cheap. Revised: none.
+
 ### q-direction-check — Beyond protecting `runsFrom`, does phax also check that a tightening only tightens, for example that a written file only loses entries?
 
 - trust-protection — No: the guarantee is that no phase can change the command — abandons: a check of the outcome: a command that is wrong as the operator committed it can loosen unseen
 - report-counts — Require counts before and after in the report and refuse any increase — abandons: the rule that phax does not read the file's format: the counts come from the same command they would check, so they prove nothing a wrong command could not also misreport
 
 Recommendation: trust-protection — A report written by the command cannot check the command. The protected `runsFrom` is what keeps the command the operator's, and its tests are where its direction is proved.
+
+Decision: trust-protection — by operator (Rémy Loubradou), 2026-12-03
+Why: Decided by the operator on 2026-12-03, with q-report-path: phax never reads what a step writes, only which files changed. Advocate: Counts would catch an honest bug in a prune command before it loosens a baseline unseen. Principles: S1, S5. Reversibility: cheap. Revised: none.
 
 ### q-schema-upgrade — Does `phax schema upgrade` rewrite the gate profiles of phax.json from arrays to objects?
 
@@ -602,6 +621,9 @@ Recommendation: trust-protection — A report written by the command cannot chec
 
 Recommendation: docs-only — The wrap is three keys per profile. The real migration, which writing steps to move and which paths to declare, is a judgment no rewrite can make.
 
+Decision: docs-only — by operator (Rémy Loubradou), 2026-12-03
+Why: Decided by the operator on 2026-12-03: docs/upgrading.md gives the new shape and the refusal names the profile and the page; phax has no migration machinery. Advocate: A rewrite would upgrade every project in one command with no hand edits to get wrong. Principles: S1, C1. Reversibility: cheap. Revised: none.
+
 ### q-writer-exit — When a protected writer exits non-zero, does the attempt go to the agent's fix loop or pause for the operator? (§5 requirement step-exit is written to the recommendation.)
 
 - fix-loop — Fail the attempt into the fix loop, naming the step and its log — abandons: pausing on a broken tightening command: the agent spends fix attempts on a failure it may not be able to fix
@@ -609,12 +631,18 @@ Recommendation: docs-only — The wrap is three keys per profile. The real migra
 
 Recommendation: fix-loop — A tightening command fails mostly on the code it reads, which is the agent's to fix. A broken contract (writing elsewhere, a bad report, an acceptance) still pauses.
 
+Decision: fix-loop — by operator (Rémy Loubradou), 2026-12-03
+Why: Decided by the operator on 2026-12-03: a before-gate step behaves as a gate step does. Today a gate stops at its first failing step and the fix turn gets that one; a failing before-gate step ends the attempt the same way and goes to the fix loop. A refused step (a protected path outside its `protectedWrites`) still pauses for the operator. Remove "a bad report, an acceptance" from the recommendation's wording: there is no report. Whether a gate runs every step and sends back every red is docs/briefs/gate-every-red.md, out of this spec; before-gate steps will follow the gate's rule when it changes. Advocate: A protected writer's command is the operator's, so its failure should reach the operator before the agent spends fix attempts on it. Principles: S1, C1. Reversibility: cheap. Revised: none.
+
 ### q-plain-after-writer — The phase commit holds the tree as it stood just before the first protected writer ran, and a plain step's writes belong in the phase commit. Where do the writes of a before-gate step without `protectedWrites` go when it runs after a protected writer? (§5 requirement writer-last is written to the recommendation.)
 
 - refuse-order — Refuse a configuration in which a plain step comes after a protected writer, global steps then the profile's — abandons: a profile-level plain step after a global protected writer: such a project has to move the writer into each profile, or the plain step into the global list
 - fold-into-step-commit — Allow it, and put the plain step's writes into the preceding writer's step commit — abandons: a step commit that holds only what its own step wrote: a plain step's writes would land under another step's trailer
 
 Recommendation: refuse-order — Refusing keeps both rules exact: a plain step's writes are always in the phase commit, and a step commit holds only its writer's changes. Moving a step to fix the order is a one-line edit in phax.json.
+
+Decision: refuse-order — by operator (Rémy Loubradou), 2026-12-03
+Why: Decided by the operator on 2026-12-03: plain steps run before protected writers, and a configuration in another order is refused. A protected writer owns the format of what it writes: a formatter after it would have to write a protected path it does not declare, and `pnpm format` runs through package.json, which a phase can change. So `command` may be a list of commands run in order within the one step, with that step's rights (for example a tool then `oxfmt <its file>`), so an existing tool needs no wrapper; a list is refused when empty. This repository's prune scripts already write their baselines byte for byte as committed (checked 2026-12-03: `pnpm lint --prune` and `pnpm knip --prune` on main leave no diff). Advocate: Folding lets a formatter run after a writer, so a writer need not own the format of what it writes. Principles: S1, S3. Reversibility: cheap. Revised: none.
 
 ### q-gate-write-after-writer — In a profile with a protected writer, where does the change of a gate step that writes to the worktree go, since it is made after the tree the phase commit holds?
 
@@ -624,9 +652,8 @@ Recommendation: refuse-order — Refusing keeps both rules exact: a plain step's
 
 Recommendation: fail-attempt — A gate that writes in a profile whose writes are attributed commit by commit has no right place to land. Failing names the step to move into `beforeGate`, which this repository already does for `pnpm format`. A profile without a protected writer keeps today's behaviour.
 
-## 9b. Arbitrated questions
-
-None.
+Decision: fail-attempt — by operator (Rémy Loubradou), 2026-12-03
+Why: Decided by the operator on 2026-12-03: a gate only reads, and in a profile with a protected writer that is enforced now. The failure names the gate step and says to move it to `beforeGate`. A profile without a protected writer keeps today's behaviour. Advocate: A commit of the gate's own writes keeps existing writing gate steps working in every profile. Principles: S1, S3. Reversibility: cheap. Revised: none.
 
 ## 10. Implementation-planning note
 
@@ -634,9 +661,8 @@ Settled:
 
 - The shape is the operator's (2026-12-03). A gate profile is an object `{ protectedPaths, beforeGate, steps }`. A top-level `beforeGate` exists. The global steps run first. A doubled id is refused. A protected writer declares `protectedWrites` and `runsFrom`. The declaration protects. Origins are recorded. Each step commit carries `Phax-Before-Gate: <id>`.
 - The tightening needs no plan entry: a protected writer runs on every attempt of every phase whose profile holds it, once per attempt.
-- No before-gate report (operator's amendment, 2026-12-03). phax reads nothing a step produces except the worktree's files. It checks only that no protected path outside the step's `protectedWrites` changed. A protected writer may write any unprotected path, and everything it writes is its own step commit on top of the tree taken just before it ran. The loosening will hand the plan's declaration through a command-line placeholder.
-- A run's configuration is a snapshot (operator's amendment, 2026-12-03). `phax run` reads the main checkout's phax.json and phax.local.json, whatever directory it is invoked from, and saves the resolved configuration in the run's folder under the state root. Every `phax resume` reads the snapshot. `phax resume --reload-config` replaces it and records the reload. Today both commands read from the invocation directory; this change fixes that.
-- The operator's amendment of 2026-12-03 answers q-config-source (neither listed option: a snapshot taken at start, with `--reload-config`), q-report-path (neither option: no report at all) and q-direction-check (`trust-protection`). The body is written to those answers, which are still to be recorded with `phax artifact decide`.
+- No before-gate report. phax reads nothing a step produces except the worktree's files. It checks only that no protected path outside the step's `protectedWrites` changed. A protected writer may write any unprotected path, and everything it writes is its own step commit on top of the tree taken just before it ran. The loosening will hand the plan's declaration through a command-line placeholder.
+- A run's configuration is a snapshot. `phax run` reads the main checkout's phax.json and phax.local.json, whatever directory it is invoked from, and saves the resolved configuration in the run's folder under the state root. Every `phax resume` reads the snapshot. `phax resume --reload-config` replaces it and records the reload. Today both commands read from the invocation directory; this change fixes that.
 
 Left open:
 
@@ -644,7 +670,8 @@ Left open:
 - The snapshot's file name and shape in the run folder, the shape of the reload record, and the exact shape of the before-gate entries in the gate attribution.
 - Whether the phase prompt and the fix prompt list the before-gate steps for the agent.
 - The wording of every refusal and pause message.
-- q-gate-write-after-writer: no §5 requirement covers a writing gate step in a profile with a protected writer until it is decided.
+- Not yet in the body, to be carried by an amendment before approval: the note on q-plain-after-writer also decides that `command` may be a non-empty list of commands run in order within one step, with that step's rights, and that an empty list is refused.
+- Not yet in the body, to be carried by an amendment before approval: q-gate-write-after-writer decides that in a profile with a protected writer, a gate step that changes the worktree fails the attempt, naming the step and saying to move it to `beforeGate`. No §5 requirement or criterion covers this, and the gate-reads requirement and the first non-goal still read as if no profile enforces a read-only gate.
 
 Constraints:
 
@@ -670,3 +697,15 @@ Example: "beforeGate": [{ "id": "fmt", "command": "npm run fmt" }],
     "steps": [{ "command": "npm run lint", "surface": "local", "firing": "every-phase" }]
   }
 }
+
+## 12. Decision log
+
+- 2026-12-03 q-config-source decided other — operator (Rémy Loubradou) — revised 6 sections
+- 2026-12-03 q-report-path decided other — operator (Rémy Loubradou) — revised 8 sections
+- 2026-12-03 q-failed-tightening decided discard — operator (Rémy Loubradou)
+- 2026-12-03 q-green-history decided accept-red — operator (Rémy Loubradou)
+- 2026-12-03 q-direction-check decided trust-protection — operator (Rémy Loubradou)
+- 2026-12-03 q-schema-upgrade decided docs-only — operator (Rémy Loubradou)
+- 2026-12-03 q-writer-exit decided fix-loop — operator (Rémy Loubradou)
+- 2026-12-03 q-plain-after-writer decided refuse-order — operator (Rémy Loubradou)
+- 2026-12-03 q-gate-write-after-writer decided fail-attempt — operator (Rémy Loubradou)
