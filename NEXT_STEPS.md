@@ -79,12 +79,13 @@ The files where items collide, which set the order below: `src/infra/git.ts` and
 ### Wave 2 — now (the security slice merged, #265)
 
 - [ ] **`gate-tolerances`, tightening first** — `docs/briefs/gate-tolerances.md`, spec to author,
-      next in wave 2 (moved up 2026-11-30). A command `phax.json` declares, run between a
-      phase's commit and its gate, the only thing in a run that writes the protected tolerance files:
-      it tightens them (a stale baseline entry, a lower count) in a commit of its own. It ends the
-      lift-and-restore PRs of #278 and #284. The files the command runs from are protected too, so
-      a phase cannot turn a prune into an expansion. Loosening, by the plan's declaration, is a
-      second spec.
+      next in wave 2 (moved up 2026-11-30, shape settled 2026-12-03). Gates only read; what writes
+      runs in `beforeGate`, global and per profile (a profile becomes an object with its own
+      `protectedPaths`, `beforeGate` and `steps`). A step's `protectedWrites` make it the only writer
+      of those paths, in a commit of its own; its `runsFrom` and `protectedWrites` join the protected
+      list by being declared. The first use tightens the baselines, ending the lift-and-restore PRs
+      of #278 and #284. The request and report the step speaks already carry the loosening's fields,
+      so the second spec (the plan's declaration) changes no contract.
 
 ### Wave 3
 

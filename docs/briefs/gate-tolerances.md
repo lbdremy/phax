@@ -103,6 +103,88 @@ attention already is, when they approve the plan, and applied by something that 
   direction itself (a written file only loses entries or lowers counts) is a question for the
   spec: phax does not read the file's format, so it would need the command's report.
 
+## The shape: steps before the gate, by profile (the operator, 2026-12-03)
+
+This replaces the single `phax.json` key of the direction above.
+
+- **A gate only reads.** Its steps check the worktree and write nothing to it. What writes the worktree is a
+  command at a moment of the phase: `setup`, `beforeGate`, `cleanup`. In this repository `pnpm format` leaves the
+  `standard` profile for `beforeGate`, and the gate keeps `pnpm format:check`. phax does not enforce a read-only gate
+  in this spec (a profile with a writing step keeps working); the docs say it, and enforcing it is a follow-up with
+  its own migration (a check that the worktree did not change across the gate, as `closeStop` already makes).
+- **`beforeGate` and `protectedPaths`, global and per profile.** A profile becomes an object: its `protectedPaths`,
+  its `beforeGate`, its `steps` (today's array). The global steps run first, then the profile's. An `id` declared in
+  both is refused, so a profile cannot shadow a global step.
+- **A step may hold more than the agent.** A `beforeGate` step without `protectedWrites` has the agent's rights, and
+  what it writes goes into the phase's commit, as the formatting does today. A step with `protectedWrites` is the one
+  thing in the run that may write those paths, and declares `runsFrom`, the files it runs from.
+- **The declaration protects.** A run's protected list is the union of the global `protectedPaths`, the profile's,
+  and every `runsFrom` and `protectedWrites` of the global and profile steps. Nothing has to be listed twice, and a
+  "not protected" refusal cannot arise. A profile only adds: the global list always holds. The run's record keeps the
+  effective list with each path's origin (global, profile, `beforeGate:<id>`).
+- **Who wrote what.** The protected-paths check runs on the agent's changes before `beforeGate`, as strict as today,
+  then after each step on that step's changes, where only its `protectedWrites` are admitted. The fix loop is the
+  agent's fix turn, then `beforeGate`, then the gate.
+- **Its own commit.** What a step writes in its `protectedWrites` is a commit of its own, after the phase's, with a
+  `Phax-Before-Gate: <id>` trailer.
+- **Config from the base.** `phax.json` is not protected, so the spec checks and states that a run reads its
+  configuration from the base, never from a phase's worktree; otherwise a phase could drop a `runsFrom`.
+- **Formatted output.** `beforeGate` formats before the tightening runs, but the tightening's own output must already
+  be formatted, or a formatter step that runs after it on a later attempt rewrites a protected file and fails the
+  check.
+
+```json
+"protectedPaths": [".oxlintrc.json", "knip.json", "…"],
+"beforeGate": [{ "id": "format", "command": "pnpm format" }],
+"gateProfiles": {
+  "standard": {
+    "protectedPaths": [],
+    "beforeGate": [
+      {
+        "id": "tighten-baselines",
+        "command": "tsx scripts/tighten-tolerances.ts",
+        "protectedWrites": ["lint-baseline.json", "knip-baseline.json"],
+        "runsFrom": ["scripts/tighten-tolerances.ts", "scripts/lintBaseline.ts", "scripts/knipBaseline.ts"]
+      }
+    ],
+    "steps": [{ "command": "pnpm format:check", "surface": "local", "firing": "every-phase" }, "…"]
+  }
+}
+```
+
+The command is invoked directly, not through a `package.json` script: `package.json` cannot be protected (phases add
+dependencies), and the files it runs from must be. What `node_modules` holds comes from a lockfile a phase can change;
+the spec states it as a limit, not a protection.
+
+## Loosening, thought through so the first spec's contract holds (2026-12-03)
+
+The loosening is the second spec, but it uses the contract the first one ships, so that contract is decided now.
+
+- **Only the plan can bound it.** The command must know what it may accept, or it accepts too much. The plan's phase
+  carries that, as data addressed to a `beforeGate` step by its `id`, which phax hands over unread. In practice the
+  step's identifiers (rule ids, entry kinds); what they mean is the command's. `phax plans lint` checks that each
+  declaration names a step the plan's profile has (global or its own) and that the step holds `protectedWrites`.
+- **No new `phax.json` key.** A declaration addressed to a step is all the loosening needs from the config. The shape
+  above does not change.
+- **A request from the first spec.** Every `beforeGate` step is given the path of a request file in an environment
+  variable; one that does not care, like the formatter, ignores it. The request is versioned (`$schema`) and holds
+  the phase, the move (`tighten` today, `loosen` added by the second spec), the declaration (`null` for a tightening)
+  and the files the run changed since its base. The first spec ships the fields the second fills, so a tightening
+  command written today does not change when loosening lands.
+- **A report from the first spec.** A step with `protectedWrites` writes a versioned report to a path phax gives: the
+  files it wrote, the failures it accepted (file and identifier), what it refused. In the first spec a report that
+  accepts anything is refused (no declaration), which is the "loosening with no declaration" refusal, already
+  enforced. The second spec adds what phax checks of an acceptance: it was declared for the phase, and none of its
+  files is one the run changed.
+- **One invocation per move, one commit per invocation.** A file the command writes in one call cannot be split into
+  a tightening commit and a loosening commit, so phax calls the step once per move: `tighten`, then `loosen` when the
+  phase declares something for it. Each call with writes is its own commit; the loosening's trailer names the
+  declaration it applied.
+- **What stays for the second spec**: the plan's entry and its place in the plan document's schema; whether a
+  declaration is a list of identifiers or free JSON; the refusals of an acceptance; a declaration given at
+  `phax resume`, or always `protected-path-exceptions`; the limit of a failure reaching an unchanged file through a
+  changed one.
+
 ## Out of scope
 
 - What a debt, a baseline or a ratchet is: the command's matter. phax knows files, a declaration it does not read,
@@ -113,8 +195,12 @@ attention already is, when they approve the plan, and applied by something that 
 
 ## Open, for the spec's questions
 
-- Whether the tightening needs any plan entry at all, or runs in every phase of a project that declares the step.
-- Whether a declaration may be given at `phax resume` too, when a run meets a failure no plan foresaw, or whether
-  that is always `protected-path-exceptions`.
-- One commit per move, or one per file written.
+- Whether the tightening needs any plan entry at all, or runs in every phase whose profile holds the step (the
+  shape above leans to the latter: a tightening needs no declaration).
 - Whether a history that must be green commit by commit is a need: the phase's own commit, taken alone, is red.
+- How the request and the report reach the command (environment variables naming files, or stdin and a file), and
+  their schemas' names.
+- The migration of `phax.json`: a profile from an array to an object, `pnpm format` moved to `beforeGate`, the
+  baselines out of the global list; what `docs/upgrading.md` says and whether `phax schema upgrade` rewrites it.
+
+Settled since: one commit per invocation of a step, and a declaration at `phax resume` belongs to the loosening spec.
