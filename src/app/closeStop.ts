@@ -104,6 +104,7 @@ import type { ReviewStop } from "../schemas/reviewStop.js";
 import {
   buildHeldReviewCommitBody,
   buildInteractiveCommitBody,
+  lastPhaseCommit,
   resolveGateLogTrailer,
 } from "./commit.js";
 import { withInvocationCost } from "./costLedger.js";
@@ -497,12 +498,13 @@ function finishLandedCommit(
         } satisfies CloseReport;
       case "held":
         // A held close commits only corrections, so its landed commit is one;
-        // the close base it sits on is the phase commit, checked at the first close.
+        // the close base it sits on is the phase's last commit, checked at the
+        // first close. The report names the phase commit itself.
         return {
           ...facts,
           cause: "held",
           outcome: "corrected",
-          phaseCommit: closeBase,
+          phaseCommit: yield* at("files", heldPhaseCommit(input)),
           reviewCommit: head,
           unjudgedAcceptanceTestFiles: unjudgedAcceptanceTestFiles(input, changedPaths),
         } satisfies CloseReport;
@@ -1267,8 +1269,10 @@ function closeSteps(
     } else if (head !== closeBase) {
       return yield* finishLandedCommit(input, layout, closedBy, closeBase, head);
     }
-    // HEAD is the close base: at a held stop, the phase commit.
-    const phaseCommit = head;
+    // HEAD is the close base: at a held stop, the phase's last commit, which
+    // is the phase commit unless step commits follow it. The report names
+    // the phase commit, never a step commit.
+    const phaseCommit = layout.cause === "held" ? yield* at("files", heldPhaseCommit(input)) : head;
 
     const model: PhaseModel = yield* at("files", readModelResolution(input.phaseFolder));
     const { policy } = yield* at("files", readPhasePosture(input.phaseFolder));
@@ -1454,26 +1458,49 @@ function closeSteps(
   });
 }
 
+/** A held phase's own commit, as its status's `commitHash` notes it. */
+function heldPhaseCommit(input: CloseStopInput): Effect.Effect<string, FsError, FileSystem> {
+  return readPhaseCommit(input.phaseFolder).pipe(
+    Effect.flatMap(({ commit }) =>
+      commit === null
+        ? Effect.fail(
+            new FsError({ message: `${input.phase.id} is held but noted no commit in its status` }),
+          )
+        : Effect.succeed(commit),
+    ),
+  );
+}
+
 /**
  * Where the first close expects HEAD: the phase's base at a declared stop
- * (no commit yet), the phase commit (its status's `commitHash`) at a held one.
+ * (no commit yet); at a held one, the phase's last commit: its last step
+ * commit when a protected writer wrote, else the phase commit (its status's
+ * `commitHash`).
  */
 function stopHead(
   input: CloseStopInput,
   cause: Cause,
-): Effect.Effect<{ readonly sha: string; readonly name: string }, FsError, FileSystem> {
+): Effect.Effect<
+  { readonly sha: string; readonly name: string },
+  FsError | GitError,
+  FileSystem | Git
+> {
   return Effect.gen(function* () {
     switch (cause) {
       case "declared":
         return { sha: yield* readPhaseBase(input.phaseFolder), name: "the phase's base" };
       case "held": {
-        const { commit } = yield* readPhaseCommit(input.phaseFolder);
-        if (commit === null) {
-          return yield* Effect.fail(
-            new FsError({ message: `${input.phase.id} is held but noted no commit in its status` }),
-          );
-        }
-        return { sha: commit, name: `${input.phase.id}'s commit` };
+        const commit = yield* heldPhaseCommit(input);
+        const last = yield* lastPhaseCommit({
+          worktree: input.worktree,
+          phaseCommit: commit,
+          runId: input.runId,
+        });
+        return {
+          sha: last,
+          name:
+            last === commit ? `${input.phase.id}'s commit` : `${input.phase.id}'s last step commit`,
+        };
       }
     }
   });

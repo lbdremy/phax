@@ -731,6 +731,8 @@ describe("resetPhase", () => {
         ],
         personHandoff: null,
         phaseCommit: null,
+        phaseCommitSubject: null,
+        stepCommits: [],
         worktree: stopped,
       });
     });

@@ -100,6 +100,12 @@ const ResetPhaseOutcome = Schema.Union([
     phaseId: Schema.String,
     atStop: Schema.Boolean,
     phaseCommit: Schema.NullOr(Schema.String),
+    /** The phase commit's subject, or null when it is not read. */
+    phaseCommitSubject: Schema.NullOr(Schema.String),
+    /** The step commits after the phase commit, oldest first, which the reset discards with it. */
+    stepCommits: Schema.Array(
+      Schema.Struct({ commit: Schema.String, step: Schema.String, subject: Schema.String }),
+    ),
     corrections: Schema.Array(ChangedPath),
     personHandoff: Schema.NullOr(Schema.String),
     worktree: Schema.NullOr(Schema.String),
@@ -151,10 +157,24 @@ function renderResetPhase(value: ResetPhaseOutput): string {
         `This archives the phase folder and removes its worktree and branch. ` +
         `Pass --yes to proceed.`,
     );
-    if (outcome.atStop && outcome.phaseCommit !== null) {
+    if (outcome.atStop && outcome.phaseCommit !== null && outcome.stepCommits.length > 0) {
+      // The phase commit and each step commit after it, by short hash and subject.
+      lines.push(`This discards ${outcome.phaseId}'s commit and its step commits:`);
+      lines.push(
+        `  ${outcome.phaseCommit.slice(0, 7)} ${outcome.phaseCommitSubject ?? "(subject not read)"}`,
+      );
+      for (const step of outcome.stepCommits) {
+        lines.push(`  ${step.commit.slice(0, 7)} ${step.subject}`);
+      }
+      lines.push(
+        `and ${outcome.corrections.length} uncommitted review corrections in ${outcome.worktree ?? "its worktree"}:`,
+      );
+    } else if (outcome.atStop && outcome.phaseCommit !== null) {
       lines.push(
         `This discards ${outcome.phaseId}'s commit ${outcome.phaseCommit.slice(0, 7)} and ${outcome.corrections.length} uncommitted review corrections in ${outcome.worktree ?? "its worktree"}:`,
       );
+    }
+    if (outcome.atStop && outcome.phaseCommit !== null) {
       for (const change of outcome.corrections) lines.push(`  ${change.status} ${change.path}`);
       if (outcome.personHandoff !== null) {
         lines.push(`The reset also discards your handoff file: ${outcome.personHandoff}`);
@@ -293,6 +313,12 @@ export function makeResetPhaseCommand(layers: ResetPhaseLayers = {}) {
               phaseId: preview.phaseId,
               atStop: preview.atStop,
               phaseCommit: preview.phaseCommit,
+              phaseCommitSubject: preview.phaseCommitSubject,
+              stepCommits: preview.stepCommits.map((step) => ({
+                commit: step.sha,
+                step: step.step,
+                subject: step.subject,
+              })),
               corrections: preview.corrections.map((change) => ({
                 status: change.status,
                 path: change.path,

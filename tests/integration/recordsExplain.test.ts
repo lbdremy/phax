@@ -30,6 +30,7 @@ import { Git, type GitError } from "../../src/ports/git.js";
 import { Shell, type ShellError } from "../../src/ports/shell.js";
 import { decodeBranchName, type BranchName } from "../../src/domain/branded.js";
 import { explainRecord, gateArtifactsInOrder } from "../../src/app/recordsExplain.js";
+import { stepCommitMessage } from "../../src/domain/gate/stepCommit.js";
 import { listRecords } from "../../src/app/recordsList.js";
 import { computeRecordsPending } from "../../src/app/recordsStatus.js";
 import { writeReviewRecord } from "../../src/app/writeReviewRecord.js";
@@ -295,6 +296,98 @@ describe("records explain and list (real git)", () => {
     // The manifest's own back-reference is the original commit, still reachable here.
     expect(outcome.record.sourceCommitReachable).toBe(true);
     expect(outcome.record.manifest.verifiedSurfaces).toEqual(["local", "product"]);
+  });
+
+  it("explains a protected writer's step commit as the step's commit after its phase, from that phase's record", async () => {
+    const runId = "2612031200-totals";
+    const phaseId = "p2";
+    const phaseCommit = commitWithTrailers(repoDir, runId, phaseId);
+    const step = stepCommitMessage({
+      stepId: "prune-debt",
+      phase: { id: phaseId, title: "Print order totals" },
+      runId,
+      shortName: "totals",
+      gateLog: "none",
+      written: ["debt-baseline.json"],
+    });
+    execGit(["commit", "--allow-empty", "-m", step.subject, "-m", step.body], repoDir);
+    const stepCommit = execGit(["rev-parse", "HEAD"], repoDir).trim();
+    const manifest: RunRecordManifest = {
+      runId,
+      phaseId,
+      shape: "skeleton",
+      sourceSha: phaseCommit,
+      model: "claude-sonnet-5",
+      effort: "high",
+      provider: "claude-code",
+      userConfig: "loaded",
+      gateProfile: "standard",
+      outcome: "committed",
+      usage: { available: false },
+      verifiedSurfaces: ["local"],
+      acceptance: null,
+      mode: "headless",
+      stop: null,
+    };
+    await writeFullRecordCommit(repoDir, manifest, { "checks-attempt-01.log": "gate log" });
+
+    const outcome = await run(
+      explainRecord({
+        sha: stepCommit,
+        repoRoot: repoDir,
+        records: IN_REPO_CONFIG,
+        publishRemote: "origin",
+      }),
+    );
+
+    expect(outcome.kind).toBe("found");
+    if (outcome.kind !== "found") throw new Error("expected found");
+    expect(outcome.record).toMatchObject({
+      runId,
+      phaseId,
+      addressedBy: "step-commit",
+      beforeGateStep: "prune-debt",
+    });
+    // The record is the phase's, whose own commit is the phase commit.
+    expect(outcome.record.manifest.sourceSha).toBe(phaseCommit);
+
+    // The command, as the operator runs it from the repository.
+    writeFileSync(
+      join(repoDir, "phax.json"),
+      JSON.stringify({
+        version: 1,
+        name: "test",
+        beforeGate: [],
+        gateProfiles: {
+          fast: {
+            protectedPaths: [],
+            beforeGate: [],
+            steps: [{ command: "pnpm test", surface: "local", firing: "every-phase" }],
+          },
+        },
+        records: { transcript: false, destination: { kind: "in-repo" }, autoPush: false },
+      }),
+    );
+    const originalCwd = process.cwd();
+    process.chdir(repoDir);
+    const { code, text } = await records(["explain", stepCommit]).finally(() =>
+      process.chdir(originalCwd),
+    );
+    expect(code).toBe(0);
+    expect(text).toContain(
+      `the before-gate step prune-debt's commit after phase ${phaseId} of run ${runId}; the record below is ${phaseId}'s`,
+    );
+
+    // The phase commit itself is explained as the phase's own.
+    const own = await run(
+      explainRecord({
+        sha: phaseCommit,
+        repoRoot: repoDir,
+        records: IN_REPO_CONFIG,
+        publishRemote: "origin",
+      }),
+    );
+    expect(own.kind === "found" && own.record.addressedBy).toBe("phase-commit");
   });
 
   it("reports a hand-written commit with no trailers as not produced by a phax phase", async () => {

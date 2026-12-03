@@ -107,13 +107,14 @@ export interface GenerateHandoffOptions {
   /** Reconciliation result computed after commit, injected into the handoff prompt. */
   readonly reconciliation: ReconciliationResult;
   /**
-   * The protected list and the phase commit as the phase's status.json records
-   * it, or null when the project declares none. Checked right after the turn,
-   * before the handoff is read, validated or copied.
+   * The protected list and the phase's last commit (`lastPhaseCommit`: its
+   * last step commit, else the phase commit status.json records), or null when
+   * the project declares none. Checked right after the turn, before the
+   * handoff is read, validated or copied.
    */
   readonly protectedPaths: {
     readonly list: ProtectedList;
-    readonly phaseCommit: string;
+    readonly lastCommit: string;
   } | null;
 }
 
@@ -176,7 +177,7 @@ export function generatePhaseHandoff(
     if (protectedPaths !== null) {
       const changes = yield* checkProtectedPaths({
         worktree: worktreePath,
-        base: protectedPaths.phaseCommit,
+        base: protectedPaths.lastCommit,
         list: protectedPaths.list,
       });
       if (Arr.isReadonlyArrayNonEmpty(changes)) {

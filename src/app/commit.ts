@@ -1,4 +1,4 @@
-import { Effect } from "effect";
+import { Effect, Result } from "effect";
 import { randomUUID } from "node:crypto";
 import { isAbsolute, join, relative } from "node:path";
 import type { ClaudeSessionId, PhaseId, RunId, WorktreePath } from "../domain/branded.js";
@@ -8,12 +8,22 @@ import {
   type SetupCommandFailedError,
 } from "../domain/errors.js";
 import type { PhaxEvent } from "../domain/events.js";
-import { Git, type GitError } from "../ports/git.js";
+import { stepRecordPathFor } from "../domain/gate/attemptFiles.js";
+import {
+  isPhaseCommitMessage,
+  stepCommitMessage,
+  stepOfCommitMessage,
+} from "../domain/gate/stepCommit.js";
+import type { ProtectedChange } from "../domain/security/protectedPaths.js";
+import { Git, GitError } from "../ports/git.js";
 import type { Shell, ShellError } from "../ports/shell.js";
 import { FileSystem, type FsError } from "../ports/fs.js";
 import { SystemTelemetry } from "../ports/systemTelemetry.js";
+import type { BeforeGateEntry } from "../schemas/gateAttribution.js";
+import { readGateAttributionFile } from "../schemas/persisted.js";
 import type { PhaxPlanPhase } from "../schemas/phaxPlan.js";
 import { dispatch } from "./dispatcher.js";
+import type { GateOutcome } from "./gates.js";
 
 export interface CommitPhaseOptions {
   readonly phase: PhaxPlanPhase;
@@ -138,6 +148,367 @@ export function buildHeldReviewCommitBody(opts: InteractiveCommitBodyOptions): s
   ].join("\n");
 }
 
+/** One step commit found in git: its sha, the step it names and its subject. */
+export interface StepCommit {
+  readonly sha: string;
+  readonly step: string;
+  readonly subject: string;
+}
+
+const subjectOf = (message: string): string => message.trim().split("\n")[0] ?? "";
+
+/**
+ * The commits of `commits` (oldest first) that are step commits of `runId`,
+ * from the first one on, up to the first commit that is not one.
+ */
+function leadingStepCommits(
+  worktree: string,
+  commits: readonly string[],
+  runId: string,
+): Effect.Effect<readonly StepCommit[], GitError, Git> {
+  return Effect.gen(function* () {
+    const git = yield* Git;
+    const found: StepCommit[] = [];
+    for (const sha of commits) {
+      const message = yield* git.commitMessage(worktree, sha);
+      const step = stepOfCommitMessage(message, runId);
+      if (step === null) break;
+      found.push({ sha, step, subject: subjectOf(message) });
+    }
+    return found;
+  });
+}
+
+export interface PhaseCommitsInput {
+  /** The phase worktree, whose HEAD is read. */
+  readonly worktree: string;
+  /** The phase commit, as the phase's status notes it. */
+  readonly phaseCommit: string;
+  /** The run's id, as the commits' `Run-Id` trailer carries it. */
+  readonly runId: string;
+}
+
+/**
+ * The step commits that follow the phase commit on the worktree's branch,
+ * oldest first: read from git (`<phase commit>..HEAD`), never from status.
+ * Each carries this run's `Run-Id` and a `Phax-Before-Gate` trailer and no
+ * `Phase-Id`; the first commit that is not one ends the list, so a held
+ * phase's review commit, or anything after it, is never one.
+ */
+export function stepCommitsAfter(
+  input: PhaseCommitsInput,
+): Effect.Effect<readonly StepCommit[], GitError, Git> {
+  return Effect.gen(function* () {
+    const git = yield* Git;
+    const head = yield* git.headCommit(input.worktree);
+    if (head === input.phaseCommit) return [];
+    const range = yield* git.listCommitFiles(input.worktree, head, input.phaseCommit);
+    return yield* leadingStepCommits(
+      input.worktree,
+      range.map((commit) => commit.sha),
+      input.runId,
+    );
+  });
+}
+
+/**
+ * The phase's last commit (spec §5.33): its last step commit when it has one,
+ * else the phase commit. The handoff check, a held phase's re-entry check and
+ * a held stop's close base all judge against it.
+ */
+export function lastPhaseCommit(input: PhaseCommitsInput): Effect.Effect<string, GitError, Git> {
+  return stepCommitsAfter(input).pipe(
+    Effect.map((steps) => steps.at(-1)?.sha ?? input.phaseCommit),
+  );
+}
+
+/**
+ * The phase's commits as a commit sequence makes them: phax commits the tree
+ * before the first protected writer as the phase commit, then one step commit
+ * per writer that changed anything, in run order. The last commit always
+ * holds the worktree's tree as it stands, so the index equals the worktree
+ * once it is made.
+ */
+export interface CommitSequence {
+  /** The worktree's tree just before the first protected writer ran. */
+  readonly phaseTree: string;
+  readonly steps: readonly {
+    readonly id: string;
+    /** The tree the writer left, or null for the worktree's tree (the last writer of a record). */
+    readonly tree: string | null;
+    /** The paths it changed, never empty. */
+    readonly written: readonly string[];
+  }[];
+}
+
+/** The sequence a passing attempt asks for, or null when no writer ran (one commit of the whole worktree). */
+export function sequenceFromGate(beforeGate: GateOutcome["beforeGate"]): CommitSequence | null {
+  if (beforeGate.phaseTree === null) return null;
+  return {
+    phaseTree: beforeGate.phaseTree,
+    steps: beforeGate.writers
+      .filter((writer) => writer.changed.length > 0)
+      .map((writer) => ({ id: writer.id, tree: writer.treeAfter, written: writer.changed })),
+  };
+}
+
+type WriterEntry = Extract<BeforeGateEntry, { readonly treeBefore: string }>;
+
+const writersOf = (entries: readonly BeforeGateEntry[]): readonly WriterEntry[] =>
+  entries.filter((entry): entry is WriterEntry => "treeBefore" in entry);
+
+/**
+ * The sequence a passing attempt's record asks for, or null when no writer
+ * ran. Writers run last and back to back, so a writer's tree after is the next
+ * writer's tree before, and the last writer's is the worktree's tree.
+ */
+export function sequenceFromRecord(entries: readonly BeforeGateEntry[]): CommitSequence | null {
+  const writers = writersOf(entries);
+  const first = writers[0];
+  if (first === undefined) return null;
+  return {
+    phaseTree: first.treeBefore,
+    steps: writers.flatMap((writer, i) =>
+      writer.changed.length === 0
+        ? []
+        : [{ id: writer.id, tree: writers[i + 1]?.treeBefore ?? null, written: writer.changed }],
+    ),
+  };
+}
+
+/** Each path a passing attempt's writers wrote, with its recorded blob id (null: deleted). */
+export function recordedWrites(
+  entries: readonly BeforeGateEntry[],
+): ReadonlyMap<string, string | null> {
+  const writes = new Map<string, string | null>();
+  for (const writer of writersOf(entries)) {
+    if (writer.outcome !== "accepted") continue;
+    for (const write of writer.written) writes.set(write.path, write.blob);
+  }
+  return writes;
+}
+
+/**
+ * The before-gate entries of the attempt whose log is `attemptLogPath`, read
+ * from its step record; none when the record is absent or refused.
+ */
+export function readAttemptBeforeGate(
+  attemptLogPath: string,
+): Effect.Effect<readonly BeforeGateEntry[], never, FileSystem> {
+  return Effect.gen(function* () {
+    const fs = yield* FileSystem;
+    const path = stepRecordPathFor(attemptLogPath);
+    if (!(yield* fs.exists(path))) return [];
+    const text = yield* fs.readText(path);
+    const parsed = yield* Effect.try(() => JSON.parse(text) as unknown);
+    const read = readGateAttributionFile(path, parsed);
+    return Result.isSuccess(read) ? read.success.beforeGate : [];
+  }).pipe(Effect.orElseSucceed((): readonly BeforeGateEntry[] => []));
+}
+
+/**
+ * The protected changes a commit-only resume refuses (spec §5.31): every one
+ * but a change to a path a writer of the passing attempt recorded whose
+ * content in the worktree is the recorded blob (a recorded deletion: no file).
+ * A rename, a symbolic link or a nested repository is never admitted.
+ */
+export function unadmittedChanges(input: {
+  readonly worktree: string;
+  readonly changes: readonly ProtectedChange[];
+  readonly writes: ReadonlyMap<string, string | null>;
+}): Effect.Effect<readonly ProtectedChange[], GitError, Git> {
+  return Effect.gen(function* () {
+    const candidates = input.changes.filter(
+      (change) =>
+        input.writes.has(change.path) &&
+        (change.kind === "edited" || change.kind === "created" || change.kind === "deleted"),
+    );
+    if (candidates.length === 0) return input.changes;
+    const git = yield* Git;
+    const tree = yield* git.worktreeTree(input.worktree);
+    const blobs = yield* git.blobIds(
+      input.worktree,
+      tree,
+      candidates.map((change) => change.path),
+    );
+    const admitted = new Set(
+      candidates
+        .filter((change) => (blobs[change.path] ?? null) === input.writes.get(change.path))
+        .map((change) => change.path),
+    );
+    return input.changes.filter((change) => !admitted.has(change.path));
+  });
+}
+
+/** The phase's no-changes pause: the event, then the error. */
+function failNoChanges(opts: CommitPhaseOptions) {
+  return Effect.gen(function* () {
+    const reason = `Phase ${opts.phase.id} produced no changes — the worktree is clean after the agent finished.`;
+    const noChangesEvent: PhaxEvent = {
+      eventId: randomUUID(),
+      occurredAt: new Date().toISOString(),
+      run: opts.shortName as RunId,
+      phase: opts.phase.id as PhaseId,
+      type: "PhaseHadNoChanges",
+      phaseId: opts.phase.id as PhaseId,
+      worktreePath: opts.worktreePath,
+      sessionId: opts.sessionId,
+      reason,
+    };
+    yield* dispatch(noChangesEvent, {
+      runPath: opts.runPath,
+      shortName: opts.shortName,
+      phaseFolderPath: opts.phaseFolderPath,
+      phaseId: opts.phase.id,
+    });
+    return yield* Effect.fail(
+      new PhaseHadNoChangesError({
+        message: reason,
+        phaseId: opts.phase.id,
+        worktreePath: opts.worktreePath as string,
+        runPath: opts.runPath,
+      }),
+    );
+  });
+}
+
+/** `CommitCreated` for the phase commit, then its patch as `diff.patch`. */
+function notePhaseCommit(opts: CommitPhaseOptions, commitHash: string) {
+  return Effect.gen(function* () {
+    const event: PhaxEvent = {
+      eventId: randomUUID(),
+      occurredAt: new Date().toISOString(),
+      run: opts.shortName as RunId,
+      phase: opts.phase.id as PhaseId,
+      type: "CommitCreated",
+      hash: commitHash,
+    };
+    yield* dispatch(event, {
+      runPath: opts.runPath,
+      shortName: opts.shortName,
+      phaseFolderPath: opts.phaseFolderPath,
+      phaseId: opts.phase.id,
+    });
+    yield* saveDiffPatch(opts.worktreePath, commitHash, opts.phaseFolderPath);
+  });
+}
+
+/**
+ * The phase's commits already on the worktree's branch since the phase base:
+ * the phase commit (this run's `Run-Id` with this phase's `Phase-Id`), or null
+ * when none is there, and the step commits that follow it.
+ */
+function phaseCommitsSince(
+  worktree: string,
+  base: string,
+  runId: string,
+  phaseId: string,
+): Effect.Effect<
+  { readonly phaseCommit: string | null; readonly steps: readonly StepCommit[] },
+  GitError,
+  Git
+> {
+  return Effect.gen(function* () {
+    const git = yield* Git;
+    const head = yield* git.headCommit(worktree);
+    if (head === base) return { phaseCommit: null, steps: [] };
+    const range = (yield* git.listCommitFiles(worktree, head, base)).map((commit) => commit.sha);
+    for (const [index, sha] of range.entries()) {
+      const message = yield* git.commitMessage(worktree, sha);
+      if (!isPhaseCommitMessage(message, runId, phaseId)) continue;
+      const steps = yield* leadingStepCommits(worktree, range.slice(index + 1), runId);
+      return { phaseCommit: sha, steps };
+    }
+    return { phaseCommit: null, steps: [] };
+  });
+}
+
+/** A tree to commit, checked to be in the object database: a recorded one may have been pruned. */
+function presentTree(worktree: string, tree: string, what: string) {
+  return Effect.gen(function* () {
+    const git = yield* Git;
+    if ((yield* git.resolveRef(worktree, `${tree}^{tree}`)) === null) {
+      return yield* Effect.fail(
+        new GitError({
+          message: `the recorded tree ${tree} of ${what} is not in the object database`,
+          command: `git rev-parse --verify ${tree}^{tree}`,
+        }),
+      );
+    }
+    return tree;
+  });
+}
+
+/**
+ * Commit a phase whose passing attempt ran a protected writer (spec §5.28,
+ * §5.32): the phase commit holding `sequence.phaseTree`, then one step commit
+ * per writer of `sequence.steps`, in order, each holding the tree that writer
+ * left; the last commit holds the worktree's tree as it stands. Only the
+ * commits not already on the branch since `phaseBase` are made, found in git
+ * by their trailers, so a commit-only resume makes the missing ones only. A
+ * tree no longer in the object database fails as a GitError naming it.
+ * `CommitCreated` and `diff.patch` name the phase commit, once all are made.
+ */
+export function commitPhaseSequence(
+  opts: CommitPhaseOptions & { readonly sequence: CommitSequence; readonly phaseBase: string },
+): Effect.Effect<
+  CommitResult,
+  | GitError
+  | ShellError
+  | FsError
+  | SetupCommandFailedError
+  | RegistryCorruptionError
+  | PhaseHadNoChangesError,
+  Git | Shell | FileSystem | SystemTelemetry
+> {
+  return Effect.gen(function* () {
+    const git = yield* Git;
+    const worktree = opts.worktreePath as string;
+    const existing = yield* phaseCommitsSince(worktree, opts.phaseBase, opts.runId, opts.phase.id);
+    if (existing.phaseCommit === null && (yield* git.worktreeIsClean(opts.worktreePath))) {
+      return yield* failNoChanges(opts);
+    }
+    const worktreeTree = yield* git.worktreeTree(worktree);
+    const { steps } = opts.sequence;
+    const last = steps.length;
+    // The tree of commit `index` (0 the phase commit, i the i-th step): the
+    // worktree's tree for the last one.
+    const treeAt = (index: number, tree: string | null, what: string) =>
+      index === last || tree === null || tree === worktreeTree
+        ? Effect.succeed(worktreeTree)
+        : presentTree(worktree, tree, what);
+
+    let phaseCommit = existing.phaseCommit;
+    if (phaseCommit === null) {
+      const tree = yield* treeAt(0, opts.sequence.phaseTree, `${opts.phase.id}'s phase commit`);
+      phaseCommit = yield* git.commitTree(
+        worktree,
+        tree,
+        opts.phase.commit.subject,
+        buildCommitBody(opts),
+      );
+    }
+    const made = new Set(existing.steps.map((commit) => commit.step));
+    for (const [i, step] of steps.entries()) {
+      if (made.has(step.id)) continue;
+      const tree = yield* treeAt(i + 1, step.tree, `the before-gate step ${step.id}`);
+      // `Gate-Log` names the same attempt log as the phase commit's.
+      const message = stepCommitMessage({
+        stepId: step.id,
+        phase: opts.phase,
+        runId: opts.runId,
+        shortName: opts.shortName,
+        gateLog: gateLogTrailerValue(opts.runPath, opts.gateLogPath),
+        written: step.written,
+      });
+      yield* git.commitTree(worktree, tree, message.subject, message.body);
+    }
+
+    yield* notePhaseCommit(opts, phaseCommit);
+    return { committed: true as const, commitHash: phaseCommit };
+  });
+}
+
 /** The phase commit's patch, read through the Git port so the worktree guard covers it. */
 function saveDiffPatch(
   worktreePath: WorktreePath,
@@ -168,56 +539,13 @@ export function commitPhase(
     const git = yield* Git;
 
     const isClean = yield* git.worktreeIsClean(opts.worktreePath);
-    if (isClean) {
-      const reason = `Phase ${opts.phase.id} produced no changes — the worktree is clean after the agent finished.`;
-      const noChangesEvent: PhaxEvent = {
-        eventId: randomUUID(),
-        occurredAt: new Date().toISOString(),
-        run: opts.shortName as RunId,
-        phase: opts.phase.id as PhaseId,
-        type: "PhaseHadNoChanges",
-        phaseId: opts.phase.id as PhaseId,
-        worktreePath: opts.worktreePath,
-        sessionId: opts.sessionId,
-        reason,
-      };
-      yield* dispatch(noChangesEvent, {
-        runPath: opts.runPath,
-        shortName: opts.shortName,
-        phaseFolderPath: opts.phaseFolderPath,
-        phaseId: opts.phase.id,
-      });
-      return yield* Effect.fail(
-        new PhaseHadNoChangesError({
-          message: reason,
-          phaseId: opts.phase.id,
-          worktreePath: opts.worktreePath as string,
-          runPath: opts.runPath,
-        }),
-      );
-    }
+    if (isClean) return yield* failNoChanges(opts);
 
     const body = buildCommitBody(opts);
     yield* git.commit(opts.worktreePath as string, opts.phase.commit.subject, body);
 
     const commitHash = yield* git.headCommit(opts.worktreePath as string);
-
-    const event: PhaxEvent = {
-      eventId: randomUUID(),
-      occurredAt: new Date().toISOString(),
-      run: opts.shortName as RunId,
-      phase: opts.phase.id as PhaseId,
-      type: "CommitCreated",
-      hash: commitHash,
-    };
-    yield* dispatch(event, {
-      runPath: opts.runPath,
-      shortName: opts.shortName,
-      phaseFolderPath: opts.phaseFolderPath,
-      phaseId: opts.phase.id,
-    });
-
-    yield* saveDiffPatch(opts.worktreePath, commitHash, opts.phaseFolderPath);
+    yield* notePhaseCommit(opts, commitHash);
 
     return { committed: true as const, commitHash };
   });

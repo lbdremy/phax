@@ -1182,7 +1182,11 @@ export class FakeGitImpl implements GitOps {
     this.nextCommitTreeError = stderr;
   }
 
-  /** Commits `tree` onto the worktree's HEAD: HEAD moves to a derived sha whose tree is `tree`. */
+  /**
+   * Commits `tree` onto the worktree's HEAD: HEAD moves to a derived sha whose
+   * tree is `tree` and whose message `commitMessage` answers. The modelled
+   * worktree is left as it is.
+   */
   commitTree(
     worktree: string,
     tree: string,
@@ -1206,6 +1210,7 @@ export class FakeGitImpl implements GitOps {
     const sha = fakeOidFromString(`commit-tree:${this.headCommitValue}:${tree}:${subject}`);
     this.setHeadCommit(sha);
     this.headTrees.set(worktree, tree);
+    this.commitMessages.set(sha, `${subject}\n\n${body}\n`);
     return Effect.succeed(sha);
   }
 }
