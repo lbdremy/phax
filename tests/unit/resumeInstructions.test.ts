@@ -312,6 +312,21 @@ describe("buildResumeInstructions — gate_refused variant", () => {
     expect(buildResumeInstructions(refusedBase)).toContain("No fix attempt was made.");
   });
 
+  it("names --reload-config for a phax.json fix after a refused before-gate writer", () => {
+    const md = buildResumeInstructions({
+      ...refusedBase,
+      failedStep: "before-gate",
+      refusal: {
+        command: "prune-debt",
+        reason: "it changed .ruleset.json, a protected path outside its protectedWrites",
+        remedy: 'make the before-gate step "prune-debt" write only its protectedWrites',
+      },
+    });
+    expect(md).toContain("`phax resume hello-world.greet --yes --reload-config`");
+    expect(md).toContain("a plain resume reads the run's configuration snapshot");
+    expect(md).toContain("phax reset-phase hello-world.greet phase-01");
+  });
+
   it("ends with phax resume <short name>", () => {
     const md = buildResumeInstructions(refusedBase);
     expect(md.trimEnd().endsWith("phax resume hello-world.greet --yes\n```")).toBe(true);

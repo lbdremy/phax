@@ -763,7 +763,7 @@ export function runGatesWithFixLoop(
         // recorded as rejected and the phase pauses, with no fix prompt and
         // no fix attempt counted, as for a refused gate step.
         const reason = refusalReason(refused.atFault);
-        const remedy = `make the before-gate step "${refused.id}" write only its protectedWrites, or name the path in them in phax.json`;
+        const remedy = `make the before-gate step "${refused.id}" write only its protectedWrites, or name the path in them in phax.json and resume with --reload-config (a plain resume reads the run's configuration snapshot); a fix to the step's own script (a runsFrom path) must reach the run's base, or be followed by phax reset-phase`;
         yield* recordRejected(`refused: before-gate ${refused.id}`);
         return yield* pauseOnRefusal({
           attempt,

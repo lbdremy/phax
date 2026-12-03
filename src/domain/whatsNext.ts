@@ -320,17 +320,21 @@ export function buildWhatsNext(scenario: WhatsNextScenario, now: Date): WhatsNex
           headline: [
             `${scenario.phaseId}: before-gate step "${scenario.command}" refused: ${scenario.reason}`,
             "  the worktree is back as it was before the step; no fix attempt was counted",
-            `  phax resume ${scenario.shortName} --yes runs the agent check, the before-gate steps and the gate again`,
+            `  after a fix to phax.json: phax resume ${scenario.shortName} --yes --reload-config runs the agent check, the before-gate steps and the gate again`,
           ].join("\n"),
           steps: [
             {
               title: "Fix the step or its declaration",
-              detail: [scenario.remedy],
+              detail: [
+                scenario.remedy,
+                "A plain resume reads the run's configuration snapshot, never phax.json: a fix to the step's declaration in the main checkout's phax.json takes effect only with --reload-config.",
+                `A fix to the step's own script (a runsFrom path) must reach the run's base, or be followed by phax reset-phase ${scenario.shortName} ${scenario.phaseId}: made in the phase worktree, the next agent check takes it for a protected change.`,
+              ],
             },
             {
               title:
-                "Resume — the agent check, the before-gate steps and the gate run again, with the full fix budget",
-              command: `phax resume ${scenario.shortName} --yes`,
+                "Resume with the fixed phax.json — the agent check, the before-gate steps and the gate run again, with the full fix budget",
+              command: `phax resume ${scenario.shortName} --yes --reload-config`,
             },
           ],
         };
