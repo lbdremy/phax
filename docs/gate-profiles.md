@@ -165,7 +165,7 @@ phax resume totals --yes --reload-config
   the reload is recorded in the run's records; protected paths and before-gate steps now come from it
 ```
 
-A reloaded configuration that does not load, or no longer defines the run's gate profile, is refused the same way resume refuses it without `--reload-config` (exit 2), and the snapshot stays as it was.
+A main checkout whose configuration does not load is refused with exit 1. A reloaded configuration that no longer defines the run's gate profile is refused the same way resume refuses it without `--reload-config`, with exit 2. Either way the snapshot stays as it was.
 
 **A run started before the snapshot existed** has none to read: its first resume under this release takes one from the main checkout, saves it, and says so, before gating the remaining phases.
 
