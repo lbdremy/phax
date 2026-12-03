@@ -5,7 +5,7 @@ import { RecordsConfigSchema, type ResolvedRecordsConfig } from "./recordsConfig
 import { SurfaceSchema } from "./surface.js";
 import { AssignmentsSchema, type Assignments } from "./assignments.js";
 import { ArchitectureGlobSchema, GLOB_DIALECT } from "./architecture.js";
-import type { ProtectedList } from "../domain/security/protectedPaths.js";
+import type { Protection } from "../domain/security/protectedPaths.js";
 
 export const PublishConfigSchema = Schema.Struct({
   auto: Schema.Boolean,
@@ -431,8 +431,14 @@ export interface ResolvedConfig {
   readonly records: ResolvedRecordsConfig;
   /** From phax.json alone: no user overlay carries it. */
   readonly assignments?: Assignments;
-  /** From phax.json alone: no user overlay carries it. Absent when phax.json declares none. */
-  readonly protectedPaths?: ProtectedList;
+  /** What phax.json declares protected, from phax.json alone: no user overlay
+   *  carries any of it. A run's list is `effectiveProtectedList(protection, profileId)`.
+   *  loadConfig always sets it; absent, as `protectedPaths` was, the config
+   *  declares nothing protected. */
+  readonly protection?: Protection;
+  /** phax.json's global before-gate steps, which every run order starts with.
+   *  loadConfig always sets it; absent, the config declares none. */
+  readonly beforeGate?: readonly BeforeGateStep[];
   /** From phax.json alone: no user overlay carries it. Absent when phax.json declares no code link. */
   readonly code?: {
     readonly root: string;

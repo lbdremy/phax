@@ -294,7 +294,9 @@ describe("runGatesWithFixLoop", () => {
   });
 
   describe("with a protected list", () => {
-    const list = [{ glob: "**/steme.baseline.json", entry: "protectedPaths[0]" }];
+    const list = [
+      { glob: "**/steme.baseline.json", entry: "protectedPaths[0]", origin: "global" as const },
+    ];
     /** A base commit holding the protected file, as the phase's status.json would note it. */
     function seedBase(fakeGit: ReturnType<typeof makeLayers>["fakeGit"]): Promise<string> {
       return Effect.runPromise(
@@ -346,6 +348,7 @@ describe("runGatesWithFixLoop", () => {
             kind: "edited",
             entry: "protectedPaths[0]",
             glob: "**/steme.baseline.json",
+            origin: "global",
           },
         ]);
         expect(err.lastFixTranscript).toBeNull();

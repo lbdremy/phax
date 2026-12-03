@@ -4,12 +4,19 @@
 //
 // Contract:
 //
-// - `protectedList(declared, configPath)` is null when `declared` is undefined.
-//   Otherwise it holds each declared glob, in order, with entry
-//   `protectedPaths[N]` (counted from 0), then `{ glob: configPath, entry:
-//   configPath }` unless a declared glob is exactly `configPath`. `configPath`
-//   is the repo-relative POSIX path of the phax.json phax loaded, such as
-//   `phax.json` or `pkg/phax.json`.
+// - `effectiveProtectedList(protection, profileId)` is null when phax.json
+//   declares nothing: no global `protectedPaths`, no profile `protectedPaths`
+//   and no writer (a step with `runsFrom` or `protectedWrites`), in the global
+//   steps or any profile's. Otherwise it holds, in order: the global globs
+//   (entry `protectedPaths[N]`, origin `global`); the profile's
+//   (`gateProfiles.<id>.protectedPaths[N]`, `profile`); each global step's
+//   `runsFrom` then `protectedWrites` (`beforeGate[i].runsFrom[j]` …,
+//   `beforeGate:<id>`); each of the profile's steps likewise
+//   (`gateProfiles.<id>.beforeGate[i]…`); then `{ glob: configPath, entry:
+//   configPath, origin: config }`. A glob already listed is not listed again.
+//   `configPath` is the repo-relative POSIX path of the phax.json phax loaded,
+//   such as `phax.json` or `pkg/phax.json`. A profile phax.json does not
+//   declare adds nothing.
 // - `matchProtected(list, path)` is the first entry, in list order, whose glob
 //   matches the path in phax's glob dialect, with glob and path both
 //   lowercased (`toLowerCase`) and no Unicode normalization.
@@ -57,9 +64,15 @@ import { matchesGlob } from "../architecture/glob.js";
 import type { ProviderId } from "../routing/types.js";
 import type { SecurityMode } from "./types.js";
 
+/** Where a protected glob comes from in phax.json: its global `protectedPaths`,
+ *  the run's profile's, a before-gate writer's `runsFrom`/`protectedWrites`
+ *  (`beforeGate:<step id>`), or the loaded phax.json itself. */
+type ProtectedOrigin = "global" | "profile" | `beforeGate:${string}` | "config";
+
 export interface ProtectedEntry {
   readonly glob: string;
   readonly entry: string;
+  readonly origin: ProtectedOrigin;
 }
 
 export type ProtectedList = readonly ProtectedEntry[];
@@ -79,13 +92,17 @@ export interface ProtectedChange {
   readonly kind: ProtectedChangeKind;
   readonly entry: string;
   readonly glob: string;
+  /** The matched entry's origin; absent on a change read back from a record,
+   *  which keeps none. */
+  readonly origin?: ProtectedOrigin;
 }
 
-/** One change as the operator and the agent read it: `<path> — <kind> (<entry> <glob>)`.
- *  The implied phax.json entry, whose glob is its entry, shows once. */
+/** One change as the operator and the agent read it: `<path> — <kind> (<entry> <glob>,
+ *  origin <origin>)`. The implied phax.json entry, whose glob is its entry, shows once. */
 export function describeProtectedChange(change: ProtectedChange): string {
   const names = change.entry === change.glob ? change.entry : `${change.entry} ${change.glob}`;
-  return `${change.path} — ${change.kind} (${names})`;
+  const origin = change.origin === undefined ? "" : `, origin ${change.origin}`;
+  return `${change.path} — ${change.kind} (${names}${origin})`;
 }
 
 /** At least one protected change: what a `protected-paths` failure names. */
@@ -137,15 +154,92 @@ export interface NativeProtectedGlob {
   readonly path: string;
 }
 
-export function protectedList(
-  declared: readonly string[] | undefined,
-  configPath: string,
+/** A before-gate step as protection reads it: its id and, for a writer, both lists. */
+interface DeclaredBeforeGateStep {
+  readonly id: string;
+  readonly protectedWrites?: readonly string[] | undefined;
+  readonly runsFrom?: readonly string[] | undefined;
+}
+
+/** One profile's own declarations in phax.json. */
+interface ProfileProtection {
+  readonly protectedPaths: readonly string[];
+  readonly beforeGate: readonly DeclaredBeforeGateStep[];
+}
+
+/**
+ * What phax.json declares protected, read from phax.json alone: no overlay
+ * ever adds to it or takes from it.
+ */
+export interface Protection {
+  /** The repo-relative POSIX path of the loaded phax.json. */
+  readonly configPath: string;
+  /** phax.json's top-level `protectedPaths`, or null when it declares none. */
+  readonly global: readonly string[] | null;
+  /** phax.json's top-level `beforeGate` steps. */
+  readonly beforeGate: readonly DeclaredBeforeGateStep[];
+  /** phax.json's own top-level gate profiles, by id. */
+  readonly profiles: Readonly<Record<string, ProfileProtection>>;
+}
+
+const isWriter = (step: DeclaredBeforeGateStep): boolean =>
+  (step.runsFrom?.length ?? 0) > 0 || (step.protectedWrites?.length ?? 0) > 0;
+
+function declaresAny(protection: Protection): boolean {
+  if ((protection.global?.length ?? 0) > 0) return true;
+  if (protection.beforeGate.some(isWriter)) return true;
+  return Object.values(protection.profiles).some(
+    (profile) => profile.protectedPaths.length > 0 || profile.beforeGate.some(isWriter),
+  );
+}
+
+function stepEntries(
+  prefix: string,
+  steps: readonly DeclaredBeforeGateStep[],
+): readonly ProtectedEntry[] {
+  return steps.flatMap((step, index) => {
+    const origin: ProtectedOrigin = `beforeGate:${step.id}`;
+    const at = `${prefix}[${index}]`;
+    return [
+      ...(step.runsFrom ?? []).map((glob, j) => ({ glob, entry: `${at}.runsFrom[${j}]`, origin })),
+      ...(step.protectedWrites ?? []).map((glob, j) => ({
+        glob,
+        entry: `${at}.protectedWrites[${j}]`,
+        origin,
+      })),
+    ];
+  });
+}
+
+export function effectiveProtectedList(
+  protection: Protection,
+  profileId: string,
 ): ProtectedList | null {
-  if (declared === undefined) return null;
-  const entries = declared.map((glob, index) => ({ glob, entry: `protectedPaths[${index}]` }));
-  return declared.includes(configPath)
-    ? entries
-    : [...entries, { glob: configPath, entry: configPath }];
+  if (!declaresAny(protection)) return null;
+  const profile = Object.hasOwn(protection.profiles, profileId)
+    ? protection.profiles[profileId]
+    : undefined;
+  const candidates: readonly ProtectedEntry[] = [
+    ...(protection.global ?? []).map((glob, index) => ({
+      glob,
+      entry: `protectedPaths[${index}]`,
+      origin: "global" as const,
+    })),
+    ...(profile?.protectedPaths ?? []).map((glob, index) => ({
+      glob,
+      entry: `gateProfiles.${profileId}.protectedPaths[${index}]`,
+      origin: "profile" as const,
+    })),
+    ...stepEntries("beforeGate", protection.beforeGate),
+    ...stepEntries(`gateProfiles.${profileId}.beforeGate`, profile?.beforeGate ?? []),
+    { glob: protection.configPath, entry: protection.configPath, origin: "config" },
+  ];
+  const seen = new Set<string>();
+  return candidates.filter((candidate) => {
+    if (seen.has(candidate.glob)) return false;
+    seen.add(candidate.glob);
+    return true;
+  });
 }
 
 export function matchProtected(list: ProtectedList, path: string): ProtectedEntry | undefined {
@@ -201,7 +295,13 @@ export function protectedChanges(
   for (const [path, kind] of evidence) {
     const matched = matchProtected(list, path);
     if (matched !== undefined) {
-      changes.push({ path, kind, entry: matched.entry, glob: matched.glob });
+      changes.push({
+        path,
+        kind,
+        entry: matched.entry,
+        glob: matched.glob,
+        origin: matched.origin,
+      });
     }
   }
   const named = new Set(changes.map((change) => change.path));
@@ -221,6 +321,7 @@ export function protectedChanges(
       kind: link.type,
       entry: reaching.entry,
       glob: reaching.glob,
+      origin: reaching.origin,
     });
   }
   return changes.toSorted((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));

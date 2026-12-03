@@ -23,7 +23,6 @@ import {
   DEFAULT_MODEL_ROUTING,
   DEFAULT_PROVIDER_CONFIG,
 } from "../../src/domain/routing/defaults.js";
-import { protectedList } from "../../src/domain/security/protectedPaths.js";
 import { storelessNodeBackendLayer } from "../helpers/providerStoreRoots.js";
 import { makeFakeGitHub } from "../../src/infra/fakes/github.js";
 import { NodeFileSystemLayer } from "../../src/infra/fs.js";
@@ -239,9 +238,8 @@ function configOf(input: {
   readonly maxFixAttempts: number;
   readonly agentCommands: readonly string[];
 }): ResolvedConfig {
-  const declared = input.globs === null ? null : protectedList(input.globs, "phax.json");
   return {
-    ...(declared === null ? {} : { protectedPaths: declared }),
+    protection: { configPath: "phax.json", global: input.globs, beforeGate: [], profiles: {} },
     raw: {
       version: 1,
       name: NAMESPACE,
@@ -446,7 +444,13 @@ describe("a protected edit by the agent's own tools", () => {
       expect(error.failure).toEqual({
         failedStep: "protected-paths",
         protectedChanges: [
-          { path: BASELINE_RUST, kind: "edited", entry: "protectedPaths[0]", glob: GLOB },
+          {
+            path: BASELINE_RUST,
+            kind: "edited",
+            entry: "protectedPaths[0]",
+            glob: GLOB,
+            origin: "global",
+          },
         ],
       });
       // The phase turn, then the fix turn: a resume of the same session.
@@ -454,7 +458,9 @@ describe("a protected edit by the agent's own tools", () => {
       expect(observed.argv[1]).toContain("resume");
       const fixPrompt = observed.prompts[1] ?? "";
       expect(fixPrompt).toContain("**Failed step:** protected paths");
-      expect(fixPrompt).toContain(`- ${BASELINE_RUST} — edited (protectedPaths[0] ${GLOB})`);
+      expect(fixPrompt).toContain(
+        `- ${BASELINE_RUST} — edited (protectedPaths[0] ${GLOB}, origin global)`,
+      );
       expect(fixPrompt).toContain("are the operator's decision");
       expect(commitSubjects(observed.worktree)).toEqual(["chore: start"]);
     },
@@ -608,10 +614,16 @@ describe("the phax.json the run was loaded from", () => {
       expect(error.failure).toEqual({
         failedStep: "protected-paths",
         protectedChanges: [
-          { path: "phax.json", kind: "edited", entry: "phax.json", glob: "phax.json" },
+          {
+            path: "phax.json",
+            kind: "edited",
+            entry: "phax.json",
+            glob: "phax.json",
+            origin: "config",
+          },
         ],
       });
-      expect(observed.prompts[1]).toContain("- phax.json — edited (phax.json)");
+      expect(observed.prompts[1]).toContain("- phax.json — edited (phax.json, origin config)");
     },
   );
 });
@@ -668,7 +680,9 @@ describe("a step failure or refusal together with a protected edit", () => {
       const instructions = readFileSync(join(observed.runPath, "resume-instructions.md"), "utf8");
       expect(instructions).toContain("the gate step `node scripts/refuse.js` refused to run");
       expect(instructions).toContain(REASON);
-      expect(instructions).toContain(`- ${BASELINE_RUST} — edited (protectedPaths[0] ${GLOB})`);
+      expect(instructions).toContain(
+        `- ${BASELINE_RUST} — edited (protectedPaths[0] ${GLOB}, origin global)`,
+      );
       expect(instructions).not.toContain("reset-phase");
     },
   );
@@ -703,7 +717,9 @@ describe("a protected file the agent leaves changed at every attempt", () => {
       });
 
       const instructions = readFileSync(join(observed.runPath, "resume-instructions.md"), "utf8");
-      expect(instructions).toContain(`- ${BASELINE_RUST} — edited (protectedPaths[0] ${GLOB})`);
+      expect(instructions).toContain(
+        `- ${BASELINE_RUST} — edited (protectedPaths[0] ${GLOB}, origin global)`,
+      );
       expect(instructions).toContain("No phase of this run may change these paths");
       expect(instructions).toContain("fix-attempt-02.jsonl");
       // The phase base by its hash, and the command putting the file back to it.

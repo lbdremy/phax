@@ -145,7 +145,12 @@ describe("runValidate", () => {
     loadConfig.mockReturnValue(
       Result.succeed({
         ...makeConfig(),
-        protectedPaths: [{ glob: "phax.json", entry: "phax.json" }],
+        protection: {
+          configPath: "phax.json",
+          global: ["phax.json"],
+          beforeGate: [],
+          profiles: {},
+        },
       }),
     );
     describeConfigSources.mockReturnValue({
@@ -189,10 +194,24 @@ describe("runValidate", () => {
     loadConfig.mockReturnValue(
       Result.succeed({
         ...makeConfig(),
-        protectedPaths: [
-          { glob: "**/steme.baseline.json", entry: "protectedPaths[0]" },
-          { glob: "phax.json", entry: "phax.json" },
-        ],
+        // A profile's writer is not listed until validate shows origins (phase-04).
+        protection: {
+          configPath: "phax.json",
+          global: ["**/steme.baseline.json"],
+          beforeGate: [],
+          profiles: {
+            standard: {
+              protectedPaths: [],
+              beforeGate: [
+                {
+                  id: "prune-debt",
+                  protectedWrites: ["debt-baseline.json"],
+                  runsFrom: ["tools/prune-debt.mjs"],
+                },
+              ],
+            },
+          },
+        },
       }),
     );
     describeConfigSources.mockReturnValue({

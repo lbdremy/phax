@@ -380,7 +380,9 @@ const security: SecurityPolicy = {
   failClosed: false,
 };
 
-const protectedList = [{ glob: "**/steme.baseline.json", entry: "protectedPaths[0]" }];
+const protectedList = [
+  { glob: "**/steme.baseline.json", entry: "protectedPaths[0]", origin: "global" as const },
+];
 const PROTECTED_FILE = "packages/a/steme.baseline.json";
 const changedObservation = {
   entries: [{ status: "modified", path: PROTECTED_FILE }],

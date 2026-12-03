@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { SecurityEnforcementError } from "../../../src/domain/errors.js";
-import { protectedList } from "../../../src/domain/security/protectedPaths.js";
+import { effectiveProtectedList } from "../../../src/domain/security/protectedPaths.js";
 import type { SecurityPolicy } from "../../../src/domain/security/types.js";
 import {
   buildSealedVibeFlags,
@@ -431,7 +431,16 @@ const toolsOf = (input: VibeFlagsInput) =>
 
 describe("protected paths", () => {
   // phax.json is implied, as the loaded config always is.
-  const list = protectedList(["**/steme.baseline.json", "config/*.json"], "phax.json") ?? [];
+  const list =
+    effectiveProtectedList(
+      {
+        configPath: "phax.json",
+        global: ["**/steme.baseline.json", "config/*.json"],
+        beforeGate: [],
+        profiles: {},
+      },
+      "standard",
+    ) ?? [];
   const ROOT = "/real/work/tree";
   const ENTRIES = [
     `${ROOT}/steme.baseline.json`,

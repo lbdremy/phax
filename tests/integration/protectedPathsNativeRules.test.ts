@@ -20,7 +20,6 @@ import {
   DEFAULT_MODEL_ROUTING,
   DEFAULT_PROVIDER_CONFIG,
 } from "../../src/domain/routing/defaults.js";
-import { protectedList } from "../../src/domain/security/protectedPaths.js";
 import { storelessNodeBackendLayer } from "../helpers/providerStoreRoots.js";
 import { makeFakeGitHub } from "../../src/infra/fakes/github.js";
 import { NodeFileSystemLayer } from "../../src/infra/fs.js";
@@ -182,9 +181,8 @@ function planOf(model: string, effort: "medium" | "high"): { plan: PhaxPlan; pla
 }
 
 function configOf(globs: readonly string[], profile: "secure" | "unsafe"): ResolvedConfig {
-  const declared = protectedList(globs, "phax.json");
   return {
-    ...(declared === null ? {} : { protectedPaths: declared }),
+    protection: { configPath: "phax.json", global: globs, beforeGate: [], profiles: {} },
     raw: {
       version: 1,
       name: NAMESPACE,

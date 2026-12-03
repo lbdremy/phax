@@ -4,7 +4,6 @@ import {
   matchProtected,
   protectedChanges,
   protectedEnforcement,
-  protectedList,
   submoduleConflict,
   vibeProtectedDenylist,
 } from "../../../src/domain/security/protectedPaths.js";
@@ -25,10 +24,17 @@ type SecurityMode = Parameters<typeof protectedEnforcement>[2];
 
 // Oracles for the protected-path contract, discharged by phase-02. Each test
 // is marked `it.fails` until the functions land. Lists are written inline, as
-// `protectedList` would build them with config path `phax.json`.
+// `effectiveProtectedList` would build them from global globs with config path
+// `phax.json` (its own table lives in effectiveProtectedList.test.ts).
 
-const BASELINE: ProtectedEntry = { glob: "**/steme.baseline.json", entry: "protectedPaths[0]" };
-const PHAX_JSON: ProtectedEntry = { glob: "phax.json", entry: "phax.json" };
+const global = (glob: string, index: number): ProtectedEntry => ({
+  glob,
+  entry: `protectedPaths[${index}]`,
+  origin: "global",
+});
+
+const BASELINE: ProtectedEntry = global("**/steme.baseline.json", 0);
+const PHAX_JSON: ProtectedEntry = { glob: "phax.json", entry: "phax.json", origin: "config" };
 const BASELINE_LIST: ProtectedList = [BASELINE, PHAX_JSON];
 
 function change(
@@ -37,35 +43,8 @@ function change(
   entry: string,
   glob: string,
 ): ProtectedChange {
-  return { path, kind, entry, glob };
+  return { path, kind, entry, glob, origin: "global" };
 }
-
-describe("protectedList", () => {
-  it("appends the loaded phax.json after the declared globs", () => {
-    expect(protectedList(["**/steme.baseline.json"], "phax.json")).toEqual([
-      { glob: "**/steme.baseline.json", entry: "protectedPaths[0]" },
-      { glob: "phax.json", entry: "phax.json" },
-    ]);
-  });
-
-  it("does not append phax.json when a declared glob is exactly its path", () => {
-    expect(protectedList(["phax.json", "a.json"], "phax.json")).toEqual([
-      { glob: "phax.json", entry: "protectedPaths[0]" },
-      { glob: "a.json", entry: "protectedPaths[1]" },
-    ]);
-  });
-
-  it("names a nested loaded config by its repo-relative path", () => {
-    expect(protectedList(["a.json"], "pkg/phax.json")).toEqual([
-      { glob: "a.json", entry: "protectedPaths[0]" },
-      { glob: "pkg/phax.json", entry: "pkg/phax.json" },
-    ]);
-  });
-
-  it("is null when nothing is declared", () => {
-    expect(protectedList(undefined, "phax.json")).toEqual(null);
-  });
-});
 
 describe("matchProtected", () => {
   it("matches a case variant of a protected path to its entry", () => {
@@ -106,11 +85,7 @@ describe("protectedChanges", () => {
   });
 
   it("counts a type change as edited and an untracked non-ASCII variant as created", () => {
-    const list: ProtectedList = [
-      BASELINE,
-      { glob: "**/règles.json", entry: "protectedPaths[1]" },
-      PHAX_JSON,
-    ];
+    const list: ProtectedList = [BASELINE, global("**/règles.json", 1), PHAX_JSON];
     const observation: ProtectedObservation = {
       entries: [{ status: "type-changed", path: "packages/a/steme.baseline.json" }],
       tracked: [{ path: "packages/a/steme.baseline.json", state: "type" }],
@@ -136,7 +111,7 @@ describe("protectedChanges", () => {
   });
 
   it("names an untracked ignored protected file and no other ignored file", () => {
-    const list: ProtectedList = [{ glob: "**/allow.json", entry: "protectedPaths[0]" }, PHAX_JSON];
+    const list: ProtectedList = [global("**/allow.json", 0), PHAX_JSON];
     const observation: ProtectedObservation = {
       entries: [],
       tracked: [],
@@ -149,7 +124,7 @@ describe("protectedChanges", () => {
   });
 
   it("names a change to phax.json with its implied entry", () => {
-    const list: ProtectedList = [{ glob: "**/x.json", entry: "protectedPaths[0]" }, PHAX_JSON];
+    const list: ProtectedList = [global("**/x.json", 0), PHAX_JSON];
     const observation: ProtectedObservation = {
       entries: [{ status: "modified", path: "phax.json" }],
       tracked: [],
@@ -157,7 +132,13 @@ describe("protectedChanges", () => {
       links: [],
     };
     expect(protectedChanges(list, observation)).toEqual([
-      { path: "phax.json", kind: "edited", entry: "phax.json", glob: "phax.json" },
+      {
+        path: "phax.json",
+        kind: "edited",
+        entry: "phax.json",
+        glob: "phax.json",
+        origin: "config",
+      },
     ]);
   });
 
@@ -187,8 +168,8 @@ describe("protectedChanges", () => {
 describe("native rule forms", () => {
   const mixed: ProtectedList = [
     BASELINE,
-    { glob: "config/*.json", entry: "protectedPaths[1]" },
-    { glob: "locks/[a].json", entry: "protectedPaths[2]" },
+    global("config/*.json", 1),
+    global("locks/[a].json", 2),
     PHAX_JSON,
   ];
 
@@ -207,11 +188,7 @@ describe("native rule forms", () => {
   });
 
   it("gives Vibe one entry per literal glob and two per any-depth glob", () => {
-    const list: ProtectedList = [
-      BASELINE,
-      { glob: "config/*.json", entry: "protectedPaths[1]" },
-      PHAX_JSON,
-    ];
+    const list: ProtectedList = [BASELINE, global("config/*.json", 1), PHAX_JSON];
     expect(vibeProtectedDenylist("/wt", list)).toEqual([
       "/wt/steme.baseline.json",
       "/wt/**/steme.baseline.json",
@@ -221,11 +198,7 @@ describe("native rule forms", () => {
 });
 
 describe("protectedEnforcement", () => {
-  const partialList: ProtectedList = [
-    BASELINE,
-    { glob: "config/*.json", entry: "protectedPaths[1]" },
-    PHAX_JSON,
-  ];
+  const partialList: ProtectedList = [BASELINE, global("config/*.json", 1), PHAX_JSON];
   const table: readonly (readonly [
     ProtectedList,
     ProviderId,

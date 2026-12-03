@@ -18,7 +18,10 @@ import { makeFakeGit } from "../../src/infra/fakes/git.js";
 import { NodeGitLayer } from "../../src/infra/git.js";
 import type { BranchName } from "../../src/domain/branded.js";
 import { Git } from "../../src/ports/git.js";
-import { protectedList, type ProtectedChange } from "../../src/domain/security/protectedPaths.js";
+import {
+  effectiveProtectedList,
+  type ProtectedChange,
+} from "../../src/domain/security/protectedPaths.js";
 import { isolateGit } from "../helpers/isolateGit.js";
 import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
 
@@ -50,7 +53,11 @@ const check = (globs: readonly string[], from = base): Promise<readonly Protecte
     checkProtectedPaths({
       worktree: repo,
       base: from,
-      list: protectedList(globs, "phax.json")!,
+      list:
+        effectiveProtectedList(
+          { configPath: "phax.json", global: globs, beforeGate: [], profiles: {} },
+          "standard",
+        ) ?? [],
     }).pipe(Effect.provide(NodeGitLayer)),
   );
 
@@ -103,6 +110,7 @@ describe("checkProtectedPaths against a real worktree", () => {
         kind: "created",
         entry: "protectedPaths[1]",
         glob: "**/steme.baseline.json",
+        origin: "global",
       },
     ]);
   });
@@ -310,6 +318,7 @@ describe("checkProtectedPaths on links it cannot see through", () => {
         kind: "symlink",
         entry: "protectedPaths[0]",
         glob: "**/steme.baseline.json",
+        origin: "global",
       },
     ]);
   });
