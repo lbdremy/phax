@@ -21,7 +21,7 @@ phax schema upgrade                   # phax.schema.json, the editor schema of p
 
 Only the releases that ask for something are listed. phax never asks for a step silently: a command that needs one refuses with exit 12 and names it.
 
-### 0.46.0
+### 0.45.0
 
 - **A gate profile is an object.** `{ "protectedPaths": [...], "beforeGate": [...], "steps": [...] }`, with all three keys required (an empty list where a profile declares none), everywhere a profile is read: `gateProfiles` in phax.json, a workspace entry and a user overlay. An array profile is refused with exit 2, naming the profile and this page.
 
@@ -66,9 +66,10 @@ Only the releases that ask for something are listed. phax never asks for a step 
   **A required top-level `beforeGate` is added** to phax.json: a list of steps, run before every profile's own `beforeGate` steps, in every phase of every run. An empty list (`"beforeGate": []`) keeps today's behaviour.
 
   `phax init` emits the new shape (an empty `protectedPaths` and `beforeGate` on each generated profile, plus a top-level `"beforeGate": []`). **`phax schema upgrade` does not rewrite profiles**: it only keeps `phax.schema.json` and `phax.user.schema.json` in step with the new shape. Migrate each profile in phax.json by hand, as above, then run `phax validate` to check it decodes and to see the effective protected list with its origins.
-
-### 0.45.0
-
+- **`phax validate --json` answers each protected glob with its origin.** `protectedPaths` is now a list of `{ "glob", "origin" }` objects, not a list of strings (`origin` is `global`, `profile`, `config` or `beforeGate:<step id>`), and a new `profileProtectedPaths` lists what each of phax.json's profiles adds: `[{ "profile", "globs": [{ "glob", "origin" }] }]`. A script reading `protectedPaths` as strings reads `.glob` instead.
+- **`gate-attribution.json` and each `checks-attempt-NN.attribution.json` are stamped 0.45.0**, with the before-gate steps that ran (`beforeGate`) and the gate-write check (`gateWrites`). Records written earlier still read. An `@lbdremy/phax-schemas` before this release cannot read the new shape, so upgrade the package.
+- **`security.json` moves to version 4**: each protected glob carries its `origin`. A version 3 file still reads, each glob with the origin `unrecorded`; a reader of version 3 alone cannot read version 4.
+- **`phax run` and `phax resume` take their configuration from the main checkout and the run's snapshot.** `phax run` reads phax.json and phax.local.json from the repository's main checkout, wherever it is invoked, and saves them in the run folder as `config-snapshot.json`; the run still acts on the working tree it is invoked in. `phax resume` resolves the run's configuration from that snapshot and reads no phax.json, so an edit to phax.json after a run started changes nothing for it until `phax resume <run> --yes --reload-config`, which reads the main checkout again and replaces the snapshot. A run started before this release has no snapshot: its first resume takes one from the main checkout. See [Resume keeps the configuration](gate-profiles.md#resume-keeps-the-configuration).
 - **`PHAX_VIBE_SPAWN_TIMEOUT_MS` is removed, with no replacement.** The Vibe spawn timeout is now an in-memory option only phax's own end-to-end test suite sets; no operator-facing limit exists in its place.
 - **The `PHAX_HOME` `--json` refusal now has `source: "env"` and `path: ["PHAX_HOME"]`.** Its text and exit code (2) are unchanged. A script matching on `source: "command"` matches on `source: "env"` instead. See [The phax home](phax-home.md#the-variables-rules).
 - **`phax shell` takes `--shell <path>`**, backed by `SHELL`: the flag's value wins, else `SHELL`'s, else `bash`. An empty `SHELL` previously launched nothing; it now falls back to `bash` too.
