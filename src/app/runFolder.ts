@@ -9,6 +9,8 @@ import { type RunHold, type RunStatus } from "../schemas/status.js";
 import { upsertRun } from "./registry.js";
 import { RegistryCorruptionError } from "../domain/errors.js";
 import { runKey } from "../domain/runRef.js";
+import { takeConfigSnapshot, writeConfigSnapshot } from "./configSnapshot.js";
+import type { LoadedConfig } from "./loadConfig.js";
 
 function makeRunId(shortName: ShortName): RunId {
   return `${shortName}-${Date.now()}` as RunId;
@@ -35,6 +37,10 @@ export function createRunFolder(
   allowSkillEdits?: boolean,
   // The hold the fresh-run preflight resolved; recorded so every resume holds the same phases.
   hold: RunHold = { selection: "none" },
+  // The configuration `phax run` loaded from the main checkout: its layers are saved as the
+  // run's config-snapshot.json as soon as the folder exists, before any phase starts.
+  // Omitted only by tests that build a run folder by hand; their resumes take a snapshot then.
+  loaded?: LoadedConfig,
 ): Effect.Effect<RunFolderResult, FsError | RegistryCorruptionError, FileSystem> {
   return Effect.gen(function* () {
     const fs = yield* FileSystem;
@@ -44,6 +50,10 @@ export function createRunFolder(
     const runPath = join(config.stateRoot, "runs", runKey(namespace, shortName));
 
     yield* fs.mkdirp(runPath);
+
+    if (loaded !== undefined) {
+      yield* writeConfigSnapshot(runPath, takeConfigSnapshot(loaded, config.repoRoot, nowIso()));
+    }
 
     yield* fs.writeAtomic(join(runPath, "plan.md"), planMd);
 

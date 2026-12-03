@@ -1,8 +1,8 @@
 import { readFileSync, existsSync, lstatSync, realpathSync } from "node:fs";
-import { basename, dirname, join, relative, resolve, sep } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { homedir } from "node:os";
 import { execFileSync } from "node:child_process";
-import { Result } from "effect";
+import { Result, Schema } from "effect";
 import { ConfigValidationError } from "../domain/errors.js";
 import { decodeNamespace } from "../domain/branded.js";
 import { mergeConfigLayers } from "../domain/config/mergeLayers.js";
@@ -596,15 +596,21 @@ function localUserConfigPath(projectConfigPath: string): string {
   return join(dirname(projectConfigPath), "phax.local.json");
 }
 
-function readUserOverlay(
-  filePath: string,
-): Result.Result<PhaxUserOverlay | undefined, ConfigValidationError> {
-  if (!existsSync(filePath)) {
-    return Result.succeed(undefined);
-  }
-  let raw: unknown;
+const decodeJson = Schema.decodeUnknownResult(Schema.Json);
+
+// A JSON file's content, or a refusal naming the file.
+function readJsonFile(filePath: string): Result.Result<Schema.Json, ConfigValidationError> {
   try {
-    raw = JSON.parse(readFileSync(filePath, "utf8"));
+    const parsed: unknown = JSON.parse(readFileSync(filePath, "utf8"));
+    // JSON.parse answers a JSON value; the decode only types it.
+    return Result.mapError(
+      decodeJson(parsed),
+      (err) =>
+        new ConfigValidationError({
+          message: `Failed to read or parse "${filePath}": ${err.message}`,
+          path: filePath,
+        }),
+    );
   } catch (err) {
     return Result.fail(
       new ConfigValidationError({
@@ -613,6 +619,32 @@ function readUserOverlay(
       }),
     );
   }
+}
+
+// A user overlay's JSON as read; null when the file is absent. A file holding
+// the JSON `null` is refused here, as its decode refuses it, so null keeps
+// meaning absent.
+function readOverlayLayer(filePath: string): Result.Result<Schema.Json, ConfigValidationError> {
+  if (!existsSync(filePath)) return Result.succeed(null);
+  const read = readJsonFile(filePath);
+  if (Result.isFailure(read) || read.success !== null) return read;
+  const refused = validateUserOverlay(null, filePath);
+  return Result.isFailure(refused) ? Result.fail(refused.failure) : read;
+}
+
+// A user overlay layer as read: none when absent (null), else validated.
+function overlayOfLayer(
+  layer: Schema.Json,
+  filePath: string,
+): Result.Result<PhaxUserOverlay | undefined, ConfigValidationError> {
+  return layer === null ? Result.succeed(undefined) : validateUserOverlay(layer, filePath);
+}
+
+// A user overlay as read, held to what an overlay may declare, then decoded.
+function validateUserOverlay(
+  raw: unknown,
+  filePath: string,
+): Result.Result<PhaxUserOverlay, ConfigValidationError> {
   const retiredKey = retiredOraclesKeyError(raw, filePath);
   if (retiredKey) return Result.fail(retiredKey);
   // Refused before the decode, so the refusal names the remedy rather than an
@@ -736,6 +768,30 @@ export function locatePhaxConfig(cwd: string): string | undefined {
 export type LoadConfigError = ConfigValidationError;
 
 /**
+ * The three configuration layers as read, before any check: phax.json's JSON, and each user
+ * overlay's (phax.local.json beside phax.json, config.json in the phax home), null when absent.
+ */
+export interface ConfigLayers {
+  readonly project: Schema.Json;
+  readonly localOverlay: Schema.Json;
+  readonly globalOverlay: Schema.Json;
+}
+
+/** The absolute path of each layer phax read; null for an overlay that was absent. */
+interface ConfigLayerFiles {
+  readonly project: string;
+  readonly localOverlay: string | null;
+  readonly globalOverlay: string | null;
+}
+
+/** A configuration loaded from disk: resolved, with the layers it was resolved from. */
+export interface LoadedConfig {
+  readonly config: ResolvedConfig;
+  readonly layers: ConfigLayers;
+  readonly files: ConfigLayerFiles;
+}
+
+/**
  * The configuration of the repository holding `cwd`: its phax.json, overlaid by the global user
  * overlay in `home` and the local one beside phax.json. The state root defaults to `home.path`.
  * The home is the one the command computed from its program variables; the program's preflight
@@ -753,27 +809,85 @@ export function loadConfig(
       }),
     );
   }
+  return Result.map(loadFrom(cwd, gitRoot, home), ({ config }) => config);
+}
 
-  const configPath = findPhaxConfig(cwd, gitRoot);
+/**
+ * The configuration of the repository's main checkout, wherever `cwd` is: in a linked worktree,
+ * `cwd`'s path relative to that worktree's root is mapped onto the main checkout, so the nearest
+ * phax.json is looked for as from the same directory there. phax.json and phax.local.json are
+ * read in the main checkout, never in the worktree holding `cwd`; the repository root of the
+ * resolved configuration is the main checkout's. Answers the layers read beside it.
+ */
+export function loadConfigFromMainCheckout(
+  cwd: string,
+  home: UsableHome,
+): Result.Result<LoadedConfig, LoadConfigError> {
+  const tree = locateWorkingTree(cwd);
+  if (tree === undefined) {
+    return Result.fail(new ConfigValidationError({ message: "Not inside a git repository" }));
+  }
+  const inTree = relative(realPathOrSelf(tree.root), realPathOrSelf(cwd));
+  const startDir =
+    inTree === "" || inTree.startsWith("..") || isAbsolute(inTree)
+      ? tree.mainRoot
+      : join(tree.mainRoot, inTree);
+  return loadFrom(startDir, tree.mainRoot, home);
+}
+
+// Finds the nearest phax.json from `startDir` up to `gitRoot`, reads the three layers and
+// resolves them.
+function loadFrom(
+  startDir: string,
+  gitRoot: string,
+  home: UsableHome,
+): Result.Result<LoadedConfig, LoadConfigError> {
+  const configPath = findPhaxConfig(startDir, gitRoot);
   if (!configPath) {
     return Result.fail(
       new ConfigValidationError({
-        message: `Could not find phax.json starting from "${cwd}" up to git root "${gitRoot}"`,
+        message: `Could not find phax.json starting from "${startDir}" up to git root "${gitRoot}"`,
       }),
     );
   }
+  const project = readJsonFile(configPath);
+  if (Result.isFailure(project)) return Result.fail(project.failure);
+  const globalOverlayPath = phaxHomeFile(home, "config.json");
+  const globalOverlay = readOverlayLayer(globalOverlayPath);
+  if (Result.isFailure(globalOverlay)) return Result.fail(globalOverlay.failure);
+  const localOverlayPath = localUserConfigPath(configPath);
+  const localOverlay = readOverlayLayer(localOverlayPath);
+  if (Result.isFailure(localOverlay)) return Result.fail(localOverlay.failure);
+  const layers: ConfigLayers = {
+    project: project.success,
+    localOverlay: localOverlay.success,
+    globalOverlay: globalOverlay.success,
+  };
+  return Result.map(resolveConfigLayers(layers, configPath, gitRoot, home), (config) => ({
+    config,
+    layers,
+    files: {
+      project: configPath,
+      localOverlay: layers.localOverlay === null ? null : localOverlayPath,
+      globalOverlay: layers.globalOverlay === null ? null : globalOverlayPath,
+    },
+  }));
+}
 
-  let raw: unknown;
-  try {
-    raw = JSON.parse(readFileSync(configPath, "utf8"));
-  } catch (err) {
-    return Result.fail(
-      new ConfigValidationError({
-        message: `Failed to read or parse "${configPath}": ${String(err)}`,
-        path: configPath,
-      }),
-    );
-  }
+/**
+ * Every refusal and resolution of a configuration, from its three layers as read: phax.json's
+ * JSON (`layers.project`, at `configPath`), and the overlays' (null when absent; the local one is
+ * named beside `configPath`, the global one in `home`). Reads no configuration file: a snapshot's
+ * layers resolve as the files they were read from did. The checks of the declared globs still
+ * read the repository at `gitRoot` (its .gitmodules and HEAD's tree).
+ */
+export function resolveConfigLayers(
+  layers: ConfigLayers,
+  configPath: string,
+  gitRoot: string,
+  home: UsableHome,
+): Result.Result<ResolvedConfig, LoadConfigError> {
+  const raw: unknown = layers.project;
 
   const retiredKey = retiredOraclesKeyError(raw, configPath);
   if (retiredKey) return Result.fail(retiredKey);
@@ -812,12 +926,12 @@ export function loadConfig(
   const projectConfig = decoded.success;
 
   const globalUserPath = phaxHomeFile(home, "config.json");
-  const globalUserResult = readUserOverlay(globalUserPath);
+  const globalUserResult = overlayOfLayer(layers.globalOverlay, globalUserPath);
   if (Result.isFailure(globalUserResult)) return Result.fail(globalUserResult.failure);
   const globalUser = globalUserResult.success;
 
   const localUserPath = localUserConfigPath(configPath);
-  const localUserResult = readUserOverlay(localUserPath);
+  const localUserResult = overlayOfLayer(layers.localOverlay, localUserPath);
   if (Result.isFailure(localUserResult)) return Result.fail(localUserResult.failure);
   const localUser = localUserResult.success;
 

@@ -23,7 +23,21 @@ import type { RunAnswer } from "../../../src/cli/definitions/runOutcome.js";
 import { heldReviewStop } from "../../helpers/phaseStatusFixture.js";
 import { runnerCall } from "../../helpers/runnerCall.js";
 
-vi.mock("../../../src/app/loadConfig.js", () => ({ loadConfig: vi.fn() }));
+// The run loads the main checkout's configuration; each test sets it through `loadConfig`.
+vi.mock("../../../src/app/loadConfig.js", async () => {
+  const effect = await import("effect");
+  const loadConfig = vi.fn<(cwd: string, home: unknown) => Result.Result<ResolvedConfig, Error>>();
+  return {
+    loadConfig,
+    loadConfigFromMainCheckout: vi.fn((cwd: string, home: unknown) =>
+      effect.Result.map(loadConfig(cwd, home), (config) => ({
+        config,
+        layers: { project: {}, localOverlay: null, globalOverlay: null },
+        files: { project: `${config.repoRoot}/phax.json`, localOverlay: null, globalOverlay: null },
+      })),
+    ),
+  };
+});
 vi.mock("../../../src/app/loadTelemetryConfig.js", () => ({ loadTelemetryConfig: vi.fn() }));
 vi.mock("../../../src/app/loadOrExtractPlan.js", () => ({ loadOrExtractPlan: vi.fn() }));
 vi.mock("../../../src/app/runFolder.js", () => ({ createRunFolder: vi.fn() }));

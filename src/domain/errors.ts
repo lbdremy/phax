@@ -973,6 +973,14 @@ export class RunStatusUnreadableError extends Data.TaggedError("RunStatusUnreada
   message: string;
 }> {}
 
+/** The run's config-snapshot.json exists but does not read, parse or decode. Exit 2. */
+export class ConfigSnapshotUnreadableError extends Data.TaggedError(
+  "ConfigSnapshotUnreadableError",
+)<{
+  path: string;
+  message: string;
+}> {}
+
 /** The run's phases (their handoffs, their worktrees) could not be checked. Exit 2. */
 export class RunPhasesUnreadableError extends Data.TaggedError("RunPhasesUnreadableError")<{
   reason: string;
