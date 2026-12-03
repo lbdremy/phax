@@ -125,6 +125,8 @@ e4f5a6b chore(phax): prune-debt after p2
 
 **A gate only reads, beside a writer.** In a profile whose run order holds no protected writer, a gate step that writes to the worktree keeps working as before: the write lands in the phase commit as today. Once a profile declares a protected writer, global or its own, a gate step that then changes the worktree fails the attempt, naming the step and the paths it changed, and says to move it to `beforeGate`.
 
+**Closing a stop runs the gate steps only.** Closing a declared interactive phase or a held one (`phax resume <run> --yes` on a run awaiting review) runs the profile's `steps` alone: no before-gate step runs, so nothing formats the corrections or prunes a baseline. Run the formatter (and any prune) yourself in the phase worktree before you close.
+
 **Advice for a writer's command.** A protected writer's command is the operator's; it is not told which paths it may read as authoritative. A command that wants to start from the committed content of a path it protects, rather than whatever the worktree already holds, can read it with `git show HEAD:<path>`: `HEAD` is the phase base while the before-gate steps run.
 
 ## A profile phax.json does not define
