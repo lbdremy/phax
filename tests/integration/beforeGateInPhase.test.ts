@@ -325,6 +325,8 @@ describe("a phase paused on a refused writer (§5.26)", () => {
       expect(paused.resumeInstructions).toContain(
         "runs the agent check, the before-gate steps and the gate again",
       );
+      // A plain resume reads the run's snapshot: the phax.json fix needs --reload-config.
+      expect(paused.resumeInstructions).toContain("--yes --reload-config");
 
       // The operator takes the refusal's remedy: names the path in the
       // writer's protectedWrites in the main checkout's phax.json.

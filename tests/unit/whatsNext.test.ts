@@ -346,6 +346,24 @@ describe("buildWhatsNext", () => {
       );
     });
 
+    it("names --reload-config for a phax.json fix after a refused before-gate writer", () => {
+      const wn = buildWhatsNext(
+        {
+          ...refusal,
+          failedStep: "before-gate",
+          command: "prune-debt",
+          reason: "it changed .ruleset.json, a protected path outside its protectedWrites",
+          remedy: 'make the before-gate step "prune-debt" write only its protectedWrites',
+        },
+        NOW,
+      );
+      const text = renderWhatsNext(wn);
+      expect(wn.headline).toContain("phax resume hello-world.greet --yes --reload-config");
+      expect(wn.steps.at(-1)?.command).toBe("phax resume hello-world.greet --yes --reload-config");
+      expect(text).toContain("takes effect only with --reload-config");
+      expect(text).toContain("phax reset-phase hello-world.greet phase-01");
+    });
+
     it("ends with resuming the run, which re-runs the gate first", () => {
       const wn = buildWhatsNext(refusal, NOW);
       expect(wn.steps[0]?.detail).toEqual(["pnpm add -D hw-rules@2"]);

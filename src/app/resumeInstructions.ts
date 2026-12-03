@@ -225,7 +225,7 @@ function buildBeforeGateRefusalInstructions(
     "",
     `This run paused because phax refused the before-gate step \`${refusal.command}\`: ${refusal.reason}.`,
     "The worktree is back as it was before the step; no fix attempt was counted.",
-    `\`phax resume ${input.shortName} --yes\` runs the agent check, the before-gate steps and the gate again, with the full fix budget.`,
+    `After a fix to phax.json, \`phax resume ${input.shortName} --yes --reload-config\` runs the agent check, the before-gate steps and the gate again, with the full fix budget: a plain resume reads the run's configuration snapshot, not phax.json.`,
     "",
     "## Why it stopped",
     "",
