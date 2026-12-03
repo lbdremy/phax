@@ -21,6 +21,52 @@ phax schema upgrade                   # phax.schema.json, the editor schema of p
 
 Only the releases that ask for something are listed. phax never asks for a step silently: a command that needs one refuses with exit 12 and names it.
 
+### 0.46.0
+
+- **A gate profile is an object.** `{ "protectedPaths": [...], "beforeGate": [...], "steps": [...] }`, with all three keys required (an empty list where a profile declares none), everywhere a profile is read: `gateProfiles` in phax.json, a workspace entry and a user overlay. An array profile is refused with exit 2, naming the profile and this page.
+
+  Before:
+
+  ```json
+  "protectedPaths": [".ruleset.json", "debt-baseline.json"],
+  "gateProfiles": {
+    "standard": [
+      { "command": "npm run fmt", "surface": "local", "firing": "every-phase" },
+      { "command": "npm run lint", "surface": "local", "firing": "every-phase" }
+    ]
+  }
+  ```
+
+  After:
+
+  ```json
+  "protectedPaths": [".ruleset.json"],
+  "beforeGate": [{ "id": "fmt", "command": "npm run fmt" }],
+  "gateProfiles": {
+    "standard": {
+      "protectedPaths": [],
+      "beforeGate": [
+        {
+          "id": "prune-debt",
+          "command": "node tools/prune-debt.mjs",
+          "protectedWrites": ["debt-baseline.json"],
+          "runsFrom": ["tools/prune-debt.mjs", "tools/debt/**"]
+        }
+      ],
+      "steps": [
+        { "command": "npm run fmt:check", "surface": "local", "firing": "every-phase" },
+        { "command": "npm run lint", "surface": "local", "firing": "every-phase" }
+      ]
+    }
+  }
+  ```
+
+  A step moved out of `steps` and into `beforeGate` this way runs before the gate, in the phase worktree, and may be given `protectedWrites` and `runsFrom` to become a protected writer (see [Gate profiles](gate-profiles.md#before-gate-steps-and-protected-writers)). A tolerance file that used to sit in the global `protectedPaths` because a gate step rewrote it moves out of that list and into the writer's `protectedWrites`, with `runsFrom` naming the files the writer's command runs from.
+
+  **A required top-level `beforeGate` is added** to phax.json: a list of steps, run before every profile's own `beforeGate` steps, in every phase of every run. An empty list (`"beforeGate": []`) keeps today's behaviour.
+
+  `phax init` emits the new shape (an empty `protectedPaths` and `beforeGate` on each generated profile, plus a top-level `"beforeGate": []`). **`phax schema upgrade` does not rewrite profiles**: it only keeps `phax.schema.json` and `phax.user.schema.json` in step with the new shape. Migrate each profile in phax.json by hand, as above, then run `phax validate` to check it decodes and to see the effective protected list with its origins.
+
 ### 0.45.0
 
 - **`PHAX_VIBE_SPAWN_TIMEOUT_MS` is removed, with no replacement.** The Vibe spawn timeout is now an in-memory option only phax's own end-to-end test suite sets; no operator-facing limit exists in its place.
