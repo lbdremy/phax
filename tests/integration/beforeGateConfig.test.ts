@@ -251,3 +251,59 @@ describe("an overlay cannot declare protection (§5.13)", () => {
     expect(message).toContain("protectedWrites");
   });
 });
+
+/** `config` with one `ui` workspace whose `standard` profile declares `profile`. */
+function withWorkspaceProfile(
+  config: Record<string, unknown>,
+  profile: { protectedPaths?: readonly string[]; beforeGate?: readonly unknown[] },
+) {
+  return {
+    ...config,
+    workspaces: [
+      {
+        id: "ui",
+        name: "UI",
+        path: ".",
+        gateProfiles: {
+          standard: {
+            protectedPaths: profile.protectedPaths ?? [],
+            beforeGate: profile.beforeGate ?? [],
+            steps: [GATE_STEP],
+          },
+        },
+      },
+    ],
+  };
+}
+
+// A workspace entry's profile would neither run nor protect anything: no command selects a
+// workspace, and the protected list is read off the top-level profiles alone.
+describe("a workspace gate profile declares no protection and no before-gate step", () => {
+  it("refuses a protected writer in a phax.json workspace profile, naming the entry", () => {
+    const message = refusal(withWorkspaceProfile(project(), { beforeGate: [pruneDebt] }));
+    expect(message).toContain("workspaces[ui].gateProfiles.standard.beforeGate");
+    expect(message).toContain("accepted only in a top-level gate profile");
+  });
+
+  it("refuses protectedPaths in a phax.json workspace profile, naming the entry", () => {
+    const message = refusal(
+      withWorkspaceProfile(project(), { protectedPaths: ["scripts/debt.ts"] }),
+    );
+    expect(message).toContain("workspaces[ui].gateProfiles.standard.protectedPaths");
+    expect(message).toContain("accepted only in a top-level gate profile");
+  });
+
+  it("refuses a plain before-gate step in a phax.local.json workspace profile, naming the overlay", () => {
+    const message = refusal(project(), {
+      local: withWorkspaceProfile({}, { beforeGate: [fmt] }),
+    });
+    expect(message).toContain("phax.local.json");
+    expect(message).toContain("workspaces[ui].gateProfiles.standard.beforeGate");
+  });
+
+  it("accepts a workspace profile with gate steps only", () => {
+    writeFileSync(join(repoDir, "phax.json"), JSON.stringify(withWorkspaceProfile(project(), {})));
+    const result = loadConfig(repoDir, checkedHome(phaxHomeOf({}, homeDir)));
+    expect(Result.isSuccess(result)).toBe(true);
+  });
+});

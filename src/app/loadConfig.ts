@@ -458,16 +458,51 @@ function beforeGateError(
   });
 }
 
+// What a `workspaces` entry's gate profile may not declare, in any layer: a
+// `protectedPaths` or a `beforeGate` that is not empty. The protected list is
+// read off the top-level profiles alone, and no command selects a workspace,
+// so such a declaration would neither run nor protect anything.
+function workspaceProfileRefusals(raw: unknown): readonly string[] {
+  const refusals: string[] = [];
+  for (const { path, profile } of rawProfiles(raw)) {
+    if (!path.startsWith("workspaces[")) continue;
+    for (const key of ["protectedPaths", "beforeGate"] as const) {
+      const value = profile[key];
+      if (Array.isArray(value) && value.length > 0) {
+        refusals.push(
+          `${path}.${key} is accepted only in a top-level gate profile, since no command selects a workspace; write []`,
+        );
+      }
+    }
+  }
+  return refusals;
+}
+
+// phax.json's workspace gate profiles, held to `workspaceProfileRefusals`.
+function workspaceProfileError(
+  raw: unknown,
+  configPath: string,
+): ConfigValidationError | undefined {
+  const refusals = workspaceProfileRefusals(raw);
+  if (refusals.length === 0) return undefined;
+  return new ConfigValidationError({
+    message: `Invalid phax.json at "${configPath}":\n${refusals.map((r) => `  ${r}`).join("\n")}`,
+    path: configPath,
+  });
+}
+
 // What an overlay may not declare, checked before its decode so the refusal
 // names the overlay and the key: a top-level `beforeGate`, a profile
 // `protectedPaths` that is not empty, and a step with `protectedWrites` or
 // `runsFrom`. Each overlay step is then held to the rules a step earns alone
-// (an empty command list).
+// (an empty command list). A workspace entry's profile is held to
+// `workspaceProfileRefusals`, as in phax.json.
 function overlayProtectionError(raw: unknown, filePath: string): ConfigValidationError | undefined {
   if (!isRecord(raw)) return undefined;
-  const refusals: string[] = [];
+  const refusals: string[] = [...workspaceProfileRefusals(raw)];
   if (Object.hasOwn(raw, "beforeGate")) refusals.push("beforeGate is accepted only in phax.json");
   for (const { path, profile } of rawProfiles(raw)) {
+    if (path.startsWith("workspaces[")) continue;
     const paths = profile["protectedPaths"];
     if (Array.isArray(paths) && paths.length > 0) {
       refusals.push(`${path}.protectedPaths is accepted only in phax.json; write []`);
@@ -930,6 +965,9 @@ export function resolveConfigLayers(
 
   const missingBeforeGate = missingBeforeGateError(raw, configPath);
   if (missingBeforeGate) return Result.fail(missingBeforeGate);
+
+  const workspaceRefusal = workspaceProfileError(raw, configPath);
+  if (workspaceRefusal) return Result.fail(workspaceRefusal);
 
   const protectedPathsRefusal = protectedPathsError(raw, configPath, gitRoot);
   if (protectedPathsRefusal) return Result.fail(protectedPathsRefusal);
