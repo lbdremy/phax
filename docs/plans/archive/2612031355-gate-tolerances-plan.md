@@ -1,5 +1,5 @@
 ---
-status: Approved
+status: Completed
 source-spec: docs/specs/2612031050-gate-tolerances.md
 completes-spec: true
 approved:
