@@ -1,8 +1,12 @@
 // The dead-code check's comparison (scripts/knipBaseline.ts): what knip finds against the findings the
 // operator accepted in knip-baseline.json.
+import { readFileSync } from "node:fs";
+
+import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
 import {
+  BASELINE_COMMENT,
   DEBT,
   compare,
   initialBaseline,
@@ -34,6 +38,24 @@ const reportOf = (...findings: KnipFinding[]): KnipReport => ({ findings, hints:
 const baselineOf = (...findings: KnipFinding[]): Baseline => ({
   entries: findings.map((finding) => ({ ...finding, reason: DEBT })),
 });
+
+const PRUNE_SEED = 20_261_203;
+
+// Small pools, so that a generated report often matches a generated entry.
+const findings: fc.Arbitrary<KnipFinding> = fc.record({
+  type: fc.constantFrom("exports", "types", "files"),
+  file: fc.constantFrom("src/a.ts", "src/b.ts", "tests/c.test.ts"),
+  name: fc.constantFrom("one", "two"),
+});
+const findingKey = ({ type, file, name }: KnipFinding): string => `${type} ${file} ${name}`;
+const baselines: fc.Arbitrary<Baseline> = fc
+  .uniqueArray(
+    fc
+      .tuple(findings, fc.constantFrom(DEBT, "test support"))
+      .map(([finding, reason]) => ({ ...finding, reason })),
+    { selector: findingKey, maxLength: 8 },
+  )
+  .map((entries) => ({ entries }));
 
 describe("compare", () => {
   it("passes when every finding is in the baseline and every entry is found", () => {
@@ -133,9 +155,47 @@ describe("prune", () => {
     expect(pruned).toEqual(baselineOf(unusedExport));
     expect(passes(compare(reportOf(unusedExport, unusedType), pruned))).toBe(false);
   });
+
+  it("drops the stale entry and adds nothing for a new finding, at once", () => {
+    const pruned = prune(baselineOf(unusedExport, unusedFile), reportOf(unusedExport, unusedType));
+    expect(pruned).toEqual(baselineOf(unusedExport));
+  });
+
+  it("never gains an entry, whatever the baseline and the findings", () => {
+    fc.assert(
+      fc.property(baselines, fc.array(findings, { maxLength: 12 }), (baseline, found) => {
+        const pruned = prune(baseline, reportOf(...found));
+        expect(pruned.entries.length).toBeLessThanOrEqual(baseline.entries.length);
+        for (const entry of pruned.entries) expect(baseline.entries).toContainEqual(entry);
+      }),
+      { seed: PRUNE_SEED, numRuns: 300 },
+    );
+  });
 });
 
 describe("the baseline file", () => {
+  // `pnpm format:check` holds the committed file, so reproducing it byte for byte is writing it formatted.
+  it("renders the committed knip-baseline.json byte for byte", () => {
+    const committed = readFileSync(new URL("../../knip-baseline.json", import.meta.url), "utf8");
+    expect(renderBaseline(parseBaseline(committed))).toBe(committed);
+  });
+
+  it("writes a pruned baseline as the committed file is written", () => {
+    const pruned = prune(baselineOf(unusedExport, unusedFile), reportOf(unusedExport));
+    expect(renderBaseline(pruned)).toBe(`{
+  "$comment": ${JSON.stringify(BASELINE_COMMENT)},
+  "entries": [
+    {
+      "type": "exports",
+      "file": "src/domain/state.ts",
+      "name": "initialState",
+      "reason": "debt"
+    }
+  ]
+}
+`);
+  });
+
   it("is written first from every finding, each as debt, and read back as written", () => {
     const baseline = initialBaseline(reportOf(unusedType, unusedExport, unusedFile));
     expect(baseline.entries.every((entry) => entry.reason === DEBT)).toBe(true);
