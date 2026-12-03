@@ -1,8 +1,11 @@
 ---
-status: Draft
+status: Approved
 date: 2026-12-03
 audience: implementation planning with Claude Code
 scope: functional behavior and consumption surface
+approved:
+  date: 2026-12-03
+  baseline: 2d8b4d4
 ---
 # Gate tolerances: steps before the gate, and the tightening
 
