@@ -528,6 +528,7 @@ export function resumeConfiguration(
   return Effect.gen(function* () {
     const main = input.main.config;
     const { stateRoot, repoRoot } = main;
+    const { configRoot } = input.main;
     const located = resolveRunRef(input.runRef, main, stateRoot);
     if (Result.isFailure(located)) {
       return yield* Effect.fail(new RunRefUnresolvedError({ message: located.failure.message }));
@@ -542,13 +543,13 @@ export function resumeConfiguration(
       const taken: ResumeConfiguration = {
         config: main,
         source: { kind: "taken-now" },
-        save: takeConfigSnapshot(input.main, repoRoot, input.now),
+        save: takeConfigSnapshot(input.main, configRoot, input.now),
         runPath,
       };
       return taken;
     }
     if (input.reload) {
-      const save = reloadConfigSnapshot(snapshot, input.main, repoRoot, input.now);
+      const save = reloadConfigSnapshot(snapshot, input.main, configRoot, input.now);
       const reloaded: ResumeConfiguration = {
         config: main,
         source: {
@@ -562,7 +563,7 @@ export function resumeConfiguration(
       };
       return reloaded;
     }
-    const resolved = resolveConfigSnapshot(snapshot, repoRoot, input.home);
+    const resolved = resolveConfigSnapshot(snapshot, { repoRoot, configRoot }, input.home);
     if (Result.isFailure(resolved)) return yield* Effect.fail(resolved.failure);
     const fromSnapshot: ResumeConfiguration = {
       config: { ...resolved.success, stateRoot },

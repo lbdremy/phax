@@ -32,6 +32,7 @@ vi.mock("../../../src/app/loadConfig.js", async () => {
     loadConfigFromMainCheckout: vi.fn((cwd: string, home: unknown) =>
       effect.Result.map(loadConfig(cwd, home), (config) => ({
         config,
+        configRoot: config.repoRoot,
         layers: { project: {}, localOverlay: null, globalOverlay: null },
         files: { project: `${config.repoRoot}/phax.json`, localOverlay: null, globalOverlay: null },
       })),
