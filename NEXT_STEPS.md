@@ -435,6 +435,11 @@ desktop — none is promised by the announcement.
       an unreadable run-status.json from `resolveRunRef` (exit 1) before `RunStatusUnreadableError`
       (exit 2) is reached. The `LocatedRun` proof migration (reset-phase, enter-phase, the session
       commands, archive, review, publish, finding) moves both onto the port.
+- [ ] **`baseline-from-head`, the baseline scripts read the committed baseline** —
+      `docs/briefs/baseline-from-head.md` (2026-12-03), spec to author after `gate-tolerances`. A flag
+      on `scripts/lint-baseline.ts` and `scripts/knip-baseline.ts` reads the baseline from a git
+      revision (by default `HEAD`), so a prune rewrites the file with authority from the committed
+      version; where a check from a revision fits (CI, not the gate) is the spec's to settle.
 - [ ] **`gate-every-red`, a gate runs every step and sends back every red** —
       `docs/briefs/gate-every-red.md` (2026-12-03), spec to author later. Today a gate stops at its
       first failing step and the fix turn sees that one. Fewer fix rounds against the time of steps
