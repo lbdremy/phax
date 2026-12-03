@@ -435,6 +435,11 @@ desktop — none is promised by the announcement.
       an unreadable run-status.json from `resolveRunRef` (exit 1) before `RunStatusUnreadableError`
       (exit 2) is reached. The `LocatedRun` proof migration (reset-phase, enter-phase, the session
       commands, archive, review, publish, finding) moves both onto the port.
+- [ ] **`gate-every-red`, a gate runs every step and sends back every red** —
+      `docs/briefs/gate-every-red.md` (2026-12-03), spec to author later. Today a gate stops at its
+      first failing step and the fix turn sees that one. Fewer fix rounds against the time of steps
+      already doomed and cascading reds; touches `gates.ts`, `fixLoop.ts` and the gate attribution
+      record, and `beforeGate` steps follow it.
 - [ ] **Run the Vibe secure e2e at `medium` (catalog-refresh F7).** On `mistral-large-4-0 @ low`,
       Large 4 does not always run the commands the suite asks for: `read-only resume` failed 2 of 3
       times on "git status ran", and `secure confined` and `protected paths` failed once each before
