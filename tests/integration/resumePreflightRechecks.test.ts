@@ -626,6 +626,8 @@ describe("phax resume — the resume preflight's decision, previewed then cleare
     expect(code).toBe(0);
     expect(out.logs).toEqual([
       `Run "${r.namespace}.${shortName}" (state: interrupted) — would resume from phase 2: phase-02`,
+      // The run folder was built without a snapshot, so the resume takes one; a preview saves none.
+      "configuration: the run had no snapshot; taken now from the main checkout",
       "Pass --yes to proceed.",
     ]);
     expect(out.errors).toEqual([]);

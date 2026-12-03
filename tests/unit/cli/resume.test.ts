@@ -1,4 +1,4 @@
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
@@ -13,10 +13,28 @@ import type { OwedStep, ResumeDecision, ResumeRefusal } from "../../../src/app/r
 import { phaseStatus } from "../../helpers/phaseStatusFixture.js";
 import { phaxCall } from "../../helpers/runnerCall.js";
 
-vi.mock("../../../src/app/loadConfig.js", () => ({ loadConfig: vi.fn() }));
+// The resume loads the main checkout's configuration; each test sets it through `loadConfig`.
+// The run folders hold no snapshot, so the resume runs with it and takes a snapshot of it.
+vi.mock("../../../src/app/loadConfig.js", async () => {
+  const effect = await import("effect");
+  const loadConfig = vi.fn<(cwd: string, home: unknown) => Result.Result<ResolvedConfig, Error>>();
+  return {
+    loadConfig,
+    loadConfigFromMainCheckout: vi.fn((cwd: string, home: unknown) =>
+      effect.Result.map(loadConfig(cwd, home), (config) => ({
+        config,
+        layers: { project: {}, localOverlay: null, globalOverlay: null },
+        files: { project: `${config.repoRoot}/phax.json`, localOverlay: null, globalOverlay: null },
+      })),
+    ),
+  };
+});
 vi.mock("../../../src/app/loadTelemetryConfig.js", () => ({ loadTelemetryConfig: vi.fn() }));
 vi.mock("../../../src/app/resolveRunRef.js", () => ({ resolveRunRef: vi.fn() }));
-vi.mock("../../../src/app/resume.js", () => ({ inspectResumeOfRun: vi.fn() }));
+vi.mock("../../../src/app/resume.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../../src/app/resume.js")>()),
+  inspectResumeOfRun: vi.fn(),
+}));
 vi.mock("../../../src/app/executePlan.js", () => ({ executePlan: vi.fn() }));
 vi.mock("../../../src/app/loadPlan.js", () => ({ loadPlan: vi.fn() }));
 vi.mock("../../../src/app/lock.js", () => ({
@@ -439,8 +457,11 @@ describe("runResume — a committed phase owing its handoff", () => {
     expect(lines).toEqual([
       'Run "test-ns.my-run" (state: running) — would resume from phase 1: phase-01',
       "  Writing the missing handoff of phase-01 first (its handoff turn did not finish).",
+      "configuration: the run had no snapshot; taken now from the main checkout",
       "Pass --yes to proceed.",
     ]);
+    // A preview writes nothing: the snapshot taken now is saved only by a cleared resume.
+    expect(existsSync(join(runPath, "config-snapshot.json"))).toBe(false);
   });
 
   it("previews the finishing line when only what follows the handoff is owed", async () => {
@@ -451,6 +472,7 @@ describe("runResume — a committed phase owing its handoff", () => {
     expect(lines).toEqual([
       'Run "test-ns.my-run" (state: running) — would resume from phase 1: phase-01',
       "  Finishing phase-01 first: its handoff is in place, its record and cleanup did not run.",
+      "configuration: the run had no snapshot; taken now from the main checkout",
       "Pass --yes to proceed.",
     ]);
   });

@@ -9,7 +9,8 @@
  * phax.json lists `light` first, whose step appends the phase it gates to a
  * marker file outside the repository, and `standard` second, whose step always
  * fails. The run records `light` and stops awaiting review at phase-02; phax.json
- * is then rewritten, and `phax resume --yes` either keeps `light` or refuses.
+ * is then rewritten, and `phax resume --yes` keeps `light` from the run's
+ * configuration snapshot, while `--reload-config` of a phax.json without it refuses.
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
@@ -245,24 +246,31 @@ describe("phax resume gates with the recorded gate profile", { timeout: 120_000 
     expect(closing[0]).not.toContain("fail-gate.mjs");
   });
 
-  it("refuses a recorded light that phax.json no longer defines, before phase-02's gate", async () => {
+  it("refuses a reload whose phax.json no longer defines the recorded light, before phase-02's gate", async () => {
     const held = await heldAtPhase02();
     const { r, marker, runKey, runPath } = held;
     writeFileSync(join(r.repo, "phax.json"), phaxJson(r, marker, ["standard"]));
     const statusBefore = readFileSync(join(runPath, "run-status.json"), "utf8");
+    const snapshotPath = join(runPath, "config-snapshot.json");
+    const snapshotBefore = readFileSync(snapshotPath, "utf8");
     const refusal = [
       'gate profile "light" is not defined in phax.json (defined: standard)',
       `  the run recorded it when it started; restore it in phax.json, or archive the run with \`phax archive ${runKey} --force\``,
       "",
     ].join("\n");
 
+    // Without --reload-config the run keeps its snapshot, which still defines light.
+    const fromSnapshot = await phaxCall(["resume", "foo"]);
+    expect(fromSnapshot.code).toBe(0);
+    expect(fromSnapshot.out).toContain("configuration: the run's snapshot of ");
+
     // The preview promises no resume it cannot make.
-    const preview = await phaxCall(["resume", "foo"]);
+    const preview = await phaxCall(["resume", "foo", "--reload-config"]);
     expect(preview.code).toBe(2);
     expect(preview.err).toBe(refusal);
     expect(preview.out).not.toContain("would resume");
 
-    const resumed = await phaxCall(["resume", "foo", "--yes"]);
+    const resumed = await phaxCall(["resume", "foo", "--yes", "--reload-config"]);
 
     expect(resumed.code).toBe(2);
     expect(resumed.out).not.toContain("would resume");
@@ -276,6 +284,7 @@ describe("phax resume gates with the recorded gate profile", { timeout: 120_000 
     expect(readFileSync(marker, "utf8")).toBe("phase-01\nphase-02\n");
     expect(newPhase02GateLogs(held)).toEqual([]);
     expect(readFileSync(join(runPath, "run-status.json"), "utf8")).toBe(statusBefore);
+    expect(readFileSync(snapshotPath, "utf8")).toBe(snapshotBefore);
   });
 
   it("refuses a run that recorded no gate profile with the archive remedy", async () => {

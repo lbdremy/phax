@@ -355,6 +355,8 @@ A gate attempt fails when the phase changed a path listed in phax.json "protecte
 
 A plan under docs/plans/ of a process repository whose phax.json "code.root" names this repository is gated as that repository's artifact: it must be Approved, recorded and fresh against this code, with the refusals a plan living with its code gets, and the run reaches review as any other. At review the run leaves the plan and spec alone and prints the phax artifact complete command to run in the process repository instead of completing anything. The process repository's phax.json is the nearest one walking up from the plan's directory, and phax reads only its "code" key. A plan runs loose, as before, when it sits anywhere else outside this repository, or when that phax.json is absent, has no "code" key, or has a code.root that resolves to another repository, whatever else the file holds. The run refuses with exit 2 when phax cannot tell whether a plan under that repository's docs/plans/ is linked (its phax.json is not a JSON object, or "code" has no "root" string), and when the link names this repository but is unusable: its "code" key does not decode, or code.root is not written canonically, is not exactly this repository's top level, or is not ignored or still tracked by the process repository.
 
+The run reads phax.json and phax.local.json from the repository's main checkout, wherever it is invoked (in a linked worktree, from the same directory relative to the main checkout), and saves them with the global overlay in the run folder as config-snapshot.json before the first phase starts. phax resume reads the run's configuration from that snapshot; phax resume --reload-config replaces it.
+
 Side effects: creates worktrees, commits files, writes to ~/.phax/runs/.
 
 ### Arguments
@@ -779,6 +781,8 @@ A run in awaiting_review (stopped at a declared interactive phase or a held one,
 
 A refused close puts the run back in awaiting_review with the reason in review-stop.json; an interrupt during a close does the same.
 
+The run's configuration is the snapshot phax run saved in the run folder (config-snapshot.json): resume resolves it through the checks a phax.json gets and never reads a phax.json for it, so an edit to phax.json after the run started, in the main checkout or in any worktree, changes nothing for the run. The main checkout's phax.json is read only to find the state root and the run, and a main checkout whose configuration does not load is refused with exit 1. Resume prints `configuration: the run's snapshot of <time>`. A run started before the snapshot existed takes one from the main checkout, saved once the resume is cleared, and says so. --reload-config reads phax.json and phax.local.json from the main checkout again, prints `configuration reloaded from <phax.json> and <phax.local.json> (changed|unchanged)` (the local overlay named only when one was read), and once the resume is cleared replaces the snapshot, appending { at, changed } to its reloads. A reloaded configuration that no longer defines the run's gate profile is refused as resume refuses it (exit 2), and the snapshot stays.
+
 Side effects: creates worktrees, commits files, writes to ~/.phax/runs/.
 
 ### Arguments
@@ -788,6 +792,7 @@ Side effects: creates worktrees, commits files, writes to ~/.phax/runs/.
 - **`-y --yes`** — Proceed without confirmation
 - **`--provider-priority <list>`** — Comma-separated provider priority override (e.g. mistral-vibe,claude-code)
 - **`--skip-acceptance`** — Skip the acceptance step of the phase this resume restarts at; its configured gate still runs
+- **`--reload-config`** — Read phax.json and phax.local.json from the main checkout again and replace the run's configuration snapshot
 - **`--json`** — Answer in JSON: the output on stdout, messages as JSON lines on stderr
 
 ### Examples

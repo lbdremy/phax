@@ -15,6 +15,23 @@ import { composePhaxState } from "./phaxState.js";
 import type { RunReviewInfo } from "../domain/runReviewInfo.js";
 import { REQUIRED_HANDOFF_SECTIONS } from "./handoffGuidance.js";
 import { committedHandoffIsValid, handoffPath } from "./handoffInjection.js";
+import {
+  type ConfigSnapshotUnreadableError,
+  type ConfigValidationError,
+  RunRefUnresolvedError,
+} from "../domain/errors.js";
+import { runKey } from "../domain/runRef.js";
+import type { ConfigSnapshot } from "../schemas/configSnapshot.js";
+import type { ResolvedConfig } from "../schemas/phaxConfig.js";
+import {
+  readConfigSnapshot,
+  reloadConfigSnapshot,
+  resolveConfigSnapshot,
+  takeConfigSnapshot,
+} from "./configSnapshot.js";
+import type { LoadedConfig } from "./loadConfig.js";
+import type { UsableHome } from "./phaxHome.js";
+import { resolveRunRef } from "./resolveRunRef.js";
 
 export type ResumeRefusalReason =
   | RunStatus["state"]
@@ -452,5 +469,107 @@ export function readRunHold(runPath: string): Effect.Effect<RunHold, FsError, Fi
       return yield* Effect.fail(new FsError({ message: decoded.failure.message }));
     }
     return decoded.success.hold;
+  });
+}
+
+/** Where a resume's configuration comes from, as `phax resume` says it. */
+export type ResumeConfigSource =
+  /** The run's config-snapshot.json, taken at `takenAt`. */
+  | { readonly kind: "snapshot"; readonly takenAt: string }
+  /** The run had no snapshot (started before config-snapshot.json existed): one was taken now. */
+  | { readonly kind: "taken-now" }
+  /** `--reload-config`: read again from the main checkout's files, absolute paths. */
+  | {
+      readonly kind: "reloaded";
+      readonly project: string;
+      readonly localOverlay: string | null;
+      readonly changed: boolean;
+    };
+
+/** The configuration a resume runs with, and the snapshot it saves once cleared. */
+export interface ResumeConfiguration {
+  /** The run's configuration: protection, before-gate steps, gate profiles and the rest. */
+  readonly config: ResolvedConfig;
+  readonly source: ResumeConfigSource;
+  /** The snapshot to write once the resume is cleared; null when the run's one stands. */
+  readonly save: ConfigSnapshot | null;
+  /** The run folder the snapshot belongs to. */
+  readonly runPath: string;
+}
+
+export interface ResumeConfigurationInput {
+  /** The run reference `phax resume` was given. */
+  readonly runRef: string;
+  /** The main checkout's configuration, as loaded: it locates the run, and a reload takes it. */
+  readonly main: LoadedConfig;
+  readonly home: UsableHome;
+  /** `--reload-config`. */
+  readonly reload: boolean;
+  /** The instant a snapshot taken or reloaded now records. */
+  readonly now: string;
+}
+
+/**
+ * The configuration a resume runs with. The main checkout's configuration only locates the run
+ * (its state root and namespace). Then: with `reload`, the main checkout's configuration
+ * replaces the run's snapshot, its reload recorded with whether the layers changed; otherwise the
+ * run's snapshot is resolved through the rules loadConfig runs, reading no config file; and a run
+ * with no snapshot takes one from the main checkout. Writes nothing: the snapshot to save is
+ * answered, for the caller to write once the resume is cleared, so a refused resume keeps the
+ * run's snapshot as it was. The state root stays the one the run was located in.
+ */
+export function resumeConfiguration(
+  input: ResumeConfigurationInput,
+): Effect.Effect<
+  ResumeConfiguration,
+  RunRefUnresolvedError | ConfigSnapshotUnreadableError | ConfigValidationError,
+  FileSystem
+> {
+  return Effect.gen(function* () {
+    const main = input.main.config;
+    const { stateRoot, repoRoot } = main;
+    const located = resolveRunRef(input.runRef, main, stateRoot);
+    if (Result.isFailure(located)) {
+      return yield* Effect.fail(new RunRefUnresolvedError({ message: located.failure.message }));
+    }
+    const runPath = join(
+      stateRoot,
+      "runs",
+      runKey(located.success.namespace, located.success.shortName),
+    );
+    const snapshot = yield* readConfigSnapshot(runPath);
+    if (snapshot === null) {
+      const taken: ResumeConfiguration = {
+        config: main,
+        source: { kind: "taken-now" },
+        save: takeConfigSnapshot(input.main, repoRoot, input.now),
+        runPath,
+      };
+      return taken;
+    }
+    if (input.reload) {
+      const save = reloadConfigSnapshot(snapshot, input.main, repoRoot, input.now);
+      const reloaded: ResumeConfiguration = {
+        config: main,
+        source: {
+          kind: "reloaded",
+          project: input.main.files.project,
+          localOverlay: input.main.files.localOverlay,
+          changed: save.reloads.at(-1)?.changed === true,
+        },
+        save,
+        runPath,
+      };
+      return reloaded;
+    }
+    const resolved = resolveConfigSnapshot(snapshot, repoRoot, input.home);
+    if (Result.isFailure(resolved)) return yield* Effect.fail(resolved.failure);
+    const fromSnapshot: ResumeConfiguration = {
+      config: { ...resolved.success, stateRoot },
+      source: { kind: "snapshot", takenAt: snapshot.takenAt },
+      save: null,
+      runPath,
+    };
+    return fromSnapshot;
   });
 }

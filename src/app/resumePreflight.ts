@@ -58,7 +58,13 @@ import {
 export interface ResumePreflightInput {
   /** The run reference `phax resume` was given, qualified or not. */
   readonly runRef: string;
+  /** The main checkout's configuration: it locates the run (its namespace and state root). */
   readonly config: ResolvedConfig;
+  /**
+   * The run's own configuration (resolved from its snapshot, or reloaded): the recorded gate
+   * profile must still be defined in it. Defaults to `config`.
+   */
+  readonly runConfig?: ResolvedConfig;
   readonly stateRoot: string;
   /** `--skip-acceptance`: refused at a phase with no acceptance step to skip. */
   readonly skipAcceptance: boolean;
@@ -188,7 +194,8 @@ function readPullRequestUrl(runPath: string): Effect.Effect<string | null, never
   }).pipe(Effect.orElseSucceed(() => null));
 }
 
-/** The gate profile the run recorded, refused when absent or no longer defined in phax.json. */
+/** The gate profile the run recorded, refused when absent or no longer defined in the run's
+ *  configuration. */
 function recordedGateProfile(
   runStatus: RunStatus,
   config: ResolvedConfig,
@@ -269,7 +276,7 @@ export const resumePreflight = definePreflight<InReviewRun | ResumeFromRun, "Res
       // one phax.json lists.
       const gateProfileId = yield* recordedGateProfile(
         runStatus,
-        input.config,
+        input.runConfig ?? input.config,
         located.qualifiedName,
       );
 

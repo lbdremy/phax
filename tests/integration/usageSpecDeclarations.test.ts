@@ -188,6 +188,8 @@ const ALLOWED_ADDITIONS: ReadonlyArray<readonly [string, string]> = [
   ...PROVIDER_VARIABLE_COMMANDS.map(
     (path) => [path, `after_long_help "Environment: ${PROVIDER_VARIABLES}"`] as const,
   ),
+  // gate-tolerances: `resume --reload-config` replaces the run's configuration snapshot.
+  ["resume", "flag --reload-config "],
 ];
 
 /** q-security-bare (refuse-bare): `security` and `security status` no longer declare their own
