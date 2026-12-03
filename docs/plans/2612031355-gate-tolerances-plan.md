@@ -11,12 +11,15 @@ Phases run core to surface: the config shape (phase-01), the configuration rules
 
 This repository's phax.json is protected during the run, and the installed phax that drives the run still reads the old array shape, so no phase edits phax.json. Tests and fixtures use made-up project configs only. `scripts/lint-baseline.ts`, `scripts/knip-baseline.ts` and their modules are not planned for edits: on 2026-12-03 the operator checked that their output is already formatted byte for byte, and phase-09 proves it with tests. They change only if those tests show the spec requires it.
 
+Operator prerequisite on main before the run starts (q-attribution-record, as amended on 2026-12-03): one pull request adds to `tests/unit/architecturalGuards.test.ts` a `CLOSURE_SRC_PENDING` list holding `src/schemas/history/gate-attribution/0.43.0.ts`, which the closure check tolerates. Nothing else is landed by the operator before the run. Phase-07 creates the frozen module itself, with its `packages/schemas/history.lock.json` line, the package's import and export of it, and its behaviour-corpus and format-registry lines. It never edits the guard file. If the guard holds no `CLOSURE_SRC_PENDING` naming the module, or if the package's closure brings in any other `src/` module, phase-07 stops and says so in its handoff.
+
 Operator follow-up on main after this run merges (spec §5.37, criterion ac-repo-config, which no phase of this run can land):
-1. Install the phax this run builds.
-2. Rewrite phax.json: add `"beforeGate": [{ "id": "format", "command": "pnpm format" }]` at the top level. Turn `standard` into `{ "protectedPaths": [], "beforeGate": [prune-lint, prune-knip], "steps": [...] }`. Here `prune-lint` is `{ "id": "prune-lint", "command": "tsx scripts/lint-baseline.ts --prune", "protectedWrites": ["lint-baseline.json"], "runsFrom": ["scripts/lint-baseline.ts", "scripts/lintBaseline.ts"] }`, and `prune-knip` is the same for `knip-baseline.json`, `scripts/knip-baseline.ts` and `scripts/knipBaseline.ts`. Then drop `pnpm format` from `steps`, keep `pnpm format:check`, and remove `knip-baseline.json` and `lint-baseline.json` from the global `protectedPaths`.
-3. Check that `tsx` resolves on the PATH phax gives a phase worktree's commands. If it does not, the step's command is the operator's to adjust.
-4. Optionally drop the array branch that phase-01 leaves in `tests/unit/site/gate.test.ts`.
-5. Run `phax validate` to check that `format` is the global before-gate step and that both writers are listed with their origins.
+1. Restore the closure guard: move `src/schemas/history/gate-attribution/0.43.0.ts` into `CLOSURE_SRC_ALLOWLIST` in `tests/unit/architecturalGuards.test.ts` and remove `CLOSURE_SRC_PENDING`.
+2. Install the phax this run builds.
+3. Rewrite phax.json: add `"beforeGate": [{ "id": "format", "command": "pnpm format" }]` at the top level. Turn `standard` into `{ "protectedPaths": [], "beforeGate": [prune-lint, prune-knip], "steps": [...] }`. Here `prune-lint` is `{ "id": "prune-lint", "command": "tsx scripts/lint-baseline.ts --prune", "protectedWrites": ["lint-baseline.json"], "runsFrom": ["scripts/lint-baseline.ts", "scripts/lintBaseline.ts"] }`, and `prune-knip` is the same for `knip-baseline.json`, `scripts/knip-baseline.ts` and `scripts/knipBaseline.ts`. Then drop `pnpm format` from `steps`, keep `pnpm format:check`, and remove `knip-baseline.json` and `lint-baseline.json` from the global `protectedPaths`.
+4. Check that `tsx` resolves on the PATH phax gives a phase worktree's commands. If it does not, the step's command is the operator's to adjust.
+5. Optionally drop the array branch that phase-01 leaves in `tests/unit/site/gate.test.ts`.
+6. Run `phax validate` to check that `format` is the global before-gate step and that both writers are listed with their origins.
 
 ## Gate profile
 
@@ -26,7 +29,7 @@ Operator follow-up on main after this run merges (spec §5.37, criterion ac-repo
 
 - (none)
 
-No new command. Phases regenerate the editor schemas with `pnpm dev schema upgrade` and the CLI reference with `pnpm gen:usage-spec` and `pnpm docs:cli`. All three are already allowed in `security.agentCommands`, so phax.json needs no security change.
+No new command. Phases regenerate the editor schemas with `pnpm dev schema upgrade` and the CLI reference with `pnpm gen:usage-spec` and `pnpm docs:cli`. Phase-07 refreshes the schemas package's derived files with `pnpm exec tsx scripts/schemas-check.ts --write`. All of these are already allowed in `security.agentCommands`, so phax.json needs no security change.
 
 ## Technical arbitrations
 
@@ -38,7 +41,7 @@ No new command. Phases regenerate the editor schemas with `pnpm dev schema upgra
 - The step commit's subject is `chore(phax): <step id> after <phase id>`. Its body is `Files written by the before-gate step <id>: <paths>`. Its trailers are `Run-Id`, `Short-Name`, `Phase-Title`, `Phax-Before-Gate` and `Gate-Log`, and never `Phase-Id`, so no reader takes it for the phase's own commit. phax finds a phase's step commits in git (after the phase commit on the run branch, by their `Run-Id` and `Phax-Before-Gate` trailers), not in status.json. Loss accepted: status.json does not name the step commits, and readers ask git.
 - The configuration snapshot is `config-snapshot.json` in the run folder, inline-versioned (`version: 1`) like security.json, and not a published format of the schemas package. It holds the repo-relative paths of the layers it read, the three layers' decoded JSON as read, `takenAt`, and `reloads: [{ at, changed }]`, which is carried across every replacement. That list is the reload record. A resume re-validates the layers through the same rules as loadConfig, without reading any config file. Loss accepted: the snapshot stores the inputs rather than a resolved object, so a phax upgraded mid-run re-judges them and may refuse them; and no published schema describes the file.
 - A run started before this release has no snapshot. Its resume takes one from the main checkout, saves it and says so. A resume or `--reload-config` whose configuration does not load, or no longer defines the run's gate profile, is refused as resume refuses today, and the snapshot stays.
-- Before-gate records follow the spec's indicative surface. Each attempt record lists one entry per step that ran, in order: `id`, `command` (as written: a string or a list), `exitCode`, `changed`, `time`, and `outcome` (`pass`, `fail` or `protected` for a plain step; `accepted`, `refused` or `fail` for a writer). A writer's entry also carries `treeBefore` and `written: [{ path, blob }]`. A required `gateWrites` field records the gate-only-reads check: null when the run order holds no writer, else a pass or a fail naming the gate step's command and the paths it changed. Where this record lives is open question q-attribution-record.
+- Before-gate records follow the spec's indicative surface. Each attempt record lists one entry per step that ran, in order: `id`, `command` (as written: a string or a list), `exitCode`, `changed`, `time`, and `outcome` (`pass`, `fail` or `protected` for a plain step; `accepted`, `refused` or `fail` for a writer). A writer's entry also carries `treeBefore` and `written: [{ path, blob }]`. A required `gateWrites` field records the gate-only-reads check: null when the run order holds no writer, else a pass or a fail naming the gate step's command and the paths it changed. The record lives in gate-attribution.json under a new stamp, and phase-07 freezes today's shape as `src/schemas/history/gate-attribution/0.43.0.ts` (q-attribution-record).
 - security.json becomes version 4: `protectedPaths.globs` is a list of `{ glob, origin }`, with origin `global`, `profile`, `beforeGate:<id>` or `config`. A version 3 file is lifted with origin `unrecorded` on each glob, a value phax never writes. The agent-command `source` gains `before-gate`.
 - The phase prompt's gate section lists the before-gate steps in run order: plain steps as commands phax runs before the gate and the agent may run, and writers by id as run by phax alone, with the files they write. The fix prompt names a failed before-gate step and its log, a plain step's protected change, a writing gate step, and the paths involved.
 - Each before-gate step's output goes to its own log beside the attempt log, named after the attempt log with `.before-gate.<id>.log` in place of `.log`. The failure message names that log.
@@ -745,7 +748,7 @@ Freeze, as acceptance tests at executePlan's entry, how an attempt runs its befo
 ### Detailed instructions
 
 - Create the harness `tests/helpers/beforeGateRun.ts`. It builds a temporary git repository with a phax.json written in the object shape, tracked `runsFrom` files, and node scripts used as step commands. Each script appends its name to a log file outside the worktree (in the test's temporary directory) and writes the files the case needs. The harness loads the config with `loadConfig` from that repository and runs one phase end to end through `executePlan` with the real git and shell adapters and the fake provider CLIs, as `tests/integration/protectedPathsGate.test.ts` does, with a scripted agent turn per attempt. It exposes the outcome: the error or result, `exitCodeForError` of an error, the run and phase status JSON read raw, the phase folder's attempt records read raw, the prompts the fake agent received, the run branch's `git log`, and the worktree's files. Use only exports that exist after phase-05.
-- `tests/integration/beforeGateRunner.test.ts`. (a) Order: the global step `fmt` and the profile step `prune-debt` each append their id, and the first gate step appends `gate`; the log reads `fmt`, `prune-debt`, `gate`. (b) Command list: the writer `prune-other` with `command: ["node a.mjs", "node b.mjs"]`, standing for the spec's `other-tool prune` then `oxfmt other-baseline.json`. Both change `other-baseline.json` and append their names. The log holds both in order, and the attempt is not failed for either write. (c) A list whose first command exits 1: the second never appends, no later before-gate or gate step appends, and the fix prompt names the step and its log. (d) `fmt` exits 1: no later step appends, and the fix prompt names `fmt` and its log. (e) `fmt` rewrites `.ruleset.json` (in the global `protectedPaths`): the attempt fails as a protected-paths failure naming `fmt` and `.ruleset.json`. (f) The step record of a phase passing on attempt 2 lists `fmt` and `prune-debt` per attempt with exit code, time and changed paths, and `prune-debt` with `treeBefore` and a blob per written path. Read the record where open question q-attribution-record settles it: under pre-run-freeze, the `beforeGate` array of each attempt's gate-attribution step record; under separate-record, the per-attempt before-gate file.
+- `tests/integration/beforeGateRunner.test.ts`. (a) Order: the global step `fmt` and the profile step `prune-debt` each append their id, and the first gate step appends `gate`; the log reads `fmt`, `prune-debt`, `gate`. (b) Command list: the writer `prune-other` with `command: ["node a.mjs", "node b.mjs"]`, standing for the spec's `other-tool prune` then `oxfmt other-baseline.json`. Both change `other-baseline.json` and append their names. The log holds both in order, and the attempt is not failed for either write. (c) A list whose first command exits 1: the second never appends, no later before-gate or gate step appends, and the fix prompt names the step and its log. (d) `fmt` exits 1: no later step appends, and the fix prompt names `fmt` and its log. (e) `fmt` rewrites `.ruleset.json` (in the global `protectedPaths`): the attempt fails as a protected-paths failure naming `fmt` and `.ruleset.json`. (f) The step record of a phase passing on attempt 2 lists `fmt` and `prune-debt` per attempt with exit code, time and changed paths, and `prune-debt` with `treeBefore` and a blob per written path. Read it, raw, from the `beforeGate` array of each attempt's gate-attribution record (q-attribution-record).
 - `tests/integration/beforeGateWriters.test.ts`. (g) The gate step `node gen-check.mjs` rewrites `src/generated.ts` in a profile whose `beforeGate` holds `prune-debt`: the attempt fails, naming the command, `src/generated.ts` and `beforeGate`. (h) `prune-debt` also changes `.ruleset.json`: the step is refused, the worktree is as before the step, the phase pauses with no fix attempt counted (the same run state and exit code a refused gate step gives today; read them from `tests/integration/gateRefusal.test.ts`), and the output or failure names `prune-debt` and `.ruleset.json`. (i) Attempt 1: `prune-debt` drops an entry from `debt-baseline.json` and rewrites `src/totals.ts`, then a gate step fails. When the fix turn starts (the scripted agent records the files it sees), `debt-baseline.json` holds its phase-base content, `src/totals.ts` is as it was just before `prune-debt` ran, and attempt 2's log reads `fmt`, `prune-debt`, `gate`.
 - Every test carries `it.fails`. Each must fail on an assertion against phase-05's code, where no before-gate step runs: the log is empty, nothing is refused, the record has no before-gate entries. Check locally with the markers removed that every test fails on an `expect`, never on an import, a type or a crash of the harness. Do not write the without-writer cases (a writing gate step that passes, the agent check before any step). They pass today, so they belong to phase-07's in-phase tests.
 - The harness and its scripts are frozen with the tests, so list them on the acceptance line. Do not touch any source file.
@@ -766,7 +769,7 @@ Freeze, as acceptance tests at executePlan's entry, how an attempt runs its befo
 
 ### Boundary contracts
 
-Tests (consumer) → `loadConfig` and `executePlan` (producers) with real git and shell adapters and fake provider CLIs. The observable contract is the step scripts' log, the worktree's files, the run branch, the phase folder's records read raw, the run and phase status, the fake agent's prompts, and `exitCodeForError`.
+Tests (consumer) → `loadConfig` and `executePlan` (producers) with real git and shell adapters and fake provider CLIs. The observable contract is the step scripts' log, the worktree's files, the run branch, the phase folder's records read raw (the gate attribution's `beforeGate` entries among them), the run and phase status, the fake agent's prompts, and `exitCodeForError`.
 
 ### Test strategy
 
@@ -775,7 +778,7 @@ Tests (consumer) → `loadConfig` and `executePlan` (producers) with real git an
 - a command list stops at its first failing command and the attempt fails naming the step and its log — medium · example · the log and the fix prompt · acceptance · ac-command-list-stops
 - a failing before-gate step fails the attempt into the fix loop with no later step run — medium · example · the log and the fix prompt naming fmt and its log · acceptance · ac-step-exit
 - a plain step that writes a protected file fails the attempt naming the step and the path — medium · example · the protected-paths failure naming fmt and .ruleset.json · acceptance · ac-plain-step-protected
-- each attempt records every before-gate step with exit code, time and changed paths, and a writer with its tree and blobs — medium · example · the attempt records read raw · acceptance · ac-step-record
+- each attempt records every before-gate step with exit code, time and changed paths, and a writer with its tree and blobs — medium · example · the gate-attribution records' beforeGate entries read raw · acceptance · ac-step-record
 - a gate step that writes, in a profile with a protected writer, fails the attempt naming the step and the paths — medium · example · the attempt failure naming the command, src/generated.ts and beforeGate · acceptance · ac-gate-write-with-writer
 - a writer that changes a protected path outside its protectedWrites is refused, its writes undone, and the phase paused with no fix attempt counted — medium · example · worktree files, run and phase status, and exit code as for a refused gate step · acceptance · ac-writer-outside
 - a failed attempt's tightening is discarded before the fix turn and the next attempt re-runs the checks in order — medium · example · the files the fix turn sees and attempt 2's log · acceptance · ac-fix-loop
@@ -799,7 +802,7 @@ With markers, both files pass. With markers removed locally, every test fails on
 
 ### Expected handoff content
 
-Record the harness's exported API, the step scripts and what each writes and logs, each test's assertions, the record location assumed for q-attribution-record, and confirmation that each test fails for its stated reason without the marker. Explain any deviation from the planned files.
+Record the harness's exported API, the step scripts and what each writes and logs, each test's assertions, the gate-attribution fields the record test reads, and confirmation that each test fails for its stated reason without the marker. Explain any deviation from the planned files.
 
 ### Commit subject
 
@@ -817,7 +820,7 @@ Freeze, at executePlan's entry, how an attempt runs its before-gate steps: globa
 **Recommended effort:** xhigh
 **Assignment reason:** The operator's brief assigns claude-opus-5-5 to this run's code phases. This phase designs a new stage of the fix loop and new git plumbing, on a security boundary.
 
-Each gate attempt checks the agent's changes first. It then runs the global and the profile's before-gate steps in order, judging each step's changes, and only then the gate. A plain step that writes a protected path fails the attempt. A writer that writes another protected path is refused and pauses the phase. A failing step fails into the fix loop. A writing gate step fails beside a writer. A failed attempt's tightening is put back. Every step run is recorded.
+Each gate attempt checks the agent's changes first. It then runs the global and the profile's before-gate steps in order, judging each step's changes, and only then the gate. A plain step that writes a protected path fails the attempt. A writer that writes another protected path is refused and pauses the phase. A failing step fails into the fix loop. A writing gate step fails beside a writer. A failed attempt's tightening is put back. Every step run is recorded in the gate attribution, whose 0.43.0 shape this phase freezes as a history module.
 
 ### Detailed instructions
 
@@ -828,13 +831,17 @@ Each gate attempt checks the agent's changes first. It then runs the global and 
 - Attempt order in `src/app/fixLoop.ts`. (1) Agent check: today's `checkProtectedPaths` against the phase base, before any step. A protected change fails the attempt as today, and no before-gate or gate step runs. (2) Before-gate steps. A failing step fails the attempt into the fix loop, naming the step and its log, and no later step runs. A plain step's protected change is a protected-paths failure naming the step. A refused writer records the gate as rejected and pauses the phase, with no fix prompt and no fix attempt counted, through the same path a refused gate step takes today (`GateStepRefusedError` or a sibling the pause handling also accepts), so `phax resume <run> --yes` re-enters at the agent check, the before-gate steps and the gate with a fresh budget. (3) Gate steps. When the run order holds a writer, take the worktree tree before each gate step and fail the attempt as soon as one changes it, naming the command and the paths and saying `a gate only reads in a profile with a protected writer; move this step to beforeGate`. Without a writer, gate steps run exactly as today. (4) The after-gate protected check stays as today in runs without a writer. In runs with one, the per-step and gate-write checks replace it.
 - A failed attempt in which a writer ran (gate failure, gate-write failure, or a later step's failure) puts the worktree back to the tree taken just before the first writer, before the next agent turn or pause (§5.27).
 - `GateOutcome` gains `beforeGate: { phaseTree: string | null, writers: [{ id, treeBefore, treeAfter, changed }] }` for phase-08. In this phase the phase commit still takes the whole worktree. Phase-08 splits it.
-- Records, per open question q-attribution-record (recommended pre-run-freeze: the operator has already landed `src/schemas/history/gate-attribution/0.43.0.ts` and its guard and package entries). In `src/schemas/gateAttribution.ts`, the attribution gains the required `beforeGate` array (`id`, `command` as written, `exitCode`, `changed`, `time`, `outcome`; writers also `treeBefore` and `written: [{ path, blob }]`) and the required `gateWrites` field (null, or a pass, or a fail with the command and the paths). Bump the format's current stamp as the gate-step-times change did. In `src/schemas/persisted.ts`, read a 0.43.0-stamped file through the frozen module, lifted with `beforeGate: []` and `gateWrites: null`. Update the package listing, the format registry and the behaviour corpus's gate-attribution cases, adding constraint cases for the new fields. If the operator decided separate-record, write the entries and the gate-write check to a per-attempt `<attempt log stem>.before-gate.json` with an inline `version: 1` schema in a new `src/schemas/beforeGateRecord.ts`, and leave gate-attribution unchanged.
+- Freeze today's gate-attribution shape first, before changing it (q-attribution-record). Create `src/schemas/history/gate-attribution/0.43.0.ts`, a standalone module in the style of `0.33.0.ts`: a header comment naming the releases that wrote it and the rule that it is never edited and only `src/schemas/persisted.ts` may import it in phax, a copy of the current shape from `src/schemas/gateAttribution.ts` that imports nothing but `effect`, and the exports `GateAttributionV0_43_0Schema`, the type `GateAttributionV0_43_0` and `decodeGateAttributionV0_43_0`. Import it in `packages/schemas/src/formats/recordTimeline.ts` as the `0.43.0` release (the shape map, the decoder list and the union types beside `0.33.0`), and export its schema and type from `packages/schemas/src/index.ts` beside the 0.33.0 ones and the new current shape. Add its `packages/schemas/history.lock.json` line, its behaviour-corpus and format-registry lines (`tests/behaviourCorpus/cases/formats/gate-attribution.json`, `tests/helpers/property/formatRegistry.ts`, and `tests/behaviourCorpus/subjects.ts` or the digests if they need it), and the schemas package's export and type tests, as the gate-step-times run did for 0.33.0. Refresh the package's derived files with `pnpm exec tsx scripts/schemas-check.ts --write`. It writes the lock line, the format's `next` snapshot and the generated current-shape names.
+- Never edit `tests/unit/architecturalGuards.test.ts`. The operator's pre-run lift adds a `CLOSURE_SRC_PENDING` list holding `src/schemas/history/gate-attribution/0.43.0.ts`, which the closure check tolerates, and the restore after the merge is the operator's too. If that list is missing, or if the package's closure brings in any `src/` module other than the frozen one, stop and say so in the handoff rather than working around the guard.
+- Then grow the current shape. In `src/schemas/gateAttribution.ts`, the attribution gains the required `beforeGate` array (`id`, `command` as written, `exitCode`, `changed`, `time`, `outcome`; writers also `treeBefore` and `written: [{ path, blob }]`) and the required `gateWrites` field (null, or a pass, or a fail with the command and the paths), under the format's new current stamp. In `src/schemas/persisted.ts`, read a 0.43.0-stamped file through the frozen module, lifted with `beforeGate: []` and `gateWrites: null`. Update the behaviour corpus's gate-attribution cases for the current shape, adding constraint cases for the new fields.
 - `src/domain/gate/fixPrompt.ts`: name a failed before-gate step and its log, a plain step's protected change, and a writing gate step with its paths. `src/app/resumeInstructions.ts`: after a refused step, say `phax resume <run> --yes runs the agent check, the before-gate steps and the gate again`. Print the spec's §6 lines for a refused step.
 - In-phase tests: `tests/unit/beforeGateJudge.test.ts` (judgement table) and `tests/integration/beforeGateInPhase.test.ts`. Cover a profile with no writer whose gate step rewrites a non-protected file (the attempt passes and the file is in the phase commit), the same gate step beside no writer in the spec's paired case, an agent edit of `debt-baseline.json` that fails before any step runs (the fix prompt names the path as today), and a phase paused on a refused writer that `phax resume <run> --yes` runs again with a fresh fix budget. Use `tests/helpers/beforeGateRun.ts` without changing it.
 
 ### Planned files to create
 
 - `src/app/beforeGate.ts`
+- `src/schemas/history/gate-attribution/0.43.0.ts`
+- `packages/schemas/snapshots/gate-attribution/next.schema.json`
 - `tests/integration/gitWorktreeTreeContract.test.ts`
 - `tests/unit/beforeGateJudge.test.ts`
 - `tests/integration/beforeGateInPhase.test.ts`
@@ -852,12 +859,15 @@ Each gate attempt checks the agent's changes first. It then runs the global and 
 - `src/domain/gate/fixPrompt.ts`
 - `src/schemas/gateAttribution.ts`
 - `src/schemas/persisted.ts`
+- `packages/schemas/history.lock.json`
+- `packages/schemas/src/formats/recordTimeline.ts`
+- `packages/schemas/src/index.ts`
+- `tests/helpers/property/formatRegistry.ts`
 - `tests/behaviourCorpus/cases/formats/gate-attribution.json`
 - `tests/behaviourCorpus/cases/encode/gate-attribution.json`
 
 ### Optional files that may be edited
 
-- `src/schemas/beforeGateRecord.ts`
 - `src/app/gates.ts`
 - `src/app/gateAttribution.ts`
 - `src/app/protectedPathsCheck.ts`
@@ -869,18 +879,19 @@ Each gate attempt checks the agent's changes first. It then runs the global and 
 - `src/domain/gate/attemptFiles.ts`
 - `src/schemas/gateTimeLift.ts`
 - `src/schemas/schemaUrl.ts`
+- `src/schemas/release.ts`
 - `src/cli/definitions/runOutcome.ts`
 - `src/cli/definitions/recordsExplain.ts`
 - `src/app/recordsExplain.ts`
-- `packages/schemas/src/index.ts`
-- `packages/schemas/src/formats/recordTimeline.ts`
-- `tests/helpers/property/formatRegistry.ts`
+- `packages/schemas/src/generated/index.ts`
+- `packages/schemas/shipped-json.json`
 - `tests/type/schemasPackage.ts`
 - `tests/behaviourCorpus/subjects.ts`
 - `tests/behaviourCorpus/baseline/snapshot-digests.json`
 - `tests/unit/gateAttribution.test.ts`
 - `tests/unit/gateAttribution.reader.test.ts`
 - `tests/unit/persisted.test.ts`
+- `tests/unit/schemasPackage/exports.test.ts`
 - `tests/unit/schemasPackage/currentShapes.test.ts`
 - `tests/unit/schemasPackage/documents.ts`
 - `tests/unit/schemasPackage/recordTimeline.test.ts`
@@ -892,7 +903,7 @@ Each gate attempt checks the agent's changes first. It then runs the global and 
 
 ### Boundary contracts
 
-Fix loop (consumer) → `src/app/beforeGate.ts` (producer): one result per step with `treeBefore`, `changed`, the judgement and, for writers, the written blobs. Git port (producer) → before-gate runner (consumer): worktree trees without touching the real index, tree diffs, restores and blob ids, held to one contract suite for the fake and the real adapter. Fix loop (producer) → commit step (consumer, phase-08): `GateOutcome.beforeGate` with the phase tree and each writer's trees. Records (producer) → `phax records explain` and the schemas package (consumers): the before-gate entries and the gate-write check per attempt.
+Fix loop (consumer) → `src/app/beforeGate.ts` (producer): one result per step with `treeBefore`, `changed`, the judgement and, for writers, the written blobs. Git port (producer) → before-gate runner (consumer): worktree trees without touching the real index, tree diffs, restores and blob ids, held to one contract suite for the fake and the real adapter. Fix loop (producer) → commit step (consumer, phase-08): `GateOutcome.beforeGate` with the phase tree and each writer's trees. gate-attribution.json (producer) → `phax records explain`, `src/schemas/persisted.ts` and the schemas package (consumers): the current shape carries the before-gate entries and the gate-write check per attempt, and a 0.43.0-stamped file decodes through the frozen module and lifts with none.
 
 ### Test strategy
 
@@ -911,23 +922,25 @@ Fix loop (consumer) → `src/app/beforeGate.ts` (producer): one result per step 
 2. Pure step judgement
 3. Before-gate runner app module
 4. Fix loop order: agent check, steps, gate with gate-write check, restore on failure, refusal pause
-5. Records and persisted reader; behaviour corpus
-6. Fix prompt and resume wording
-7. Acceptance markers removed; in-phase tests
+5. Freeze the 0.43.0 gate-attribution module with its lock line, package import and export, corpus and registry lines
+6. Grow the current shape and the persisted reader's lift; schemas-check --write
+7. Fix prompt and resume wording
+8. Acceptance markers removed; in-phase tests
 
 ### Excluded scope
 
 - Splitting the phase commit and step commits, the commit-only resume, later checks against the last commit, reset (phase-08).
 - Any change to the acceptance test files beyond removing markers.
 - Enforcing read-only gates in runs without a writer (spec non-goal).
+- Editing tests/unit/architecturalGuards.test.ts: the CLOSURE_SRC_PENDING lift and its restore are the operator's.
 
 ### Verification
 
-On a temporary repository with the spec's example config and scripted steps, a run's attempt logs show the agent check, `fmt`, `prune-debt` and then the gate. A refused writer leaves the worktree as before the step, with the phase paused. `pnpm dev records explain` on the phase still reads its attribution.
+On a temporary repository with the spec's example config and scripted steps, a run's attempt logs show the agent check, `fmt`, `prune-debt` and then the gate. A refused writer leaves the worktree as before the step, with the phase paused. `pnpm dev records explain` on the phase still reads its attribution. `pnpm exec tsx scripts/schemas-check.ts` passes, and the closure guard passes with the operator's `CLOSURE_SRC_PENDING` entry.
 
 ### Expected handoff content
 
-Record the Git port method names and signatures, the path and exports of `src/app/beforeGate.ts`, the exact `GateOutcome.beforeGate` shape phase-08 consumes, the record shape and where it is written (and which q-attribution-record option was implemented), the before-gate log naming, how a refusal reaches the pause, and that the phase commit still holds the whole worktree. Explain any deviation from the planned files.
+Record the Git port method names and signatures, the path and exports of `src/app/beforeGate.ts`, the exact `GateOutcome.beforeGate` shape phase-08 consumes, the gate-attribution current shape and its new stamp, the frozen module's path and exports and every package, lock, corpus and registry line added for it, the before-gate log naming, how a refusal reaches the pause, and that the phase commit still holds the whole worktree. Say whether the package's closure brings in any `src/` module other than the frozen one (expected: none) and whether `CLOSURE_SRC_PENDING` was present. Remind the operator of the restore after the merge. Explain any deviation from the planned files.
 
 ### Commit subject
 
@@ -935,7 +948,7 @@ Record the Git port method names and signatures, the path and exports of `src/ap
 
 ### Commit body
 
-Each attempt checks the agent's changes against the phase base first, then runs the global and the profile's before-gate steps in order, judging each step's changes against the tree taken before it, then the gate. A failing step or a plain step's protected write fails the attempt into the fix loop. A writer that writes another protected path is refused, undone and paused for the operator. In a profile with a writer, a gate step that writes fails the attempt. A failed attempt's tightening is put back before the next turn, and every step run is recorded per attempt.
+Each attempt checks the agent's changes against the phase base first, then runs the global and the profile's before-gate steps in order, judging each step's changes against the tree taken before it, then the gate. A failing step or a plain step's protected write fails the attempt into the fix loop. A writer that writes another protected path is refused, undone and paused for the operator. In a profile with a writer, a gate step that writes fails the attempt. A failed attempt's tightening is put back before the next turn. Every step run is recorded in the gate attribution, whose 0.43.0 shape is frozen as a history module.
 
 ---
 
@@ -1163,7 +1176,7 @@ The site build renders the three pages with no broken link. Every config example
 
 ### Expected handoff content
 
-List the sections added or rewritten per page and the examples used. Restate the operator's follow-up on main after the merge: install this build; rewrite phax.json with `format` as the global before-gate step, `prune-lint` and `prune-knip` as writers in `standard`, `pnpm format` out of `steps` with `pnpm format:check` kept, and both baselines out of the global `protectedPaths`; check that `tsx` resolves on a phase worktree's PATH; optionally drop the array branch of `tests/unit/site/gate.test.ts`; and run `phax validate`. Explain any deviation from the planned files.
+List the sections added or rewritten per page and the examples used. Restate the operator's follow-up on main after the merge: restore the closure guard by moving `src/schemas/history/gate-attribution/0.43.0.ts` into `CLOSURE_SRC_ALLOWLIST` and removing `CLOSURE_SRC_PENDING`; install this build; rewrite phax.json with `format` as the global before-gate step, `prune-lint` and `prune-knip` as writers in `standard`, `pnpm format` out of `steps` with `pnpm format:check` kept, and both baselines out of the global `protectedPaths`; check that `tsx` resolves on a phase worktree's PATH; optionally drop the array branch of `tests/unit/site/gate.test.ts`; and run `phax validate`. Explain any deviation from the planned files.
 
 ### Commit subject
 
