@@ -43,7 +43,7 @@ No new command. Phases regenerate the editor schemas with `pnpm dev schema upgra
 - The phase prompt's gate section lists the before-gate steps in run order: plain steps as commands phax runs before the gate and the agent may run, and writers by id as run by phax alone, with the files they write. The fix prompt names a failed before-gate step and its log, a plain step's protected change, a writing gate step, and the paths involved.
 - Each before-gate step's output goes to its own log beside the attempt log, named after the attempt log with `.before-gate.<id>.log` in place of `.log`. The failure message names that log.
 
-## Open questions
+## Arbitrated questions
 
 ### q-writer-command-grant — §5.35 says the agent is never allowed a protected writer's command. A broad allowance in `security.agentCommands` (such as `node`) can cover the writer's command by token prefix. How does phax keep the writer's command out of the agent's reach?
 
@@ -52,12 +52,23 @@ No new command. Phases regenerate the editor schemas with `pnpm dev schema upgra
 
 Recommendation: refuse-covered — Only refusing holds the spec's 'never' on every provider. Its cost falls once, at configuration time, and the fix is a one-line edit. In this repository, `tsx …` is covered neither by `node` nor by `pnpm exec tsx`, so nothing changes here. Phase-04 is written to this recommendation.
 
+Decision: other — by operator (Rémy Loubradou), 2026-12-03
+Why: Decided by the operator on 2026-12-03: no check. phax never adds a protected writer's command to the agent's allowed set itself (that is what §5.35's 'never allow it' means here), and it neither refuses nor narrows a configured allowance that happens to cover the command, nor adds a native deny rule for it. Nothing needs it: if the agent runs the writer's command, or reaches a protected file any other way, that is the agent's change to a protected path, caught by the check that runs on the agent's changes before any before-gate step (§5.17) and visible in the reconciliation diff; the attempt fails. A command that wants to be authoritative can start from `git show HEAD:<file>` itself (HEAD is the phase base during beforeGate); the docs phase says so as advice for writer commands, not as phax logic. Rewrite phase-04 accordingly: drop the covered-allowance refusal and its tests; keep that the agent's set never gains a writer's command and that plain steps are allowed as gate steps are. Advocate: Refusing a covering allowance holds the spec's 'never' on every provider, at the cost of a one-line configuration edit made once, and the agent can then never run the tightening code outside the step's contract. Principles: C1, C4. Reversibility: cheap. Revised: phase-04, phase-10. Phase: phase-04.
+
 ### q-attribution-record — Growing gate-attribution.json with the before-gate records means freezing today's shape as `src/schemas/history/gate-attribution/0.43.0.ts`. That module joins the published schemas package, whose source list is pinned by equality in the protected `tests/unit/architecturalGuards.test.ts` (`CLOSURE_SRC_ALLOWLIST`), which no phase may edit. Where do the before-gate records go?
 
 - pre-run-freeze — Before the run starts, the operator lands on main the frozen `gate-attribution/0.43.0.ts` (a copy of today's shape under the history convention), its `packages/schemas/history.lock.json` line, the package's listing of it, and its guard entry. Phase-07 then gives gate-attribution.json the required `beforeGate` and `gateWrites` fields under a new stamp — abandons: a run that starts on its own: it waits on an operator commit made outside any gated phase, and if that commit is missing, phase-07's gate fails on a protected guard the agent may not fix
 - separate-record — Record each attempt's before-gate entries and gate-write check in their own file beside the attempt's step record, versioned inline as security.json is, and leave gate-attribution.json and the schemas package unchanged — abandons: the before-gate steps inside the gate attribution and the published schemas package, as the spec's surface sketches them: a reader of a phase's records reads two files per attempt, and no published schema describes the new one
 
 Recommendation: pre-run-freeze — The spec (§10) and the operator's brief both ask for the gate attribution as a stamped shape with its history module. The operator's step is a byte copy plus three list entries, made once before the run. Phase-07 and phase-06 are written to this recommendation, and each says what changes under separate-record.
+
+Decision: pre-run-freeze — by operator (Rémy Loubradou), 2026-12-03
+Why: Decided by the operator on 2026-12-03. The operator lands the frozen gate-attribution history module, its history.lock.json line, the package listing and its CLOSURE_SRC_ALLOWLIST entry on main through one additive pull request before the run starts; nothing is restored after. The plan's preamble names that prerequisite and what the run checks of it. Advocate: A separate record lets the run start on its own, with no operator commit outside a gated phase and no risk of phase-07 failing on a protected guard. Principles: E0, C1. Reversibility: costly. Revised: none. Phase: phase-07.
+
+## Decision log
+
+- 2026-12-03 q-writer-command-grant decided other — operator (Rémy Loubradou) — revised 2 sections
+- 2026-12-03 q-attribution-record decided pre-run-freeze — operator (Rémy Loubradou)
 
 ---
 
@@ -532,12 +543,12 @@ loadConfig refuses writer keys out of pairs, empty command lists, doubled ids, n
 **Recommended effort:** medium
 **Assignment reason:** The operator's brief assigns claude-opus-5-5 to this run's code phases. The phase extends existing patterns (the posture version, agent commands, preflight), so medium effort is enough.
 
-A phase's security.json records each protected glob with its origin, and `phax validate` prints the global list and each profile's additions with their origins. In secure mode the agent may run the plain before-gate steps and never a protected writer's command, and the provider's native deny rules cover writer paths. A `runsFrom` glob that names no tracked file at the run's base stops `phax run` and `phax resume` with exit 2 before any agent turn.
+A phase's security.json records each protected glob with its origin, and `phax validate` prints the global list and each profile's additions with their origins. In secure mode the agent may run the plain before-gate steps, phax never adds a protected writer's command to the agent's allowed set, and the provider's native deny rules cover writer paths. A `runsFrom` glob that names no tracked file at the run's base stops `phax run` and `phax resume` with exit 2 before any agent turn.
 
 ### Detailed instructions
 
 - In `src/schemas/securityPosture.ts`, add version 4: `protectedPaths.globs` becomes `NonEmptyArray(Struct { glob, origin })`. phax writes `origin` as `global`, `profile`, `config`, or `beforeGate:<id>` (a template literal). `readSecurityPosture` lifts version 3 by giving every glob the origin `unrecorded`, a value phax never writes, and keeps lifting versions 1 and 2 as today. The agent-command `source` literal gains `before-gate`. `src/app/executePlan.ts` writes version 4 from the effective list.
-- In `src/domain/security/agentCommands.ts`, add every command of every plain before-gate step in the run order (each element of a command list) as an allowance, as gate step commands are added, with source `before-gate`. Never add a protected writer's command. Following open question q-writer-command-grant's recommendation (refuse-covered), the run and resume preflights (`src/app/runPreflight.ts`, `src/app/resumePreflight.ts`) refuse with exit 2 when an allowance in `security.agentCommands` covers a writer's command, by exact normalised match or by a broad token prefix as `checkRequiredCommands` matches. The refusal names the allowance and the step. If the operator decided deny-where-native instead, do not refuse: in `src/infra/providers/claudeCode.ts`, add a `Bash(<command>)` deny rule for each writer command in secure mode, and record the uncovered providers in security.json.
+- In `src/domain/security/agentCommands.ts`, add every command of every plain before-gate step in the run order (each element of a command list) as an allowance, as gate step commands are added, with source `before-gate`. Never add a protected writer's command: that is all §5.35 asks of phax here. Add no check on configured allowances. A `security.agentCommands` entry that happens to cover a writer's command is neither refused nor narrowed, and no native deny rule is added for the command. A protected file the agent changes, by running that command or any other way, is caught by the check on the agent's changes before any before-gate step.
 - The providers' native deny rules already derive from the effective list (phase-03). Add a test that the Claude session's deny rules include a writer's `protectedWrites` and `runsFrom` paths, and that no rule is lifted for a writer.
 - Add the runsFrom preflight (§5.17) to `src/app/runPreflight.ts` and `src/app/resumePreflight.ts`. For every `runsFrom` glob of a step in the run order (global steps plus the run's profile's, as resolved), list the tracked files at the run's base commit through the Git port (add a port method if none lists a tree's paths) and match them in phax's glob dialect, case-folded. A glob that matches none refuses with exit 2, as `gateProfiles.standard.beforeGate[0].runsFrom[1]: "tools/debt/**" matches no file at the run's base`, before any agent turn. On `phax run`, also before the run is named, as the other config refusals do.
 - In `src/cli/definitions/validate.ts`, the text output prints `protected paths: <glob> (<origin>), …` for phax.json's global list (global globs, global steps' runsFrom and protectedWrites, config). For each defined profile with additions, it prints `protected paths, profile <id>: <glob>, … (<origin>)`, grouping consecutive globs of one origin under a single parenthesised origin, as the spec's §6 surface shows. Validate's JSON answer carries `{ glob, origin }` entries and the per-profile additions. If that answer is a published contract with its own schema, follow its versioning convention.
@@ -566,7 +577,6 @@ A phase's security.json records each protected glob with its origin, and `phax v
 - `src/infra/fakes/git.ts`
 - `src/domain/gate/gateSection.ts`
 - `src/app/promptGeneration.ts`
-- `src/infra/providers/claudeCode.ts`
 - `src/app/securityStatus.ts`
 - `src/domain/security/postureToPolicy.ts`
 - `src/domain/security/stopPosture.ts`
@@ -580,20 +590,20 @@ A phase's security.json records each protected glob with its origin, and `phax v
 
 ### Boundary contracts
 
-executePlan (producer) → security.json readers (consumers: `phax security status`, records): version 4, with each glob's origin. The effective list and run order (producer, domain) → agent-command resolution and providers' native rules (consumers): plain before-gate commands are granted, writer commands never are, and every protected glob with a native form gets a deny rule. Git port (producer) → preflight (consumer): the tracked paths at a commit.
+executePlan (producer) → security.json readers (consumers: `phax security status`, records): version 4, with each glob's origin. The effective list and run order (producer, domain) → agent-command resolution and providers' native rules (consumers): plain before-gate commands are granted, phax grants no writer command, and every protected glob with a native form gets a deny rule. Git port (producer) → preflight (consumer): the tracked paths at a commit.
 
 ### Test strategy
 
 - a phase's security.json lists each glob with its origin and phax validate prints the global list and the standard profile's additions with origins — medium · example · the spec's §6 security.json and validate surfaces for its phax.json example · in-phase · ac-origin-recorded
 - a version 3 security.json still reads, every glob with origin unrecorded — small · example · readSecurityPosture result · in-phase
 - a runsFrom glob naming no tracked file at the base stops phax run with exit 2 naming runsFrom[1] before any agent turn — medium · example · exit code, message and the fake agent never invoked · in-phase · ac-runs-from-missing
-- in secure mode the agent is allowed npm run fmt and not node tools/prune-debt.mjs, and a configured allowance covering a writer refuses the run — medium · example · security.json agentCommands and the preflight refusal · in-phase · ac-agent-commands
+- in secure mode the agent is allowed npm run fmt as gate steps are, and phax adds no allowance for node tools/prune-debt.mjs — medium · example · security.json agentCommands · in-phase · ac-agent-commands
 - a Claude Code session's deny rules include debt-baseline.json and tools/prune-debt.mjs — medium · example · the deny rules passed to the fake Claude CLI · in-phase · ac-native-rules
 
 ### Implementation order
 
 1. security.json version 4 with the version 3 lift
-2. Agent commands: plain steps granted, writers refused or denied per q-writer-command-grant
+2. Agent commands: plain steps granted, no writer command added
 3. runsFrom preflight in run and resume
 4. validate output
 5. Phase prompt's gate section
@@ -604,6 +614,7 @@ executePlan (producer) → security.json readers (consumers: `phax security stat
 - Running before-gate steps (phase-07).
 - The configuration snapshot (phase-05).
 - Step commits (phase-08).
+- Refusing, narrowing or denying a configured allowance that covers a protected writer's command (q-writer-command-grant).
 
 ### Verification
 
@@ -611,7 +622,7 @@ In a temporary repository with the spec's phax.json example, `pnpm dev validate`
 
 ### Expected handoff content
 
-Record the security.json version 4 shape and the `unrecorded` lift, the new agent-command source, the q-writer-command-grant option implemented and where, the Git port method used to list tracked paths at a commit, and the validate output format. Explain any deviation from the planned files.
+Record the security.json version 4 shape and the `unrecorded` lift, the new agent-command source, where plain before-gate commands are granted and writer commands left out, the Git port method used to list tracked paths at a commit, and the validate output format. Explain any deviation from the planned files.
 
 ### Commit subject
 
@@ -619,7 +630,7 @@ Record the security.json version 4 shape and the `unrecorded` lift, the new agen
 
 ### Commit body
 
-security.json version 4 records each protected glob with its origin, and phax validate prints the global list and each profile's additions with theirs. In secure mode the agent may run plain before-gate steps and never a protected writer's command, and native deny rules cover writer paths. phax run and phax resume refuse with exit 2 a runsFrom glob that names no tracked file at the run's base. The phase prompt lists the before-gate steps.
+security.json version 4 records each protected glob with its origin, and phax validate prints the global list and each profile's additions with theirs. In secure mode the agent may run plain before-gate steps as it may gate steps, phax never adds a protected writer's command to its allowed set, and native deny rules cover writer paths. phax run and phax resume refuse with exit 2 a runsFrom glob that names no tracked file at the run's base. The phase prompt lists the before-gate steps.
 
 ---
 
@@ -1111,8 +1122,8 @@ An operator whose gate reads a baseline or a ratchet learns from docs/gate-profi
 
 ### Detailed instructions
 
-- `docs/gate-profiles.md` (the spec's §11 page; reader: an operator whose gate reads a baseline or a ratchet the phases may pay down). Describe the profile object, the global and per-profile `beforeGate`, the run order (global, then profile, then gate), command lists, protected writers (`protectedWrites`, `runsFrom`), the writer-last rule, step commits and their trailer, a failed attempt's tightening discarded, the refusal pause, and that a gate only reads beside a writer. Use the spec's §11 example. Replace 'a run takes the steps phax.json holds when it runs' with 'when it starts, or at the last `--reload-config`', and rewrite the 'Resume keeps the profile' section for the snapshot. That section covers `config-snapshot.json`, `phax resume --reload-config`, a refused reload keeping the snapshot, and config read from the main checkout.
-- `docs/security.md`, 'Protected paths': the effective list and its origins, security.json version 4, that phax.json alone declares protection, native rules covering writer paths, the agent's commands (plain steps allowed, writer commands never, and the run refused when an allowance covers one, per q-writer-command-grant), the agent check before any step, the per-step checks, the commit-only resume's admission of recorded writes, and the stated limit that a phase can change what a command reaches outside its `runsFrom` (node_modules, the lockfile, package.json, the interpreter).
+- `docs/gate-profiles.md` (the spec's §11 page; reader: an operator whose gate reads a baseline or a ratchet the phases may pay down). Describe the profile object, the global and per-profile `beforeGate`, the run order (global, then profile, then gate), command lists, protected writers (`protectedWrites`, `runsFrom`), the writer-last rule, step commits and their trailer, a failed attempt's tightening discarded, the refusal pause, and that a gate only reads beside a writer. Use the spec's §11 example. Give as advice for writer commands, not as something phax does, that a command which wants to be authoritative can start from `git show HEAD:<file>`, HEAD being the phase base while the before-gate steps run. Replace 'a run takes the steps phax.json holds when it runs' with 'when it starts, or at the last `--reload-config`', and rewrite the 'Resume keeps the profile' section for the snapshot. That section covers `config-snapshot.json`, `phax resume --reload-config`, a refused reload keeping the snapshot, and config read from the main checkout.
+- `docs/security.md`, 'Protected paths': the effective list and its origins, security.json version 4, that phax.json alone declares protection, native rules covering writer paths, the agent's commands (plain steps allowed as gate steps are; phax never adds a writer's command, and does not refuse, narrow or deny a configured allowance that happens to cover it), the agent check before any step, which catches a protected file the agent changed by running a writer's command or any other way, the per-step checks, the commit-only resume's admission of recorded writes, and the stated limit that a phase can change what a command reaches outside its `runsFrom` (node_modules, the lockfile, package.json, the interpreter).
 - `docs/upgrading.md`: the required migration for this release. Each profile becomes `{ protectedPaths, beforeGate, steps }`, a top-level `beforeGate` is added, writing steps move out of the gate into `beforeGate`, and tolerance files move from the global list into a writer's `protectedWrites`, with its `runsFrom`. Show before and after, and say that `phax init` emits the new shape and that `phax schema upgrade` does not rewrite profiles.
 - Keep every example a made-up project, as the spec's are. Do not describe this repository's phax.json as already migrated. Check that links and anchors resolve under `pnpm site:build`.
 
