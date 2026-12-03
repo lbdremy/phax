@@ -67,110 +67,138 @@ function commandsOf(step: BeforeGateStep): readonly string[] {
   return typeof step.command === "string" ? [step.command] : step.command;
 }
 
+/**
+ * Put the worktree at `cwd` back to `tree`, whatever it holds now. A cleanup
+ * after a fault: a git error here is dropped, so the fault that called it is
+ * the one that goes up.
+ */
+export function restoreWorktreeQuietly(cwd: string, tree: string): Effect.Effect<void, never, Git> {
+  return Effect.gen(function* () {
+    const git = yield* Git;
+    const now = yield* git.worktreeTree(cwd);
+    if (now !== tree) yield* git.restoreWorktreeToTree(cwd, now, tree);
+  }).pipe(Effect.ignore);
+}
+
+/**
+ * Run the run order's steps. A fault of the run itself (a command that
+ * cannot be spawned, a git or file error) after a protected writer ran puts
+ * the worktree back to the tree it held just before that writer (§5.27)
+ * before it goes up.
+ */
 export function runBeforeGateSteps(
   input: RunBeforeGateInput,
 ): Effect.Effect<BeforeGateRun, ShellError | GitError | FsError, Shell | Git | FileSystem> {
   const { cwd, attemptLogPath, list } = input;
-  return Effect.gen(function* () {
-    const shell = yield* Shell;
-    const git = yield* Git;
-    const fs = yield* FileSystem;
-    const ran: BeforeGateStepRun[] = [];
+  return Effect.suspend(() => {
     let firstWriterTree: string | null = null;
+    const steps = Effect.gen(function* () {
+      const shell = yield* Shell;
+      const git = yield* Git;
+      const fs = yield* FileSystem;
+      const ran: BeforeGateStepRun[] = [];
 
-    for (const step of input.steps) {
-      const writer = step.protectedWrites !== undefined;
-      const treeBefore = yield* git.worktreeTree(cwd);
-      if (writer) firstWriterTree ??= treeBefore;
-      const logPath = beforeGateLogPathFor(attemptLogPath, step.id);
-      const logLines: string[] = [];
+      for (const step of input.steps) {
+        const writer = step.protectedWrites !== undefined;
+        const treeBefore = yield* git.worktreeTree(cwd);
+        if (writer) firstWriterTree ??= treeBefore;
+        const logPath = beforeGateLogPathFor(attemptLogPath, step.id);
+        const logLines: string[] = [];
 
-      const startedAt = yield* Clock.currentTimeMillis;
-      let exitCode = 0;
-      let failedCommand: string | null = null;
-      for (const raw of commandsOf(step)) {
-        const [first, ...rest] = commandWords(raw);
-        if (first === undefined) {
-          return yield* Effect.fail(
-            new ShellError({ message: `Before-gate step "${step.id}" has an empty command` }),
-          );
+        const startedAt = yield* Clock.currentTimeMillis;
+        let exitCode = 0;
+        let failedCommand: string | null = null;
+        for (const raw of commandsOf(step)) {
+          const [first, ...rest] = commandWords(raw);
+          if (first === undefined) {
+            return yield* Effect.fail(
+              new ShellError({ message: `Before-gate step "${step.id}" has an empty command` }),
+            );
+          }
+          logLines.push(`$ ${raw}`);
+          const outcome = yield* Effect.result(shell.run({ command: [first, ...rest], cwd }));
+          // A command that fails to spawn is a fault of the run, as a gate
+          // step's is: its ShellError goes up with the log written so far.
+          if (Result.isFailure(outcome)) {
+            yield* fs.writeAtomic(logPath, logLines.join("\n"));
+            return yield* Effect.fail(outcome.failure);
+          }
+          const result = outcome.success;
+          if (result.stdout) logLines.push(result.stdout.trimEnd());
+          if (result.stderr) logLines.push(result.stderr.trimEnd());
+          logLines.push(`exit ${result.exitCode}`, "");
+          exitCode = result.exitCode;
+          if (exitCode !== 0) {
+            failedCommand = raw;
+            break;
+          }
         }
-        logLines.push(`$ ${raw}`);
-        const outcome = yield* Effect.result(shell.run({ command: [first, ...rest], cwd }));
-        // A command that fails to spawn is a fault of the run, as a gate
-        // step's is: its ShellError goes up with the log written so far.
-        if (Result.isFailure(outcome)) {
-          yield* fs.writeAtomic(logPath, logLines.join("\n"));
-          return yield* Effect.fail(outcome.failure);
-        }
-        const result = outcome.success;
-        if (result.stdout) logLines.push(result.stdout.trimEnd());
-        if (result.stderr) logLines.push(result.stderr.trimEnd());
-        logLines.push(`exit ${result.exitCode}`, "");
-        exitCode = result.exitCode;
-        if (exitCode !== 0) {
-          failedCommand = raw;
-          break;
-        }
-      }
-      const endedAt = yield* Clock.currentTimeMillis;
-      yield* fs.writeAtomic(logPath, logLines.join("\n"));
+        const endedAt = yield* Clock.currentTimeMillis;
+        yield* fs.writeAtomic(logPath, logLines.join("\n"));
 
-      const treeAfter = yield* git.worktreeTree(cwd);
-      const changes =
-        treeAfter === treeBefore ? [] : yield* git.changedPathsBetween(cwd, treeBefore, treeAfter);
-      const changed = changes.map((change) => change.path);
-      const judgement = judgeStepChanges(step, changed, list);
-      // A protected write decides the outcome over the exit code: it is what
-      // the operator, or the agent, has to act on.
-      const outcome =
-        judgement.outcome === "protected" || judgement.outcome === "refused"
-          ? judgement.outcome
-          : exitCode !== 0
-            ? "fail"
-            : judgement.outcome;
-      const atFault =
-        list === null || !("atFault" in judgement)
-          ? []
-          : stepProtectedChanges(changes, judgement.atFault, list);
-      const time = measuredTime(startedAt, endedAt);
-      const common = { id: step.id, command: step.command, exitCode, changed, time };
+        const treeAfter = yield* git.worktreeTree(cwd);
+        const changes =
+          treeAfter === treeBefore
+            ? []
+            : yield* git.changedPathsBetween(cwd, treeBefore, treeAfter);
+        const changed = changes.map((change) => change.path);
+        const judgement = judgeStepChanges(step, changed, list);
+        // A protected write decides the outcome over the exit code: it is what
+        // the operator, or the agent, has to act on.
+        const outcome =
+          judgement.outcome === "protected" || judgement.outcome === "refused"
+            ? judgement.outcome
+            : exitCode !== 0
+              ? "fail"
+              : judgement.outcome;
+        const atFault =
+          list === null || !("atFault" in judgement)
+            ? []
+            : stepProtectedChanges(changes, judgement.atFault, list);
+        const time = measuredTime(startedAt, endedAt);
+        const common = { id: step.id, command: step.command, exitCode, changed, time };
 
-      let entry: BeforeGateEntry;
-      if (writer) {
-        const blobs = yield* git.blobIds(cwd, treeAfter, changed);
-        entry = {
-          ...common,
-          outcome: outcome === "accepted" || outcome === "refused" ? outcome : "fail",
+        let entry: BeforeGateEntry;
+        if (writer) {
+          const blobs = yield* git.blobIds(cwd, treeAfter, changed);
+          entry = {
+            ...common,
+            outcome: outcome === "accepted" || outcome === "refused" ? outcome : "fail",
+            treeBefore,
+            written: changed.map((path) => ({ path, blob: blobs[path] ?? null })),
+          };
+        } else {
+          entry = {
+            ...common,
+            outcome: outcome === "pass" || outcome === "protected" ? outcome : "fail",
+          };
+        }
+        // A refused writer's changes are put back before anything else runs.
+        if (entry.outcome === "refused") {
+          yield* git.restoreWorktreeToTree(cwd, treeAfter, treeBefore);
+        }
+
+        const run: BeforeGateStepRun = {
+          id: step.id,
+          entry,
+          logPath,
+          failedCommand,
+          atFault,
           treeBefore,
-          written: changed.map((path) => ({ path, blob: blobs[path] ?? null })),
+          treeAfter,
         };
-      } else {
-        entry = {
-          ...common,
-          outcome: outcome === "pass" || outcome === "protected" ? outcome : "fail",
-        };
+        ran.push(run);
+        if (entry.outcome !== "pass" && entry.outcome !== "accepted") {
+          return { steps: ran, stoppedAt: run, firstWriterTree };
+        }
       }
-      // A refused writer's changes are put back before anything else runs.
-      if (entry.outcome === "refused") {
-        yield* git.restoreWorktreeToTree(cwd, treeAfter, treeBefore);
-      }
-
-      const run: BeforeGateStepRun = {
-        id: step.id,
-        entry,
-        logPath,
-        failedCommand,
-        atFault,
-        treeBefore,
-        treeAfter,
-      };
-      ran.push(run);
-      if (entry.outcome !== "pass" && entry.outcome !== "accepted") {
-        return { steps: ran, stoppedAt: run, firstWriterTree };
-      }
-    }
-    return { steps: ran, stoppedAt: null, firstWriterTree };
+      return { steps: ran, stoppedAt: null, firstWriterTree };
+    });
+    return steps.pipe(
+      Effect.onError(() =>
+        firstWriterTree === null ? Effect.void : restoreWorktreeQuietly(cwd, firstWriterTree),
+      ),
+    );
   });
 }
 

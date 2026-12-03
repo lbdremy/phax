@@ -150,3 +150,66 @@ describe("a failed attempt in which a writer ran (§5.27)", () => {
     },
   );
 });
+
+describe("an attempt in which a writer ran, ended by a fault of the run (§5.27)", () => {
+  it(
+    "undoes the writer's tightening when a later before-gate command cannot be spawned",
+    { timeout: 60_000 },
+    async () => {
+      const outcome = await runBeforeGateCase({
+        beforeGate: [],
+        profileBeforeGate: [
+          PRUNE_DEBT,
+          {
+            id: "prune-rules",
+            command: "phax-test-no-such-tool prune",
+            protectedWrites: ["rules-baseline.json"],
+            runsFrom: ["tools/rules.cfg"],
+          },
+        ],
+        gate: [GATE],
+        files: { "tools/rules.cfg": "made-up\n", "rules-baseline.json": "{}\n" },
+        scripts: {
+          "tools/prune-debt.mjs": {
+            logs: "prune-debt",
+            writes: { "debt-baseline.json": PRUNED_DEBT, "src/totals.ts": PRUNED_TOTALS },
+          },
+          "tools/gate.mjs": { logs: "gate" },
+        },
+        turns: [PHASE_TURN, {}],
+      });
+
+      // The command that cannot be spawned is a fault of the run: it goes up.
+      expect(Result.isFailure(outcome.result)).toBe(true);
+      expect(outcome.stepLog).toEqual(["prune-debt"]);
+      // The worktree is back to the tree it held before the first writer ran:
+      // the agent's change, with no tightening.
+      expect(outcome.file("debt-baseline.json")).toBe(BASE_FILES["debt-baseline.json"]);
+      expect(outcome.file("src/totals.ts")).toBe(UNFORMATTED);
+    },
+  );
+
+  it(
+    "undoes the writer's tightening when a gate command cannot be spawned",
+    { timeout: 60_000 },
+    async () => {
+      const outcome = await runBeforeGateCase({
+        beforeGate: [],
+        profileBeforeGate: [PRUNE_DEBT],
+        gate: ["phax-test-no-such-gate check"],
+        scripts: {
+          "tools/prune-debt.mjs": {
+            logs: "prune-debt",
+            writes: { "debt-baseline.json": PRUNED_DEBT, "src/totals.ts": PRUNED_TOTALS },
+          },
+        },
+        turns: [PHASE_TURN, {}],
+      });
+
+      expect(Result.isFailure(outcome.result)).toBe(true);
+      expect(outcome.stepLog).toEqual(["prune-debt"]);
+      expect(outcome.file("debt-baseline.json")).toBe(BASE_FILES["debt-baseline.json"]);
+      expect(outcome.file("src/totals.ts")).toBe(UNFORMATTED);
+    },
+  );
+});

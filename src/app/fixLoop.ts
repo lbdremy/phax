@@ -65,6 +65,7 @@ import { checkProtectedPaths } from "./protectedPathsCheck.js";
 import { measuredTime, timed } from "./gateTime.js";
 import {
   beforeGateLogLine,
+  restoreWorktreeQuietly,
   runBeforeGateSteps,
   type BeforeGateRun,
   type BeforeGateStepRun,
@@ -478,7 +479,11 @@ export function runGatesWithFixLoop(
     | RegistryCorruptionError,
     Shell | FileSystem | Backend | Git | SystemTelemetry
   > {
-    return Effect.gen(function* () {
+    // The tree to put the worktree back to when this attempt ends in a fault
+    // before its own restore: set once a writer ran, cleared once the attempt
+    // restored the worktree itself (§5.27).
+    let restoreTo: string | null = null;
+    const attemptRun = Effect.gen(function* () {
       const telemetry = yield* SystemTelemetry;
       const git = yield* Git;
       const runId = run as unknown as RunId;
@@ -546,6 +551,7 @@ export function runGatesWithFixLoop(
           attemptLogPath: logPath(attempt),
           list: protectedPaths?.list ?? null,
         });
+        restoreTo = beforeGateRun.firstWriterTree;
         const preamble =
           beforeGateRun.steps.length === 0
             ? []
@@ -757,6 +763,7 @@ export function runGatesWithFixLoop(
         const now = yield* git.worktreeTree(cwd);
         yield* git.restoreWorktreeToTree(cwd, now, firstWriterTree);
       }
+      restoreTo = null;
 
       if (refused !== undefined) {
         // phax refused a protected writer: it was undone, the gate is
@@ -913,6 +920,14 @@ export function runGatesWithFixLoop(
 
       return yield* loop(fixResult.sessionId, fixesUsed + 1);
     });
+    // Whatever ends an attempt in which a writer ran before it restored the
+    // worktree itself (a refused gate step, a command that cannot be spawned,
+    // a git or file error), the tightening is not kept.
+    return attemptRun.pipe(
+      Effect.onError(() =>
+        restoreTo === null ? Effect.void : restoreWorktreeQuietly(cwd, restoreTo),
+      ),
+    );
   }
 
   /** The fix prompt of a failed attempt. */
