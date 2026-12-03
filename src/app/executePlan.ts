@@ -98,7 +98,11 @@ import { resolveModel } from "../domain/routing/resolve.js";
 import type { SecurityMode } from "../domain/security/types.js";
 import { evaluateProviderSecurity, securityFilterFor } from "../domain/security/capabilities.js";
 import { partialAllowPrefixes } from "../domain/gate/partialCommand.js";
-import { computeFrozenAgentCommands } from "../domain/security/agentCommands.js";
+import {
+  computeFrozenAgentCommands,
+  plainBeforeGateCommands,
+} from "../domain/security/agentCommands.js";
+import { resolvedRunOrder } from "../domain/gate/beforeGate.js";
 import { resolveSecurityPolicy } from "../domain/security/resolvePolicy.js";
 import { phaseSkillEditGrants } from "../domain/security/skillEditGrants.js";
 import { effectiveProtectedList, protectedEnforcement } from "../domain/security/protectedPaths.js";
@@ -527,6 +531,12 @@ export function executePlan(
     config.protection === undefined
       ? undefined
       : (effectiveProtectedList(config.protection, gateProfileId) ?? undefined);
+  // The run order's before-gate steps, and the plain ones' commands the agent
+  // may run as it may gate steps. A protected writer's command is never granted.
+  const runBeforeGate = resolvedRunOrder(config.raw, gateProfileId, cleared.workspaceId).map(
+    (placed) => placed.step,
+  );
+  const beforeGateCommands = plainBeforeGateCommands(runBeforeGate);
 
   // Tracked as the loop progresses so the rate-limit catch handler knows which
   // phase, worktree, and session were in flight when the limit was hit. These
@@ -933,6 +943,7 @@ export function executePlan(
       const frozenResult = computeFrozenAgentCommands({
         configCommands: securityPolicy.agentCommands,
         gateCommands: args.gateCommands,
+        beforeGateCommands,
         partialCommands: args.partialCommands,
         briefCommands: args.briefCommands,
         requiredCommands: plan.run.requiredCommands,
@@ -948,7 +959,7 @@ export function executePlan(
         );
       }
       const securityPosture: SecurityPosture = {
-        version: 3,
+        version: 4,
         mode: securityPolicy.mode,
         provider: resolution.selected.provider,
         sandboxEnabled: securityPolicy.mode === "secure",
@@ -971,7 +982,7 @@ export function executePlan(
         protectedPaths:
           runProtectedList !== undefined && Arr.isReadonlyArrayNonEmpty(runProtectedList)
             ? {
-                globs: Arr.map(runProtectedList, (entry) => entry.glob),
+                globs: Arr.map(runProtectedList, ({ glob, origin }) => ({ glob, origin })),
                 enforcement: protectedEnforcement(
                   runProtectedList,
                   resolution.selected.provider,
@@ -2168,6 +2179,7 @@ export function executePlan(
         const resumeFrozenResult = computeFrozenAgentCommands({
           configCommands: securityPolicy.agentCommands,
           gateCommands: gateCommandStrings,
+          beforeGateCommands,
           partialCommands: partialPrefixes,
           briefCommands,
           requiredCommands: plan.run.requiredCommands,
@@ -2293,6 +2305,7 @@ export function executePlan(
           previousReconciliation,
           reviewCorrections,
           gateSteps: phaseSteps,
+          beforeGate: runBeforeGate,
           briefSection,
           acceptanceRole: acceptanceRoleOf(plan.phases, phase.id),
           ...(runProtectedList === undefined

@@ -169,7 +169,8 @@ describe("runValidate", () => {
       "  project: /repo/phax.json",
       "  local:   /repo/phax.local.json",
       "  global:  (none)",
-      "  protected paths: phax.json",
+      // Declared globally too, the loaded phax.json keeps its first origin.
+      "  protected paths: phax.json (global)",
     ]);
   });
 
@@ -187,47 +188,89 @@ describe("runValidate", () => {
     expect(answer).toHaveProperty("home", { path: join(homedir(), ".phax"), from: "default" });
   });
 
-  it("lists the protected paths, the loaded phax.json included, right after the global line", async () => {
-    const { loadConfig, describeConfigSources } = vi.mocked(
-      await import("../../../src/app/loadConfig.js"),
-    );
-    loadConfig.mockReturnValue(
-      Result.succeed({
-        ...makeConfig(),
-        // A profile's writer is not listed until validate shows origins (phase-04).
-        protection: {
-          configPath: "phax.json",
-          global: ["**/steme.baseline.json"],
-          beforeGate: [],
-          profiles: {
-            standard: {
-              protectedPaths: [],
-              beforeGate: [
-                {
-                  id: "prune-debt",
-                  protectedWrites: ["debt-baseline.json"],
-                  runsFrom: ["tools/prune-debt.mjs"],
-                },
-              ],
+  describe("protected paths with their origins", () => {
+    // The spec's §6 example, with a global writer, a profile glob and a profile
+    // that adds nothing.
+    const protection = {
+      configPath: "phax.json",
+      global: [".ruleset.json"],
+      beforeGate: [
+        { id: "fmt" },
+        { id: "prune-lock", protectedWrites: ["lock.json"], runsFrom: ["tools/lock.mjs"] },
+      ],
+      profiles: {
+        standard: {
+          protectedPaths: ["src/locked/**"],
+          beforeGate: [
+            {
+              id: "prune-debt",
+              protectedWrites: ["debt-baseline.json"],
+              runsFrom: ["tools/prune-debt.mjs", "tools/debt/**"],
             },
-          },
+            {
+              id: "prune-other",
+              protectedWrites: ["other-baseline.json"],
+              runsFrom: ["tools/other-tool.config.json"],
+            },
+          ],
         },
-      }),
-    );
-    describeConfigSources.mockReturnValue({
-      project: "/repo/phax.json",
-      localOverlay: undefined,
-      globalOverlay: undefined,
+        quick: { protectedPaths: [".ruleset.json"], beforeGate: [] },
+      },
+    };
+
+    async function validate(args: readonly string[]) {
+      const { loadConfig, describeConfigSources } = vi.mocked(
+        await import("../../../src/app/loadConfig.js"),
+      );
+      loadConfig.mockReturnValue(Result.succeed({ ...makeConfig(), protection }));
+      describeConfigSources.mockReturnValue({
+        project: "/repo/phax.json",
+        localOverlay: undefined,
+        globalOverlay: undefined,
+      });
+      return phaxCall(["validate", ...args]);
+    }
+
+    it("prints the global list glob by glob, right after the global line, then each profile's additions grouped by origin", async () => {
+      const { code, outLines: lines, errLines: errors } = await validate([]);
+
+      expect(errors).toEqual([]);
+      expect(code).toBe(0);
+      const global =
+        "  protected paths: .ruleset.json (global), tools/lock.mjs (beforeGate:prune-lock), lock.json (beforeGate:prune-lock), phax.json (config)";
+      const standard =
+        "  protected paths, profile standard: src/locked/** (profile), tools/prune-debt.mjs, tools/debt/**, debt-baseline.json (beforeGate:prune-debt), tools/other-tool.config.json, other-baseline.json (beforeGate:prune-other)";
+      const at = lines.indexOf("  global:  (none)");
+      expect(lines.slice(at + 1, at + 3)).toEqual([global, standard]);
+      // A profile that adds nothing beyond the global list has no line.
+      expect(lines.some((line) => line.includes("profile quick"))).toBe(false);
     });
 
-    const { code, outLines: lines, errLines: errors } = await phaxCall(["validate"]);
+    it("answers { glob, origin } entries and the per-profile additions in --json", async () => {
+      const { code, outLines: lines } = await validate(["--json"]);
 
-    expect(errors).toEqual([]);
-    expect(code).toBe(0);
-    expect(lines).toContain("  protected paths: **/steme.baseline.json, phax.json");
-    expect(lines.indexOf("  protected paths: **/steme.baseline.json, phax.json")).toBe(
-      lines.indexOf("  global:  (none)") + 1,
-    );
+      expect(code).toBe(0);
+      const answer: unknown = JSON.parse(lines.join("\n"));
+      expect(answer).toHaveProperty("protectedPaths", [
+        { glob: ".ruleset.json", origin: "global" },
+        { glob: "tools/lock.mjs", origin: "beforeGate:prune-lock" },
+        { glob: "lock.json", origin: "beforeGate:prune-lock" },
+        { glob: "phax.json", origin: "config" },
+      ]);
+      expect(answer).toHaveProperty("profileProtectedPaths", [
+        {
+          profile: "standard",
+          globs: [
+            { glob: "src/locked/**", origin: "profile" },
+            { glob: "tools/prune-debt.mjs", origin: "beforeGate:prune-debt" },
+            { glob: "tools/debt/**", origin: "beforeGate:prune-debt" },
+            { glob: "debt-baseline.json", origin: "beforeGate:prune-debt" },
+            { glob: "tools/other-tool.config.json", origin: "beforeGate:prune-other" },
+            { glob: "other-baseline.json", origin: "beforeGate:prune-other" },
+          ],
+        },
+      ]);
+    });
   });
 
   it("lists the prefixes each profile's partial commands allow", async () => {

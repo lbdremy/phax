@@ -1,4 +1,4 @@
-import { Result, Schema } from "effect";
+import { Array as Arr, Result, Schema } from "effect";
 import { ProviderIdSchema } from "./modelRouting.js";
 import { NetworkProfileSchema, McpModeSchema } from "./securityConfig.js";
 
@@ -24,7 +24,7 @@ const PostureBaseFields = {
   agentCommands: Schema.Array(
     Schema.Struct({
       command: Schema.NonEmptyString,
-      source: Schema.Literals(["config", "gate", "partial", "brief"]),
+      source: Schema.Literals(["config", "gate", "partial", "brief", "before-gate"]),
       explicit: Schema.Boolean,
       requiredByPlan: Schema.Boolean,
       enforcement: Schema.Literals(["exact", "prefix", "executable", "none"]),
@@ -59,15 +59,27 @@ const StopPostureSchema = Schema.Struct({
   ),
 });
 
+const ProtectedEnforcementSchema = Schema.Literals(["enforced", "partial", "commit-check-only"]);
+
+/** Where a protected glob comes from: `global`, `profile`, `config` or
+ *  `beforeGate:<step id>` as phax writes it, or `unrecorded` on a glob lifted
+ *  from a version 3 file, which kept no origin. phax never writes `unrecorded`. */
+const ProtectedOriginSchema = Schema.Union([
+  Schema.Literals(["global", "profile", "config", "unrecorded"]),
+  Schema.TemplateLiteral(["beforeGate:", Schema.NonEmptyString]),
+]);
+
 const SecurityPostureSchema = Schema.Struct({
-  version: Schema.Literal(3),
+  version: Schema.Literal(4),
   ...PostureBaseFields,
-  // Null when phax.json declares no protectedPaths; else the globs (the loaded
-  // phax.json last) and how far the provider enforces them.
+  // Null when phax.json declares nothing protected; else each glob with its
+  // origin (the loaded phax.json last) and how far the provider enforces them.
   protectedPaths: Schema.NullOr(
     Schema.Struct({
-      globs: Schema.NonEmptyArray(Schema.NonEmptyString),
-      enforcement: Schema.Literals(["enforced", "partial", "commit-check-only"]),
+      globs: Schema.NonEmptyArray(
+        Schema.Struct({ glob: Schema.NonEmptyString, origin: ProtectedOriginSchema }),
+      ),
+      enforcement: ProtectedEnforcementSchema,
     }),
   ),
   ...ProviderSkippedForSecurityField,
@@ -92,9 +104,23 @@ const SecurityPostureV2Schema = Schema.Struct({
   stop: Schema.NullOr(StopPostureSchema),
 });
 
+/** The file as written before each protected glob kept its origin. */
+const SecurityPostureV3Schema = Schema.Struct({
+  version: Schema.Literal(3),
+  ...PostureBaseFields,
+  protectedPaths: Schema.NullOr(
+    Schema.Struct({
+      globs: Schema.NonEmptyArray(Schema.NonEmptyString),
+      enforcement: ProtectedEnforcementSchema,
+    }),
+  ),
+  ...ProviderSkippedForSecurityField,
+  stop: Schema.NullOr(StopPostureSchema),
+});
+
 const STRICT = { onExcessProperty: "error" } as const;
 
-/** Version 3 only, strictly. Readers of a file on disk use `readSecurityPosture`. */
+/** Version 4 only, strictly. Readers of a file on disk use `readSecurityPosture`. */
 export const decodeSecurityPosture = Schema.decodeUnknownResult(SecurityPostureSchema, {
   ...STRICT,
   reportInput: true,
@@ -106,12 +132,16 @@ const decodeSecurityPostureV2 = Schema.decodeUnknownResult(SecurityPostureV2Sche
   ...STRICT,
   reportInput: true,
 });
+const decodeSecurityPostureV3 = Schema.decodeUnknownResult(SecurityPostureV3Schema, {
+  ...STRICT,
+  reportInput: true,
+});
 export const encodeSecurityPosture = Schema.encodeSync(SecurityPostureSchema);
 
 /**
- * The one reader of `security.json`: version 3 strictly, version 2 lifted with
- * `protectedPaths: null`, or version 1 lifted with `protectedPaths: null` and
- * `stop: null`.
+ * The one reader of `security.json`: version 4 strictly; version 3 lifted with
+ * origin `unrecorded` on each glob; version 2 lifted with `protectedPaths:
+ * null`; or version 1 lifted with `protectedPaths: null` and `stop: null`.
  */
 export function readSecurityPosture(
   input: unknown,
@@ -122,7 +152,7 @@ export function readSecurityPosture(
     return Result.map(decodeSecurityPostureV1(input), (v1) => {
       const { version: _version, providerSkippedForSecurity, ...rest } = v1;
       return {
-        version: 3 as const,
+        version: 4 as const,
         ...rest,
         protectedPaths: null,
         providerSkippedForSecurity,
@@ -134,9 +164,30 @@ export function readSecurityPosture(
     return Result.map(decodeSecurityPostureV2(input), (v2) => {
       const { version: _version, providerSkippedForSecurity, stop, ...rest } = v2;
       return {
-        version: 3 as const,
+        version: 4 as const,
         ...rest,
         protectedPaths: null,
+        providerSkippedForSecurity,
+        stop,
+      };
+    });
+  }
+  if (version === 3) {
+    return Result.map(decodeSecurityPostureV3(input), (v3) => {
+      const { version: _version, protectedPaths, providerSkippedForSecurity, stop, ...rest } = v3;
+      return {
+        version: 4 as const,
+        ...rest,
+        protectedPaths:
+          protectedPaths === null
+            ? null
+            : {
+                globs: Arr.map(protectedPaths.globs, (glob) => ({
+                  glob,
+                  origin: "unrecorded" as const,
+                })),
+                enforcement: protectedPaths.enforcement,
+              },
         providerSkippedForSecurity,
         stop,
       };

@@ -506,6 +506,14 @@ export class SkillEditConsentError extends Data.TaggedError("SkillEditConsentErr
   phases: readonly { readonly phaseId: string; readonly files: readonly string[] }[];
 }> {}
 
+// A `runsFrom` glob of a step the run would execute names no tracked file at
+// the run's base: the protected writer's code is not there to protect.
+// `message` holds one refusal per line.
+export class RunsFromMissingError extends Data.TaggedError("RunsFromMissingError")<{
+  message: string;
+  refusals: readonly string[];
+}> {}
+
 // A skill edit grant names a file a `protectedPaths` glob matches: the plan asks
 // to edit what the operator keeps for themselves.
 export class SkillEditProtectedError extends Data.TaggedError("SkillEditProtectedError")<{

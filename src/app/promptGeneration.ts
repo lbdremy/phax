@@ -1,5 +1,5 @@
 import type { PhaxPlan, PhaxPlanPhase } from "../schemas/phaxPlan.js";
-import type { GateStep } from "../schemas/phaxConfig.js";
+import type { BeforeGateStep, GateStep } from "../schemas/phaxConfig.js";
 import { renderGateSection } from "../domain/gate/gateSection.js";
 import { renderPlanOutline } from "../domain/plan/outline.js";
 import type { AcceptanceRole } from "../domain/plan/acceptancePairs.js";
@@ -26,6 +26,8 @@ export interface BuildPhasePromptOptions {
   readonly reviewCorrections?: readonly ReviewCorrectionStop[] | undefined;
   /** The phase gate list: the steps the gate runs for this phase, already selected. */
   readonly gateSteps: readonly GateStep[];
+  /** The run order's before-gate steps: phax.json's global ones, then the profile's. Absent: none. */
+  readonly beforeGate?: readonly BeforeGateStep[] | undefined;
   /** The `## Brief for this phase` section, present exactly when a brief provider is configured. */
   readonly briefSection?: string | undefined;
   /** The phase's role in an acceptance pair, or null for an ordinary phase. */
@@ -94,6 +96,7 @@ export function buildPhasePrompt(opts: BuildPhasePromptOptions): string {
     previousReconciliation,
     reviewCorrections,
     gateSteps,
+    beforeGate,
     briefSection,
     acceptanceRole,
     protectedPaths,
@@ -172,7 +175,7 @@ export function buildPhasePrompt(opts: BuildPhasePromptOptions): string {
     "- Do not move work from future phases into this phase unless required to keep the current phase coherent.",
     '- If any planned file was not touched or any unplanned (non-optional) file was changed, explain why under "## What the next phase needs to know" in `phase-handoff.md`.',
     "",
-    ...renderGateSection(gateSteps),
+    ...renderGateSection(gateSteps, beforeGate ?? []),
     "## Required output",
     "",
     "At the end, produce two Markdown artifacts inside `.phax-context/`:",

@@ -387,6 +387,12 @@ const readJson = (path: string): unknown => JSON.parse(readFileSync(path, "utf8"
 
 const GLOBS = ["**/steme.baseline.json", "config/*.json", "locks/[a].json"] as const;
 
+/** security.json's globs for a phax.json declaring `globs` globally: each with its origin. */
+const recorded = (globs: readonly string[]) => [
+  ...globs.map((glob) => ({ glob, origin: "global" })),
+  { glob: "phax.json", origin: "config" },
+];
+
 describe("a claude-code secure phase that declares protectedPaths", () => {
   it(
     "carries one --settings with the hooks and the two native deny rules in every turn",
@@ -422,7 +428,7 @@ describe("a claude-code secure phase that declares protectedPaths", () => {
       };
       expect(posture.skillEditGrants).toEqual([SKILL_FILE]);
       expect(posture.protectedPaths).toEqual({
-        globs: [...GLOBS, "phax.json"],
+        globs: recorded(GLOBS),
         enforcement: "partial",
       });
     },
@@ -459,7 +465,7 @@ describe("a claude-code secure phase that declares protectedPaths", () => {
       protectedPaths: unknown;
     };
     expect(posture.protectedPaths).toEqual({
-      globs: ["**/steme.baseline.json", "phax.json"],
+      globs: recorded(["**/steme.baseline.json"]),
       enforcement: "enforced",
     });
   });
@@ -525,7 +531,7 @@ describe("a mistral-vibe secure phase that declares protectedPaths", () => {
         protectedPaths: unknown;
       };
       expect(posture.protectedPaths).toEqual({
-        globs: ["**/steme.baseline.json", "config/*.json", "phax.json"],
+        globs: recorded(["**/steme.baseline.json", "config/*.json"]),
         enforcement: "partial",
       });
     },
@@ -547,7 +553,7 @@ describe("a phase with no native protected-path rule", () => {
       protectedPaths: unknown;
     };
     expect(posture.protectedPaths).toEqual({
-      globs: [...GLOBS, "phax.json"],
+      globs: recorded(GLOBS),
       enforcement: "commit-check-only",
     });
   });
@@ -570,7 +576,7 @@ describe("a phase with no native protected-path rule", () => {
         protectedPaths: unknown;
       };
       expect(posture.protectedPaths).toEqual({
-        globs: [...GLOBS, "phax.json"],
+        globs: recorded(GLOBS),
         enforcement: "commit-check-only",
       });
     },

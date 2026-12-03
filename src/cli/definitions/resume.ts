@@ -29,6 +29,7 @@ import {
   AwaitingReviewStopError,
   ConfigValidationError,
   InvalidRunIdError,
+  RunsFromMissingError,
   PlanMdUnreadableError,
   StopCloseRefusedError,
 } from "../../domain/errors.js";
@@ -263,6 +264,7 @@ function runResumeCommand(
       clearResumedRun(resumable, { home, config, priorityOverride, workspaceId: undefined }).pipe(
         Effect.provide(fileSystemLayer),
         Effect.provide(deps.shellLayer ?? NodeShellLayer),
+        Effect.provide(makeNodeGitLayer()),
       ),
     );
     if (Result.isFailure(clearedResult)) {
@@ -270,7 +272,11 @@ function runResumeCommand(
       if (err instanceof ConfigValidationError) {
         return yield* refuse(2, `Failed to load routing config: ${err.message}`);
       }
-      if (err instanceof PlanMdUnreadableError || err instanceof InvalidRunIdError) {
+      if (
+        err instanceof PlanMdUnreadableError ||
+        err instanceof InvalidRunIdError ||
+        err instanceof RunsFromMissingError
+      ) {
         return yield* refuse(2, err.message);
       }
       return yield* Effect.fail(

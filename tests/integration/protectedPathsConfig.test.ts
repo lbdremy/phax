@@ -82,7 +82,9 @@ describe("phax validate with a declared protectedPaths", { timeout: 60_000 }, ()
     writePhaxJson({ protectedPaths: ["**/steme.baseline.json"] });
     const result = runCli(["validate"]);
     expect(result.status).toBe(0);
-    expect(result.stdout).toContain("  protected paths: **/steme.baseline.json, phax.json\n");
+    expect(result.stdout).toContain(
+      "  protected paths: **/steme.baseline.json (global), phax.json (config)\n",
+    );
   });
 
   it("names a phax.json found below the git root by its repo-relative path", () => {
@@ -110,7 +112,9 @@ describe("phax validate with a declared protectedPaths", { timeout: 60_000 }, ()
       env: phaxHomeEnv(),
     });
     expect(result.status).toBe(0);
-    expect(result.stdout).toContain("  protected paths: **/steme.baseline.json, pkg/phax.json\n");
+    expect(result.stdout).toContain(
+      "  protected paths: **/steme.baseline.json (global), pkg/phax.json (config)\n",
+    );
   });
 
   it("prints no protected paths line for a project that declares none", () => {

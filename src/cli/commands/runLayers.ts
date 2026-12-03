@@ -71,6 +71,7 @@ import {
   RateLimitError,
   RecordsSyncRequiredError,
   RegistryCorruptionError,
+  RunsFromMissingError,
   ApprovalRecordUnreadableError,
   ApprovalLedgerMigrationRequiredError,
   ApprovalMigrationRefusedError,
@@ -253,6 +254,7 @@ export function exitCodeForError(err: unknown): number {
     err instanceof PlanValidationError ||
     err instanceof ConfigValidationError ||
     err instanceof GateProfileUndefinedError ||
+    err instanceof RunsFromMissingError ||
     err instanceof ShortNameMismatchError ||
     err instanceof InvalidShortNameError
   )

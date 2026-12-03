@@ -235,7 +235,7 @@ export async function stopRun(world: World, options: StopRunOptions = {}): Promi
   writeJson(
     join(phaseFolder, "security.json"),
     encodeSecurityPosture({
-      version: 3,
+      version: 4,
       mode: "secure",
       provider,
       sandboxEnabled: true,

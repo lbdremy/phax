@@ -63,7 +63,7 @@ function makeInfo(overrides: Partial<RunReviewInfo> = {}): RunReviewInfo {
 
 function posture(skillEditGrants: readonly string[]): SecurityPosture {
   return {
-    version: 3,
+    version: 4,
     mode: "secure",
     provider: "claude-code",
     sandboxEnabled: true,
