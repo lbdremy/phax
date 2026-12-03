@@ -414,12 +414,13 @@ function declaredStepGlobs(
 function beforeGateError(
   raw: unknown,
   configPath: string,
+  relativeConfigPath: string,
   gitRoot: string,
 ): ConfigValidationError | undefined {
   const refusals: string[] = [
     ...beforeGateRefusals({
       ...rawBeforeGateLists(raw),
-      configPath: repoRelativeConfigPath(configPath, gitRoot),
+      configPath: relativeConfigPath,
     }),
   ];
   const declared = declaredStepGlobs(raw);
@@ -789,6 +790,23 @@ export interface LoadedConfig {
   readonly config: ResolvedConfig;
   readonly layers: ConfigLayers;
   readonly files: ConfigLayerFiles;
+  /**
+   * The root of the working tree the layers were read in: the main checkout for
+   * `loadConfigFromMainCheckout`, whatever working tree `config.repoRoot` names.
+   */
+  readonly configRoot: string;
+}
+
+/**
+ * The two roots a configuration resolves against: the working tree it acts on (`repoRoot`: its
+ * HEAD and files back the checks of the declared globs, and it is `ResolvedConfig.repoRoot`),
+ * and the one phax.json was read in (`configRoot`: phax.json's repository path is taken against
+ * it). The same root, except for a configuration read from the main checkout by a command
+ * invoked in a linked worktree.
+ */
+export interface ConfigRoots {
+  readonly repoRoot: string;
+  readonly configRoot: string;
 }
 
 /**
@@ -809,15 +827,20 @@ export function loadConfig(
       }),
     );
   }
-  return Result.map(loadFrom(cwd, gitRoot, home), ({ config }) => config);
+  return Result.map(
+    loadFrom(cwd, { repoRoot: gitRoot, configRoot: gitRoot }, home),
+    ({ config }) => config,
+  );
 }
 
 /**
  * The configuration of the repository's main checkout, wherever `cwd` is: in a linked worktree,
  * `cwd`'s path relative to that worktree's root is mapped onto the main checkout, so the nearest
  * phax.json is looked for as from the same directory there. phax.json and phax.local.json are
- * read in the main checkout, never in the worktree holding `cwd`; the repository root of the
- * resolved configuration is the main checkout's. Answers the layers read beside it.
+ * read in the main checkout, never in the worktree holding `cwd`. Only where the layers are read
+ * moves: the repository root of the resolved configuration stays the working tree holding `cwd`
+ * (the tree checked for cleanliness, the run branch's base), and the declared globs are checked
+ * against it. Answers the layers read beside it.
  */
 export function loadConfigFromMainCheckout(
   cwd: string,
@@ -832,21 +855,21 @@ export function loadConfigFromMainCheckout(
     inTree === "" || inTree.startsWith("..") || isAbsolute(inTree)
       ? tree.mainRoot
       : join(tree.mainRoot, inTree);
-  return loadFrom(startDir, tree.mainRoot, home);
+  return loadFrom(startDir, { repoRoot: tree.root, configRoot: tree.mainRoot }, home);
 }
 
-// Finds the nearest phax.json from `startDir` up to `gitRoot`, reads the three layers and
-// resolves them.
+// Finds the nearest phax.json from `startDir` up to `roots.configRoot`, reads the three layers
+// and resolves them.
 function loadFrom(
   startDir: string,
-  gitRoot: string,
+  roots: ConfigRoots,
   home: UsableHome,
 ): Result.Result<LoadedConfig, LoadConfigError> {
-  const configPath = findPhaxConfig(startDir, gitRoot);
+  const configPath = findPhaxConfig(startDir, roots.configRoot);
   if (!configPath) {
     return Result.fail(
       new ConfigValidationError({
-        message: `Could not find phax.json starting from "${startDir}" up to git root "${gitRoot}"`,
+        message: `Could not find phax.json starting from "${startDir}" up to git root "${roots.configRoot}"`,
       }),
     );
   }
@@ -863,8 +886,9 @@ function loadFrom(
     localOverlay: localOverlay.success,
     globalOverlay: globalOverlay.success,
   };
-  return Result.map(resolveConfigLayers(layers, configPath, gitRoot, home), (config) => ({
+  return Result.map(resolveConfigLayers(layers, configPath, roots, home), (config) => ({
     config,
+    configRoot: roots.configRoot,
     layers,
     files: {
       project: configPath,
@@ -879,15 +903,18 @@ function loadFrom(
  * JSON (`layers.project`, at `configPath`), and the overlays' (null when absent; the local one is
  * named beside `configPath`, the global one in `home`). Reads no configuration file: a snapshot's
  * layers resolve as the files they were read from did. The checks of the declared globs still
- * read the repository at `gitRoot` (its .gitmodules and HEAD's tree).
+ * read the repository at `roots.repoRoot` (its .gitmodules and HEAD's tree); phax.json's
+ * repository path is `configPath` taken against `roots.configRoot`.
  */
 export function resolveConfigLayers(
   layers: ConfigLayers,
   configPath: string,
-  gitRoot: string,
+  roots: ConfigRoots,
   home: UsableHome,
 ): Result.Result<ResolvedConfig, LoadConfigError> {
   const raw: unknown = layers.project;
+  const gitRoot = roots.repoRoot;
+  const relativeConfigPath = repoRelativeConfigPath(configPath, roots.configRoot);
 
   const retiredKey = retiredOraclesKeyError(raw, configPath);
   if (retiredKey) return Result.fail(retiredKey);
@@ -907,7 +934,7 @@ export function resolveConfigLayers(
   const protectedPathsRefusal = protectedPathsError(raw, configPath, gitRoot);
   if (protectedPathsRefusal) return Result.fail(protectedPathsRefusal);
 
-  const beforeGateRefusal = beforeGateError(raw, configPath, gitRoot);
+  const beforeGateRefusal = beforeGateError(raw, configPath, relativeConfigPath, gitRoot);
   if (beforeGateRefusal) return Result.fail(beforeGateRefusal);
 
   const partialRefusal = partialCommandsError(raw, configPath);
@@ -941,7 +968,6 @@ export function resolveConfigLayers(
     ...(localUser !== undefined ? { localUser } : {}),
   });
 
-  const relativeConfigPath = repoRelativeConfigPath(configPath, gitRoot);
   const overlayOrderError = mergedRunOrderError(
     projectConfig,
     [

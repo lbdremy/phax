@@ -309,3 +309,52 @@ describe("phax resume gates with the recorded gate profile", { timeout: 120_000 
     expect(snapshotRepo(r).runs).toEqual([runKey]);
   });
 });
+
+// `phax run` reads phax.json and phax.local.json from the main checkout, wherever it is invoked
+// (spec §5.18); only where the configuration is read moves. Invoked from a linked worktree, the
+// run still acts on that worktree: its plan, its HEAD as the run's base.
+describe("phax run invoked from a linked worktree", { timeout: 120_000 }, () => {
+  it("runs the linked worktree's plan on its HEAD, gated by the main checkout's configuration", async () => {
+    const r = createPreflightRepo({
+      plan: { phases: [{}, {}, {}] },
+      files: {
+        ".gitignore": ".phax-context/\n",
+        "scripts/light-gate.mjs": LIGHT_SCRIPT,
+        "scripts/fail-gate.mjs": FAIL_SCRIPT,
+      },
+    });
+    roots = r;
+    const marker = join(r.stateRoot, "light-gate-marker");
+    writeFileSync(join(r.repo, "phax.json"), phaxJson(r, marker, ["light", "standard"]));
+    git(["commit", "-q", "-am", "chore: gate profiles"], r.repo);
+
+    // The linked worktree's own commit: the plan declares light, and its phax.json defines only
+    // standard, so a run reading it there would refuse the plan.
+    const linked = join(r.stateRoot, "linked-checkout");
+    git(["worktree", "add", "-q", "-b", "linked", linked], r.repo);
+    const planPath = join(linked, "plan.md");
+    writeFileSync(planPath, withGateProfile(readFileSync(planPath, "utf8")));
+    writeFileSync(join(linked, "phax.json"), phaxJson(r, marker, ["standard"]));
+    writeFileSync(join(linked, "linked-work.md"), "made on the linked branch\n");
+    git(["add", "-A"], linked);
+    git(["commit", "-q", "-m", "chore: linked work"], linked);
+    process.chdir(linked);
+
+    const run = await phaxCall(["run", "--plan", "plan.md", "--hold=phase-02"]);
+
+    expect({ code: run.code, err: run.err }).toEqual({ code: 13, err: "" });
+    const runPath = join(r.stateRoot, "runs", `${r.namespace}.foo`);
+    expect(readJson(join(runPath, "run-status.json"))).toMatchObject({
+      gateProfileId: "light",
+      planRepoRelPath: "plan.md",
+    });
+    expect(readJson(join(runPath, "config-snapshot.json"))).toMatchObject({
+      sources: { project: "phax.json", localOverlay: "phax.local.json" },
+    });
+    // The main checkout's light gated both phases.
+    expect(readFileSync(marker, "utf8")).toBe("phase-01\nphase-02\n");
+    // The run's base is the linked worktree's HEAD.
+    const phase02 = join(r.stateRoot, "worktrees", `${r.namespace}.foo`, "phase-02");
+    expect(git(["log", "--format=%s"], phase02).split("\n")).toContain("chore: linked work");
+  });
+});

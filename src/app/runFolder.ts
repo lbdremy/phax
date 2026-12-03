@@ -52,7 +52,7 @@ export function createRunFolder(
     yield* fs.mkdirp(runPath);
 
     if (loaded !== undefined) {
-      yield* writeConfigSnapshot(runPath, takeConfigSnapshot(loaded, config.repoRoot, nowIso()));
+      yield* writeConfigSnapshot(runPath, takeConfigSnapshot(loaded, loaded.configRoot, nowIso()));
     }
 
     yield* fs.writeAtomic(join(runPath, "plan.md"), planMd);

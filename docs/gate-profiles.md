@@ -146,7 +146,7 @@ Restore the id in `phax.json`, or change the declaration and approve the plan ag
 
 ## Resume keeps the configuration
 
-`phax run` never reads phax.json from the directory it is invoked from: it reads phax.json and phax.local.json from the repository's **main checkout** — the tree the operator works in, never a phase worktree — and saves the resolved result as a **configuration snapshot**, `config-snapshot.json` in the run's folder. The before-gate steps, the effective protected list and the gate profile's steps all come from that snapshot, not from a file on disk.
+`phax run` never reads phax.json from the directory it is invoked from: it reads phax.json and phax.local.json from the repository's **main checkout** — the tree the operator works in, never a phase worktree — and saves the resolved result as a **configuration snapshot**, `config-snapshot.json` in the run's folder. Only where the configuration is read moves: invoked in a linked worktree, the run still acts on that worktree — its plan, and its HEAD as the run's base. The before-gate steps, the effective protected list and the gate profile's steps all come from that snapshot, not from a file on disk.
 
 Every `phax resume` reads the run's snapshot and resolves the run's configuration from it; it reads no phax.json, whatever directory it is invoked from, and whatever a phax.json on disk — in the main checkout or in a phase worktree — now says. A run records its gate profile when it starts, too: resume gates the remaining phases with that profile, even if the plan now declares another or phax.json lists another first.
 

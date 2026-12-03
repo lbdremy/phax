@@ -19,6 +19,7 @@ import type { ResolvedConfig } from "../schemas/phaxConfig.js";
 import { formatParseError } from "../schemas/formatError.js";
 import {
   type ConfigLayers,
+  type ConfigRoots,
   type LoadConfigError,
   type LoadedConfig,
   resolveConfigLayers,
@@ -42,23 +43,23 @@ function repoRelative(root: string, path: string): string {
 
 /**
  * A first snapshot of a loaded configuration, taken at `takenAt`, with no reload. phax.json and
- * phax.local.json are named relative to `repoRoot` (the main checkout they were read in), the
+ * phax.local.json are named relative to `configRoot` (the main checkout they were read in), the
  * global overlay by its absolute path.
  */
 export function takeConfigSnapshot(
   loaded: ReadLayers,
-  repoRoot: string,
+  configRoot: string,
   takenAt: string,
 ): ConfigSnapshot {
   return {
     version: 1,
     takenAt,
     sources: {
-      project: repoRelative(repoRoot, loaded.files.project),
+      project: repoRelative(configRoot, loaded.files.project),
       localOverlay:
         loaded.files.localOverlay === null
           ? null
-          : repoRelative(repoRoot, loaded.files.localOverlay),
+          : repoRelative(configRoot, loaded.files.localOverlay),
       globalOverlay: loaded.files.globalOverlay,
     },
     layers: loaded.layers,
@@ -94,12 +95,12 @@ function canonicalLayers(layers: ConfigLayers): string {
 export function reloadConfigSnapshot(
   previous: ConfigSnapshot,
   loaded: ReadLayers,
-  repoRoot: string,
+  configRoot: string,
   at: string,
 ): ConfigSnapshot {
   const changed = canonicalLayers(previous.layers) !== canonicalLayers(loaded.layers);
   return {
-    ...takeConfigSnapshot(loaded, repoRoot, at),
+    ...takeConfigSnapshot(loaded, configRoot, at),
     reloads: [...previous.reloads, { at, changed }],
   };
 }
@@ -153,17 +154,18 @@ export function readConfigSnapshot(
 /**
  * The configuration a snapshot resolves to, through every refusal and resolution loadConfig
  * runs, reading no configuration file: phax.json is placed at its recorded path under
- * `repoRoot`. A snapshot whose layers this phax refuses is refused as a phax.json would be.
+ * `roots.configRoot` (the main checkout), and the configuration acts on `roots.repoRoot`. A
+ * snapshot whose layers this phax refuses is refused as a phax.json would be.
  */
 export function resolveConfigSnapshot(
   snapshot: ConfigSnapshot,
-  repoRoot: string,
+  roots: ConfigRoots,
   home: UsableHome,
 ): Result.Result<ResolvedConfig, LoadConfigError> {
   return resolveConfigLayers(
     snapshot.layers,
-    join(repoRoot, snapshot.sources.project),
-    repoRoot,
+    join(roots.configRoot, snapshot.sources.project),
+    roots,
     home,
   );
 }

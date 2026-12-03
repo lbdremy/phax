@@ -357,7 +357,7 @@ const writerGlobs = (posture: SecurityPosture) =>
 
 describe("ac-run-snapshot: phax run snapshots the main checkout's configuration", () => {
   it(
-    "invoked from another linked worktree, snapshots the main checkout's phax.json and is gated by it",
+    "invoked from another linked worktree, snapshots the main checkout's phax.json, is gated by it and runs on the linked worktree's HEAD",
     { timeout: 60_000 },
     async () => {
       // A linked worktree whose phax.json gates with a step that always fails.
@@ -375,8 +375,10 @@ describe("ac-run-snapshot: phax run snapshots the main checkout's configuration"
       writeIn(other, "phax.json", `${JSON.stringify(otherJson, null, 2)}\n`);
       gitIn(other, "commit", "-q", "-am", "chore: a stricter gate here");
 
+      // Only where the layers are read moves: the run acts on the tree it is invoked in.
       const loaded = loadMain(join(other, "src"));
-      expect(loaded.config.repoRoot).toBe(repo);
+      expect(loaded.config.repoRoot).toBe(other);
+      expect(loaded.configRoot).toBe(repo);
       expect(loaded.files.project).toBe(join(repo, "phax.json"));
 
       cli.setScripts([
@@ -417,6 +419,11 @@ describe("ac-run-snapshot: phax run snapshots the main checkout's configuration"
       const gateLog = readFileSync(join(phaseFolder, "checks-attempt-01.log"), "utf8");
       expect(gateLog).toContain(GATE.command);
       expect(gateLog).not.toContain("scripts/fail.mjs");
+      // The run branch starts from the linked worktree's HEAD, not the main checkout's.
+      const phaseWorktree = join(stateRoot, "worktrees", `${NAMESPACE}.${SHORT}`, "phase-01");
+      expect(gitIn(phaseWorktree, "log", "--format=%s").split("\n")).toContain(
+        "chore: a stricter gate here",
+      );
     },
   );
 });
