@@ -340,6 +340,42 @@ export function unadmittedChanges(input: {
   });
 }
 
+/**
+ * The paths a commit-only resume of a phase whose passing attempt ran a
+ * protected writer refuses: every path where the worktree now differs from
+ * the tree the attempt's last writer left (the tree it ran on, with the
+ * writes it recorded). The commits are built from the recorded trees, so an
+ * edit made since the pause would land in the last step commit, under the
+ * writer's name, rather than in the phase commit. None when no writer ran.
+ */
+export function unrecordedWorktreeChanges(input: {
+  readonly worktree: string;
+  readonly entries: readonly BeforeGateEntry[];
+}): Effect.Effect<readonly string[], GitError, Git> {
+  return Effect.gen(function* () {
+    const last = writersOf(input.entries).at(-1);
+    if (last === undefined) return [];
+    const git = yield* Git;
+    const now = yield* git.worktreeTree(input.worktree);
+    const changed =
+      now === last.treeBefore
+        ? []
+        : (yield* git.changedPathsBetween(input.worktree, last.treeBefore, now)).map(
+            (change) => change.path,
+          );
+    const written = new Map(last.written.map((write) => [write.path, write.blob]));
+    const candidates = changed.filter((path) => written.has(path));
+    const blobs =
+      candidates.length === 0 ? {} : yield* git.blobIds(input.worktree, now, candidates);
+    const differs = changed.filter(
+      (path) => !written.has(path) || (blobs[path] ?? null) !== written.get(path),
+    );
+    // A recorded write the worktree no longer holds differs too.
+    const undone = [...written.keys()].filter((path) => !changed.includes(path));
+    return [...differs, ...undone].toSorted();
+  });
+}
+
 /** The phase's no-changes pause: the event, then the error. */
 function failNoChanges(opts: CommitPhaseOptions) {
   return Effect.gen(function* () {
