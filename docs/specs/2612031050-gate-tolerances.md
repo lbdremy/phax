@@ -57,8 +57,8 @@ A run can tighten a protected tolerance file by itself. The operator's phax.json
 
 ## 4. Terminology
 
-- **gate** — The `steps` of the run's gate profile, run on the phase worktree to judge it. By doctrine a gate only reads. This spec states that and does not enforce it.
-- **before-gate step** — An entry of the global `beforeGate` or of a profile's `beforeGate`: an `id` and a `command`, run in the phase worktree after an agent turn and before the gate.
+- **gate** — The `steps` of the run's gate profile, run on the phase worktree to judge it. By doctrine a gate only reads. phax enforces this only in a run whose order holds a protected writer. In any other run, a gate step that writes keeps working as today.
+- **before-gate step** — An entry of the global `beforeGate` or of a profile's `beforeGate`: an `id` and a `command`, run in the phase worktree after an agent turn and before the gate. The `command` is one command, or a list of commands run in order within the one step.
 - **protected writer** — A before-gate step that declares `protectedWrites` (the literal file paths it alone may change in a run) and `runsFrom` (the globs of the files its command runs from). It may also write any path that is not protected.
 - **effective protected list** — The paths a run protects: the global `protectedPaths`, the run's profile's `protectedPaths`, every `runsFrom` and `protectedWrites` of the global and profile before-gate steps, and the loaded phax.json's path.
 - **origin** — Where an entry of the effective protected list was declared: `global`, `profile`, `beforeGate:<id>`, or `config` for the loaded phax.json.
@@ -70,139 +70,155 @@ A run can tighten a protected tolerance file by itself. The operator's phax.json
 
 ## 5. Functional requirements
 
-### 5.1 A gate only reads, stated not enforced
+### 5.1 A gate only reads, enforced only with a protected writer
 
-The system shall run every gate step of a profile, including one that writes to the worktree, without refusing the profile or failing the attempt for that write.
+WHILE a run's order (the global before-gate steps, then the profile's) holds no protected writer THE system SHALL run every gate step of the profile, including one that writes to the worktree, without refusing the profile or failing the attempt for that write.
 
-### 5.2 A gate profile is an object
+### 5.2 A writing gate step fails beside a protected writer
+
+IF a gate step changes the worktree in a run whose order holds a protected writer, global or the profile's, THEN the system SHALL fail the attempt, naming the gate step and the paths it changed, and saying to move it to `beforeGate`.
+
+### 5.3 A gate profile is an object
 
 The system shall read each gate profile, in phax.json, in a workspace entry and in a user overlay, as an object with exactly the required keys `protectedPaths`, `beforeGate` and `steps`, where `steps` holds what the profile's array held before.
 
-### 5.3 The old shape is refused
+### 5.4 The old shape is refused
 
 IF a gate profile is an array of steps or lacks `protectedPaths`, `beforeGate` or `steps` THEN the system SHALL refuse the configuration with exit 2, naming the profile and `docs/upgrading.md`.
 
-### 5.4 Before-gate steps, global and per profile
+### 5.5 Before-gate steps, global and per profile
 
 The system shall read a required top-level `beforeGate` in phax.json and each profile's `beforeGate` as lists of steps, each with a required `id` and `command`, and with `protectedWrites` and `runsFrom` either both present or both absent.
 
-### 5.5 Global steps first, then the profile's, then the gate
+### 5.6 A step's command may be a list
+
+The system shall accept a before-gate step's `command` as a string or a non-empty list of strings. A list's commands run in order in the phase worktree, within the one step and with that step's rights (its `protectedWrites`). The protected-path check runs once, after the last command.
+
+### 5.7 A list stops at its first failing command
+
+IF a command of a step's `command` list exits non-zero THEN the system SHALL run no later command of the list and fail the step there, as a failing before-gate step fails.
+
+### 5.8 An empty list is refused
+
+IF a before-gate step's `command` is an empty list THEN the system SHALL refuse the configuration with exit 2, naming the step.
+
+### 5.9 Global steps first, then the profile's, then the gate
 
 WHEN an attempt reaches its before-gate steps THE system SHALL run the global `beforeGate` steps in order, then the run's profile's in order, each to its end before the next starts, and only then the gate.
 
-### 5.6 No step shadows another
+### 5.10 No step shadows another
 
 IF a before-gate `id` is declared twice, within one list or in both the global list and a profile's, THEN the system SHALL refuse the configuration with exit 2, naming the id and both places.
 
-### 5.7 One writer per file, never its own code
+### 5.11 One writer per file, never its own code
 
 IF a `protectedWrites` entry is not a literal file path, is named by two steps, or is matched by a `runsFrom` glob or by the loaded phax.json's path THEN the system SHALL refuse the configuration with exit 2, naming the entry.
 
-### 5.8 Protected writers run after every plain step
+### 5.12 Protected writers run after every plain step
 
 IF a before-gate step without `protectedWrites` comes after a protected writer in the run's order (the global steps, then the profile's) THEN the system SHALL refuse the configuration with exit 2, naming both steps.
 
-### 5.9 Protection comes from phax.json alone
+### 5.13 Protection comes from phax.json alone
 
 IF phax.local.json or ~/.phax/config.json carries a top-level `beforeGate`, a profile `protectedPaths` that is not empty, or a step with `protectedWrites` or `runsFrom` THEN the system SHALL refuse the configuration with exit 2, naming the overlay and the key.
 
-### 5.10 The declaration protects
+### 5.14 The declaration protects
 
 The system shall protect for a run the union of phax.json's global `protectedPaths`, its `protectedPaths` for the run's profile, every `runsFrom` and `protectedWrites` of phax.json's global steps and of its steps for that profile, and the loaded phax.json's path, whether or not an overlay replaced the profile.
 
-### 5.11 Each protected path keeps its origin
+### 5.15 Each protected path keeps its origin
 
 The system shall record a phase's effective protected list in its `security.json`, each entry with its glob and its origin.
 
-### 5.12 Validate shows the origins
+### 5.16 Validate shows the origins
 
 The system shall print, in `phax validate`, the global protected paths and each profile's added protected paths, each with its origin.
 
-### 5.13 A runsFrom glob must name a file
+### 5.17 A runsFrom glob must name a file
 
 IF a `runsFrom` glob of a step the run would execute matches no tracked file at the run's base commit THEN `phax run` and `phax resume` SHALL refuse to start with exit 2, naming the entry, before any agent turn.
 
-### 5.14 A run snapshots its config from the main checkout
+### 5.18 A run snapshots its config from the main checkout
 
 WHEN `phax run` starts a run THE system SHALL read phax.json and phax.local.json from the repository's main checkout, whatever directory it is invoked from, and save the resolved configuration as a snapshot in the run's folder under the state root.
 
-### 5.15 A resume reads the run's snapshot
+### 5.19 A resume reads the run's snapshot
 
 WHEN `phax resume` resumes a run without `--reload-config` THE system SHALL read the run's configuration snapshot, never a phax.json, whatever directory it is invoked from.
 
-### 5.16 An explicit reload replaces the snapshot
+### 5.20 An explicit reload replaces the snapshot
 
 WHEN `phax resume --reload-config` runs THE system SHALL read phax.json and phax.local.json from the main checkout again, replace the run's snapshot with the result, record in the run's records when the reload happened and whether the configuration changed, and take the effective protected list and the before-gate steps from the new snapshot.
 
-### 5.17 The agent's changes are checked first
+### 5.21 The agent's changes are checked first
 
 WHEN an agent turn of a phase ends THE system SHALL check the agent's changes against the phase base, as strictly as today, before any before-gate step runs, and on a protected change SHALL fail the attempt as today without running a before-gate or gate step.
 
-### 5.18 A plain step writes no protected path
+### 5.22 A plain step writes no protected path
 
 WHEN a before-gate step without `protectedWrites` ends having changed a protected path THE system SHALL fail the attempt as a protected-paths failure that names the step.
 
-### 5.19 A failing step fails the attempt
+### 5.23 A failing step fails the attempt
 
 IF a before-gate step exits non-zero THEN the system SHALL fail the attempt into the fix loop, naming the step and its log, and run no later before-gate or gate step in that attempt.
 
-### 5.20 A writer writes no other protected path
+### 5.24 A writer writes no other protected path
 
 IF a protected writer changes a protected path outside its own `protectedWrites` THEN the system SHALL refuse the step.
 
-### 5.21 A writer may write any unprotected path
+### 5.25 A writer may write any unprotected path
 
 The system shall let a protected writer change any path that is not protected, as well as its own `protectedWrites`, without failing the attempt or refusing the step.
 
-### 5.22 A refused step goes to the operator
+### 5.26 A refused step goes to the operator
 
 WHEN a before-gate step is refused THE system SHALL put the worktree back as it was before that step, record the gate as rejected and pause the phase with no fix prompt and no fix attempt counted, so that `phax resume <run> --yes` re-enters at the agent check, the before-gate steps and the gate.
 
-### 5.23 A failed attempt's tightening is not kept
+### 5.27 A failed attempt's tightening is not kept
 
 WHEN an attempt in which a protected writer ran fails THE system SHALL put the worktree back to the tree it held just before the first protected writer ran, before the next agent turn or pause.
 
-### 5.24 The writer's changes are a commit of their own
+### 5.28 The writer's changes are a commit of their own
 
 WHEN the gate passes THE system SHALL commit as the phase commit the tree the worktree held just before the first protected writer ran (the whole worktree when none ran), then one step commit per protected writer that changed anything, in the order they ran. Each step commit holds everything that writer changed on top of the tree it ran on, including ordinary files and files the agent also changed.
 
-### 5.25 The step commit names its step
+### 5.29 The step commit names its step
 
 The system shall end each step commit's message with the trailer `Phax-Before-Gate: <id>` naming the step.
 
-### 5.26 Every step run is recorded
+### 5.30 Every step run is recorded
 
 The system shall record, per attempt, each before-gate step's id, command, exit code, time and changed paths, and for a protected writer the tree it ran on and the blob id of each path it changed.
 
-### 5.27 A commit-only resume admits only the recorded writes
+### 5.31 A commit-only resume admits only the recorded writes
 
 WHEN a commit-only resume checks the worktree THE system SHALL admit a change made by a protected writer only where the path's content is what the passing attempt recorded for that writer, and pause as a failed commit otherwise.
 
-### 5.28 A commit-only resume makes only the missing commits
+### 5.32 A commit-only resume makes only the missing commits
 
 WHEN a commit-only resume commits a phase THE system SHALL make only those of the phase commit and its step commits that do not exist yet, in their order.
 
-### 5.29 Later checks judge against the last commit
+### 5.33 Later checks judge against the last commit
 
 WHEN the handoff check or a held phase's re-entry check runs after a phase's commits THE system SHALL judge against the phase's last commit, its step commits included.
 
-### 5.30 Reset discards the step commits
+### 5.34 Reset discards the step commits
 
 WHEN `phax reset-phase` resets a phase THE system SHALL discard its step commits with its phase commit and name them in its preview.
 
-### 5.31 What the agent may run
+### 5.35 What the agent may run
 
 WHERE the security mode is secure THE system SHALL allow the agent to run the before-gate steps without `protectedWrites` as it allows gate steps, and SHALL never allow it a protected writer's command.
 
-### 5.32 No native rule is loosened
+### 5.36 No native rule is loosened
 
 The system shall give the agent's provider native deny rules for the whole effective protected list, `protectedWrites` and `runsFrom` included, and lift none for a protected writer, which phax runs itself outside any agent session.
 
-### 5.33 This repository's first use
+### 5.37 This repository's first use
 
 This repository's phax.json shall run `pnpm format` as the global before-gate step `format` and keep `pnpm format:check` in the `standard` profile's steps. It shall declare two protected writers in `standard`: `prune-lint` (`tsx scripts/lint-baseline.ts --prune`, writing `lint-baseline.json`, running from `scripts/lint-baseline.ts` and `scripts/lintBaseline.ts`) and `prune-knip` (`tsx scripts/knip-baseline.ts --prune`, writing `knip-baseline.json`, running from `scripts/knip-baseline.ts` and `scripts/knipBaseline.ts`). Neither baseline stays in the global `protectedPaths`.
 
-### 5.34 The prune steps only prune, formatted
+### 5.38 The prune steps only prune, formatted
 
 This repository's `tsx scripts/lint-baseline.ts --prune` and `tsx scripts/knip-baseline.ts --prune` shall only drop or lower baseline entries, add none, and write files that `pnpm format` leaves unchanged.
 
@@ -235,6 +251,12 @@ after:
             "command": "node tools/prune-debt.mjs",
             "protectedWrites": ["debt-baseline.json"],
             "runsFrom": ["tools/prune-debt.mjs", "tools/debt/**"]
+          },
+          {
+            "id": "prune-other",
+            "command": ["other-tool prune", "oxfmt other-baseline.json"],
+            "protectedWrites": ["other-baseline.json"],
+            "runsFrom": ["tools/other-tool.config.json"]
           }
         ],
         "steps": [
@@ -246,7 +268,7 @@ after:
 
 ### config: refusals of the new keys — indicative
 
-Summary: An operator whose phax.json uses the old profile shape or breaks a before-gate rule gets exit 2 with the entry at fault named.
+Summary: An operator whose phax.json breaks a before-gate rule gets exit 2 with the entry at fault named, and a gate step that writes beside a protected writer fails the attempt, naming that step.
 
     Invalid phax.json at "/work/shop/phax.json":
       gateProfiles.standard is a list of steps; a profile is now { "protectedPaths", "beforeGate", "steps" } (see docs/upgrading.md)
@@ -254,12 +276,16 @@ Summary: An operator whose phax.json uses the old profile shape or breaks a befo
       gateProfiles.standard.beforeGate[0].protectedWrites[0]: "baselines/*.json" is a glob; name each file
       gateProfiles.standard.beforeGate[0].protectedWrites: declared without runsFrom
       gateProfiles.standard.beforeGate[1] "fmt-again" runs after the protected writer "prune-debt"; move it before every protected writer
+      gateProfiles.standard.beforeGate[1] "prune-other": command is an empty list; give at least one command
     phax.local.json: gateProfiles.standard.beforeGate[0].protectedWrites is accepted only in phax.json
     $? = 2
 
     phax run --plan docs/plans/2612031200-totals-plan.md
     gateProfiles.standard.beforeGate[0].runsFrom[1]: "tools/debt/**" matches no file at the run's base
     $? = 2
+
+    ✗ p2 attempt 1: gate step "npm run gen:check" changed src/generated.ts
+      a gate only reads in a profile with a protected writer; move this step to beforeGate
 
 ### api: protected writer invocation — indicative
 
@@ -268,7 +294,8 @@ Summary: A protected writer runs exactly as phax.json writes it, in the phase wo
     cwd:      <phase worktree>
     stdin:    not connected
     command:  run as phax.json writes it; no argument or variable added
-    exit 0:   ran; phax checks that no protected path outside its protectedWrites changed
+              a list: each command in order, with the step's rights; stops at the first non-zero
+    exit 0:   ran (every command of a list); phax checks once that no protected path outside its protectedWrites changed
     exit ≠ 0: failed (the attempt fails into the fix loop)
     read back: nothing but the worktree's files
 
@@ -417,7 +444,7 @@ after:
 
 ## 7. Non-goals
 
-- Enforcing a read-only gate, for example by checking that the worktree did not change across the gate. That is a follow-up with its own migration; this spec only states the rule.
+- Enforcing a read-only gate in a run whose order holds no protected writer, for example by checking that the worktree did not change across the gate. That is a follow-up with its own migration. Here a gate step that writes keeps working as today. Only a run with a protected writer fails the attempt when a gate step writes.
 - Loosening: a plan's declaration addressed to a step, handed to its command, and what the step does with it. All of that is `gate-tolerances-loosening`.
 - phax reading anything a before-gate step produces other than the worktree's files. There is no report and no output phax parses, in this spec or the loosening one. The loosening's input will be a placeholder in the command line, as gate steps already use `<files>`, which phax will not read.
 - Any plan entry for the tightening. It runs in every phase whose profile holds the step, with no declaration.
@@ -429,133 +456,149 @@ after:
 
 ## 8. Acceptance criteria
 
-### A writing gate step still runs
+### A writing gate step still runs without a protected writer
 
-Given a profile with no protected writer whose `steps` hold a command that rewrites a non-protected file, when a phase runs and its gate passes, then the attempt is not failed for the write, and the rewritten file is in the phase commit. (refs §5.1)
+Given a profile with no protected writer, global or its own, whose `steps` hold a command that rewrites a non-protected file, when a phase runs and its gate passes, then the attempt is not failed for the write, and the rewritten file is in the phase commit. (refs §5.1)
+
+### A writing gate step fails beside a protected writer
+
+Given the gate step `npm run gen:check`, which rewrites `src/generated.ts`, in a profile whose `beforeGate` holds the protected writer `prune-debt`, and the same step in a profile with no protected writer, when an attempt runs in each, then with `prune-debt`, the attempt fails, naming `npm run gen:check` and `src/generated.ts` and saying to move the step to `beforeGate`; without a protected writer, the attempt passes as today. (refs §5.2, §5.1)
 
 ### An object profile gates a run
 
-Given a phax.json whose `standard` profile is `{ "protectedPaths": [], "beforeGate": [], "steps": [...] }` and a top-level `"beforeGate": []`, when `phax run` runs a plan declaring `standard`, then every phase is gated by the `steps` as the array gated it before. (refs §5.2, §5.4)
+Given a phax.json whose `standard` profile is `{ "protectedPaths": [], "beforeGate": [], "steps": [...] }` and a top-level `"beforeGate": []`, when `phax run` runs a plan declaring `standard`, then every phase is gated by the `steps` as the array gated it before. (refs §5.3, §5.5)
 
 ### An array profile is refused
 
-Given a phax.json whose `standard` profile is still an array of steps, when `phax validate` or `phax run` loads it, then it exits 2, naming `gateProfiles.standard` and `docs/upgrading.md`. (refs §5.3)
+Given a phax.json whose `standard` profile is still an array of steps, when `phax validate` or `phax run` loads it, then it exits 2, naming `gateProfiles.standard` and `docs/upgrading.md`. (refs §5.4)
 
 ### A profile without its keys is refused
 
-Given a profile object without `beforeGate`, and separately a step with `protectedWrites` but no `runsFrom`, when phax.json is loaded, then each is refused with exit 2, naming the missing key. (refs §5.3, §5.4)
+Given a profile object without `beforeGate`, and separately a step with `protectedWrites` but no `runsFrom`, when phax.json is loaded, then each is refused with exit 2, naming the missing key. (refs §5.4, §5.5)
+
+### A command list runs in order with the step's rights
+
+Given the protected writer `prune-other` whose `command` is `["other-tool prune", "oxfmt other-baseline.json"]`, both of which change `other-baseline.json` and append their name to a log outside the worktree, when an attempt runs and the gate passes, then the log reads `other-tool prune` then `oxfmt other-baseline.json`, the attempt is not failed for either command's write to `other-baseline.json`, the protected-path check runs once after the second command, and the step commit of `prune-other` holds `other-baseline.json` as the second command left it. (refs §5.6)
+
+### A command list stops at its first failing command
+
+Given a step whose `command` list's first command exits 1, when the attempt runs, then the second command does not run, no later before-gate or gate step runs, and the attempt fails into the fix loop naming the step and its log. (refs §5.7, §5.23)
+
+### An empty command list is refused
+
+Given a before-gate step `prune-other` whose `command` is `[]`, when phax.json is loaded, then it exits 2, naming the step `prune-other`. (refs §5.8)
 
 ### Global steps run before the profile's, before the gate
 
-Given a global step `fmt` and a profile step `prune-debt`, each appending its id to a log file outside the worktree, when an attempt runs, then the log reads `fmt` then `prune-debt`, and the first gate step starts after both ended. (refs §5.5)
+Given a global step `fmt` and a profile step `prune-debt`, each appending its id to a log file outside the worktree, when an attempt runs, then the log reads `fmt` then `prune-debt`, and the first gate step starts after both ended. (refs §5.9)
 
 ### A doubled id is refused
 
-Given `fmt` declared in the global `beforeGate` and again in `gateProfiles.standard.beforeGate`, when phax.json is loaded, then it exits 2, naming `fmt`, `beforeGate[0]` and `gateProfiles.standard.beforeGate[0]`. (refs §5.6)
+Given `fmt` declared in the global `beforeGate` and again in `gateProfiles.standard.beforeGate`, when phax.json is loaded, then it exits 2, naming `fmt`, `beforeGate[0]` and `gateProfiles.standard.beforeGate[0]`. (refs §5.10)
 
 ### Writer paths are literal, single-owned and apart from the code
 
-Given in turn: a `protectedWrites` entry `baselines/*.json`; `debt-baseline.json` in two steps' `protectedWrites`; a `protectedWrites` path matched by a `runsFrom` glob; `phax.json` in `protectedWrites`, when phax.json is loaded, then each is refused with exit 2, naming the entry. (refs §5.7)
+Given in turn: a `protectedWrites` entry `baselines/*.json`; `debt-baseline.json` in two steps' `protectedWrites`; a `protectedWrites` path matched by a `runsFrom` glob; `phax.json` in `protectedWrites`, when phax.json is loaded, then each is refused with exit 2, naming the entry. (refs §5.11)
 
 ### A plain step after a writer is refused
 
-Given a profile whose `beforeGate` lists the protected writer `prune-debt` and then the plain step `fmt-again`, when phax.json is loaded, then it exits 2, naming `fmt-again` and `prune-debt`. (refs §5.8)
+Given a profile whose `beforeGate` lists the protected writer `prune-debt` and then the plain step `fmt-again`, when phax.json is loaded, then it exits 2, naming `fmt-again` and `prune-debt`. (refs §5.12)
 
 ### An overlay cannot declare protection
 
-Given a phax.local.json whose `standard` profile has a step with `protectedWrites`, and separately one with a non-empty profile `protectedPaths` or a top-level `beforeGate`, when the config is loaded, then each exits 2, naming `phax.local.json` and the key. (refs §5.9)
+Given a phax.local.json whose `standard` profile has a step with `protectedWrites`, and separately one with a non-empty profile `protectedPaths` or a top-level `beforeGate`, when the config is loaded, then each exits 2, naming `phax.local.json` and the key. (refs §5.13)
 
 ### A runsFrom file is protected without being listed
 
-Given `tools/prune-debt.mjs` is named only in a step's `runsFrom`, and a phax.local.json replaces `standard` with a profile without that step, when a phase's agent edits `tools/prune-debt.mjs`, then the attempt fails as a protected-paths failure naming the path with origin `beforeGate:prune-debt`. (refs §5.10, §5.17)
+Given `tools/prune-debt.mjs` is named only in a step's `runsFrom`, and a phax.local.json replaces `standard` with a profile without that step, when a phase's agent edits `tools/prune-debt.mjs`, then the attempt fails as a protected-paths failure naming the path with origin `beforeGate:prune-debt`. (refs §5.14, §5.21)
 
 ### Origins are recorded and shown
 
-Given the config of the phax.json surface example, when a phase runs and `phax validate` runs, then the phase's `security.json` lists each glob with its origin (`global`, `beforeGate:prune-debt`, `config`), and `phax validate` prints the global list and the `standard` profile's additions with their origins. (refs §5.11, §5.12)
+Given the config of the phax.json surface example, when a phase runs and `phax validate` runs, then the phase's `security.json` lists each glob with its origin (`global`, `beforeGate:prune-debt`, `config`), and `phax validate` prints the global list and the `standard` profile's additions with their origins. (refs §5.15, §5.16)
 
 ### A runsFrom glob that names nothing stops the run
 
-Given a `runsFrom` entry `tools/debt/**` and no tracked file under `tools/debt/` at the base, when `phax run` starts, then it exits 2 naming `runsFrom[1]`, before any agent turn. (refs §5.13)
+Given a `runsFrom` entry `tools/debt/**` and no tracked file under `tools/debt/` at the base, when `phax run` starts, then it exits 2 naming `runsFrom[1]`, before any agent turn. (refs §5.17)
 
 ### A run snapshots the main checkout's config
 
-Given a repository whose main checkout's phax.json differs from the phax.json in another of its worktrees, when `phax run` is invoked from inside that other worktree, then the run's folder holds a snapshot of the main checkout's resolved configuration, and the run is gated by it. (refs §5.14)
+Given a repository whose main checkout's phax.json differs from the phax.json in another of its worktrees, when `phax run` is invoked from inside that other worktree, then the run's folder holds a snapshot of the main checkout's resolved configuration, and the run is gated by it. (refs §5.18)
 
 ### A resume keeps the run's snapshot
 
-Given a paused run, the main checkout's phax.json edited since the run started to drop a `runsFrom` entry, and a phase worktree whose phax.json drops another, when `phax resume <run> --yes` is invoked from inside that worktree, then the run uses its snapshot, and both dropped paths are still protected. (refs §5.15)
+Given a paused run, the main checkout's phax.json edited since the run started to drop a `runsFrom` entry, and a phase worktree whose phax.json drops another, when `phax resume <run> --yes` is invoked from inside that worktree, then the run uses its snapshot, and both dropped paths are still protected. (refs §5.19)
 
 ### A reload takes the edit and records it
 
-Given a paused run, and the main checkout's phax.json edited since the run started to add a global protected path, when `phax resume <run> --yes --reload-config` runs, then the run's snapshot holds the edit, the resumed phases' `security.json` lists the new path, and the run's records hold the reload with its time and that the configuration changed. (refs §5.16)
+Given a paused run, and the main checkout's phax.json edited since the run started to add a global protected path, when `phax resume <run> --yes --reload-config` runs, then the run's snapshot holds the edit, the resumed phases' `security.json` lists the new path, and the run's records hold the reload with its time and that the configuration changed. (refs §5.20)
 
 ### An agent's protected change stops the attempt before any step
 
-Given an agent turn that edits `debt-baseline.json`, when the attempt runs, then it fails as a protected-paths failure, no before-gate step and no gate step runs, and the fix prompt names the path as today. (refs §5.17)
+Given an agent turn that edits `debt-baseline.json`, when the attempt runs, then it fails as a protected-paths failure, no before-gate step and no gate step runs, and the fix prompt names the path as today. (refs §5.21)
 
 ### A plain step that writes a protected file fails the attempt
 
-Given the global step `fmt` rewrites `.ruleset.json`, when the attempt runs, then it fails as a protected-paths failure naming the step `fmt` and the path. (refs §5.18)
+Given the global step `fmt` rewrites `.ruleset.json`, when the attempt runs, then it fails as a protected-paths failure naming the step `fmt` and the path. (refs §5.22)
 
 ### A failing step fails the attempt
 
-Given the step `fmt` exits 1, when the attempt runs, then no later before-gate step and no gate step runs, and the fix prompt names `fmt` and its log. (refs §5.19)
+Given the step `fmt` exits 1, when the attempt runs, then no later before-gate step and no gate step runs, and the fix prompt names `fmt` and its log. (refs §5.23)
 
 ### A writer that writes another protected path is refused
 
-Given `prune-debt` also changes `.ruleset.json`, a protected path outside its `protectedWrites`, when the step ends, then the step is refused, the worktree is as it was before the step, the phase pauses with no fix attempt counted, and the output names `prune-debt` and `.ruleset.json`. (refs §5.20, §5.22)
+Given `prune-debt` also changes `.ruleset.json`, a protected path outside its `protectedWrites`, when the step ends, then the step is refused, the worktree is as it was before the step, the phase pauses with no fix attempt counted, and the output names `prune-debt` and `.ruleset.json`. (refs §5.24, §5.26)
 
 ### Resume re-runs the gate
 
-Given a phase paused on a refused step, when `phax resume <run> --yes` runs, then the agent check, the before-gate steps and the gate run again, with a fresh fix budget. (refs §5.22)
+Given a phase paused on a refused step, when `phax resume <run> --yes` runs, then the agent check, the before-gate steps and the gate run again, with a fresh fix budget. (refs §5.26)
 
 ### A failed attempt's tightening is discarded
 
-Given attempt 1, in which `prune-debt` drops an entry from `debt-baseline.json` and rewrites `src/totals.ts`, and a gate step that then fails, when the agent's fix turn starts, then `debt-baseline.json` holds its phase-base content, `src/totals.ts` is as it was just before `prune-debt` ran, and attempt 2 runs the agent check, `fmt`, `prune-debt`, then the gate. (refs §5.23, §5.5, §5.17)
+Given attempt 1, in which `prune-debt` drops an entry from `debt-baseline.json` and rewrites `src/totals.ts`, and a gate step that then fails, when the agent's fix turn starts, then `debt-baseline.json` holds its phase-base content, `src/totals.ts` is as it was just before `prune-debt` ran, and attempt 2 runs the agent check, `fmt`, `prune-debt`, then the gate. (refs §5.27, §5.9, §5.21)
 
 ### Everything the writer changed is its own commit
 
-Given the agent changes `src/totals.ts`, `fmt` reformats it, and `prune-debt` drops an entry from `debt-baseline.json` and also rewrites `src/totals.ts`, when the gate passes, then the phase commit holds `src/totals.ts` as it was just before `prune-debt` ran and not `debt-baseline.json`. The next commit holds only `prune-debt`'s changes to `debt-baseline.json` and `src/totals.ts`, and ends with `Phax-Before-Gate: prune-debt`. (refs §5.24, §5.25, §5.21)
+Given the agent changes `src/totals.ts`, `fmt` reformats it, and `prune-debt` drops an entry from `debt-baseline.json` and also rewrites `src/totals.ts`, when the gate passes, then the phase commit holds `src/totals.ts` as it was just before `prune-debt` ran and not `debt-baseline.json`. The next commit holds only `prune-debt`'s changes to `debt-baseline.json` and `src/totals.ts`, and ends with `Phax-Before-Gate: prune-debt`. (refs §5.28, §5.29, §5.25)
 
 ### No write, no step commit
 
-Given `prune-debt` changes nothing, when the gate passes, then the phase has its phase commit only. (refs §5.24)
+Given `prune-debt` changes nothing, when the gate passes, then the phase has its phase commit only. (refs §5.28)
 
 ### Steps are recorded per attempt
 
-Given a phase whose gate passes on attempt 2, when its records are read, then each attempt lists `fmt` and `prune-debt` with exit code, time and changed paths, and `prune-debt` with the tree it ran on and the blob id of each path it changed. (refs §5.26)
+Given a phase whose gate passes on attempt 2, when its records are read, then each attempt lists `fmt` and `prune-debt` with exit code, time and changed paths, and `prune-debt` with the tree it ran on and the blob id of each path it changed. (refs §5.30)
 
 ### A commit-only resume admits only the recorded write
 
-Given a phase paused as a failed commit after its gate passed with `prune-debt`'s write, when `debt-baseline.json` is edited by hand and `phax resume <run> --yes` runs, then it is restored and resume runs again, then the first resume pauses as a failed commit naming the path, and the second makes the phase commit and the step commit. (refs §5.27, §5.28)
+Given a phase paused as a failed commit after its gate passed with `prune-debt`'s write, when `debt-baseline.json` is edited by hand and `phax resume <run> --yes` runs, then it is restored and resume runs again, then the first resume pauses as a failed commit naming the path, and the second makes the phase commit and the step commit. (refs §5.31, §5.32)
 
 ### No commit is made twice
 
-Given a phase whose phase commit exists and whose step commit failed, when a commit-only resume runs, then only the step commit is made. (refs §5.28)
+Given a phase whose phase commit exists and whose step commit failed, when a commit-only resume runs, then only the step commit is made. (refs §5.32)
 
 ### The handoff check sees the step commit as committed
 
-Given a phase with a step commit, when the handoff check runs, then `debt-baseline.json` is not reported as a protected change. (refs §5.29)
+Given a phase with a step commit, when the handoff check runs, then `debt-baseline.json` is not reported as a protected change. (refs §5.33)
 
 ### Reset discards the step commit
 
-Given a held phase with a phase commit and a step commit, when `phax reset-phase` previews and then runs with `--yes`, then the preview names both commits and neither remains on the run's branch. (refs §5.30)
+Given a held phase with a phase commit and a step commit, when `phax reset-phase` previews and then runs with `--yes`, then the preview names both commits and neither remains on the run's branch. (refs §5.34)
 
 ### The agent may run the formatter, never the writer
 
-Given secure mode with the phax.json surface example, when the agent's session starts, then `npm run fmt` is allowed to the agent and `node tools/prune-debt.mjs` is not. (refs §5.31)
+Given secure mode with the phax.json surface example, when the agent's session starts, then `npm run fmt` is allowed to the agent and `node tools/prune-debt.mjs` is not. (refs §5.35)
 
 ### Native rules cover the writer's paths
 
-Given secure mode on Claude Code, when a phase starts, then the session's deny rules include `debt-baseline.json` and `tools/prune-debt.mjs`, and the step runs outside the session. (refs §5.32)
+Given secure mode on Claude Code, when a phase starts, then the session's deny rules include `debt-baseline.json` and `tools/prune-debt.mjs`, and the step runs outside the session. (refs §5.36)
 
 ### This repository runs the shape
 
-Given this repository's phax.json after the change, when `phax validate` runs, then `format` is the global before-gate step and `pnpm format:check` is in `standard`'s steps. `prune-lint` runs `tsx scripts/lint-baseline.ts --prune` and writes `lint-baseline.json`; `prune-knip` runs `tsx scripts/knip-baseline.ts --prune` and writes `knip-baseline.json`. Neither baseline is in the global `protectedPaths`. (refs §5.33)
+Given this repository's phax.json after the change, when `phax validate` runs, then `format` is the global before-gate step and `pnpm format:check` is in `standard`'s steps. `prune-lint` runs `tsx scripts/lint-baseline.ts --prune` and writes `lint-baseline.json`; `prune-knip` runs `tsx scripts/knip-baseline.ts --prune` and writes `knip-baseline.json`. Neither baseline is in the global `protectedPaths`. (refs §5.37)
 
 ### The prune steps prune only, formatted
 
-Given a lint baseline holding one entry no diagnostic matches and one count above the code's, a knip baseline holding one entry no finding matches, and a new diagnostic absent from the lint baseline, when `tsx scripts/lint-baseline.ts --prune` and `tsx scripts/knip-baseline.ts --prune` run, then the stale entries are gone and the count is lowered, no entry is added, and `pnpm format` leaves both baselines unchanged. (refs §5.34)
+Given a lint baseline holding one entry no diagnostic matches and one count above the code's, a knip baseline holding one entry no finding matches, and a new diagnostic absent from the lint baseline, when `tsx scripts/lint-baseline.ts --prune` and `tsx scripts/knip-baseline.ts --prune` run, then the stale entries are gone and the count is lowered, no entry is added, and `pnpm format` leaves both baselines unchanged. (refs §5.38)
 
 ## 9. Open questions
 
@@ -663,6 +706,8 @@ Settled:
 - The tightening needs no plan entry: a protected writer runs on every attempt of every phase whose profile holds it, once per attempt.
 - No before-gate report. phax reads nothing a step produces except the worktree's files. It checks only that no protected path outside the step's `protectedWrites` changed. A protected writer may write any unprotected path, and everything it writes is its own step commit on top of the tree taken just before it ran. The loosening will hand the plan's declaration through a command-line placeholder.
 - A run's configuration is a snapshot. `phax run` reads the main checkout's phax.json and phax.local.json, whatever directory it is invoked from, and saves the resolved configuration in the run's folder under the state root. Every `phax resume` reads the snapshot. `phax resume --reload-config` replaces it and records the reload. Today both commands read from the invocation directory; this change fixes that.
+- A before-gate step's `command` is a string or a non-empty list of strings, run in order within the one step with its rights. The protected-path check runs once, after the last command. A protected writer owns the format of what it writes, and the list is how an existing tool is followed by its formatter without a wrapper.
+- A gate only reads. phax enforces it only in a run whose order holds a protected writer, where a gate step that changes the worktree fails the attempt and is named with the paths it changed.
 
 Left open:
 
@@ -670,8 +715,6 @@ Left open:
 - The snapshot's file name and shape in the run folder, the shape of the reload record, and the exact shape of the before-gate entries in the gate attribution.
 - Whether the phase prompt and the fix prompt list the before-gate steps for the agent.
 - The wording of every refusal and pause message.
-- Not yet in the body, to be carried by an amendment before approval: the note on q-plain-after-writer also decides that `command` may be a non-empty list of commands run in order within one step, with that step's rights, and that an empty list is refused.
-- Not yet in the body, to be carried by an amendment before approval: q-gate-write-after-writer decides that in a profile with a protected writer, a gate step that changes the worktree fails the attempt, naming the step and saying to move it to `beforeGate`. No §5 requirement or criterion covers this, and the gate-reads requirement and the first non-goal still read as if no profile enforces a read-only gate.
 
 Constraints:
 
