@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { Effect, Layer, Result } from "effect";
@@ -518,6 +518,43 @@ describe("a commit-only resume (§5.31, §5.32)", () => {
       expect(readJson(join(run.runPath, "phase-01", "status.json"))).toMatchObject({
         commitHash: gitIn(world.worktree, "rev-parse", "HEAD~1").trim(),
       });
+    },
+  );
+
+  it(
+    "refuses an edit to an ordinary file made since the pause, naming it and reset-phase, rather than putting it in the step commit",
+    { timeout: 90_000 },
+    async () => {
+      const world = createHeldWorld();
+      world.failCommit = (subject) => subject === PHASE_SUBJECT;
+      const { run, result } = await startRun(world);
+      expect(Result.isFailure(result)).toBe(true);
+      world.failCommit = null;
+
+      // The operator edits an ordinary file and adds one: no protected path changes.
+      writeFileSync(join(world.worktree, "src/totals.ts"), "export const total = 7;\n");
+      writeFileSync(join(world.worktree, "src/extra.ts"), "export const extra = 1;\n");
+      const refused = await resumeRun(world, run);
+
+      expect(Result.isFailure(refused)).toBe(true);
+      const paused = readJson(join(run.runPath, "run-status.json"));
+      expect(paused).toMatchObject({ state: "interrupted", stoppedReason: "commit_failed" });
+      const lastError = String(fieldAt(paused, "lastError"));
+      expect(lastError).toContain("src/extra.ts, src/totals.ts");
+      expect(lastError).toContain("phax reset-phase totals phase-01");
+      expect(subjects(world)).toEqual(["chore: start"]);
+
+      // Put back as the gate checked it: both commits, each with its own content.
+      writeFileSync(join(world.worktree, "src/totals.ts"), PRUNED_TOTALS);
+      rmSync(join(world.worktree, "src/extra.ts"));
+      expectHeld(await resumeRun(world, run));
+
+      expect(subjects(world)).toEqual([STEP_SUBJECT, PHASE_SUBJECT, "chore: start"]);
+      expect(gitIn(world.worktree, "show", "HEAD~1:src/totals.ts")).toBe(FORMATTED);
+      expect(gitIn(world.worktree, "show", "HEAD:src/totals.ts")).toBe(PRUNED_TOTALS);
+      expect(gitIn(world.worktree, "diff", "--name-only", "HEAD~1", "HEAD")).toBe(
+        "debt-baseline.json\nsrc/totals.ts\n",
+      );
     },
   );
 

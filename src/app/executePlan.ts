@@ -92,6 +92,7 @@ import {
 } from "../domain/telemetry/events.js";
 import { isAgentFailure, reportAgentFailure } from "./telemetry/reportBuilders.js";
 import type { ResolvedConfig } from "../schemas/phaxConfig.js";
+import type { BeforeGateEntry } from "../schemas/gateAttribution.js";
 import { encodeSecurityPosture, type SecurityPosture } from "../schemas/securityPosture.js";
 import type { PhaxPlanPhase } from "../schemas/phaxPlan.js";
 import { resolveModel } from "../domain/routing/resolve.js";
@@ -116,6 +117,7 @@ import {
   sequenceFromGate,
   sequenceFromRecord,
   unadmittedChanges,
+  unrecordedWorktreeChanges,
   type CommitSequence,
 } from "./commit.js";
 import { writeRecord, type RecordUsageSource } from "./writeRecord.js";
@@ -2461,6 +2463,7 @@ export function executePlan(
       // resume, each path its writers wrote with the recorded blob.
       let commitSequence: CommitSequence | null = null;
       let writesOnRecord: ReadonlyMap<string, string | null> = new Map();
+      let passingBeforeGate: readonly BeforeGateEntry[] = [];
       // The commit the file reconciliation diffs: HEAD (undefined), or the
       // phase commit when step commits follow it.
       let reconciledCommit: string | undefined;
@@ -2522,6 +2525,7 @@ export function executePlan(
         const passing = gateLogPath === null ? [] : yield* readAttemptBeforeGate(gateLogPath);
         commitSequence = sequenceFromRecord(passing);
         writesOnRecord = recordedWrites(passing);
+        passingBeforeGate = passing;
       }
 
       if (!isResumeFromHandoff && !isResumeFromCleanup && !isResumeFromCompletion) {
@@ -2581,6 +2585,19 @@ export function executePlan(
             const reason = `protected paths changed: ${changes
               .map((change) => `${change.path} (${change.kind})`)
               .join(", ")}`;
+            return yield* pauseAsCommitFailed(reason, new Error(reason));
+          }
+        }
+        // Beside a protected writer, a commit-only resume commits the trees
+        // the passing attempt recorded, not the worktree: refuse an edit made
+        // since, which those commits would misattribute or drop.
+        if (isResumeFromCommit && commitSequence !== null) {
+          const unrecorded = yield* unrecordedWorktreeChanges({
+            worktree: worktreePath,
+            entries: passingBeforeGate,
+          });
+          if (unrecorded.length > 0) {
+            const reason = `the worktree changed since the passing gate attempt, outside its before-gate steps' recorded writes: ${unrecorded.join(", ")}; put them back as the gate checked them, or run phax reset-phase ${shortName} ${phase.id} to run the phase again`;
             return yield* pauseAsCommitFailed(reason, new Error(reason));
           }
         }
