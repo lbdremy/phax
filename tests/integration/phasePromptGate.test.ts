@@ -116,26 +116,7 @@ function expectedLines(steps: readonly GateStep[]): string[] {
 
 async function standardProfile(): Promise<readonly GateStep[]> {
   const raw: unknown = JSON.parse(await readFile(join(process.cwd(), "phax.json"), "utf8"));
-  const fields = new Map<string, unknown>(
-    typeof raw === "object" && raw !== null ? Object.entries(raw) : [],
-  );
-  const profiles = fields.get("gateProfiles");
-  // This repository's phax.json keeps the array profiles the installed phax reads until the
-  // operator migrates it: lift an array profile to the object shape before the decode. The
-  // array branch goes when phax.json holds object profiles.
-  const lifted = {
-    ...Object.fromEntries(fields),
-    beforeGate: fields.get("beforeGate") ?? [],
-    gateProfiles: Object.fromEntries(
-      Object.entries(typeof profiles === "object" && profiles !== null ? profiles : {}).map(
-        ([id, profile]: [string, unknown]) => [
-          id,
-          Array.isArray(profile) ? { protectedPaths: [], beforeGate: [], steps: profile } : profile,
-        ],
-      ),
-    ),
-  };
-  const config = Result.getOrThrow(decodePhaxConfig(lifted));
+  const config = Result.getOrThrow(decodePhaxConfig(raw));
   const profile = config.gateProfiles["standard"];
   if (profile === undefined) throw new Error("phax.json has no standard gate profile");
   return profile.steps;
@@ -331,8 +312,9 @@ describe("phase prompt names the gate (acceptance)", () => {
     const profile = await standardProfile();
     const everyPhase = profile.filter((s) => s.firing === "every-phase");
     const terminal = profile.filter((s) => s.firing === "terminal");
-    // The fixture is pinned to the spec's counts.
-    expect(everyPhase).toHaveLength(9);
+    // This repository's standard profile: pnpm format runs in the global beforeGate, so the
+    // gate holds 8 every-phase steps and 4 terminal ones.
+    expect(everyPhase).toHaveLength(8);
     expect(terminal).toHaveLength(4);
     const s = makeRun(root, makeConfig(root, { full: profile as never }));
     const { runPath, result } = await s.startRun();

@@ -10,7 +10,9 @@ interface GateStep {
   readonly firing: string;
 }
 
-type Profile = ReadonlyArray<GateStep> | { readonly steps: ReadonlyArray<GateStep> };
+interface Profile {
+  readonly steps: ReadonlyArray<GateStep>;
+}
 
 const phaxConfig = JSON.parse(readFileSync(join(root, "phax.json"), "utf-8")) as {
   readonly gateProfiles: Readonly<Record<string, Profile>>;
@@ -19,11 +21,7 @@ const packageJson = JSON.parse(readFileSync(join(root, "package.json"), "utf-8")
   readonly scripts: Readonly<Record<string, string>>;
 };
 
-// This repository's phax.json still holds the array profile the installed phax reads.
-// The array branch goes when the operator migrates phax.json to the object profile.
-const standardProfile = phaxConfig.gateProfiles["standard"]!;
-const standard: ReadonlyArray<GateStep> =
-  "steps" in standardProfile ? standardProfile.steps : standardProfile;
+const standard: ReadonlyArray<GateStep> = phaxConfig.gateProfiles["standard"]!.steps;
 const siteSteps = standard.filter((step) => step.command.includes("site:"));
 
 describe("phax standard gate: the docs site", () => {
