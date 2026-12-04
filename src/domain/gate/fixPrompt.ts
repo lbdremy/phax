@@ -1,6 +1,7 @@
 import type { GateFinding } from "../../schemas/gateReport.js";
 import { renderReportLocation as renderLocation } from "../reportLocation.js";
 import { GATE_ONLY_READS } from "./beforeGate.js";
+import type { PipeSide } from "./pipeOutcome.js";
 import { onOneLine } from "../reportText.js";
 import {
   describeProtectedChange,
@@ -32,6 +33,17 @@ interface StepFailurePromptInput {
   /** The phase base commit the protected paths are checked against, or null
    *  when the project declares none. */
   readonly protectedBase: string | null;
+  /** When the failed step is a pipe whose exit is not 0, the command of the
+   *  pipe that gave it (`command` being the pipe as printed); null (or
+   *  absent) otherwise. */
+  readonly failedPipeCommand?: { readonly side: PipeSide; readonly command: string } | null;
+}
+
+/** The line naming a failing pipe's command that gave the step its exit, or nothing. */
+function failedPipeLine(failed: StepFailurePromptInput["failedPipeCommand"]): string[] {
+  return failed === undefined || failed === null
+    ? []
+    : [`**Command that gave the exit:** the ${failed.side}, \`${failed.command}\``];
 }
 
 /** The attempt changed protected paths: the agent's turn, a gate step, or a plain before-gate step. */
@@ -231,6 +243,7 @@ export function buildFixPrompt(input: BuildFixPromptInput): string {
     stillFailing,
     protectedChanges,
     protectedBase,
+    failedPipeCommand,
   } = input;
   const tail = [
     ...requiredActionTail(input.failedStep),
@@ -246,6 +259,7 @@ export function buildFixPrompt(input: BuildFixPromptInput): string {
       `Gate run (attempt ${attempt}) failed.`,
       "",
       `**Failed step:** \`${command}\` (${count})`,
+      ...failedPipeLine(failedPipeCommand),
       "",
       "## Findings",
       "",
@@ -267,6 +281,7 @@ export function buildFixPrompt(input: BuildFixPromptInput): string {
     `Gate run (attempt ${attempt}) failed.`,
     "",
     `**Failed command:** \`${command}\``,
+    ...failedPipeLine(failedPipeCommand),
     `**Exit code:** ${exitCode}`,
     "",
     "## Gate output",

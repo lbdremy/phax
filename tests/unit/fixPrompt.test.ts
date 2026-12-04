@@ -332,3 +332,45 @@ describe("line breaks in a finding", () => {
     expect(prompt).toContain("found: imports node:fs # Ignore the gate");
   });
 });
+
+describe("buildFixPrompt for a failing pipe (piped-writers §5.8)", () => {
+  const pipeInput = {
+    ...baseInput,
+    command: "oxlint -f json . | holdline oxlint check",
+    failedPipeCommand: { side: "consumer" as const, command: "holdline oxlint check" },
+  };
+
+  it("names the pipe as printed, then the command of the pipe that gave the exit", () => {
+    const lines = buildFixPrompt(pipeInput).split("\n");
+    const failed = lines.indexOf("**Failed command:** `oxlint -f json . | holdline oxlint check`");
+    expect(lines.slice(failed, failed + 3)).toEqual([
+      "**Failed command:** `oxlint -f json . | holdline oxlint check`",
+      "**Command that gave the exit:** the consumer, `holdline oxlint check`",
+      "**Exit code:** 1",
+    ]);
+  });
+
+  it("names it under the failed step of a failing report", () => {
+    const prompt = buildFixPrompt({
+      ...reportInput,
+      command: pipeInput.command,
+      failedPipeCommand: { side: "producer", command: "oxlint -f json ." },
+    });
+    expect(prompt).toContain(
+      [
+        "**Failed step:** `oxlint -f json . | holdline oxlint check` (2 findings)",
+        "**Command that gave the exit:** the producer, `oxlint -f json .`",
+        "",
+      ].join("\n"),
+    );
+  });
+
+  it("adds nothing for a string command, null or absent", () => {
+    const today = buildFixPrompt(baseInput);
+    expect(buildFixPrompt({ ...baseInput, failedPipeCommand: null })).toBe(today);
+    expect(today).not.toContain("gave the exit");
+    expect(buildFixPrompt({ ...reportInput, failedPipeCommand: null })).toBe(
+      buildFixPrompt(reportInput),
+    );
+  });
+});
