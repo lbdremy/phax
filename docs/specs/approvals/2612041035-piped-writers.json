@@ -1,0 +1,11 @@
+{
+  "$schema": "https://docs.phax.run/schemas/spec-approval-record/0.25.0.json",
+  "artifact": "docs/specs/2612041035-piped-writers.md",
+  "specFingerprint": "16af2ac2951c9f20bd8ab53897efeaad931c8d3a99e41bd22894b309f63e499d",
+  "approvedAt": "2026-12-04T11:58:24.727Z",
+  "baseline": "4db951b4253e3f2cbe0c40a31afb2df29fd3a413",
+  "approvedBy": {
+    "kind": "operator",
+    "name": "Rémy Loubradou"
+  }
+}

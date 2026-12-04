@@ -1,8 +1,11 @@
 ---
-status: Draft
+status: Approved
 date: 2026-12-04
 audience: implementation planning with Claude Code
 scope: functional behavior and consumption surface
+approved:
+  date: 2026-12-04
+  baseline: 4db951b
 ---
 # Piped writers: phax connects one command's output to another's input, without a shell
 
