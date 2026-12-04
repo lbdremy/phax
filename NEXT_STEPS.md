@@ -97,6 +97,14 @@ The files where items collide, which set the order below: `src/infra/git.ts` and
       `scripts/lint-baseline.ts` and `scripts/knip-baseline.ts` with holdline (holdline's brief
       `phax-protected-writer`).
 
+- [ ] **`agent-cli-ergonomics`** — `docs/briefs/agent-cli-ergonomics.md`, spec in authoring
+      (moved up by the operator on 2026-12-04). A preview never exits 0 (`--dry-run` previews; no
+      terminal and no `--yes` refuses with its own code), short `--help` with the long text by
+      topic, `phax ls` scoped to the current project (`--all` for the registry). Its footprint
+      (`src/cli/definitions/`, `ls`, `resume`/`reset-phase` previews) is apart from
+      `piped-writers`'s (`gates.ts`, `beforeGate.ts`, `fixLoop.ts`): check with
+      `phax plans overlap` and run them side by side.
+
 ### Wave 3
 
 - [ ] **`fewer-git-processes`** — `docs/briefs/fewer-git-processes.md` (2026-11-23), spec to author.
@@ -137,10 +145,7 @@ The files where items collide, which set the order below: `src/infra/git.ts` and
       `do-attempts` put several gates in flight inside one run.
 - [ ] **The agent's command line**, in this order (from the 2026-11-19 conversation on what an
       agent driving phax would want):
-      - [ ] **`agent-cli-ergonomics`** — `docs/briefs/agent-cli-ergonomics.md`, spec to author. A
-            preview never exits 0 (`--dry-run` previews; no terminal and no `--yes` refuses with its
-            own code), short `--help` with the long text by topic, `phax ls` scoped to the current
-            project (`--all` for the registry).
+      - [ ] **`agent-cli-ergonomics`** — moved up to wave 2 (2026-12-04).
       - [ ] **`next-steps-as-data`** — `docs/briefs/next-steps-as-data.md`, spec to author. Every
             refusal, pause, stop and outcome that suggests a command carries it as `{ argv, why }`,
             the text rendered from the same data. Cross-cutting: runs alone.
