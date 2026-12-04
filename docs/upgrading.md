@@ -21,6 +21,10 @@ phax schema upgrade                   # phax.schema.json, the editor schema of p
 
 Only the releases that ask for something are listed. phax never asks for a step silently: a command that needs one refuses with exit 12 and names it.
 
+### 0.46.0
+
+- **`gate-attribution.json` and each `checks-attempt-NN.attribution.json` are stamped 0.46.0**: a step's command may be a [pipe](gate-profiles.md#pipes) object. Records written earlier still read. An `@lbdremy/phax-schemas` before this release cannot read the new shape, so upgrade the package.
+
 ### 0.45.0
 
 - **A gate profile is an object.** `{ "protectedPaths": [...], "beforeGate": [...], "steps": [...] }`, with all three keys required (an empty list where a profile declares none), everywhere a profile is read: `gateProfiles` in phax.json, a workspace entry and a user overlay. An array profile is refused with exit 2, naming the profile and this page.
