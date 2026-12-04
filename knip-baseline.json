@@ -2006,12 +2006,6 @@
       "reason": "debt"
     },
     {
-      "type": "types",
-      "file": "src/schemas/surface.ts",
-      "name": "Surface",
-      "reason": "debt"
-    },
-    {
       "type": "files",
       "file": "src/schemas/telemetryEvents.ts",
       "name": "src/schemas/telemetryEvents.ts",
