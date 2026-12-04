@@ -6,23 +6,37 @@
 // the step runs through the Shell port as phax.json writes it, split on
 // whitespace with no shell, stdin not connected and nothing added, until the
 // first one that exits non-zero; its output goes to the step's own log beside
-// the attempt log (`beforeGateLogPathFor`). Then the tree after is taken, the
+// the attempt log (`beforeGateLogPathFor`). A pipe runs its two commands
+// through `runPipe`, its producer's output copied beside the step's log, and
+// its exit rule gives its exit (`pipeOutcome`); its copy is spliced into the
+// log when the log is written, then removed. Then the tree after is taken, the
 // two are diffed, and the changed paths are judged (`judgeStepChanges`). A
 // writer's entry carries `treeBefore` and the blob of each path it changed. A
 // refused writer has the worktree put back to `treeBefore`. The first step
 // that does not pass (`fail`, `protected` or `refused`) is the last to run.
 import { Clock, Effect, Result } from "effect";
 import { basename } from "node:path";
-import { beforeGateLogPathFor } from "../domain/gate/attemptFiles.js";
+import { beforeGateLogPathFor, producerCopyPathFor } from "../domain/gate/attemptFiles.js";
 import { judgeStepChanges, stepProtectedChanges } from "../domain/gate/beforeGate.js";
 import { commandWords } from "../domain/gate/commandWords.js";
+import { pipeLog, pipeOutcome, type LogEntry } from "../domain/gate/pipeOutcome.js";
+import { isPipe, type StepCommand } from "../domain/gate/stepCommand.js";
 import type { ProtectedChange, ProtectedList } from "../domain/security/protectedPaths.js";
 import { FileSystem, type FsError } from "../ports/fs.js";
 import { Git, type GitError } from "../ports/git.js";
 import { Shell, ShellError } from "../ports/shell.js";
 import type { BeforeGateEntry } from "../schemas/gateAttribution.js";
 import type { BeforeGateStep } from "../schemas/phaxConfig.js";
+import { removeCopiesQuietly, writeLog } from "./gates.js";
 import { measuredTime } from "./gateTime.js";
+
+/**
+ * A before-gate step as the runner reads it: phax.json's `BeforeGateStep`, its
+ * command one step command (a string or a pipe) or a non-empty list of them.
+ */
+export type BeforeGateRunStep = Omit<BeforeGateStep, "command"> & {
+  readonly command: StepCommand | readonly [StepCommand, ...StepCommand[]];
+};
 
 /** One step that ran, as the fix loop reads it. */
 export interface BeforeGateStepRun {
@@ -32,7 +46,10 @@ export interface BeforeGateStepRun {
   readonly entry: BeforeGateEntry;
   /** The step's own log, beside the attempt log. */
   readonly logPath: string;
-  /** The command that exited non-zero, or null when every command exited 0. */
+  /**
+   * The command that gave the step a non-zero exit, or null when every command
+   * exited 0: a string command, or the command of a pipe its exit rule names.
+   */
   readonly failedCommand: string | null;
   /** The protected changes that decided a `protected` or `refused` outcome; none otherwise. */
   readonly atFault: readonly ProtectedChange[];
@@ -53,7 +70,7 @@ export interface BeforeGateRun {
 
 export interface RunBeforeGateInput {
   /** The run order: phax.json's global steps, then the run's profile's. */
-  readonly steps: readonly BeforeGateStep[];
+  readonly steps: readonly BeforeGateRunStep[];
   /** The phase worktree. */
   readonly cwd: string;
   /** The attempt's log; each step's log is named after it. */
@@ -63,8 +80,14 @@ export interface RunBeforeGateInput {
 }
 
 /** The step's commands, as phax.json writes them. */
-function commandsOf(step: BeforeGateStep): readonly string[] {
-  return typeof step.command === "string" ? [step.command] : step.command;
+function commandsOf(step: BeforeGateRunStep): readonly StepCommand[] {
+  return isCommandList(step.command) ? step.command : [step.command];
+}
+
+function isCommandList(
+  command: BeforeGateRunStep["command"],
+): command is readonly [StepCommand, ...StepCommand[]] {
+  return Array.isArray(command);
 }
 
 /**
@@ -81,10 +104,11 @@ export function restoreWorktreeQuietly(cwd: string, tree: string): Effect.Effect
 }
 
 /**
- * Run the run order's steps. A fault of the run itself (a command that
+ * Run the run order's steps. A fault of the run itself (a string command that
  * cannot be spawned, a git or file error) after a protected writer ran puts
  * the worktree back to the tree it held just before that writer (§5.27)
- * before it goes up.
+ * before it goes up. A pipe command that cannot be spawned is no fault: it
+ * fails its step (piped-writers §5.11).
  */
 export function runBeforeGateSteps(
   input: RunBeforeGateInput,
@@ -92,10 +116,12 @@ export function runBeforeGateSteps(
   const { cwd, attemptLogPath, list } = input;
   return Effect.suspend(() => {
     let firstWriterTree: string | null = null;
+    // The producer copies of the pipes that ran: removed when their step's log
+    // is written, removed quietly on a fault before that.
+    const copies: string[] = [];
     const steps = Effect.gen(function* () {
       const shell = yield* Shell;
       const git = yield* Git;
-      const fs = yield* FileSystem;
       const ran: BeforeGateStepRun[] = [];
 
       for (const step of input.steps) {
@@ -103,24 +129,56 @@ export function runBeforeGateSteps(
         const treeBefore = yield* git.worktreeTree(cwd);
         if (writer) firstWriterTree ??= treeBefore;
         const logPath = beforeGateLogPathFor(attemptLogPath, step.id);
-        const logLines: string[] = [];
+        const logLines: LogEntry[] = [];
 
         const startedAt = yield* Clock.currentTimeMillis;
         let exitCode = 0;
         let failedCommand: string | null = null;
-        for (const raw of commandsOf(step)) {
-          const [first, ...rest] = commandWords(raw);
-          if (first === undefined) {
-            return yield* Effect.fail(
-              new ShellError({ message: `Before-gate step "${step.id}" has an empty command` }),
+        for (const [index, command] of commandsOf(step).entries()) {
+          const empty = () =>
+            new ShellError({ message: `Before-gate step "${step.id}" has an empty command` });
+          if (isPipe(command)) {
+            const [producerRaw, consumerRaw] = command.pipe;
+            const [producer, ...producerArgs] = commandWords(producerRaw);
+            const [consumer, ...consumerArgs] = commandWords(consumerRaw);
+            if (producer === undefined || consumer === undefined) {
+              return yield* Effect.fail(empty());
+            }
+            const copyPath = producerCopyPathFor(logPath, index + 1);
+            copies.push(copyPath);
+            const piped = yield* Effect.result(
+              shell.runPipe({
+                producer: [producer, ...producerArgs],
+                consumer: [consumer, ...consumerArgs],
+                cwd,
+                producerCopyPath: copyPath,
+              }),
             );
+            // A command of the pipe that cannot be spawned is in its result;
+            // a ShellError is phax's own fault with the copy, a fault of the
+            // run that goes up with the log written so far.
+            if (Result.isFailure(piped)) {
+              yield* writeLog(logPath, logLines);
+              return yield* Effect.fail(piped.failure);
+            }
+            const pipeRun = piped.success;
+            const outcome = pipeOutcome(command.exit, pipeRun.producer.end, pipeRun.consumer.end);
+            logLines.push(...pipeLog({ command, run: pipeRun, outcome, copyPath }).entries, "");
+            exitCode = outcome.exitCode;
+            if (outcome.failed !== null) {
+              failedCommand = outcome.failed === "producer" ? producerRaw : consumerRaw;
+              break;
+            }
+            continue;
           }
-          logLines.push(`$ ${raw}`);
+          const [first, ...rest] = commandWords(command);
+          if (first === undefined) return yield* Effect.fail(empty());
+          logLines.push(`$ ${command}`);
           const outcome = yield* Effect.result(shell.run({ command: [first, ...rest], cwd }));
           // A command that fails to spawn is a fault of the run, as a gate
           // step's is: its ShellError goes up with the log written so far.
           if (Result.isFailure(outcome)) {
-            yield* fs.writeAtomic(logPath, logLines.join("\n"));
+            yield* writeLog(logPath, logLines);
             return yield* Effect.fail(outcome.failure);
           }
           const result = outcome.success;
@@ -129,12 +187,14 @@ export function runBeforeGateSteps(
           logLines.push(`exit ${result.exitCode}`, "");
           exitCode = result.exitCode;
           if (exitCode !== 0) {
-            failedCommand = raw;
+            failedCommand = command;
             break;
           }
         }
         const endedAt = yield* Clock.currentTimeMillis;
-        yield* fs.writeAtomic(logPath, logLines.join("\n"));
+        // A pipe's copy is spliced in and removed: a log of strings alone is
+        // one atomic write, as before.
+        yield* writeLog(logPath, logLines);
 
         const treeAfter = yield* git.worktreeTree(cwd);
         const changes =
@@ -196,7 +256,10 @@ export function runBeforeGateSteps(
     });
     return steps.pipe(
       Effect.onError(() =>
-        firstWriterTree === null ? Effect.void : restoreWorktreeQuietly(cwd, firstWriterTree),
+        Effect.andThen(
+          removeCopiesQuietly(copies),
+          firstWriterTree === null ? Effect.void : restoreWorktreeQuietly(cwd, firstWriterTree),
+        ),
       ),
     );
   });

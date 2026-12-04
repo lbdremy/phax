@@ -43,9 +43,9 @@ import {
   type AcceptanceGateStep,
   type GateOutcome,
   type GateRunOutcome,
+  type GateRunStep,
   type GateWriteWatch,
 } from "./gates.js";
-import type { BeforeGateStep, GateStep } from "../schemas/phaxConfig.js";
 import type { MeasuredTime } from "../schemas/gateAttribution.js";
 import { buildFixPrompt } from "../domain/gate/fixPrompt.js";
 import { reportPathFor } from "../domain/gate/reportPath.js";
@@ -69,6 +69,7 @@ import {
   restoreWorktreeQuietly,
   runBeforeGateSteps,
   type BeforeGateRun,
+  type BeforeGateRunStep,
   type BeforeGateStepRun,
 } from "./beforeGate.js";
 
@@ -87,6 +88,8 @@ type AttemptFailure = { readonly logPath: string } & (
       readonly reportFindings: GateFailedError["reportFindings"];
       readonly stderrExcerpt: string | undefined;
       readonly protectedChanges: readonly ProtectedChange[];
+      /** A failing pipe step's command that gave it its exit, or null. */
+      readonly failedPipeCommand: NonNullable<GateFailedError["failedPipeCommand"]> | null;
     }
   | {
       readonly failedStep: "protected-paths";
@@ -177,10 +180,10 @@ function refusalReason(changes: readonly ProtectedChange[]): string {
 }
 
 export interface RunGatesWithFixLoopOptions {
-  readonly steps: readonly GateStep[];
+  readonly steps: readonly GateRunStep[];
   /** The run order's before-gate steps: phax.json's global ones, then the
    *  profile's. Every attempt runs them after the agent check, before the gate. */
-  readonly beforeGate: readonly BeforeGateStep[];
+  readonly beforeGate: readonly BeforeGateRunStep[];
   readonly cwd: string;
   readonly phaseFolderPath: string;
   readonly sessionId: ClaudeSessionId;
@@ -706,6 +709,7 @@ export function runGatesWithFixLoop(
                 reportFindings: error.reportFindings,
                 stderrExcerpt: error.stderrExcerpt,
                 protectedChanges: changes,
+                failedPipeCommand: error.failedPipeCommand ?? null,
                 logPath: error.logPath,
               };
             } else {
@@ -984,6 +988,7 @@ export function runGatesWithFixLoop(
             failedStep: failure.failedStep,
             protectedChanges: failure.protectedChanges,
             protectedBase: protectedPaths?.base ?? null,
+            failedPipeCommand: failure.failedPipeCommand,
           });
       }
     });

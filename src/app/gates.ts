@@ -26,8 +26,21 @@ import {
 } from "../schemas/gateAttribution.js";
 import { measuredTime, timed } from "./gateTime.js";
 import { requestPathFor } from "../domain/gate/gateRequest.js";
-import { stepRecordPathFor } from "../domain/gate/attemptFiles.js";
+import { producerCopyPathFor, stepRecordPathFor } from "../domain/gate/attemptFiles.js";
 import { commandWords } from "../domain/gate/commandWords.js";
+import {
+  displayStepCommand,
+  isPipe,
+  type PipeCommand,
+  type StepCommand,
+} from "../domain/gate/stepCommand.js";
+import {
+  logWrites,
+  pipeLog,
+  pipeOutcome,
+  type LogEntry,
+  type PipeSide,
+} from "../domain/gate/pipeOutcome.js";
 import { GATE_ONLY_READS } from "../domain/gate/beforeGate.js";
 import { resolveGateProfileById, undefinedGateProfileMessage } from "../domain/gate/gateProfile.js";
 import { encodeGateRequestFile, type GateRequest } from "../schemas/gateRequest.js";
@@ -36,7 +49,7 @@ import {
   type AcceptanceRequest,
 } from "../schemas/acceptanceRequest.js";
 import { acceptanceRequestPathFor } from "../domain/gate/acceptanceRequest.js";
-import type { RecordedSurface } from "../schemas/surface.js";
+import type { RecordedSurface, Surface } from "../schemas/surface.js";
 
 /** What a passing run of the gate's steps answers. */
 export interface GateRunOutcome {
@@ -127,8 +140,23 @@ function parseCommandTokens(raw: string): readonly [string, ...string[]] {
   return [first, ...parts.slice(1)];
 }
 
+/**
+ * A gate step as the runner reads it: phax.json's `GateStep`, its command a
+ * string or a pipe. A pipe's producer gets no stdin: the runner never hands
+ * it the gate request, whatever `input` says.
+ */
+export type GateRunStep = Omit<GateStep, "command"> & { readonly command: StepCommand };
+
+/** The command of a failing pipe that gave it its exit. */
+type FailedPipeCommand = { readonly side: PipeSide; readonly command: string };
+
+/** A step as its record names it: a configured step, or the acceptance step phax appends. */
+type RecordedStep =
+  | { readonly command: StepCommand; readonly surface: Surface }
+  | { readonly command: string; readonly surface: "acceptance" };
+
 export interface RunGatesOptions {
-  readonly steps: readonly GateStep[];
+  readonly steps: readonly GateRunStep[];
   readonly cwd: string;
   /** The attempt's log. A report step's readable gate report is saved beside
    *  it as `reportPathFor(attemptLogPath, <the step's 1-based position>)`. */
@@ -178,6 +206,43 @@ export type AcceptanceGateStep =
   | { readonly kind: "skipped"; readonly command: string };
 
 /**
+ * Writes a log at `path` from its entries (`logWrites`): one holding no copy
+ * in one atomic write of its lines joined by line breaks; one holding a pipe's
+ * producer copy in pieces, the first atomic, each copy streamed onto the end
+ * and then removed.
+ */
+export function writeLog(
+  path: string,
+  entries: readonly LogEntry[],
+): Effect.Effect<void, FsError, FileSystem> {
+  return Effect.gen(function* () {
+    const fs = yield* FileSystem;
+    for (const write of logWrites(entries)) {
+      if (write.kind === "create") yield* fs.writeAtomic(path, write.text);
+      else if (write.kind === "append-line") yield* fs.appendLine(path, write.line);
+      else {
+        yield* fs.appendFrom(path, write.copy);
+        yield* fs.remove(write.copy);
+      }
+    }
+  });
+}
+
+/**
+ * Removes producer copies a fault left unspliced, dropping any error: the
+ * fault that called it is the one that goes up. A path already gone is no error.
+ */
+export function removeCopiesQuietly(
+  paths: readonly string[],
+): Effect.Effect<void, never, FileSystem> {
+  if (paths.length === 0) return Effect.void;
+  return Effect.gen(function* () {
+    const fs = yield* FileSystem;
+    for (const path of paths) yield* fs.remove(path).pipe(Effect.ignore);
+  });
+}
+
+/**
  * Writes an attempt's log and, when `phaseId` is given, its step record
  * beside it and, when asked, the phase's `gate-attribution.json`: one
  * document. Shared by `runGates` and the fix loop's attempts that stop
@@ -185,13 +250,14 @@ export type AcceptanceGateStep =
  */
 export function persistAttempt(input: {
   readonly attemptLogPath: string;
-  readonly logLines: readonly string[];
+  /** The log's entries; a pipe's copy is spliced in, then removed (`writeLog`). */
+  readonly logLines: readonly LogEntry[];
   readonly attributionPath?: string | undefined;
   readonly attribution: GateAttribution | undefined;
 }): Effect.Effect<void, FsError, FileSystem> {
   return Effect.gen(function* () {
     const fs = yield* FileSystem;
-    yield* fs.writeAtomic(input.attemptLogPath, input.logLines.join("\n"));
+    yield* writeLog(input.attemptLogPath, input.logLines);
     if (input.attribution === undefined) return;
     const document = JSON.stringify(
       encodeGateAttributionFile(withSchemaUrl("gate-attribution", input.attribution)),
@@ -214,14 +280,17 @@ export function runGates(
     opts;
   const watch = opts.gateOnlyReads;
   const requestPath = requestPathFor(attemptLogPath);
-  return Effect.gen(function* () {
+  // The producer copies of the pipe steps that ran: spliced into the attempt
+  // log and removed when it is written, removed quietly on a fault before that.
+  const copies: string[] = [];
+  const gate = Effect.gen(function* () {
     const shell = yield* Shell;
     const fs = yield* FileSystem;
 
     // The attempt's start: the fix loop's, or before the first gate-request write.
     const attemptStartedAt = opts.attemptStartedAt ?? (yield* Clock.currentTimeMillis);
 
-    const logLines: string[] = [...(opts.logPreamble ?? [])];
+    const logLines: LogEntry[] = [...(opts.logPreamble ?? [])];
     const stepResults: GateStepResult[] = [];
     let requestWritten = false;
     // The gate-only-reads check: null when unwatched, a pass until a step writes.
@@ -261,8 +330,7 @@ export function runGates(
      * the gate fails with a GateStepWroteError naming it and its paths.
      */
     function checkWrites(params: {
-      readonly rawCommand: string;
-      readonly surface: RecordedSurface;
+      readonly step: RecordedStep;
       readonly exitCode: number;
       readonly time: MeasuredTime;
     }): Effect.Effect<void, GateStepWroteError | GitError | FsError> {
@@ -274,11 +342,12 @@ export function runGates(
         treeBeforeStep = after;
         if (first === undefined) return;
         const changed: readonly [string, ...string[]] = [first, ...rest];
-        const { rawCommand, surface, exitCode, time } = params;
-        gateWrites = { result: "fail", command: rawCommand, changed };
+        const { step, exitCode, time } = params;
+        const rawCommand = displayStepCommand(step.command);
+        gateWrites = { result: "fail", command: step.command, changed };
         logLines.push(`gate step "${rawCommand}" changed ${changed.join(", ")}`);
         logLines.push(GATE_ONLY_READS, "");
-        stepResults.push({ command: rawCommand, surface, result: "fail", time });
+        stepResults.push({ ...step, result: "fail", time });
         yield* persistGateAttempt();
         yield* Effect.fail(
           new GateStepWroteError({
@@ -305,6 +374,8 @@ export function runGates(
         readonly findings: readonly GateFinding[];
       };
       readonly stderr: string;
+      /** A pipe step's command that gave it a non-zero exit, or null. */
+      readonly failedPipeCommand: FailedPipeCommand | null;
     }): Effect.Effect<never, GateFailedError | FsError> {
       return Effect.gen(function* () {
         yield* persistGateAttempt();
@@ -317,6 +388,9 @@ export function runGates(
             reportFindings: params.reportFindings ?? null,
             failedStep: params.surface === "acceptance" ? "acceptance" : "configured",
             ...(params.stderr ? { stderrExcerpt: params.stderr } : {}),
+            ...(params.failedPipeCommand === null
+              ? {}
+              : { failedPipeCommand: params.failedPipeCommand }),
           }),
         );
       });
@@ -328,15 +402,18 @@ export function runGates(
      * passed; any other verdict fails the gate.
      */
     function judgeReport(params: {
-      readonly rawCommand: string;
-      readonly surface: RecordedSurface;
+      readonly step: RecordedStep;
       readonly position: number;
+      /** The step's result; a pipe's is its consumer's stdout under the pipe's exit. */
       readonly result: ShellRunResult;
       readonly stdoutLine: number;
-      /** The step's command's time, around its `shell.run`. */
+      /** The step's command's time, around its `shell.run` or `shell.runPipe`. */
       readonly time: MeasuredTime;
+      readonly failedPipeCommand: FailedPipeCommand | null;
     }): Effect.Effect<void, GateFailedError | GateStepRefusedError | FsError> {
-      const { rawCommand, surface, position, result, stdoutLine, time } = params;
+      const { step, position, result, stdoutLine, time, failedPipeCommand } = params;
+      const { surface } = step;
+      const rawCommand = displayStepCommand(step.command);
       return Effect.gen(function* () {
         // The step promised a gate report on stdout; the verdict comes from the
         // report. Anything else is a broken step: it fails with the raw log,
@@ -344,13 +421,14 @@ export function runGates(
         function unread(error: ReportError) {
           const line = describeReportError(error);
           logLines.push(`provider error: ${line}`);
-          stepResults.push({ command: rawCommand, surface, result: "fail", time });
+          stepResults.push({ ...step, result: "fail", time });
           return failGate({
             rawCommand,
             surface,
             exitCode: result.exitCode,
             message: `Gate step "${rawCommand}": ${line}`,
             stderr: result.stderr,
+            failedPipeCommand,
           });
         }
 
@@ -388,7 +466,7 @@ export function runGates(
           // A refusal stops the gate for the operator, whatever the exit code:
           // no later step runs, and the fix loop makes no attempt.
           logLines.push(`refused: ${report.reason} — remedy: ${report.remedy}`);
-          stepResults.push({ command: rawCommand, surface, result: "refused", time });
+          stepResults.push({ ...step, result: "refused", time });
           yield* persistGateAttempt();
           return yield* Effect.fail(
             new GateStepRefusedError({
@@ -408,25 +486,26 @@ export function runGates(
         if (report.findings.length === 0) {
           // Review notes never fail a step.
           if (result.exitCode === 0) {
-            stepResults.push({ command: rawCommand, surface, result: "pass", time });
+            stepResults.push({ ...step, result: "pass", time });
             return undefined;
           }
           const message = `Gate step "${rawCommand}" exited ${result.exitCode} with no finding`;
           logLines.push(`provider error: ${message}`);
-          stepResults.push({ command: rawCommand, surface, result: "fail", time });
+          stepResults.push({ ...step, result: "fail", time });
           return yield* failGate({
             rawCommand,
             surface,
             exitCode: result.exitCode,
             message,
             stderr: result.stderr,
+            failedPipeCommand,
           });
         }
 
         // Any finding fails the step, whatever the exit code. The findings
         // keep the report's order.
         const count = report.findings.length;
-        stepResults.push({ command: rawCommand, surface, result: "fail", time });
+        stepResults.push({ ...step, result: "fail", time });
         return yield* failGate({
           rawCommand,
           surface,
@@ -434,7 +513,101 @@ export function runGates(
           message: `Gate command failed: ${rawCommand} (${count === 1 ? "1 finding" : `${count} findings`})`,
           reportFindings: { step: position, findings: report.findings },
           stderr: result.stderr,
+          failedPipeCommand,
         });
+      });
+    }
+
+    /**
+     * Runs a pipe step through `shell.runPipe`, its producer's copy beside the
+     * attempt log, and logs it (`pipeLog`). Answers its result as a string
+     * step's: the pipe's exit (`pipeOutcome`), the consumer's stdout, and the
+     * stderr of the command that gave the exit (the consumer's when none did).
+     * A command that cannot be spawned is a `fail`, not a fault; only phax's
+     * own fault with the copy is a ShellError, which goes up unchanged.
+     */
+    function runPipeStep(
+      command: PipeCommand,
+      position: number,
+    ): Effect.Effect<
+      {
+        readonly result: ShellRunResult;
+        readonly stdoutLine: number;
+        readonly time: MeasuredTime;
+        readonly failedPipeCommand: FailedPipeCommand | null;
+      },
+      ShellError
+    > {
+      return Effect.gen(function* () {
+        const [producer, consumer] = command.pipe;
+        const copyPath = producerCopyPathFor(attemptLogPath, position);
+        copies.push(copyPath);
+        const [ran, time] = yield* timed(
+          shell.runPipe({
+            producer: parseCommandTokens(producer),
+            consumer: parseCommandTokens(consumer),
+            cwd,
+            producerCopyPath: copyPath,
+          }),
+        );
+        if (Result.isFailure(ran)) return yield* Effect.fail(ran.failure);
+        const run = ran.success;
+        const outcome = pipeOutcome(command.exit, run.producer.end, run.consumer.end);
+        const log = pipeLog({ command, run, outcome, copyPath });
+        const stdoutLine = logLines.length + log.consumerStdout;
+        logLines.push(...log.entries, "");
+        const failed = outcome.failed;
+        return {
+          result: {
+            exitCode: outcome.exitCode,
+            stdout: run.consumer.stdout,
+            stderr: failed === "producer" ? run.producer.stderr : run.consumer.stderr,
+            stdoutEncoding: run.consumer.stdoutEncoding,
+          },
+          stdoutLine,
+          time,
+          failedPipeCommand:
+            failed === null
+              ? null
+              : { side: failed, command: failed === "producer" ? producer : consumer },
+        };
+      });
+    }
+
+    /** Runs a string step, its stdin the gate request when it declares it, and logs it. */
+    function runStringStep(
+      step: GateRunStep,
+      rawCommand: string,
+    ): Effect.Effect<
+      {
+        readonly result: ShellRunResult;
+        readonly stdoutLine: number;
+        readonly time: MeasuredTime;
+        readonly failedPipeCommand: null;
+      },
+      ShellError | FsError
+    > {
+      return Effect.gen(function* () {
+        const command = parseCommandTokens(rawCommand);
+        logLines.push(`$ ${rawCommand}`);
+
+        if (step.input === "gate-request") {
+          if (!requestWritten) {
+            yield* fs.writeAtomic(requestPath, gateRequest);
+            requestWritten = true;
+          }
+          logLines.push(`stdin: ${basename(requestPath)}`);
+        }
+        const [outcome, time] = yield* timed(
+          step.input === "gate-request"
+            ? shell.run({ command, cwd, stdin: gateRequest })
+            : shell.run({ command, cwd }),
+        );
+        // A configured step that fails to spawn is a fault of the run, as
+        // before: its ShellError propagates unchanged, with nothing written.
+        if (Result.isFailure(outcome)) return yield* Effect.fail(outcome.failure);
+        const result = outcome.success;
+        return { result, stdoutLine: logResult(result), time, failedPipeCommand: null };
       });
     }
 
@@ -449,54 +622,40 @@ export function runGates(
     }
 
     for (const [index, step] of steps.entries()) {
-      const rawCommand = step.command;
-      const command = parseCommandTokens(rawCommand);
-      logLines.push(`$ ${rawCommand}`);
-
-      if (step.input === "gate-request") {
-        if (!requestWritten) {
-          yield* fs.writeAtomic(requestPath, gateRequest);
-          requestWritten = true;
-        }
-        logLines.push(`stdin: ${basename(requestPath)}`);
-      }
-      const [outcome, time] = yield* timed(
-        step.input === "gate-request"
-          ? shell.run({ command, cwd, stdin: gateRequest })
-          : shell.run({ command, cwd }),
-      );
-      // A configured step that fails to spawn is a fault of the run, as
-      // before: its ShellError propagates unchanged, with nothing written.
-      if (Result.isFailure(outcome)) return yield* Effect.fail(outcome.failure);
-      const result = outcome.success;
-
-      const stdoutLine = logResult(result);
-      yield* checkWrites({ rawCommand, surface: step.surface, exitCode: result.exitCode, time });
+      const command = step.command;
+      const position = index + 1;
+      const recorded: RecordedStep = { command, surface: step.surface };
+      const { result, stdoutLine, time, failedPipeCommand } = isPipe(command)
+        ? yield* runPipeStep(command, position)
+        : yield* runStringStep(step, command);
+      yield* checkWrites({ step: recorded, exitCode: result.exitCode, time });
 
       if (step.output === "gate-report") {
         yield* judgeReport({
-          rawCommand,
-          surface: step.surface,
-          position: index + 1,
+          step: recorded,
+          position,
           result,
           stdoutLine,
           time,
+          failedPipeCommand,
         });
         continue;
       }
 
       if (result.exitCode !== 0) {
-        stepResults.push({ command: rawCommand, surface: step.surface, result: "fail", time });
+        const rawCommand = displayStepCommand(command);
+        stepResults.push({ ...recorded, result: "fail", time });
         return yield* failGate({
           rawCommand,
           surface: step.surface,
           exitCode: result.exitCode,
           message: `Gate command failed: ${rawCommand} (exit ${result.exitCode})`,
           stderr: result.stderr,
+          failedPipeCommand,
         });
       }
 
-      stepResults.push({ command: rawCommand, surface: step.surface, result: "pass", time });
+      stepResults.push({ ...recorded, result: "pass", time });
     }
 
     if (acceptanceStep?.kind === "skipped") {
@@ -538,24 +697,27 @@ export function runGates(
           exitCode: error.exitCode ?? -1,
           message: `Gate step "${rawCommand}": ${error.message}`,
           stderr: error.stderrExcerpt ?? "",
+          failedPipeCommand: null,
         });
       }
       const result = spawned.success;
       const stdoutLine = logResult(result);
-      yield* checkWrites({ rawCommand, surface: "acceptance", exitCode: result.exitCode, time });
+      const recorded: RecordedStep = { command: rawCommand, surface: "acceptance" };
+      yield* checkWrites({ step: recorded, exitCode: result.exitCode, time });
       yield* judgeReport({
-        rawCommand,
-        surface: "acceptance",
+        step: recorded,
         position: steps.length + 1,
         result,
         stdoutLine,
         time,
+        failedPipeCommand: null,
       });
     }
 
     yield* persistGateAttempt();
     return { attemptLogPath, steps: stepResults };
   });
+  return gate.pipe(Effect.onError(() => removeCopiesQuietly(copies)));
 }
 
 export function recordGateProfileInRunStatus(

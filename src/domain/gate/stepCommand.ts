@@ -2,23 +2,20 @@
  * A step's command as phax.json and gate-attribution.json write it: one
  * command string, or a pipe of two that phax connects without a shell.
  * src/schemas/gateAttribution.ts declares the same shape as a schema.
- *
- * `PipeExit`, `PipeCommand` and `isPipe` stay module-private until a reader
- * outside this module needs them: knip refuses an export nothing imports.
  */
 
 /** Which command gives a pipe's step its exit. */
-type PipeExit = "last" | "first-failure";
+export type PipeExit = "last" | "first-failure";
 
 /** The producer's standard output streamed into the consumer's standard input. */
-interface PipeCommand {
+export interface PipeCommand {
   readonly pipe: readonly [string, string];
   readonly exit: PipeExit;
 }
 
 export type StepCommand = string | PipeCommand;
 
-function isPipe(command: StepCommand): command is PipeCommand {
+export function isPipe(command: StepCommand): command is PipeCommand {
   return typeof command !== "string";
 }
 

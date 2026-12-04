@@ -3,6 +3,7 @@ import { renderGroundChanged, type PlanStalenessVerdict } from "./artifact/linea
 import type { GateFinding } from "../schemas/gateReport.js";
 import type { InteractiveSession } from "../schemas/interactiveSession.js";
 import type { DeclaredReviewStop, HeldReviewStop, LastClose } from "../schemas/reviewStop.js";
+import type { PipeSide } from "./gate/pipeOutcome.js";
 import type { LintFinding } from "./plan/lint.js";
 import type { PruneRefusal } from "./prune.js";
 import { renderRefusal } from "./routing/refusal.js";
@@ -162,6 +163,9 @@ export class GateFailedError extends Data.TaggedError("GateFailedError")<{
    *  appends for an acceptance pair. */
   failedStep: "configured" | "acceptance";
   stderrExcerpt?: string;
+  /** Set when the failed step is a pipe whose exit is not 0: the command of
+   *  the pipe that gave it, `command` being the pipe as printed. */
+  failedPipeCommand?: { readonly side: PipeSide; readonly command: string };
 }> {}
 
 export class GateAttemptsExhaustedError extends Data.TaggedError("GateAttemptsExhaustedError")<{
