@@ -15,6 +15,7 @@ import { NodeShellLayer } from "../../src/infra/shell.js";
 import { Backend } from "../../src/ports/backend.js";
 import { Git } from "../../src/ports/git.js";
 import { Shell } from "../../src/ports/shell.js";
+import { unexpectedRunPipe } from "../../src/infra/fakes/shell.js";
 import { NoopSystemTelemetryLayer, type SystemTelemetry } from "../../src/ports/systemTelemetry.js";
 import { makeInMemoryTelemetryLayer } from "../../src/infra/telemetry/inMemory.js";
 import { resumeRetryCommand } from "../../src/cli/commands/sessionFailureOutput.js";
@@ -95,6 +96,7 @@ const realShell = Effect.runSync(Effect.provide(Shell, NodeShellLayer));
 
 // The `pnpm typecheck` gate step passes; git runs for real.
 const passingShell = Layer.succeed(Shell, {
+  runPipe: unexpectedRunPipe,
   run: (options) =>
     options.command.join(" ") === "pnpm typecheck"
       ? Effect.succeed({ exitCode: 0, stdout: "", stderr: "", stdoutEncoding: "utf8" as const })

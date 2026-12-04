@@ -9,6 +9,7 @@ import { createRunFolder } from "../../src/app/runFolder.js";
 import { resolveGateProfile } from "../../src/app/gates.js";
 import { decodeShortName } from "../../src/domain/branded.js";
 import type { ClaudeSessionId, RunId } from "../../src/domain/branded.js";
+import { displayStepCommand, stepCommandStrings } from "../../src/domain/gate/stepCommand.js";
 import { makeFakeBackend } from "../../src/infra/fakes/backend.js";
 import { makeFakeGit } from "../../src/infra/fakes/git.js";
 import { makeFakeGitHub } from "../../src/infra/fakes/github.js";
@@ -111,7 +112,7 @@ function stepLinesOf(section: string): string[] {
 }
 
 function expectedLines(steps: readonly GateStep[]): string[] {
-  return steps.map((s) => `- ${s.surface}: ${s.command}`);
+  return steps.map((s) => `- ${s.surface}: ${displayStepCommand(s.command)}`);
 }
 
 async function standardProfile(): Promise<readonly GateStep[]> {
@@ -195,7 +196,8 @@ function makeRun(
     ...Object.values(config.raw.gateProfiles),
     ...(config.raw.workspaces ?? []).flatMap((w) => Object.values(w.gateProfiles ?? {})),
   ]) {
-    for (const step of steps) commands.add(step.command);
+    for (const step of steps)
+      for (const command of stepCommandStrings(step.command)) commands.add(command);
   }
   for (const command of commands) {
     const failing = command === opts.failCommand;

@@ -9,6 +9,7 @@ import { createRunFolder } from "../../src/app/runFolder.js";
 import { decodeShortName } from "../../src/domain/branded.js";
 import type { ClaudeSessionId, RunId } from "../../src/domain/branded.js";
 import { claudePermissionFlags } from "../../src/domain/session/claudePermissionFlags.js";
+import { stepCommandStrings } from "../../src/domain/gate/stepCommand.js";
 import { makeFakeBackend } from "../../src/infra/fakes/backend.js";
 import { makeFakeGit } from "../../src/infra/fakes/git.js";
 import { makeFakeGitHub } from "../../src/infra/fakes/github.js";
@@ -194,7 +195,11 @@ function makeRun(
 
   // Every gate command answers exit 0, except the one a test asks to fail.
   const fakeShell = makeFakeShell();
-  for (const command of ["true", "git diff HEAD^ HEAD", ...PROFILE.map((s) => s.command)]) {
+  for (const command of [
+    "true",
+    "git diff HEAD^ HEAD",
+    ...PROFILE.flatMap((s) => stepCommandStrings(s.command)),
+  ]) {
     const failing = command === opts.failCommand;
     fakeShell.impl.setResponse(command, {
       exitCode: failing ? 1 : 0,

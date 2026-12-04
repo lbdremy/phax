@@ -311,7 +311,9 @@ it only lets the agent start it. The set also holds every global and profile
 before-gate step is allowed to the agent exactly as a gate step is, recorded
 with `source` `"before-gate"`. A protected writer's command is never added:
 phax runs it itself, outside any agent session (see
-[Protected paths](#protected-paths)).
+[Protected paths](#protected-paths)). A [pipe](gate-profiles.md#pipes) in a gate
+step or a plain before-gate step grants each of its two command strings; one in a
+protected writer grants neither.
 
 | Provider       | Shell model in secure mode                                                                                                                                                                                      |
 | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

@@ -46,6 +46,7 @@ import { persistSessionId } from "../../src/infra/providers/sessionWriter.js";
 import { NodeShellLayer } from "../../src/infra/shell.js";
 import { Backend, type AgentRunOptions, type BackendOps } from "../../src/ports/backend.js";
 import { Shell } from "../../src/ports/shell.js";
+import { unexpectedRunPipe } from "../../src/infra/fakes/shell.js";
 import {
   resolveAuthoringConfig,
   resolveCodeReviewConfig,
@@ -289,6 +290,7 @@ const realShell = Effect.runSync(Effect.provide(Shell, NodeShellLayer));
 
 // `pnpm …` steps succeed; every other command runs for real.
 const scriptedShell = Layer.succeed(Shell, {
+  runPipe: unexpectedRunPipe,
   run: (options) =>
     options.command[0] !== "pnpm"
       ? realShell.run(options)

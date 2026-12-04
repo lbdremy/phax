@@ -412,6 +412,7 @@ describe("runGatesWithFixLoop", () => {
           fakeGit.impl.setObservation(cwd, changed);
           return fakeShell.impl.run(options);
         },
+        runPipe: (options) => fakeShell.impl.runPipe(options),
       });
       const layer = Layer.mergeAll(
         fakeFs.layer,

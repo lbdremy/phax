@@ -98,7 +98,7 @@ A gate profile is an object: `{ "protectedPaths": [], "beforeGate": [], "steps":
 }
 ```
 
-A before-gate step has an `id` and a `command`. The command may be one string, or a non-empty list of strings run in order, within the one step and with that step's rights; a list stops at its first failing command, and an empty list is refused at load time. A step without `protectedWrites` is a plain step: it may rewrite ordinary files (a formatter, for instance), but not a protected path, or the attempt fails naming the step.
+A before-gate step has an `id` and a `command`. The command may be one string or one [pipe](#pipes), or a non-empty list of them run in order, within the one step and with that step's rights; a list stops at its first failing command, and an empty list is refused at load time. A step without `protectedWrites` is a plain step: it may rewrite ordinary files (a formatter, for instance), but not a protected path, or the attempt fails naming the step.
 
 **Protected writers.** A before-gate step becomes a protected writer by declaring both `protectedWrites` (the literal file paths it alone may change) and `runsFrom` (the globs of the files its own command runs from — the script, its config, its tool). Both are accepted in phax.json only, never in `phax.local.json` or `~/.phax/config.json`. A `protectedWrites` entry must be a literal path, named by one step only, and not matched by any `runsFrom` glob or by phax.json's own path; a `runsFrom` glob that matches no tracked file at the run's base stops `phax run` or `phax resume` before any agent turn, exit 2. The writer may also change any path that is not protected — ordinary code the agent left half-formatted, for instance.
 
@@ -128,6 +128,93 @@ e4f5a6b chore(phax): prune-debt after p2
 **Closing a stop runs the gate steps only.** Closing a declared interactive phase or a held one (`phax resume <run> --yes` on a run awaiting review) runs the profile's `steps` alone: no before-gate step runs, so nothing formats the corrections or prunes a baseline. Run the formatter (and any prune) yourself in the phase worktree before you close.
 
 **Advice for a writer's command.** A protected writer's command is the operator's; it is not told which paths it may read as authoritative. A command that wants to start from the committed content of a path it protects, rather than whatever the worktree already holds, can read it with `git show HEAD:<path>`: `HEAD` is the phase base while the before-gate steps run.
+
+### Pipes
+
+Some tools read another tool's report on stdin: `oxlint -f json . | holdline oxlint prune`. phax runs step commands with no shell, so it takes the pipe as an object:
+
+```text
+{ "pipe": [producer, consumer], "exit": "last" | "first-failure" }
+```
+
+Both keys are required, `exit` has no default, and no other key is accepted. `pipe` holds exactly two command strings. phax spawns both and streams the producer's standard output into the consumer's standard input.
+
+**Where a pipe is accepted.** As a gate step's `command`, as a before-gate step's `command` (a protected writer's included), and as an element of a before-gate `command` list, where it runs in its place and stops the list when it fails. A gate step still holds one command, a string or a pipe, never a list. A pipe takes no gate request: a gate step whose command is a pipe and declares `input: "gate-request"` is refused at load time.
+
+A protected writer that prunes a baseline from a piped report, then formats it:
+
+```json
+{
+  "id": "prune-lint",
+  "command": [
+    { "pipe": ["oxlint -f json .", "holdline oxlint prune --from HEAD"], "exit": "last" },
+    "pnpm exec oxfmt oxlint-baseline.json"
+  ],
+  "protectedWrites": ["oxlint-baseline.json"],
+  "runsFrom": [".oxlintrc.json"]
+}
+```
+
+A gate step that checks a piped report:
+
+```json
+{
+  "command": { "pipe": ["oxlint -f json .", "holdline oxlint check"], "exit": "last" },
+  "surface": "local",
+  "firing": "every-phase"
+}
+```
+
+A pipe follows its step's layer and adds no rule of its own. It is accepted in `phax.local.json` and `~/.phax/config.json` wherever its step is. A protected writer's pipe is phax.json only, because `protectedWrites` and `runsFrom` are.
+
+**There is no shell.** Each command string is split on whitespace into words, with no quoting, expansion or globbing, and the producer's standard input is not connected. In a pipe, a word that is shell syntax (`|`, `||`, `&&`, `;`, `&`, `<`, `>`, `>>`, `2>`, `2>&1`) or a placeholder (`<name>`) is refused at load time, naming the step and the word:
+
+```text
+phax.json: before-gate step "prune-lint": "2>&1" is shell syntax; phax runs a pipe with no shell
+```
+
+A plain string command is not checked this way: one that holds `|` is still split into words and spawned as it is, with `|` as an ordinary argument.
+
+**Whose exit decides.**
+
+- `last`: the consumer's exit code is the pipe's, whatever the producer returned, as in a shell pipe without `pipefail`. Use it when the producer exits non-zero whenever it has something to report.
+- `first-failure`: the first command in pipe order that exits non-zero gives the pipe its exit, and the pipe passes when both exit 0. When both fail, the producer's exit wins. This differs from a shell's `pipefail`, which takes the rightmost failure.
+
+Under either rule:
+
+- A producer ended by SIGPIPE, because the consumer stopped reading, is not a failure.
+- A producer ended by any other signal fails the step with exit code 128 + the signal's number.
+- A consumer ended by a signal gives the pipe 128 + the signal's number, unless the producer's own exit decides first.
+- A command that cannot be spawned fails the step with exit code 127. A consumer that cannot be spawned leaves the producer not run. A producer that cannot be spawned leaves the consumer to run on an empty input. Unlike a string command that cannot be spawned, this is a step failure that goes to the fix loop, not a fault of the run.
+
+127 and 128 + n can also be a tool's own exit codes; the log tells them apart.
+
+**The step's log.** A pipe's entry names both commands on one line, holds a copy of the producer's standard output, and says how each command ended, whichever failed. The `prune-lint` writer above logs:
+
+```text
+$ oxlint -f json . | holdline oxlint prune --from HEAD
+[producer] oxlint -f json .
+[producer stdout]
+{"diagnostics": [ ... ]}
+
+[producer] exit 1
+[consumer] holdline oxlint prune --from HEAD
+lowered oxlint-baseline.json: 3 entries removed
+exit 0
+
+$ pnpm exec oxfmt oxlint-baseline.json
+exit 0
+```
+
+The copy is the producer's bytes as they are, followed by a line break, so a report that ends with one is followed by a blank line. The log is therefore as large as the report. The producer's standard error, when there is any, follows a `[producer stderr]` line. The consumer's output is not prefixed, as a plain command's is not. A command ends with `exit N`, `killed by SIGKILL` (the signal's name) or `could not be spawned: <message>`; the producer's line can also read `ended by SIGPIPE (not a failure)` or `not run`. A failed pipe adds a last line, `failed: <command>`, naming the command that gave the step its exit, and the fix prompt names it too.
+
+**The agent's allowed commands.** Both command strings of a gate step's pipe, or of a plain before-gate step's pipe, are allowed to the agent, as a string command is. A protected writer's commands are not (see [Shell command execution](security.md#shell-command-execution)).
+
+**What stays unprotected.**
+
+- What runs from `node_modules` is protected by nobody, as for every gate and before-gate command.
+- A writer's `runsFrom` names the tracked files the project chooses, such as a tool config (`.oxlintrc.json` above), or the lockfile if it chooses. phax requires nothing more of a writer because its command is a pipe.
+- phax does not check what the producer printed. Under `last`, a producer can exit non-zero after printing half a report, or none, without failing the step: refusing an empty or truncated report is the consumer's job.
 
 ## A profile phax.json does not define
 
@@ -174,6 +261,14 @@ A run started by 0.42.0 or earlier cannot be resumed: finish it with that releas
 ## Records
 
 The review handoff and the pull request description name the run's profile. So does each phase record: `phax records explain` prints it on a `profile` line above `gates`, and `--json` holds it as `gateProfile`. A record written before shows `(not recorded)`.
+
+`gate-attribution.json` records a [pipe](#pipes) as the `{ "pipe": [...], "exit": ... }` object phax.json writes, wherever it records a step's command, under the format's 0.46.0 stamp. `phax records explain` prints a gate step's pipe as `<producer> | <consumer>` among the steps of each attempt:
+
+```text
+gates    committed after 1 attempt(s)   surfaces  local
+  attempt 01   4.1 s
+    oxlint -f json . | holdline oxlint check    local        pass      4.1 s
+```
 
 ## Older plans
 

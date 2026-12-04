@@ -114,6 +114,17 @@ export function beforeGateLogPathFor(attemptLogPath: string, id: string): string
   return `${base}.before-gate.${encodeURIComponent(id)}.log`;
 }
 
+/**
+ * Names the copy of a pipe's producer output beside the log it is spliced
+ * into: the `n`th command of a before-gate step (1-based) beside the step's
+ * log, or the gate step at position `n` beside the attempt log
+ * (`checks-attempt-01.log` and 2 → `checks-attempt-01.log.producer-2.tmp`).
+ * It lives until its log is written, then is removed: no attempt file.
+ */
+export function producerCopyPathFor(logPath: string, n: number): string {
+  return `${logPath}.producer-${n}.tmp`;
+}
+
 /** The name of the highest-numbered fix transcript, or undefined when no fix was made. */
 export function lastFixTranscriptName(names: readonly string[]): string | undefined {
   return names

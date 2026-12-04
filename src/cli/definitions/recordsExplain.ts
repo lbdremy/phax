@@ -17,6 +17,7 @@ import {
   type ExplainedRevisionRecord,
 } from "../../app/recordsExplain.js";
 import { recordsClonePath } from "../../app/recordsSync.js";
+import { displayStepCommand } from "../../domain/gate/stepCommand.js";
 import { NodeGitLayer } from "../../infra/git.js";
 import { NodeShellLayer } from "../../infra/shell.js";
 import {
@@ -348,7 +349,7 @@ function gateAttemptFacts(attempt: ExplainedGateAttempt): GateAttemptFacts {
     stepRecord: "read",
     time: attribution.time,
     steps: attribution.steps.map((step) => ({
-      command: step.command,
+      command: displayStepCommand(step.command),
       surface: step.surface,
       result: step.result,
       time: step.time,

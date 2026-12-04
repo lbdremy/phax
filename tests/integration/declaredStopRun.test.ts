@@ -43,6 +43,7 @@ import { NodeGitLayer } from "../../src/infra/git.js";
 import { NodeShellLayer } from "../../src/infra/shell.js";
 import { Backend, type AgentRunOptions, type BackendOps } from "../../src/ports/backend.js";
 import { Shell } from "../../src/ports/shell.js";
+import { unexpectedRunPipe } from "../../src/infra/fakes/shell.js";
 import { NoopSystemTelemetryLayer } from "../../src/ports/systemTelemetry.js";
 import type { Assignments } from "../../src/schemas/assignments.js";
 import { currentSchemaUrl } from "../../src/schemas/persisted.js";
@@ -352,6 +353,7 @@ const realShell = Effect.runSync(Effect.provide(Shell, NodeShellLayer));
 // `pnpm …` steps are scripted and recorded; every other command runs for real.
 function scriptedShell(calls: ShellCall[], exitCodeOf: (call: ShellCall) => number = () => 0) {
   return Layer.succeed(Shell, {
+    runPipe: unexpectedRunPipe,
     run: (options) => {
       const line = options.command.join(" ");
       if (options.command[0] !== "pnpm") return realShell.run(options);

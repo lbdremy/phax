@@ -4,6 +4,7 @@ import {
   authoringAgentCommands,
   checkRequiredCommands,
   computeFrozenAgentCommands,
+  plainBeforeGateCommands,
 } from "../../../src/domain/security/agentCommands.js";
 
 describe("computeFrozenAgentCommands — enforcement and degradation", () => {
@@ -468,5 +469,34 @@ describe("authoringAgentCommands", () => {
     expect(
       authoringAgentCommands({ kind: "spec", architectureProvider: true, assignmentBounds: true }),
     ).toEqual([]);
+  });
+});
+
+describe("plainBeforeGateCommands", () => {
+  const pipe = { pipe: ["oxlint -f json .", "holdline oxlint check"], exit: "last" } as const;
+
+  it("grants both command strings of a plain step's pipe, alone or in its list", () => {
+    expect(plainBeforeGateCommands([{ command: pipe }])).toEqual([
+      "oxlint -f json .",
+      "holdline oxlint check",
+    ]);
+    expect(plainBeforeGateCommands([{ command: ["pnpm format", pipe] }])).toEqual([
+      "pnpm format",
+      "oxlint -f json .",
+      "holdline oxlint check",
+    ]);
+  });
+
+  it("grants none of a protected writer's pipe", () => {
+    expect(
+      plainBeforeGateCommands([
+        {
+          command: [pipe, "pnpm exec oxfmt lint-baseline.json"],
+          protectedWrites: ["lint-baseline.json"],
+          runsFrom: [".oxlintrc.json"],
+        },
+        { command: "pnpm format" },
+      ]),
+    ).toEqual(["pnpm format"]);
   });
 });

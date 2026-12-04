@@ -1,5 +1,5 @@
 ---
-status: Approved
+status: Completed
 source-spec: docs/specs/2612041035-piped-writers.md
 completes-spec: true
 approved:

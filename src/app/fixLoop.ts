@@ -43,9 +43,9 @@ import {
   type AcceptanceGateStep,
   type GateOutcome,
   type GateRunOutcome,
+  type GateRunStep,
   type GateWriteWatch,
 } from "./gates.js";
-import type { BeforeGateStep, GateStep } from "../schemas/phaxConfig.js";
 import type { MeasuredTime } from "../schemas/gateAttribution.js";
 import { buildFixPrompt } from "../domain/gate/fixPrompt.js";
 import { reportPathFor } from "../domain/gate/reportPath.js";
@@ -57,7 +57,8 @@ import {
   previousRecordedAttempt,
   stepRecordPathFor,
 } from "../domain/gate/attemptFiles.js";
-import { sameCommand } from "../domain/gate/commandWords.js";
+import { stepCommandKey } from "../domain/gate/commandWords.js";
+import { displayStepCommand, type StepCommand } from "../domain/gate/stepCommand.js";
 import { hasProtectedWriter } from "../domain/gate/beforeGate.js";
 import { readGateAttributionFile, readGateReport } from "../schemas/persisted.js";
 import { protectedPathsResult, recordProtectedPaths } from "./gateAttribution.js";
@@ -68,6 +69,7 @@ import {
   restoreWorktreeQuietly,
   runBeforeGateSteps,
   type BeforeGateRun,
+  type BeforeGateRunStep,
   type BeforeGateStepRun,
 } from "./beforeGate.js";
 
@@ -86,6 +88,8 @@ type AttemptFailure = { readonly logPath: string } & (
       readonly reportFindings: GateFailedError["reportFindings"];
       readonly stderrExcerpt: string | undefined;
       readonly protectedChanges: readonly ProtectedChange[];
+      /** A failing pipe step's command that gave it its exit, or null. */
+      readonly failedPipeCommand: NonNullable<GateFailedError["failedPipeCommand"]> | null;
     }
   | {
       readonly failedStep: "protected-paths";
@@ -176,10 +180,10 @@ function refusalReason(changes: readonly ProtectedChange[]): string {
 }
 
 export interface RunGatesWithFixLoopOptions {
-  readonly steps: readonly GateStep[];
+  readonly steps: readonly GateRunStep[];
   /** The run order's before-gate steps: phax.json's global ones, then the
    *  profile's. Every attempt runs them after the agent check, before the gate. */
-  readonly beforeGate: readonly BeforeGateStep[];
+  readonly beforeGate: readonly BeforeGateRunStep[];
   readonly cwd: string;
   readonly phaseFolderPath: string;
   readonly sessionId: ClaudeSessionId;
@@ -353,32 +357,46 @@ export function runGatesWithFixLoop(
     });
   }
 
+  /** The configured step results of an attempt's step record; null when it is absent or refused. */
+  function recordedSteps(
+    attempt: number,
+  ): Effect.Effect<readonly { readonly command: StepCommand }[] | null, unknown, FileSystem> {
+    return Effect.gen(function* () {
+      const fs = yield* FileSystem;
+      const recordPath = stepRecordPathFor(logPath(attempt));
+      if (!(yield* fs.exists(recordPath))) return null;
+      const recordRaw = yield* fs.readText(recordPath);
+      const recordParsed = yield* Effect.try(() => JSON.parse(recordRaw) as unknown);
+      const record = readGateAttributionFile(recordPath, recordParsed);
+      return Result.isFailure(record) ? null : record.success.steps;
+    });
+  }
+
   /**
    * The finding ids of the checked report that the step with the same command
-   * printed in the previous recorded attempt (the highest-numbered log below
-   * this one, across entries), found through that attempt's step record. No
-   * previous attempt, no step record (a folder written before step records),
+   * (`stepCommandKey`) printed in the previous recorded attempt (the
+   * highest-numbered log below this one, across entries), found through that
+   * attempt's step record. The failing step is the one at `failingStep`
+   * (1-based, among the steps this attempt ran) in this attempt's step record.
+   * No previous attempt, no step record (a folder written before step records),
    * no step with that command, or a report that is missing, unreadable or
    * refused gives the empty set.
    */
   function previousFindingIds(
     attempt: number,
-    failingCommand: string,
+    failingStep: number,
   ): Effect.Effect<ReadonlySet<string>, never, FileSystem> {
     const none: ReadonlySet<string> = new Set<string>();
     return Effect.gen(function* () {
       const fs = yield* FileSystem;
       const previous = previousRecordedAttempt(yield* phaseFolderNames(), attempt);
       if (previous === undefined) return none;
-      const recordPath = stepRecordPathFor(logPath(previous));
-      if (!(yield* fs.exists(recordPath))) return none;
-      const recordRaw = yield* fs.readText(recordPath);
-      const recordParsed = yield* Effect.try(() => JSON.parse(recordRaw) as unknown);
-      const record = readGateAttributionFile(recordPath, recordParsed);
-      if (Result.isFailure(record)) return none;
-      const index = record.success.steps.findIndex((step) =>
-        sameCommand(step.command, failingCommand),
-      );
+      const failing = (yield* recordedSteps(attempt))?.[failingStep - 1];
+      if (failing === undefined) return none;
+      const previousSteps = yield* recordedSteps(previous);
+      if (previousSteps === null) return none;
+      const key = stepCommandKey(failing.command);
+      const index = previousSteps.findIndex((step) => stepCommandKey(step.command) === key);
       if (index === -1) return none;
       const path = reportPathFor(logPath(previous), index + 1);
       if (!(yield* fs.exists(path))) return none;
@@ -579,11 +597,7 @@ export function runGatesWithFixLoop(
               `before-gate ${stopped.id}: protected paths: ${stopped.atFault.length} changed`,
             );
           } else {
-            const command =
-              stopped.failedCommand ??
-              (typeof stopped.entry.command === "string"
-                ? stopped.entry.command
-                : stopped.entry.command.join(" && "));
+            const command = stopped.failedCommand ?? displayStepCommand(stopped.entry.command);
             failure = {
               failedStep: "before-gate",
               id: stopped.id,
@@ -708,6 +722,7 @@ export function runGatesWithFixLoop(
                 reportFindings: error.reportFindings,
                 stderrExcerpt: error.stderrExcerpt,
                 protectedChanges: changes,
+                failedPipeCommand: error.failedPipeCommand ?? null,
                 logPath: error.logPath,
               };
             } else {
@@ -982,10 +997,11 @@ export function runGatesWithFixLoop(
             stillFailing:
               failure.reportFindings === null
                 ? new Set<string>()
-                : yield* previousFindingIds(attempt, failure.command),
+                : yield* previousFindingIds(attempt, failure.reportFindings.step),
             failedStep: failure.failedStep,
             protectedChanges: failure.protectedChanges,
             protectedBase: protectedPaths?.base ?? null,
+            failedPipeCommand: failure.failedPipeCommand,
           });
       }
     });

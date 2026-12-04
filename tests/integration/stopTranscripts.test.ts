@@ -34,6 +34,7 @@ import { Backend, type BackendOps } from "../../src/ports/backend.js";
 import { FileSystem, FsError } from "../../src/ports/fs.js";
 import { Git, GitError, type GitOps } from "../../src/ports/git.js";
 import { Shell } from "../../src/ports/shell.js";
+import { unexpectedRunPipe } from "../../src/infra/fakes/shell.js";
 import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import type { GateStep } from "../../src/schemas/phaxConfig.js";
 import type { PhaxPlanPhase } from "../../src/schemas/phaxPlan.js";
@@ -207,6 +208,7 @@ const realGit = Effect.runSync(Effect.provide(Git, NodeGitLayer));
 
 // Every `pnpm` gate step is green; git runs for real.
 const passingShell = Layer.succeed(Shell, {
+  runPipe: unexpectedRunPipe,
   run: (options) =>
     options.command[0] !== "pnpm"
       ? realShell.run(options)
