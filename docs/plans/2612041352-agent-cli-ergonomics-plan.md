@@ -1,7 +1,10 @@
 ---
-status: Draft
+status: Approved
 source-spec: docs/specs/2612041035-agent-cli-ergonomics.md
 completes-spec: true
+approved:
+  date: 2026-12-04
+  baseline: 398fc7a
 ---
 # Agent CLI ergonomics
 
