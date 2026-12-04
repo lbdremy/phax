@@ -11,6 +11,7 @@ import type {
   StopCloseRefusedError,
   StopReport,
 } from "../../domain/errors.js";
+import { displayStepCommand } from "../../domain/gate/stepCommand.js";
 import { renderCommandLine } from "../../domain/interactive/commandLine.js";
 import { renderSessionFailure } from "./sessionFailureOutput.js";
 import type { ReviewStopCommand } from "../../schemas/reviewStop.js";
@@ -185,7 +186,7 @@ export function renderStopClosed(closed: ClosedStop): string[] {
   const { heading, handoffFile, done } = closedLines(closed);
   const lines: string[] = [heading];
   for (const step of report.gateSteps) {
-    lines.push(`  gate  ${step.command}   ${step.result}`);
+    lines.push(`  gate  ${displayStepCommand(step.command)}   ${step.result}`);
   }
   lines.push(`  handoff     ${handoffLine(report.handoffSource)}${handoffFile}`);
   if (report.cause === "held" && report.outcome === "corrected") {

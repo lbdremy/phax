@@ -58,6 +58,7 @@ import {
   stepRecordPathFor,
 } from "../domain/gate/attemptFiles.js";
 import { sameCommand } from "../domain/gate/commandWords.js";
+import { displayStepCommand } from "../domain/gate/stepCommand.js";
 import { hasProtectedWriter } from "../domain/gate/beforeGate.js";
 import { readGateAttributionFile, readGateReport } from "../schemas/persisted.js";
 import { protectedPathsResult, recordProtectedPaths } from "./gateAttribution.js";
@@ -376,8 +377,9 @@ export function runGatesWithFixLoop(
       const recordParsed = yield* Effect.try(() => JSON.parse(recordRaw) as unknown);
       const record = readGateAttributionFile(recordPath, recordParsed);
       if (Result.isFailure(record)) return none;
+      // Matched by printed form for now: a pipe is found by `<producer> | <consumer>`.
       const index = record.success.steps.findIndex((step) =>
-        sameCommand(step.command, failingCommand),
+        sameCommand(displayStepCommand(step.command), failingCommand),
       );
       if (index === -1) return none;
       const path = reportPathFor(logPath(previous), index + 1);
@@ -579,11 +581,7 @@ export function runGatesWithFixLoop(
               `before-gate ${stopped.id}: protected paths: ${stopped.atFault.length} changed`,
             );
           } else {
-            const command =
-              stopped.failedCommand ??
-              (typeof stopped.entry.command === "string"
-                ? stopped.entry.command
-                : stopped.entry.command.join(" && "));
+            const command = stopped.failedCommand ?? displayStepCommand(stopped.entry.command);
             failure = {
               failedStep: "before-gate",
               id: stopped.id,

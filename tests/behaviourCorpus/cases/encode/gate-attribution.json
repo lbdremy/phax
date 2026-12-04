@@ -447,6 +447,252 @@
           "protectedPaths": null
         }
       }
+    },
+    {
+      "name": "encodes a pipe at every command path",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/gate-attribution/0.46.0.json",
+        "phase": "phase-01",
+        "time": {
+          "kind": "measured",
+          "startedAt": "2026-01-01T09:00:00.000Z",
+          "durationMs": 1500
+        },
+        "beforeGate": [
+          {
+            "id": "lint-report",
+            "command": {
+              "pipe": [
+                "pnpm exec oxlint --format json",
+                "node tools/lint-judge.mjs"
+              ],
+              "exit": "last"
+            },
+            "exitCode": 0,
+            "changed": [
+              "src/totals.ts"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "pass"
+          },
+          {
+            "id": "prune-debt",
+            "command": [
+              {
+                "pipe": [
+                  "node tools/list-debt.mjs",
+                  "node tools/prune-debt.mjs"
+                ],
+                "exit": "first-failure"
+              },
+              "pnpm exec oxfmt debt-baseline.json"
+            ],
+            "exitCode": 0,
+            "changed": [
+              "debt-baseline.json",
+              "old-baseline.json"
+            ],
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            },
+            "outcome": "accepted",
+            "treeBefore": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+            "written": [
+              {
+                "path": "debt-baseline.json",
+                "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+              },
+              {
+                "path": "old-baseline.json",
+                "blob": null
+              }
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "command": {
+              "pipe": [
+                "pnpm exec vitest run --reporter=json",
+                "node tools/test-judge.mjs"
+              ],
+              "exit": "first-failure"
+            },
+            "surface": "local",
+            "result": "fail",
+            "time": {
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z",
+              "durationMs": 1500
+            }
+          },
+          {
+            "command": "node oracles.mjs",
+            "surface": "acceptance",
+            "result": "skipped",
+            "time": {
+              "kind": "not-run"
+            }
+          }
+        ],
+        "gateWrites": {
+          "result": "fail",
+          "command": {
+            "pipe": [
+              "node tools/gen.mjs",
+              "node tools/gen-check.mjs"
+            ],
+            "exit": "last"
+          },
+          "changed": [
+            "src/generated.ts"
+          ]
+        },
+        "protectedPaths": {
+          "result": "fail",
+          "changes": [
+            {
+              "path": "docs/specs/example.md",
+              "kind": "edited",
+              "entry": "docs/specs/**"
+            }
+          ],
+          "time": {
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z",
+            "durationMs": 1500
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/gate-attribution/0.46.0.json",
+          "beforeGate": [
+            {
+              "changed": [
+                "src/totals.ts"
+              ],
+              "command": {
+                "exit": "last",
+                "pipe": [
+                  "pnpm exec oxlint --format json",
+                  "node tools/lint-judge.mjs"
+                ]
+              },
+              "exitCode": 0,
+              "id": "lint-report",
+              "outcome": "pass",
+              "time": {
+                "durationMs": 1500,
+                "kind": "measured",
+                "startedAt": "2026-01-01T09:00:00.000Z"
+              }
+            },
+            {
+              "changed": [
+                "debt-baseline.json",
+                "old-baseline.json"
+              ],
+              "command": [
+                {
+                  "exit": "first-failure",
+                  "pipe": [
+                    "node tools/list-debt.mjs",
+                    "node tools/prune-debt.mjs"
+                  ]
+                },
+                "pnpm exec oxfmt debt-baseline.json"
+              ],
+              "exitCode": 0,
+              "id": "prune-debt",
+              "outcome": "accepted",
+              "time": {
+                "durationMs": 1500,
+                "kind": "measured",
+                "startedAt": "2026-01-01T09:00:00.000Z"
+              },
+              "treeBefore": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+              "written": [
+                {
+                  "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+                  "path": "debt-baseline.json"
+                },
+                {
+                  "blob": null,
+                  "path": "old-baseline.json"
+                }
+              ]
+            }
+          ],
+          "gateWrites": {
+            "changed": [
+              "src/generated.ts"
+            ],
+            "command": {
+              "exit": "last",
+              "pipe": [
+                "node tools/gen.mjs",
+                "node tools/gen-check.mjs"
+              ]
+            },
+            "result": "fail"
+          },
+          "phase": "phase-01",
+          "protectedPaths": {
+            "changes": [
+              {
+                "entry": "docs/specs/**",
+                "kind": "edited",
+                "path": "docs/specs/example.md"
+              }
+            ],
+            "result": "fail",
+            "time": {
+              "durationMs": 1500,
+              "kind": "measured",
+              "startedAt": "2026-01-01T09:00:00.000Z"
+            }
+          },
+          "steps": [
+            {
+              "command": {
+                "exit": "first-failure",
+                "pipe": [
+                  "pnpm exec vitest run --reporter=json",
+                  "node tools/test-judge.mjs"
+                ]
+              },
+              "result": "fail",
+              "surface": "local",
+              "time": {
+                "durationMs": 1500,
+                "kind": "measured",
+                "startedAt": "2026-01-01T09:00:00.000Z"
+              }
+            },
+            {
+              "command": "node oracles.mjs",
+              "result": "skipped",
+              "surface": "acceptance",
+              "time": {
+                "kind": "not-run"
+              }
+            }
+          ],
+          "time": {
+            "durationMs": 1500,
+            "kind": "measured",
+            "startedAt": "2026-01-01T09:00:00.000Z"
+          }
+        }
+      }
     }
   ]
 }

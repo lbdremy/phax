@@ -404,6 +404,157 @@ describe("readGateAttributionFile", () => {
     expect(Result.isFailure(read)).toBe(true);
   });
 
+  it("reads a 0.45.0 attribution with string commands as it is", () => {
+    const attribution = {
+      phase: "phase-02",
+      time: MEASURED,
+      beforeGate: [
+        {
+          id: "fmt",
+          command: "pnpm format",
+          exitCode: 0,
+          changed: [],
+          time: MEASURED,
+          outcome: "pass",
+        },
+        {
+          id: "prune",
+          command: ["node tools/prune.mjs", "pnpm exec oxfmt baseline.json"],
+          exitCode: 1,
+          changed: [],
+          time: MEASURED,
+          outcome: "fail",
+        },
+      ],
+      steps: [{ command: "pnpm test", surface: "local", result: "fail", time: MEASURED }],
+      gateWrites: { result: "fail", command: "pnpm test", changed: ["src/generated.ts"] },
+      protectedPaths: null,
+    } as const;
+    const read = readGateAttributionFile("phase-02/gate-attribution.json", {
+      $schema: schemaUrl("gate-attribution", "0.45.0"),
+      ...attribution,
+    });
+    expect(read).toEqual(Result.succeed(attribution));
+  });
+
+  it("refuses a 0.45.0 attribution that records a pipe: that shape had none", () => {
+    const read = readGateAttributionFile("phase-02/gate-attribution.json", {
+      $schema: schemaUrl("gate-attribution", "0.45.0"),
+      phase: "phase-02",
+      time: MEASURED,
+      beforeGate: [],
+      steps: [
+        {
+          command: { pipe: ["pnpm test --reporter=json", "node judge.mjs"], exit: "last" },
+          surface: "local",
+          result: "pass",
+          time: MEASURED,
+        },
+      ],
+      gateWrites: null,
+      protectedPaths: null,
+    });
+    expect(Result.isFailure(read)).toBe(true);
+  });
+
+  it("reads a current attribution with a pipe at every command path, under the current stamp", () => {
+    const attribution: GateAttribution = {
+      phase: "phase-01",
+      time: MEASURED,
+      beforeGate: [
+        {
+          id: "lint-report",
+          command: {
+            pipe: ["pnpm exec oxlint --format json", "node lint-judge.mjs"],
+            exit: "last",
+          },
+          exitCode: 0,
+          changed: [],
+          time: MEASURED,
+          outcome: "pass",
+        },
+        {
+          id: "prune",
+          command: [
+            { pipe: ["node list-debt.mjs", "node prune-debt.mjs"], exit: "first-failure" },
+            "pnpm exec oxfmt debt-baseline.json",
+          ],
+          exitCode: 0,
+          changed: [],
+          time: MEASURED,
+          outcome: "pass",
+        },
+      ],
+      steps: [
+        {
+          command: { pipe: ["pnpm test --reporter=json", "node test-judge.mjs"], exit: "last" },
+          surface: "local",
+          result: "fail",
+          time: MEASURED,
+        },
+      ],
+      gateWrites: {
+        result: "fail",
+        command: { pipe: ["node gen.mjs", "node gen-check.mjs"], exit: "first-failure" },
+        changed: ["src/generated.ts"],
+      },
+      protectedPaths: null,
+    };
+    const written = JSON.parse(
+      JSON.stringify(encodeGateAttributionFile(withSchemaUrl("gate-attribution", attribution))),
+    );
+    expect(written.$schema).toBe(currentSchemaUrl("gate-attribution"));
+    expect(written.$schema).toBe(schemaUrl("gate-attribution", "0.46.0"));
+    expect(readGateAttributionFile("gate-attribution.json", written)).toEqual(
+      Result.succeed(attribution),
+    );
+  });
+
+  it.each([
+    [
+      "a pipe of one command",
+      { pipe: ["pnpm test"], exit: "last" },
+      "steps[0].command.pipe[1]: is missing",
+    ],
+    [
+      "a pipe of three commands",
+      { pipe: ["a", "b", "c"], exit: "last" },
+      "steps[0].command.pipe[2]: is unexpected, expected: 0 | 1",
+    ],
+    [
+      "an empty command",
+      { pipe: ["pnpm test", ""], exit: "last" },
+      'steps[0].command.pipe[1]: Expected a non empty string, actual ""',
+    ],
+    ["a pipe without its exit", { pipe: ["a", "b"] }, "steps[0].command.exit: is missing"],
+    [
+      "an exit of any",
+      { pipe: ["a", "b"], exit: "any" },
+      'steps[0].command.exit: Expected "last" | "first-failure", actual "any"',
+    ],
+    [
+      "an extra key",
+      { pipe: ["a", "b"], exit: "last", shell: true },
+      'steps[0].command.shell: is unexpected, expected: "pipe" | "exit"',
+    ],
+  ])("refuses %s in a current attribution, naming the field", (_label, command, refusal) => {
+    const read = readGateAttributionFile(
+      "phase-01/gate-attribution.json",
+      withSchemaUrl("gate-attribution", {
+        phase: "phase-01",
+        time: MEASURED,
+        beforeGate: [],
+        steps: [{ command, surface: "local", result: "pass", time: MEASURED }],
+        gateWrites: null,
+        protectedPaths: null,
+      }),
+    );
+    expect(Result.isFailure(read)).toBe(true);
+    if (Result.isFailure(read)) {
+      expect(read.failure.message).toBe(`phase-01/gate-attribution.json: ${refusal}`);
+    }
+  });
+
   const change = { path: "phax.json", kind: "edited", entry: "phax.json" };
   const olderStamps: ReadonlyArray<{
     readonly stamp: string;

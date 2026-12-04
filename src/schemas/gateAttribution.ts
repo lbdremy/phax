@@ -1,4 +1,5 @@
-import { Schema } from "effect";
+import { Schema, SchemaTransformation } from "effect";
+import { refusalOverride } from "./refusal/adapter.js";
 import { schemaUrlField } from "./schemaUrl.js";
 import { isExportedPattern } from "./strictString.js";
 import { SurfaceSchema } from "./surface.js";
@@ -26,9 +27,49 @@ const NotRunTimeSchema = Schema.Struct({ kind: Schema.Literal("not-run") });
 /** The time of a step that started, of the attempt or of a protected-paths check. */
 const RecordedTimeSchema = Schema.Union([MeasuredTimeSchema, UnknownTimeSchema]);
 
+/**
+ * A pipe as phax.json writes it: the producer's standard output streamed into
+ * the consumer's standard input, with no shell, and the rule that gives the
+ * step its exit. Exactly these two keys, both required: any other is refused.
+ * src/domain/gate/stepCommand.ts declares the same shape as a type; this
+ * module does not import it, to keep the schemas package's closure.
+ *
+ * The rest of the file allows unknown keys, so the pipe closes itself as a
+ * stop does in status.ts: every other key is a rest of `never`, refused as
+ * the unexpected key it is, on the encoded side only, and the JSON Schema
+ * names its keys.
+ */
+const PipeFieldsSchema = Schema.Struct({
+  pipe: Schema.Tuple([Schema.NonEmptyString, Schema.NonEmptyString]),
+  exit: Schema.Literals(["last", "first-failure"]),
+});
+const PIPE_KEYS = ["pipe", "exit"];
+const PipeCommandSchema = Schema.StructWithRest(PipeFieldsSchema, [
+  Schema.Record(
+    Schema.String.check(
+      Schema.makeFilter((key: string) => !PIPE_KEYS.includes(key), {
+        toJsonSchema: () => ({ not: { enum: PIPE_KEYS } }),
+      }),
+    ),
+    Schema.Never.annotate(refusalOverride(() => `is unexpected, expected: "pipe" | "exit"`)),
+  ),
+])
+  .check(
+    Schema.makeFilter(() => true, {
+      toJsonSchema: () => ({ propertyNames: { enum: PIPE_KEYS } }),
+    }),
+  )
+  .pipe(
+    // The value passes unchanged: the rest refused every other key.
+    Schema.decodeTo(PipeFieldsSchema, SchemaTransformation.passthrough({ strict: false })),
+  );
+
+/** One step command: a command string, or a pipe of two. */
+const SingleStepCommandSchema = Schema.Union([Schema.NonEmptyString, PipeCommandSchema]);
+
 /** A step of the phase's configured gate: surface local | structural | product. */
 const ConfiguredStepResultSchema = Schema.Struct({
-  command: Schema.NonEmptyString,
+  command: SingleStepCommandSchema,
   surface: SurfaceSchema,
   result: Schema.Literals(["pass", "fail", "refused"]),
   time: RecordedTimeSchema,
@@ -106,10 +147,13 @@ export type ProtectedPathsResult = Schema.Schema.Type<typeof ProtectedPathsResul
 /** A full git object id: SHA-1, or SHA-256 in a repository that uses it. */
 const ObjectIdSchema = Schema.String.check(isExportedPattern(/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/));
 
-/** A before-gate step's `command` as phax.json writes it: one command, or a list run in order. */
+/**
+ * A before-gate step's `command` as phax.json writes it: one step command (a
+ * string or a pipe), or a list of them run in order.
+ */
 const StepCommandSchema = Schema.Union([
-  Schema.NonEmptyString,
-  Schema.NonEmptyArray(Schema.NonEmptyString),
+  SingleStepCommandSchema,
+  Schema.NonEmptyArray(SingleStepCommandSchema),
 ]);
 
 const beforeGateEntryFields = {
@@ -160,7 +204,7 @@ const GateWritesSchema = Schema.NullOr(
     Schema.Struct({ result: Schema.Literal("pass") }),
     Schema.Struct({
       result: Schema.Literal("fail"),
-      command: Schema.NonEmptyString,
+      command: SingleStepCommandSchema,
       changed: Schema.NonEmptyArray(Schema.NonEmptyString),
     }),
   ]),
