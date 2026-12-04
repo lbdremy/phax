@@ -309,6 +309,67 @@ function asArrayProfiles(schema: unknown): unknown {
   };
 }
 
+// A pipe variant of a step command: an object whose properties hold `pipe`.
+const isPipeVariant = (node: unknown): boolean =>
+  jsonKey(jsonKey(node, "properties"), "pipe") !== undefined;
+
+// The contract with every pipe variant of a step command dropped: an `anyOf`
+// left with one member is that member.
+function withoutPipes(node: unknown): unknown {
+  if (Array.isArray(node)) return node.map(withoutPipes);
+  if (node === null || typeof node !== "object") return node;
+  const entries = entriesOf(node).map(([key, value]): [string, unknown] => [
+    key,
+    key === "anyOf" && Array.isArray(value)
+      ? value.filter((member) => !isPipeVariant(member)).map(withoutPipes)
+      : withoutPipes(value),
+  ]);
+  const own = Object.fromEntries(entries);
+  const members = jsonKey(own, "anyOf");
+  if (Array.isArray(members) && members.length === 1) {
+    const { anyOf: _anyOf, ...rest } = own;
+    return { ...Object.fromEntries(entriesOf(members[0])), ...rest };
+  }
+  return own;
+}
+
+describe("a pipe in the editor schemas", () => {
+  it.each([
+    ["phax.schema.json", getPhaxConfigJsonSchema],
+    ["phax.user.schema.json", getPhaxUserOverlayJsonSchema],
+  ] as const)(
+    "%s offers a gate step a command string or a closed pipe of two",
+    (_file, generate) => {
+      const command = jsonKey(
+        jsonKey(findGateStepSchema(contract(generate())), "properties"),
+        "command",
+      );
+      expect(command).toEqual({
+        anyOf: [
+          { type: "string", minLength: 1 },
+          {
+            type: "object",
+            properties: {
+              pipe: {
+                type: "array",
+                minItems: 2,
+                maxItems: 2,
+                items: [
+                  { type: "string", minLength: 1 },
+                  { type: "string", minLength: 1 },
+                ],
+              },
+              exit: { type: "string", enum: ["last", "first-failure"] },
+            },
+            required: ["exit", "pipe"],
+            additionalProperties: false,
+          },
+        ],
+      });
+    },
+  );
+});
+
 describe("the editor schemas against 0.35.0's", () => {
   const fixtures = join(import.meta.dirname, "../fixtures/editorSchemas/0.35.0");
 
@@ -323,7 +384,8 @@ describe("the editor schemas against 0.35.0's", () => {
     // 0.35.0 predates profile objects and before-gate steps (spec gate-tolerances): the
     // generated schema is compared with each profile read as its `steps` list, and
     // without the top-level `beforeGate`.
-    const compared = asArrayProfiles(contract(generated));
+    // 0.35.0 predates pipes (spec piped-writers): a step command is compared as its string variant.
+    const compared = asArrayProfiles(withoutPipes(contract(generated)));
     expect(compared).toEqual(contract(released));
   });
 });

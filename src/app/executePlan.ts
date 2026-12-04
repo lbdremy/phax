@@ -14,6 +14,7 @@ import { decodeBranchName, decodePhaseId, decodeWorktreePath } from "../domain/b
 import type { UsableHome } from "./phaxHome.js";
 import { phaxHomeFile } from "../domain/phaxHome.js";
 import { selectGateSteps } from "../domain/gate/selectSteps.js";
+import { displayStepCommand, stepCommandStrings } from "../domain/gate/stepCommand.js";
 import { lastRecordedAttemptLogName } from "../domain/gate/attemptFiles.js";
 import {
   ArchiveBlockedByDirtyWorktreeError,
@@ -1242,7 +1243,8 @@ export function executePlan(
 
     // The plan was cleared before this call (the ClearedPlan it requires): a new check
     // that does not need the run belongs in the shared run preflight set, not inline here.
-    const gateCommandStrings = gateSteps.map((s) => s.command);
+    // Each command string a gate step spawns, a pipe its two: what the agent is granted.
+    const gateCommandStrings = gateSteps.flatMap((s) => stepCommandStrings(s.command));
     // Every segment prefix of every partial command of the resolved profile (all
     // firings): a secure phase may run each, though phax never does.
     const partialPrefixes = partialAllowPrefixes(gateSteps);
@@ -1511,7 +1513,7 @@ export function executePlan(
           effort,
           policy: posture.policy,
           agentCommands: posture.agentCommands,
-          gateCommands: selectGateSteps(gateSteps, false).map((s) => s.command),
+          gateCommands: selectGateSteps(gateSteps, false).map((s) => displayStepCommand(s.command)),
           planSections: planSections.sections,
           base: status.base,
           phaseCommit,
@@ -1840,7 +1842,7 @@ export function executePlan(
           effort: resolution.selected.thinking ?? phase.effort,
           policy: securityPolicy,
           agentCommands: frozenResult.records.map((r) => r.command),
-          gateCommands: selectGateSteps(gateSteps, false).map((s) => s.command),
+          gateCommands: selectGateSteps(gateSteps, false).map((s) => displayStepCommand(s.command)),
           planSections: planSections.sections,
           executedHandoffs,
         });

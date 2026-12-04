@@ -336,15 +336,77 @@
                         "minLength": 1
                       },
                       {
+                        "type": "object",
+                        "properties": {
+                          "pipe": {
+                            "type": "array",
+                            "maxItems": 2,
+                            "minItems": 2,
+                            "description": "The producer, then the consumer: two command strings, each split on whitespace with no shell. No shell operator word (|, ||, &&, ;, &, <, >, >>, 2>, 2>&1) and no <name> placeholder word.",
+                            "items": [
+                              {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              {
+                                "type": "string",
+                                "minLength": 1
+                              }
+                            ]
+                          },
+                          "exit": {
+                            "type": "string",
+                            "enum": ["last", "first-failure"],
+                            "description": "Which command gives the step its exit, with no default. \"last\": the consumer's exit decides, whatever the producer's. \"first-failure\": the first command in pipe order to exit non-zero decides, 0 when both exit 0. A producer ended by SIGPIPE is no failure under either rule."
+                          }
+                        },
+                        "required": ["pipe", "exit"],
+                        "additionalProperties": false,
+                        "description": "A pipe: phax spawns both commands with no shell, each split on whitespace, and connects the producer's stdout to the consumer's stdin; the producer's stdin is not connected. Exactly the keys pipe and exit, both required. A pipe takes no gate request."
+                      },
+                      {
                         "type": "array",
                         "minItems": 1,
                         "items": {
-                          "type": "string",
-                          "minLength": 1
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "pipe": {
+                                  "type": "array",
+                                  "maxItems": 2,
+                                  "minItems": 2,
+                                  "description": "The producer, then the consumer: two command strings, each split on whitespace with no shell. No shell operator word (|, ||, &&, ;, &, <, >, >>, 2>, 2>&1) and no <name> placeholder word.",
+                                  "items": [
+                                    {
+                                      "type": "string",
+                                      "minLength": 1
+                                    },
+                                    {
+                                      "type": "string",
+                                      "minLength": 1
+                                    }
+                                  ]
+                                },
+                                "exit": {
+                                  "type": "string",
+                                  "enum": ["last", "first-failure"],
+                                  "description": "Which command gives the step its exit, with no default. \"last\": the consumer's exit decides, whatever the producer's. \"first-failure\": the first command in pipe order to exit non-zero decides, 0 when both exit 0. A producer ended by SIGPIPE is no failure under either rule."
+                                }
+                              },
+                              "required": ["pipe", "exit"],
+                              "additionalProperties": false,
+                              "description": "A pipe: phax spawns both commands with no shell, each split on whitespace, and connects the producer's stdout to the consumer's stdin; the producer's stdin is not connected. Exactly the keys pipe and exit, both required. A pipe takes no gate request."
+                            }
+                          ]
                         }
                       }
                     ],
-                    "description": "The command, run from the phase worktree's root: a string split on whitespace with no shell, or a non-empty list of words passed as is."
+                    "description": "The command, run from the phase worktree's root: a string split on whitespace with no shell, a pipe of two such commands, or a non-empty list of them run in order until the first that exits non-zero."
                   },
                   "protectedWrites": {
                     "type": "array",
@@ -379,8 +441,42 @@
                 "type": "object",
                 "properties": {
                   "command": {
-                    "type": "string",
-                    "minLength": 1
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "pipe": {
+                            "type": "array",
+                            "maxItems": 2,
+                            "minItems": 2,
+                            "description": "The producer, then the consumer: two command strings, each split on whitespace with no shell. No shell operator word (|, ||, &&, ;, &, <, >, >>, 2>, 2>&1) and no <name> placeholder word.",
+                            "items": [
+                              {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              {
+                                "type": "string",
+                                "minLength": 1
+                              }
+                            ]
+                          },
+                          "exit": {
+                            "type": "string",
+                            "enum": ["last", "first-failure"],
+                            "description": "Which command gives the step its exit, with no default. \"last\": the consumer's exit decides, whatever the producer's. \"first-failure\": the first command in pipe order to exit non-zero decides, 0 when both exit 0. A producer ended by SIGPIPE is no failure under either rule."
+                          }
+                        },
+                        "required": ["pipe", "exit"],
+                        "additionalProperties": false,
+                        "description": "A pipe: phax spawns both commands with no shell, each split on whitespace, and connects the producer's stdout to the consumer's stdin; the producer's stdin is not connected. Exactly the keys pipe and exit, both required. A pipe takes no gate request."
+                      }
+                    ],
+                    "description": "The command, run from the phase worktree's root: a string split on whitespace with no shell, or a pipe of two such commands."
                   },
                   "surface": {
                     "type": "string",
@@ -491,15 +587,77 @@
                               "minLength": 1
                             },
                             {
+                              "type": "object",
+                              "properties": {
+                                "pipe": {
+                                  "type": "array",
+                                  "maxItems": 2,
+                                  "minItems": 2,
+                                  "description": "The producer, then the consumer: two command strings, each split on whitespace with no shell. No shell operator word (|, ||, &&, ;, &, <, >, >>, 2>, 2>&1) and no <name> placeholder word.",
+                                  "items": [
+                                    {
+                                      "type": "string",
+                                      "minLength": 1
+                                    },
+                                    {
+                                      "type": "string",
+                                      "minLength": 1
+                                    }
+                                  ]
+                                },
+                                "exit": {
+                                  "type": "string",
+                                  "enum": ["last", "first-failure"],
+                                  "description": "Which command gives the step its exit, with no default. \"last\": the consumer's exit decides, whatever the producer's. \"first-failure\": the first command in pipe order to exit non-zero decides, 0 when both exit 0. A producer ended by SIGPIPE is no failure under either rule."
+                                }
+                              },
+                              "required": ["pipe", "exit"],
+                              "additionalProperties": false,
+                              "description": "A pipe: phax spawns both commands with no shell, each split on whitespace, and connects the producer's stdout to the consumer's stdin; the producer's stdin is not connected. Exactly the keys pipe and exit, both required. A pipe takes no gate request."
+                            },
+                            {
                               "type": "array",
                               "minItems": 1,
                               "items": {
-                                "type": "string",
-                                "minLength": 1
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "minLength": 1
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "pipe": {
+                                        "type": "array",
+                                        "maxItems": 2,
+                                        "minItems": 2,
+                                        "description": "The producer, then the consumer: two command strings, each split on whitespace with no shell. No shell operator word (|, ||, &&, ;, &, <, >, >>, 2>, 2>&1) and no <name> placeholder word.",
+                                        "items": [
+                                          {
+                                            "type": "string",
+                                            "minLength": 1
+                                          },
+                                          {
+                                            "type": "string",
+                                            "minLength": 1
+                                          }
+                                        ]
+                                      },
+                                      "exit": {
+                                        "type": "string",
+                                        "enum": ["last", "first-failure"],
+                                        "description": "Which command gives the step its exit, with no default. \"last\": the consumer's exit decides, whatever the producer's. \"first-failure\": the first command in pipe order to exit non-zero decides, 0 when both exit 0. A producer ended by SIGPIPE is no failure under either rule."
+                                      }
+                                    },
+                                    "required": ["pipe", "exit"],
+                                    "additionalProperties": false,
+                                    "description": "A pipe: phax spawns both commands with no shell, each split on whitespace, and connects the producer's stdout to the consumer's stdin; the producer's stdin is not connected. Exactly the keys pipe and exit, both required. A pipe takes no gate request."
+                                  }
+                                ]
                               }
                             }
                           ],
-                          "description": "The command, run from the phase worktree's root: a string split on whitespace with no shell, or a non-empty list of words passed as is."
+                          "description": "The command, run from the phase worktree's root: a string split on whitespace with no shell, a pipe of two such commands, or a non-empty list of them run in order until the first that exits non-zero."
                         },
                         "protectedWrites": {
                           "type": "array",
@@ -534,8 +692,42 @@
                       "type": "object",
                       "properties": {
                         "command": {
-                          "type": "string",
-                          "minLength": 1
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "pipe": {
+                                  "type": "array",
+                                  "maxItems": 2,
+                                  "minItems": 2,
+                                  "description": "The producer, then the consumer: two command strings, each split on whitespace with no shell. No shell operator word (|, ||, &&, ;, &, <, >, >>, 2>, 2>&1) and no <name> placeholder word.",
+                                  "items": [
+                                    {
+                                      "type": "string",
+                                      "minLength": 1
+                                    },
+                                    {
+                                      "type": "string",
+                                      "minLength": 1
+                                    }
+                                  ]
+                                },
+                                "exit": {
+                                  "type": "string",
+                                  "enum": ["last", "first-failure"],
+                                  "description": "Which command gives the step its exit, with no default. \"last\": the consumer's exit decides, whatever the producer's. \"first-failure\": the first command in pipe order to exit non-zero decides, 0 when both exit 0. A producer ended by SIGPIPE is no failure under either rule."
+                                }
+                              },
+                              "required": ["pipe", "exit"],
+                              "additionalProperties": false,
+                              "description": "A pipe: phax spawns both commands with no shell, each split on whitespace, and connects the producer's stdout to the consumer's stdin; the producer's stdin is not connected. Exactly the keys pipe and exit, both required. A pipe takes no gate request."
+                            }
+                          ],
+                          "description": "The command, run from the phase worktree's root: a string split on whitespace with no shell, or a pipe of two such commands."
                         },
                         "surface": {
                           "type": "string",

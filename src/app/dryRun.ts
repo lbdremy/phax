@@ -2,6 +2,7 @@ import { join } from "node:path";
 import { resolveGateProfile } from "./gates.js";
 import { checkRequiredCommands } from "../domain/security/agentCommands.js";
 import { partialAllowPrefixes } from "../domain/gate/partialCommand.js";
+import { displayStepCommand, stepCommandStrings } from "../domain/gate/stepCommand.js";
 import { runKey } from "../domain/runRef.js";
 import { checkSkillEditConsent, phaseSkillEditGrants } from "../domain/security/skillEditGrants.js";
 import type { ResolvedConfig } from "../schemas/phaxConfig.js";
@@ -60,7 +61,9 @@ export function buildDryRunReport(
   // The plan's declared profile. `phax run` refuses an undefined one before the dry run,
   // so a refusal here is a defect: `resolveGateProfile` throws it.
   const gateSteps = resolveGateProfile(config, gateProfileId);
-  const gateCommands = gateSteps.map((s) => s.command);
+  // Printed as the gate runs them (a pipe as `<producer> | <consumer>`); the
+  // required-commands check reads each command string a step spawns.
+  const gateCommands = gateSteps.map((s) => displayStepCommand(s.command));
   const partialPrefixes = partialAllowPrefixes(gateSteps);
 
   // Use the passed securityMode if provided, otherwise fall back to config
@@ -71,7 +74,7 @@ export function buildDryRunReport(
   const { missing: uncoveredRequiredCommands } = checkRequiredCommands({
     requiredCommands,
     configCommands: agentCommands,
-    gateCommands,
+    gateCommands: gateSteps.flatMap((s) => stepCommandStrings(s.command)),
   });
 
   const worktreesRoot = join(

@@ -1,9 +1,10 @@
 import type { GateStep } from "../../schemas/phaxConfig.js";
+import { displayStepCommand, type StepCommand } from "./stepCommand.js";
 
 /** A before-gate step of the run order as the gate section shows it. */
 interface ShownBeforeGateStep {
   readonly id: string;
-  readonly command: string | readonly string[];
+  readonly command: StepCommand | readonly StepCommand[];
   readonly protectedWrites?: readonly string[] | undefined;
   readonly runsFrom?: readonly string[] | undefined;
 }
@@ -23,8 +24,10 @@ function beforeGateLines(steps: readonly ShownBeforeGateStep[]): string[] {
       const writes = (step.protectedWrites ?? []).join(", ");
       return `- ${step.id}: run by phax alone; writes ${writes}`;
     }
-    const commands = typeof step.command === "string" ? [step.command] : step.command;
-    return `- ${step.id}: ${commands.join(", then ")}`;
+    const commands: readonly StepCommand[] = Array.isArray(step.command)
+      ? step.command
+      : [step.command];
+    return `- ${step.id}: ${commands.map((command) => displayStepCommand(command)).join(", then ")}`;
   });
   const writerNote = steps.some(isWriter)
     ? [
@@ -65,7 +68,7 @@ export function renderGateSection(
     ];
   }
   const stepLines = steps.flatMap((s) => [
-    `- ${s.surface}: ${s.command}`,
+    `- ${s.surface}: ${displayStepCommand(s.command)}`,
     ...(s.partial?.files !== undefined ? [`  - on some files: ${s.partial.files}`] : []),
     ...(s.partial?.diff !== undefined ? [`  - on your changes: ${s.partial.diff}`] : []),
   ]);

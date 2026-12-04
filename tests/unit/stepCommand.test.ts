@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { displayStepCommand } from "../../src/domain/gate/stepCommand.js";
+import { displayStepCommand, stepCommandStrings } from "../../src/domain/gate/stepCommand.js";
 
 const pipe = {
   pipe: ["pnpm exec vitest run --reporter=json", "node tools/judge.mjs"],
@@ -30,5 +30,13 @@ describe("displayStepCommand", () => {
 
   it("prints a list of one as its element", () => {
     expect(displayStepCommand(["pnpm format"])).toBe("pnpm format");
+  });
+});
+
+describe("stepCommandStrings", () => {
+  it("gives a string itself, a pipe its producer then its consumer, a list its elements' strings", () => {
+    expect(stepCommandStrings("pnpm test")).toEqual(["pnpm test"]);
+    expect(stepCommandStrings(pipe)).toEqual(pipe.pipe);
+    expect(stepCommandStrings(["pnpm format", pipe])).toEqual(["pnpm format", ...pipe.pipe]);
   });
 });

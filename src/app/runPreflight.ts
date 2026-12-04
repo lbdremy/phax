@@ -52,6 +52,7 @@ import {
 import type { ProviderId } from "../domain/routing/types.js";
 import { checkRequiredCommands } from "../domain/security/agentCommands.js";
 import { missingRunsFrom, resolvedRunOrder } from "../domain/gate/beforeGate.js";
+import { stepCommandStrings } from "../domain/gate/stepCommand.js";
 import type { McpMode } from "../domain/security/types.js";
 import { FileSystem, type FsError } from "../ports/fs.js";
 import { Git, type GitError } from "../ports/git.js";
@@ -351,7 +352,7 @@ const checks = {
       const preflightResult = checkRequiredCommands({
         requiredCommands: input.plan.run.requiredCommands,
         configCommands: input.config.security.agentCommands,
-        gateCommands: steps.map((s) => s.command),
+        gateCommands: steps.flatMap((s) => stepCommandStrings(s.command)),
       });
       if (preflightResult.missing.length > 0) {
         return yield* Effect.fail(

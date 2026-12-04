@@ -154,7 +154,7 @@ function expectNoWorktree(): void {
 
 describe("a malformed pipe is refused at load time", () => {
   // ac-malformed
-  it.fails.each([
+  it.each([
     ["three commands", { pipe: [PRODUCER, CONSUMER, "holdline oxlint fmt"], exit: "last" }],
     ["a command of only whitespace", { pipe: [PRODUCER, "  "], exit: "last" }],
     ["a third key from", { ...WELL_FORMED, from: "HEAD" }],
@@ -177,7 +177,7 @@ describe("a malformed pipe is refused at load time", () => {
 
 describe("shell syntax and placeholders in a pipe are refused", () => {
   // ac-shell-syntax
-  it.fails.each([
+  it.each([
     ["2>&1", `${PRODUCER} 2>&1`],
     ["<report>", "<report>"],
   ])("refuses a producer holding %s, naming the step and the word", (word, producer) => {
@@ -191,7 +191,7 @@ describe("shell syntax and placeholders in a pipe are refused", () => {
 
 describe("a piped gate step takes no gate request", () => {
   // ac-gate-request
-  it.fails('refuses a gate pipe declaring input: "gate-request", naming the step', () => {
+  it('refuses a gate pipe declaring input: "gate-request", naming the step', () => {
     const check = { pipe: [PRODUCER, CHECKER], exit: "last" };
     const step = { command: check, surface: "local", firing: "every-phase" };
     loads(project({ steps: [GATE_STEP, step] }));
@@ -206,7 +206,7 @@ describe("a piped gate step takes no gate request", () => {
 
 describe("a pipe follows its step's layer", () => {
   // ac-layers (the load half; the run half is in pipeRun.test.ts)
-  it.fails("loads a phax.local.json gate pipe, and refuses a phax.local.json writer pipe for protectedWrites as without the pipe", () => {
+  it("loads a phax.local.json gate pipe, and refuses a phax.local.json writer pipe for protectedWrites as without the pipe", () => {
     const check = { pipe: [PRODUCER, CHECKER], exit: "last" };
     const config = loads(
       project(),
@@ -271,7 +271,7 @@ function planRequiring(required: string): string {
 
 describe("the agent is granted each command of a gate pipe", () => {
   // ac-grant
-  it.fails(
+  it(
     "grants both commands as gate entries, and a plan requiring the consumer passes the lint's commands check",
     { timeout: 60_000 },
     async () => {

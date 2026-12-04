@@ -1,5 +1,6 @@
 import { Result, absurd } from "effect";
 import type { GateStep } from "../../schemas/phaxConfig.js";
+import { displayStepCommand } from "./stepCommand.js";
 
 export type PartialVariant = "files" | "diff";
 
@@ -132,7 +133,7 @@ export function partialAllowPrefixes(steps: readonly GateStep[]): readonly strin
       const parsed = parsePartialCommand(command, variant);
       if (Result.isFailure(parsed)) {
         throw new Error(
-          `partial.${variant} of "${step.command}" was not refused at load: ${describePartialRefusal(parsed.failure)}`,
+          `partial.${variant} of "${displayStepCommand(step.command)}" was not refused at load: ${describePartialRefusal(parsed.failure)}`,
         );
       }
       for (const segment of parsed.success.segments) {

@@ -31,6 +31,18 @@ export function displayStepCommand(command: StepCommand | readonly StepCommand[]
   return isList(command) ? command.map(displayOne).join("; ") : displayOne(command);
 }
 
+/**
+ * The command strings phax spawns for a step command, in order: a string gives
+ * itself, a pipe its producer then its consumer, a list its elements' strings.
+ * What the agent is granted and what plan lint checks a required command against.
+ */
+export function stepCommandStrings(
+  command: StepCommand | readonly StepCommand[],
+): readonly string[] {
+  const one = (single: StepCommand): readonly string[] => (isPipe(single) ? single.pipe : [single]);
+  return isList(command) ? command.flatMap(one) : one(command);
+}
+
 function isList(command: StepCommand | readonly StepCommand[]): command is readonly StepCommand[] {
   return Array.isArray(command);
 }
