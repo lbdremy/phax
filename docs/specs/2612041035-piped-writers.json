@@ -53,15 +53,19 @@
   "terminology": [
     {
       "term": "pipe",
-      "definition": "A step command written as `{ \"pipe\": [<producer>, <consumer>] }`: two command strings that phax spawns together, with the producer's standard output connected to the consumer's standard input."
+      "definition": "A step command written as `{ \"pipe\": [<producer>, <consumer>], \"exit\": \"last\" | \"first-failure\" }`: two command strings that phax spawns together, with the producer's standard output connected to the consumer's standard input, and the rule that gives the pipe its exit."
     },
     {
       "term": "producer",
-      "definition": "The first command of a pipe. phax does not log its standard output, because that output is the consumer's input."
+      "definition": "The first command of a pipe. Its standard output goes to the consumer, and the step's log keeps a copy of it."
     },
     {
       "term": "consumer",
-      "definition": "The second command of a pipe. Its standard output, standard error and exit code are the pipe's."
+      "definition": "The second command of a pipe. It reads the producer's standard output on its standard input."
+    },
+    {
+      "term": "exit rule",
+      "definition": "The pipe's required `exit` value. `last`: the consumer's exit decides, as a shell pipe without `pipefail`. `first-failure`: as `pipefail`, the first command to exit non-zero gives the step its exit."
     },
     {
       "term": "command string",
@@ -81,7 +85,7 @@
       "id": "pipe-shape",
       "title": "The pipe form",
       "pattern": "ubiquitous",
-      "statement": "The system shall accept as a step command an object whose only key is `pipe`, holding exactly two command strings: the producer, then the consumer."
+      "statement": "The system shall accept as a step command an object with exactly the two required keys `pipe`, holding exactly two command strings (the producer, then the consumer), and `exit`, holding `\"last\"` or `\"first-failure\"` with no default."
     },
     {
       "id": "pipe-in-before-gate",
@@ -103,33 +107,57 @@
     },
     {
       "id": "consumer-exit",
-      "title": "The consumer's exit decides",
-      "pattern": "event",
-      "statement": "WHEN both commands of a pipe have ended THE system SHALL take the consumer's exit code as the pipe's exit code, whatever exit code the producer returned."
+      "title": "`last`: the consumer's exit decides",
+      "pattern": "optional",
+      "statement": "WHERE a pipe's `exit` is `last` THE system SHALL take the consumer's exit code as the pipe's exit code, whatever exit code the producer returned."
+    },
+    {
+      "id": "report-reaches-consumer",
+      "title": "The producer's output always reaches the consumer",
+      "pattern": "ubiquitous",
+      "statement": "The system shall give the consumer everything the producer wrote to its standard output, even when that is nothing, whatever the producer's exit code."
+    },
+    {
+      "id": "first-failure-exit",
+      "title": "`first-failure`: the first non-zero exit decides",
+      "pattern": "optional",
+      "statement": "WHERE a pipe's `exit` is `first-failure` THE system SHALL give the step the exit code of the first command to exit non-zero, and 0 when both exit 0."
+    },
+    {
+      "id": "first-failure-named",
+      "title": "`first-failure` names the failing command",
+      "pattern": "unwanted",
+      "statement": "IF a pipe whose `exit` is `first-failure` fails THEN the system SHALL name, in the step's log and in the fix prompt, the command that gave the step its exit."
     },
     {
       "id": "producer-signal",
-      "title": "A producer killed by a signal fails the step",
+      "title": "A producer killed by a signal",
       "pattern": "unwanted",
-      "statement": "IF the producer is ended by a signal other than SIGPIPE THEN the system SHALL fail the step, whatever the consumer's exit code, and name the signal in the step's log."
+      "statement": "IF the producer is ended by a signal other than SIGPIPE THEN the system SHALL fail the step, under either exit rule, and name the signal in the step's log."
     },
     {
-      "id": "spawn-fault",
+      "id": "producer-sigpipe",
+      "title": "SIGPIPE is not a failure",
+      "pattern": "event",
+      "statement": "WHEN the producer is ended by SIGPIPE THE system SHALL not count it as a failure of the pipe, under either exit rule."
+    },
+    {
+      "id": "spawn-failure",
       "title": "A command that cannot be spawned",
       "pattern": "unwanted",
-      "statement": "IF either command of a pipe cannot be spawned THEN the system SHALL end the attempt as a fault of the run, the same way it handles any step command that cannot be spawned today."
+      "statement": "IF either command of a pipe cannot be spawned THEN the system SHALL fail the step, under either exit rule, naming that command."
     },
     {
       "id": "pipe-log",
       "title": "The pipe in the step's log",
       "pattern": "event",
-      "statement": "WHEN a pipe runs THE system SHALL write to the step's log one line naming both commands joined by ` | `, then the producer's standard error and exit, then the consumer's standard output, standard error and exit, and SHALL NOT write the producer's standard output."
+      "statement": "WHEN a pipe runs THE system SHALL write to the step's log one line naming both commands joined by ` | `, a copy of the producer's standard output, the standard error and exit of both commands, and the consumer's standard output, whichever command failed."
     },
     {
       "id": "malformed-pipe",
       "title": "Refuse a malformed pipe",
       "pattern": "unwanted",
-      "statement": "IF a pipe holds other than exactly two command strings, holds a command string that is empty or only whitespace, or has a key other than `pipe` THEN the system SHALL refuse the configuration at load time, naming the step and the pipe."
+      "statement": "IF a pipe lacks `pipe` or `exit`, has any other key, holds other than exactly two command strings, holds a command string that is empty or only whitespace, or has an `exit` other than `last` or `first-failure` THEN the system SHALL refuse the configuration at load time, naming the step and the pipe."
     },
     {
       "id": "shell-syntax",
@@ -159,7 +187,7 @@
       "id": "attribution",
       "title": "The pipe in the gate attribution",
       "pattern": "ubiquitous",
-      "statement": "The system shall record a pipe in gate-attribution.json as the `{ \"pipe\": [...] }` object phax.json writes, wherever that file records a step's command, under a new stamp of the gate-attribution format."
+      "statement": "The system shall record a pipe in gate-attribution.json as the `{ \"pipe\": [...], \"exit\": ... }` object phax.json writes, wherever that file records a step's command, under a new stamp of the gate-attribution format."
     },
     {
       "id": "display",
@@ -183,38 +211,38 @@
   "surface": [
     {
       "surface": "config: beforeGate[].command",
-      "summary": "A before-gate step, a protected writer included, can pipe one tool's report into another with `{ \"pipe\": [producer, consumer] }`, alone or as an element of its command list.",
+      "summary": "A before-gate step, a protected writer included, can pipe one tool's report into another and say whose exit decides, alone or as an element of its command list.",
       "binding": "normative",
       "before": "{\n  \"id\": \"prune-lint\",\n  \"command\": [\"pnpm prune-lint\", \"pnpm exec oxfmt oxlint-baseline.json\"],\n  \"protectedWrites\": [\"oxlint-baseline.json\"],\n  \"runsFrom\": [\"package.json\"]\n}",
-      "after": "{\n  \"id\": \"prune-lint\",\n  \"command\": [\n    { \"pipe\": [\"oxlint -f json .\", \"holdline oxlint prune --from HEAD\"] },\n    \"pnpm exec oxfmt oxlint-baseline.json\"\n  ],\n  \"protectedWrites\": [\"oxlint-baseline.json\"],\n  \"runsFrom\": [\".oxlintrc.json\"]\n}"
+      "after": "{\n  \"id\": \"prune-lint\",\n  \"command\": [\n    { \"pipe\": [\"oxlint -f json .\", \"holdline oxlint prune --from HEAD\"], \"exit\": \"last\" },\n    \"pnpm exec oxfmt oxlint-baseline.json\"\n  ],\n  \"protectedWrites\": [\"oxlint-baseline.json\"],\n  \"runsFrom\": [\".oxlintrc.json\"]\n}"
     },
     {
       "surface": "config: gateProfiles.<id>.steps[].command",
       "summary": "A gate step can check a piped report directly, with no package script.",
       "binding": "normative",
       "before": "{ \"command\": \"pnpm lint:check\", \"surface\": \"local\", \"firing\": \"every-phase\" }",
-      "after": "{\n  \"command\": { \"pipe\": [\"oxlint -f json .\", \"holdline oxlint check\"] },\n  \"surface\": \"local\",\n  \"firing\": \"every-phase\"\n}"
+      "after": "{\n  \"command\": { \"pipe\": [\"oxlint -f json .\", \"holdline oxlint check\"], \"exit\": \"last\" },\n  \"surface\": \"local\",\n  \"firing\": \"every-phase\"\n}"
     },
     {
       "surface": "cli: phax run (configuration refused at load time)",
-      "summary": "A pipe that is malformed, holds shell syntax or a placeholder, or takes a gate request is refused before the run starts, naming the step and what is wrong.",
+      "summary": "A pipe that is malformed, omits its exit rule, holds shell syntax or a placeholder, or takes a gate request is refused before the run starts, naming the step and what is wrong.",
       "binding": "indicative",
       "before": null,
-      "after": "phax run --plan docs/plans/2612041200-lint-plan.md\nphax.json: before-gate step \"prune-lint\": a pipe holds exactly two commands (found 3)\nphax.json: before-gate step \"prune-lint\": \"2>&1\" is shell syntax; phax runs a pipe with no shell\nphax.json: gate step 2 of profile \"standard\": a pipe takes no gate request (input: \"gate-request\")"
+      "after": "phax run --plan docs/plans/2612041200-lint-plan.md\nphax.json: before-gate step \"prune-lint\": a pipe holds exactly two commands (found 3)\nphax.json: before-gate step \"prune-lint\": a pipe needs \"exit\": \"last\" or \"first-failure\"\nphax.json: before-gate step \"prune-lint\": \"2>&1\" is shell syntax; phax runs a pipe with no shell\nphax.json: gate step 2 of profile \"standard\": a pipe takes no gate request (input: \"gate-request\")"
     },
     {
       "surface": "file: phases/<phase>/checks-attempt-NN.before-gate-<step>.log",
-      "summary": "The step's log shows the pipe on one line, the producer's errors and exit, then what the consumer printed and the exit that decided the step.",
+      "summary": "The step's log shows the pipe on one line, what each command printed and how each ended, including a copy of the report the producer sent.",
       "binding": "indicative",
       "before": "$ pnpm prune-lint\n> oxlint -f json . | holdline oxlint prune\nlowered oxlint-baseline.json: 3 entries removed\nexit 0",
-      "after": "$ oxlint -f json . | holdline oxlint prune --from HEAD\n[producer] oxlint -f json .\n[producer] exit 1\nlowered oxlint-baseline.json: 3 entries removed\nexit 0\n\n$ pnpm exec oxfmt oxlint-baseline.json\nexit 0"
+      "after": "$ oxlint -f json . | holdline oxlint prune --from HEAD\n[producer] oxlint -f json .\n[producer stdout] {\"diagnostics\": [ ... ]}\n[producer] exit 1\n[consumer] holdline oxlint prune --from HEAD\nlowered oxlint-baseline.json: 3 entries removed\nexit 0\n\n$ pnpm exec oxfmt oxlint-baseline.json\nexit 0"
     },
     {
       "surface": "file: phases/<phase>/gate-attribution.json",
-      "summary": "A reader of the gate attribution sees a pipe recorded as the same `pipe` object phax.json holds, under the new format stamp.",
+      "summary": "A reader of the gate attribution sees a pipe recorded as the same object phax.json holds, exit rule included, under the new format stamp.",
       "binding": "normative",
       "before": "{\n  \"$schema\": \"https://docs.phax.run/schemas/gate-attribution/0.45.0.json\",\n  \"beforeGate\": [\n    { \"id\": \"prune-lint\", \"command\": [\"pnpm prune-lint\", \"pnpm exec oxfmt oxlint-baseline.json\"], \"exitCode\": 0, \"outcome\": \"accepted\", \"...\": \"...\" }\n  ],\n  \"steps\": [{ \"command\": \"pnpm lint:check\", \"surface\": \"local\", \"result\": \"pass\", \"...\": \"...\" }]\n}",
-      "after": "{\n  \"$schema\": \"https://docs.phax.run/schemas/gate-attribution/0.46.0.json\",\n  \"beforeGate\": [\n    {\n      \"id\": \"prune-lint\",\n      \"command\": [\n        { \"pipe\": [\"oxlint -f json .\", \"holdline oxlint prune --from HEAD\"] },\n        \"pnpm exec oxfmt oxlint-baseline.json\"\n      ],\n      \"exitCode\": 0,\n      \"outcome\": \"accepted\",\n      \"...\": \"...\"\n    }\n  ],\n  \"steps\": [\n    { \"command\": { \"pipe\": [\"oxlint -f json .\", \"holdline oxlint check\"] }, \"surface\": \"local\", \"result\": \"pass\", \"...\": \"...\" }\n  ]\n}"
+      "after": "{\n  \"$schema\": \"https://docs.phax.run/schemas/gate-attribution/0.46.0.json\",\n  \"beforeGate\": [\n    {\n      \"id\": \"prune-lint\",\n      \"command\": [\n        { \"pipe\": [\"oxlint -f json .\", \"holdline oxlint prune --from HEAD\"], \"exit\": \"last\" },\n        \"pnpm exec oxfmt oxlint-baseline.json\"\n      ],\n      \"exitCode\": 0,\n      \"outcome\": \"accepted\",\n      \"...\": \"...\"\n    }\n  ],\n  \"steps\": [\n    { \"command\": { \"pipe\": [\"oxlint -f json .\", \"holdline oxlint check\"], \"exit\": \"last\" }, \"surface\": \"local\", \"result\": \"pass\", \"...\": \"...\" }\n  ]\n}"
     },
     {
       "surface": "cli: phax records explain",
@@ -229,7 +257,7 @@
     "Pipes of three or more commands.",
     "Lists of commands in a gate step: a gate step still holds one command, a string or a pipe.",
     "Feeding the gate request, or any file, to a pipe's producer.",
-    "Checking what the producer printed. An empty, truncated or malformed report is the consumer's to detect (holdline's), not phax's. phax only reports the producer's exit and any signal that ended it.",
+    "Checking what the producer printed. Under `last`, guarding against an empty or truncated report is the consumer's job (holdline's), not phax's: a producer that exits non-zero after printing half a report does not fail the step by itself.",
     "Protecting what runs from `node_modules`. No gate or before-gate command has its tool protected today, and a pipe does not change that: its protection belongs to whatever tracked file the project names in `runsFrom` (a tool config such as `.oxlintrc.json`, or the lockfile if the project chooses it), or to nobody.",
     "Changing how a plain command string is read: a string that happens to contain `|` is still split into words and spawned as it is today.",
     "holdline's own command line (whether it spawns the tool, a `--report <file>` flag): holdline's `phax-protected-writer` spec.",
@@ -241,20 +269,54 @@
     {
       "id": "ac-writer-pipe",
       "name": "A protected writer prunes from a piped report",
-      "given": "a phax.json whose before-gate step `prune-lint` has `command` `[{ \"pipe\": [\"<fixture producer printing a JSON report and exiting 1>\", \"<fixture consumer that writes the report to lint-baseline.json and exits 0>\"] }, \"<fixture formatter>\"]`, `protectedWrites` `[\"lint-baseline.json\"]` and `runsFrom` naming a tracked config file",
+      "given": "a phax.json whose before-gate step `prune-lint` has `command` `[{ \"pipe\": [\"<fixture producer printing a JSON report and exiting 1>\", \"<fixture consumer that writes the report to lint-baseline.json and exits 0>\"], \"exit\": \"last\" }, \"<fixture formatter>\"]`, `protectedWrites` `[\"lint-baseline.json\"]` and `runsFrom` naming a tracked config file",
       "when": "`phax run` reaches the phase's gate",
       "then": "lint-baseline.json holds exactly what the producer printed, the step's outcome is `accepted` with exit code 0 even though the producer exited 1, the formatter ran after the pipe, and the writer's step commit holds the change",
       "refs": [
         "pipe-shape",
         "pipe-in-before-gate",
         "consumer-exit",
+        "report-reaches-consumer",
         "runs-from-unchanged"
+      ]
+    },
+    {
+      "id": "ac-empty-report",
+      "name": "An empty output still reaches the consumer",
+      "given": "a pipe with `\"exit\": \"last\"` whose producer prints nothing and exits 1, and whose consumer records the bytes it read and exits 0",
+      "when": "the step runs",
+      "then": "the consumer runs, records an empty input, and the step passes",
+      "refs": [
+        "consumer-exit",
+        "report-reaches-consumer"
+      ]
+    },
+    {
+      "id": "ac-first-failure",
+      "name": "`first-failure` takes the failing command's exit",
+      "given": "a before-gate pipe with `\"exit\": \"first-failure\"` whose producer exits 3 and whose consumer exits 0",
+      "when": "the step runs and the fix prompt is built",
+      "then": "the step fails with exit code 3, and both the step's log and the fix prompt name the producer as the command that failed",
+      "refs": [
+        "first-failure-exit",
+        "first-failure-named"
+      ]
+    },
+    {
+      "id": "ac-first-failure-consumer",
+      "name": "`first-failure` with a failing consumer, and with none",
+      "given": "a pipe with `\"exit\": \"first-failure\"` whose producer exits 0, with in turn a consumer exiting 2 and a consumer exiting 0",
+      "when": "the step runs",
+      "then": "the first fails with exit code 2 and its log and fix prompt name the consumer, and the second passes with exit code 0",
+      "refs": [
+        "first-failure-exit",
+        "first-failure-named"
       ]
     },
     {
       "id": "ac-no-shell",
       "name": "No shell between the commands",
-      "given": "a before-gate pipe whose producer prints its own arguments and whose consumer copies its stdin to a file, with the producer written as `printf %s $HOME *`",
+      "given": "a before-gate pipe with `\"exit\": \"last\"` whose producer prints its own arguments and whose consumer copies its stdin to a file, with the producer written as `printf %s $HOME *`",
       "when": "the step runs",
       "then": "the file holds the literal words `%s`, `$HOME` and `*` as the producer received them, unexpanded, and the producer's standard input was not connected",
       "refs": [
@@ -264,9 +326,9 @@
     {
       "id": "ac-gate-pipe",
       "name": "A gate step checks a piped report",
-      "given": "a gate profile whose step has `command` `{ \"pipe\": [\"<producer>\", \"<checker>\"] }`, where the checker exits 1 when the report holds a new finding",
+      "given": "a gate profile whose step has `command` `{ \"pipe\": [\"<producer>\", \"<checker>\"], \"exit\": \"last\" }`, where the checker exits 1 when the report holds a new finding",
       "when": "the gate runs on a worktree whose report holds a new finding, and then on one that does not",
-      "then": "the step's result is `fail` the first time and `pass` the second time, and gate-attribution.json records the step's `command` as the same `pipe` object",
+      "then": "the step's result is `fail` the first time and `pass` the second time, and gate-attribution.json records the step's `command` as the same object",
       "refs": [
         "pipe-in-gate-step",
         "consumer-exit",
@@ -276,7 +338,7 @@
     {
       "id": "ac-consumer-fails",
       "name": "A failing consumer fails the step",
-      "given": "a before-gate step `[{ \"pipe\": [\"<producer exiting 0>\", \"<consumer exiting 2>\"] }, \"<second command>\"]`",
+      "given": "a before-gate step `[{ \"pipe\": [\"<producer exiting 0>\", \"<consumer exiting 2>\"], \"exit\": \"last\" }, \"<second command>\"]`",
       "when": "the step runs",
       "then": "the step's outcome is `fail` with exit code 2, the second command does not run, and the attempt goes to the fix loop naming the step and its log",
       "refs": [
@@ -287,7 +349,7 @@
     {
       "id": "ac-producer-signal",
       "name": "A producer killed by a signal fails the step",
-      "given": "a before-gate pipe whose producer kills itself with SIGKILL and whose consumer exits 0",
+      "given": "a before-gate pipe, once with each `exit` value, whose producer kills itself with SIGKILL and whose consumer exits 0",
       "when": "the step runs",
       "then": "the step fails, and its log names the signal on the producer's line",
       "refs": [
@@ -297,30 +359,29 @@
     {
       "id": "ac-producer-sigpipe",
       "name": "A consumer that stops reading early does not fail the step",
-      "given": "a before-gate pipe whose producer writes more than a pipe buffer holds and whose consumer reads one line and exits 0",
+      "given": "a before-gate pipe, once with each `exit` value, whose producer is ended by SIGPIPE while writing more than a pipe buffer holds and whose consumer reads one line and exits 0",
       "when": "the step runs",
       "then": "the step passes with exit code 0",
       "refs": [
-        "producer-signal",
-        "consumer-exit"
+        "producer-sigpipe"
       ]
     },
     {
-      "id": "ac-spawn-fault",
-      "name": "An unspawnable producer is a fault of the run",
-      "given": "a before-gate pipe whose producer names an executable that does not exist, after a protected writer has already run in the attempt",
+      "id": "ac-spawn-failure",
+      "name": "An unspawnable command fails the step",
+      "given": "a before-gate pipe, once with each `exit` value, one of whose commands names an executable that does not exist, after a protected writer has already run in the attempt",
       "when": "the step runs",
-      "then": "the attempt ends as a fault of the run, the worktree is put back to the tree it held just before the first protected writer ran, and the step's log holds the pipe's line",
+      "then": "the step's outcome is `fail`, its log names the command that could not be spawned, the attempt goes to the fix loop, and the worktree is put back to the tree it held just before the first protected writer ran",
       "refs": [
-        "spawn-fault"
+        "spawn-failure"
       ]
     },
     {
       "id": "ac-log",
       "name": "The pipe in the step's log",
-      "given": "a before-gate pipe whose producer prints `REPORT` to stdout and `warn` to stderr and exits 1, and whose consumer prints `done` and exits 0",
+      "given": "a before-gate pipe whose producer prints `REPORT` to stdout and `warn` to stderr and exits 1, and whose consumer prints `done` to stdout and `note` to stderr and exits 0 under `last`, or exits 2",
       "when": "the step runs",
-      "then": "the step's log holds one line naming both commands joined by ` | `, then `warn` and the producer's exit 1, then `done` and `exit 0`, and does not hold `REPORT`",
+      "then": "the step's log holds one line naming both commands joined by ` | `, the copy `REPORT`, `warn` and the producer's exit 1, then `done`, `note` and the consumer's exit",
       "refs": [
         "pipe-log"
       ]
@@ -328,11 +389,12 @@
     {
       "id": "ac-malformed",
       "name": "A malformed pipe is refused at load time",
-      "given": "a phax.json with, in turn, a pipe of three commands, a pipe holding `\"  \"`, and a pipe object with a second key `from`",
+      "given": "a phax.json with, in turn, a pipe of three commands, a pipe holding `\"  \"`, a pipe object with a third key `from`, a pipe object without `exit`, and one with `\"exit\": \"any\"`",
       "when": "`phax run --plan <plan> --dry-run` loads the configuration",
       "then": "each one is refused before any worktree exists, and each message names the step and the pipe",
       "refs": [
-        "malformed-pipe"
+        "malformed-pipe",
+        "pipe-shape"
       ]
     },
     {
@@ -378,7 +440,7 @@
     {
       "id": "ac-grant",
       "name": "The agent is granted each command of a gate pipe",
-      "given": "a gate step whose command is `{ \"pipe\": [\"oxlint -f json .\", \"holdline oxlint check\"] }` and no `security.agentCommands` entry for either tool",
+      "given": "a gate step whose command is `{ \"pipe\": [\"oxlint -f json .\", \"holdline oxlint check\"], \"exit\": \"last\" }` and no `security.agentCommands` entry for either tool",
       "when": "the run's agent grant is resolved",
       "then": "it holds `oxlint -f json .` and `holdline oxlint check` as gate entries, and a plan requiring `holdline oxlint check` passes `phax plans lint`",
       "refs": [
@@ -407,7 +469,8 @@
       ]
     }
   ],
-  "openQuestions": [
+  "openQuestions": [],
+  "arbitratedQuestions": [
     {
       "id": "q-shape",
       "question": "How does phax.json spell a pipe?",
@@ -429,7 +492,37 @@
         }
       ],
       "recommendation": "pipe-object",
-      "rationale": "The object names what it does, needs one variant per form (a string, a pipe, or a list of those), and fits a gate step's single command without a list. A few extra characters is a small price for a shape no reader can confuse with a sequence."
+      "rationale": "The object names what it does, needs one variant per form (a string, a pipe, or a list of those), and fits a gate step's single command without a list. A few extra characters is a small price for a shape no reader can confuse with a sequence.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "other",
+        "abandoned": [
+          "pipe-object",
+          "nested-list",
+          "stdin-from"
+        ],
+        "why": "Decided by the operator on 2026-12-04: the pipe-object, carrying its exit rule. A pipe is an object `{ \"pipe\": [producer, consumer], \"exit\": \"last\" | \"first-failure\" }`, accepted wherever a command string is (a gate step's command, a before-gate step's command, an element of a before-gate command list). Both keys are required; `exit` has no default. It names what it does and leaves room for later options, added to the accepted set without a shim.",
+        "advocate": "The strongest case for pipe-object as listed: a single key is the shortest unambiguous spelling, and one fixed exit behaviour leaves the operator nothing to choose or get wrong.",
+        "principles": [
+          "E0",
+          "S2"
+        ],
+        "reversibility": "costly",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-04T11:53:49.297Z",
+        "revised": [
+          "terminology",
+          "requirements",
+          "surface",
+          "acceptanceCriteria",
+          "planningNote",
+          "docsPage"
+        ]
+      },
+      "history": []
     },
     {
       "id": "q-exit",
@@ -452,7 +545,39 @@
         }
       ],
       "recommendation": "last-decides",
-      "rationale": "The tool already exits non-zero when it finds something, and only the consumer knows whether the report it read is whole. holdline treats an empty or unparseable report as an error, and the spec says that guard is the consumer's job. SIGPIPE is excepted because a consumer that stops reading early is not a producer failure."
+      "rationale": "The tool already exits non-zero when it finds something, and only the consumer knows whether the report it read is whole. holdline treats an empty or unparseable report as an error, and the spec says that guard is the consumer's job. SIGPIPE is excepted because a consumer that stops reading early is not a producer failure.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "other",
+        "abandoned": [
+          "last-decides",
+          "pipefail",
+          "producer-exits"
+        ],
+        "why": "Decided by the operator on 2026-12-04: the pipe declares it, in its required `exit` key. `last`: the consumer's exit decides, as a shell pipe without `pipefail`; the producer's stdout always reaches the consumer, even empty, whatever the producer's exit (Oxlint and Knip exit 1 when they report something); guarding against an empty or truncated report is the consumer's job, and the spec says so. `first-failure`: as `pipefail`, the first command to exit non-zero gives the step its exit, and the step's log and fix prompt name that command. In both, a command that cannot be spawned fails the step, naming it; a producer killed by SIGPIPE is not a failure. The step's log keeps what the fix turn needs whichever command failed: the stderr of both commands, the consumer's stdout, and a copy of the producer's stdout (which otherwise goes only into the pipe).",
+        "advocate": "The strongest case for last-decides: one behaviour for every pipe covers the only known use with nothing to declare, and keeps the log free of a possibly large copy of the report.",
+        "principles": [
+          "E0",
+          "S2",
+          "S5"
+        ],
+        "reversibility": "costly",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-04T11:53:49.297Z",
+        "revised": [
+          "terminology",
+          "requirements",
+          "surface",
+          "nonGoals",
+          "acceptanceCriteria",
+          "planningNote",
+          "docsPage"
+        ]
+      },
+      "history": []
     },
     {
       "id": "q-runs-from",
@@ -475,7 +600,29 @@
         }
       ],
       "recommendation": "no-change",
-      "rationale": "A pipe adds no new way to run untracked code: it only spawns commands the way phax already does. Requiring the lockfile would push a cost onto projects that phax demands of no other gate command. The spec states the limit plainly instead."
+      "rationale": "A pipe adds no new way to run untracked code: it only spawns commands the way phax already does. Requiring the lockfile would push a cost onto projects that phax demands of no other gate command. The spec states the limit plainly instead.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "no-change",
+        "abandoned": [
+          "require-lockfile",
+          "pinned-dlx"
+        ],
+        "why": "Decided by the operator on 2026-12-04.",
+        "advocate": "The strongest case for require-lockfile: a protected writer's guarantee is hollow if a phase can swap the code that writes the protected file.",
+        "principles": [
+          "S1",
+          "C1"
+        ],
+        "reversibility": "cheap",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-04T11:53:49.297Z",
+        "revised": []
+      },
+      "history": []
     },
     {
       "id": "q-gate-steps",
@@ -493,7 +640,28 @@
         }
       ],
       "recommendation": "gate-too",
-      "rationale": "The reading half of holdline is the gate's job. Leaving it behind a package script would keep exactly the indirection the operator asked to remove, and the readers that change are known and limited."
+      "rationale": "The reading half of holdline is the gate's job. Leaving it behind a package script would keep exactly the indirection the operator asked to remove, and the readers that change are known and limited.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "gate-too",
+        "abandoned": [
+          "before-gate-only"
+        ],
+        "why": "Decided by the operator on 2026-12-04.",
+        "advocate": "The strongest case for before-gate-only: a package script costs a reading step no protection, so the gate's command can stay a plain string for every reader.",
+        "principles": [
+          "S1",
+          "C5"
+        ],
+        "reversibility": "costly",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-04T11:53:49.297Z",
+        "revised": []
+      },
+      "history": []
     },
     {
       "id": "q-pipe-length",
@@ -511,7 +679,27 @@
         }
       ],
       "recommendation": "exactly-two",
-      "rationale": "The only known use has two commands. Accepting longer pipes later is a purely additive change to the accepted set, with no shim to keep."
+      "rationale": "The only known use has two commands. Accepting longer pipes later is a purely additive change to the accepted set, with no shim to keep.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "exactly-two",
+        "abandoned": [
+          "two-or-more"
+        ],
+        "why": "Decided by the operator on 2026-12-04.",
+        "advocate": "The strongest case for two-or-more: a project that needs a filter between the tool and the reader would otherwise be back to a script.",
+        "principles": [
+          "S1"
+        ],
+        "reversibility": "cheap",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-04T11:53:49.297Z",
+        "revised": []
+      },
+      "history": []
     },
     {
       "id": "q-overlay",
@@ -529,21 +717,43 @@
         }
       ],
       "recommendation": "follow-step",
-      "rationale": "A pipe gives a plain step or a gate step no right that a string command doesn't already have, since an overlay can already run any command. Refusing it would push local profiles toward a shell. A writer's pipe is already phax.json-only through `protectedWrites` and `runsFrom`."
+      "rationale": "A pipe gives a plain step or a gate step no right that a string command doesn't already have, since an overlay can already run any command. Refusing it would push local profiles toward a shell. A writer's pipe is already phax.json-only through `protectedWrites` and `runsFrom`.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "follow-step",
+        "abandoned": [
+          "refuse-in-overlays"
+        ],
+        "why": "Decided by the operator on 2026-12-04.",
+        "advocate": "The strongest case for refuse-in-overlays: every pipe phax builds would be reviewable in tracked configuration.",
+        "principles": [
+          "S1",
+          "C1"
+        ],
+        "reversibility": "costly",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-04T11:53:49.297Z",
+        "revised": []
+      },
+      "history": []
     }
   ],
-  "arbitratedQuestions": [],
   "planningNote": {
     "settled": [
       "No shell, ever: each command string of a pipe is split as `commandWords` splits it and spawned as today; no quoting, redirection or other shell syntax comes with the pipe.",
-      "The requirements in §5 follow each §9 recommendation; a different decision revises the matching requirements (q-shape: pipe-shape, pipe-in-before-gate; q-exit: consumer-exit, producer-signal; q-runs-from: runs-from-unchanged; q-gate-steps: pipe-in-gate-step, no-gate-request, grant; q-pipe-length: pipe-shape, malformed-pipe; q-overlay: layers).",
+      "All §9 questions are decided. A pipe is `{ \"pipe\": [producer, consumer], \"exit\": \"last\" | \"first-failure\" }`, both keys required and `exit` without a default; later options are added to the accepted set without a shim.",
+      "A command of a pipe that cannot be spawned fails the step. This differs from a string command that cannot be spawned, which stays a fault of the run.",
       "Persisted shapes: gate-attribution.json gets a new stamp at this release. Its before-gate entry `command`, its configured gate step result `command` and its `gateWrites` failure `command` accept the pipe object as a required variant of the union, with no back-compat shim. Readers of older stamps lift them as they are, since a string is still a valid command.",
       "Unchanged persisted shapes: step commit trailers (they name the step id only), the before-gate log path, and config-snapshot.json (it keeps layers as raw JSON)."
     ],
     "open": [
-      "Exactly how the step's log marks the producer's lines and exit, and how it names a signal.",
-      "The exit code recorded when the producer is killed by a signal and the consumer exited 0 (any non-zero value works, as long as the outcome is `fail`).",
-      "Whether the producer's output streams to the consumer or is collected first. The behavior must not depend on the report fitting in memory or in a pipe buffer."
+      "Exactly how the step's log marks each command's output and exit, and how it names a signal.",
+      "The exit code recorded when a step fails with no non-zero exit to take: a producer killed by a signal, or a command that cannot be spawned (any non-zero value works, as long as the outcome is `fail`).",
+      "Under `first-failure`, when both commands exit non-zero: the verdict says \"the first command to exit non-zero\" without saying whether first means pipe order (the producer) or time. Confirm with the operator; pipe order is the deterministic reading, and differs from a shell's `pipefail`, which takes the rightmost.",
+      "Whether the producer's output streams to the consumer or is collected first, and how the log's copy of it is written. The behavior must not depend on the report fitting in memory or in a pipe buffer."
     ],
     "constraints": [
       "All spawning goes through the Shell port; the pipe is connected in the infra adapter, never in app or domain code.",
@@ -555,7 +765,7 @@
   "docsPage": {
     "kind": "page",
     "page": "docs/gate-profiles.md, section \"Before-gate steps and protected writers\" (a new \"Pipes\" subsection)",
-    "reader": "An operator wiring a report-reading tool such as holdline as a protected writer or a gate check, who wants to know what phax pipes, whose exit decides, and what stays unprotected.",
-    "example": "\"beforeGate\": [{\n  \"id\": \"prune-lint\",\n  \"command\": [\n    { \"pipe\": [\"oxlint -f json .\", \"holdline oxlint prune --from HEAD\"] },\n    \"pnpm exec oxfmt oxlint-baseline.json\"\n  ],\n  \"protectedWrites\": [\"oxlint-baseline.json\"],\n  \"runsFrom\": [\".oxlintrc.json\"]\n}]"
+    "reader": "An operator wiring a report-reading tool such as holdline as a protected writer or a gate check, who wants to know what phax pipes, which `exit` to declare, and what stays unprotected.",
+    "example": "\"beforeGate\": [{\n  \"id\": \"prune-lint\",\n  \"command\": [\n    { \"pipe\": [\"oxlint -f json .\", \"holdline oxlint prune --from HEAD\"], \"exit\": \"last\" },\n    \"pnpm exec oxfmt oxlint-baseline.json\"\n  ],\n  \"protectedWrites\": [\"oxlint-baseline.json\"],\n  \"runsFrom\": [\".oxlintrc.json\"]\n}]"
   }
 }
