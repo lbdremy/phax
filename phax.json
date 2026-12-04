@@ -6,8 +6,6 @@
     ".oxlintrc.json",
     ".oxfmtrc.json",
     "knip.json",
-    "knip-baseline.json",
-    "lint-baseline.json",
     "tsconfig.json",
     "tsconfig.build.json",
     "tsconfig.test.json",
@@ -65,31 +63,48 @@
     "cleanup": ["rm -rf node_modules"]
   },
   "acceptance": { "command": "node examples/vitest-acceptance/main.mjs" },
+  "beforeGate": [{ "id": "format", "command": "pnpm format" }],
   "gateProfiles": {
-    "standard": [
-      { "command": "pnpm format", "surface": "local", "firing": "every-phase" },
-      { "command": "pnpm typecheck", "surface": "local", "firing": "every-phase" },
-      { "command": "pnpm test:type", "surface": "local", "firing": "every-phase" },
-      { "command": "pnpm lint", "surface": "local", "firing": "every-phase" },
-      { "command": "pnpm format:check", "surface": "local", "firing": "every-phase" },
-      {
-        "command": "pnpm test",
-        "surface": "local",
-        "firing": "every-phase",
-        "partial": { "files": "pnpm test <files>", "diff": "pnpm test --changed" }
-      },
-      { "command": "pnpm knip", "surface": "structural", "firing": "every-phase" },
-      { "command": "pnpm audit:architecture", "surface": "structural", "firing": "every-phase" },
-      {
-        "command": "pnpm gen:model-catalog --check",
-        "surface": "structural",
-        "firing": "every-phase"
-      },
-      { "command": "pnpm build", "surface": "product", "firing": "terminal" },
-      { "command": "pnpm site:build", "surface": "product", "firing": "terminal" },
-      { "command": "pnpm deno:smoke", "surface": "product", "firing": "terminal" },
-      { "command": "pnpm deno:smoke-binary", "surface": "product", "firing": "terminal" }
-    ]
+    "standard": {
+      "protectedPaths": [],
+      "beforeGate": [
+        {
+          "id": "prune-lint",
+          "command": "pnpm exec tsx scripts/lint-baseline.ts --prune",
+          "protectedWrites": ["lint-baseline.json"],
+          "runsFrom": ["scripts/lint-baseline.ts", "scripts/lintBaseline.ts", ".oxlintrc.json"]
+        },
+        {
+          "id": "prune-knip",
+          "command": "pnpm exec tsx scripts/knip-baseline.ts --prune",
+          "protectedWrites": ["knip-baseline.json"],
+          "runsFrom": ["scripts/knip-baseline.ts", "scripts/knipBaseline.ts", "knip.json"]
+        }
+      ],
+      "steps": [
+        { "command": "pnpm typecheck", "surface": "local", "firing": "every-phase" },
+        { "command": "pnpm test:type", "surface": "local", "firing": "every-phase" },
+        { "command": "pnpm lint", "surface": "local", "firing": "every-phase" },
+        { "command": "pnpm format:check", "surface": "local", "firing": "every-phase" },
+        {
+          "command": "pnpm test",
+          "surface": "local",
+          "firing": "every-phase",
+          "partial": { "files": "pnpm test <files>", "diff": "pnpm test --changed" }
+        },
+        { "command": "pnpm knip", "surface": "structural", "firing": "every-phase" },
+        { "command": "pnpm audit:architecture", "surface": "structural", "firing": "every-phase" },
+        {
+          "command": "pnpm gen:model-catalog --check",
+          "surface": "structural",
+          "firing": "every-phase"
+        },
+        { "command": "pnpm build", "surface": "product", "firing": "terminal" },
+        { "command": "pnpm site:build", "surface": "product", "firing": "terminal" },
+        { "command": "pnpm deno:smoke", "surface": "product", "firing": "terminal" },
+        { "command": "pnpm deno:smoke-binary", "surface": "product", "firing": "terminal" }
+      ]
+    }
   },
   "records": {
     "transcript": true,
