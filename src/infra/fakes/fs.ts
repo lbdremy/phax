@@ -128,6 +128,31 @@ export class FakeFileSystemImpl implements FileSystemOps {
     return Effect.void;
   }
 
+  // Exact bytes are kept when either side has them, as the node append would
+  // copy them; two text files join as text.
+  appendFrom(target: string, source: string): Effect.Effect<void, FsError> {
+    const tail = this.files.get(source);
+    if (tail === undefined) {
+      return Effect.fail(new FsError({ message: `ENOENT: no such file: ${source}` }));
+    }
+    const head = this.files.get(target);
+    if (this.bytes.has(source) || (head !== undefined && this.bytes.has(target))) {
+      const headBytes = head === undefined ? new Uint8Array() : this.byteContent(target, head);
+      const tailBytes = this.byteContent(source, tail);
+      const joined = new Uint8Array(headBytes.byteLength + tailBytes.byteLength);
+      joined.set(headBytes);
+      joined.set(tailBytes, headBytes.byteLength);
+      this.files.set(target, new TextDecoder().decode(joined));
+      this.bytes.set(target, joined);
+    } else {
+      this.files.set(target, (head ?? "") + tail);
+      this.bytes.delete(target);
+    }
+    this.touch(target);
+    this.registerParentDirs(target);
+    return Effect.void;
+  }
+
   private readonly writeFailures = new Map<string, string>();
 
   /** Makes the next `writeAtomic` of exactly `path` fail with an FsError carrying `message`. */
@@ -337,6 +362,7 @@ function makeRootedFakeFileSystemOps(base: FakeFileSystemImpl, root: string): Fi
       base.writeAtomicBytes(resolveKey(path), bytes, options),
     createExclusive: (path, content) => base.createExclusive(resolveKey(path), content),
     appendLine: (path, line) => base.appendLine(resolveKey(path), line),
+    appendFrom: (target, source) => base.appendFrom(resolveKey(target), resolveKey(source)),
     mkdirp: (path, options) => base.mkdirp(resolveKey(path), options),
     exists: (path) => base.exists(resolveKey(path)),
     entryKind: (path) => base.entryKind(resolveKey(path)),

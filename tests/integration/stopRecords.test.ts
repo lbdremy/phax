@@ -23,6 +23,7 @@ import { NodeGitLayer } from "../../src/infra/git.js";
 import { NodeShellLayer } from "../../src/infra/shell.js";
 import { Backend } from "../../src/ports/backend.js";
 import { Shell } from "../../src/ports/shell.js";
+import { unexpectedRunPipe } from "../../src/infra/fakes/shell.js";
 import { NoopSystemTelemetryLayer } from "../../src/ports/systemTelemetry.js";
 import type { RunHold } from "../../src/schemas/status.js";
 import {
@@ -423,6 +424,7 @@ describe("a declared phase's record through interrupts and refusals", { timeout:
   async function closeAndInterrupt(run: HeldRun): Promise<void> {
     const phase = run.plan.phases[2]!;
     const greenShell = Layer.succeed(Shell, {
+      runPipe: unexpectedRunPipe,
       run: (options) =>
         options.command[0] === "pnpm"
           ? Effect.succeed({ exitCode: 0, stdout: "", stderr: "", stdoutEncoding: "utf8" as const })

@@ -18,6 +18,7 @@ import { NodeShellLayer } from "../../src/infra/shell.js";
 import { Backend } from "../../src/ports/backend.js";
 import { Git } from "../../src/ports/git.js";
 import { Shell } from "../../src/ports/shell.js";
+import { unexpectedRunPipe } from "../../src/infra/fakes/shell.js";
 import { NoopSystemTelemetryLayer } from "../../src/ports/systemTelemetry.js";
 import { decodePhaseStatusFile } from "../../src/schemas/status.js";
 import type { GateStep } from "../../src/schemas/phaxConfig.js";
@@ -119,6 +120,7 @@ const realGit = Effect.runSync(Effect.provide(Git, NodeGitLayer));
 const realShell = Effect.runSync(Effect.provide(Shell, NodeShellLayer));
 
 const passingGates = Layer.succeed(Shell, {
+  runPipe: unexpectedRunPipe,
   run: (options) =>
     options.command[0] !== "pnpm"
       ? realShell.run(options)

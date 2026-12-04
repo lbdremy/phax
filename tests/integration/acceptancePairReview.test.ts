@@ -31,6 +31,7 @@ import { NodeShellLayer } from "../../src/infra/shell.js";
 import { Backend } from "../../src/ports/backend.js";
 import { Git, GitError } from "../../src/ports/git.js";
 import { Shell } from "../../src/ports/shell.js";
+import { unexpectedRunPipe } from "../../src/infra/fakes/shell.js";
 import { NoopSystemTelemetryLayer } from "../../src/ports/systemTelemetry.js";
 import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import type { PhaxPlan, PhaxPlanPhase } from "../../src/schemas/phaxPlan.js";
@@ -625,6 +626,7 @@ describe("an authored close interrupted after its review commit", { timeout: 60_
           : realGit.diffTrees(...args),
     });
     const shell = Layer.succeed(Shell, {
+      runPipe: unexpectedRunPipe,
       run: (options) =>
         options.command[0] === "pnpm"
           ? Effect.succeed({ exitCode: 0, stdout: "", stderr: "", stdoutEncoding: "utf8" as const })

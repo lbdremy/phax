@@ -20,6 +20,7 @@ import { NodeShellLayer } from "../../src/infra/shell.js";
 import { Backend, type AgentRunOptions, type BackendOps } from "../../src/ports/backend.js";
 import { FileSystem, FsError } from "../../src/ports/fs.js";
 import { Shell } from "../../src/ports/shell.js";
+import { unexpectedRunPipe } from "../../src/infra/fakes/shell.js";
 import { makeFakeSystemTelemetry } from "../../src/infra/fakes/systemTelemetry.js";
 import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import {
@@ -421,6 +422,7 @@ const realShell = Effect.runSync(Effect.provide(Shell, NodeShellLayer));
 // other command runs.
 function scriptedShell(calls: ShellCall[], failing: ReadonlySet<string>) {
   return Layer.succeed(Shell, {
+    runPipe: unexpectedRunPipe,
     run: (options) => {
       if (options.command[0] !== "pnpm") return realShell.run(options);
       const line = options.command.join(" ");

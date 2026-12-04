@@ -38,6 +38,7 @@ import { persistSessionId } from "../../src/infra/providers/sessionWriter.js";
 import { NodeShellLayer } from "../../src/infra/shell.js";
 import { Backend, type AgentRunOptions, type BackendOps } from "../../src/ports/backend.js";
 import { Shell } from "../../src/ports/shell.js";
+import { unexpectedRunPipe } from "../../src/infra/fakes/shell.js";
 import { NoopSystemTelemetryLayer } from "../../src/ports/systemTelemetry.js";
 import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import {
@@ -250,6 +251,7 @@ const realShell = Effect.runSync(Effect.provide(Shell, NodeShellLayer));
 
 // The `pnpm typecheck` gate step passes without running; every other command runs.
 const shell = Layer.succeed(Shell, {
+  runPipe: unexpectedRunPipe,
   run: (options) =>
     options.command[0] === "pnpm"
       ? Effect.succeed({ exitCode: 0, stdout: "", stderr: "", stdoutEncoding: "utf8" as const })

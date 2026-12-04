@@ -17,6 +17,7 @@ import { NodeGitLayer } from "../../src/infra/git.js";
 import { NodeShellLayer } from "../../src/infra/shell.js";
 import { Backend } from "../../src/ports/backend.js";
 import { Shell } from "../../src/ports/shell.js";
+import { unexpectedRunPipe } from "../../src/infra/fakes/shell.js";
 import { NoopSystemTelemetryLayer } from "../../src/ports/systemTelemetry.js";
 import type { CostLedger } from "../../src/schemas/costLedger.js";
 import { currentSchemaUrl, readCostLedgerFile } from "../../src/schemas/persisted.js";
@@ -120,6 +121,7 @@ const realShell = Effect.runSync(Effect.provide(Shell, NodeShellLayer));
 
 // `pnpm` gate steps pass; every other command (git) runs for real.
 const passingShell = Layer.succeed(Shell, {
+  runPipe: unexpectedRunPipe,
   run: (options) =>
     options.command[0] !== "pnpm"
       ? realShell.run(options)
