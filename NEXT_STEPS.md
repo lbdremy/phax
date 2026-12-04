@@ -88,6 +88,14 @@ The files where items collide, which set the order below: `src/infra/git.ts` and
       (`format` in the global `beforeGate`, `prune-lint`/`prune-knip` in `standard`, `pnpm format`
       out of `steps`, the baselines out of the global `protectedPaths`; a writer that does not
       format its own output formats it with a second command in its list).
+- [ ] **`piped-writers`** — `docs/briefs/piped-writers.md`, spec to author on the operator's go.
+      A protected writer whose tool reads another tool's report on stdin (holdline's
+      `oxlint -f json . | holdline oxlint prune`): phax runs a step's command with no shell and no
+      stdin, so today it needs a package script (and `runsFrom` protecting `package.json`) or a
+      wrapper script. The direction: phax pipes two commands without a shell, the consumer's exit
+      decides, and what `runsFrom` names when both come from `node_modules`. Before phax replaces
+      `scripts/lint-baseline.ts` and `scripts/knip-baseline.ts` with holdline (holdline's brief
+      `phax-protected-writer`).
 
 ### Wave 3
 
