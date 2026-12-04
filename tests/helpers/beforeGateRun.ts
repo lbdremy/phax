@@ -75,13 +75,38 @@ export interface StepScript {
   readonly exit?: number | "first-run";
 }
 
+/** A pipe as phax.json writes it: the producer's stdout into the consumer's stdin. */
+export interface PipeEntry {
+  readonly pipe: readonly [string, string];
+  readonly exit: "last" | "first-failure";
+}
+
+/** One step command as phax.json writes it: a command string or a pipe. */
+export type StepCommandEntry = string | PipeEntry;
+
 /** A before-gate step as phax.json writes it. */
 export interface BeforeGateStepEntry {
   readonly id: string;
-  readonly command: string | readonly string[];
+  readonly command: StepCommandEntry | readonly StepCommandEntry[];
   readonly protectedWrites?: readonly string[];
   readonly runsFrom?: readonly string[];
 }
+
+/** A gate step of the `standard` profile, local and every-phase, as phax.json writes it. */
+export function gateStepEntry(command: StepCommandEntry) {
+  return { command, surface: "local", firing: "every-phase" } as const;
+}
+
+/**
+ * The in-repo records configuration, so each phase leaves a record `phax
+ * records explain` reads. Transcripts are on, so the record carries each
+ * attempt's gate log, which a record without them leaves out.
+ */
+const IN_REPO_RECORDS = {
+  transcript: true,
+  destination: { kind: "in-repo", acknowledgedUnknownVisibility: true },
+  autoPush: false,
+} as const;
 
 /** An agent turn: the files it leaves written in the worktree when it ends. */
 interface AgentTurn {
@@ -96,7 +121,14 @@ export interface BeforeGateCase {
   /** The `standard` profile's `beforeGate`. */
   readonly profileBeforeGate: readonly BeforeGateStepEntry[];
   /** The `standard` profile's gate step commands, local and every-phase. */
-  readonly gate: readonly string[];
+  readonly gate: readonly StepCommandEntry[];
+  /**
+   * phax.local.json's content, written beside phax.json (and ignored by git)
+   * when given; no phax.local.json otherwise.
+   */
+  readonly local?: unknown;
+  /** Whether phax.json configures in-repo records (`IN_REPO_RECORDS`); false by default. */
+  readonly records?: boolean;
   /** The step scripts, tracked at the base, by repository path. */
   readonly scripts: Readonly<Record<string, StepScript>>;
   /** Tracked files at the base besides the defaults (`BASE_FILES`) and the scripts. */
@@ -131,6 +163,8 @@ export interface BeforeGateOutcome {
   /** `exitCodeForError` of the failure, or undefined when the phase passed. */
   readonly exitCode: number | undefined;
   readonly runPath: string;
+  /** The case's repository: the main checkout the run started from. */
+  readonly repoRoot: string;
   readonly phaseFolder: string;
   readonly worktree: string;
   /** run-status.json, read raw. */
@@ -333,19 +367,19 @@ export async function runBeforeGateCase(input: BeforeGateCase): Promise<BeforeGa
       standard: {
         protectedPaths: [],
         beforeGate: input.profileBeforeGate,
-        steps: input.gate.map((command) => ({
-          command,
-          surface: "local",
-          firing: "every-phase",
-        })),
+        steps: input.gate.map(gateStepEntry),
       },
     },
+    ...(input.records === true ? { records: IN_REPO_RECORDS } : {}),
   };
   const files: Record<string, string> = {
     ...BASE_FILES,
     ...input.files,
     "phax.json": `${JSON.stringify(phaxJson, null, 2)}\n`,
   };
+  if (input.local !== undefined) {
+    files[".gitignore"] = `${files[".gitignore"] ?? ""}phax.local.json\n`;
+  }
   for (const [path, script] of Object.entries(input.scripts)) {
     files[path] = scriptSource(script, stepLog, join(counters, path.replaceAll("/", "__")));
   }
@@ -361,6 +395,9 @@ export async function runBeforeGateCase(input: BeforeGateCase): Promise<BeforeGa
   }
   git("add", "-A");
   git("commit", "-m", "chore: start");
+  if (input.local !== undefined) {
+    writeFileSync(join(repoRoot, "phax.local.json"), `${JSON.stringify(input.local, null, 2)}\n`);
+  }
 
   const cli = makeFakeProviderCli(root);
   for (const [name, value] of Object.entries(cli.env)) vi.stubEnv(name, value);
@@ -476,6 +513,7 @@ export async function runBeforeGateCase(input: BeforeGateCase): Promise<BeforeGa
     error,
     exitCode: error === undefined ? undefined : exitCodeForError(error),
     runPath,
+    repoRoot,
     phaseFolder,
     worktree,
     runStatus: readJsonIfExists(join(runPath, "run-status.json")),
