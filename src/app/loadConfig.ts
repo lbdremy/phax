@@ -14,6 +14,7 @@ import {
 } from "../domain/config/codeLink.js";
 import { findDuplicateCommand } from "../domain/gate/commandWords.js";
 import { describePartialRefusal, parsePartialCommand } from "../domain/gate/partialCommand.js";
+import { pipeRefusals } from "../domain/gate/pipeRefusals.js";
 import { isPhaseWorktree } from "../domain/security/phaseGuard.js";
 import { type Protection, submoduleConflict } from "../domain/security/protectedPaths.js";
 import {
@@ -458,6 +459,17 @@ function beforeGateError(
   });
 }
 
+// The pipes of a layer as written (`pipeRefusals`), checked before its decode
+// so each refusal names the step that holds the pipe, prefixed with `file`.
+function pipeError(raw: unknown, file: string, path: string): ConfigValidationError | undefined {
+  const refusals = pipeRefusals(raw);
+  if (refusals.length === 0) return undefined;
+  return new ConfigValidationError({
+    message: refusals.map((refusal) => `${file}: ${refusal}`).join("\n"),
+    path,
+  });
+}
+
 // What a `workspaces` entry's gate profile may not declare, in any layer: a
 // `protectedPaths` or a `beforeGate` that is not empty. The protected list is
 // read off the top-level profiles alone, and no command selects a workspace,
@@ -701,6 +713,8 @@ function validateUserOverlay(
     (message) => new ConfigValidationError({ message: `${filePath}: ${message}`, path: filePath }),
   );
   if (profileShapeRefusal) return Result.fail(profileShapeRefusal);
+  const pipeRefusal = pipeError(raw, filePath, filePath);
+  if (pipeRefusal) return Result.fail(pipeRefusal);
   const protectionRefusal = overlayProtectionError(raw, filePath);
   if (protectionRefusal) return Result.fail(protectionRefusal);
   const partialRefusal = partialCommandsError(raw, filePath);
@@ -971,6 +985,9 @@ export function resolveConfigLayers(
 
   const protectedPathsRefusal = protectedPathsError(raw, configPath, gitRoot);
   if (protectedPathsRefusal) return Result.fail(protectedPathsRefusal);
+
+  const pipeRefusal = pipeError(raw, relativeConfigPath, configPath);
+  if (pipeRefusal) return Result.fail(pipeRefusal);
 
   const beforeGateRefusal = beforeGateError(raw, configPath, relativeConfigPath, gitRoot);
   if (beforeGateRefusal) return Result.fail(beforeGateRefusal);

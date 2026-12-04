@@ -2,6 +2,7 @@ import type { ArtifactKind } from "../artifact/status.js";
 import { PROVIDER_SECURITY_CAPABILITIES } from "./capabilities.js";
 import type { CommandEnforcement } from "./capabilities.js";
 import type { ProviderId } from "../routing/types.js";
+import { stepCommandStrings, type StepCommand } from "../gate/stepCommand.js";
 
 export interface AgentCommandRecord {
   readonly command: string;
@@ -53,14 +54,14 @@ export function authoringAgentCommands(input: {
 
 /** A before-gate step as the agent's grant reads it. */
 interface GrantedBeforeGateStep {
-  readonly command: string | readonly string[];
+  readonly command: StepCommand | readonly StepCommand[];
   readonly protectedWrites?: readonly string[] | undefined;
   readonly runsFrom?: readonly string[] | undefined;
 }
 
 /**
  * The commands of the plain before-gate steps of a run order, in order, each
- * command of a list on its own. A protected writer (a step declaring
+ * command string of a list or a pipe on its own (`stepCommandStrings`). A protected writer (a step declaring
  * `protectedWrites` or `runsFrom`) gives none: phax runs it alone and never
  * grants its command to the agent. A configured allowance that happens to
  * cover a writer's command is left as configured: a protected file the agent
@@ -72,7 +73,7 @@ export function plainBeforeGateCommands(
   return steps.flatMap((step) => {
     const writer = (step.protectedWrites?.length ?? 0) > 0 || (step.runsFrom?.length ?? 0) > 0;
     if (writer) return [];
-    return typeof step.command === "string" ? [step.command] : [...step.command];
+    return stepCommandStrings(step.command);
   });
 }
 

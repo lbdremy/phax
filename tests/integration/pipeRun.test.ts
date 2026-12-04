@@ -202,7 +202,7 @@ function writerPipeCase(outside: string) {
 
 describe("a protected writer prunes from a piped report", () => {
   // ac-writer-pipe
-  it.fails(
+  it(
     "writes exactly the producer's report, accepted with exit 0 although the producer exited 1, then formats and commits it",
     RUN_TIMEOUT,
     async () => {
@@ -237,7 +237,7 @@ describe("a protected writer prunes from a piped report", () => {
 
 describe("step commit trailers do not change", () => {
   // ac-trailers
-  it.fails(
+  it(
     "gives the pipe writer's step commit exactly the five trailers, naming neither command",
     RUN_TIMEOUT,
     async () => {
@@ -270,7 +270,7 @@ describe("step commit trailers do not change", () => {
 
 describe("an empty output still reaches the consumer", () => {
   // ac-empty-report
-  it.fails(
+  it(
     "runs the consumer on an empty input when the producer prints nothing and exits 1, and passes",
     RUN_TIMEOUT,
     async () => {
@@ -292,7 +292,7 @@ describe("an empty output still reaches the consumer", () => {
 
 describe("first-failure takes the failing command's exit", () => {
   // ac-first-failure
-  it.fails(
+  it(
     "fails with the producer's 3 and names the producer in the step's log and the fix prompt",
     RUN_TIMEOUT,
     async () => {
@@ -318,7 +318,7 @@ describe("first-failure takes the failing command's exit", () => {
   );
 
   // ac-first-failure-consumer
-  it.fails(
+  it(
     "fails with the consumer's 2 and names the consumer in the step's log and the fix prompt",
     RUN_TIMEOUT,
     async () => {
@@ -343,7 +343,7 @@ describe("first-failure takes the failing command's exit", () => {
   );
 
   // ac-first-failure-consumer
-  it.fails("passes with exit 0 when both commands exit 0", RUN_TIMEOUT, async () => {
+  it("passes with exit 0 when both commands exit 0", RUN_TIMEOUT, async () => {
     const outside = outsideDir();
     const tools = pipeScripts();
     const outcome = await runBeforeGateCase(
@@ -366,7 +366,7 @@ describe("first-failure takes the failing command's exit", () => {
 
 describe("no shell between the commands", () => {
   // ac-no-shell
-  it.fails(
+  it(
     "hands the producer %s, $HOME and * as written, with its stdin not connected",
     RUN_TIMEOUT,
     async () => {
@@ -392,7 +392,7 @@ describe("no shell between the commands", () => {
 
 describe("a gate step checks a piped report", () => {
   // ac-gate-pipe
-  it.fails(
+  it(
     "fails while the report holds a finding, passes once it holds none, and records the pipe as written",
     RUN_TIMEOUT,
     async () => {
@@ -426,7 +426,7 @@ describe("a gate step checks a piped report", () => {
 
 describe("a failing consumer fails the step", () => {
   // ac-consumer-fails
-  it.fails(
+  it(
     "fails with the consumer's 2 under last, runs no later command and reaches the fix loop naming the step and its log",
     RUN_TIMEOUT,
     async () => {
@@ -455,7 +455,7 @@ describe("a failing consumer fails the step", () => {
 
 describe("a producer killed by a signal fails the step", () => {
   // ac-producer-signal
-  it.fails.each(["last", "first-failure"] as const)(
+  it.each(["last", "first-failure"] as const)(
     "fails under %s and names the signal on the producer's line",
     async (exit) => {
       const outside = outsideDir();
@@ -480,7 +480,7 @@ describe("a producer killed by a signal fails the step", () => {
 
 describe("a consumer that stops reading early does not fail the step", () => {
   // ac-producer-sigpipe
-  it.fails.each(["last", "first-failure"] as const)(
+  it.each(["last", "first-failure"] as const)(
     "passes with exit 0 under %s when the producer is ended by SIGPIPE",
     async (exit) => {
       const tools = pipeScripts();
@@ -497,7 +497,7 @@ describe("a consumer that stops reading early does not fail the step", () => {
 
 describe("an unspawnable command fails the step", () => {
   // ac-spawn-failure
-  it.fails.each([
+  it.each([
     ["last", "producer"],
     ["last", "consumer"],
     ["first-failure", "producer"],
@@ -559,7 +559,7 @@ describe("an unspawnable command fails the step", () => {
 
 describe("the pipe in the step's log", () => {
   // ac-log
-  it.fails.each([0, 2])(
+  it.each([0, 2])(
     "holds the joined line, REPORT, warn and the producer's exit 1, then done, note and the consumer's exit %s",
     async (consumerExit) => {
       const tools = pipeScripts();
@@ -592,7 +592,7 @@ describe("the pipe in the step's log", () => {
 
 describe("a pipe follows its step's layer", () => {
   // ac-layers (the run half; the load half is in pipeConfig.test.ts)
-  it.fails("runs the pipe gate step phax.local.json's profile declares", RUN_TIMEOUT, async () => {
+  it("runs the pipe gate step phax.local.json's profile declares", RUN_TIMEOUT, async () => {
     const outside = outsideDir();
     const tools = pipeScripts();
     const received = join(outside, "report.json");
@@ -640,7 +640,7 @@ describe("a pipe is printed as producer | consumer", () => {
   // ac-display. `phax records explain` prints the commands of the gate steps
   // of each attempt, and of a before-gate step only its id, outcome and log:
   // the run's gate step is a pipe too, so explain has a step command to print.
-  it.fails(
+  it(
     "prints a failed before-gate pipe as <producer> | <consumer> in the fix prompt, and the run's gate pipe so in records explain",
     RUN_TIMEOUT,
     async () => {

@@ -2,8 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   commandWords,
   findDuplicateCommand,
-  sameCommand,
+  stepCommandKey,
 } from "../../src/domain/gate/commandWords.js";
+import type { StepCommand } from "../../src/domain/gate/stepCommand.js";
 
 describe("commandWords", () => {
   it("splits on runs of whitespace and ignores the ends", () => {
@@ -12,7 +13,11 @@ describe("commandWords", () => {
   });
 });
 
-describe("sameCommand", () => {
+/** Whether two step commands are the same command (`stepCommandKey`). */
+const sameCommand = (a: StepCommand, b: StepCommand): boolean =>
+  stepCommandKey(a) === stepCommandKey(b);
+
+describe("the same command", () => {
   it("holds for commands that split into the same words", () => {
     expect(sameCommand("pnpm  test", "pnpm test")).toBe(true);
     expect(sameCommand(" pnpm test ", "pnpm test")).toBe(true);
@@ -25,7 +30,7 @@ describe("sameCommand", () => {
   });
 });
 
-function steps(...commands: string[]) {
+function steps(...commands: StepCommand[]) {
   return commands.map((command) => ({ command }));
 }
 
@@ -40,5 +45,38 @@ describe("findDuplicateCommand", () => {
     expect(findDuplicateCommand(steps("pnpm test", "node scripts/audit.mjs"))).toBeUndefined();
     expect(findDuplicateCommand(steps("pnpm run test", "pnpm test"))).toBeUndefined();
     expect(findDuplicateCommand([])).toBeUndefined();
+  });
+});
+
+describe("step command keys", () => {
+  const last = { pipe: ["oxlint -f json .", "holdline oxlint check"], exit: "last" } as const;
+  const firstFailure = {
+    pipe: [" oxlint  -f json .", "holdline oxlint check "],
+    exit: "first-failure",
+  } as const;
+
+  it("makes two pipes with the same words the same command, whatever their exit rule", () => {
+    expect(stepCommandKey(last)).toBe(stepCommandKey(firstFailure));
+    expect(sameCommand(last, firstFailure)).toBe(true);
+    expect(findDuplicateCommand(steps("pnpm test", last, firstFailure))).toEqual({
+      command: "oxlint -f json . | holdline oxlint check",
+      first: 2,
+      second: 3,
+    });
+  });
+
+  it("never makes a string holding | the same command as a pipe", () => {
+    const joined = "oxlint -f json . | holdline oxlint check";
+    expect(sameCommand(joined, last)).toBe(false);
+    expect(findDuplicateCommand(steps(joined, last))).toBeUndefined();
+  });
+
+  it("tells pipes apart by either command's words", () => {
+    const otherConsumer = {
+      pipe: ["oxlint -f json .", "holdline oxlint prune"],
+      exit: "last",
+    } as const;
+    const swapped = { pipe: ["holdline oxlint check", "oxlint -f json ."], exit: "last" } as const;
+    expect(findDuplicateCommand(steps(last, otherConsumer, swapped))).toBeUndefined();
   });
 });

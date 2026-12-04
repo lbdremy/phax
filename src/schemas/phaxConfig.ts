@@ -129,8 +129,31 @@ const PartialSchema = Schema.Struct({
     }),
   );
 
+const PIPE_DESCRIPTION =
+  "A pipe: phax spawns both commands with no shell, each split on whitespace, and connects the producer's stdout to the consumer's stdin; the producer's stdin is not connected. Exactly the keys pipe and exit, both required. A pipe takes no gate request.";
+
+// The loader refuses a malformed pipe, shell syntax and a placeholder word in
+// it with the step's name before this decode (src/domain/gate/pipeRefusals.ts);
+// the schema declares the structure for the type and the editor schema.
+const PipeCommandSchema = Schema.Struct({
+  pipe: Schema.Tuple([Schema.NonEmptyString, Schema.NonEmptyString]).annotate({
+    description:
+      "The producer, then the consumer: two command strings, each split on whitespace with no shell. No shell operator word (|, ||, &&, ;, &, <, >, >>, 2>, 2>&1) and no <name> placeholder word.",
+  }),
+  exit: Schema.Literals(["last", "first-failure"]).annotate({
+    description:
+      'Which command gives the step its exit, with no default. "last": the consumer\'s exit decides, whatever the producer\'s. "first-failure": the first command in pipe order to exit non-zero decides, 0 when both exit 0. A producer ended by SIGPIPE is no failure under either rule.',
+  }),
+}).annotate({ description: PIPE_DESCRIPTION });
+
+/** One step command: a non-empty command string, or a pipe of two. */
+const StepCommandSchema = Schema.Union([Schema.NonEmptyString, PipeCommandSchema]);
+
 const GateStepSchema = Schema.Struct({
-  command: Schema.NonEmptyString,
+  command: StepCommandSchema.annotate({
+    description:
+      "The command, run from the phase worktree's root: a string split on whitespace with no shell, or a pipe of two such commands.",
+  }),
   surface: SurfaceSchema,
   firing: FiringSchema,
   // The description rides the literal: the generator drops one on the key of a defaulted field.
@@ -152,12 +175,9 @@ const BeforeGateStepSchema = Schema.Struct({
   id: Schema.NonEmptyString.annotate({
     description: "The step's id, unique in the run order it joins; named in its records and logs.",
   }),
-  command: Schema.Union([
-    Schema.NonEmptyString,
-    Schema.NonEmptyArray(Schema.NonEmptyString),
-  ]).annotate({
+  command: Schema.Union([StepCommandSchema, Schema.NonEmptyArray(StepCommandSchema)]).annotate({
     description:
-      "The command, run from the phase worktree's root: a string split on whitespace with no shell, or a non-empty list of words passed as is.",
+      "The command, run from the phase worktree's root: a string split on whitespace with no shell, a pipe of two such commands, or a non-empty list of them run in order until the first that exits non-zero.",
   }),
   protectedWrites: Schema.optionalKey(
     Schema.NonEmptyArray(Schema.NonEmptyString).annotate({

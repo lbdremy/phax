@@ -1,5 +1,6 @@
 import type { ArtifactKind } from "../artifact/status.js";
 import type { DefinedGateProfile } from "../gate/gateProfile.js";
+import { displayStepCommand } from "../gate/stepCommand.js";
 import type { SpecCriteria } from "../plan/criterionCoverage.js";
 
 /** The prompt's filename inside an authoring session folder. */
@@ -45,7 +46,10 @@ export function renderGateProfileList(profiles: readonly DefinedGateProfile[]): 
   if (profiles.length === 0) return "(none: phax.json defines no gate profile)";
   const width = Math.max(...profiles.flatMap((p) => p.steps.map((s) => s.firing.length)));
   return profiles
-    .flatMap((p) => [p.id, ...p.steps.map((s) => `  ${s.firing.padEnd(width)}  ${s.command}`)])
+    .flatMap((p) => [
+      p.id,
+      ...p.steps.map((s) => `  ${s.firing.padEnd(width)}  ${displayStepCommand(s.command)}`),
+    ])
     .join("\n");
 }
 

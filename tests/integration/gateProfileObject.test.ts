@@ -15,6 +15,7 @@ import { loadConfig } from "../../src/app/loadConfig.js";
 import { phaxHomeOf } from "../../src/app/phaxHome.js";
 import { createRunFolder } from "../../src/app/runFolder.js";
 import { decodeClaudeSessionId, decodeShortName } from "../../src/domain/branded.js";
+import { stepCommandStrings } from "../../src/domain/gate/stepCommand.js";
 import { makeFakeBackend } from "../../src/infra/fakes/backend.js";
 import { makeFakeGit } from "../../src/infra/fakes/git.js";
 import { makeFakeGitHub } from "../../src/infra/fakes/github.js";
@@ -131,7 +132,11 @@ async function runWithObjectProfile(root: string) {
   fakeGit.impl.enqueueWorktreeIsClean(worktreeOf("phase-02"), false);
 
   const fakeShell = makeFakeShell();
-  for (const command of ["true", "git diff HEAD^ HEAD", ...STEPS.map((s) => s.command)]) {
+  for (const command of [
+    "true",
+    "git diff HEAD^ HEAD",
+    ...STEPS.flatMap((s) => stepCommandStrings(s.command)),
+  ]) {
     fakeShell.impl.setResponse(command, { exitCode: 0, stdout: "", stderr: "" });
   }
   fakeShell.impl.setResponse("git rev-parse HEAD", {

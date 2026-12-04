@@ -38,6 +38,7 @@ import { makePlanAuditRequest } from "../domain/plan/projection.js";
 import { assignmentBoundFindings } from "./assignmentBounds.js";
 import { queryPlanAuditor } from "./planAuditor.js";
 import { resolveGateProfileById, undefinedGateProfileMessage } from "../domain/gate/gateProfile.js";
+import { stepCommandStrings } from "../domain/gate/stepCommand.js";
 import { loadModelRouting, loadProviderConfig } from "./loadRouting.js";
 import { phaxHomeFile } from "../domain/phaxHome.js";
 
@@ -234,7 +235,7 @@ export function lintPlan(
       findings.push(undefinedGateProfileFinding(undefinedGateProfileMessage(profile.failure)));
     } else {
       // The same inputs `executePlan` feeds its preflight.
-      const gateCommands = profile.success.map((s) => s.command);
+      const gateCommands = profile.success.flatMap((s) => stepCommandStrings(s.command));
       findings.push(
         ...commandFindings(plan.run.requiredCommands, config.security.agentCommands, gateCommands),
       );
