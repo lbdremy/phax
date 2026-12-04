@@ -661,8 +661,7 @@ describe("examples/vitest-acceptance, stability", () => {
 
 describe("phax's own acceptance declaration", () => {
   it("declares the example as the acceptance command and the example answers there", () => {
-    // Read without the decode: this repository's phax.json keeps the array profiles the
-    // installed phax reads until the operator migrates it, and only `acceptance` matters here.
+    // Read without the decode: only `acceptance` matters here.
     const parsed: unknown = JSON.parse(readFileSync(join(repoRoot, "phax.json"), "utf8"));
     const acceptance =
       typeof parsed === "object" && parsed !== null && "acceptance" in parsed
