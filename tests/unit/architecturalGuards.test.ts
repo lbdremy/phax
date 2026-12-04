@@ -813,6 +813,10 @@ const CLOSURE_SRC_ALLOWLIST = [
   "src/schemas/surface.ts",
   "src/schemas/testLine.ts",
 ];
+// Lifted for the piped-writers run: its phase-01 freezes the gate attribution's current shape,
+// which brings this module into the closure. The restore after the run moves it into
+// CLOSURE_SRC_ALLOWLIST and removes this list.
+const CLOSURE_SRC_PENDING = ["src/schemas/history/gate-attribution/0.45.0.ts"];
 const CLOSURE_FORBIDDEN_DIRS = ["src/app/", "src/ports/", "src/infra/", "src/cli/"];
 // The bridge reads phax's own files; it is phax's, never published.
 const CLOSURE_FORBIDDEN_FILES = [
@@ -871,7 +875,9 @@ describe("architectural guard: schemas package closure", () => {
   });
 
   it("reaches exactly the allowlisted src/ modules", () => {
-    expect(files.filter((rel) => rel.startsWith("src/"))).toEqual(CLOSURE_SRC_ALLOWLIST);
+    expect(
+      files.filter((rel) => rel.startsWith("src/") && !CLOSURE_SRC_PENDING.includes(rel)),
+    ).toEqual(CLOSURE_SRC_ALLOWLIST);
   });
 
   it("imports no Node or @effect/platform module and references no Deno global", () => {
