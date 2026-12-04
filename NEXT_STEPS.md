@@ -753,14 +753,37 @@ same list into the schema (`x-phax-checks`) — for non-TypeScript readers only.
 
 ## Longer horizon (unspecced, revisit deliberately)
 
-- [ ] **`isolated` mode in a microVM — a spike, to brief (operator, 2026-11-25).** The agent CLI, its commands
-      and the gate run in a smol machines VM (https://github.com/smol-machines/smolvm, the `smol` CLI and
+- [ ] **`isolated` mode in a microVM — a spike, to brief (operator, 2026-11-25; two candidates since
+      2026-12-04).** The agent CLI, its commands and the gate run in a microVM. Requirement: the coding agents'
+      paid plans keep working, Codex Plus and Pro included.
+      **Lead candidate: Docker Sandboxes** (https://www.docker.com/products/docker-sandboxes, the `sbx` CLI,
+      v0.53–0.55 on 2026-12-04, docs at docs.docker.com/ai/sandboxes). A microVM per sandbox with its own kernel
+      and Docker Engine, no Docker Desktop needed, macOS/Linux/Windows. Credentials stay on the host behind a proxy:
+      the guest sees a placeholder and the proxy injects the real key per domain (`x-api-key` on
+      `api.anthropic.com`); `sbx secret set openai --oauth` runs the ChatGPT OAuth flow on the host, tokens in the
+      OS keychain, which may answer the Codex Plus/Pro question below without a token in the guest. The host
+      directory is mounted at the same absolute path (phax's worktree paths hold). Network deny by default,
+      `sbx policy allow network <host>`, Locked Down / Balanced presets. `sbx exec` runs in the foreground only.
+      What it costs: a closed-source binary from one vendor, pre-1.0 and moving fast (the dominant loss against
+      smolvm); org-wide policies are Docker's paid AI Governance tier (per-sandbox `sbx policy` should suffice);
+      `sbx run` defaults agents to skip-permissions, so phax drives `sbx exec` with its own flags and
+      `security.json` records the posture it really ran under. The spike's questions for it:
+      1. **Claude subscription**: the docs say `/login` inside the sandbox. Does the OAuth token stay in the
+         guest, or does the host proxy hold it as for OpenAI? (Claude in Chrome is documented as using "your
+         stored Claude OAuth login without exposing the token inside the sandbox".) Ask this first: a host-held
+         token removes the paid-plan objection that put `secure-mode-sandbox` (`srt`) ahead of this item.
+      2. **Git worktrees**: a worktree's `.git` file points into the main checkout's `.git/worktrees/`. Can the
+         main `.git` be mounted as a second workspace, read-only (the agent never writes the repository's
+         `.git`)?
+      3. **Shim transparency**: `sbx exec` without `-it` — argv, piped stream-json, exit codes, signals.
+      4. **Vibe**: no built-in kit; a custom kit (YAML) with its own `credential@1` capability for the Mistral key.
+      5. **A full gate's time** in the guest, with a Linux `node_modules` and a pnpm store kept across phases.
+      **Open-source fallback: smol machines** (https://github.com/smol-machines/smolvm, the `smol` CLI and
       `smolmachines` SDK, Apache-2.0, v1.37.x on 2026-11-25): libkrun microVMs on Hypervisor.framework or KVM,
       network off by default with `--allow-host` (the June spike, plan abandoned 2026-11-25, confirmed it blocks a
       hard-coded IP), hypervisor-enforced read-only mounts, credentials as placeholders the guest cannot read,
       long-lived machines with `machine exec`. A Linux `node_modules` on the guest's disk over the mounted worktree,
-      a pnpm store kept across phases. Requirement: the coding agents' paid plans keep working, Codex Plus and Pro
-      included. The spike's three credential questions come first:
+      a pnpm store kept across phases. Its three credential questions:
       - **Claude**: `claude setup-token` (a one-year token billed to the subscription, read from
         `CLAUDE_CODE_OAUTH_TOKEN`, documented for CI and scripts) behind a credential placeholder: does
         `claude -p` in the VM make a real request on the subscription? (Its header and hosts are not documented;
@@ -772,9 +795,9 @@ same list into the schema (`x-phax-checks`) — for non-TypeScript readers only.
         back by Codex inside the guest. For the spec: (A) that, accepting a token readable inside the VM (egress
         limited to OpenAI's hosts), or (B) Codex stays in `secure` on the host under its own Seatbelt sandbox, the
         only provider without the VM. Never mount the host's `~/.codex`.
-      Also: shim transparency (argv, stream-json, exit codes, signals, TTY), the image with the CLIs baked in and
-      whether it now composes with `--allow-host` (it did not in 1.3.2), and a full gate's time in the guest.
-      A lead kept aside: the agent CLI on the host with only its Bash commands sent into the VM through
+      Also for smolvm: shim transparency (argv, stream-json, exit codes, signals, TTY), the image with the CLIs
+      baked in and whether it now composes with `--allow-host` (it did not in 1.3.2), and a full gate's time in
+      the guest. A lead kept aside, for either candidate: the agent CLI on the host with only its Bash commands sent into the VM through
       `CLAUDE_CODE_SHELL_PREFIX` (documented for logging; it also wraps shell hooks and stdio MCP startup).
 - [ ] **A Claude Code plugin for phax, after the 1.0 freeze.** Raised 2026-10-08. Ship phax's
       skills (`phax-planning`, `phax-spec`, the `phax-decide-*` skills) as one plugin instead of
