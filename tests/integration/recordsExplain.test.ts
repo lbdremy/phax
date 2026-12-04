@@ -934,6 +934,86 @@ describe("records explain and list (real git)", () => {
         ]);
       });
 
+      // ac-attribution-stamp
+      it("prints a recorded pipe as <producer> | <consumer>, and a 0.45.0 record as before", async () => {
+        const piped = JSON.parse(
+          timedRecord({
+            time: at("2026-11-23T10:04:11.020Z", 4000),
+            steps: [
+              {
+                command: "pnpm typecheck",
+                surface: "local",
+                result: "pass",
+                time: at("2026-11-23T10:04:11.040Z", 700),
+              },
+              {
+                command: {
+                  pipe: ["pnpm exec vitest run --reporter=json", "node tools/judge.mjs"],
+                  exit: "first-failure",
+                },
+                surface: "local",
+                result: "fail",
+                time: at("2026-11-23T10:04:11.760Z", 3200),
+              },
+            ],
+            protectedPaths: null,
+          }),
+        );
+        expect(piped.$schema).toBe(currentSchemaUrl("gate-attribution"));
+        const older = JSON.stringify({
+          $schema: schemaUrl("gate-attribution", "0.45.0"),
+          phase: "phase-01",
+          time: at("2026-11-23T10:12:00.000Z", 1500),
+          beforeGate: [],
+          steps: [
+            {
+              command: "pnpm test",
+              surface: "local",
+              result: "pass",
+              time: at("2026-11-23T10:12:00.010Z", 1400),
+            },
+          ],
+          gateWrites: null,
+          protectedPaths: null,
+        });
+        const sha = await phaseRecord("run-piped-1786800000022", {
+          "checks-attempt-01.log": "log one",
+          "checks-attempt-01.attribution.json": JSON.stringify(piped),
+          "checks-attempt-02.log": "log two",
+          "checks-attempt-02.attribution.json": older,
+        });
+
+        const text = await records(["explain", sha]);
+        expect(text.code).toBe(0);
+        expect(gatesBlock(text.logs)).toEqual([
+          "gates    committed after 2 attempt(s)   surfaces  local, structural",
+          "  attempt 01   4.0 s",
+          "    pnpm typecheck                                                 local        pass    700 ms",
+          "    pnpm exec vitest run --reporter=json | node tools/judge.mjs    local        fail     3.2 s",
+          "  attempt 02   1.5 s",
+          "    pnpm test                                                      local        pass     1.4 s",
+        ]);
+
+        const json = await records(["explain", sha, "--json"]);
+        expect(json.code).toBe(0);
+        const value: unknown = JSON.parse(json.text);
+        expect(value).toHaveProperty("gateAttempts", [
+          expect.objectContaining({
+            attempt: 1,
+            steps: [
+              expect.objectContaining({ command: "pnpm typecheck" }),
+              expect.objectContaining({
+                command: "pnpm exec vitest run --reporter=json | node tools/judge.mjs",
+              }),
+            ],
+          }),
+          expect.objectContaining({
+            attempt: 2,
+            steps: [expect.objectContaining({ command: "pnpm test" })],
+          }),
+        ]);
+      });
+
       // ac-explain-unknown
       it("shows time unknown, not run and steps unknown, never a figure, and exits 0", async () => {
         const untimed = (result: "pass" | "skipped") =>

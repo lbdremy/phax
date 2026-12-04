@@ -56,6 +56,11 @@ import {
   decodeGateAttributionV0_43_0,
   type GateAttributionV0_43_0,
 } from "../../../../src/schemas/history/gate-attribution/0.43.0.js";
+import {
+  GateAttributionV0_45_0Schema,
+  decodeGateAttributionV0_45_0,
+  type GateAttributionV0_45_0,
+} from "../../../../src/schemas/history/gate-attribution/0.45.0.js";
 import { liftGateStep } from "../../../../src/schemas/acceptanceLift.js";
 import {
   liftBeforeGatelessAttribution,
@@ -101,6 +106,7 @@ export type GateAttributionShapes = {
   "0.31.0": GateAttributionV0_31_0;
   "0.33.0": GateAttributionV0_33_0;
   "0.43.0": GateAttributionV0_43_0;
+  "0.45.0": GateAttributionV0_45_0;
 } & {
   [K in CurrentShapeName<"gate-attribution">]: GateAttributionFile;
 };
@@ -120,6 +126,7 @@ export const gateAttributionFormat = defineFormat<GateAttributionShapes>({
     ["0.31.0", { schema: GateAttributionV0_31_0Schema, decode: decodeGateAttributionV0_31_0 }],
     ["0.33.0", { schema: GateAttributionV0_33_0Schema, decode: decodeGateAttributionV0_33_0 }],
     ["0.43.0", { schema: GateAttributionV0_43_0Schema, decode: decodeGateAttributionV0_43_0 }],
+    ["0.45.0", { schema: GateAttributionV0_45_0Schema, decode: decodeGateAttributionV0_45_0 }],
   ],
   current: {
     name: CURRENT_SHAPES["gate-attribution"],
@@ -136,8 +143,9 @@ export type LatestGateAttribution = GateAttribution;
 
 /**
  * Upgrades a parsed gate attribution in memory: drops `$schema`, keeps every
- * other fact. The current shape (the one with `beforeGate`) becomes the
- * latest value, and so do the 0.43.0, 0.33.0, 0.31.0 and 0.26.0 shapes, as
+ * other fact. The current shape and the 0.45.0 one (the ones with
+ * `beforeGate`; 0.45.0 records every command as a string) become the latest
+ * value as they are, and so do the 0.43.0, 0.33.0, 0.31.0 and 0.26.0 shapes, as
  * phax's reader lifts them: the 0.43.0 one (the one with a top-level `time`)
  * gets no before-gate step and `gateWrites: null`
  * (`liftBeforeGatelessAttribution`); in the older ones
@@ -151,6 +159,7 @@ export type LatestGateAttribution = GateAttribution;
 export function toLatestGateAttribution(
   value:
     | GateAttributionFile
+    | GateAttributionV0_45_0
     | GateAttributionV0_43_0
     | GateAttributionV0_33_0
     | GateAttributionV0_31_0
@@ -176,6 +185,7 @@ export function toLatestGateAttribution(
     | GateAttributionV0_31_0
     | GateAttributionV0_33_0
     | GateAttributionV0_43_0
+    | GateAttributionV0_45_0
     | GateAttributionFile,
 ):
   | LatestGateAttribution
@@ -193,6 +203,7 @@ export function toLatestGateAttribution(
     | GateAttributionV0_31_0
     | GateAttributionV0_33_0
     | GateAttributionV0_43_0
+    | GateAttributionV0_45_0
     | GateAttributionFile,
 ):
   | LatestGateAttribution

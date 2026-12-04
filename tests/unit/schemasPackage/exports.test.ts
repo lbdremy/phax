@@ -125,6 +125,7 @@ describe("schemas package entry", () => {
       "GateAttributionV0_31_0Schema",
       "GateAttributionV0_33_0Schema",
       "GateAttributionV0_43_0Schema",
+      "GateAttributionV0_45_0Schema",
       "GateReportSchema",
       "GateRequestSchema",
       "HandDecisionAnswerSchema",
