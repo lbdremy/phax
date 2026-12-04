@@ -15,6 +15,12 @@
       "rules": {
         "unicorn/consistent-function-scoping": "off"
       }
+    },
+    {
+      "files": ["tests/type/usableHome.ts"],
+      "rules": {
+        "typescript/no-unsafe-class-instance-assignment": "off"
+      }
     }
   ],
   "ignorePatterns": [
