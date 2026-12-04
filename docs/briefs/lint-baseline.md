@@ -74,7 +74,7 @@ new exception to the lint is the operator's decision, made in a file a phase can
    suppression that went away cannot come back unseen.
 5. **The baseline is a protected path**, like `.oxlintrc.json`, or the agent adds its own line. A phase that removes a
    directive leaves a stale entry it may not remove itself: that is what `gate-tolerances`
-   (`docs/briefs/gate-tolerances.md`) is for, the one writer in a run that may tighten a protected tolerance file.
+   (`docs/briefs/archive/gate-tolerances.md`) is for, the one writer in a run that may tighten a protected tolerance file.
 6. **No warning.** Unused directives fail the step (`--report-unused-disable-directives-severity=error`, or the
    script's own check); a report that leaves the gate green is read by no one.
 7. **The frozen modules are left alone.** Their bytes stay as they are, unused directives included; their directives

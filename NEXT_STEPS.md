@@ -78,14 +78,16 @@ The files where items collide, which set the order below: `src/infra/git.ts` and
 
 ### Wave 2 — now (the security slice merged, #265)
 
-- [ ] **`gate-tolerances`, tightening first** — `docs/briefs/gate-tolerances.md`, spec to author,
-      next in wave 2 (moved up 2026-11-30, shape settled 2026-12-03). Gates only read; what writes
-      runs in `beforeGate`, global and per profile (a profile becomes an object with its own
-      `protectedPaths`, `beforeGate` and `steps`). A step's `protectedWrites` make it the only writer
-      of those paths, in a commit of its own; its `runsFrom` and `protectedWrites` join the protected
-      list by being declared. The first use tightens the baselines, ending the lift-and-restore PRs
-      of #278 and #284. The request and report the step speaks already carry the loosening's fields,
-      so the second spec (the plan's declaration) changes no contract.
+- [ ] **`gate-tolerances-loosening`** — `docs/briefs/gate-tolerances-loosening.md`, spec to author
+      on the operator's go. The tightening half landed (#297, 2026-12-04; ships in 0.45.0): gates
+      only read, `beforeGate` global and per profile, protected writers with their own step
+      commits, the config snapshot and `--reload-config`. The loosening: a plan's phase declares
+      what a protected writer may accept, handed to its command through a command-line
+      placeholder; phax still checks only which protected files changed. After 0.45.0 is
+      released and installed, the operator moves this repository's phax.json to the new shape
+      (`format` in the global `beforeGate`, `prune-lint`/`prune-knip` in `standard`, `pnpm format`
+      out of `steps`, the baselines out of the global `protectedPaths`; a writer that does not
+      format its own output formats it with a second command in its list).
 
 ### Wave 3
 
@@ -159,7 +161,7 @@ The files where items collide, which set the order below: `src/infra/git.ts` and
       directory. Shares `finding.ts` and `findingList` with `finding-fix-identity` (landed, #275).
 - [ ] **`protected-path-exceptions`** — `docs/briefs/protected-path-exceptions.md` (2026-11-12),
       spec to author: the operator lets one phase change a protected path, granted when the phase
-      is resumed and recorded with it. Keep it consistent with `gate-tolerances`. A third case on
+      is resumed and recorded with it. Keep it consistent with `gate-tolerances` (landed, #297). A third case on
       2026-11-26: a phase that removes debt dead-ends on the lint and knip baselines (accepted more
       than the code has), and their prune is the operator's on a protected file; three PRs on
       `main` for `plan-gate-profile`, and again for `finding-fix-identity` (#274). The brief weighs

@@ -75,7 +75,7 @@ Each run used a temporary config next to `knip.json`, removed afterwards. Only t
    accepted. The baseline only shrinks: an entry that knip no longer reports fails the gate too, until it is removed,
    so a fixed finding cannot come back unseen. The baseline file is a protected path, or the agent adds its own line;
    a phase that fixes a finding leaves a stale entry it may not remove itself, which is what `gate-tolerances`
-   (`docs/briefs/gate-tolerances.md`) is for. oxlint's suppressions get a baseline of the same shape
+   (`docs/briefs/archive/gate-tolerances.md`) is for. oxlint's suppressions get a baseline of the same shape
    (`docs/briefs/lint-baseline.md`).
 7. **Two stages: the baseline first, then the rest.** This spec switches the stricter check on and lays the
    baseline under it, written from every finding of today, so the gate is strict and green the day it lands and
