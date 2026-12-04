@@ -70,15 +70,31 @@
       "beforeGate": [
         {
           "id": "prune-lint",
-          "command": "pnpm exec tsx scripts/lint-baseline.ts --prune",
+          "command": [
+            "pnpm exec tsx scripts/lint-baseline.ts --prune",
+            "pnpm exec oxfmt lint-baseline.json"
+          ],
           "protectedWrites": ["lint-baseline.json"],
-          "runsFrom": ["scripts/lint-baseline.ts", "scripts/lintBaseline.ts", ".oxlintrc.json"]
+          "runsFrom": [
+            "scripts/lint-baseline.ts",
+            "scripts/lintBaseline.ts",
+            ".oxlintrc.json",
+            ".oxfmtrc.json"
+          ]
         },
         {
           "id": "prune-knip",
-          "command": "pnpm exec tsx scripts/knip-baseline.ts --prune",
+          "command": [
+            "pnpm exec tsx scripts/knip-baseline.ts --prune",
+            "pnpm exec oxfmt knip-baseline.json"
+          ],
           "protectedWrites": ["knip-baseline.json"],
-          "runsFrom": ["scripts/knip-baseline.ts", "scripts/knipBaseline.ts", "knip.json"]
+          "runsFrom": [
+            "scripts/knip-baseline.ts",
+            "scripts/knipBaseline.ts",
+            "knip.json",
+            ".oxfmtrc.json"
+          ]
         }
       ],
       "steps": [
