@@ -42,6 +42,12 @@ export interface FileSystemOps {
    */
   createExclusive(path: string, content: string): Effect.Effect<boolean, FsError>;
   appendLine(path: string, line: string): Effect.Effect<void, FsError>;
+  /**
+   * Appends the bytes of the file at `source` to the end of `target`, creating
+   * `target` when absent. Streams the bytes, never holding the whole file in
+   * memory. A missing `source` is an FsError and leaves `target` untouched.
+   */
+  appendFrom(target: string, source: string): Effect.Effect<void, FsError>;
   /** `mode`, when given, is set on the folder at `path`, whether or not it existed. */
   mkdirp(path: string, options?: WriteModeOptions): Effect.Effect<void, FsError>;
   exists(path: string): Effect.Effect<boolean, FsError>;

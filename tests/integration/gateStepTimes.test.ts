@@ -469,6 +469,7 @@ async function runLoop(
       });
       return fakeShell.impl.run(options);
     },
+    runPipe: (options) => fakeShell.impl.runPipe(options),
   };
 
   let base: string | null = null;

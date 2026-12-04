@@ -18,9 +18,11 @@ vi.mock("../../../src/app/loadRouting.js", () => ({
 vi.mock("../../../src/infra/shell.js", async () => {
   const { Layer } = await import("effect");
   const { Shell, ShellError } = await import("../../../src/ports/shell.js");
+  const { unexpectedRunPipe } = await import("../../../src/infra/fakes/shell.js");
   return {
     NodeShellLayer: Layer.succeed(Shell, {
       run: ({ command }) => Effect.fail(new ShellError({ message: `spawn ${command[0]} ENOENT` })),
+      runPipe: unexpectedRunPipe,
     }),
   };
 });

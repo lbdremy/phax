@@ -23,6 +23,7 @@ import { makeFakeLock } from "../../src/infra/fakes/lock.js";
 import { makeFakeGitHub } from "../../src/infra/fakes/github.js";
 import { NodeFileSystemLayer } from "../../src/infra/fs.js";
 import { Shell, type ShellRunOptions, type ShellRunResult } from "../../src/ports/shell.js";
+import { unexpectedRunPipe } from "../../src/infra/fakes/shell.js";
 import { NoopSystemTelemetryLayer } from "../../src/ports/systemTelemetry.js";
 import {
   resolveAuthoringConfig,
@@ -303,6 +304,7 @@ describe("acceptance phases in a run", () => {
     // `failConfigured`: how many upcoming runs of the configured `pnpm test` step exit 1.
     const harness = { answer: opts.answer ?? (() => passing), failConfigured: 0 };
     const shell = Layer.succeed(Shell, {
+      runPipe: unexpectedRunPipe,
       run: (options: ShellRunOptions) =>
         Effect.sync(() => {
           shellCalls.push(options);

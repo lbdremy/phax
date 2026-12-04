@@ -24,6 +24,7 @@ import { NodeGitLayer } from "../../src/infra/git.js";
 import { NodeShellLayer } from "../../src/infra/shell.js";
 import { Backend } from "../../src/ports/backend.js";
 import { Shell } from "../../src/ports/shell.js";
+import { unexpectedRunPipe } from "../../src/infra/fakes/shell.js";
 import { NoopSystemTelemetryLayer } from "../../src/ports/systemTelemetry.js";
 import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import { phaxCall } from "../helpers/runnerCall.js";
@@ -120,6 +121,7 @@ async function heldAtPhase02(
 // The closing gate's `pnpm` steps are green and unrun; git and every other command run.
 const realShell = Effect.runSync(Effect.provide(Shell, NodeShellLayer));
 const greenGateShell = Layer.succeed(Shell, {
+  runPipe: unexpectedRunPipe,
   run: (options) =>
     options.command[0] === "pnpm"
       ? Effect.succeed({ exitCode: 0, stdout: "", stderr: "", stdoutEncoding: "utf8" as const })

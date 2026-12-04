@@ -14,6 +14,8 @@ import {
   stat,
   chmod,
 } from "node:fs/promises";
+import { createWriteStream } from "node:fs";
+import { pipeline } from "node:stream/promises";
 import { dirname, isAbsolute, join } from "node:path";
 import { randomBytes } from "node:crypto";
 import { type EntryKind, FileSystem, type FileSystemOps, FsError } from "../ports/fs.js";
@@ -70,6 +72,21 @@ async function entryKindOf(path: string): Promise<EntryKind> {
   if (stats.isDirectory()) return { kind: "directory" };
   if (stats.isFile()) return { kind: "file" };
   return { kind: "other" };
+}
+
+// Stream `source`'s bytes onto the end of `target`. The source is opened
+// first, so a missing source fails before `target` is created or touched.
+async function appendFileFrom(target: string, source: string): Promise<void> {
+  const handle = await open(source, "r");
+  try {
+    await mkdir(dirname(target), { recursive: true });
+    await pipeline(
+      handle.createReadStream({ autoClose: false }),
+      createWriteStream(target, { flags: "a" }),
+    );
+  } finally {
+    await handle.close();
+  }
 }
 
 // Write through a temporary sibling renamed into place. A given mode is set on
@@ -142,6 +159,12 @@ function makeNodeFileSystemOps(resolvePath: (path: string) => string): FileSyste
           await mkdir(dir, { recursive: true });
           await appendFile(resolved, line + "\n", "utf8");
         },
+        catch: wrapFsError,
+      }),
+
+    appendFrom: (target, source) =>
+      Effect.tryPromise({
+        try: () => appendFileFrom(resolvePath(target), resolvePath(source)),
         catch: wrapFsError,
       }),
 

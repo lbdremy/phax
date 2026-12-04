@@ -23,6 +23,7 @@ import { NodeShellLayer } from "../../src/infra/shell.js";
 import { Backend } from "../../src/ports/backend.js";
 import { Git } from "../../src/ports/git.js";
 import { Shell } from "../../src/ports/shell.js";
+import { unexpectedRunPipe } from "../../src/infra/fakes/shell.js";
 import { NoopSystemTelemetryLayer } from "../../src/ports/systemTelemetry.js";
 import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import type { GateStep } from "../../src/schemas/phaxConfig.js";
@@ -299,6 +300,7 @@ describe("a resumed closing turn", () => {
   const realGit = Effect.runSync(Effect.provide(Git, NodeGitLayer));
   const realShell = Effect.runSync(Effect.provide(Shell, NodeShellLayer));
   const passingShell = Layer.succeed(Shell, {
+    runPipe: unexpectedRunPipe,
     run: (options) =>
       options.command.join(" ") === "pnpm typecheck"
         ? Effect.succeed({ exitCode: 0, stdout: "", stderr: "", stdoutEncoding: "utf8" as const })

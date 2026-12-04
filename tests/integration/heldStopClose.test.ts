@@ -26,6 +26,7 @@ import { Backend, type BackendOps } from "../../src/ports/backend.js";
 import { Git } from "../../src/ports/git.js";
 import { Session } from "../../src/ports/session.js";
 import { Shell } from "../../src/ports/shell.js";
+import { unexpectedRunPipe } from "../../src/infra/fakes/shell.js";
 import { NoopSystemTelemetryLayer } from "../../src/ports/systemTelemetry.js";
 import type { InteractiveHandoff } from "../../src/schemas/interactiveHandoff.js";
 import { currentSchemaUrl } from "../../src/schemas/persisted.js";
@@ -177,6 +178,7 @@ const realGit = Effect.runSync(Effect.provide(Git, NodeGitLayer));
 // command (git) runs for real.
 function scriptedShell(failing: ReadonlySet<string>, order: string[]) {
   return Layer.succeed(Shell, {
+    runPipe: unexpectedRunPipe,
     run: (options) => {
       const line = options.command.join(" ");
       if (options.command[0] !== "pnpm") return realShell.run(options);

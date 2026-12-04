@@ -25,6 +25,7 @@ import { FsError } from "../../src/ports/fs.js";
 import { Git, type GitOps } from "../../src/ports/git.js";
 import { Session } from "../../src/ports/session.js";
 import { Shell } from "../../src/ports/shell.js";
+import { unexpectedRunPipe } from "../../src/infra/fakes/shell.js";
 import { NoopSystemTelemetryLayer } from "../../src/ports/systemTelemetry.js";
 import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import type { GateStep } from "../../src/schemas/phaxConfig.js";
@@ -162,6 +163,7 @@ const realGit = Effect.runSync(Effect.provide(Git, NodeGitLayer));
 // (git, for the close's commit message read) runs for real.
 function scriptedShell(script: Readonly<Record<string, ScriptedStep>>, order: string[]) {
   return Layer.succeed(Shell, {
+    runPipe: unexpectedRunPipe,
     run: (options) => {
       const line = options.command.join(" ");
       const step = script[line];
