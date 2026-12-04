@@ -440,6 +440,14 @@ desktop — none is promised by the announcement.
       first failing step and the fix turn sees that one. Fewer fix rounds against the time of steps
       already doomed and cascading reds; touches `gates.ts`, `fixLoop.ts` and the gate attribution
       record, and `beforeGate` steps follow it.
+- [ ] **A refusal stops with its own reason, not `gates_exhausted`** (raised 2026-12-04 after
+      `gate-tolerances`). A refused gate step and a refused protected writer both reuse the
+      exhaustion pause (`GateStepRefused` in `src/domain/reducer.ts`): phase `gates_exhausted`,
+      `stoppedReason: "gates_exhausted"`, only `lastError` and the resume instructions' `failedStep`
+      telling them apart. No fix attempt was spent; the operator has to act. Give the stop its own
+      reason (`gate_refused`) so `phax status`, whats-next and the records distinguish it without
+      reading text. `stoppedReason` is a free string in run-status, so check its readers
+      (whats-next, the desktop/records consumers) and say it in docs/upgrading.md. Small; no brief.
 - [ ] **Run the Vibe secure e2e at `medium` (catalog-refresh F7).** On `mistral-large-4-0 @ low`,
       Large 4 does not always run the commands the suite asks for: `read-only resume` failed 2 of 3
       times on "git status ran", and `secure confined` and `protected paths` failed once each before
