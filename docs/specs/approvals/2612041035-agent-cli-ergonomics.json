@@ -1,0 +1,11 @@
+{
+  "$schema": "https://docs.phax.run/schemas/spec-approval-record/0.25.0.json",
+  "artifact": "docs/specs/2612041035-agent-cli-ergonomics.md",
+  "specFingerprint": "2ba758482c632ba0861bbfb154dbffc9680f637e84e9540153ba29beb158960b",
+  "approvedAt": "2026-12-04T13:50:32.949Z",
+  "baseline": "479d648d6f2a9ae38bbfc676fa17bb89344d6455",
+  "approvedBy": {
+    "kind": "operator",
+    "name": "Rémy Loubradou"
+  }
+}

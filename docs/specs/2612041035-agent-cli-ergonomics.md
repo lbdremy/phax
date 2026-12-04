@@ -1,8 +1,11 @@
 ---
-status: Draft
+status: Approved
 date: 2026-12-04
 audience: implementation planning with Claude Code
 scope: functional behavior and consumption surface
+approved:
+  date: 2026-12-04
+  baseline: 479d648
 ---
 # Agent CLI ergonomics: asked-for previews, short help, project-scoped ls
 
