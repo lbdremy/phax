@@ -450,6 +450,11 @@ desktop — none is promised by the announcement.
       reason (`gate_refused`) so `phax status`, whats-next and the records distinguish it without
       reading text. `stoppedReason` is a free string in run-status, so check its readers
       (whats-next, the desktop/records consumers) and say it in docs/upgrading.md. Small; no brief.
+- [ ] **The launcher's update notice offers a downgrade** (seen 2026-12-04 installing 0.45.0).
+      `npm/bin/phax` announces an update when the cached latest differs from the running version
+      (`cache.latest !== config.version`), so 0.45.0 with a cache still holding 0.44.0 printed
+      "update available v0.45.0 → v0.44.0". Announce only a newer version (semver compare), and
+      its `npm update -g @lbdremy/phax` hint is wrong for a mise install. Small; no brief.
 - [ ] **Run the Vibe secure e2e at `medium` (catalog-refresh F7).** On `mistral-large-4-0 @ low`,
       Large 4 does not always run the commands the suite asks for: `read-only resume` failed 2 of 3
       times on "git status ran", and `secure confined` and `protected paths` failed once each before
