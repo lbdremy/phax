@@ -1,0 +1,16 @@
+{
+  "$schema": "https://docs.phax.run/schemas/plan-approval-record/0.40.0.json",
+  "artifact": "docs/plans/2612041352-piped-writers-plan.md",
+  "planFingerprint": "cddc730d357401858eb1206ed73c752a7dcd0ec31140e2d117b9e3b067d4e390",
+  "approvedAt": "2026-12-04T14:05:19.033Z",
+  "baseline": "0fdeb6170ae41b54b1ae8590f8c048f7480c4421",
+  "code": null,
+  "sourceSpec": {
+    "path": "docs/specs/2612041035-piped-writers.md",
+    "fingerprint": "16af2ac2951c9f20bd8ab53897efeaad931c8d3a99e41bd22894b309f63e499d"
+  },
+  "approvedBy": {
+    "kind": "operator",
+    "name": "Rémy Loubradou"
+  }
+}

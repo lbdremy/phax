@@ -1,7 +1,10 @@
 ---
-status: Draft
+status: Approved
 source-spec: docs/specs/2612041035-piped-writers.md
 completes-spec: true
+approved:
+  date: 2026-12-04
+  baseline: 0fdeb61
 ---
 # Piped writers
 
