@@ -100,9 +100,11 @@ type AttemptFailure = { readonly logPath: string } & (
   | {
       readonly failedStep: "before-gate";
       readonly id: string;
-      /** The command of the step that exited non-zero. */
+      /** The command of the step that exited non-zero, a pipe printed as `<producer> | <consumer>`. */
       readonly command: string;
       readonly exitCode: number;
+      /** When that command is a pipe, its command that gave the exit; null otherwise. */
+      readonly failedPipeCommand: NonNullable<GateFailedError["failedPipeCommand"]> | null;
     }
   | {
       readonly failedStep: "gate-write";
@@ -597,12 +599,24 @@ export function runGatesWithFixLoop(
               `before-gate ${stopped.id}: protected paths: ${stopped.atFault.length} changed`,
             );
           } else {
-            const command = stopped.failedCommand ?? displayStepCommand(stopped.entry.command);
+            const { failedPipe } = stopped;
             failure = {
               failedStep: "before-gate",
               id: stopped.id,
-              command,
+              // The pipe as printed, as a gate step's is; the side that gave
+              // the exit goes on its own line.
+              command:
+                failedPipe !== null
+                  ? displayStepCommand(failedPipe.pipe)
+                  : (stopped.failedCommand ?? displayStepCommand(stopped.entry.command)),
               exitCode: stopped.entry.exitCode,
+              failedPipeCommand:
+                failedPipe === null
+                  ? null
+                  : {
+                      side: failedPipe.side,
+                      command: failedPipe.pipe.pipe[failedPipe.side === "producer" ? 0 : 1],
+                    },
               logPath: stopped.logPath,
             };
             yield* recordRejected(`before-gate ${stopped.id}: exit ${stopped.entry.exitCode}`);
@@ -975,6 +989,7 @@ export function runGatesWithFixLoop(
             id: failure.id,
             command: failure.command,
             exitCode: failure.exitCode,
+            failedPipeCommand: failure.failedPipeCommand,
             logPath: failure.logPath,
             logContent: yield* fs.readText(failure.logPath),
           });

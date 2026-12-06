@@ -663,8 +663,15 @@ describe("a pipe is printed as producer | consumer", () => {
 
       expect(Result.isSuccess(outcome.result)).toBe(true);
       expect(beforeGateEntry(outcome, 1, "check")).toMatchObject({ outcome: "fail" });
-      // The before-gate fix prompt prints the step's command where it quotes the step's output.
-      expect(outcome.prompts[1] ?? "").toContain(joined);
+      // The before-gate fix prompt prints the pipe in its own lines, not only
+      // in the step's log it quotes, and names the side that gave the exit,
+      // as a gate step's prompt does.
+      const own = promptOwnLines(
+        outcome.prompts[1] ?? "",
+        logLines(stepLogPath(outcome, 1, "check")),
+      );
+      expect(own).toContain(`**Failed command:** \`${joined}\``);
+      expect(own).toContain(`**Command that gave the exit:** the consumer, \`${consumer}\``);
 
       expect(outcome.runLog[0]?.subject).toBe(PHASE_SUBJECT);
       const phaseCommit = gitIn(outcome.worktree, "rev-parse", "HEAD").trim();

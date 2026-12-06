@@ -365,6 +365,29 @@ describe("buildFixPrompt for a failing pipe (piped-writers §5.8)", () => {
     );
   });
 
+  it("names a before-gate pipe as printed, then the side that gave the exit, as a gate step's", () => {
+    const beforeGate = {
+      attempt: 1,
+      failedStep: "before-gate" as const,
+      id: "prune-lint",
+      command: pipeInput.command,
+      exitCode: 3,
+      failedPipeCommand: { side: "producer" as const, command: "oxlint -f json ." },
+      logPath: "/phase-01/checks-attempt-01.before-gate-prune-lint.log",
+      logContent: "the step's log",
+    };
+    const lines = buildFixPrompt(beforeGate).split("\n");
+    const failed = lines.indexOf("**Failed command:** `oxlint -f json . | holdline oxlint check`");
+    expect(lines.slice(failed, failed + 3)).toEqual([
+      "**Failed command:** `oxlint -f json . | holdline oxlint check`",
+      "**Command that gave the exit:** the producer, `oxlint -f json .`",
+      "**Exit code:** 3",
+    ]);
+    expect(
+      buildFixPrompt({ ...beforeGate, command: "pnpm fmt", failedPipeCommand: null }),
+    ).not.toContain("gave the exit");
+  });
+
   it("adds nothing for a string command, null or absent", () => {
     const today = buildFixPrompt(baseInput);
     expect(buildFixPrompt({ ...baseInput, failedPipeCommand: null })).toBe(today);

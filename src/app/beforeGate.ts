@@ -19,8 +19,8 @@ import { basename } from "node:path";
 import { beforeGateLogPathFor, producerCopyPathFor } from "../domain/gate/attemptFiles.js";
 import { judgeStepChanges, stepProtectedChanges } from "../domain/gate/beforeGate.js";
 import { commandWords } from "../domain/gate/commandWords.js";
-import { pipeLog, pipeOutcome, type LogEntry } from "../domain/gate/pipeOutcome.js";
-import { isPipe, type StepCommand } from "../domain/gate/stepCommand.js";
+import { pipeLog, pipeOutcome, type LogEntry, type PipeSide } from "../domain/gate/pipeOutcome.js";
+import { isPipe, type PipeCommand, type StepCommand } from "../domain/gate/stepCommand.js";
 import type { ProtectedChange, ProtectedList } from "../domain/security/protectedPaths.js";
 import { FileSystem, type FsError } from "../ports/fs.js";
 import { Git, type GitError } from "../ports/git.js";
@@ -51,6 +51,11 @@ export interface BeforeGateStepRun {
    * exited 0: a string command, or the command of a pipe its exit rule names.
    */
   readonly failedCommand: string | null;
+  /**
+   * When `failedCommand` is one side of a pipe: that pipe, as phax.json writes
+   * it, and which side gave the exit. Null otherwise.
+   */
+  readonly failedPipe: { readonly pipe: PipeCommand; readonly side: PipeSide } | null;
   /** The protected changes that decided a `protected` or `refused` outcome; none otherwise. */
   readonly atFault: readonly ProtectedChange[];
   /** The worktree's tree before the step and after its last command (before any undo). */
@@ -134,6 +139,7 @@ export function runBeforeGateSteps(
         const startedAt = yield* Clock.currentTimeMillis;
         let exitCode = 0;
         let failedCommand: string | null = null;
+        let failedPipe: BeforeGateStepRun["failedPipe"] = null;
         for (const [index, command] of commandsOf(step).entries()) {
           const empty = () =>
             new ShellError({ message: `Before-gate step "${step.id}" has an empty command` });
@@ -167,6 +173,7 @@ export function runBeforeGateSteps(
             exitCode = outcome.exitCode;
             if (outcome.failed !== null) {
               failedCommand = outcome.failed === "producer" ? producerRaw : consumerRaw;
+              failedPipe = { pipe: command, side: outcome.failed };
               break;
             }
             continue;
@@ -243,6 +250,7 @@ export function runBeforeGateSteps(
           entry,
           logPath,
           failedCommand,
+          failedPipe,
           atFault,
           treeBefore,
           treeAfter,

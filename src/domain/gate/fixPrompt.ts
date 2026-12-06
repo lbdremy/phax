@@ -63,9 +63,11 @@ interface BeforeGateFailurePromptInput {
   readonly attempt: number;
   readonly failedStep: "before-gate";
   readonly id: string;
-  /** The step's command that exited non-zero. */
+  /** The step's command that exited non-zero, a pipe as printed (`<producer> | <consumer>`). */
   readonly command: string;
   readonly exitCode: number;
+  /** When that command is a pipe, its command that gave the exit; null otherwise. */
+  readonly failedPipeCommand: { readonly side: PipeSide; readonly command: string } | null;
   /** The step's own log, and what it holds. */
   readonly logPath: string;
   readonly logContent: string;
@@ -187,6 +189,7 @@ export function buildFixPrompt(input: BuildFixPromptInput): string {
       "",
       `**Failed before-gate step:** \`${input.id}\``,
       `**Failed command:** \`${input.command}\``,
+      ...failedPipeLine(input.failedPipeCommand),
       `**Exit code:** ${input.exitCode}`,
       "",
       "## Step output",
