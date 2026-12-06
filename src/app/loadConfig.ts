@@ -818,6 +818,20 @@ export function locatePhaxConfig(cwd: string): string | undefined {
 export type LoadConfigError = ConfigValidationError;
 
 /**
+ * The state root of `home` outside any project: the `state.root` its own config.json declares,
+ * read and checked as loadConfig reads that layer (`~` as the user's home), else `home.path`. A
+ * config.json that does not load is refused as it is in a project.
+ */
+export function homeStateRoot(home: UsableHome): Result.Result<string, LoadConfigError> {
+  const path = phaxHomeFile(home, "config.json");
+  return Result.flatMap(readOverlayLayer(path), (layer) =>
+    Result.map(overlayOfLayer(layer, path), (overlay) =>
+      overlay?.state?.root !== undefined ? expandTilde(overlay.state.root) : home.path,
+    ),
+  );
+}
+
+/**
  * The three configuration layers as read, before any check: phax.json's JSON, and each user
  * overlay's (phax.local.json beside phax.json, config.json in the phax home), null when absent.
  */

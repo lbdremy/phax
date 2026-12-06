@@ -4,7 +4,9 @@
  * One temporary directory holds a made-up phax home (isolatePhaxHome) whose registry,
  * `<home>/.phax/registry.json`, lists runs of several namespaces, and the temporary git
  * repositories a call starts from. No phax.json sets `state.root`, so every project resolves
- * the made-up phax home as its state root and reads that one registry. The runs have no run
+ * the made-up phax home as its state root and reads that one registry; with
+ * `stateRootInHomeConfig`, the home's own config.json sets `state.root` to `<root>/elsewhere`
+ * instead, and the registry is written there. The runs have no run
  * folder: `phax ls` reads each row from its registry entry alone. Git is isolated from the
  * person's configuration (isolateGit); nothing reads ~/.phax.
  *
@@ -56,13 +58,19 @@ const LS_RUNS: readonly LsRegistryRun[] = [
 export interface LsScopeOptions {
   /** Leave garden's failed run out of the registry. Default false. */
   readonly withoutGardenFailure?: boolean;
+  /** Set `state.root` to `<root>/elsewhere` in the home's config.json and write the registry
+   *  there, leaving none in the home. Default false. */
+  readonly stateRootInHomeConfig?: boolean;
 }
 
 export interface LsScopeWorld {
   /** Real path of the temporary directory holding every layout. */
   readonly root: string;
-  /** The made-up phax home (HOME); the registry is `<home>/.phax/registry.json`. */
+  /** The made-up phax home (HOME). */
   readonly home: string;
+  /** The state root holding the registry: `<home>/.phax`, or `<root>/elsewhere` with
+   *  `stateRootInHomeConfig`. */
+  readonly stateRoot: string;
   /** The runs written to the registry. */
   readonly runs: readonly LsRegistryRun[];
   readonly garden: string;
@@ -159,8 +167,16 @@ export function createLsScopeWorld(opts: LsScopeOptions = {}): LsScopeWorld {
       ? LS_RUNS.filter((run) => !(run.namespace === "garden" && run.state === "failed"))
       : LS_RUNS;
 
+  const stateRoot =
+    opts.stateRootInHomeConfig === true ? join(root, "elsewhere") : join(home, ".phax");
+  if (opts.stateRootInHomeConfig === true) {
+    put(
+      join(home, ".phax", "config.json"),
+      JSON.stringify({ state: { root: stateRoot } }, null, 2) + "\n",
+    );
+  }
   put(
-    join(home, ".phax", "registry.json"),
+    join(stateRoot, "registry.json"),
     JSON.stringify(
       {
         $schema: "https://docs.phax.run/schemas/registry/0.26.0.json",
@@ -221,6 +237,7 @@ export function createLsScopeWorld(opts: LsScopeOptions = {}): LsScopeWorld {
   return {
     root,
     home,
+    stateRoot,
     runs,
     garden,
     gardenProcess,
