@@ -1185,12 +1185,6 @@
     },
     {
       "type": "exports",
-      "file": "src/domain/prune.ts",
-      "name": "pruneExitCode",
-      "reason": "debt"
-    },
-    {
-      "type": "exports",
       "file": "src/domain/publish/prBody.ts",
       "name": "PR_BODY_MAX_BYTES",
       "reason": "debt"
