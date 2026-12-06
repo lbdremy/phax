@@ -2,9 +2,10 @@
  * The resume preflight: every check `phax resume` makes on the world before it says where a run
  * resumes. It answers a ResumableRun, the proof that the run was located, its status read, its
  * plan reread and its recorded gate profile still defined, with the resume decision: the next
- * phase and the step it owes, or the run already in review. The interface prints the decision and
- * stops without --yes; with --yes it clears the plan from the next phase (clearResumedRun) before
- * any work.
+ * phase and the step it owes, or the run already in review. A run that resumes is then cleared
+ * from its next phase (clearResumedRun). checkResume (resumeCheck.ts) runs both, read-only and
+ * before any lock, so a preview (--dry-run) or a refusal for want of --yes answers only once
+ * every check the resume itself would make has passed: exit 15 means the resume would go ahead.
  *
  * Every refusal is a typed error carrying the sentence `phax resume` prints; the interface gives
  * each its exit.
@@ -317,6 +318,15 @@ export interface ClearedResumedRun {
   readonly runId: RunId;
 }
 
+/** Every refusal clearResumedRun answers. */
+export type ClearResumedRunError =
+  | PlanMdUnreadableError
+  | InvalidRunIdError
+  | RunPreflightError
+  | ConfigValidationError
+  | RunsFromMissingError
+  | GitError;
+
 /**
  * Clear a resumable run's plan again from its next phase, before any work: the configuration may
  * have changed since the run started. Reads the run folder's plan.md through the FileSystem port
@@ -330,16 +340,7 @@ export interface ClearedResumedRun {
 export function clearResumedRun(
   resumable: ResumingRun,
   options: ClearResumedRunOptions,
-): Effect.Effect<
-  ClearedResumedRun,
-  | PlanMdUnreadableError
-  | InvalidRunIdError
-  | RunPreflightError
-  | ConfigValidationError
-  | RunsFromMissingError
-  | GitError,
-  FileSystem | Shell | Git
-> {
+): Effect.Effect<ClearedResumedRun, ClearResumedRunError, FileSystem | Shell | Git> {
   return Effect.gen(function* () {
     const { located, runStatus } = resumable;
     const planMdPath = join(located.runPath, "plan.md");

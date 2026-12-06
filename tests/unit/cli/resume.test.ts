@@ -238,6 +238,12 @@ function makeReviewOpenRefusal() {
   };
 }
 
+/** The mocked shared run preflight set clears the plan, answering clearedByPreflight. */
+async function clearingPreflights(): Promise<void> {
+  const { runPreflights } = vi.mocked(await import("../../../src/app/runPreflight.js"));
+  runPreflights.mockReturnValue(Effect.succeed(clearedByPreflight) as never);
+}
+
 describe("runResume --skip-acceptance", () => {
   let stateRoot: string;
   let runPath: string;
@@ -264,7 +270,6 @@ describe("runResume --skip-acceptance", () => {
     const { resolveRunRef } = vi.mocked(await import("../../../src/app/resolveRunRef.js"));
     const { inspectResumeOfRun } = vi.mocked(await import("../../../src/app/resume.js"));
     const { loadPlan } = vi.mocked(await import("../../../src/app/loadPlan.js"));
-    const { runPreflights } = vi.mocked(await import("../../../src/app/runPreflight.js"));
     const { executePlan } = vi.mocked(await import("../../../src/app/executePlan.js"));
 
     loadConfig.mockReturnValue(Result.succeed(makeConfig(stateRoot)));
@@ -292,7 +297,7 @@ describe("runResume --skip-acceptance", () => {
         ],
       } as never),
     );
-    runPreflights.mockReturnValue(Effect.succeed(clearedByPreflight) as never);
+    await clearingPreflights();
     executePlan.mockReturnValue(Effect.succeed({ completedPhaseCount: 2 }) as never);
     return executePlan;
   }
@@ -420,6 +425,8 @@ describe("runResume — a committed phase owing its handoff", () => {
     stateRoot = mkdtempSync(join(tmpdir(), "phax-resume-owed-"));
     runPath = join(stateRoot, "runs", "test-ns.my-run");
     mkdirSync(runPath, { recursive: true });
+    // A preview and an unconfirmed call clear the plan too, so the run folder holds its plan.md.
+    writeFileSync(join(runPath, "plan.md"), "# plan\n");
     writeRunStatus(runPath, "running");
   });
 
@@ -449,6 +456,7 @@ describe("runResume — a committed phase owing its handoff", () => {
     loadPlan.mockReturnValue(
       Result.succeed({ phases: [{ id: "phase-01", acceptance: null }] } as never),
     );
+    await clearingPreflights();
     return inspectResumeOfRun;
   }
 

@@ -9,10 +9,12 @@
 // retired --skip-oracle is refused by the runner with its sentence, before anything is read.
 // `--verbose` and `--trace` are the program's options (q-local-trace-flags: drop-local).
 //
-// Where the run resumes is the app's resume preflight's to decide (resumePreflight): the
-// definition refuses an unconfirmed call, prints the decision of a preview or a confirmed call,
-// and with --yes hands the plan the app cleared again (clearResumedRun) to executePlan. It reads
-// none of the run's files itself.
+// Where the run resumes, and whether it may, is the app's to decide (checkResume: the resume
+// preflight, then the plan cleared again from its next phase), whatever the flags and before any
+// lock: an unconfirmed call is refused with 15, and a preview answered, only once every check the
+// resume would make has passed, each refusal keeping its code. The definition then prints the
+// decision and with --yes hands the cleared plan to executePlan. It reads none of the run's files
+// itself.
 import { join, resolve } from "node:path";
 import { Effect, Match, Result, type Layer } from "effect";
 import * as Schema from "effect/Schema";
@@ -24,11 +26,8 @@ import { loadTelemetryConfig } from "../../app/loadTelemetryConfig.js";
 import type { UsableHome } from "../../app/phaxHome.js";
 import { withRunLock } from "../../app/lock.js";
 import { resolvePlanLink } from "../../app/planLink.js";
-import {
-  clearResumedRun,
-  type ResumePreflightRefusal,
-  resumePreflight,
-} from "../../app/resumePreflight.js";
+import { checkResume, isResumePreflightRefusal } from "../../app/resumeCheck.js";
+import type { ResumePreflightRefusal } from "../../app/resumePreflight.js";
 import type { RunId } from "../../domain/branded.js";
 import { type Confirmation, confirmationOf } from "../../domain/confirmation.js";
 import {
@@ -232,38 +231,77 @@ function runResumeCommand(
     const configuration = configurationResult.success;
     const { config } = configuration;
 
-    const resumableResult = yield* Effect.result(
-      resumePreflight({
-        runRef: call.runRefArg,
-        config: main.config,
-        runConfig: config,
-        stateRoot,
-        skipAcceptance: call.skipAcceptance,
-      }).pipe(Effect.provide(fileSystemLayer)),
-    );
-    if (Result.isFailure(resumableResult)) {
-      const refusal = resumableResult.failure;
-      return yield* refuse(resumeRefusalExit(refusal), refusal.message);
-    }
-    const resumable = resumableResult.success;
-    const { namespace, shortName, crossProject, qualifiedName, runPath } = resumable.located;
-    const { runStatus } = resumable;
+    // The invoked command, as a failure outside a pause names it for a retry.
+    const retry = retryCommandLine([
+      "resume",
+      call.runRefArg,
+      "--yes",
+      ...(call.providerPriority === undefined
+        ? []
+        : ["--provider-priority", call.providerPriority]),
+      ...(call.skipAcceptance ? ["--skip-acceptance"] : []),
+      ...(call.reloadConfig ? ["--reload-config"] : []),
+    ]);
 
-    if (resumable.kind === "in-review") {
+    // Every check the resume makes, before the confirmation is read and before any lock: the
+    // configuration may have changed since the run started. A routing configuration that does
+    // not load is refused as `phax run` refuses it; every other refusal reads as it did when
+    // executePlan ran the shared set itself.
+    const checkedResult = yield* Effect.result(
+      checkResume(
+        {
+          runRef: call.runRefArg,
+          config: main.config,
+          runConfig: config,
+          stateRoot,
+          skipAcceptance: call.skipAcceptance,
+        },
+        { home, config, priorityOverride, workspaceId: undefined },
+      ).pipe(
+        Effect.provide(fileSystemLayer),
+        Effect.provide(deps.shellLayer ?? NodeShellLayer),
+        Effect.provide(makeNodeGitLayer()),
+      ),
+    );
+    if (Result.isFailure(checkedResult)) {
+      const err = checkedResult.failure;
+      if (isResumePreflightRefusal(err)) return yield* refuse(resumeRefusalExit(err), err.message);
+      if (err instanceof ConfigValidationError) {
+        return yield* refuse(2, `Failed to load routing config: ${err.message}`);
+      }
+      if (
+        err instanceof PlanMdUnreadableError ||
+        err instanceof InvalidRunIdError ||
+        err instanceof RunsFromMissingError
+      ) {
+        return yield* refuse(2, err.message);
+      }
+      return yield* Effect.fail(
+        // No lock is held yet, so no refusal here names a lock holder.
+        runErrorOf(err, failureLines(err, [], "phax resume failed", retry), call.runRefArg),
+      );
+    }
+    const checked = checkedResult.success;
+
+    if (checked.kind === "in-review") {
       const answer: RunAnswer = {
-        qualifiedName,
-        crossProject,
+        qualifiedName: checked.located.qualifiedName,
+        crossProject: checked.located.crossProject,
         outcome: {
           kind: "already-in-review",
-          message: resumable.message,
-          phaseCount: resumable.completedPhaseCount,
-          pullRequest: resumable.pullRequestUrl,
+          message: checked.message,
+          phaseCount: checked.completedPhaseCount,
+          pullRequest: checked.pullRequestUrl,
         },
       };
       return answer;
     }
 
-    const { decision, plan } = resumable;
+    const { resumable } = checked;
+    const { cleared, runId } = checked.cleared;
+    const { namespace, shortName, crossProject, qualifiedName, runPath } = resumable.located;
+    const { runStatus, decision, plan } = resumable;
+
     // An unconfirmed call that would resume is refused before anything is said, so stdout stays
     // empty and `--json` writes the one error line.
     if (call.confirmation === "required") {
@@ -312,47 +350,6 @@ function runResumeCommand(
       };
       return answer;
     }
-
-    // The invoked command, as a failure outside a pause names it for a retry.
-    const retry = retryCommandLine([
-      "resume",
-      call.runRefArg,
-      "--yes",
-      ...(call.providerPriority === undefined
-        ? []
-        : ["--provider-priority", call.providerPriority]),
-      ...(call.skipAcceptance ? ["--skip-acceptance"] : []),
-      ...(call.reloadConfig ? ["--reload-config"] : []),
-    ]);
-
-    // Clear the plan again from its next phase, before the run lock or any work: the
-    // configuration may have changed since the run started. A routing configuration that
-    // does not load is refused as `phax run` refuses it; every other refusal reads as it
-    // did when executePlan ran the shared set itself.
-    const clearedResult = yield* Effect.result(
-      clearResumedRun(resumable, { home, config, priorityOverride, workspaceId: undefined }).pipe(
-        Effect.provide(fileSystemLayer),
-        Effect.provide(deps.shellLayer ?? NodeShellLayer),
-        Effect.provide(makeNodeGitLayer()),
-      ),
-    );
-    if (Result.isFailure(clearedResult)) {
-      const err = clearedResult.failure;
-      if (err instanceof ConfigValidationError) {
-        return yield* refuse(2, `Failed to load routing config: ${err.message}`);
-      }
-      if (
-        err instanceof PlanMdUnreadableError ||
-        err instanceof InvalidRunIdError ||
-        err instanceof RunsFromMissingError
-      ) {
-        return yield* refuse(2, err.message);
-      }
-      return yield* Effect.fail(
-        runErrorOf(err, failureLines(err, [], "phax resume failed", retry), shortName),
-      );
-    }
-    const { cleared, runId } = clearedResult.success;
 
     // The resume is cleared: a snapshot taken now or reloaded replaces the run's.
     if (configuration.save !== null) {
