@@ -1,12 +1,17 @@
 // What phax's command definitions share: the configuration read as a run's first step, the
-// repository and a path argument made repo-relative, the fields an error line carries, and the
-// errors of a command that runs an agent session.
+// repository and a path argument made repo-relative, the fields an error line carries, the
+// refusal of a confirming command called with neither --yes nor --dry-run, and the errors of a
+// command that runs an agent session.
 import { execSync } from "node:child_process";
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import { Data, Effect, Result } from "effect";
 import * as Schema from "effect/Schema";
 import { loadConfig } from "../../app/loadConfig.js";
 import type { UsableHome } from "../../app/phaxHome.js";
+import {
+  CONFIRMATION_REQUIRED_EXIT,
+  confirmationRequiredMessage,
+} from "../../domain/confirmation.js";
 import { ArtifactCommitFailedError, type ConfigValidationError } from "../../domain/errors.js";
 import { makeRootedNodeFileSystemLayer } from "../../infra/fs.js";
 import { FileSystem } from "../../ports/fs.js";
@@ -34,6 +39,34 @@ export function exposeMessage<E extends { readonly _tag: string; readonly messag
   // The tag is an own enumerable field, so the spread keeps it.
   return error.message === "" ? error : { ...error, message: error.message };
 }
+
+// ── A confirming command's refusal ──────────────────────────────────────────────
+
+/** A call that would act with neither `--yes` nor `--dry-run`: the sentence of
+ *  confirmationRequiredMessage, which names the command, its action and both flags. */
+export class ConfirmationRequiredError extends Data.TaggedError("ConfirmationRequiredError")<{
+  readonly message: string;
+}> {}
+
+/** The refusal of a call that would act unconfirmed, its message among its fields so the `error`
+ *  line under `--json` carries it. */
+export function confirmationRequired(command: string, action: string): ConfirmationRequiredError {
+  return exposeMessage(
+    new ConfirmationRequiredError({ message: confirmationRequiredMessage(command, action) }),
+  );
+}
+
+/** What a confirming command spreads into its contract's `exits`, `errors` and `texts`: exit 15,
+ *  the message as its field, and `✗ <message>` on stderr. */
+export const confirmationExits = {
+  ConfirmationRequiredError: CONFIRMATION_REQUIRED_EXIT,
+} as const;
+
+export const confirmationErrors = { ConfirmationRequiredError: MessageFields } as const;
+
+export const confirmationTexts = {
+  ConfirmationRequiredError: (error: ConfirmationRequiredError): string => `✗ ${error.message}`,
+} as const;
 
 /** How a phax command is defined: its run reads the home the program preflight checked, as its
  *  context's `preflight`. */

@@ -260,12 +260,12 @@ describe("phax resume gates with the recorded gate profile", { timeout: 120_000 
     ].join("\n");
 
     // Without --reload-config the run keeps its snapshot, which still defines light.
-    const fromSnapshot = await phaxCall(["resume", "foo"]);
+    const fromSnapshot = await phaxCall(["resume", "foo", "--dry-run"]);
     expect(fromSnapshot.code).toBe(0);
     expect(fromSnapshot.out).toContain("configuration: the run's snapshot of ");
 
     // The preview promises no resume it cannot make.
-    const preview = await phaxCall(["resume", "foo", "--reload-config"]);
+    const preview = await phaxCall(["resume", "foo", "--dry-run", "--reload-config"]);
     expect(preview.code).toBe(2);
     expect(preview.err).toBe(refusal);
     expect(preview.out).not.toContain("would resume");

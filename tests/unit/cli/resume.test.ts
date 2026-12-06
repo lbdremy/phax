@@ -87,6 +87,7 @@ interface Sink {
 }
 
 interface ResumeFlagsUnderTest {
+  dryRun?: boolean;
   yes?: boolean;
   skipAcceptance?: boolean;
   skipOracle?: boolean;
@@ -96,6 +97,7 @@ interface ResumeFlagsUnderTest {
  *  stderr line (notes and declared errors alike) to `out.error`. */
 async function runResume(ref: string, opts: ResumeFlagsUnderTest, out: Sink): Promise<number> {
   const argv = ["resume", ref];
+  if (opts.dryRun === true) argv.push("--dry-run");
   if (opts.yes === true) argv.push("--yes");
   if (opts.skipAcceptance === true) argv.push("--skip-acceptance");
   if (opts.skipOracle === true) argv.push("--skip-oracle");
@@ -454,12 +456,11 @@ describe("runResume — a committed phase owing its handoff", () => {
     await setupMocks("handoff");
     const { out, lines } = makeOutput();
 
-    expect(await runResume("my-run", {}, out)).toBe(0);
+    expect(await runResume("my-run", { dryRun: true }, out)).toBe(0);
     expect(lines).toEqual([
       'Run "test-ns.my-run" (state: running) — would resume from phase 1: phase-01',
       "  Writing the missing handoff of phase-01 first (its handoff turn did not finish).",
       "configuration: the run had no snapshot; taken now from the main checkout",
-      "Pass --yes to proceed.",
     ]);
     // A preview writes nothing: the snapshot taken now is saved only by a cleared resume.
     expect(existsSync(join(runPath, "config-snapshot.json"))).toBe(false);
@@ -469,20 +470,32 @@ describe("runResume — a committed phase owing its handoff", () => {
     await setupMocks("post-handoff");
     const { out, lines } = makeOutput();
 
-    expect(await runResume("my-run", {}, out)).toBe(0);
+    expect(await runResume("my-run", { dryRun: true }, out)).toBe(0);
     expect(lines).toEqual([
       'Run "test-ns.my-run" (state: running) — would resume from phase 1: phase-01',
       "  Finishing phase-01 first: its handoff is in place, its record and cleanup did not run.",
       "configuration: the run had no snapshot; taken now from the main checkout",
-      "Pass --yes to proceed.",
     ]);
+  });
+
+  it("refuses an unconfirmed call with exit 15 before any line, naming the phase it would resume", async () => {
+    await setupMocks("handoff");
+    const { out, lines, errors } = makeOutput();
+
+    expect(await runResume("my-run", {}, out)).toBe(15);
+    expect(lines).toEqual([]);
+    expect(errors).toEqual([
+      '✗ resume refused: it would resume "test-ns.my-run" from phase 1: phase-01; pass --yes to proceed or --dry-run to preview only',
+    ]);
+    expect(existsSync(join(runPath, "config-snapshot.json"))).toBe(false);
   });
 
   it("prints no handoff line when the phase owes none", async () => {
     await setupMocks("none");
     const { out, lines } = makeOutput();
 
-    await runResume("my-run", {}, out);
+    expect(await runResume("my-run", { dryRun: true }, out)).toBe(0);
+    expect(lines.join("\n")).toContain("would resume from phase 1: phase-01");
     expect(lines.join("\n")).not.toContain("Writing the missing handoff");
     expect(lines.join("\n")).not.toContain("Finishing");
   });

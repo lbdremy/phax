@@ -1,15 +1,18 @@
-// `phax resume <short-name>` as the runner reads it. Without --yes it writes what it would resume
-// (said: stdout at once, note lines under --json) and answers its preview, taking no lock: it never
-// waits on a person, so it declares no `prompts`. With --yes (or -y) it runs the run from its next
-// pending phase as `phax run` does, the stop-closed lines said as they happen, and answers the
-// outcome runOutcome.ts describes: a run in review, a stop (13) or a pause, whose code a verdict
-// reads from it. A run already in review answers with an empty render and today's stderr lines as
-// notes. The retired --skip-oracle is refused by the runner with its sentence, before anything is
-// read. `--verbose` and `--trace` are the program's options (q-local-trace-flags: drop-local).
+// `phax resume <short-name>` as the runner reads it. With --dry-run it writes where it would resume
+// (said: stdout at once, note lines under --json) and answers its preview, taking no lock. With
+// neither --dry-run nor --yes, a call that would resume is refused with exit 15 and a sentence
+// naming both flags, before anything is said: it never waits on a person, so it declares no
+// `prompts`. With --yes (or -y) it runs the run from its next pending phase as `phax run` does,
+// the stop-closed lines said as they happen, and answers the outcome runOutcome.ts describes: a
+// run in review, a stop (13) or a pause, whose code a verdict reads from it. A run already in
+// review answers with an empty render and today's stderr lines as notes, whatever the flags. The
+// retired --skip-oracle is refused by the runner with its sentence, before anything is read.
+// `--verbose` and `--trace` are the program's options (q-local-trace-flags: drop-local).
 //
 // Where the run resumes is the app's resume preflight's to decide (resumePreflight): the
-// definition prints its decision, stops without --yes, and with --yes hands the plan the app
-// cleared again (clearResumedRun) to executePlan. It reads none of the run's files itself.
+// definition refuses an unconfirmed call, prints the decision of a preview or a confirmed call,
+// and with --yes hands the plan the app cleared again (clearResumedRun) to executePlan. It reads
+// none of the run's files itself.
 import { join, resolve } from "node:path";
 import { Effect, Match, Result, type Layer } from "effect";
 import * as Schema from "effect/Schema";
@@ -27,6 +30,7 @@ import {
   resumePreflight,
 } from "../../app/resumePreflight.js";
 import type { RunId } from "../../domain/branded.js";
+import { type Confirmation, confirmationOf } from "../../domain/confirmation.js";
 import {
   AwaitingReviewStopError,
   ConfigSnapshotUnreadableError,
@@ -83,7 +87,16 @@ import {
   runVerdicts,
   stoppedOutcome,
 } from "./runOutcome.js";
-import { usableHomeOf, ShortNameArg, defineHomeCommand } from "./shared.js";
+import {
+  type ConfirmationRequiredError,
+  confirmationErrors,
+  confirmationExits,
+  confirmationRequired,
+  confirmationTexts,
+  usableHomeOf,
+  ShortNameArg,
+  defineHomeCommand,
+} from "./shared.js";
 
 /** Layers a test swaps for fakes; each defaults to the real adapter. */
 export interface ResumeDeps {
@@ -96,8 +109,11 @@ const SKIP_ORACLE_RETIRED = "--skip-oracle is no longer read: write --skip-accep
 
 const ResumeFlags = reject(
   Schema.Struct({
+    dryRun: Schema.optionalKey(Schema.Boolean).annotateKey({
+      description: "Preview only: print where the run would resume and change nothing",
+    }),
     yes: Schema.optionalKey(Schema.Boolean).annotateKey({
-      description: "Proceed without confirmation",
+      description: "Resume the run; without --yes or --dry-run, a call that would resume exits 15",
       [AliasAnnotationId]: "y",
     }),
     providerPriority: Schema.optionalKey(
@@ -123,7 +139,8 @@ const ResumeFlags = reject(
 
 interface ResumeCall {
   readonly runRefArg: string;
-  readonly yes: boolean;
+  /** What the call does once the run is resumable: preview, resume, or refuse (exit 15). */
+  readonly confirmation: Confirmation;
   readonly providerPriority: string | undefined;
   readonly skipAcceptance: boolean;
   readonly reloadConfig: boolean;
@@ -170,7 +187,7 @@ function resumeRefusalExit(refusal: ResumePreflightRefusal): 1 | 2 {
 function runResumeCommand(
   call: ResumeCall,
   deps: ResumeDeps,
-): Effect.Effect<RunAnswer, RunCommandError> {
+): Effect.Effect<RunAnswer, RunCommandError | ConfirmationRequiredError> {
   return Effect.gen(function* () {
     const out = outputPortOf(call);
     const { home } = call;
@@ -247,6 +264,16 @@ function runResumeCommand(
     }
 
     const { decision, plan } = resumable;
+    // An unconfirmed call that would resume is refused before anything is said, so stdout stays
+    // empty and `--json` writes the one error line.
+    if (call.confirmation === "required") {
+      return yield* Effect.fail(
+        confirmationRequired(
+          "resume",
+          `resume "${qualifiedName}" from phase ${decision.nextPhaseIndex + 1}: ${decision.nextPhaseId}`,
+        ),
+      );
+    }
     for (const skippedId of decision.skippedPhaseIds) {
       yield* call.say(`  Skipping ${skippedId} (produced no changes).`);
     }
@@ -269,8 +296,7 @@ function runResumeCommand(
     }
     yield* call.say(configurationLine(configuration.source));
 
-    if (!call.yes) {
-      yield* call.say("Pass --yes to proceed.");
+    if (call.confirmation === "dry-run") {
       const answer: RunAnswer = {
         qualifiedName,
         crossProject,
@@ -291,7 +317,7 @@ function runResumeCommand(
     const retry = retryCommandLine([
       "resume",
       call.runRefArg,
-      ...(call.yes ? ["--yes"] : []),
+      "--yes",
       ...(call.providerPriority === undefined
         ? []
         : ["--provider-priority", call.providerPriority]),
@@ -471,7 +497,7 @@ function runResumeCommand(
 }
 
 const RESUME_HELP =
-  "Picks up a run from its next pending phase, re-entering the same execution loop as phax run. Without --yes it prints where it would resume and exits 0, asking nothing; --yes proceeds.\n\nA committed phase whose handoff turn was cut short (a rate or usage limit) gets its handoff written first: resume runs that phase's handoff turn again, in its session and its worktree, then goes on. When that worktree is gone, or its session id, resume refuses with exit 1 and nothing changes; the message names the remedy: restore the worktree with git worktree prune then git worktree add <recorded worktree path> <phase branch> (git keeps a deleted worktree registered until it is pruned), or write <run folder>/<phase>/phase-handoff.md with its four sections by hand, then resume again. After a handoff written by hand, resume finishes that phase with no agent turn: it collects its pulled briefs, writes its record and runs its cleanup, then goes on; when its worktree is gone too, the cleanup commands do not run (a warning names them: run them yourself if they free resources outside the worktree) and the phase is still cleaned up. The final message counts every phase of the run that committed, across resumes.\n\nWith --yes, a phax home model-routing.json or providers.json that does not load is refused with exit 2 (Failed to load routing config: <reason>), as phax run refuses it, rather than resuming on the default routing.\n\nA run whose phax-plan.json was written by an older phax, in an older shape, is refused with exit 2: finish it with the phax release that started it, or archive it with phax archive <run> --force and run its plan again.\n\nThe same preflight as phax run applies: a phase that departs from the owner's assignment bounds without an **Assignment reason:** line, or an invalid bound, refuses with exit 11 (\"Assignment preflight failed\"), and so does every error of the plan's acceptance phases: a malformed declaration, a broken pair, or an acceptance phase with no \"acceptance\" provider configured (\"Acceptance preflight failed\"). The preflight re-checks the current configuration, so a run whose \"acceptance\" block was removed since it started is refused too.\n\nA passing phase whose acceptance phase was skipped (it produced no changes, so it noted no commit) is refused before its agent runs, with exit 11: there are no acceptance tests to pass, and the run fails.\n\n--skip-acceptance applies only to the phase this resume restarts at, and only in this invocation. That phase's configured gate steps run and must pass, with the usual fix loop; its acceptance step does not run, and is recorded as skipped in its gate-attribution, so acceptance is then not among that phase's verified surfaces, nor the run's. At a phase that is neither an acceptance phase nor a passing phase, it is refused with exit 1 and nothing changes. On a run in awaiting_review it is refused with exit 1 too: at a stop in an acceptance pair because a close's authored step is never skipped (undo the acceptance-test-file correction or phax reset-phase the stop), and at a stop in no pair because that phase has no acceptance step. A committed acceptance phase is never reset, so a wrong acceptance test is corrected in the stopped phase (phax enter-phase <run> <phase>) and closed this way.\n\nA run in awaiting_review (stopped at a declared interactive phase or a held one, exit 13) is closed by resume, which re-checks the preflight and then runs the gate first: a red gate returns the phase to the person (exit 4) and the run stays in awaiting_review. The handoff is the person's .phax-context/correction-handoff.md when it exists (four sections, checked before anything runs), otherwise the handoff a read-only closing turn writes from the diff of the corrections; a closing turn that edits the worktree exits 5, its edits set aside in the phase's refused-turn-NN/ folder and the worktree put back to the gated tree, and so does an answer still invalid after one corrective resume; a closing turn that could not reach the provider (a network failure) exits 14, its message recorded in review-stop.json, and the run stays in awaiting_review. At a declared stop phax then commits exactly the gated tree with an Interactive-Phase: trailer (an empty commit when nothing changed). At a held stop it leaves one review commit with a Held-Phase: trailer on top of the unchanged phase commit, or no commit when nothing changed, then writes the phase's record once, naming the phase commit. Either way it runs the cleanup and continues with the next phase in the same invocation, whose prompt carries the correction under ## Review corrections. A hold or a close interrupted before its cleanup is finished by the next resume: a held phase that committed but did not stop stops then, with no agent turn, and a close that landed its state but not its cleanup runs the cleanup (and writes the held phase's record, once). A close that changes an acceptance test file of the pair it sits in runs the acceptance provider's authored verdict as the last step of its gate, naming the stopped phase and judging the acceptance test files in the worktree's gated tree, before the close commits (the passing phase later judges the pair's latest commit that passed authored); a held passing phase is closed on its configured steps only and warns about each acceptance test file its corrections changed. A close reads the closer's identity from the main checkout's git configuration first (user.name and user.email); an unset identity refuses the close with exit 1 and the run stays in awaiting_review. It then copies the transcript of each recorded session (the builder, the first turns that answered and every --new-session session) into <run>/<phase>/interactive-transcripts/<session id>.jsonl, mode 0600, or records it as missing with a reason; a transcript never enters a commit or a record. It records the closer in the stop and writes the phase's record once, for a declared phase as well as a held one, naming the mode, cause, outcome, closer and sessions with their transcript digests; a record destination that refuses it pauses the run for a resume. A close also sets the stop section of the phase's security.json.\n\nA refused close puts the run back in awaiting_review with the reason in review-stop.json; an interrupt during a close does the same.\n\nThe run's configuration is the snapshot phax run saved in the run folder (config-snapshot.json): resume resolves it through the checks a phax.json gets and never reads a phax.json for it, so an edit to phax.json after the run started, in the main checkout or in any worktree, changes nothing for the run. The main checkout's phax.json is read only to find the state root and the run, and a main checkout whose configuration does not load is refused with exit 1. Resume prints `configuration: the run's snapshot of <time>`. A run started before the snapshot existed takes one from the main checkout, saved once the resume is cleared, and says so. --reload-config reads phax.json and phax.local.json from the main checkout again, prints `configuration reloaded from <phax.json> and <phax.local.json> (changed|unchanged)` (the local overlay named only when one was read), and once the resume is cleared replaces the snapshot, appending { at, changed } to its reloads. A reloaded configuration that no longer defines the run's gate profile is refused as resume refuses it (exit 2), and the snapshot stays.\n\nSide effects: creates worktrees, commits files, writes to ~/.phax/runs/.";
+  "Picks up a run from its next pending phase, re-entering the same execution loop as phax run. --dry-run prints where it would resume and exits 0, changing nothing; --yes proceeds. Without either, a call that would resume exits 15 with a sentence naming both, asking nothing, on a terminal or not.\n\nA committed phase whose handoff turn was cut short (a rate or usage limit) gets its handoff written first: resume runs that phase's handoff turn again, in its session and its worktree, then goes on. When that worktree is gone, or its session id, resume refuses with exit 1 and nothing changes; the message names the remedy: restore the worktree with git worktree prune then git worktree add <recorded worktree path> <phase branch> (git keeps a deleted worktree registered until it is pruned), or write <run folder>/<phase>/phase-handoff.md with its four sections by hand, then resume again. After a handoff written by hand, resume finishes that phase with no agent turn: it collects its pulled briefs, writes its record and runs its cleanup, then goes on; when its worktree is gone too, the cleanup commands do not run (a warning names them: run them yourself if they free resources outside the worktree) and the phase is still cleaned up. The final message counts every phase of the run that committed, across resumes.\n\nWith --yes, a phax home model-routing.json or providers.json that does not load is refused with exit 2 (Failed to load routing config: <reason>), as phax run refuses it, rather than resuming on the default routing.\n\nA run whose phax-plan.json was written by an older phax, in an older shape, is refused with exit 2: finish it with the phax release that started it, or archive it with phax archive <run> --force and run its plan again.\n\nThe same preflight as phax run applies: a phase that departs from the owner's assignment bounds without an **Assignment reason:** line, or an invalid bound, refuses with exit 11 (\"Assignment preflight failed\"), and so does every error of the plan's acceptance phases: a malformed declaration, a broken pair, or an acceptance phase with no \"acceptance\" provider configured (\"Acceptance preflight failed\"). The preflight re-checks the current configuration, so a run whose \"acceptance\" block was removed since it started is refused too.\n\nA passing phase whose acceptance phase was skipped (it produced no changes, so it noted no commit) is refused before its agent runs, with exit 11: there are no acceptance tests to pass, and the run fails.\n\n--skip-acceptance applies only to the phase this resume restarts at, and only in this invocation. That phase's configured gate steps run and must pass, with the usual fix loop; its acceptance step does not run, and is recorded as skipped in its gate-attribution, so acceptance is then not among that phase's verified surfaces, nor the run's. At a phase that is neither an acceptance phase nor a passing phase, it is refused with exit 1 and nothing changes. On a run in awaiting_review it is refused with exit 1 too: at a stop in an acceptance pair because a close's authored step is never skipped (undo the acceptance-test-file correction or phax reset-phase the stop), and at a stop in no pair because that phase has no acceptance step. A committed acceptance phase is never reset, so a wrong acceptance test is corrected in the stopped phase (phax enter-phase <run> <phase>) and closed this way.\n\nA run in awaiting_review (stopped at a declared interactive phase or a held one, exit 13) is closed by resume, which re-checks the preflight and then runs the gate first: a red gate returns the phase to the person (exit 4) and the run stays in awaiting_review. The handoff is the person's .phax-context/correction-handoff.md when it exists (four sections, checked before anything runs), otherwise the handoff a read-only closing turn writes from the diff of the corrections; a closing turn that edits the worktree exits 5, its edits set aside in the phase's refused-turn-NN/ folder and the worktree put back to the gated tree, and so does an answer still invalid after one corrective resume; a closing turn that could not reach the provider (a network failure) exits 14, its message recorded in review-stop.json, and the run stays in awaiting_review. At a declared stop phax then commits exactly the gated tree with an Interactive-Phase: trailer (an empty commit when nothing changed). At a held stop it leaves one review commit with a Held-Phase: trailer on top of the unchanged phase commit, or no commit when nothing changed, then writes the phase's record once, naming the phase commit. Either way it runs the cleanup and continues with the next phase in the same invocation, whose prompt carries the correction under ## Review corrections. A hold or a close interrupted before its cleanup is finished by the next resume: a held phase that committed but did not stop stops then, with no agent turn, and a close that landed its state but not its cleanup runs the cleanup (and writes the held phase's record, once). A close that changes an acceptance test file of the pair it sits in runs the acceptance provider's authored verdict as the last step of its gate, naming the stopped phase and judging the acceptance test files in the worktree's gated tree, before the close commits (the passing phase later judges the pair's latest commit that passed authored); a held passing phase is closed on its configured steps only and warns about each acceptance test file its corrections changed. A close reads the closer's identity from the main checkout's git configuration first (user.name and user.email); an unset identity refuses the close with exit 1 and the run stays in awaiting_review. It then copies the transcript of each recorded session (the builder, the first turns that answered and every --new-session session) into <run>/<phase>/interactive-transcripts/<session id>.jsonl, mode 0600, or records it as missing with a reason; a transcript never enters a commit or a record. It records the closer in the stop and writes the phase's record once, for a declared phase as well as a held one, naming the mode, cause, outcome, closer and sessions with their transcript digests; a record destination that refuses it pauses the run for a resume. A close also sets the stop section of the phase's security.json.\n\nA refused close puts the run back in awaiting_review with the reason in review-stop.json; an interrupt during a close does the same.\n\nThe run's configuration is the snapshot phax run saved in the run folder (config-snapshot.json): resume resolves it through the checks a phax.json gets and never reads a phax.json for it, so an edit to phax.json after the run started, in the main checkout or in any worktree, changes nothing for the run. The main checkout's phax.json is read only to find the state root and the run, and a main checkout whose configuration does not load is refused with exit 1. Resume prints `configuration: the run's snapshot of <time>`. A run started before the snapshot existed takes one from the main checkout, saved once the resume is cleared, and says so. --reload-config reads phax.json and phax.local.json from the main checkout again, prints `configuration reloaded from <phax.json> and <phax.local.json> (changed|unchanged)` (the local overlay named only when one was read), and once the resume is cleared replaces the snapshot, appending { at, changed } to its reloads. A reloaded configuration that no longer defines the run's gate profile is refused as resume refuses it (exit 2), and the snapshot stays.\n\nSide effects: creates worktrees, commits files, writes to ~/.phax/runs/.";
 
 export function makeResumeCommand(deps: ResumeDeps = {}) {
   return defineHomeCommand({
@@ -479,7 +505,7 @@ export function makeResumeCommand(deps: ResumeDeps = {}) {
     summary: "Resume a run from its next pending phase",
     help: RESUME_HELP,
     examples: [
-      "phax resume usage-cli",
+      "phax resume usage-cli --dry-run",
       "phax resume usage-cli --yes",
       "phax resume refunds --yes --skip-acceptance",
     ],
@@ -495,7 +521,10 @@ export function makeResumeCommand(deps: ResumeDeps = {}) {
         runResumeCommand(
           {
             runRefArg: input.args[0],
-            yes: input.flags.yes === true,
+            confirmation: confirmationOf({
+              dryRun: input.flags.dryRun === true,
+              yes: input.flags.yes === true,
+            }),
             providerPriority: input.flags.providerPriority,
             skipAcceptance: input.flags.skipAcceptance === true,
             reloadConfig: input.flags.reloadConfig === true,
@@ -509,9 +538,9 @@ export function makeResumeCommand(deps: ResumeDeps = {}) {
           deps,
         ),
       ),
-    exits: runExits,
-    errors: runErrors,
-    texts: runTexts,
+    exits: { ...runExits, ...confirmationExits },
+    errors: { ...runErrors, ...confirmationErrors },
+    texts: { ...runTexts, ...confirmationTexts },
     verdicts: runVerdicts,
     render: renderOutcome(false),
     notes: outcomeNotes,

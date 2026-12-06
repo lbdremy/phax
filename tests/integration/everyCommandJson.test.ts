@@ -100,7 +100,7 @@ const ROWS: ReadonlyArray<Row> = [
   {
     command: "resume",
     through: "run-family",
-    call: (json) => ["resume", "RUN", ...(json ? ["--json"] : [])],
+    call: (json) => ["resume", "RUN", "--dry-run", ...(json ? ["--json"] : [])],
   },
   { command: "enter", refusedUnderJson: ["enter", "some-run"] },
   { command: "enter-phase", refusedUnderJson: ["enter-phase", "some-run"] },

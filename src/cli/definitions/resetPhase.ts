@@ -1,16 +1,19 @@
-// `phax reset-phase <short-name> [phase-id]` as the runner reads it. Without --yes it previews
+// `phax reset-phase <short-name> [phase-id]` as the runner reads it. With --dry-run it previews
 // what the reset would discard and takes no lock; with --yes (or -y) it archives the phase folder
-// and removes its worktree and branch under the run lock. It never waits on a person, so it
-// declares no `prompts`: under --json without --yes it answers its preview. The answer names the
-// run, whether it is another project's, and the preview or the reset; its text is the `Target:`
-// line of another project's run, then today's lines. A failure is a declared error with today's
-// sentence: 7 for a held lock (its fields the run's short name and the holder's pid), 1 otherwise,
-// its `Target:` line first on stdout when the run is another project's.
+// and removes its worktree and branch under the run lock. With neither, once the preview found
+// the phase to reset, the call is refused with exit 15 and a sentence naming both flags, nothing
+// on stdout: it never waits on a person, so it declares no `prompts`. The answer names the run,
+// whether it is another project's, and the preview or the reset; its text is the `Target:` line
+// of another project's run, then today's lines. A failure is a declared error with today's
+// sentence: 7 for a held lock (its fields the run's short name and the holder's pid), 15 for an
+// unconfirmed call, 1 otherwise, its `Target:` line first on stdout when the run is another
+// project's.
 import { Data, Effect, Result, Layer } from "effect";
 import * as Schema from "effect/Schema";
 import { resolveRunRef } from "../../app/resolveRunRef.js";
 import { previewResetPhase, resetPhase } from "../../app/resetPhase.js";
 import { decodeShortName } from "../../domain/branded.js";
+import { confirmationOf } from "../../domain/confirmation.js";
 import { LockConflictError as DomainLockConflictError } from "../../domain/errors.js";
 import type { UsableHome } from "../../app/phaxHome.js";
 import { runKey } from "../../domain/runRef.js";
@@ -30,6 +33,10 @@ import {
   makeRepoRootedFileSystemLayer,
 } from "../commands/runLayers.js";
 import {
+  confirmationErrors,
+  confirmationExits,
+  confirmationRequired,
+  confirmationTexts,
   configured,
   exposeMessage,
   MessageFields,
@@ -154,8 +161,7 @@ function renderResetPhase(value: ResetPhaseOutput): string {
     const phaseHint = outcome.requestedPhaseId !== null ? ` "${outcome.requestedPhaseId}"` : "";
     lines.push(
       `Would reset phase${phaseHint} of run "${q}". ` +
-        `This archives the phase folder and removes its worktree and branch. ` +
-        `Pass --yes to proceed.`,
+        `This archives the phase folder and removes its worktree and branch.`,
     );
     if (outcome.atStop && outcome.phaseCommit !== null && outcome.stepCommits.length > 0) {
       // The phase commit and each step commit after it, by short hash and subject.
@@ -209,7 +215,7 @@ function renderResetPhase(value: ResetPhaseOutput): string {
 }
 
 const RESET_PHASE_HELP =
-  "Resets a stuck or failed phase: its folder is archived, its worktree and branch are removed, and the run becomes resumable so phax resume starts the phase over. Without --yes it first previews what the reset would discard.\n\nA run in awaiting_review (stopped at a declared interactive phase or a held one) can reset only the stopped phase: the preview lists the uncommitted corrections in its worktree and the person's .phax-context/correction-handoff.md when it exists, the reset discards review-stop.json, and phax resume then runs the phase again from the start, first turn included. At a held stop the preview names the phase commit it discards, and the phase is held again when it commits. A phase of an acceptance pair whose closed stop ran the authored step is not reset once the pair's passing phase has started, like the acceptance phase itself: the passing phase judges the pair's latest authored commit. An earlier phase is committed work the stop sits on, and a later one has not started, so both are refused.\n\nThe reset takes the run lock: while a run, a resume or an enter-phase --new-session turn holds it, the reset is refused with exit 7 and nothing changes.";
+  "Resets a stuck or failed phase: its folder is archived, its worktree and branch are removed, and the run becomes resumable so phax resume starts the phase over. --dry-run previews what the reset would discard and exits 0, changing nothing; --yes resets. Without either, a call that would reset exits 15 with a sentence naming both, asking nothing, on a terminal or not.\n\nA run in awaiting_review (stopped at a declared interactive phase or a held one) can reset only the stopped phase: the preview lists the uncommitted corrections in its worktree and the person's .phax-context/correction-handoff.md when it exists, the reset discards review-stop.json, and phax resume then runs the phase again from the start, first turn included. At a held stop the preview names the phase commit it discards, and the phase is held again when it commits. A phase of an acceptance pair whose closed stop ran the authored step is not reset once the pair's passing phase has started, like the acceptance phase itself: the passing phase judges the pair's latest authored commit. An earlier phase is committed work the stop sits on, and a later one has not started, so both are refused.\n\nThe reset takes the run lock: while a run, a resume or an enter-phase --new-session turn holds it, the reset is refused with exit 7 and nothing changes.";
 
 export function makeResetPhaseCommand(layers: ResetPhaseLayers = {}) {
   const build = layers.build ?? realLayer;
@@ -218,7 +224,10 @@ export function makeResetPhaseCommand(layers: ResetPhaseLayers = {}) {
     name: "reset-phase",
     summary: "Reset a stuck or failed phase so phax resume re-runs it from scratch",
     help: RESET_PHASE_HELP,
-    examples: ["phax reset-phase usage-cli", "phax reset-phase usage-cli phase-02 --yes"],
+    examples: [
+      "phax reset-phase usage-cli phase-02 --dry-run",
+      "phax reset-phase usage-cli phase-02 --yes",
+    ],
     input: {
       args: reject(
         Schema.Tuple([
@@ -233,8 +242,12 @@ export function makeResetPhaseCommand(layers: ResetPhaseLayers = {}) {
       ),
       flags: reject(
         Schema.Struct({
+          dryRun: Schema.optionalKey(Schema.Boolean).annotateKey({
+            description: "Preview only: print what the reset would discard and change nothing",
+          }),
           yes: Schema.optionalKey(Schema.Boolean).annotateKey({
-            description: "Proceed without confirmation (removes the worktree and branch)",
+            description:
+              "Reset the phase (removes the worktree and branch); without --yes or --dry-run, a call that would reset exits 15",
             [AliasAnnotationId]: "y",
           }),
         }),
@@ -292,7 +305,13 @@ export function makeResetPhaseCommand(layers: ResetPhaseLayers = {}) {
                 crossProject,
               });
 
-        if (input.flags.yes !== true) {
+        const confirmation = confirmationOf({
+          dryRun: input.flags.dryRun === true,
+          yes: input.flags.yes === true,
+        });
+        if (confirmation !== "yes") {
+          // The preview finds the phase and refuses what cannot be reset (exit 1) before an
+          // unconfirmed call is refused: nothing on stdout, not even the `Target:` line.
           const preview = yield* previewResetPhase(options).pipe(
             Effect.provide(build(config, home)),
             Effect.mapError(
@@ -304,6 +323,14 @@ export function makeResetPhaseCommand(layers: ResetPhaseLayers = {}) {
                 }),
             ),
           );
+          if (confirmation === "required") {
+            return yield* Effect.fail(
+              confirmationRequired(
+                "reset-phase",
+                `reset phase "${preview.phaseId}" of run "${qualifiedName}"`,
+              ),
+            );
+          }
           const answer: ResetPhaseOutput = {
             qualifiedName,
             crossProject,
@@ -358,8 +385,10 @@ export function makeResetPhaseCommand(layers: ResetPhaseLayers = {}) {
       ResetPhaseRunRefError: 1,
       ResetPhaseFailedError: 1,
       LockConflictError: 7,
+      ...confirmationExits,
     },
     errors: {
+      ...confirmationErrors,
       ResetPhaseConfigError: MessageFields,
       ResetPhaseRunRefError: MessageFields,
       ResetPhaseFailedError: TargetedFields,
@@ -375,6 +404,7 @@ export function makeResetPhaseCommand(layers: ResetPhaseLayers = {}) {
       ResetPhaseRunRefError: (error) => error.message,
       ResetPhaseFailedError: (error) => targeted(error),
       LockConflictError: (error) => targeted(error),
+      ...confirmationTexts,
     },
     render: renderResetPhase,
   });

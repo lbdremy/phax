@@ -153,6 +153,23 @@ const PROVIDER_VARIABLE_COMMANDS: ReadonlyArray<string> = [
 
 const PROVIDER_VARIABLES = "CLAUDE_CONFIG_DIR, CODEX_HOME, VIBE_HOME";
 
+/** agent-cli-ergonomics (confirmation convention): `resume` and `reset-phase` preview only on
+ *  --dry-run, act on --yes and refuse with 15 otherwise, so each declares --dry-run, rewords its
+ *  --yes, its examples and the long-help sentence about the old preview. */
+const CONFIRMATION_REWORDINGS: ReadonlyArray<readonly [string, string]> = [
+  ["resume", "flag --yes "],
+  ["resume", 'example "phax resume usage-cli'],
+  ["reset-phase", "flag --yes "],
+  ["reset-phase", 'example "phax reset-phase usage-cli'],
+  ["reset-phase", "long_help "],
+];
+
+const CONFIRMATION_ADDITIONS: ReadonlyArray<readonly [string, string]> = [
+  ...CONFIRMATION_REWORDINGS,
+  ["resume", "flag --dry-run "],
+  ["reset-phase", "flag --dry-run "],
+];
+
 /** What the committed file may declare beyond the frozen one: a path and a declaration's head
  *  (its kind and key). */
 const ALLOWED_ADDITIONS: ReadonlyArray<readonly [string, string]> = [
@@ -190,6 +207,7 @@ const ALLOWED_ADDITIONS: ReadonlyArray<readonly [string, string]> = [
   ),
   // gate-tolerances: `resume --reload-config` replaces the run's configuration snapshot.
   ["resume", "flag --reload-config "],
+  ...CONFIRMATION_ADDITIONS,
 ];
 
 /** q-security-bare (refuse-bare): `security` and `security status` no longer declare their own
@@ -232,6 +250,7 @@ const ALLOWED_REWORDINGS: ReadonlyArray<readonly [string, string]> = [
   ["agent setup providers", 'help "'],
   // e2e-phax-home: the flag names the phax home, not ~/.phax.
   ["agent setup providers", "flag --with-routing "],
+  ...CONFIRMATION_REWORDINGS,
 ];
 
 function difference(

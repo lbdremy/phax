@@ -107,7 +107,7 @@ async function expectContractDeclares15(command: string): Promise<void> {
 }
 
 describe("phax resume and phax reset-phase confirmation", () => {
-  it.fails("resume-dry-run: resume --dry-run --json previews phase-03 with exit 0 and changes nothing", async () => {
+  it("resume-dry-run: resume --dry-run --json previews phase-03 with exit 0 and changes nothing", async () => {
     const run = seedInterruptedRun(fixture);
     const before = snapshotRun(fixture, run);
 
@@ -121,7 +121,7 @@ describe("phax resume and phax reset-phase confirmation", () => {
     expect(before.lockExists).toBe(false);
   });
 
-  it.fails("reset-dry-run: reset-phase --dry-run prints the would-reset line with exit 0 and keeps the phase", async () => {
+  it("reset-dry-run: reset-phase --dry-run prints the would-reset line with exit 0 and keeps the phase", async () => {
     const run = seedFailedPhaseRun(fixture);
     const before = snapshotRun(fixture, run);
     expect(before).toMatchObject({ worktreeExists: true, branchExists: true });
@@ -134,7 +134,7 @@ describe("phax resume and phax reset-phase confirmation", () => {
     expect(snapshotRun(fixture, run)).toEqual(before);
   });
 
-  it.fails("dry-run-beats-yes: reset-phase --dry-run --yes answers the preview and resets nothing", async () => {
+  it("dry-run-beats-yes: reset-phase --dry-run --yes answers the preview and resets nothing", async () => {
     const run = seedFailedPhaseRun(fixture);
     const before = snapshotRun(fixture, run);
 
@@ -153,7 +153,7 @@ describe("phax resume and phax reset-phase confirmation", () => {
     expect(before).toMatchObject({ worktreeExists: true, branchExists: true });
   });
 
-  it.fails("resume-no-terminal: resume without --yes and without a terminal exits 15 with empty stdout", () => {
+  it("resume-no-terminal: resume without --yes and without a terminal exits 15 with empty stdout", () => {
     const run = seedInterruptedRun(fixture);
     const before = snapshotRun(fixture, run);
 
@@ -166,7 +166,7 @@ describe("phax resume and phax reset-phase confirmation", () => {
     expect(snapshotRun(fixture, run)).toEqual(before);
   }, 30_000);
 
-  it.fails("reset-no-terminal: reset-phase without --yes and without a terminal exits 15 and keeps the phase", () => {
+  it("reset-no-terminal: reset-phase without --yes and without a terminal exits 15 and keeps the phase", () => {
     const run = seedFailedPhaseRun(fixture);
     const before = snapshotRun(fixture, run);
 
@@ -178,7 +178,7 @@ describe("phax resume and phax reset-phase confirmation", () => {
     expect(before).toMatchObject({ worktreeExists: true, branchExists: true });
   }, 30_000);
 
-  it.fails("terminal-refuses: resume on a terminal without --yes refuses with 15 and never prompts", async () => {
+  it("terminal-refuses: resume on a terminal without --yes refuses with 15 and never prompts", async () => {
     const run = seedInterruptedRun(fixture);
     const before = snapshotRun(fixture, run);
 
@@ -193,7 +193,7 @@ describe("phax resume and phax reset-phase confirmation", () => {
     expect(snapshotRun(fixture, run)).toEqual(before);
   });
 
-  it.fails("json-refusal: resume --json without --yes writes one error line with exit 15 and nothing on stdout", async () => {
+  it("json-refusal: resume --json without --yes writes one error line with exit 15 and nothing on stdout", async () => {
     const run = seedInterruptedRun(fixture);
     const before = snapshotRun(fixture, run);
 
@@ -206,15 +206,15 @@ describe("phax resume and phax reset-phase confirmation", () => {
     expect(snapshotRun(fixture, run)).toEqual(before);
   });
 
-  it.fails("contract-lists-15: the resume contract declares an error with exit 15", async () => {
+  it("contract-lists-15: the resume contract declares an error with exit 15", async () => {
     await expectContractDeclares15("resume");
   });
 
-  it.fails("contract-lists-15: the reset-phase contract declares an error with exit 15", async () => {
+  it("contract-lists-15: the reset-phase contract declares an error with exit 15", async () => {
     await expectContractDeclares15("reset-phase");
   });
 
-  it.fails("checks-before-15: an unknown run keeps exit 1 and a run in review keeps already-in-review", async () => {
+  it("checks-before-15: an unknown run keeps exit 1 and a run in review keeps already-in-review", async () => {
     seedInReviewRun(fixture);
 
     // Without --yes, on a terminal: the command's own checks answer before any refusal.

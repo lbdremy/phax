@@ -205,11 +205,11 @@ function makeCorrections(run: StoppedRun): void {
 }
 
 describe("phax reset-phase on a waiting run", () => {
-  it("previews the three uncommitted corrections and changes nothing without --yes", async () => {
+  it("previews the three uncommitted corrections and changes nothing with --dry-run", async () => {
     const run = await stopRun(world);
     makeCorrections(run);
 
-    const call = await phaxCall(["reset-phase", run.shortName, "phase-03"]);
+    const call = await phaxCall(["reset-phase", run.shortName, "phase-03", "--dry-run"]);
     expect(call.code).toBe(0);
 
     const text = call.outLines.join("\n");
@@ -231,7 +231,7 @@ describe("phax reset-phase on a waiting run", () => {
     const handoff = join(run.worktree, ".phax-context", "correction-handoff.md");
     writeFileSync(handoff, "## What was corrected\n- Nothing yet.\n");
 
-    const call = await phaxCall(["reset-phase", run.shortName, "phase-03"]);
+    const call = await phaxCall(["reset-phase", run.shortName, "phase-03", "--dry-run"]);
     expect(call.code).toBe(0);
 
     expect(call.outLines).toContain(`The reset also discards your handoff file: ${handoff}`);
@@ -269,7 +269,7 @@ describe("phax reset-phase on a waiting run", () => {
     const { runnerCall } = await import("../helpers/runnerCall.js");
     const call = (argv: string[]) => runnerCall([makeResetPhaseCommand()], argv);
 
-    const preview = await call(["reset-phase", yes.shortName, "phase-03", "--json"]);
+    const preview = await call(["reset-phase", yes.shortName, "phase-03", "--dry-run", "--json"]);
     expect(preview.code).toBe(0);
     expect(preview.err).toBe("");
     const previewed = JSON.parse(preview.out) as {
