@@ -11,6 +11,8 @@ import {
   isEnvFree,
   messages,
   OPTION_HELP,
+  declaredCodes,
+  exitCodesOf,
   PreflightRefused,
   Refused,
   stdinFlagHelp,
@@ -144,25 +146,6 @@ function variablesOf(
     ...(inputs.env === undefined ? [] : Object.keys(inputs.env.contract.fields)),
   ];
   return names.length === 0 ? undefined : names;
-}
-
-/** Gain (exit codes in a command's help): 0 and every code the command declares, its `exits` and
- *  its `verdicts`, ascending and once each. */
-function declaredCodes(command: Command<unknown>): ReadonlyArray<ExitCode> {
-  const exits: Readonly<Record<string, ExitCode>> = command.exits;
-  const codes = [0, ...Object.values(exits), ...Object.keys(command.verdicts ?? {}).map(Number)];
-  return [...new Set(codes)].toSorted((a, b) => a - b);
-}
-
-/** Gain (exit codes in a command's help): the command's codes with the program's labels; none
- *  when the program labels no code. */
-function exitCodesOf(
-  program: Program<unknown>,
-  command: Command<unknown>,
-): ReadonlyArray<{ readonly code: number; readonly label: string }> | undefined {
-  const labels = program.exitLabels;
-  if (labels === undefined) return undefined;
-  return declaredCodes(command).map((code) => ({ code, label: labels[code] ?? "" }));
 }
 
 function specOf(program: Program<unknown>, command: Command<unknown>): CommandSpec {

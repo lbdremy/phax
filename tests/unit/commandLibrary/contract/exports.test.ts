@@ -65,6 +65,9 @@ const gainValues = [
   "OptionalValueAnnotationId",
   "PreflightRefused",
   "Refused",
+  // Gain (exit codes in a command's help): the codes Commander's help and the usage spec list.
+  "declaredCodes",
+  "exitCodesOf",
   "isEnvFree",
   "stdinFlagHelp",
 ];
