@@ -763,7 +763,7 @@ Generate a shell completion script (zsh, bash, fish, nu, powershell). Requires t
 
 - **Usage:** `phax resume [FLAGS] <short-name>`
 
-Picks up a run from its next pending phase, re-entering the same execution loop as phax run. Without --yes it prints where it would resume and exits 0, asking nothing; --yes proceeds.
+Picks up a run from its next pending phase, re-entering the same execution loop as phax run. --dry-run prints where it would resume and exits 0, changing nothing; --yes proceeds. Without either, a call that would resume exits 15 with a sentence naming both, asking nothing, on a terminal or not.
 
 A committed phase whose handoff turn was cut short (a rate or usage limit) gets its handoff written first: resume runs that phase's handoff turn again, in its session and its worktree, then goes on. When that worktree is gone, or its session id, resume refuses with exit 1 and nothing changes; the message names the remedy: restore the worktree with git worktree prune then git worktree add <recorded worktree path> <phase branch> (git keeps a deleted worktree registered until it is pruned), or write <run folder>/<phase>/phase-handoff.md with its four sections by hand, then resume again. After a handoff written by hand, resume finishes that phase with no agent turn: it collects its pulled briefs, writes its record and runs its cleanup, then goes on; when its worktree is gone too, the cleanup commands do not run (a warning names them: run them yourself if they free resources outside the worktree) and the phase is still cleaned up. The final message counts every phase of the run that committed, across resumes.
 
@@ -789,7 +789,8 @@ Side effects: creates worktrees, commits files, writes to ~/.phax/runs/.
 - **`<short-name>`** — Run short name, e.g. usage-cli
 
 ### Flags
-- **`-y --yes`** — Proceed without confirmation
+- **`--dry-run`** — Preview only: print where the run would resume and change nothing
+- **`-y --yes`** — Resume the run; without --yes or --dry-run, a call that would resume exits 15
 - **`--provider-priority <list>`** — Comma-separated provider priority override (e.g. mistral-vibe,claude-code)
 - **`--skip-acceptance`** — Skip the acceptance step of the phase this resume restarts at; its configured gate still runs
 - **`--reload-config`** — Read phax.json and phax.local.json from the main checkout again and replace the run's configuration snapshot
@@ -798,7 +799,7 @@ Side effects: creates worktrees, commits files, writes to ~/.phax/runs/.
 ### Examples
 
 ```
-phax resume usage-cli
+phax resume usage-cli --dry-run
 ```
 
 ```
@@ -813,9 +814,9 @@ Environment: CLAUDE_CONFIG_DIR, CODEX_HOME, VIBE_HOME
 
 ## `phax reset-phase`
 
-- **Usage:** `phax reset-phase [-y --yes] [--json] <short-name> [phase-id]`
+- **Usage:** `phax reset-phase [FLAGS] <short-name> [phase-id]`
 
-Resets a stuck or failed phase: its folder is archived, its worktree and branch are removed, and the run becomes resumable so phax resume starts the phase over. Without --yes it first previews what the reset would discard.
+Resets a stuck or failed phase: its folder is archived, its worktree and branch are removed, and the run becomes resumable so phax resume starts the phase over. --dry-run previews what the reset would discard and exits 0, changing nothing; --yes resets. Without either, a call that would reset exits 15 with a sentence naming both, asking nothing, on a terminal or not.
 
 A run in awaiting_review (stopped at a declared interactive phase or a held one) can reset only the stopped phase: the preview lists the uncommitted corrections in its worktree and the person's .phax-context/correction-handoff.md when it exists, the reset discards review-stop.json, and phax resume then runs the phase again from the start, first turn included. At a held stop the preview names the phase commit it discards, and the phase is held again when it commits. A phase of an acceptance pair whose closed stop ran the authored step is not reset once the pair's passing phase has started, like the acceptance phase itself: the passing phase judges the pair's latest authored commit. An earlier phase is committed work the stop sits on, and a later one has not started, so both are refused.
 
@@ -826,13 +827,14 @@ The reset takes the run lock: while a run, a resume or an enter-phase --new-sess
 - **`[phase-id]`** — Phase identifier to reset, e.g. phase-02; defaults to the stuck phase
 
 ### Flags
-- **`-y --yes`** — Proceed without confirmation (removes the worktree and branch)
+- **`--dry-run`** — Preview only: print what the reset would discard and change nothing
+- **`-y --yes`** — Reset the phase (removes the worktree and branch); without --yes or --dry-run, a call that would reset exits 15
 - **`--json`** — Answer in JSON: the output on stdout, messages as JSON lines on stderr
 
 ### Examples
 
 ```
-phax reset-phase usage-cli
+phax reset-phase usage-cli phase-02 --dry-run
 ```
 
 ```

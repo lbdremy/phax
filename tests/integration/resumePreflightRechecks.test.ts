@@ -40,14 +40,15 @@ import {
 import { phaseStatusFile } from "../helpers/phaseStatusFixture.js";
 import { checkedHome } from "../helpers/testHome.js";
 
-/** `phax resume <ref>` through the runner: stdout lines to `port.log`, stderr (notes and a
- *  declared error's sentence alike) to `port.error` as one entry. */
+/** `phax resume <ref> --yes`, or `--dry-run` without `yes`, through the runner: stdout lines to
+ *  `port.log`, stderr (notes and a declared error's sentence alike) to `port.error` as one
+ *  entry. */
 async function runResume(
   ref: string,
   opts: { yes?: boolean },
   port: { log(m: string): void; error(m: string): void },
 ): Promise<number> {
-  const result = await phaxCall(opts.yes === true ? ["resume", ref, "--yes"] : ["resume", ref]);
+  const result = await phaxCall(["resume", ref, opts.yes === true ? "--yes" : "--dry-run"]);
   for (const line of result.outLines) port.log(line);
   if (result.err !== "") port.error(result.err.replace(/\n$/, ""));
   return result.code;
@@ -616,7 +617,7 @@ describe("phax resume — the resume preflight's decision, previewed then cleare
   }
 
   // ac-resume-preview
-  it("without --yes prints where the run resumes, exits 0 and creates nothing", async () => {
+  it("with --dry-run prints where the run resumes, exits 0 and creates nothing", async () => {
     const { r, shortName } = await interruptedRun();
     const worktreesBefore = git(["worktree", "list", "--porcelain"], r.repo);
     const out = recordingOutput();
@@ -628,7 +629,6 @@ describe("phax resume — the resume preflight's decision, previewed then cleare
       `Run "${r.namespace}.${shortName}" (state: interrupted) — would resume from phase 2: phase-02`,
       // The run folder was built without a snapshot, so the resume takes one; a preview saves none.
       "configuration: the run had no snapshot; taken now from the main checkout",
-      "Pass --yes to proceed.",
     ]);
     expect(out.errors).toEqual([]);
     expect(phaseBranches(r, "phase-02")).toBe("");

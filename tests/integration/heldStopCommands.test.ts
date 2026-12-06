@@ -399,10 +399,10 @@ function makeCorrections(): void {
 }
 
 describe("phax reset-phase on a held run", () => {
-  it("previews the phase commit and the two corrections, and changes nothing without --yes", async () => {
+  it("previews the phase commit and the two corrections, and changes nothing with --dry-run", async () => {
     const c2 = phaseCommit();
     makeCorrections();
-    const call = await phaxCall(["reset-phase", SHORT, "phase-02"]);
+    const call = await phaxCall(["reset-phase", SHORT, "phase-02", "--dry-run"]);
     expect(call.code).toBe(0);
 
     const text = call.outLines.join("\n");

@@ -101,9 +101,9 @@ describe("phax run and phax resume on the runner", () => {
   });
 
   // ac-json-every-command
-  it("resume --json without --yes answers its preview and takes no lock", async () => {
+  it("resume --dry-run --json answers its preview and takes no lock", async () => {
     const lockBefore = repo.readLock();
-    const result = await call(["resume", repo.runShortName, "--json"]);
+    const result = await call(["resume", repo.runShortName, "--dry-run", "--json"]);
     expect(result.code).toBe(0);
     const answer = JSON.parse(result.out) as {
       outcome: { kind: string; nextPhaseId: string };
