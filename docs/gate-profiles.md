@@ -182,7 +182,7 @@ A plain string command is not checked this way: one that holds `|` is still spli
 
 Under either rule:
 
-- A producer ended by SIGPIPE, because the consumer stopped reading, is not a failure.
+- A producer ended by SIGPIPE, because the consumer stopped reading, is not a failure. Many producers never die that way, though: a Node program, or a Rust binary that ignores SIGPIPE, may instead get an EPIPE write error and exit non-zero. Under `first-failure`, a consumer that stops reading early can then fail the step through the producer's exit; under `last` it cannot.
 - A producer ended by any other signal fails the step with exit code 128 + the signal's number.
 - A consumer ended by a signal gives the pipe 128 + the signal's number, unless the producer's own exit decides first.
 - A command that cannot be spawned fails the step with exit code 127. A consumer that cannot be spawned leaves the producer not run. A producer that cannot be spawned leaves the consumer to run on an empty input. Unlike a string command that cannot be spawned, this is a step failure that goes to the fix loop, not a fault of the run.
