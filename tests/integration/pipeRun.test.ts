@@ -590,6 +590,53 @@ describe("the pipe in the step's log", () => {
   );
 });
 
+describe("a failing pipe with a large report", () => {
+  // F3 of the code review: the step's log keeps the whole copy of the
+  // producer's report, while the fix prompt quotes a bounded excerpt of it
+  // (its first 8 KiB and last 24 KiB) and names the full log.
+  const PROMPT_BOUND = 40 * 1024;
+  const findings = Array.from(
+    { length: 20_000 },
+    (_, index) => `{"rule":"no-unused","file":"src/module-${index}.ts","line":${index}}`,
+  );
+  // One finding a line: about 1 MB of valid JSON the checker fails on.
+  const largeReport = `{"findings":[\n${findings.join(",\n")}\n]}\n`;
+
+  it.each(["before-gate", "gate"] as const)(
+    "a %s pipe: the log keeps the whole report, the fix prompt a bounded excerpt naming the log",
+    async (where) => {
+      expect(largeReport.length).toBeGreaterThan(1_000_000);
+      const tools = pipeScripts();
+      const check = pipe(tools.printFile("report.json", 0), tools.checker(), "last");
+      const outcome = await runBeforeGateCase({
+        beforeGate: where === "before-gate" ? [{ id: "check", command: check }] : [],
+        profileBeforeGate: [],
+        gate: where === "gate" ? [check] : [GATE],
+        scripts: where === "gate" ? {} : GATE_SCRIPT,
+        files: { ...tools.files, "report.json": largeReport },
+        turns: [PHASE_TURN, { files: { "report.json": '{"findings":[]}\n' } }],
+      });
+
+      expect(Result.isSuccess(outcome.result)).toBe(true);
+      const log =
+        where === "before-gate"
+          ? stepLogPath(outcome, 1, "check")
+          : join(outcome.phaseFolder, "checks-attempt-01.log");
+      expect(readFileSync(log, "utf8")).toContain(largeReport);
+
+      // The phase prompt, then the fix prompt.
+      const prompt = outcome.prompts[1] ?? "";
+      expect(prompt.startsWith("# Gate checks failed")).toBe(true);
+      expect(prompt.length).toBeLessThan(PROMPT_BOUND);
+      const named = prompt
+        .split("\n")
+        .filter((line) => line.startsWith("[phax: ") && line.endsWith(`the full log is ${log}]`));
+      expect(named).toHaveLength(1);
+    },
+    RUN_TIMEOUT.timeout,
+  );
+});
+
 describe("a pipe follows its step's layer", () => {
   // ac-layers (the run half; the load half is in pipeConfig.test.ts)
   it("runs the pipe gate step phax.local.json's profile declares", RUN_TIMEOUT, async () => {

@@ -397,3 +397,73 @@ describe("buildFixPrompt for a failing pipe (piped-writers §5.8)", () => {
     );
   });
 });
+
+describe("buildFixPrompt quotes a bounded excerpt of a large log (piped-writers §5.12)", () => {
+  // The excerpt's bound: the first 8 KiB and the last 24 KiB of the log's text.
+  const BOUND = 32 * 1024;
+  // A pipe's log holding a copy of a producer's report of about 2 MB.
+  const reportLines = Array.from(
+    { length: 40_000 },
+    (_, index) => `{"rule":"no-unused","file":"src/module-${index}.ts","line":${index}}`,
+  );
+  const largeLog = [
+    "$ oxlint -f json . | holdline oxlint check",
+    "[producer] oxlint -f json .",
+    "[producer stdout]",
+    ...reportLines,
+    "[producer] exit 1",
+    "[consumer] holdline oxlint check",
+    "3 new findings",
+    "exit 1",
+  ].join("\n");
+  const logPath = "/phase-01/checks-attempt-01.before-gate-check.log";
+
+  function excerptOf(prompt: string): string {
+    const lines = prompt.split("\n");
+    const open = lines.indexOf("```");
+    const close = lines.indexOf("```", open + 1);
+    return lines.slice(open + 1, close).join("\n");
+  }
+
+  it.each([
+    [
+      "a before-gate step",
+      {
+        attempt: 1,
+        failedStep: "before-gate" as const,
+        id: "check",
+        command: "oxlint -f json . | holdline oxlint check",
+        exitCode: 1,
+        failedPipeCommand: { side: "consumer" as const, command: "holdline oxlint check" },
+        logPath,
+        logContent: largeLog,
+      },
+    ],
+    ["a gate step", { ...baseInput, logPath, logContent: largeLog }],
+  ])("%s: keeps the log's head and tail and names the full log", (_label, input) => {
+    expect(largeLog.length).toBeGreaterThan(2_000_000);
+    const prompt = buildFixPrompt(input);
+    const excerpt = excerptOf(prompt);
+
+    expect(prompt.length).toBeLessThan(BOUND + 4 * 1024);
+    // Whole lines from the head and the tail: the pipe's line and the consumer's verdict.
+    expect(excerpt.startsWith("$ oxlint -f json . | holdline oxlint check\n")).toBe(true);
+    expect(excerpt.endsWith("[consumer] holdline oxlint check\n3 new findings\nexit 1")).toBe(true);
+    const marker = excerpt
+      .split("\n")
+      .filter((line) => line.startsWith("[phax: ") && line.includes(logPath));
+    expect(marker).toHaveLength(1);
+    // Every line quoted is a whole line of the log, and the left-out count adds up.
+    const quoted = excerpt.split("\n").filter((line) => !line.startsWith("[phax: "));
+    const logLines = new Set(largeLog.split("\n"));
+    expect(quoted.filter((line) => !logLines.has(line))).toEqual([]);
+    const leftOut = Number(/(\d+) characters/.exec(marker[0] ?? "")?.[1]);
+    expect(leftOut + excerpt.length - (marker[0]?.length ?? 0) - 1).toBe(largeLog.length);
+  });
+
+  it("quotes a log within the bound whole", () => {
+    const log = reportLines.slice(0, 100).join("\n");
+    expect(log.length).toBeLessThan(BOUND);
+    expect(excerptOf(buildFixPrompt({ ...baseInput, logContent: log }))).toBe(log);
+  });
+});

@@ -46,6 +46,33 @@ function failedPipeLine(failed: StepFailurePromptInput["failedPipeCommand"]): st
     : [`**Command that gave the exit:** the ${failed.side}, \`${failed.command}\``];
 }
 
+/**
+ * How much of a step's log a fix prompt quotes: the first
+ * `LOG_EXCERPT_HEAD_CHARS` and the last `LOG_EXCERPT_TAIL_CHARS` characters,
+ * each cut at a line break where one falls in range (32 KiB of text at most,
+ * a few thousand tokens). A pipe's log holds a copy of the producer's report,
+ * which can be megabytes; the log file keeps all of it, and the prompt names
+ * it in the line that replaces what it leaves out.
+ */
+const LOG_EXCERPT_HEAD_CHARS = 8 * 1024;
+const LOG_EXCERPT_TAIL_CHARS = 24 * 1024;
+
+/** `content` when it fits the excerpt's bounds, else its head and tail around a line naming the full log. */
+function logExcerpt(content: string, logPath: string): string {
+  if (content.length <= LOG_EXCERPT_HEAD_CHARS + LOG_EXCERPT_TAIL_CHARS) return content;
+  const headBreak = content.lastIndexOf("\n", LOG_EXCERPT_HEAD_CHARS - 1);
+  const headEnd = headBreak > 0 ? headBreak + 1 : LOG_EXCERPT_HEAD_CHARS;
+  const tailFrom = content.length - LOG_EXCERPT_TAIL_CHARS;
+  const tailBreak = content.indexOf("\n", tailFrom - 1);
+  const tailStart = tailBreak >= 0 && tailBreak < content.length - 1 ? tailBreak + 1 : tailFrom;
+  const head = content.slice(0, headEnd);
+  return [
+    head.endsWith("\n") ? head.slice(0, -1) : head,
+    `[phax: ${tailStart - headEnd} characters of this log left out here; the full log is ${logPath}]`,
+    content.slice(tailStart),
+  ].join("\n");
+}
+
 /** The attempt changed protected paths: the agent's turn, a gate step, or a plain before-gate step. */
 interface ProtectedOnlyPromptInput {
   readonly attempt: number;
@@ -195,7 +222,7 @@ export function buildFixPrompt(input: BuildFixPromptInput): string {
       "## Step output",
       "",
       "```",
-      input.logContent,
+      logExcerpt(input.logContent, input.logPath),
       "```",
       "",
       `Full output: ${input.logPath}`,
@@ -290,7 +317,7 @@ export function buildFixPrompt(input: BuildFixPromptInput): string {
     "## Gate output",
     "",
     "```",
-    logContent,
+    logExcerpt(logContent, logPath),
     "```",
     "",
     ...protectedSection(protectedChanges, protectedBase),
