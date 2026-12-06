@@ -796,7 +796,7 @@
       "kind": "diagnostic",
       "file": "src/domain/prune.ts",
       "rule": "typescript/consistent-return",
-      "count": 2,
+      "count": 1,
       "reason": "debt"
     },
     {
@@ -3337,7 +3337,7 @@
       "kind": "diagnostic",
       "file": "tests/integration/pruneCommand.test.ts",
       "rule": "typescript/no-unsafe-type-assertion",
-      "count": 5,
+      "count": 4,
       "reason": "debt"
     },
     {
