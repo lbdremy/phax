@@ -1,8 +1,9 @@
 // Which runs `phax ls` lists: the registries it reads and the namespaces it keeps of each.
 // The current project's by default; every run of its registry with `--all`; its own and the
 // linked code repository's with `--linked`, which alone reads the linked phax.json; the phax
-// home's whole registry outside a project. A phax.json that is found but does not load refuses
-// as every command's configuration does.
+// home's whole registry outside a project, under the state root the home's own config.json
+// declares, else the home itself. A phax.json, or the home's config.json, that is found but does
+// not load refuses as every command's configuration does.
 import { Data, Effect, Result } from "effect";
 import { ConfigValidationError } from "../domain/errors.js";
 import { emptyScopeLine, type LsScope } from "../domain/runList.js";
@@ -10,7 +11,7 @@ import { FileSystem, type FsError } from "../ports/fs.js";
 import { Git, type GitError } from "../ports/git.js";
 import type { ResolvedConfig } from "../schemas/phaxConfig.js";
 import { findProjectConfig, resolveCodeLink } from "./codeLink.js";
-import { loadConfig } from "./loadConfig.js";
+import { homeStateRoot, loadConfig } from "./loadConfig.js";
 import type { UsableHome } from "./phaxHome.js";
 
 /** `phax ls --linked` refused: no code repository is linked, or the link does not resolve. */
@@ -77,8 +78,9 @@ function linkedConfig(
 
 /**
  * The registries `phax ls` reads from `cwd` and the runs it keeps of each. Outside a project
- * (no git working tree, or no phax.json in it): the phax home's registry, every run, and
- * `--linked` refused. In a project: its own namespace under its state root by default, every
+ * (no git working tree, or no phax.json in it): the phax home's registry, under the `state.root`
+ * the home's config.json declares (homeStateRoot) as in a project, every run, and `--linked`
+ * refused. In a project: its own namespace under its state root by default, every
  * run of that registry with `--all`, and with `--linked` its namespace and the linked code
  * repository's, each under its own project's state root (one read when both are equal).
  */
@@ -97,8 +99,10 @@ export function resolveLsScope(
     );
     if (!located) {
       if (linked) return yield* Effect.fail(new LsLinkRefusedError({ message: NO_PROJECT_LINK }));
+      const stateRoot = homeStateRoot(home);
+      if (Result.isFailure(stateRoot)) return yield* Effect.fail(stateRoot.failure);
       return {
-        reads: [{ stateRoot: home.path, scope: { kind: "all" } }],
+        reads: [{ stateRoot: stateRoot.success, scope: { kind: "all" } }],
         config: null,
         emptyLine: null,
       } satisfies LsScopeResolution;

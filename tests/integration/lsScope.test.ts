@@ -187,3 +187,35 @@ describe("phax ls scoping, garden without a failed run", () => {
     expect(line).toContain("phax ls --all");
   });
 });
+
+describe("phax ls scoping, the registry under the home's configured state root", () => {
+  let world: LsScopeWorld;
+
+  beforeAll(() => {
+    world = createLsScopeWorld({ stateRootInHomeConfig: true });
+  });
+
+  afterAll(() => {
+    world.dispose();
+  });
+
+  it("ls-outside-home-state-root: ls outside a project reads the registry under the home config.json's state.root", () => {
+    const rows = lsRows(world.outside);
+
+    expect(shortNames(rows)).toEqual(world.runs.map((run) => run.shortName).toSorted());
+  });
+
+  it("ls-outside-home-state-root: ls --complete outside a project offers the runs of that registry", () => {
+    const call = ls(world.outside, "--complete");
+
+    expect(call.code, call.stderr).toBe(0);
+    const lines = call.stdout.split("\n").filter((line) => line !== "");
+    expect(lines.toSorted()).toEqual(
+      world.runs.map((run) => `${run.shortName}:${run.state}`).toSorted(),
+    );
+  });
+
+  it("ls-outside-home-state-root: a project without its own state.root reads the same registry", () => {
+    expect(shortNames(lsRows(world.garden))).toEqual(world.shortNamesOf("garden"));
+  });
+});

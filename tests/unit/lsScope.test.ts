@@ -191,12 +191,13 @@ afterAll(() => {
 function resolve(
   cwd: string,
   flags: { all?: boolean; linked?: boolean } = {},
+  phaxHome: string = home,
 ): Promise<Result.Result<LsScopeResolution, ConfigValidationError | LsLinkRefusedError>> {
   return Effect.runPromise(
     Effect.result(
       resolveLsScope({
         cwd,
-        home: testHome(home),
+        home: testHome(phaxHome),
         all: flags.all === true,
         linked: flags.linked === true,
       }).pipe(Effect.provide(Layer.merge(makeRootedNodeFileSystemLayer(cwd), NodeGitLayer))),
@@ -277,6 +278,27 @@ describe("resolveLsScope", () => {
     expect(scope.config).toBeNull();
     expect(scope.emptyLine).toBeNull();
     expect(await refusal(outside, { linked: true })).toBeInstanceOf(LsLinkRefusedError);
+  });
+
+  it("reads the registry under the state.root the home's config.json sets, outside a project", async () => {
+    const configuredHome = join(root, "configured-home");
+    const elsewhere = join(root, "elsewhere-state");
+    put(join(configuredHome, "config.json"), JSON.stringify({ state: { root: elsewhere } }));
+
+    const answer = await resolve(outside, {}, configuredHome);
+
+    if (Result.isFailure(answer)) throw new Error(answer.failure.message);
+    expect(answer.success.reads).toEqual([{ stateRoot: elsewhere, scope: { kind: "all" } }]);
+  });
+
+  it("refuses outside a project when the home's config.json does not load", async () => {
+    const crackedHome = join(root, "cracked-home");
+    put(join(crackedHome, "config.json"), "{ not json\n");
+
+    const answer = await resolve(outside, {}, crackedHome);
+
+    if (Result.isSuccess(answer)) throw new Error("expected a refusal");
+    expect(answer.failure).toBeInstanceOf(ConfigValidationError);
   });
 
   it("ls-broken-config: keeps the configuration error of a phax.json that does not load", async () => {
