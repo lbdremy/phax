@@ -1049,7 +1049,7 @@ describe("records explain and list (real git)", () => {
           time: at(startedAt, 300),
           outcome,
         });
-        const attribution = (fields: Omit<GateAttribution, "phase" | "gateWrites">): string =>
+        const attemptRecord = (fields: Omit<GateAttribution, "phase" | "gateWrites">): string =>
           JSON.stringify(
             encodeGateAttributionFile(
               withSchemaUrl("gate-attribution", { phase: "phase-01", gateWrites: null, ...fields }),
@@ -1057,7 +1057,7 @@ describe("records explain and list (real git)", () => {
           );
         const sha = await phaseRecord("run-before-gate-1786800000023", {
           "checks-attempt-01.log": "log one",
-          "checks-attempt-01.attribution.json": attribution({
+          "checks-attempt-01.attribution.json": attemptRecord({
             time: at("2026-11-23T10:04:11.020Z", 1300),
             beforeGate: [
               writer("2026-11-23T10:04:11.030Z"),
@@ -1067,7 +1067,7 @@ describe("records explain and list (real git)", () => {
             protectedPaths: null,
           }),
           "checks-attempt-02.log": "log two",
-          "checks-attempt-02.attribution.json": attribution({
+          "checks-attempt-02.attribution.json": attemptRecord({
             time: at("2026-11-23T10:12:00.000Z", 2700),
             beforeGate: [
               writer("2026-11-23T10:12:00.010Z"),
