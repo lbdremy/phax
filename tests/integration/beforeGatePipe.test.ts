@@ -473,14 +473,12 @@ describe("the fix loop over a failing before-gate pipe", () => {
     { timeout: 30_000 },
     async () => {
       const producer = node("report.cjs", 1);
+      const consumer = node("baseline.cjs", BASELINE, 0);
       const { backend, outcome } = runFixLoop(
         [
           {
             id: "prune-lint",
-            command: [
-              pipe(producer, node("baseline.cjs", BASELINE, 0), "first-failure"),
-              node("fmt.cjs", BASELINE),
-            ],
+            command: [pipe(producer, consumer, "first-failure"), node("fmt.cjs", BASELINE)],
             protectedWrites: [BASELINE],
           },
         ],
@@ -492,8 +490,14 @@ describe("the fix loop over a failing before-gate pipe", () => {
       expect(Result.isFailure(result)).toBe(true);
       const prompt = backend.impl.resumeCalls[0]?.prompt ?? "";
       expect(prompt).toContain("**Failed before-gate step:** `prune-lint`");
-      expect(prompt).toContain(`**Failed command:** \`${producer}\``);
-      expect(prompt).toContain("**Exit code:** 1");
+      // The pipe as printed, then the side that gave the exit, as a gate step's prompt.
+      expect(prompt).toContain(
+        [
+          `**Failed command:** \`${producer} | ${consumer}\``,
+          `**Command that gave the exit:** the producer, \`${producer}\``,
+          "**Exit code:** 1",
+        ].join("\n"),
+      );
       expect(prompt).toContain(`failed: ${producer}`);
       expect(prompt).toContain("REPORT");
       expect(prompt).toContain(
@@ -532,10 +536,11 @@ describe("the fix loop over a failing before-gate pipe", () => {
     "puts the worktree back before the first writer when %s cannot be spawned (%s)",
     { timeout: 30_000 },
     async (_side, _exit, command) => {
+      const check = command(node("drain.cjs", 0));
       const { backend, outcome } = runFixLoop(
         [
           { id: "prune", command: node("prune.cjs"), protectedWrites: [BASELINE] },
-          { id: "check", command: command(node("drain.cjs", 0)) },
+          { id: "check", command: check },
         ],
         0,
       );
@@ -544,7 +549,10 @@ describe("the fix loop over a failing before-gate pipe", () => {
       // A step fail, not a fault: the loop judged it and ran out of fixes.
       if (!Result.isFailure(result)) throw new Error("the fix loop passed");
       expect(result.failure).toBeInstanceOf(GateAttemptsExhaustedError);
-      expect(result.failure.message).toContain(`before-gate step "check": ${MISSING} (exit 127)`);
+      // The pipe as printed, as a gate step's failure names its command.
+      expect(result.failure.message).toContain(
+        `before-gate step "check": ${check.pipe[0]} | ${check.pipe[1]} (exit 127)`,
+      );
       expect(backend.impl.resumeCalls).toHaveLength(0);
       // The writer's change is undone: the worktree holds the base's baseline again.
       expect(readFileSync(join(repo, BASELINE), "utf8")).toBe(BASELINE_AT_BASE);
