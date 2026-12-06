@@ -644,7 +644,7 @@ gates    committed after 2 attempt(s)   surfaces  local, structural
     protected paths                 pass      81 ms
 ```
 
-A duration under a second shows in milliseconds. A record written before times were recorded shows `time unknown`. A skipped acceptance step shows `not run`. An attempt with no readable step record shows `steps unknown`. With `--json`, the answer's `gateAttempts` holds the same attempts, steps and times, and its `gateProfile` the profile's id, or `null` when the record did not record it.
+A duration under a second shows in milliseconds. A record written before times were recorded shows `time unknown`. A skipped acceptance step shows `not run`. An attempt with no readable step record shows `steps unknown`. With `--json`, the answer's `gateAttempts` holds the same attempts, steps and times (a [pipe](docs/gate-profiles.md#pipes) step's command as its `{ "pipe": [...], "exit": ... }` object), and its `gateProfile` the profile's id, or `null` when the record did not record it.
 
 ### When the records branch and its remote disagree
 
