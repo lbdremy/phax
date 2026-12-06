@@ -215,7 +215,18 @@ function renderResetPhase(value: ResetPhaseOutput): string {
 }
 
 const RESET_PHASE_HELP =
-  "Resets a stuck or failed phase: its folder is archived, its worktree and branch are removed, and the run becomes resumable so phax resume starts the phase over. --dry-run previews what the reset would discard and exits 0, changing nothing; --yes resets. Without either, a call that would reset exits 15 with a sentence naming both, asking nothing, on a terminal or not.\n\nA run in awaiting_review (stopped at a declared interactive phase or a held one) can reset only the stopped phase: the preview lists the uncommitted corrections in its worktree and the person's .phax-context/correction-handoff.md when it exists, the reset discards review-stop.json, and phax resume then runs the phase again from the start, first turn included. At a held stop the preview names the phase commit it discards, and the phase is held again when it commits. A phase of an acceptance pair whose closed stop ran the authored step is not reset once the pair's passing phase has started, like the acceptance phase itself: the passing phase judges the pair's latest authored commit. An earlier phase is committed work the stop sits on, and a later one has not started, so both are refused.\n\nThe reset takes the run lock: while a run, a resume or an enter-phase --new-session turn holds it, the reset is refused with exit 7 and nothing changes.";
+  "Resets a stuck or failed phase: its folder is archived, its worktree and branch are removed, and the run becomes resumable so phax resume starts the phase over. --dry-run previews what the reset would discard and exits 0, changing nothing; --yes resets. Without either, a call that would reset exits 15 with a sentence naming both, asking nothing, on a terminal or not.";
+
+const RESET_PHASE_TOPICS = [
+  {
+    name: "review-stop",
+    text: "A run in awaiting_review (stopped at a declared interactive phase or a held one) can reset only the stopped phase: the preview lists the uncommitted corrections in its worktree and the person's .phax-context/correction-handoff.md when it exists, the reset discards review-stop.json, and phax resume then runs the phase again from the start, first turn included. At a held stop the preview names the phase commit it discards, and the phase is held again when it commits. A phase of an acceptance pair whose closed stop ran the authored step is not reset once the pair's passing phase has started, like the acceptance phase itself: the passing phase judges the pair's latest authored commit. An earlier phase is committed work the stop sits on, and a later one has not started, so both are refused.",
+  },
+  {
+    name: "lock",
+    text: "The reset takes the run lock: while a run, a resume or an enter-phase --new-session turn holds it, the reset is refused with exit 7 and nothing changes.",
+  },
+];
 
 export function makeResetPhaseCommand(layers: ResetPhaseLayers = {}) {
   const build = layers.build ?? realLayer;
@@ -224,6 +235,7 @@ export function makeResetPhaseCommand(layers: ResetPhaseLayers = {}) {
     name: "reset-phase",
     summary: "Reset a stuck or failed phase so phax resume re-runs it from scratch",
     help: RESET_PHASE_HELP,
+    topics: RESET_PHASE_TOPICS,
     examples: [
       "phax reset-phase usage-cli phase-02 --dry-run",
       "phax reset-phase usage-cli phase-02 --yes",

@@ -268,6 +268,8 @@ interface ProgramDeclared<
   /** Gain (the program's notice): one stderr text once the program's preflight holds. */
   readonly notice?: (call: GuardedCall & { readonly env: VariablesOf<S> }) => string | undefined;
   readonly exits: ProgramExits;
+  /** Gain (exit codes in a command's help): a short label per exit code. */
+  readonly exitLabels?: Readonly<Record<number, string>>;
   readonly commands: C;
   readonly usage?: ProgramUsage;
   readonly options?: Source<StructContract>;

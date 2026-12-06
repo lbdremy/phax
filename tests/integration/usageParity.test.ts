@@ -72,6 +72,22 @@ function programTree(): CommandNode {
       subcommands: [],
     });
   }
+  // The help command's tree: `phax help <command words> [topic]` for each command declaring
+  // topics, following its group path, with no flag of its own.
+  const help: CommandNode = { name: "help", flags: [], subcommands: [] };
+  for (const command of phaxProgram.commands) {
+    if ((command.topics ?? []).length === 0) continue;
+    let node = help;
+    for (const word of fullName(command)) {
+      let child = node.subcommands.find((each) => each.name === word);
+      if (child === undefined) {
+        child = { name: word, flags: [], subcommands: [] };
+        node.subcommands.push(child);
+      }
+      node = child;
+    }
+  }
+  if (help.subcommands.length > 0) root.subcommands.push(help);
   return root;
 }
 

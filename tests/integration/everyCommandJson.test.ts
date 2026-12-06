@@ -31,9 +31,13 @@ vi.mock("node:os", async (importOriginal) =>
 const ROOT = process.cwd();
 const MESSAGE_KINDS = ["note", "written", "error", "refused", "defect"];
 
-/** The commands of the committed usage spec: every declared path that is no group. */
+/** The commands of the committed usage spec: every declared path that is no group, outside the
+ *  help command's tree (`help <command words> [topic]`, which only mirrors commands for the
+ *  completion of their topics). */
 function usageCommands(): ReadonlyArray<string> {
-  const keys = [...usageDeclarations(readFileSync(join(ROOT, "phax.usage.kdl"), "utf8")).keys()];
+  const keys = [
+    ...usageDeclarations(readFileSync(join(ROOT, "phax.usage.kdl"), "utf8")).keys(),
+  ].filter((key) => key !== "help" && !key.startsWith("help "));
   return keys.filter((key) => key !== "" && !keys.some((other) => other.startsWith(`${key} `)));
 }
 
