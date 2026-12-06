@@ -95,7 +95,7 @@ describe("phaxProgram", () => {
     expect(optionsOf("plans lint")).toEqual([]);
   });
 
-  it("declares ls's filters and --complete", () => {
+  it("declares ls's filters, --complete and its scopes", () => {
     expect(optionsOf("ls")).toEqual([
       "--active",
       "--failed",
@@ -103,6 +103,8 @@ describe("phaxProgram", () => {
       "--awaiting-review",
       "--archived",
       "--complete",
+      "--all",
+      "--linked",
     ]);
   });
 

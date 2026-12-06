@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { Effect, Result, Layer } from "effect";
+import { Effect, Result } from "effect";
 import { phaxCall } from "../../helpers/runnerCall.js";
 import { ConfigValidationError } from "../../../src/domain/errors.js";
 import { makeFakeLock } from "../../../src/infra/fakes/lock.js";
@@ -21,11 +21,6 @@ vi.mock("../../../src/app/resolveRunInfo.js", () => ({
 
 vi.mock("../../../src/infra/lock.js", () => ({
   makeNodeLockLayer: vi.fn(() => makeFakeLock().layer),
-}));
-
-vi.mock("../../../src/infra/fs.js", () => ({
-  NodeFileSystemLayer: Layer.empty,
-  makeRootedNodeFileSystemLayer: () => Layer.empty,
 }));
 
 function makeConfig(namespace = "myproject"): ResolvedConfig {
@@ -111,7 +106,27 @@ describe("runLs — qualified names", () => {
     expect(text).toContain("NAME");
   });
 
-  it("shows two same-short-name runs in different namespaces as distinct rows", async () => {
+  it("lists only the current project's runs by default", async () => {
+    const { loadConfig } = vi.mocked(await import("../../../src/app/loadConfig.js"));
+    loadConfig.mockReturnValue(Result.succeed(makeConfig()));
+
+    const { readRegistry } = vi.mocked(await import("../../../src/app/registry.js"));
+    readRegistry.mockReturnValue(
+      Effect.succeed({
+        version: 1 as const,
+        runs: [makeRegistryEntry("myproject", "fixbug"), makeRegistryEntry("other", "refactor")],
+      }),
+    );
+
+    const { code, outLines: lines } = await phaxCall(["ls"]);
+
+    expect(code).toBe(0);
+    const text = lines.join("\n");
+    expect(text).toContain("myproject.fixbug");
+    expect(text).not.toContain("other.refactor");
+  });
+
+  it("shows two same-short-name runs in different namespaces as distinct rows with --all", async () => {
     const { loadConfig } = vi.mocked(await import("../../../src/app/loadConfig.js"));
     loadConfig.mockReturnValue(Result.succeed(makeConfig()));
 
@@ -123,7 +138,7 @@ describe("runLs — qualified names", () => {
       }),
     );
 
-    const { code, outLines: lines } = await phaxCall(["ls"]);
+    const { code, outLines: lines } = await phaxCall(["ls", "--all"]);
 
     expect(code).toBe(0);
     const text = lines.join("\n");
@@ -173,7 +188,7 @@ describe("runLs — qualified names", () => {
       }),
     );
 
-    const { code, outLines: lines } = await phaxCall(["ls", "--json"]);
+    const { code, outLines: lines } = await phaxCall(["ls", "--all", "--json"]);
 
     expect(code).toBe(0);
     const parsed = (JSON.parse(lines.join("\n")) as { runs: unknown[] }).runs;
@@ -217,7 +232,7 @@ describe("runLs — qualified names", () => {
     expect(text).not.toContain("payments-fix");
   });
 
-  it("returns 0 with (no runs) when registry is empty", async () => {
+  it("returns 0 with a line naming the project and phax ls --all when its listing is empty", async () => {
     const { loadConfig } = vi.mocked(await import("../../../src/app/loadConfig.js"));
     loadConfig.mockReturnValue(Result.succeed(makeConfig()));
 
@@ -226,6 +241,41 @@ describe("runLs — qualified names", () => {
 
     const { code, outLines: lines } = await phaxCall(["ls"]);
     expect(code).toBe(0);
-    expect(lines.join("")).toContain("(no runs)");
+    expect(lines.join("")).toBe("(no runs in myproject; phax ls --all lists every project)");
+  });
+
+  it("keeps the run-list document's shape for an empty listing under --json", async () => {
+    const { loadConfig } = vi.mocked(await import("../../../src/app/loadConfig.js"));
+    loadConfig.mockReturnValue(Result.succeed(makeConfig()));
+
+    const { readRegistry } = vi.mocked(await import("../../../src/app/registry.js"));
+    readRegistry.mockReturnValue(Effect.succeed({ version: 1 as const, runs: [] }));
+
+    const { code, outLines: lines } = await phaxCall(["ls", "--json"]);
+    expect(code).toBe(0);
+    const document: unknown = JSON.parse(lines.join("\n"));
+    expect(document).toMatchObject({ runs: [] });
+  });
+
+  it("returns 0 with (no runs) when --all finds an empty registry", async () => {
+    const { loadConfig } = vi.mocked(await import("../../../src/app/loadConfig.js"));
+    loadConfig.mockReturnValue(Result.succeed(makeConfig()));
+
+    const { readRegistry } = vi.mocked(await import("../../../src/app/registry.js"));
+    readRegistry.mockReturnValue(Effect.succeed({ version: 1 as const, runs: [] }));
+
+    const { code, outLines: lines } = await phaxCall(["ls", "--all"]);
+    expect(code).toBe(0);
+    expect(lines.join("")).toBe("(no runs)");
+  });
+
+  it("refuses --linked when phax.json links no code repository, exit 1", async () => {
+    const { loadConfig } = vi.mocked(await import("../../../src/app/loadConfig.js"));
+    loadConfig.mockReturnValue(Result.succeed(makeConfig()));
+
+    const { code, outLines, errLines } = await phaxCall(["ls", "--linked"]);
+    expect(code).toBe(1);
+    expect(outLines).toEqual([]);
+    expect(errLines.join("")).toBe("✗ ls refused: phax.json links no code repository");
   });
 });
