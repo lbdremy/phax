@@ -120,7 +120,7 @@ describe("pre-upgrade providers.json", () => {
       Effect.flip(loadProviderConfig(home()).pipe(Effect.provide(NodeFileSystemLayer))),
     );
     expect(error.message).toContain("providers.mistral-vibe.modelEnvVar");
-    expect(error.message).toContain("phax agent setup providers --write");
+    expect(error.message).toContain("phax agent setup providers --yes");
   });
 
   it("ac-successor: --yes lists mistral-medium-3.5 in place of the alias ids", async () => {

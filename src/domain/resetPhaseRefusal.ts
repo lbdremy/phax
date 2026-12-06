@@ -51,7 +51,7 @@ function checkTargetAtStop(
   if (stopped === undefined || target.phaseId === stopped.phaseId) return null;
   const why =
     target.phaseIndex < stopped.phaseIndex
-      ? `Reset "${stopped.phaseId}" first (\`phax reset-phase ${shortName} ${stopped.phaseId}\`).`
+      ? `Reset "${stopped.phaseId}" first (\`phax reset-phase ${shortName} ${stopped.phaseId} --yes\`).`
       : `"${target.phaseId}" has not started.`;
   return {
     reason: "phase_not_at_stop",

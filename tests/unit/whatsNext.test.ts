@@ -169,7 +169,7 @@ describe("buildWhatsNext", () => {
       expect(wn.headline).toContain("Gates failed");
       expect(wn.steps[0]?.command).toContain("phax enter-phase proj phase-03");
       expect(wn.steps[1]?.command).toContain("phax resume proj --yes");
-      expect(wn.steps[2]?.command).toContain("phax reset-phase proj phase-03");
+      expect(wn.steps[2]?.command).toBe("phax reset-phase proj phase-03 --yes");
     });
 
     it("uses <phase-id> placeholder when phaseId is absent", () => {
@@ -184,7 +184,7 @@ describe("buildWhatsNext", () => {
         NOW,
       );
       expect(wn.steps[0]?.command).toContain("phax enter-phase proj <phase-id>");
-      expect(wn.steps[2]?.command).toContain("phax reset-phase proj <phase-id>");
+      expect(wn.steps[2]?.command).toBe("phax reset-phase proj <phase-id> --yes");
     });
 
     it("names the oracle step and the --skip-acceptance correction, and no reset, for an oracle failure", () => {
@@ -361,7 +361,7 @@ describe("buildWhatsNext", () => {
       expect(wn.headline).toContain("phax resume hello-world.greet --yes --reload-config");
       expect(wn.steps.at(-1)?.command).toBe("phax resume hello-world.greet --yes --reload-config");
       expect(text).toContain("takes effect only with --reload-config");
-      expect(text).toContain("phax reset-phase hello-world.greet phase-01");
+      expect(text).toContain("phax reset-phase hello-world.greet phase-01 --yes:");
     });
 
     it("ends with resuming the run, which re-runs the gate first", () => {

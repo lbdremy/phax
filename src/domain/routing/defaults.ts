@@ -170,7 +170,7 @@ export const DEFAULT_MODEL_ROUTING: ModelRouting = {
  * Catalog ids phax used to ship and no longer routes to, with why. A
  * providers.json written by an older phax may still list them:
  * `loadProviderConfig` refuses such a file and `phax agent setup providers
- * --write` drops them.
+ * --yes` drops them.
  */
 export const RETIRED_MODEL_IDS: Readonly<Record<string, string>> = {
   "phax-mistral-medium-3.5-low": "the Mistral API refuses low reasoning for mistral-medium-3.5",
@@ -182,7 +182,7 @@ export const RETIRED_MODEL_IDS: Readonly<Record<string, string>> = {
 };
 
 /**
- * The catalog id that takes the place of a retired one: `phax agent setup providers --write`
+ * The catalog id that takes the place of a retired one: `phax agent setup providers --yes`
  * lists it where the retired id stood, and a routing table keyed on the retired id is told to
  * use it.
  */

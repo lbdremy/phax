@@ -109,6 +109,6 @@ describe("Vibe catalog: mistral-large-4-0 by name, mistral-medium-3.5 deprecated
     expect(err.path).toBe(PROVIDER_CONFIG_PATH);
     expect(err.message).toContain("phax-mistral-medium-3.5-off");
     expect(err.message).toContain("phax-mistral-medium-3.5-high");
-    expect(err.message).toContain("phax agent setup providers --write");
+    expect(err.message).toContain("phax agent setup providers --yes");
   });
 });

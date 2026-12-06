@@ -862,7 +862,7 @@ describe("resetPhase", () => {
       expect(result.failure).toBeInstanceOf(ResetPhaseError);
       expect((result.failure as ResetPhaseError).reason).toBe("phase_not_at_stop");
       expect(result.failure.message).toBe(
-        'Cannot reset "phase-02" of run "my-run": the run is awaiting review at "phase-03". Reset "phase-03" first (`phax reset-phase my-run phase-03`).',
+        'Cannot reset "phase-02" of run "my-run": the run is awaiting review at "phase-03". Reset "phase-03" first (`phax reset-phase my-run phase-03 --yes`).',
       );
       expect(await snapshot(runPath)).toEqual(before);
       expect(fakeGit.impl.deletedBranches).toHaveLength(0);

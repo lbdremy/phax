@@ -142,7 +142,7 @@ function decodeProviderFile(
 /**
  * The provider catalog: providers.json in the phax home, else the built-in one. A file that carries a
  * field phax no longer reads, or still lists an id phax no longer routes to, is refused, naming
- * each and `phax agent setup providers --write`, which drops them. The fields are checked on
+ * each and `phax agent setup providers --yes`, which drops them. The fields are checked on
  * the raw JSON first, then the file is decoded strictly, then its ids are checked.
  */
 export function loadProviderConfig(
@@ -161,7 +161,7 @@ export function loadProviderConfig(
         new ConfigValidationError({
           message:
             `"${providersPath}" carries fields phax no longer reads:\n${lines}\n` +
-            "Run `phax agent setup providers --write` to drop them, or delete them from the file.",
+            "Run `phax agent setup providers --yes` to drop them, or delete them from the file.",
           path: providersPath,
         }),
       );
@@ -175,7 +175,7 @@ export function loadProviderConfig(
         new ConfigValidationError({
           message:
             `"${providersPath}" lists models phax no longer routes to:\n${lines}\n` +
-            "Run `phax agent setup providers --write` to drop them, or delete them from the file.",
+            "Run `phax agent setup providers --yes` to drop them, or delete them from the file.",
           path: providersPath,
         }),
       );
