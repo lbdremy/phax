@@ -2,19 +2,15 @@ import { Result } from "effect";
 import { describe, expect, it } from "vitest";
 import type { BranchName } from "../../src/domain/branded.js";
 import {
-  confirmationMode,
   decideRun,
   expectedRunBranches,
   formatBytes,
   isUnderRoot,
+  keptRunReport,
   parsePruneSelection,
-  pruneExitCode,
   remoteTrackingRefsFor,
   runOwnedWorktreeRoots,
   selectPruneRuns,
-  type PruneConfirmation,
-  type PrunePlan,
-  type PruneResult,
   type PruneRunFacts,
   type PruneRunReport,
 } from "../../src/domain/prune.js";
@@ -314,33 +310,26 @@ describe("decideRun", () => {
     expect(run.kept).toBeNull();
     expect(run.branchesDiscarded).toEqual([{ branch: "phax/x--phase-02", unpreservedCommits: 2 }]);
   });
-});
 
-describe("confirmationMode", () => {
-  type Flags = Parameters<typeof confirmationMode>[0];
-  const cases = {
-    "dry-run": [
-      { dryRun: true, yes: false, json: false, stdinIsTTY: false },
-      { dryRun: true, yes: true, json: true, stdinIsTTY: true },
-    ],
-    yes: [
-      { dryRun: false, yes: true, json: false, stdinIsTTY: false },
-      { dryRun: false, yes: true, json: true, stdinIsTTY: true },
-    ],
-    prompt: [{ dryRun: false, yes: false, json: false, stdinIsTTY: true }],
-    missing: [
-      { dryRun: false, yes: false, json: false, stdinIsTTY: false },
-      { dryRun: false, yes: false, json: true, stdinIsTTY: true },
-    ],
-  } satisfies Record<PruneConfirmation, readonly Flags[]>;
-
-  for (const [mode, flagSets] of Object.entries(cases)) {
-    for (const flags of flagSets) {
-      it(`${JSON.stringify(flags)} → ${mode}`, () => {
-        expect(confirmationMode(flags)).toBe(mode);
-      });
-    }
-  }
+  it("keptRunReport reports a would-keep run as kept, nothing removed", () => {
+    const run = decideRun(
+      facts({ ...withUnpreserved, remoteBranchesKept: ["origin/phax/x"] }),
+      false,
+    );
+    expect(keptRunReport(run)).toEqual({
+      qualifiedName: "phax.x",
+      shortName: "x",
+      runId: run.runId,
+      outcome: "kept",
+      archiveBytes: 100,
+      bytesFreed: 0,
+      branchesDeleted: [],
+      branchesDiscarded: [],
+      alreadyAbsent: [],
+      remoteBranchesKept: ["origin/phax/x"],
+      kept: run.kept,
+    } satisfies PruneRunReport);
+  });
 });
 
 describe("formatBytes", () => {
@@ -354,47 +343,5 @@ describe("formatBytes", () => {
     [2048 * 1024 ** 4, "2048.0 TB"],
   ])("%d → %s", (bytes, text) => {
     expect(formatBytes(bytes)).toBe(text);
-  });
-});
-
-const runReport = (outcome: "pruned" | "kept"): PruneRunReport => ({
-  qualifiedName: "phax.x",
-  shortName: "x",
-  runId: "x-1",
-  outcome,
-  archiveBytes: 0,
-  bytesFreed: 0,
-  branchesDeleted: [],
-  branchesDiscarded: [],
-  alreadyAbsent: [],
-  remoteBranchesKept: [],
-  kept:
-    outcome === "kept"
-      ? { reason: "removal-failed", part: "archive folder", message: "EACCES" }
-      : null,
-});
-
-describe("pruneExitCode", () => {
-  const plan: PrunePlan = {
-    namespace: ns,
-    runs: [],
-    totals: { pruned: 0, kept: 0, bytesFreed: 0 },
-  };
-  const applied = (...outcomes: ("pruned" | "kept")[]): PruneResult => ({
-    kind: "applied",
-    plan,
-    report: { runs: outcomes.map(runReport), totals: { pruned: 0, kept: 0, bytesFreed: 0 } },
-  });
-
-  it.each<[string, PruneResult, number]>([
-    ["nothing-to-prune", { kind: "nothing-to-prune" }, 0],
-    ["previewed", { kind: "previewed", plan }, 0],
-    ["declined", { kind: "declined", plan }, 1],
-    ["confirmation-missing", { kind: "confirmation-missing", plan }, 1],
-    ["applied, all pruned", applied("pruned", "pruned"), 0],
-    ["applied, one kept", applied("pruned", "kept"), 3],
-    ["applied, all kept", applied("kept"), 3],
-  ])("%s → %d", (_label, result, code) => {
-    expect(pruneExitCode(result)).toBe(code);
   });
 });

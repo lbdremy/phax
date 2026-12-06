@@ -1,20 +1,21 @@
 // `phax prune [short-name...]` as the runner reads it: delete archived runs of the current
 // namespace for real. Under `--json` it answers today's prune document (namespace, dryRun, runs,
 // totals), its keys in today's order, for nothing to prune, a preview (`--dry-run`) and an applied
-// prune; the text is a view of that document. The preview is said before the confirmation, line
-// by line, as it was printed. Without `--yes` or `--dry-run` the call may ask a person, so `--json`
-// is refused for it; without `--json` a declined confirmation and a missing terminal are declared
-// errors with today's sentences. Exit 3 when an applied prune kept a run; 7 for a locked run.
+// prune; the text is a view of that document. On --dry-run and --yes the preview is said before
+// anything is deleted, line by line, as it was printed. It never asks a person: with neither flag,
+// a call that would delete a run is refused with exit 15 and a sentence naming both flags, nothing
+// said on stdout, terminal or not and under --json alike; one whose selected runs would all be
+// kept answers them as kept. Exit 3 when an applied prune kept a run; 7 for a locked run.
 import { Data, Effect, Result, Layer, absurd } from "effect";
 import * as Schema from "effect/Schema";
 import { prune } from "../../app/prune.js";
+import { confirmationOf } from "../../domain/confirmation.js";
 import {
   LockConflictError,
   PruneRefusedError,
   RegistryCorruptionError,
 } from "../../domain/errors.js";
 import {
-  confirmationMode,
   describePruneRefusal,
   formatBytes,
   parsePruneSelection,
@@ -23,16 +24,18 @@ import {
 } from "../../domain/prune.js";
 import { makeNodeGitLayer } from "../../infra/git.js";
 import { makeNodeLockLayer } from "../../infra/lock.js";
-import { makeClackPromptLayer } from "../../infra/prompt.js";
 import type { FileSystem } from "../../ports/fs.js";
 import type { Git } from "../../ports/git.js";
 import type { Lock } from "../../ports/lock.js";
-import type { Prompt } from "../../ports/prompt.js";
 import type { ResolvedConfig } from "../../schemas/phaxConfig.js";
 import { configErrorText } from "../commands/reportConfigError.js";
 import { makeRepoRootedFileSystemLayer } from "../commands/runLayers.js";
 import { AliasAnnotationId, reject } from "../commandLibrary/contract/index.js";
 import {
+  confirmationErrors,
+  confirmationExits,
+  confirmationRequired,
+  confirmationTexts,
   configured,
   exposeMessage,
   MessageFields,
@@ -43,20 +46,16 @@ import {
 /** The layers a test swaps: the program instance gets the real ones. */
 export interface PruneLayers {
   /** The layers of the services prune needs, for the repository's configuration. */
-  readonly build: (config: ResolvedConfig) => Layer.Layer<FileSystem | Git | Lock | Prompt>;
+  readonly build: (config: ResolvedConfig) => Layer.Layer<FileSystem | Git | Lock>;
 }
 
-/** The real adapters, built when the command runs (a test mocks the prompt module). */
-/** What lifts prune's confirmation, as the `--json` refusal names it: today's remedy. */
-const PRUNE_UNPROMPTED = "pass --yes to proceed or --dry-run to preview only";
-
+/** The real adapters, built when the command runs. */
 const REAL_PRUNE_LAYERS: PruneLayers = {
   build: (config) =>
     Layer.mergeAll(
       makeRepoRootedFileSystemLayer(config),
       makeNodeGitLayer(),
       makeNodeLockLayer(config.stateRoot),
-      makeClackPromptLayer(),
     ),
 };
 
@@ -95,14 +94,6 @@ class PruneRegistryError extends Data.TaggedError("PruneRegistryError")<{
 
 /** Anything else: the first line of the error's message. */
 class PruneFailed extends Data.TaggedError("PruneFailed")<{ readonly message: string }> {}
-
-/** The confirmation was declined. */
-class PruneDeclined extends Data.TaggedError("PruneDeclined")<{ readonly message: string }> {}
-
-/** There is no terminal to confirm on. */
-class PruneConfirmationMissing extends Data.TaggedError("PruneConfirmationMissing")<{
-  readonly message: string;
-}> {}
 
 const LinesFields = Schema.Struct({
   message: Schema.String,
@@ -255,16 +246,13 @@ function renderPrune(value: PruneOutput): string {
   return appliedLines(value).join("\n");
 }
 
-/** Whether stdin is a terminal: Node sets `isTTY` only on one, whatever its type says. */
-const stdinIsTerminal = (stream: { readonly isTTY?: boolean }): boolean => stream.isTTY === true;
-
 function makePruneCommand(layers: PruneLayers) {
   return defineHomeCommand({
     name: "prune",
     summary:
       "Delete archived runs of the current namespace for real, freeing their names and disk space",
-    help: "Deletes each selected archived run of the current namespace for real: its archive folder under ~/.phax/archive/<namespace>.<short-name>/, its worktree metadata in the current repository, its local branches (<branch> and <branch>--phase-NN) and, last, its registry entry — so its name and disk space come back. Before deleting the archive folder, it keeps the run's cost ledger: runs/cost-ledger.json is copied byte for byte to ~/.phax/cost-ledgers/<namespace>.<short-name>.<run-id>.json, and a failed copy keeps the run. Select runs by name (short or <namespace>.<short-name>) or with --all; only archived runs of the current namespace can be pruned, and an unknown, non-archived or other-namespace name refuses the whole command. Never touches records on phax/records/v1, remote branches, remote-tracking refs or pull requests, and never contacts a remote.\n\nA run whose local branches hold commits that no other branch, tag or remote-tracking ref keeps is kept whole unless --force is set, which discards those commits. A branch checked out in a worktree keeps the run even with --force. A locked run refuses the whole command (exit 7).\n\nAlways prints a preview first, then asks for confirmation on a TTY; --yes proceeds without asking, --dry-run deletes nothing, and without a TTY the command refuses unless --yes or --dry-run is set. --json prints one JSON document and never prompts. Exits 0 when every selected run was pruned, 1 when nothing was deleted, 3 when at least one run was kept.\n\nSide effects: writes under ~/.phax/cost-ledgers/, deletes under ~/.phax/archive/, deletes local branches and stale worktree metadata, updates ~/.phax/registry.json.",
-    examples: ["phax prune old-idea", "phax prune --all --dry-run", "phax prune --all --yes"],
+    help: "Deletes each selected archived run of the current namespace for real: its archive folder under ~/.phax/archive/<namespace>.<short-name>/, its worktree metadata in the current repository, its local branches (<branch> and <branch>--phase-NN) and, last, its registry entry — so its name and disk space come back. Before deleting the archive folder, it keeps the run's cost ledger: runs/cost-ledger.json is copied byte for byte to ~/.phax/cost-ledgers/<namespace>.<short-name>.<run-id>.json, and a failed copy keeps the run. Select runs by name (short or <namespace>.<short-name>) or with --all; only archived runs of the current namespace can be pruned, and an unknown, non-archived or other-namespace name refuses the whole command. Never touches records on phax/records/v1, remote branches, remote-tracking refs or pull requests, and never contacts a remote.\n\nA run whose local branches hold commits that no other branch, tag or remote-tracking ref keeps is kept whole unless --force is set, which discards those commits. A branch checked out in a worktree keeps the run even with --force. A locked run refuses the whole command (exit 7).\n\n--dry-run prints the preview and deletes nothing; --yes prints the preview, then deletes. Without either, a call that would delete a run exits 15 with a sentence naming both and deletes nothing, asking nothing, on a terminal or not and under --json alike; a call whose selected runs would all be kept answers them as kept. --json prints one JSON document. Exits 0 when every selected run was pruned, 3 when at least one run was kept, 15 when a deletion was not confirmed.\n\nSide effects: writes under ~/.phax/cost-ledgers/, deletes under ~/.phax/archive/, deletes local branches and stale worktree metadata, updates ~/.phax/registry.json.",
+    examples: ["phax prune old-idea --yes", "phax prune --all --dry-run", "phax prune --all --yes"],
     input: {
       args: reject(
         Schema.Array(
@@ -288,19 +276,19 @@ function makePruneCommand(layers: PruneLayers) {
             }),
           ),
           dryRun: Schema.optionalKey(
-            Schema.Boolean.annotate({ description: "Print the preview and delete nothing" }),
+            Schema.Boolean.annotate({
+              description: "Preview only: print what would be deleted and delete nothing",
+            }),
           ),
           yes: Schema.optionalKey(Schema.Boolean).annotateKey({
-            description: "Proceed without confirmation (required without a TTY)",
+            description:
+              "Delete the selected runs; without --yes or --dry-run, a call that would delete exits 15",
             [AliasAnnotationId]: "y",
           }),
         }),
       ),
     },
     output: reject(PruneOutput),
-    // Without --yes or --dry-run a person may be asked to confirm: --json never waits on one.
-    prompts: (input) => input.flags.yes !== true && input.flags.dryRun !== true,
-    unprompted: PRUNE_UNPROMPTED,
     verdicts: {
       // An applied prune that kept a run.
       3: (value) => !value.dryRun && value.runs.some((run) => run.outcome === "kept"),
@@ -316,11 +304,9 @@ function makePruneCommand(layers: PruneLayers) {
             new PruneSelectionError({ message: `✗ prune refused: ${selection.failure}` }),
           );
         }
-        const confirmation = confirmationMode({
+        const confirmation = confirmationOf({
           dryRun: input.flags.dryRun === true,
           yes: input.flags.yes === true,
-          json: false,
-          stdinIsTTY: stdinIsTerminal(process.stdin),
         });
         const result = yield* prune({
           namespace: config.namespace,
@@ -351,17 +337,13 @@ function makePruneCommand(layers: PruneLayers) {
           }),
         );
         switch (result.kind) {
-          case "declined":
-            return yield* Effect.fail(
-              new PruneDeclined({ message: "✗ prune declined: nothing deleted." }),
-            );
-          case "confirmation-missing":
-            return yield* Effect.fail(
-              new PruneConfirmationMissing({
-                message:
-                  "✗ prune refused: no TTY to confirm; pass --yes to proceed or --dry-run to preview only",
-              }),
-            );
+          case "confirmation-required": {
+            const names = result.plan.runs
+              .filter((run) => run.outcome === "would-prune")
+              .map((run) => run.qualifiedName)
+              .join(", ");
+            return yield* Effect.fail(confirmationRequired("prune", `delete ${names}`));
+          }
           case "nothing-to-prune":
             return {
               namespace: config.namespace,
@@ -399,8 +381,7 @@ function makePruneCommand(layers: PruneLayers) {
       PruneLocked: 7,
       PruneRegistryError: 10,
       PruneFailed: 1,
-      PruneDeclined: 1,
-      PruneConfirmationMissing: 1,
+      ...confirmationExits,
     },
     errors: {
       PruneConfigError: MessageFields,
@@ -409,8 +390,7 @@ function makePruneCommand(layers: PruneLayers) {
       PruneLocked: LinesFields,
       PruneRegistryError: MessageFields,
       PruneFailed: MessageFields,
-      PruneDeclined: MessageFields,
-      PruneConfirmationMissing: MessageFields,
+      ...confirmationErrors,
     },
     texts: {
       PruneConfigError: (error) => error.message,
@@ -419,8 +399,7 @@ function makePruneCommand(layers: PruneLayers) {
       PruneLocked: (error) => error.message,
       PruneRegistryError: (error) => error.message,
       PruneFailed: (error) => error.message,
-      PruneDeclined: (error) => error.message,
-      PruneConfirmationMissing: (error) => error.message,
+      ...confirmationTexts,
     },
     render: renderPrune,
   });

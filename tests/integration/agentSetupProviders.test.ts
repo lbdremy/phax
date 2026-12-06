@@ -1,6 +1,7 @@
 import { Effect, Result, Layer } from "effect";
 import { describe, expect, it } from "vitest";
-import { providerSetup } from "../../src/app/providerSetup.js";
+import type { UsableHome } from "../../src/app/phaxHome.js";
+import { applyProviderSetup, planProviderSetup } from "../../src/app/providerSetup.js";
 import { phaxHomeFile } from "../../src/domain/phaxHome.js";
 import { DEFAULT_PROVIDER_CONFIG } from "../../src/domain/routing/defaults.js";
 import { makeFakeFileSystem } from "../../src/infra/fakes/fs.js";
@@ -12,6 +13,23 @@ import { testHome } from "../helpers/testHome.js";
 const HOME = testHome("/phax-home");
 const providersPath = (): string => phaxHomeFile(HOME, "providers.json");
 const routingPath = (): string => phaxHomeFile(HOME, "model-routing.json");
+
+/** What `agent setup providers` does: with `write` (--yes) it plans then applies; without, it
+ *  plans only and writes nothing. */
+function providerSetup(options: {
+  readonly write: boolean;
+  readonly prune: boolean;
+  readonly withRouting: boolean;
+  readonly home: UsableHome;
+}) {
+  return Effect.gen(function* () {
+    const planned = yield* planProviderSetup(options);
+    if (!options.write) {
+      return { ...planned, written: false, backupPath: undefined, routingScaffolded: false };
+    }
+    return { ...planned, ...(yield* applyProviderSetup(planned)), written: true };
+  });
+}
 
 function makeLayer(
   fakeFs: ReturnType<typeof makeFakeFileSystem>,
@@ -348,6 +366,46 @@ describe("providerSetup integration", () => {
     const { routingScaffolded } = Result.getOrThrow(result);
     expect(routingScaffolded).toBe(false);
     expect(fakeFs.impl.getFile(routingPath())).toBe(existingRouting);
+  });
+
+  it("planning with --with-routing scaffolds no model-routing.json and owes a write", async () => {
+    const fakeFs = makeFakeFileSystem();
+    const fakeShell = makeFakeShell();
+    fakeShell.impl.setDefaultResponse({ exitCode: 0, stdout: "1.0", stderr: "" });
+
+    const planned = await Effect.runPromise(
+      planProviderSetup({ prune: false, withRouting: true, home: HOME }).pipe(
+        Effect.provide(makeLayer(fakeFs, fakeShell)),
+      ),
+    );
+
+    expect(planned.wouldWrite).toBe(true);
+    expect(planned.currentText).toBeNull();
+    expect(planned.routingExists).toBe(false);
+    expect(fakeFs.impl.getFile(providersPath())).toBeUndefined();
+    expect(fakeFs.impl.getFile(routingPath())).toBeUndefined();
+  });
+
+  it("after a write, planning again owes nothing, unless a routing scaffold is owed", async () => {
+    const fakeFs = makeFakeFileSystem();
+    const fakeShell = makeFakeShell();
+    setupProbes(fakeShell.impl, { claude: true, vibe: true, codex: false });
+    const layer = makeLayer(fakeFs, fakeShell);
+
+    await Effect.runPromise(
+      providerSetup({ write: true, prune: false, withRouting: false, home: HOME }).pipe(
+        Effect.provide(layer),
+      ),
+    );
+    const plan = (withRouting: boolean) =>
+      Effect.runPromise(
+        planProviderSetup({ prune: false, withRouting, home: HOME }).pipe(Effect.provide(layer)),
+      );
+
+    const again = await plan(false);
+    expect(again.currentText).toBe(again.plannedText);
+    expect(again.wouldWrite).toBe(false);
+    expect((await plan(true)).wouldWrite).toBe(true);
   });
 
   it("backup is written when overwriting an existing providers.json", async () => {

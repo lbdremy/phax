@@ -8,8 +8,13 @@
  * Before anything is deleted, the whole command is refused when a named run is
  * unknown, not archived or in another namespace (PruneRefusedError), or when a
  * selected run holds an active lock (LockConflictError). The git facts are
- * gathered once, each run is planned (prune, or keep), and the plan goes to
- * `onPreview` before any confirmation is asked.
+ * gathered once and each run is planned (prune, or keep).
+ *
+ * Prune never asks a person. A call with neither --yes nor --dry-run
+ * (`required`) whose plan would prune a run answers `confirmation-required`
+ * before anything is deleted; one whose selected runs would all be kept answers
+ * them as kept, built from the plan without the apply step. Only a `dry-run` or
+ * `yes` call hands the plan to `onPreview`, and only a `yes` call applies it.
  *
  * Before deleting anything of a run, prune keeps its cost ledger: an archived
  * `runs/cost-ledger.json` is copied byte for byte to
@@ -31,8 +36,8 @@ import { join } from "node:path";
 import { FileSystem, type FsError } from "../ports/fs.js";
 import { Git, type GitError } from "../ports/git.js";
 import { Lock } from "../ports/lock.js";
-import { Prompt, type PromptError } from "../ports/prompt.js";
 import type { BranchName, WorktreePath } from "../domain/branded.js";
+import type { Confirmation } from "../domain/confirmation.js";
 import {
   LockConflictError,
   PruneRefusedError,
@@ -42,14 +47,13 @@ import {
   decideRun,
   describePruneRefusal,
   expectedRunBranches,
-  formatBytes,
   isUnderRoot,
+  keptRunReport,
   makePrunePlan,
   pruneTotals,
   remoteTrackingRefsFor,
   runOwnedWorktreeRoots,
   selectPruneRuns,
-  type PruneConfirmation,
   type PrunePart,
   type PrunePlan,
   type PrunePlannedRun,
@@ -73,8 +77,9 @@ export interface PruneInput {
   readonly repoRoot: string;
   readonly selection: PruneSelection;
   readonly force: boolean;
-  readonly confirmation: PruneConfirmation;
-  /** Called once with the plan, before any confirmation or deletion. */
+  /** `dry-run` previews, `yes` previews then applies, `required` previews nothing (see above). */
+  readonly confirmation: Confirmation;
+  /** Called once with the plan, before any deletion, on a `dry-run` or `yes` call only. */
   readonly onPreview: (plan: PrunePlan) => Effect.Effect<void>;
 }
 
@@ -108,19 +113,13 @@ export function prune(
   input: PruneInput,
 ): Effect.Effect<
   PruneResult,
-  | PruneRefusedError
-  | LockConflictError
-  | FsError
-  | GitError
-  | RegistryCorruptionError
-  | PromptError,
-  FileSystem | Git | Lock | Prompt
+  PruneRefusedError | LockConflictError | FsError | GitError | RegistryCorruptionError,
+  FileSystem | Git | Lock
 > {
   return Effect.gen(function* () {
     const fs = yield* FileSystem;
     const git = yield* Git;
     const lock = yield* Lock;
-    const prompt = yield* Prompt;
     const { namespace, stateRoot, repoRoot } = input;
 
     // 1. Select, then refuse the whole command before deleting anything.
@@ -216,20 +215,20 @@ export function prune(
       );
     }
     const plan = makePrunePlan(namespace, planned);
-    yield* input.onPreview(plan);
 
-    // 3. Confirm.
-    if (input.confirmation === "dry-run") return { kind: "previewed", plan } as const;
-    if (input.confirmation === "missing") return { kind: "confirmation-missing", plan } as const;
-    if (input.confirmation === "prompt" && plan.totals.pruned > 0) {
-      const confirmed = yield* prompt
-        .confirm({
-          message: `Prune ${plan.totals.pruned} run(s), freeing ${formatBytes(plan.totals.bytesFreed)}?`,
-          initialValue: false,
-        })
-        .pipe(Effect.catchTag("PromptCancelled", () => Effect.succeed(false)));
-      if (!confirmed) return { kind: "declined", plan } as const;
+    // 3. Confirm: an unconfirmed call that would delete a run is refused; one that would delete
+    //    nothing answers every run kept, without the apply step.
+    if (input.confirmation === "required") {
+      if (plan.totals.pruned > 0) return { kind: "confirmation-required", plan } as const;
+      const kept = plan.runs.map(keptRunReport);
+      return {
+        kind: "applied",
+        plan,
+        report: { runs: kept, totals: pruneTotals(kept) },
+      } as const;
     }
+    yield* input.onPreview(plan);
+    if (input.confirmation === "dry-run") return { kind: "previewed", plan } as const;
 
     // 4. Apply, run by run, in plan order.
     const reports: PruneRunReport[] = [];
@@ -242,15 +241,7 @@ export function prune(
         remoteBranchesKept: run.remoteBranchesKept,
       };
       if (run.outcome === "would-keep") {
-        reports.push({
-          ...base,
-          outcome: "kept",
-          bytesFreed: 0,
-          branchesDeleted: [],
-          branchesDiscarded: [],
-          alreadyAbsent: [],
-          kept: run.kept,
-        });
+        reports.push(keptRunReport(run));
         continue;
       }
 

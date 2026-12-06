@@ -263,3 +263,20 @@ export function planProviderConfig(
       opts.source === "built-in" ? [] : catalogIds(config).filter((id) => !startingIds.has(id)),
   };
 }
+
+/**
+ * Whether `agent setup providers --yes` would write anything: false only when providers.json
+ * exists (`currentText` is its text, null when absent) with exactly the planned bytes
+ * (`plannedText`, the reconciled config as written) and no model-routing.json scaffold is owed
+ * (`withRouting` off, or model-routing.json already there). The single rule for "nothing to do".
+ */
+export function providerSetupWouldWrite(facts: {
+  readonly currentText: string | null;
+  readonly plannedText: string;
+  readonly withRouting: boolean;
+  readonly routingExists: boolean;
+}): boolean {
+  const providersCurrent = facts.currentText === facts.plannedText;
+  const routingOwed = facts.withRouting && !facts.routingExists;
+  return !providersCurrent || routingOwed;
+}

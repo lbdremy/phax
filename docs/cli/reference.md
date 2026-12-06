@@ -270,7 +270,7 @@ Deletes each selected archived run of the current namespace for real: its archiv
 
 A run whose local branches hold commits that no other branch, tag or remote-tracking ref keeps is kept whole unless --force is set, which discards those commits. A branch checked out in a worktree keeps the run even with --force. A locked run refuses the whole command (exit 7).
 
-Always prints a preview first, then asks for confirmation on a TTY; --yes proceeds without asking, --dry-run deletes nothing, and without a TTY the command refuses unless --yes or --dry-run is set. --json prints one JSON document and never prompts. Exits 0 when every selected run was pruned, 1 when nothing was deleted, 3 when at least one run was kept.
+--dry-run prints the preview and deletes nothing; --yes prints the preview, then deletes. Without either, a call that would delete a run exits 15 with a sentence naming both and deletes nothing, asking nothing, on a terminal or not and under --json alike; a call whose selected runs would all be kept answers them as kept. --json prints one JSON document. Exits 0 when every selected run was pruned, 3 when at least one run was kept, 15 when a deletion was not confirmed.
 
 Side effects: writes under ~/.phax/cost-ledgers/, deletes under ~/.phax/archive/, deletes local branches and stale worktree metadata, updates ~/.phax/registry.json.
 
@@ -280,14 +280,14 @@ Side effects: writes under ~/.phax/cost-ledgers/, deletes under ~/.phax/archive/
 ### Flags
 - **`--all`** — Prune every archived run of the current namespace
 - **`--force`** — Also prune runs whose branches hold unpreserved commits (discards those commits)
-- **`--dry-run`** — Print the preview and delete nothing
-- **`-y --yes`** — Proceed without confirmation (required without a TTY)
+- **`--dry-run`** — Preview only: print what would be deleted and delete nothing
+- **`-y --yes`** — Delete the selected runs; without --yes or --dry-run, a call that would delete exits 15
 - **`--json`** — Answer in JSON: the output on stdout, messages as JSON lines on stderr
 
 ### Examples
 
 ```
-phax prune old-idea
+phax prune old-idea --yes
 ```
 
 ```
@@ -886,10 +886,11 @@ Set up provider integrations
 
 - **Usage:** `phax agent setup providers [FLAGS]`
 
-Write providers.json in the phax home from live executable probes; a first write enables the installed providers, an existing file keeps its flags (dry-run by default)
+Write providers.json in the phax home from live executable probes; a first write enables the installed providers, an existing file keeps its flags (preview with --dry-run, write with --yes)
 
 ### Flags
-- **`--write`** — Persist the reconciled config (writes a timestamped backup first)
+- **`--dry-run`** — Report what would change and write nothing
+- **`-y --yes`** — Write the reconciled config (writes a timestamped backup first)
 - **`--prune`** — Also disable providers whose executable is unavailable
 - **`--with-routing`** — Scaffold model-routing.json in the phax home from defaults when absent (never overwrites)
 - **`--json`** — Answer in JSON: the output on stdout, messages as JSON lines on stderr

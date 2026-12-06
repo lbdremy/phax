@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { dirname, isAbsolute } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as Schema from "effect/Schema";
@@ -92,7 +92,7 @@ describe("agent --json", () => {
     ["models", ["models"]],
     ["resolve", ["resolve", "--model", "claude-sonnet-4-6", "--effort", "medium"]],
     ["probe", ["probe"]],
-    ["setup providers", ["setup", "providers"]],
+    ["setup providers", ["setup", "providers", "--dry-run"]],
   ])("%s answers one indented JSON value and only message lines on stderr", async (_, argv) => {
     const result = await call([...argv, "--json"]);
     expect(result.code).toBe(0);
@@ -198,8 +198,8 @@ describe("agent resolve --json", () => {
 });
 
 describe("agent setup written files", () => {
-  it("setup providers --write --json lists providers.json, then its backup, as absolute records", async () => {
-    const first = await call(["setup", "providers", "--write", "--json"]);
+  it("setup providers --yes --json lists providers.json, then its backup, as absolute records", async () => {
+    const first = await call(["setup", "providers", "--yes", "--json"]);
     expect(first.code).toBe(0);
     const firstValue = JSON.parse(first.out) as {
       written: WrittenFile[];
@@ -208,7 +208,7 @@ describe("agent setup written files", () => {
     expect(firstValue.backupPath).toBeNull();
     expect(firstValue.written.map((file) => file.path)).toEqual([homeFile("providers.json")]);
 
-    const second = await call(["setup", "providers", "--write", "--with-routing", "--json"]);
+    const second = await call(["setup", "providers", "--yes", "--with-routing", "--json"]);
     const value = JSON.parse(second.out) as { written: WrittenFile[]; backupPath: string };
     expect(value.written.map((file) => file.path)).toEqual([
       homeFile("providers.json"),
@@ -222,11 +222,11 @@ describe("agent setup written files", () => {
     }
   });
 
-  it("setup providers without --write writes nothing and says so", async () => {
-    const result = await call(["setup", "providers"]);
+  it("setup providers --dry-run writes nothing and says so", async () => {
+    const result = await call(["setup", "providers", "--dry-run"]);
     expect(result.code).toBe(0);
     expect(result.out).toContain("Dry run — no changes written.\n");
-    const json = JSON.parse((await call(["setup", "providers", "--json"])).out) as {
+    const json = JSON.parse((await call(["setup", "providers", "--dry-run", "--json"])).out) as {
       written: unknown[];
       retiredRemoved: unknown[];
       retiredReplaced: unknown[];
@@ -239,6 +239,29 @@ describe("agent setup written files", () => {
     expect(json.fieldsDropped).toEqual([]);
     // No providers.json yet: the built-in catalog is the starting config, so nothing is added.
     expect(json.catalogAdded).toEqual([]);
+    expect(existsSync(homeFile("providers.json"))).toBe(false);
+  });
+
+  it("setup providers without --yes or --dry-run writes nothing once providers.json is current", async () => {
+    expect((await call(["setup", "providers", "--yes"])).code).toBe(0);
+    const bytes = readFileSync(homeFile("providers.json"), "utf8");
+
+    const result = await call(["setup", "providers", "--json"]);
+    expect(result.code).toBe(0);
+    expect(JSON.parse(result.out)).toMatchObject({ write: false, written: [] });
+    expect(readFileSync(homeFile("providers.json"), "utf8")).toBe(bytes);
+
+    // A routing scaffold still owed is a write: refused with 15.
+    const owed = await call(["setup", "providers", "--with-routing"]);
+    expect(owed.code).toBe(15);
+    expect(existsSync(homeFile("model-routing.json"))).toBe(false);
+  });
+
+  it("setup providers --dry-run --with-routing scaffolds no model-routing.json", async () => {
+    const result = await call(["setup", "providers", "--dry-run", "--with-routing"]);
+    expect(result.code).toBe(0);
+    expect(existsSync(homeFile("model-routing.json"))).toBe(false);
+    expect(existsSync(homeFile("providers.json"))).toBe(false);
   });
 });
 
@@ -253,8 +276,8 @@ describe("agent groups", () => {
     },
   );
 
-  it("agent setup providers runs", async () => {
-    const result = await call(["setup", "providers"]);
+  it("agent setup providers --dry-run runs", async () => {
+    const result = await call(["setup", "providers", "--dry-run"]);
     expect(result.code).toBe(0);
     expect(result.out).toContain("Dry run — no changes written.");
   });

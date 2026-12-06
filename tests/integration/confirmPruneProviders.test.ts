@@ -115,7 +115,7 @@ function expectRunWhole(run: SeededRun): void {
 }
 
 describe("phax prune confirmation", { timeout: 30_000 }, () => {
-  it.fails("prune-no-terminal: prune without a terminal and without --yes exits 15 and deletes nothing", () => {
+  it("prune-no-terminal: prune without a terminal and without --yes exits 15 and deletes nothing", () => {
     const run = seedOldIdea();
 
     // Spawned with stdin empty and closed: no terminal.
@@ -131,7 +131,7 @@ describe("phax prune confirmation", { timeout: 30_000 }, () => {
     expectRunWhole(run);
   });
 
-  it.fails("terminal-refuses: prune on a terminal without --yes refuses with 15 and never prompts", async () => {
+  it("terminal-refuses: prune on a terminal without --yes refuses with 15 and never prompts", async () => {
     const run = seedOldIdea();
     setStdinTTY(true);
 
@@ -144,7 +144,7 @@ describe("phax prune confirmation", { timeout: 30_000 }, () => {
     expectRunWhole(run);
   });
 
-  it.fails("prune-json: prune --json without --yes is one error line with exit 15, not a refused line", async () => {
+  it("prune-json: prune --json without --yes is one error line with exit 15, not a refused line", async () => {
     const run = seedOldIdea();
 
     const call = await phaxCall(["prune", "old-idea", "--json"]);
@@ -157,7 +157,7 @@ describe("phax prune confirmation", { timeout: 30_000 }, () => {
     expectRunWhole(run);
   });
 
-  it.fails("contract-lists-15: the prune contract declares exit 15", async () => {
+  it("contract-lists-15: the prune contract declares exit 15", async () => {
     await expectContractDeclares15(["prune"]);
   });
 });
@@ -215,11 +215,11 @@ describe("phax agent setup providers confirmation", () => {
     expect(existsSync(providersPath())).toBe(false);
   });
 
-  it.fails("contract-lists-15: the agent setup providers contract declares exit 15", async () => {
+  it("contract-lists-15: the agent setup providers contract declares exit 15", async () => {
     await expectContractDeclares15(["agent", "setup", "providers"]);
   });
 
-  it.fails("providers-dry-run: --dry-run prints the report, exits 0 and writes nothing", async () => {
+  it("providers-dry-run: --dry-run prints the report, exits 0 and writes nothing", async () => {
     const before = homeListing();
 
     const call = await agent(["setup", "providers", "--dry-run"]);
@@ -230,7 +230,7 @@ describe("phax agent setup providers confirmation", () => {
     expect(existsSync(providersPath())).toBe(false);
   });
 
-  it.fails("providers-unconfirmed: without --yes or --dry-run it refuses with 15 and writes nothing", async () => {
+  it("providers-unconfirmed: without --yes or --dry-run it refuses with 15 and writes nothing", async () => {
     const before = homeListing();
 
     const call = await agent(["setup", "providers"]);
@@ -242,7 +242,7 @@ describe("phax agent setup providers confirmation", () => {
     expect(homeListing()).toEqual(before);
   });
 
-  it.fails("providers-writes: --yes writes providers.json as --write did", async () => {
+  it("providers-writes: --yes writes providers.json as --write did", async () => {
     const call = await agent(["setup", "providers", "--yes", "--json"]);
 
     expect(call.code).toBe(0);
@@ -252,7 +252,7 @@ describe("phax agent setup providers confirmation", () => {
     expect(readFileSync(providersPath(), "utf8")).toBe(JSON.stringify(FIRST_WRITE, null, 2));
   });
 
-  it.fails("providers-write-gone: --write is refused with 64 and writes nothing", async () => {
+  it("providers-write-gone: --write is refused with 64 and writes nothing", async () => {
     const before = homeListing();
 
     const call = await agent(["setup", "providers", "--write"]);
