@@ -146,7 +146,7 @@ describe("path constants", () => {
     expect(err.message).toContain(
       "phax-mistral-medium-3.5-high: phax runs Vibe's mistral-medium-3.5 with --thinking high",
     );
-    expect(err.message).toContain("phax agent setup providers --write");
+    expect(err.message).toContain("phax agent setup providers --yes");
   });
 
   it("readProviderConfigFile reads the same file as it is, for setup to rewrite", async () => {
@@ -175,7 +175,7 @@ describe("path constants", () => {
     expect(err.message).toBe(
       `"${homeFile("providers.json")}" carries fields phax no longer reads:\n` +
         "  - providers.mistral-vibe.modelEnvVar: phax picks the Vibe model with --model\n" +
-        "Run `phax agent setup providers --write` to drop them, or delete them from the file.",
+        "Run `phax agent setup providers --yes` to drop them, or delete them from the file.",
     );
   });
 

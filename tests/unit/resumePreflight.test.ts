@@ -356,7 +356,7 @@ describe("resumePreflight", () => {
       arrange: () => writeRunStatus({ state: "failed" }),
       error: ResumeRefusedError,
       message: () =>
-        'Run "foo" failed and cannot be resumed. Use `phax reset-phase foo` to recover a specific phase, or create a new run to try again.',
+        'Run "foo" failed and cannot be resumed. Use `phax reset-phase foo --yes` to recover a specific phase, or create a new run to try again.',
     },
     {
       // phase-02 was running when the run was interrupted, so its status names the next phase

@@ -2116,7 +2116,7 @@ export function executePlan(
         if (resumeSessionId === undefined) {
           return yield* Effect.fail(
             new AgentSessionIdMissingError({
-              message: `Cannot resume phase "${phase.id}" of run "${shortName}": no Claude session id is recorded on disk. Use \`phax reset-phase ${shortName}\` to start a new session for this phase.`,
+              message: `Cannot resume phase "${phase.id}" of run "${shortName}": no Claude session id is recorded on disk. Use \`phax reset-phase ${shortName} --yes\` to start a new session for this phase.`,
               outputPath: resumePhaseFolderPath ?? "",
             }),
           );
@@ -2599,7 +2599,7 @@ export function executePlan(
             entries: passingBeforeGate,
           });
           if (unrecorded.length > 0) {
-            const reason = `the worktree changed since the passing gate attempt, outside its before-gate steps' recorded writes: ${unrecorded.join(", ")}; put them back as the gate checked them, or run phax reset-phase ${shortName} ${phase.id} to run the phase again`;
+            const reason = `the worktree changed since the passing gate attempt, outside its before-gate steps' recorded writes: ${unrecorded.join(", ")}; put them back as the gate checked them, or run phax reset-phase ${shortName} ${phase.id} --yes to run the phase again`;
             return yield* pauseAsCommitFailed(reason, new Error(reason));
           }
         }

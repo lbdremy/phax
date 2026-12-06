@@ -412,7 +412,7 @@ describe("phax reset-phase on a held run", () => {
     expect(text).toContain("  A src/creditNote.ts");
     expect(text).toContain("  M src/invoiceRow.ts");
     expect(text).toContain(
-      "phax resume example.invoice-export will run phase-02 again from its start and hold it again.",
+      "phax resume example.invoice-export --yes will run phase-02 again from its start and hold it again.",
     );
     expect(call.err).toBe("");
     expect(existsSync(stopPath())).toBe(true);
@@ -442,7 +442,7 @@ describe("phax reset-phase on a held run", () => {
       const call = await phaxCall(["reset-phase", SHORT, "phase-01", ...opts]);
       expect(call.code).toBe(1);
       expect(call.err).toContain(
-        'Cannot reset "phase-01" of run "invoice-export": the run is awaiting review at "phase-02". Reset "phase-02" first (`phax reset-phase invoice-export phase-02`).',
+        'Cannot reset "phase-01" of run "invoice-export": the run is awaiting review at "phase-02". Reset "phase-02" first (`phax reset-phase invoice-export phase-02 --yes`).',
       );
     }
     expect(existsSync(stopPath())).toBe(true);

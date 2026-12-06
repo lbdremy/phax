@@ -584,7 +584,7 @@ function buildAwaitingReviewInstructions(input: ResumeInstructionsInput): string
     "## Start the phase over",
     "",
     "```bash",
-    `phax reset-phase ${input.shortName} ${phaseId}`,
+    `phax reset-phase ${input.shortName} ${phaseId} --yes`,
     "```",
     "",
   ];

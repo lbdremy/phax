@@ -126,7 +126,7 @@ describe("resetPhaseRefusal", () => {
     const statuses = [status(0, "committed"), stopped];
     expect(resetPhaseRefusal(input(statuses, 0, { runState: "awaiting_review" }))).toEqual({
       reason: "phase_not_at_stop",
-      message: `Cannot reset "phase-01" of run "refunds": the run is awaiting review at "phase-02". Reset "phase-02" first (\`phax reset-phase refunds phase-02\`).`,
+      message: `Cannot reset "phase-01" of run "refunds": the run is awaiting review at "phase-02". Reset "phase-02" first (\`phax reset-phase refunds phase-02 --yes\`).`,
     });
   });
 

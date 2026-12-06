@@ -309,7 +309,7 @@ export function buildWhatsNext(scenario: WhatsNextScenario, now: Date): WhatsNex
           },
           {
             title: "If the session was lost, reset the phase instead",
-            command: `phax reset-phase ${scenario.shortName} ${phaseArg}`,
+            command: `phax reset-phase ${scenario.shortName} ${phaseArg} --yes`,
           },
         ],
       };
@@ -328,7 +328,7 @@ export function buildWhatsNext(scenario: WhatsNextScenario, now: Date): WhatsNex
               detail: [
                 scenario.remedy,
                 "A plain resume reads the run's configuration snapshot, never phax.json: a fix to the step's declaration in the main checkout's phax.json takes effect only with --reload-config.",
-                `A fix to the step's own script (a runsFrom path) must reach the run's base, or be followed by phax reset-phase ${scenario.shortName} ${scenario.phaseId}: made in the phase worktree, the next agent check takes it for a protected change.`,
+                `A fix to the step's own script (a runsFrom path) must reach the run's base, or be followed by phax reset-phase ${scenario.shortName} ${scenario.phaseId} --yes: made in the phase worktree, the next agent check takes it for a protected change.`,
               ],
             },
             {

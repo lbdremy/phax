@@ -186,7 +186,7 @@ function renderResetPhase(value: ResetPhaseOutput): string {
         lines.push(`The reset also discards your handoff file: ${outcome.personHandoff}`);
       }
       lines.push(
-        `phax resume ${q} will run ${outcome.phaseId} again from its start and hold it again.`,
+        `phax resume ${q} --yes will run ${outcome.phaseId} again from its start and hold it again.`,
       );
     } else if (outcome.atStop) {
       lines.push(
@@ -198,7 +198,7 @@ function renderResetPhase(value: ResetPhaseOutput): string {
       if (outcome.personHandoff !== null) {
         lines.push(`The reset also discards your handoff file: ${outcome.personHandoff}`);
       }
-      lines.push(`phax resume ${q} will set the phase up again and stop there.`);
+      lines.push(`phax resume ${q} --yes will set the phase up again and stop there.`);
     }
     return lines.join("\n");
   }
