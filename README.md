@@ -604,7 +604,7 @@ The plan and the spec (the `source-spec` of the run's plan) are permalinks at th
 phax ls                         # your runs; --active, --failed, --review-open, --archived, --json
 phax archive <run>              # put a finished run away, keeping everything
 phax prune --all --dry-run      # see what deleting your archived runs would free
-phax prune <run>                # delete an archived run for good
+phax prune <run> --yes          # delete an archived run for good
 phax cost backfill              # give every kept run without a cost ledger one, from its streams
 ```
 
