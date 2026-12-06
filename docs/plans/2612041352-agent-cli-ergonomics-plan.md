@@ -3,8 +3,8 @@ status: Approved
 source-spec: docs/specs/2612041035-agent-cli-ergonomics.md
 completes-spec: true
 approved:
-  date: 2026-12-04
-  baseline: 398fc7a
+  date: 2026-12-06
+  baseline: 7545e9f
 ---
 # Agent CLI ergonomics
 
