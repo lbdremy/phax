@@ -6,7 +6,7 @@ The phax home is the one directory holding phax's own machine-wide files. It is 
 
 ```bash
 export PHAX_HOME=$HOME/.phax-next
-phax agent setup providers --write   # writes $HOME/.phax-next/providers.json
+phax agent setup providers --yes     # writes $HOME/.phax-next/providers.json
 phax validate                        # home:    /Users/me/.phax-next (PHAX_HOME)
 phax run --plan plan.md              # Claude Code, Codex and Vibe still use their own sign-ins
 ```

@@ -14,14 +14,14 @@ Commander surface as of phase-01. Used as authoritative source for authoring `ph
 | `shell` | `<short-name>` | — | Open a shell in the final worktree |
 | `path` | `<short-name>` | — | Print the final worktree path (script-friendly, one line) |
 | `open` | `<short-name>` | — | Open the final worktree with the system's default opener |
-| `ls` | — | `--active`, `--failed`, `--review-open`, `--archived`, `--json` | List runs from the registry |
+| `ls` | — | `--active`, `--failed`, `--review-open`, `--archived`, `--all`, `--linked`, `--json` | List the current project's runs from the registry |
 | `archive` | `<short-name>` | `--force` | Archive a completed or review_open run |
 | `run` | `[short-name]` | `--plan <path>` (required), `--allow-dirty`, `--provider-priority <list>`, `--dry-run`, `--security <mode>` | Extract a plan from plan.md and run all phases, or preview with --dry-run |
 | `review-handoff` | `<short-name>` | `--allow-partial` | Regenerate review-handoff.md and global file reconciliation for a review_open run |
 | `publish-pr` | `<short-name>` | — | Push the final branch and create (or reuse) a GitHub PR for a review_open run |
 | `init` | — | `--force` | Create phax.json and phax.schema.json in the current directory |
-| `resume` | `<short-name>` | `-y, --yes`, `--verbose`, `--trace`, `--provider-priority <list>` | Resume a run from its next pending phase |
-| `reset-phase` | `<short-name> [phase-id]` | `-y, --yes`, `--verbose`, `--trace` | Reset a stuck or failed phase so phax resume re-runs it from scratch |
+| `resume` | `<short-name>` | `--dry-run`, `-y, --yes`, `--verbose`, `--trace`, `--provider-priority <list>` | Resume a run from its next pending phase |
+| `reset-phase` | `<short-name> [phase-id]` | `--dry-run`, `-y, --yes`, `--verbose`, `--trace` | Reset a stuck or failed phase so phax resume re-runs it from scratch |
 | `agent` | — | — | Inspect and manage model routing and provider configuration (has subcommands) |
 | `security` | — | — | Manage security configuration (has subcommands) |
 | `skills` | — | — | Manage PHAX skills (has subcommands) |
@@ -40,7 +40,7 @@ Global options (on all commands): `--verbose`, `--trace`
 | `agent resolve` | — | `--model <id>` (required), `--effort <level>` (required), `--json` | Show how a model+effort request resolves to a provider and concrete model |
 | `agent probe` | — | — | Check which provider executables are available on PATH |
 | `agent setup` | — | — | Set up provider integrations (has subcommands) |
-| `agent setup providers` | — | `--write`, `--prune`, `--with-routing` | Write ~/.phax/providers.json from live executable probes; a first write enables the installed providers, an existing file keeps its flags |
+| `agent setup providers` | — | `--dry-run`, `-y, --yes`, `--prune`, `--with-routing` | Write ~/.phax/providers.json from live executable probes; a first write enables the installed providers, an existing file keeps its flags |
 
 ### `security`
 
