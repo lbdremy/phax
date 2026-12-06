@@ -1,7 +1,15 @@
 import type * as Schema from "effect/Schema";
 import { stdinFlagUsage } from "./catalogue.js";
 import type { Command, Grouping, Inputs, Program, Source, Topic } from "./command.js";
-import { argShapes, flagShapes, fullName, stdinFlagHelp, type FlagShape } from "./shapes.js";
+import {
+  argShapes,
+  exitCodesOf,
+  flagShapes,
+  fullName,
+  stdinFlagHelp,
+  type FlagShape,
+  type LabelledExitCode,
+} from "./shapes.js";
 
 /** What the runner says of the options it owns, once: Commander's help and the usage spec both
  *  read it, so the two never differ. */
@@ -168,22 +176,34 @@ const exampleNodes = (
 ): ReadonlyArray<string> =>
   (examples ?? []).flatMap((each) => node(depth, `example ${quoted(each)}`));
 
+/** Gain (exit codes in a command's help): the short help's `Exit codes:` block as Markdown, a
+ *  list item per code, so the reference generated from the spec renders one line per code. */
+const exitCodesText = (codes: ReadonlyArray<LabelledExitCode>): string =>
+  ["Exit codes:", "", ...codes.map(({ code, label }) => `- \`${code}\` ${label}`)].join("\n");
+
 /** Gain carried for upstream (help topics): a command's long help as the usage spec writes it —
- *  its help, then each topic in full, its name on its own line, a blank line, then its text, all
- *  separated by blank lines; its help alone when it declares no topic. */
-function longHelpOf(command: Command<unknown>): string | undefined {
+ *  its short help (its help, or its summary when it has none, then its `Exit codes:` block when
+ *  the program labels its codes), then each topic in full under a Markdown heading of its name
+ *  (`### <topic>`, below the command's own heading in the reference), all separated by blank
+ *  lines; its help alone when it has neither codes nor topics. */
+function longHelpOf(
+  command: Command<unknown>,
+  codes: ReadonlyArray<LabelledExitCode> | undefined,
+): string | undefined {
   const topics: ReadonlyArray<Topic> = command.topics ?? [];
-  if (topics.length === 0) return command.help;
-  const parts = [
-    ...(command.help === undefined ? [] : [command.help]),
-    ...topics.map((topic) => `${topic.name}\n\n${topic.text}`),
+  const after = [
+    ...(codes === undefined || codes.length === 0 ? [] : [exitCodesText(codes)]),
+    ...topics.map((topic) => `### ${topic.name}\n\n${topic.text}`),
   ];
-  return parts.join("\n\n");
+  if (after.length === 0) return command.help;
+  // A long help replaces the summary where a reader of the spec shows one: a command with no
+  // help of its own opens with its summary.
+  return [command.help ?? command.summary, ...after].join("\n\n");
 }
 
 /** A command's block: the variables it reads beside its flags' (gain), its examples, then its
  *  options, then its positionals. */
-function commandNode(command: Command<unknown>, depth: number, listsJsonSchema: boolean): string[] {
+function commandNode(command: Command<unknown>, depth: number, writing: Writing): string[] {
   const examples = exampleNodes(depth + 1, command.examples);
   // Gain (the variables a command reads): usage has no node for a command's variable, so those
   // that back no flag are named in a note after the command's long help.
@@ -191,13 +211,13 @@ function commandNode(command: Command<unknown>, depth: number, listsJsonSchema: 
   return [
     ...node(
       depth,
-      `cmd ${word(command.name)}${property("help", command.summary)}${property("long_help", longHelpOf(command))}`,
+      `cmd ${word(command.name)}${property("help", command.summary)}${property("long_help", longHelpOf(command, exitCodesOf(writing, command)))}`,
       [
         ...(variables.length === 0
           ? []
           : node(depth + 1, `after_long_help ${quoted(`Environment: ${variables.join(", ")}`)}`)),
         ...examples,
-        ...flagNodes(command, depth + 1, listsJsonSchema),
+        ...flagNodes(command, depth + 1, writing.listsJsonSchema),
         ...argNodes(command, depth + 1),
       ],
     ),
@@ -243,7 +263,7 @@ function treeOf(commands: ReadonlyArray<Command<unknown>>): ReadonlyArray<Entry>
 
 /** A group's block: its summary and long help (gain), its examples (gain), then its commands. */
 function entryNode(entry: Entry, depth: number, writing: Writing): ReadonlyArray<string> {
-  if (entry.kind === "command") return commandNode(entry.command, depth, writing.listsJsonSchema);
+  if (entry.kind === "command") return commandNode(entry.command, depth, writing);
   const { group } = entry;
   return node(
     depth,
@@ -322,11 +342,13 @@ function helpTreeNode(program: Program<unknown>): ReadonlyArray<string> {
   );
 }
 
-/** How the spec writes commands and groups: where it lists `--json-schema`, and whether a group
- *  says it needs a subcommand (gain, plain groups). */
+/** How the spec writes commands and groups: where it lists `--json-schema`, whether a group
+ *  says it needs a subcommand (gain, plain groups), and the program's labels of the codes a
+ *  command's long help lists (gain, exit codes in a command's help). */
 interface Writing {
   readonly listsJsonSchema: boolean;
   readonly plainGroups: boolean;
+  readonly exitLabels?: Readonly<Record<number, string>>;
 }
 
 /** Gain carried for upstream (completers): one top-level `complete` node per distinct identifier
@@ -418,7 +440,11 @@ function configNode(program: Program<unknown>): ReadonlyArray<string> {
  *  groups written plain, without `subcommand_required`. */
 export function usageSpec(program: Program<unknown>): string {
   const listsJsonSchema = (program.usage?.jsonSchema ?? "every-command") === "every-command";
-  const writing: Writing = { listsJsonSchema, plainGroups: program.usage?.groups === "plain" };
+  const writing: Writing = {
+    listsJsonSchema,
+    plainGroups: program.usage?.groups === "plain",
+    ...(program.exitLabels === undefined ? {} : { exitLabels: program.exitLabels }),
+  };
   const minUsageVersion = program.usage?.minUsageVersion;
   const lines: string[] = [
     `name ${word(program.name)}`,

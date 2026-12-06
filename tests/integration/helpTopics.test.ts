@@ -80,15 +80,32 @@ describe("phax run's help topics", () => {
     for (const topic of topics) expect(result.err).toContain(topic.name);
   });
 
-  it("reference-keeps-topics: docs/cli/reference.md's phax run section holds each topic in full", async () => {
+  it("reference-keeps-topics: docs/cli/reference.md's phax run section holds the short help, then each topic in full under its heading", async () => {
     const reference = readFileSync(join(repoRoot, "docs/cli/reference.md"), "utf8");
     const start = reference.indexOf("\n## `phax run`\n");
     expect(start).toBeGreaterThan(-1);
     const end = reference.indexOf("\n## `", start + 1);
     const section = reference.slice(start, end === -1 ? undefined : end);
+
+    // The short help: run's help, then its exit codes, one list item per code `--help` lists.
+    const help = run?.help ?? "";
+    expect(help).not.toBe("");
+    const helpAt = section.indexOf(`\n${help}\n\nExit codes:\n\n`);
+    expect(helpAt).toBeGreaterThan(-1);
+    const exits: Readonly<Record<string, number>> = run?.exits ?? {};
+    const codes = [0, ...Object.values(exits), ...Object.keys(run?.verdicts ?? {}).map(Number)];
+    const exitBlock = section.slice(helpAt, section.indexOf("\n### ", helpAt));
+    for (const code of new Set(codes))
+      expect(exitBlock).toMatch(new RegExp(`\\n- \`${code}\` \\S`));
+
+    // Then each topic, in order, under a `### <topic>` heading, the text `phax help run <topic>`
+    // prints.
+    let previous = helpAt;
     for (const topic of topics) {
       const printed = await printedTopic(topic.name);
-      expect(section).toContain(`\n${topic.name}\n\n${printed}`);
+      const at = section.indexOf(`\n### ${topic.name}\n\n${printed}`);
+      expect(at, topic.name).toBeGreaterThan(previous);
+      previous = at;
     }
   });
 

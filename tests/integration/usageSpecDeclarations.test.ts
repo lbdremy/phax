@@ -285,6 +285,40 @@ const ALLOWED_REWORDINGS: ReadonlyArray<readonly [string, string]> = [
   ...CONFIRMATION_REWORDINGS,
 ];
 
+/** agent-cli-ergonomics §5.15: every command's long help now holds its short help, so it carries
+ *  the command's `Exit codes:` block (a Markdown list, one item per code) after its help, and a
+ *  command with no help of its own opens it with its summary. That block, and a long help left
+ *  holding only the summary, are taken out before the comparison with the frozen file, so every
+ *  other word of a long help is held to the frozen file as before. */
+const EXIT_CODES_BLOCK = /\n\nExit codes:\n\n(?:- `\d+` [^\n]*(?:\n|$))+/;
+
+/** The string a declaration's JSON value holds. */
+function jsonString(json: string): string {
+  const value: unknown = JSON.parse(json);
+  if (typeof value !== "string") throw new Error(`not a JSON string: ${json}`);
+  return value;
+}
+
+function withoutExitCodes(
+  declarations: ReadonlyMap<string, ReadonlyArray<string>>,
+): ReadonlyMap<string, ReadonlyArray<string>> {
+  const out = new Map<string, ReadonlyArray<string>>();
+  for (const [path, each] of declarations) {
+    const summary = each.find((declaration) => declaration.startsWith('help "'));
+    out.set(
+      path,
+      each.flatMap((declaration) => {
+        if (!declaration.startsWith("long_help ")) return [declaration];
+        const text = jsonString(declaration.slice("long_help ".length));
+        const rest = text.replace(EXIT_CODES_BLOCK, (block) => (block.endsWith("\n") ? "\n" : ""));
+        if (summary !== undefined && `help ${JSON.stringify(rest)}` === summary) return [];
+        return [`long_help ${JSON.stringify(rest)}`];
+      }),
+    );
+  }
+  return out;
+}
+
 function difference(
   from: ReadonlyMap<string, ReadonlyArray<string>>,
   minus: ReadonlyMap<string, ReadonlyArray<string>>,
@@ -300,7 +334,8 @@ function difference(
 }
 
 describe("phax.usage.kdl's declarations against the frozen file", () => {
-  const now = usageDeclarations(committed);
+  const declaredNow = usageDeclarations(committed);
+  const now = withoutExitCodes(declaredNow);
   const before = usageDeclarations(frozen);
 
   it("is the generator's output", () => {
@@ -338,6 +373,18 @@ describe("phax.usage.kdl's declarations against the frozen file", () => {
         !ALLOWED_ADDITIONS.some(([where, head]) => where === path && declaration.startsWith(head)),
     );
     expect(added).toEqual([]);
+  });
+
+  it("writes every command's exit codes in its long help", () => {
+    for (const path of MIGRATED_COMMANDS) {
+      const longHelp = (declaredNow.get(path) ?? []).filter((each) =>
+        each.startsWith("long_help "),
+      );
+      expect(longHelp, path).toHaveLength(1);
+      const text = jsonString((longHelp[0] ?? "").slice("long_help ".length));
+      expect(text, path).toMatch(EXIT_CODES_BLOCK);
+      expect(text, path).toContain("\n- `0` success");
+    }
   });
 
   it("adds each allowlisted root declaration", () => {
