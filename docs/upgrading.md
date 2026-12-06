@@ -24,7 +24,7 @@ Only the releases that ask for something are listed. phax never asks for a step 
 ### 0.46.0
 
 - **`gate-attribution.json` and each `checks-attempt-NN.attribution.json` are stamped 0.46.0**: a step's command may be a [pipe](gate-profiles.md#pipes) object. Records written earlier still read. An `@lbdremy/phax-schemas` before this release cannot read the new shape, so upgrade the package.
-- **`phax records explain --json` gives a step's command as the record holds it**: in `gateAttempts[].steps[].command`, a string as before, or a pipe as the `{ "pipe": [...], "exit": ... }` object. A script that reads the command as a string checks for the object first. The text view prints a pipe as `<producer> | <consumer>`.
+- **`phax records explain --json` gives a step's command as the record holds it**: in `gateAttempts[].steps[].command`, a string as before, or a pipe as the `{ "pipe": [...], "exit": ... }` object. A script that reads the command as a string checks for the object first. Each read attempt also gains `beforeGate`, its before-gate steps' `id`, `command` (as the record holds it, a list included) and `outcome`, and the text view prints them as `before-gate` lines above the attempt's steps, a pipe as `<producer> | <consumer>`.
 
 ### 0.45.0
 
