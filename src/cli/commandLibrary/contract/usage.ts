@@ -1,7 +1,7 @@
 import type * as Schema from "effect/Schema";
 import { stdinFlagUsage } from "./catalogue.js";
-import type { Command, Grouping, Inputs, Program, Source } from "./command.js";
-import { argShapes, flagShapes, stdinFlagHelp, type FlagShape } from "./shapes.js";
+import type { Command, Grouping, Inputs, Program, Source, Topic } from "./command.js";
+import { argShapes, flagShapes, fullName, stdinFlagHelp, type FlagShape } from "./shapes.js";
 
 /** What the runner says of the options it owns, once: Commander's help and the usage spec both
  *  read it, so the two never differ. */
@@ -168,6 +168,19 @@ const exampleNodes = (
 ): ReadonlyArray<string> =>
   (examples ?? []).flatMap((each) => node(depth, `example ${quoted(each)}`));
 
+/** Gain carried for upstream (help topics): a command's long help as the usage spec writes it —
+ *  its help, then each topic in full, its name on its own line, a blank line, then its text, all
+ *  separated by blank lines; its help alone when it declares no topic. */
+function longHelpOf(command: Command<unknown>): string | undefined {
+  const topics: ReadonlyArray<Topic> = command.topics ?? [];
+  if (topics.length === 0) return command.help;
+  const parts = [
+    ...(command.help === undefined ? [] : [command.help]),
+    ...topics.map((topic) => `${topic.name}\n\n${topic.text}`),
+  ];
+  return parts.join("\n\n");
+}
+
 /** A command's block: the variables it reads beside its flags' (gain), its examples, then its
  *  options, then its positionals. */
 function commandNode(command: Command<unknown>, depth: number, listsJsonSchema: boolean): string[] {
@@ -178,7 +191,7 @@ function commandNode(command: Command<unknown>, depth: number, listsJsonSchema: 
   return [
     ...node(
       depth,
-      `cmd ${word(command.name)}${property("help", command.summary)}${property("long_help", command.help)}`,
+      `cmd ${word(command.name)}${property("help", command.summary)}${property("long_help", longHelpOf(command))}`,
       [
         ...(variables.length === 0
           ? []
@@ -241,6 +254,71 @@ function entryNode(entry: Entry, depth: number, writing: Writing): ReadonlyArray
       ...exampleNodes(depth + 1, group.examples),
       ...entry.entries.flatMap((each) => entryNode(each, depth + 1, writing)),
     ],
+  );
+}
+
+/** The help command's word. */
+const HELP_WORD = "help";
+
+/** A command or a group of the help command's tree, by its full name, with a command's topics. */
+interface HelpEntry {
+  readonly words: ReadonlyArray<string>;
+  readonly topics: ReadonlyArray<Topic>;
+  readonly entries: HelpEntry[];
+}
+
+/** Gain carried for upstream (help topics): the help command's tree, for completion — a `cmd help`
+ *  node holding, for each command that declares topics, a `cmd` node per word of its full name,
+ *  the last with an optional `[topic]` argument whose choices are its topic names. Nothing when
+ *  the program has no help command (or a command of its own named `help`) or no command declares
+ *  a topic. */
+function helpTreeNode(program: Program<unknown>): ReadonlyArray<string> {
+  const helped =
+    program.helpCommand === true &&
+    !program.commands.some((command) => fullName(command)[0] === HELP_WORD);
+  if (!helped) return [];
+  const root: HelpEntry[] = [];
+  for (const command of program.commands) {
+    const topics = command.topics ?? [];
+    if (topics.length === 0) continue;
+    let level = root;
+    const words: string[] = [];
+    for (const group of chainOf(command)) {
+      words.push(group.name);
+      let found = level.find((entry) => entry.words.join(" ") === words.join(" "));
+      if (found === undefined) {
+        found = { words: [...words], topics: [], entries: [] };
+        level.push(found);
+      }
+      level = found.entries;
+    }
+    level.push({ words: fullName(command), topics, entries: [] });
+  }
+  if (root.length === 0) return [];
+  const entryLines = (entry: HelpEntry, depth: number): ReadonlyArray<string> => {
+    const name = `${program.name} ${entry.words.join(" ")}`;
+    const help =
+      entry.topics.length === 0
+        ? `The commands of ${name} that have topics`
+        : `Print the help of ${name}, or one of its topics`;
+    return node(depth, `cmd ${word(entry.words.at(-1) ?? "")}${property("help", help)}`, [
+      ...entry.entries.flatMap((each) => entryLines(each, depth + 1)),
+      ...(entry.topics.length === 0
+        ? []
+        : node(
+            depth + 1,
+            `arg ${usageOf("[topic]")}${property("help", "The topic to print")}`,
+            choicesNode(
+              depth + 2,
+              entry.topics.map((topic) => topic.name),
+            ),
+          )),
+    ]);
+  };
+  return node(
+    0,
+    `cmd ${HELP_WORD}${property("help", "Print the help of a command, or one of its topics")}`,
+    root.flatMap((entry) => entryLines(entry, 1)),
   );
 }
 
@@ -355,6 +433,7 @@ export function usageSpec(program: Program<unknown>): string {
     ...programFlags(program, listsJsonSchema),
     ...completeNodes(program),
     ...treeOf(program.commands).flatMap((entry) => entryNode(entry, 0, writing)),
+    ...helpTreeNode(program),
   ];
   return `${lines.join("\n")}\n`;
 }

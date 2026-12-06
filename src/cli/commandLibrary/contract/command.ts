@@ -173,6 +173,13 @@ export interface RunContext<I extends Inputs, P = unknown> {
   readonly preflight?: P;
 }
 
+/** Gain carried for upstream (help topics): one topic of a command's long help, its kebab-case
+ *  name and its text. */
+export interface Topic {
+  readonly name: string;
+  readonly text: string;
+}
+
 /** A command as written. `P` (gain, the preflight's value) is the value its run expects of the
  *  program's preflight as `RunContext.preflight`; `unknown` for a command that reads none. */
 export interface CommandDef<
@@ -190,6 +197,12 @@ export interface CommandDef<
   /** Command lines that show how it is called, one per entry: an `Examples:` block on `--help`
    *  and one `example` node each in the usage spec. */
   readonly examples?: ReadonlyArray<string>;
+  /** Gain carried for upstream (help topics): the long help, by topic. `--help` lists the topic
+   *  names last; `<program> help <command words> <topic>` prints one topic; the usage spec writes
+   *  every topic in full as the command's `long_help` and offers the names to completion under
+   *  `cmd help`. A name is kebab-case and unique within the command, a text is not empty: a
+   *  misdeclared topic stops the program. */
+  readonly topics?: ReadonlyArray<Topic>;
   /** The group the command belongs to, set by `defineProgram` from a `defineGroup`. */
   readonly group?: Grouping;
   readonly input: I;
@@ -435,6 +448,11 @@ export interface Program<R, P = any> {
    *  about. A notice that throws is a defect. */
   readonly notice?: (call: GuardedCall) => string | undefined;
   readonly exits: ProgramExits;
+  /** Gain carried for upstream (exit codes in a command's help): a short label per exit code.
+   *  When declared, a command's help ends its options with an `Exit codes:` block listing 0 and
+   *  every code the command declares (its `exits` and `verdicts`), each with its label; a code
+   *  without a label stops the program. Without it, no command's help lists its codes. */
+  readonly exitLabels?: Readonly<Record<number, string>>;
   /** Every command, in the order declared; a command of a group carries its `group`. */
   readonly commands: ReadonlyArray<Command<R, P>>;
   /** Gain carried for upstream: the program's usage flag. Without it, `--usage-spec`. */

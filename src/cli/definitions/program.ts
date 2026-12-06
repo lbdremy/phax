@@ -76,6 +76,30 @@ const phaxProgramOptions = reject(
   }),
 );
 
+/** One short label per exit code, as the README's exit-code table names them: a command's help
+ *  lists the codes it declares with these. The docs keep the two in step. */
+const PHAX_EXIT_LABELS: Readonly<Record<number, string>> = {
+  0: "success",
+  1: "generic failure",
+  2: "plan or config validation",
+  3: "unsafe git state",
+  4: "gate failure",
+  5: "agent invocation error",
+  6: "archive blocked by a dirty worktree",
+  7: "lock conflict",
+  8: "rate or usage limit hit (resumable)",
+  9: "phase produced no changes (resumable)",
+  10: "registry corruption",
+  11: "security or preflight refusal",
+  12: "artifact lifecycle refusal",
+  13: "awaiting review (resumable)",
+  14: "provider unreachable (resumable)",
+  15: "confirmation required",
+  64: "refused call",
+  70: "defect",
+  130: "interrupted",
+};
+
 /** The licence the usage spec declares: package.json's, which a test keeps it equal to. */
 export const PHAX_LICENSE = "Apache-2.0";
 
@@ -150,6 +174,7 @@ export function makePhaxProgram(deps: { readonly fileSystemLayer?: Layer.Layer<F
     // The moved home, once on stderr, once the preflight holds.
     notice: (call) => phaxHomeNotice(phaxHomeOf(call.env)),
     exits: { refused: 64, defect: 70 },
+    exitLabels: PHAX_EXIT_LABELS,
     usage: {
       flag: "usage",
       format: "usage-format",

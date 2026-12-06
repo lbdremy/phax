@@ -29,6 +29,13 @@ export interface CommandSpec {
   readonly help?: string | undefined;
   /** Command lines shown in an `Examples:` block after the options. */
   readonly examples?: ReadonlyArray<string> | undefined;
+  /** Gain (exit codes in a command's help): the codes the command answers, ascending, each with
+   *  its label, shown in an `Exit codes:` block before the examples; none when the program
+   *  labels no code. */
+  readonly exitCodes?: ReadonlyArray<{ readonly code: number; readonly label: string }> | undefined;
+  /** Gain (help topics): the names of the command's topics, shown last, after the examples, with
+   *  the call that prints one. */
+  readonly topics?: ReadonlyArray<string> | undefined;
   /** The groups the command is declared under, outermost first; none for a command alone.
    *  Gain carried for upstream (groups holding groups): a chain of any depth. */
   readonly groups: ReadonlyArray<GroupSpec>;
@@ -174,10 +181,19 @@ function describing(shown: Described): string {
 const keyOf = (spec: CommandSpec): string =>
   [...spec.groups.map((group) => group.name), spec.name].join(" ");
 
+/** Gain (exit codes in a command's help): the `Exit codes:` block, one line per code, the codes
+ *  padded to the widest. */
+function exitCodesBlock(codes: ReadonlyArray<{ readonly code: number; readonly label: string }>) {
+  const width = Math.max(...codes.map(({ code }) => String(code).length));
+  const lines = codes.map(({ code, label }) => `  ${String(code).padEnd(width)}  ${label}`);
+  return `\nExit codes:\n${lines.join("\n")}`;
+}
+
 function declare(
   parent: Command,
   spec: CommandSpec,
   matched: { current: Matched | undefined },
+  programName: string,
 ): void {
   const command = parent.command(spec.name).allowExcessArguments(true);
   if (spec.help === undefined) {
@@ -228,10 +244,19 @@ function declare(
   if (spec.env !== undefined) {
     command.addHelpText("after", `\nenvironment: ${spec.env.join(", ")}`);
   }
+  if (spec.exitCodes !== undefined && spec.exitCodes.length > 0) {
+    command.addHelpText("after", exitCodesBlock(spec.exitCodes));
+  }
   if (spec.examples !== undefined && spec.examples.length > 0) {
     command.addHelpText(
       "after",
       `\nExamples:\n${spec.examples.map((each) => `  ${each}`).join("\n")}`,
+    );
+  }
+  if (spec.topics !== undefined && spec.topics.length > 0) {
+    command.addHelpText(
+      "after",
+      `\nTopics (${programName} help ${keyOf(spec)} <topic>):\n  ${spec.topics.join(", ")}`,
     );
   }
   command.action(() => {
@@ -325,7 +350,7 @@ export function parseCall(
       }
       parent = node;
     }
-    declare(parent, spec, matched);
+    declare(parent, spec, matched, program.name);
   }
   // Gain (the program's variables): after the root's commands, its own help alone.
   if (program.environment.length > 0) {

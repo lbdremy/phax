@@ -24,9 +24,17 @@ describe("usageSpec examples gate", () => {
   for (const command of DOCUMENTED_COMMANDS) {
     const cmdName = fullName(command).join(" ");
     it(`cmd "${cmdName}" has its long_help in the generated spec`, () => {
+      // A command with topics: its help opens the long_help, and each topic follows in full.
+      const topics = command.topics ?? [];
+      const help = JSON.stringify(command.help);
       expect(spec, `cmd "${cmdName}" is missing its long_help`).toContain(
-        `long_help=${JSON.stringify(command.help)}`,
+        `long_help=${topics.length === 0 ? help : help.slice(0, -1)}`,
       );
+      for (const topic of topics) {
+        expect(spec, `cmd "${cmdName}" is missing its topic ${topic.name}`).toContain(
+          JSON.stringify(`\n\n${topic.name}\n\n${topic.text}`).slice(1, -1),
+        );
+      }
     });
 
     it(`cmd "${cmdName}" has its example nodes in the generated spec`, () => {
