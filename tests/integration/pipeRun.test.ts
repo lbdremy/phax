@@ -637,11 +637,9 @@ async function recordsExplain(cwd: string, args: readonly string[]) {
 }
 
 describe("a pipe is printed as producer | consumer", () => {
-  // ac-display. `phax records explain` prints the commands of the gate steps
-  // of each attempt, and of a before-gate step only its id, outcome and log:
-  // the run's gate step is a pipe too, so explain has a step command to print.
+  // ac-display. The run's gate step is a pipe too: explain prints both.
   it(
-    "prints a failed before-gate pipe as <producer> | <consumer> in the fix prompt, and the run's gate pipe so in records explain",
+    "prints a failed before-gate pipe as <producer> | <consumer> in the fix prompt and in records explain",
     RUN_TIMEOUT,
     async () => {
       const tools = pipeScripts();
@@ -678,8 +676,18 @@ describe("a pipe is printed as producer | consumer", () => {
       const explained = await recordsExplain(outcome.repoRoot, [phaseCommit]);
       expect(explained.err).toBe("");
       expect(explained.code).toBe(0);
-      const rows = explained.out.split("\n").filter((line) => line.includes(" | "));
-      expect(rows).toEqual([expect.stringContaining(gateJoined)]);
+      const lines = explained.out.split("\n");
+      // Each attempt's `before-gate  <id>  <outcome>  <command>` line, split on its column gaps.
+      const beforeGateRows = lines
+        .filter((line) => line.trimStart().startsWith("before-gate "))
+        .map((line) => line.trim().split(/\s{2,}/));
+      expect(beforeGateRows).toEqual([
+        ["before-gate", "check", "fail", joined],
+        ["before-gate", "check", "pass", joined],
+      ]);
+      expect(lines.filter((line) => line.includes(gateJoined))).toEqual([
+        expect.stringMatching(/\bpass\b/),
+      ]);
     },
   );
 });

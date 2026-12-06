@@ -889,6 +889,7 @@ describe("records explain and list (real git)", () => {
             attempt: 1,
             stepRecord: "read",
             time: at("2026-11-23T10:04:11.020Z", 192613),
+            beforeGate: [],
             steps: [
               {
                 command: "pnpm typecheck",
@@ -909,6 +910,7 @@ describe("records explain and list (real git)", () => {
             attempt: 2,
             stepRecord: "read",
             time: at("2026-11-23T10:12:00.000Z", 195000),
+            beforeGate: [],
             steps: [
               {
                 command: "pnpm typecheck",
@@ -1018,6 +1020,108 @@ describe("records explain and list (real git)", () => {
         ]);
       });
 
+      // ac-display: a before-gate step's command, a pipe joined, a list joined by `; `.
+      it("prints each attempt's before-gate steps, a pipe as <producer> | <consumer>", async () => {
+        const writerCommand = [
+          { pipe: ["oxlint -f json .", "holdline oxlint prune --from HEAD"], exit: "last" },
+          "pnpm exec oxfmt oxlint-baseline.json",
+        ] as const;
+        const checkCommand = {
+          pipe: ["node tools/report.mjs", "node tools/checker.mjs"],
+          exit: "first-failure",
+        } as const;
+        const TREE = "0123456789abcdef0123456789abcdef01234567";
+        const writer = (startedAt: string) => ({
+          id: "prune-lint",
+          command: writerCommand,
+          exitCode: 0,
+          changed: [],
+          time: at(startedAt, 900),
+          outcome: "accepted" as const,
+          treeBefore: TREE,
+          written: [],
+        });
+        const check = (startedAt: string, outcome: "pass" | "fail") => ({
+          id: "check",
+          command: checkCommand,
+          exitCode: outcome === "pass" ? 0 : 1,
+          changed: [],
+          time: at(startedAt, 300),
+          outcome,
+        });
+        const attribution = (fields: Omit<GateAttribution, "phase" | "gateWrites">): string =>
+          JSON.stringify(
+            encodeGateAttributionFile(
+              withSchemaUrl("gate-attribution", { phase: "phase-01", gateWrites: null, ...fields }),
+            ),
+          );
+        const sha = await phaseRecord("run-before-gate-1786800000023", {
+          "checks-attempt-01.log": "log one",
+          "checks-attempt-01.attribution.json": attribution({
+            time: at("2026-11-23T10:04:11.020Z", 1300),
+            beforeGate: [
+              writer("2026-11-23T10:04:11.030Z"),
+              check("2026-11-23T10:04:11.940Z", "fail"),
+            ],
+            steps: [],
+            protectedPaths: null,
+          }),
+          "checks-attempt-02.log": "log two",
+          "checks-attempt-02.attribution.json": attribution({
+            time: at("2026-11-23T10:12:00.000Z", 2700),
+            beforeGate: [
+              writer("2026-11-23T10:12:00.010Z"),
+              check("2026-11-23T10:12:00.920Z", "pass"),
+            ],
+            steps: [
+              {
+                command: "pnpm test",
+                surface: "local",
+                result: "pass",
+                time: at("2026-11-23T10:12:01.230Z", 1400),
+              },
+            ],
+            protectedPaths: null,
+          }),
+        });
+
+        const text = await records(["explain", sha]);
+        expect(text.code).toBe(0);
+        const writerLine =
+          "    before-gate  prune-lint  accepted  oxlint -f json . | holdline oxlint prune --from HEAD; pnpm exec oxfmt oxlint-baseline.json";
+        expect(gatesBlock(text.logs)).toEqual([
+          "gates    committed after 2 attempt(s)   surfaces  local, structural",
+          "  attempt 01   1.3 s",
+          writerLine,
+          "    before-gate  check       fail      node tools/report.mjs | node tools/checker.mjs",
+          "  attempt 02   2.7 s",
+          writerLine,
+          "    before-gate  check       pass      node tools/report.mjs | node tools/checker.mjs",
+          "    pnpm test          local        pass    1.4 s",
+        ]);
+
+        const json = await records(["explain", sha, "--json"]);
+        expect(json.code).toBe(0);
+        const value: unknown = JSON.parse(json.text);
+        expect(value).toHaveProperty("gateAttempts", [
+          expect.objectContaining({
+            attempt: 1,
+            beforeGate: [
+              { id: "prune-lint", command: writerCommand, outcome: "accepted" },
+              { id: "check", command: checkCommand, outcome: "fail" },
+            ],
+            steps: [],
+          }),
+          expect.objectContaining({
+            attempt: 2,
+            beforeGate: [
+              { id: "prune-lint", command: writerCommand, outcome: "accepted" },
+              { id: "check", command: checkCommand, outcome: "pass" },
+            ],
+          }),
+        ]);
+      });
+
       // ac-explain-unknown
       it("shows time unknown, not run and steps unknown, never a figure, and exits 0", async () => {
         const untimed = (result: "pass" | "skipped") =>
@@ -1064,6 +1168,7 @@ describe("records explain and list (real git)", () => {
             attempt: 1,
             stepRecord: "read",
             time: { kind: "unknown" },
+            beforeGate: [],
             steps: [
               { command: "pnpm test", surface: "local", result: "pass", time: { kind: "unknown" } },
               {

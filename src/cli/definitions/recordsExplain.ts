@@ -121,6 +121,17 @@ const GateAttempt = Schema.Union([
     attempt: Schema.Number,
     stepRecord: Schema.Literal("read"),
     time: GateTime,
+    /**
+     * The before-gate steps that ran, in run order: each one's id, its command
+     * as the record holds it (one step command or a list of them) and its outcome.
+     */
+    beforeGate: Schema.Array(
+      Schema.Struct({
+        id: Schema.String,
+        command: Schema.Union([StepCommand, Schema.Array(StepCommand)]),
+        outcome: Schema.String,
+      }),
+    ),
     steps: Schema.Array(
       Schema.Struct({
         command: StepCommand,
@@ -360,6 +371,11 @@ function gateAttemptFacts(attempt: ExplainedGateAttempt): GateAttemptFacts {
     attempt: attempt.attempt,
     stepRecord: "read",
     time: attribution.time,
+    beforeGate: attribution.beforeGate.map((entry) => ({
+      id: entry.id,
+      command: entry.command,
+      outcome: entry.outcome,
+    })),
     steps: attribution.steps.map((step) => ({
       command: step.command,
       surface: step.surface,
@@ -617,10 +633,19 @@ const attemptLabel = (attempt: number): string => `attempt ${String(attempt).pad
 
 /**
  * The lines under the `gates` line: each attempt with its duration, then its
- * steps and protected-paths check in columns aligned across the whole block.
+ * before-gate steps (`before-gate  <id>  <outcome>  <command>`), then its
+ * steps and protected-paths check, in columns aligned across the whole block.
  * An attempt whose step record is absent or unreadable says `steps unknown`.
  */
 function gateAttemptLines(attempts: PhaseFacts["gateAttempts"]): string[] {
+  const beforeGate = attempts.flatMap((attempt) =>
+    attempt.stepRecord === "read" ? attempt.beforeGate : [],
+  );
+  const idWidth = Math.max(0, ...beforeGate.map((entry) => entry.id.length));
+  const outcomeWidth = Math.max(0, ...beforeGate.map((entry) => entry.outcome.length));
+  const beforeGateLine = (entry: (typeof beforeGate)[number]): string =>
+    `    before-gate  ${entry.id.padEnd(idWidth)}  ${entry.outcome.padEnd(outcomeWidth)}  ${displayStepCommand(entry.command)}`;
+
   const blocks = attempts.map((attempt) => ({
     attempt,
     rows:
@@ -654,6 +679,7 @@ function gateAttemptLines(attempts: PhaseFacts["gateAttempts"]): string[] {
     if (attempt.stepRecord !== "read") return [`${head}steps unknown`];
     return [
       `${head}${timeLabel(attempt.time)}`,
+      ...attempt.beforeGate.map(beforeGateLine),
       ...attemptRows.map(
         (r) =>
           `    ${r.command.padEnd(commandWidth)}    ${r.surface.padEnd(SURFACE_WIDTH)}   ${r.result.padEnd(RESULT_WIDTH)} ${r.duration.padStart(durationWidth)}`,
@@ -835,7 +861,7 @@ export const recordsExplainCommand = defineHomeCommand({
   name: "explain",
   summary:
     "Explain a commit from its record: prompt, diff, gates and verified surfaces, handoff, transcript, usage — or, for a headless artifact commit, its authoring record",
-  help: "Explains a commit from its record. For a phase, the gates line is followed by each gate attempt with its duration, then each step's command, surface, result and duration, then the protected-paths check when it ran (a duration under a second in milliseconds): `time unknown` marks a time a record written before times were kept does not hold, `not run` a skipped acceptance step, and `steps unknown` an attempt whose step record is absent or unreadable. The commit is a phase commit, a declared interactive phase's commit (Phase-Id with Interactive-Phase), or a held phase's review commit, which carries Run-Id and Held-Phase and resolves to the held phase's record. A headless artifact commit resolves through its Authoring-Id, a decide commit through its Decision-Id and a revise commit through its Revision-Id, read from the last paragraph of its message only, so an amendment line shaped like a trailer never addresses another record. The output adds the stop's lines: its mode, cause, outcome, the person who closed it, the review commit, and each recorded session with its provider, model, origin and its transcript's sha256, or the reason it is missing. A stop's record never carries the transcript itself: interactive transcripts stay in the run folder whatever records.transcript says.\n\nA run-level review entry's own commit on phax/records/v1 (Run-Id and Review trailers) is a record, not a source commit: explain names the run and the review and prints the git show that reads the review's file, and exits 0.",
+  help: "Explains a commit from its record. For a phase, the gates line is followed by each gate attempt with its duration, then each before-gate step that ran with its id, outcome and command, then each step's command, surface, result and duration, then the protected-paths check when it ran (a duration under a second in milliseconds): `time unknown` marks a time a record written before times were kept does not hold, `not run` a skipped acceptance step, and `steps unknown` an attempt whose step record is absent or unreadable. The commit is a phase commit, a declared interactive phase's commit (Phase-Id with Interactive-Phase), or a held phase's review commit, which carries Run-Id and Held-Phase and resolves to the held phase's record. A headless artifact commit resolves through its Authoring-Id, a decide commit through its Decision-Id and a revise commit through its Revision-Id, read from the last paragraph of its message only, so an amendment line shaped like a trailer never addresses another record. The output adds the stop's lines: its mode, cause, outcome, the person who closed it, the review commit, and each recorded session with its provider, model, origin and its transcript's sha256, or the reason it is missing. A stop's record never carries the transcript itself: interactive transcripts stay in the run folder whatever records.transcript says.\n\nA run-level review entry's own commit on phax/records/v1 (Run-Id and Review trailers) is a record, not a source commit: explain names the run and the review and prints the git show that reads the review's file, and exits 0.",
   examples: ["phax records explain 3f9c2a1", "phax records explain 3f9c2a1 --gates"],
   input: { args: reject(ExplainArgs), flags: reject(ExplainFlags) },
   output: reject(ExplainOutput),
