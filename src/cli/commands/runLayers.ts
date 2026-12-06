@@ -233,6 +233,10 @@ export const EXIT_CODE_MEANINGS: ReadonlyArray<{
   { code: 13, meaning: "Awaiting review at an interactive or held phase (resumable)" },
   { code: 14, meaning: "Provider unreachable: network failure (resumable)" },
   {
+    code: 15,
+    meaning: "Confirmation required: the command would act; pass --yes, or --dry-run to preview",
+  },
+  {
     code: 64,
     meaning: "Refused call: unknown command or option, or an argument that does not decode",
   },

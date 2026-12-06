@@ -382,7 +382,7 @@ Commits written by earlier versions may also carry `Worktree:`, a `Gate-Log:` ho
 ### When a run stops
 
 ```bash
-phax resume <run> --yes               # continue from the next phase, or finish a committed phase's cut-short handoff (without --yes: a preview)
+phax resume <run> --yes               # continue from the next phase, or finish a committed phase's cut-short handoff (--dry-run: a preview)
 phax resume <run> --yes --provider-priority codex-cli,claude-code
 phax reset-phase <run> [phase-id] --yes  # throw a stuck phase's worktree away so resume starts it over
 phax enter-phase <run> <phase-id>     # open that phase's agent session
@@ -394,7 +394,7 @@ phax unlock <run>                     # remove a stale lock left by a process th
 
 A phase that committed but whose handoff turn was cut short (a rate or usage limit) gets its handoff written first: `phax resume` runs the handoff turn again in that phase's session and worktree, then goes on. When that worktree is gone, resume refuses with exit 1 and names the commands that restore it, `git worktree prune` then `git worktree add <worktree> <phase branch>` (git keeps a deleted worktree registered until it is pruned); when the session id is gone, it names the `phase-handoff.md` file to write by hand. After a handoff written by hand, the next `phax resume` finishes that phase without an agent turn: it collects the phase's pulled briefs, writes its record and runs its cleanup, then goes on to the next phase. When that phase's worktree is gone as well, its cleanup commands do not run and the phase is still cleaned up; phax warns and names them, so run them yourself if they free resources outside the worktree. The final message counts every phase of the run that committed, across resumes.
 
-Without `--yes`, `phax reset-phase` previews the reset, and it applies the same refusals of the run's state as `--yes`, with the same message and exit 1. (Only `--yes` takes the run lock, so a held lock is refused there alone, with its own exit code.)
+With `--dry-run`, `phax reset-phase` previews the reset, and it applies the same refusals of the run's state as `--yes`, with the same message and exit 1. (Only `--yes` takes the run lock, so a held lock is refused there alone, with its own exit code.) With neither flag, `resume` and `reset-phase` refuse a call that would act with exit 15 and change nothing.
 
 ### Interactive phases
 
@@ -696,7 +696,7 @@ phax can run a phase with Claude Code, OpenAI Codex or Mistral Vibe. A plan asks
 phax agent models                                    # the routing table and the provider priority
 phax agent resolve --model claude-sonnet-5 --effort medium   # where a request would go
 phax agent probe                                     # which provider CLIs are installed
-phax agent setup providers --write                   # write providers.json; a first write enables the installed providers
+phax agent setup providers --yes                     # write providers.json; a first write enables the installed providers
 ```
 
 [`docs/model-routing.md`](docs/model-routing.md) explains how a request is resolved, and the [model catalog](docs/model-catalog.md) lists the models phax knows.
@@ -1140,28 +1140,29 @@ Each commit on `phax/records/v1` holds only its own record, so `git show phax/re
 
 ## Exit codes
 
-| Code | Meaning                                                                      |
-| ---- | ---------------------------------------------------------------------------- |
-| 0    | Success                                                                      |
-| 1    | Generic failure (refusal, no project config)                                 |
-| 2    | Plan or config validation                                                    |
-| 3    | Unsafe git state                                                             |
-| 4    | Gate failure (fix attempts exhausted, or a step refused)                     |
-| 5    | Agent invocation error (Claude, Vibe, or Codex)                              |
-| 6    | Archive blocked by a dirty worktree                                          |
-| 7    | Lock conflict                                                                |
-| 8    | Rate or usage limit hit (resumable)                                          |
-| 9    | Phase produced no changes (resumable)                                        |
-| 10   | Registry corruption                                                          |
-| 11   | Security or preflight refusal                                                |
-| 12   | Artifact lifecycle refusal                                                   |
-| 13   | Awaiting review at an interactive or held phase (resumable)                  |
-| 14   | Provider unreachable: network failure (resumable)                            |
-| 64   | Refused call: unknown command or option, or an argument that does not decode |
-| 70   | Defect: an unexpected failure, a bug in phax                                 |
-| 130  | Interrupted (SIGINT or SIGTERM): `phax run` or `phax resume` saved the run   |
+| Code | Meaning                                                                           |
+| ---- | --------------------------------------------------------------------------------- |
+| 0    | Success                                                                           |
+| 1    | Generic failure (refusal, no project config)                                      |
+| 2    | Plan or config validation                                                         |
+| 3    | Unsafe git state                                                                  |
+| 4    | Gate failure (fix attempts exhausted, or a step refused)                          |
+| 5    | Agent invocation error (Claude, Vibe, or Codex)                                   |
+| 6    | Archive blocked by a dirty worktree                                               |
+| 7    | Lock conflict                                                                     |
+| 8    | Rate or usage limit hit (resumable)                                               |
+| 9    | Phase produced no changes (resumable)                                             |
+| 10   | Registry corruption                                                               |
+| 11   | Security or preflight refusal                                                     |
+| 12   | Artifact lifecycle refusal                                                        |
+| 13   | Awaiting review at an interactive or held phase (resumable)                       |
+| 14   | Provider unreachable: network failure (resumable)                                 |
+| 15   | Confirmation required: the command would act; pass --yes, or --dry-run to preview |
+| 64   | Refused call: unknown command or option, or an argument that does not decode      |
+| 70   | Defect: an unexpected failure, a bug in phax                                      |
+| 130  | Interrupted (SIGINT or SIGTERM): `phax run` or `phax resume` saved the run        |
 
-`phax prune` uses a subset of these codes: 0 when every selected run was pruned, for a `--dry-run` preview, or when there is nothing to prune; 1 when nothing was deleted (a bad selection, no project config, or a declined or missing confirmation); 3 when at least one selected run was kept; 7 when a selected run is locked.
+`phax prune` uses a subset of these codes: 0 when every selected run was pruned, for a `--dry-run` preview, or when there is nothing to prune; 1 when nothing was deleted (a bad selection or no project config); 3 when at least one selected run was kept; 7 when a selected run is locked; 15 when it would delete a run and was given neither `--yes` nor `--dry-run`.
 
 ## Environment
 

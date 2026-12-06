@@ -15,7 +15,7 @@ A successful command writes its answer on stdout: one JSON value, indented by tw
 - When the answer is a published document (`artifact-status`, `plan-overview`, `plan-lint`, `run-list`, `finding-list`), `$schema` is its first key and names the format and the release that shapes it. `@lbdremy/phax-schemas` reads these. See [Read phax files from code](../README.md#read-phax-files-from-code).
 - Any other answer is an object described by the command's contract (see [Contracts](#contracts)). It has no `$schema`, every key is required, and an absent value is `null`.
 
-`phax run` and `phax resume` answer `{ qualifiedName, crossProject, outcome }`. The outcome is tagged by `kind`: `dry-run`, `preview`, `already-in-review`, `review_open`, `stopped`, or `paused` with its reason, phase, resume command, resume-instructions path and, when known, the time the limit resets. `phax reset-phase` answers `preview` or `reset` the same way. The other commands that run or review a run (`review-handoff`, `publish-pr`, `review-compliance`, `review-code --headless`) answer an object that starts with `qualifiedName` and `crossProject`.
+`phax run` and `phax resume` answer `{ qualifiedName, crossProject, outcome }`. The outcome is tagged by `kind`: `dry-run`, `preview`, `already-in-review`, `review_open`, `stopped`, or `paused` with its reason, phase, resume command, resume-instructions path and, when known, the time the limit resets. `phax reset-phase` answers `preview` or `reset` the same way. `resume` and `reset-phase` answer `preview` only with `--dry-run`; `run`'s `--dry-run` answers `dry-run`. The other commands that run or review a run (`review-handoff`, `publish-pr`, `review-compliance`, `review-code --headless`) answer an object that starts with `qualifiedName` and `crossProject`.
 
 ## Message lines on stderr
 
@@ -49,6 +49,7 @@ A command's documented codes stay, in both modes. See [Exit codes](../README.md#
 
 - A verdict code is written with its answer. `phax plans lint` exits 1 when a finding is an error and still prints its document. `phax run` and `phax resume` exit 13 at a stop, with the `stopped` outcome on stdout.
 - A run that pauses answers with its `paused` outcome on stdout and exits with the pause's code: 8 for a rate or usage limit, 14 for a network failure, 5 for a failed handoff turn, 4 for gates exhausted or a gate step refused, 9 for a phase with no changes, and on `resume` a refused close with 1, 4, 5, 8 or 14. These codes are also the codes of declared failures of the same commands (an agent invocation failure is 5), so read stdout to tell a pause from a failure: a pause writes an answer, a failure writes an `error` line and nothing on stdout.
+- **15** is 'confirmation required': the command would act; pass `--yes` to proceed or `--dry-run` to preview. `phax resume`, `phax reset-phase`, `phax prune` and `phax agent setup providers` exit 15 only for a call that would act; their own refusals come first and keep their codes. Under `--json` it is one `error` line (`ConfirmationRequiredError`, its sentence in `fields.message`) and nothing on stdout.
 - **64** is `refused`: an unknown command, an undeclared argument or option, a source or document that does not decode, or a terminal read as stdin. It exits before any command runs.
 - **70** is `defect`: a command died with something it did not declare, or its output did not encode.
 - The phase guard is the exception: a call made inside a phase worktree is refused with exit 1, as one `refused` line under `--json`.
@@ -134,7 +135,7 @@ A command that hands the terminal to a session or prompts a person cannot answer
 | `phax review-code` (without `--headless`) | `phax review-code --headless --json`            |
 | `phax adjust-plan`                       | Run it from a terminal, without `--json`        |
 
-A few commands refuse `--json` only in the mode that prompts, and name the flag that avoids it: `phax artifact decide` without `--verdicts` and `--by`, `phax artifact approve` and `reopen` without `--by`, `phax init` without `--yes`, `phax prune` without `--yes` or `--dry-run`, and `phax records init`. `phax resume` and `phax reset-phase` never wait on a person: without `--yes` they answer their `preview` and exit 0. `phax open --json` is refused even though the system opener it starts returns at once.
+A few commands refuse `--json` only in the mode that prompts, and name the flag that avoids it: `phax artifact decide` without `--verdicts` and `--by`, `phax artifact approve` and `reopen` without `--by`, `phax init` without `--yes`, and `phax records init`. `phax resume`, `phax reset-phase`, `phax prune` and `phax agent setup providers` never wait on a person, and answer their preview only with `--dry-run`. Without `--yes` or `--dry-run`, a call that would act exits 15; under `--json` it writes one `error` line and nothing on stdout. `phax open --json` is refused even though the system opener it starts returns at once.
 
 These commands exit with the code of the process they handed the terminal to, whatever it is, 64 and 70 included. That is only seen without `--json`.
 

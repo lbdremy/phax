@@ -246,7 +246,7 @@ An excerpt of the built-in table (`src/domain/routing/defaults.ts` holds it whol
 }
 ```
 
-**Non-breaking default**: `mistral-vibe` and `codex-cli` ship `enabled: false` in the default provider config. Resolution skips disabled providers, so every phase routes through Claude Code on a clean install. Enabling them via `phax agent setup providers --write` activates the richer routing with no config edit.
+**Non-breaking default**: `mistral-vibe` and `codex-cli` ship `enabled: false` in the default provider config. Resolution skips disabled providers, so every phase routes through Claude Code on a clean install. Enabling them via `phax agent setup providers --yes` activates the richer routing with no config edit.
 
 `phax run` and `phax resume <run> --yes` both load `model-routing.json` and `providers.json` from the home as part of their preflight, and both refuse rather than resume on the defaults when either file does not load: `Failed to load routing config: <reason>`, exit 2. Repair the file, then resume again.
 
@@ -339,7 +339,7 @@ With `allowDowngrade: false` the `downgrade` edge is skipped and the request fal
 
 **To enable Mistral Vibe**, for the plans and jobs that name `mistral-large-4-0` (no Claude request reaches Vibe):
 
-1. Run `uv tool upgrade mistral-vibe` (phax needs Vibe 3.1.3 or later) and `phax agent setup providers --write`. The second command lists `mistral-large-4-0` (efforts `low`, `medium` and `high`, status `by-name`) and the deprecated `mistral-medium-3.5`, and drops `modelEnvVar` and the old `phax-mistral-medium-3.5-*` ids from an older `providers.json`. It also brings any catalog entry your `providers.json` does not yet list into its family, in built-in order with built-in efforts and status — the file's own extra entries and families are kept, and `catalogAdded` reports every id it added: `added from phax's catalog: claude-fable-5-2, mistral-large-4-0`. It turns `mistral-vibe` on only when it writes `providers.json` for the first time: in an existing file, an entry with `"enabled": false` stays off, so set it to `true` by hand. A built-in provider the existing file does not list is added with `"enabled": false`.
+1. Run `uv tool upgrade mistral-vibe` (phax needs Vibe 3.1.3 or later) and `phax agent setup providers --yes`. The second command lists `mistral-large-4-0` (efforts `low`, `medium` and `high`, status `by-name`) and the deprecated `mistral-medium-3.5`, and drops `modelEnvVar` and the old `phax-mistral-medium-3.5-*` ids from an older `providers.json`. It also brings any catalog entry your `providers.json` does not yet list into its family, in built-in order with built-in efforts and status — the file's own extra entries and families are kept, and `catalogAdded` reports every id it added: `added from phax's catalog: claude-fable-5-2, mistral-large-4-0`. It turns `mistral-vibe` on only when it writes `providers.json` for the first time: in an existing file, an entry with `"enabled": false` stays off, so set it to `true` by hand. A built-in provider the existing file does not list is added with `"enabled": false`.
 2. Name `mistral-large-4-0` in a plan phase or a job's model setting. A request naming it runs on Vibe whenever `mistral-vibe` is enabled, whatever `providerPriority` says.
 
 phax picks the model and level with Vibe's own flags. Each new session runs:
@@ -386,6 +386,7 @@ The flag replaces `routing.providerPriority` in memory for that invocation only.
 phax agent models                             # print catalog + provider priority + equivalence table
 phax agent resolve --model claude-sonnet-4-6 --effort medium [--json]
 phax agent probe                              # check provider executable availability
-phax agent setup providers [--write]          # write providers.json; a first write enables the installed providers
+phax agent setup providers --yes              # write providers.json; a first write enables the installed providers
+phax agent setup providers --dry-run          # report what would change and write nothing
                                                # also brings catalog additions into an existing file, reporting catalogAdded
 ```

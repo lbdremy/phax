@@ -23,7 +23,7 @@ See /home/you/.phax/runs/example.greet/resume-instructions.md for details.
 - The text after it is the provider's own message, not phax's.
 - `session:` is the provider's session id, when it reported one.
 - `See …` names the two files to read. `agent-error.log` starts with a `failure:` header (the cause), then the command that ran and the provider's stderr. The transcript (`output.jsonl`) sits beside it.
-- A `network` failure ends with the command to run again once you are back online. Every `phax resume` it names carries `--yes`: without it, `phax resume` only previews.
+- A `network` failure ends with the command to run again once you are back online. Every `phax resume` it names carries `--yes`: without it, `phax resume` refuses with exit 15 and changes nothing.
 
 ## Example: the network went away
 

@@ -25,6 +25,32 @@ Only the releases that ask for something are listed. phax never asks for a step 
 
 - **`gate-attribution.json` and each `checks-attempt-NN.attribution.json` are stamped 0.46.0**: a step's command may be a [pipe](gate-profiles.md#pipes) object. Records written earlier still read. An `@lbdremy/phax-schemas` before this release cannot read the new shape, so upgrade the package.
 - **`phax records explain --json` gives a step's command as the record holds it**: in `gateAttempts[].steps[].command`, a string as before, or a pipe as the `{ "pipe": [...], "exit": ... }` object. A script that reads the command as a string checks for the object first. Each read attempt also gains `beforeGate`, its before-gate steps' `id`, `command` (as the record holds it, a list included) and `outcome`, and the text view prints them as `before-gate` lines above the attempt's steps, a pipe as `<producer> | <consumer>`.
+- **A preview is asked for with `--dry-run`.** `phax resume <run>` and `phax reset-phase <run>` without `--yes` no longer preview and exit 0: they refuse with exit 15 and change nothing. Under `--json` the `preview` outcome now comes only from `--dry-run`; without either flag the call writes one `error` line (`ConfirmationRequiredError`, exit 15) and nothing on stdout. `--dry-run` wins over `--yes`.
+
+  ```bash
+  # Before
+  phax resume garden-sync             # preview, exit 0
+  # After
+  phax resume garden-sync --dry-run   # preview, exit 0
+  phax resume garden-sync --yes       # resumes
+  phax resume garden-sync             # refused, exit 15
+  ```
+
+- **Exit 15 means 'confirmation required'.** `phax resume`, `phax reset-phase`, `phax prune` and `phax agent setup providers` exit 15 for a call that would act and was given neither `--yes` nor `--dry-run`, with the sentence `<command> refused: it would <action>; pass --yes to proceed or --dry-run to preview only`, on a terminal or not. Their own refusals run first and keep their codes, and a call with nothing to do answers as before. A script that treated exit 0 as 'previewed' passes `--dry-run`.
+- **`phax prune` no longer asks.** Its y/N prompt is gone: without `--yes` or `--dry-run`, a call that would delete a run refuses with 15 on a terminal too, where it asked. It exited 1 without a terminal and 64 under `--json`; both are now 15. Retype the command with `--yes`.
+- **`phax agent setup providers` writes with `--yes`.** `--write` is gone and is refused with exit 64. The report is `--dry-run` (it was the call with no flag), and a call that would write with neither flag refuses with 15. `--with-routing` scaffolds `model-routing.json` only with `--yes`: a `--dry-run` writes nothing.
+
+  ```bash
+  # Before
+  phax agent setup providers            # report, exit 0
+  phax agent setup providers --write    # writes
+  # After
+  phax agent setup providers --dry-run  # report, exit 0
+  phax agent setup providers --yes      # writes
+  ```
+
+- **`phax ls` lists the current project's runs.** `phax ls --all` lists the whole registry, as `phax ls` did; `phax ls --linked` adds the runs of the code repository the project's `code.root` links (refused with `--all`). Outside a project (no git repository or no phax.json), `phax ls` lists the whole registry, where it refused with exit 1 before; a phax.json that does not load is still refused. Shell completion of run names follows the same scope. A script that listed every run passes `--all`.
+- **`--help` is short.** Each command's `--help` prints its usage, summary, arguments, options, exit codes, examples and topic names, in at most 300 words. The long text moved into topics, uncut: `phax help run` names them, `phax help run hold` prints one, and an unknown topic is refused with exit 64. [The CLI reference](cli/reference.md) keeps every topic in full.
 
 ### 0.45.0
 
@@ -83,7 +109,7 @@ Only the releases that ask for something are listed. phax never asks for a step 
 - **`phax resume <run> --yes` no longer falls back to the default routing and provider catalog** when the home's `model-routing.json` or `providers.json` does not load. It now refuses, as `phax run` does: `Failed to load routing config: <reason>`, exit 2. Fix or remove the broken file, then resume again. See [Multi-provider model routing](model-routing.md).
 - **`mistral-medium-3.5` is deprecated.** It stays in the catalog, but a plan naming it now fails `phax plans lint` and `phax run` preflight as deprecated, with `mistral-large-4-0` among the alternatives; name `mistral-large-4-0` in plans and jobs instead. A job configured on it (jobs are not preflighted) still resolves.
 - **Mistral Large 4 (`mistral-large-4-0`) is catalogued, reached by name only.** Its catalog status is `by-name`: a phase or a configured job that names it directly runs it natively on Vibe, but no alias, uncatalogued id or Claude request is ever substituted onto it. See [Mistral Large 4](model-routing.md#mistral-large-4).
-- **`phax agent setup providers --write` now brings catalog additions into an existing `providers.json`.** It adds any entry the file does not yet list, in built-in order with built-in efforts and status, keeping the file's own extra entries, families and enabled flags as they were, and reports every id it added in `catalogAdded` (text output: `added from phax's catalog: claude-fable-5-2, mistral-large-4-0`). Run it once to pick up Claude Fable 5.2 and Mistral Large 4.
+- **`phax agent setup providers` (`--write` then, `--yes` since 0.46.0) now brings catalog additions into an existing `providers.json`.** It adds any entry the file does not yet list, in built-in order with built-in efforts and status, keeping the file's own extra entries, families and enabled flags as they were, and reports every id it added in `catalogAdded` (text output: `added from phax's catalog: claude-fable-5-2, mistral-large-4-0`). Run it once to pick up Claude Fable 5.2 and Mistral Large 4.
 - **A disabled `claude-code` is no longer used as a silent fallback.** `resolveModel` is no longer total: a request nothing enabled serves is refused before any agent starts, naming the request and every disabled provider its path met, instead of quietly defaulting to `claude-code`/`claude-sonnet`. See [Refusals](model-routing.md#refusals).
 - **A disabled spoke's request now follows its Claude anchor along `providerPriority` order** — to `claude-code` running the anchor, or another spoke linked from it, whichever is reached first — rather than falling straight to `claude-code`. See [Anchor path of a disabled spoke](model-routing.md#anchor-path-of-a-disabled-spoke).
 - **Every resolution now names its route.** `model-resolution.json` and `phax agent resolve --json` gain a required `route`, either `{ kind: "direct" }` or `{ kind: "anchor", anchor, toAnchor, fromAnchor }`. Older resolution files and an `@lbdremy/phax-schemas` before this release do not carry or read it.
@@ -97,7 +123,7 @@ Only the releases that ask for something are listed. phax never asks for a step 
 - **An `@lbdremy/phax-schemas` before 0.44.0 refuses the new answer**, so upgrade the package. It reads a 0.40.0 finding list as its own shape, and `toLatestFindingList` lifts it under a type of its own, `LiftedFindingList`: a fixed finding's `landed` and the run's `baseBranch` are `unknown`, never guessed.
 - **Fix commits now carry a `Finding-Run: <run id>` trailer** beside `Finding`, so phax can find them again after a rebase or a squash that keeps the messages. Fix commits made before 0.44.0 have none and are not rewritten: they are found by their recorded commit or their patch id.
 
-- **`phax agent setup providers --write` no longer turns a provider on in an existing `~/.phax/providers.json`.** An entry with `"enabled": false` stays off, and the file's own models are kept, retired ids replaced by their successors. Only a first write, with no file yet, enables the installed providers. To turn a provider on, set its `enabled` to `true` by hand.
+- **`phax agent setup providers` (`--write` then, `--yes` since 0.46.0) no longer turns a provider on in an existing `~/.phax/providers.json`.** An entry with `"enabled": false` stays off, and the file's own models are kept, retired ids replaced by their successors. Only a first write, with no file yet, enables the installed providers. To turn a provider on, set its `enabled` to `true` by hand.
 - **`PHAX_HOME` now moves phax's whole home**: `config.json`, `providers.json`, `model-routing.json`, `telemetry.json`, the telemetry journals and, unless a config layer names `state.root`, the runs. If your shell already exported `PHAX_HOME` for something else, unset it, or phax reads an empty home and runs as a fresh install. A value that is empty, relative or not a directory is refused with exit 2. See [The phax home](phax-home.md).
 - **Codex runs the model routing chose.** The first `openai-gpt` model listed in `providers.json` no longer overrides it for every Codex session. If you relied on that order to pick your Codex model, choose it through routing instead (the phase's model and effort, or `model-routing.json`).
 
@@ -125,7 +151,7 @@ Run `phax artifact migrate-documents --gate-profile <id>` once per live plan sid
 ### 0.41.0
 
 - **phax picks the Vibe model with `--model` and `--thinking`** and needs mistral-vibe 3.1.3: run `uv tool upgrade mistral-vibe`.
-- **Run `phax agent setup providers --write` once.** It lists `mistral-medium-3.5` in place of `phax-mistral-medium-3.5-off` and `-high` and drops `modelEnvVar`. phax refuses the old file until you do.
+- **Run `phax agent setup providers --yes` once** (`--write` before 0.46.0). It lists `mistral-medium-3.5` in place of `phax-mistral-medium-3.5-off` and `-high` and drops `modelEnvVar`. phax refuses the old file until you do.
 - **A `model-routing.json` keyed on the old ids is refused.** Merge the `off` edge of `phax-mistral-medium-3.5-off` and the `high` edge of `phax-mistral-medium-3.5-high` into one `mistral-medium-3.5` key. Renaming both keys gives the same key twice, and JSON keeps only the last one, so the `off` edge is lost without an error. Delete any `phax-mistral-medium-3.5-low`, `-medium` or `-max` key: `mistral-medium-3.5` offers only `off` and `high`. The refusal names each key and what to do with it.
 - **`phax agent setup mistral-vibe` is gone**, and phax no longer reads `~/.vibe/config.toml`. The `# Added by PHAX.` blocks still work in your own Vibe sessions; to remove them, delete each comment line and the `[[models]]` table under it.
 - **Run, phase and authoring records written before keep the old model ids.**
@@ -359,7 +385,7 @@ See [Structured answers and providers](structured-answers.md) for what each prov
 - **MCP on Vibe.** MCP servers and connectors are off in a session whose `mcp.mode` is `disabled` or `allowlist`: Vibe cannot load only some servers.
 - **Records.** Vibe usage is `{ provider, inputTokens, cachedInputTokens, outputTokens, costUsd }`, summed over the phase's turn, fix attempts and handoff. Older records still read; an older `@lbdremy/phax-schemas` cannot read 0.30.0 records.
 - **Two Mistral efforts, `off` and `high`.** The Mistral API serves only `none` and `high` reasoning for mistral-medium-3.5, so `phax-mistral-medium-3.5-low`, `-medium` and `-max` are gone from the catalog. `phax plans lint` and `phax run` refuse a plan that names one: rewrite it to `phax-mistral-medium-3.5-off` (effort `off`) or `phax-mistral-medium-3.5-high` (effort `high`). A Claude Sonnet 4.6 phase routed to Vibe runs the `high` alias, recorded as an `upgrade` from `low` or `medium` and a `downgrade` from `max`.
-- **`~/.phax/providers.json` that still lists them.** Every command that reads the provider catalog refuses it, naming each id. Run `phax agent setup providers --write` to drop them, or delete the three entries by hand.
+- **`~/.phax/providers.json` that still lists them.** Every command that reads the provider catalog refuses it, naming each id. Run `phax agent setup providers --yes` (`--write` before 0.46.0) to drop them, or delete the three entries by hand.
 - **The three aliases in your Vibe config.** `phax agent setup mistral-vibe` installs only the `off` and `high` aliases, and names the old ones it finds in `~/.vibe/config.toml` without touching them. Delete their `[[models]]` blocks if you like; nothing uses them.
 
 ### 0.28.0

@@ -330,7 +330,7 @@ Run through this each time a provider ships or retires a model:
    the catalog does not list. If a help string changed, also run
    `pnpm gen:usage-spec` + `pnpm docs:cli`.
 7. Update `docs/model-routing.md` if a family or effort value was added, and
-   append a row to the refresh log below. `phax agent setup providers --write`
+   append a row to the refresh log below. `phax agent setup providers --yes`
    brings the new built-in entries into an existing `providers.json` (it lists
    them as added), so an upgrade note need only tell operators to run it.
 
