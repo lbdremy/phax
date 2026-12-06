@@ -125,7 +125,7 @@ phase-04 removes `.fails` and writes the refusal. Its gate sends `passed`, with 
 
 An acceptance test that the code cannot satisfy unchanged is a spec question, not a bug to work around. The fix loop runs out on the failing acceptance step, the run pauses at the passing phase with exit 4, resumable at that phase, and the agent has been told to say so in its handoff. Send the disagreement back to the spec.
 
-A committed acceptance phase is not reset: `phax reset-phase` refuses an acceptance phase while its passing phase is in any state other than `pending`, and the state machine never resets a committed phase. When the acceptance test itself is wrong, correct it in the stopped phase and close the step with `phax resume <run> --skip-acceptance`. That resume runs the phase's configured gate with the usual fix loop, runs no acceptance step, and records the step as `skipped`. To review the acceptance tests before they are passed instead, see [Reviewing acceptance tests before they are passed](#reviewing-acceptance-tests-before-they-are-passed).
+A committed acceptance phase is not reset: `phax reset-phase` refuses an acceptance phase while its passing phase is in any state other than `pending`, and the state machine never resets a committed phase. When the acceptance test itself is wrong, correct it in the stopped phase and close the step with `phax resume <run> --yes --skip-acceptance`. That resume runs the phase's configured gate with the usual fix loop, runs no acceptance step, and records the step as `skipped`. To review the acceptance tests before they are passed instead, see [Reviewing acceptance tests before they are passed](#reviewing-acceptance-tests-before-they-are-passed).
 
 For example, phase-04 of the `publish` run exhausts its fix loop on the acceptance step and the run pauses with exit 4. The person decides the acceptance test is wrong, edits it in the stopped phase's worktree, and resumes:
 
@@ -158,7 +158,7 @@ A person can read the acceptance tests before the code is written against them. 
 - **Reset.** `phax reset-phase` refuses a phase whose closed stop ran the `authored` step once the pair's passing phase has started, as it does the acceptance phase itself, because the passing phase judges that commit.
 - **`--skip-acceptance`.** `phax resume --skip-acceptance` on a run awaiting review at a stop in a pair exits 1: a close's `authored` step is never skipped. At a stop in no pair it exits 1 too, because that phase has no acceptance step. When the acceptance provider is broken, undo the correction to the acceptance test file, or `phax reset-phase` the stop.
 
-For example, `phax run --hold acceptance` on the `publish` run stops after phase-03. The person tightens `tests/e2e/publish.test.ts`, then `phax resume publish` gates the worktree, runs `authored` on the change, leaves one review commit with a `Held-Phase: phase-03` trailer, and starts phase-04. Its `passed` request names that review commit as `acceptanceCommit`.
+For example, `phax run --hold acceptance` on the `publish` run stops after phase-03. The person tightens `tests/e2e/publish.test.ts`, then `phax resume publish --yes` gates the worktree, runs `authored` on the change, leaves one review commit with a `Held-Phase: phase-03` trailer, and starts phase-04. Its `passed` request names that review commit as `acceptanceCommit`.
 
 ## What you see afterwards
 

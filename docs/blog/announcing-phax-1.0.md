@@ -248,7 +248,7 @@ reach for.
 The one other command you *will* use on any sizable run is **`phax resume`**. Long runs hit
 usage limits — you're halfway through phase 4 of 7 and the provider cuts you off. phax doesn't
 lose the work: every phase that already passed is committed on its own branch, so the run
-simply stops at a resumable point. `phax resume <run>` picks up from the next pending phase
+simply stops at a resumable point. `phax resume <run> --yes` picks up from the next pending phase
 whenever you come back — minutes or hours later — and never re-runs a phase that already
 committed. The same holds for any clean mid-run stop: resume continues, it doesn't restart.
 
