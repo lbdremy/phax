@@ -103,6 +103,18 @@ const GateTime = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("not-run") }),
 ]);
 
+/**
+ * A step's command as the record holds it: a command string, or a pipe with
+ * its exit rule. The text view prints a pipe as `<producer> | <consumer>`.
+ */
+const StepCommand = Schema.Union([
+  Schema.String,
+  Schema.Struct({
+    pipe: Schema.Tuple([Schema.String, Schema.String]),
+    exit: Schema.Literals(["last", "first-failure"]),
+  }),
+]);
+
 /** One gate attempt, read from its own step record, or `absent` / `unreadable` when it cannot be. */
 const GateAttempt = Schema.Union([
   Schema.Struct({
@@ -111,7 +123,7 @@ const GateAttempt = Schema.Union([
     time: GateTime,
     steps: Schema.Array(
       Schema.Struct({
-        command: Schema.String,
+        command: StepCommand,
         surface: Schema.String,
         result: Schema.String,
         time: GateTime,
@@ -349,7 +361,7 @@ function gateAttemptFacts(attempt: ExplainedGateAttempt): GateAttemptFacts {
     stepRecord: "read",
     time: attribution.time,
     steps: attribution.steps.map((step) => ({
-      command: displayStepCommand(step.command),
+      command: step.command,
       surface: step.surface,
       result: step.result,
       time: step.time,
@@ -615,7 +627,7 @@ function gateAttemptLines(attempts: PhaseFacts["gateAttempts"]): string[] {
       attempt.stepRecord === "read"
         ? [
             ...attempt.steps.map((step) => ({
-              command: step.command,
+              command: displayStepCommand(step.command),
               surface: step.surface,
               result: step.result,
               duration: timeLabel(step.time),

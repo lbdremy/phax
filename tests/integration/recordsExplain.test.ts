@@ -1002,8 +1002,12 @@ describe("records explain and list (real git)", () => {
             attempt: 1,
             steps: [
               expect.objectContaining({ command: "pnpm typecheck" }),
+              // The machine answer keeps the pipe as recorded, exit rule included.
               expect.objectContaining({
-                command: "pnpm exec vitest run --reporter=json | node tools/judge.mjs",
+                command: {
+                  pipe: ["pnpm exec vitest run --reporter=json", "node tools/judge.mjs"],
+                  exit: "first-failure",
+                },
               }),
             ],
           }),

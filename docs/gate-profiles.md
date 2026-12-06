@@ -262,7 +262,7 @@ A run started by 0.42.0 or earlier cannot be resumed: finish it with that releas
 
 The review handoff and the pull request description name the run's profile. So does each phase record: `phax records explain` prints it on a `profile` line above `gates`, and `--json` holds it as `gateProfile`. A record written before shows `(not recorded)`.
 
-`gate-attribution.json` records a [pipe](#pipes) as the `{ "pipe": [...], "exit": ... }` object phax.json writes, wherever it records a step's command, under the format's 0.46.0 stamp. `phax records explain` prints a gate step's pipe as `<producer> | <consumer>` among the steps of each attempt:
+`gate-attribution.json` records a [pipe](#pipes) as the `{ "pipe": [...], "exit": ... }` object phax.json writes, wherever it records a step's command, under the format's 0.46.0 stamp. `phax records explain` prints a gate step's pipe as `<producer> | <consumer>` among the steps of each attempt, and `--json` gives it as the recorded object, exit rule included:
 
 ```text
 gates    committed after 1 attempt(s)   surfaces  local
