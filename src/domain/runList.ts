@@ -27,6 +27,28 @@ export interface LsRunRow {
 const UNKNOWN = "-";
 
 /**
+ * The runs of one registry `phax ls` keeps: those of the listed namespaces, or every run.
+ */
+export type LsScope =
+  | { readonly kind: "namespaces"; readonly namespaces: readonly string[] }
+  | { readonly kind: "all" };
+
+/** Whether the registry entry of namespace `entry.namespace` is in `scope`. */
+export function inScope(entry: { readonly namespace: string }, scope: LsScope): boolean {
+  return scope.kind === "all" || scope.namespaces.includes(entry.namespace);
+}
+
+/**
+ * The line an empty default listing of `project` prints in place of `(no runs)`: it points to
+ * `phax ls --linked` in a project that links a code repository, to `phax ls --all` otherwise.
+ */
+export function emptyScopeLine(project: string, linksCode: boolean): string {
+  return linksCode
+    ? `(no runs in ${project}; phax ls --linked adds the linked code repository)`
+    : `(no runs in ${project}; phax ls --all lists every project)`;
+}
+
+/**
  * The run list for `rows`. Every key is written: null stands where the table
  * prints `-` and where `ls --json` used to leave a key out.
  */

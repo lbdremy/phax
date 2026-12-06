@@ -76,27 +76,27 @@ describe("phax ls scoping", () => {
     world.dispose();
   });
 
-  it.fails("ls-lists-project: plain ls in a project lists exactly that project's runs", () => {
+  it("ls-lists-project: plain ls in a project lists exactly that project's runs", () => {
     const rows = lsRows(world.garden);
 
     expect(namespaces(rows)).toEqual(["garden"]);
     expect(shortNames(rows)).toEqual(world.shortNamesOf("garden"));
   });
 
-  it.fails("ls-phase-worktree: ls in a phase worktree lists the run's project", () => {
+  it("ls-phase-worktree: ls in a phase worktree lists the run's project", () => {
     const rows = lsRows(world.phaseWorktree);
 
     expect(namespaces(rows)).toEqual(["garden"]);
     expect(shortNames(rows)).toEqual(world.shortNamesOf("garden"));
   });
 
-  it.fails("ls-ignores-broken-link: plain ls never reads the linked repository", () => {
+  it("ls-ignores-broken-link: plain ls never reads the linked repository", () => {
     const rows = lsRows(world.orchardProcess);
 
     expect(namespaces(rows)).toEqual(["orchard-process"]);
   });
 
-  it.fails("ls-linked-lists-both: ls --linked lists the current and the linked namespaces only", () => {
+  it("ls-linked-lists-both: ls --linked lists the current and the linked namespaces only", () => {
     const rows = lsRows(world.gardenProcess, "--linked");
 
     expect(namespaces(rows)).toEqual(["garden", "garden-process"]);
@@ -105,7 +105,7 @@ describe("phax ls scoping", () => {
     );
   });
 
-  it.fails("ls-linked-broken-refused: ls --linked with a broken link exits 1 naming it", () => {
+  it("ls-linked-broken-refused: ls --linked with a broken link exits 1 naming it", () => {
     const call = ls(world.orchardProcess, "--linked");
 
     expect(call.code).toBe(1);
@@ -113,7 +113,7 @@ describe("phax ls scoping", () => {
     expect(call.stderr).toContain("broken-code");
   });
 
-  it.fails("ls-linked-without-link: ls --linked without a link exits 1 saying so", () => {
+  it("ls-linked-without-link: ls --linked without a link exits 1 saying so", () => {
     const call = ls(world.meadow, "--linked");
 
     expect(call.code).toBe(1);
@@ -121,14 +121,14 @@ describe("phax ls scoping", () => {
     expect(call.stderr).toContain("links no code repository");
   });
 
-  it.fails("ls-all-lists-registry: ls --all lists every namespace of the registry", () => {
+  it("ls-all-lists-registry: ls --all lists every namespace of the registry", () => {
     const rows = lsRows(world.garden, "--all");
 
     expect(namespaces(rows)).toEqual(expect.arrayContaining(["demo", "garden", "refunds"]));
     expect(shortNames(rows)).toEqual(world.runs.map((run) => run.shortName).toSorted());
   });
 
-  it.fails("ls-outside-lists-all: ls outside a project lists the phax home's registry", () => {
+  it("ls-outside-lists-all: ls outside a project lists the phax home's registry", () => {
     const call = ls(world.outside, "--json");
 
     expect(call.code, call.stderr).toBe(0);
@@ -137,7 +137,7 @@ describe("phax ls scoping", () => {
     expect(shortNames(rows)).toEqual(world.runs.map((run) => run.shortName).toSorted());
   });
 
-  it.fails("ls-filter-in-scope: state filters apply within the default and --all scopes", () => {
+  it("ls-filter-in-scope: state filters apply within the default and --all scopes", () => {
     expect(shortNames(lsRows(world.garden, "--failed"))).toEqual(["seed-beds"]);
     expect(shortNames(lsRows(world.garden, "--failed", "--all"))).toEqual([
       "demo-tour",
@@ -145,7 +145,7 @@ describe("phax ls scoping", () => {
     ]);
   });
 
-  it.fails("ls-complete-scoped: ls --complete offers only the project's runs", () => {
+  it("ls-complete-scoped: ls --complete offers only the project's runs", () => {
     const call = ls(world.garden, "--complete");
 
     expect(call.code, call.stderr).toBe(0);
@@ -156,7 +156,7 @@ describe("phax ls scoping", () => {
     expect(lines.toSorted()).toEqual(expected.toSorted());
   });
 
-  it.fails("ls-empty-names-linked: an empty process-repository listing names phax ls --linked", () => {
+  it("ls-empty-names-linked: an empty process-repository listing names phax ls --linked", () => {
     const call = ls(world.gardenProcess, "--failed");
 
     expect(call.code, call.stderr).toBe(0);
@@ -178,7 +178,7 @@ describe("phax ls scoping, garden without a failed run", () => {
     world.dispose();
   });
 
-  it.fails("ls-empty-names-all: an empty project listing names phax ls --all", () => {
+  it("ls-empty-names-all: an empty project listing names phax ls --all", () => {
     const call = ls(world.garden, "--failed");
 
     expect(call.code, call.stderr).toBe(0);

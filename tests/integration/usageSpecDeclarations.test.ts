@@ -218,6 +218,12 @@ const ALLOWED_ADDITIONS: ReadonlyArray<readonly [string, string]> = [
   // gate-tolerances: `resume --reload-config` replaces the run's configuration snapshot.
   ["resume", "flag --reload-config "],
   ...CONFIRMATION_ADDITIONS,
+  // agent-cli-ergonomics: `phax ls` lists the current project, --all the whole registry, and
+  // --linked adds the linked code repository's runs.
+  ["ls", "flag --all "],
+  ["ls", "flag --linked "],
+  ["ls", 'example "phax ls --all"'],
+  ["ls", 'example "phax ls --linked"'],
 ];
 
 /** q-security-bare (refuse-bare): `security` and `security status` no longer declare their own

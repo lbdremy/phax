@@ -3,6 +3,7 @@
 // `document` hook, a text document with no format, so completion never reaches the render.
 import { Effect, Result, Layer, Schema as EffectSchema } from "effect";
 import * as Schema from "effect/Schema";
+import { LsLinkRefusedError, resolveLsScope } from "../../app/lsScope.js";
 import { computeRecordsPending, pendingCountsByRunId } from "../../app/recordsStatus.js";
 import { recordsClonePath } from "../../app/recordsSync.js";
 import { readRegistry } from "../../app/registry.js";
@@ -15,9 +16,10 @@ import {
 } from "../../app/resolveRunInfo.js";
 import { readStopInfo } from "../../app/stopInfo.js";
 import { decodeShortName } from "../../domain/branded.js";
-import { buildRunList, type LsRunRow } from "../../domain/runList.js";
+import { buildRunList, inScope, type LsRunRow } from "../../domain/runList.js";
 import { runKey } from "../../domain/runRef.js";
-import { NodeGitLayer } from "../../infra/git.js";
+import { makeRootedNodeFileSystemLayer } from "../../infra/fs.js";
+import { NodeGitLayer, makeNodeGitLayer } from "../../infra/git.js";
 import { makeNodeLockLayer } from "../../infra/lock.js";
 import { Lock } from "../../ports/lock.js";
 import { withSchemaUrl } from "../../schemas/persisted.js";
@@ -28,7 +30,6 @@ import { document, reject } from "../commandLibrary/contract/index.js";
 import { makeRepoRootedFileSystemLayer } from "../commands/runLayers.js";
 import type { UsableHome } from "../../app/phaxHome.js";
 import {
-  configured,
   exposeMessage,
   MessageFields,
   usableHomeOf,
@@ -47,7 +48,17 @@ const LsFlags = Schema.Struct({
   awaitingReview: flag("Show only runs awaiting_review at an interactive phase"),
   archived: flag("Show only archived runs"),
   complete: flag("Print run short-names for shell completion"),
-});
+  all: flag("List every run of the registry, every project"),
+  linked: flag("Also list the runs of the code repository phax.json links (code.root)"),
+}).check(
+  Schema.makeFilter(
+    (flags) =>
+      flags.all !== true ||
+      flags.linked !== true ||
+      "--linked and --all are exclusive: --all already lists every project",
+    { description: "--linked and --all are exclusive.", toJsonSchema: () => ({}) },
+  ),
+);
 
 /** The options of `phax ls`, as run receives them. */
 export type LsFlags = typeof LsFlags.Type;
@@ -129,6 +140,16 @@ function matchesFilter(state: string, flags: LsFlags): boolean {
 /** The run lists `--complete` answered: the `document` hook writes each as completion lines. */
 const completions = new WeakSet<RunListFile>();
 
+/**
+ * The line the text of this call's empty listing prints in place of `(no runs)`: set by every
+ * listing `run` answers, undefined unless it is an empty default listing in a project. The
+ * run-list document keeps its shape, and `--json` answers `runs: []`. A slot, not a side table
+ * keyed on the answered list as `completions` is: `render` is handed the list re-decoded through
+ * the output contract, a copy no table keyed on the answer finds, while `document` is handed the
+ * answer itself. A call's `run` always precedes its `render`.
+ */
+let emptyListingLine: string | undefined;
+
 /** The lock state of a run: none when it cannot be read. */
 function lockStateOf(
   entry: RegistryEntry,
@@ -148,18 +169,34 @@ function lockStateOf(
   );
 }
 
-/** The run list `phax ls` answers for `flags`, the overlay read from `home`. */
+/** The run list `phax ls` answers for `flags`, the overlay read from `home`: the runs of the
+ *  scope resolveLsScope answers from the invocation directory. */
 function listRuns(flags: LsFlags, home: UsableHome) {
   return Effect.gen(function* () {
-    const config = yield* configured(home);
-    const { stateRoot } = config;
-    const fsLayer = makeRepoRootedFileSystemLayer(config);
-    const registry = yield* readRegistry(stateRoot).pipe(Effect.provide(fsLayer));
+    emptyListingLine = undefined;
+    const cwd = process.cwd();
+    const resolution = yield* resolveLsScope({
+      cwd,
+      home,
+      all: flags.all === true,
+      linked: flags.linked === true,
+    }).pipe(Effect.provide(Layer.merge(makeRootedNodeFileSystemLayer(cwd), makeNodeGitLayer())));
+    const { config } = resolution;
+    const fsLayer =
+      config === null ? makeRootedNodeFileSystemLayer(cwd) : makeRepoRootedFileSystemLayer(config);
+
+    const scoped: { readonly entry: RegistryEntry; readonly stateRoot: string }[] = [];
+    for (const { stateRoot, scope } of resolution.reads) {
+      const registry = yield* readRegistry(stateRoot).pipe(Effect.provide(fsLayer));
+      for (const entry of registry.runs) {
+        if (inScope(entry, scope)) scoped.push({ entry, stateRoot });
+      }
+    }
 
     // Reconcile every entry against its run-status.json first, then filter on the
     // authoritative state so `--review-open` and friends see the real states.
-    const reconciled = registry.runs
-      .map((entry) => ({ entry, ...reconcileEntry(entry, stateRoot) }))
+    const reconciled = scoped
+      .map(({ entry, stateRoot }) => ({ entry, stateRoot, ...reconcileEntry(entry, stateRoot) }))
       .filter(({ row }) => matchesFilter(row.state, flags));
 
     if (flags.complete === true) {
@@ -180,15 +217,21 @@ function listRuns(flags: LsFlags, home: UsableHome) {
       return list;
     }
 
-    const lockLayer = Layer.merge(fsLayer, makeNodeLockLayer(stateRoot));
+    // One lock layer per state root read.
+    const lockLayers = new Map(
+      resolution.reads.map(({ stateRoot }) => [
+        stateRoot,
+        Layer.merge(fsLayer, makeNodeLockLayer(stateRoot)),
+      ]),
+    );
 
     // Records live in this project's own repo (the shared registry can list
     // runs from other namespaces/repos, whose records this invocation has no
     // access to) — so pending counts are only computed, and only shown, for
     // rows in the current project's namespace. Skipped entirely when records
-    // are off.
+    // are off, and outside a project.
     let pendingCounts: ReadonlyMap<string, number> = new Map();
-    if (config.records.enabled) {
+    if (config !== null && config.records.enabled) {
       const clonePath =
         config.records.destination.kind === "repo"
           ? recordsClonePath(config.stateRoot, config.namespace)
@@ -205,10 +248,12 @@ function listRuns(flags: LsFlags, home: UsableHome) {
     }
 
     const rows: LsRunRow[] = [];
-    for (const { entry, row, info } of reconciled) {
-      const lockState = yield* lockStateOf(entry, lockLayer);
+    for (const { entry, stateRoot, row, info } of reconciled) {
+      const lockLayer = lockLayers.get(stateRoot);
+      const lockState =
+        lockLayer === undefined ? ("none" as const) : yield* lockStateOf(entry, lockLayer);
       const recordsPending =
-        config.records.enabled && entry.namespace === config.namespace
+        config !== null && config.records.enabled && entry.namespace === config.namespace
           ? (pendingCounts.get(entry.runId) ?? 0)
           : undefined;
       // The stop of a waiting run, read through `readStopInfo`. A run whose
@@ -237,6 +282,8 @@ function listRuns(flags: LsFlags, home: UsableHome) {
               : undefined,
       });
     }
+    emptyListingLine =
+      rows.length === 0 && resolution.emptyLine !== null ? resolution.emptyLine : undefined;
     return withSchemaUrl("run-list", buildRunList(rows));
   });
 }
@@ -275,11 +322,12 @@ function cell(row: RunListRow, column: Column): string {
   return row[column];
 }
 
-/** Today's `phax ls` table, from the run list alone. The RECORDS column appears when a row
- *  carries a pending count: only this project's rows do, and only when its records are on. */
-export function renderRunList(list: RunListFile): string {
+/** Today's `phax ls` table, from the run list alone; `empty` stands for an empty list. The RECORDS
+ *  column appears when a row carries a pending count: only this project's rows do, and only when
+ *  its records are on. */
+export function renderRunList(list: RunListFile, empty = "(no runs)"): string {
   const rows = list.runs;
-  if (rows.length === 0) return "(no runs)";
+  if (rows.length === 0) return empty;
   const columns: Column[] = [
     "shortName",
     "state",
@@ -310,9 +358,11 @@ function completionLines(list: RunListFile): string {
 export const lsCommand = defineHomeCommand({
   name: "ls",
   summary: "List runs from the registry",
-  help: "Lists runs from the local registry (~/.phax/runs/). With no filter flags, shows all runs. Use status filters to narrow output: --active (created or running), --failed, --review-open (finished, open for human review), --awaiting-review (stopped at an interactive phase), or --archived. A run waiting at a stop reads awaiting_review (declared) or awaiting_review (held), and its PHASE column names the stopped phase. Use --json for the versioned run list: one run-list document (a $schema and a runs array) whose runs carry qualifiedName, namespace, shortName, state, branch, currentPhase, gateProfile, updatedAt, lockState, recordsPending, archivePath, stop and pullRequest. A value that is unknown is null, stop is the run's review-stop document, or null when the run is not waiting at a stop, and pullRequest is the URL of the pull request phax opened for the run, or null when it opened none.",
+  help: "Lists runs from the local registry (~/.phax/runs/). In a project, lists that project's runs: those of the namespace its phax.json names, from its state root, a phase worktree's project included. --all lists every run of that registry, every project. --linked adds the runs of the code repository phax.json links (code.root), each read from its own project's state root; only --linked reads the linked phax.json, and it refuses (exit 1) when phax.json links none or the link does not resolve. --linked and --all are exclusive. Outside a project (no git repository, or no phax.json in it), lists every run of the phax home's registry. With no filter flags, shows every run of the scope; filters and --complete apply within it. An empty listing in a project names the project and points to --all, or to --linked when phax.json links a code repository. Use status filters to narrow output: --active (created or running), --failed, --review-open (finished, open for human review), --awaiting-review (stopped at an interactive phase), or --archived. A run waiting at a stop reads awaiting_review (declared) or awaiting_review (held), and its PHASE column names the stopped phase. Use --json for the versioned run list: one run-list document (a $schema and a runs array) whose runs carry qualifiedName, namespace, shortName, state, branch, currentPhase, gateProfile, updatedAt, lockState, recordsPending, archivePath, stop and pullRequest. A value that is unknown is null, stop is the run's review-stop document, or null when the run is not waiting at a stop, and pullRequest is the URL of the pull request phax opened for the run, or null when it opened none.",
   examples: [
     "phax ls",
+    "phax ls --all",
+    "phax ls --linked",
     "phax ls --review-open",
     "phax ls --awaiting-review",
     "phax ls --failed --json",
@@ -324,18 +374,25 @@ export const lsCommand = defineHomeCommand({
       Effect.flatMap((home) => listRuns(input.flags, home)),
       Effect.mapError(exposeMessage),
     ),
-  exits: { ConfigValidationError: 1, FsError: 1, RegistryCorruptionError: 1 },
+  exits: {
+    ConfigValidationError: 1,
+    FsError: 1,
+    LsLinkRefusedError: 1,
+    RegistryCorruptionError: 1,
+  },
   errors: {
     ConfigValidationError: MessageFields,
     FsError: MessageFields,
+    LsLinkRefusedError: MessageFields,
     RegistryCorruptionError: MessageFields,
   },
   texts: {
     ConfigValidationError: (error) => `Config error: ${error.message}`,
+    LsLinkRefusedError: (error: LsLinkRefusedError) => `✗ ${error.message}`,
     FsError: (error) => `Registry error: ${error.message}`,
     RegistryCorruptionError: (error) => `Registry error: ${error.message}`,
   },
   document: (list) =>
     completions.has(list) ? document(completionLines(list), { format: null }) : undefined,
-  render: (list) => renderRunList(list),
+  render: (list) => renderRunList(list, emptyListingLine),
 });

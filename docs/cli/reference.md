@@ -198,7 +198,7 @@ phax open usage-cli
 
 - **Usage:** `phax ls [FLAGS]`
 
-Lists runs from the local registry (~/.phax/runs/). With no filter flags, shows all runs. Use status filters to narrow output: --active (created or running), --failed, --review-open (finished, open for human review), --awaiting-review (stopped at an interactive phase), or --archived. A run waiting at a stop reads awaiting_review (declared) or awaiting_review (held), and its PHASE column names the stopped phase. Use --json for the versioned run list: one run-list document (a $schema and a runs array) whose runs carry qualifiedName, namespace, shortName, state, branch, currentPhase, gateProfile, updatedAt, lockState, recordsPending, archivePath, stop and pullRequest. A value that is unknown is null, stop is the run's review-stop document, or null when the run is not waiting at a stop, and pullRequest is the URL of the pull request phax opened for the run, or null when it opened none.
+Lists runs from the local registry (~/.phax/runs/). In a project, lists that project's runs: those of the namespace its phax.json names, from its state root, a phase worktree's project included. --all lists every run of that registry, every project. --linked adds the runs of the code repository phax.json links (code.root), each read from its own project's state root; only --linked reads the linked phax.json, and it refuses (exit 1) when phax.json links none or the link does not resolve. --linked and --all are exclusive. Outside a project (no git repository, or no phax.json in it), lists every run of the phax home's registry. With no filter flags, shows every run of the scope; filters and --complete apply within it. An empty listing in a project names the project and points to --all, or to --linked when phax.json links a code repository. Use status filters to narrow output: --active (created or running), --failed, --review-open (finished, open for human review), --awaiting-review (stopped at an interactive phase), or --archived. A run waiting at a stop reads awaiting_review (declared) or awaiting_review (held), and its PHASE column names the stopped phase. Use --json for the versioned run list: one run-list document (a $schema and a runs array) whose runs carry qualifiedName, namespace, shortName, state, branch, currentPhase, gateProfile, updatedAt, lockState, recordsPending, archivePath, stop and pullRequest. A value that is unknown is null, stop is the run's review-stop document, or null when the run is not waiting at a stop, and pullRequest is the URL of the pull request phax opened for the run, or null when it opened none.
 
 ### Flags
 - **`--active`** — Show only active runs (created or running)
@@ -207,12 +207,22 @@ Lists runs from the local registry (~/.phax/runs/). With no filter flags, shows 
 - **`--awaiting-review`** — Show only runs awaiting_review at an interactive phase
 - **`--archived`** — Show only archived runs
 - **`--complete`** — Print run short-names for shell completion
+- **`--all`** — List every run of the registry, every project
+- **`--linked`** — Also list the runs of the code repository phax.json links (code.root)
 - **`--json`** — Answer in JSON: the output on stdout, messages as JSON lines on stderr
 
 ### Examples
 
 ```
 phax ls
+```
+
+```
+phax ls --all
+```
+
+```
+phax ls --linked
 ```
 
 ```
