@@ -136,7 +136,21 @@ export function renderFindingList(file: FindingListFile): string {
 const listCommand = defineHomeCommand({
   name: "list",
   summary: "List a run's findings with their ids and fates",
-  help: "Lists every finding of a run's code and compliance reviews: its id (F<n> for a code-review finding, C<n> for a compliance finding, numbered across the run's reviews), severity, location, message and fate. A fate is open (no fate record), fixed, dismissed, deferred, or unrecorded (the review was persisted before finding ids existed, so its ids were given by position). Earlier reviews are read from the run's records on the phax/records/v1 branch, then the unrecorded reviews kept in the run folder (<kind>.unrecorded-<NN>.json, kept when a review whose record write failed is replaced), then the run folder's own file when it differs from the newest record (its record write failed, or records were off), so a re-review drops no finding; with records off only the run folder is read, and a note on stderr says so. A fate other than open or unrecorded comes from the finding's latest fate record on phax/records/v1; the text shows a fixed finding's commits, a dismissed finding's reason and a deferred finding's pointer. A fixed finding's latest fix is looked for on the base branch (publish.baseBranch, else main; the remote-tracking branch when there is no local one), then on the run's branch: by its recorded commit, then by its Finding-Run and Finding trailers, then by its patch id, among commits made since the run started. Nothing is written or fetched. The text shows where it landed after the latest fix's commit when it is not the recorded commit on the base branch (→ <sha> on <branch>, by key, by patch id or by recorded sha; → ambiguous on <branch>; → not found on <branches>), and --json shows it as the finding's landed (null unless fixed). When git cannot read the records branch, the run folder alone is read, the answer says records unavailable, and a note on stderr says why. An archived run is read from its archive folder; a note on stderr says when that folder is gone. With --json it prints the finding-list document: a $schema, the run with the base branch it searched, whether its records were read, and the findings, F before C, each by number. Reads local files and git only; it never calls GitHub. Exits 1 for a run that cannot be resolved, a review document or fate record that cannot be read, a file failure, or a git failure while looking for a fix, and 2 for an invalid configuration.",
+  help: "Lists every finding of a run's code and compliance reviews: its id (F<n> for a code-review finding, C<n> for a compliance finding, numbered across the run's reviews), severity, location, message and fate. A fate is open (no fate record), fixed, dismissed, deferred, or unrecorded (the review was persisted before finding ids existed, so its ids were given by position). Nothing is written or fetched. Reads local files and git only; it never calls GitHub. Exits 1 for a run that cannot be resolved, a review document or fate record that cannot be read, a file failure, or a git failure while looking for a fix, and 2 for an invalid configuration.",
+  topics: [
+    {
+      name: "records-source",
+      text: "Earlier reviews are read from the run's records on the phax/records/v1 branch, then the unrecorded reviews kept in the run folder (<kind>.unrecorded-<NN>.json, kept when a review whose record write failed is replaced), then the run folder's own file when it differs from the newest record (its record write failed, or records were off), so a re-review drops no finding; with records off only the run folder is read, and a note on stderr says so. A fate other than open or unrecorded comes from the finding's latest fate record on phax/records/v1; the text shows a fixed finding's commits, a dismissed finding's reason and a deferred finding's pointer.",
+    },
+    {
+      name: "fix-location",
+      text: "A fixed finding's latest fix is looked for on the base branch (publish.baseBranch, else main; the remote-tracking branch when there is no local one), then on the run's branch: by its recorded commit, then by its Finding-Run and Finding trailers, then by its patch id, among commits made since the run started. The text shows where it landed after the latest fix's commit when it is not the recorded commit on the base branch (→ <sha> on <branch>, by key, by patch id or by recorded sha; → ambiguous on <branch>; → not found on <branches>), and --json shows it as the finding's landed (null unless fixed). When git cannot read the records branch, the run folder alone is read, the answer says records unavailable, and a note on stderr says why. An archived run is read from its archive folder; a note on stderr says when that folder is gone.",
+    },
+    {
+      name: "json",
+      text: "With --json it prints the finding-list document: a $schema, the run with the base branch it searched, whether its records were read, and the findings, F before C, each by number.",
+    },
+  ],
   examples: ["phax finding list gate-retry", "phax finding list gate-retry --json"],
   input: { args: reject(Schema.Tuple([ShortNameArg])) },
   output: reject(FindingListFileSchema.annotate(publishedFormat("finding-list"))),
@@ -364,7 +378,37 @@ export function renderFindingFix(answer: FindingFixOutput): string {
 const fixCommand = defineHomeCommand({
   name: "fix",
   summary: "Commit a fix for findings and record them fixed",
-  help: "Commits exactly the paths named after -- in the run's final worktree, while the run is open for review (review_open), and records each named finding as fixed on the phax/records/v1 branch. Other staged or unstaged changes stay where they are. The commit's subject is fix(review): <ids> of <short-name>, or -m; --body adds a paragraph. Its last paragraph holds phax's trailers: Short-Name: <short-name>, then Finding-Run: <run id>, then one Finding: <id> per id, in the order named, and never a Run-Id. Each record holds the commit, its path classes (code, docs, gate-config or tests, from the paths the commit changed) and who fixed it: --by operator, or no --by from a terminal, names the operator as git commits; --by machine:<grant> declares a machine. Without a terminal and without --by the call is refused. The ids come first (F2 F5), every operand from the first one not spelled like an id is a path, relative to the current directory when it is inside the worktree and to the worktree's root otherwise; a path spelled like an id must follow another path or be written ./F2. A named directory commits every change under it.\n\n--commit <sha> records an existing commit and makes none: it takes no path, -m or --body. A commit on the run's final-phase branch or on the base branch (publish.baseBranch, else main) is recorded as named. A commit on neither branch, or one the repository no longer holds (named by 4 to 40 hex characters), is followed on the base branch, over its commits since the run started: first by the named findings' Finding-Run and Finding trailers, then by the named commit's patch id. It is recorded when one commit carries them all, and the output names both the named commit and the recorded one; otherwise, when no commit, several commits, or a different commit per finding are found, the call is refused, naming the candidates. A rewrite only on the run's branch is not followed. It works on a run that is no longer open for review and on an archived run, and is the retry when a record failed after the commit landed. Every refusal comes before anything is written: no id, no path, an unchanged path, a path outside the worktree, an id the run does not have, a run not open for review, records off, a records clone that is missing, an unknown commit, and a commit followed to none, several or different commits. A record that fails after the commit landed keeps the commit, exits 1, names the ids not recorded and the --commit retry, and pushes and posts nothing. When publication.json in the run folder names a pull request (the one phax publish-pr opened, or found on the run branch and recorded) and publish.auto is on, the command then pushes the run's branch to publish.remote (never forced; not with publish.pushBranch off, and not for an archived run) and posts one comment per finding on the pull request, naming the commit. Before that it asks GitHub the pull request's state: a merged or closed pull request gets no push and no comment, since the commit is not in its base branch; the commit and the fates stay, a line says so, and the command exits 0. With publish.auto off, or no pull request yet, nothing leaves the machine. A state query, a push or a comment that fails keeps the commit and the fates, exits 1 and names the phax finding post retry; a refused push also says to bring the remote's commits in with git pull --no-rebase. The records branch is never pushed. With --json it prints { run, commit, recorded, findings, pullRequest }: the named findings as phax finding list reads them after the write, and pullRequest either { kind: not-posted, reason } or { kind: posted, url, pushed, comments }; commit.followed is { named, notOn, matches, branch } when --commit was followed (notOn null when the repository does not hold the named commit; matches says, per named finding, whether it was found by key or by patch id), and null otherwise. Exits 1 for a refusal, a git or file failure, a fate not recorded and a pull request not updated, and 2 for an invalid configuration.",
+  help: "Commits exactly the paths named after -- in the run's final worktree, while the run is open for review (review_open), and records each named finding as fixed on the phax/records/v1 branch. Other staged or unstaged changes stay where they are.",
+  topics: [
+    {
+      name: "commit-message",
+      text: "The commit's subject is fix(review): <ids> of <short-name>, or -m; --body adds a paragraph. Its last paragraph holds phax's trailers: Short-Name: <short-name>, then Finding-Run: <run id>, then one Finding: <id> per id, in the order named, and never a Run-Id.",
+    },
+    {
+      name: "records",
+      text: "Each record holds the commit, its path classes (code, docs, gate-config or tests, from the paths the commit changed) and who fixed it: --by operator, or no --by from a terminal, names the operator as git commits; --by machine:<grant> declares a machine. Without a terminal and without --by the call is refused.",
+    },
+    {
+      name: "operands",
+      text: "The ids come first (F2 F5), every operand from the first one not spelled like an id is a path, relative to the current directory when it is inside the worktree and to the worktree's root otherwise; a path spelled like an id must follow another path or be written ./F2. A named directory commits every change under it.\n\n--commit <sha> records an existing commit and makes none: it takes no path, -m or --body.",
+    },
+    {
+      name: "commit-flag",
+      text: "A commit on the run's final-phase branch or on the base branch (publish.baseBranch, else main) is recorded as named. A commit on neither branch, or one the repository no longer holds (named by 4 to 40 hex characters), is followed on the base branch, over its commits since the run started: first by the named findings' Finding-Run and Finding trailers, then by the named commit's patch id. It is recorded when one commit carries them all, and the output names both the named commit and the recorded one; otherwise, when no commit, several commits, or a different commit per finding are found, the call is refused, naming the candidates. A rewrite only on the run's branch is not followed. It works on a run that is no longer open for review and on an archived run, and is the retry when a record failed after the commit landed.",
+    },
+    {
+      name: "refusals",
+      text: "Every refusal comes before anything is written: no id, no path, an unchanged path, a path outside the worktree, an id the run does not have, a run not open for review, records off, a records clone that is missing, an unknown commit, and a commit followed to none, several or different commits. A record that fails after the commit landed keeps the commit, exits 1, names the ids not recorded and the --commit retry, and pushes and posts nothing.",
+    },
+    {
+      name: "pull-request",
+      text: "When publication.json in the run folder names a pull request (the one phax publish-pr opened, or found on the run branch and recorded) and publish.auto is on, the command then pushes the run's branch to publish.remote (never forced; not with publish.pushBranch off, and not for an archived run) and posts one comment per finding on the pull request, naming the commit. Before that it asks GitHub the pull request's state: a merged or closed pull request gets no push and no comment, since the commit is not in its base branch; the commit and the fates stay, a line says so, and the command exits 0. With publish.auto off, or no pull request yet, nothing leaves the machine. A state query, a push or a comment that fails keeps the commit and the fates, exits 1 and names the phax finding post retry; a refused push also says to bring the remote's commits in with git pull --no-rebase. The records branch is never pushed.",
+    },
+    {
+      name: "json",
+      text: "With --json it prints { run, commit, recorded, findings, pullRequest }: the named findings as phax finding list reads them after the write, and pullRequest either { kind: not-posted, reason } or { kind: posted, url, pushed, comments }; commit.followed is { named, notOn, matches, branch } when --commit was followed (notOn null when the repository does not hold the named commit; matches says, per named finding, whether it was found by key or by patch id), and null otherwise. Exits 1 for a refusal, a git or file failure, a fate not recorded and a pull request not updated, and 2 for an invalid configuration.",
+    },
+  ],
   examples: [
     "phax finding fix gate-retry F2 -- tests/gate.test.ts",
     'phax finding fix gate-retry F2 F5 -m "fix(gate): keep the exit code" -- src/app/gate.ts',
@@ -566,13 +610,30 @@ const settleLayer = (config: Parameters<typeof makeRepoRootedFileSystemLayer>[0]
     NodeTerminalLayer,
   );
 
-const SETTLE_TAIL =
-  "Only an operator may do this: --by operator, or no --by from a terminal, names the operator as git commits; --by machine:<grant> is refused, and without a terminal and without --by the call is refused. It runs on any run whose records exist, an archived run and an unrecorded finding included. A later fate record supersedes it. Every refusal comes before anything is written. A record that fails names the ids not recorded; running the same command again records them. When publication.json in the run folder names a pull request (the one phax publish-pr opened, or found on the run branch and recorded) and publish.auto is on, it then posts one comment per finding on the pull request, with the reason or the pointer; it pushes nothing. With publish.auto off, or no pull request yet, nothing leaves the machine. A comment that fails keeps the fates, exits 1 and names the phax finding post retry. The records branch is never pushed. With --json it prints { run, commit, recorded, findings, pullRequest }, commit being null and pullRequest either { kind: not-posted, reason } or { kind: posted, url, pushed, comments }. Exits 1 for a refusal, a git or file failure, a fate not recorded and a pull request not updated, and 2 for an invalid configuration.";
+const SETTLE_TOPICS = [
+  {
+    name: "authorization",
+    text: "Only an operator may do this: --by operator, or no --by from a terminal, names the operator as git commits; --by machine:<grant> is refused, and without a terminal and without --by the call is refused. It runs on any run whose records exist, an archived run and an unrecorded finding included. A later fate record supersedes it.",
+  },
+  {
+    name: "refusals",
+    text: "Every refusal comes before anything is written. A record that fails names the ids not recorded; running the same command again records them.",
+  },
+  {
+    name: "pull-request",
+    text: "When publication.json in the run folder names a pull request (the one phax publish-pr opened, or found on the run branch and recorded) and publish.auto is on, it then posts one comment per finding on the pull request, with the reason or the pointer; it pushes nothing. With publish.auto off, or no pull request yet, nothing leaves the machine. A comment that fails keeps the fates, exits 1 and names the phax finding post retry. The records branch is never pushed.",
+  },
+  {
+    name: "json",
+    text: "With --json it prints { run, commit, recorded, findings, pullRequest }, commit being null and pullRequest either { kind: not-posted, reason } or { kind: posted, url, pushed, comments }. Exits 1 for a refusal, a git or file failure, a fate not recorded and a pull request not updated, and 2 for an invalid configuration.",
+  },
+];
 
 const dismissCommand = defineHomeCommand({
   name: "dismiss",
   summary: "Record findings as dismissed",
-  help: `Records each named finding as dismissed on the phax/records/v1 branch, with --why as the reason: a decided verdict that chooses dismiss and abandons fix and defer, whose case for fixing is the finding's suggestion (a code-review finding) or its message (a compliance finding). One record per id, in the order named. ${SETTLE_TAIL}`,
+  help: "Records each named finding as dismissed on the phax/records/v1 branch, with --why as the reason: a decided verdict that chooses dismiss and abandons fix and defer, whose case for fixing is the finding's suggestion (a code-review finding) or its message (a compliance finding). One record per id, in the order named.",
+  topics: SETTLE_TOPICS,
   examples: ['phax finding dismiss gate-retry F3 --why "the second check guards --resume"'],
   input: { args: SettleArgs, flags: DismissFlags },
   output: reject(FindingFixOutput),
@@ -602,7 +663,8 @@ const dismissCommand = defineHomeCommand({
 const deferCommand = defineHomeCommand({
   name: "defer",
   summary: "Record findings as deferred to a file",
-  help: `Records each named finding as deferred on the phax/records/v1 branch, to the tracked file --to names (a brief, a spec, NEXT_STEPS.md), with --why as the reason. The path is read relative to the current directory within its checkout, must be a file tracked at HEAD, and is recorded relative to the repository root. One record per id, in the order named. ${SETTLE_TAIL}`,
+  help: "Records each named finding as deferred on the phax/records/v1 branch, to the tracked file --to names (a brief, a spec, NEXT_STEPS.md), with --why as the reason. The path is read relative to the current directory within its checkout, must be a file tracked at HEAD, and is recorded relative to the repository root. One record per id, in the order named.",
+  topics: SETTLE_TOPICS,
   examples: [
     'phax finding defer gate-retry F5 --to docs/briefs/gate-retry-docs.md --why "docs pass after the gate rework"',
   ],
@@ -681,7 +743,25 @@ export function renderFindingPost(answer: FindingPostOutput): string {
 const postCommand = defineHomeCommand({
   name: "post",
   summary: "Post the comments of settled findings on the run's pull request",
-  help: "Posts, on the run's pull request, one comment per named finding of an already settled fate, in the order named: the finding's id, fate, location and message, then the commit that fixed it (with the branch it was found on, when found) and its fate key (the run id and the finding id), the reason it was dismissed, or the file that takes it over. A call naming a fixed finding first asks GitHub the pull request's state. Open, phax first pushes the run's branch to publish.remote from the run's final worktree, so the commit the comment names is visible on the pull request; with publish.pushBranch off it pushes nothing. Merged, phax pushes nothing and posts when every named fixed finding's fix is found on the base branch (publish.baseBranch, else main), and otherwise refuses, naming each such finding, where its fix was looked for, and the phax finding fix <run> <id> --commit <sha> retry that records the commit carrying the fix. Closed, the call is refused, pushing and posting nothing. Name only the dismissed and deferred findings to post theirs, which reach a merged or closed pull request too. It writes no record, so it never records a fate twice, and it ignores publish.auto: it is an explicit request to post. It is the retry that phax finding fix, dismiss and defer name when they could not update the pull request. The pull request is the one publication.json in the run folder names: the one phax publish-pr opened, or found on the run branch and recorded, a pull request opened by hand included. A run whose publication.json names none has nothing to post. Every refusal comes before any push or comment: an id the run does not have, a finding that is open or unrecorded (it has no fate to post), a run without a pull request, a fixed finding on a closed pull request, and a fixed finding whose fix is not found on the base branch of a merged pull request. A state query, a push or a comment that fails exits 1, names the ids left and the phax finding post retry; a refused push also says to bring the remote's commits in with git pull --no-rebase. With --json it prints { run, pullRequest, pullRequestState, findings }, pullRequest being { url, pushed, comments } and pullRequestState open, merged, or null when no fixed finding was named. Exits 1 for a refusal, a git, gh or file failure and a pull request not updated, and 2 for an invalid configuration.",
+  help: "Posts, on the run's pull request, one comment per named finding of an already settled fate, in the order named: the finding's id, fate, location and message, then the commit that fixed it (with the branch it was found on, when found) and its fate key (the run id and the finding id), the reason it was dismissed, or the file that takes it over. A call naming a fixed finding first asks GitHub the pull request's state. Closed, the call is refused, pushing and posting nothing. A run whose publication.json names none has nothing to post.",
+  topics: [
+    {
+      name: "pull-request-state",
+      text: "Open, phax first pushes the run's branch to publish.remote from the run's final worktree, so the commit the comment names is visible on the pull request; with publish.pushBranch off it pushes nothing. Merged, phax pushes nothing and posts when every named fixed finding's fix is found on the base branch (publish.baseBranch, else main), and otherwise refuses, naming each such finding, where its fix was looked for, and the phax finding fix <run> <id> --commit <sha> retry that records the commit carrying the fix. Name only the dismissed and deferred findings to post theirs, which reach a merged or closed pull request too.",
+    },
+    {
+      name: "non-posting",
+      text: "It writes no record, so it never records a fate twice, and it ignores publish.auto: it is an explicit request to post. It is the retry that phax finding fix, dismiss and defer name when they could not update the pull request. The pull request is the one publication.json in the run folder names: the one phax publish-pr opened, or found on the run branch and recorded, a pull request opened by hand included.",
+    },
+    {
+      name: "refusals",
+      text: "Every refusal comes before any push or comment: an id the run does not have, a finding that is open or unrecorded (it has no fate to post), a run without a pull request, a fixed finding on a closed pull request, and a fixed finding whose fix is not found on the base branch of a merged pull request. A state query, a push or a comment that fails exits 1, names the ids left and the phax finding post retry; a refused push also says to bring the remote's commits in with git pull --no-rebase.",
+    },
+    {
+      name: "json",
+      text: "With --json it prints { run, pullRequest, pullRequestState, findings }, pullRequest being { url, pushed, comments } and pullRequestState open, merged, or null when no fixed finding was named. Exits 1 for a refusal, a git, gh or file failure and a pull request not updated, and 2 for an invalid configuration.",
+    },
+  ],
   examples: ["phax finding post gate-retry F2", "phax finding post gate-retry F3 F5"],
   input: { args: SettleArgs },
   output: reject(FindingPostOutput),

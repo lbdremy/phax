@@ -143,6 +143,11 @@ const REWORDED_LONG_HELP: ReadonlyArray<string> = [
   "plans estimate",
   "review-compliance",
   "review-code",
+  // agent-cli-ergonomics (help split, phase-11): the long help of every remaining command of
+  // the catalogue shrinks to fit --help in 300 words, its text moved into topics.
+  "enter-phase",
+  "brief",
+  "architecture",
 ];
 
 /** env-at-the-boundary: the commands that build a provider backend, each noting the provider
