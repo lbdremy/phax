@@ -236,4 +236,46 @@ describe("phax resume and phax reset-phase confirmation", () => {
     expect(inReviewPreview.code).toBe(0);
     expect(parsed(inReviewPreview.out)).toMatchObject({ outcome: { kind: "already-in-review" } });
   });
+
+  it("checks-before-15: a run its run preflight refuses keeps exit 11 without --yes and with --dry-run", async () => {
+    // phase-03 declares an acceptance phase, and phax.json configures no "acceptance" provider:
+    // `--yes` would refuse it with 11, so neither the refusal nor the preview may promise it.
+    const run = seedInterruptedRun(fixture, {
+      phase03HeaderLines: [
+        "**Acceptance phase:** yes",
+        "**Acceptance test files:** `src/garden.ts`",
+      ],
+    });
+    const before = snapshotRun(fixture, run);
+
+    const unconfirmed = await onTerminal(["resume", "garden-sync"]);
+    expect(unconfirmed.code).toBe(11);
+    expect(unconfirmed.err).toContain("Acceptance preflight failed");
+    expect(unconfirmed.err).not.toContain("--dry-run to preview");
+
+    const preview = await onTerminal(["resume", "garden-sync", "--dry-run"]);
+    expect(preview.code).toBe(11);
+    expect(preview.out).toBe("");
+    expect(preview.err).toContain("Acceptance preflight failed");
+
+    const confirmed = await onTerminal(["resume", "garden-sync", "--yes"]);
+    expect(confirmed.code).toBe(11);
+    expect(snapshotRun(fixture, run)).toEqual(before);
+    expect(before.lockExists).toBe(false);
+  });
+
+  it("checks-before-15: a run whose plan.md is gone keeps exit 2 without --yes and with --dry-run", async () => {
+    const run = seedInterruptedRun(fixture, { withoutPlanMd: true });
+    const before = snapshotRun(fixture, run);
+
+    const unconfirmed = await onTerminal(["resume", "garden-sync"]);
+    expect(unconfirmed.code).toBe(2);
+    expect(unconfirmed.err).toContain("plan.md");
+
+    const preview = await onTerminal(["resume", "garden-sync", "--dry-run"]);
+    expect(preview.code).toBe(2);
+    expect(preview.out).toBe("");
+
+    expect(snapshotRun(fixture, run)).toEqual(before);
+  });
 });

@@ -188,11 +188,74 @@ interface PhaseSeed {
   readonly withWorktree?: boolean;
 }
 
+/** The run folder's plan.md: one section per phase of PHASES, with its model and effort, in the
+ *  shape the run preflight reads, with `phase03HeaderLines` under phase-03's header. */
+function planMarkdown(phase03HeaderLines: readonly string[]): string {
+  const sections = PHASES.map((phase) =>
+    [
+      `## ${phase.id} — ${phase.title} {${phase.planMarkdownAnchor}}`,
+      "",
+      `**Recommended model:** ${phase.model}`,
+      `**Recommended effort:** ${phase.effort}`,
+      ...(phase.id === "phase-03" ? phase03HeaderLines : []),
+      "",
+      "### Planned files to create",
+      "",
+      "- (none)",
+      "",
+      "### Planned files to edit",
+      "",
+      "- (none)",
+      "",
+      "### Optional files that may be edited",
+      "",
+      "- (none)",
+      "",
+      "### Commit subject",
+      "",
+      `\`${phase.commit.subject}\``,
+      "",
+      "### Commit body",
+      "",
+      phase.commit.body,
+      "",
+      "---",
+      "",
+    ].join("\n"),
+  );
+  return [
+    "---",
+    "status: Approved",
+    "source-spec: null",
+    "---",
+    "# Garden sync",
+    "",
+    "## Gate profile",
+    "",
+    "`standard`",
+    "",
+    "## Required commands",
+    "",
+    "- (none)",
+    "",
+    ...sections,
+  ].join("\n");
+}
+
+/** How a seeded run's folder departs from a run phax would resume. */
+interface SeedOptions {
+  /** Lines added under phase-03's header in the run folder's plan.md. */
+  readonly phase03HeaderLines?: readonly string[];
+  /** Leave the run folder without its plan.md. */
+  readonly withoutPlanMd?: boolean;
+}
+
 function seedRun(
   fixture: ConfirmRepo,
   shortName: string,
   runState: RunStatus["state"],
   phases: readonly PhaseSeed[],
+  options: SeedOptions = {},
 ): SeededRun {
   const runKey = `${fixture.namespace}.${shortName}`;
   const runPath = join(fixture.stateRoot, "runs", runKey);
@@ -211,6 +274,9 @@ function seedRun(
     phases: PHASES,
   };
   writeJson(join(runPath, "phax-plan.json"), withSchemaUrl("phax-plan", plan));
+  if (options.withoutPlanMd !== true) {
+    writeFileSync(join(runPath, "plan.md"), planMarkdown(options.phase03HeaderLines ?? []));
+  }
 
   const lastIndex = phases.length - 1;
   writeJson(
@@ -265,13 +331,20 @@ function seedRun(
 
 /**
  * `garden-sync`, interrupted after phase-01 and phase-02 finished (committed, handed off and
- * cleaned up): `phax resume` would resume it from phase-03.
+ * cleaned up): `phax resume` would resume it from phase-03. `options` breaks the run folder so
+ * the resume's own checks refuse it.
  */
-export function seedInterruptedRun(fixture: ConfirmRepo): SeededRun {
-  return seedRun(fixture, "garden-sync", "interrupted", [
-    { id: "phase-01", state: "cleaned_up" },
-    { id: "phase-02", state: "cleaned_up" },
-  ]);
+export function seedInterruptedRun(fixture: ConfirmRepo, options: SeedOptions = {}): SeededRun {
+  return seedRun(
+    fixture,
+    "garden-sync",
+    "interrupted",
+    [
+      { id: "phase-01", state: "cleaned_up" },
+      { id: "phase-02", state: "cleaned_up" },
+    ],
+    options,
+  );
 }
 
 /**
