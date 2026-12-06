@@ -11,21 +11,6 @@ const BUDGET = 300;
 
 /** The commands whose help is still over budget, by their words, until their help is split. */
 const PENDING_SPLIT: ReadonlySet<string> = new Set([
-  // The artifact, plans and review families.
-  "artifact status",
-  "artifact approve",
-  "artifact reopen",
-  "artifact decide",
-  "artifact revise",
-  "artifact new spec",
-  "artifact new plan",
-  "artifact migrate-documents",
-  "plans overlap",
-  "plans lint",
-  "plans overview",
-  "plans estimate",
-  "review-compliance",
-  "review-code",
   // Every remaining command.
   "validate",
   "enter-phase",

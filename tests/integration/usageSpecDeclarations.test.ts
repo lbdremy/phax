@@ -132,6 +132,17 @@ const REWORDED_LONG_HELP: ReadonlyArray<string> = [
   // code-repository: a plan of a linked process repository is gated as its artifact.
   "run",
   "validate",
+  // agent-cli-ergonomics (help split, phase-10): the long help of every command of the
+  // artifact, plans and review families shrinks to fit --help in 300 words, its text moved
+  // into topics.
+  "artifact status",
+  "artifact reopen",
+  "artifact new spec",
+  "artifact new plan",
+  "plans overlap",
+  "plans estimate",
+  "review-compliance",
+  "review-code",
 ];
 
 /** env-at-the-boundary: the commands that build a provider backend, each noting the provider
