@@ -123,10 +123,10 @@ describe("pre-upgrade providers.json", () => {
     expect(error.message).toContain("phax agent setup providers --write");
   });
 
-  it("ac-successor: --write lists mistral-medium-3.5 in place of the alias ids", async () => {
+  it("ac-successor: --yes lists mistral-medium-3.5 in place of the alias ids", async () => {
     const { modelEnvVar: _dropped, ...withoutEnvVar } = BEFORE_VIBE;
     writeProviders(withoutEnvVar);
-    const result = await call(["setup", "providers", "--write"]);
+    const result = await call(["setup", "providers", "--yes"]);
     expect(result.code).toBe(0);
 
     const vibe = readProviders().providers["mistral-vibe"] as {
@@ -147,9 +147,9 @@ describe("pre-upgrade providers.json", () => {
     expect(names.some((name) => name.startsWith("providers.json.phax-backup-"))).toBe(true);
   });
 
-  it("ac-one-command: one --write drops modelEnvVar and leaves a loadable file", async () => {
+  it("ac-one-command: one --yes drops modelEnvVar and leaves a loadable file", async () => {
     writeProviders(BEFORE_VIBE);
-    const result = await call(["setup", "providers", "--write"]);
+    const result = await call(["setup", "providers", "--yes"]);
     expect(result.code).toBe(0);
 
     const vibe = readProviders().providers["mistral-vibe"] as {

@@ -6,14 +6,18 @@
 // model-routing.json), each with an absolute path since they live outside any repository. `setup providers` also answers the retired ids it dropped (`retiredRemoved`), the
 // successor ids it listed in their place (`retiredReplaced`) and the fields phax no longer reads
 // that it dropped (`fieldsDropped`), and the catalog ids it added to an existing file
-// (`catalogAdded`). A configuration that does not load, an effort outside the thinking levels and a
+// (`catalogAdded`). `setup providers` reports on --dry-run and writes on --yes; with neither, a
+// call that would write is refused with exit 15 and a sentence naming both flags, and one with
+// nothing to write reports. The retired `--write` is refused by the runner with exit 64. A
+// configuration that does not load, an effort outside the thinking levels and a
 // failed setup exit 2 with today's sentences; a request `agent resolve` finds no enabled provider
 // for exits 1 with the refusal's lines, naming the providers.json of the phax home in use.
 import { Data, Effect, Layer } from "effect";
 import * as Schema from "effect/Schema";
 import { loadModelRouting, loadProviderConfig } from "../../app/loadRouting.js";
 import { probeProviders } from "../../app/providerProbe.js";
-import { providerSetup } from "../../app/providerSetup.js";
+import { applyProviderSetup, planProviderSetup } from "../../app/providerSetup.js";
+import { confirmationOf } from "../../domain/confirmation.js";
 import { routingRefusedError } from "../../domain/errors.js";
 import { phaxHomeFile } from "../../domain/phaxHome.js";
 import { resolveModel } from "../../domain/routing/resolve.js";
@@ -28,9 +32,27 @@ import {
   RelationshipSchema,
   ThinkingLevelSchema,
 } from "../../schemas/modelRouting.js";
-import { defineGroup, reject, Written, written } from "../commandLibrary/contract/index.js";
+import {
+  AliasAnnotationId,
+  defineGroup,
+  reject,
+  Written,
+  written,
+} from "../commandLibrary/contract/index.js";
 import type { UsableHome } from "../../app/phaxHome.js";
-import { exposeMessage, MessageFields, usableHomeOf, defineHomeCommand } from "./shared.js";
+import {
+  confirmationErrors,
+  confirmationExits,
+  confirmationRequired,
+  confirmationTexts,
+  exposeMessage,
+  MessageFields,
+  usableHomeOf,
+  defineHomeCommand,
+} from "./shared.js";
+
+/** The sentence the runner refuses the retired `--write` with (exit 64). */
+const WRITE_RETIRED = "--write is gone: pass --yes to write, or --dry-run to preview";
 
 /** The layers a test swaps: the program instance gets the real ones. */
 export interface AgentLayers {
@@ -401,19 +423,27 @@ const AgentSetupProvidersOutput = Schema.Struct({
   written: Schema.Array(Written),
 });
 
+/** A setup step failed: today's sentence. */
+const setupFailed = (error: { readonly message: string }): AgentSetupError =>
+  new AgentSetupError({ message: `Setup failed: ${error.message}` });
+
 function makeAgentSetupProvidersCommand(layers: AgentLayers) {
   return defineHomeCommand({
     name: "providers",
     summary:
-      "Write providers.json in the phax home from live executable probes; a first write enables the installed providers, an existing file keeps its flags (dry-run by default)",
+      "Write providers.json in the phax home from live executable probes; a first write enables the installed providers, an existing file keeps its flags (preview with --dry-run, write with --yes)",
     input: {
       flags: reject(
         Schema.Struct({
-          write: Schema.optionalKey(
+          dryRun: Schema.optionalKey(
             Schema.Boolean.annotate({
-              description: "Persist the reconciled config (writes a timestamped backup first)",
+              description: "Report what would change and write nothing",
             }),
           ),
+          yes: Schema.optionalKey(Schema.Boolean).annotateKey({
+            description: "Write the reconciled config (writes a timestamped backup first)",
+            [AliasAnnotationId]: "y",
+          }),
           prune: Schema.optionalKey(
             Schema.Boolean.annotate({
               description: "Also disable providers whose executable is unavailable",
@@ -429,21 +459,41 @@ function makeAgentSetupProvidersCommand(layers: AgentLayers) {
       ),
     },
     output: reject(AgentSetupProvidersOutput),
+    retiredOptions: { write: WRITE_RETIRED },
     run: ({ input, preflight }) =>
       Effect.gen(function* () {
-        const write = input.flags.write ?? false;
+        const confirmation = confirmationOf({
+          dryRun: input.flags.dryRun === true,
+          yes: input.flags.yes === true,
+        });
         const withRouting = input.flags.withRouting ?? false;
-        const result = yield* providerSetup({
-          write,
+        const planned = yield* planProviderSetup({
           prune: input.flags.prune ?? false,
           withRouting,
           home: yield* usableHomeOf(preflight, "agent providers"),
         }).pipe(
           Effect.provide(Layer.merge(layers.fileSystem, layers.shell)),
-          Effect.mapError(
-            (error) => new AgentSetupError({ message: `Setup failed: ${error.message}` }),
-          ),
+          Effect.mapError(setupFailed),
         );
+        if (confirmation === "required" && planned.wouldWrite) {
+          return yield* Effect.fail(
+            confirmationRequired("agent setup providers", `write ${planned.providerConfigPath}`),
+          );
+        }
+        // A preview, or an unconfirmed call with nothing to write, reports the plan.
+        const write = confirmation === "yes";
+        const result = write
+          ? yield* applyProviderSetup(planned).pipe(
+              Effect.provide(layers.fileSystem),
+              Effect.mapError(setupFailed),
+            )
+          : {
+              plan: planned.plan,
+              backupPath: undefined,
+              routingScaffolded: false,
+              providerConfigPath: planned.providerConfigPath,
+              modelRoutingPath: planned.modelRoutingPath,
+            };
         const { plan, backupPath, routingScaffolded, providerConfigPath, modelRoutingPath } =
           result;
         return {
@@ -470,9 +520,9 @@ function makeAgentSetupProvidersCommand(layers: AgentLayers) {
           ),
         };
       }).pipe(Effect.mapError(exposeMessage)),
-    exits: { AgentSetupError: 2 },
-    errors: { AgentSetupError: MessageFields },
-    texts: { AgentSetupError: (error) => error.message },
+    exits: { AgentSetupError: 2, ...confirmationExits },
+    errors: { AgentSetupError: MessageFields, ...confirmationErrors },
+    texts: { AgentSetupError: (error) => error.message, ...confirmationTexts },
     render: (value) => {
       const lines: string[] = [];
       if (value.retiredRemoved.length > 0) {

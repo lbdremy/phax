@@ -3,6 +3,7 @@ import type { ProviderConfig } from "../../../src/schemas/providerConfig.js";
 import {
   obsoleteProviderFields,
   planProviderConfig,
+  providerSetupWouldWrite,
   retiredEquivalenceKeys,
   withoutObsoleteProviderFields,
   type ProviderProbeResult,
@@ -720,5 +721,45 @@ describe("retiredEquivalenceKeys", () => {
         deleted: ["max", "low"],
       },
     ]);
+  });
+});
+
+describe("providerSetupWouldWrite", () => {
+  const PLANNED = JSON.stringify(BASE_CONFIG, null, 2);
+  const OTHER = JSON.stringify(BASE_CONFIG);
+
+  // [file present, bytes equal, withRouting, routing exists] → would write
+  it.each<[boolean, boolean, boolean, boolean, boolean]>([
+    [false, false, false, false, true],
+    [false, false, false, true, true],
+    [false, false, true, false, true],
+    [false, false, true, true, true],
+    [true, false, false, false, true],
+    [true, false, false, true, true],
+    [true, false, true, false, true],
+    [true, false, true, true, true],
+    [true, true, false, false, false],
+    [true, true, false, true, false],
+    [true, true, true, false, true],
+    [true, true, true, true, false],
+  ])(
+    "file %s, bytes equal %s, withRouting %s, routing exists %s → %s",
+    (present, equal, withRouting, routingExists, expected) => {
+      const currentText = present ? (equal ? PLANNED : OTHER) : null;
+      expect(
+        providerSetupWouldWrite({ currentText, plannedText: PLANNED, withRouting, routingExists }),
+      ).toBe(expected);
+    },
+  );
+
+  it("a trailing newline is a byte difference", () => {
+    expect(
+      providerSetupWouldWrite({
+        currentText: `${PLANNED}\n`,
+        plannedText: PLANNED,
+        withRouting: false,
+        routingExists: false,
+      }),
+    ).toBe(true);
   });
 });

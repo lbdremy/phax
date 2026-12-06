@@ -1249,7 +1249,7 @@ Full CLI reference: [`docs/cli/reference.md`](docs/cli/reference.md).
 - `phax agent resolve <FLAGS>` — Show how a model+effort request resolves to a provider and concrete model
 - `phax agent probe [--json]` — Check which provider executables are available on PATH; never throws on an unavailable provider
 - `phax agent setup [SUBCOMMAND]` — Set up provider integrations
-- `phax agent setup providers [FLAGS]` — Write providers.json in the phax home from live executable probes; a first write enables the installed providers, an existing file keeps its flags (dry-run by default)
+- `phax agent setup providers [FLAGS]` — Write providers.json in the phax home from live executable probes; a first write enables the installed providers, an existing file keeps its flags (preview with --dry-run, write with --yes)
 - `phax security [SUBCOMMAND]` — Security-related commands
 - `phax security status [--json]` — Show provider security capabilities and availability
 - `phax skills [SUBCOMMAND]` — Manage PHAX skills

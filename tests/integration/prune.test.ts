@@ -6,7 +6,6 @@ import type { PrunePlan, PruneResult } from "../../src/domain/prune.js";
 import { makeFakeFileSystem } from "../../src/infra/fakes/fs.js";
 import { makeFakeGit } from "../../src/infra/fakes/git.js";
 import { makeFakeLock } from "../../src/infra/fakes/lock.js";
-import { FAKE_PROMPT_CANCEL, makeFakePrompt } from "../../src/infra/fakes/prompt.js";
 import type { RegistryEntry } from "../../src/schemas/registry.js";
 
 const stateRoot = "/state";
@@ -30,11 +29,11 @@ const entry = (shortName: string, overrides?: Partial<RegistryEntry>): RegistryE
 
 const archiveOf = (shortName: string) => `${stateRoot}/archive/${ns}.${shortName}`;
 
-function makeEnv(answers: Parameters<typeof makeFakePrompt>[0] = []) {
+/** Fake file system, git and lock: no Prompt is provided, so the use case cannot ask. */
+function makeEnv() {
   const fs = makeFakeFileSystem();
   const git = makeFakeGit();
   const lock = makeFakeLock();
-  const prompt = makeFakePrompt(answers);
   git.impl.addExistingBranch("main");
   git.impl.addWorktreeEntry({ path: repoRoot, branch: "main", prunable: false });
   const entries: RegistryEntry[] = [];
@@ -66,9 +65,8 @@ function makeEnv(answers: Parameters<typeof makeFakePrompt>[0] = []) {
     writeRegistry();
   };
 
-  const layer = Layer.mergeAll(fs.layer, git.layer, lock.layer, prompt.layer);
+  const layer = Layer.mergeAll(fs.layer, git.layer, lock.layer);
   const previews: PrunePlan[] = [];
-  const asksAtPreview: number[] = [];
 
   const run = (input: Partial<PruneInput> & Pick<PruneInput, "selection">) =>
     Effect.runPromise(
@@ -82,7 +80,6 @@ function makeEnv(answers: Parameters<typeof makeFakePrompt>[0] = []) {
           onPreview: (plan) =>
             Effect.sync(() => {
               previews.push(plan);
-              asksAtPreview.push(prompt.impl.asks.length);
             }),
           ...input,
         }).pipe(Effect.provide(layer)),
@@ -96,12 +93,10 @@ function makeEnv(answers: Parameters<typeof makeFakePrompt>[0] = []) {
     fs,
     git,
     lock,
-    prompt,
     seedArchived,
     seedEntry,
     run,
     previews,
-    asksAtPreview,
     registryRuns,
   };
 }
@@ -362,79 +357,79 @@ describe("prune: confirmation", () => {
       archiveBytes: 120,
       branches: ["phax/old-idea", "phax/old-idea--phase-01", "phax/old-idea--phase-02"],
     });
-    expect(env.prompt.impl.asks).toEqual([]);
     expect(deletionCalls(env)).toEqual([]);
     expect(env.fs.impl.getFile(registryPath)).toBe(registryBefore);
   });
 
-  it("prompt: yes prunes, after the preview", async () => {
-    const env = makeEnv([true]);
+  it("yes previews, then prunes", async () => {
+    const env = makeEnv();
     env.seedArchived("old-idea");
 
-    const result = applied(await env.run({ selection: names("old-idea"), confirmation: "prompt" }));
+    const result = applied(await env.run({ selection: names("old-idea"), confirmation: "yes" }));
 
-    expect(env.prompt.impl.asks).toEqual(["Prune 1 run(s), freeing 120 B?"]);
-    expect(env.asksAtPreview).toEqual([0]);
+    expect(env.previews).toHaveLength(1);
     expect(result.report.runs[0]?.outcome).toBe("pruned");
   });
 
-  it("prompt: no declines and deletes nothing", async () => {
-    const env = makeEnv([false]);
+  it("required answers confirmation-required with the plan, before any preview or deletion", async () => {
+    const env = makeEnv();
     env.seedArchived("old-idea");
+    env.seedArchived("keeper");
+    env.git.impl.setUnpreservedCount("phax/keeper", 1);
+    const registryBefore = env.fs.impl.getFile(registryPath);
 
-    const result = await env.run({ selection: names("old-idea"), confirmation: "prompt" });
+    const result = Result.getOrThrow(
+      await env.run({ selection: { kind: "all" }, confirmation: "required" }),
+    );
 
-    expect(Result.getOrThrow(result).kind).toBe("declined");
-    expect(env.asksAtPreview).toEqual([0]);
+    expect(result.kind).toBe("confirmation-required");
+    if (result.kind !== "confirmation-required") return;
+    expect(result.plan.runs.map((run) => [run.qualifiedName, run.outcome])).toEqual([
+      ["phax.old-idea", "would-prune"],
+      ["phax.keeper", "would-keep"],
+    ]);
+    expect(env.previews).toEqual([]);
     expect(deletionCalls(env)).toEqual([]);
-    expect(env.registryRuns()).toHaveLength(1);
+    expect(env.fs.impl.getFile(registryPath)).toBe(registryBefore);
+    expect(env.fs.impl.getFile(`${archiveOf("old-idea")}/runs/run-status.json`)).toBeDefined();
   });
 
-  it("prompt: a cancelled prompt declines", async () => {
-    const env = makeEnv([FAKE_PROMPT_CANCEL]);
-    env.seedArchived("old-idea");
-
-    const result = await env.run({ selection: names("old-idea"), confirmation: "prompt" });
-
-    expect(Result.getOrThrow(result).kind).toBe("declined");
-    expect(deletionCalls(env)).toEqual([]);
-  });
-
-  it("prompt: asks nothing when no run is planned for pruning, and reports the kept runs", async () => {
+  it("required with every selected run kept answers them as kept, without the apply step", async () => {
     const env = makeEnv();
     env.seedArchived("old-idea");
     env.git.impl.setUnpreservedCount("phax/old-idea", 1);
+    const registryBefore = env.fs.impl.getFile(registryPath);
 
-    const result = applied(await env.run({ selection: names("old-idea"), confirmation: "prompt" }));
+    const result = applied(
+      await env.run({ selection: names("old-idea"), confirmation: "required" }),
+    );
 
-    expect(env.prompt.impl.asks).toEqual([]);
-    expect(result.report.runs[0]?.outcome).toBe("kept");
-  });
-
-  it("missing never asks and returns confirmation-missing, even when every run would be kept", async () => {
-    for (const keepAll of [false, true]) {
-      const env = makeEnv([true]);
-      env.seedArchived("old-idea");
-      if (keepAll) env.git.impl.setUnpreservedCount("phax/old-idea", 1);
-
-      const result = await env.run({ selection: names("old-idea"), confirmation: "missing" });
-
-      expect(Result.getOrThrow(result).kind).toBe("confirmation-missing");
-      expect(env.previews).toHaveLength(1);
-      expect(env.prompt.impl.asks).toEqual([]);
-      expect(deletionCalls(env)).toEqual([]);
-    }
+    expect(result.report.runs).toEqual([
+      expect.objectContaining({
+        qualifiedName: "phax.old-idea",
+        outcome: "kept",
+        bytesFreed: 0,
+        kept: {
+          reason: "unpreserved-commits",
+          branches: [{ branch: "phax/old-idea", unpreservedCommits: 1 }],
+        },
+      }),
+    ]);
+    expect(result.report.totals).toEqual({ pruned: 0, kept: 1, bytesFreed: 0 });
+    expect(env.previews).toEqual([]);
+    expect(deletionCalls(env)).toEqual([]);
+    expect(env.git.impl.calls.filter((c) => c.method === "listWorktrees")).toHaveLength(1);
+    expect(env.fs.impl.getFile(registryPath)).toBe(registryBefore);
   });
 
   it("returns nothing-to-prune for --all with no archived run, before any preview", async () => {
     const env = makeEnv();
     env.seedEntry(entry("live", { state: "review_open" }));
 
-    const result = await env.run({ selection: { kind: "all" }, confirmation: "prompt" });
+    const result = await env.run({ selection: { kind: "all" }, confirmation: "required" });
 
     expect(Result.getOrThrow(result)).toEqual({ kind: "nothing-to-prune" });
     expect(env.previews).toEqual([]);
-    expect(env.prompt.impl.asks).toEqual([]);
   });
 });
 

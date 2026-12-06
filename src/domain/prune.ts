@@ -360,26 +360,24 @@ export function pruneTotals(runs: readonly PruneRunReport[]): PruneTotals {
   };
 }
 
-// ── Confirmation, sizes and exit codes ───────────────────────────────────────
-
-/**
- * How the deletion is confirmed: `dry-run` previews only, `yes` proceeds,
- * `prompt` asks on the TTY, `missing` refuses (no TTY, or --json, without --yes).
- */
-export type PruneConfirmation = "dry-run" | "yes" | "prompt" | "missing";
-
-export function confirmationMode(flags: {
-  readonly dryRun: boolean;
-  readonly yes: boolean;
-  readonly json: boolean;
-  readonly stdinIsTTY: boolean;
-}): PruneConfirmation {
-  if (flags.dryRun) return "dry-run";
-  if (flags.yes) return "yes";
-  // --json never prompts.
-  if (flags.json) return "missing";
-  return flags.stdinIsTTY ? "prompt" : "missing";
+/** The report of a planned run the apply step keeps as planned (`would-keep`): nothing removed. */
+export function keptRunReport(run: PrunePlannedRun): PruneRunReport {
+  return {
+    qualifiedName: run.qualifiedName,
+    shortName: run.shortName,
+    runId: run.runId,
+    outcome: "kept",
+    archiveBytes: run.archiveBytes,
+    bytesFreed: 0,
+    branchesDeleted: [],
+    branchesDiscarded: [],
+    alreadyAbsent: [],
+    remoteBranchesKept: run.remoteBranchesKept,
+    kept: run.kept,
+  };
 }
+
+// ── Sizes and results ────────────────────────────────────────────────────────
 
 const BYTE_UNITS = ["B", "KB", "MB", "GB", "TB"] as const;
 
@@ -395,24 +393,13 @@ export function formatBytes(bytes: number): string {
   return `${value.toFixed(1)} ${BYTE_UNITS[unit]}`;
 }
 
-/** What one prune invocation came to, short of a whole-command error. */
+/**
+ * What one prune invocation came to, short of a whole-command error. `confirmation-required`: a
+ * call with neither --yes nor --dry-run whose plan would prune at least one run; nothing was
+ * deleted. An unconfirmed call whose selected runs would all be kept is `applied`, every run kept.
+ */
 export type PruneResult =
   | { readonly kind: "nothing-to-prune" }
   | { readonly kind: "previewed"; readonly plan: PrunePlan }
-  | { readonly kind: "declined"; readonly plan: PrunePlan }
-  | { readonly kind: "confirmation-missing"; readonly plan: PrunePlan }
+  | { readonly kind: "confirmation-required"; readonly plan: PrunePlan }
   | { readonly kind: "applied"; readonly plan: PrunePlan; readonly report: PruneReport };
-
-/** Spec §5.20: 0 when nothing was kept, 1 when nothing was deleted, 3 when a run was kept. */
-export function pruneExitCode(result: PruneResult): number {
-  switch (result.kind) {
-    case "nothing-to-prune":
-    case "previewed":
-      return 0;
-    case "declined":
-    case "confirmation-missing":
-      return 1;
-    case "applied":
-      return result.report.runs.some((run) => run.outcome === "kept") ? 3 : 0;
-  }
-}

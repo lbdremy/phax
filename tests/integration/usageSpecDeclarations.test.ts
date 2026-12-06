@@ -162,12 +162,22 @@ const CONFIRMATION_REWORDINGS: ReadonlyArray<readonly [string, string]> = [
   ["reset-phase", "flag --yes "],
   ["reset-phase", 'example "phax reset-phase usage-cli'],
   ["reset-phase", "long_help "],
+  // `prune` no longer asks y/N: its --yes, --dry-run, first example and confirmation paragraph
+  // are reworded.
+  ["prune", "flag --yes "],
+  ["prune", "flag --dry-run "],
+  ["prune", 'example "phax prune old-idea'],
+  ["prune", "long_help "],
+  // `agent setup providers` retires --write (refused with 64) for --yes and --dry-run.
+  ["agent setup providers", "flag --write "],
 ];
 
 const CONFIRMATION_ADDITIONS: ReadonlyArray<readonly [string, string]> = [
   ...CONFIRMATION_REWORDINGS,
   ["resume", "flag --dry-run "],
   ["reset-phase", "flag --dry-run "],
+  ["agent setup providers", "flag --dry-run "],
+  ["agent setup providers", "flag --yes "],
 ];
 
 /** What the committed file may declare beyond the frozen one: a path and a declaration's head

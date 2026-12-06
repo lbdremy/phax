@@ -439,31 +439,31 @@ describe("phax prune --json", { timeout: 120_000 }, () => {
     }
   });
 
-  it("without --yes or --dry-run is refused with 64 before anything runs, never prompting", () => {
+  it("without --yes or --dry-run is one error line with exit 15, nothing on stdout", () => {
     const run = seedArchivedRun(roots, { shortName: "old-idea" });
 
     const result = runCli(["prune", "old-idea", "--json"]);
 
-    expect(result.status).toBe(64);
+    expect(result.status).toBe(15);
     expect(result.stdout).toBe("");
     const lines = messageLines(result.stderr);
     expect(lines).toHaveLength(1);
-    expect(lines[0]?.kind).toBe("refused");
-    expect(lines[0]?.text).toBe(
-      "error: --json: prune prompts; pass --yes to proceed or --dry-run to preview only",
+    expect(lines[0]).toMatchObject({ kind: "error", exit: 15 });
+    expect(result.stderr).toContain(
+      "prune refused: it would delete acme.old-idea; pass --yes to proceed or --dry-run to preview only",
     );
     expect(existsSync(run.archivePath)).toBe(true);
   });
 
-  it("without --json and without a terminal keeps today's preview and refusal", () => {
+  it("without --json and without a terminal refuses with 15 and previews nothing", () => {
     const run = seedArchivedRun(roots, { shortName: "old-idea" });
 
     const result = runCli(["prune", "old-idea"]);
 
-    expect(result.status).toBe(1);
-    expect(result.stdout.startsWith('Prune from namespace "acme":\n')).toBe(true);
+    expect(result.status).toBe(15);
+    expect(result.stdout).toBe("");
     expect(result.stderr).toBe(
-      "✗ prune refused: no TTY to confirm; pass --yes to proceed or --dry-run to preview only\n",
+      "✗ prune refused: it would delete acme.old-idea; pass --yes to proceed or --dry-run to preview only\n",
     );
     expect(existsSync(run.archivePath)).toBe(true);
   });

@@ -1,13 +1,14 @@
 /**
  * `phax prune` acceptance suite (spec run-prune §8), end to end: real config
  * loading, git, filesystem, lock and registry against throwaway roots. Only
- * the prompt layer (vi.mock on src/infra/prompt.js) and `process.stdin.isTTY`
- * are replaced. Exit codes follow spec §5.20: a kept run exits 3, a lock 7.
+ * `process.stdin.isTTY` is replaced. Exit codes follow spec §5.20: a kept run
+ * exits 3, a lock 7; a deletion confirmed with neither --yes nor --dry-run is
+ * refused with 15 (agent-cli-ergonomics).
  */
 import { chmodSync, existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Effect, Result, Layer } from "effect";
+import { Effect, Result } from "effect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { parseRegistry } from "../../packages/schemas/src/index.js";
 import { prepareRunBranch } from "../../src/app/worktree.js";
@@ -22,11 +23,9 @@ const phaxProgram = withoutGuard(guardedProgram);
 import { decodeShortName } from "../../src/domain/branded.js";
 import { formatBytes } from "../../src/domain/prune.js";
 import { nextAvailableShortName, runKey } from "../../src/domain/runRef.js";
-import { makeFakePrompt } from "../../src/infra/fakes/prompt.js";
 import { NodeGitLayer } from "../../src/infra/git.js";
 import { makeNodeLockLayer } from "../../src/infra/lock.js";
 import { Lock } from "../../src/ports/lock.js";
-import { Prompt } from "../../src/ports/prompt.js";
 import { isolatePhaxHome } from "../helpers/isolatePhaxHome.js";
 import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
 import {
@@ -50,21 +49,12 @@ import {
   type SeededRun,
 } from "./helpers/pruneRepo.js";
 
-const promptState = vi.hoisted(() => ({ layer: undefined as unknown }));
-
 // A temporary home for the modules that compute their ~/.phax paths at import.
 vi.mock("node:os", async (importOriginal) =>
   (await import("../helpers/isolatePhaxHome.js")).isolatedOs(await importOriginal()),
 );
 
-vi.mock("../../src/infra/prompt.js", () => ({
-  makeClackPromptLayer: () => promptState.layer,
-}));
-
 let roots: PruneRepo;
-let events: string[];
-/** The call in flight: its stdout so far, read when the prompt is asked. */
-let current: ReturnType<typeof memoryIo> | undefined;
 
 interface PruneCommandOptions {
   all?: boolean;
@@ -73,27 +63,10 @@ interface PruneCommandOptions {
   yes?: boolean;
   json?: boolean;
 }
-let asks: string[];
 let originalCwd: string;
 let originalIsTTY: PropertyDescriptor | undefined;
 let home: ReturnType<typeof isolatePhaxHome>;
 const restoreModes: string[] = [];
-
-/** Script the prompt: each confirm is recorded in `events`, in order with the output. */
-function scriptPrompt(answers: (boolean | symbol)[]): void {
-  const { impl } = makeFakePrompt(answers as never);
-  const confirm = impl.confirm.bind(impl);
-  impl.confirm = (opts) => {
-    // What the command had written on stdout by the time it asked, in order with the prompt.
-    for (const line of current?.out().replace(/\n$/, "").split("\n") ?? []) {
-      if (line !== "") events.push(`log: ${line}`);
-    }
-    events.push(`prompt: ${opts.message}`);
-    return confirm(opts);
-  };
-  asks = impl.asks;
-  promptState.layer = Layer.succeed(Prompt, impl);
-}
 
 function setStdinTTY(value: boolean): void {
   Object.defineProperty(process.stdin, "isTTY", { value, configurable: true, writable: true });
@@ -111,13 +84,12 @@ async function prune(names: string[], opts: PruneCommandOptions = {}) {
     ...(opts.yes === true ? ["--yes"] : []),
     ...(opts.json === true ? ["--json"] : []),
   ];
-  current = memoryIo({ argv });
+  const io = memoryIo({ argv });
   const code: ExitCode = await Effect.runPromise(
-    runner.run(phaxProgram, current.io) as Effect.Effect<ExitCode>,
+    runner.run(phaxProgram, io.io) as Effect.Effect<ExitCode>,
   );
-  const out = current.out();
-  const err = current.err();
-  current = undefined;
+  const out = io.out();
+  const err = io.err();
   return {
     code,
     out,
@@ -147,8 +119,6 @@ function expectRunGone(run: SeededRun): void {
 beforeEach(() => {
   home = isolatePhaxHome();
   roots = createPruneRepo();
-  events = [];
-  scriptPrompt([]);
   originalCwd = process.cwd();
   process.chdir(roots.repo);
   originalIsTTY = Object.getOwnPropertyDescriptor(process.stdin, "isTTY");
@@ -210,14 +180,13 @@ describe("phax prune", { timeout: 30_000 }, () => {
     expectRunWhole(d);
   });
 
-  it("--all with nothing to prune asks nothing and exits 0", async () => {
+  it("--all with nothing to prune exits 0 without --yes", async () => {
     addNonArchivedEntry(roots, "c", "review_open");
     setStdinTTY(true);
 
     const result = await prune([], { all: true });
 
     expect(result.code).toBe(0);
-    expect(asks).toEqual([]);
     expect(result.text).toContain("Nothing to prune");
   });
 
@@ -390,7 +359,6 @@ describe("phax prune", { timeout: 30_000 }, () => {
     const result = await prune(["a", "b"], { dryRun: true });
 
     expect(result.code).toBe(0);
-    expect(asks).toEqual([]);
     expect(result.logs[0]).toBe('Prune from namespace "acme":');
     expect(result.logs[1]).toBe(
       `  acme.a  prune  ${archiveSize(a)}  branches: phax/a, phax/a--phase-01, phax/a--phase-02, phax/a--phase-03 (4)`,
@@ -402,48 +370,54 @@ describe("phax prune", { timeout: 30_000 }, () => {
     expectRunWhole(b);
   });
 
-  it("deletes nothing when the operator declines the prompt, exiting 1", async () => {
+  it("without --yes or --dry-run refuses with 15, on a terminal or not, naming the runs it would delete", async () => {
     const run = seedArchivedRun(roots, { shortName: "old-idea" });
-    setStdinTTY(true);
-    scriptPrompt([false]);
+    const kept = seedArchivedRun(roots, {
+      shortName: "spike",
+      unpreserved: { phase: 2, commits: 2 },
+    });
 
-    const result = await prune(["old-idea"]);
+    for (const tty of [false, true]) {
+      setStdinTTY(tty);
+      const result = await prune(["old-idea", "spike"]);
 
-    expect(result.code).toBe(1);
-    expectRunWhole(run);
-    const preview = events.indexOf('log: Prune from namespace "acme":');
-    const question = events.findIndex((e) => e.startsWith("prompt: Prune 1 run(s), freeing "));
-    expect(preview).toBeGreaterThanOrEqual(0);
-    expect(question).toBeGreaterThan(preview);
+      expect(result.code).toBe(15);
+      expect(result.logs).toEqual([]);
+      expect(result.errors).toEqual([
+        "✗ prune refused: it would delete acme.old-idea; pass --yes to proceed or --dry-run to preview only",
+      ]);
+      expectRunWhole(run);
+      expectRunWhole(kept);
+    }
   });
 
-  it("prunes when the operator accepts the prompt, exiting 0", async () => {
-    const run = seedArchivedRun(roots, { shortName: "old-idea" });
-    setStdinTTY(true);
-    scriptPrompt([true]);
+  it("without --yes, a selection whose runs would all be kept answers them as kept, exiting 3", async () => {
+    const run = seedArchivedRun(roots, {
+      shortName: "spike",
+      unpreserved: { phase: 2, commits: 2 },
+    });
+    const registryBefore = readFileSync(registryPath(roots), "utf8");
 
-    const result = await prune(["old-idea"]);
+    const result = await prune(["spike"]);
+
+    expect(result.code).toBe(3);
+    expect(result.logs).toEqual([
+      "○ acme.spike kept — phax/spike--phase-02 holds 2 unpreserved commit(s)",
+      `Pruned 0 of 1 runs, ${formatBytes(0)} freed.`,
+    ]);
+    expectRunWhole(run);
+    expect(readFileSync(registryPath(roots), "utf8")).toBe(registryBefore);
+  });
+
+  it("--yes prints the preview, then prunes", async () => {
+    const run = seedArchivedRun(roots, { shortName: "old-idea" });
+
+    const result = await prune(["old-idea"], { yes: true });
 
     expect(result.code).toBe(0);
     expectRunGone(run);
-    const preview = events.indexOf('log: Prune from namespace "acme":');
-    const question = events.findIndex((e) => e.startsWith("prompt: Prune 1 run(s), freeing "));
-    expect(preview).toBeGreaterThanOrEqual(0);
-    expect(question).toBeGreaterThan(preview);
-  });
-
-  it("refuses without a TTY and without --yes, naming --yes", async () => {
-    const run = seedArchivedRun(roots, { shortName: "old-idea" });
-
-    const result = await prune(["old-idea"]);
-
-    expect(result.code).toBe(1);
     expect(result.logs[0]).toBe('Prune from namespace "acme":');
-    expect(result.errors).toContain(
-      "✗ prune refused: no TTY to confirm; pass --yes to proceed or --dry-run to preview only",
-    );
-    expect(asks).toEqual([]);
-    expectRunWhole(run);
+    expect(result.logs.findIndex((l) => l.startsWith("✓ acme.old-idea pruned"))).toBeGreaterThan(1);
   });
 
   it("reports the same bytes as the preview, the branches deleted and a total", async () => {
@@ -509,7 +483,7 @@ describe("phax prune", { timeout: 30_000 }, () => {
     },
   );
 
-  it("--json emits one document and never prompts", async () => {
+  it("--json emits one document, and one error line with 15 when unconfirmed", async () => {
     const a = seedArchivedRun(roots, { shortName: "a" });
     const b = seedArchivedRun(roots, { shortName: "b", unpreserved: { phase: 2, commits: 2 } });
 
@@ -542,13 +516,15 @@ describe("phax prune", { timeout: 30_000 }, () => {
     setStdinTTY(true);
     const onTty = await prune(["a", "b"], { json: true });
 
-    // q-prune-json (refuse-unconfirmed): a call that would prompt is refused under --json with
-    // the program's refused code, before anything runs, instead of today's preview document and
-    // exit 1.
-    expect(onTty.code).toBe(64);
-    expect(asks).toEqual([]);
+    // agent-cli-ergonomics: an unconfirmed call that would delete is refused with 15, under --json
+    // as one `error` line, nothing on stdout.
+    expect(onTty.code).toBe(15);
     expect(onTty.logs).toEqual([]);
-    expect(onTty.errors.join("\n")).toContain("prune prompts");
+    expect(onTty.errors).toHaveLength(1);
+    expect(JSON.parse(onTty.errors[0] ?? "")).toMatchObject({ kind: "error", exit: 15 });
+    expect(onTty.errors[0]).toContain(
+      "prune refused: it would delete acme.a; pass --yes to proceed or --dry-run to preview only",
+    );
     expectRunWhole(a);
     expectRunWhole(b);
   });
