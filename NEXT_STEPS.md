@@ -88,22 +88,12 @@ The files where items collide, which set the order below: `src/infra/git.ts` and
       (`format` in the global `beforeGate`, `prune-lint`/`prune-knip` in `standard`, `pnpm format`
       out of `steps`, the baselines out of the global `protectedPaths`; a writer that does not
       format its own output formats it with a second command in its list).
-- [ ] **`piped-writers`** — `docs/briefs/piped-writers.md`, spec to author on the operator's go.
-      A protected writer whose tool reads another tool's report on stdin (holdline's
-      `oxlint -f json . | holdline oxlint prune`): phax runs a step's command with no shell and no
-      stdin, so today it needs a package script (and `runsFrom` protecting `package.json`) or a
-      wrapper script. The direction: phax pipes two commands without a shell, the consumer's exit
-      decides, and what `runsFrom` names when both come from `node_modules`. Before phax replaces
-      `scripts/lint-baseline.ts` and `scripts/knip-baseline.ts` with holdline (holdline's brief
-      `phax-protected-writer`).
-
-- [ ] **`agent-cli-ergonomics`** — `docs/briefs/agent-cli-ergonomics.md`, spec in authoring
-      (moved up by the operator on 2026-12-04). A preview never exits 0 (`--dry-run` previews; no
-      terminal and no `--yes` refuses with its own code), short `--help` with the long text by
-      topic, `phax ls` scoped to the current project (`--all` for the registry). Its footprint
-      (`src/cli/definitions/`, `ls`, `resume`/`reset-phase` previews) is apart from
-      `piped-writers`'s (`gates.ts`, `beforeGate.ts`, `fixLoop.ts`): check with
-      `phax plans overlap` and run them side by side.
+- [ ] **`agent-cli-ergonomics`** — `docs/briefs/agent-cli-ergonomics.md`, spec and plan approved
+      (2026-12-04), next to run. Moved up by the operator on 2026-12-04. A preview never exits 0
+      (`--dry-run` previews; without `--yes` a command that would act refuses with 15, terminal or
+      not), short `--help` with the long text under `phax help <command> <topic>`, `phax ls`
+      scoped to the current project (`--all`, `--linked`). `piped-writers` landed first (#301,
+      2026-12-06): their footprints overlapped.
 
 ### Wave 3
 
