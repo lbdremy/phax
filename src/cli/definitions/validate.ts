@@ -97,7 +97,29 @@ export const validateCommand = defineHomeCommand({
   name: "validate",
   summary:
     "Validate phax.json and its user overlays without any side effects; pass --plan to also validate a phax-plan.json",
-  help: 'Checks that the configuration decodes and, with --plan, that the given phax-plan.json decodes. The config layers (phax.json, phax.local.json and the phax home\'s config.json, which is ~/.phax/config.json unless PHAX_HOME is set) are merged and decoded; a user overlay that carries assignments is refused, because assignments is accepted only in phax.json.\n\nThe protected paths are listed, each glob with its origin: the globs of phax.json\'s "protectedPaths" in order (global), then the runsFrom and protectedWrites of its top-level "beforeGate" steps (beforeGate:<id>), then the phax.json phax loaded, which is protected too, by its repo-relative path (config). Then one line per gate profile of phax.json that adds to that list (its "protectedPaths", profile, and its own beforeGate steps\' globs), consecutive globs of one origin grouped under it. --json carries protectedPaths and profileProtectedPaths as { glob, origin } entries. A malformed glob exits 2 naming protectedPaths[N], and protectedPaths in phax.local.json or the phax home\'s config.json is refused, because it is accepted only in phax.json.\n\nThe prefixes that gate steps\' partial commands allow a secure session to start are listed per gate profile that declares any: the words of each pipe segment before its first placeholder, each one a command the agent may run with any further arguments.\n\nThe assignment bounds of phax.json are checked against the routing catalog: each bound\'s model must be in the catalog, its min and max efforts must be efforts that model offers, and min may not come after max. A bad bound exits 2 naming assignments[N] and the field. The shape of a bound is checked at decode time by every command; the catalog check is this command\'s, lint\'s and the run preflight\'s.\n\nA process repository may link its code repository with "code": { "root": "<dir>" }, accepted only in phax.json. The root must be written as a relative path inside the repository, and four checks run: the directory exists, it is exactly the top level of a git repository, this repository ignores it, and this repository does not track it (no gitlink and no file under it in the index, which an ignore rule does not remove). A refusal exits 2 naming code.root and the reason.\n\nThe phax home in use is printed on the line after the success line with its source: (PHAX_HOME) when the variable chose it, (default) for ~/.phax. --json carries it as home: { path, from }.\n\nExits 0 when everything is valid, 2 otherwise.\n\nSide effects: none.',
+  help: "Checks that the configuration decodes and, with --plan, that the given phax-plan.json decodes. The config layers (phax.json, phax.local.json and the phax home's config.json, which is ~/.phax/config.json unless PHAX_HOME is set) are merged and decoded; a user overlay that carries assignments is refused, because assignments is accepted only in phax.json.\n\nExits 0 when everything is valid, 2 otherwise.\n\nSide effects: none.",
+  topics: [
+    {
+      name: "protected-paths",
+      text: 'The protected paths are listed, each glob with its origin: the globs of phax.json\'s "protectedPaths" in order (global), then the runsFrom and protectedWrites of its top-level "beforeGate" steps (beforeGate:<id>), then the phax.json phax loaded, which is protected too, by its repo-relative path (config). Then one line per gate profile of phax.json that adds to that list (its "protectedPaths", profile, and its own beforeGate steps\' globs), consecutive globs of one origin grouped under it. --json carries protectedPaths and profileProtectedPaths as { glob, origin } entries. A malformed glob exits 2 naming protectedPaths[N], and protectedPaths in phax.local.json or the phax home\'s config.json is refused, because it is accepted only in phax.json.',
+    },
+    {
+      name: "partial-commands",
+      text: "The prefixes that gate steps' partial commands allow a secure session to start are listed per gate profile that declares any: the words of each pipe segment before its first placeholder, each one a command the agent may run with any further arguments.",
+    },
+    {
+      name: "assignment-bounds",
+      text: "The assignment bounds of phax.json are checked against the routing catalog: each bound's model must be in the catalog, its min and max efforts must be efforts that model offers, and min may not come after max. A bad bound exits 2 naming assignments[N] and the field. The shape of a bound is checked at decode time by every command; the catalog check is this command's, lint's and the run preflight's.",
+    },
+    {
+      name: "code-link",
+      text: 'A process repository may link its code repository with "code": { "root": "<dir>" }, accepted only in phax.json. The root must be written as a relative path inside the repository, and four checks run: the directory exists, it is exactly the top level of a git repository, this repository ignores it, and this repository does not track it (no gitlink and no file under it in the index, which an ignore rule does not remove). A refusal exits 2 naming code.root and the reason.',
+    },
+    {
+      name: "home",
+      text: "The phax home in use is printed on the line after the success line with its source: (PHAX_HOME) when the variable chose it, (default) for ~/.phax. --json carries it as home: { path, from }.",
+    },
+  ],
   examples: ["phax validate", "phax validate --plan phax-plan.json"],
   input: { flags: reject(ValidateFlags) },
   output: reject(ValidateOutput),
