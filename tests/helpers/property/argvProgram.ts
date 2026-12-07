@@ -86,7 +86,11 @@ const ingest = plain("ingest", { stdin: reject(Doc) });
 const note = plain("note", { stdin: reject(Str, { text: true }) });
 const load = plain("load", { stdin: reject(Doc, { flag: "document", valueRequired: true }) });
 const fromEnv = plain("from-env", {
-  env: reject(Schema.Struct({ PROP_PROFILE: Schema.optionalKey(Str) })),
+  env: reject(
+    Schema.Struct({
+      PROP_PROFILE: Schema.optionalKey(Str.annotate({ description: "The profile to read" })),
+    }),
+  ),
 });
 const legacy = defineCommand({
   name: "legacy",

@@ -111,14 +111,14 @@ const withDefaultNote = (help: string | undefined, note: string | undefined): st
     ? help
     : [help, `(default: ${note})`].filter((part) => part !== undefined).join(" ");
 
-/** Gain carried for upstream (the variables a command reads): the variables of the command's own
- *  `env` that back none of its flags, in declared order. */
-function unbackedVariables(inputs: Inputs): ReadonlyArray<string> {
+/** The variables a command reads beside its flags: the fields of the command's own `env` that
+ *  back none of its flags, in declared order, each with its description. */
+function unbackedVariables(inputs: Inputs): ReadonlyArray<FlagShape> {
   if (inputs.env === undefined) return [];
   const backing = new Set(
     (inputs.flags === undefined ? [] : flagShapes(inputs.flags.contract)).map((flag) => flag.env),
   );
-  return Object.keys(inputs.env.contract.fields).filter((name) => !backing.has(name));
+  return flagShapes(inputs.env.contract).filter((field) => !backing.has(field.field));
 }
 
 function stdinNode(stdin: Source<Schema.Top>, depth: number): ReadonlyArray<string> {
@@ -201,21 +201,22 @@ function longHelpOf(
   return [command.help ?? command.summary, ...after].join("\n\n");
 }
 
-/** A command's block: the variables it reads beside its flags' (gain), its examples, then its
- *  options, then its positionals. */
+/** A command's block: the variables it reads beside its flags', its examples, then its options,
+ *  then its positionals. */
 function commandNode(command: Command<unknown>, depth: number, writing: Writing): string[] {
   const examples = exampleNodes(depth + 1, command.examples);
-  // Gain (the variables a command reads): usage has no node for a command's variable, so those
-  // that back no flag are named in a note after the command's long help.
+  // The variables a command reads beside its flags: usage 7.5.0 has a per-command `env` node,
+  // documentation only, so each is one `env "NAME" help="<description>"` node. A flag's variable
+  // stays the flag's `env`.
   const variables = unbackedVariables(command.input);
   return [
     ...node(
       depth,
       `cmd ${word(command.name)}${property("help", command.summary)}${property("long_help", longHelpOf(command, exitCodesOf(writing, command)))}`,
       [
-        ...(variables.length === 0
-          ? []
-          : node(depth + 1, `after_long_help ${quoted(`Environment: ${variables.join(", ")}`)}`)),
+        ...variables.flatMap((field) =>
+          node(depth + 1, `env ${quoted(field.field)}${property("help", field.help)}`),
+        ),
         ...examples,
         ...flagNodes(command, depth + 1, writing.listsJsonSchema),
         ...argNodes(command, depth + 1),

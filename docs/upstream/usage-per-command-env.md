@@ -1,5 +1,10 @@
 # Feature request draft: a per-command environment node for usage
 
+> **Shipped.** usage 7.5.0 has the per-command `env` node
+> ([jdx/usage#1689](https://github.com/jdx/usage/pull/1689)). phax now writes one
+> `env "NAME" help="<description>"` node per command variable, and the `after_long_help
+> "Environment: …"` workaround described below is gone. The draft is kept as a record.
+
 Draft for [jdx/usage](https://github.com/jdx/usage). The operator decides whether to open it,
 and in what form. This file is not rendered by the docs site (it is outside
 `site/build/sources.ts`'s source list).

@@ -60,7 +60,9 @@ describe("an undeclared option under strip is dropped alone", () => {
 });
 
 describe("env decodes the whole environment", () => {
-  const TodosDb = Schema.Struct({ TODOS_DB: Schema.String });
+  const TodosDb = Schema.Struct({
+    TODOS_DB: Schema.String.annotate({ description: "The todos database" }),
+  });
   const makeEnvCommand = (policy: typeof reject | typeof strip) => {
     const run = spy();
     const command = defineCommand({

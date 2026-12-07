@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { flagShapes, fullName } from "../../src/cli/commandLibrary/contract/index.js";
 import { phaxProgram } from "../../src/cli/definitions/program.js";
+import { ProviderVariables } from "../../src/schemas/providerVariables.js";
 
 const repoRoot = join(fileURLToPath(import.meta.url), "../../..");
 const specPath = join(repoRoot, "phax.usage.kdl");
@@ -97,9 +98,17 @@ interface UsageFlag {
   long: string[];
 }
 
+/** A command's variable as usage 7.5.0's `generate json` writes an `env` node. */
+interface UsageEnv {
+  name: string;
+  help?: string;
+}
+
 interface UsageCmdJson {
   flags: UsageFlag[];
   subcommands: Record<string, UsageCmdJson>;
+  /** Absent when the command declares no `env` node. */
+  envs?: UsageEnv[];
 }
 
 interface UsageJson {
@@ -233,6 +242,20 @@ describe("program/Usage parity gate", () => {
       "Usage spec flags absent from the program — run pnpm gen:usage-spec:\n" +
         violations.join("\n"),
     ).toEqual([]);
+  });
+
+  it("ac-json-envs: gives run's provider variables as envs with their help, and shell none", () => {
+    const expected = flagShapes(ProviderVariables).map((field) => ({
+      name: field.field,
+      help: field.help,
+    }));
+    expect(expected.map((each) => each.name)).toEqual([
+      "CLAUDE_CONFIG_DIR",
+      "CODEX_HOME",
+      "VIBE_HOME",
+    ]);
+    expect(usageJson.cmd.subcommands["run"]?.envs).toEqual(expected);
+    expect(usageJson.cmd.subcommands["shell"]?.envs ?? []).toEqual([]);
   });
 
   it("lists the retired options in neither the program's tree nor the spec", () => {

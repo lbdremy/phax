@@ -62,6 +62,11 @@ describe("Commander's runner holds the environment gains", () => {
     expect(entry?.held, entry?.why).toBe(true);
   });
 
+  it("usage.command-env-undescribed holds", () => {
+    const entry = entryOf("usage.command-env-undescribed");
+    expect(entry?.held, entry?.why).toBe(true);
+  });
+
   it("program.guard holds", () => {
     const entry = entryOf("program.guard");
     expect(entry?.held, entry?.why).toBe(true);

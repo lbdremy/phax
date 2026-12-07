@@ -131,13 +131,15 @@ const count = () =>
   });
 const inStrip = () => recording("in-strip", { stdin: strip(Todos) });
 const inReject = () => recording("in-reject", { stdin: reject(Todos) });
+/** The variable the env commands read, described as every command variable must be. */
+const TodosDb = Str.annotate({ description: "The todos database" });
 const envStrip = () =>
   recording("env-strip", {
-    env: strip(Schema.Struct({ TODOS_DB: Str })),
+    env: strip(Schema.Struct({ TODOS_DB: TodosDb })),
   });
 const envReject = () =>
   recording("env-reject", {
-    env: reject(Schema.Struct({ TODOS_DB: Str })),
+    env: reject(Schema.Struct({ TODOS_DB: TodosDb })),
   });
 
 /** A command whose run fails with `NotFound`, mapped to `MAPPED`. */
@@ -4030,9 +4032,10 @@ const environmentGainCases: ReadonlyArray<Case> = [
       }),
   },
   {
-    // Gain: the usage spec's command variables. A flag backed by a variable says it as its `env`
-    // and its default note in its help; the variables a command reads beside are named, in
-    // declared order, by an `after_long_help` that is the first child of its block.
+    // The usage spec's command variables. A flag backed by a variable says it as its `env` and its
+    // default note in its help (gain); each variable a command reads beside is one `env` node
+    // with its description, in declared order, the first children of its block (usage 7.5.0's
+    // per-command env node). No `after_long_help` note names them.
     id: "usage.command-env",
     check: (runner) =>
       Effect.gen(function* () {
@@ -4056,16 +4059,19 @@ const environmentGainCases: ReadonlyArray<Case> = [
         return verdict(
           ended(spec, 0),
           is(
-            "open's first child",
-            `    after_long_help "Environment: TOOL_EDITOR, TOOL_PAGER"`,
-            open[0],
+            "open's first two children",
+            [`    env "TOOL_EDITOR" help="The editor"`, `    env "TOOL_PAGER" help="The pager"`],
+            open.slice(0, 2),
           ),
           open.includes(flag) ? undefined : `open should declare ${show(flag)}, got ${show(open)}`,
           launch.includes(flag)
             ? undefined
             : `launch should declare ${show(flag)}, got ${show(launch)}`,
-          launch.some((each) => each.trimStart().startsWith("after_long_help"))
+          launch.some((each) => each.trimStart().startsWith("env "))
             ? `launch reads no variable beside its flag's, got ${show(launch)}`
+            : undefined,
+          [...open, ...launch].some((each) => each.trimStart().startsWith("after_long_help"))
+            ? `no command block should hold an after_long_help, got ${show([...open, ...launch])}`
             : undefined,
         );
       }),
@@ -4117,6 +4123,29 @@ const environmentGainCases: ReadonlyArray<Case> = [
           );
         }
         return verdict(...checks, ended(help, 0), has(help.out, helpLine));
+      }),
+  },
+  {
+    // A variable a command reads beside its flags with no description stops the program before
+    // any command runs: its usage `env` node would carry no help.
+    id: "usage.command-env-undescribed",
+    check: (runner) =>
+      Effect.gen(function* () {
+        const ok = recording("ok", {});
+        const undescribed = shelling(
+          "bare",
+          strip(Schema.Struct({ TOOL_SHELL: ToolShell, TOOL_EDITOR: Schema.optionalKey(Str) })),
+        );
+        const called = yield* callProgram(runner, envProgram({}, ok.command, undescribed.command), [
+          "ok",
+        ]);
+        return verdict(
+          ...defect(called),
+          naming(called, "bare"),
+          naming(called, "TOOL_EDITOR"),
+          ran([ok]),
+          is("runs of bare", [], undescribed.flags),
+        );
       }),
   },
 ];

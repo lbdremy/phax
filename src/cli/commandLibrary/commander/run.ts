@@ -1236,7 +1236,8 @@ function handsOverUnprompted<R>(program: Program<R>): string | undefined {
 /** A program the runner will not run: a command mapping a tag to the defect code, a verdict code
  *  that collides (gain), an option the runner owns, an alias that collides (gain), a retired
  *  word a group holds (gain), a retired option a command declares (gain), a command handing
- *  the terminal over that declares no prompts (gain), a misdeclared topic (gain), or a code the
+ *  the terminal over that declares no prompts (gain), a variable a command reads beside its flags
+ *  with no description, a misdeclared topic (gain), or a code the
  *  program's exit labels do not name (gain). */
 const misdeclared = <R>(program: Program<R>): string | undefined =>
   collision(program) ??
@@ -1248,6 +1249,7 @@ const misdeclared = <R>(program: Program<R>): string | undefined =>
   handsOverUnprompted(program) ??
   versionAliasMisdeclared(program) ??
   backingMisdeclared(program) ??
+  commandVariableUndescribed(program) ??
   topicsMisdeclared(program) ??
   exitLabelMissing(program);
 
@@ -1305,6 +1307,28 @@ function backingMisdeclared<R>(program: Program<R>): string | undefined {
     if (flag !== undefined) {
       return line(
         `error: ${fullName(command).join(" ")} backs --${flag.option} with ${flag.env ?? ""}, which its env does not declare`,
+      );
+    }
+  }
+  return undefined;
+}
+
+/** The first command, in program order, whose `env` declares a variable that backs none of its
+ *  flags and has no description: the usage spec's `env` node for it would carry no help. A
+ *  variable backing a flag is exempt, its help is the flag's. */
+function commandVariableUndescribed<R>(program: Program<R>): string | undefined {
+  for (const command of program.commands) {
+    const inputs: Inputs = command.input;
+    if (inputs.env === undefined) continue;
+    const backing = new Set(
+      (inputs.flags === undefined ? [] : flagShapes(inputs.flags.contract)).map((flag) => flag.env),
+    );
+    const variable = flagShapes(inputs.env.contract).find(
+      (field) => !backing.has(field.field) && field.help === undefined,
+    );
+    if (variable !== undefined) {
+      return line(
+        `error: ${fullName(command).join(" ")} reads ${variable.field} with no description`,
       );
     }
   }

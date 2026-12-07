@@ -132,6 +132,12 @@ At the stopped phase of a run in awaiting_review, it continues the stop's curren
 - **`--new-session`** — At a stopped phase, run a new read-only first turn and continue its session
 - **`--json`** — Answer in JSON: the output on stdout, messages as JSON lines on stderr
 
+### Environment
+
+- **`CLAUDE_CONFIG_DIR`** — Claude Code's config directory, where phax reads its session store (default: ~/.claude)
+- **`CODEX_HOME`** — Codex's home, where phax reads its session store (default: ~/.codex)
+- **`VIBE_HOME`** — Vibe's home, where phax looks for a user accept-edits agent that would replace the built-in one (default: ~/.vibe)
+
 ### Examples
 
 ```
@@ -141,8 +147,6 @@ phax enter-phase usage-cli phase-02
 ```
 phax enter-phase usage-cli phase-03 --new-session
 ```
-
-Environment: CLAUDE_CONFIG_DIR, CODEX_HOME, VIBE_HOME
 
 ## `phax session-info`
 
@@ -513,6 +517,12 @@ The run reads phax.json and phax.local.json from the repository's main checkout,
 - **`--hold [selection]`** — Stop for review once these headless phases commit: no value for every phase but the final one, acceptance, or phase ids such as phase-02,phase-04
 - **`--json`** — Answer in JSON: the output on stdout, messages as JSON lines on stderr
 
+### Environment
+
+- **`CLAUDE_CONFIG_DIR`** — Claude Code's config directory, where phax reads its session store (default: ~/.claude)
+- **`CODEX_HOME`** — Codex's home, where phax reads its session store (default: ~/.codex)
+- **`VIBE_HOME`** — Vibe's home, where phax looks for a user accept-edits agent that would replace the built-in one (default: ~/.vibe)
+
 ### Examples
 
 ```
@@ -530,8 +540,6 @@ phax run --plan plan.md --dry-run
 ```
 phax run --plan plan.md --refresh
 ```
-
-Environment: CLAUDE_CONFIG_DIR, CODEX_HOME, VIBE_HOME
 
 ## `phax review-handoff`
 
@@ -600,13 +608,17 @@ A refused answer, one that does not match the schema or does not name every phas
 ### Flags
 - **`--json`** — Answer in JSON: the output on stdout, messages as JSON lines on stderr
 
+### Environment
+
+- **`CLAUDE_CONFIG_DIR`** — Claude Code's config directory, where phax reads its session store (default: ~/.claude)
+- **`CODEX_HOME`** — Codex's home, where phax reads its session store (default: ~/.codex)
+- **`VIBE_HOME`** — Vibe's home, where phax looks for a user accept-edits agent that would replace the built-in one (default: ~/.vibe)
+
 ### Examples
 
 ```
 phax review-compliance usage-cli
 ```
-
-Environment: CLAUDE_CONFIG_DIR, CODEX_HOME, VIBE_HOME
 
 ## `phax review-code`
 
@@ -640,6 +652,12 @@ It never touches a pull request. A later `phax review-code <run>` resumes that s
 - **`--headless`** — Run the code review without a person: write code-review.json and record the session for review-code to resume; runs whether or not review.code.enabled is set
 - **`--json`** — Answer in JSON: the output on stdout, messages as JSON lines on stderr
 
+### Environment
+
+- **`CLAUDE_CONFIG_DIR`** — Claude Code's config directory, where phax reads its session store (default: ~/.claude)
+- **`CODEX_HOME`** — Codex's home, where phax reads its session store (default: ~/.codex)
+- **`VIBE_HOME`** — Vibe's home, where phax looks for a user accept-edits agent that would replace the built-in one (default: ~/.vibe)
+
 ### Examples
 
 ```
@@ -649,8 +667,6 @@ phax review-code usage-cli
 ```
 phax review-code usage-cli --headless
 ```
-
-Environment: CLAUDE_CONFIG_DIR, CODEX_HOME, VIBE_HOME
 
 ## `phax finding`
 
@@ -923,13 +939,17 @@ Exit codes:
 - **`--effort <effort>`** — Override the effort (low | medium | high)
 - **`--json`** — Answer in JSON: the output on stdout, messages as JSON lines on stderr
 
+### Environment
+
+- **`CLAUDE_CONFIG_DIR`** — Claude Code's config directory, where phax reads its session store (default: ~/.claude)
+- **`CODEX_HOME`** — Codex's home, where phax reads its session store (default: ~/.codex)
+- **`VIBE_HOME`** — Vibe's home, where phax looks for a user accept-edits agent that would replace the built-in one (default: ~/.vibe)
+
 ### Examples
 
 ```
 phax adjust-plan docs/plans/2609101030-plan-prune-plan.md --landed my-feature
 ```
-
-Environment: CLAUDE_CONFIG_DIR, CODEX_HOME, VIBE_HOME
 
 ## `phax brief`
 
@@ -1158,6 +1178,12 @@ With --yes, a phax home model-routing.json or providers.json that does not load 
 - **`--reload-config`** — Read phax.json and phax.local.json from the main checkout again and replace the run's configuration snapshot
 - **`--json`** — Answer in JSON: the output on stdout, messages as JSON lines on stderr
 
+### Environment
+
+- **`CLAUDE_CONFIG_DIR`** — Claude Code's config directory, where phax reads its session store (default: ~/.claude)
+- **`CODEX_HOME`** — Codex's home, where phax reads its session store (default: ~/.codex)
+- **`VIBE_HOME`** — Vibe's home, where phax looks for a user accept-edits agent that would replace the built-in one (default: ~/.vibe)
+
 ### Examples
 
 ```
@@ -1171,8 +1197,6 @@ phax resume usage-cli --yes
 ```
 phax resume refunds --yes --skip-acceptance
 ```
-
-Environment: CLAUDE_CONFIG_DIR, CODEX_HOME, VIBE_HOME
 
 ## `phax reset-phase`
 
@@ -1636,6 +1660,12 @@ Side effects: in interactive mode, spawns an interactive and then a headless Cla
 - **`--verdicts <file|->`** — Decide from a verdicts file, or - for stdin, without an interactive session
 - **`--json`** — Answer in JSON: the output on stdout, messages as JSON lines on stderr
 
+### Environment
+
+- **`CLAUDE_CONFIG_DIR`** — Claude Code's config directory, where phax reads its session store (default: ~/.claude)
+- **`CODEX_HOME`** — Codex's home, where phax reads its session store (default: ~/.codex)
+- **`VIBE_HOME`** — Vibe's home, where phax looks for a user accept-edits agent that would replace the built-in one (default: ~/.vibe)
+
 ### Examples
 
 ```
@@ -1657,8 +1687,6 @@ phax artifact decide docs/specs/2609251400-plan-prune.md --verdicts verdicts.jso
 ```
 phax artifact decide docs/specs/2609251400-plan-prune.md --verdicts - --by operator --json
 ```
-
-Environment: CLAUDE_CONFIG_DIR, CODEX_HOME, VIBE_HOME
 
 ## `phax artifact revise`
 
@@ -1715,6 +1743,12 @@ Side effects: spawns one headless writer session, read-only whatever the securit
 - **`--amendment <file|->`** — Path to an amendment file, or - to read the amendment from stdin
 - **`--json`** — Answer in JSON: the output on stdout, messages as JSON lines on stderr
 
+### Environment
+
+- **`CLAUDE_CONFIG_DIR`** — Claude Code's config directory, where phax reads its session store (default: ~/.claude)
+- **`CODEX_HOME`** — Codex's home, where phax reads its session store (default: ~/.codex)
+- **`VIBE_HOME`** — Vibe's home, where phax looks for a user accept-edits agent that would replace the built-in one (default: ~/.vibe)
+
 ### Examples
 
 ```
@@ -1724,8 +1758,6 @@ phax artifact revise docs/plans/2610271402-identity-store-plan.md --amendment am
 ```
 phax artifact revise docs/specs/2610271505-artifact-revise.md --amendment - --by operator --json
 ```
-
-Environment: CLAUDE_CONFIG_DIR, CODEX_HOME, VIBE_HOME
 
 ## `phax artifact new`
 
@@ -1772,6 +1804,12 @@ Pass --headless --brief <file|-> (experimental) to author the spec itself instea
 - **`--brief <file|->`** — Path to a brief file, or - to read the brief from stdin
 - **`--json`** — Answer in JSON: the output on stdout, messages as JSON lines on stderr
 
+### Environment
+
+- **`CLAUDE_CONFIG_DIR`** — Claude Code's config directory, where phax reads its session store (default: ~/.claude)
+- **`CODEX_HOME`** — Codex's home, where phax reads its session store (default: ~/.codex)
+- **`VIBE_HOME`** — Vibe's home, where phax looks for a user accept-edits agent that would replace the built-in one (default: ~/.vibe)
+
 ### Examples
 
 ```
@@ -1781,8 +1819,6 @@ phax artifact new spec plan-prune
 ```
 phax artifact new spec plan-prune --headless --brief brief.md
 ```
-
-Environment: CLAUDE_CONFIG_DIR, CODEX_HOME, VIBE_HOME
 
 ## `phax artifact new plan`
 
@@ -1824,6 +1860,12 @@ Pass --headless --brief <file|-> (experimental) to author the plan itself instea
 - **`--brief <file|->`** — Path to a brief file, or - to read the brief from stdin
 - **`--json`** — Answer in JSON: the output on stdout, messages as JSON lines on stderr
 
+### Environment
+
+- **`CLAUDE_CONFIG_DIR`** — Claude Code's config directory, where phax reads its session store (default: ~/.claude)
+- **`CODEX_HOME`** — Codex's home, where phax reads its session store (default: ~/.codex)
+- **`VIBE_HOME`** — Vibe's home, where phax looks for a user accept-edits agent that would replace the built-in one (default: ~/.vibe)
+
 ### Examples
 
 ```
@@ -1841,8 +1883,6 @@ phax artifact new plan catalog-refresh
 ```
 phax artifact new plan plan-prune --headless --brief brief.md --spec docs/specs/2609091412-plan-prune.md --last
 ```
-
-Environment: CLAUDE_CONFIG_DIR, CODEX_HOME, VIBE_HOME
 
 ## `phax artifact schema`
 
@@ -1996,6 +2036,12 @@ Exit codes:
 - **`--apply`** — Flip stale-computed plans Approved -> Stale
 - **`--json`** — Answer in JSON: the output on stdout, messages as JSON lines on stderr
 
+### Environment
+
+- **`CLAUDE_CONFIG_DIR`** — Claude Code's config directory, where phax reads its session store (default: ~/.claude)
+- **`CODEX_HOME`** — Codex's home, where phax reads its session store (default: ~/.codex)
+- **`VIBE_HOME`** — Vibe's home, where phax looks for a user accept-edits agent that would replace the built-in one (default: ~/.vibe)
+
 ### Examples
 
 ```
@@ -2009,8 +2055,6 @@ phax plans status --apply
 ```
 phax plans status --json
 ```
-
-Environment: CLAUDE_CONFIG_DIR, CODEX_HOME, VIBE_HOME
 
 ## `phax plans overlap`
 
@@ -2045,6 +2089,12 @@ Caveats: the predicted mode reflects declared file intentions, not what agents w
 - **`--landed <run>`** — Report which of the given plans need re-adjustment after this run's actual changes
 - **`--json`** — Answer in JSON: the output on stdout, messages as JSON lines on stderr
 
+### Environment
+
+- **`CLAUDE_CONFIG_DIR`** — Claude Code's config directory, where phax reads its session store (default: ~/.claude)
+- **`CODEX_HOME`** — Codex's home, where phax reads its session store (default: ~/.codex)
+- **`VIBE_HOME`** — Vibe's home, where phax looks for a user accept-edits agent that would replace the built-in one (default: ~/.vibe)
+
 ### Examples
 
 ```
@@ -2054,8 +2104,6 @@ phax plans overlap docs/plans/2609101031-a-plan.md docs/plans/2609101032-b-plan.
 ```
 phax plans overlap --landed my-feature docs/plans/2609101033-other-plan.md
 ```
-
-Environment: CLAUDE_CONFIG_DIR, CODEX_HOME, VIBE_HOME
 
 ## `phax plans lint`
 
@@ -2193,6 +2241,12 @@ Exit codes: 0 for any verdict; 1 for a plan the deterministic parser cannot read
 - **`--no-probe`** — Use the last rate-limit sample in the cost ledgers instead of a one-message Claude Code probe
 - **`--json`** — Answer in JSON: the output on stdout, messages as JSON lines on stderr
 
+### Environment
+
+- **`CLAUDE_CONFIG_DIR`** — Claude Code's config directory, where phax reads its session store (default: ~/.claude)
+- **`CODEX_HOME`** — Codex's home, where phax reads its session store (default: ~/.codex)
+- **`VIBE_HOME`** — Vibe's home, where phax looks for a user accept-edits agent that would replace the built-in one (default: ~/.vibe)
+
 ### Examples
 
 ```
@@ -2202,8 +2256,6 @@ phax plans estimate docs/plans/2609101200-foo-plan.md
 ```
 phax plans estimate docs/plans/2609101200-foo-plan.md --no-probe --json
 ```
-
-Environment: CLAUDE_CONFIG_DIR, CODEX_HOME, VIBE_HOME
 
 ## `phax records`
 
