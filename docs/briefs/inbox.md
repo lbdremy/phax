@@ -23,7 +23,7 @@ JSON as that brief requires.
   defer).
 - `phax plans status` (staleness of Approved plans), `phax records status` (pending, unpushed records).
 - `docs/briefs/claude-code-mod.md`: the inbox, the "a plan and its runs are one view" rule, a pure reader.
-- `docs/briefs/agent-cli-ergonomics.md`: `phax ls` scoped to the current project.
+- `phax ls` scoped to the current project (`agent-cli-ergonomics`, #303; `docs/briefs/archive/agent-cli-ergonomics.md`).
 - The two-repository setup (`docs/code-repository.md`): a process repository holding specs and plans, a code
   repository where runs happen.
 

@@ -73,7 +73,7 @@ The files where items collide, which set the order below: `src/infra/git.ts` and
 (SEC-06/07, `finding-fix-identity`, `fewer-git-processes`); `src/app/worktree.ts` (SEC-08,
 `run-start-and-base`, `fewer-git-processes`); `gates.ts`/`fixLoop.ts` (`gate-step-times`,
 `machine-slots`, `gate-tolerances`, `protected-path-exceptions`); `resume.ts`/`executePlan.ts`
-(security phase 2, `agent-cli-ergonomics`, `next-steps-as-data`, `phase-handoff-answered`);
+(security phase 2, `next-steps-as-data`, `phase-handoff-answered`);
 `loadConfig.ts` (SEC-03, `e2e-phax-home`, security phase 5).
 
 ### Wave 2 — now (the security slice merged, #265)
@@ -88,12 +88,8 @@ The files where items collide, which set the order below: `src/infra/git.ts` and
       (`format` in the global `beforeGate`, `prune-lint`/`prune-knip` in `standard`, `pnpm format`
       out of `steps`, the baselines out of the global `protectedPaths`; a writer that does not
       format its own output formats it with a second command in its list).
-- [ ] **`agent-cli-ergonomics`** — `docs/briefs/agent-cli-ergonomics.md`, spec and plan approved
-      (2026-12-04), next to run. Moved up by the operator on 2026-12-04. A preview never exits 0
-      (`--dry-run` previews; without `--yes` a command that would act refuses with 15, terminal or
-      not), short `--help` with the long text under `phax help <command> <topic>`, `phax ls`
-      scoped to the current project (`--all`, `--linked`). `piped-writers` landed first (#301,
-      2026-12-06): their footprints overlapped.
+- [x] **`agent-cli-ergonomics`** landed (#303, 2026-12-07) after `piped-writers` (#301); both wait
+      for the next release.
 
 ### Wave 3
 
@@ -135,7 +131,7 @@ The files where items collide, which set the order below: `src/infra/git.ts` and
       `do-attempts` put several gates in flight inside one run.
 - [ ] **The agent's command line**, in this order (from the 2026-11-19 conversation on what an
       agent driving phax would want):
-      - [ ] **`agent-cli-ergonomics`** — moved up to wave 2 (2026-12-04).
+      - [x] **`agent-cli-ergonomics`** — landed (#303, 2026-12-07).
       - [ ] **`next-steps-as-data`** — `docs/briefs/next-steps-as-data.md`, spec to author. Every
             refusal, pause, stop and outcome that suggests a command carries it as `{ argv, why }`,
             the text rendered from the same data. Cross-cutting: runs alone.
