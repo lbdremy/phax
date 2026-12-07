@@ -206,8 +206,8 @@ function longHelpOf(
 function commandNode(command: Command<unknown>, depth: number, writing: Writing): string[] {
   const examples = exampleNodes(depth + 1, command.examples);
   // The variables a command reads beside its flags: usage 7.5.0 has a per-command `env` node,
-  // documentation only, so each is one `env "NAME" help="<description>"` node. A flag's variable
-  // stays the flag's `env`.
+  // documentation only, so each is one `env "NAME" help="<description>"` node, with its field's
+  // `defaultNote` as `default_note` when it declares one. A flag's variable stays the flag's `env`.
   const variables = unbackedVariables(command.input);
   return [
     ...node(
@@ -215,7 +215,10 @@ function commandNode(command: Command<unknown>, depth: number, writing: Writing)
       `cmd ${word(command.name)}${property("help", command.summary)}${property("long_help", longHelpOf(command, exitCodesOf(writing, command)))}`,
       [
         ...variables.flatMap((field) =>
-          node(depth + 1, `env ${quoted(field.field)}${property("help", field.help)}`),
+          node(
+            depth + 1,
+            `env ${quoted(field.field)}${property("help", field.help)}${property("default_note", field.defaultNote)}`,
+          ),
         ),
         ...examples,
         ...flagNodes(command, depth + 1, writing.listsJsonSchema),
