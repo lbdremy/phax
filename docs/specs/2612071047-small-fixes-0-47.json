@@ -58,12 +58,60 @@
     {
       "path": "docs/upgrading.md",
       "note": "Opens with `npm install -g @lbdremy/phax@latest` as the only install route; lists per-release notes, latest 0.46.0."
+    },
+    {
+      "path": "NEXT_STEPS.md",
+      "note": "Small follow-up \"Declare per-command variables as usage `env` nodes\": usage merged a per-command `env` node (jdx/usage#1689, after 7.4.1), documentation only, rendered under Environment on the command's page, `envs` in `usage generate json`, counted by `unknown_env`, linted (`missing-env-help`, `duplicate-env`); once released, bump usage and move the CLAUDE_CONFIG_DIR, CODEX_HOME and VIBE_HOME `after_long_help` notes to `env` nodes; SHELL stays the backing of `phax shell --shell`."
+    },
+    {
+      "path": "mise.toml",
+      "note": "Pins `usage = \"7.4.1\"`."
+    },
+    {
+      "path": "mise.lock",
+      "note": "`[[tools.usage]]` version 7.4.1, backend `aqua:jdx/usage`, with a checksum and release URL per platform (linux-arm64, linux-x64, macos-arm64, macos-x64)."
+    },
+    {
+      "path": "src/cli/commandLibrary/contract/usage.ts",
+      "note": "commandNode writes a command's unbacked variables (those its env declares and no flag backs, from unbackedVariables) as one `after_long_help \"Environment: <A>, <B>\"` first child of its `cmd` block; a flag backed by a variable is written with `env=\"<NAME>\"`; program variables are root `config` props with `scope=\"env\"`, `help` and `default_note`."
+    },
+    {
+      "path": "src/schemas/providerVariables.ts",
+      "note": "ProviderVariables declares CLAUDE_CONFIG_DIR, CODEX_HOME and VIBE_HOME, each optional with a `description` annotation that ends with its default; the commands that build a provider backend take it as `env: strip(ProviderVariables)` (run, resume, review, sessions, artifact new/decide/revise, adjust-plan, plans estimate/overlap/status)."
+    },
+    {
+      "path": "src/cli/commandLibrary/contract/conformance/cases.ts",
+      "note": "`usage.command-env` pins `after_long_help \"Environment: TOOL_EDITOR, TOOL_PAGER\"` as the first child of `open`'s block and none on `launch`; `flags.env-backed` stops the program with a defect naming the command and the variable when a flag is backed by a variable its command does not declare; nothing checks that a command variable has a description."
+    },
+    {
+      "path": "tests/integration/usageSpecEnvironment.test.ts",
+      "note": "Pins PHAX_HOME as the root config prop, `shell`'s `--shell` flag with env SHELL, and `run`'s `after_long_help \"Environment: CLAUDE_CONFIG_DIR, CODEX_HOME, VIBE_HOME\"`."
+    },
+    {
+      "path": "tests/integration/usageSpecLint.test.ts",
+      "note": "Runs `usage lint -W phax.usage.kdl` from PATH, warnings and infos treated as errors; tells a missing CLI to `mise install usage`."
+    },
+    {
+      "path": "scripts/docs-cli.ts",
+      "note": "`pnpm docs:cli` runs `usage generate markdown` on the spec to write docs/cli/reference.md; `pnpm gen:usage-spec` writes phax.usage.kdl from the command definitions."
+    },
+    {
+      "path": "docs/cli/reference.md",
+      "note": "Thirteen command entries end with the prose line `Environment: CLAUDE_CONFIG_DIR, CODEX_HOME, VIBE_HOME`; `phax shell`'s `--shell` shows `**Environment Variable:** `SHELL``."
+    },
+    {
+      "path": ".github/workflows/ci.yml",
+      "note": "Installs tools with jdx/mise-action, so CI's usage is the version mise.toml and mise.lock pin."
+    },
+    {
+      "path": "docs/upstream/usage-per-command-env.md",
+      "note": "The feature-request draft for the per-command env node, describing the `after_long_help` workaround this part removes."
     }
   ],
-  "context": "Two small, independent defects in shipped behaviour.\n\nThe npm launcher (`npm/bin/phax`, plain Node, no dependencies) caches the latest release tag in `<home>/.phax/bin/.update-check.json` as `{ latest, checkedAt }` and refreshes it in the background once every 24 hours. On every run it prints, on stderr:\n\n    phax: update available v<running> → v<cached latest>\n      to update: npm update -g @lbdremy/phax\n\nwhenever `cache.latest !== config.version`. A cache written before an upgrade still names the older release, so right after upgrading the launcher offers the previous version as an update. This was seen at 0.44.0 (`v0.44.0 → v0.43.0`), at 0.45.0 and at 0.46.0 (`phax: update available v0.46.0 → v0.45.0`). The hint is always the npm command, but the operator installs phax with mise: the launcher then runs from `~/.local/share/mise/installs/npm-lbdremy-phax/<version>/node_modules/.bin/phax`, and `npm update -g` does not update that install. The launcher's tests are `tests/unit/npmLauncherConfig.test.ts`, `tests/integration/npmLauncherDownload.test.ts` and `tests/integration/npmLauncherProcess.test.ts`. Each gets a temporary home, and a spawned launcher gets HOME set to it. No test pins the notice: the process tests write a cache equal to the running version so it never shows, and the only update assertion is that a stalled update endpoint prints nothing about an update.\n\nIn a run, a gate step whose report says `refused` and a before-gate protected writer that phax refuses both end in the `GateStepRefused` pause. It persists run `interrupted`, phase `gates_exhausted`, `stoppedReason: \"gates_exhausted\"` and a `lastError` naming the step, which is exactly what fix-attempt exhaustion persists. No fix attempt was spent: the operator has to act. Where the stop is handled live, it is already told apart: the resume instructions are written with their own refusal text (the step, the reason, the remedy), whats-next has a `gate_refused` scenario, the trace is `gate.refused`, and `phax run`/`phax resume --json` answer `paused` with reason `gate-refused`. Both exit 4. What later readers see is the persisted run status, and there the two stops look the same except for `lastError`'s wording. `phax session-info` prints `Stopped reason:   gates_exhausted` for both. The same goes for its `--json` `stoppedReason`, the run-status record that records and external consumers read, and `phax ls`. In run-status `stoppedReason` is a free non-empty string in every frozen shape. `phax resume` and `phax reset-phase` act on the phase state `gates_exhausted`, not on `stoppedReason`.",
-  "problem": "The update notice is wrong in two ways. It announces a downgrade as an update for up to a day after every upgrade, and following it would install the older release. Its one hint is wrong for a mise install, so even a correct notice sends the operator to a command that does not update the phax they run. Each release the notice is less believable, and a notice nobody trusts is worse than none.\n\nA gate refusal is saved as fix-attempt exhaustion. A person or tool reading the run afterwards (`phax session-info`, the run-status record, a dashboard over the records) sees `gates_exhausted` and concludes the agent tried and failed. Really, a step or phax refused to go on and no attempt was spent. The remedy is different: change the configuration or the step, not let the fix loop try again. Today the only way to tell the two apart is to parse `lastError`'s English, which is not a contract.",
+  "context": "Three small, independent changes to shipped behaviour.\n\nThe npm launcher (`npm/bin/phax`, plain Node, no dependencies) caches the latest release tag in `<home>/.phax/bin/.update-check.json` as `{ latest, checkedAt }` and refreshes it in the background once every 24 hours. On every run it prints, on stderr:\n\n    phax: update available v<running> → v<cached latest>\n      to update: npm update -g @lbdremy/phax\n\nwhenever `cache.latest !== config.version`. A cache written before an upgrade still names the older release, so right after upgrading the launcher offers the previous version as an update. This was seen at 0.44.0 (`v0.44.0 → v0.43.0`), at 0.45.0 and at 0.46.0 (`phax: update available v0.46.0 → v0.45.0`). The hint is always the npm command, but the operator installs phax with mise: the launcher then runs from `~/.local/share/mise/installs/npm-lbdremy-phax/<version>/node_modules/.bin/phax`, and `npm update -g` does not update that install. The launcher's tests are `tests/unit/npmLauncherConfig.test.ts`, `tests/integration/npmLauncherDownload.test.ts` and `tests/integration/npmLauncherProcess.test.ts`. Each gets a temporary home, and a spawned launcher gets HOME set to it. No test pins the notice: the process tests write a cache equal to the running version so it never shows, and the only update assertion is that a stalled update endpoint prints nothing about an update.\n\nIn a run, a gate step whose report says `refused` and a before-gate protected writer that phax refuses both end in the `GateStepRefused` pause. It persists run `interrupted`, phase `gates_exhausted`, `stoppedReason: \"gates_exhausted\"` and a `lastError` naming the step, which is exactly what fix-attempt exhaustion persists. No fix attempt was spent: the operator has to act. Where the stop is handled live, it is already told apart: the resume instructions are written with their own refusal text (the step, the reason, the remedy), whats-next has a `gate_refused` scenario, the trace is `gate.refused`, and `phax run`/`phax resume --json` answer `paused` with reason `gate-refused`. Both exit 4. What later readers see is the persisted run status, and there the two stops look the same except for `lastError`'s wording. `phax session-info` prints `Stopped reason:   gates_exhausted` for both. The same goes for its `--json` `stoppedReason`, the run-status record that records and external consumers read, and `phax ls`. In run-status `stoppedReason` is a free non-empty string in every frozen shape. `phax resume` and `phax reset-phase` act on the phase state `gates_exhausted`, not on `stoppedReason`.\n\nphax generates its usage spec (`phax.usage.kdl`, also printed by `phax --usage-spec`) from its command definitions, and builds the CLI reference (`docs/cli/reference.md`) from that spec with `usage generate markdown`. A command declares the variables it reads in its env source. The commands that build a provider backend declare CLAUDE_CONFIG_DIR, CODEX_HOME and VIBE_HOME, each with a description. Those are run, resume, the review commands, sessions, artifact new/decide/revise, adjust-plan and plans estimate/overlap/status. No flag backs these variables. usage 7.4.1, which mise pins, had no node for such a variable, so the generator writes them as one prose note per command:\n\n    cmd run help=\"…\" long_help=\"…\" {\n        after_long_help \"Environment: CLAUDE_CONFIG_DIR, CODEX_HOME, VIBE_HOME\"\n        …\n    }\n\nThe reference prints that note as a bare `Environment: CLAUDE_CONFIG_DIR, CODEX_HOME, VIBE_HOME` line at the end of thirteen command entries, without the descriptions. A variable that backs a flag (SHELL behind `phax shell --shell`) is written as the flag's `env=\"SHELL\"`, and the program's own variable PHAX_HOME as a root `config` prop. usage 7.5.0 (released 2026-12-01) ships the per-command `env` node from jdx/usage#1689: `env \"NAME\" help=\"…\"`, accepting `help`, `long_help`, `default_note`, `deprecated` and `hide`. It is documentation only: usage never reads the variable or applies a default, and subcommands do not inherit it. `usage generate markdown` lists it under an Environment heading on the command's page, `usage generate json` exposes it as `envs` on the command, it counts as declared for `unknown_env`, and `usage lint` reports one without help (`missing-env-help`) or declared twice on a command (`duplicate-env`). CI installs usage through mise-action from `mise.toml` and `mise.lock`. The usage spec lint, the JSON parity test and the reference generation all run the `usage` on PATH.",
+  "problem": "The update notice is wrong in two ways. It announces a downgrade as an update for up to a day after every upgrade, and following it would install the older release. Its one hint is wrong for a mise install, so even a correct notice sends the operator to a command that does not update the phax they run. Each release the notice is less believable, and a notice nobody trusts is worse than none.\n\nA gate refusal is saved as fix-attempt exhaustion. A person or tool reading the run afterwards (`phax session-info`, the run-status record, a dashboard over the records) sees `gates_exhausted` and concludes the agent tried and failed. Really, a step or phax refused to go on and no attempt was spent. The remedy is different: change the configuration or the step, not let the fix loop try again. Today the only way to tell the two apart is to parse `lastError`'s English, which is not a contract.\n\nA command's own variables are prose in the usage spec. The reference shows their names without what phax uses them for, though every variable carries a description. A tool reading `usage generate json` cannot tell the note from any other long help. `usage lint` cannot check that each variable is documented. usage now has a node for exactly this, and phax still writes the workaround.",
   "productGoal": {
-    "statement": "The launcher announces only a release newer than the one running, and names the update command that fits how phax was installed. A refused gate stop is saved under its own reason, `gate_refused`, so every reader of the run tells it apart from exhaustion by a field, not by text. Resume, reset and the exit code stay as they are. The two fixes are separable: each can ship without the other.",
+    "statement": "The launcher announces only a release newer than the one running, and names the update command that fits how phax was installed. A refused gate stop is saved under its own reason, `gate_refused`, so every reader of the run tells it apart from exhaustion by a field, not by text. Resume, reset and the exit code stay as they are. A command's own variables are declared in the usage spec as usage `env` nodes, one per variable with what phax uses it for. The reference then lists them under each command's Environment heading, and `usage lint` checks them. The three fixes are separable: each can ship without the others.",
     "guidingRule": "A reader of a notice or a record must be able to act on it as written: never offer a downgrade, never name a stop by a cause that did not happen."
   },
   "terminology": [
@@ -94,6 +142,14 @@
     {
       "term": "stop reason",
       "definition": "The run-status field `stoppedReason`: the persisted, machine-readable cause of the run's last stop or pause."
+    },
+    {
+      "term": "command variable",
+      "definition": "An environment variable a command declares in its env source and that backs none of its flags, such as CLAUDE_CONFIG_DIR, CODEX_HOME and VIBE_HOME on the commands that build a provider backend. A variable backing a flag (SHELL behind `--shell`) and a program variable (PHAX_HOME) are not command variables."
+    },
+    {
+      "term": "env node",
+      "definition": "usage's per-command `env \"NAME\" help=\"…\"` child of a `cmd` block, available from usage 7.5.0: documentation only, never read or defaulted by usage, not inherited by subcommands."
     }
   ],
   "requirements": [
@@ -162,6 +218,54 @@
       "title": "Reset after a refusal behaves as today",
       "pattern": "event",
       "statement": "WHEN `phax reset-phase <run> <phase> --yes` runs on a run stopped by a gate refusal THE system SHALL reset the phase as it does today for a `gates_exhausted` phase."
+    },
+    {
+      "id": "usage-pinned",
+      "title": "usage 7.5.0 is the pinned toolchain",
+      "pattern": "ubiquitous",
+      "statement": "The repository's toolchain pin shall name usage 7.5.0 for every platform it locks, so that CI and every check that runs `usage` (the usage spec lint, the JSON parity test, the reference generation) run 7.5.0."
+    },
+    {
+      "id": "env-node-per-variable",
+      "title": "One env node per command variable",
+      "pattern": "event",
+      "statement": "WHEN the usage spec is generated THE system SHALL write, in the block of each command that reads command variables, one `env \"<NAME>\" help=\"<description>\"` node per command variable, in the order its command declares them, with the variable's description as its help."
+    },
+    {
+      "id": "no-environment-note",
+      "title": "No prose environment note",
+      "pattern": "ubiquitous",
+      "statement": "The usage spec shall carry no `after_long_help \"Environment: …\"` note for a command's variables."
+    },
+    {
+      "id": "flag-backed-unchanged",
+      "title": "A flag-backed variable stays on its flag",
+      "pattern": "ubiquitous",
+      "statement": "The usage spec shall declare a variable that backs a flag only as that flag's `env=\"<NAME>\"`, with no env node, and the program's variables only as root `config` props, as today."
+    },
+    {
+      "id": "undescribed-variable-refused",
+      "title": "A command variable without a description is refused",
+      "pattern": "unwanted",
+      "statement": "IF a command declares a command variable without a description THEN the command library SHALL stop the program before any command runs, naming the command and the variable."
+    },
+    {
+      "id": "spec-lints-clean",
+      "title": "The spec lints clean with the env nodes",
+      "pattern": "event",
+      "statement": "WHEN `usage lint -W phax.usage.kdl` runs with the pinned usage THE spec SHALL lint with no error, warning or info, `missing-env-help` and `duplicate-env` included."
+    },
+    {
+      "id": "reference-environment",
+      "title": "The reference lists each command's variables",
+      "pattern": "event",
+      "statement": "WHEN `pnpm docs:cli` regenerates the CLI reference THE reference SHALL list each command's variables, with their help, under an Environment heading on that command's entry, and SHALL carry no bare `Environment: …` line."
+    },
+    {
+      "id": "json-envs",
+      "title": "The generated JSON carries envs",
+      "pattern": "event",
+      "statement": "WHEN `usage generate json` reads the usage spec THE entry of each command that reads command variables SHALL carry them as `envs`, by name and help."
     }
   ],
   "surface": [
@@ -192,6 +296,27 @@
       "binding": "normative",
       "before": "{\n  \"state\": \"interrupted\",\n  \"stoppedReason\": \"gates_exhausted\",\n  \"lastError\": \"Before-gate step \\\"tighten-lint\\\" refused: it changed .oxlintrc.json, outside its protectedWrites\"\n}",
       "after": "{\n  \"state\": \"interrupted\",\n  \"stoppedReason\": \"gate_refused\",\n  \"lastError\": \"Before-gate step \\\"tighten-lint\\\" refused: it changed .oxlintrc.json, outside its protectedWrites\"\n}"
+    },
+    {
+      "surface": "file: phax.usage.kdl",
+      "summary": "The usage spec (also `phax --usage-spec`) declares each variable a command reads as its own `env` node with what phax uses it for, instead of a prose `Environment:` note.",
+      "binding": "normative",
+      "before": "cmd run help=\"…\" long_help=\"…\" {\n    after_long_help \"Environment: CLAUDE_CONFIG_DIR, CODEX_HOME, VIBE_HOME\"\n    example \"…\"\n    flag \"--dry-run\" help=\"…\"\n    …\n}",
+      "after": "cmd run help=\"…\" long_help=\"…\" {\n    env \"CLAUDE_CONFIG_DIR\" help=\"Claude Code's config directory, where phax reads its session store (default: ~/.claude)\"\n    env \"CODEX_HOME\" help=\"Codex's home, where phax reads its session store (default: ~/.codex)\"\n    env \"VIBE_HOME\" help=\"Vibe's home, where phax looks for a user accept-edits agent that would replace the built-in one (default: ~/.vibe)\"\n    example \"…\"\n    flag \"--dry-run\" help=\"…\"\n    …\n}"
+    },
+    {
+      "surface": "file: docs/cli/reference.md",
+      "summary": "Each command's reference entry lists the variables it reads, with what phax uses each for, under its own Environment heading.",
+      "binding": "indicative",
+      "before": "### Examples\n\n```\nphax enter-phase usage-cli phase-02\n```\n\nEnvironment: CLAUDE_CONFIG_DIR, CODEX_HOME, VIBE_HOME",
+      "after": "### Environment\n- **`CLAUDE_CONFIG_DIR`** — Claude Code's config directory, where phax reads its session store (default: ~/.claude)\n- **`CODEX_HOME`** — Codex's home, where phax reads its session store (default: ~/.codex)\n- **`VIBE_HOME`** — Vibe's home, where phax looks for a user accept-edits agent that would replace the built-in one (default: ~/.vibe)"
+    },
+    {
+      "surface": "config: mise.toml",
+      "summary": "Contributors and CI run usage 7.5.0, the release that has per-command `env` nodes.",
+      "binding": "normative",
+      "before": "[tools]\nusage = \"7.4.1\"",
+      "after": "[tools]\nusage = \"7.5.0\""
     }
   ],
   "nonGoals": [
@@ -202,7 +327,11 @@
     "Turning run-status `stoppedReason` into a closed enum of every stop reason: it stays a free non-empty string in this change.",
     "A new exit code for a refusal: both stops keep exit 4.",
     "Changing the `paused` outcome's reason (`gate-refused` already), the resume-instructions text, whats-next's steps or the `gate.refused` trace.",
-    "`gate-every-red` and `gate-tolerances-loosening`."
+    "`gate-every-red` and `gate-tolerances-loosening`.",
+    "Changing which variables a command reads, how phax decodes them, or their descriptions' meaning.",
+    "`phax <command> --help`'s own `environment:` line, root help's `Environment:` block and the catalogue's `env`: they are written by phax's command runner, not by usage, and stay as they are.",
+    "Making SHELL an env node: it stays the backing of `phax shell --shell`; PHAX_HOME stays a root `config` prop.",
+    "usage's `unknown_env` node, and the env node's `long_help`, `deprecated` and `hide` properties."
   ],
   "acceptanceCriteria": [
     {
@@ -347,9 +476,122 @@
       "refs": [
         "refusal-reset-unchanged"
       ]
+    },
+    {
+      "id": "ac-usage-pinned",
+      "name": "usage 7.5.0 is pinned for every platform",
+      "given": "the repository after the change",
+      "when": "`mise.toml` and `mise.lock` are read and `usage --version` runs under mise",
+      "then": "`mise.toml` holds `usage = \"7.5.0\"`, `mise.lock`'s `[[tools.usage]]` names version 7.5.0 with a checksum and release URL for linux-arm64, linux-x64, macos-arm64 and macos-x64, and `usage --version` prints 7.5.0",
+      "refs": [
+        "usage-pinned"
+      ]
+    },
+    {
+      "id": "ac-run-env-nodes",
+      "name": "run's block declares three env nodes",
+      "given": "the usage spec generated by `pnpm gen:usage-spec`",
+      "when": "`run`'s `cmd` block is read",
+      "then": "it holds `env \"CLAUDE_CONFIG_DIR\"`, `env \"CODEX_HOME\"` and `env \"VIBE_HOME\"` in that order, each with `help` equal to the variable's description, and no `after_long_help` line",
+      "refs": [
+        "env-node-per-variable",
+        "no-environment-note"
+      ]
+    },
+    {
+      "id": "ac-no-note-anywhere",
+      "name": "No command keeps a prose environment note",
+      "given": "the generated usage spec",
+      "when": "every `cmd` block is read",
+      "then": "no block holds an `after_long_help` that starts with `Environment:`, and every command that declares ProviderVariables holds the three env nodes",
+      "refs": [
+        "no-environment-note",
+        "env-node-per-variable"
+      ]
+    },
+    {
+      "id": "ac-library-env-node",
+      "name": "The command library writes env nodes for unbacked variables only",
+      "given": "a conformance program whose `open` reads TOOL_SHELL (backing `--shell`), TOOL_EDITOR and TOOL_PAGER, and whose `launch` reads only TOOL_SHELL",
+      "when": "it is called with `--usage-spec`",
+      "then": "`open`'s block holds `env \"TOOL_EDITOR\"` and `env \"TOOL_PAGER\"` with their descriptions as help and the flag `--shell <path>` with `env=\"TOOL_SHELL\"`; `launch`'s block holds the flag and no env node; neither holds an `after_long_help` environment note",
+      "refs": [
+        "env-node-per-variable",
+        "no-environment-note",
+        "flag-backed-unchanged"
+      ]
+    },
+    {
+      "id": "ac-shell-unchanged",
+      "name": "SHELL and PHAX_HOME keep their places",
+      "given": "the generated usage spec",
+      "when": "`shell`'s block and the root `config` are read",
+      "then": "`shell` holds `flag \"--shell <path>\" env=\"SHELL\"` and no env node, and the root `config` holds the `home` prop for PHAX_HOME and no other",
+      "refs": [
+        "flag-backed-unchanged"
+      ]
+    },
+    {
+      "id": "ac-undescribed-refused",
+      "name": "An undescribed command variable stops the program",
+      "given": "a conformance program with a command `ok` and a command `bare` whose env declares TOOL_EDITOR without a description",
+      "when": "`ok` is called",
+      "then": "the program stops with a defect naming `bare` and TOOL_EDITOR, and neither command runs",
+      "refs": [
+        "undescribed-variable-refused"
+      ]
+    },
+    {
+      "id": "ac-spec-lints-clean",
+      "name": "phax.usage.kdl lints clean on 7.5.0",
+      "given": "the committed `phax.usage.kdl` and usage 7.5.0 on PATH",
+      "when": "`usage lint -W phax.usage.kdl` runs",
+      "then": "it exits 0 with no warning and no info line",
+      "refs": [
+        "spec-lints-clean"
+      ]
+    },
+    {
+      "id": "ac-reference-environment",
+      "name": "The reference shows an Environment section per command",
+      "given": "the reference regenerated with `pnpm docs:cli`",
+      "when": "the `phax run` and `phax enter-phase` entries are read",
+      "then": "each lists CLAUDE_CONFIG_DIR, CODEX_HOME and VIBE_HOME with their help under an Environment heading, and no line `Environment: CLAUDE_CONFIG_DIR, CODEX_HOME, VIBE_HOME` remains in the reference",
+      "refs": [
+        "reference-environment"
+      ]
+    },
+    {
+      "id": "ac-json-envs",
+      "name": "usage generate json carries envs",
+      "given": "the committed `phax.usage.kdl`",
+      "when": "`usage generate json -f phax.usage.kdl` runs",
+      "then": "the `run` command's entry has `envs` naming CLAUDE_CONFIG_DIR, CODEX_HOME and VIBE_HOME, each with its help, and the `shell` command's entry has none",
+      "refs": [
+        "json-envs"
+      ]
     }
   ],
-  "openQuestions": [],
+  "openQuestions": [
+    {
+      "id": "q-env-default",
+      "question": "Where does a command variable's default go in its env node: kept in the help text, as the descriptions write it today, or split into usage's `default_note`?",
+      "options": [
+        {
+          "id": "help-text",
+          "label": "Write the variable's description verbatim as `help`, its `(default: ~/.claude)` included; no `default_note`",
+          "abandons": "The default as structure: a tool reading `usage generate json` gets it only as prose in the help, and the reference renders it differently from PHAX_HOME, whose default is a `default_note`"
+        },
+        {
+          "id": "default-note",
+          "label": "Give command variables a declared default note, as program variables have, write it as `default_note`, and drop the parenthetical from their descriptions",
+          "abandons": "A contained change: the command library gains a per-variable default note for command env sources, ProviderVariables' descriptions are rewritten, and `--help`, the catalogue and `--json-schema` all change how they show these defaults"
+        }
+      ],
+      "recommendation": "help-text",
+      "rationale": "The env node is documentation only, and the description already says the default in the words phax shows everywhere else (`--json-schema`, the catalogue). A per-command flag's default is folded into its help the same way, for example `--shell`'s `(default: bash)`. help-text keeps this part to the generator and the pin. A structured default for command variables can follow later, when a reader needs it."
+    }
+  ],
   "arbitratedQuestions": [
     {
       "id": "q-hint",
@@ -444,18 +686,28 @@
       "With stop-reason-only, no persisted shape moves: run-status `stoppedReason` is `NonEmptyString` in the current shape and in every frozen one under src/schemas/history/run-status/, and phase-status is untouched. So nothing is frozen under src/schemas/history/ and no behaviour-corpus case is required. An accepted run-status case holding `gate_refused` may be added to tests/behaviourCorpus/cases/formats/run-status.json as documentation.",
       "Readers of the refusal: resume instructions, whats-next, the `paused` outcome and the `gate.refused` trace already distinguish it and do not change. `phax session-info` (text and --json) and the run-status record change through the persisted value. `phax resume` and `phax reset-phase` key on the phase state `gates_exhausted` and do not change. Nothing in src compares `stoppedReason` against `gates_exhausted`.",
       "docs/upgrading.md gets a 0.47.0 entry: a gate refusal (a refused gate step or a refused before-gate writer) now records `stoppedReason: \"gate_refused\"` in run-status and `phax session-info`, where it recorded `gates_exhausted`; the phase state stays `gates_exhausted`, the exit code stays 4; a script that matched `gates_exhausted` to find every gate stop matches both values. Its opening upgrade block also names the mise route next to `npm install -g @lbdremy/phax@latest`.",
-      "docs/json-output.md gains one sentence: `phax session-info --json`'s `stoppedReason` is `gate_refused` for a refused gate stop and `gates_exhausted` for exhaustion."
+      "docs/json-output.md gains one sentence: `phax session-info --json`'s `stoppedReason` is `gate_refused` for a refused gate stop and `gates_exhausted` for exhaustion.",
+      "Part 3 (per-command variables as usage `env` nodes: usage-pinned, env-node-per-variable, no-environment-note, flag-backed-unchanged, undescribed-variable-refused, spec-lints-clean, reference-environment, json-envs) goes in its own phase, independent of parts 1 and 2.",
+      "Part 3's pin: `mise.toml` and `mise.lock` move from usage 7.4.1 to 7.5.0 (aqua backend). The lock's per-platform checksums and URLs are regenerated with mise, never by hand. CI (jdx/mise-action in ci.yml, release.yml and security.yml) and the local checks that run `usage` from PATH (tests/integration/usageSpecLint.test.ts, usageParity.test.ts, scripts/docs-cli.ts) pick up the pinned version with no change of their own; the plan confirms each.",
+      "Part 3's generator: a command's command variables (those its env declares and no flag backs) become one env node each in its `cmd` block, in declared order, `help` from the variable's description; the `after_long_help \"Environment: …\"` line goes. The source of each description is the env contract's `description` annotation (ProviderVariables for CLAUDE_CONFIG_DIR, CODEX_HOME, VIBE_HOME).",
+      "Part 3's tests: the conformance case `usage.command-env` (src/cli/commandLibrary/contract/conformance/cases.ts) changes from pinning `after_long_help \"Environment: TOOL_EDITOR, TOOL_PAGER\"` to pinning the two env nodes; a new conformance case pins the stop on a command variable without a description, alongside `flags.env-backed`'s misbacked-flag stop; tests/integration/usageSpecEnvironment.test.ts's `run` case changes from the `after_long_help` note to the three env nodes. The spec is regenerated with `pnpm gen:usage-spec` and the reference with `pnpm docs:cli`; the drift test keeps `phax.usage.kdl` equal to `phax --usage-spec`. Completions read the spec and gain nothing from env nodes; tests/integration/completions.test.ts must stay green.",
+      "Part 3 and docs/upgrading.md: no entry. Nothing persisted moves and no command, flag or variable changes; a person reading the reference finds the variables under each command's Environment heading instead of a trailing line, and `--help` is unchanged. A contributor's local usage follows mise (`mise install`), as usageSpecLint's message already says.",
+      "Part 3 and docs/upstream/usage-per-command-env.md: the draft's request has shipped in usage 7.5.0 and its workaround is gone; the plan removes the draft or marks it shipped, and ticks the NEXT_STEPS.md entry."
     ],
     "open": [
       "q-hint: how the update command is chosen (recommended: own-path). If the decision is name-both or docs-only, hint-mise and hint-npm are rewritten to match before approval.",
       "q-phase-state: stop reason only, or a new phase state (recommended: stop-reason-only). A new phase state would need a new frozen phase-status shape, behaviour-corpus cases in tests/behaviourCorpus/cases/formats/, state-machine transitions through src/domain/state.ts, and a docs/state-machine.md update.",
-      "The exact mise command in the hint (`mise upgrade npm:@lbdremy/phax` is indicative); the planner checks it against mise's current CLI."
+      "The exact mise command in the hint (`mise upgrade npm:@lbdremy/phax` is indicative); the planner checks it against mise's current CLI.",
+      "q-env-default: whether a command variable's default stays in its help text or moves to `default_note` (recommended: help-text). If the decision is default-note, env-node-per-variable, the phax.usage.kdl surface and ac-run-env-nodes gain the `default_note` property before approval.",
+      "The exact Markdown `usage generate markdown` 7.5.0 writes for an env node (the docs/cli/reference.md surface is indicative); the plan records what it renders."
     ],
     "constraints": [
       "The launcher reads no process.env (pinned by tests/unit/npmLauncherConfig.test.ts); its own path comes from where the file runs, made a config value so tests pass a path of their own.",
       "Launcher tests never read a real `~/.phax` or the real home: each builds its own home.",
       "No back-compat shims: `gate_refused` is written from this release on; runs paused earlier keep `gates_exhausted` and are not rewritten.",
-      "The `GateStepRefused` transition changes only the persisted `stoppedReason`; its phase and run target states, effects and matrix dispositions stay."
+      "The `GateStepRefused` transition changes only the persisted `stoppedReason`; its phase and run target states, effects and matrix dispositions stay.",
+      "Part 3 regenerates `phax.usage.kdl` and `docs/cli/reference.md` only with the package scripts (`pnpm gen:usage-spec`, `pnpm docs:cli`), never by hand.",
+      "Part 3 keeps one source for a variable's text: the env contract's description; the usage spec, the reference and `usage generate json` all show it."
     ]
   },
   "docsPage": {
