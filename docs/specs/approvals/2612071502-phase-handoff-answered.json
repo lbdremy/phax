@@ -1,0 +1,11 @@
+{
+  "$schema": "https://docs.phax.run/schemas/spec-approval-record/0.25.0.json",
+  "artifact": "docs/specs/2612071502-phase-handoff-answered.md",
+  "specFingerprint": "919389dd0f24649a54f65d5d577b259f10b1d9782759f9557f4b1fd8d9c6069d",
+  "approvedAt": "2026-12-07T15:43:51.203Z",
+  "baseline": "bcfc6e2e649bbecf148f9310038bbb26127cc31b",
+  "approvedBy": {
+    "kind": "operator",
+    "name": "Rémy Loubradou"
+  }
+}
