@@ -54,10 +54,10 @@ left out, the routing docs match what the code routes, the record manifests cove
 constraints for the release cut, and the Vibe e2e runs on Large 4; real e2e: Codex 17/17, Vibe's
 refusals pass; the baselines and the schemas closure check lifted for the run, #291).
 
-## The queue, as of 2026-11-23
+## The queue, as of 2026-12-07
 
-Reordered by the operator on 2026-11-23 into waves by code footprint, so that work which does not
-touch the same files runs side by side. The rules of a wave:
+Reordered by the operator on 2026-11-23 into waves by code footprint, so that work which does
+not touch the same files runs side by side, and on 2026-12-07 by the offer (Wave A below). The rules of a wave:
 
 - **At most two code runs at once.** Two `pnpm test` gates together (about 700 s of CPU each on
   14 cores) are the load that timed gates out before; parallel runs also drain the Max window
@@ -73,37 +73,89 @@ The files where items collide, which set the order below: `src/infra/git.ts` and
 (SEC-06/07, `finding-fix-identity`, `fewer-git-processes`); `src/app/worktree.ts` (SEC-08,
 `run-start-and-base`, `fewer-git-processes`); `gates.ts`/`fixLoop.ts` (`gate-step-times`,
 `machine-slots`, `gate-tolerances`, `protected-path-exceptions`); `resume.ts`/`executePlan.ts`
-(security phase 2, `next-steps-as-data`, `phase-handoff-answered`);
+(security phase 2, `next-steps-as-data`, `phase-handoff-answered`, `phax-do`);
 `loadConfig.ts` (SEC-03, `e2e-phax-home`, security phase 5).
 
-### Wave 2 — now (the security slice merged, #265)
+### Wave A — one task, one gate (now)
 
+Reordered by the operator on 2026-12-07 after the vision document (phax and steme: positioning and
+business model): the offer comes first ("one task, one gate", steme as the gate), and the
+structural work it builds on stays ahead of it. One code run at a time in this wave, in this
+order; each line names the spec authored beside it, which touches no code.
+
+- [ ] **`small-fixes-0-47`** — `docs/specs/2612071047-small-fixes-0-47.md` and its plan, run
+      started 2026-12-07: the launcher's update notice, `gate_refused`, usage `env` nodes (usage
+      7.5.0 pinned first, #304). Beside it: the spec of `phase-handoff-answered`.
+- [ ] **Security phase 2 — run state tells the truth** — to brief, one run with two Small
+      follow-ups on the same files (`src/schemas/status.ts`, `resume.ts`, `executePlan.ts`): "a
+      refused `phax resume` should leave the run as it was" and "a run does not keep its
+      `--provider-priority`". SEC-04, SEC-05 (needs a probe of the real Codex CLI), SEC-36.
+      Beside it: the spec of `phax-do`.
+- [ ] **`phase-handoff-answered`** — `docs/briefs/phase-handoff-answered.md` (2026-11-13), spec to
+      author. The handoff becomes a structured answer with a published schema, and every
+      file-plan deviation the reconciliation found must be justified by an entry naming it
+      (operator, 2026-11-19: the reviews keep tripping on handoffs that claim what is not so).
+      Before `phax-do` (operator, 2026-12-07): `phax do` hands back one phase's handoff, so it
+      ships as a structured answer; both touch `executePlan.ts`. Beside it: the spec of
+      `fewer-git-processes`.
+- [ ] **`fewer-git-processes`** — `docs/briefs/fewer-git-processes.md` (2026-11-23), spec to author.
+      Same records in fewer git processes (one phase is about 15 to start and commit and 23 to
+      write its record), and a test that counts one phase's. It meets `run-start-and-base` at the
+      phase start, so not beside it.
+      Structural (operator, 2026-12-07); a fast `phax do` is part of the quick win. Beside it:
+      the spec of `run-start-and-base`.
+- [ ] **`run-start-and-base`** — `docs/briefs/run-start-and-base.md` (2026-11-20), spec to author.
+      `phax run` takes the commit a run starts from and the branch its pull request targets as
+      options, records and prints both. After the security slice (`src/app/worktree.ts`).
+      `phax do` inherits its options: an orchestrator says which commit a task starts from and
+      which branch it targets. Beside it: the spec of `watched-paths`.
+- [ ] **`phax-do`** — `docs/briefs/phax-do.md`, spec to author. One phase without a spec or
+      plan, with the gate, the reconciliation and the records; its own command.
+      Moved ahead of `run-detach` and `phase-graph` on 2026-12-07: its brief leaves detaching
+      to `run-detach`. It is the offer's quick win: one task, one gate, steme as the gate.
+      Beside it: the specs of `gate-tolerances-loosening` and `protected-path-exceptions`,
+      together.
+- [ ] **`type-escapes`** — `docs/briefs/type-escapes.md` (2026-12-01), spec to author;
+      cross-cutting, runs alone. Every way out of the type checker refused by default and allowed
+      only by a named `lint-baseline.json` entry, as narrowing `as` already is (153 in `src/`):
+      turn on `no-non-null-assertion` (147), the `no-unsafe-*` family for a flowing `any` (41) and
+      `ban-ts-comment`, each with its baseline as `debt`; a rule of phax's own for type predicates
+      (81, no linter has one); reasons other than `debt` for wanted exceptions (a proof's
+      constructor, `tests/type/`). `as unknown` stays free. `preflight-proofs` (#289) already mints
+      its proofs through one named `as` and a class mark no spread copies (`src/app/proof.ts`).
+      Structural (operator, 2026-12-07): in a lull, with no code run open, since it touches
+      all of `src/`.
+
+### Wave B — the proof that sells
+
+What a client's code needs before phax runs on it: a gate no agent can weaken, debt accepted by a
+recorded decision, safe publishing, a compliance file per release.
+
+- [ ] **`watched-paths`** — `docs/briefs/watched-paths.md` (2026-11-25), spec to author: the files
+      that matter, declared in `phax.json`; every change a run makes to one is raised at review in a
+      section of its own, planned or not. Touches the PR body and the review prompts; if the spec
+      also wants the plan-lint probe, it shares it with `protected-path-exceptions`.
+      Before selling (2026-12-07): an agent can weaken the gate without touching a protected
+      file, through `package.json`'s scripts.
 - [ ] **`gate-tolerances-loosening`** — `docs/briefs/gate-tolerances-loosening.md`, spec to author
       on the operator's go. The tightening half landed (#297, 2026-12-04; ships in 0.45.0): gates
       only read, `beforeGate` global and per profile, protected writers with their own step
       commits, the config snapshot and `--reload-config`. The loosening: a plan's phase declares
       what a protected writer may accept, handed to its command through a command-line
-      placeholder; phax still checks only which protected files changed. After 0.45.0 is
-      released and installed, the operator moves this repository's phax.json to the new shape
-      (`format` in the global `beforeGate`, `prune-lint`/`prune-knip` in `standard`, `pnpm format`
-      out of `steps`, the baselines out of the global `protectedPaths`; a writer that does not
-      format its own output formats it with a second command in its list).
-- [x] **`agent-cli-ergonomics`** landed (#303, 2026-12-07) after `piped-writers` (#301); both wait
-      for the next release.
-
-### Wave 3
-
-- [ ] **`fewer-git-processes`** — `docs/briefs/fewer-git-processes.md` (2026-11-23), spec to author.
-      Same records in fewer git processes (one phase is about 15 to start and commit and 23 to
-      write its record), and a test that counts one phase's. It meets `run-start-and-base` at the
-      phase start, so not beside it.
-- [ ] **`run-start-and-base`** — `docs/briefs/run-start-and-base.md` (2026-11-20), spec to author.
-      `phax run` takes the commit a run starts from and the branch its pull request targets as
-      options, records and prints both. After the security slice (`src/app/worktree.ts`).
-- [ ] **Security phase 2 — run state tells the truth** — to brief, one run with two Small
-      follow-ups on the same files (`src/schemas/status.ts`, `resume.ts`, `executePlan.ts`): "a
-      refused `phax resume` should leave the run as it was" and "a run does not keep its
-      `--provider-priority`". SEC-04, SEC-05 (needs a probe of the real Codex CLI), SEC-36.
+      placeholder; phax still checks only which protected files changed. This repository's
+      phax.json moved to the new shape in #299; piped writers landed in #301.
+      Specced with `protected-path-exceptions` (2026-12-07), to decide one mechanism or two.
+      Accepting a violation as debt, declared and recorded, is the debt ratchet of the
+      debt-reduction offer, for holdline and steme alike.
+- [ ] **`protected-path-exceptions`** — `docs/briefs/protected-path-exceptions.md` (2026-11-12),
+      spec to author: the operator lets one phase change a protected path, granted when the phase
+      is resumed and recorded with it. Keep it consistent with `gate-tolerances` (landed,
+      #297). A third case on
+      2026-11-26: a phase that removes debt dead-ends on the lint and knip baselines (accepted more
+      than the code has), and their prune is the operator's on a protected file; three PRs on
+      `main` for `plan-gate-profile`, and again for `finding-fix-identity` (#274). The brief weighs
+      a narrower answer for baselines.
+      It would replace the lift and restore pull requests (`CLOSURE_SRC_PENDING`).
 - [ ] **Security phase 3, the rest** — to brief. SEC-10 (PR adoption checks owner and head SHA),
       SEC-11 (model text as plain text in PR bodies and comments), SEC-21 (`phax report` previews
       and redacts); `publishRun.ts`, `src/infra/github.ts`, `src/domain/publish/`.
@@ -113,85 +165,84 @@ The files where items collide, which set the order below: `src/infra/git.ts` and
       patterns, domain only), SEC-16 (`0600` state files), SEC-19 (the security toolkit's
       fail-opens, scripts only). SEC-16 meets the provider adapters with SEC-25 and the retry
       line; SEC-25 and report A L1 are larger.
+- [ ] **A compliance file per release** — to brief. From the vision document (2026-12-07): the
+      records of a release's runs gathered into one file an auditor reads (Cyber Resilience Act,
+      DORA). Builds on `phax report` (SEC-21) and the release notes from specs.
 
-### Then, one at a time (they share the hot files)
+### Wave C — delegation from an agent
 
-- [ ] **`type-escapes`** — `docs/briefs/type-escapes.md` (2026-12-01), spec to author;
-      cross-cutting, runs alone. Every way out of the type checker refused by default and allowed
-      only by a named `lint-baseline.json` entry, as narrowing `as` already is (153 in `src/`):
-      turn on `no-non-null-assertion` (147), the `no-unsafe-*` family for a flowing `any` (41) and
-      `ban-ts-comment`, each with its baseline as `debt`; a rule of phax's own for type predicates
-      (81, no linter has one); reasons other than `debt` for wanted exceptions (a proof's
-      constructor, `tests/type/`). `as unknown` stays free. `preflight-proofs` (#289) already mints
-      its proofs through one named `as` and a class mark no spread copies (`src/app/proof.ts`).
+An orchestrator calls phax and reads documents, not text.
+
+- [ ] **`run-detach`** — `docs/briefs/run-detach.md`, spec to author. Start a run and get its
+      id back at once, follow it as versioned events read from a log in the run folder, read
+      its end as one outcome document.
+- [ ] **`next-steps-as-data`** — `docs/briefs/next-steps-as-data.md`, spec to author. Every
+      refusal, pause, stop and outcome that suggests a command carries it as `{ argv, why }`,
+      the text rendered from the same data. Cross-cutting: runs alone.
+- [ ] **`inbox`** — `docs/briefs/inbox.md`, spec to author. One versioned document for the
+      current project: everything that waits, on whom, with its next steps.
+- [ ] **`phase-graph`** — `docs/briefs/phase-graph.md`, spec to author. A plan's phases
+      declare what they depend on; disjoint independent phases run at the same time, each
+      gated in its own worktree. Shares its merge question with `batch-execution`.
 - [ ] **`machine-slots`** — `docs/briefs/machine-slots.md`, spec to author. The steps phax runs
       itself (a phase's setup, its gate) take one of a bounded number of slots shared by every run
       of a state root; a step that finds none waits, says so, and its wait is recorded apart from
       its duration. Reads `gate-step-times`' data; matters more once `phase-graph` and
       `do-attempts` put several gates in flight inside one run.
-- [ ] **The agent's command line**, in this order (from the 2026-11-19 conversation on what an
-      agent driving phax would want):
-      - [x] **`agent-cli-ergonomics`** — landed (#303, 2026-12-07).
-      - [ ] **`next-steps-as-data`** — `docs/briefs/next-steps-as-data.md`, spec to author. Every
-            refusal, pause, stop and outcome that suggests a command carries it as `{ argv, why }`,
-            the text rendered from the same data. Cross-cutting: runs alone.
-      - [ ] **`inbox`** — `docs/briefs/inbox.md`, spec to author. One versioned document for the
-            current project: everything that waits, on whom, with its next steps.
-      - [ ] **`claude-code-mod`** — `docs/briefs/claude-code-mod.md` (2026-11-03), spec to author.
-            The cockpit as a Claude Code mod: a pane and a band showing the repository's inbox,
-            specs, plans and runs, read from phax's versioned JSON, writing nothing. It needs a
-            coverage level (§9 Q1). Hardly touches `src/`, so it can share a wave; refresh the
-            brief first (written against 0.31.0).
-- [ ] **`phase-handoff-answered`** — `docs/briefs/phase-handoff-answered.md` (2026-11-13), spec to
-      author. The handoff becomes a structured answer with a published schema, and every
-      file-plan deviation the reconciliation found must be justified by an entry naming it
-      (operator, 2026-11-19: the reviews keep tripping on handoffs that claim what is not so).
+- [ ] **`do-attempts`** — `docs/briefs/do-attempts.md`, spec to author. A contract agreed
+      first, then several attempts in parallel that may not touch it; the contract and the
+      gates eliminate, declared measures rank.
+- [ ] Later, not briefed: letting a run amend its own plan with a bounded, linted and recorded
+      amendment, once `phase-graph` exists.
+
+### Wave D — interface and memory
+
+- [ ] **`knowledge-index`** — `docs/briefs/knowledge-index.md` (2026-11-04), spec to author. A
+      local, rebuildable index (SQLite, FTS5) of what the repository and its runs hold,
+      queried in versioned JSON.
+      Decoupled from `project-doctrine` on 2026-12-07: its open questions do not block the
+      index, which indexes doctrine entries once they exist. The vision document's "local
+      SQLite index" and the base of a shared hosted index later.
+- [ ] **`project-doctrine`** — `docs/specs/2611051057-project-doctrine.md`, Draft
+      (2026-11-05), 10 open questions kept for the operator to think over (brief:
+      `docs/briefs/project-doctrine.md`): phax's bundled base of engineering practice and the
+      project's own doctrine of taste, a versioned document loaded by headless authoring and
+      every decide mode.
+- [ ] **`claude-code-mod`** — `docs/briefs/claude-code-mod.md` (2026-11-03), spec to author.
+      The cockpit as a Claude Code mod: a pane and a band showing the repository's inbox,
+      specs, plans and runs, read from phax's versioned JSON, writing nothing. It needs a
+      coverage level (§9 Q1). Hardly touches `src/`, so it can share a wave; refresh the
+      brief first (written against 0.31.0).
+- [ ] **Augmented review** — to brief. From the vision document (2026-12-07): a run reviewed phase
+      by phase in the order it was planned, deviations and findings shown up front, each file tied
+      to the plan sentence that asked for it. Not `review-map` (the review session's attention,
+      below in Later).
+
+### Then
+
 - [ ] **Security, the larger phases** — see §"Security roadmap": phase 1's rest (SEC-01 the
       implicit protected set, SEC-03 the brief's config root), phase 4's release split, and phase
       5's trust gate for repo-supplied security config (its confinement of gate and setup commands
-      moved to `secure-mode-sandbox`, now in Later). The protected-path Small follow-ups (a `**/` glob blind
+      moved to `secure-mode-sandbox`, now in Later). The protected-path Small follow-ups (a
+      `**/` glob blind
       inside a submodule, `failedStep: "protected-paths"` missing from the records, `plans lint`
       silent on a planned edit of a protected path) and the Vibe `agent_paths` one go with SEC-01.
+- [ ] **`gate-every-red`, a gate runs every step and sends back every red** —
+      `docs/briefs/gate-every-red.md` (2026-12-03), spec to author later. Today a gate stops at its
+      first failing step and the fix turn sees that one. Fewer fix rounds against the time of steps
+      already doomed and cascading reds; touches `gates.ts`, `fixLoop.ts` and the gate attribution
+      record, and `beforeGate` steps follow it.
+      Deprioritised 2026-12-07: steme reports all its conditions in one step; reopen when the
+      records show what the extra fix rounds cost.
 - [ ] **`approval-baseline-identity`** — `docs/briefs/approval-baseline-identity.md` (2026-11-22),
       spec to author. Plan staleness survives a rewritten approval baseline; the follow-up of
       `finding-fix-identity`'s `q-phase-commits` (landed, #275).
+      Deprioritised 2026-12-07: an approval is a commit on `main`, which rebase merges do not
+      rewrite; the risk is mostly a linked code repository.
 - [ ] **`deferred-finding-files`** — `docs/briefs/deferred-finding-files.md`, spec to author.
       `phax finding defer` writes and commits one JSON file per deferral into a configured
       directory. Shares `finding.ts` and `findingList` with `finding-fix-identity` (landed, #275).
-- [ ] **`protected-path-exceptions`** — `docs/briefs/protected-path-exceptions.md` (2026-11-12),
-      spec to author: the operator lets one phase change a protected path, granted when the phase
-      is resumed and recorded with it. Keep it consistent with `gate-tolerances` (landed, #297). A third case on
-      2026-11-26: a phase that removes debt dead-ends on the lint and knip baselines (accepted more
-      than the code has), and their prune is the operator's on a protected file; three PRs on
-      `main` for `plan-gate-profile`, and again for `finding-fix-identity` (#274). The brief weighs
-      a narrower answer for baselines.
-- [ ] **`watched-paths`** — `docs/briefs/watched-paths.md` (2026-11-25), spec to author: the files
-      that matter, declared in `phax.json`; every change a run makes to one is raised at review in a
-      section of its own, planned or not. Touches the PR body and the review prompts; if the spec
-      also wants the plan-lint probe, it shares it with `protected-path-exceptions`.
-- [ ] **The project doctrine, then the knowledge index**:
-      - [ ] **`project-doctrine`** — `docs/specs/2611051057-project-doctrine.md`, Draft
-            (2026-11-05), 10 open questions kept for the operator to think over (brief:
-            `docs/briefs/project-doctrine.md`): phax's bundled base of engineering practice and the
-            project's own doctrine of taste, a versioned document loaded by headless authoring and
-            every decide mode.
-      - [ ] **`knowledge-index`** — `docs/briefs/knowledge-index.md` (2026-11-04), spec to author. A
-            local, rebuildable index (SQLite, FTS5) of what the repository and its runs hold,
-            queried in versioned JSON; after `project-doctrine`, whose entries it indexes.
-- [ ] **Delegation from an agent** (2026-11-19), in this order, each building on the one before:
-      - [ ] **`run-detach`** — `docs/briefs/run-detach.md`, spec to author. Start a run and get its
-            id back at once, follow it as versioned events read from a log in the run folder, read
-            its end as one outcome document.
-      - [ ] **`phase-graph`** — `docs/briefs/phase-graph.md`, spec to author. A plan's phases
-            declare what they depend on; disjoint independent phases run at the same time, each
-            gated in its own worktree. Shares its merge question with `batch-execution`.
-      - [ ] **`phax-do`** — `docs/briefs/phax-do.md`, spec to author. One phase without a spec or
-            plan, with the gate, the reconciliation and the records; its own command.
-      - [ ] **`do-attempts`** — `docs/briefs/do-attempts.md`, spec to author. A contract agreed
-            first, then several attempts in parallel that may not touch it; the contract and the
-            gates eliminate, declared measures rank.
-      Later, not briefed: letting a run amend its own plan with a bounded, linted and recorded
-      amendment, once `phase-graph` exists.
+      Deprioritised 2026-12-07: needed once a client keeps process and code in two repositories.
 - [ ] **`batch-execution-disjoint-plans`** — `docs/specs/2608091526-batch-execution-disjoint-plans.md`
       (Approved, parked). Not needed to speed the queue now: the waves above, checked by
       `phax plans overlap`, are its manual form.
@@ -436,11 +487,6 @@ desktop — none is promised by the announcement.
       an unreadable run-status.json from `resolveRunRef` (exit 1) before `RunStatusUnreadableError`
       (exit 2) is reached. The `LocatedRun` proof migration (reset-phase, enter-phase, the session
       commands, archive, review, publish, finding) moves both onto the port.
-- [ ] **`gate-every-red`, a gate runs every step and sends back every red** —
-      `docs/briefs/gate-every-red.md` (2026-12-03), spec to author later. Today a gate stops at its
-      first failing step and the fix turn sees that one. Fewer fix rounds against the time of steps
-      already doomed and cascading reds; touches `gates.ts`, `fixLoop.ts` and the gate attribution
-      record, and `beforeGate` steps follow it.
 - [ ] **A refusal stops with its own reason, not `gates_exhausted`** (raised 2026-12-04 after
       `gate-tolerances`). A refused gate step and a refused protected writer both reuse the
       exhaustion pause (`GateStepRefused` in `src/domain/reducer.ts`): phase `gates_exhausted`,
