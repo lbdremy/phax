@@ -4133,26 +4133,37 @@ const environmentGainCases: ReadonlyArray<Case> = [
       }),
   },
   {
-    // A variable a command reads beside its flags with no description stops the program before
-    // any command runs: its usage `env` node would carry no help.
+    // A variable a command reads beside its flags with no description, or one empty or only
+    // whitespace, stops the program before any command runs: its usage `env` node would carry no
+    // help.
     id: "usage.command-env-undescribed",
     check: (runner) =>
       Effect.gen(function* () {
-        const ok = recording("ok", {});
-        const undescribed = shelling(
-          "bare",
-          strip(Schema.Struct({ TOOL_SHELL: ToolShell, TOOL_EDITOR: Schema.optionalKey(Str) })),
-        );
-        const called = yield* callProgram(runner, envProgram({}, ok.command, undescribed.command), [
-          "ok",
-        ]);
-        return verdict(
-          ...defect(called),
-          naming(called, "bare"),
-          naming(called, "TOOL_EDITOR"),
-          ran([ok]),
-          is("runs of bare", [], undescribed.flags),
-        );
+        const checks: Check[] = [];
+        for (const editor of [
+          Schema.optionalKey(Str),
+          Schema.optionalKey(Str.annotate({ description: "" })),
+          Schema.optionalKey(Str.annotate({ description: " \t\n" })),
+        ]) {
+          const ok = recording("ok", {});
+          const undescribed = shelling(
+            "bare",
+            strip(Schema.Struct({ TOOL_SHELL: ToolShell, TOOL_EDITOR: editor })),
+          );
+          const called = yield* callProgram(
+            runner,
+            envProgram({}, ok.command, undescribed.command),
+            ["ok"],
+          );
+          checks.push(
+            ...defect(called),
+            naming(called, "bare"),
+            naming(called, "TOOL_EDITOR"),
+            ran([ok]),
+            is("runs of bare", [], undescribed.flags),
+          );
+        }
+        return verdict(...checks);
       }),
   },
 ];

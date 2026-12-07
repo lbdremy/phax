@@ -1314,8 +1314,8 @@ function backingMisdeclared<R>(program: Program<R>): string | undefined {
 }
 
 /** The first command, in program order, whose `env` declares a variable that backs none of its
- *  flags and has no description: the usage spec's `env` node for it would carry no help. A
- *  variable backing a flag is exempt, its help is the flag's. */
+ *  flags and has no description, or one that is empty or only whitespace: the usage spec's `env`
+ *  node for it would carry no help. A variable backing a flag is exempt, its help is the flag's. */
 function commandVariableUndescribed<R>(program: Program<R>): string | undefined {
   for (const command of program.commands) {
     const inputs: Inputs = command.input;
@@ -1324,7 +1324,7 @@ function commandVariableUndescribed<R>(program: Program<R>): string | undefined 
       (inputs.flags === undefined ? [] : flagShapes(inputs.flags.contract)).map((flag) => flag.env),
     );
     const variable = flagShapes(inputs.env.contract).find(
-      (field) => !backing.has(field.field) && field.help === undefined,
+      (field) => !backing.has(field.field) && (field.help ?? "").trim() === "",
     );
     if (variable !== undefined) {
       return line(
