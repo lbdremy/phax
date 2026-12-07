@@ -10,17 +10,26 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { generateUsageSpec } from "../../scripts/generate-usage-spec.js";
-import { flagShapes } from "../../src/cli/commandLibrary/contract/index.js";
-import { ProviderVariables } from "../../src/schemas/providerVariables.js";
 import { usageCommandEnvs, usageConfig, usageDeclarations } from "../helpers/usageKdl.js";
 
 const repoRoot = join(fileURLToPath(import.meta.url), "../../..");
 
-/** The provider variables in declared order, each with the description its schema annotates. */
-const PROVIDER_ENVS = flagShapes(ProviderVariables).map((field) => ({
-  name: field.field,
-  help: field.help,
-}));
+/** The provider variables in declared order, each with the description src/schemas/
+ *  providerVariables.ts annotates, written out here rather than read through the generator. */
+const PROVIDER_ENVS: ReadonlyArray<{ name: string; help: string }> = [
+  {
+    name: "CLAUDE_CONFIG_DIR",
+    help: "Claude Code's config directory, where phax reads its session store (default: ~/.claude)",
+  },
+  {
+    name: "CODEX_HOME",
+    help: "Codex's home, where phax reads its session store (default: ~/.codex)",
+  },
+  {
+    name: "VIBE_HOME",
+    help: "Vibe's home, where phax looks for a user accept-edits agent that would replace the built-in one (default: ~/.vibe)",
+  },
+];
 
 /** The commands whose input env is ProviderVariables, by path. */
 const PROVIDER_VARIABLE_COMMANDS: ReadonlyArray<string> = [
@@ -68,12 +77,6 @@ describe("the usage spec's environment", () => {
   });
 
   it("ac-run-env-nodes: run declares CLAUDE_CONFIG_DIR, CODEX_HOME and VIBE_HOME env nodes, with their descriptions", () => {
-    expect(PROVIDER_ENVS.map((each) => each.name)).toEqual([
-      "CLAUDE_CONFIG_DIR",
-      "CODEX_HOME",
-      "VIBE_HOME",
-    ]);
-    for (const each of PROVIDER_ENVS) expect(each.help).toEqual(expect.any(String));
     expect(usageCommandEnvs(spec, "run")).toEqual(PROVIDER_ENVS);
     expect(
       (declarations.get("run") ?? []).filter((each) => each.startsWith("after_long_help ")),
@@ -117,7 +120,7 @@ describe("the CLI reference's environment", () => {
   it.each(["run", "enter-phase"])(
     "ac-reference-environment: phax %s lists the provider variables with their help under an Environment heading",
     (path) => {
-      const items = PROVIDER_ENVS.map((each) => `- **\`${each.name}\`** — ${each.help ?? ""}`);
+      const items = PROVIDER_ENVS.map((each) => `- **\`${each.name}\`** — ${each.help}`);
       expect(entryOf(path)).toContain(["### Environment", "", ...items, ""].join("\n"));
     },
   );
