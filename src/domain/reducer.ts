@@ -585,8 +585,9 @@ export function interpret(state: PhaxState, event: PhaxEvent): Disposition<PhaxS
           return assertNever(state);
       }
 
-    // A refusal reuses the exhaustion pause: same phase state and stop reason,
-    // its own lastError, resume instructions and trace.
+    // A refusal reuses the exhaustion pause's phase state and run state, but
+    // persists its own stop reason (gate_refused), lastError, resume
+    // instructions and trace.
     case "GateStepRefused":
       switch (state.run) {
         case "running": {
@@ -602,7 +603,7 @@ export function interpret(state: PhaxState, event: PhaxEvent): Disposition<PhaxS
                   type: "PersistState",
                   patch: {
                     run: {
-                      stoppedReason: "gates_exhausted",
+                      stoppedReason: "gate_refused",
                       lastError:
                         event.failedStep === "before-gate"
                           ? `Before-gate step "${event.command}" refused: ${event.reason}`

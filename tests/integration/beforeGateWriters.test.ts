@@ -94,7 +94,8 @@ describe("a writer that changes a protected path outside its protectedWrites (§
       expect(outcome.exitCode).toBe(4);
       expect(outcome.runStatus).toMatchObject({
         state: "interrupted",
-        stoppedReason: "gates_exhausted",
+        stoppedReason: "gate_refused",
+        lastError: expect.stringMatching(/^Before-gate step /),
       });
       expect(outcome.phaseStatus).toMatchObject({ state: "gates_exhausted" });
       // The phase turn only: no fix prompt, no fix attempt.

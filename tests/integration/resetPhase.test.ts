@@ -29,6 +29,7 @@ async function seedRun(
   opts: {
     runState: "failed" | "running" | "interrupted" | "awaiting_review";
     lastError?: string;
+    stoppedReason?: string;
     phases: ReadonlyArray<{
       id: string;
       index: number;
@@ -55,6 +56,7 @@ async function seedRun(
     gateProfileId: "full",
   };
   if (opts.lastError !== undefined) runStatus["lastError"] = opts.lastError;
+  if (opts.stoppedReason !== undefined) runStatus["stoppedReason"] = opts.stoppedReason;
   // `awaiting_review` is newer than the pre-schema shape, so its run status is stamped.
   const { version: _version, ...current } = runStatus;
   await writeFile(
@@ -242,6 +244,47 @@ describe("resetPhase", () => {
     expect(runStatus["state"]).toBe("interrupted");
     expect(runStatus["stoppedReason"]).toBe("phase_reset");
     expect(runStatus["lastError"]).toBeUndefined();
+  });
+
+  it("resets a phase paused by a gate refusal and records stoppedReason phase_reset", async () => {
+    const worktreePath = join(stateRoot, "worktrees", `${NAMESPACE}.${SHORT_NAME}`, "phase-01");
+    const branchName = "ai/my-run--phase-01";
+    const { runPath } = await seedRun(stateRoot, {
+      runState: "interrupted",
+      stoppedReason: "gate_refused",
+      lastError: "Gate step refused: node ./audit.mjs — the checks need hw-rules 2",
+      phases: [{ id: "phase-01", index: 0, state: "gates_exhausted", worktreePath, branchName }],
+    });
+
+    const fakeGit = makeFakeGit();
+    fakeGit.impl.addExistingBranch(branchName);
+    const layers = Layer.mergeAll(
+      fakeGit.layer,
+      makeFakeShell().layer,
+      makeFakeLock().layer,
+      NodeFileSystemLayer,
+      NoopSystemTelemetryLayer,
+    );
+
+    const result = await Effect.runPromise(
+      Effect.result(
+        resetPhase({
+          shortName: shortName(),
+          namespace: NAMESPACE,
+          stateRoot,
+          repoRoot: stateRoot,
+          phaseId: "phase-01",
+        }).pipe(Effect.provide(layers)),
+      ),
+    );
+
+    if (Result.isFailure(result))
+      throw new Error(`expected success, got ${String(result.failure)}`);
+    expect(result.success.phaseId).toBe("phase-01");
+    expect(existsSync(join(runPath, "phase-01"))).toBe(false);
+    const runStatus: unknown = JSON.parse(await readFile(join(runPath, "run-status.json"), "utf8"));
+    expect(runStatus).toMatchObject({ state: "interrupted", stoppedReason: "phase_reset" });
+    expect(runStatus).not.toHaveProperty("lastError");
   });
 
   it("rejects resetting a phase whose later sibling is already committed", async () => {

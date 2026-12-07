@@ -495,7 +495,7 @@ desktop — none is promised by the announcement.
       an unreadable run-status.json from `resolveRunRef` (exit 1) before `RunStatusUnreadableError`
       (exit 2) is reached. The `LocatedRun` proof migration (reset-phase, enter-phase, the session
       commands, archive, review, publish, finding) moves both onto the port.
-- [ ] **A refusal stops with its own reason, not `gates_exhausted`** (raised 2026-12-04 after
+- [x] **A refusal stops with its own reason, not `gates_exhausted`** (raised 2026-12-04 after
       `gate-tolerances`). A refused gate step and a refused protected writer both reuse the
       exhaustion pause (`GateStepRefused` in `src/domain/reducer.ts`): phase `gates_exhausted`,
       `stoppedReason: "gates_exhausted"`, only `lastError` and the resume instructions' `failedStep`
@@ -503,6 +503,8 @@ desktop — none is promised by the announcement.
       reason (`gate_refused`) so `phax status`, whats-next and the records distinguish it without
       reading text. `stoppedReason` is a free string in run-status, so check its readers
       (whats-next, the desktop/records consumers) and say it in docs/upgrading.md. Small; no brief.
+      Shipped in 0.47.0 as stop-reason-only: a refusal persists `stoppedReason: "gate_refused"`;
+      the phase state stays `gates_exhausted`, so resume and reset-phase are unchanged.
 - [ ] **The launcher's update notice offers a downgrade** (seen 2026-12-04 installing 0.45.0).
       `npm/bin/phax` announces an update when the cached latest differs from the running version
       (`cache.latest !== config.version`), so 0.45.0 with a cache still holding 0.44.0 printed

@@ -21,6 +21,14 @@ phax schema upgrade                   # phax.schema.json, the editor schema of p
 
 Only the releases that ask for something are listed. phax never asks for a step silently: a command that needs one refuses with exit 12 and names it.
 
+### 0.47.0
+
+- **A refused gate stop says so.** A gate step that refuses to run, or a before-gate writer phax refuses, now records `stoppedReason: "gate_refused"` in run-status and `phax session-info`, where it recorded `gates_exhausted`. The phase stays `gates_exhausted` and the exit code stays 4. A script that found every gate stop by `gates_exhausted` matches both values. Runs paused before 0.47.0 keep `gates_exhausted` and are not rewritten.
+
+  ```bash
+  phax session-info garden-sync --json | jq .stoppedReason   # "gate_refused"
+  ```
+
 ### 0.46.0
 
 - **`gate-attribution.json` and each `checks-attempt-NN.attribution.json` are stamped 0.46.0**: a step's command may be a [pipe](gate-profiles.md#pipes) object. Records written earlier still read. An `@lbdremy/phax-schemas` before this release cannot read the new shape, so upgrade the package.

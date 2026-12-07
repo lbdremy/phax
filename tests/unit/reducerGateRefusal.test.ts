@@ -44,13 +44,13 @@ describe("GateStepRefused reducer — a refusal reuses the gate-failure pause", 
     });
   });
 
-  it("persists stoppedReason gates_exhausted and a lastError naming the step and the reason", () => {
+  it("persists stoppedReason gate_refused and a lastError naming the step and the reason", () => {
     const result = interpret(gatesFailed, refused);
     if (result.kind !== "Handled") throw new Error(`expected Handled, got ${result.kind}`);
     const persist = result.effects.find((e) => e.type === "PersistState");
     if (persist?.type !== "PersistState") throw new Error("no PersistState");
     expect(persist.patch.run).toEqual({
-      stoppedReason: "gates_exhausted",
+      stoppedReason: "gate_refused",
       lastError:
         "Gate step refused: node ./audit.mjs — the checks need hw-rules 2, and 1 is installed",
     });

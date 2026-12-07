@@ -201,6 +201,39 @@ describe("runSessionInfo", () => {
     expect(lines.some((l) => l.includes("Rate limit exceeded"))).toBe(true);
   });
 
+  it("prints stoppedReason gate_refused for a run stopped by a gate refusal, in text and --json", async () => {
+    const worktreePath = join(stateRoot, "worktrees", "test.my-run", "phase-01");
+    await buildFakeRunFolder(
+      stateRoot,
+      "interrupted",
+      [
+        {
+          id: "phase-01",
+          index: 0,
+          state: "gates_exhausted",
+          sessionId: "sess-gr",
+          worktreePath,
+        },
+      ],
+      {
+        stoppedReason: "gate_refused",
+        lastError: "Gate step refused: node ./audit.mjs — the checks need hw-rules 2",
+      },
+    );
+
+    const text = await phaxCall(["session-info", "my-run"]);
+    expect(text.code).toBe(0);
+    expect(text.outLines).toContain("Stopped reason:   gate_refused");
+
+    const json = await phaxCall(["session-info", "my-run", "--json"]);
+    expect(json.code).toBe(0);
+    const info: unknown = JSON.parse(json.out);
+    expect(info).toMatchObject({
+      stoppedReason: "gate_refused",
+      lastError: "Gate step refused: node ./audit.mjs — the checks need hw-rules 2",
+    });
+  });
+
   it("prints 'not resumable' for a review_open run", async () => {
     const worktreePath = join(stateRoot, "worktrees", "test.my-run", "phase-01");
     await buildFakeRunFolder(stateRoot, "review_open", [
