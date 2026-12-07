@@ -621,7 +621,8 @@
       ]
     }
   ],
-  "openQuestions": [
+  "openQuestions": [],
+  "arbitratedQuestions": [
     {
       "id": "q-drift",
       "question": "A resume whose flags or configuration disagree with the recorded mode or priority: refuse it, warn and keep the recorded value, or let an explicit flag override it on the record?",
@@ -643,7 +644,29 @@
         }
       ],
       "recommendation": "flag-overrides",
-      "rationale": "The incident (a Claude run resumed on Vibe) came from an absent flag, not a present one: recording the priority fixes it. Moving a paused run to another provider is a real need, and an explicit flag that is recorded and printed is a visible act, not a silent one. The mode gets no flag, so a downgrade to unsafe on resume cannot happen at all. §5 is written to this option."
+      "rationale": "The incident (a Claude run resumed on Vibe) came from an absent flag, not a present one: recording the priority fixes it. Moving a paused run to another provider is a real need, and an explicit flag that is recorded and printed is a visible act, not a silent one. The mode gets no flag, so a downgrade to unsafe on resume cannot happen at all. §5 is written to this option.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "flag-overrides",
+        "abandoned": [
+          "refuse",
+          "warn-keep"
+        ],
+        "why": "Decided by the operator on 2026-12-07.",
+        "advocate": "The strongest case for refuse: any disagreement refused with exit 11 makes a run's start the single source of truth, so no flag can quietly move the rest of a run to other providers.",
+        "principles": [
+          "S1",
+          "C1"
+        ],
+        "reversibility": "cheap",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-07T19:36:43.253Z",
+        "revised": []
+      },
+      "history": []
     },
     {
       "id": "q-legacy",
@@ -661,7 +684,28 @@
         }
       ],
       "recommendation": "lift-marked",
-      "rationale": "The lifted resume reproduces SEC-04 only for a run started with a `--security` that contradicts its own configuration, which is rare. The note and the `unrecorded` source make that case visible on screen and on the record. `isolated` stays refused either way. Refusing costs every operator their paused runs at the upgrade. Neither option adds a shim: `unrecorded` is an explicit variant of a required field."
+      "rationale": "The lifted resume reproduces SEC-04 only for a run started with a `--security` that contradicts its own configuration, which is rare. The note and the `unrecorded` source make that case visible on screen and on the record. `isolated` stays refused either way. Refusing costs every operator their paused runs at the upgrade. Neither option adds a shim: `unrecorded` is an explicit variant of a required field.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "lift-marked",
+        "abandoned": [
+          "refuse-legacy"
+        ],
+        "why": "Decided by the operator on 2026-12-07.",
+        "advocate": "The strongest case for refuse-legacy: refusing leaves no run resuming under a mode nobody recorded, closing SEC-04 completely for in-flight runs.",
+        "principles": [
+          "S1",
+          "E0"
+        ],
+        "reversibility": "cheap",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-07T19:36:43.253Z",
+        "revised": []
+      },
+      "history": []
     },
     {
       "id": "q-codex-allowlist",
@@ -679,7 +723,28 @@
         }
       ],
       "recommendation": "all-off-marked",
-      "rationale": "Loading nothing is the safe side of an allowlist. It keeps one behaviour across Codex and Vibe, and the mark makes the narrowing visible in security.json and the final report. A refusal would make an allowlist, a security setting, cost the operator a provider."
+      "rationale": "Loading nothing is the safe side of an allowlist. It keeps one behaviour across Codex and Vibe, and the mark makes the narrowing visible in security.json and the final report. A refusal would make an allowlist, a security setting, cost the operator a provider.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "all-off-marked",
+        "abandoned": [
+          "refuse-at-start"
+        ],
+        "why": "Decided by the operator on 2026-12-07.",
+        "advocate": "The strongest case for refuse-at-start: an allowlist that loads nothing is not the allowlist the operator wrote, so refusing says so before the run starts instead of running a phase without its servers.",
+        "principles": [
+          "S1",
+          "C1"
+        ],
+        "reversibility": "cheap",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-07T19:36:43.253Z",
+        "revised": []
+      },
+      "history": []
     },
     {
       "id": "q-local-only",
@@ -702,10 +767,31 @@
         }
       ],
       "recommendation": "none-marked",
-      "rationale": "It keeps the part of the direction that matters, that no remote server starts, and it keeps the never-read-provider-config promise. Claude Code already behaves this way, so all three providers agree, and the mark plus the capability table tell the operator that local servers do not load. §5 (`vibe-local-only`, `codex-mcp-off`) is written to this option."
+      "rationale": "It keeps the part of the direction that matters, that no remote server starts, and it keeps the never-read-provider-config promise. Claude Code already behaves this way, so all three providers agree, and the mark plus the capability table tell the operator that local servers do not load. §5 (`vibe-local-only`, `codex-mcp-off`) is written to this option.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "none-marked",
+        "abandoned": [
+          "read-provider-config",
+          "load-all-marked"
+        ],
+        "why": "Decided by the operator on 2026-12-07.",
+        "advocate": "The strongest case for read-provider-config: it is the only option that honours `local-only` as written, keeping local servers while excluding remote ones.",
+        "principles": [
+          "S1",
+          "C1"
+        ],
+        "reversibility": "cheap",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-07T19:36:43.253Z",
+        "revised": []
+      },
+      "history": []
     }
   ],
-  "arbitratedQuestions": [],
   "planningNote": {
     "settled": [
       "The operator's direction of 2026-12-07 (the brief's five points) is not reopened. §5 is written to each question's recommendation, and a different verdict reshapes only the requirements that question names.",

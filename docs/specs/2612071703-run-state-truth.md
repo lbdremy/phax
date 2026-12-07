@@ -533,6 +533,10 @@ Given a code review, a compliance review, an authoring, a decide and a revise se
 
 ## 9. Open questions
 
+None.
+
+## 9b. Arbitrated questions
+
 ### q-drift — A resume whose flags or configuration disagree with the recorded mode or priority: refuse it, warn and keep the recorded value, or let an explicit flag override it on the record?
 
 - flag-overrides — Configuration or model-routing.json drift is warned and the recorded value kept; an explicit `--provider-priority` replaces the recorded priority on the record; the mode has no resume flag — abandons: A run's routing fixed at start: one explicit flag on a resume moves the rest of the run to other providers (recorded, printed, never silent).
@@ -541,6 +545,9 @@ Given a code review, a compliance review, an authoring, a decide and a revise se
 
 Recommendation: flag-overrides — The incident (a Claude run resumed on Vibe) came from an absent flag, not a present one: recording the priority fixes it. Moving a paused run to another provider is a real need, and an explicit flag that is recorded and printed is a visible act, not a silent one. The mode gets no flag, so a downgrade to unsafe on resume cannot happen at all. §5 is written to this option.
 
+Decision: flag-overrides — by operator (Rémy Loubradou), 2026-12-07
+Why: Decided by the operator on 2026-12-07. Advocate: The strongest case for refuse: any disagreement refused with exit 11 makes a run's start the single source of truth, so no flag can quietly move the rest of a run to other providers. Principles: S1, C1. Reversibility: cheap. Revised: none.
+
 ### q-legacy — Runs started before the upgrade (their run-status.json records no mode or priority): resume them with today's sources, marked, or refuse them?
 
 - lift-marked — Read them by their frozen shape, resume with the configuration's `security.profile` and model-routing.json's priority (or a given flag), print a note, and record source `unrecorded` — abandons: The guarantee for runs in flight at the upgrade: one started with `--security` over a different profile still resumes under the profile, once, with a note saying so.
@@ -548,12 +555,18 @@ Recommendation: flag-overrides — The incident (a Claude run resumed on Vibe) c
 
 Recommendation: lift-marked — The lifted resume reproduces SEC-04 only for a run started with a `--security` that contradicts its own configuration, which is rare. The note and the `unrecorded` source make that case visible on screen and on the record. `isolated` stays refused either way. Refusing costs every operator their paused runs at the upgrade. Neither option adds a shim: `unrecorded` is an explicit variant of a required field.
 
+Decision: lift-marked — by operator (Rémy Loubradou), 2026-12-07
+Why: Decided by the operator on 2026-12-07. Advocate: The strongest case for refuse-legacy: refusing leaves no run resuming under a mode nobody recorded, closing SEC-04 completely for in-flight runs. Principles: S1, E0. Reversibility: cheap. Revised: none.
+
 ### q-codex-allowlist — Codex under `mcp.mode: "allowlist"` if the probe shows Codex can only drop every server, not load chosen ones: refuse it at start, or run with no server and a mark?
 
 - all-off-marked — Tell Codex to load no server (`-c mcp_servers={}`) and mark the session `mcp-narrowed`, as Vibe already runs allowlist with none — abandons: The allowlisted servers on Codex: a phase that needs one runs without it, recorded but not refused.
 - refuse-at-start — Record Codex's allowlist as unsupported and refuse, before the run starts, a phase that routes to Codex under allowlist — abandons: Running Codex at all under an allowlist: a secure run whose only serving provider is Codex cannot run until the allowlist is removed.
 
 Recommendation: all-off-marked — Loading nothing is the safe side of an allowlist. It keeps one behaviour across Codex and Vibe, and the mark makes the narrowing visible in security.json and the final report. A refusal would make an allowlist, a security setting, cost the operator a provider.
+
+Decision: all-off-marked — by operator (Rémy Loubradou), 2026-12-07
+Why: Decided by the operator on 2026-12-07. Advocate: The strongest case for refuse-at-start: an allowlist that loads nothing is not the allowlist the operator wrote, so refusing says so before the run starts instead of running a phase without its servers. Principles: S1, C1. Reversibility: cheap. Revised: none.
 
 ### q-local-only — Direction 4 asks that `local-only` enable only local servers. Telling a local server from a remote one needs the user's provider config, which phax never reads. What does `local-only` do on Vibe and Codex?
 
@@ -563,9 +576,8 @@ Recommendation: all-off-marked — Loading nothing is the safe side of an allowl
 
 Recommendation: none-marked — It keeps the part of the direction that matters, that no remote server starts, and it keeps the never-read-provider-config promise. Claude Code already behaves this way, so all three providers agree, and the mark plus the capability table tell the operator that local servers do not load. §5 (`vibe-local-only`, `codex-mcp-off`) is written to this option.
 
-## 9b. Arbitrated questions
-
-None.
+Decision: none-marked — by operator (Rémy Loubradou), 2026-12-07
+Why: Decided by the operator on 2026-12-07. Advocate: The strongest case for read-provider-config: it is the only option that honours `local-only` as written, keeping local servers while excluding remote ones. Principles: S1, C1. Reversibility: cheap. Revised: none.
 
 ## 10. Implementation-planning note
 
@@ -653,3 +665,10 @@ Run "example.garden-sync" (state: rate_limited) — would resume from phase 3: p
 configuration: the run's snapshot of 2026-12-07T09:12:00.000Z
 security: secure (recorded at start, from --security)
 provider priority: claude-code → codex-cli (recorded at start, from --provider-priority)
+
+## 12. Decision log
+
+- 2026-12-07 q-drift decided flag-overrides — operator (Rémy Loubradou)
+- 2026-12-07 q-legacy decided lift-marked — operator (Rémy Loubradou)
+- 2026-12-07 q-codex-allowlist decided all-off-marked — operator (Rémy Loubradou)
+- 2026-12-07 q-local-only decided none-marked — operator (Rémy Loubradou)
