@@ -572,26 +572,7 @@
       ]
     }
   ],
-  "openQuestions": [
-    {
-      "id": "q-env-default",
-      "question": "Where does a command variable's default go in its env node: kept in the help text, as the descriptions write it today, or split into usage's `default_note`?",
-      "options": [
-        {
-          "id": "help-text",
-          "label": "Write the variable's description verbatim as `help`, its `(default: ~/.claude)` included; no `default_note`",
-          "abandons": "The default as structure: a tool reading `usage generate json` gets it only as prose in the help, and the reference renders it differently from PHAX_HOME, whose default is a `default_note`"
-        },
-        {
-          "id": "default-note",
-          "label": "Give command variables a declared default note, as program variables have, write it as `default_note`, and drop the parenthetical from their descriptions",
-          "abandons": "A contained change: the command library gains a per-variable default note for command env sources, ProviderVariables' descriptions are rewritten, and `--help`, the catalogue and `--json-schema` all change how they show these defaults"
-        }
-      ],
-      "recommendation": "help-text",
-      "rationale": "The env node is documentation only, and the description already says the default in the words phax shows everywhere else (`--json-schema`, the catalogue). A per-command flag's default is folded into its help the same way, for example `--shell`'s `(default: bash)`. help-text keeps this part to the generator and the pin. A structured default for command variables can follow later, when a reader needs it."
-    }
-  ],
+  "openQuestions": [],
   "arbitratedQuestions": [
     {
       "id": "q-hint",
@@ -673,6 +654,45 @@
           "name": "Rémy Loubradou"
         },
         "at": "2026-12-07T10:52:38.100Z",
+        "revised": []
+      },
+      "history": []
+    },
+    {
+      "id": "q-env-default",
+      "question": "Where does a command variable's default go in its env node: kept in the help text, as the descriptions write it today, or split into usage's `default_note`?",
+      "options": [
+        {
+          "id": "help-text",
+          "label": "Write the variable's description verbatim as `help`, its `(default: ~/.claude)` included; no `default_note`",
+          "abandons": "The default as structure: a tool reading `usage generate json` gets it only as prose in the help, and the reference renders it differently from PHAX_HOME, whose default is a `default_note`"
+        },
+        {
+          "id": "default-note",
+          "label": "Give command variables a declared default note, as program variables have, write it as `default_note`, and drop the parenthetical from their descriptions",
+          "abandons": "A contained change: the command library gains a per-variable default note for command env sources, ProviderVariables' descriptions are rewritten, and `--help`, the catalogue and `--json-schema` all change how they show these defaults"
+        }
+      ],
+      "recommendation": "help-text",
+      "rationale": "The env node is documentation only, and the description already says the default in the words phax shows everywhere else (`--json-schema`, the catalogue). A per-command flag's default is folded into its help the same way, for example `--shell`'s `(default: bash)`. help-text keeps this part to the generator and the pin. A structured default for command variables can follow later, when a reader needs it.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "help-text",
+        "abandoned": [
+          "default-note"
+        ],
+        "why": "Decided by the operator on 2026-12-07.",
+        "advocate": "The strongest case for default-note: a default is data, and a tool reading `usage generate json` should get it as a field, the way PHAX_HOME's default is a `default_note`, rather than parse it out of prose; one structure for program and command variables keeps the reference consistent.",
+        "principles": [
+          "S1",
+          "S5"
+        ],
+        "reversibility": "cheap",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-07T10:59:33.077Z",
         "revised": []
       },
       "history": []
