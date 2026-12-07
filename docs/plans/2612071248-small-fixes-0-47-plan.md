@@ -1,7 +1,10 @@
 ---
-status: Draft
+status: Approved
 source-spec: docs/specs/2612071047-small-fixes-0-47.md
 completes-spec: true
+approved:
+  date: 2026-12-07
+  baseline: 8836a32
 ---
 # Small fixes 0.47
 

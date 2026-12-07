@@ -1,0 +1,16 @@
+{
+  "$schema": "https://docs.phax.run/schemas/plan-approval-record/0.40.0.json",
+  "artifact": "docs/plans/2612071248-small-fixes-0-47-plan.md",
+  "planFingerprint": "1c17811e16a34cd6b71bf8c977c12ca21af78207f4667f466442e3f554ed0d48",
+  "approvedAt": "2026-12-07T14:36:24.428Z",
+  "baseline": "8836a32d5f8750740bf2db913d8b8b31dd855c90",
+  "code": null,
+  "sourceSpec": {
+    "path": "docs/specs/2612071047-small-fixes-0-47.md",
+    "fingerprint": "007881163e44127cc1e4919c4d5eb3e34f485b8b2047490c009f79fc881a0d85"
+  },
+  "approvedBy": {
+    "kind": "operator",
+    "name": "Rémy Loubradou"
+  }
+}
