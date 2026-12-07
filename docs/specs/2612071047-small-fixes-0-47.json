@@ -349,7 +349,8 @@
       ]
     }
   ],
-  "openQuestions": [
+  "openQuestions": [],
+  "arbitratedQuestions": [
     {
       "id": "q-hint",
       "question": "How does the launcher choose the update command its notice names?",
@@ -371,7 +372,29 @@
         }
       ],
       "recommendation": "own-path",
-      "rationale": "The two installs phax is known to have (npm global, the operator's mise) are both answered exactly. What own-path gives up is limited to the unknown routes, which keep today's npm hint and lose nothing. The launcher already knows its own file without reading the environment. name-both makes every notice partly wrong, and docs-only makes every notice less useful, just to cover routes nobody has reported."
+      "rationale": "The two installs phax is known to have (npm global, the operator's mise) are both answered exactly. What own-path gives up is limited to the unknown routes, which keep today's npm hint and lose nothing. The launcher already knows its own file without reading the environment. name-both makes every notice partly wrong, and docs-only makes every notice less useful, just to cover routes nobody has reported.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "own-path",
+        "abandoned": [
+          "name-both",
+          "docs-only"
+        ],
+        "why": "Decided by the operator on 2026-12-07. The exact mise command is checked by the planner against mise's current CLI.",
+        "advocate": "The strongest case for name-both: a path pattern is a guess about mise's layout, and an install route nobody has reported (pnpm, volta, a relocated mise directory) gets a wrong command; printing both commands is never wrong for anyone and needs no detection.",
+        "principles": [
+          "S1",
+          "S10"
+        ],
+        "reversibility": "cheap",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-07T10:52:38.100Z",
+        "revised": []
+      },
+      "history": []
     },
     {
       "id": "q-phase-state",
@@ -389,10 +412,30 @@
         }
       ],
       "recommendation": "stop-reason-only",
-      "rationale": "Telling the stops apart needs one field, and the stop reason already exists, is persisted and is what `phax session-info` and the records show. stop-reason-only keeps resume and reset-phase untouched, which keeps the 'resume as today' requirement true without new transitions. No persisted shape moves, because run-status `stoppedReason` is a free non-empty string in every frozen shape. A reader that keys only on the phase state is the price: it already has to read `lastError` today, and now it reads one field instead."
+      "rationale": "Telling the stops apart needs one field, and the stop reason already exists, is persisted and is what `phax session-info` and the records show. stop-reason-only keeps resume and reset-phase untouched, which keeps the 'resume as today' requirement true without new transitions. No persisted shape moves, because run-status `stoppedReason` is a free non-empty string in every frozen shape. A reader that keys only on the phase state is the price: it already has to read `lastError` today, and now it reads one field instead.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "stop-reason-only",
+        "abandoned": [
+          "new-phase-state"
+        ],
+        "why": "Decided by the operator on 2026-12-07.",
+        "advocate": "The strongest case for new-phase-state: the phase state is what resume, reset and phase-level readers key on, so a refusal that shares `gates_exhausted` stays indistinguishable wherever only the phase is read; a state of its own would make the distinction structural, checked by the transition matrix, rather than a string a reader must remember to consult.",
+        "principles": [
+          "S1",
+          "S5"
+        ],
+        "reversibility": "cheap",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-07T10:52:38.100Z",
+        "revised": []
+      },
+      "history": []
     }
   ],
-  "arbitratedQuestions": [],
   "planningNote": {
     "settled": [
       "The two parts are independent and go in separate phases: the launcher (requirements notice-*, hint-*) and the refusal stop reason (refusal-*, exhaustion-stop-reason, session-info-shows).",
