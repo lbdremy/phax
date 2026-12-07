@@ -1,5 +1,5 @@
 ---
-status: Approved
+status: Completed
 source-spec: docs/specs/2612071047-small-fixes-0-47.md
 completes-spec: true
 approved:
