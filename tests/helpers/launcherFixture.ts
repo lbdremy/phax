@@ -27,6 +27,8 @@ const LAUNCHER_PATH = join(
 
 interface LauncherConfig {
   readonly version: string;
+  /** The launcher's own file; a mise install directory in it picks the mise update hint. */
+  readonly launcherPath: string;
   readonly home: string;
   readonly releaseBase: string;
   readonly updateUrl: string;
@@ -57,6 +59,10 @@ interface Launcher {
     | { readonly error: { readonly code: string; readonly message: string } }
   >;
   refreshUpdateCache(config: LauncherConfig): Promise<void>;
+  checkForUpdate(config: LauncherConfig): void;
+  compareVersions(a: string, b: string): -1 | 0 | 1 | null;
+  isNewer(running: string, latest: string): boolean;
+  updateHint(launcherPath: string): string;
 }
 
 /** The shipped launcher, loaded without running it. */

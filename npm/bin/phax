@@ -35,10 +35,12 @@ const START_REASONS = {
 };
 
 // The shipped values. `main` is the only production caller; nothing here reads
-// the environment.
+// the environment. `launcherPath` is this file, from where it runs: the path
+// that chooses the update hint (a mise install or npm).
 function productionConfig() {
   return {
     version: require("../package.json").version,
+    launcherPath: __filename,
     home: os.homedir(),
     releaseBase: "https://github.com/lbdremy/phax/releases/download",
     updateUrl: "https://api.github.com/repos/lbdremy/phax/releases/latest",
@@ -328,6 +330,75 @@ async function ensureBinary(config, name) {
   }
 }
 
+// A SemVer 2.0.0 version, MAJOR.MINOR.PATCH[-PRERELEASE][+BUILD], with numeric
+// identifiers without leading zeros. Groups: major, minor, patch, prerelease.
+const SEMVER =
+  /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+[0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*)?$/;
+
+// The parts of `text` that order it, or null when it is not a SemVer version.
+function parseVersion(text) {
+  if (typeof text !== "string") return null;
+  const match = SEMVER.exec(text);
+  if (match === null) return null;
+  return {
+    core: [match[1], match[2], match[3]].map(BigInt),
+    prerelease: match[4] === undefined ? [] : match[4].split("."),
+  };
+}
+
+function order(a, b) {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+// Numeric identifiers compare numerically and precede alphanumeric ones, which
+// compare in ASCII order.
+function compareIdentifiers(a, b) {
+  const aNumeric = /^\d+$/.test(a);
+  const bNumeric = /^\d+$/.test(b);
+  if (aNumeric && bNumeric) return order(BigInt(a), BigInt(b));
+  if (aNumeric) return -1;
+  if (bNumeric) return 1;
+  return order(a, b);
+}
+
+// -1, 0 or 1 as `a` precedes, equals or follows `b` by SemVer 2.0.0 precedence
+// (build metadata ignored), or null when either side does not parse.
+function compareVersions(a, b) {
+  const x = parseVersion(a);
+  const y = parseVersion(b);
+  if (x === null || y === null) return null;
+  for (let i = 0; i < 3; i++) {
+    const byCore = order(x.core[i], y.core[i]);
+    if (byCore !== 0) return byCore;
+  }
+  const xs = x.prerelease;
+  const ys = y.prerelease;
+  // A version with a prerelease precedes the same version without one.
+  if (xs.length === 0 || ys.length === 0) return order(ys.length, xs.length);
+  for (let i = 0; i < Math.min(xs.length, ys.length); i++) {
+    const byIdentifier = compareIdentifiers(xs[i], ys[i]);
+    if (byIdentifier !== 0) return byIdentifier;
+  }
+  // A shorter list precedes a longer one it prefixes.
+  return order(xs.length, ys.length);
+}
+
+// True only when both versions parse and `latest` is strictly newer than `running`.
+function isNewer(running, latest) {
+  return compareVersions(running, latest) === -1;
+}
+
+// A mise npm-backend install lays the package out under
+// `<data>/installs/npm-lbdremy-phax/<version>/`.
+const MISE_INSTALL = /(?:^|[\\/])installs[\\/]npm-lbdremy-phax[\\/]/;
+
+// The command that updates the install the launcher at `launcherPath` belongs to.
+function updateHint(launcherPath) {
+  return MISE_INSTALL.test(launcherPath)
+    ? "mise upgrade npm:@lbdremy/phax"
+    : "npm update -g @lbdremy/phax";
+}
+
 // Refresh the cached latest version. Always resolves, never prints, and never
 // holds the process: it is abandoned silently after updateTimeoutMs.
 function refreshUpdateCache(config) {
@@ -383,11 +454,11 @@ function checkForUpdate(config) {
     refreshUpdateCache(config);
   }
 
-  // Show notice if the cached latest differs from current version.
-  if (cache && cache.latest && cache.latest !== config.version) {
+  // Show the notice only when the cached latest is strictly newer than this version.
+  if (cache && typeof cache.latest === "string" && isNewer(config.version, cache.latest)) {
     process.stderr.write(
       `\nphax: update available v${config.version} → v${cache.latest}\n` +
-        `  to update: npm update -g @lbdremy/phax\n\n`,
+        `  to update: ${updateHint(config.launcherPath)}\n\n`,
     );
   }
 }
@@ -505,6 +576,9 @@ module.exports = {
   ensureBinary,
   refreshUpdateCache,
   checkForUpdate,
+  compareVersions,
+  isNewer,
+  updateHint,
   launch,
   startBinary,
   exitLike,

@@ -191,6 +191,18 @@ describe("npm launcher process: the real file with a cached binary", () => {
     expect(readFileSync(record, "utf8")).toBe(`${signal}\n`);
   });
 
+  it("prints no update notice for a cache holding not-a-version and still starts the binary", () => {
+    const w = world();
+    placeCached(w, "#!/bin/sh\nexit 3\n");
+    writeFileSync(
+      join(w.home, ".phax", "bin", ".update-check.json"),
+      JSON.stringify({ latest: "not-a-version", checkedAt: Date.now() }),
+    );
+    const result = runReal(w, []);
+    expect(result.status).toBe(3);
+    expect(result.stderr).not.toContain("update available");
+  });
+
   it("dies of SIGTERM when the binary kills itself with SIGTERM", () => {
     const w = world();
     placeCached(w, "#!/bin/sh\nkill -TERM $$\n");
