@@ -1,0 +1,851 @@
+{
+  "$schema": "https://docs.phax.run/schemas/spec-document/0.32.0.json",
+  "kind": "spec",
+  "title": "phax do: one task, one gate, no plan",
+  "ground": [
+    {
+      "path": "docs/briefs/phax-do.md",
+      "note": "The brief: the operator's direction of 2026-11-19 and 2026-11-25 (guarantees stay, the caller states the footprint, a bound beyond which a plan is required, same use case as run, autonomous, the caller names the gate profile) is not reopened; its seven questions are §9's."
+    },
+    {
+      "path": "NEXT_STEPS.md",
+      "note": "Wave A, 'one task, one gate': phax-do is the quick win of the offer, after phase-handoff-answered, run-state-truth and run-start-and-base, whose options it inherits; detaching (run-detach) and attempts (do-attempts) stay out."
+    },
+    {
+      "path": "docs/specs/2612071502-phase-handoff-answered.md",
+      "note": "Approved. The phase handoff is the phase-handoff document, prepared as .phax-context/handoff.json, filled through phax handoff commands, judged by decoder and coverage check, recorded as phase-handoff.json/.md with phase-handoff-findings.json for gaps; §5.32 makes it usable without a plan. phax do reuses it and defines no second handoff."
+    },
+    {
+      "path": "docs/specs/2612071703-run-state-truth.md",
+      "note": "Draft. A run records its security mode and provider priority in run-status.json at start (security, providerPriority, with their sources) and resumes with them; phax do inherits that through the same run creation."
+    },
+    {
+      "path": "docs/briefs/run-start-and-base.md",
+      "note": "Not specced. phax run gains the commit a run starts from and the branch its PR targets (indicatively --from and --base), recorded with the run; phax do takes the same options, their shape left to that spec."
+    },
+    {
+      "path": "src/cli/definitions/run.ts",
+      "note": "phax run's flags (--plan, --allow-dirty, --provider-priority, --dry-run, --security, --refresh, --allow-skill-edits, --hold), the unsafe banner, the plan gate (checkPlanRunnable), extraction, freshRunPreflight, ensureUniqueShortName, createRunFolder then executePlan under withRunLock; the RunAnswer outcomes (dry-run, review_open, paused, stopped)."
+    },
+    {
+      "path": "src/schemas/phaxPlan.ts",
+      "note": "The extracted plan a run executes: run { shortName, title, branch, requiredCommands, gateProfile }, phases with id, title, model, effort, planMarkdownAnchor, plannedFilesToCreate/Edit, optionalFilesToEdit (canonical PlanPath), mode, acceptance, testLines, commit { subject, body }. phax do builds one of these directly."
+    },
+    {
+      "path": "src/app/runFolder.ts",
+      "note": "createRunFolder writes config-snapshot.json, plan.md, phax-plan.json, phax.json and run-status.json (planRepoRelPath only when a plan path is given) and upserts the registry."
+    },
+    {
+      "path": "src/schemas/status.ts",
+      "note": "run-status fields; planRepoRelPath is optional and absent for a loose plan, which resumes with completion skipped."
+    },
+    {
+      "path": "src/app/commit.ts",
+      "note": "Phase commit body: the plan's commit body, then the trailers Run-Id, Short-Name, Phase-Id, Phase-Title, Model, Effort, Gate-Log."
+    },
+    {
+      "path": "scripts/release-notes.ts",
+      "note": "Release notes match runs by Run-Id/Short-Name trailers to plans completed in the range; a run naming no completed plan is warned about and its commits listed as commits without a run."
+    },
+    {
+      "path": "src/schemas/runRecord.ts",
+      "note": "phase-record-manifest: runId, phaseId, model, effort, provider, gateProfile, outcome… — no field says what produced the run."
+    },
+    {
+      "path": "src/domain/records/phaseRecordFiles.ts",
+      "note": "The phase record's file allowlist (prompt.md, status.json, security.json, file-reconciliation.json/.md, gate-attribution.json, phase-handoff.md, …)."
+    },
+    {
+      "path": "src/app/recordsExplain.ts",
+      "note": "records explain reads the phase record manifest and its files; it has nothing to say about where a run came from."
+    },
+    {
+      "path": "src/app/lock.ts",
+      "note": "withRunLock is keyed by the run's qualified name: two runs of one project already run side by side."
+    },
+    {
+      "path": "src/schemas/phaxConfig.ts",
+      "note": "gateProfiles in phax.json; no default profile key."
+    },
+    {
+      "path": "docs/briefs/archive/plan-gate-profile.md",
+      "note": "A plan declares its gate profile; the first-key pick went; an undefined profile is refused before any phase."
+    },
+    {
+      "path": "docs/delegating.md",
+      "note": "The agent's delegation path today: spec, decide, approve, plan, lint, approve, run, review-compliance, finding list, each with --json and --by machine:<grant>."
+    },
+    {
+      "path": "docs/json-output.md",
+      "note": "Answers on stdout, notes on stderr, exit codes, run/resume outcomes."
+    },
+    {
+      "path": "docs/specs/2612071619-marketing-site.md",
+      "note": "Approved. The site announces a capability only once it ships; phax do is not announced before."
+    },
+    {
+      "path": "tests/unit/architecturalGuards.test.ts",
+      "note": "CLOSURE_SRC_ALLOWLIST lists the schemas package closure exactly; a new schema module needs the operator's CLOSURE_SRC_PENDING lift."
+    }
+  ],
+  "context": "phax runs a change only from an Approved plan: `phax run --plan <plan.md>` checks the plan's lifecycle (Approved, recorded, fresh against its ground), extracts it into phax-plan.json (run: shortName, title, branch, requiredCommands, gateProfile; phases: id, title, model, effort, planned files to create and to edit, optional files, mode, acceptance, test lines, commit subject and body), runs the start preflights, names the run, writes the run folder (config-snapshot.json, plan.md, phax-plan.json, run-status.json) and executes each phase in its own worktree: agent turn, the plan's gate profile (every-phase steps, plus terminal steps on the final phase) that must exit green, a same-session fix loop, the commit with its Run-Id/Short-Name/Phase-Id trailers, the reconciliation of touched against planned files, the handoff turn, the phase record on the records branch. The final phase is kept open for review; `phax publish-pr` opens the pull request; `phax resume` continues a paused run from its run folder.\n\nThree runs ahead of this one change what it builds on, and this spec is written against their specs:\n- phase-handoff-answered (Approved): the handoff is the `phase-handoff` document, prepared by phax as `.phax-context/handoff.json` with every deviation listed, filled through `phax handoff justify|add|check|deviations`, judged by exact coverage, recorded as phase-handoff.json and phase-handoff.md (plus phase-handoff-findings.json when gaps remain). It needs nothing but the phase's own reconciliation (its §5.32).\n- run-state-truth (Draft): a run records its security mode and provider priority in run-status.json at start, with their sources, and every resume uses them.\n- run-start-and-base (brief): `phax run` takes the commit a run starts from and the branch its pull request targets, and records both.\n\nA task of under an hour has none of that path's fixed cost justified: a spec, a plan, a lint and two approvals before anything runs. The run lock is per run name, so two runs of one project already run side by side. The release notes are built from completed plans and run trailers: a run that completes no plan is warned about and its commits listed as commits without a run. `phax records explain` and the phase record say nothing about what produced a run.",
+  "problem": "An agent delegating a short task picks its own subagent, because a subagent starts at once and phax demands a spec, a plan, a lint and approvals first. The subagent's \"done\" is a claim: no gate had to exit green, nobody compared what it touched with what it meant to touch, and nothing is recorded. phax has every guarantee the agent lacks, but offers no way to get them for one task without the ceremony that only pays for larger changes. The few short tasks that do go through phax today pay for a plan nobody needed, so the cheapest verified path for most delegated work does not exist. And if a plan-less path is added carelessly, it would escape what makes phax trustworthy: a task with no stated footprint cannot be reconciled, a run with no artifact says nothing in the records or release notes about what it was or who asked for it, and an unbounded task would let large changes skip planning altogether.",
+  "productGoal": {
+    "statement": "`phax do \"<intent>\" --files <planned files> --gate <profile>` runs one task as a one-phase run with every guarantee of a plan's run: its own worktree, the named gate profile that must exit green, the fix loop, the reconciliation of touched against given files, the structured phase handoff, the records, the review kept open and `phax publish-pr`. It drops the spec, the plan file, the lint and the artifact approval, records who asked for the run instead, and refuses a task beyond a bound the operator sets, saying to write a plan. The run it creates is an ordinary run built from a generated one-phase plan, so status, resume, review, records and publish work unchanged, and it answers the phase's handoff document to its caller.",
+    "guidingRule": "phax do drops the ceremony, never a guarantee: a task it runs is gated, reconciled, handed off and recorded exactly as a plan's final phase would be."
+  },
+  "terminology": [
+    {
+      "term": "task",
+      "definition": "What one `phax do` call runs: an intent, its planned files and a gate profile, executed as a run of exactly one headless phase."
+    },
+    {
+      "term": "intent",
+      "definition": "The caller's statement of the task, given as `phax do`'s argument (or on stdin with `-`): its first line is the task's title, the whole text the phase's instructions and its commit body."
+    },
+    {
+      "term": "planned files",
+      "definition": "The repository paths given with `--files`: the reconciliation's contract. A path that exists at the run's start commit is planned for edit, any other for create."
+    },
+    {
+      "term": "one-phase plan",
+      "definition": "The extracted plan phax builds from a task (one phase, `phase-01`, headless, no acceptance, no test lines) and keeps in the run folder as phax-plan.json, as for any run."
+    },
+    {
+      "term": "do request",
+      "definition": "The `do-request` document phax writes in the run folder at the run's creation: the intent, the planned files with their create/edit split, the gate profile, the model and effort, and who asked for the run. The phase record carries it."
+    },
+    {
+      "term": "requester",
+      "definition": "Who asked for a task's run, recorded in its do request: `operator` (the person, named by the checkout's git identity) or `machine:<grant>` (a loop or script named by a kebab-case grant), as `phax artifact approve --by` names an approver."
+    },
+    {
+      "term": "task bound",
+      "definition": "The largest number of planned files a task may give before `phax do` refuses it and asks for a plan; phax.json `do.maxFiles`, 8 when absent."
+    },
+    {
+      "term": "do run",
+      "definition": "A run created by `phax do`, told apart from a plan's run by the do request in its run folder and the `Run-Kind: do` trailer on its phase commit."
+    }
+  ],
+  "requirements": [
+    {
+      "id": "do-one-phase",
+      "title": "A task runs as one gated phase",
+      "pattern": "event",
+      "statement": "WHEN `phax do \"<intent>\" --files <paths> --gate <profile>` runs THE system SHALL run the task as a run of one headless phase in its own worktree, gated by the named profile's every-phase and terminal steps with the same-session fix loop, committed, reconciled, handed off, recorded and kept open for review as a plan's final phase is."
+    },
+    {
+      "id": "do-no-ceremony",
+      "title": "No artifact gate",
+      "pattern": "ubiquitous",
+      "statement": "The system shall start a `phax do` run without reading or requiring a spec, a plan file, a plan lint, an artifact approval or a staleness check, and shall complete no artifact when the run reaches review."
+    },
+    {
+      "id": "do-generated-plan",
+      "title": "The task becomes a one-phase plan kept with the run",
+      "pattern": "event",
+      "statement": "WHEN `phax do` creates its run THE system SHALL build a one-phase plan from the task (title from the intent's first line, the intent as instructions and commit body, the planned files, the gate profile, the model and effort) and keep it in the run folder as the run's phax-plan.json and plan.md, so that `phax resume`, `phax ls`, the review commands, `phax records explain` and `phax publish-pr` read the run as any run."
+    },
+    {
+      "id": "do-create-edit",
+      "title": "Planned files split by the start commit",
+      "pattern": "ubiquitous",
+      "statement": "The system shall plan each file given to `phax do` for edit when the path exists at the run's start commit and for create otherwise."
+    },
+    {
+      "id": "do-reconcile",
+      "title": "Reconciled against the given files",
+      "pattern": "event",
+      "statement": "WHEN a do run's phase commits THE system SHALL reconcile the touched files against the planned files and run the handoff turn on the `phase-handoff` document, its corrective resumes and its gaps exactly as for a plan's phase."
+    },
+    {
+      "id": "do-handoff-answer",
+      "title": "The caller gets the handoff back",
+      "pattern": "event",
+      "statement": "WHEN `phax do` ends with the run in review THE system SHALL answer the phase's accepted `phase-handoff` document and its recorded gaps, alongside the run's review outcome."
+    },
+    {
+      "id": "do-gate-profile",
+      "title": "The caller names the gate profile",
+      "pattern": "event",
+      "statement": "WHEN `phax do` is given `--gate <profile>` THE system SHALL gate the phase with that profile and record it in the run's one-phase plan, its run-status.json, its do request and its phase record."
+    },
+    {
+      "id": "do-gate-unknown",
+      "title": "An unknown profile is refused",
+      "pattern": "unwanted",
+      "statement": "IF `--gate` names a profile phax.json (with its workspace layer) does not define THEN the system SHALL refuse with exit 2 before any run is named or worktree made, naming the profile and the profiles defined."
+    },
+    {
+      "id": "do-gate-missing",
+      "title": "No profile, no task",
+      "pattern": "unwanted",
+      "statement": "IF `phax do` is given no `--gate` THEN the system SHALL refuse the call with exit 64, naming the profiles phax.json defines."
+    },
+    {
+      "id": "do-bound",
+      "title": "Beyond the bound, write a plan",
+      "pattern": "unwanted",
+      "statement": "IF a task gives more planned files than the task bound THEN the system SHALL refuse it with exit 11 before any run is named, stating the count, the bound and where it is set, and naming `phax artifact new plan` as the way to run the change."
+    },
+    {
+      "id": "do-protected",
+      "title": "A protected path is refused at start",
+      "pattern": "unwanted",
+      "statement": "IF a planned file is a path phax.json `protectedPaths` protects THEN the system SHALL refuse the task with exit 11 before any run is named, naming the path."
+    },
+    {
+      "id": "do-files-required",
+      "title": "The footprint is the caller's",
+      "pattern": "unwanted",
+      "statement": "IF `phax do` is given no `--files`, an empty list, a duplicate path, or a path that is not a canonical repository-relative file path THEN the system SHALL refuse the call with exit 64, naming the offending value."
+    },
+    {
+      "id": "do-intent-required",
+      "title": "An intent is required",
+      "pattern": "unwanted",
+      "statement": "IF the intent is empty or blank, or `-` is given and stdin is a terminal or empty THEN the system SHALL refuse the call with exit 64."
+    },
+    {
+      "id": "do-requester",
+      "title": "Who asked is recorded",
+      "pattern": "event",
+      "statement": "WHEN `phax do` creates a run THE system SHALL record its requester from `--by operator` or `--by machine:<grant>`, `operator` with the checkout's git identity when `--by` is absent and a terminal is attached."
+    },
+    {
+      "id": "do-requester-headless",
+      "title": "No terminal, no implicit requester",
+      "pattern": "unwanted",
+      "statement": "IF `phax do` runs with no terminal attached and no `--by` THEN the system SHALL refuse the call with exit 64, saying `--by operator` or `--by machine:<grant>` is required."
+    },
+    {
+      "id": "do-request-record",
+      "title": "The do request is kept and recorded",
+      "pattern": "event",
+      "statement": "WHEN `phax do` creates a run THE system SHALL write the do request as do-request.json in the run folder before the phase starts, and the phase record SHALL carry it."
+    },
+    {
+      "id": "do-model-effort",
+      "title": "Model and effort",
+      "pattern": "ubiquitous",
+      "statement": "The system shall run a task's phase with the `--model` and `--effort` given, and otherwise with the routing catalog's default model and effort for the providers in priority order, holding either to phax.json's assignment bounds as for a plan's phase and refusing with exit 11 a model or effort outside them."
+    },
+    {
+      "id": "do-security-priority",
+      "title": "Mode and priority as phax run",
+      "pattern": "ubiquitous",
+      "statement": "The system shall resolve `phax do`'s security mode (`--security` over `security.profile`, `isolated` refused with exit 2, the unsafe banner printed) and provider priority (`--provider-priority` over model-routing.json) as `phax run` does, and record both with the run so that every resume uses them."
+    },
+    {
+      "id": "do-start-base",
+      "title": "Start and base as phax run",
+      "pattern": "ubiquitous",
+      "statement": "The system shall accept on `phax do` the options `phax run` takes for the commit a run starts from and the branch its pull request targets, with the same names, meaning, defaults and recording."
+    },
+    {
+      "id": "do-autonomous",
+      "title": "A task never stops to ask",
+      "pattern": "ubiquitous",
+      "statement": "The system shall run a `phax do` task without stopping for input: `phax do` takes no `--hold`, its phase is never interactive, and only a pause (limit, network, exhausted gates, refused handoff) or the review kept open ends it."
+    },
+    {
+      "id": "do-resume",
+      "title": "A paused task resumes as a run",
+      "pattern": "event",
+      "statement": "WHEN `phax resume <run>` runs on a paused do run THE system SHALL resume it from its run folder's one-phase plan with its recorded gate profile, mode and priority, and answer as `phax do` would, the handoff document included."
+    },
+    {
+      "id": "do-dry-run",
+      "title": "A dry run shows the task",
+      "pattern": "event",
+      "statement": "WHEN `phax do --dry-run` runs THE system SHALL print the run name it would use, the gate profile with its steps, the planned files split into create and edit, the model and effort, the security mode, the provider priority and the bound check, and SHALL create no run, worktree, branch or file."
+    },
+    {
+      "id": "do-explain",
+      "title": "records explain names a task",
+      "pattern": "event",
+      "statement": "WHEN `phax records explain` shows the phase record of a do run THE system SHALL report that it was a `phax do` task, its intent's first line, its requester and its planned-file count."
+    },
+    {
+      "id": "do-trailer",
+      "title": "The commit says it was a task",
+      "pattern": "ubiquitous",
+      "statement": "The system shall end a do run's phase commit with a `Run-Kind: do` trailer after its other trailers."
+    },
+    {
+      "id": "do-release-notes",
+      "title": "Release notes list tasks",
+      "pattern": "event",
+      "statement": "WHEN the release notes are built over a range holding do runs THE system SHALL list each do run once, by its commit subject, under a section of its own, and SHALL give no warning that the run completes no plan."
+    },
+    {
+      "id": "do-overlap",
+      "title": "Overlap with an open run is said",
+      "pattern": "event",
+      "statement": "WHEN `phax do` starts while another run of the project is not archived or completed and plans one of the task's planned files THE system SHALL print a warning naming that run and the shared paths, and run the task."
+    },
+    {
+      "id": "do-phase-guard",
+      "title": "Not from inside a phase",
+      "pattern": "unwanted",
+      "statement": "IF `phax do` runs inside a phase worktree THEN the phase guard SHALL refuse it as it refuses `phax run`."
+    }
+  ],
+  "surface": [
+    {
+      "surface": "cli: phax do",
+      "summary": "An agent or a person can run one task under the project's gate, without a spec or a plan, and gets back the phase's handoff.",
+      "binding": "normative",
+      "before": null,
+      "after": "$ phax do \"Export invoices as CSV from the billing page\" \\\n    --files src/app/exportInvoices.ts,src/app/exportInvoices.test.ts,docs/export.md \\\n    --gate standard --by machine:orchestrator\nRun: acme.export-invoices-as-csv\nphase-01 Export invoices as CSV from the billing page — 1 create, 2 edit, gate standard\n✓ gate standard passed (attempt 1)\n✓ committed 4f2c1ab · 3 deviations, 2 justifications, 0 gaps\nReview open: ~/.phax/runs/acme.export-invoices-as-csv/final-report.md\nHandoff: ~/.phax/runs/acme.export-invoices-as-csv/phase-01/phase-handoff.md\n$? = 0\n\nphax do <intent|-> --files <paths> --gate <profile>\n        [--name <short-name>] [--by operator|machine:<grant>]\n        [--model <model>] [--effort <effort>] [--security <mode>] [--provider-priority <list>]\n        [--allow-dirty] [--dry-run] [--json]\n        [the start and base options of phax run, as run-start-and-base names them]"
+    },
+    {
+      "surface": "cli: phax do refusals",
+      "summary": "A task beyond the bound, on a protected path, under an unknown profile or with no footprint is refused before any run exists, with a code saying why.",
+      "binding": "normative",
+      "before": null,
+      "after": "$ phax do \"Rename the ledger module\" --files <12 paths> --gate standard\n✗ phax do refused: 12 planned files, the bound is 8 (phax.json do.maxFiles)\n  write a plan: phax artifact new plan <slug>\n$? = 11\n\n$ phax do \"Tidy the lockfile\" --files pnpm-lock.yaml --gate standard\n✗ phax do refused: pnpm-lock.yaml is a protected path (phax.json protectedPaths)\n$? = 11\n\n$ phax do \"Fix the typo\" --files README.md --gate light\n✗ gate profile \"light\" is not defined in phax.json; defined: standard, docs\n  no worktree was created\n$? = 2\n\n$ phax do \"Fix the typo\" --files README.md\n✗ --gate is required; profiles defined: standard, docs\n$? = 64\n\n$ phax do \"Fix the typo\" --gate docs\n✗ --files is required: the planned files are the reconciliation's contract\n$? = 64\n\n$ phax do \"Fix the typo\" --files README.md --gate docs --json   # no terminal\n✗ --by operator or --by machine:<grant> is required without a terminal\n$? = 64"
+    },
+    {
+      "surface": "cli: phax do --dry-run",
+      "summary": "A dry run shows the task's run name, gate, file split, model, security and priority without creating anything.",
+      "binding": "indicative",
+      "before": null,
+      "after": "$ phax do \"Export invoices as CSV\" --files src/app/exportInvoices.ts,docs/export.md --gate standard --dry-run\nWould run: acme.export-invoices-as-csv (phax do, 1 phase)\ngate standard: typecheck, test, lint (every phase) · check:full (terminal)\nfiles: create src/app/exportInvoices.ts · edit docs/export.md (2 of 8 allowed)\nmodel: claude-sonnet-5-5 · effort: medium (routing catalog default)\nsecurity: secure (from phax.json security.profile)\nprovider priority: claude-code → codex-cli (from model-routing.json)\nrequester: operator (Ada Lovelace)"
+    },
+    {
+      "surface": "api: phax do --json",
+      "summary": "A calling agent reads the run's outcome and the phase's handoff document, with any gaps, in one answer.",
+      "binding": "indicative",
+      "before": null,
+      "after": "{\n  \"qualifiedName\": \"acme.export-invoices-as-csv\",\n  \"crossProject\": false,\n  \"outcome\": {\n    \"kind\": \"review_open\",\n    \"phaseCount\": 1,\n    \"pullRequest\": null,\n    \"completions\": [],\n    \"finalReport\": \"/home/ada/.phax/runs/acme.export-invoices-as-csv/final-report.md\",\n    \"handoff\": {\n      \"$schema\": \"https://docs.phax.run/schemas/phase-handoff/0.48.0.json\",\n      \"delivered\": [\"src/app/exportInvoices.ts: the CSV export use case\"],\n      \"decisions\": [], \"locations\": [], \"mustKnow\": [],\n      \"deviations\": [{ \"kind\": \"unplanned-created\", \"path\": \"tests/fixtures/invoices/a.csv\" }],\n      \"deviationJustifications\": [{ \"paths\": [\"tests/fixtures/invoices/a.csv\"], \"why\": \"fixture for the export test\" }]\n    },\n    \"handoffGaps\": []\n  }\n}\n(paused, stopped and refused answers are those of phax run)"
+    },
+    {
+      "surface": "file: do-request.json",
+      "summary": "Each task's run folder and phase record keep what was asked, with which files, under which gate and by whom.",
+      "binding": "indicative",
+      "before": null,
+      "after": "~/.phax/runs/acme.export-invoices-as-csv/do-request.json\n{\n  \"$schema\": \"https://docs.phax.run/schemas/do-request/0.48.0.json\",\n  \"intent\": \"Export invoices as CSV from the billing page\",\n  \"files\": {\n    \"create\": [\"src/app/exportInvoices.ts\", \"src/app/exportInvoices.test.ts\"],\n    \"edit\": [\"docs/export.md\"]\n  },\n  \"gateProfile\": \"standard\",\n  \"model\": \"claude-sonnet-5-5\",\n  \"effort\": \"medium\",\n  \"modelSource\": \"catalog\",\n  \"requester\": { \"kind\": \"machine\", \"grant\": \"orchestrator\" }\n}\n\nrequester: { \"kind\": \"operator\", \"name\": \"<git user.name>\", \"email\": \"<git user.email>\" } | { \"kind\": \"machine\", \"grant\": \"<kebab-case>\" }\nmodelSource: \"flag\" | \"catalog\""
+    },
+    {
+      "surface": "config: phax.json do.maxFiles",
+      "summary": "The operator sets how many files a task may plan before phax do asks for a plan.",
+      "binding": "indicative",
+      "before": "{\n  \"gateProfiles\": { \"standard\": { … }, \"docs\": { … } }\n}",
+      "after": "{\n  \"gateProfiles\": { \"standard\": { … }, \"docs\": { … } },\n  \"do\": { \"maxFiles\": 8 }\n}\n(absent: 8)"
+    },
+    {
+      "surface": "cli: phax records explain",
+      "summary": "Explaining a task's commit says it was a phax do task, what was asked and who asked for it.",
+      "binding": "indicative",
+      "before": "prompt   4.1 KB   diff  +120 −8   handoff  structured · 3 deviations, 2 justifications, 0 gaps",
+      "after": "origin   phax do · \"Export invoices as CSV from the billing page\" · 3 planned files · by machine:orchestrator\nprompt   4.1 KB   diff  +120 −8   handoff  structured · 3 deviations, 2 justifications, 0 gaps\n\n--json: \"origin\": { \"kind\": \"do\", \"title\": \"Export invoices as CSV from the billing page\", \"plannedFiles\": 3, \"requester\": { \"kind\": \"machine\", \"grant\": \"orchestrator\" } }\n        (or { \"kind\": \"plan\" } for a plan's run, or null for a record without the field's source)"
+    },
+    {
+      "surface": "file: phase commit trailers of a do run",
+      "summary": "A task's commit says in its trailers that it came from phax do.",
+      "binding": "indicative",
+      "before": "Export invoices as CSV from the billing page\n\n---\n\nRun-Id: export-invoices-as-csv-1765100000000\nShort-Name: export-invoices-as-csv\nPhase-Id: phase-01\nPhase-Title: Export invoices as CSV from the billing page\nModel: claude-sonnet-5-5\nEffort: medium\nGate-Log: phase-01/checks-attempt-01.log",
+      "after": "Export invoices as CSV from the billing page\n\n---\n\nRun-Id: export-invoices-as-csv-1765100000000\nShort-Name: export-invoices-as-csv\nPhase-Id: phase-01\nPhase-Title: Export invoices as CSV from the billing page\nModel: claude-sonnet-5-5\nEffort: medium\nGate-Log: phase-01/checks-attempt-01.log\nRun-Kind: do"
+    },
+    {
+      "surface": "file: release notes",
+      "summary": "Release notes list the tasks run with phax do in a section of their own instead of warning that they complete no plan.",
+      "binding": "indicative",
+      "before": "warning: run export-invoices-as-csv names no plan completed since v0.47.0: its commits are listed as commits without a run\n\n### Commits without a run\n- 4f2c1ab Export invoices as CSV from the billing page",
+      "after": "### Tasks\n- export-invoices-as-csv — Export invoices as CSV from the billing page"
+    }
+  ],
+  "nonGoals": [
+    "Several phases without a plan: a change that needs two phases is a plan.",
+    "Several attempts at one task and a choice among them (`do-attempts`).",
+    "Detaching a task and collecting its outcome later as a document (`run-detach`); `phax do` runs in the foreground like `phax run`.",
+    "Deriving the planned files from the intent with a planning turn (§9 q-derive-files; not in this slice under its recommendation).",
+    "Optional files (`optionalFilesToEdit`), acceptance phases, test lines, `--hold` and interactive phases for a task.",
+    "A second handoff format: a task hands back the `phase-handoff` document of phase-handoff-answered, unchanged.",
+    "The shape of the start and base options: run-start-and-base's to settle; this spec only says `phax do` takes them as `phax run` does.",
+    "A bound on lines changed, on architecture parts, or one that varies by gate profile (§9 q-bound).",
+    "Changing how the review commands judge a run: `phax review-compliance` reads the one-phase plan rendered from the intent as it reads any plan.",
+    "Refusing a task because another run is open: overlap is warned, not refused, under §9 q-concurrency's recommendation.",
+    "Announcing `phax do` on the marketing site, the README's comparisons or any page before it ships; the marketing-site lane picks it up once it is released."
+  ],
+  "acceptanceCriteria": [
+    {
+      "id": "ac-task-runs-gated",
+      "name": "A task runs as one gated, recorded phase kept open",
+      "given": "a project whose phax.json defines the `standard` gate profile with an every-phase and a terminal step, and a fake provider that edits `docs/export.md` and creates `src/app/exportInvoices.ts`",
+      "when": "`phax do \"Export invoices as CSV\" --files src/app/exportInvoices.ts,docs/export.md --gate standard --by operator` runs",
+      "then": "one run with exactly one phase exists, its worktree was created from the start commit, both gate steps ran and passed, the phase committed with the Run-Id, Short-Name and Phase-Id trailers, file-reconciliation.json, phase-handoff.json and phase-handoff.md are in the phase folder and its record, the run is in `review_open`, and the command exits 0.",
+      "refs": [
+        "do-one-phase",
+        "do-reconcile"
+      ]
+    },
+    {
+      "id": "ac-no-ceremony",
+      "name": "No artifact is read, required or completed",
+      "given": "a repository with no docs/specs/ and no docs/plans/ directory",
+      "when": "a task runs to review with `phax do`",
+      "then": "it runs without any lint, approval or staleness refusal, no file under docs/ is created or changed, and the run's run-status.json carries no `planRepoRelPath`.",
+      "refs": [
+        "do-no-ceremony"
+      ]
+    },
+    {
+      "id": "ac-generated-plan",
+      "name": "The one-phase plan is kept and read like any",
+      "given": "a task run with the intent \"Export invoices as CSV\\n\\nUse the ledger's minor units.\", planned files `src/app/exportInvoices.ts` (absent) and `docs/export.md` (present), gate `standard`",
+      "when": "the run folder is read and `phax ls`, `phax records explain <commit>` and `phax publish-pr <run>` run on it",
+      "then": "phax-plan.json decodes as `phax-plan` with one phase `phase-01` titled \"Export invoices as CSV\", `plannedFilesToCreate` [`src/app/exportInvoices.ts`], `plannedFilesToEdit` [`docs/export.md`], `gateProfile` `standard`, mode headless and acceptance null, its commit subject is the title and its body the whole intent, plan.md is in the run folder, and each command answers as for a plan's run.",
+      "refs": [
+        "do-generated-plan",
+        "do-create-edit"
+      ]
+    },
+    {
+      "id": "ac-create-edit-split",
+      "name": "Create or edit is read from the start commit",
+      "given": "a start commit holding `a.ts` and not `b.ts`, and a working tree where `b.ts` exists untracked",
+      "when": "`phax do \"x\" --files a.ts,b.ts --gate standard --dry-run --allow-dirty` runs",
+      "then": "it lists `a.ts` under edit and `b.ts` under create.",
+      "refs": [
+        "do-create-edit",
+        "do-dry-run"
+      ]
+    },
+    {
+      "id": "ac-deviation-justified",
+      "name": "A touched file outside the footprint is a deviation to justify",
+      "given": "a task with planned files `src/app/exportInvoices.ts` and a fake provider that also creates `tests/fixtures/invoices/a.csv` and justifies it with `phax handoff justify`",
+      "when": "the phase commits",
+      "then": "file-reconciliation.json lists `tests/fixtures/invoices/a.csv` as `unplanned-created`, the handoff draft listed it before the handoff turn, and the accepted phase-handoff.json justifies it.",
+      "refs": [
+        "do-reconcile"
+      ]
+    },
+    {
+      "id": "ac-handoff-answer",
+      "name": "The answer carries the handoff and its gaps",
+      "given": "a task whose handoff is accepted with one gap on `docs/export.md` (missing-edit)",
+      "when": "`phax do … --json` ends in review",
+      "then": "stdout's outcome is `review_open` with `phaseCount` 1, its `handoff` decodes as a `phase-handoff` document equal to the phase folder's phase-handoff.json, and its `handoffGaps` names `docs/export.md` with kind `missing-edit`.",
+      "refs": [
+        "do-handoff-answer"
+      ]
+    },
+    {
+      "id": "ac-gate-recorded",
+      "name": "The named profile gates and is recorded",
+      "given": "phax.json defining `standard` and `docs`, with distinct steps",
+      "when": "`phax do \"Fix the typo\" --files README.md --gate docs --by operator` runs",
+      "then": "only the `docs` profile's steps ran, and `docs` is the gate profile in phax-plan.json, run-status.json's `gateProfileId`, do-request.json's `gateProfile` and the phase record manifest's `gateProfile`.",
+      "refs": [
+        "do-gate-profile"
+      ]
+    },
+    {
+      "id": "ac-gate-unknown",
+      "name": "An unknown profile is refused before any worktree",
+      "given": "phax.json defining `standard` and `docs`",
+      "when": "`phax do \"x\" --files README.md --gate light --by operator` runs",
+      "then": "it exits 2 naming `light` and the defined `standard, docs`, and no run folder, registry entry, branch or worktree was created.",
+      "refs": [
+        "do-gate-unknown"
+      ]
+    },
+    {
+      "id": "ac-gate-missing",
+      "name": "No --gate is a refused call",
+      "given": "phax.json defining `standard` and `docs`",
+      "when": "`phax do \"x\" --files README.md --by operator` runs",
+      "then": "it exits 64 naming `standard, docs`, and nothing is created.",
+      "refs": [
+        "do-gate-missing"
+      ]
+    },
+    {
+      "id": "ac-bound",
+      "name": "Beyond the bound, a plan is asked for",
+      "given": "phax.json with `\"do\": { \"maxFiles\": 3 }`, then a phax.json without `do`",
+      "when": "`phax do \"x\" --files a.ts,b.ts,c.ts,d.ts --gate standard --by operator` runs against the first, and a task with 9 planned files against the second",
+      "then": "each exits 11 with a line stating the count, the bound (3, then 8) and `phax.json do.maxFiles`, and a line naming `phax artifact new plan`; no run is named; and the same task with 3 files under the first is not refused by the bound.",
+      "refs": [
+        "do-bound"
+      ]
+    },
+    {
+      "id": "ac-protected",
+      "name": "A protected planned file is refused at start",
+      "given": "phax.json whose `protectedPaths` lists `pnpm-lock.yaml`",
+      "when": "`phax do \"x\" --files pnpm-lock.yaml --gate standard --by operator` runs",
+      "then": "it exits 11 naming `pnpm-lock.yaml` and nothing is created.",
+      "refs": [
+        "do-protected"
+      ]
+    },
+    {
+      "id": "ac-files-malformed",
+      "name": "A missing or malformed footprint is refused",
+      "given": "a project with the `standard` profile",
+      "when": "`phax do` runs with no `--files`, with `--files a.ts,a.ts`, with `--files /etc/passwd` and with `--files ../x.ts`, each with `--gate standard --by operator`",
+      "then": "each exits 64 naming the offending value, and nothing is created.",
+      "refs": [
+        "do-files-required"
+      ]
+    },
+    {
+      "id": "ac-intent-empty",
+      "name": "An empty intent is refused",
+      "given": "a project with the `standard` profile",
+      "when": "`phax do \"  \" --files a.ts --gate standard --by operator` runs, and `phax do - --files a.ts --gate standard --by operator` runs with empty stdin",
+      "then": "both exit 64 and nothing is created; with the intent \"Fix it\" on stdin the second runs.",
+      "refs": [
+        "do-intent-required"
+      ]
+    },
+    {
+      "id": "ac-requester",
+      "name": "The requester is recorded",
+      "given": "a checkout whose git identity is `Ada Lovelace <ada@example.com>`",
+      "when": "a task runs with `--by machine:orchestrator`, and another with a terminal attached and no `--by`",
+      "then": "the first do-request.json holds `\"requester\": { \"kind\": \"machine\", \"grant\": \"orchestrator\" }`, the second `{ \"kind\": \"operator\", \"name\": \"Ada Lovelace\", \"email\": \"ada@example.com\" }`, and `--by machine:Not_Kebab` is refused with exit 64.",
+      "refs": [
+        "do-requester"
+      ]
+    },
+    {
+      "id": "ac-requester-headless",
+      "name": "No terminal needs --by",
+      "given": "stdin and stdout not attached to a terminal",
+      "when": "`phax do \"x\" --files a.ts --gate standard --json` runs",
+      "then": "it exits 64 with a refused line saying `--by operator` or `--by machine:<grant>` is required, and nothing is created.",
+      "refs": [
+        "do-requester-headless"
+      ]
+    },
+    {
+      "id": "ac-do-request",
+      "name": "The do request is written and recorded",
+      "given": "a task run to review",
+      "when": "the run folder and the phase record are read",
+      "then": "do-request.json exists in the run folder, decodes as `do-request` with the intent, the create/edit split, the gate profile, model, effort, model source and requester, was written before the phase's first agent session, and the phase record carries the same file.",
+      "refs": [
+        "do-request-record"
+      ]
+    },
+    {
+      "id": "ac-model-effort",
+      "name": "Flags, else the catalog, within the bounds",
+      "given": "phax.json assignment bounds that allow `medium` to `high` effort",
+      "when": "a task runs with `--model claude-opus-5-5 --effort high`, another with neither flag, and a third with `--effort max`",
+      "then": "the first phase runs with that model and effort and do-request.json says `modelSource` `flag`, the second with the routing catalog's default and `modelSource` `catalog`, and the third exits 11 naming the bound before any run is named.",
+      "refs": [
+        "do-model-effort"
+      ]
+    },
+    {
+      "id": "ac-security-priority",
+      "name": "Mode and priority recorded as phax run's",
+      "given": "phax.json with `security.profile: \"unsafe\"` and model-routing.json listing `mistral-vibe` first",
+      "when": "`phax do … --security secure --provider-priority claude-code` runs and pauses, `phax resume <run> --yes` follows, and a second task runs with `--security isolated`",
+      "then": "run-status.json holds `\"security\": { \"mode\": \"secure\", \"source\": \"flag\" }` and `\"providerPriority\": { \"providers\": [\"claude-code\"], \"source\": \"flag\" }`, the resumed phase runs secure on claude-code, and the second task exits 2 with the sentence `phax run` gives for isolated.",
+      "refs": [
+        "do-security-priority"
+      ]
+    },
+    {
+      "id": "ac-start-base",
+      "name": "Start and base options shared with phax run",
+      "given": "the release where run-start-and-base's start and base options exist on `phax run`",
+      "when": "`phax do --help` and `phax run --help` are compared, and a task runs with a start commit other than the checked-out branch and a pull request target",
+      "then": "`phax do` lists the same two options with the same names and descriptions, the task's worktree starts at the given commit, and the run records both as `phax run` does.",
+      "refs": [
+        "do-start-base"
+      ]
+    },
+    {
+      "id": "ac-autonomous",
+      "name": "No hold, no question",
+      "given": "a project with the `standard` profile",
+      "when": "`phax do \"x\" --files a.ts --gate standard --by operator --hold` runs, and a task runs to completion with a fake provider",
+      "then": "the first exits 64 with `unknown option '--hold'`, and the second never enters `awaiting_review` and never reads stdin after starting.",
+      "refs": [
+        "do-autonomous"
+      ]
+    },
+    {
+      "id": "ac-resume",
+      "name": "A paused task resumes and answers the handoff",
+      "given": "a do run paused on a rate limit during its phase",
+      "when": "`phax resume <run> --yes --json` runs once the limit resets",
+      "then": "the phase resumes from the run folder's one-phase plan under its recorded gate profile, and the answer's `review_open` outcome carries `handoff` and `handoffGaps` as `phax do` would.",
+      "refs": [
+        "do-resume"
+      ]
+    },
+    {
+      "id": "ac-dry-run",
+      "name": "The dry run shows the task and creates nothing",
+      "given": "a project with the `standard` profile and the default bound",
+      "when": "`phax do \"Export invoices as CSV\" --files src/app/exportInvoices.ts,docs/export.md --gate standard --dry-run` runs",
+      "then": "it prints the run name, the `standard` profile's steps, the create and edit lists, `2 of 8` against the bound, the model and effort, the security mode and the provider priority with their sources, exits 0, and no run folder, registry entry, branch or worktree exists afterwards.",
+      "refs": [
+        "do-dry-run"
+      ]
+    },
+    {
+      "id": "ac-explain",
+      "name": "records explain names the task",
+      "given": "the phase commit of a do run with three planned files requested by `machine:orchestrator`, and the phase commit of a plan's run",
+      "when": "`phax records explain <commit>` runs on each, with and without `--json`",
+      "then": "the first shows `phax do`, the intent's first line, `3 planned files` and `by machine:orchestrator`, and `\"origin\": { \"kind\": \"do\", … }`; the second `\"origin\": { \"kind\": \"plan\" }`.",
+      "refs": [
+        "do-explain"
+      ]
+    },
+    {
+      "id": "ac-trailer",
+      "name": "The phase commit ends with Run-Kind: do",
+      "given": "a do run and a plan's run",
+      "when": "each phase commit's trailers are read with git",
+      "then": "the do run's last trailer is `Run-Kind: do`, and the plan's run's commit carries no `Run-Kind` trailer.",
+      "refs": [
+        "do-trailer"
+      ]
+    },
+    {
+      "id": "ac-release-notes",
+      "name": "Release notes list tasks without warning",
+      "given": "a range holding one completed plan's run and one do run whose commit subject is \"Export invoices as CSV\"",
+      "when": "the release notes are built",
+      "then": "the do run is listed once under the tasks section by its short name and subject, it is not under commits without a run, and no warning names it.",
+      "refs": [
+        "do-release-notes"
+      ]
+    },
+    {
+      "id": "ac-overlap",
+      "name": "An overlapping open run is warned, not refused",
+      "given": "a paused run of the same project that plans `docs/export.md`",
+      "when": "`phax do \"x\" --files docs/export.md,README.md --gate docs --by operator` runs",
+      "then": "a warning on stderr (a note under `--json`) names that run and `docs/export.md`, and the task runs.",
+      "refs": [
+        "do-overlap"
+      ]
+    },
+    {
+      "id": "ac-phase-guard",
+      "name": "Refused inside a phase worktree",
+      "given": "the working directory is a phase worktree",
+      "when": "`phax do \"x\" --files a.ts --gate standard --by operator` runs",
+      "then": "the phase guard refuses it as it refuses `phax run`, and nothing is created.",
+      "refs": [
+        "do-phase-guard"
+      ]
+    }
+  ],
+  "openQuestions": [
+    {
+      "id": "q-bound",
+      "question": "What bound makes `phax do` refuse a task and ask for a plan, and does it depend on the gate profile?",
+      "options": [
+        {
+          "id": "files-global",
+          "label": "A number of planned files, one bound per project (phax.json `do.maxFiles`, 8 when absent), checked before the run; a protected planned file refused too",
+          "abandons": "a measure of the change's real size: a task may plan 3 files and rewrite 2 000 lines, and the count only bounds the footprint the caller states"
+        },
+        {
+          "id": "files-per-profile",
+          "label": "A number of planned files set per gate profile (a light profile allowing fewer)",
+          "abandons": "one rule an orchestrating agent can learn once: the bound changes with each profile, and every profile needs its own setting"
+        },
+        {
+          "id": "lines-changed",
+          "label": "Lines changed, judged after the phase from its diff",
+          "abandons": "refusing before any work is spent: the agent's session and gate run first, and the refusal comes once the change exists"
+        },
+        {
+          "id": "architecture-part",
+          "label": "The architecture parts the planned files touch (refuse beyond one part)",
+          "abandons": "a bound that works in every project: it needs an architecture provider configured, and a project without one gets no bound"
+        }
+      ],
+      "recommendation": "files-global",
+      "rationale": "The planned files are the one size the caller states before anything runs, so the refusal costs nothing. A large diff inside a small footprint still goes through the gate, the reconciliation and the review, so the lost measure is covered by the guarantees. A per-profile bound can be added later without changing the refusal."
+    },
+    {
+      "id": "q-approval",
+      "question": "Who approved a `phax do` run, in its records?",
+      "options": [
+        {
+          "id": "by-flag",
+          "label": "`--by operator` or `--by machine:<grant>`, as `phax artifact approve` takes it: required without a terminal, the operator's git identity with one; recorded as the requester",
+          "abandons": "the shortest call: an agent must add `--by machine:<grant>` to every task"
+        },
+        {
+          "id": "implicit-operator",
+          "label": "Always the operator, from the checkout's git identity",
+          "abandons": "knowing which loop or agent asked: every task an orchestrator starts reads as the person's own"
+        },
+        {
+          "id": "no-approval-mark",
+          "label": "A recorded \"no approval: phax do\" mark",
+          "abandons": "accountability: the records say nobody asked for the change"
+        }
+      ],
+      "recommendation": "by-flag",
+      "rationale": "It reuses the approver vocabulary agents already use for plans and specs, so a delegated task says which grant started it, and a person at a terminal types nothing more. One flag per call is the price of an honest record."
+    },
+    {
+      "id": "q-derive-files",
+      "question": "May phax derive the planned files from the intent with a cheap planning turn, or must the caller give them?",
+      "options": [
+        {
+          "id": "caller-gives",
+          "label": "The caller gives `--files`; phax derives nothing",
+          "abandons": "a one-argument call: an agent must state its footprint, which it may not know before reading the code"
+        },
+        {
+          "id": "derive-turn",
+          "label": "A cheap planning turn derives the files when `--files` is absent",
+          "abandons": "the footprint as a contract: the reconciliation then compares the agent's work with a guess of the same kind of agent, and a deviation means little"
+        },
+        {
+          "id": "derive-then-confirm",
+          "label": "Derive, print, and run only with `--yes` on the derived list",
+          "abandons": "an autonomous single call: two calls per task, and a confirmation step the direction says phax do never makes"
+        }
+      ],
+      "recommendation": "caller-gives",
+      "rationale": "The brief's direction makes the planned files the caller's contract; a derived list would reconcile the agent against itself. A caller that does not know its footprint has the plan path. Derivation can be a later slice behind its own flag."
+    },
+    {
+      "id": "q-model-effort",
+      "question": "Which model and effort does a task run with?",
+      "options": [
+        {
+          "id": "flags-else-catalog",
+          "label": "`--model` and `--effort` when given, else the routing catalog's default; held to phax.json's assignment bounds; both printed and recorded",
+          "abandons": "a per-project default without a flag: a project that wants every task on a stronger model passes the flag each time"
+        },
+        {
+          "id": "flags-else-config",
+          "label": "Flags, else new phax.json keys `do.model` and `do.effort`, else the catalog",
+          "abandons": "a small config: two more keys to document, validate and keep in step with the catalog's retirements"
+        },
+        {
+          "id": "flags-required",
+          "label": "`--model` and `--effort` are required",
+          "abandons": "the quick call: every task names a model, and a retired model id in an agent's script breaks its tasks"
+        }
+      ],
+      "recommendation": "flags-else-catalog",
+      "rationale": "The catalog already picks a model per provider and the assignment bounds already constrain what a project allows, so a task needs no new setting. A project default can be added later as config without changing the flags."
+    },
+    {
+      "id": "q-gate-default",
+      "question": "What gate profile does a task get when the caller names none?",
+      "options": [
+        {
+          "id": "required",
+          "label": "None: `--gate` is required, refused with exit 64 naming the defined profiles",
+          "abandons": "brevity: every call carries `--gate <profile>`, even in a project with a single profile"
+        },
+        {
+          "id": "config-default",
+          "label": "A phax.json `do.gateProfile` names the default; refused when neither is given",
+          "abandons": "one meaning per call across projects: the same command gates differently depending on a key the caller may not have read"
+        },
+        {
+          "id": "first-listed",
+          "label": "The first profile phax.json lists",
+          "abandons": "the rule plan-gate-profile set: a profile is never chosen by key order, which silently changes when the file is reordered"
+        }
+      ],
+      "recommendation": "required",
+      "rationale": "A plan always declares its profile; a task should say as much. The refusal names the profiles, so the cost is one flag the caller sees once. A config default can be added later without breaking calls that pass the flag."
+    },
+    {
+      "id": "q-keep",
+      "question": "Where are the intent and the one-phase plan kept, and how do the release notes and `phax records explain` name such a run?",
+      "options": [
+        {
+          "id": "request-and-trailer",
+          "label": "do-request.json (new `do-request` format) and the one-phase plan in the run folder, the do request carried by the phase record; a `Run-Kind: do` trailer on the phase commit; release notes list tasks in their own section; records explain shows an `origin`",
+          "abandons": "an unchanged persisted surface: one new format in the schemas package, one more trailer, and a release-notes section to maintain"
+        },
+        {
+          "id": "run-folder-only",
+          "label": "Run folder only (phax-plan.json and plan.md as today); the commit body holds the intent; release notes keep listing them as commits without a run",
+          "abandons": "the record: once the run folder is pruned, nothing says the change was a task, who asked for it or what footprint it declared, and every release warns about it"
+        },
+        {
+          "id": "run-status-field",
+          "label": "A required `origin` field in run-status.json and the phase record manifest instead of a new file",
+          "abandons": "two frozen shapes in one change: run-status (already moving in run-state-truth) and phase-record-manifest move again, for data a separate document holds as well"
+        }
+      ],
+      "recommendation": "request-and-trailer",
+      "rationale": "The records branch is phax's lasting memory, and the phase record already carries the run folder's files; a new document it carries is the smallest addition that survives pruning, and no existing shape moves. The trailer lets the release notes tell a task from an unmatched run without reading records."
+    },
+    {
+      "id": "q-concurrency",
+      "question": "May a `phax do` run while another run of the same project is in progress?",
+      "options": [
+        {
+          "id": "warn-overlap",
+          "label": "Yes, as two `phax run`s may today (the lock is per run); a warning names an open run that plans one of the same files",
+          "abandons": "a guarantee against two runs editing the same file: a conflict is discovered at merge, as for two plans today"
+        },
+        {
+          "id": "refuse-overlap",
+          "label": "Refuse (exit 11) when an open run plans one of the task's files",
+          "abandons": "a quick task beside a long run: a typo fix in a file a paused plan touches must wait for that run to end"
+        },
+        {
+          "id": "refuse-any",
+          "label": "Refuse any task while a run of the project is open",
+          "abandons": "the point of a quick task: an orchestrator could not delegate anything during a day-long run"
+        }
+      ],
+      "recommendation": "warn-overlap",
+      "rationale": "Runs already proceed side by side in their own worktrees, and the overlap surfaces at merge exactly as `phax plans overlap` reports for plans. A warning gives the caller the facts without blocking the work phax do exists to make quick."
+    }
+  ],
+  "arbitratedQuestions": [],
+  "planningNote": {
+    "settled": [
+      "The brief's direction (operator, 2026-11-19 and 2026-11-25) is not reopened: guarantees stay and ceremony goes; the caller states the footprint; a bound refuses beyond it; `phax do` is its own command and runs through the same use case as `phax run` (createRunFolder then executePlan); runs stay autonomous; the caller names the gate profile, an unknown one refused before the worktree. §5 is written to each §9 recommendation; another verdict reshapes only the requirements that question touches (q-bound: do-bound; q-approval: do-requester, do-requester-headless; q-model-effort: do-model-effort; q-gate-default: do-gate-missing; q-keep: do-request-record, do-explain, do-trailer, do-release-notes; q-concurrency: do-overlap).",
+      "Written against three specs, not today's code: phase-handoff-answered (the `phase-handoff` document, the draft, the `phax handoff` commands, coverage, corrective resumes, gaps, phase-handoff.json/.md and phase-handoff-findings.json — reused as is, no second handoff); run-state-truth (run-status.json records `security` and `providerPriority` with their sources and every resume uses them — `phax do` records them through the same run creation); run-start-and-base (`phax do` takes its start and base options with the same names, meaning and recording; their shape is that spec's).",
+      "The one phase of a task is the run's final phase: it runs the profile's every-phase and terminal steps and is kept open for review; `phax publish-pr` and the review commands act on it unchanged.",
+      "The one-phase plan: `phase-01`, headless, `acceptance: null`, no test lines, no optional files, `requiredCommands` empty, title from the intent's first line, commit subject = title, commit body = the whole intent; plan.md in the run folder is rendered by phax from the intent and the planned files so the phase prompt reads its section as for any plan. phax-plan.json keeps its shape.",
+      "Persisted shapes: (1) new format `do-request` (do-request.json, strict, every key required, `$schema` stamped, published in `@lbdremy/phax-schemas`), with a behaviour-corpus case tests/behaviourCorpus/cases/formats/do-request.json; (2) the phase record allowlist (src/domain/records/phaseRecordFiles.ts) gains do-request.json, not transcript-class. Shapes that do not move: phax-plan (a task's plan is an ordinary one), run-status (beyond run-state-truth's fields; `planRepoRelPath` absent as for a loose plan), phase-record-manifest (the origin is read from the carried do-request.json), phase-handoff and handoff-findings (phase-handoff-answered's), registry.",
+      "The schemas package closure grows by the new schema module; the operator lifts tests/unit/architecturalGuards.test.ts with a `CLOSURE_SRC_PENDING` list naming, indicatively, `src/schemas/doRequest.ts`, plus any module it imports not yet in `CLOSURE_SRC_ALLOWLIST` (planPath.ts and strictString.ts are expected to be in already, through phaxPlan.ts).",
+      "Answer contracts (no `$schema`, not persisted): `phax do --json` answers the `RunAnswer` outcomes of `phax run`, its `review_open` gaining `handoff` (the phase-handoff document) and `handoffGaps`, also answered by `phax resume` on a do run; `phax records explain --json` gains `origin`.",
+      "Exit codes keep their README labels: 0 review open; 2 unknown gate profile and `isolated` (plan or config validation, as `phax run`); 11 bound, protected planned file, assignment bound (preflight refusal); 64 refused call (no `--gate`, no or malformed `--files`, empty intent, missing `--by` without a terminal, `--hold`); pauses and stops as `phax run` (1, 4, 13, 15 …).",
+      "Docs: docs/upgrading.md gets a release entry — the new `phax do` command and its exit codes; do-request.json in the run folder and the phase record, a new `do-request` format in `@lbdremy/phax-schemas` (an older package cannot read it); the `Run-Kind: do` trailer; `phax records explain --json`'s `origin`; the release notes' tasks section; the optional phax.json `do.maxFiles` (8 when absent). docs/json-output.md: the `phax do` answer (outcomes of `phax run`, `handoff` and `handoffGaps` on `review_open`, the same on `phax resume` of a do run), its refusal codes in the exit-code list, its dry-run answer, the overlap warning as a note, records explain's `origin`. docs/delegating.md: a \"Delegate a task\" section before \"Delegate a change\": `phax do \"<intent>\" --files <paths> --gate <profile> --by machine:<grant> --json`, reading `handoff` and `handoffGaps` from the answer and the exit code, then `phax finding list` / `phax publish-pr`; and a sentence on when a plan is required (the bound)."
+    ],
+    "open": [
+      "The final spelling of `--name`, `--by`, `--files` (comma list or repeated flag), the `-` stdin form, the dry-run and progress lines, do-request.json's field names, the trailer's name and the release-notes section title are indicative; the refusal exit codes, `--gate`, the presence of the handoff document in the answer and the refusal conditions are not.",
+      "How the short name is derived from the intent when `--name` is absent (slug of its first words, bumped as `phax run` bumps a taken name) is the planner's.",
+      "Whether the routing catalog's default model and effort is per provider or one value (q-model-effort) is the planner's to read from the model-routing layer; the do request records what ran.",
+      "How the overlap check reads open runs' planned files (registry plus each run's phax-plan.json) is the planner's; it must not read another project's runs."
+    ],
+    "constraints": [
+      "`phax do` and `phax run` share one use case after the run is named; the CLI definition holds no business logic, building the one-phase plan and the do request is app/domain code, and every read of git (start-commit existence, identity) goes through a port.",
+      "The phase guard classifies `phax do` as refused inside a phase worktree, like `phax run`.",
+      "The intent is untrusted input decoded at the boundary; the files are decoded as canonical plan paths (`PlanPath`), duplicates refused.",
+      "No back-compat shims: do-request's fields are all required; a run folder without do-request.json is a plan's run, never a task read with defaults.",
+      "Every new persisted shape is versioned with its `$schema` stamp and covered by behaviour-corpus cases in the same change; a shape that moves is frozen under src/schemas/history/ first.",
+      "Claims about phax in docs, help and the README name only what ships in the release that ships `phax do`; the marketing site (marketing-site spec) announces it only after it ships, and this run edits no marketing page.",
+      "Tests never read ~/.phax or a provider's home; they use a temporary PHAX_HOME and fake provider binaries."
+    ]
+  },
+  "docsPage": {
+    "kind": "page",
+    "page": "docs/phax-do.md",
+    "reader": "An operator or an orchestrating agent with a task of under an hour who wants it gated, reconciled and recorded without writing a spec or a plan, and needs to know the bound beyond which a plan is required.",
+    "example": "$ phax do \"Export invoices as CSV from the billing page\" --files src/app/exportInvoices.ts,docs/export.md --gate standard --by machine:orchestrator --json\nThe task runs as one phase in its own worktree under the `standard` profile; the answer's `review_open` outcome carries the phase's handoff document, whose justification covers the one fixture it added outside the two planned files, and `handoffGaps` is empty. `phax publish-pr export-invoices-as-csv` opens the pull request. With 12 planned files, the same call exits 11 and says to write a plan."
+  }
+}
