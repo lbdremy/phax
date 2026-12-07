@@ -1,0 +1,655 @@
+---
+status: Draft
+date: 2026-12-07
+audience: implementation planning with Claude Code
+scope: functional behavior and consumption surface
+---
+# Run state tells the truth
+
+## 1. Context
+
+A run's state lives in `run-status.json` (format `run-status`, current stamp 0.33.0, read by frozen 0.26.0, 0.17.0 and pre-schema readers). It records the hold, the gate profile, the skill edit consent and the plan path. It does not record the security mode or the provider priority the run was started with.
+
+What is already true at 0.46.0, rechecked against the code:
+- `phax resume` takes its configuration from the run's snapshot (`config-snapshot.json`), not from `phax.json`. Only `--reload-config` replaces it. So SEC-04's "a config edit between run and resume applies silently" is closed, except through `--reload-config`.
+- The mode is still not the run's. `phax run` resolves `--security` over `security.profile`, but `phax resume` passes no mode, so the resume falls back to the snapshot's `security.profile`. A run started with `--security secure` over an `unsafe` profile resumes unsafe, with no banner. `isolated` is refused by `phax run` (exit 2) and accepted by `phax resume`.
+- A resumed session rebuilds its policy and never rewrites the phase's `security.json`. Only a phase entered fresh writes it, and a close sets its `stop` section.
+- `--provider-priority` lives in memory for one invocation, on `run` and on `resume`. A resume without it routes by `model-routing.json`. The pause and retry hints repeat the flag.
+- Refused resume: since `agent-cli-ergonomics`, `checkResume` runs the resume preflight and the whole run preflight set before any lock or state change, read-only. That set covers MCP files, records sync, models, plan sections, assignment, interactive, acceptance, skill edit consent and `runsFrom`. Re-entry reads happen before `RunResumeRequested` and leave the state alone. Four refusals remain at the restarted phase's entry, after `RunResumeRequested` has moved the run to `running`. Each reaches the `RunFailed` guard:
+  - a routing refusal for a phase entered fresh;
+  - a provider confinement refusal while the session is built: no writable path, a Vibe `accept-edits.toml` agent profile, or a Vibe extra root holding `.vibe/` or `.agents/`;
+  - a missing acceptance commit, which the `acceptance` help topic documents as failing the run;
+  - the checks this spec adds.
+- MCP, per provider:
+  - **Claude Code, secure:** passes `--strict-mcp-config` for every mode but `provider-default`, and `--mcp-config` only under `allowlist`. So `local-only` loads no server.
+  - **Codex:** passes nothing for MCP in any mode. Its capability says `supported`. The `mcp-unenforced` mark exists but is never set.
+  - **Vibe:** turns MCP off under `disabled` and `allowlist`, the latter with no mark. Under `local-only` it loads every server, remote ones included. Its `grep` tool has no `outside_workdir` override.
+  - **Unsafe sessions:** record the configured `mcp` mode, while the unsafe flags carry no MCP restriction.
+- The review policy grants a bare `git`. The two reviews override it with their read-only git list, and authoring, decide and revise sessions are read-only.
+- `security.json` is version 4, read by its own reader. It is not a `$schema` format and not in the schemas package.
+- `docs/security.md` is out of step with the code in three places:
+  - it says Codex MCP is `Supported`;
+  - it says `local-only` allows local servers;
+  - it shows an unsafe banner that is not the one the code prints.
+
+Evidence to gather before approval, by a person, outside any phase: the Codex probe in §10. It runs in a temporary `CODEX_HOME` with a made-up config and a made-up local MCP server. It never reads `~/.codex`, `auth.json` or any credential. Its findings are pasted here, or into the run's review.
+
+Ground read:
+
+- `docs/briefs/run-state-truth.md` — The brief: the operator's direction (not reopened), the Codex probe, the three §9 questions, the persisted shapes and the guard's CLOSURE_SRC_PENDING.
+- `docs/security/reports/2026-11-23-opus-high-5.5-security-report.md` — SEC-04 (resume ignores the run's mode, stale security.json, no banner, isolated accepted by resume), SEC-05 (Codex MCP recorded as enforced, nothing passed), SEC-36 (Vibe grep, local-only, bare git).
+- `docs/security/reports/2026-11-23-mistral-large-4-0-high-cross-validation.md` — Confirms SEC-04 and SEC-05 against the code and ranks them 9 and 10.
+- `NEXT_STEPS.md` — Security roadmap phase 2; the Small follow-ups 'a run does not keep its --provider-priority' and 'a refused phax resume should leave the run as it was'.
+- `src/schemas/status.ts` — run-status fields today: hold, gateProfileId, allowSkillEdits, planRepoRelPath; no security mode, no provider priority.
+- `src/schemas/release.ts` — run-status's current stamp is 0.33.0; PHAX_RELEASE is 0.47.0.
+- `src/schemas/persisted.ts` — readRunStatusFile: frozen 0.26.0 and 0.17.0 readers and the pre-schema one; no frozen 0.33.0 module yet.
+- `src/cli/definitions/run.ts` — resolveSecurityMode (flag over security.profile), isolated refused with exit 2, UNSAFE_WARNING printed only here; --provider-priority parsed in memory.
+- `src/cli/definitions/resume.ts` — Resume passes no securityMode to executePlan; reads the run's config snapshot (or --reload-config); --provider-priority in memory only; retry hints repeat it.
+- `src/app/resumeCheck.ts` — checkResume: the resume preflight and the whole run preflight set, read-only and lock-free, before any lock or state change.
+- `src/app/resumePreflight.ts` — The refusals checkResume answers, with their exits; clearResumedRun runs runPreflights with the recorded gate profile.
+- `src/app/executePlan.ts` — securityMode falls back to config.security.profile; reentryReading leaves state on re-entry reads; RunResumeRequested then RunFailed on a later refusal; resolvePhaseAgent writes security.json only for a phase entered fresh; the resumed path rebuilds the policy without rewriting it.
+- `src/domain/session/codexFlags.ts` — buildCodexSecurityFlags emits sandbox, approval, writable roots and network; the comment admits no MCP flag.
+- `src/domain/session/vibeFlags.ts` — grep gets no outside_workdir; VIBE_ENABLE_MCP=false only for disabled and allowlist, so local-only loads every server.
+- `src/domain/session/claudePermissionFlags.ts` — Secure Claude Code passes --strict-mcp-config for every mode but provider-default, --mcp-config only under allowlist: local-only loads none.
+- `src/domain/security/capabilities.ts` — codex-cli mcpAllowlist 'supported'; evaluateProviderSecurity only ever sets partial-filesystem; mcp-unenforced never set.
+- `src/domain/security/resolveReviewPolicy.ts` — agentCommands: ['git']; reviewCode and reviewCompliance override it with CODE_REVIEW_AGENT_COMMANDS.
+- `src/domain/security/agentCommands.ts` — CODE_REVIEW_AGENT_COMMANDS: git log, diff, show, status, ls-files, blame.
+- `src/schemas/securityPosture.ts` — security.json version 4 with its own reader lifting 1–3; marks partial-filesystem, mcp-unenforced, command-precision. Not a $schema format, not in the schemas package.
+- `tests/unit/architecturalGuards.test.ts` — CLOSURE_SRC_ALLOWLIST lists status.ts and the frozen run-status 0.17.0, 0.26.0 and pre-schema modules.
+- `docs/security.md` — Capability table says Codex MCP 'Supported'; MCP modes say local-only allows local servers; the unsafe banner block differs from the code's.
+- `docs/model-routing.md` — --provider-priority overrides for 'that single invocation without writing any file'.
+- `docs/json-output.md` — resume's preview outcome fields; notes and error lines; exit codes.
+- `docs/upgrading.md` — 0.47.0 is the open release section.
+
+## 2. Problem
+
+The run's own state can say one thing while the run does another.
+
+A run started secure can resume unsafe. That happens silently, with a `security.json` that still says `secure`. A resume without `--provider-priority` can move a Claude run to Vibe, as it did on 2026-10-28.
+
+Codex sessions run every MCP server of the user's Codex config, outside its sandbox, while `security.json` says `mcp: disabled` with no mark. Vibe under `local-only` starts remote servers, and the docs promise a `grep` confinement that is not set.
+
+A resume refused at the restarted phase's entry leaves the run `failed`, which every later resume refuses until `phax reset-phase`.
+
+An operator, a reviewer or an auditor reading `run-status.json`, `security.json` or `docs/security.md` cannot trust what they read. That defeats the purpose of recording a posture at all.
+
+## 3. Product goal
+
+A run runs with what it was started with: its security mode and provider priority are recorded at start and every resume uses them. Changing them takes an explicit, visible act, and a run is never downgraded silently. What phax records about a session's confinement is what the provider was actually told: where phax cannot enforce a policy, the record and the docs say so. A refused resume leaves the run exactly as it was.
+
+> Every claim phax writes about a run or a session holds for the process that actually ran.
+
+## 4. Terminology
+
+- **recorded mode** — The security mode (`secure` or `unsafe`) written into run-status.json when the run is created, with its source: `flag` (`phax run --security`), `config` (the configuration's `security.profile`) or `unrecorded` (taken at the first resume of a run started before this change).
+- **recorded priority** — The provider priority written into run-status.json when the run is created, with its source: `flag` (`--provider-priority`), `model-routing` (the `providerPriority` of the phax home's model-routing.json at that moment) or `unrecorded` (as for the mode).
+- **drift** — A difference between a recorded value and what a resume would otherwise read: the run's configuration (snapshot or reloaded) says another `security.profile`, or model-routing.json now lists another priority than a `model-routing`-sourced recorded priority.
+- **told** — What a provider session receives: its argument vector and the environment phax adds. A policy is enforced only when what it was told carries the flags or variables that enforce it.
+- **mcp-unenforced** — The security.json mark of a session whose MCP policy is not `provider-default` and whose provider was told nothing that enforces it.
+- **mcp-narrowed** — The new security.json mark of a session whose provider was told to load fewer MCP servers than the policy allows: none under `local-only`, or none under `allowlist` where the provider cannot load only the listed ones.
+- **restarted phase** — The phase a resume starts at: the next pending phase the resume decision names.
+- **legacy run** — A run whose run-status.json was written before this change, so it records neither a mode nor a priority.
+
+## 5. Functional requirements
+
+### 5.1 A run records its security mode
+
+WHEN `phax run` creates a run THE system SHALL record in run-status.json the effective security mode and its source (`flag` or `config`).
+
+### 5.2 A run records its provider priority
+
+WHEN `phax run` creates a run THE system SHALL record in run-status.json the effective provider priority and its source (`flag` or `model-routing`).
+
+### 5.3 A resume runs with the recorded values
+
+WHILE a run records a mode and a priority THE system SHALL run every phase, fix turn, handoff turn and run-end review a resume starts with the recorded mode and the recorded priority, whatever the configuration's `security.profile` or model-routing.json's `providerPriority` say.
+
+### 5.4 A resume says what it resumes with
+
+WHEN `phax resume` answers a preview (`--dry-run`) or resumes (`--yes`) THE system SHALL print the security mode and provider priority it resumes with, each with its source, and carry both in the preview answer.
+
+### 5.5 Drift is warned, the recorded value kept
+
+IF a resume finds drift THEN the system SHALL keep the recorded value and print a warning naming the recorded value, the current one and that a new run is how to change it.
+
+### 5.6 An explicit priority replaces the recorded one
+
+WHEN `phax resume --yes` is given a `--provider-priority` that differs from the recorded priority THE system SHALL resume with it, record it as the run's priority with source `flag` before the restarted phase starts, and print the change.
+
+### 5.7 A resume never changes the mode
+
+The system SHALL offer no way for `phax resume` to change a run's recorded mode: `phax resume` has no `--security` option.
+
+### 5.8 The unsafe banner on resume
+
+WHILE a resume would run in `unsafe` mode THE system SHALL print the unsafe banner on stderr (a note under `--json`) before the restarted phase starts, on `--dry-run` and on `--yes`.
+
+### 5.9 Resume refuses isolated as run does
+
+IF a resume would run in `isolated` mode THEN the system SHALL refuse it with exit 2 and the sentence `phax run` gives for `isolated`.
+
+### 5.10 Runs started before the change
+
+IF a resume reads a legacy run THEN the system SHALL read it by its own frozen shape and resume with its configuration's `security.profile` and model-routing.json's priority, or `--provider-priority` when given. It SHALL print a note saying neither was recorded at start, and record both with source `unrecorded`, or `flag` for a given priority.
+
+### 5.11 A resumed session rewrites security.json
+
+WHEN a resume starts an agent session for a phase that already has a security.json THE system SHALL rewrite that phase's security.json with the posture that session was given, keeping its `stop` section as it was.
+
+### 5.12 Hints name the plain resume
+
+The system SHALL name the resume command in pause outcomes, retry hints and resume-instructions.md as `phax resume <run> --yes`, without `--provider-priority`.
+
+### 5.13 A refused resume changes nothing
+
+IF `phax resume` is refused before the restarted phase's first agent session starts THEN the system SHALL leave the run's run-status.json (state, stoppedReason, lastError, updatedAt), every phase's status.json and security.json as they were. This covers a routing refusal, a provider confinement refusal, a missing acceptance commit and the refusals this spec adds.
+
+### 5.14 MCP is enforced or marked
+
+IF a session's MCP mode is not `provider-default` and its provider was told nothing that enforces it THEN the system SHALL mark the session `mcp-unenforced` in security.json, in secure and unsafe mode alike.
+
+### 5.15 A narrowed MCP set is marked
+
+WHEN a session's provider is told to load fewer MCP servers than the policy allows THE system SHALL mark the session `mcp-narrowed` in security.json.
+
+### 5.16 Codex starts no MCP server under disabled and local-only
+
+WHERE the Codex probe confirmed the override THE system SHALL tell every Codex session phax starts whose MCP mode is `disabled` or `local-only` to load no MCP server (`-c mcp_servers={}`).
+
+### 5.17 Codex unconfirmed stays marked
+
+IF the Codex probe has not confirmed an override THEN the system SHALL record Codex's MCP capability as `unsupported` and mark every Codex session whose MCP mode is not `provider-default` `mcp-unenforced`.
+
+### 5.18 Codex under allowlist
+
+WHERE a Codex session's MCP mode is `allowlist` THE system SHALL tell Codex to load only the allowlisted servers if the probe proved a per-server override, and otherwise tell it to load none and mark the session `mcp-narrowed`.
+
+### 5.19 The capability table follows the code
+
+The system SHALL report, in `phax security status` and in docs/security.md's capability table, for each provider and MCP mode exactly what the provider is told: `enforced`, `narrowed` (none loaded) or `unsupported`.
+
+### 5.20 Vibe grep stays in the working directories
+
+The system SHALL give the `grep` tool of every secure or read-only Vibe session `outside_workdir: "deny"`, as it does the other tools it names.
+
+### 5.21 Vibe local-only loads no remote server
+
+WHERE a Vibe session's MCP mode is `local-only` THE system SHALL turn MCP servers and connectors off (`VIBE_ENABLE_MCP=false`, `VIBE_ENABLE_CONNECTORS=false`) and check them in the turn's exported config.
+
+### 5.22 The review policy names its git subcommands
+
+The system SHALL grant review, authoring, decide and revise sessions, when they are granted git at all, exactly `git log`, `git diff`, `git show`, `git status`, `git ls-files` and `git blame`, and never a bare `git`.
+
+## 6. Surface
+
+### file: run-status.json — normative
+
+Summary: A run's status now names the security mode and provider priority it was started with, and where each came from.
+
+before:
+
+    {
+      "$schema": "https://docs.phax.run/schemas/run-status/0.33.0.json",
+      "namespace": "example",
+      "shortName": "garden-sync",
+      "runId": "r-20261207-0912",
+      "state": "rate_limited",
+      "createdAt": "2026-12-07T09:12:00.000Z",
+      "updatedAt": "2026-12-07T10:40:00.000Z",
+      "phasesCount": 4,
+      "currentPhaseIndex": 2,
+      "gateProfileId": "standard",
+      "stoppedReason": "rate_limited",
+      "hold": { "selection": "none" }
+    }
+
+after:
+
+    {
+      "$schema": "https://docs.phax.run/schemas/run-status/0.47.0.json",
+      "namespace": "example",
+      "shortName": "garden-sync",
+      "runId": "r-20261207-0912",
+      "state": "rate_limited",
+      "createdAt": "2026-12-07T09:12:00.000Z",
+      "updatedAt": "2026-12-07T10:40:00.000Z",
+      "phasesCount": 4,
+      "currentPhaseIndex": 2,
+      "gateProfileId": "standard",
+      "stoppedReason": "rate_limited",
+      "hold": { "selection": "none" },
+      "security": { "mode": "secure", "source": "flag" },
+      "providerPriority": { "providers": ["claude-code", "codex-cli"], "source": "flag" }
+    }
+
+    security.mode: "secure" | "unsafe"
+    security.source: "flag" | "config" | "unrecorded"
+    providerPriority.source: "flag" | "model-routing" | "unrecorded"
+
+### cli: phax resume --dry-run — indicative
+
+Summary: A resume preview shows the security mode and provider priority the run resumes with, and where each came from.
+
+before:
+
+    $ phax resume garden-sync --dry-run
+    Run "example.garden-sync" (state: rate_limited) — would resume from phase 3: phase-03
+    configuration: the run's snapshot of 2026-12-07T09:12:00.000Z
+
+after:
+
+    $ phax resume garden-sync --dry-run
+    Run "example.garden-sync" (state: rate_limited) — would resume from phase 3: phase-03
+    configuration: the run's snapshot of 2026-12-07T09:12:00.000Z
+    security: secure (recorded at start, from --security)
+    provider priority: claude-code → codex-cli (recorded at start, from --provider-priority)
+
+### cli: phax resume drift warning — indicative
+
+Summary: When the configuration or model-routing.json now says otherwise, the resume keeps what the run started with and says so.
+
+before:
+
+    $ phax resume garden-sync --yes --reload-config
+    configuration reloaded from /repo/phax.json (changed)
+    # the run silently continues under the reloaded security.profile
+
+after:
+
+    $ phax resume garden-sync --yes --reload-config
+    configuration reloaded from /repo/phax.json (changed)
+    Warning: phax.json now says security.profile "unsafe"; this run keeps "secure", the mode it started with. Start a new run to change it.
+    security: secure (recorded at start, from --security)
+
+### cli: phax resume --provider-priority — indicative
+
+Summary: A priority given to a resume now replaces the run's recorded priority, and every later resume keeps it without the flag.
+
+before:
+
+    $ phax resume garden-sync --yes --provider-priority codex-cli,claude-code
+    # this invocation only; the next plain resume routes by model-routing.json
+
+after:
+
+    $ phax resume garden-sync --yes --provider-priority codex-cli,claude-code
+    provider priority: codex-cli → claude-code (from --provider-priority, replaces claude-code → mistral-vibe recorded at start)
+
+### cli: phax resume in unsafe mode — normative
+
+Summary: Resuming an unsafe run prints the same unsafe banner as starting one.
+
+before:
+
+    $ phax resume garden-sync --yes
+    Run "example.garden-sync" (state: interrupted) — would resume from phase 2: phase-02
+
+after:
+
+    $ phax resume garden-sync --yes
+    ┌─────────────────────────────────────────────────────────────┐
+    │  ⚠️  UNSAFE MODE — HOST UNRESTRICTED                               │
+    │  …the banner phax run prints, unchanged…                       │
+    └─────────────────────────────────────────────────────────────┘
+    Run "example.garden-sync" (state: interrupted) — would resume from phase 2: phase-02
+    security: unsafe (recorded at start, from phax.json security.profile)
+
+### cli: phax resume refusals — normative
+
+Summary: A resume that would run isolated, or is given --security, is refused and leaves the run as it was.
+
+before:
+
+    $ phax resume garden-sync --yes          # run's configuration says "isolated"
+    # resumed under isolated, treated as secure
+    $ phax resume garden-sync --yes --security unsafe
+    error: unknown option '--security'       # exit 64
+
+after:
+
+    $ phax resume garden-sync --yes          # legacy run, configuration says "isolated"
+    External sandbox mode is planned but not available yet. Use 'secure' for provider-native restrictions or 'unsafe' for host-unrestricted execution.
+    $? = 2   # run-status.json, status.json and security.json unchanged
+    $ phax resume garden-sync --yes --security unsafe
+    error: unknown option '--security'
+    $? = 64
+
+### cli: phax resume of a run started before the upgrade — indicative
+
+Summary: Resuming a run started before the upgrade says the run recorded no mode or priority and which ones it takes.
+
+    $ phax resume garden-sync --yes
+    Note: this run was started before phax recorded a run's security mode and provider priority; it resumes with security.profile "secure" from its configuration and the priority of model-routing.json, recorded now as unrecorded at start.
+    security: secure (unrecorded at start, from the run's configuration)
+    provider priority: mistral-vibe → codex-cli → claude-code (unrecorded at start, from model-routing.json)
+
+### api: phax resume --dry-run --json — normative
+
+Summary: The resume preview answer now carries the security mode and provider priority the run resumes with.
+
+before:
+
+    {"qualifiedName":"example.garden-sync","crossProject":false,"outcome":{"kind":"preview","fromState":"rate_limited","nextPhaseId":"phase-03","nextPhaseIndex":2,"skippedPhaseIds":[],"owedStep":"none","skipAcceptance":false}}
+
+after:
+
+    {"qualifiedName":"example.garden-sync","crossProject":false,"outcome":{"kind":"preview","fromState":"rate_limited","nextPhaseId":"phase-03","nextPhaseIndex":2,"skippedPhaseIds":[],"owedStep":"none","skipAcceptance":false,"security":{"mode":"secure","source":"flag"},"providerPriority":{"providers":["claude-code","codex-cli"],"source":"flag"}}}
+
+### api: phax run and phax resume pause outcome — indicative
+
+Summary: A paused run's resume command no longer repeats --provider-priority, because the run remembers it.
+
+before:
+
+    "resumeCommand": "phax resume garden-sync --yes --provider-priority claude-code"
+
+after:
+
+    "resumeCommand": "phax resume garden-sync --yes"
+
+### file: <run>/<phase>/security.json — normative
+
+Summary: A phase's security record now marks MCP that was not enforced or was narrowed, and a resumed session rewrites it with what that session was told.
+
+before:
+
+    {
+      "version": 4,
+      "mode": "secure",
+      "provider": "codex-cli",
+      "mcp": { "mode": "disabled", "allow": [] },
+      "downgraded": false,
+      "marks": [],
+      "stop": null
+    }
+
+after:
+
+    {
+      "version": 5,
+      "mode": "secure",
+      "provider": "codex-cli",
+      "mcp": { "mode": "disabled", "allow": [] },
+      "downgraded": false,
+      "marks": ["mcp-unenforced"],
+      "stop": null
+    }
+
+    marks: "partial-filesystem" | "mcp-unenforced" | "mcp-narrowed" | "command-precision"
+
+### internal: codex session arguments — indicative
+
+Summary: A Codex session phax starts under MCP mode disabled or local-only loads no MCP server from the user's Codex config.
+
+before:
+
+    codex exec -c sandbox_mode="workspace-write" -c approval_policy="never" -c sandbox_workspace_write.writable_roots=["/wt"] -c sandbox_workspace_write.network_access=false …
+
+after:
+
+    codex exec -c sandbox_mode="workspace-write" -c approval_policy="never" -c sandbox_workspace_write.writable_roots=["/wt"] -c sandbox_workspace_write.network_access=false -c mcp_servers={} …
+
+### internal: Vibe session environment — normative
+
+Summary: A secure or read-only Vibe session's grep cannot reach outside the working directories, and local-only turns MCP off.
+
+before:
+
+    VIBE_TOOLS={…,"grep":{"allowlist":[]}}
+    # local-only: no VIBE_ENABLE_MCP, every server loads
+
+after:
+
+    VIBE_TOOLS={…,"grep":{"allowlist":[],"outside_workdir":"deny"}}
+    # local-only:
+    VIBE_ENABLE_MCP=false
+    VIBE_ENABLE_CONNECTORS=false
+
+### file: docs/security.md capability table — indicative
+
+Summary: The provider capability table says, per MCP mode, what each provider is actually told.
+
+before:
+
+    | Provider       | Filesystem Jail | Network control | MCP Allowlist         |
+    | `claude-code`  | Strong, …       | None enforced   | Supported             |
+    | `codex-cli`    | Strong, OS sandbox | On/off       | Supported             |
+    | `mistral-vibe` | Strong, …       | None            | Unsupported (MCP off) |
+
+after:
+
+    | Provider       | MCP `disabled` | MCP `local-only`   | MCP `allowlist`      |
+    | `claude-code`  | enforced       | narrowed (none)    | enforced             |
+    | `codex-cli`    | enforced       | narrowed (none)    | narrowed (none)      |
+    | `mistral-vibe` | enforced       | narrowed (none)    | narrowed (none)      |
+
+    (codex-cli reads `unsupported` in all three until the probe confirms the override; unsafe sessions read `unsupported` wherever their flags carry no MCP restriction)
+
+## 7. Non-goals
+
+- SEC-34 (the environment passed to agents and gates), the OS sandbox (`secure-mode-sandbox`), security phases 3 and 6, SEC-01 and SEC-03. A finding of the Codex probe about a worktree's `.codex/config.toml` goes to SEC-01, not to this run.
+- The `isolated` mode itself: it stays refused.
+- A `--security` option on `phax resume`, or any other way to change a running run's mode.
+- Recording the whole security policy in run-status.json: the run's configuration snapshot already pins `allowWrite`, `agentCommands` and `mcp`, and `--reload-config` stays the explicit way to change them.
+- Reading any provider's user configuration (`~/.codex`, `~/.vibe`, `~/.claude`) to find which MCP servers are local: phax never reads a provider's configuration.
+- Translating `mcp.allow` files into Codex server definitions unless the probe proves a per-server override.
+- Rewriting existing security.json files or run-status.json files of runs that are not resumed.
+- Showing the recorded mode and priority in `phax ls` or `phax session-info`.
+- The `git diff --output` write residual of allowed shell commands on Claude Code and Vibe (secure-mode-sandbox).
+
+## 8. Acceptance criteria
+
+### A secure run over an unsafe config resumes secure
+
+Given phax.json says `security.profile: "unsafe"`, and a run started with `phax run --security secure` paused on a rate limit at phase-02, when `phax resume <run> --yes` runs, then run-status.json holds `"security": { "mode": "secure", "source": "flag" }`, every session it starts is given the secure flags (no `--dangerously-bypass-approvals-and-sandbox`, no `bypassPermissions`), each resumed phase's security.json says `"mode": "secure"`, and no unsafe banner is printed. (refs §5.1, §5.3)
+
+### A run keeps its provider priority
+
+Given model-routing.json lists `mistral-vibe` first, and a run started with `--provider-priority claude-code` paused before phase-02, when `phax resume <run> --yes` runs without `--provider-priority`, then phase-02 routes to claude-code, and run-status.json holds `"providerPriority": { "providers": ["claude-code"], "source": "flag" }`. (refs §5.2, §5.3)
+
+### A run without flags records its config sources
+
+Given a phax home whose model-routing.json lists `["codex-cli", "claude-code"]` and a phax.json whose `security.profile` is `secure`, when `phax run --plan <plan>` creates the run, then run-status.json holds `"security": { "mode": "secure", "source": "config" }` and `"providerPriority": { "providers": ["codex-cli", "claude-code"], "source": "model-routing" }`. (refs §5.1, §5.2)
+
+### The preview names mode and priority
+
+Given a paused run that recorded secure from `flag` and `claude-code, codex-cli` from `flag`, when `phax resume <run> --dry-run` runs, then `phax resume <run> --dry-run --json`, then the text preview prints a `security: secure` line and a `provider priority: claude-code → codex-cli` line, each naming its source, and the JSON preview outcome carries `"security": {"mode":"secure","source":"flag"}` and `"providerPriority": {"providers":["claude-code","codex-cli"],"source":"flag"}`. (refs §5.4)
+
+### A reloaded unsafe profile is warned and ignored
+
+Given a run that recorded `secure` from `config`, whose main checkout's phax.json now says `security.profile: "unsafe"`, when `phax resume <run> --yes --reload-config` runs, then a warning on stderr names `secure` and `unsafe` and says a new run is how to change it, the resumed sessions are given the secure flags, and run-status.json's `security` is unchanged. (refs §5.5, §5.3)
+
+### A changed model-routing.json is warned and ignored
+
+Given a run that recorded its priority from `model-routing`, and model-routing.json's `providerPriority` edited since, when `phax resume <run> --yes` runs, then a warning names both lists, and the restarted phase routes by the recorded list. (refs §5.5)
+
+### A resume's priority flag is recorded
+
+Given a run that recorded `claude-code → mistral-vibe`, when `phax resume <run> --yes --provider-priority codex-cli,claude-code` runs and the run pauses again, then a line names the new and the replaced priority, the restarted phase routes to codex-cli, and run-status.json holds `"providerPriority": { "providers": ["codex-cli", "claude-code"], "source": "flag" }` before the phase's session starts. A later plain `phax resume <run> --yes` routes by that list. (refs §5.6)
+
+### Resume has no --security
+
+Given a paused run, when `phax resume <run> --yes --security unsafe` runs, then it exits 64 with `error: unknown option '--security'` (a `refused` line under `--json`), and run-status.json is byte-identical. (refs §5.7)
+
+### The unsafe banner prints on resume
+
+Given a paused run that recorded `unsafe`, when `phax resume <run> --dry-run` runs, then `phax resume <run> --yes --json`, then `phax resume <run>` alone, then the first two print the unsafe banner `phax run` prints on stderr (as `note` lines under `--json`) before the restarted phase starts, and the third exits 15 with nothing else printed. (refs §5.8)
+
+### Resume refuses isolated
+
+Given a legacy run whose configuration snapshot says `security.profile: "isolated"`, when `phax resume <run> --yes` runs, then it exits 2 with the sentence `phax run` gives for isolated, and run-status.json, every status.json and every security.json are byte-identical. (refs §5.9, §5.13)
+
+### A legacy run resumes marked
+
+Given a run-status.json stamped 0.33.0 with no `security` and no `providerPriority`, whose snapshot says `security.profile: "secure"`, in a temporary PHAX_HOME, when `phax resume <run> --yes` runs, then a note says the run recorded neither at start and names what it takes, the sessions run secure, and run-status.json is rewritten at the current stamp with `"security": { "mode": "secure", "source": "unrecorded" }` and `"providerPriority": { …, "source": "unrecorded" }`. The frozen 0.33.0 reader decodes the behaviour-corpus cases of that shape. (refs §5.10)
+
+### A resumed session rewrites security.json
+
+Given a phase paused as gates_exhausted whose security.json was written at its start, and a configuration reloaded with an extra `allowWrite` path, when `phax resume <run> --yes --reload-config` starts the phase's fix session, then the phase's security.json lists the extra path in `filesystem.allowWrite`, names the session's provider, and keeps its `stop` section as it was. (refs §5.11)
+
+### Pause hints name the plain resume
+
+Given a run started with `--provider-priority claude-code`, when it pauses on a rate limit, and `phax run --json` answers its `paused` outcome, then the outcome's `resumeCommand` is `phax resume <run> --yes`, and so is the command in resume-instructions.md, both without `--provider-priority`. (refs §5.12)
+
+### A refusal at the restarted phase leaves the run as it was
+
+Given a run paused as `rate_limited` at phase-03, and in turn: providers.json disabling the only provider that serves phase-03 (routing refusal); a `$VIBE_HOME/agents/accept-edits.toml` in a temporary VIBE_HOME with phase-03 routed to Vibe (confinement refusal); and a passing phase whose acceptance phase noted no commit, when `phax resume <run> --yes` runs in each case, then each exits with its refusal's code, and run-status.json (state `rate_limited`, stoppedReason, lastError, updatedAt), every status.json and every security.json are byte-identical to before. Once the cause is removed, `phax resume <run> --yes` resumes from phase-03. (refs §5.13)
+
+### Codex is told to load no MCP server
+
+Given the probe confirmed `-c mcp_servers={}`, and a secure run whose phase routes to codex-cli with `mcp.mode` `disabled`, then `local-only`, when the phase's session starts (a fake codex records its argv), then the argument vector carries `-c mcp_servers={}`, and security.json's `marks` holds no `mcp-unenforced` (and `mcp-narrowed` under `local-only`). (refs §5.16, §5.14, §5.15)
+
+### Unconfirmed Codex MCP is marked
+
+Given the probe did not confirm the override, and a secure Codex phase with `mcp.mode: "disabled"`, when the session starts, and `phax security status --json` runs, then security.json's `marks` holds `mcp-unenforced`, and the status report gives codex-cli's MCP support as `unsupported`. (refs §5.17, §5.14, §5.19)
+
+### Unsafe sessions mark unenforced MCP
+
+Given an unsafe run with `mcp.mode: "disabled"` on claude-code, whose unsafe flags carry no MCP restriction, when a phase session starts, then its security.json's `marks` holds `mcp-unenforced`. (refs §5.14)
+
+### Codex allowlist loads none, marked
+
+Given the probe proved no per-server override, and a Codex phase with `mcp.mode: "allowlist"` and one `mcp.allow` file, when the session starts, then its argument vector carries `-c mcp_servers={}` and its security.json's `marks` holds `mcp-narrowed`. (refs §5.18, §5.15)
+
+### Vibe allowlist is marked narrowed
+
+Given a secure Vibe phase with `mcp.mode: "allowlist"`, when the session starts, then its environment carries `VIBE_ENABLE_MCP=false` and its security.json's `marks` holds `mcp-narrowed`. (refs §5.15)
+
+### The docs table matches the code
+
+Given the capability record phax holds per provider and MCP mode, when the docs test compares docs/security.md's capability table with it, then every cell matches the `enforced`, `narrowed` or `unsupported` the code reports, and docs/security.md's unsafe banner block is the one `phax run` prints. (refs §5.19)
+
+### Vibe grep denies outside the working directories
+
+Given a secure Vibe phase session, and a read-only Vibe closing turn, when each starts (a fake vibe records its environment), then `VIBE_TOOLS`'s `grep` entry is `{"allowlist":[],"outside_workdir":"deny"}`, and a turn whose exported config gives grep another `outside_workdir` is refused, naming `tools.grep.outside_workdir`. (refs §5.20)
+
+### Vibe local-only loads no server
+
+Given a secure Vibe phase with `mcp.mode: "local-only"`, when the session starts, then its environment carries `VIBE_ENABLE_MCP=false` and `VIBE_ENABLE_CONNECTORS=false`, its security.json's `marks` holds `mcp-narrowed`, and a turn whose exported config has `enable_mcp: true` is refused. (refs §5.21, §5.15)
+
+### No session is granted a bare git
+
+Given a code review, a compliance review, an authoring, a decide and a revise session on each provider, when each session starts, then no agent-command allowlist it is given holds `git` alone, and any git it is granted is exactly `git log`, `git diff`, `git show`, `git status`, `git ls-files` and `git blame`. (refs §5.22)
+
+## 9. Open questions
+
+### q-drift — A resume whose flags or configuration disagree with the recorded mode or priority: refuse it, warn and keep the recorded value, or let an explicit flag override it on the record?
+
+- flag-overrides — Configuration or model-routing.json drift is warned and the recorded value kept; an explicit `--provider-priority` replaces the recorded priority on the record; the mode has no resume flag — abandons: A run's routing fixed at start: one explicit flag on a resume moves the rest of the run to other providers (recorded, printed, never silent).
+- refuse — Any disagreement, flag or configuration, is refused with exit 11, naming the difference and `phax run` as the way to change it — abandons: Switching provider on a paused run: a Claude run held by a usage limit cannot continue on Codex without starting over, the very use the retry hints serve today.
+- warn-keep — Every disagreement is warned and the recorded value always wins, `--provider-priority` included — abandons: The meaning of a flag the person typed: an explicit `--provider-priority` is accepted and then ignored.
+
+Recommendation: flag-overrides — The incident (a Claude run resumed on Vibe) came from an absent flag, not a present one: recording the priority fixes it. Moving a paused run to another provider is a real need, and an explicit flag that is recorded and printed is a visible act, not a silent one. The mode gets no flag, so a downgrade to unsafe on resume cannot happen at all. §5 is written to this option.
+
+### q-legacy — Runs started before the upgrade (their run-status.json records no mode or priority): resume them with today's sources, marked, or refuse them?
+
+- lift-marked — Read them by their frozen shape, resume with the configuration's `security.profile` and model-routing.json's priority (or a given flag), print a note, and record source `unrecorded` — abandons: The guarantee for runs in flight at the upgrade: one started with `--security` over a different profile still resumes under the profile, once, with a note saying so.
+- refuse-legacy — Refuse them with exit 2: finish them with the release that started them, or archive and run the plan again — abandons: Every in-flight run's completed phases: a paused run must be finished with an older phax install or redone from scratch.
+
+Recommendation: lift-marked — The lifted resume reproduces SEC-04 only for a run started with a `--security` that contradicts its own configuration, which is rare. The note and the `unrecorded` source make that case visible on screen and on the record. `isolated` stays refused either way. Refusing costs every operator their paused runs at the upgrade. Neither option adds a shim: `unrecorded` is an explicit variant of a required field.
+
+### q-codex-allowlist — Codex under `mcp.mode: "allowlist"` if the probe shows Codex can only drop every server, not load chosen ones: refuse it at start, or run with no server and a mark?
+
+- all-off-marked — Tell Codex to load no server (`-c mcp_servers={}`) and mark the session `mcp-narrowed`, as Vibe already runs allowlist with none — abandons: The allowlisted servers on Codex: a phase that needs one runs without it, recorded but not refused.
+- refuse-at-start — Record Codex's allowlist as unsupported and refuse, before the run starts, a phase that routes to Codex under allowlist — abandons: Running Codex at all under an allowlist: a secure run whose only serving provider is Codex cannot run until the allowlist is removed.
+
+Recommendation: all-off-marked — Loading nothing is the safe side of an allowlist. It keeps one behaviour across Codex and Vibe, and the mark makes the narrowing visible in security.json and the final report. A refusal would make an allowlist, a security setting, cost the operator a provider.
+
+### q-local-only — Direction 4 asks that `local-only` enable only local servers. Telling a local server from a remote one needs the user's provider config, which phax never reads. What does `local-only` do on Vibe and Codex?
+
+- none-marked — Load no server and mark `mcp-narrowed`, as Claude Code already does under `local-only` — abandons: Local MCP servers under `local-only` on every provider: the mode becomes 'no remote server' by loading none.
+- read-provider-config — Read the user's Vibe or Codex config, keep its local (stdio) servers and pass only those — abandons: phax's promise that it never reads a provider's configuration (docs/security.md), and the probe rule that tests never read ~/.vibe or ~/.codex.
+- load-all-marked — Load every server, marked `mcp-unenforced` — abandons: The no-remote guarantee `local-only` exists for: remote servers start, only the record says so.
+
+Recommendation: none-marked — It keeps the part of the direction that matters, that no remote server starts, and it keeps the never-read-provider-config promise. Claude Code already behaves this way, so all three providers agree, and the mark plus the capability table tell the operator that local servers do not load. §5 (`vibe-local-only`, `codex-mcp-off`) is written to this option.
+
+## 9b. Arbitrated questions
+
+None.
+
+## 10. Implementation-planning note
+
+Settled:
+
+- The operator's direction of 2026-12-07 (the brief's five points) is not reopened. §5 is written to each question's recommendation, and a different verdict reshapes only the requirements that question names.
+- run-status moves. Its current shape (stamp 0.33.0) is frozen as `src/schemas/history/run-status/0.33.0.ts`, with behaviour-corpus cases in the same change. The new shape adds the required `security` and `providerPriority` fields, with no default and nothing optional. Older files are read by their own frozen shape: 0.33.0, 0.26.0, 0.17.0 and pre-schema.
+- The guard's CLOSURE_SRC_PENDING names exactly one module: `src/schemas/history/run-status/0.33.0.ts`. That holds only if status.ts's new fields import nothing outside the current closure. ProviderIdSchema in providerId.ts is in it; securityConfig.ts and securityPosture.ts are not, so the mode literal is declared inside the closure.
+- security.json moves to version 5, read by its own reader: version 4 is lifted unchanged and versions 1 to 3 as today. The only change is the `mcp-narrowed` mark. It is not a `$schema` format and not in the schemas package, so the closure does not change. phase-status does not move.
+- Exit codes keep their labels. `isolated` on resume is 2 ('Plan or config validation'), as on `phax run`. `--security` on resume is 64 (refused). The refusals that now leave the run unchanged keep their codes: 1, 2, 7, 11 or 15. Under q-drift's `refuse` option, drift would be 11 ('Security or preflight refusal').
+- Docs, by file:
+  - docs/upgrading.md (the open release section): run-status's new fields and stamp; legacy runs resuming marked; `--provider-priority` on resume now recorded; the pause hints dropping the flag; Codex sessions given `-c mcp_servers={}` or marked; Vibe `local-only` loading none; security.json version 5 with `mcp-narrowed`; a refused resume no longer failing the run.
+  - docs/security.md: the capability table per MCP mode, the MCP modes list (`local-only` loads none), the resume behaviour (recorded mode, banner, drift warning, rewritten security.json), and the unsafe banner block replaced by the code's.
+  - docs/json-output.md: the preview's `security` and `providerPriority`; the banner and drift warnings as `note` lines; the `isolated` refusal as an `error` line, exit 2.
+  - docs/model-routing.md: `--provider-priority` is recorded with the run.
+  - The `phax help resume` topics `configuration` and `acceptance`: a missing acceptance commit no longer fails the run.
+
+Left open:
+
+- Whether the Codex probe confirms `-c mcp_servers={}` (`codex-mcp-off`) and a per-server override (`codex-allowlist`). Until it does, `codex-unconfirmed` is what ships.
+- How the restarted phase's late refusals leave the run unchanged: moved before `RunResumeRequested`, or the transition undone. The observable rule is `refused-resume-unchanged`.
+- The final wording of the indicative lines (preview, drift warning, override line, legacy note).
+
+Constraints:
+
+- One run, ordered from core to surface: (1) the persisted shapes, with the run-status freeze, the corpus cases and security.json version 5; (2) `phax run` recording, and the resume use case (recorded values, drift, legacy lift, `isolated`, unchanged refusals, security.json rewrite); (3) the provider flags and marks (Codex per the probe, Vibe grep and local-only, the review policy's git, the capability record and `phax security status`); (4) the CLI lines, the JSON answers, the hints and the docs. It splits after (2): if the probe is not in by then, (3) ships `codex-unconfirmed` and leaves `codex-mcp-off` and `codex-allowlist` to a follow-up, while the rest of the run stands.
+- No back-compat shims: the new run-status fields are required, and older files are read only by their frozen shapes.
+- Tests never read ~/.phax, ~/.claude, ~/.codex or ~/.vibe. They use a temporary PHAX_HOME, CODEX_HOME and VIBE_HOME, and fake provider binaries that record their argument vector and environment.
+- The Codex probe is written by the plan as a script and run by a person, outside any phase, against the installed codex-cli (0.165.0 at the last probe). It reads only what it creates: never ~/.codex, never auth.json, never a credential. The person pastes `codex --version` and each command's output into this spec's evidence before approval, or into the run's review. Dependencies:
+  - Steps 1–2 decide `codex-mcp-off`.
+  - Step 3 decides `codex-allowlist` and q-codex-allowlist.
+  - Step 4's first line is a SEC-01 finding that goes to NEXT_STEPS, not this run. Its last two lines must show the override still wins over a worktree's config.
+  - If the step-2 baseline leaves no marker (codex stopped on the missing credential before starting any server), step 2 is inconclusive and `codex-unconfirmed` ships.
+
+  ```sh
+  P=$(mktemp -d) && export CODEX_HOME="$P/codex-home" && mkdir -p "$CODEX_HOME"
+  codex --version
+  cat > "$P/fake-mcp.sh" <<'EOF'
+  #!/bin/sh
+  echo "started $1" >> "$MARK"
+  exit 0
+  EOF
+  chmod +x "$P/fake-mcp.sh"
+  cat > "$CODEX_HOME/config.toml" <<EOF
+  [mcp_servers.fake_user]
+  command = "$P/fake-mcp.sh"
+  args = ["user"]
+  env = { MARK = "$P/marker" }
+  EOF
+  # 1. resolution: the override empties the table
+  codex mcp list
+  codex -c 'mcp_servers={}' mcp list
+  # 2. spawn (no credential exists in CODEX_HOME)
+  git init -q "$P/repo" && git -C "$P/repo" commit -q --allow-empty -m init
+  (cd "$P/repo" && codex exec 'say ok'); cat "$P/marker"; rm -f "$P/marker"
+  (cd "$P/repo" && codex exec -c 'mcp_servers={}' 'say ok'); cat "$P/marker"; rm -f "$P/marker"
+  # 3. one chosen server by override
+  S="$P/fake-mcp.sh"
+  codex -c "mcp_servers={fake_allowed={command='$S',args=['allowed']}}" mcp list
+  # 4. a worktree's .codex/config.toml when the main repository is trusted
+  cat >> "$CODEX_HOME/config.toml" <<EOF
+  [projects."$P/repo"]
+  trust_level = "trusted"
+  EOF
+  git -C "$P/repo" worktree add -q "$P/wt" -b probe && mkdir "$P/wt/.codex"
+  cat > "$P/wt/.codex/config.toml" <<EOF
+  [mcp_servers.fake_worktree]
+  command = "$P/fake-mcp.sh"
+  args = ["worktree"]
+  env = { MARK = "$P/marker" }
+  EOF
+  (cd "$P/wt" && codex mcp list)
+  (cd "$P/wt" && codex -c 'mcp_servers={}' mcp list)
+  (cd "$P/wt" && codex exec -c 'mcp_servers={}' 'say ok'); cat "$P/marker"
+  ```
+
+## 11. Docs page
+
+Page: docs/security.md
+
+Reader: An operator who resumes a paused run, or reads a phase's security.json, and needs to know which mode, priority and MCP confinement actually applied.
+
+Example: $ phax resume garden-sync --dry-run
+Run "example.garden-sync" (state: rate_limited) — would resume from phase 3: phase-03
+configuration: the run's snapshot of 2026-12-07T09:12:00.000Z
+security: secure (recorded at start, from --security)
+provider priority: claude-code → codex-cli (recorded at start, from --provider-priority)
