@@ -87,7 +87,8 @@ order; each line names the spec authored beside it, which touches no code.
       with the install's own update command, a gate refusal stops as `gate_refused`, and command
       variables are usage `env` nodes (usage 7.5.0, #304). Waits for the next release. The spec of
       `phase-handoff-answered` is approved (2026-12-07).
-- [ ] **Security phase 2 — run state tells the truth** — to brief, one run with two Small
+- [ ] **Security phase 2 — run state tells the truth** — `docs/briefs/run-state-truth.md`
+      (2026-12-07), spec `run-state-truth` being authored; one run with two Small
       follow-ups on the same files (`src/schemas/status.ts`, `resume.ts`, `executePlan.ts`): "a
       refused `phax resume` should leave the run as it was" and "a run does not keep its
       `--provider-priority`". SEC-04, SEC-05 (needs a probe of the real Codex CLI), SEC-36.
