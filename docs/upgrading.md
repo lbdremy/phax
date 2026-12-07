@@ -3,7 +3,8 @@
 Upgrade the way you installed phax:
 
 ```bash
-npm install -g @lbdremy/phax@latest
+npm install -g @lbdremy/phax@latest   # installed with npm
+mise upgrade npm:@lbdremy/phax         # installed with mise (npm backend)
 ```
 
 With a downloaded binary, download the new release from [GitHub Releases](https://github.com/lbdremy/phax/releases) and replace the old one.
@@ -28,6 +29,8 @@ Only the releases that ask for something are listed. phax never asks for a step 
   ```bash
   phax session-info garden-sync --json | jq .stoppedReason   # "gate_refused"
   ```
+
+- **The npm launcher announces only a newer release.** Its `update available` notice now shows only when the cached latest release is strictly newer than the running one by SemVer precedence, so it no longer offers the previous release right after an upgrade. Its `to update:` line names `mise upgrade npm:@lbdremy/phax` when the launcher runs from a mise install, and `npm update -g @lbdremy/phax` otherwise.
 
 ### 0.46.0
 

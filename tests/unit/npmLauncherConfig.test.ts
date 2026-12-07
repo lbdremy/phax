@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import https from "node:https";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LAUNCHER_SOURCE, loadLauncher } from "../helpers/launcherFixture.js";
 
@@ -40,6 +40,10 @@ describe("npm launcher: production values", () => {
     expect(config.updateTimeoutMs).toBe(5_000);
     expect(config.releaseBase).toBe("https://github.com/lbdremy/phax/releases/download");
     expect(config.updateUrl).toBe("https://api.github.com/repos/lbdremy/phax/releases/latest");
+  });
+
+  it("carries the launcher's own file as launcherPath", () => {
+    expect(launcher.productionConfig().launcherPath).toBe(resolve(LAUNCHER_SOURCE));
   });
 
   it("returns a fresh object on every call", () => {

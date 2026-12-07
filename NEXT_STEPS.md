@@ -505,11 +505,14 @@ desktop — none is promised by the announcement.
       (whats-next, the desktop/records consumers) and say it in docs/upgrading.md. Small; no brief.
       Shipped in 0.47.0 as stop-reason-only: a refusal persists `stoppedReason: "gate_refused"`;
       the phase state stays `gates_exhausted`, so resume and reset-phase are unchanged.
-- [ ] **The launcher's update notice offers a downgrade** (seen 2026-12-04 installing 0.45.0).
-      `npm/bin/phax` announces an update when the cached latest differs from the running version
-      (`cache.latest !== config.version`), so 0.45.0 with a cache still holding 0.44.0 printed
-      "update available v0.45.0 → v0.44.0". Announce only a newer version (semver compare), and
-      its `npm update -g @lbdremy/phax` hint is wrong for a mise install. Small; no brief.
+- [x] **The launcher's update notice offers a downgrade** (seen 2026-11-30 installing 0.44.0 and
+      2026-12-04 installing 0.45.0). `npm/bin/phax` announced an update when the cached latest
+      differed from the running version (`cache.latest !== config.version`), so a cache written
+      before an upgrade printed "update available v0.45.0 → v0.44.0", and its
+      `npm update -g @lbdremy/phax` hint was wrong for a mise install. Shipped in 0.47.0: a SemVer
+      2.0.0 compare shows the notice only for a strictly newer release, and the hint names
+      `mise upgrade npm:@lbdremy/phax` when the launcher's own path lies under a mise
+      `installs/npm-lbdremy-phax/` directory.
 - [ ] **Run the Vibe secure e2e at `medium` (catalog-refresh F7).** On `mistral-large-4-0 @ low`,
       Large 4 does not always run the commands the suite asks for: `read-only resume` failed 2 of 3
       times on "git status ran", and `secure confined` and `protected paths` failed once each before
@@ -534,11 +537,6 @@ desktop — none is promised by the announcement.
       release, bump usage and move env-at-the-boundary's `after_long_help` notes (CLAUDE_CONFIG_DIR,
       CODEX_HOME, VIBE_HOME on the session commands) to `env` nodes; SHELL stays the backing of
       `phax shell --shell`.
-- [ ] **The launcher offers a downgrade as an update.** Found 2026-11-30 right after installing
-      0.44.0: `phax --version` printed `phax: update available v0.44.0 → v0.43.0`. `npm/bin/phax`
-      shows the notice whenever the cached latest release differs from the running version
-      (`cache.latest !== config.version`), so a cache written before an upgrade names the older
-      release until it refreshes. Compare versions and show it only for a newer one.
 - [ ] **A format move's corpus cases, planned with it.** Twice in a row (`plan-gate-profile` #271,
       `finding-fix-identity` #275) the run PR's CI failed only at the release rehearsal: it reads
       the moved format's new stamp as its latest release, and no accepted next-shaped case set
