@@ -83,9 +83,10 @@ business model): the offer comes first ("one task, one gate", steme as the gate)
 structural work it builds on stays ahead of it. One code run at a time in this wave, in this
 order; each line names the spec authored beside it, which touches no code.
 
-- [ ] **`small-fixes-0-47`** — `docs/specs/2612071047-small-fixes-0-47.md` and its plan, run
-      started 2026-12-07: the launcher's update notice, `gate_refused`, usage `env` nodes (usage
-      7.5.0 pinned first, #304). Beside it: the spec of `phase-handoff-answered`.
+- [x] **`small-fixes-0-47`** landed (#305, 2026-12-07): the launcher announces only a newer release
+      with the install's own update command, a gate refusal stops as `gate_refused`, and command
+      variables are usage `env` nodes (usage 7.5.0, #304). Waits for the next release. The spec of
+      `phase-handoff-answered` is approved (2026-12-07).
 - [ ] **Security phase 2 — run state tells the truth** — to brief, one run with two Small
       follow-ups on the same files (`src/schemas/status.ts`, `resume.ts`, `executePlan.ts`): "a
       refused `phax resume` should leave the run as it was" and "a run does not keep its
