@@ -4,7 +4,6 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { flagShapes, fullName } from "../../src/cli/commandLibrary/contract/index.js";
 import { phaxProgram } from "../../src/cli/definitions/program.js";
-import { ProviderVariables } from "../../src/schemas/providerVariables.js";
 
 const repoRoot = join(fileURLToPath(import.meta.url), "../../..");
 const specPath = join(repoRoot, "phax.usage.kdl");
@@ -245,16 +244,21 @@ describe("program/Usage parity gate", () => {
   });
 
   it("ac-json-envs: gives run's provider variables as envs with their help, and shell none", () => {
-    const expected = flagShapes(ProviderVariables).map((field) => ({
-      name: field.field,
-      help: field.help,
-    }));
-    expect(expected.map((each) => each.name)).toEqual([
-      "CLAUDE_CONFIG_DIR",
-      "CODEX_HOME",
-      "VIBE_HOME",
+    // The descriptions src/schemas/providerVariables.ts annotates, written out here.
+    expect(usageJson.cmd.subcommands["run"]?.envs).toEqual([
+      {
+        name: "CLAUDE_CONFIG_DIR",
+        help: "Claude Code's config directory, where phax reads its session store (default: ~/.claude)",
+      },
+      {
+        name: "CODEX_HOME",
+        help: "Codex's home, where phax reads its session store (default: ~/.codex)",
+      },
+      {
+        name: "VIBE_HOME",
+        help: "Vibe's home, where phax looks for a user accept-edits agent that would replace the built-in one (default: ~/.vibe)",
+      },
     ]);
-    expect(usageJson.cmd.subcommands["run"]?.envs).toEqual(expected);
     expect(usageJson.cmd.subcommands["shell"]?.envs ?? []).toEqual([]);
   });
 
