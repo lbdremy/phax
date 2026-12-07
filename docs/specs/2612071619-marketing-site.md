@@ -562,6 +562,10 @@ Given wrangler upload output naming a version and a preview URL, and a fake prev
 
 ## 9. Open questions
 
+None.
+
+## 9b. Arbitrated questions
+
 ### q-tagline — Where does "The golden path, just facts." go: under the title on phax.run, on the docs home only, or nowhere?
 
 - phax-run — Keep it right under the title on the phax.run home, with the open-graph alt text unchanged — abandons: A single first line: the title and the tagline sit together, and a reader meets a metaphor before the plain pitch.
@@ -570,12 +574,18 @@ Given wrangler upload output naming a version and a preview URL, and a fake prev
 
 Recommendation: phax-run — The tagline is the marketing site's line, and the pull-request footer still quotes it. Keeping it under the title costs one line of competition with the title, which the title wins by size. If docs-only is chosen, r-tagline and ac-tagline move the tagline to the docs home and r-docs-home allows it. If retire is chosen, they require its absence everywhere except the pull-request footer.
 
+Decision: phax-run — by operator (Rémy Loubradou), 2026-12-07
+Why: Decided by the operator on 2026-12-07. Advocate: The strongest case for docs-only: the title already carries the pitch on phax.run, and a metaphor under it delays the plain words; keeping the one brand line on the docs home leaves the marketing home a single clean first line. Principles: S1. Reversibility: cheap. Revised: none.
+
 ### q-build — How is phax.run built: as a second Rspress configuration that shares the theme and the positioning store, or as a small static build of its own?
 
 - rspress-second — A second Rspress configuration run by `pnpm site:build`, sharing the theme tokens, the og card, the link checks and the positioning store — abandons: The lightest possible page: phax.run ships Rspress's JavaScript runtime and a docs-shaped layout it has to override.
 - static-own — A small static build of its own: templates rendered to plain HTML and CSS, no client JavaScript — abandons: Reuse: the Markdown rendering of the moved comparisons, the link and anchor checks, the og tags, the sitemap and the theme's identity are rebuilt a second time and drift apart.
 
 Recommendation: rspress-second — The comparisons are Markdown that already goes through the docs build's link and anchor checks. r-cross-links and r-redirects-complete need those checks to see both sites at once. One `pnpm site:build` building both sites also leaves the protected Gate step unchanged. The cost is page weight, which the brief does not bound.
+
+Decision: rspress-second — by operator (Rémy Loubradou), 2026-12-07
+Why: Decided by the operator on 2026-12-07. Advocate: The strongest case for static-own: a marketing site is read by strangers on first contact, and plain HTML and CSS with no client JavaScript loads fastest and carries no docs-shaped layout to override. Principles: S1, S4. Reversibility: costly. Revised: none.
 
 ### q-deploy — When does phax.run deploy: from release tags like the docs, or on every merge to main?
 
@@ -584,12 +594,18 @@ Recommendation: rspress-second — The comparisons are Markdown that already goe
 
 Recommendation: tags — "Nothing unshipped is announced" is a guiding rule here, and the proofs are checked against the tree being built. Only a tag makes that tree the released one. phax releases often, and a manual redeploy from a tag covers an urgent fix.
 
+Decision: tags — by operator (Rémy Loubradou), 2026-12-07
+Why: Decided by the operator on 2026-12-07. Advocate: The strongest case for main: copy fixes should go live at once, and a site that waits on releases serves a typo or a stale sentence for days while the claims checks already guard against unshipped proofs. Principles: S1, C4. Reversibility: cheap. Revised: none.
+
 ### q-reader-pages — Does phax.run open with all three reader pages, or with fewer (home plus the delegation page), adding the others as their claims are written?
 
 - three — All three reader pages from the start — abandons: A smaller first release: three pages of claims to write and check before phax.run first deploys.
 - fewer — Home and the delegation page first; the technical lead's and developer's pages later — abandons: The title's own reader: "Build your software factory" speaks to the technical lead, and without their page the home's first promise links to nothing.
 
 Recommendation: three — Every claim the three pages need already has a shipped proof: approvals, formats, records, cost ledgers, gates, findings and the pull request. The writing is bounded and checked. If fewer is chosen, r-reader-pages and ac-reader-pages name the delegator only, and the home shows one overview.
+
+Decision: three — by operator (Rémy Loubradou), 2026-12-07
+Why: Decided by the operator on 2026-12-07. Advocate: The strongest case for fewer: a smaller first release ships sooner, and each further page is added only once its claims are written and checked, so nothing on phax.run is rushed. Principles: S1, S5. Reversibility: cheap. Revised: none.
 
 ### q-readme — The README opens on the title and the person pitch. Does it keep its four moments and its comparisons paragraph, or point to phax.run for them?
 
@@ -599,6 +615,9 @@ Recommendation: three — Every claim the three pages need already has a shipped
 
 Recommendation: moments-link-compare — The four moments are what a GitHub or npm reader needs to decide, and they stay true without upkeep. The comparisons moved to phax.run, and one link there avoids keeping two lists in step.
 
+Decision: moments-link-compare — by operator (Rémy Loubradou), 2026-12-07
+Why: Decided by the operator on 2026-12-07. Advocate: The strongest case for keep-both: a reader on GitHub or npm who never leaves the README still finds every comparison one click away, and the README stays complete without depending on another site. Principles: S1, S4, C5. Reversibility: cheap. Revised: none.
+
 ### q-factory-exception — The operator's note grants the REJECTED_NAMES exception for the title only, but the fixed person pitch also says "the backbone of your software factory". Which exact texts does the exception cover?
 
 - title-and-pitch — The title and the person pitch, matched as exact strings; any other "software factory" fails — abandons: The narrowest exception the operator named: one more fixed sentence is allowed to say "software factory".
@@ -607,9 +626,8 @@ Recommendation: moments-link-compare — The four moments are what a GitHub or n
 
 Recommendation: title-and-pitch — Both texts are fixed word for word by the operator, and both name what the reader builds. Exempting exactly those two strings keeps the exception as narrow as a string match can be. "phax is a software factory" still fails everywhere.
 
-## 9b. Arbitrated questions
-
-None.
+Decision: title-and-pitch — by operator (Rémy Loubradou), 2026-12-07
+Why: Decided by the operator on 2026-12-07. Advocate: The strongest case for title-only: the operator's note named the title alone, and an exception limited to one string is the narrowest possible, so any other occurrence, the pitch included, is a finding to review. Principles: S1, C2, E0. Reversibility: cheap. Revised: none.
 
 ## 10. Implementation-planning note
 
@@ -646,3 +664,12 @@ Page: Releasing (/contributing/release)
 Reader: The maintainer who cuts a release or redeploys a site from a tag
 
 Example: Once, by hand: create the phax-www Worker and attach phax.run to it in Cloudflare. Then, on each release tag, the workflow guards, uploads, checks the preview of phax.run (title, every /compare page, Work with us), promotes it, and only then deploys docs.phax.run, whose old /compare routes now redirect to phax.run.
+
+## 12. Decision log
+
+- 2026-12-07 q-tagline decided phax-run — operator (Rémy Loubradou)
+- 2026-12-07 q-build decided rspress-second — operator (Rémy Loubradou)
+- 2026-12-07 q-deploy decided tags — operator (Rémy Loubradou)
+- 2026-12-07 q-reader-pages decided three — operator (Rémy Loubradou)
+- 2026-12-07 q-readme decided moments-link-compare — operator (Rémy Loubradou)
+- 2026-12-07 q-factory-exception decided title-and-pitch — operator (Rémy Loubradou)

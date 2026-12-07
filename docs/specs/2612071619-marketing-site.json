@@ -661,7 +661,8 @@
       ]
     }
   ],
-  "openQuestions": [
+  "openQuestions": [],
+  "arbitratedQuestions": [
     {
       "id": "q-tagline",
       "question": "Where does \"The golden path, just facts.\" go: under the title on phax.run, on the docs home only, or nowhere?",
@@ -683,7 +684,28 @@
         }
       ],
       "recommendation": "phax-run",
-      "rationale": "The tagline is the marketing site's line, and the pull-request footer still quotes it. Keeping it under the title costs one line of competition with the title, which the title wins by size. If docs-only is chosen, r-tagline and ac-tagline move the tagline to the docs home and r-docs-home allows it. If retire is chosen, they require its absence everywhere except the pull-request footer."
+      "rationale": "The tagline is the marketing site's line, and the pull-request footer still quotes it. Keeping it under the title costs one line of competition with the title, which the title wins by size. If docs-only is chosen, r-tagline and ac-tagline move the tagline to the docs home and r-docs-home allows it. If retire is chosen, they require its absence everywhere except the pull-request footer.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "phax-run",
+        "abandoned": [
+          "docs-only",
+          "retire"
+        ],
+        "why": "Decided by the operator on 2026-12-07.",
+        "advocate": "The strongest case for docs-only: the title already carries the pitch on phax.run, and a metaphor under it delays the plain words; keeping the one brand line on the docs home leaves the marketing home a single clean first line.",
+        "principles": [
+          "S1"
+        ],
+        "reversibility": "cheap",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-07T16:28:19.365Z",
+        "revised": []
+      },
+      "history": []
     },
     {
       "id": "q-build",
@@ -701,7 +723,28 @@
         }
       ],
       "recommendation": "rspress-second",
-      "rationale": "The comparisons are Markdown that already goes through the docs build's link and anchor checks. r-cross-links and r-redirects-complete need those checks to see both sites at once. One `pnpm site:build` building both sites also leaves the protected Gate step unchanged. The cost is page weight, which the brief does not bound."
+      "rationale": "The comparisons are Markdown that already goes through the docs build's link and anchor checks. r-cross-links and r-redirects-complete need those checks to see both sites at once. One `pnpm site:build` building both sites also leaves the protected Gate step unchanged. The cost is page weight, which the brief does not bound.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "rspress-second",
+        "abandoned": [
+          "static-own"
+        ],
+        "why": "Decided by the operator on 2026-12-07.",
+        "advocate": "The strongest case for static-own: a marketing site is read by strangers on first contact, and plain HTML and CSS with no client JavaScript loads fastest and carries no docs-shaped layout to override.",
+        "principles": [
+          "S1",
+          "S4"
+        ],
+        "reversibility": "costly",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-07T16:28:19.365Z",
+        "revised": []
+      },
+      "history": []
     },
     {
       "id": "q-deploy",
@@ -719,7 +762,28 @@
         }
       ],
       "recommendation": "tags",
-      "rationale": "\"Nothing unshipped is announced\" is a guiding rule here, and the proofs are checked against the tree being built. Only a tag makes that tree the released one. phax releases often, and a manual redeploy from a tag covers an urgent fix."
+      "rationale": "\"Nothing unshipped is announced\" is a guiding rule here, and the proofs are checked against the tree being built. Only a tag makes that tree the released one. phax releases often, and a manual redeploy from a tag covers an urgent fix.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "tags",
+        "abandoned": [
+          "main"
+        ],
+        "why": "Decided by the operator on 2026-12-07.",
+        "advocate": "The strongest case for main: copy fixes should go live at once, and a site that waits on releases serves a typo or a stale sentence for days while the claims checks already guard against unshipped proofs.",
+        "principles": [
+          "S1",
+          "C4"
+        ],
+        "reversibility": "cheap",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-07T16:28:19.365Z",
+        "revised": []
+      },
+      "history": []
     },
     {
       "id": "q-reader-pages",
@@ -737,7 +801,28 @@
         }
       ],
       "recommendation": "three",
-      "rationale": "Every claim the three pages need already has a shipped proof: approvals, formats, records, cost ledgers, gates, findings and the pull request. The writing is bounded and checked. If fewer is chosen, r-reader-pages and ac-reader-pages name the delegator only, and the home shows one overview."
+      "rationale": "Every claim the three pages need already has a shipped proof: approvals, formats, records, cost ledgers, gates, findings and the pull request. The writing is bounded and checked. If fewer is chosen, r-reader-pages and ac-reader-pages name the delegator only, and the home shows one overview.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "three",
+        "abandoned": [
+          "fewer"
+        ],
+        "why": "Decided by the operator on 2026-12-07.",
+        "advocate": "The strongest case for fewer: a smaller first release ships sooner, and each further page is added only once its claims are written and checked, so nothing on phax.run is rushed.",
+        "principles": [
+          "S1",
+          "S5"
+        ],
+        "reversibility": "cheap",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-07T16:28:19.365Z",
+        "revised": []
+      },
+      "history": []
     },
     {
       "id": "q-readme",
@@ -760,7 +845,30 @@
         }
       ],
       "recommendation": "moments-link-compare",
-      "rationale": "The four moments are what a GitHub or npm reader needs to decide, and they stay true without upkeep. The comparisons moved to phax.run, and one link there avoids keeping two lists in step."
+      "rationale": "The four moments are what a GitHub or npm reader needs to decide, and they stay true without upkeep. The comparisons moved to phax.run, and one link there avoids keeping two lists in step.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "moments-link-compare",
+        "abandoned": [
+          "keep-both",
+          "point-both"
+        ],
+        "why": "Decided by the operator on 2026-12-07.",
+        "advocate": "The strongest case for keep-both: a reader on GitHub or npm who never leaves the README still finds every comparison one click away, and the README stays complete without depending on another site.",
+        "principles": [
+          "S1",
+          "S4",
+          "C5"
+        ],
+        "reversibility": "cheap",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-07T16:28:19.365Z",
+        "revised": []
+      },
+      "history": []
     },
     {
       "id": "q-factory-exception",
@@ -783,10 +891,32 @@
         }
       ],
       "recommendation": "title-and-pitch",
-      "rationale": "Both texts are fixed word for word by the operator, and both name what the reader builds. Exempting exactly those two strings keeps the exception as narrow as a string match can be. \"phax is a software factory\" still fails everywhere."
+      "rationale": "Both texts are fixed word for word by the operator, and both name what the reader builds. Exempting exactly those two strings keeps the exception as narrow as a string match can be. \"phax is a software factory\" still fails everywhere.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "title-and-pitch",
+        "abandoned": [
+          "title-only",
+          "possessive"
+        ],
+        "why": "Decided by the operator on 2026-12-07.",
+        "advocate": "The strongest case for title-only: the operator's note named the title alone, and an exception limited to one string is the narrowest possible, so any other occurrence, the pitch included, is a finding to review.",
+        "principles": [
+          "S1",
+          "C2",
+          "E0"
+        ],
+        "reversibility": "cheap",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-07T16:28:19.365Z",
+        "revised": []
+      },
+      "history": []
     }
   ],
-  "arbitratedQuestions": [],
   "planningNote": {
     "settled": [
       "The title, the person pitch and the agent pitch are fixed word for word as in §4. The comparison pages keep \"verified delegation\" where they compare the mechanism.",
