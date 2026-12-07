@@ -1,0 +1,769 @@
+{
+  "$schema": "https://docs.phax.run/schemas/spec-document/0.32.0.json",
+  "kind": "spec",
+  "title": "The phase handoff is an answer",
+  "ground": [
+    {
+      "path": "docs/briefs/phase-handoff-answered.md",
+      "note": "The brief: its Settled list (structured document, two-step validation, resume on refusal, check command, every reader on the document, provider-agnostic) is the operator's; its measures (2026-11-13) are cited as the brief's, not re-measured."
+    },
+    {
+      "path": "src/app/handoffGeneration.ts",
+      "note": "The handoff turn today: buildHandoffPrompt and buildDeviationBlock ask for `.phax-context/phase-handoff.md`; validateHandoffSections checks the four headings by substring; findUnexplainedDeviations only logs a warning; the Markdown is copied to the phase folder as phase-handoff.md."
+    },
+    {
+      "path": "src/app/handoffGuidance.ts",
+      "note": "REQUIRED_HANDOFF_SECTIONS (the four headings) and HANDOFF_GUIDANCE_LINES, also injected into every phase prompt by src/app/promptGeneration.ts, which asks the phase turn itself to write phase-handoff.md."
+    },
+    {
+      "path": "src/domain/reconciliation/reconcile.ts",
+      "note": "Renames and deletions are already collected (`renames`, `deletions`) and set hasDeviations, but a planned path that was renamed away or deleted is also listed in missingPlannedEdit/missingPlannedCreate."
+    },
+    {
+      "path": "src/domain/reconciliation/explained.ts",
+      "note": "deviationPaths covers only unplanned and missing lists (renames and deletions are never asked for); findUnexplainedDeviations and findUnexplainedGlobalDeviations are the literal substring match; the latter now lives here and is imported by prBody.ts."
+    },
+    {
+      "path": "src/domain/reconciliation/global.ts",
+      "note": "The run-wide reconciliation; a rename accumulates on its new path only, so a planned old path stays `missing` run-wide."
+    },
+    {
+      "path": "src/domain/reconciliation/render.ts",
+      "note": "file-reconciliation.md tells the agent to explain deviations under the Markdown heading."
+    },
+    {
+      "path": "src/schemas/reconciliation.ts",
+      "note": "file-reconciliation.json, format phase-file-reconciliation, current stamp 0.26.0; history holds pre-schema and 0.17.0."
+    },
+    {
+      "path": "src/schemas/interactiveHandoff.ts",
+      "note": "The strict-answer pattern: answerSchemaUrlField, every key required, onExcessProperty error."
+    },
+    {
+      "path": "src/domain/session/structuredCalls.ts",
+      "note": "The nine structured calls and how each provider is handed the schema; closing-turn is a native resume on Claude Code."
+    },
+    {
+      "path": "docs/structured-answers.md",
+      "note": "One schema handed three ways, the decoder as the only judge, the one corrective resume."
+    },
+    {
+      "path": "src/app/handoffInjection.ts",
+      "note": "Next-phase prompt reads phase-handoff.md as text; committedHandoffIsValid re-runs validateHandoffSections and drives resume's owed-handoff predicate (src/app/resume.ts readOwedHandoffs)."
+    },
+    {
+      "path": "src/domain/publish/prBody.ts",
+      "note": "Needs your review → Unexplained deviations and the per-phase `N deviations, M unexplained` count come from the literal match."
+    },
+    {
+      "path": "src/app/loadReviewHandoffInputs.ts",
+      "note": "The review handoff inlines each phase-handoff.md."
+    },
+    {
+      "path": "src/app/reviewCompliance.ts",
+      "note": "The compliance review inlines phase-handoff.md; src/domain/review/compliancePrompt.ts asks whether deviations were justified in it."
+    },
+    {
+      "path": "src/app/recordsExplain.ts",
+      "note": "records explain reports only `handoffPresent` (phase-handoff.md present or not); src/domain/records/phaseRecordFiles.ts allowlists phase-handoff.md."
+    },
+    {
+      "path": "src/domain/interactive/seed.ts",
+      "note": "Stop seeds carry earlier phases' handoffs and a held phase's validated handoff; src/app/interactiveFiles.ts reads them."
+    },
+    {
+      "path": "src/domain/reducer.ts",
+      "note": "HandoffMissing moves a phase to handoff_failed { missing } (passed → running/handoff_failed, committed → interrupted/handoff_failed); `missing` is not persisted (src/schemas/status.ts stores the state literal only)."
+    },
+    {
+      "path": "docs/state-machine.md",
+      "note": "HandoffRequested, HandoffValidated, HandoffMissing (missingSections), HandoffTurnFailed, handoff_failed."
+    },
+    {
+      "path": "src/domain/security/phaseGuard.ts",
+      "note": "Inside a phase worktree only `brief`, `architecture`, `schema upgrade` and read-only commands are allowed; every command must be classified."
+    },
+    {
+      "path": "src/cli/definitions/runOutcome.ts",
+      "note": "The `paused` outcome's reasons (limit, network, handoff-turn, gates-exhausted, …); an incomplete handoff today is not a paused outcome but a generic failure, exit 1."
+    },
+    {
+      "path": "README.md",
+      "note": "Exit codes table (0, 1, 2, …, 64, 70, 130) and `fileReconciliation.mode` (report_only | warn), which only logs."
+    },
+    {
+      "path": "docs/json-output.md",
+      "note": "run/resume `paused` outcome and its exit codes; records explain JSON."
+    },
+    {
+      "path": "docs/upgrading.md",
+      "note": "Release-by-release entries for anything that asks something of the user."
+    },
+    {
+      "path": "tests/unit/architecturalGuards.test.ts",
+      "note": "CLOSURE_SRC_ALLOWLIST lists every src/ module of the schemas package closure exactly."
+    },
+    {
+      "path": "tests/behaviourCorpus/cases/formats/phase-file-reconciliation.json",
+      "note": "The format corpus; interactive-handoff.json is the model for an answer format."
+    },
+    {
+      "path": "docs/briefs/phax-do.md",
+      "note": "The next spec in the queue: one phase, no plan file, planned files on the command line, hands back that phase's handoff."
+    }
+  ],
+  "context": "At the end of every headless phase, after the gates pass and phax commits, phax reconciles the phase commit against the phase's planned files and writes file-reconciliation.json and .md (format phase-file-reconciliation, stamp 0.26.0). It then resumes the phase session for the handoff turn, whose prompt lists the deviations (unplanned created, unplanned edited, planned-but-not-created, planned-but-not-edited) and asks the agent to write `.phax-context/phase-handoff.md` with four headings: `## What was delivered`, `## Key decisions and why`, `## Exact locations (file paths and exported names)`, `## What the next phase needs to know`, justifying each deviation under the last.\n\nphax then checks two things. A missing heading (substring test, `validateHandoffSections`) stops the phase in `handoff_failed` through `HandoffMissing`, and `phax run` fails with the generic exit 1. A deviation path that does not appear literally in the text (`findUnexplainedDeviations`) only logs a warning. The Markdown is copied to the phase folder as `phase-handoff.md`, and every later reader reads that text: the next phase's prompt, the stop seeds, the review handoff, the compliance review (asked whether deviations were justified in it), and the PR body, whose \"Unexplained deviations\" list and per-phase \"N deviations, M unexplained\" count come from the same literal match run-wide (`findUnexplainedGlobalDeviations`, now in `src/domain/reconciliation/explained.ts`). `phax records explain` only says whether the file is present.\n\nRenames and deletions are already detected: the reconciliation carries `renames` and `deletions`, and both set `hasDeviations`. But the deviation list the handoff is asked about leaves them out, so an unplanned deletion is never asked for. Meanwhile a planned path that was renamed away or deleted is also reported as planned-but-not-edited, and a run-wide rename keeps its old planned path `missing`.\n\nThe brief (measured 2026-11-13 on phax's own records) counts 345 phases with both files, 42 warned, and 3,623 of 4,003 deviation paths not named literally. Read by hand, the warned handoffs mostly do justify their deviations, by folder or by kind (renames, deletions). Another project's run the same day warned on 4 of its first 5 phases (88 paths), each justified in one or two lines.\n\nStructured answers already exist for nine calls (`docs/structured-answers.md`): one strict schema published in `@lbdremy/phax-schemas`, handed natively to Claude Code (`--json-schema`) and Codex (`--output-schema`) and in the prompt to Vibe, the decoder as the only judge, and one corrective resume on refusal. The interactive handoff (`interactive-handoff`) is one of them. Inside a phase worktree, the phase guard lets only `phax brief`, `phax architecture`, `phax schema upgrade` and read-only commands run.",
+  "problem": "The handoff is the one place where an agent says why its phase did not do what the plan said, and phax cannot read it. Matching paths against free text calls a justification by folder or by kind (\"the case sources under `app/src/`\", \"these are git renames\") unexplained. The measures show most warnings are false. The warning never goes back to the agent, so even a real unexplained deviation is never asked about again. The same false matches fill the PR body's \"Needs your review\", so the operator and the reviewer learn to ignore the list, real gaps included. The reconciliation adds false deviations of its own: a rename or a `git rm` of a planned file reads as a missing planned file, while an unplanned deletion is never asked about at all. The format is free Markdown, so a heading typo stops a phase while a handoff that skips every deviation passes, and no reader can tell which deviation a sentence covers.",
+  "productGoal": {
+    "statement": "A phase's handoff becomes a structured answer with a published schema. phax accepts it only when every deviation the reconciliation found is covered by exactly one justification that names the deviation's path. The agent can run phax's own check before it answers. A refused handoff goes back to the same session with the reasons, and stops the phase when the asks run out. Every reader of a handoff, and the PR body's deviation list, read that document, so a deviation listed for review is one that was really left unexplained. The document asks nothing of a plan beyond the phase's own reconciliation, so a single phase run without a plan (`phax-do`) hands back the same document.",
+    "guidingRule": "A deviation is justified only by an entry that names it; phax decides coverage by comparing paths, never by searching text."
+  },
+  "terminology": [
+    {
+      "term": "phase handoff document",
+      "definition": "The `phase-handoff` format: what a headless phase hands to its readers (what was delivered, its key decisions, the exact locations, what the reader must know) plus its deviation justifications. Strict: every key required, an unknown key refused."
+    },
+    {
+      "term": "deviation",
+      "definition": "One entry of the phase's reconciliation that the handoff must justify, identified by one path and one kind: `unplanned-created`, `unplanned-edited`, `missing-create`, `missing-edit`, `renamed` (identified by its new path, carrying its old one) or `deleted`. Optional files, action mismatches and review corrections are not deviations."
+    },
+    {
+      "term": "justification",
+      "definition": "One entry of the document's `deviationJustifications`: an explicit list of deviation paths and one reason that covers all of them."
+    },
+    {
+      "term": "coverage check",
+      "definition": "The second validation step, after the decoder: every deviation is named by exactly one justification, and every path a justification names is a deviation of this phase."
+    },
+    {
+      "term": "finding",
+      "definition": "One reason the decoder or the coverage check refuses a handoff, naming the field and, for coverage, the path and its deviation kind."
+    },
+    {
+      "term": "corrective resume",
+      "definition": "phax resuming the same agent session with a refused handoff's findings and asking for the document again."
+    },
+    {
+      "term": "legacy handoff",
+      "definition": "A phase-handoff.md with no phase-handoff.json beside it, written by a phax before this change."
+    }
+  ],
+  "requirements": [
+    {
+      "id": "r-document",
+      "title": "The handoff is a structured document",
+      "pattern": "ubiquitous",
+      "statement": "The system shall accept a headless phase's handoff only as a `phase-handoff` document carrying what was delivered, the key decisions with their reasons, the exact locations, what the reader must know, and the deviation justifications."
+    },
+    {
+      "id": "r-strict",
+      "title": "Strict decoding",
+      "pattern": "unwanted",
+      "statement": "IF the handoff document is not JSON, lacks a key, carries an unknown key or has a value of the wrong shape THEN the system SHALL refuse it with a decoder finding naming the field."
+    },
+    {
+      "id": "r-kinds",
+      "title": "Renames and deletions are deviation kinds",
+      "pattern": "ubiquitous",
+      "statement": "The system shall report each deviation of a phase as exactly one of `unplanned-created`, `unplanned-edited`, `missing-create`, `missing-edit`, `renamed` or `deleted`, with one entry per path."
+    },
+    {
+      "id": "r-moved-not-missing",
+      "title": "A moved planned file is not missing",
+      "pattern": "unwanted",
+      "statement": "IF a planned file was renamed or deleted in the phase commit THEN the system SHALL report it as a `renamed` or `deleted` deviation and not as a missing planned file."
+    },
+    {
+      "id": "r-covered",
+      "title": "Every deviation is covered",
+      "pattern": "unwanted",
+      "statement": "IF a deviation of the phase is named by no justification THEN the system SHALL refuse the handoff with a finding naming the deviation's path and kind."
+    },
+    {
+      "id": "r-once",
+      "title": "Each deviation is covered once",
+      "pattern": "unwanted",
+      "statement": "IF a deviation path is named by more than one justification, or twice in one THEN the system SHALL refuse the handoff with a finding naming the path and the justifications that name it."
+    },
+    {
+      "id": "r-unknown",
+      "title": "No unknown path",
+      "pattern": "unwanted",
+      "statement": "IF a justification names a path that is not a deviation of the phase THEN the system SHALL refuse the handoff with a finding naming that path, and, when the path is the old path of a rename, the new path to name instead."
+    },
+    {
+      "id": "r-no-text-match",
+      "title": "No text matching",
+      "pattern": "ubiquitous",
+      "statement": "The system shall decide whether a deviation is justified only from the paths the justifications list, never from the presence of a path in any text of the handoff."
+    },
+    {
+      "id": "r-resume",
+      "title": "A refused handoff is asked again",
+      "pattern": "event",
+      "statement": "WHEN the decoder or the coverage check refuses a handoff and a corrective resume remains THE system SHALL resume the same session with every finding and ask for the document again."
+    },
+    {
+      "id": "r-exhausted",
+      "title": "Asks run out into handoff_failed",
+      "pattern": "unwanted",
+      "statement": "IF the handoff is still refused after the last corrective resume THEN the system SHALL stop the phase in `handoff_failed`, print the findings, and end `phax run` or `phax resume` with exit 1 and a `paused` outcome whose reason is `handoff-refused`."
+    },
+    {
+      "id": "r-check",
+      "title": "The agent's check command",
+      "pattern": "event",
+      "statement": "WHEN `phax handoff check <file|->` runs inside a phase worktree THE system SHALL print every finding the decoder and the coverage check would give for that document against the phase's reconciliation, and exit 0 when there is none and 1 otherwise."
+    },
+    {
+      "id": "r-same-check",
+      "title": "One check, never two copies",
+      "pattern": "ubiquitous",
+      "statement": "The system shall give the same findings from `phax handoff check` as from its own check after the handoff turn, for the same document and the same reconciliation."
+    },
+    {
+      "id": "r-deviations-cmd",
+      "title": "The deviation list, ready to paste",
+      "pattern": "event",
+      "statement": "WHEN `phax handoff deviations` runs inside a phase worktree THE system SHALL print each deviation of the phase with its kind, then the deviation paths as one JSON array ready to paste into a justification."
+    },
+    {
+      "id": "r-guard",
+      "title": "Allowed inside a phase worktree",
+      "pattern": "state",
+      "statement": "WHILE the working directory is a phase worktree THE phase guard SHALL let `phax handoff check` and `phax handoff deviations` run, as read-only commands."
+    },
+    {
+      "id": "r-outside",
+      "title": "Refused outside a phase",
+      "pattern": "unwanted",
+      "statement": "IF `phax handoff check` or `phax handoff deviations` runs outside a phase worktree, or the worktree holds no reconciliation for its phase THEN the system SHALL refuse with exit 1 and a sentence saying it reads a phase worktree's reconciliation."
+    },
+    {
+      "id": "r-prompt",
+      "title": "The handoff prompt names the tools",
+      "pattern": "ubiquitous",
+      "statement": "The system shall state, in the handoff turn's prompt, the phase's deviations, the document's schema and the `phax handoff check` and `phax handoff deviations` commands, naming no provider."
+    },
+    {
+      "id": "r-provider",
+      "title": "Provider-agnostic answer",
+      "pattern": "ubiquitous",
+      "statement": "The system shall ask Claude Code, Codex and Mistral Vibe for the same `phase-handoff` document and judge every answer with the same decoder and coverage check."
+    },
+    {
+      "id": "r-records",
+      "title": "Recorded as document and rendering",
+      "pattern": "event",
+      "statement": "WHEN a handoff is accepted THE system SHALL write the document as phase-handoff.json and its Markdown rendering as phase-handoff.md in the phase folder, and the phase record SHALL carry both."
+    },
+    {
+      "id": "r-readers",
+      "title": "Every reader reads the document",
+      "pattern": "ubiquitous",
+      "statement": "The system shall give the next phase's prompt, the stop seeds, the review handoff and the compliance review the Markdown rendered from the phase's handoff document, deviation justifications included."
+    },
+    {
+      "id": "r-pr-body",
+      "title": "PR body from justifications",
+      "pattern": "ubiquitous",
+      "statement": "The system shall build the PR body's per-phase deviation counts and its review list of deviations from the handoff documents' justifications, listing each justification with its phase, its path count and its reason."
+    },
+    {
+      "id": "r-explain",
+      "title": "records explain reads the document",
+      "pattern": "event",
+      "statement": "WHEN `phax records explain` shows a phase record THE system SHALL report whether its handoff is structured or legacy, and for a structured one its deviation and justification counts."
+    },
+    {
+      "id": "r-single-phase",
+      "title": "Usable without a plan",
+      "pattern": "ubiquitous",
+      "statement": "The system shall validate, render and check a handoff document from the phase's own reconciliation alone, requiring no plan file, no other phase and no next phase."
+    },
+    {
+      "id": "r-legacy",
+      "title": "Runs started before the upgrade",
+      "pattern": "state",
+      "statement": "WHILE a run holds legacy handoffs THE system SHALL read each one as it was written, count it as a valid handoff for resume, and report its phase's deviations as not checked instead of matching paths in its text."
+    }
+  ],
+  "surface": [
+    {
+      "surface": "file: phase-handoff document",
+      "summary": "The phase handoff is a JSON document with a published schema, and each deviation is justified by an entry that lists the paths it covers.",
+      "binding": "indicative",
+      "before": ".phax-context/phase-handoff.md\n\n## What was delivered\n- src/app/exportInvoices.ts: the CSV export use case\n## Key decisions and why\n- Amounts in minor units: the ledger stores cents\n## Exact locations (file paths and exported names)\n- src/app/exportInvoices.ts — exportInvoices, ExportError\n## What the next phase needs to know\n- The fixtures under tests/fixtures/invoices/ were named by folder in the plan.\n- csv.ts moved to src/app/; it is a git rename.",
+      "after": "{\n  \"$schema\": \"https://docs.phax.run/schemas/phase-handoff/0.47.0.json\",\n  \"delivered\": [\"src/app/exportInvoices.ts: the CSV export use case\"],\n  \"decisions\": [{ \"decision\": \"Amounts in minor units\", \"why\": \"the ledger stores cents\" }],\n  \"locations\": [{ \"path\": \"src/app/exportInvoices.ts\", \"names\": [\"exportInvoices\", \"ExportError\"] }],\n  \"mustKnow\": [\"An export reads at most 10 000 invoices per call\"],\n  \"deviationJustifications\": [\n    { \"paths\": [\"tests/fixtures/invoices/a.csv\", \"tests/fixtures/invoices/b.csv\"],\n      \"why\": \"fixtures the plan named by folder\" },\n    { \"paths\": [\"src/app/csv.ts\"], \"why\": \"moved from src/legacy/ so the export owns it\" }\n  ]\n}"
+    },
+    {
+      "surface": "cli: phax handoff check",
+      "summary": "Inside a phase worktree, an agent can check a handoff draft against the phase's deviations before answering, and gets exactly the findings phax would refuse it with.",
+      "binding": "normative",
+      "before": null,
+      "after": "$ phax handoff check .phax-context/handoff-draft.json\n✗ handoff refused: 3 findings\n  deviation \"src/app/csv.ts\" (renamed from src/legacy/csv.ts) is covered by no justification\n  deviationJustifications[1].paths[0]: \"src/legacy/csv.ts\" is not a deviation of this phase; it is the old path of the rename to src/app/csv.ts, name src/app/csv.ts\n  deviationJustifications[2].paths[0]: \"tests/fixtures/invoices/a.csv\" is also named by deviationJustifications[0]\n$? = 1\n\n$ phax handoff check - < .phax-context/handoff-draft.json\n✓ handoff accepted: 5 deviations, 2 justifications\n$? = 0\n\n$ phax handoff check draft.json      # outside a phase worktree\n✗ phax handoff check reads a phase worktree's reconciliation; run it inside the phase worktree\n$? = 1"
+    },
+    {
+      "surface": "cli: phax handoff deviations",
+      "summary": "Inside a phase worktree, an agent can list the phase's deviations with their kinds and copy the paths straight into a justification.",
+      "binding": "indicative",
+      "before": null,
+      "after": "$ phax handoff deviations\nrenamed            src/app/csv.ts  (from src/legacy/csv.ts)\ndeleted            src/legacy/format.ts\nunplanned-created  tests/fixtures/invoices/a.csv\nunplanned-created  tests/fixtures/invoices/b.csv\nmissing-edit       docs/export.md\n\n[\"src/app/csv.ts\", \"src/legacy/format.ts\", \"tests/fixtures/invoices/a.csv\", \"tests/fixtures/invoices/b.csv\", \"docs/export.md\"]\n$? = 0"
+    },
+    {
+      "surface": "file: file-reconciliation.json",
+      "summary": "A phase's reconciliation lists its deviations by kind, and a renamed or deleted planned file is a rename or a deletion rather than a missing file.",
+      "binding": "indicative",
+      "before": "{\n  \"$schema\": \"https://docs.phax.run/schemas/phase-file-reconciliation/0.26.0.json\",\n  \"phaseId\": \"phase-02\",\n  \"missingPlannedEdit\": [\"src/legacy/csv.ts\", \"src/legacy/format.ts\", \"docs/export.md\"],\n  \"unplannedCreated\": [\"tests/fixtures/invoices/a.csv\", \"tests/fixtures/invoices/b.csv\"],\n  \"deletions\": [\"src/legacy/format.ts\"],\n  \"renames\": [{ \"from\": \"src/legacy/csv.ts\", \"to\": \"src/app/csv.ts\" }],\n  \"hasDeviations\": true\n}",
+      "after": "{\n  \"$schema\": \"https://docs.phax.run/schemas/phase-file-reconciliation/0.47.0.json\",\n  \"phaseId\": \"phase-02\",\n  \"missingPlannedEdit\": [\"docs/export.md\"],\n  \"unplannedCreated\": [\"tests/fixtures/invoices/a.csv\", \"tests/fixtures/invoices/b.csv\"],\n  \"deletions\": [\"src/legacy/format.ts\"],\n  \"renames\": [{ \"from\": \"src/legacy/csv.ts\", \"to\": \"src/app/csv.ts\" }],\n  \"deviations\": [\n    { \"kind\": \"renamed\", \"path\": \"src/app/csv.ts\", \"from\": \"src/legacy/csv.ts\" },\n    { \"kind\": \"deleted\", \"path\": \"src/legacy/format.ts\" },\n    { \"kind\": \"unplanned-created\", \"path\": \"tests/fixtures/invoices/a.csv\" },\n    { \"kind\": \"unplanned-created\", \"path\": \"tests/fixtures/invoices/b.csv\" },\n    { \"kind\": \"missing-edit\", \"path\": \"docs/export.md\" }\n  ],\n  \"hasDeviations\": true\n}"
+    },
+    {
+      "surface": "file: phase folder handoff files",
+      "summary": "Each headless phase folder, and its record, holds the accepted handoff as phase-handoff.json beside the phase-handoff.md rendered from it.",
+      "binding": "normative",
+      "before": "~/.phax/runs/<namespace>.<name>/phase-02/phase-handoff.md      copied from the agent's Markdown",
+      "after": "~/.phax/runs/<namespace>.<name>/phase-02/phase-handoff.json    the accepted document\n~/.phax/runs/<namespace>.<name>/phase-02/phase-handoff.md      rendered from it by phax"
+    },
+    {
+      "surface": "cli: phax run / phax resume, refused handoff",
+      "summary": "When a phase's handoff is still refused after its corrective resumes, the run pauses with the findings and `phax resume` asks for the handoff again.",
+      "binding": "indicative",
+      "before": "✗ Phase \"phase-02\" handoff generation failed: missing sections [## Key decisions and why]\n$? = 1",
+      "after": "⏸ phase-02: handoff refused after 2 corrective resumes\n  deviation \"docs/export.md\" (missing-edit) is covered by no justification\n  Resume: phax resume invoice-export --yes   (runs the handoff turn again)\n$? = 1\n\n--json, stdout:\n{\"qualifiedName\":\"acme.invoice-export\",\"crossProject\":false,\"outcome\":{\"kind\":\"paused\",\"reason\":\"handoff-refused\",\"phase\":\"phase-02\",\"resumeCommand\":\"phax resume invoice-export --yes\",\"resumeInstructions\":null,\"resetAt\":null,\"exit\":1,\"lines\":[\"…\"]}}"
+    },
+    {
+      "surface": "file: pull request body",
+      "summary": "The PR body lists each phase's justifications with their reasons, and flags as unchecked only the deviations of phases whose handoff predates this change.",
+      "binding": "indicative",
+      "before": "- `phase-02` Invoice export — pass · 5 deviations, 4 unexplained\n\n### Unexplained deviations\n- `tests/fixtures/invoices/a.csv` — unplanned, touched in phase-02\n- `tests/fixtures/invoices/b.csv` — unplanned, touched in phase-02\n- `src/legacy/csv.ts` — missing, planned in phase-02\n- `src/legacy/format.ts` — missing, planned in phase-02",
+      "after": "- `phase-02` Invoice export — pass · 5 deviations, 3 justifications\n\n### Justified deviations\n- phase-02 · 2 paths — fixtures the plan named by folder\n- phase-02 · 1 path — moved from src/legacy/ so the export owns it\n- phase-02 · 2 paths — format.ts deleted with git rm; docs/export.md had nothing to change\n- phase-01 · 3 paths — not checked: handoff written before phax 0.47.0"
+    },
+    {
+      "surface": "cli: phax records explain",
+      "summary": "Explaining a phase commit shows whether its handoff is structured and how many deviations and justifications it has.",
+      "binding": "indicative",
+      "before": "prompt   4.1 KB   diff  +120 −8   handoff  present\n\n--json: \"handoffPresent\": true",
+      "after": "prompt   4.1 KB   diff  +120 −8   handoff  structured · 5 deviations, 3 justifications\n\n--json: \"handoff\": { \"kind\": \"structured\", \"deviations\": 5, \"justifications\": 3 }\n        (or { \"kind\": \"legacy\" }, or null)"
+    },
+    {
+      "surface": "internal: handoff turn prompt",
+      "summary": "The agent's handoff turn names the phase's deviations, the document's schema and the two commands to check its draft before answering.",
+      "binding": "indicative",
+      "before": "Gates have passed. Now write `.phax-context/phase-handoff.md` …\nThe file must include these four sections in order: …\nFile-plan deviation report:\nUnplanned files created: tests/fixtures/invoices/a.csv, …\nJustify each one under `## What the next phase needs to know`",
+      "after": "Gates have passed. Answer with your phase handoff: one `phase-handoff` document (schema below).\nThis phase has 5 deviations (`phax handoff deviations` lists them):\n  renamed src/app/csv.ts (from src/legacy/csv.ts) · deleted src/legacy/format.ts · …\nCover each deviation path in exactly one `deviationJustifications` entry; name a rename by its new path.\nBefore you answer, write your draft to a file and run `phax handoff check <file>`; answer once it exits 0.\n<the phase-handoff JSON Schema>"
+    },
+    {
+      "surface": "internal: structured call phase-handoff",
+      "summary": "The handoff turn joins the structured calls, so each provider is handed the handoff schema the way it is handed every other answer schema.",
+      "binding": "indicative",
+      "before": "| `closing-turn`     | `--json-schema` | `--output-schema` | schema in prompt |",
+      "after": "| `closing-turn`     | `--json-schema` | `--output-schema` | schema in prompt |\n| `phase-handoff`    | `--json-schema` | `--output-schema` | schema in prompt |"
+    }
+  ],
+  "nonGoals": [
+    "How the plan names its files: globs or folders in the planned-file lists (a plan-format change, its own spec).",
+    "The interactive handoff (`interactive-handoff`) and a held stop's `correction-handoff.md`, already structured or the person's; their files and readers are unchanged.",
+    "The guidance on what makes a good handoff, beyond moving today's section guidance into the schema's field descriptions.",
+    "`phax-do` itself; this spec only keeps the handoff document usable by it.",
+    "`next-steps-as-data`: the refusal and pause sentences stay text; their suggested commands are not turned into `{ argv, why }`.",
+    "`summary.md`, which the phase turn still writes as today.",
+    "`fileReconciliation.mode`: it keeps only deciding whether deviations are also logged; coverage applies in both modes.",
+    "A way for the operator to accept a refused handoff without the agent (e.g. writing phase-handoff.json by hand to pass `handoff_failed`); `phax resume` runs the handoff turn again.",
+    "Re-measuring phax's records or rewriting the handoffs of runs already finished."
+  ],
+  "acceptanceCriteria": [
+    {
+      "id": "ac-accepted",
+      "name": "A covering handoff is accepted and recorded",
+      "given": "a headless phase whose reconciliation has five deviations and a handoff turn answering a `phase-handoff` document whose two justifications name all five paths, each once",
+      "when": "the handoff turn ends",
+      "then": "the phase moves on without a corrective resume, and its phase folder holds phase-handoff.json (the document) and phase-handoff.md rendered from it, both carried by the phase record",
+      "refs": [
+        "r-document",
+        "r-records"
+      ]
+    },
+    {
+      "id": "ac-strict",
+      "name": "An unknown or missing key is refused",
+      "given": "a handoff answer that lacks `mustKnow` and carries an extra key `notes`",
+      "when": "phax decodes it",
+      "then": "it is refused with one decoder finding naming `mustKnow` as missing and one naming `notes` as unknown",
+      "refs": [
+        "r-strict"
+      ]
+    },
+    {
+      "id": "ac-folder-justification",
+      "name": "A justification by folder in the text does not cover",
+      "given": "a phase with unplanned files `app/src/a.rs` and `app/src/b.rs` and a handoff whose `mustKnow` says \"the case sources under app/src/ were named by folder\" and whose `deviationJustifications` is empty",
+      "when": "phax checks the handoff",
+      "then": "it is refused with a finding naming `app/src/a.rs` (unplanned-created) and one naming `app/src/b.rs` (unplanned-created), and a handoff that lists both paths in one justification is accepted",
+      "refs": [
+        "r-covered",
+        "r-no-text-match"
+      ]
+    },
+    {
+      "id": "ac-path-in-text-only",
+      "name": "A path quoted in text is still uncovered",
+      "given": "a phase with the deviation `docs/export.md` (missing-edit) and a handoff that writes `docs/export.md` in a decision's `why` but in no justification",
+      "when": "phax checks the handoff",
+      "then": "it is refused with a finding naming `docs/export.md` (missing-edit)",
+      "refs": [
+        "r-no-text-match",
+        "r-covered"
+      ]
+    },
+    {
+      "id": "ac-twice",
+      "name": "A deviation named twice is refused",
+      "given": "a handoff whose first and third justifications both name `tests/fixtures/invoices/a.csv`",
+      "when": "phax checks it",
+      "then": "it is refused with a finding naming that path and both justifications",
+      "refs": [
+        "r-once"
+      ]
+    },
+    {
+      "id": "ac-unknown",
+      "name": "A path that is not a deviation is refused",
+      "given": "a phase where `src/legacy/csv.ts` was renamed to `src/app/csv.ts`, and a handoff whose justification names `src/legacy/csv.ts` and `src/app/extra.ts`, which was planned and created",
+      "when": "phax checks it",
+      "then": "it is refused with a finding for `src/legacy/csv.ts` that names `src/app/csv.ts` as the path to name instead, a finding that `src/app/extra.ts` is not a deviation of this phase, and a finding that `src/app/csv.ts` (renamed) is uncovered",
+      "refs": [
+        "r-unknown",
+        "r-covered"
+      ]
+    },
+    {
+      "id": "ac-rename-delete-kinds",
+      "name": "Renames and deletions are their own deviations",
+      "given": "a phase that planned to edit `src/legacy/csv.ts` and `src/legacy/format.ts`, renamed the first to `src/app/csv.ts` (git detects the rename) and deleted the second with `git rm`",
+      "when": "phax reconciles the phase commit",
+      "then": "file-reconciliation.json lists `{ kind: renamed, path: src/app/csv.ts, from: src/legacy/csv.ts }` and `{ kind: deleted, path: src/legacy/format.ts }` among its deviations, and neither old path appears in `missingPlannedEdit` or as a `missing-edit` deviation",
+      "refs": [
+        "r-kinds",
+        "r-moved-not-missing"
+      ]
+    },
+    {
+      "id": "ac-unplanned-delete",
+      "name": "An unplanned deletion must be justified",
+      "given": "a phase that deleted `src/unused.ts`, a file no list of the phase names",
+      "when": "phax checks a handoff with no justification for it",
+      "then": "it is refused with a finding naming `src/unused.ts` (deleted)",
+      "refs": [
+        "r-kinds",
+        "r-covered"
+      ]
+    },
+    {
+      "id": "ac-resume",
+      "name": "A refused handoff is asked again with its findings",
+      "given": "a handoff turn whose first answer leaves `docs/export.md` uncovered",
+      "when": "phax refuses it",
+      "then": "phax resumes the same session id with a prompt that contains the finding naming `docs/export.md` (missing-edit), and a second answer that covers it is the one written to the phase folder",
+      "refs": [
+        "r-resume"
+      ]
+    },
+    {
+      "id": "ac-exhausted",
+      "name": "Asks that run out stop the phase",
+      "given": "a handoff turn whose answer and every corrective resume's answer leave `docs/export.md` uncovered",
+      "when": "the last corrective resume is refused",
+      "then": "the phase is in `handoff_failed`, no phase-handoff.json or phase-handoff.md is written, `phax run` exits 1, and under `--json` stdout holds a `paused` outcome with reason `handoff-refused` and the phase id; a later `phax resume --yes` runs the handoff turn again",
+      "refs": [
+        "r-exhausted"
+      ]
+    },
+    {
+      "id": "ac-check-refuses",
+      "name": "phax handoff check refuses a draft",
+      "given": "a phase worktree during its handoff turn and a draft that leaves one deviation uncovered",
+      "when": "`phax handoff check <file>` runs on it, and again with the draft on stdin as `phax handoff check -`",
+      "then": "both print the finding naming the uncovered path and its kind and exit 1",
+      "refs": [
+        "r-check"
+      ]
+    },
+    {
+      "id": "ac-check-accepts",
+      "name": "phax handoff check accepts a covering draft",
+      "given": "a phase worktree and a draft that covers every deviation once",
+      "when": "`phax handoff check <file>` runs",
+      "then": "it prints that the handoff is accepted with its deviation and justification counts and exits 0",
+      "refs": [
+        "r-check"
+      ]
+    },
+    {
+      "id": "ac-same-check",
+      "name": "The command and phax agree",
+      "given": "a table of handoff documents (accepted, uncovered path, twice-named path, unknown path, old rename path, missing key) and one reconciliation",
+      "when": "each is checked by `phax handoff check` and by phax's own check after the handoff turn",
+      "then": "both give the same findings in the same order for every document",
+      "refs": [
+        "r-same-check"
+      ]
+    },
+    {
+      "id": "ac-deviations",
+      "name": "phax handoff deviations lists kinds and a paste-ready array",
+      "given": "a phase worktree whose reconciliation has a rename, a deletion and an unplanned file",
+      "when": "`phax handoff deviations` runs",
+      "then": "it prints one line per deviation with its kind (the rename with its old path) and a JSON array of the deviation paths, and exits 0",
+      "refs": [
+        "r-deviations-cmd"
+      ]
+    },
+    {
+      "id": "ac-guard",
+      "name": "The phase guard lets both commands run",
+      "given": "the working directory is a phase worktree",
+      "when": "`phax handoff check <file>` and `phax handoff deviations` run",
+      "then": "neither is refused by the phase guard, and both are classified allowed",
+      "refs": [
+        "r-guard"
+      ]
+    },
+    {
+      "id": "ac-outside",
+      "name": "Outside a phase worktree they refuse",
+      "given": "the main checkout, which is not a phase worktree",
+      "when": "`phax handoff check draft.json` runs",
+      "then": "it exits 1 with a sentence saying it reads a phase worktree's reconciliation, and checks nothing",
+      "refs": [
+        "r-outside"
+      ]
+    },
+    {
+      "id": "ac-prompt",
+      "name": "The prompt names the deviations, the schema and the commands",
+      "given": "a phase with deviations, run once with each of Claude Code, Codex and Mistral Vibe",
+      "when": "the handoff turn's prompt is saved",
+      "then": "it lists each deviation with its kind, states the `phase-handoff` schema, names `phax handoff check` and `phax handoff deviations`, and names no provider",
+      "refs": [
+        "r-prompt",
+        "r-provider"
+      ]
+    },
+    {
+      "id": "ac-provider",
+      "name": "Same document on all providers",
+      "given": "the same covering handoff document answered by Claude Code (handed `--json-schema`), Codex (handed `--output-schema`) and Mistral Vibe (schema in the prompt)",
+      "when": "phax judges each answer",
+      "then": "each is accepted and the three phase-handoff.json files are identical but for nothing",
+      "refs": [
+        "r-provider"
+      ]
+    },
+    {
+      "id": "ac-readers",
+      "name": "Readers get the rendering",
+      "given": "an accepted handoff for phase-01 of a two-phase run, phase-02 declared interactive-free",
+      "when": "phase-02's prompt, the review handoff and the compliance review prompt are built",
+      "then": "each contains phase-01's phase-handoff.md as rendered from its document, its justifications included, and none contains text the document does not hold",
+      "refs": [
+        "r-readers"
+      ]
+    },
+    {
+      "id": "ac-pr-body",
+      "name": "The PR body lists justifications, never a literal match",
+      "given": "a run whose phase-02 document justifies five deviations in three entries, one of which writes no deviation path in any text field",
+      "when": "`phax publish-pr` builds the body",
+      "then": "phase-02's line reads `5 deviations, 3 justifications`, its three justifications are listed with their path counts and reasons, and no phase-02 deviation is listed as unexplained or unchecked",
+      "refs": [
+        "r-pr-body",
+        "r-no-text-match"
+      ]
+    },
+    {
+      "id": "ac-explain",
+      "name": "records explain reads the document",
+      "given": "a phase record with a structured handoff of 5 deviations and 3 justifications, and one with a legacy handoff",
+      "when": "`phax records explain <commit>` runs on each, with and without `--json`",
+      "then": "the first shows `structured · 5 deviations, 3 justifications` and `\"handoff\": { \"kind\": \"structured\", \"deviations\": 5, \"justifications\": 3 }`, the second `legacy` and `{ \"kind\": \"legacy\" }`",
+      "refs": [
+        "r-explain"
+      ]
+    },
+    {
+      "id": "ac-single-phase",
+      "name": "No plan needed",
+      "given": "a phase worktree whose `.phax-context/` holds a reconciliation and no plan.md and no other phase's files",
+      "when": "`phax handoff check <file>` runs, and phax renders the accepted document",
+      "then": "the check gives its usual findings and the rendering is complete, reading nothing but the document and the reconciliation",
+      "refs": [
+        "r-single-phase"
+      ]
+    },
+    {
+      "id": "ac-legacy-resume",
+      "name": "A run started before the upgrade resumes",
+      "given": "a run whose phase-01 committed under phax 0.46.0 with a four-section phase-handoff.md and no phase-handoff.json, and whose phase-02 had not started",
+      "when": "`phax resume --yes` runs under the new release",
+      "then": "phase-01 is not asked for a handoff again, phase-02's prompt carries phase-01's Markdown as it was written, phase-02 answers a structured handoff, and the PR body lists phase-01's deviations as not checked",
+      "refs": [
+        "r-legacy"
+      ]
+    }
+  ],
+  "openQuestions": [
+    {
+      "id": "q-naming",
+      "question": "How does a justification name the paths it covers?",
+      "options": [
+        {
+          "id": "explicit",
+          "label": "An explicit list of deviation paths, possibly long",
+          "abandons": "brevity: a justification of a 40-file folder lists 40 paths, though `phax handoff deviations` prints them ready to paste"
+        },
+        {
+          "id": "globs",
+          "label": "Folder prefixes or globs, expanded by phax against the deviations",
+          "abandons": "exactness: a glob covers whatever matches, including deviations the agent never looked at, which is the loose match this spec removes"
+        },
+        {
+          "id": "both",
+          "label": "Either, per entry",
+          "abandons": "one rule: two coverage semantics for the agent, the decoder and every reader, and the glob's over-coverage stays available"
+        }
+      ],
+      "recommendation": "explicit",
+      "rationale": "The length costs nothing a paste does not fix, while a glob reintroduces a match that covers more than the agent meant. Globs belong at the source, in the plan's file lists (the separate plan-format spec)."
+    },
+    {
+      "id": "q-renames",
+      "question": "Should the reconciliation report renames and deletions as deviation kinds of their own in this spec?",
+      "options": [
+        {
+          "id": "kinds-now",
+          "label": "Yes: `renamed` (by its new path) and `deleted` become kinds, and a moved planned file is no longer missing",
+          "abandons": "a stable reconciliation shape: phase-file-reconciliation moves (0.26.0 frozen), and global counts change for runs after the upgrade"
+        },
+        {
+          "id": "later",
+          "label": "No: keep today's lists and let the handoff justify the old and new paths separately",
+          "abandons": "the brief's most common false deviation: each rename stays two deviations, and an unplanned deletion is still never asked for"
+        }
+      ],
+      "recommendation": "kinds-now",
+      "rationale": "Both are already detected in reconcile.ts, and they are the most common false deviation in the brief's reading of the records. Moving the shape once, in the same change that makes coverage strict, is cheaper than making agents justify artefacts of the report."
+    },
+    {
+      "id": "q-asks",
+      "question": "How many corrective resumes, and what when they run out?",
+      "options": [
+        {
+          "id": "two-then-failed",
+          "label": "Two corrective resumes, then the phase stops in `handoff_failed`",
+          "abandons": "the one-resume rule every other structured call follows (docs/structured-answers.md), and one more turn's cost on a stubborn session"
+        },
+        {
+          "id": "one-then-failed",
+          "label": "One corrective resume, then `handoff_failed`",
+          "abandons": "a second chance on long deviation lists, where one missed path after a long correction would stop the run for the operator"
+        },
+        {
+          "id": "one-then-warn",
+          "label": "One corrective resume, then a warning, as today",
+          "abandons": "the guarantee itself: an unjustified deviation still reaches the PR, which is the problem this spec solves"
+        }
+      ],
+      "recommendation": "two-then-failed",
+      "rationale": "A warning nobody acts on is the problem; `handoff_failed` is already resumable by `phax resume`. A handoff has many more items to get exactly right than other answers, and the check command makes a second refusal rare, so the extra turn is cheap insurance against stopping a run."
+    },
+    {
+      "id": "q-turn-form",
+      "question": "What form does the handoff turn's answer take?",
+      "options": [
+        {
+          "id": "structured-answer",
+          "label": "The turn's final message, as a structured answer (`--json-schema` / `--output-schema` / schema in prompt), with the command to check a draft first",
+          "abandons": "one place for the draft and the answer: the agent writes a draft file to check, then answers the same JSON again"
+        },
+        {
+          "id": "file",
+          "label": "A file the agent writes under `.phax-context/`, checked with the command and read by phax",
+          "abandons": "provider-held shape: no provider enforces the schema on a file, so every shape error costs a corrective resume, and the guarded `.phax-context` read stays on the path"
+        }
+      ],
+      "recommendation": "structured-answer",
+      "rationale": "The provider then holds the shape and phax holds coverage, as for the closing turn; the draft file is a scratch the agent may skip."
+    },
+    {
+      "id": "q-records",
+      "question": "Which handoff files does the phase folder keep?",
+      "options": [
+        {
+          "id": "both",
+          "label": "phase-handoff.json as the record and phase-handoff.md rendered from it",
+          "abandons": "a single source on disk: the Markdown is a derived copy a hand edit could make disagree with the JSON"
+        },
+        {
+          "id": "json-only",
+          "label": "Only phase-handoff.json; every reader renders on the fly",
+          "abandons": "a readable file in the run folder and the record for a person browsing them, and the file name every reader and the review handoff link to today"
+        }
+      ],
+      "recommendation": "both",
+      "rationale": "Readers, `records explain` and a person keep a readable file, and phax always rewrites the Markdown from the JSON, which stays the one judged."
+    },
+    {
+      "id": "q-legacy",
+      "question": "How does a run started before the upgrade resume?",
+      "options": [
+        {
+          "id": "read-as-is",
+          "label": "Earlier phases' legacy Markdown is read as written and counts as valid; their deviations show as not checked; later phases answer the document",
+          "abandons": "uniformity inside one run: a mixed run carries two handoff kinds, and its PR body has a not-checked list"
+        },
+        {
+          "id": "require-reset",
+          "label": "Refuse to resume a run with legacy handoffs until `phax reset-phase` reruns them",
+          "abandons": "finished work: phases already committed and reviewed would run again, at their full cost, to change a report"
+        }
+      ],
+      "recommendation": "read-as-is",
+      "rationale": "Records of older releases are read by their own shape elsewhere in phax; reading a legacy handoff as text keeps the run going and is honest about what was not checked, without bringing back the literal match."
+    }
+  ],
+  "arbitratedQuestions": [],
+  "planningNote": {
+    "settled": [
+      "The brief's Settled list (structured document in `@lbdremy/phax-schemas`, decoder then coverage check, refusal resumes the session, a phax check command running the same code, every reader on the document, provider-agnostic) is the operator's and is not reopened.",
+      "Code facts re-checked at 0.47.0-dev: `validateHandoffSections`, `buildDeviationBlock`, `buildHandoffPrompt` and `HandoffValidationError` are in src/app/handoffGeneration.ts; `findUnexplainedDeviations`, `findUnexplainedGlobalDeviations` and `deviationPaths` are in src/domain/reconciliation/explained.ts (prBody.ts imports them); `validateHandoffSections` is also used by `committedHandoffIsValid` (src/app/handoffInjection.ts), which drives resume's owed-handoff predicate. The phase prompt (src/app/promptGeneration.ts) also asks the phase turn to write phase-handoff.md; that request goes: the handoff turn alone produces the handoff.",
+      "Persisted shapes that move: (1) new format `phase-handoff` (the answer and the record are the same document, as `interactive-handoff`; strict, `answerSchemaUrlField`, strictString patterns), with a corpus case tests/behaviourCorpus/cases/formats/phase-handoff.json; (2) `phase-file-reconciliation` gains the required `deviations` list and stops listing renamed or deleted planned paths as missing: its 0.26.0 shape is frozen as src/schemas/history/phase-file-reconciliation/0.26.0.ts, the reader lifts 0.26.0 files (deriving `deviations`), and the existing corpus case gains the new shape and a 0.26.0 case. Shapes that do not move: phase-status and run-status (`handoff_failed` exists; the substate's `missing` is not persisted), phase-record-manifest (it does not enumerate artifact names), global-file-reconciliation (unstamped; its statuses already include renamed and deleted).",
+      "The schemas package closure grows by the new handoff schema module and the frozen reconciliation module; the operator lifts tests/unit/architecturalGuards.test.ts with a `CLOSURE_SRC_PENDING` list naming, indicatively, `src/schemas/phaseHandoff.ts` and `src/schemas/history/phase-file-reconciliation/0.26.0.ts` (plus any module the new schema imports that is not yet in `CLOSURE_SRC_ALLOWLIST`).",
+      "The refusal path uses the existing `handoff_failed` phase state and the existing `HandoffMissing` event: no new state. The event's payload and the substate's `missing` carry findings instead of section names; transitions live in src/domain/reducer.ts and src/domain/matrix.ts (through the state module's functions), and docs/state-machine.md's `HandoffRequested`, `HandoffValidated`, `HandoffMissing` rows and the `handoff_failed { missing }` line are reworded to findings.",
+      "`phax handoff check` and `phax handoff deviations` are read-only: they read a document (file or stdin) and the reconciliation phax writes into the worktree's `.phax-context/` before the handoff turn, and write nothing. They are classified `allowed` in the phase guard's table (src/domain/security/phaseGuard.ts) and its refusal sentence names them. Exit codes: 0 accepted (or listed), 1 refused, or run outside a phase worktree, or no reconciliation in it; 64 for a refused call (unknown option, terminal read as stdin), per the README table. Under `--json` the check answers a contract object (no `$schema`) with its findings.",
+      "phax's own post-turn check reads the run folder's reconciliation, never the worktree copy: an agent editing `.phax-context/` changes what its own command says, not phax's verdict.",
+      "What `phax-do` reuses: the `phase-handoff` document and its rendering, the coverage check, the handoff turn with its corrective resumes and `handoff_failed` stop, both `phax handoff` commands, the reconciliation's deviation kinds, and the phase-folder pair phase-handoff.json/.md. None of them reads plan.md, another phase or a next phase; the next-phase prompt is the one reader that adds a \"previous phase\" frame around the rendering."
+    ],
+    "open": [
+      "The field names of the document (`delivered`, `decisions`, `locations`, `mustKnow`, `deviationJustifications`) and the rendered Markdown headings are indicative; the rendering must not say \"next phase\" in a way that needs one (phax-do).",
+      "Whether a rename into a planned path (old path unplanned, new path planned for create) is a deviation is the planner's to settle with a test; the spec requires only one deviation per path and that a moved planned file is never `missing`.",
+      "The exact wording of findings and of the paused lines is indicative; each finding naming the field, and for coverage the path and kind, is not.",
+      "The PR body's section title and order inside \"Needs your review\" are indicative; the cut order (deviations first) stays."
+    ],
+    "constraints": [
+      "Answers to §9 change requirements r-kinds, r-moved-not-missing, r-exhausted, r-records and r-legacy and their criteria; the requirements are written with each recommendation.",
+      "Secure mode: the handoff turn is granted `phax handoff check` and `phax handoff deviations` the way the in-phase agent is granted `phax brief` (a source in security.json), on every provider.",
+      "A new structured call `phase-handoff` joins STRUCTURED_CALLS (native on Claude Code until the real-CLI smoke test says otherwise, as for `closing-turn`, which is also a `--resume` with tools).",
+      "docs/upgrading.md gets a release entry: the handoff is now a structured answer and phase-handoff.json appears beside phase-handoff.md; file-reconciliation.json is stamped with the new release and gains `deviations`, renamed and deleted planned files leaving the missing lists; an `@lbdremy/phax-schemas` before it cannot read the new shapes; `phax records explain --json` replaces `handoffPresent` with `handoff`; a refused handoff now pauses with reason `handoff-refused` (exit 1, as before); a run started earlier resumes, its earlier phases' Markdown handoffs read as written and shown as not checked.",
+      "docs/json-output.md: the `paused` reasons gain `handoff-refused` (exit 1) in the run/resume paragraph and the exit-code list; `phax records explain --json`'s `handoff` field; the `phax handoff check --json` answer. docs/structured-answers.md: the opening list and the per-provider table gain the phase handoff, the coherence-check list gains the coverage check, and the corrective-resume section states the handoff's own count from q-asks.",
+      "The phase record allowlist (src/domain/records/phaseRecordFiles.ts) gains phase-handoff.json, not transcript-class.",
+      "No literal path matching survives anywhere: `findUnexplainedDeviations` and `findUnexplainedGlobalDeviations` go, and the compliance prompt's handoff and files questions read the rendered justifications.",
+      "Every new or changed persisted shape is versioned with its `$schema` stamp, frozen when its shape moves, and covered by behaviour-corpus cases in the same change."
+    ]
+  },
+  "docsPage": {
+    "kind": "page",
+    "page": "docs/phase-handoff.md",
+    "reader": "An operator whose run paused on a refused handoff, or who reads a PR's justified deviations, and an agent author who wants to know what a phase must answer.",
+    "example": "A phase renamed src/legacy/csv.ts to src/app/csv.ts and added two fixtures. `phax handoff deviations` lists three deviations; the draft names the old path; `phax handoff check` refuses it, naming src/app/csv.ts to use instead; the corrected draft passes with exit 0, and the PR lists the two justifications with their reasons."
+  }
+}
