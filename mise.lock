@@ -124,29 +124,30 @@ url = "https://github.com/google/osv-scanner/releases/download/v2.4.0/osv-scanne
 url_api = "https://api.github.com/repos/google/osv-scanner/releases/assets/451242389"
 
 [[tools.usage]]
-version = "7.4.1"
+version = "7.5.0"
 backend = "aqua:jdx/usage"
-specifiers = ["7.4.1"]
+specifiers = ["7.5.0"]
 
 [tools.usage."platforms.linux-arm64"]
-checksum = "sha256:c2a8631b5c0601580a3d0908ac1dfddcee5e45f27f35981bf9f09c653c7608cd"
+checksum = "sha256:ad85eec2668ab5e44354cf3a5eafcaa62d5736d91755cb25a8d20d19c8d50bc2"
 checksum_source = "mise-versions"
-url = "https://github.com/jdx/usage/releases/download/v7.4.1/usage-aarch64-unknown-linux-gnu.tar.gz"
-url_api = "https://api.github.com/repos/jdx/usage/releases/assets/784695665"
+url = "https://github.com/jdx/usage/releases/download/v7.5.0/usage-aarch64-unknown-linux-gnu.tar.gz"
+url_api = "https://api.github.com/repos/jdx/usage/releases/assets/816687411"
 
 [tools.usage."platforms.linux-x64"]
-checksum = "sha256:4d21ce353b671d4aa4bbf4bb2719ae15c9a82d6d2268516d24f7eb5dd061533d"
+checksum = "sha256:b9968b6f7d94d5eae0541fba65f1eb5b7c01ba5c47b04654b4e1edcc73611cde"
 checksum_source = "mise-versions"
-url = "https://github.com/jdx/usage/releases/download/v7.4.1/usage-x86_64-unknown-linux-gnu.tar.gz"
-url_api = "https://api.github.com/repos/jdx/usage/releases/assets/784693934"
+url = "https://github.com/jdx/usage/releases/download/v7.5.0/usage-x86_64-unknown-linux-gnu.tar.gz"
+url_api = "https://api.github.com/repos/jdx/usage/releases/assets/816687356"
 
 [tools.usage."platforms.macos-arm64"]
-checksum = "sha256:c10054cc2649a25c9a88522f8c891166f3a3151fe2cd1b20ebde3194a938ae91"
-url = "https://github.com/jdx/usage/releases/download/v7.4.1/usage-universal-apple-darwin.tar.gz"
-url_api = "https://api.github.com/repos/jdx/usage/releases/assets/784701238"
+checksum = "sha256:f268ccc44afb585ff45235e14f2c1adbe74cec0d06fccdfdc12be60c6cfb70f0"
+checksum_source = "mise-versions"
+url = "https://github.com/jdx/usage/releases/download/v7.5.0/usage-universal-apple-darwin.tar.gz"
+url_api = "https://api.github.com/repos/jdx/usage/releases/assets/816696432"
 
 [tools.usage."platforms.macos-x64"]
-checksum = "sha256:c10054cc2649a25c9a88522f8c891166f3a3151fe2cd1b20ebde3194a938ae91"
+checksum = "sha256:f268ccc44afb585ff45235e14f2c1adbe74cec0d06fccdfdc12be60c6cfb70f0"
 checksum_source = "mise-versions"
-url = "https://github.com/jdx/usage/releases/download/v7.4.1/usage-universal-apple-darwin.tar.gz"
-url_api = "https://api.github.com/repos/jdx/usage/releases/assets/784701238"
+url = "https://github.com/jdx/usage/releases/download/v7.5.0/usage-universal-apple-darwin.tar.gz"
+url_api = "https://api.github.com/repos/jdx/usage/releases/assets/816696432"
