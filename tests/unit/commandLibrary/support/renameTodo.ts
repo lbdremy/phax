@@ -11,7 +11,9 @@ export const RenameTodoFlags = Schema.Struct({
   to: Schema.String,
   dryRun: Schema.optional(Schema.Boolean),
 });
-export const TodosEnv = Schema.Struct({ TODOS_DB: Schema.String });
+export const TodosEnv = Schema.Struct({
+  TODOS_DB: Schema.String.annotate({ description: "The todos database" }),
+});
 export const TodoView = Schema.Struct({
   id: Schema.String,
   name: Schema.String,

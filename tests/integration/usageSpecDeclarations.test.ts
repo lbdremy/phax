@@ -167,7 +167,7 @@ const PROVIDER_VARIABLE_COMMANDS: ReadonlyArray<string> = [
   "plans estimate",
 ];
 
-const PROVIDER_VARIABLES = "CLAUDE_CONFIG_DIR, CODEX_HOME, VIBE_HOME";
+const PROVIDER_VARIABLES: ReadonlyArray<string> = ["CLAUDE_CONFIG_DIR", "CODEX_HOME", "VIBE_HOME"];
 
 /** agent-cli-ergonomics (confirmation convention): `resume` and `reset-phase` preview only on
  *  --dry-run, act on --yes and refuse with 15 otherwise, so each declares --dry-run, rewords its
@@ -227,9 +227,10 @@ const ALLOWED_ADDITIONS: ReadonlyArray<readonly [string, string]> = [
   ["", "config home "],
   // env-at-the-boundary: `phax shell` takes --shell, backed by SHELL.
   ["shell", 'flag --shell {"arg":"<path>","env":"SHELL",'],
-  // env-at-the-boundary: the commands that build a provider backend note the provider variables.
-  ...PROVIDER_VARIABLE_COMMANDS.map(
-    (path) => [path, `after_long_help "Environment: ${PROVIDER_VARIABLES}"`] as const,
+  // env-at-the-boundary, small-fixes-0-47: the commands that build a provider backend declare
+  // each provider variable as a usage `env` node with its description.
+  ...PROVIDER_VARIABLE_COMMANDS.flatMap((path) =>
+    PROVIDER_VARIABLES.map((name) => [path, `env ${name} `] as const),
   ),
   // gate-tolerances: `resume --reload-config` replaces the run's configuration snapshot.
   ["resume", "flag --reload-config "],

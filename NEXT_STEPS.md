@@ -530,7 +530,9 @@ desktop — none is promised by the announcement.
       `openai-gpt` models from `~/.codex/models_cache.json` (slugs and visibility only, never
       credentials), with routing honouring that list and preflight naming a phase's model the list
       does not hold before the run starts (the spec's declare-via-setup option).
-- [ ] **Declare per-command variables as usage `env` nodes.** usage merged a per-command
+- [x] **Declare per-command variables as usage `env` nodes.** Shipped with usage 7.5.0
+      (small-fixes-0-47): each command variable is an `env "NAME" help="…"` node, and SHELL stays
+      the backing of `phax shell --shell`. usage merged a per-command
       `env` node on 2026-11-30 (https://github.com/jdx/usage/pull/1689, after 7.4.1): docs-only,
       rendered under **Environment** on the command's page, in `usage generate json` as `envs`,
       counted by `unknown_env`, linted (`missing-env-help`, `duplicate-env`). Once it ships in a
