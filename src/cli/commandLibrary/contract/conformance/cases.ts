@@ -3226,10 +3226,13 @@ const ToolHome = Schema.optionalKey(
   Schema.String.check(Schema.isStartingWith("/")).annotate({ description: "The tool's home" }),
 );
 const ToolLog = Schema.optionalKey(Schema.String.annotate({ description: "Where the tool logs" }));
-/** A command's variables: the shell it opens, and two it reads beside. */
+/** A command's variables: the shell it opens, and two it reads beside, the pager with a note of
+ *  its default. */
 const ToolShell = Schema.optionalKey(Schema.String.annotate({ description: "The shell to open" }));
 const ToolEditor = Schema.optionalKey(Schema.String.annotate({ description: "The editor" }));
-const ToolPager = Schema.optionalKey(Schema.String.annotate({ description: "The pager" }));
+const ToolPager = Schema.optionalKey(
+  Schema.String.annotate({ description: "The pager", defaultNote: "less" }),
+);
 
 /** Gain (flags backed by a variable): `--shell <path>`, backed by `TOOL_SHELL`. */
 const ShellFlag = Schema.optionalKey(Schema.String).annotateKey({
@@ -4034,8 +4037,9 @@ const environmentGainCases: ReadonlyArray<Case> = [
   {
     // The usage spec's command variables. A flag backed by a variable says it as its `env` and its
     // default note in its help (gain); each variable a command reads beside is one `env` node
-    // with its description, in declared order, the first children of its block (usage 7.5.0's
-    // per-command env node). No `after_long_help` note names them.
+    // with its description, and its default note as `default_note` when its field declares one,
+    // in declared order, the first children of its block (usage 7.5.0's per-command env node). No
+    // `after_long_help` note names them.
     id: "usage.command-env",
     check: (runner) =>
       Effect.gen(function* () {
@@ -4060,7 +4064,10 @@ const environmentGainCases: ReadonlyArray<Case> = [
           ended(spec, 0),
           is(
             "open's first two children",
-            [`    env "TOOL_EDITOR" help="The editor"`, `    env "TOOL_PAGER" help="The pager"`],
+            [
+              `    env "TOOL_EDITOR" help="The editor"`,
+              `    env "TOOL_PAGER" help="The pager" default_note="less"`,
+            ],
             open.slice(0, 2),
           ),
           open.includes(flag) ? undefined : `open should declare ${show(flag)}, got ${show(open)}`,
