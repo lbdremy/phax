@@ -784,7 +784,7 @@ A step that cannot run its checks says so with a refused report, which carries e
 }
 ```
 
-A refusal goes to you, not to the agent, whatever the exit code. No later step runs, no fix attempt is made, and the run exits 4, naming the step, the reason and the remedy. The phase pauses as it does when its fix attempts run out (`gates_exhausted`), and `phax resume` runs the gate again before any agent turn, with the full `agent.maxFixAttempts` budget. `gate-attribution.json` records the step as `refused`.
+A refusal goes to you, not to the agent, whatever the exit code. No later step runs, no fix attempt is made, and the run exits 4, naming the step, the reason and the remedy. The phase pauses in the state it takes when its fix attempts run out (`gates_exhausted`), but the run's stop reason is `gate_refused` (`stoppedReason` in run-status and `phax session-info`), the field that tells a refusal from exhaustion. `phax resume` runs the gate again before any agent turn, with the full `agent.maxFixAttempts` budget. `gate-attribution.json` records the step as `refused`.
 
 Review notes are for the person who reviews the run. They never fail a step and never reach the agent. phax gathers the notes of each phase's last gate attempt into a `## Review notes` section of the review handoff and the PR body, one group per `owner`, with a note several phases left listed once, naming those phases. When the PR body must be shortened to fit GitHub's limit, it cuts review notes last.
 
