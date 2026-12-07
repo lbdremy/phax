@@ -236,7 +236,7 @@ describe("a refused gate report", () => {
 
     expect(await readJson("run-status.json")).toMatchObject({
       state: "interrupted",
-      stoppedReason: "gates_exhausted",
+      stoppedReason: "gate_refused",
       lastError: `Gate step refused: ${AUDIT} — ${REASON}`,
     });
     expect(await readJson("phase-01", "status.json")).toMatchObject({ state: "gates_exhausted" });
