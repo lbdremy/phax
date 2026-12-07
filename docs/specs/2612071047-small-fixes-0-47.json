@@ -1,0 +1,424 @@
+{
+  "$schema": "https://docs.phax.run/schemas/spec-document/0.32.0.json",
+  "kind": "spec",
+  "title": "Small fixes for 0.47: an update notice that never offers a downgrade, and a gate refusal that stops with its own reason",
+  "ground": [
+    {
+      "path": "NEXT_STEPS.md",
+      "note": "Small follow-ups: \"The launcher's update notice offers a downgrade\", \"The launcher offers a downgrade as an update\" (same bug, at 0.44.0 and 0.45.0) and \"A refusal stops with its own reason, not gates_exhausted\"."
+    },
+    {
+      "path": "npm/bin/phax",
+      "note": "checkForUpdate shows the notice when `cache.latest !== config.version` and always hints `npm update -g @lbdremy/phax`; the update cache is `<home>/.phax/bin/.update-check.json`, refreshed in the background once a day; productionConfig() is the only source of values, and the launcher reads no environment."
+    },
+    {
+      "path": "tests/unit/npmLauncherConfig.test.ts",
+      "note": "Pins the production config and that the launcher reads no process.env; nothing on the notice."
+    },
+    {
+      "path": "tests/integration/npmLauncherProcess.test.ts",
+      "note": "Runs the real launcher with HOME set to a temporary home; placeCached writes an update cache equal to the running version, so the notice never shows; the update-stall case only asserts stderr has no \"update\"."
+    },
+    {
+      "path": "tests/integration/npmLauncherDownload.test.ts",
+      "note": "Drives the exported functions with testConfig(home, server); asserts an unanswered update check leaves no cache. No test pins the notice text."
+    },
+    {
+      "path": "src/domain/reducer.ts",
+      "note": "FixAttemptsExhausted and GateStepRefused both move the run to interrupted, the phase to gates_exhausted and persist stoppedReason \"gates_exhausted\"; GateStepRefused already writes resume instructions of kind gate_refused and emits the gate.refused trace. RunResumeRequested and PhaseResetRequested accept a gates_exhausted phase."
+    },
+    {
+      "path": "src/app/fixLoop.ts",
+      "note": "pauseOnRefusal dispatches GateStepRefused for a refused report step (configured or acceptance) and for a refused before-gate protected writer (failedStep before-gate); no fix attempt is counted."
+    },
+    {
+      "path": "src/domain/whatsNext.ts",
+      "note": "Already has a gate_refused scenario next to gates_exhausted; it is built at the pause from the error, not from the persisted run."
+    },
+    {
+      "path": "src/cli/definitions/runOutcome.ts",
+      "note": "A refusal already answers `paused` with reason \"gate-refused\" (exhaustion: \"gates-exhausted\"); both exit 4."
+    },
+    {
+      "path": "src/cli/definitions/sessionInfo.ts",
+      "note": "`phax session-info` prints `Stopped reason:   <stoppedReason>` and carries `stoppedReason` in --json: the reader that today shows gates_exhausted for a refusal."
+    },
+    {
+      "path": "src/schemas/status.ts",
+      "note": "run-status `stoppedReason` is `Schema.optionalKey(Schema.NonEmptyString)`, the same in every frozen run-status shape under src/schemas/history/run-status/; phase-status `state` is a literal union that includes gates_exhausted."
+    },
+    {
+      "path": "src/app/phaxState.ts",
+      "note": "Composes the state from the phase status; reads lastError, never stoppedReason."
+    },
+    {
+      "path": "docs/json-output.md",
+      "note": "Documents the paused outcome and exit 4 \"for gates exhausted or a gate step refused\"; says nothing about stoppedReason."
+    },
+    {
+      "path": "docs/upgrading.md",
+      "note": "Opens with `npm install -g @lbdremy/phax@latest` as the only install route; lists per-release notes, latest 0.46.0."
+    }
+  ],
+  "context": "Two small, independent defects in shipped behaviour.\n\nThe npm launcher (`npm/bin/phax`, plain Node, no dependencies) caches the latest release tag in `<home>/.phax/bin/.update-check.json` as `{ latest, checkedAt }` and refreshes it in the background once every 24 hours. On every run it prints, on stderr:\n\n    phax: update available v<running> → v<cached latest>\n      to update: npm update -g @lbdremy/phax\n\nwhenever `cache.latest !== config.version`. A cache written before an upgrade still names the older release, so right after upgrading the launcher offers the previous version as an update. This was seen at 0.44.0 (`v0.44.0 → v0.43.0`), at 0.45.0 and at 0.46.0 (`phax: update available v0.46.0 → v0.45.0`). The hint is always the npm command, but the operator installs phax with mise: the launcher then runs from `~/.local/share/mise/installs/npm-lbdremy-phax/<version>/node_modules/.bin/phax`, and `npm update -g` does not update that install. The launcher's tests are `tests/unit/npmLauncherConfig.test.ts`, `tests/integration/npmLauncherDownload.test.ts` and `tests/integration/npmLauncherProcess.test.ts`. Each gets a temporary home, and a spawned launcher gets HOME set to it. No test pins the notice: the process tests write a cache equal to the running version so it never shows, and the only update assertion is that a stalled update endpoint prints nothing about an update.\n\nIn a run, a gate step whose report says `refused` and a before-gate protected writer that phax refuses both end in the `GateStepRefused` pause. It persists run `interrupted`, phase `gates_exhausted`, `stoppedReason: \"gates_exhausted\"` and a `lastError` naming the step, which is exactly what fix-attempt exhaustion persists. No fix attempt was spent: the operator has to act. Where the stop is handled live, it is already told apart: the resume instructions are written with their own refusal text (the step, the reason, the remedy), whats-next has a `gate_refused` scenario, the trace is `gate.refused`, and `phax run`/`phax resume --json` answer `paused` with reason `gate-refused`. Both exit 4. What later readers see is the persisted run status, and there the two stops look the same except for `lastError`'s wording. `phax session-info` prints `Stopped reason:   gates_exhausted` for both. The same goes for its `--json` `stoppedReason`, the run-status record that records and external consumers read, and `phax ls`. In run-status `stoppedReason` is a free non-empty string in every frozen shape. `phax resume` and `phax reset-phase` act on the phase state `gates_exhausted`, not on `stoppedReason`.",
+  "problem": "The update notice is wrong in two ways. It announces a downgrade as an update for up to a day after every upgrade, and following it would install the older release. Its one hint is wrong for a mise install, so even a correct notice sends the operator to a command that does not update the phax they run. Each release the notice is less believable, and a notice nobody trusts is worse than none.\n\nA gate refusal is saved as fix-attempt exhaustion. A person or tool reading the run afterwards (`phax session-info`, the run-status record, a dashboard over the records) sees `gates_exhausted` and concludes the agent tried and failed. Really, a step or phax refused to go on and no attempt was spent. The remedy is different: change the configuration or the step, not let the fix loop try again. Today the only way to tell the two apart is to parse `lastError`'s English, which is not a contract.",
+  "productGoal": {
+    "statement": "The launcher announces only a release newer than the one running, and names the update command that fits how phax was installed. A refused gate stop is saved under its own reason, `gate_refused`, so every reader of the run tells it apart from exhaustion by a field, not by text. Resume, reset and the exit code stay as they are. The two fixes are separable: each can ship without the other.",
+    "guidingRule": "A reader of a notice or a record must be able to act on it as written: never offer a downgrade, never name a stop by a cause that did not happen."
+  },
+  "terminology": [
+    {
+      "term": "update notice",
+      "definition": "The two stderr lines the npm launcher prints before starting the binary when the cached latest release is newer than the running one: the `update available` line and the `to update:` hint."
+    },
+    {
+      "term": "cached latest",
+      "definition": "The `latest` value in `<home>/.phax/bin/.update-check.json`, the tag of the latest GitHub release without its leading `v`, as last fetched by the launcher."
+    },
+    {
+      "term": "strictly newer",
+      "definition": "Greater by Semantic Versioning 2.0.0 precedence: major, minor, patch compared numerically; a version with a prerelease precedes the same version without one; prerelease identifiers are compared left to right, numeric ones numerically, alphanumeric ones in ASCII order, a numeric one before an alphanumeric one, and a shorter list before a longer one it prefixes; build metadata is ignored."
+    },
+    {
+      "term": "mise install",
+      "definition": "A phax installed through mise's npm backend, whose launcher file lies under a mise `installs/npm-lbdremy-phax/<version>/` directory."
+    },
+    {
+      "term": "gate refusal",
+      "definition": "A stop of the `GateStepRefused` pause: a configured or acceptance gate step whose report's outcome is `refused`, or a before-gate protected writer phax refused for changing protected paths outside its protectedWrites. No fix attempt is counted."
+    },
+    {
+      "term": "exhaustion",
+      "definition": "A stop after the phase's fix attempts are all spent with the gate still red (`FixAttemptsExhausted`)."
+    },
+    {
+      "term": "stop reason",
+      "definition": "The run-status field `stoppedReason`: the persisted, machine-readable cause of the run's last stop or pause."
+    }
+  ],
+  "requirements": [
+    {
+      "id": "notice-newer-only",
+      "title": "Announce only a newer release",
+      "pattern": "event",
+      "statement": "WHEN the cached latest is strictly newer than the running version THE launcher SHALL print the update notice naming both versions."
+    },
+    {
+      "id": "notice-no-downgrade",
+      "title": "No notice for an equal, older or unreadable release",
+      "pattern": "unwanted",
+      "statement": "IF the cached latest is equal to the running version, precedes it, or does not parse as a Semantic Versioning 2.0.0 version THEN the launcher SHALL print no update notice and start the binary as usual."
+    },
+    {
+      "id": "notice-prerelease-order",
+      "title": "Prerelease versions are ordered",
+      "pattern": "ubiquitous",
+      "statement": "The launcher shall compare the running version and the cached latest by Semantic Versioning 2.0.0 precedence, prerelease identifiers included, so that a release is newer than any of its prereleases and a prerelease is never newer than its release."
+    },
+    {
+      "id": "hint-mise",
+      "title": "mise install hint",
+      "pattern": "state",
+      "statement": "WHILE the launcher runs from a mise install THE update notice SHALL name the mise command that upgrades phax."
+    },
+    {
+      "id": "hint-npm",
+      "title": "npm install hint",
+      "pattern": "optional",
+      "statement": "WHERE the launcher does not run from a mise install THE update notice SHALL name `npm update -g @lbdremy/phax`."
+    },
+    {
+      "id": "refusal-stop-reason",
+      "title": "A refusal persists its own stop reason",
+      "pattern": "event",
+      "statement": "WHEN a gate refusal pauses a phase THE system SHALL persist the run's `stoppedReason` as `gate_refused`."
+    },
+    {
+      "id": "exhaustion-stop-reason",
+      "title": "Exhaustion keeps its stop reason",
+      "pattern": "event",
+      "statement": "WHEN a phase's fix attempts are exhausted THE system SHALL persist the run's `stoppedReason` as `gates_exhausted`, as today."
+    },
+    {
+      "id": "refusal-pause-shape",
+      "title": "The refusal pause is otherwise unchanged",
+      "pattern": "ubiquitous",
+      "statement": "The system shall leave a refused run `interrupted` with its phase `gates_exhausted`, its `lastError`, its resume instructions, its `gate.refused` trace, its `paused` outcome with reason `gate-refused` and its exit code 4 as they are today."
+    },
+    {
+      "id": "session-info-shows",
+      "title": "session-info names the refusal",
+      "pattern": "event",
+      "statement": "WHEN `phax session-info` reads a run stopped by a gate refusal THE system SHALL report `gate_refused` as its stopped reason, in text and under `--json`."
+    },
+    {
+      "id": "refusal-resume-unchanged",
+      "title": "Resume after a refusal behaves as today",
+      "pattern": "event",
+      "statement": "WHEN `phax resume <run> --yes` runs on a run stopped by a gate refusal THE system SHALL re-run the phase's checks and gate first, with the phase's full fix budget, as it does today."
+    },
+    {
+      "id": "refusal-reset-unchanged",
+      "title": "Reset after a refusal behaves as today",
+      "pattern": "event",
+      "statement": "WHEN `phax reset-phase <run> <phase> --yes` runs on a run stopped by a gate refusal THE system SHALL reset the phase as it does today for a `gates_exhausted` phase."
+    }
+  ],
+  "surface": [
+    {
+      "surface": "cli: launcher update notice",
+      "summary": "Right after an upgrade the launcher no longer offers the previous release as an update; it speaks up only for a newer one.",
+      "binding": "normative",
+      "before": "$ phax --version          # 0.46.0 installed, cache still holding 0.45.0\nphax: update available v0.46.0 → v0.45.0\n  to update: npm update -g @lbdremy/phax\n\n0.46.0",
+      "after": "$ phax --version          # 0.47.0 installed, cache still holding 0.46.0\n0.47.0\n\n$ phax --version          # 0.47.0 installed, cache holding 0.48.0\nphax: update available v0.47.0 → v0.48.0\n  to update: npm update -g @lbdremy/phax\n\n0.47.0"
+    },
+    {
+      "surface": "cli: launcher update hint for a mise install",
+      "summary": "A phax installed with mise is told the mise command that upgrades it, not an npm command that does not.",
+      "binding": "indicative",
+      "before": "$ ~/.local/share/mise/installs/npm-lbdremy-phax/0.47.0/node_modules/.bin/phax --version\nphax: update available v0.47.0 → v0.48.0\n  to update: npm update -g @lbdremy/phax",
+      "after": "$ ~/.local/share/mise/installs/npm-lbdremy-phax/0.47.0/node_modules/.bin/phax --version\nphax: update available v0.47.0 → v0.48.0\n  to update: mise upgrade npm:@lbdremy/phax"
+    },
+    {
+      "surface": "cli: phax session-info",
+      "summary": "A run stopped because a gate step or a before-gate writer was refused shows `gate_refused` as its stopped reason, not `gates_exhausted`.",
+      "binding": "normative",
+      "before": "$ phax session-info garden-sync\n...\nLast error:       Gate step refused: pnpm gate:types — tsconfig.json is not the project's\nStopped reason:   gates_exhausted\n\n$ phax session-info garden-sync --json | jq .stoppedReason\n\"gates_exhausted\"",
+      "after": "$ phax session-info garden-sync\n...\nLast error:       Gate step refused: pnpm gate:types — tsconfig.json is not the project's\nStopped reason:   gate_refused\n\n$ phax session-info garden-sync --json | jq .stoppedReason\n\"gate_refused\""
+    },
+    {
+      "surface": "file: <run folder>/run-status.json",
+      "summary": "The run-status record of a refused gate stop names `gate_refused` as its stop reason, so a tool reading the records tells it from exhaustion without parsing `lastError`.",
+      "binding": "normative",
+      "before": "{\n  \"state\": \"interrupted\",\n  \"stoppedReason\": \"gates_exhausted\",\n  \"lastError\": \"Before-gate step \\\"tighten-lint\\\" refused: it changed .oxlintrc.json, outside its protectedWrites\"\n}",
+      "after": "{\n  \"state\": \"interrupted\",\n  \"stoppedReason\": \"gate_refused\",\n  \"lastError\": \"Before-gate step \\\"tighten-lint\\\" refused: it changed .oxlintrc.json, outside its protectedWrites\"\n}"
+    }
+  ],
+  "nonGoals": [
+    "The launcher's download, checksum, provenance and redirect path, and its 24-hour refresh interval and 5-second update timeout.",
+    "Refreshing the update cache early after an upgrade: a stale cache simply produces no notice until it refreshes.",
+    "Reading the environment in the launcher (for example mise's variables) to tell an install apart: the launcher reads no process.env, and stays that way.",
+    "A new phase state for a gate refusal (see the open question); `phax resume`, `phax reset-phase` and the reducer's transitions keep acting on `gates_exhausted`.",
+    "Turning run-status `stoppedReason` into a closed enum of every stop reason: it stays a free non-empty string in this change.",
+    "A new exit code for a refusal: both stops keep exit 4.",
+    "Changing the `paused` outcome's reason (`gate-refused` already), the resume-instructions text, whats-next's steps or the `gate.refused` trace.",
+    "`gate-every-red` and `gate-tolerances-loosening`."
+  ],
+  "acceptanceCriteria": [
+    {
+      "id": "ac-stale-cache-silent",
+      "name": "A cache naming the previous release prints nothing",
+      "given": "a launcher whose running version is 0.47.0 and a home of the test's own whose `.phax/bin/.update-check.json` holds a fresh `{ \"latest\": \"0.46.0\" }`",
+      "when": "the launcher checks for an update",
+      "then": "stderr carries no `update available` line and no `to update:` line",
+      "refs": [
+        "notice-no-downgrade"
+      ]
+    },
+    {
+      "id": "ac-equal-silent",
+      "name": "The running version prints nothing",
+      "given": "a fresh cache whose `latest` equals the running version",
+      "when": "the launcher checks for an update",
+      "then": "stderr carries no `update available` line",
+      "refs": [
+        "notice-no-downgrade"
+      ]
+    },
+    {
+      "id": "ac-unreadable-silent",
+      "name": "An unreadable cached version prints nothing",
+      "given": "a fresh cache whose `latest` is `not-a-version`",
+      "when": "the launcher checks for an update",
+      "then": "stderr carries no `update available` line and the binary still starts",
+      "refs": [
+        "notice-no-downgrade"
+      ]
+    },
+    {
+      "id": "ac-newer-announced",
+      "name": "A newer release is announced",
+      "given": "a launcher at 0.47.0 and a fresh cache holding `0.48.0`",
+      "when": "the launcher checks for an update",
+      "then": "stderr carries `phax: update available v0.47.0 → v0.48.0` followed by a `to update:` line",
+      "refs": [
+        "notice-newer-only"
+      ]
+    },
+    {
+      "id": "ac-prerelease-order",
+      "name": "Prereleases are ordered by semver precedence",
+      "given": "the pairs (running → cached) `0.47.0-rc.1 → 0.47.0`, `0.47.0-rc.2 → 0.47.0-rc.10`, `0.47.0-alpha → 0.47.0-alpha.1`, `0.47.0-1 → 0.47.0-alpha`, `0.47.0 → 0.47.0-rc.1`, `0.47.0 → 0.47.1-rc.1`, `0.9.0 → 0.10.0`",
+      "when": "the launcher checks for an update for each pair",
+      "then": "it announces every pair except `0.47.0 → 0.47.0-rc.1`, which prints nothing",
+      "refs": [
+        "notice-prerelease-order",
+        "notice-newer-only",
+        "notice-no-downgrade"
+      ]
+    },
+    {
+      "id": "ac-mise-hint",
+      "name": "A mise install is told the mise command",
+      "given": "a launcher whose own path lies under `<home>/.local/share/mise/installs/npm-lbdremy-phax/0.47.0/` and a fresh cache holding `0.48.0`",
+      "when": "the launcher checks for an update",
+      "then": "the `to update:` line names the mise upgrade command for `npm:@lbdremy/phax` and not `npm update -g`",
+      "refs": [
+        "hint-mise"
+      ]
+    },
+    {
+      "id": "ac-npm-hint",
+      "name": "Any other install is told the npm command",
+      "given": "a launcher whose own path lies under a global npm prefix and a fresh cache holding `0.48.0`",
+      "when": "the launcher checks for an update",
+      "then": "the `to update:` line is `  to update: npm update -g @lbdremy/phax`",
+      "refs": [
+        "hint-npm"
+      ]
+    },
+    {
+      "id": "ac-refused-step-reason",
+      "name": "A refused gate step persists gate_refused",
+      "given": "a run whose configured gate step prints a report with outcome `refused`",
+      "when": "the phase's gate runs",
+      "then": "run-status holds `\"state\": \"interrupted\"` and `\"stoppedReason\": \"gate_refused\"`, the phase status holds `gates_exhausted`, and no fix attempt was counted",
+      "refs": [
+        "refusal-stop-reason",
+        "refusal-pause-shape"
+      ]
+    },
+    {
+      "id": "ac-refused-writer-reason",
+      "name": "A refused before-gate writer persists gate_refused",
+      "given": "a run whose before-gate protected writer changes a protected path outside its protectedWrites",
+      "when": "the phase's gate attempt runs",
+      "then": "run-status holds `\"stoppedReason\": \"gate_refused\"` and a `lastError` starting `Before-gate step`",
+      "refs": [
+        "refusal-stop-reason"
+      ]
+    },
+    {
+      "id": "ac-exhaustion-reason",
+      "name": "Exhaustion keeps gates_exhausted",
+      "given": "a run whose gate stays red through every fix attempt",
+      "when": "the fix budget runs out",
+      "then": "run-status holds `\"stoppedReason\": \"gates_exhausted\"`",
+      "refs": [
+        "exhaustion-stop-reason"
+      ]
+    },
+    {
+      "id": "ac-pause-unchanged",
+      "name": "The refusal pause answers as before",
+      "given": "a run stopped by a refused gate step",
+      "when": "`phax run <plan> --json` returns",
+      "then": "it exits 4 with a `paused` outcome whose reason is `gate-refused`, and `resume-instructions.md` carries the step, its reason and its remedy as today",
+      "refs": [
+        "refusal-pause-shape"
+      ]
+    },
+    {
+      "id": "ac-session-info",
+      "name": "session-info shows gate_refused",
+      "given": "a run stopped by a gate refusal",
+      "when": "`phax session-info <run>` and `phax session-info <run> --json` run",
+      "then": "the text carries `Stopped reason:   gate_refused` and the JSON answer's `stoppedReason` is `\"gate_refused\"`",
+      "refs": [
+        "session-info-shows"
+      ]
+    },
+    {
+      "id": "ac-resume-after-fix",
+      "name": "Resume after fixing the cause behaves as today",
+      "given": "a run stopped by a refused gate step whose cause the operator has fixed",
+      "when": "`phax resume <run> --yes` runs",
+      "then": "the gate runs first with the phase's full fix budget and, when it passes, the phase commits, exactly as the existing refusal-resume test expects",
+      "refs": [
+        "refusal-resume-unchanged"
+      ]
+    },
+    {
+      "id": "ac-reset-after-refusal",
+      "name": "Reset after a refusal behaves as today",
+      "given": "a run stopped by a gate refusal",
+      "when": "`phax reset-phase <run> <phase> --yes` runs",
+      "then": "the phase is reset and the run's `stoppedReason` becomes `phase_reset`, as for an exhausted phase",
+      "refs": [
+        "refusal-reset-unchanged"
+      ]
+    }
+  ],
+  "openQuestions": [
+    {
+      "id": "q-hint",
+      "question": "How does the launcher choose the update command its notice names?",
+      "options": [
+        {
+          "id": "own-path",
+          "label": "Tell a mise install apart by the launcher's own file path (a `installs/npm-lbdremy-phax/` directory in it) and name the mise command; otherwise name `npm update -g @lbdremy/phax`",
+          "abandons": "Correctness for any other install route (pnpm, volta, a relocated mise data directory with a different layout): such an install still gets the npm command, as today, and the choice rests on a path pattern mise could change"
+        },
+        {
+          "id": "name-both",
+          "label": "Always print both commands, one line per install route",
+          "abandons": "A single command to copy: every reader gets a line that does not fit their install, and the notice grows to three lines for everyone"
+        },
+        {
+          "id": "docs-only",
+          "label": "Name no command and point at the upgrading docs page",
+          "abandons": "A one-step upgrade: every operator follows a link to learn a command phax could have printed, and the notice stops being actionable in the terminal"
+        }
+      ],
+      "recommendation": "own-path",
+      "rationale": "The two installs phax is known to have (npm global, the operator's mise) are both answered exactly. What own-path gives up is limited to the unknown routes, which keep today's npm hint and lose nothing. The launcher already knows its own file without reading the environment. name-both makes every notice partly wrong, and docs-only makes every notice less useful, just to cover routes nobody has reported."
+    },
+    {
+      "id": "q-phase-state",
+      "question": "Does a gate refusal change only the run's stop reason, or also get its own phase state?",
+      "options": [
+        {
+          "id": "stop-reason-only",
+          "label": "Persist `stoppedReason: \"gate_refused\"`; the phase stays `gates_exhausted`",
+          "abandons": "A phase-level distinction: a reader that looks only at the phase state (phase-status.json, `phax ls`'s phase column) still sees `gates_exhausted` for a refusal and must read the run's stop reason to tell them apart"
+        },
+        {
+          "id": "new-phase-state",
+          "label": "Add a `gate_refused` phase state through the state machine, with its own transitions for resume and reset",
+          "abandons": "A small, contained change: phase-status's state literals move (a new frozen phase-status shape and behaviour-corpus cases, a new @lbdremy/phax-schemas), and the transition matrix, resume, reset-phase, the composed state and every exhaustive switch over phase states change, all to say what the stop reason already says"
+        }
+      ],
+      "recommendation": "stop-reason-only",
+      "rationale": "Telling the stops apart needs one field, and the stop reason already exists, is persisted and is what `phax session-info` and the records show. stop-reason-only keeps resume and reset-phase untouched, which keeps the 'resume as today' requirement true without new transitions. No persisted shape moves, because run-status `stoppedReason` is a free non-empty string in every frozen shape. A reader that keys only on the phase state is the price: it already has to read `lastError` today, and now it reads one field instead."
+    }
+  ],
+  "arbitratedQuestions": [],
+  "planningNote": {
+    "settled": [
+      "The two parts are independent and go in separate phases: the launcher (requirements notice-*, hint-*) and the refusal stop reason (refusal-*, exhaustion-stop-reason, session-info-shows).",
+      "The version compare is written inside the launcher, which keeps no dependencies; it follows Semantic Versioning 2.0.0 precedence including prerelease identifiers, and an unparseable cached latest means no notice.",
+      "Which test pins the notice: none does today. New tests pin it, each driving the launcher's update check against a home of the test's own and a cache file it writes, never the real `~/.phax` or the real home. The existing process tests (`placeCached` writes a cache equal to the running version) and the update-stall case stay as they are.",
+      "With stop-reason-only, no persisted shape moves: run-status `stoppedReason` is `NonEmptyString` in the current shape and in every frozen one under src/schemas/history/run-status/, and phase-status is untouched. So nothing is frozen under src/schemas/history/ and no behaviour-corpus case is required. An accepted run-status case holding `gate_refused` may be added to tests/behaviourCorpus/cases/formats/run-status.json as documentation.",
+      "Readers of the refusal: resume instructions, whats-next, the `paused` outcome and the `gate.refused` trace already distinguish it and do not change. `phax session-info` (text and --json) and the run-status record change through the persisted value. `phax resume` and `phax reset-phase` key on the phase state `gates_exhausted` and do not change. Nothing in src compares `stoppedReason` against `gates_exhausted`.",
+      "docs/upgrading.md gets a 0.47.0 entry: a gate refusal (a refused gate step or a refused before-gate writer) now records `stoppedReason: \"gate_refused\"` in run-status and `phax session-info`, where it recorded `gates_exhausted`; the phase state stays `gates_exhausted`, the exit code stays 4; a script that matched `gates_exhausted` to find every gate stop matches both values. Its opening upgrade block also names the mise route next to `npm install -g @lbdremy/phax@latest`.",
+      "docs/json-output.md gains one sentence: `phax session-info --json`'s `stoppedReason` is `gate_refused` for a refused gate stop and `gates_exhausted` for exhaustion."
+    ],
+    "open": [
+      "q-hint: how the update command is chosen (recommended: own-path). If the decision is name-both or docs-only, hint-mise and hint-npm are rewritten to match before approval.",
+      "q-phase-state: stop reason only, or a new phase state (recommended: stop-reason-only). A new phase state would need a new frozen phase-status shape, behaviour-corpus cases in tests/behaviourCorpus/cases/formats/, state-machine transitions through src/domain/state.ts, and a docs/state-machine.md update.",
+      "The exact mise command in the hint (`mise upgrade npm:@lbdremy/phax` is indicative); the planner checks it against mise's current CLI."
+    ],
+    "constraints": [
+      "The launcher reads no process.env (pinned by tests/unit/npmLauncherConfig.test.ts); its own path comes from where the file runs, made a config value so tests pass a path of their own.",
+      "Launcher tests never read a real `~/.phax` or the real home: each builds its own home.",
+      "No back-compat shims: `gate_refused` is written from this release on; runs paused earlier keep `gates_exhausted` and are not rewritten.",
+      "The `GateStepRefused` transition changes only the persisted `stoppedReason`; its phase and run target states, effects and matrix dispositions stay."
+    ]
+  },
+  "docsPage": {
+    "kind": "page",
+    "page": "docs/upgrading.md",
+    "reader": "An operator upgrading to 0.47.0 who has scripts or dashboards reading run-status or `phax session-info`, or who installed phax with mise and wants the right upgrade command.",
+    "example": "### 0.47.0\n\n- **A refused gate stop says so.** A gate step that refuses to run, or a before-gate writer phax refuses, now records `stoppedReason: \"gate_refused\"` in run-status and `phax session-info`, where it recorded `gates_exhausted`. The phase stays `gates_exhausted` and the exit code stays 4. A script that found every gate stop by `gates_exhausted` matches both values.\n\n  ```bash\n  phax session-info garden-sync --json | jq .stoppedReason   # \"gate_refused\"\n  ```"
+  }
+}
