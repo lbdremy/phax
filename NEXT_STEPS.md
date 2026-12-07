@@ -315,6 +315,11 @@ Decisions that turn the rest into mechanical work an agent can run:
       the layer at the run's recorded repository, or refuse a root whose git-dir is not its
       common-dir.
       Moved to Later by the operator on 2026-11-26: no time for it now.
+- [ ] **`freehand-harness`** — `docs/briefs/freehand-harness.md` (2026-12-07), an experiment first, then the
+      spec. The harness an agent works in becomes a choice beside the model: the provider's CLI by default, or
+      Freehand, a minimal harness (one bash tool, a ~200-word prompt), for frontier models only (Claude, Codex).
+      The experiment replays phases already run, through the same gate, with each harness; the spec follows only
+      if the numbers say so. Freehand has no sandbox: it runs under `srt`, so it comes after `secure-mode-sandbox`.
 - [ ] The other Small follow-ups below, in batches.
 
 ## Security roadmap (from the 2026-11-23 audits)
