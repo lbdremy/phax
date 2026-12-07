@@ -796,31 +796,7 @@
       ]
     }
   ],
-  "openQuestions": [
-    {
-      "id": "q-rejustify",
-      "question": "How does an agent correct a justification it already added, now that `phax handoff justify` refuses a path that is already covered?",
-      "options": [
-        {
-          "id": "replace-flag",
-          "label": "`phax handoff justify --replace <path>... --why <text>` takes the named paths out of their current justifications (dropping one left empty) before adding the new one",
-          "abandons": "the double-cover refusal as the only rule: with the flag, a careless call silently rewrites an earlier reason"
-        },
-        {
-          "id": "unjustify",
-          "label": "A fifth command, `phax handoff unjustify <path>...`, removes the named paths from their justifications",
-          "abandons": "a four-command surface: one more command to document, classify in the phase guard and grant on every provider"
-        },
-        {
-          "id": "hand-edit",
-          "label": "No command: the agent edits the draft by hand, and the decoder and the coverage check catch mistakes",
-          "abandons": "phax holding the shape: a hand edit can break the document, and each break costs a corrective resume"
-        }
-      ],
-      "recommendation": "replace-flag",
-      "rationale": "It keeps the four commands and makes the correction one explicit gesture that restates the reason meant; the refusal still guards every call without the flag, and a hand edit stays possible but never needed."
-    }
-  ],
+  "openQuestions": [],
   "arbitratedQuestions": [
     {
       "id": "q-naming",
@@ -1081,6 +1057,51 @@
           "name": "Rémy Loubradou"
         },
         "at": "2026-12-07T15:19:05.512Z",
+        "revised": []
+      },
+      "history": []
+    },
+    {
+      "id": "q-rejustify",
+      "question": "How does an agent correct a justification it already added, now that `phax handoff justify` refuses a path that is already covered?",
+      "options": [
+        {
+          "id": "replace-flag",
+          "label": "`phax handoff justify --replace <path>... --why <text>` takes the named paths out of their current justifications (dropping one left empty) before adding the new one",
+          "abandons": "the double-cover refusal as the only rule: with the flag, a careless call silently rewrites an earlier reason"
+        },
+        {
+          "id": "unjustify",
+          "label": "A fifth command, `phax handoff unjustify <path>...`, removes the named paths from their justifications",
+          "abandons": "a four-command surface: one more command to document, classify in the phase guard and grant on every provider"
+        },
+        {
+          "id": "hand-edit",
+          "label": "No command: the agent edits the draft by hand, and the decoder and the coverage check catch mistakes",
+          "abandons": "phax holding the shape: a hand edit can break the document, and each break costs a corrective resume"
+        }
+      ],
+      "recommendation": "replace-flag",
+      "rationale": "It keeps the four commands and makes the correction one explicit gesture that restates the reason meant; the refusal still guards every call without the flag, and a hand edit stays possible but never needed.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "replace-flag",
+        "abandoned": [
+          "unjustify",
+          "hand-edit"
+        ],
+        "why": "Decided by the operator on 2026-12-07.",
+        "advocate": "The strongest case for unjustify: a separate command keeps `justify` strictly additive, so no call can silently rewrite an earlier reason, and removal is its own explicit gesture.",
+        "principles": [
+          "S1",
+          "S4"
+        ],
+        "reversibility": "cheap",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-07T15:38:59.892Z",
         "revised": []
       },
       "history": []

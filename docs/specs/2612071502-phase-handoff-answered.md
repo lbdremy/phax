@@ -632,13 +632,7 @@ Given a run whose phase-01 committed under phax 0.46.0 with a four-section phase
 
 ## 9. Open questions
 
-### q-rejustify — How does an agent correct a justification it already added, now that `phax handoff justify` refuses a path that is already covered?
-
-- replace-flag — `phax handoff justify --replace <path>... --why <text>` takes the named paths out of their current justifications (dropping one left empty) before adding the new one — abandons: the double-cover refusal as the only rule: with the flag, a careless call silently rewrites an earlier reason
-- unjustify — A fifth command, `phax handoff unjustify <path>...`, removes the named paths from their justifications — abandons: a four-command surface: one more command to document, classify in the phase guard and grant on every provider
-- hand-edit — No command: the agent edits the draft by hand, and the decoder and the coverage check catch mistakes — abandons: phax holding the shape: a hand edit can break the document, and each break costs a corrective resume
-
-Recommendation: replace-flag — It keeps the four commands and makes the correction one explicit gesture that restates the reason meant; the refusal still guards every call without the flag, and a hand edit stays possible but never needed.
+None.
 
 ## 9b. Arbitrated questions
 
@@ -704,6 +698,17 @@ Recommendation: read-as-is — Records of older releases are read by their own s
 Decision: read-as-is — by operator (Rémy Loubradou), 2026-12-07
 Why: Decided by the operator on 2026-12-07. Advocate: The strongest case for require-reset: every phase of a run then carries the same handoff kind, so the PR body has no not-checked list and no reader needs a legacy path. Principles: S1, S7. Reversibility: cheap. Revised: none.
 
+### q-rejustify — How does an agent correct a justification it already added, now that `phax handoff justify` refuses a path that is already covered?
+
+- replace-flag — `phax handoff justify --replace <path>... --why <text>` takes the named paths out of their current justifications (dropping one left empty) before adding the new one — abandons: the double-cover refusal as the only rule: with the flag, a careless call silently rewrites an earlier reason
+- unjustify — A fifth command, `phax handoff unjustify <path>...`, removes the named paths from their justifications — abandons: a four-command surface: one more command to document, classify in the phase guard and grant on every provider
+- hand-edit — No command: the agent edits the draft by hand, and the decoder and the coverage check catch mistakes — abandons: phax holding the shape: a hand edit can break the document, and each break costs a corrective resume
+
+Recommendation: replace-flag — It keeps the four commands and makes the correction one explicit gesture that restates the reason meant; the refusal still guards every call without the flag, and a hand edit stays possible but never needed.
+
+Decision: replace-flag — by operator (Rémy Loubradou), 2026-12-07
+Why: Decided by the operator on 2026-12-07. Advocate: The strongest case for unjustify: a separate command keeps `justify` strictly additive, so no call can silently rewrite an earlier reason, and removal is its own explicit gesture. Principles: S1, S4. Reversibility: cheap. Revised: none.
+
 ## 10. Implementation-planning note
 
 Settled:
@@ -754,3 +759,4 @@ Example: A phase renamed src/legacy/csv.ts to src/app/csv.ts and added two fixtu
 - 2026-12-07 q-turn-form decided other — operator (Rémy Loubradou) — revised 7 sections
 - 2026-12-07 q-records decided both — operator (Rémy Loubradou)
 - 2026-12-07 q-legacy decided read-as-is — operator (Rémy Loubradou)
+- 2026-12-07 q-rejustify decided replace-flag — operator (Rémy Loubradou)
