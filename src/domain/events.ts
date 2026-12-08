@@ -2,6 +2,8 @@ import type { ClaudeSessionId, PhaseId, RunId, WorktreePath } from "./branded.js
 import type { AgentSessionFailedError, RateLimitError, UsageLimitError } from "./errors.js";
 import type { LastClose, ReviewStop } from "../schemas/reviewStop.js";
 import type { RunReviewInfo } from "./runReviewInfo.js";
+import type { NonEmptyArray } from "./routing/priorityOverride.js";
+import type { ProviderId } from "./routing/types.js";
 import type { NonEmptyProtectedChanges, ProtectedChange } from "./security/protectedPaths.js";
 import type { StopCause } from "./state.js";
 
@@ -20,6 +22,15 @@ interface RunStarted extends PhaxEventBase {
 
 interface RunResumeRequested extends PhaxEventBase {
   readonly type: "RunResumeRequested";
+}
+
+// A resume's `--provider-priority` that differs from the run's recorded
+// priority: recorded in run-status.json with source `flag`, before
+// RunResumeRequested, so the restarted phase's first session and every later
+// resume route by it. Changes no state.
+interface ProviderPriorityRecorded extends PhaxEventBase {
+  readonly type: "ProviderPriorityRecorded";
+  readonly providers: NonEmptyArray<ProviderId>;
 }
 
 interface RunInterruptRequested extends PhaxEventBase {
@@ -350,6 +361,7 @@ interface StopRecordRefused extends PhaxEventBase {
 export type PhaxEvent =
   | RunStarted
   | RunResumeRequested
+  | ProviderPriorityRecorded
   | RunInterruptRequested
   | RunArchiveRequested
   | RunFailed

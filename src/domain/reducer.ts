@@ -120,6 +120,33 @@ export function interpret(state: PhaxState, event: PhaxEvent): Disposition<PhaxS
           return assertNever(state);
       }
 
+    // A resume records the priority its flag gives before RunResumeRequested:
+    // in every state a resume starts from (RunResumeRequested handles or
+    // ignores it), the run and phase stay as they are and only run-status.json's
+    // providerPriority is written.
+    case "ProviderPriorityRecorded":
+      switch (state.run) {
+        case "rate_limited":
+        case "interrupted":
+        case "awaiting_review":
+        case "running":
+          return handled(state, [
+            {
+              type: "PersistState",
+              patch: { run: { providerPriority: { providers: event.providers, source: "flag" } } },
+            },
+          ]);
+        case "created":
+        case "review_open":
+        case "failed":
+        case "completed":
+        case "stopped":
+        case "archived":
+          return rejected(`cannot record a provider priority on a run in ${state.run}`);
+        default:
+          return assertNever(state);
+      }
+
     case "RunInterruptRequested":
       switch (state.run) {
         case "running":

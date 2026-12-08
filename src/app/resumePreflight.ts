@@ -34,6 +34,7 @@ import {
   acceptanceSkipRefusal,
   stopSkipAcceptanceRefusal,
 } from "../domain/plan/acceptancePairs.js";
+import { type ResumeRecorded, resumeRecorded } from "../domain/resumeRecorded.js";
 import type { NonEmptyArray } from "../domain/routing/priorityOverride.js";
 import type { ProviderId } from "../domain/routing/types.js";
 import { runKey } from "../domain/runRef.js";
@@ -45,6 +46,7 @@ import type { PhaxPlan } from "../schemas/phaxPlan.js";
 import { decodePublication } from "../schemas/publication.js";
 import type { RunStatus } from "../schemas/status.js";
 import { loadPlan } from "./loadPlan.js";
+import { loadModelRouting } from "./loadRouting.js";
 import type { UsableHome } from "./phaxHome.js";
 import { definePreflight, type Proof } from "./proof.js";
 import { resolveRunRef } from "./resolveRunRef.js";
@@ -316,16 +318,28 @@ export const resumePreflight = definePreflight<InReviewRun | ResumeFromRun, "Res
 export interface ClearResumedRunOptions {
   /** The command's phax home: the routing table and provider catalog are read from it. */
   readonly home: UsableHome;
+  /** The run's configuration (its snapshot, or reloaded). */
   readonly config: ResolvedConfig;
-  /** `--provider-priority`, applied to the routing table the home holds. */
+  /**
+   * The resume's `--provider-priority`: it replaces the run's recorded priority when it differs
+   * from it (resumeRecorded), and changes nothing when it is the recorded list.
+   */
   readonly priorityOverride?: NonEmptyArray<ProviderId> | undefined;
   readonly workspaceId?: string | undefined;
 }
 
-/** A resumed run cleared to go on: the plan cleared from its next phase, and the run's id. */
+/**
+ * A resumed run cleared to go on: the plan cleared from its next phase, routed by the effective
+ * priority; the run's id; and what the resume runs with, owes run-status.json and reports.
+ */
 export interface ClearedResumedRun {
   readonly cleared: ClearedPlan;
   readonly runId: RunId;
+  /**
+   * The mode and priority the resume runs with, each with its source, the priority owed to
+   * run-status.json, and the drift and replaced-priority facts the command reports.
+   */
+  readonly recorded: ResumeRecorded;
 }
 
 /** Every refusal clearResumedRun answers. */
@@ -340,12 +354,15 @@ export type ClearResumedRunError =
 /**
  * Clear a resumable run's plan again from its next phase, before any work: the configuration may
  * have changed since the run started. Reads the run folder's plan.md through the FileSystem port
- * (PlanMdUnreadableError), decodes the run id run-status.json records (InvalidRunIdError), then
- * runs the shared run preflight set from the decision's next phase, with the recorded gate
- * profile and the skill edit consent the run recorded (given only at `phax run`), then checks
- * the run order's `runsFrom` globs at the run branch's tip (RunsFromMissingError). A routing
- * configuration that does not load fails with the loader's ConfigValidationError. Mints no proof
- * of its own: the ClearedPlan is runPreflights'.
+ * (PlanMdUnreadableError), decodes the run id run-status.json records (InvalidRunIdError), reads
+ * the home's model-routing.json and decides what the resume runs with (resumeRecorded: the
+ * recorded mode and priority, or the priority the resume's flag gives), then runs the shared run
+ * preflight set from the decision's next phase, routed by that priority whatever model-routing.json
+ * now lists, with the recorded gate profile and the skill edit consent the run recorded (given
+ * only at `phax run`), then checks the run order's `runsFrom` globs at the run branch's tip
+ * (RunsFromMissingError). A routing configuration that does not load fails with the loader's
+ * ConfigValidationError. Writes nothing: a priority owed to run-status.json is only answered.
+ * Mints no proof of its own: the ClearedPlan is runPreflights'.
  */
 export function clearResumedRun(
   resumable: ResumingRun,
@@ -366,6 +383,18 @@ export function clearResumedRun(
       return yield* Effect.fail(new InvalidRunIdError({ runId: runStatus.runId }));
     }
 
+    // The resume runs with the mode and priority the run recorded: the configuration's profile
+    // and model-routing.json's list are read only to report drift, and the resume's flag
+    // replaces the recorded priority only when it differs from it.
+    const routing = yield* loadModelRouting(options.home);
+    const recorded = resumeRecorded({
+      recordedSecurity: runStatus.security,
+      recordedPriority: runStatus.providerPriority,
+      configProfile: options.config.security.profile,
+      routingPriority: routing.providerPriority,
+      flagPriority: options.priorityOverride,
+    });
+
     const cleared = yield* runPreflights({
       plan: resumable.plan,
       planMd,
@@ -378,7 +407,9 @@ export function clearResumedRun(
       allowSkillEdits: runStatus.allowSkillEdits === true,
       startIndex: resumable.decision.nextPhaseIndex,
       home: options.home,
-      priorityOverride: options.priorityOverride,
+      // Always the effective priority, so an edited model-routing.json cannot reorder the
+      // routing that clears the resume and every phase and run-end review it runs.
+      priorityOverride: recorded.providerPriority.providers,
     });
 
     // The run's base: the run branch's tip, which the next phase branches from,
@@ -396,6 +427,6 @@ export function clearResumedRun(
       workspaceId: options.workspaceId,
       base,
     });
-    return { cleared, runId: runId.success };
+    return { cleared, runId: runId.success, recorded };
   });
 }

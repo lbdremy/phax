@@ -50,6 +50,23 @@ vi.mock("../../../src/app/runPreflight.js", async () => {
   const effect = await import("effect");
   return { runPreflights: vi.fn(), runsFromPreflight: vi.fn(() => effect.Effect.void) };
 });
+// The resume reads the home's model-routing.json to compare it with the recorded priority: it
+// serves the built-in table with the priority the runs here record, so no drift is reported.
+vi.mock("../../../src/app/loadRouting.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../../src/app/loadRouting.js")>();
+  const effect = await import("effect");
+  const { DEFAULT_MODEL_ROUTING } = await import("../../../src/domain/routing/defaults.js");
+  const { RECORDED_RUN: recorded } = await import("../../helpers/runStatusFixture.js");
+  return {
+    ...actual,
+    loadModelRouting: vi.fn(() =>
+      effect.Effect.succeed({
+        ...DEFAULT_MODEL_ROUTING,
+        providerPriority: recorded.providerPriority.providers,
+      }),
+    ),
+  };
+});
 vi.mock("../../../src/cli/commands/runLayers.js", async () => {
   const { Layer } = await import("effect");
   // The resume preflight reads the run's files (run-status.json, publication.json) through the

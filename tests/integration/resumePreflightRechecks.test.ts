@@ -23,7 +23,10 @@ import { loadProviderConfig } from "../../src/app/loadRouting.js";
 import { setRunStatus } from "../../src/app/registry.js";
 import { createRunFolder } from "../../src/app/runFolder.js";
 import { decodeShortName } from "../../src/domain/branded.js";
-import { DEFAULT_PROVIDER_CONFIG } from "../../src/domain/routing/defaults.js";
+import {
+  DEFAULT_MODEL_ROUTING,
+  DEFAULT_PROVIDER_CONFIG,
+} from "../../src/domain/routing/defaults.js";
 import { type FakeBackendImpl, makeFakeBackend } from "../../src/infra/fakes/backend.js";
 import { NodeFileSystemLayer } from "../../src/infra/fs.js";
 import type { ProviderConfig } from "../../src/schemas/providerConfig.js";
@@ -138,8 +141,17 @@ async function pauseAfterPhase01(roots: PreflightRepo): Promise<string> {
     }).pipe(Effect.provide(Layer.merge(NodeFileSystemLayer, makeFakeBackend().layer))),
   );
   const shortName = Result.getOrThrow(decodeShortName(plan.run.shortName));
+  // What `phax run` records against the suite's home: the built-in routing table's priority, so
+  // a resume finds no drift and routes as the home does.
+  const recording = {
+    ...RECORDED_RUN,
+    providerPriority: {
+      providers: DEFAULT_MODEL_ROUTING.providerPriority,
+      source: "model-routing",
+    },
+  } as const;
   const { runPath } = await Effect.runPromise(
-    createRunFolder(shortName, planMd, plan, config, RECORDED_RUN, "plan.md").pipe(
+    createRunFolder(shortName, planMd, plan, config, recording, "plan.md").pipe(
       Effect.provide(NodeFileSystemLayer),
     ),
   );

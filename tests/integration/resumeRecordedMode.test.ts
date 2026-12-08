@@ -69,7 +69,7 @@ function driftWarning(err: string, current: string, recorded: string): string | 
 
 describe("phax resume runs with the recorded security mode", { timeout: 120_000 }, () => {
   // ac-secure-flag-over-unsafe-config
-  it.fails("resumes secure a run started --security secure over an unsafe phax.json, with no unsafe banner", async () => {
+  it("resumes secure a run started --security secure over an unsafe phax.json, with no unsafe banner", async () => {
     run = await createRecordedRun({
       profile: "unsafe",
       homePriority: ["claude-code"],
@@ -93,7 +93,7 @@ describe("phax resume runs with the recorded security mode", { timeout: 120_000 
   });
 
   // ac-drift-warned
-  it.fails("warns that a reloaded phax.json now says unsafe, keeps the recorded secure mode and starts every session secure", async () => {
+  it("warns that a reloaded phax.json now says unsafe, keeps the recorded secure mode and starts every session secure", async () => {
     run = await createRecordedRun({ profile: "secure", homePriority: ["claude-code"] });
     expect(run.readRunStatus()["security"]).toEqual({ mode: "secure", source: "config" });
     run.setProfile("unsafe");
@@ -110,7 +110,7 @@ describe("phax resume runs with the recorded security mode", { timeout: 120_000 
   });
 
   // ac-isolated-refused
-  it.fails("warns that a reloaded phax.json now says isolated and gives every session the secure mode, never isolated", async () => {
+  it("warns that a reloaded phax.json now says isolated and gives every session the secure mode, never isolated", async () => {
     run = await createRecordedRun({
       profile: "secure",
       homePriority: ["claude-code"],

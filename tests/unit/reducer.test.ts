@@ -8,13 +8,16 @@ import {
   decodeWorktreePath,
 } from "../../src/domain/branded.js";
 import type { DispositionKind } from "../../src/domain/disposition.js";
+import type { PhaxCommand } from "../../src/domain/effects.js";
 import { AgentSessionFailedError, RateLimitError } from "../../src/domain/errors.js";
 import type { PhaxEvent, PhaxEventType } from "../../src/domain/events.js";
 import { phaxDispositionMatrix } from "../../src/domain/matrix.js";
 import { interpret } from "../../src/domain/reducer.js";
 import type { RunReviewInfo } from "../../src/domain/runReviewInfo.js";
 import type { PhaxState, PhaxStateName } from "../../src/domain/state.js";
+import type { RunStatus } from "../../src/schemas/status.js";
 import { reviewStop } from "../helpers/phaseStatusFixture.js";
+import { runStatus } from "../helpers/runStatusFixture.js";
 
 function unwrap<T>(e: Result.Result<T, unknown>): T {
   if (Result.isFailure(e)) throw new Error("decode failed");
@@ -77,6 +80,11 @@ const sampleReviewInfo: RunReviewInfo = {
 const sampleEvents: { readonly [K in PhaxEventType]: PhaxEvent & { type: K } } = {
   RunStarted: { ...base, type: "RunStarted" },
   RunResumeRequested: { ...base, type: "RunResumeRequested" },
+  ProviderPriorityRecorded: {
+    ...base,
+    type: "ProviderPriorityRecorded",
+    providers: ["codex-cli", "claude-code"],
+  },
   RunInterruptRequested: { ...base, type: "RunInterruptRequested" },
   RunArchiveRequested: {
     ...base,
@@ -455,6 +463,74 @@ describe("interpret — run lifecycle", () => {
     expect(d.kind).toBe("Handled");
     if (d.kind !== "Handled") return;
     expect(d.nextState).toEqual({ run: "archived" });
+  });
+});
+
+describe("interpret — ProviderPriorityRecorded (a resume's --provider-priority)", () => {
+  const given = sampleEvents.ProviderPriorityRecorded;
+  // The run's status as it stood before the record, and what was recorded at start.
+  const before = runStatus({
+    namespace: "test-project",
+    shortName: "run-1",
+    runId: "run-1",
+    state: "rate_limited",
+    createdAt: "2026-05-20T12:00:00Z",
+    updatedAt: "2026-05-20T12:00:00Z",
+    phasesCount: 3,
+    providerPriority: { providers: ["claude-code", "mistral-vibe"], source: "model-routing" },
+  });
+
+  /** The run status the reducer's PersistState commands write over `before`, as the effect runner merges them. */
+  function written(effects: ReadonlyArray<PhaxCommand>): RunStatus {
+    return effects.reduce<RunStatus>(
+      (status, effect) =>
+        effect.type === "PersistState" && effect.patch.run !== undefined
+          ? { ...status, ...effect.patch.run }
+          : status,
+      before,
+    );
+  }
+
+  const states: ReadonlyArray<{
+    readonly name: string;
+    readonly state: PhaxState;
+    readonly kind: DispositionKind;
+  }> = [
+    { name: "rate_limited", state: representativeState.rate_limited, kind: "Handled" },
+    { name: "interrupted", state: representativeState.interrupted, kind: "Handled" },
+    {
+      name: "interrupted at gates_exhausted",
+      state: { run: "interrupted", phase: { state: "gates_exhausted", attempt: 3 } },
+      kind: "Handled",
+    },
+    { name: "awaiting_review", state: representativeState.awaiting_review, kind: "Handled" },
+    { name: "running", state: representativeState.running, kind: "Handled" },
+    { name: "created", state: representativeState.created, kind: "Rejected" },
+    { name: "review_open", state: representativeState.review_open, kind: "Rejected" },
+    { name: "failed", state: representativeState.failed, kind: "Rejected" },
+    { name: "completed", state: representativeState.completed, kind: "Rejected" },
+    { name: "stopped", state: representativeState.stopped, kind: "Rejected" },
+    { name: "archived", state: representativeState.archived, kind: "Rejected" },
+  ];
+
+  it.each(states)("$name → $kind", ({ state, kind }) => {
+    const d = interpret(state, given);
+    expect(d.kind).toBe(kind);
+    if (d.kind !== "Handled") return;
+    // The run and its phase stay as they were: only the recorded priority is written.
+    expect(d.nextState).toEqual(state);
+    expect(d.effects).toEqual([
+      {
+        type: "PersistState",
+        patch: {
+          run: { providerPriority: { providers: ["codex-cli", "claude-code"], source: "flag" } },
+        },
+      },
+    ]);
+    expect(written(d.effects)).toEqual({
+      ...before,
+      providerPriority: { providers: ["codex-cli", "claude-code"], source: "flag" },
+    });
   });
 });
 
