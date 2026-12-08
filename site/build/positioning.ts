@@ -88,8 +88,10 @@ export interface ReaderEntry {
   readonly overviewFacts: ReadonlyArray<Fact>;
   /** The page's title and heading. */
   readonly title: string;
-  /** The page's meta description. */
+  /** The page's meta description: `phax for <readers>:`, then only what its facts say. */
   readonly description: string;
+  /** What the description says, each with its proof; checkDescriptions finds any other word. */
+  readonly descriptionFacts: ReadonlyArray<Fact>;
   /** The page's paragraphs under its heading, before its items. */
   readonly opening: ReadonlyArray<string>;
   /** What the opening says, each with its proof. */
@@ -114,6 +116,11 @@ export const READERS: ReadonlyArray<ReaderEntry> = [
     title: "Approve the plan, keep the memory",
     description:
       "phax for technical leads: approve every spec and plan, and keep each run's memory in your repository, in open, versioned formats.",
+    descriptionFacts: [
+      { text: "approve every spec and plan", proof: command("phax artifact approve") },
+      { text: "keep each run's memory in your repository", proof: route("/guide/records") },
+      { text: "in open, versioned formats", proof: route("/reference/formats") },
+    ],
     opening: [
       "Your team's agents write the code; you approve what they build, and the record of what they did stays with your code.",
     ],
@@ -147,6 +154,12 @@ export const READERS: ReadonlyArray<ReaderEntry> = [
     title: "A pull request whose every step was checked",
     description:
       "phax for developers: a pull request whose every phase passed your gates, every file planned vs. done, and every review finding with a fate.",
+    descriptionFacts: [
+      { text: "a pull request", proof: command("phax publish-pr") },
+      { text: "whose every phase passed your gates", proof: route("/guide/run") },
+      { text: "every file planned vs. done", proof: route("/guide/concepts") },
+      { text: "every review finding with a fate", proof: command("phax finding list") },
+    ],
     opening: [
       "Your agent's change reaches you as a pull request: each phase ran your project's own checks before the next one started, and its files were matched with the plan.",
     ],
@@ -175,6 +188,11 @@ export const READERS: ReadonlyArray<ReaderEntry> = [
     title: "Verified delegation",
     description:
       "phax for delegators: verified delegation for AI coding agents. Delegate a change to a coding agent and get results you can verify.",
+    descriptionFacts: [
+      { text: "verified delegation for AI coding agents", proof: route("/guide/delegating") },
+      { text: "Delegate a change to a coding agent", proof: route("/guide/delegating") },
+      { text: "get results you can verify", proof: route("/guide/delegating") },
+    ],
     opening: [AGENT_PITCH],
     openingFacts: [{ text: "results you can verify", proof: route("/guide/delegating") }],
     items: [
@@ -196,7 +214,7 @@ function readerClaims(readers: ReadonlyArray<ReaderEntry>): ReadonlyArray<Claim>
       text: fact.text,
       proof: fact.proof,
     })),
-    ...[...reader.openingFacts, ...reader.items].map((fact): Claim => ({
+    ...[...reader.descriptionFacts, ...reader.openingFacts, ...reader.items].map((fact): Claim => ({
       of: `reader ${reader.key}`,
       text: fact.text,
       proof: fact.proof,
@@ -543,10 +561,11 @@ export interface Shipped {
   readonly commands: ReadonlySet<string>;
 }
 
-/** A reader page's text as a claim is checked against: its title, opening, items and links. */
+/** A reader page's text as a claim is checked against: its title, meta description, opening, items and links. */
 export function readerPageText(reader: ReaderEntry): string {
   return [
     reader.title,
+    reader.description,
     ...reader.opening,
     ...reader.items.map((item) => item.text),
     ...reader.links.map((link) => link.text),
@@ -570,6 +589,36 @@ export function claimTexts(
     texts[`reader ${reader.key}`] = readerPageText(reader);
   }
   return texts;
+}
+
+/** The lead of a reader page's meta description, which names the reader and claims nothing. */
+const DESCRIPTION_LEAD = /^phax for [^:]+:/i;
+
+/** What may join a description's facts: punctuation and "and". */
+const DESCRIPTION_GLUE: ReadonlySet<string> = new Set(["and"]);
+
+/**
+ * A reader page's meta description that says anything besides its lead and
+ * its facts (joined by punctuation and "and"): such words would be a claim
+ * shown in search results and link previews with no proof named.
+ */
+export function checkDescriptions(
+  readers: ReadonlyArray<ReaderEntry> = READERS,
+): ReadonlyArray<string> {
+  return readers.flatMap((reader) => {
+    let rest = normalise(reader.description).replace(DESCRIPTION_LEAD, "").toLowerCase();
+    for (const fact of reader.descriptionFacts) {
+      rest = rest.split(normalise(fact.text).toLowerCase()).join(" ");
+    }
+    const unclaimed = rest
+      .split(/[\s.,;:]+/)
+      .filter((word) => word !== "" && !DESCRIPTION_GLUE.has(word));
+    return unclaimed.length === 0
+      ? []
+      : [
+          `✗ reader ${reader.key}: the meta description says "${unclaimed.join(" ")}" with no claim naming its proof`,
+        ];
+  });
 }
 
 /** A claim whose proof is not shipped, or whose words the text it backs does not say. */

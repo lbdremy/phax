@@ -21,6 +21,7 @@ import {
   builtRoutes,
   checkAgentDetail,
   checkClaims,
+  checkDescriptions,
   checkName,
   checkPitches,
   checkProven,
@@ -730,6 +731,7 @@ describe("every check over every place and claim", () => {
       ...checkAgentDetail("phax-cli skill", skillOpening.list),
       ...checkAgentDetail(AGENT_PAGE_PATH, agentPageOpening.list),
       ...checkClaims(CLAIMS, shipped, claimTexts()),
+      ...checkDescriptions(),
     ]).toEqual([]);
   });
 });

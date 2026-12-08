@@ -7,6 +7,7 @@ import {
   builtRoutes,
   checkAgentDetail,
   checkClaims,
+  checkDescriptions,
   checkName,
   checkPitches,
   checkProven,
@@ -29,6 +30,7 @@ import {
   usageAbout,
   type Claim,
   type Place,
+  type ReaderEntry,
   type Shipped,
 } from "../../../site/build/positioning.js";
 
@@ -425,6 +427,46 @@ describe("the store", () => {
         ).toEqual([{ of: `reader ${reader.key}`, text: item.text, proof: item.proof }]);
       }
     }
+  });
+
+  it("checks a reader page's meta description with its page: its facts are claims with proofs", () => {
+    for (const reader of READERS) {
+      expect(readerPageText(reader)).toContain(reader.description);
+      for (const fact of reader.descriptionFacts) {
+        expect(
+          CLAIMS.filter((claim) => claim.of === `reader ${reader.key}` && claim.text === fact.text),
+          fact.text,
+        ).toEqual([{ of: `reader ${reader.key}`, text: fact.text, proof: fact.proof }]);
+      }
+    }
+    expect(checkDescriptions()).toEqual([]);
+  });
+
+  it("reports a description claim with no shipped proof, and description words no fact claims", () => {
+    const developers = READERS.find((reader) => reader.key === "developers");
+    if (developers === undefined) throw new Error("fixture");
+    const description = `${developers.description} An inbox of finished delegations.`;
+    const unclaimed: ReaderEntry = { ...developers, description };
+    expect(checkDescriptions([unclaimed])).toEqual([
+      '✗ reader developers: the meta description says "an inbox of finished delegations" with no claim naming its proof',
+    ]);
+
+    const fact = {
+      text: "An inbox of finished delegations",
+      proof: { kind: "command", command: "phax inbox" },
+    } as const;
+    const claimed: ReaderEntry = {
+      ...unclaimed,
+      descriptionFacts: [...developers.descriptionFacts, fact],
+    };
+    expect(checkDescriptions([claimed])).toEqual([]);
+    // Said only by the description, the claim is said by its page, and its proof is checked.
+    expect(readerPageText(developers).toLowerCase()).not.toContain(fact.text.toLowerCase());
+    expect(
+      checkClaims([{ of: "reader developers", ...fact }], shippedByStore(), claimTexts([claimed])),
+    ).toEqual([
+      '✗ claim "An inbox of finished delegations" (reader developers): proof phax inbox is not a command phax has',
+    ]);
   });
 
   it("reports a reader claim its page does not say, and an overview claim its overview does not say", () => {
