@@ -138,6 +138,14 @@ describe("docs/release.md documents the docs site", () => {
   });
 });
 
+/** The phax.run deploy steps' names, as the marketing-site spec's §6 gives them. */
+const PHAX_RUN_STEPS = [
+  "Deploy phax.run: guard",
+  "Deploy phax.run: upload",
+  "Deploy phax.run: check preview",
+  "Deploy phax.run: promote",
+] as const;
+
 describe("docs/release.md documents phax.run", () => {
   it("has a one-time phax.run setup, stated as by hand", () => {
     const setup = sectionOf("### phax.run (one-time, by hand — never automated)");
@@ -156,11 +164,15 @@ describe("docs/release.md documents phax.run", () => {
   it("gives the four phax.run steps before the docs deploy, naming files that exist", () => {
     const process = sectionOf("## Release process");
     const steps = [
+      `- name: "${PHAX_RUN_STEPS[0]}"`,
       "pnpm exec tsx site/build/www-deploy-guard.ts",
+      `- name: "${PHAX_RUN_STEPS[1]}"`,
       "pnpm exec wrangler versions upload --config site/www/wrangler.jsonc",
       "WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/wrangler-www-output.ndjson",
+      `- name: "${PHAX_RUN_STEPS[2]}"`,
       "id: www-preview",
       "pnpm exec tsx site/build/www-preview-check.ts --upload-output",
+      `- name: "${PHAX_RUN_STEPS[3]}"`,
       "pnpm exec wrangler versions deploy",
       "VERSION_ID: ${{ steps.www-preview.outputs.version-id }}",
     ];
@@ -181,6 +193,13 @@ describe("docs/release.md documents phax.run", () => {
     ]) {
       expect(existsSync(join(root, path)), path).toBe(true);
     }
+  });
+
+  it("names the phax.run steps as the spec does, and no step by another name", () => {
+    expect(releaseDocs).not.toMatch(/Deploy www/);
+    expect(releaseDocs).not.toContain("`www` names");
+    const redeploy = sectionOf("### Redeploying phax.run by hand");
+    for (const name of PHAX_RUN_STEPS) expect(redeploy).toContain(`"${name}"`);
   });
 
   it("explains the by-hand redeploy of phax.run", () => {

@@ -133,10 +133,10 @@ The `release.yml` workflow triggers automatically on the pushed tag. In order, i
 7. Deploys phax.run, after the version check and before the docs deploy, in four steps. The operator adds them to `release.yml` after "Verify package versions match tag" and before "Deploy docs: guard" (`.github/workflows/**` is the operator's). The Gate is unchanged: `pnpm site:build` builds both sites, and the checkout keeps `lfs: true`.
 
    ```yaml
-         - name: "Deploy www: guard"
+         - name: "Deploy phax.run: guard"
            run: pnpm exec tsx site/build/www-deploy-guard.ts
 
-         - name: "Deploy www: upload"
+         - name: "Deploy phax.run: upload"
            run: pnpm exec wrangler versions upload --config site/www/wrangler.jsonc --preview-alias "${RELEASE_TAG//./-}" --tag "$RELEASE_TAG"
            env:
              # runner.* is only available at step level, not in a job's env.
@@ -144,13 +144,13 @@ The `release.yml` workflow triggers automatically on the pushed tag. In order, i
              CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
              CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
-         - name: "Deploy www: check preview"
+         - name: "Deploy phax.run: check preview"
            id: www-preview
            run: pnpm exec tsx site/build/www-preview-check.ts --upload-output "$WRANGLER_OUTPUT_FILE_PATH" --tag "$RELEASE_TAG"
            env:
              WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/wrangler-www-output.ndjson
 
-         - name: "Deploy www: promote"
+         - name: "Deploy phax.run: promote"
            run: pnpm exec wrangler versions deploy "${VERSION_ID}@100%" --config site/www/wrangler.jsonc --yes
            env:
              VERSION_ID: ${{ steps.www-preview.outputs.version-id }}
@@ -247,7 +247,7 @@ It then runs the same guard, preview upload, preview check and promotion as the 
 
 ### Redeploying phax.run by hand
 
-A tag redeploys phax.run by hand with the same four steps as the release process, with the `www` names and `site/www/wrangler.jsonc`. The operator puts them in `docs-deploy.yml` before its docs steps, or in a sibling workflow; both work. phax.run is checked at the preview (the title, every `/compare` page and Work with us) and promoted before docs.phax.run deploys, whose old `/compare` routes now redirect to it.
+A tag redeploys phax.run by hand with the same four steps as the release process ("Deploy phax.run: guard", "Deploy phax.run: upload", "Deploy phax.run: check preview" and "Deploy phax.run: promote") and `site/www/wrangler.jsonc`. The operator puts them in `docs-deploy.yml` before its docs steps, or in a sibling workflow; both work. phax.run is checked at the preview (the title, every `/compare` page and Work with us) and promoted before docs.phax.run deploys, whose old `/compare` routes now redirect to it.
 
 ## macOS Gatekeeper
 
