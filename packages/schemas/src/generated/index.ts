@@ -10,7 +10,7 @@ export const FIRST_SUPPORTED_RELEASE: string | null = "0.17.0";
 // highest release-named snapshot. A release renames `next` to itself.
 export const CURRENT_SHAPES = {
   registry: "0.26.0",
-  "run-status": "0.33.0",
+  "run-status": "next",
   "phase-status": "0.33.0",
   "phax-plan": "0.43.0",
   "compliance-review": "0.40.0",

@@ -3,12 +3,13 @@
 // its text is the `Target:` line of another project's run, then the success sentence. A refusal
 // or a failure of the use case is a declared error with exit 1, its text preceded on stdout by the
 // `Target:` line when the run is another project's, as it was printed before the archive began.
+// A run an earlier phax started is refused with exit 2 and its sentence, before anything moves.
 import { Data, Effect, Result, Layer } from "effect";
 import * as Schema from "effect/Schema";
 import { archive } from "../../app/archive.js";
 import { resolveRunRef } from "../../app/resolveRunRef.js";
 import { decodeShortName } from "../../domain/branded.js";
-import { ArchiveRefusedError } from "../../domain/errors.js";
+import { ArchiveRefusedError, LegacyRunRefusedError } from "../../domain/errors.js";
 import { runKey } from "../../domain/runRef.js";
 import { makeNodeGitLayer } from "../../infra/git.js";
 import { makeNodeLockLayer } from "../../infra/lock.js";
@@ -21,6 +22,9 @@ import {
 import {
   configured,
   exposeMessage,
+  legacyRunErrors,
+  legacyRunExits,
+  legacyRunTexts,
   MessageFields,
   usableHomeOf,
   ShortNameArg,
@@ -120,33 +124,44 @@ export const archiveCommand = defineHomeCommand({
           ),
         ),
         Effect.mapError((error) =>
-          error instanceof ArchiveRefusedError
-            ? new ArchiveRefused({
-                message: `Archive refused: ${error.message}`,
-                qualifiedName,
-                crossProject,
-              })
-            : new ArchiveFailed({
-                message: `Archive failed: ${error.message}`,
-                qualifiedName,
-                crossProject,
-              }),
+          // A run an earlier phax started keeps its own refusal: exit 2, its sentence.
+          error instanceof LegacyRunRefusedError
+            ? error
+            : error instanceof ArchiveRefusedError
+              ? new ArchiveRefused({
+                  message: `Archive refused: ${error.message}`,
+                  qualifiedName,
+                  crossProject,
+                })
+              : new ArchiveFailed({
+                  message: `Archive failed: ${error.message}`,
+                  qualifiedName,
+                  crossProject,
+                }),
         ),
       );
       return { qualifiedName, crossProject };
     }).pipe(Effect.mapError(exposeMessage)),
-  exits: { ArchiveConfigError: 1, ArchiveRunRefError: 1, ArchiveRefused: 1, ArchiveFailed: 1 },
+  exits: {
+    ArchiveConfigError: 1,
+    ArchiveRunRefError: 1,
+    ArchiveRefused: 1,
+    ArchiveFailed: 1,
+    ...legacyRunExits,
+  },
   errors: {
     ArchiveConfigError: MessageFields,
     ArchiveRunRefError: MessageFields,
     ArchiveRefused: TargetedFields,
     ArchiveFailed: TargetedFields,
+    ...legacyRunErrors,
   },
   texts: {
     ArchiveConfigError: (error) => error.message,
     ArchiveRunRefError: (error) => error.message,
     ArchiveRefused: (error) => targeted(error, error.message),
     ArchiveFailed: (error) => targeted(error, error.message),
+    ...legacyRunTexts,
   },
   render: (value) =>
     value.crossProject

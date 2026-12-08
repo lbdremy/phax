@@ -9,6 +9,7 @@ import {
 } from "../../src/cli/interruptHandler.js";
 import { withSchemaUrl } from "../../src/schemas/persisted.js";
 import type { RunStatus } from "../../src/schemas/status.js";
+import { RECORDED_RUN } from "../helpers/runStatusFixture.js";
 import { removeTempDir } from "../helpers/tempGit.js";
 
 // A SIGTERM while the made-up garden-sync run runs: the handler's sentence goes
@@ -36,6 +37,7 @@ beforeEach(() => {
     phasesCount: 2,
     currentPhaseIndex: 0,
     hold: { selection: "none" },
+    ...RECORDED_RUN,
   };
   writeFileSync(
     join(runPath, "run-status.json"),

@@ -39,6 +39,7 @@ import { processOutput } from "../helpers/processOutput.js";
 import { GIT_BOUND_MS, boundedOutput } from "../helpers/boundedSpawn.js";
 import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
 import { checkedHome, testHome } from "../helpers/testHome.js";
+import { RECORDED_RUN } from "../helpers/runStatusFixture.js";
 
 const HANDOFF_CONTENT = [
   "## What was delivered",
@@ -179,7 +180,7 @@ async function runWithObjectProfile(root: string) {
   }
   const shortName = Result.getOrThrow(decodeShortName("my-run"));
   const { runPath, runId } = await Effect.runPromise(
-    createRunFolder(shortName, planMd, plan, config).pipe(Effect.provide(layers)),
+    createRunFolder(shortName, planMd, plan, config, RECORDED_RUN).pipe(Effect.provide(layers)),
   );
   const result = await Effect.runPromise(
     Effect.result(

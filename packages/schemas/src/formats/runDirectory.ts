@@ -13,7 +13,9 @@
 // names no gate profile: none is invented. The registry and run
 // status list their 0.17.0 shapes, and phase status its 0.20.0 shape, written
 // before `awaiting_review`; a phase status that old is lifted with
-// `mode: "headless"` and `stop: null`.
+// `mode: "headless"` and `stop: null`. Run status also lists its 0.33.0 shape,
+// written before `security` and `providerPriority`, which it lifts with both
+// `Unknown`.
 import { Array as Arr } from "effect";
 import {
   ComplianceReviewFileSchema,
@@ -151,6 +153,11 @@ import {
   type RunStatusV0_26_0,
 } from "../../../../src/schemas/history/run-status/0.26.0.js";
 import {
+  RunStatusV0_33_0Schema,
+  decodeRunStatusV0_33_0,
+  type RunStatusV0_33_0,
+} from "../../../../src/schemas/history/run-status/0.33.0.js";
+import {
   RunStatusPreSchemaSchema,
   decodeRunStatusPreSchema,
   type RunStatusPreSchema,
@@ -225,6 +232,7 @@ export type RunStatusShapes = {
   "pre-schema": RunStatusPreSchema;
   "0.17.0": RunStatusV0_17_0;
   "0.26.0": RunStatusV0_26_0;
+  "0.33.0": RunStatusV0_33_0;
 } & {
   [K in CurrentShapeName<"run-status">]: RunStatusFile;
 };
@@ -239,6 +247,7 @@ export const runStatusFormat = defineFormat<RunStatusShapes>({
   releases: [
     ["0.17.0", { schema: RunStatusV0_17_0Schema, decode: decodeRunStatusV0_17_0 }],
     ["0.26.0", { schema: RunStatusV0_26_0Schema, decode: decodeRunStatusV0_26_0 }],
+    ["0.33.0", { schema: RunStatusV0_33_0Schema, decode: decodeRunStatusV0_33_0 }],
   ],
   current: {
     name: CURRENT_SHAPES["run-status"],
@@ -250,27 +259,48 @@ export const runStatusFormat = defineFormat<RunStatusShapes>({
 export const parseRunStatus: (input: unknown) => ParsedShape<RunStatusShapes> =
   runStatusFormat.parse;
 
-/** The latest run status: phax's in-memory value, with no `version` and no `$schema`. */
-export type LatestRunStatus = RunStatus;
+/**
+ * The latest run status: phax's in-memory value, with no `version` and no
+ * `$schema`. A status older than `security` and `providerPriority` never
+ * recorded the security mode or the provider priority its run started with:
+ * both are `Unknown`.
+ */
+export type LatestRunStatus =
+  | RunStatus
+  | (Omit<RunStatus, "security" | "providerPriority"> & {
+      readonly security: Unknown;
+      readonly providerPriority: Unknown;
+    });
 
 /**
  * Upgrades a parsed run status in memory. Keeps every recorded fact; never
- * invents one. A 0.26.0 hold selection `oracle` is lifted to `acceptance`.
+ * invents one: a shape older than `security` and `providerPriority` has both
+ * `Unknown`. A 0.26.0 hold selection `oracle` is lifted to `acceptance`.
  */
 export function toLatestRunStatus(
-  value: RunStatusPreSchema | RunStatusV0_17_0 | RunStatusV0_26_0 | RunStatusFile,
+  value:
+    | RunStatusPreSchema
+    | RunStatusV0_17_0
+    | RunStatusV0_26_0
+    | RunStatusV0_33_0
+    | RunStatusFile,
 ): LatestRunStatus {
+  if ("security" in value) {
+    const { $schema: _schema, ...recorded } = value;
+    return recorded;
+  }
+  const unrecorded = { security: UNKNOWN, providerPriority: UNKNOWN };
   // No earlier phax could hold a run, so a value without `hold` is lifted with `none`.
   if ("hold" in value) {
     const { $schema: _schema, hold, ...recorded } = value;
-    return { ...recorded, hold: liftHoldSelection(hold) };
+    return { ...recorded, hold: liftHoldSelection(hold), ...unrecorded };
   }
   if ("$schema" in value) {
     const { $schema: _schema, ...recorded } = value;
-    return { ...recorded, hold: { selection: "none" } };
+    return { ...recorded, hold: { selection: "none" }, ...unrecorded };
   }
   const { version: _version, ...recorded } = value;
-  return { ...recorded, hold: { selection: "none" } };
+  return { ...recorded, hold: { selection: "none" }, ...unrecorded };
 }
 
 // ── phase status

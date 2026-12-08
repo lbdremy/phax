@@ -37,6 +37,7 @@ import type { PhaxPlan } from "../../src/schemas/phaxPlan.js";
 import { clearPlan } from "../helpers/clearPlan.js";
 import { processOutput } from "../helpers/processOutput.js";
 import { testHome } from "../helpers/testHome.js";
+import { RECORDED_RUN } from "../helpers/runStatusFixture.js";
 
 /** A time phax measured: phase-02 pins it under a fixed clock. */
 const MEASURED_TIME = {
@@ -338,7 +339,9 @@ describe("acceptance phases in a run", () => {
     );
     const planMd = planMdOf(plan);
     const { runPath, runId } = await Effect.runPromise(
-      createRunFolder(shortName, planMd, plan, config, undefined, true).pipe(Effect.provide(layer)),
+      createRunFolder(shortName, planMd, plan, config, RECORDED_RUN, undefined, true).pipe(
+        Effect.provide(layer),
+      ),
     );
     // Clears the plan from `startIndex`, then executes it: a refusal is the result's failure.
     const execute = (startIndex = 0, options: { readonly skipAcceptance?: boolean } = {}) =>

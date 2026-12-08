@@ -1,7 +1,12 @@
 import { Clock, Effect, Result } from "effect";
 import { basename, join } from "node:path";
 import type { GateStep, ResolvedConfig } from "../schemas/phaxConfig.js";
-import { GateFailedError, GateStepRefusedError, GateStepWroteError } from "../domain/errors.js";
+import {
+  GateFailedError,
+  GateStepRefusedError,
+  GateStepWroteError,
+  LegacyRunRefusedError,
+} from "../domain/errors.js";
 import { Shell, type ShellError, type ShellRunResult } from "../ports/shell.js";
 import { FileSystem, type FsError } from "../ports/fs.js";
 import type { GitError } from "../ports/git.js";
@@ -9,7 +14,6 @@ import {
   currentSchemaUrl,
   describeReportError,
   readGateReport,
-  readRunStatusFile,
   withSchemaUrl,
   type ReportError,
 } from "../schemas/persisted.js";
@@ -25,6 +29,7 @@ import {
   type MeasuredTime,
 } from "../schemas/gateAttribution.js";
 import { measuredTime, timed } from "./gateTime.js";
+import { runStatusForWrite, writeRunStatus } from "./runStatusStore.js";
 import { requestPathFor } from "../domain/gate/gateRequest.js";
 import { producerCopyPathFor, stepRecordPathFor } from "../domain/gate/attemptFiles.js";
 import { commandWords } from "../domain/gate/commandWords.js";
@@ -720,10 +725,15 @@ export function runGates(
   return gate.pipe(Effect.onError(() => removeCopiesQuietly(copies)));
 }
 
+/**
+ * Records the gate profile that gates the run in its run-status.json, through the run-status
+ * store: a run an earlier phax started is refused (LegacyRunRefusedError) and nothing is written;
+ * a file that does not parse or decode is left as it is.
+ */
 export function recordGateProfileInRunStatus(
   runPath: string,
   profileId: string,
-): Effect.Effect<void, FsError, FileSystem> {
+): Effect.Effect<void, FsError | LegacyRunRefusedError, FileSystem> {
   return Effect.gen(function* () {
     const fs = yield* FileSystem;
     const statusPath = join(runPath, "run-status.json");
@@ -736,17 +746,17 @@ export function recordGateProfileInRunStatus(
       return;
     }
 
-    const decoded = readRunStatusFile(statusPath, parsed);
-    if (Result.isSuccess(decoded)) {
+    const current = runStatusForWrite(runPath, parsed);
+    if (Result.isFailure(current) && current.failure instanceof LegacyRunRefusedError) {
+      yield* Effect.fail(current.failure);
+    }
+    if (Result.isSuccess(current)) {
       const updated = {
-        ...decoded.success,
+        ...current.success,
         gateProfileId: profileId,
         updatedAt: new Date().toISOString(),
       };
-      yield* fs.writeAtomic(
-        statusPath,
-        JSON.stringify(encodeRunStatus(withSchemaUrl("run-status", updated)), null, 2),
-      );
+      yield* writeRunStatus(runPath, encodeRunStatus(withSchemaUrl("run-status", updated)));
     }
   });
 }

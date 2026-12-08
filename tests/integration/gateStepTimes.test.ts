@@ -31,6 +31,7 @@ import {
   makeGateClock,
   type GateClock,
 } from "../helpers/gateClock.js";
+import { runStatusFile } from "../helpers/runStatusFixture.js";
 
 // The gate's times under a fixed clock (gate-step-times spec): the clock moves
 // only inside the shell, file-system and git ports, so every recorded figure
@@ -431,17 +432,18 @@ async function runLoop(
   );
   fakeFs.impl.setFile(
     `${runPath}/run-status.json`,
-    JSON.stringify({
-      version: 1,
-      namespace: "test-project",
-      shortName: "my-run",
-      runId: "my-run-2026-05-22",
-      state: "running",
-      createdAt: "2026-01-01T08:00:00.000Z",
-      updatedAt: "2026-01-01T08:00:00.000Z",
-      phasesCount: 1,
-      currentPhaseIndex: 0,
-    }),
+    JSON.stringify(
+      runStatusFile({
+        namespace: "test-project",
+        shortName: "my-run",
+        runId: "my-run-2026-05-22",
+        state: "running",
+        createdAt: "2026-01-01T08:00:00.000Z",
+        updatedAt: "2026-01-01T08:00:00.000Z",
+        phasesCount: 1,
+        currentPhaseIndex: 0,
+      }),
+    ),
   );
   for (let fix = 1; fix <= loop.maxFixAttempts; fix += 1) {
     fakeBackend.impl.addResumeResponse({

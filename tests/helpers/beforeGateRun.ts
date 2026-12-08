@@ -37,6 +37,7 @@ import { isolateGit } from "./isolateGit.js";
 import { storelessNodeBackendLayer } from "./providerStoreRoots.js";
 import { disableGitAutoMaintenance, removeTempDir } from "./tempGit.js";
 import { checkedHome, testHome } from "./testHome.js";
+import { RECORDED_RUN } from "./runStatusFixture.js";
 
 // The before-gate runner's acceptance harness (spec gate-tolerances §5.6 to
 // §5.30). One call builds a temporary git repository whose phax.json is in the
@@ -417,7 +418,7 @@ export async function runBeforeGateCase(input: BeforeGateCase): Promise<BeforeGa
   const { plan, planMd } = planOf();
   const shortName = Result.getOrThrow(decodeShortName(SHORT));
   const { runPath, runId } = await Effect.runPromise(
-    createRunFolder(shortName, planMd, plan, config, undefined, true).pipe(
+    createRunFolder(shortName, planMd, plan, config, RECORDED_RUN, undefined, true).pipe(
       Effect.provide(NodeFileSystemLayer),
     ),
   );

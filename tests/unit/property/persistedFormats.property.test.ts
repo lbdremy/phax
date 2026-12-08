@@ -254,6 +254,8 @@ const runStatus: Document = {
   updatedAt: "2026-01-01T00:00:00Z",
   phasesCount: Number.POSITIVE_INFINITY,
   hold: { selection: "none" },
+  security: { mode: "secure", source: "config" },
+  providerPriority: { providers: ["claude-code"], source: "model-routing" },
 };
 
 const phaseStatus: Document = {
@@ -485,11 +487,20 @@ describe("frozen stamp ranges", () => {
       "0.24.0",
       "0.25.0",
     ]);
+    expect(releasesOf("0.26.0")).toEqual([
+      "0.26.0",
+      "0.27.0",
+      "0.28.0",
+      "0.29.0",
+      "0.30.0",
+      "0.31.0",
+      "0.32.0",
+    ]);
     // The last frozen shape runs up to the format's current stamp, read at run time.
-    expect(releasesOf("0.26.0")).toEqual(
+    expect(releasesOf("0.33.0")).toEqual(
       RELEASE_LEDGER.filter(
         (release) =>
-          compareReleases(release, "0.26.0") >= 0 &&
+          compareReleases(release, "0.33.0") >= 0 &&
           compareReleases(release, CURRENT_STAMPS["run-status"]) < 0,
       ),
     );

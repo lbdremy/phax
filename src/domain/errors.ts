@@ -991,6 +991,32 @@ export class RunStatusUnreadableError extends Data.TaggedError("RunStatusUnreada
   message: string;
 }> {}
 
+/**
+ * The release before `release`, as the legacy sentence names it: its previous
+ * minor (`0.46` for `0.47.0`), since phax releases every minor; the previous
+ * major's `.x` for a `.0` minor.
+ */
+function previousMinor(release: string): string {
+  const [major = 0, minor = 0] = release.split(".").map(Number);
+  return minor > 0 ? `${major}.${minor - 1}` : `${major - 1}.x`;
+}
+
+/**
+ * A command would write the run-status.json of a run an earlier phax started:
+ * one stamped below this release's run-status shape (`stamp` names the shape it
+ * reads in, `pre-schema` for one without `$schema`). This phax never writes it.
+ * `run` is the run's qualified name, `release` the running phax release. Exit 2.
+ */
+export class LegacyRunRefusedError extends Data.TaggedError("LegacyRunRefusedError")<{
+  run: string;
+  stamp: string;
+  release: string;
+}> {
+  override get message(): string {
+    return `Run "${this.run}" was started by an earlier phax (run-status ${this.stamp}), whose run state phax ${this.release} does not write. Finish or archive it with phax ${previousMinor(this.release)}, the last release before this one, or start the plan again.`;
+  }
+}
+
 /** The run's config-snapshot.json exists but does not read, parse or decode. Exit 2. */
 export class ConfigSnapshotUnreadableError extends Data.TaggedError(
   "ConfigSnapshotUnreadableError",

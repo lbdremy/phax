@@ -172,6 +172,7 @@ import { PlanLintV0_34_0Schema } from "../../../src/schemas/history/plan-lint/0.
 import { FindingListV0_40_0Schema } from "../../../src/schemas/history/finding-list/0.40.0.js";
 import { RunStatusV0_17_0Schema } from "../../../src/schemas/history/run-status/0.17.0.js";
 import { RunStatusV0_26_0Schema } from "../../../src/schemas/history/run-status/0.26.0.js";
+import { RunStatusV0_33_0Schema } from "../../../src/schemas/history/run-status/0.33.0.js";
 import { RunStatusPreSchemaSchema } from "../../../src/schemas/history/run-status/pre-schema.js";
 import { SpecApprovalRecordV0_19_0Schema } from "../../../src/schemas/history/spec-approval-record/0.19.0.js";
 import { SpecApprovalsPreSchemaSchema } from "../../../src/schemas/history/spec-approvals/pre-schema.js";
@@ -317,6 +318,17 @@ const persisted =
     const result = read(FILE, input);
     return Result.isSuccess(result) ? ok(result.success) : refused(result.failure.message);
   };
+
+/**
+ * readRunStatusFile: a current status as it is, or a run-status.json an earlier phax wrote, in its
+ * own frozen type and named by the shape it was read in. Neither is lifted.
+ */
+const readRunStatus: Reader = (input) => {
+  const result = readRunStatusFile(FILE, input);
+  if (Result.isFailure(result)) return refused(result.failure.message);
+  const read = result.success;
+  return read.kind === "current" ? ok(read.status) : ok(read.status, read.stamp);
+};
 
 /** An answer reader of persisted.ts: the decoded document whole, `$schema` included. */
 const answer =
@@ -875,6 +887,7 @@ const FROZEN_SPECS: { readonly [F in FormatId]?: ReadonlyArray<FrozenSpec> } = {
     shape("pre-schema", RunStatusPreSchemaSchema),
     shape("0.17.0", RunStatusV0_17_0Schema),
     shape("0.26.0", RunStatusV0_26_0Schema),
+    shape("0.33.0", RunStatusV0_33_0Schema),
   ],
   "phase-status": [
     shape("pre-schema", PhaseStatusPreSchemaSchema, { packageOnly: NEVER_RECORDED_BASE }),
@@ -1007,7 +1020,7 @@ export const FORMAT_REGISTRY: { readonly [F in FormatId]: FormatEntry & { readon
   }),
   "run-status": entry("run-status", {
     schema: RunStatusSchema,
-    phax: read(persisted(readRunStatusFile)),
+    phax: read(readRunStatus),
     parse: fromPackage(parseRunStatus),
   }),
   "phase-status": entry("phase-status", {

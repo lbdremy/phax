@@ -8,6 +8,7 @@ import { resolveRun } from "../../src/app/resolveRunInfo.js";
 import { inspectResumeOnDisk } from "../helpers/inspectResume.js";
 import { runKey } from "../../src/domain/runRef.js";
 import { phaseStatusFile } from "../helpers/phaseStatusFixture.js";
+import { runStatusFile } from "../helpers/runStatusFixture.js";
 
 const NAMESPACE = "test-project";
 const SHORT_NAME = Result.getOrThrow(decodeShortName("my-run"));
@@ -47,8 +48,7 @@ const RAW_PLAN = {
   ],
 };
 
-const RAW_RUN_STATUS_RESET = {
-  version: 1,
+const RAW_RUN_STATUS_RESET = runStatusFile({
   namespace: NAMESPACE,
   shortName: "my-run",
   runId: "my-run-1234567890",
@@ -58,7 +58,7 @@ const RAW_RUN_STATUS_RESET = {
   updatedAt: NOW,
   phasesCount: 2,
   gateProfileId: "full",
-};
+});
 
 describe("resolveRun + inspectResume after reset-phase", () => {
   let stateRoot: string;

@@ -74,7 +74,7 @@ function expectRefused(call: RunnerCallResult): void {
 
 describe("phax resume refuses a legacy run", { timeout: 120_000 }, () => {
   // ac-legacy-resume-refused
-  it.fails("resume --yes exits 2 with the legacy sentence, taking no lock and starting no session", async () => {
+  it("resume --yes exits 2 with the legacy sentence, taking no lock and starting no session", async () => {
     const call = await run.call(["resume", run.runRef, "--yes"]);
 
     expectRefused(call);
@@ -82,7 +82,7 @@ describe("phax resume refuses a legacy run", { timeout: 120_000 }, () => {
   });
 
   // ac-legacy-resume-refused
-  it.fails("resume --dry-run exits 2 with the legacy sentence instead of a preview", async () => {
+  it("resume --dry-run exits 2 with the legacy sentence instead of a preview", async () => {
     const call = await run.call(["resume", run.runRef, "--dry-run"]);
 
     expectRefused(call);
@@ -90,7 +90,7 @@ describe("phax resume refuses a legacy run", { timeout: 120_000 }, () => {
   });
 
   // ac-legacy-resume-refused
-  it.fails("a bare resume exits 2 with the legacy sentence, before the confirmation refusal (15)", async () => {
+  it("a bare resume exits 2 with the legacy sentence, before the confirmation refusal (15)", async () => {
     const call = await run.call(["resume", run.runRef]);
 
     expect(call.code).not.toBe(15);
@@ -99,7 +99,7 @@ describe("phax resume refuses a legacy run", { timeout: 120_000 }, () => {
   });
 
   // ac-legacy-resume-refused
-  it.fails("resume --yes --json writes one error line with exit 2 and nothing on stdout", async () => {
+  it("resume --yes --json writes one error line with exit 2 and nothing on stdout", async () => {
     const call = await run.call(["resume", run.runRef, "--yes", "--json"]);
 
     expect(call.code, call.err).toBe(2);

@@ -27,6 +27,7 @@ import { testHome } from "../helpers/testHome.js";
 import { phaseStatusFile } from "../helpers/phaseStatusFixture.js";
 import { liftFixturePhaxPlanToCurrent } from "../helpers/liftFixturePhaxPlan.js";
 import { processOutput } from "../helpers/processOutput.js";
+import { runStatusFile, RECORDED_RUN } from "../helpers/runStatusFixture.js";
 
 const HANDOFF_CONTENT = [
   "## What was delivered",
@@ -169,20 +170,21 @@ describe("executePlan — the Gate-Log trailer", () => {
     const now = new Date().toISOString();
     await writeFile(
       join(opts.runPath, "run-status.json"),
-      JSON.stringify({
-        version: 1,
-        namespace: "test-project",
-        shortName: "my-run",
-        runId: opts.runId,
-        state: "interrupted",
-        createdAt: now,
-        updatedAt: now,
-        phasesCount: 1,
-        currentPhaseIndex: 0,
-        gateProfileId: "full",
-        stoppedReason: opts.stoppedReason,
-        lastError: "paused",
-      }),
+      JSON.stringify(
+        runStatusFile({
+          namespace: "test-project",
+          shortName: "my-run",
+          runId: opts.runId,
+          state: "interrupted",
+          createdAt: now,
+          updatedAt: now,
+          phasesCount: 1,
+          currentPhaseIndex: 0,
+          gateProfileId: "full",
+          stoppedReason: opts.stoppedReason,
+          lastError: "paused",
+        }),
+      ),
     );
     const phaseFolder = join(opts.runPath, "phase-01");
     await mkdir(phaseFolder, { recursive: true });
@@ -252,7 +254,9 @@ describe("executePlan — the Gate-Log trailer", () => {
       NoopSystemTelemetryLayer,
     );
     const { runPath, runId } = await Effect.runPromise(
-      createRunFolder(shortName, planMdFor(plan), plan, opts.config).pipe(Effect.provide(layers)),
+      createRunFolder(shortName, planMdFor(plan), plan, opts.config, RECORDED_RUN).pipe(
+        Effect.provide(layers),
+      ),
     );
     await opts.seed?.(runPath, runId);
     const result = await Effect.runPromise(

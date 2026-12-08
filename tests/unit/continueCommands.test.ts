@@ -17,7 +17,7 @@ const WORKTREE = "/Users/ada/.phax/worktrees/invoice-export/phase-03";
 const STATE_ROOT = "/Users/ada/.phax";
 
 const securePosture: SecurityPosture = {
-  version: 4,
+  version: 5,
   mode: "secure",
   provider: "codex-cli",
   sandboxEnabled: true,

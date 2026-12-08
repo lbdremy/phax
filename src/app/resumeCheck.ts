@@ -7,6 +7,7 @@
  */
 import { Effect } from "effect";
 import {
+  LegacyRunRefusedError,
   RecordedGateProfileMissingError,
   RecordedGateProfileUndefinedError,
   ResumeRefusedError,
@@ -53,6 +54,7 @@ export function isResumePreflightRefusal(
   return (
     error instanceof RunRefUnresolvedError ||
     error instanceof RunStatusUnreadableError ||
+    error instanceof LegacyRunRefusedError ||
     error instanceof RunPhasesUnreadableError ||
     error instanceof ResumeRefusedError ||
     error instanceof RunPlanUnloadableError ||

@@ -36,6 +36,7 @@ import { testHome } from "../helpers/testHome.js";
 import { clearedPlan } from "../helpers/clearPlan.js";
 import { planMdFor } from "../helpers/planMarkdown.js";
 import { processOutput } from "../helpers/processOutput.js";
+import { RECORDED_RUN } from "../helpers/runStatusFixture.js";
 
 // Acceptance tests for partial commands in a run: the prompt's partial lines,
 // the Claude Code allow rules, the "partial" source in security.json, resume,
@@ -271,7 +272,7 @@ function makeRun(
         );
       }
       const { runPath, runId } = await Effect.runPromise(
-        createRunFolder(shortName, planMd, plan, config).pipe(Effect.provide(layers)),
+        createRunFolder(shortName, planMd, plan, config, RECORDED_RUN).pipe(Effect.provide(layers)),
       );
       const result = await execute(runPath, runId, 0);
       return { runPath, runId, result };

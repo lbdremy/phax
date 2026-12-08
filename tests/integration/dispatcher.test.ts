@@ -12,6 +12,7 @@ import { CURRENT_STAMPS } from "../../src/schemas/release.js";
 import { encodeReviewStopFile, type LastClose } from "../../src/schemas/reviewStop.js";
 import { schemaUrl } from "../../src/schemas/schemaUrl.js";
 import { reviewStop } from "../helpers/phaseStatusFixture.js";
+import { RECORDED_RUN } from "../helpers/runStatusFixture.js";
 
 const runPath = "/state/runs/my-run";
 const phaseFolderPath = "/state/runs/my-run/phase-01";
@@ -59,6 +60,7 @@ function seedFs(opts: {
       withSchemaUrl("run-status", {
         ...runStatusBase,
         hold: { selection: "none" },
+        ...RECORDED_RUN,
         state: opts.runState,
         ...(opts.lastError !== undefined ? { lastError: opts.lastError } : {}),
       }),

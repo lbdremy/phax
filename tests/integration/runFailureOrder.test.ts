@@ -32,6 +32,7 @@ import { liftFixturePhaxPlanToCurrent } from "../helpers/liftFixturePhaxPlan.js"
 import { testHome } from "../helpers/testHome.js";
 import { planMdFor } from "../helpers/planMarkdown.js";
 import { processOutput } from "../helpers/processOutput.js";
+import { RECORDED_RUN } from "../helpers/runStatusFixture.js";
 
 // A run whose phase's fix turn fails with a provider error, records on with
 // transcripts and an in-repo destination, and a GitHub whose visibility
@@ -178,7 +179,9 @@ describe("a failed phase session and its refused record", { timeout: 30_000 }, (
 
     const shortName = Result.getOrThrow(decodeShortName("my-run"));
     const { runPath, runId } = await Effect.runPromise(
-      createRunFolder(shortName, planMdFor(plan), plan, config).pipe(Effect.provide(layers)),
+      createRunFolder(shortName, planMdFor(plan), plan, config, RECORDED_RUN).pipe(
+        Effect.provide(layers),
+      ),
     );
 
     const stderr = vi.spyOn(process.stderr, "write").mockImplementation(() => true);

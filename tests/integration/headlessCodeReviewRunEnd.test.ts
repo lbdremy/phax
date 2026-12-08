@@ -33,6 +33,7 @@ import { clearedPlan } from "../helpers/clearPlan.js";
 import { planMdFor } from "../helpers/planMarkdown.js";
 import { processOutput } from "../helpers/processOutput.js";
 import type { OutputPort } from "../../src/ports/output.js";
+import { RECORDED_RUN } from "../helpers/runStatusFixture.js";
 
 const COMPLIANCE_JSON = JSON.stringify({
   $schema: schemaUrl("compliance-review-answer", CURRENT_STAMPS["compliance-review-answer"]),
@@ -275,7 +276,9 @@ describe("headless code review at run end", () => {
     );
 
     const { runPath, runId } = await Effect.runPromise(
-      createRunFolder(shortName, planMdFor(plan), plan, config).pipe(Effect.provide(layers)),
+      createRunFolder(shortName, planMdFor(plan), plan, config, RECORDED_RUN).pipe(
+        Effect.provide(layers),
+      ),
     );
     currentRunPath = runPath;
     const stderr: string[] = [];

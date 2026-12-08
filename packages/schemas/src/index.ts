@@ -777,6 +777,10 @@ export {
   type RunStatusV0_26_0,
 } from "../../../src/schemas/history/run-status/0.26.0.js";
 export {
+  RunStatusV0_33_0Schema,
+  type RunStatusV0_33_0,
+} from "../../../src/schemas/history/run-status/0.33.0.js";
+export {
   RegistryV0_17_0Schema,
   type RegistryV0_17_0,
 } from "../../../src/schemas/history/registry/0.17.0.js";

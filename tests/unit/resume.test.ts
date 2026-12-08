@@ -12,6 +12,7 @@ import { inspectResumeOnDisk } from "../helpers/inspectResume.js";
 import { buildResumeInstructions } from "../../src/app/resumeInstructions.js";
 import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import { phaseStatus, phaseStatusFile } from "../helpers/phaseStatusFixture.js";
+import { RECORDED_RUN } from "../helpers/runStatusFixture.js";
 import type { PhaseStatus, RunHold } from "../../src/schemas/status.js";
 import { REQUIRED_HANDOFF_SECTIONS } from "../../src/app/handoffGuidance.js";
 
@@ -34,6 +35,7 @@ function makeRunStatus(state: string, extra: Record<string, unknown> = {}): obje
     updatedAt: now,
     phasesCount: 1,
     hold: { selection: "none" },
+    ...RECORDED_RUN,
     ...extra,
   };
 }

@@ -20,6 +20,7 @@ import type { BranchName, ClaudeSessionId } from "../../src/domain/branded.js";
 import type { SecurityPolicy } from "../../src/domain/security/types.js";
 import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import { phaseStatusFile } from "../helpers/phaseStatusFixture.js";
+import { runStatusFile } from "../helpers/runStatusFixture.js";
 
 /** In-memory telemetry that also keeps the name of every operation it wraps. */
 class OperationRecordingTelemetry extends InMemoryTelemetry {
@@ -54,17 +55,18 @@ const phaseStatusJson = JSON.stringify(
   }),
 );
 
-const runStatusJson = JSON.stringify({
-  version: 1,
-  namespace: "test-project",
-  shortName: "my-run",
-  runId: "my-run-2026-05-22",
-  state: "running",
-  createdAt: new Date().toISOString(),
-  updatedAt: new Date().toISOString(),
-  phasesCount: 1,
-  currentPhaseIndex: 0,
-});
+const runStatusJson = JSON.stringify(
+  runStatusFile({
+    namespace: "test-project",
+    shortName: "my-run",
+    runId: "my-run-2026-05-22",
+    state: "running",
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+    phasesCount: 1,
+    currentPhaseIndex: 0,
+  }),
+);
 
 // A made-up gate request; only declaring steps ever see it.
 const gateRequest = serializeGateRequest(

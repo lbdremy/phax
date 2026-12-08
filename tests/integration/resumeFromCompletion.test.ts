@@ -30,6 +30,7 @@ import { testHome } from "../helpers/testHome.js";
 import { phaseStatusFile } from "../helpers/phaseStatusFixture.js";
 import { liftFixturePhaxPlanToCurrent } from "../helpers/liftFixturePhaxPlan.js";
 import { processOutput } from "../helpers/processOutput.js";
+import { runStatusFile, RECORDED_RUN } from "../helpers/runStatusFixture.js";
 
 const HANDOFF_CONTENT = [
   "## What was delivered",
@@ -129,21 +130,22 @@ async function seedCompletionFailedRun(opts: {
 
   await writeFile(
     join(opts.runPath, "run-status.json"),
-    JSON.stringify({
-      version: 1,
-      namespace: "test-project",
-      shortName: "my-run",
-      runId: opts.runId,
-      state: "interrupted",
-      createdAt: now,
-      updatedAt: now,
-      phasesCount: 1,
-      currentPhaseIndex: 0,
-      gateProfileId: "full",
-      stoppedReason: "artifact_completion_failed",
-      lastError: "Invalid plan status transition: Draft → Completed",
-      planRepoRelPath: PLAN_REL,
-    }),
+    JSON.stringify(
+      runStatusFile({
+        namespace: "test-project",
+        shortName: "my-run",
+        runId: opts.runId,
+        state: "interrupted",
+        createdAt: now,
+        updatedAt: now,
+        phasesCount: 1,
+        currentPhaseIndex: 0,
+        gateProfileId: "full",
+        stoppedReason: "artifact_completion_failed",
+        lastError: "Invalid plan status transition: Draft → Completed",
+        planRepoRelPath: PLAN_REL,
+      }),
+    ),
   );
 
   const phaseFolder = join(opts.runPath, "phase-01");
@@ -276,7 +278,7 @@ describe("executePlan — resume from completion-paused (committed final phase)"
       NoopSystemTelemetryLayer,
     );
     const { runPath, runId } = await Effect.runPromise(
-      createRunFolder(shortName, planMdFor(plan), plan, config, PLAN_REL).pipe(
+      createRunFolder(shortName, planMdFor(plan), plan, config, RECORDED_RUN, PLAN_REL).pipe(
         Effect.provide(setupLayers),
       ),
     );
@@ -355,7 +357,7 @@ describe("executePlan — resume from completion-paused (committed final phase)"
       NoopSystemTelemetryLayer,
     );
     const { runPath, runId } = await Effect.runPromise(
-      createRunFolder(shortName, planMdFor(plan), plan, config, PLAN_REL).pipe(
+      createRunFolder(shortName, planMdFor(plan), plan, config, RECORDED_RUN, PLAN_REL).pipe(
         Effect.provide(setupLayers),
       ),
     );

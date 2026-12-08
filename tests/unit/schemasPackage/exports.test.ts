@@ -197,6 +197,7 @@ describe("schemas package entry", () => {
       "RunStatusSchema",
       "RunStatusV0_17_0Schema",
       "RunStatusV0_26_0Schema",
+      "RunStatusV0_33_0Schema",
       "SpecApprovalRecordSchema",
       "SpecApprovalRecordV0_19_0Schema",
       "SpecApprovalsPreSchemaSchema",

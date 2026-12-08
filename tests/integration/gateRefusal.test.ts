@@ -27,6 +27,7 @@ import { planMdFor } from "../helpers/planMarkdown.js";
 import { testHome } from "../helpers/testHome.js";
 import { liftFixturePhaxPlanToCurrent } from "../helpers/liftFixturePhaxPlan.js";
 import { processOutput } from "../helpers/processOutput.js";
+import { RECORDED_RUN } from "../helpers/runStatusFixture.js";
 
 // A report step that refuses to run, on fakes over a real run folder. The
 // report and the run are made up, after the spec's examples.
@@ -180,7 +181,7 @@ describe("a refused gate report", () => {
       NoopSystemTelemetryLayer,
     );
     const { runPath, runId } = await Effect.runPromise(
-      createRunFolder(shortName, planMdFor(plan), plan, config, undefined, true).pipe(
+      createRunFolder(shortName, planMdFor(plan), plan, config, RECORDED_RUN, undefined, true).pipe(
         Effect.provide(layer),
       ),
     );

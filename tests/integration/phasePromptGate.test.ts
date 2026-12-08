@@ -36,6 +36,7 @@ import { testHome } from "../helpers/testHome.js";
 import { clearedPlan } from "../helpers/clearPlan.js";
 import { planMdFor } from "../helpers/planMarkdown.js";
 import { processOutput } from "../helpers/processOutput.js";
+import { RECORDED_RUN } from "../helpers/runStatusFixture.js";
 
 // Acceptance tests for the spec's §6 surface: each phase's prompt.md carries a
 // `## Gate` section listing the phase gate list. Marked as expected failures
@@ -283,7 +284,7 @@ function makeRun(
         );
       }
       const { runPath, runId } = await Effect.runPromise(
-        createRunFolder(shortName, planMd, plan, config).pipe(Effect.provide(layers)),
+        createRunFolder(shortName, planMd, plan, config, RECORDED_RUN).pipe(Effect.provide(layers)),
       );
       const result = await execute(runPath, runId, 0);
       return { runPath, runId, result };

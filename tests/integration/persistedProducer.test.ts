@@ -67,6 +67,7 @@ import { FORMAT_IDS, schemaUrl, type FormatId } from "../../src/schemas/schemaUr
 import type { ResolvedSecurityConfig } from "../../src/schemas/securityConfig.js";
 import { processOutput } from "../helpers/processOutput.js";
 import { directRouting } from "../helpers/routingRecord.js";
+import { RECORDED_RUN } from "../helpers/runStatusFixture.js";
 
 const STATE_ROOT = "/state";
 const REPO_ROOT = "/work/example-repo";
@@ -406,7 +407,9 @@ async function driveWriters(): Promise<ReadonlyArray<Written>> {
 
   // Run creation: run status, phax-plan and the registry.
   const shortName = Result.getOrThrow(decodeShortName(SHORT_NAME));
-  const created = await run(createRunFolder(shortName, "# Example plan\n", plan, config));
+  const created = await run(
+    createRunFolder(shortName, "# Example plan\n", plan, config, RECORDED_RUN),
+  );
   if (Result.isFailure(created)) throw new Error("createRunFolder failed");
   const phase = plan.phases[0];
   if (phase === undefined) throw new Error("no phase");

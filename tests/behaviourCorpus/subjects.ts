@@ -141,6 +141,7 @@ import { decodeRunListV0_26_0 } from "../../src/schemas/history/run-list/0.26.0.
 import { decodeRunListV0_30_0 } from "../../src/schemas/history/run-list/0.30.0.js";
 import { decodeRunStatusV0_17_0 } from "../../src/schemas/history/run-status/0.17.0.js";
 import { decodeRunStatusV0_26_0 } from "../../src/schemas/history/run-status/0.26.0.js";
+import { decodeRunStatusV0_33_0 } from "../../src/schemas/history/run-status/0.33.0.js";
 import { decodeRunStatusPreSchema } from "../../src/schemas/history/run-status/pre-schema.js";
 import { decodeSpecApprovalRecordV0_19_0 } from "../../src/schemas/history/spec-approval-record/0.19.0.js";
 import { decodeSpecApprovalsPreSchema } from "../../src/schemas/history/spec-approvals/pre-schema.js";
@@ -581,6 +582,7 @@ const FROZEN_SUBJECTS = new Map<string, Subject>([
   frozen("run-list/0.30.0", decodeRunListV0_30_0, "package"),
   frozen("run-status/0.17.0", decodeRunStatusV0_17_0, "first"),
   frozen("run-status/0.26.0", decodeRunStatusV0_26_0, "first"),
+  frozen("run-status/0.33.0", decodeRunStatusV0_33_0, "first"),
   frozen("run-status/pre-schema", decodeRunStatusPreSchema, "first"),
   frozen("spec-approval-record/0.19.0", decodeSpecApprovalRecordV0_19_0, "first"),
   frozen("spec-approvals/pre-schema", decodeSpecApprovalsPreSchema, "first"),

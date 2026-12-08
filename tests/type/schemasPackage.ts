@@ -228,6 +228,7 @@ import type {
   RunStatus,
   RunStatusShape,
   RunStatusV0_17_0,
+  RunStatusV0_33_0,
   SpecApprovalRecord,
   SpecApprovalRecordShape,
   SpecApprovalRecordV0_19_0,
@@ -546,6 +547,7 @@ import type { RegistryV0_17_0 as FrozenRegistryV0_17_0 } from "../../src/schemas
 import type { RegistryPreSchema as FrozenRegistry } from "../../src/schemas/history/registry/pre-schema.js";
 import type { RunStatusV0_17_0 as FrozenRunStatusV0_17_0 } from "../../src/schemas/history/run-status/0.17.0.js";
 import type { RunStatusV0_26_0 as FrozenRunStatusV0_26_0 } from "../../src/schemas/history/run-status/0.26.0.js";
+import type { RunStatusV0_33_0 as FrozenRunStatusV0_33_0 } from "../../src/schemas/history/run-status/0.33.0.js";
 import type { RunStatusPreSchema as FrozenRunStatus } from "../../src/schemas/history/run-status/pre-schema.js";
 import type { SpecApprovalsPreSchema as FrozenSpecApprovals } from "../../src/schemas/history/spec-approvals/pre-schema.js";
 import type { SpecDocumentPreSchema as FrozenSpecDocument } from "../../src/schemas/history/spec-document/pre-schema.js";
@@ -881,7 +883,7 @@ const shapeIds: Equals<
 void shapeIds;
 const eachShapeId: [
   Equals<RegistryShape, "pre-schema" | "0.17.0" | Current<"registry">>,
-  Equals<RunStatusShape, "pre-schema" | "0.17.0" | "0.26.0" | Current<"run-status">>,
+  Equals<RunStatusShape, "pre-schema" | "0.17.0" | "0.26.0" | "0.33.0" | Current<"run-status">>,
   Equals<PhaseStatusShape, "pre-schema" | "0.17.0" | "0.20.0" | "0.26.0" | Current<"phase-status">>,
   Equals<
     PhaxPlanShape,
@@ -985,7 +987,11 @@ const parseValues: [
   Equals<Value<typeof parseRegistry>, FrozenRegistry | FrozenRegistryV0_17_0 | PhaxRegistryFile>,
   Equals<
     Value<typeof parseRunStatus>,
-    FrozenRunStatus | FrozenRunStatusV0_17_0 | FrozenRunStatusV0_26_0 | PhaxRunStatusFile
+    | FrozenRunStatus
+    | FrozenRunStatusV0_17_0
+    | FrozenRunStatusV0_26_0
+    | FrozenRunStatusV0_33_0
+    | PhaxRunStatusFile
   >,
   Equals<
     Value<typeof parsePhaseStatus>,
@@ -1172,7 +1178,15 @@ type PhaxCodeFindingWithUnknownId = Omit<PhaxPersistedCodeReview["findings"][num
 // Each Latest type is phax's in-memory type: no version, no $schema
 const latestTypes: [
   Equals<LatestRegistry, PhaxRegistry>,
-  Equals<LatestRunStatus, PhaxRunStatus>,
+  // A run status older than the recorded mode and priority has `Unknown` ones.
+  Equals<
+    LatestRunStatus,
+    | PhaxRunStatus
+    | (Omit<PhaxRunStatus, "security" | "providerPriority"> & {
+        readonly security: Unknown;
+        readonly providerPriority: Unknown;
+      })
+  >,
   Equals<
     LatestPhaseStatus,
     PhaxPhaseStatus | (Omit<PhaxPhaseStatus, "base"> & { readonly base: Unknown })
@@ -1950,7 +1964,14 @@ const toLatestParameters: [
   >,
   Equals<
     Parameters<typeof toLatestRunStatus>,
-    [value: FrozenRunStatus | FrozenRunStatusV0_17_0 | FrozenRunStatusV0_26_0 | PhaxRunStatusFile]
+    [
+      value:
+        | FrozenRunStatus
+        | FrozenRunStatusV0_17_0
+        | FrozenRunStatusV0_26_0
+        | FrozenRunStatusV0_33_0
+        | PhaxRunStatusFile,
+    ]
   >,
   Equals<
     Parameters<typeof toLatestPhaseStatus>,
@@ -2084,6 +2105,7 @@ const phaseStatusIsPhax: Equals<PhaseStatus, PhaxPhaseStatusFile> = true;
 const phaseStatusV0_17_0IsFrozen: Equals<PhaseStatusV0_17_0, FrozenPhaseStatusV0_17_0> = true;
 const phaseStatusV0_20_0IsFrozen: Equals<PhaseStatusV0_20_0, FrozenPhaseStatusV0_20_0> = true;
 const runStatusV0_17_0IsFrozen: Equals<RunStatusV0_17_0, FrozenRunStatusV0_17_0> = true;
+const runStatusV0_33_0IsFrozen: Equals<RunStatusV0_33_0, FrozenRunStatusV0_33_0> = true;
 const registryV0_17_0IsFrozen: Equals<RegistryV0_17_0, FrozenRegistryV0_17_0> = true;
 const phaxPlanIsPhax: Equals<PhaxPlan, PhaxPhaxPlanFile> = true;
 const phaxPlanV0_17_0IsFrozen: Equals<PhaxPlanV0_17_0, FrozenPhaxPlanV0_17_0> = true;
@@ -2098,6 +2120,7 @@ void phaseStatusIsPhax;
 void phaseStatusV0_17_0IsFrozen;
 void phaseStatusV0_20_0IsFrozen;
 void runStatusV0_17_0IsFrozen;
+void runStatusV0_33_0IsFrozen;
 void registryV0_17_0IsFrozen;
 void phaxPlanIsPhax;
 void phaxPlanV0_17_0IsFrozen;

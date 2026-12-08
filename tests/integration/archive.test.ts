@@ -18,6 +18,7 @@ import type { ShortName } from "../../src/domain/branded.js";
 import type { PhaxState } from "../../src/domain/state.js";
 import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import { phaseStatusFile } from "../helpers/phaseStatusFixture.js";
+import { runStatusFile } from "../helpers/runStatusFixture.js";
 
 const stateRoot = "/fake-state";
 const repoRoot = "/fake-repo";
@@ -26,8 +27,8 @@ const namespace = "fake-project";
 const qualifiedKey = `${namespace}.${shortName}`;
 const runPath = join(stateRoot, "runs", qualifiedKey);
 
+// A run this phax started: its run status is written at the current stamp.
 const runStatusBase = {
-  version: 1,
   namespace: "fake-project",
   shortName,
   runId: "my-run-2026-05-27",
@@ -58,18 +59,16 @@ function seedFs(opts: {
 }) {
   const fakeFs = makeFakeFileSystem();
 
-  // `awaiting_review` is newer than the pre-schema shape, so its run status is stamped.
-  const { version: _version, ...currentShape } = runStatusBase;
   fakeFs.impl.setFile(
     join(runPath, "run-status.json"),
-    JSON.stringify({
-      ...(opts.runState === "awaiting_review"
-        ? { $schema: currentSchemaUrl("run-status"), ...currentShape, hold: { selection: "none" } }
-        : runStatusBase),
-      state: opts.runState,
-      ...(opts.stoppedReason !== undefined ? { stoppedReason: opts.stoppedReason } : {}),
-      ...(opts.lastError !== undefined ? { lastError: opts.lastError } : {}),
-    }),
+    JSON.stringify(
+      runStatusFile({
+        ...runStatusBase,
+        state: opts.runState,
+        ...(opts.stoppedReason !== undefined ? { stoppedReason: opts.stoppedReason } : {}),
+        ...(opts.lastError !== undefined ? { lastError: opts.lastError } : {}),
+      }),
+    ),
   );
 
   // registry.json must satisfy RegistryEntrySchema (branch + projectName required)
@@ -534,12 +533,14 @@ describe("archive — unfinished runs", () => {
 
       writeFileSync(
         join(tempRunPath, "run-status.json"),
-        JSON.stringify({
-          ...runStatusBase,
-          namespace,
-          shortName: String(shortName),
-          state: "review_open",
-        }),
+        JSON.stringify(
+          runStatusFile({
+            ...runStatusBase,
+            namespace,
+            shortName: String(shortName),
+            state: "review_open",
+          }),
+        ),
       );
       writeFileSync(
         join(tempRunPath, "phase-01", "status.json"),
@@ -563,12 +564,14 @@ describe("archive — unfinished runs", () => {
       // run-status.json for the dispatcher (FileSystem port)
       fakeFs.impl.setFile(
         join(tempRunPath, "run-status.json"),
-        JSON.stringify({
-          ...runStatusBase,
-          namespace,
-          shortName: String(shortName),
-          state: "review_open",
-        }),
+        JSON.stringify(
+          runStatusFile({
+            ...runStatusBase,
+            namespace,
+            shortName: String(shortName),
+            state: "review_open",
+          }),
+        ),
       );
       // registry.json
       fakeFs.impl.setFile(

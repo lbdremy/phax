@@ -24,6 +24,7 @@ import {
 import type { CommitPhaseOptions } from "../../src/app/commit.js";
 import type { CleanupPhaseOptions } from "../../src/app/cleanup.js";
 import { phaseStatusFile } from "../helpers/phaseStatusFixture.js";
+import { runStatusFile } from "../helpers/runStatusFixture.js";
 
 const runId = "my-run" as RunId;
 const phaseId = "phase-01" as PhaseId;
@@ -31,17 +32,18 @@ const worktreePath = "/runs/my-run/worktrees/phase-01" as WorktreePath;
 const runPath = "/runs/my-run";
 const phaseFolderPath = `${runPath}/phase-01`;
 
-const runStatusSeed = JSON.stringify({
-  version: 1,
-  namespace: "test-project",
-  shortName: "my-run",
-  runId: "my-run-2026-05-21",
-  state: "running",
-  createdAt: "2026-05-21T00:00:00.000Z",
-  updatedAt: "2026-05-21T00:00:00.000Z",
-  phasesCount: 1,
-  currentPhaseIndex: 0,
-});
+const runStatusSeed = JSON.stringify(
+  runStatusFile({
+    namespace: "test-project",
+    shortName: "my-run",
+    runId: "my-run-2026-05-21",
+    state: "running",
+    createdAt: "2026-05-21T00:00:00.000Z",
+    updatedAt: "2026-05-21T00:00:00.000Z",
+    phasesCount: 1,
+    currentPhaseIndex: 0,
+  }),
+);
 
 const security: SecurityPolicy = {
   mode: "unsafe",

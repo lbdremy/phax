@@ -38,6 +38,7 @@ import { providerStoreRootsUnder } from "./providerStoreRoots.js";
 import { disableGitAutoMaintenance, removeTempDir } from "./tempGit.js";
 import { processOutput } from "./processOutput.js";
 import { boundedOutput, GIT_BOUND_MS } from "./boundedSpawn.js";
+import { RECORDED_RUN } from "./runStatusFixture.js";
 
 // A made-up world for a run that holds phases: the six-phase invoice-export
 // plan (phase-03 declared interactive, phase-02 built on codex), run through
@@ -482,7 +483,7 @@ async function createHeldRun(
   const { plan, planMd } = opts.plan ?? invoiceExportPlan();
   const config = configOf(world, opts.records ?? false, opts.acceptance);
   const { runPath, runId } = await Effect.runPromise(
-    createRunFolder(shortName, planMd, plan, config, undefined, undefined, hold).pipe(
+    createRunFolder(shortName, planMd, plan, config, RECORDED_RUN, undefined, undefined, hold).pipe(
       Effect.provide(NodeFileSystemLayer),
     ),
   );

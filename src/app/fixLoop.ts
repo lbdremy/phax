@@ -10,6 +10,7 @@ import {
   GateFailedError,
   GateStepRefusedError,
   GateStepWroteError,
+  type LegacyRunRefusedError,
   type RateLimitError,
   type RegistryCorruptionError,
   type SecurityEnforcementError,
@@ -243,7 +244,8 @@ export function runGatesWithFixLoop(
   | RateLimitError
   | UsageLimitError
   | SecurityEnforcementError
-  | RegistryCorruptionError,
+  | RegistryCorruptionError
+  | LegacyRunRefusedError,
   Shell | FileSystem | Backend | Git | SystemTelemetry
 > {
   const {
@@ -496,7 +498,8 @@ export function runGatesWithFixLoop(
     | RateLimitError
     | UsageLimitError
     | SecurityEnforcementError
-    | RegistryCorruptionError,
+    | RegistryCorruptionError
+    | LegacyRunRefusedError,
     Shell | FileSystem | Backend | Git | SystemTelemetry
   > {
     // The tree to put the worktree back to when this attempt ends in a fault

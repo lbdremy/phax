@@ -30,6 +30,7 @@ import { planMdFor } from "../helpers/planMarkdown.js";
 import { phaseStatusFile } from "../helpers/phaseStatusFixture.js";
 import { liftFixturePhaxPlanToCurrent } from "../helpers/liftFixturePhaxPlan.js";
 import { processOutput } from "../helpers/processOutput.js";
+import { runStatusFile, RECORDED_RUN } from "../helpers/runStatusFixture.js";
 
 const HANDOFF_CONTENT = [
   "## What was delivered",
@@ -162,7 +163,9 @@ describe("executePlan — rate-limit detection and resume", () => {
     );
 
     const { runPath, runId } = await Effect.runPromise(
-      createRunFolder(shortName, planMdFor(plan), plan, config).pipe(Effect.provide(layers)),
+      createRunFolder(shortName, planMdFor(plan), plan, config, RECORDED_RUN).pipe(
+        Effect.provide(layers),
+      ),
     );
 
     const result = await Effect.runPromise(
@@ -238,7 +241,9 @@ describe("executePlan — rate-limit detection and resume", () => {
     );
 
     const { runPath, runId } = await Effect.runPromise(
-      createRunFolder(shortName, planMdFor(plan), plan, config).pipe(Effect.provide(layers)),
+      createRunFolder(shortName, planMdFor(plan), plan, config, RECORDED_RUN).pipe(
+        Effect.provide(layers),
+      ),
     );
 
     const result = await Effect.runPromise(
@@ -286,7 +291,9 @@ describe("executePlan — rate-limit detection and resume", () => {
       NoopSystemTelemetryLayer,
     );
     const { runPath, runId } = await Effect.runPromise(
-      createRunFolder(shortName, planMdFor(plan), plan, config).pipe(Effect.provide(setupLayers)),
+      createRunFolder(shortName, planMdFor(plan), plan, config, RECORDED_RUN).pipe(
+        Effect.provide(setupLayers),
+      ),
     );
 
     const now = new Date().toISOString();
@@ -369,19 +376,20 @@ describe("executePlan — rate-limit detection and resume", () => {
     // Run was paused as rate_limited.
     await writeFile(
       join(runPath, "run-status.json"),
-      JSON.stringify({
-        version: 1,
-        namespace: "test-project",
-        shortName: "my-run",
-        runId,
-        state: "rate_limited",
-        createdAt: now,
-        updatedAt: now,
-        phasesCount: 2,
-        gateProfileId: "full",
-        stoppedReason: "rate_limited",
-        lastError: "Claude Code stopped: rate limit hit.",
-      }),
+      JSON.stringify(
+        runStatusFile({
+          namespace: "test-project",
+          shortName: "my-run",
+          runId,
+          state: "rate_limited",
+          createdAt: now,
+          updatedAt: now,
+          phasesCount: 2,
+          gateProfileId: "full",
+          stoppedReason: "rate_limited",
+          lastError: "Claude Code stopped: rate limit hit.",
+        }),
+      ),
     );
 
     // `phax resume` resolves the next resumable phase from the rate-limited run.
@@ -530,7 +538,9 @@ describe("executePlan — rate-limit detection and resume", () => {
     );
 
     const { runPath, runId } = await Effect.runPromise(
-      createRunFolder(shortName, planMdFor(plan), plan, config).pipe(Effect.provide(firstLayers)),
+      createRunFolder(shortName, planMdFor(plan), plan, config, RECORDED_RUN).pipe(
+        Effect.provide(firstLayers),
+      ),
     );
     const executeOptions = {
       phaxVersion: "0.0.0-test",
@@ -705,7 +715,9 @@ describe("executePlan — rate-limit detection and resume", () => {
     firstBackend.impl.failRunWithRateLimit(1, { kind: "usage_limit" });
     const firstLayers = layersFor(firstBackend, firstGit);
     const { runPath, runId } = await Effect.runPromise(
-      createRunFolder(shortName, planMdFor(plan), plan, config).pipe(Effect.provide(firstLayers)),
+      createRunFolder(shortName, planMdFor(plan), plan, config, RECORDED_RUN).pipe(
+        Effect.provide(firstLayers),
+      ),
     );
     const executeOptions = {
       phaxVersion: "0.0.0-test",

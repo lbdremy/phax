@@ -15,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { defineProgram, usageSpec } from "../../src/cli/commandLibrary/contract/index.js";
 import { makeResumeCommand } from "../../src/cli/definitions/resume.js";
 import { makeRunCommand } from "../../src/cli/definitions/run.js";
+import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import { phaxCall, runnerCall } from "../helpers/runnerCall.js";
 import {
   createPreflightRepo,
@@ -271,10 +272,10 @@ describe("phax run --hold", { timeout: 60_000 }, () => {
     });
   });
 
-  describe("--hold acceptance stamps the run at 0.33.0", () => {
+  describe("--hold acceptance stamps the run at the current run-status stamp", () => {
     // The stop itself (exit 13, awaiting_review) needs a backend that commits: the
     // held-run fixtures (heldStopRun, oraclePairReview) cover it.
-    it("records the hold in a run-status.json stamped 0.33.0", async () => {
+    it("records the hold in a run-status.json at the current stamp", async () => {
       const r = enter({
         config: { acceptance: { command: "./fake-oracles" } },
         plan: { phases: [{}, { headerLines: ORACLE_PAIR_LINES }, {}, {}] },
@@ -287,7 +288,7 @@ describe("phax run --hold", { timeout: 60_000 }, () => {
       const status = JSON.parse(
         readFileSync(join(r.stateRoot, "runs", run!, "run-status.json"), "utf8"),
       ) as { $schema: string; hold: unknown };
-      expect(status.$schema).toBe("https://docs.phax.run/schemas/run-status/0.33.0.json");
+      expect(status.$schema).toBe(currentSchemaUrl("run-status"));
       expect(status.hold).toEqual({ selection: "acceptance", phases: ["phase-02"] });
     });
   });

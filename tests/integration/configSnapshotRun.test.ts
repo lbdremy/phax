@@ -42,6 +42,7 @@ import { processOutput } from "../helpers/processOutput.js";
 import { storelessNodeBackendLayer } from "../helpers/providerStoreRoots.js";
 import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
 import { testHome } from "../helpers/testHome.js";
+import { RECORDED_RUN } from "../helpers/runStatusFixture.js";
 
 // The run's configuration snapshot (spec gate-tolerances, criteria ac-run-snapshot,
 // ac-config-main-checkout and ac-reload-config), in a made-up repository. `phax run` reads the
@@ -241,6 +242,7 @@ async function createRun(loaded: LoadedConfig, phaseCount: 1 | 2): Promise<Start
       planMd,
       plan,
       loaded.config,
+      RECORDED_RUN,
       undefined,
       true,
       { selection: "none" },

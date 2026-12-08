@@ -33,6 +33,7 @@ import {
 import type { ResolvedRecordsConfig } from "../../src/schemas/recordsConfig.js";
 import { schemaUrl } from "../../src/schemas/schemaUrl.js";
 import type { ResolvedSecurityConfig } from "../../src/schemas/securityConfig.js";
+import { RECORDED_RUN } from "../helpers/runStatusFixture.js";
 
 const security: ResolvedSecurityConfig = {
   profile: "secure",
@@ -260,9 +261,13 @@ describe("ac-persisted-canonical: an extraction answer writing ./src/x.ts, src//
     expect(backend.impl.completeCalls).toHaveLength(1);
 
     const { runPath } = await Effect.runPromise(
-      createRunFolder("hello-world" as ShortName, planMd, loaded.plan, configAt("/state")).pipe(
-        Effect.provide(layer),
-      ),
+      createRunFolder(
+        "hello-world" as ShortName,
+        planMd,
+        loaded.plan,
+        configAt("/state"),
+        RECORDED_RUN,
+      ).pipe(Effect.provide(layer)),
     );
     const written = JSON.parse(fs.impl.getFile(join(runPath, "phax-plan.json")) ?? "null") as {
       $schema: string;

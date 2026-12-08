@@ -22,6 +22,7 @@ import {
 import { encodeReviewStopFile } from "../../src/schemas/reviewStop.js";
 import type { PhaseStatus, RunStatus } from "../../src/schemas/status.js";
 import { phaseStatus, reviewStop } from "../helpers/phaseStatusFixture.js";
+import { RECORDED_RUN } from "../helpers/runStatusFixture.js";
 import { removeTempDir } from "../helpers/tempGit.js";
 
 // A SIGINT while `phax resume` closes the made-up invoice-export run's stop at
@@ -50,6 +51,7 @@ function runStatus(state: RunStatus["state"]): RunStatus {
     currentPhaseIndex: 2,
     lastError: "Close of the stop refused: gate-failed (exit 4)",
     hold: { selection: "none" },
+    ...RECORDED_RUN,
   };
 }
 
@@ -90,7 +92,9 @@ function seed(run: RunStatus, phase: PhaseStatus, parked: boolean): void {
 
 function savedRunStatus(): RunStatus {
   const path = join(runPath, "run-status.json");
-  return Result.getOrThrow(readRunStatusFile(path, readJson(path)));
+  const read = Result.getOrThrow(readRunStatusFile(path, readJson(path)));
+  if (read.kind !== "current") throw new Error(`run-status.json is ${read.stamp}`);
+  return read.status;
 }
 
 beforeEach(() => {

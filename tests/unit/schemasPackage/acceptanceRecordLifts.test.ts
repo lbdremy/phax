@@ -12,6 +12,7 @@ import {
   toLatestPhaseRecordManifest,
   toLatestPhaseStatus,
   toLatestRunStatus,
+  UNKNOWN,
 } from "../../../packages/schemas/src/index.js";
 import { liftCases, stampCases, type LiftFormat } from "../schemas/acceptanceRecordLiftCases.js";
 
@@ -40,17 +41,30 @@ function latest(format: LiftFormat, input: unknown): unknown {
   return result.ok ? entry.toLatest(result.value as never) : undefined;
 }
 
+/**
+ * The package's latest value of a case: its expected value, and for a run status, which every
+ * case's shape predates, the mode and priority it never recorded as `Unknown`.
+ */
+function packageLatest(
+  format: LiftFormat,
+  expected: Readonly<Record<string, unknown>>,
+): Readonly<Record<string, unknown>> {
+  return format === "run-status"
+    ? { ...expected, security: UNKNOWN, providerPriority: UNKNOWN }
+    : expected;
+}
+
 describe("the package lifts an older document to the acceptance names", () => {
   it.each(liftCases)("$label", ({ format, input, expected }) => {
     expect(parseDocument(input)).toMatchObject({ ok: true, format });
-    expect(latest(format, input)).toEqual(expected);
+    expect(latest(format, input)).toEqual(packageLatest(format, expected));
   });
 });
 
 describe("the package parses a 0.33.0 document with the acceptance names", () => {
   it.each(stampCases)("$label", ({ format, written, expected }) => {
     expect(parseDocument(written)).toMatchObject({ ok: true, format });
-    expect(latest(format, written)).toEqual(expected);
+    expect(latest(format, written)).toEqual(packageLatest(format, expected));
   });
 });
 

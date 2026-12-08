@@ -36,6 +36,7 @@ import { isolatePhaxHome } from "../../helpers/isolatePhaxHome.js";
 import { disableGitAutoMaintenance, removeTempDir } from "../../helpers/tempGit.js";
 import { boundedOutput, GIT_BOUND_MS } from "../../helpers/boundedSpawn.js";
 import { checkedHome } from "../../helpers/testHome.js";
+import { RECORDED_RUN } from "../../helpers/runStatusFixture.js";
 
 // The world of tests/integration/runCommandsAnswers.test.ts: a git repository in a temporary
 // directory with its own identity, a phax.json with one gate profile and a state root of its
@@ -237,7 +238,9 @@ export async function makeRunCommandsRepo(): Promise<RunCommandsRepo> {
     NoopSystemTelemetryLayer,
   );
   const { runPath } = await Effect.runPromise(
-    createRunFolder(shortName, RESUMABLE_PLAN, plan, config).pipe(Effect.provide(setupLayers)),
+    createRunFolder(shortName, RESUMABLE_PLAN, plan, config, RECORDED_RUN).pipe(
+      Effect.provide(setupLayers),
+    ),
   );
   const runStatusPath = join(runPath, "run-status.json");
   const runStatus = JSON.parse(readFileSync(runStatusPath, "utf8")) as Record<string, unknown>;

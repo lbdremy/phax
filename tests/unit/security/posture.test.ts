@@ -8,7 +8,7 @@ import {
 } from "../../../src/schemas/securityPosture.js";
 
 const baseSecurePosture = {
-  version: 4 as const,
+  version: 5 as const,
   mode: "secure" as const,
   provider: "claude-code" as const,
   sandboxEnabled: true,
@@ -33,7 +33,7 @@ const baseSecurePosture = {
 };
 
 const unsafePosture = {
-  version: 4 as const,
+  version: 5 as const,
   mode: "unsafe" as const,
   provider: "codex-cli" as const,
   sandboxEnabled: false,
@@ -58,7 +58,7 @@ const unsafePosture = {
 };
 
 const downgradedVibePosture = {
-  version: 4 as const,
+  version: 5 as const,
   mode: "secure" as const,
   provider: "mistral-vibe" as const,
   sandboxEnabled: true,
@@ -83,7 +83,7 @@ const downgradedVibePosture = {
 };
 
 const withSkippedProviders = {
-  version: 4 as const,
+  version: 5 as const,
   mode: "secure" as const,
   provider: "claude-code" as const,
   sandboxEnabled: true,
@@ -548,33 +548,34 @@ describe("SecurityPostureSchema", () => {
     const v1 = { version: 1, ...v1Fields };
     const v2 = { version: 2, ...v1Fields, stop: null };
     const v3 = { ...baseSecurePosture, version: 3 };
+    const v4 = { ...baseSecurePosture, version: 4 };
 
     it.each([
-      ["a version-4 file without protectedPaths", { ...v1Fields, version: 4, stop: null }],
-      ["a version-4 file with an extra key", { ...baseSecurePosture, extra: true }],
+      ["a version-5 file without protectedPaths", { ...v1Fields, version: 5, stop: null }],
+      ["a version-5 file with an extra key", { ...baseSecurePosture, extra: true }],
       [
-        "a version-4 file with an empty globs list",
+        "a version-5 file with an empty globs list",
         {
           ...baseSecurePosture,
           protectedPaths: { globs: [], enforcement: "enforced" },
         },
       ],
       [
-        "a version-4 file with an unknown enforcement",
+        "a version-5 file with an unknown enforcement",
         {
           ...baseSecurePosture,
           protectedPaths: { globs: [{ glob: "phax.json", origin: "config" }], enforcement: "full" },
         },
       ],
       [
-        "a version-4 file with a bare glob",
+        "a version-5 file with a bare glob",
         {
           ...baseSecurePosture,
           protectedPaths: { globs: ["phax.json"], enforcement: "enforced" },
         },
       ],
       [
-        "a version-4 file with an unknown origin",
+        "a version-5 file with an unknown origin",
         {
           ...baseSecurePosture,
           protectedPaths: {
@@ -583,8 +584,15 @@ describe("SecurityPostureSchema", () => {
           },
         },
       ],
+      ["a version-5 file with an unknown mark", { ...baseSecurePosture, marks: ["mcp-widened"] }],
+      ["a version-4 file without protectedPaths", { ...v1Fields, version: 4, stop: null }],
+      ["a version-4 file with an extra key", { ...v4, extra: true }],
+      ["a version-4 file with the mcp-narrowed mark", { ...v4, marks: ["mcp-narrowed"] }],
+      ["a version-3 file with the mcp-narrowed mark", { ...v3, marks: ["mcp-narrowed"] }],
+      ["a version-2 file with the mcp-narrowed mark", { ...v2, marks: ["mcp-narrowed"] }],
+      ["a version-1 file with the mcp-narrowed mark", { ...v1, marks: ["mcp-narrowed"] }],
       [
-        "a version-4 file with a beforeGate origin naming no step",
+        "a version-5 file with a beforeGate origin naming no step",
         {
           ...baseSecurePosture,
           protectedPaths: {
@@ -616,7 +624,7 @@ describe("SecurityPostureSchema", () => {
         },
       ],
       ["a version-2 file with an extra key", { ...v2, extra: true }],
-      ["a version-5 file", { ...baseSecurePosture, version: 5 }],
+      ["a version-6 file", { ...baseSecurePosture, version: 6 }],
     ])("readSecurityPosture refuses %s", (_label, input) => {
       expect(Result.isFailure(readSecurityPosture(input))).toBe(true);
     });
@@ -638,7 +646,7 @@ describe("SecurityPostureSchema", () => {
       });
     });
 
-    it("readSecurityPosture round-trips a version-4 file that declares protected paths with origins", () => {
+    it("readSecurityPosture round-trips a version-5 file that declares protected paths with origins", () => {
       const posture = {
         ...baseSecurePosture,
         protectedPaths: {
@@ -688,10 +696,31 @@ describe("SecurityPostureSchema", () => {
       expect(keys.at(-1)).toBe("stop");
     });
 
-    it("readSecurityPosture reads a version-4 file as decodeSecurityPosture does", () => {
+    it("readSecurityPosture reads a version-5 file as decodeSecurityPosture does", () => {
       const posture = { ...baseSecurePosture, stop: closedStop };
       const read = readSecurityPosture(encodeSecurityPosture(posture));
       expect(Result.isSuccess(read) && read.success).toEqual(posture);
+    });
+
+    it("readSecurityPosture lifts a version-4 file unchanged but for its version", () => {
+      const v4File = {
+        ...v4,
+        marks: ["partial-filesystem", "mcp-unenforced", "command-precision"],
+        protectedPaths: {
+          globs: [{ glob: "phax.json", origin: "config" }],
+          enforcement: "enforced",
+        },
+        stop: closedStop,
+      };
+      const read = readSecurityPosture(v4File);
+      expect(Result.isSuccess(read) && read.success).toEqual({ ...v4File, version: 5 });
+      expect(Result.isSuccess(read) && Object.keys(read.success)).toEqual(Object.keys(v4File));
+    });
+
+    it("accepts the mcp-narrowed mark in a version-5 file", () => {
+      const posture = { ...baseSecurePosture, marks: ["mcp-narrowed"] as const };
+      const read = readSecurityPosture(encodeSecurityPosture(posture));
+      expect(Result.isSuccess(read) && read.success.marks).toEqual(["mcp-narrowed"]);
     });
   });
 });

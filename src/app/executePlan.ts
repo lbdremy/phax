@@ -42,6 +42,7 @@ import {
   AcceptancePreflightError,
   type PlanSectionsPreflightError,
   type GateProfileUndefinedError,
+  type LegacyRunRefusedError,
   RateLimitError,
   RecordsDestinationRefusedError,
   RecordsSyncRequiredError,
@@ -434,6 +435,7 @@ export type ExecutePlanError =
   | ArtifactCompletionPausedError
   | ArchiveBlockedByDirtyWorktreeError
   | RegistryCorruptionError
+  | LegacyRunRefusedError
   | RateLimitError
   | UsageLimitError
   | FailureWithFollowUpsError
@@ -972,7 +974,7 @@ export function executePlan(
         );
       }
       const securityPosture: SecurityPosture = {
-        version: 4,
+        version: 5,
         mode: securityPolicy.mode,
         provider: resolution.selected.provider,
         sandboxEnabled: securityPolicy.mode === "secure",

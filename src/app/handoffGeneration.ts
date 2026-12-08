@@ -9,6 +9,7 @@ import {
   type AgentSessionFailedError,
   type AgentSessionIdMissingError,
   HandoffProtectedPathsError,
+  type LegacyRunRefusedError,
   type PhaxContextRefusedError,
   type RateLimitError,
   type RegistryCorruptionError,
@@ -135,7 +136,8 @@ export function generatePhaseHandoff(
   | HandoffValidationError
   | HandoffProtectedPathsError
   | PhaxContextRefusedError
-  | RegistryCorruptionError,
+  | RegistryCorruptionError
+  | LegacyRunRefusedError,
   FileSystem | Backend | Git | Shell | SystemTelemetry
 > {
   const {

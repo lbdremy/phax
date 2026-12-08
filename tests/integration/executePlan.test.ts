@@ -39,6 +39,7 @@ import { phaseStatusFile } from "../helpers/phaseStatusFixture.js";
 import { liftFixturePhaxPlanToCurrent } from "../helpers/liftFixturePhaxPlan.js";
 import { processOutput } from "../helpers/processOutput.js";
 import type { OutputPort } from "../../src/ports/output.js";
+import { RECORDED_RUN, runStatusFile } from "../helpers/runStatusFixture.js";
 
 const HANDOFF_CONTENT = [
   "## What was delivered",
@@ -62,8 +63,7 @@ async function seedGatesExhaustedRun(opts: {
   claudeSessionId?: string | undefined;
 }): Promise<void> {
   const now = new Date().toISOString();
-  const runStatus = {
-    version: 1,
+  const runStatus = runStatusFile({
     namespace: "test-project",
     shortName: "my-run",
     runId: "my-run-2026-06-11",
@@ -75,7 +75,7 @@ async function seedGatesExhaustedRun(opts: {
     gateProfileId: "full",
     stoppedReason: "gates_exhausted",
     lastError: "Gate failed: true",
-  };
+  });
   await writeFile(join(opts.runPath, "run-status.json"), JSON.stringify(runStatus, null, 2));
 
   const phaseFolder = join(opts.runPath, "phase-01");
@@ -274,7 +274,9 @@ describe("executePlan — happy-path 2-phase run", () => {
     );
 
     const { runPath, runId } = await Effect.runPromise(
-      createRunFolder(shortName, planMdFor(plan), plan, config).pipe(Effect.provide(layers)),
+      createRunFolder(shortName, planMdFor(plan), plan, config, RECORDED_RUN).pipe(
+        Effect.provide(layers),
+      ),
     );
 
     const result = await Effect.runPromise(
@@ -450,7 +452,9 @@ describe("executePlan — happy-path 2-phase run", () => {
     );
 
     const { runPath, runId } = await Effect.runPromise(
-      createRunFolder(shortName, planMdFor(plan), plan, config).pipe(Effect.provide(layers)),
+      createRunFolder(shortName, planMdFor(plan), plan, config, RECORDED_RUN).pipe(
+        Effect.provide(layers),
+      ),
     );
 
     const result = await Effect.runPromise(
@@ -573,7 +577,9 @@ describe("executePlan — happy-path 2-phase run", () => {
     );
 
     const { runPath, runId } = await Effect.runPromise(
-      createRunFolder(shortName, planMdFor(plan), plan, config).pipe(Effect.provide(layers)),
+      createRunFolder(shortName, planMdFor(plan), plan, config, RECORDED_RUN).pipe(
+        Effect.provide(layers),
+      ),
     );
 
     const result = await Effect.runPromise(
@@ -674,7 +680,9 @@ describe("executePlan — happy-path 2-phase run", () => {
     );
 
     const { runPath, runId } = await Effect.runPromise(
-      createRunFolder(shortName, planMdFor(plan), plan, config).pipe(Effect.provide(layers)),
+      createRunFolder(shortName, planMdFor(plan), plan, config, RECORDED_RUN).pipe(
+        Effect.provide(layers),
+      ),
     );
 
     const result = await Effect.runPromise(
@@ -857,7 +865,9 @@ describe("executePlan — a run renamed after its plan was cleared", () => {
 
     const bumped = { ...plan, run: { ...plan.run, shortName: bumpedName, branch: "ai/my-run-2" } };
     const { runPath, runId } = await Effect.runPromise(
-      createRunFolder(bumpedName, planMdFor(bumped), bumped, config).pipe(Effect.provide(layers)),
+      createRunFolder(bumpedName, planMdFor(bumped), bumped, config, RECORDED_RUN).pipe(
+        Effect.provide(layers),
+      ),
     );
 
     const cleared = await clearedPlan({ plan, config, gateProfileId: "full" });
@@ -1006,7 +1016,9 @@ describe("executePlan — firing scheduling", () => {
     );
 
     const { runPath, runId } = await Effect.runPromise(
-      createRunFolder(shortName, planMdFor(plan), plan, config).pipe(Effect.provide(layers)),
+      createRunFolder(shortName, planMdFor(plan), plan, config, RECORDED_RUN).pipe(
+        Effect.provide(layers),
+      ),
     );
 
     const result = await Effect.runPromise(
@@ -1112,7 +1124,9 @@ describe("executePlan — binding status lifecycle", () => {
     );
 
     const { runPath, runId } = await Effect.runPromise(
-      createRunFolder(shortName, planMdFor(plan), plan, config).pipe(Effect.provide(layers)),
+      createRunFolder(shortName, planMdFor(plan), plan, config, RECORDED_RUN).pipe(
+        Effect.provide(layers),
+      ),
     );
 
     const result = await Effect.runPromise(
@@ -1165,7 +1179,9 @@ describe("executePlan — binding status lifecycle", () => {
     );
 
     const { runPath, runId } = await Effect.runPromise(
-      createRunFolder(shortName, planMdFor(plan), plan, config).pipe(Effect.provide(layers)),
+      createRunFolder(shortName, planMdFor(plan), plan, config, RECORDED_RUN).pipe(
+        Effect.provide(layers),
+      ),
     );
 
     const result = await Effect.runPromise(
@@ -1279,7 +1295,9 @@ describe("executePlan — handoff prompt deviation injection", () => {
     );
 
     const { runPath, runId } = await Effect.runPromise(
-      createRunFolder(shortName, planMdFor(plan), plan, config).pipe(Effect.provide(layers)),
+      createRunFolder(shortName, planMdFor(plan), plan, config, RECORDED_RUN).pipe(
+        Effect.provide(layers),
+      ),
     );
 
     const result = await Effect.runPromise(
@@ -1362,7 +1380,9 @@ describe("executePlan — handoff prompt deviation injection", () => {
     );
 
     const { runPath, runId } = await Effect.runPromise(
-      createRunFolder(shortName, planMdFor(plan), plan, config).pipe(Effect.provide(layers)),
+      createRunFolder(shortName, planMdFor(plan), plan, config, RECORDED_RUN).pipe(
+        Effect.provide(layers),
+      ),
     );
 
     const result = await Effect.runPromise(
@@ -1505,7 +1525,9 @@ describe("executePlan — resume from gates_exhausted", () => {
     );
 
     const { runPath, runId } = await Effect.runPromise(
-      createRunFolder(shortName, planMdFor(plan), plan, config).pipe(Effect.provide(layers)),
+      createRunFolder(shortName, planMdFor(plan), plan, config, RECORDED_RUN).pipe(
+        Effect.provide(layers),
+      ),
     );
     await seedGatesExhaustedRun({
       runPath,
@@ -1581,7 +1603,9 @@ describe("executePlan — resume from gates_exhausted", () => {
     );
 
     const { runPath, runId } = await Effect.runPromise(
-      createRunFolder(shortName, planMdFor(plan), plan, config).pipe(Effect.provide(layers)),
+      createRunFolder(shortName, planMdFor(plan), plan, config, RECORDED_RUN).pipe(
+        Effect.provide(layers),
+      ),
     );
     await seedGatesExhaustedRun({
       runPath,
@@ -1653,7 +1677,9 @@ describe("executePlan — resume from gates_exhausted", () => {
     );
 
     const { runPath, runId } = await Effect.runPromise(
-      createRunFolder(shortName, planMdFor(plan), plan, config).pipe(Effect.provide(layers)),
+      createRunFolder(shortName, planMdFor(plan), plan, config, RECORDED_RUN).pipe(
+        Effect.provide(layers),
+      ),
     );
     await seedGatesExhaustedRun({
       runPath,
@@ -1722,7 +1748,9 @@ describe("executePlan — resume from gates_exhausted", () => {
     );
 
     const { runPath, runId } = await Effect.runPromise(
-      createRunFolder(shortName, planMdFor(plan), plan, config).pipe(Effect.provide(layers)),
+      createRunFolder(shortName, planMdFor(plan), plan, config, RECORDED_RUN).pipe(
+        Effect.provide(layers),
+      ),
     );
     await seedGatesExhaustedRun({
       runPath,
@@ -1919,7 +1947,9 @@ describe("executePlan — auto-publish after final review", () => {
     );
 
     const { runPath, runId } = await Effect.runPromise(
-      createRunFolder(shortName, planMdFor(plan), plan, config).pipe(Effect.provide(layers)),
+      createRunFolder(shortName, planMdFor(plan), plan, config, RECORDED_RUN).pipe(
+        Effect.provide(layers),
+      ),
     );
 
     const result = await Effect.runPromise(
@@ -1981,7 +2011,9 @@ describe("executePlan — auto-publish after final review", () => {
     );
 
     const { runPath, runId } = await Effect.runPromise(
-      createRunFolder(shortName, planMdFor(plan), plan, config).pipe(Effect.provide(layers)),
+      createRunFolder(shortName, planMdFor(plan), plan, config, RECORDED_RUN).pipe(
+        Effect.provide(layers),
+      ),
     );
 
     const result = await Effect.runPromise(
@@ -2042,7 +2074,9 @@ describe("executePlan — auto-publish after final review", () => {
     );
 
     const { runPath, runId } = await Effect.runPromise(
-      createRunFolder(shortName, planMdFor(plan), plan, config).pipe(Effect.provide(layers)),
+      createRunFolder(shortName, planMdFor(plan), plan, config, RECORDED_RUN).pipe(
+        Effect.provide(layers),
+      ),
     );
 
     const result = await Effect.runPromise(
@@ -2287,7 +2321,9 @@ describe("executePlan — security preflight", () => {
     );
 
     const { runPath, runId } = await Effect.runPromise(
-      createRunFolder(shortName, planMdFor(plan), plan, config).pipe(Effect.provide(layers)),
+      createRunFolder(shortName, planMdFor(plan), plan, config, RECORDED_RUN).pipe(
+        Effect.provide(layers),
+      ),
     );
 
     const result = await Effect.runPromise(
@@ -2453,7 +2489,9 @@ describe("executePlan — records destination refusal", () => {
     );
 
     const { runPath, runId } = await Effect.runPromise(
-      createRunFolder(shortName, planMdFor(plan), plan, config).pipe(Effect.provide(layers)),
+      createRunFolder(shortName, planMdFor(plan), plan, config, RECORDED_RUN).pipe(
+        Effect.provide(layers),
+      ),
     );
 
     return Effect.runPromise(
@@ -2677,7 +2715,9 @@ function makeBaselineScenario(root: string) {
         );
       }
       const { runPath, runId } = await Effect.runPromise(
-        createRunFolder(shortName, BASELINE_PLAN_MD, plan, config).pipe(Effect.provide(layers)),
+        createRunFolder(shortName, BASELINE_PLAN_MD, plan, config, RECORDED_RUN).pipe(
+          Effect.provide(layers),
+        ),
       );
       const result = await execute(runPath, runId, 0);
       return { runPath, runId, result };
@@ -2937,7 +2977,7 @@ describe("executePlan — resumed-session prompts", () => {
     );
     const planMd = planMdFor(plan);
     const { runPath, runId } = await Effect.runPromise(
-      createRunFolder(shortName, planMd, plan, config).pipe(Effect.provide(layers)),
+      createRunFolder(shortName, planMd, plan, config, RECORDED_RUN).pipe(Effect.provide(layers)),
     );
 
     const result = await Effect.runPromise(
@@ -3065,7 +3105,9 @@ describe("executePlan — a green gate-report gate", () => {
       );
     }
     const { runPath, runId } = await Effect.runPromise(
-      createRunFolder(shortName, BASELINE_PLAN_MD, plan, config).pipe(Effect.provide(layers)),
+      createRunFolder(shortName, BASELINE_PLAN_MD, plan, config, RECORDED_RUN).pipe(
+        Effect.provide(layers),
+      ),
     );
 
     const printed: string[] = [];

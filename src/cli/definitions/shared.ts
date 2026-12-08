@@ -12,7 +12,11 @@ import {
   CONFIRMATION_REQUIRED_EXIT,
   confirmationRequiredMessage,
 } from "../../domain/confirmation.js";
-import { ArtifactCommitFailedError, type ConfigValidationError } from "../../domain/errors.js";
+import {
+  ArtifactCommitFailedError,
+  type ConfigValidationError,
+  type LegacyRunRefusedError,
+} from "../../domain/errors.js";
 import { makeRootedNodeFileSystemLayer } from "../../infra/fs.js";
 import { FileSystem } from "../../ports/fs.js";
 import type { ResolvedConfig } from "../../schemas/phaxConfig.js";
@@ -66,6 +70,28 @@ export const confirmationErrors = { ConfirmationRequiredError: MessageFields } a
 
 export const confirmationTexts = {
   ConfirmationRequiredError: (error: ConfirmationRequiredError): string => `✗ ${error.message}`,
+} as const;
+
+// ── A run an earlier phax started ───────────────────────────────────────────────
+
+/** The fields of the legacy refusal's `error` line: its sentence, the run, the shape its
+ *  run-status.json reads in and the running release. */
+const LegacyRunFields = Schema.Struct({
+  message: Schema.String,
+  run: Schema.String,
+  stamp: Schema.String,
+  release: Schema.String,
+});
+
+/** What a command that writes a named run's status spreads into its contract's `exits`, `errors`
+ *  and `texts` for a run an earlier phax started: exit 2, its fields, and its sentence on stderr.
+ *  The command fails with the use case's LegacyRunRefusedError through `exposeMessage`. */
+export const legacyRunExits = { LegacyRunRefusedError: 2 } as const;
+
+export const legacyRunErrors = { LegacyRunRefusedError: LegacyRunFields } as const;
+
+export const legacyRunTexts = {
+  LegacyRunRefusedError: (error: LegacyRunRefusedError): string => error.message,
 } as const;
 
 /** How a phax command is defined: its run reads the home the program preflight checked, as its

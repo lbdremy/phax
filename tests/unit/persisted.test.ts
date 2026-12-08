@@ -28,6 +28,7 @@ import {
   readSpecApprovalsFile,
   readSpecDocumentFile,
   readSpecRecordFile,
+  runStatusView,
   withSchemaUrl,
   type AnswerBounds,
   type MissingFact,
@@ -386,47 +387,69 @@ describe("format readers", () => {
     expect(error.message).toMatch(new RegExp(`^${file}: run registry without \\$schema`));
   });
 
-  type StatusReader = (file: string, input: unknown) => Result.Result<object, PersistedReadError>;
-  it.each<readonly ["run-status", StatusReader, string]>([
-    ["run-status", readRunStatusFile, "run status"],
-  ])("%s: reads both shapes to the same in-memory value", (id, read, label) => {
-    const file = `/home/example/.phax/runs/example.example-run/${id}.json`;
-    const fromPreSchema = right(read(file, preSchemaDocuments[id]));
-    const fromCurrent = right(read(file, validDocuments[id]));
-    // No earlier phax could hold a run, so the pre-schema value is lifted with `none`.
-    const { version: _version, ...recorded } = preSchemaDocuments[id];
-    const expected = { ...recorded, hold: { selection: "none" } };
-    expect(fromPreSchema).toEqual(expected);
-    expect(fromCurrent).toEqual(expected);
-    expect(fromCurrent).not.toHaveProperty("$schema");
-    expect(fromPreSchema).not.toHaveProperty("version");
+  it("run-status: reads the current shape as current and the pre-schema one as legacy, never lifted", () => {
+    const file = "/home/example/.phax/runs/example.example-run/run-status.json";
+    const preSchema = preSchemaDocuments["run-status"];
+    const fromPreSchema = right(readRunStatusFile(file, preSchema));
+    const fromCurrent = right(readRunStatusFile(file, validDocuments["run-status"]));
+    expect(fromPreSchema).toEqual({ kind: "legacy", stamp: "pre-schema", status: preSchema });
+    expect(fromCurrent).toEqual({
+      kind: "current",
+      status: withoutKey(validDocuments["run-status"], "$schema"),
+    });
+    // A command that only reads sees the same facts in both; only the current one has a hold.
+    expect(runStatusView(fromCurrent)).toEqual({
+      ...runStatusView(fromPreSchema),
+      hold: { selection: "none" },
+    });
+    expect(runStatusView(fromPreSchema)).not.toHaveProperty("version");
+    expect(runStatusView(fromCurrent)).not.toHaveProperty("$schema");
+    expect(runStatusView(fromCurrent)).not.toHaveProperty("security");
+    expect(runStatusView(fromCurrent)).not.toHaveProperty("providerPriority");
 
-    const another = withKey(validDocuments[id], "$schema", schemaUrl(id, "0.1.0"));
-    expect(right(read(file, another))).toEqual(expected);
+    // A stamp older than every frozen shape is read by the oldest stamped one.
+    const another = withKey(
+      validDocuments["run-status"],
+      "$schema",
+      schemaUrl("run-status", "0.1.0"),
+    );
+    expect(right(readRunStatusFile(file, another))).toMatchObject({
+      kind: "legacy",
+      stamp: "0.17.0",
+    });
 
-    const rejected = left(read(file, withKey(preSchemaDocuments[id], "state", "paused")));
-    expect(rejected.format).toBe(id);
-    expect(rejected.message).toMatch(new RegExp(`^${file}: ${label} without \\$schema`));
+    const rejected = left(readRunStatusFile(file, withKey(preSchema, "state", "paused")));
+    expect(rejected.format).toBe("run-status");
+    expect(rejected.message).toMatch(new RegExp(`^${file}: run status without \\$schema`));
 
-    const wrongUrl = withKey(validDocuments[id], "$schema", schemaUrl("registry", "0.1.0"));
-    const refused = left(read(file, wrongUrl));
+    const wrongUrl = withKey(
+      validDocuments["run-status"],
+      "$schema",
+      schemaUrl("registry", "0.1.0"),
+    );
+    const refused = left(readRunStatusFile(file, wrongUrl));
     expect(refused.message).toMatch(new RegExp(`^${file}: .*\\$schema`));
     expect(refused.message).not.toContain("without $schema");
   });
 
-  describe("run-status: hold", () => {
+  describe("run-status: hold, mode and priority", () => {
     const file = "/home/example/.phax/runs/example.example-run/run-status.json";
 
-    it("lifts a 0.17.0 run status with none", () => {
+    it("reads a 0.17.0 run status in its own shape, with no hold", () => {
       const { $schema: _schema, hold: _hold, ...recorded } = validDocuments["run-status"];
       const older = { $schema: schemaUrl("run-status", "0.17.0"), ...recorded };
-      expect(right(readRunStatusFile(file, older))).toMatchObject({ hold: { selection: "none" } });
+      const read = right(readRunStatusFile(file, older));
+      expect(read).toMatchObject({ kind: "legacy", stamp: "0.17.0" });
+      expect(runStatusView(read)).not.toHaveProperty("hold");
     });
 
-    it("refuses a current-stamp run status without hold", () => {
-      const { hold: _hold, ...withoutHold } = validDocuments["run-status"];
-      expect(left(readRunStatusFile(file, withoutHold)).message).toContain("hold");
-    });
+    it.each(["hold", "security", "providerPriority"] as const)(
+      "refuses a current-stamp run status without %s",
+      (key) => {
+        const without = withoutKey(validDocuments["run-status"], key);
+        expect(left(readRunStatusFile(file, without)).message).toContain(key);
+      },
+    );
   });
 
   describe("phase-status: base", () => {

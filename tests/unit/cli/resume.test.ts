@@ -11,6 +11,7 @@ import type { ResolvedConfig } from "../../../src/schemas/phaxConfig.js";
 import type { PhaseStatus } from "../../../src/schemas/status.js";
 import type { OwedStep, ResumeDecision, ResumeRefusal } from "../../../src/app/resume.js";
 import { phaseStatus } from "../../helpers/phaseStatusFixture.js";
+import { RECORDED_RUN } from "../../helpers/runStatusFixture.js";
 import { phaxCall } from "../../helpers/runnerCall.js";
 
 // The resume loads the main checkout's configuration; each test sets it through `loadConfig`.
@@ -202,6 +203,7 @@ function writeRunStatus(
       phasesCount: 2,
       gateProfileId: "full",
       hold,
+      ...RECORDED_RUN,
     }),
   );
 }

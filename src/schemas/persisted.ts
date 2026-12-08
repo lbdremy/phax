@@ -69,7 +69,7 @@
 // prints (`readArchitectureReport`). Each reads only stamps from its format's current stamp
 // up to the running version, refuses an older shape and any other format by
 // name, and names the URL it reads.
-import { Array as Arr, Result, type Schema } from "effect";
+import { Array as Arr, Result, type Schema, absurd } from "effect";
 import { describePlanPathProblem, readPlanPath } from "../domain/plan/planPath.js";
 import {
   departureMessage,
@@ -228,9 +228,13 @@ import {
 } from "./history/plan-document/pre-schema.js";
 import { decodeRegistryV0_17_0 } from "./history/registry/0.17.0.js";
 import { decodeRegistryPreSchema } from "./history/registry/pre-schema.js";
-import { decodeRunStatusV0_17_0 } from "./history/run-status/0.17.0.js";
-import { decodeRunStatusV0_26_0 } from "./history/run-status/0.26.0.js";
-import { decodeRunStatusPreSchema } from "./history/run-status/pre-schema.js";
+import { decodeRunStatusV0_17_0, type RunStatusV0_17_0 } from "./history/run-status/0.17.0.js";
+import { decodeRunStatusV0_26_0, type RunStatusV0_26_0 } from "./history/run-status/0.26.0.js";
+import { decodeRunStatusV0_33_0, type RunStatusV0_33_0 } from "./history/run-status/0.33.0.js";
+import {
+  decodeRunStatusPreSchema,
+  type RunStatusPreSchema,
+} from "./history/run-status/pre-schema.js";
 import { decodeSpecApprovalRecordV0_19_0 } from "./history/spec-approval-record/0.19.0.js";
 import { decodeSpecApprovalsPreSchema } from "./history/spec-approvals/pre-schema.js";
 import {
@@ -307,7 +311,9 @@ import {
   decodePhaseStatusFile,
   decodeRunStatusFile,
   type PhaseStatus,
+  type RunHold,
   type RunStatus,
+  type RunStatusFile,
 } from "./status.js";
 
 /** A persisted file phax could not read. `message` starts with the file. */
@@ -508,42 +514,142 @@ export const readRegistryFile: Reader<Registry> = (file, input) => {
 };
 
 /**
- * Reads a run's `run-status.json`. The pre-schema run status carries every
- * fact phax needs. One stamped 0.26.0 or later, below the format's current
- * stamp, is read by the frozen 0.26.0 decoder and its hold selection lifted
- * (`oracle` → `acceptance`). One stamped earlier is read by the frozen 0.17.0
- * decoder and lifted with `hold: { selection: "none" }`: its states are a
- * subset of the current ones, and no earlier phax could hold a run. A
- * current-stamp document without `hold` stays refused.
+ * A run-status.json an earlier phax wrote, in its own frozen type and named by
+ * the shape it was read in: the 0.33.0 shape (phax 0.33.0 through 0.46.x),
+ * the 0.26.0 shape, the 0.17.0 shape, or the pre-schema shape. Never lifted
+ * into the current type: this phax reads it and never writes it.
  */
-export const readRunStatusFile: Reader<RunStatus> = (file, input) => {
-  if (isDocumentObject(input) && isStampedAtOrAbove("run-status", input, "0.26.0")) {
-    const older = decodeRunStatusV0_26_0(input);
-    if (Result.isFailure(older)) {
-      return Result.fail(readError(file, "run-status", formatFirstViolation(older.failure)));
-    }
-    const { $schema: _schema, hold, ...status } = older.success;
-    return Result.succeed({ ...status, hold: liftHoldSelection(hold) });
+type LegacyRunStatus =
+  | { readonly stamp: "0.33.0"; readonly status: RunStatusV0_33_0 }
+  | { readonly stamp: "0.26.0"; readonly status: RunStatusV0_26_0 }
+  | { readonly stamp: "0.17.0"; readonly status: RunStatusV0_17_0 }
+  | { readonly stamp: "pre-schema"; readonly status: RunStatusPreSchema };
+
+/** The shape a legacy run-status.json was read in. */
+export type LegacyRunStatusStamp = LegacyRunStatus["stamp"];
+
+/** A run's `run-status.json` as read: the current status, or a legacy file in its own type. */
+export type RunStatusRead =
+  | { readonly kind: "current"; readonly status: RunStatus }
+  | ({ readonly kind: "legacy" } & LegacyRunStatus);
+
+/**
+ * The shape an earlier phax wrote a parsed `run-status.json` in, by its stamp
+ * alone, or null for a document this phax writes or one that is not a JSON
+ * object: a document without `$schema` is pre-schema; one whose `$schema`
+ * names run-status below its current stamp is 0.33.0 when stamped 0.33.0 or
+ * later, 0.26.0 when stamped 0.26.0 or later, else 0.17.0. A document whose
+ * stamp is legacy but whose shape is damaged is still legacy: no phax of
+ * this release wrote it.
+ */
+export function legacyRunStatusStampOf(input: unknown): LegacyRunStatusStamp | null {
+  if (!isDocumentObject(input)) return null;
+  if (!Object.hasOwn(input, "$schema")) return "pre-schema";
+  if (isStampedAtOrAbove("run-status", input, "0.33.0")) return "0.33.0";
+  if (isStampedAtOrAbove("run-status", input, "0.26.0")) return "0.26.0";
+  if (isStampedBelowCurrent("run-status", input)) return "0.17.0";
+  return null;
+}
+
+function legacyRunStatus<T>(
+  file: string,
+  decoded: Result.Result<T, Schema.SchemaError>,
+  read: (status: T) => RunStatusRead,
+): Result.Result<RunStatusRead, PersistedReadError> {
+  return Result.isFailure(decoded)
+    ? Result.fail(readError(file, "run-status", formatFirstViolation(decoded.failure)))
+    : Result.succeed(read(decoded.success));
+}
+
+/**
+ * Reads a run's `run-status.json`: the current status, or a legacy file read
+ * by its own frozen decoder. One stamped 0.33.0 or later, below the format's
+ * current stamp, is read by the frozen 0.33.0 decoder; one stamped 0.26.0 or
+ * later by the frozen 0.26.0 decoder; one stamped earlier by the frozen
+ * 0.17.0 decoder; one without `$schema` by the frozen pre-schema decoder.
+ * None is lifted: a writer refuses it (src/app/runStatusStore.ts), and a
+ * command that only reads takes `runStatusView` of it. A current-stamp
+ * document without `security` or `providerPriority` is refused.
+ */
+export const readRunStatusFile: Reader<RunStatusRead> = (file, input) => {
+  const stamp = legacyRunStatusStampOf(input);
+  if (stamp === "0.33.0") {
+    return legacyRunStatus(file, decodeRunStatusV0_33_0(input), (status) => ({
+      kind: "legacy",
+      stamp,
+      status,
+    }));
   }
-  if (isDocumentObject(input) && isStampedBelowCurrent("run-status", input)) {
-    const older = decodeRunStatusV0_17_0(input);
-    if (Result.isFailure(older)) {
-      return Result.fail(readError(file, "run-status", formatFirstViolation(older.failure)));
-    }
-    const { $schema: _schema, ...status } = older.success;
-    return Result.succeed({ ...status, hold: { selection: "none" } });
+  if (stamp === "0.26.0") {
+    return legacyRunStatus(file, decodeRunStatusV0_26_0(input), (status) => ({
+      kind: "legacy",
+      stamp,
+      status,
+    }));
   }
-  return readPersisted(input, {
+  if (stamp === "0.17.0") {
+    return legacyRunStatus(file, decodeRunStatusV0_17_0(input), (status) => ({
+      kind: "legacy",
+      stamp,
+      status,
+    }));
+  }
+  return readPersisted<RunStatusFile, RunStatusPreSchema, RunStatusRead>(input, {
     format: "run-status",
     label: "run status",
     file,
     decodeCurrent: decodeRunStatusFile,
     decodePreSchema: decodeRunStatusPreSchema,
-    fromCurrent: ({ $schema: _schema, ...status }) => status,
-    fromPreSchema: ({ version: _version, ...status }) =>
-      Result.succeed({ ...status, hold: { selection: "none" } }),
+    fromCurrent: ({ $schema: _schema, ...status }) => ({ kind: "current", status }),
+    fromPreSchema: (status) => Result.succeed({ kind: "legacy", stamp: "pre-schema", status }),
   });
 };
+
+/**
+ * What a command that only reads takes from a run's status, whatever shape
+ * it was read in: the facts every shape records, and the hold where the
+ * shape has one (a 0.26.0 `oracle` selection shown as `acceptance`). Never
+ * written back.
+ */
+export type RunStatusView = Omit<
+  RunStatus,
+  "hold" | "security" | "providerPriority" | "allowSkillEdits"
+> & {
+  readonly hold?: RunHold;
+};
+
+/** The read-only view of a run's status, current or legacy. */
+export function runStatusView(read: RunStatusRead): RunStatusView {
+  if (read.kind === "current") {
+    const {
+      security: _security,
+      providerPriority: _providerPriority,
+      allowSkillEdits: _allowSkillEdits,
+      ...view
+    } = read.status;
+    return view;
+  }
+  switch (read.stamp) {
+    case "0.33.0": {
+      const { $schema: _schema, allowSkillEdits: _allowSkillEdits, ...view } = read.status;
+      return view;
+    }
+    case "0.26.0": {
+      const { $schema: _schema, allowSkillEdits: _allowSkillEdits, hold, ...view } = read.status;
+      return { ...view, hold: liftHoldSelection(hold) };
+    }
+    case "0.17.0": {
+      const { $schema: _schema, allowSkillEdits: _allowSkillEdits, ...view } = read.status;
+      return view;
+    }
+    case "pre-schema": {
+      const { version: _version, allowSkillEdits: _allowSkillEdits, ...view } = read.status;
+      return view;
+    }
+    default:
+      return absurd(read);
+  }
+}
 
 /**
  * Reads a phase's `status.json`. A pre-schema phase status never recorded

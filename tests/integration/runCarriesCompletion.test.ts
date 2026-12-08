@@ -28,6 +28,7 @@ import { planMdFor } from "../helpers/planMarkdown.js";
 import { testHome } from "../helpers/testHome.js";
 import { liftFixturePhaxPlanToCurrent } from "../helpers/liftFixturePhaxPlan.js";
 import { processOutput } from "../helpers/processOutput.js";
+import { RECORDED_RUN } from "../helpers/runStatusFixture.js";
 
 const HANDOFF_CONTENT = [
   "## What was delivered",
@@ -226,7 +227,7 @@ describe("executePlan — run carries artifact completion (spec 27)", () => {
     );
 
     const { runPath, runId } = await Effect.runPromise(
-      createRunFolder(shortName, planMdFor(plan), plan, config, PLAN_REL).pipe(
+      createRunFolder(shortName, planMdFor(plan), plan, config, RECORDED_RUN, PLAN_REL).pipe(
         Effect.provide(layers),
       ),
     );
@@ -327,7 +328,7 @@ describe("executePlan — run carries artifact completion (spec 27)", () => {
     );
 
     const { runPath, runId } = await Effect.runPromise(
-      createRunFolder(shortName, planMdFor(plan), plan, config, PLAN_REL).pipe(
+      createRunFolder(shortName, planMdFor(plan), plan, config, RECORDED_RUN, PLAN_REL).pipe(
         Effect.provide(layers),
       ),
     );
@@ -398,7 +399,7 @@ describe("executePlan — run carries artifact completion (spec 27)", () => {
     );
 
     const { runPath, runId } = await Effect.runPromise(
-      createRunFolder(shortName, planMdFor(plan), plan, config, PLAN_REL).pipe(
+      createRunFolder(shortName, planMdFor(plan), plan, config, RECORDED_RUN, PLAN_REL).pipe(
         Effect.provide(layers),
       ),
     );

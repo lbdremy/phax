@@ -29,6 +29,7 @@ import { isolateGit } from "../helpers/isolateGit.js";
 import { processOutput } from "../helpers/processOutput.js";
 import { storelessNodeBackendLayer } from "../helpers/providerStoreRoots.js";
 import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
+import { RECORDED_RUN } from "../helpers/runStatusFixture.js";
 
 // The declaration protects (spec gate-tolerances §5.14, criterion "A runsFrom
 // file is protected without being listed"): phax.json's `standard` profile
@@ -204,7 +205,7 @@ describe("a runsFrom file is protected without being listed (§5.14)", () => {
       const { plan, planMd } = planOf();
       const shortName = Result.getOrThrow(decodeShortName(SHORT));
       const { runPath, runId } = await Effect.runPromise(
-        createRunFolder(shortName, planMd, plan, config, undefined, true).pipe(
+        createRunFolder(shortName, planMd, plan, config, RECORDED_RUN, undefined, true).pipe(
           Effect.provide(NodeFileSystemLayer),
         ),
       );

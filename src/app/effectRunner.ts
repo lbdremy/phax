@@ -2,7 +2,11 @@ import { Effect, Result, absurd } from "effect";
 import { dirname, join } from "node:path";
 import type { RunId } from "../domain/branded.js";
 import type { PhaxCommand } from "../domain/effects.js";
-import { RegistryCorruptionError, SetupCommandFailedError } from "../domain/errors.js";
+import {
+  LegacyRunRefusedError,
+  RegistryCorruptionError,
+  SetupCommandFailedError,
+} from "../domain/errors.js";
 import type { SemanticTelemetryEvent } from "../domain/telemetry/events.js";
 import {
   makeAdapterCallFailedTelemetryEvent,
@@ -13,18 +17,14 @@ import { Git, type GitError } from "../ports/git.js";
 import { Shell, type ShellError } from "../ports/shell.js";
 import { SystemTelemetry } from "../ports/systemTelemetry.js";
 import { toKeepAwakePlatform } from "../domain/whatsNext.js";
-import {
-  readPhaseStatusFile,
-  readReviewStopFile,
-  readRunStatusFile,
-  withSchemaUrl,
-} from "../schemas/persisted.js";
+import { readPhaseStatusFile, readReviewStopFile, withSchemaUrl } from "../schemas/persisted.js";
 import { encodeReviewStopFile, type LastClose, type ReviewStop } from "../schemas/reviewStop.js";
 import { encodePhaseStatus, encodeRunStatus } from "../schemas/status.js";
 import { setRunStatus } from "./registry.js";
 import { readPhaseBase, readPhaseCommit } from "./phaseStatusUpdates.js";
 import { type ProtectedRestore, writeResumeInstructions } from "./resumeInstructions.js";
 import { generateReviewHandoff } from "./reviewHandoff.js";
+import { runStatusForWrite, writeRunStatus } from "./runStatusStore.js";
 
 export interface EffectRunnerContext {
   readonly runPath: string;
@@ -36,7 +36,7 @@ export interface EffectRunnerContext {
 function persistState(
   ctx: EffectRunnerContext,
   cmd: Extract<PhaxCommand, { type: "PersistState" }>,
-): Effect.Effect<void, FsError, FileSystem> {
+): Effect.Effect<void, FsError | LegacyRunRefusedError, FileSystem> {
   return Effect.gen(function* () {
     const fs = yield* FileSystem;
     const now = new Date().toISOString();
@@ -50,13 +50,15 @@ function persistState(
       } catch {
         return;
       }
-      const decoded = readRunStatusFile(path, parsed);
-      if (Result.isSuccess(decoded)) {
-        const updated = { ...decoded.success, ...cmd.patch.run, updatedAt: now };
-        yield* fs.writeAtomic(
-          path,
-          JSON.stringify(encodeRunStatus(withSchemaUrl("run-status", updated)), null, 2),
-        );
+      // A run an earlier phax started is refused, never written; a file that
+      // does not decode is left as it is.
+      const current = runStatusForWrite(ctx.runPath, parsed);
+      if (Result.isFailure(current) && current.failure instanceof LegacyRunRefusedError) {
+        yield* Effect.fail(current.failure);
+      }
+      if (Result.isSuccess(current)) {
+        const updated = { ...current.success, ...cmd.patch.run, updatedAt: now };
+        yield* writeRunStatus(ctx.runPath, encodeRunStatus(withSchemaUrl("run-status", updated)));
       }
     }
 
@@ -84,7 +86,7 @@ function persistState(
 function recordCommitMetadata(
   ctx: EffectRunnerContext,
   hash: string,
-): Effect.Effect<void, FsError, FileSystem> {
+): Effect.Effect<void, FsError | LegacyRunRefusedError, FileSystem> {
   return persistState(ctx, {
     type: "PersistState",
     patch: { phase: { commitHash: hash } },
@@ -286,7 +288,12 @@ export function run(
   ctx: EffectRunnerContext,
 ): Effect.Effect<
   void,
-  FsError | ShellError | GitError | SetupCommandFailedError | RegistryCorruptionError,
+  | FsError
+  | ShellError
+  | GitError
+  | SetupCommandFailedError
+  | RegistryCorruptionError
+  | LegacyRunRefusedError,
   FileSystem | Git | Shell | SystemTelemetry
 > {
   switch (cmd.type) {

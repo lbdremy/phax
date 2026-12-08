@@ -373,6 +373,8 @@ describe("decodeRunStatusFile", () => {
     updatedAt: now,
     phasesCount: 3,
     hold: { selection: "none" },
+    security: { mode: "secure", source: "config" },
+    providerPriority: { providers: ["claude-code"], source: "model-routing" },
   };
 
   it("accepts a valid run status", () => {

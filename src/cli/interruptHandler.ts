@@ -5,6 +5,11 @@ import { Result } from "effect";
 import { activeInvocationCost, COST_LEDGER_FILE, nextLedger } from "../app/costLedger.js";
 import { reviewStopPaths } from "../app/interactiveFiles.js";
 import { composePhaxState } from "../app/phaxState.js";
+import {
+  runStatusForWrite,
+  type SyncRunStatusFiles,
+  writeRunStatusSync,
+} from "../app/runStatusStore.js";
 import type { PhaseId, RunId } from "../domain/branded.js";
 import { interpret } from "../domain/reducer.js";
 import type { CostLedger } from "../schemas/costLedger.js";
@@ -12,7 +17,6 @@ import {
   readCostLedgerFile,
   readPhaseStatusFile,
   readReviewStopFile,
-  readRunStatusFile,
   withSchemaUrl,
 } from "../schemas/persisted.js";
 import { encodeReviewStopFile, type LastClose } from "../schemas/reviewStop.js";
@@ -91,11 +95,17 @@ function syncRestoreReviewStop(
   return true;
 }
 
+// The synchronous file operations the run-status store's writer takes here.
+const SYNC_FILES: SyncRunStatusFiles = {
+  readText: (path) => (existsSync(path) ? readFileSync(path, "utf8") : undefined),
+  writeText: (path, content) => writeFileSync(path, content),
+};
+
 // Sanctioned bypass of the dispatcher single-writer invariant: SIGINT/SIGTERM
 // handlers run in a synchronous context where Effect / await are unavailable,
-// so the interrupt path writes run-status.json directly with the synchronous
-// fs API. The architectural guard test allows this file to import the status
-// schemas for the same reason. A run that is not running is left as it is.
+// so the interrupt path writes run-status.json through the run-status store's
+// synchronous writer, with the synchronous fs API. A run that is not running
+// is left as it is, and so is a run an earlier phax started: none is saved.
 // A running run whose current phase awaits review is closing its stop: the
 // reducer's verdict for RunInterruptRequested on that state is written,
 // awaiting_review with review-stop.json restored, lastClose `interrupted`.
@@ -109,18 +119,22 @@ export function syncSaveInterruptedRun(
   if (!existsSync(statusPath)) return null;
   try {
     const raw = JSON.parse(readFileSync(statusPath, "utf8")) as unknown;
-    const decoded = readRunStatusFile(statusPath, raw);
+    // Read for the write, through the run-status store: a run an earlier phax
+    // started is never written, so nothing is saved for it.
+    const decoded = runStatusForWrite(runPath, raw);
     if (Result.isFailure(decoded) || decoded.success.state !== "running") return null;
     const run = decoded.success;
-    const write = (state: RunStatus["state"]): void => {
+    // Every write goes through the store's writer, which refuses a legacy file on disk.
+    const write = (state: RunStatus["state"]): boolean => {
       const updated: RunStatus = { ...run, state, updatedAt: new Date().toISOString() };
-      writeFileSync(statusPath, JSON.stringify(withSchemaUrl("run-status", updated), null, 2));
+      return Result.isSuccess(
+        writeRunStatusSync(SYNC_FILES, runPath, withSchemaUrl("run-status", updated)),
+      );
     };
 
     const stopped = closingPhase(runPath, run);
     if (stopped === undefined) {
-      write("interrupted");
-      return { state: "interrupted", stopPhaseId: null };
+      return write("interrupted") ? { state: "interrupted", stopPhaseId: null } : null;
     }
     const verdict = interpret(composePhaxState(run.state, run.lastError, stopped), {
       type: "RunInterruptRequested",
@@ -135,12 +149,12 @@ export function syncSaveInterruptedRun(
         effect.type === "RestoreReviewStop" &&
         !syncRestoreReviewStop(runPath, join(runPath, stopped.phaseId), effect.lastClose)
       ) {
-        write("interrupted");
-        return { state: "interrupted", stopPhaseId: null };
+        return write("interrupted") ? { state: "interrupted", stopPhaseId: null } : null;
       }
     }
-    write(verdict.nextState.run);
-    return { state: verdict.nextState.run, stopPhaseId: stopped.phaseId };
+    return write(verdict.nextState.run)
+      ? { state: verdict.nextState.run, stopPhaseId: stopped.phaseId }
+      : null;
   } catch {
     // Best-effort; do not throw inside a signal handler
     return null;

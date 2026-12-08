@@ -28,7 +28,7 @@ import type {
   ComplianceFindingEntry,
   FindingListDocument,
 } from "../schemas/findingList.js";
-import { readRunStatusFile } from "../schemas/persisted.js";
+import { readRunStatusFile, runStatusView } from "../schemas/persisted.js";
 import type { ResolvedConfig } from "../schemas/phaxConfig.js";
 import { RunStateSchema } from "../schemas/status.js";
 import { runFolderOf } from "./costBackfill.js";
@@ -118,7 +118,7 @@ function readRunStart(runFolder: string): Effect.Effect<string | null, never, Fi
     const path = join(runFolder, RUN_STATUS_FILENAME);
     const text = yield* fs.readText(path);
     const parsed = yield* Effect.try((): unknown => JSON.parse(text));
-    const status = yield* Effect.fromResult(readRunStatusFile(path, parsed));
+    const status = runStatusView(yield* Effect.fromResult(readRunStatusFile(path, parsed)));
     return instantOrNull(status.createdAt);
   }).pipe(Effect.orElseSucceed(() => null));
 }

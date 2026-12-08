@@ -72,6 +72,7 @@
   "src/schemas/history/run-list/0.30.0.ts": "f738ac9b1fbe3eab49a8c049223b843bbfa43d7f1087ad65c74788fbb9d5b436",
   "src/schemas/history/run-status/0.17.0.ts": "1c0f70214abdcbb738ae2240a587e13dbec09c796ec38257e90e898440be9eb1",
   "src/schemas/history/run-status/0.26.0.ts": "4db62abf2d16e446411395b2d3c26523efb2ee87a4820d350df7506be1ce0b21",
+  "src/schemas/history/run-status/0.33.0.ts": "309e0db9d1adb7806c607b5e9707e3c20977bf0e06ef43c275446e84559a48ec",
   "src/schemas/history/run-status/pre-schema.ts": "20f5e25b9fa9f3e1547dbfbc2900906e2604b32432efb60f9be23090228557c8",
   "src/schemas/history/spec-approval-record/0.19.0.ts": "9f0ca60385fc932629e085fe1fcfa0be3430856f02874331a6cefd438547c336",
   "src/schemas/history/spec-approvals/pre-schema.ts": "4e3e3ad45bc39ee0ef840c3675392da21edbee4583068284064a63bca0a05add",

@@ -37,6 +37,7 @@ import { planMdFor } from "../helpers/planMarkdown.js";
 import { failureOf, noWriterStarted, useReviseRepo } from "../helpers/reviseHarness.js";
 import { testHome } from "../helpers/testHome.js";
 import { FILE_VALID, SPEC, SPEC_PATH } from "../unit/decide/verdictsFixtures.js";
+import { RECORDED_RUN } from "../helpers/runStatusFixture.js";
 
 vi.mock("node:os", async (importOriginal) =>
   (await import("../helpers/isolatePhaxHome.js")).isolatedOs(await importOriginal()),
@@ -222,7 +223,9 @@ async function runWithReviews(
     NoopSystemTelemetryLayer,
   );
   const { runPath, runId } = await Effect.runPromise(
-    createRunFolder(shortName, planMdFor(plan), plan, config).pipe(Effect.provide(layers)),
+    createRunFolder(shortName, planMdFor(plan), plan, config, RECORDED_RUN).pipe(
+      Effect.provide(layers),
+    ),
   );
   const warnings: string[] = [];
   const output: OutputPort = {

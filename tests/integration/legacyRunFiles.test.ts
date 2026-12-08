@@ -1,6 +1,6 @@
 // ac-own-legacy for run files: a run-status.json written before phax wrote
-// `$schema` (`version: 1`) is still read by the dispatcher and by run info, and
-// rewritten with `$schema` first on the next state change. A phase status
+// `$schema` (`version: 1`) is still read by run info, and the dispatcher, a
+// writer, refuses it with the legacy refusal and changes nothing. A phase status
 // written before `$schema` lacks `base` and is refused
 // (tests/unit/persisted.test.ts), so the phase status here is one phax writes
 // today. Every run directory here is made up.
@@ -19,7 +19,11 @@ import {
   type RunId,
   type WorktreePath,
 } from "../../src/domain/branded.js";
-import { PlanValidationError, RateLimitError } from "../../src/domain/errors.js";
+import {
+  LegacyRunRefusedError,
+  PlanValidationError,
+  RateLimitError,
+} from "../../src/domain/errors.js";
 import type { PhaxEvent } from "../../src/domain/events.js";
 import { makeFakeGit } from "../../src/infra/fakes/git.js";
 import { makeFakeShell } from "../../src/infra/fakes/shell.js";
@@ -66,10 +70,6 @@ const phaseStatus = phaseStatusFile({
   claudeSessionId: "session-0001",
 });
 
-function readJson(path: string): Record<string, unknown> {
-  return JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>;
-}
-
 function withoutKeys(doc: Record<string, unknown>, ...keys: string[]): Record<string, unknown> {
   return Object.fromEntries(Object.entries(doc).filter(([key]) => !keys.includes(key)));
 }
@@ -104,7 +104,9 @@ describe("a run status written before $schema", () => {
     expect(result.success.phaseStatuses[0]).toEqual(withoutKeys(phaseStatus, "$schema"));
   });
 
-  it("is read by the dispatcher, and one transition rewrites it with $schema first", async () => {
+  it("is refused by the dispatcher: a transition fails with the legacy refusal and writes nothing", async () => {
+    const runBefore = readFileSync(runStatusPath, "utf8");
+    const phaseBefore = readFileSync(phaseStatusPath, "utf8");
     const layer = Layer.mergeAll(
       NodeFileSystemLayer,
       makeFakeSystemTelemetry().layer,
@@ -124,34 +126,25 @@ describe("a run status written before $schema", () => {
     };
 
     const result = await Effect.runPromise(
-      dispatch(event, {
-        runPath,
-        shortName: SHORT_NAME,
-        phaseFolderPath: join(runPath, "phase-01"),
-        phaseId: "phase-01",
-      }).pipe(Effect.provide(layer)),
+      Effect.result(
+        dispatch(event, {
+          runPath,
+          shortName: SHORT_NAME,
+          phaseFolderPath: join(runPath, "phase-01"),
+          phaseId: "phase-01",
+        }).pipe(Effect.provide(layer)),
+      ),
     );
-    expect(result.disposition).toBe("Handled");
-    expect(result.stateBefore).toMatchObject({ run: "running", phase: { state: "running" } });
-
-    const runStatus = readJson(runStatusPath);
-    expect(Object.keys(runStatus)[0]).toBe("$schema");
-    expect(runStatus["$schema"]).toBe(currentSchemaUrl("run-status"));
-    expect(runStatus).not.toHaveProperty("version");
-    expect(
-      withoutKeys(runStatus, "$schema", "state", "updatedAt", "stoppedReason", "lastError"),
-    ).toEqual({
-      ...withoutKeys(preSchemaRunStatus, "version", "state", "updatedAt"),
-      hold: { selection: "none" },
+    if (Result.isSuccess(result)) throw new Error("expected the legacy refusal");
+    expect(result.failure).toBeInstanceOf(LegacyRunRefusedError);
+    expect(result.failure).toMatchObject({
+      run: `${NAMESPACE}.${SHORT_NAME}`,
+      stamp: "pre-schema",
     });
-    expect(runStatus["state"]).toBe("rate_limited");
 
-    const rewritten = readJson(phaseStatusPath);
-    expect(withoutKeys(rewritten, "state", "updatedAt")).toEqual(
-      withoutKeys(phaseStatus, "state", "updatedAt"),
-    );
-    expect(rewritten["state"]).toBe("rate_limited");
-
+    expect(readFileSync(runStatusPath, "utf8")).toBe(runBefore);
+    expect(readFileSync(phaseStatusPath, "utf8")).toBe(phaseBefore);
+    // Still read by run info, as it was.
     const reread = resolveRun(NAMESPACE, Result.getOrThrow(decodeShortName(SHORT_NAME)), stateRoot);
     expect(Result.isSuccess(reread)).toBe(true);
   });

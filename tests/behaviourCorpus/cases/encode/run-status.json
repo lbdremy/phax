@@ -4,7 +4,7 @@
     {
       "name": "accepts a typical document",
       "input": {
-        "$schema": "https://docs.phax.run/schemas/run-status/0.33.0.json",
+        "$schema": "https://docs.phax.run/schemas/run-status/0.47.0.json",
         "namespace": "example",
         "shortName": "example-run",
         "runId": "run-0001",
@@ -16,12 +16,22 @@
         "gateProfileId": "standard",
         "hold": {
           "selection": "none"
+        },
+        "security": {
+          "mode": "secure",
+          "source": "config"
+        },
+        "providerPriority": {
+          "providers": [
+            "claude-code"
+          ],
+          "source": "model-routing"
         }
       },
       "expected": {
         "ok": true,
         "value": {
-          "$schema": "https://docs.phax.run/schemas/run-status/0.33.0.json",
+          "$schema": "https://docs.phax.run/schemas/run-status/0.47.0.json",
           "createdAt": "2026-01-01T09:00:00.000Z",
           "currentPhaseIndex": 0,
           "gateProfileId": "standard",
@@ -30,7 +40,17 @@
           },
           "namespace": "example",
           "phasesCount": 2,
+          "providerPriority": {
+            "providers": [
+              "claude-code"
+            ],
+            "source": "model-routing"
+          },
           "runId": "run-0001",
+          "security": {
+            "mode": "secure",
+            "source": "config"
+          },
           "shortName": "example-run",
           "state": "running",
           "updatedAt": "2026-01-01T09:30:00.000Z"
@@ -40,7 +60,7 @@
     {
       "name": "accepts a document setting every field",
       "input": {
-        "$schema": "https://docs.phax.run/schemas/run-status/0.33.0.json",
+        "$schema": "https://docs.phax.run/schemas/run-status/0.47.0.json",
         "namespace": "example",
         "shortName": "example-run",
         "runId": "run-0001",
@@ -59,12 +79,22 @@
           "phases": [
             "phase-01"
           ]
+        },
+        "security": {
+          "mode": "secure",
+          "source": "config"
+        },
+        "providerPriority": {
+          "providers": [
+            "claude-code"
+          ],
+          "source": "model-routing"
         }
       },
       "expected": {
         "ok": true,
         "value": {
-          "$schema": "https://docs.phax.run/schemas/run-status/0.33.0.json",
+          "$schema": "https://docs.phax.run/schemas/run-status/0.47.0.json",
           "allowSkillEdits": true,
           "createdAt": "2026-01-01T09:00:00.000Z",
           "currentPhaseIndex": 0,
@@ -79,7 +109,17 @@
           "namespace": "example",
           "phasesCount": 2,
           "planRepoRelPath": "text-9",
+          "providerPriority": {
+            "providers": [
+              "claude-code"
+            ],
+            "source": "model-routing"
+          },
           "runId": "run-0001",
+          "security": {
+            "mode": "secure",
+            "source": "config"
+          },
           "shortName": "example-run",
           "state": "running",
           "stoppedReason": "text-7",
@@ -90,7 +130,7 @@
     {
       "name": "accepts a document with only its required fields",
       "input": {
-        "$schema": "https://docs.phax.run/schemas/run-status/0.33.0.json",
+        "$schema": "https://docs.phax.run/schemas/run-status/0.47.0.json",
         "namespace": "example",
         "shortName": "example-run",
         "runId": "run-0001",
@@ -103,12 +143,22 @@
           "phases": [
             "phase-01"
           ]
+        },
+        "security": {
+          "mode": "secure",
+          "source": "config"
+        },
+        "providerPriority": {
+          "providers": [
+            "claude-code"
+          ],
+          "source": "model-routing"
         }
       },
       "expected": {
         "ok": true,
         "value": {
-          "$schema": "https://docs.phax.run/schemas/run-status/0.33.0.json",
+          "$schema": "https://docs.phax.run/schemas/run-status/0.47.0.json",
           "createdAt": "2026-01-01T09:00:00.000Z",
           "hold": {
             "phases": [
@@ -118,7 +168,17 @@
           },
           "namespace": "example",
           "phasesCount": 2,
+          "providerPriority": {
+            "providers": [
+              "claude-code"
+            ],
+            "source": "model-routing"
+          },
           "runId": "run-0001",
+          "security": {
+            "mode": "secure",
+            "source": "config"
+          },
           "shortName": "example-run",
           "state": "running",
           "updatedAt": "2026-01-01T09:30:00.000Z"
@@ -128,7 +188,7 @@
     {
       "name": "accepts an unexpected key without reading it",
       "input": {
-        "$schema": "https://docs.phax.run/schemas/run-status/0.33.0.json",
+        "$schema": "https://docs.phax.run/schemas/run-status/0.47.0.json",
         "namespace": "example",
         "shortName": "example-run",
         "runId": "run-0001",
@@ -141,12 +201,22 @@
         "hold": {
           "selection": "none"
         },
+        "security": {
+          "mode": "secure",
+          "source": "config"
+        },
+        "providerPriority": {
+          "providers": [
+            "claude-code"
+          ],
+          "source": "model-routing"
+        },
         "unexpectedKey": 1
       },
       "expected": {
         "ok": true,
         "value": {
-          "$schema": "https://docs.phax.run/schemas/run-status/0.33.0.json",
+          "$schema": "https://docs.phax.run/schemas/run-status/0.47.0.json",
           "createdAt": "2026-01-01T09:00:00.000Z",
           "currentPhaseIndex": 0,
           "gateProfileId": "standard",
@@ -155,7 +225,77 @@
           },
           "namespace": "example",
           "phasesCount": 2,
+          "providerPriority": {
+            "providers": [
+              "claude-code"
+            ],
+            "source": "model-routing"
+          },
           "runId": "run-0001",
+          "security": {
+            "mode": "secure",
+            "source": "config"
+          },
+          "shortName": "example-run",
+          "state": "running",
+          "updatedAt": "2026-01-01T09:30:00.000Z"
+        }
+      }
+    },
+    {
+      "name": "encodes the flag's mode and the flag's priority",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/run-status/0.47.0.json",
+        "namespace": "example",
+        "shortName": "example-run",
+        "runId": "run-0001",
+        "state": "running",
+        "createdAt": "2026-01-01T09:00:00.000Z",
+        "updatedAt": "2026-01-01T09:30:00.000Z",
+        "phasesCount": 2,
+        "currentPhaseIndex": 0,
+        "gateProfileId": "standard",
+        "hold": {
+          "selection": "none"
+        },
+        "security": {
+          "mode": "unsafe",
+          "source": "flag"
+        },
+        "providerPriority": {
+          "providers": [
+            "codex-cli",
+            "mistral-vibe",
+            "claude-code"
+          ],
+          "source": "flag"
+        }
+      },
+      "expected": {
+        "ok": true,
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/run-status/0.47.0.json",
+          "createdAt": "2026-01-01T09:00:00.000Z",
+          "currentPhaseIndex": 0,
+          "gateProfileId": "standard",
+          "hold": {
+            "selection": "none"
+          },
+          "namespace": "example",
+          "phasesCount": 2,
+          "providerPriority": {
+            "providers": [
+              "codex-cli",
+              "mistral-vibe",
+              "claude-code"
+            ],
+            "source": "flag"
+          },
+          "runId": "run-0001",
+          "security": {
+            "mode": "unsafe",
+            "source": "flag"
+          },
           "shortName": "example-run",
           "state": "running",
           "updatedAt": "2026-01-01T09:30:00.000Z"

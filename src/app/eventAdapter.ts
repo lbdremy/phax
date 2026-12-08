@@ -14,6 +14,7 @@ import type {
   ArchiveBlockedByDirtyWorktreeError,
   AgentInvocationError,
   AgentSessionFailedError,
+  LegacyRunRefusedError,
   PhaseHadNoChangesError,
   RegistryCorruptionError,
   SecurityEnforcementError,
@@ -156,6 +157,7 @@ export function adaptCommit(
   | FsError
   | SetupCommandFailedError
   | RegistryCorruptionError
+  | LegacyRunRefusedError
   | PhaseHadNoChangesError,
   Git | Shell | FileSystem | SystemTelemetry
 > {
@@ -178,7 +180,8 @@ export function adaptCleanup(
   | GitError
   | ShellError
   | FsError
-  | RegistryCorruptionError,
+  | RegistryCorruptionError
+  | LegacyRunRefusedError,
   Git | Shell | FileSystem | SystemTelemetry
 > {
   if (opts.isFinalPhase) {

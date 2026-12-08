@@ -16,6 +16,7 @@ import { runGatesWithFixLoop } from "../../../src/app/fixLoop.js";
 import { reportAgentFailure } from "../../../src/app/telemetry/reportBuilders.js";
 import type { ClaudeSessionId } from "../../../src/domain/branded.js";
 import { phaseStatusFile } from "../../helpers/phaseStatusFixture.js";
+import { runStatusFile } from "../../helpers/runStatusFixture.js";
 
 const runId = "my-run" as RunId;
 const phaseId = "phase-01" as PhaseId;
@@ -33,17 +34,18 @@ const security: SecurityPolicy = {
   failClosed: false,
 };
 
-const runStatusJson = JSON.stringify({
-  version: 1,
-  namespace: "test-project",
-  shortName: "my-run",
-  runId: "my-run-2026-05-28",
-  state: "running",
-  createdAt: new Date().toISOString(),
-  updatedAt: new Date().toISOString(),
-  phasesCount: 1,
-  currentPhaseIndex: 0,
-});
+const runStatusJson = JSON.stringify(
+  runStatusFile({
+    namespace: "test-project",
+    shortName: "my-run",
+    runId: "my-run-2026-05-28",
+    state: "running",
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+    phasesCount: 1,
+    currentPhaseIndex: 0,
+  }),
+);
 
 const phaseStatusJson = JSON.stringify(
   phaseStatusFile({

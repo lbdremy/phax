@@ -6,15 +6,18 @@
 // whether it is another project's, and the preview or the reset; its text is the `Target:` line
 // of another project's run, then today's lines. A failure is a declared error with today's
 // sentence: 7 for a held lock (its fields the run's short name and the holder's pid), 15 for an
-// unconfirmed call, 1 otherwise, its `Target:` line first on stdout when the run is another
-// project's.
+// unconfirmed call, 2 for a run an earlier phax started (refused before the preview, so before
+// the 15), 1 otherwise, its `Target:` line first on stdout when the run is another project's.
 import { Data, Effect, Result, Layer } from "effect";
 import * as Schema from "effect/Schema";
 import { resolveRunRef } from "../../app/resolveRunRef.js";
 import { previewResetPhase, resetPhase } from "../../app/resetPhase.js";
 import { decodeShortName } from "../../domain/branded.js";
 import { confirmationOf } from "../../domain/confirmation.js";
-import { LockConflictError as DomainLockConflictError } from "../../domain/errors.js";
+import {
+  LegacyRunRefusedError,
+  LockConflictError as DomainLockConflictError,
+} from "../../domain/errors.js";
 import type { UsableHome } from "../../app/phaxHome.js";
 import { runKey } from "../../domain/runRef.js";
 import { makeNodeGitLayer } from "../../infra/git.js";
@@ -39,6 +42,9 @@ import {
   confirmationTexts,
   configured,
   exposeMessage,
+  legacyRunErrors,
+  legacyRunExits,
+  legacyRunTexts,
   MessageFields,
   usableHomeOf,
   ShortNameArg,
@@ -302,20 +308,23 @@ export function makeResetPhaseCommand(layers: ResetPhaseLayers = {}) {
           stateRoot: config.stateRoot,
           repoRoot: config.repoRoot,
         };
+        // A run an earlier phax started keeps its own refusal: exit 2, its sentence.
         const failed = (error: unknown) =>
-          error instanceof DomainLockConflictError
-            ? new LockConflictError({
-                message: `phax reset-phase failed: ${error.message}`,
-                run: shortNameStr,
-                pid: error.lockingPid,
-                qualifiedName,
-                crossProject,
-              })
-            : new ResetPhaseFailedError({
-                message: `phax reset-phase failed: ${error instanceof Error ? error.message : String(error)}`,
-                qualifiedName,
-                crossProject,
-              });
+          error instanceof LegacyRunRefusedError
+            ? error
+            : error instanceof DomainLockConflictError
+              ? new LockConflictError({
+                  message: `phax reset-phase failed: ${error.message}`,
+                  run: shortNameStr,
+                  pid: error.lockingPid,
+                  qualifiedName,
+                  crossProject,
+                })
+              : new ResetPhaseFailedError({
+                  message: `phax reset-phase failed: ${error instanceof Error ? error.message : String(error)}`,
+                  qualifiedName,
+                  crossProject,
+                });
 
         const confirmation = confirmationOf({
           dryRun: input.flags.dryRun === true,
@@ -326,13 +335,14 @@ export function makeResetPhaseCommand(layers: ResetPhaseLayers = {}) {
           // unconfirmed call is refused: nothing on stdout, not even the `Target:` line.
           const preview = yield* previewResetPhase(options).pipe(
             Effect.provide(build(config, home)),
-            Effect.mapError(
-              (error) =>
-                new ResetPhaseFailedError({
-                  message: `phax reset-phase failed: ${error.message}`,
-                  qualifiedName,
-                  crossProject,
-                }),
+            Effect.mapError((error) =>
+              error instanceof LegacyRunRefusedError
+                ? error
+                : new ResetPhaseFailedError({
+                    message: `phax reset-phase failed: ${error.message}`,
+                    qualifiedName,
+                    crossProject,
+                  }),
             ),
           );
           if (confirmation === "required") {
@@ -398,9 +408,11 @@ export function makeResetPhaseCommand(layers: ResetPhaseLayers = {}) {
       ResetPhaseFailedError: 1,
       LockConflictError: 7,
       ...confirmationExits,
+      ...legacyRunExits,
     },
     errors: {
       ...confirmationErrors,
+      ...legacyRunErrors,
       ResetPhaseConfigError: MessageFields,
       ResetPhaseRunRefError: MessageFields,
       ResetPhaseFailedError: TargetedFields,
@@ -417,6 +429,7 @@ export function makeResetPhaseCommand(layers: ResetPhaseLayers = {}) {
       ResetPhaseFailedError: (error) => targeted(error),
       LockConflictError: (error) => targeted(error),
       ...confirmationTexts,
+      ...legacyRunTexts,
     },
     render: renderResetPhase,
   });

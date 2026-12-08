@@ -46,6 +46,7 @@ import { makeFakeProviderCli, type FakeProviderCli } from "../helpers/fakeProvid
 import { isolateGit } from "../helpers/isolateGit.js";
 import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
 import { processOutput } from "../helpers/processOutput.js";
+import { RECORDED_RUN } from "../helpers/runStatusFixture.js";
 
 // The protected-paths check at the gate (spec §5.12 to §5.16, §6): in a project
 // that declares `protectedPaths`, every gate attempt checks the phase's files
@@ -350,7 +351,7 @@ async function runPhase(input: PhaseCase): Promise<Observed> {
     agentCommands: input.agentCommands ?? [],
   });
   const { runPath, runId } = await Effect.runPromise(
-    createRunFolder(shortName, planMd, plan, config, undefined, true).pipe(
+    createRunFolder(shortName, planMd, plan, config, RECORDED_RUN, undefined, true).pipe(
       Effect.provide(NodeFileSystemLayer),
     ),
   );

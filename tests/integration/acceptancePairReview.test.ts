@@ -745,6 +745,8 @@ const stamp = (format: string): string => `https://docs.phax.run/schemas/${forma
 // phase-record-manifest moved on with `userConfig`, then `gateProfile`; its acceptance roles are
 // unchanged.
 const RECORD_MANIFEST_STAMP = currentSchemaUrl("phase-record-manifest");
+// run-status moved on with the recorded mode and priority; its acceptance hold is unchanged.
+const RUN_STATUS_STAMP = currentSchemaUrl("run-status");
 
 describe("a held acceptance phase closed with a correction", { timeout: 60_000 }, () => {
   it("records acceptanceStep authored in status.json and the acceptance and passing roles in the manifests, all at 0.33.0", async () => {
@@ -772,7 +774,7 @@ describe("a held acceptance phase closed with a correction", { timeout: 60_000 }
     if (Result.isSuccess(result)) throw new Error("the run did not stop");
     expect(result.failure).toBeInstanceOf(AwaitingReviewStopError);
     expect(readRunStatus(run)).toMatchObject({
-      $schema: stamp("run-status"),
+      $schema: RUN_STATUS_STAMP,
       hold: { selection: "acceptance", phases: ["phase-03"] },
     });
 

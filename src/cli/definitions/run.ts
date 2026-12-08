@@ -24,7 +24,7 @@ import { loadTelemetryConfig } from "../../app/loadTelemetryConfig.js";
 import type { UsableHome } from "../../app/phaxHome.js";
 import { withRunLock } from "../../app/lock.js";
 import { type PlanLink, resolvePlanLink } from "../../app/planLink.js";
-import { createRunFolder } from "../../app/runFolder.js";
+import { createRunFolder, type RunRecording } from "../../app/runFolder.js";
 import {
   type FreshRunClearance,
   freshRunPreflight,
@@ -545,6 +545,20 @@ function runRunCommand(call: RunCall, deps: RunDeps): Effect.Effect<RunAnswer, R
         )
       : NoopSystemTelemetryLayer;
 
+    // What the run records about how it starts: the effective security mode and provider
+    // priority, each from its flag or else from the configuration and the home's routing table
+    // (cleared.routing carries the flag's priority when one was given).
+    const recording: RunRecording = {
+      security: {
+        mode: effectiveSecurityMode,
+        source: flags.security === undefined ? "config" : "flag",
+      },
+      providerPriority:
+        priorityOverride === undefined
+          ? { providers: cleared.routing.providerPriority, source: "model-routing" }
+          : { providers: priorityOverride, source: "flag" },
+    };
+
     setRunInterruptContext(shortName, namespace, config.stateRoot, (text) => out.warn(text));
     const program = withRunLock(
       qualifiedName,
@@ -553,6 +567,7 @@ function runRunCommand(call: RunCall, deps: RunDeps): Effect.Effect<RunAnswer, R
         planMd,
         runPlan,
         config,
+        recording,
         planRepoRel,
         flags.allowSkillEdits ?? false,
         hold,
