@@ -1,0 +1,11 @@
+{
+  "$schema": "https://docs.phax.run/schemas/spec-approval-record/0.25.0.json",
+  "artifact": "docs/specs/2612071703-run-state-truth.md",
+  "specFingerprint": "474db6028a526e65322bb00cc83772be015cfe2f872205b86e20a0361342908b",
+  "approvedAt": "2026-12-08T07:03:31.022Z",
+  "baseline": "a7a2b162cb78a705f1b1554995725bc8551b1e37",
+  "approvedBy": {
+    "kind": "operator",
+    "name": "Rémy Loubradou"
+  }
+}
