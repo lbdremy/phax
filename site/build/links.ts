@@ -1,7 +1,8 @@
 // Link rewriting and the broken-link check for the docs site. Every link,
 // reference definition and image in a rendered source is resolved against the
 // repository: a link to rendered content becomes its route and anchor, a link
-// to any other repository file goes to GitHub at the release tag, a link to a
+// to a file another site renders (an omission with a `url`) goes to that URL,
+// a link to any other repository file goes to GitHub at the release tag, a link to a
 // held source becomes its plain text, and a missing file or anchor is a
 // finding naming the source file, line and link. Rewrites are offset edits on
 // the source, like markdown.ts's, so unrelated bytes stay as written.
@@ -243,6 +244,9 @@ class Resolver {
 
   private file(path: string, fragment: string | null): Resolution {
     const entry = this.fileEntries.get(path);
+    if (entry !== undefined && !isFilePage(entry) && entry.url !== undefined) {
+      return { kind: "url", url: `${entry.url}${fragment === null ? "" : `#${fragment}`}` };
+    }
     if (entry === undefined || !isFilePage(entry)) {
       return { kind: "url", url: this.github(path, "file", fragment) };
     }

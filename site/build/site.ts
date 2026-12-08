@@ -22,6 +22,7 @@ import {
 } from "./generate.js";
 import type { RepositoryIndex, SiteLink } from "./links.js";
 import { isFilePage, releaseNotePages } from "./pageMap.js";
+import { REDIRECTS_PATH, checkRedirects, redirectsFile } from "./redirects.js";
 import {
   checkBuiltLlmsTxt,
   checkBuiltSite,
@@ -135,7 +136,11 @@ function generate(): ReadonlyMap<string, Uint8Array> {
     version: rootVersion(),
     repository: diskRepository(REPO_ROOT),
     schemas: readSchemaSources(REPO_ROOT),
-    assets: readPublicAssets(resolve(SITE_DIR, "public")),
+    // The old /compare routes' 301s to phax.run go in beside site/public's files.
+    assets: new Map([
+      ...readPublicAssets(resolve(SITE_DIR, "public")),
+      [REDIRECTS_PATH, new TextEncoder().encode(redirectsFile(wwwPageMap.comparisons))],
+    ]),
     lastModified: lastModified(),
   });
   if (result.findings.length > 0) {
@@ -203,7 +208,12 @@ function checkWww(
 ): ReadonlyArray<string> {
   const site = readSiteJson(WWW_GENERATED_DIR);
   const built = readBuiltSite(WWW_OUT_DIR);
+  const redirects = resolve(OUT_DIR, REDIRECTS_PATH.slice(1));
   const findings = [
+    ...checkRedirects(
+      existsSync(redirects) ? readFileSync(redirects, "utf8").split("\n") : [],
+      site.routes,
+    ),
     ...checkBuiltSite(site, built, WWW_OUT_LABEL, WWW_ORIGIN),
     ...checkNoCollection(built),
     ...checkWwwPages(wwwPageMap, site, built),

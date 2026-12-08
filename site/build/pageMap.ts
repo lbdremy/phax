@@ -14,10 +14,12 @@ export interface ReadmePage {
   readonly sections: ReadonlyArray<string>;
   /** X.Y.Z: the page is rendered only by builds at or after this release. */
   readonly holdUntil?: string;
-  /** A section the generator appends after `sections`: `served-schemas` lists every served schema URL. */
-  readonly generated?: "served-schemas";
-  /** `/` only: renders the page as Rspress's home, this hero and these features above the sections. */
-  readonly home?: Home;
+  /**
+   * A section the generator adds to `sections`: `served-schemas`, appended,
+   * lists every served schema URL; `contents`, put first, links the map's
+   * routes as Start, Guides and Reference, then phax.run.
+   */
+  readonly generated?: "served-schemas" | "contents";
   /**
    * What the page is about, for search results, link previews and llms.txt:
    * every page but `/`, whose description is README.md's first paragraph.
@@ -25,38 +27,11 @@ export interface ReadmePage {
   readonly description?: string;
 }
 
-/** The home page's hero and feature cards; every link names a route of the map. */
-export interface Home {
-  readonly name: string;
-  readonly text: string;
-  readonly tagline: string;
-  readonly actions: ReadonlyArray<HomeAction>;
-  /** The install command shown under the actions; README.md must contain it. */
-  readonly install: string;
-  /** The video the control under the actions plays in a dialog. */
-  readonly video: HomeVideo;
-  readonly features: ReadonlyArray<HomeFeature>;
-}
-
 /** A video and its poster, by their site/public paths (`/tour.mp4`); the build refuses a missing one. */
 export interface HomeVideo {
   readonly label: string;
   readonly src: string;
   readonly poster: string;
-}
-
-export interface HomeAction {
-  readonly text: string;
-  readonly link: string;
-  readonly theme: "brand" | "alt";
-}
-
-export interface HomeFeature {
-  /** A short lowercase label shown above the title, in the mono face. */
-  readonly key: string;
-  readonly title: string;
-  readonly details: string;
-  readonly link: string;
 }
 
 /** A page description's length: long enough to say something, short enough not to be cut in results. */
@@ -80,6 +55,8 @@ export interface FilePage {
 export interface FileOmission {
   readonly omit: string;
   readonly why: string;
+  /** The absolute URL the file is rendered at on another site; a link to it goes there. */
+  readonly url?: string;
 }
 
 export type ReadmeEntry = ReadmePage | ReadmeOmission;
@@ -233,22 +210,6 @@ export function checkPageMap(map: PageMap, sources: SourceInventory): ReadonlyAr
         `✗ page map: ${page.route}'s description is ${page.description.length} characters, not ${DESCRIPTION_LENGTH.min} to ${DESCRIPTION_LENGTH.max}`,
       );
     }
-    if ("home" in page && page.home !== undefined) {
-      if (page.route !== "/") {
-        findings.push(`✗ page map: ${page.route} has a home, which only / may have`);
-      }
-      const always = new Set(
-        pages.filter((other) => other.holdUntil === undefined).map((other) => other.route),
-      );
-      const links = [...page.home.actions, ...page.home.features].map((item) => item.link);
-      for (const link of links) {
-        if (!always.has(link)) {
-          findings.push(
-            `✗ page map: the home links to ${link}, which is not a route every build renders`,
-          );
-        }
-      }
-    }
     if (page.holdUntil !== undefined && !isRelease(page.holdUntil)) {
       findings.push(
         `✗ page map: ${page.route} holds until "${page.holdUntil}", which is not X.Y.Z`,
@@ -297,7 +258,6 @@ const GROUPS: ReadonlyArray<{
   { segment: "guide", text: "Guide", nav: true },
   { segment: "reference", text: "Reference", nav: true },
   { segment: "security", text: "Security", nav: true },
-  { segment: "compare", text: "Compare", nav: true },
   { segment: "blog", text: "Blog", nav: true },
   { segment: "releases", text: "Releases", nav: true },
   { segment: "contributing", text: "Contributing", nav: false },

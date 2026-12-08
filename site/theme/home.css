@@ -1,185 +1,6 @@
-/* The home page: the golden path, the feature keys and the README's text. */
+/* phax.run's home and its parts: the install command, the tour, the live run. */
 
-.phax-path {
-  box-sizing: border-box;
-  width: 100%;
-  min-width: 0;
-  max-width: 72rem;
-  margin: 0 auto;
-  padding: 56px 40px 24px;
-}
-
-.phax-path__scroll {
-  max-width: 100%;
-  overflow-x: auto;
-}
-
-.phax-path svg {
-  display: block;
-  width: 100%;
-  min-width: 860px;
-  height: auto;
-  font-family: var(--rp-font-family-mono);
-}
-
-.phax-path__rail {
-  stroke: var(--rp-c-brand);
-  stroke-width: 3;
-}
-
-.phax-path__records {
-  stroke: var(--rp-c-text-2);
-  stroke-width: 1.5;
-  stroke-dasharray: 2 4;
-}
-
-.phax-path__edge {
-  fill: var(--rp-c-text-2);
-  font-size: 11px;
-}
-
-.phax-path__gate {
-  fill: var(--rp-c-brand);
-  font-size: 11px;
-}
-
-.phax-path__step text {
-  font-size: 14px;
-  fill: var(--rp-c-text-1);
-}
-
-.phax-path__step rect {
-  fill: var(--rp-c-bg-soft);
-  stroke: var(--rp-c-text-2);
-  stroke-opacity: 0.35;
-}
-
-.phax-path__step--phase rect {
-  fill: var(--phax-c-fill);
-  stroke: none;
-}
-
-.phax-path__step--phase text {
-  fill: var(--phax-c-fill-text);
-}
-
-.phax-path__step--check rect {
-  stroke: var(--rp-c-brand);
-  stroke-opacity: 1;
-  stroke-dasharray: 4 3;
-}
-
-/* While the hero's run plays: the step it is at in full, the others dimmed. */
-.phax-path__step {
-  transition: opacity 0.3s;
-}
-
-.phax-path--playing .phax-path__step {
-  opacity: 0.35;
-}
-
-.phax-path--playing .phax-path__step--here {
-  opacity: 1;
-}
-
-.phax-path__cut--failing .phax-path__rail {
-  stroke: var(--phax-c-warning);
-}
-
-.phax-path__cut--failing .phax-path__gate {
-  fill: var(--phax-c-warning);
-}
-
-/* The feature cards' keys: a mono label above the title instead of an icon tile. */
-.rp-home-feature__title-wrapper:has(.phax-feature-key) {
-  flex-direction: column;
-  align-items: flex-start;
-}
-
-.rp-home-feature__icon:has(.phax-feature-key) {
-  min-width: 0;
-  min-height: 0;
-  border: 0;
-  background: none;
-  font-size: inherit;
-}
-
-.phax-feature-key {
-  font-family: var(--rp-font-family-mono);
-  font-size: 12px;
-  letter-spacing: 0.04em;
-  color: var(--rp-c-brand);
-}
-
-/* The README's intro and quickstart, under the features; the hero already names phax. */
-.phax-home-doc {
-  box-sizing: border-box;
-  width: 100%;
-  min-width: 0;
-  max-width: 48rem;
-  margin: 0 auto;
-  padding: 32px 24px 64px;
-}
-
-.phax-home-doc h1:first-of-type {
-  display: none;
-}
-
-@media (max-width: 768px) {
-  .phax-path {
-    padding: 8px 16px 16px;
-  }
-}
-
-/*
- * Rspress gives the hero 5rem above and below; less here, so that the golden
- * path under it stays in the first screen with the install command added. The
- * install command and the actions it leads to keep the hero's own spacing, and
- * the path a wider gap from both (.phax-path's top padding).
- */
-@media (min-width: 1001px) {
-  .rp-home-hero:has(.phax-run) {
-    margin-block: 0.5rem 0;
-  }
-}
-
-/*
- * The hero's hierarchy: the promise leads, and the name, already beside the
- * logo in the nav, sits above it in gold at a third of its size.
- */
-.rp-home-hero:has(.phax-run) .rp-home-hero__title {
-  font-size: 1.75rem;
-}
-
-.rp-home-hero:has(.phax-run) .rp-home-hero__subtitle {
-  font-size: 3.5rem;
-}
-
-@media (max-width: 600px) {
-  .rp-home-hero:has(.phax-run) .rp-home-hero__title {
-    font-size: 1.5rem;
-  }
-
-  .rp-home-hero:has(.phax-run) .rp-home-hero__subtitle {
-    font-size: 2.25rem;
-  }
-}
-
-/*
- * Rspress's big buttons have a 142px minimum width and no side padding, so a
- * label longer than that touches the edges: both get the same padding.
- */
-.rp-home-hero__action.rp-button--big {
-  padding-inline: 28px;
-}
-
-/* The primary button is a gold surface: the fill, with dark text on it. */
-.rp-home-hero__action.rp-button--brand {
-  background: var(--phax-c-fill);
-  color: var(--phax-c-fill-text);
-}
-
-/* The install command above the hero's actions (InstallCommand.tsx). */
+/* The install command (InstallCommand.tsx). */
 .phax-install {
   display: inline-flex;
   align-items: center;
@@ -223,10 +44,7 @@
   color: var(--rp-c-text-1);
 }
 
-/*
- * The video control under the hero's actions (WatchVideo.tsx): a quiet third
- * action, closer to the buttons than the hero's 32px gap, and its dialog.
- */
+/* The video control (WatchVideo.tsx): a quiet action, and its dialog. */
 .phax-watch {
   display: inline-flex;
   align-items: center;
@@ -310,13 +128,7 @@
   color: var(--rp-c-text-1);
 }
 
-/* The hero's run card (LiveRun.tsx), where Rspress shows an image. */
-.rp-home-hero__image:has(.phax-run) {
-  flex: 0 1 34rem;
-  max-width: 100%;
-  min-width: 0;
-}
-
+/* The live run card (LiveRun.tsx). */
 .phax-run {
   box-sizing: border-box;
   width: 100%;
@@ -467,20 +279,6 @@
 
 .phax-run__line--failed .phax-run__event {
   color: var(--phax-c-warning);
-}
-
-/*
- * Rspress stacks the hero in reverse below 1000px, image first; the card
- * goes last instead, after the text and the buttons.
- */
-@media (max-width: 1000px) {
-  .rp-home-hero__image:has(.phax-run) {
-    flex: none;
-    order: -1;
-    width: 100%;
-    max-width: 34rem;
-    margin-top: 24px;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -1,9 +1,9 @@
 // phax.run's page map: every page the marketing site renders. Its texts come
 // from the positioning store (site/build/positioning.ts), which checks them;
 // site/build/www.ts renders this map, and `pnpm site:build` builds it beside
-// docs.phax.run. COMPARISONS are rendered here from their docs sources, and
-// the docs page map (site/pages.ts) still spreads them until docs.phax.run
-// redirects their routes here.
+// docs.phax.run. COMPARISONS are rendered here from their docs sources; the
+// docs page map (site/pages.ts) omits them, and docs.phax.run answers each
+// route with a 301 here (site/build/redirects.ts).
 import { SITE_ORIGIN } from "../build/og.js";
 import type { HomeVideo } from "../build/pageMap.js";
 import { PERSON_PITCH, READERS, TAGLINE, TITLE } from "../build/positioning.js";
@@ -19,17 +19,17 @@ import {
 /** The repository both sites link into. */
 export const REPOSITORY = "https://github.com/lbdremy/phax";
 
-/** The install command both homes show; README.md carries it. */
-export const INSTALL_COMMAND = "npm install -g @lbdremy/phax";
+/** The install command the home shows; README.md carries it. */
+const INSTALL_COMMAND = "npm install -g @lbdremy/phax";
 
-/** The tour both homes play in a dialog, by its site/public paths. */
-export const TOUR_VIDEO: HomeVideo = {
+/** The tour the home plays in a dialog, by its site/public paths. */
+const TOUR_VIDEO: HomeVideo = {
   label: "Watch the 26-second tour",
   src: "/tour.mp4",
   poster: "/tour.jpg",
 };
 
-/** The comparisons, at the /compare routes docs.phax.run gave them, in the order both sites list them. */
+/** The comparisons, at the /compare routes docs.phax.run gave them (and now redirects), in the order phax.run lists them. */
 export const COMPARISONS: ReadonlyArray<Comparison> = [
   {
     route: "/compare/openspec-vs-phax",

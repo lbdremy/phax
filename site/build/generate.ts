@@ -17,7 +17,6 @@ import {
   releaseNotePages,
   siteNavigation,
   type FilePage,
-  type Home,
   type NavLink,
   type PageMap,
   type ReadmePage,
@@ -34,7 +33,6 @@ import {
   type SiteLink,
 } from "./links.js";
 import { robotsTxt, sitemapXml, type SitemapEntry } from "./discovery.js";
-import { liveRun } from "./liveRun.js";
 import { applyEdits, transformMarkdown, type MarkdownTransform } from "./markdown.js";
 import { readmeOpening } from "./positioning.js";
 import { README, splitReadme, type ReadmeSection } from "./sources.js";
@@ -133,7 +131,7 @@ export function pagePath(route: string): string {
 /**
  * A page's frontmatter: its title, its description (search results, link
  * previews and llms.txt; Rspress would otherwise take the site's or a long
- * first paragraph), and `extra` lines (on the docs home, its hero and cards).
+ * first paragraph), and `extra` lines (on phax.run's home, its content).
  * JSON is YAML, so a structured value goes in as a single-line flow value.
  */
 export function frontmatter(
@@ -149,35 +147,99 @@ export function frontmatter(
   return lines.length === 0 ? "" : `---\n${lines.join("\n")}\n---\n\n`;
 }
 
+/** The contents' Start group, in order; the Quickstart link follows it. */
+const CONTENTS_START: ReadonlyArray<string> = [
+  "/guide/install",
+  "/guide/concepts",
+  "/guide/set-up",
+];
+
+/** The heading id inbound links to the docs home's Quickstart use (docs.phax.run/#quickstart). */
+const QUICKSTART_ID = "quickstart";
+
+/** Where the contents send a reader asking what phax is: phax.run (site/build/www.ts's WWW_ORIGIN). */
+const PHAX_RUN = "https://phax.run";
+
+/** The contents' last line, linking phax.run. */
+const CONTENTS_PHAX_RUN_LINE = `What phax is, for whom, and how it compares → [phax.run](${PHAX_RUN})`;
+
+/** Route prefixes the contents leave to the nav: release notes and posts. */
+const CONTENTS_SKIPPED = ["/releases/", "/blog/"];
+
+interface ContentsPage {
+  readonly route: string;
+  readonly title?: string;
+}
+
 /**
- * The Rspress home's frontmatter: the hero, the feature cards, the install
- * command above the hero's actions, the video the control under them plays
- * (site/theme/WatchVideo.tsx), and the run the hero plays where Rspress
- * would show an image (site/theme/LiveRun.tsx).
+ * The contents section of the page at `route` over the rendered `pages`, in
+ * map order: Start (CONTENTS_START, then the Quickstart on this page), Guides
+ * (every other /guide/ route) and Reference (every other route but the
+ * release notes and posts), then the line linking phax.run. A Start route the
+ * build does not render is a finding.
  */
-function homeFrontmatter(home: Home): ReadonlyArray<string> {
-  const hero = {
-    name: home.name,
-    text: home.text,
-    tagline: home.tagline,
-    actions: home.actions,
-  };
-  const features = home.features.map((feature) => ({
-    icon: `<span class="phax-feature-key">${feature.key}</span>`,
-    title: feature.title,
-    details: feature.details,
-    link: feature.link,
-  }));
+function contentsSection(
+  route: string,
+  pages: ReadonlyArray<ContentsPage>,
+  findings: Array<string>,
+): string {
+  const byRoute = new Map(pages.map((page) => [page.route, page] as const));
+  const start = CONTENTS_START.flatMap((target) => {
+    const page = byRoute.get(target);
+    if (page === undefined) {
+      findings.push(
+        `✗ page map: the contents of ${route} start with ${target}, which is not rendered`,
+      );
+      return [];
+    }
+    return [contentsItem(page)];
+  });
+  const rest = pages.filter(
+    (page) =>
+      page.route !== route &&
+      !CONTENTS_START.includes(page.route) &&
+      !CONTENTS_SKIPPED.some((prefix) => page.route.startsWith(prefix)),
+  );
+  const guides = rest.filter((page) => page.route.startsWith("/guide/"));
+  const reference = rest.filter((page) => !page.route.startsWith("/guide/"));
   return [
-    "pageType: home",
-    // The tab and preview title: "phax - The golden path, just facts".
-    `titleSuffix: ${JSON.stringify(home.text.replace(/\.$/, ""))}`,
-    `hero: ${JSON.stringify(hero)}`,
-    `features: ${JSON.stringify(features)}`,
-    `install: ${JSON.stringify(home.install)}`,
-    `video: ${JSON.stringify(home.video)}`,
-    `liveRun: ${JSON.stringify(liveRun())}`,
-  ];
+    ...contentsGroup("Start", [...start, `- [Quickstart ↓](#${QUICKSTART_ID})`]),
+    ...contentsGroup("Guides", guides.map(contentsItem)),
+    ...contentsGroup("Reference", reference.map(contentsItem)),
+    CONTENTS_PHAX_RUN_LINE,
+  ].join("\n");
+}
+
+/** One page of the contents: its title linking its route. */
+function contentsItem(page: ContentsPage): string {
+  return `- [${page.title ?? page.route}](${page.route})`;
+}
+
+/** One group of the contents: its bold label, then its items. */
+function contentsGroup(label: string, items: ReadonlyArray<string>): ReadonlyArray<string> {
+  return [`**${label}**`, "", ...items, ""];
+}
+
+/**
+ * `page` with the contents section put before its sections. The page must
+ * carry the Quickstart under its heading id, which the Start group links.
+ */
+function withContents(
+  page: RenderedPage,
+  pages: ReadonlyArray<ContentsPage>,
+  findings: Array<string>,
+): RenderedPage {
+  if (!page.headingIds.includes(QUICKSTART_ID)) {
+    findings.push(
+      `✗ page map: ${page.route} lists the contents, but carries no #${QUICKSTART_ID} heading`,
+    );
+  }
+  const close = page.content.startsWith("---\n") ? page.content.indexOf("\n---\n\n", 4) : -1;
+  const split = close === -1 ? 0 : close + "\n---\n\n".length;
+  return {
+    ...page,
+    content: `${page.content.slice(0, split)}${contentsSection(page.route, pages, findings)}\n\n${page.content.slice(split)}`,
+  };
 }
 
 interface RenderedPage {
@@ -223,7 +285,6 @@ function readmePage(
     content: `${frontmatter(
       page.title,
       page.route === "/" ? readmeDescription(readme) : page.description,
-      page.home === undefined ? [] : homeFrontmatter(page.home),
     )}${body}\n`,
     headingIds: ordered.map((heading) => heading.id),
   };
@@ -356,17 +417,6 @@ export function generateSite(input: GenerateInput): GeneratedSite {
   }
 
   const findings: Array<string> = [];
-  for (const page of readmePages) {
-    if (page.home !== undefined && !readme.includes(page.home.install)) {
-      findings.push(
-        `✗ page map: the home's install command "${page.home.install}" is not in README.md`,
-      );
-    }
-    const video = page.home === undefined ? [] : [page.home.video.src, page.home.video.poster];
-    for (const path of video.filter((file) => input.assets?.has(file) !== true)) {
-      findings.push(`✗ page map: the home's video names ${path}, which site/public does not hold`);
-    }
-  }
   const schemas = input.schemas === undefined ? undefined : publicSchemas(input.schemas, version);
   if (schemas !== undefined) findings.push(...schemas.findings);
   const publicFiles = new Map(schemas?.files ?? []);
@@ -423,12 +473,17 @@ export function generateSite(input: GenerateInput): GeneratedSite {
     addLinks(links);
     const transform = withLinks(readmeTransform, links);
     const readmeIds = readmeTransform.headings.map((heading) => heading.id);
+    const contentsPages = [...readmePages, ...filePages].filter((page) =>
+      isRendered(page, version),
+    );
     for (const page of renderedReadme) {
       const content = readmePage(page, readme, sectionsByName, transform, findings);
       rendered.push(
         page.generated === "served-schemas"
           ? withServedSchemas(content, schemas?.served, readmeIds, findings)
-          : content,
+          : page.generated === "contents"
+            ? withContents(content, contentsPages, findings)
+            : content,
       );
     }
   }

@@ -16,7 +16,6 @@ import {
   claimTexts,
   commandPaths,
   FACTORY_EXCEPTIONS,
-  HOME_FEATURES,
   llmsIntroduction,
   packageDescription,
   PERSON_PITCH,
@@ -363,12 +362,16 @@ describe("readers", () => {
 });
 
 describe("the store", () => {
-  it("lists the four moments in order with their links", () => {
-    expect(HOME_FEATURES.map((feature) => [feature.key, feature.link])).toEqual([
-      ["author", "/guide/specs-and-plans"],
-      ["run", "/guide/run"],
-      ["review", "/guide/review-and-land"],
-      ["keep", "/guide/records"],
+  it("holds no claim for the docs home's retired moments: only the pitches, the detail and the readers", () => {
+    const kinds = new Set(
+      CLAIMS.map((claim) => claim.of.replace(/ (?:tech-leads|developers|delegation)$/, "")),
+    );
+    expect([...kinds].toSorted()).toEqual([
+      "agent detail",
+      "agent pitch",
+      "overview",
+      "person pitch",
+      "reader",
     ]);
   });
 
@@ -380,10 +383,7 @@ describe("the store", () => {
     expect(unsaid).toEqual([]);
   });
 
-  it("backs every home feature and every agent-detail item with a claim", () => {
-    for (const feature of HOME_FEATURES) {
-      expect(CLAIMS.some((claim) => claim.of === `home feature ${feature.key}`)).toBe(true);
-    }
+  it("backs every agent-detail item with a claim", () => {
     for (const item of AGENT_DETAIL) {
       expect(CLAIMS.some((claim) => claim.of === "agent detail" && claim.text === item)).toBe(true);
     }

@@ -16,6 +16,7 @@ import {
   CLAIMS,
   PERSON_PITCH,
   READERS,
+  TAGLINE,
   builtRoutes,
   checkAgentDetail,
   checkClaims,
@@ -37,7 +38,8 @@ import {
   type Place,
 } from "../../../site/build/positioning.js";
 import { wwwPageTexts, type WwwPageMap } from "../../../site/build/www.js";
-import wwwPageMap from "../../../site/www/pages.js";
+import { README, splitReadme } from "../../../site/build/sources.js";
+import wwwPageMap, { COMPARISONS } from "../../../site/www/pages.js";
 import { phaxProgram } from "../../../src/cli/definitions/program.js";
 
 const ROOT = resolve(import.meta.dirname, "../../..");
@@ -46,15 +48,13 @@ function read(path: string): string {
   return readFileSync(resolve(ROOT, path), "utf8");
 }
 
-const home = pageMap.readme.flatMap((entry) =>
-  "route" in entry && entry.route === "/" && entry.home !== undefined ? [entry.home] : [],
-)[0];
+const docsHome = pageMap.readme.find((entry) => "route" in entry && entry.route === "/");
 
 const wwwHome = wwwPageMap.pages.find((page) => page.route === "/");
 
+/** A comparison's page description, read from phax.run's page map, which renders it. */
 function pageDescription(route: string): string {
-  const page = pageMap.files.find((entry) => "route" in entry && entry.route === route);
-  return page !== undefined && "description" in page ? page.description : "";
+  return COMPARISONS.find((comparison) => comparison.route === route)?.description ?? "";
 }
 
 /** The places that speak to a person: each carries the person pitch word for word. */
@@ -511,7 +511,7 @@ describe("the agent places", () => {
     const shipped = { routes: builtRoutes(pageMap), commands: commandPaths(phaxProgram) };
     const claims = CLAIMS.filter((claim) => claim.of === "agent detail");
     expect(claims.length).toBe(AGENT_DETAIL.length);
-    expect(checkClaims(claims, shipped, claimTexts(home?.features))).toEqual([]);
+    expect(checkClaims(claims, shipped, claimTexts())).toEqual([]);
   });
 });
 
@@ -649,25 +649,27 @@ describe("every place", () => {
   });
 });
 
-describe("the home page", () => {
-  it("keeps its text and the open-graph alt text", () => {
-    expect(home?.text).toBe("The golden path, just facts.");
+describe("the docs home", () => {
+  it("is the contents and the Quickstart: no pitch, no tagline, while the open-graph alt text stays", () => {
+    expect(docsHome).toEqual({
+      route: "/",
+      title: "phax documentation",
+      sections: ["Quickstart"],
+      generated: "contents",
+    });
+    // What the home renders besides the generated contents: the README's Quickstart.
+    const readme = read(README);
+    const quickstart = splitReadme(readme).find((section) => section.name === "Quickstart");
+    const text = readme.slice(quickstart?.start ?? 0, quickstart?.end ?? 0);
+    expect(text).toContain("## Quickstart");
+    expect(text).not.toContain(TAGLINE);
+    expect(text).not.toContain(PERSON_PITCH);
+    // The contents list the map's page titles: none is the tagline.
+    const titles = [...pageMap.readme, ...pageMap.files].flatMap((entry) =>
+      "route" in entry && entry.title !== undefined ? [entry.title] : [],
+    );
+    expect(titles).not.toContain(TAGLINE);
     expect(OG_IMAGE_ALT).toBe("phax — the golden path, just facts");
-  });
-
-  it("shows the four moments, each linking to its guide", () => {
-    expect(home?.features.map((feature) => feature.key)).toEqual([
-      "author",
-      "run",
-      "review",
-      "keep",
-    ]);
-    expect(home?.features.map((feature) => feature.link)).toEqual([
-      "/guide/specs-and-plans",
-      "/guide/run",
-      "/guide/review-and-land",
-      "/guide/records",
-    ]);
   });
 });
 
@@ -676,7 +678,7 @@ describe("the claims", () => {
 
   it("each name a shipped route or command and are said by the text they back", () => {
     expect(CLAIMS.length).toBeGreaterThan(0);
-    expect(checkClaims(CLAIMS, shipped, claimTexts(home?.features))).toEqual([]);
+    expect(checkClaims(CLAIMS, shipped, claimTexts())).toEqual([]);
   });
 
   it("back every overview and reader page with a shipped proof", () => {
@@ -686,7 +688,7 @@ describe("the claims", () => {
     expect(new Set(readerClaims.map((claim) => claim.of))).toEqual(
       new Set(READERS.flatMap((reader) => [`overview ${reader.key}`, `reader ${reader.key}`])),
     );
-    expect(checkClaims(readerClaims, shipped, claimTexts(home?.features))).toEqual([]);
+    expect(checkClaims(readerClaims, shipped, claimTexts())).toEqual([]);
   });
 
   it("a reader claim proven by a command or route phax does not ship is a finding naming both", () => {
@@ -725,7 +727,7 @@ describe("every check over every place and claim", () => {
       ...checkProven([...PERSON_PAGES, ...WWW_PAGES]),
       ...checkAgentDetail("phax-cli skill", skillOpening.list),
       ...checkAgentDetail(AGENT_PAGE_PATH, agentPageOpening.list),
-      ...checkClaims(CLAIMS, shipped, claimTexts(home?.features)),
+      ...checkClaims(CLAIMS, shipped, claimTexts()),
     ]).toEqual([]);
   });
 });

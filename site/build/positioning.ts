@@ -1,7 +1,6 @@
 // The one store of phax's positioning: its two names (the title and the
 // person pitch for people, verified delegation for delegators), the agent
-// pitch and its detail, the tagline, the home page's four moments, phax.run's
-// readers (each one's overview and page), every claim those make with the
+// pitch and its detail, the tagline, phax.run's readers (each one's overview and page), every claim those make with the
 // docs route or phax command that proves it, the names phax is never given
 // (with the exact texts allowed to say "software factory"), and the rules on
 // "verified code" and "proven". `site/pages.ts`, `site/www/pages.ts` and
@@ -13,7 +12,7 @@
 // files and hand their text to the readers and the checks.
 import type { Nodes } from "mdast";
 import { isBadgeParagraph, parseMarkdown, plainText } from "./markdown.js";
-import type { HomeFeature, PageMap } from "./pageMap.js";
+import type { PageMap } from "./pageMap.js";
 
 /** The title: phax.run's home heading. */
 export const TITLE = "Build your software factory with phax.";
@@ -21,7 +20,7 @@ export const TITLE = "Build your software factory with phax.";
 /** The line right under the title on phax.run's home. */
 export const TAGLINE = "The golden path, just facts.";
 
-/** The pitch to a person: README.md, both package.json files, the home tagline, the site description. */
+/** The pitch to a person: README.md, both package.json files, phax.run's home, the site description. */
 export const PERSON_PITCH =
   "phax is the backbone of your software factory: it drives your AI coding agents (Claude Code, OpenAI Codex, Mistral Vibe) phase by phase through your project's own checks. You approve the plan, it ships verified code, and you keep the whole memory. Every phase passed your gates, every file is accounted for, every finding has a fate: facts, not claims.";
 
@@ -41,48 +40,16 @@ export const AGENT_DETAIL: ReadonlyArray<string> = [
   "Every command answers JSON with a schema.",
 ];
 
-/** The home page's four moments, in order: author, run, review, keep. */
-export const HOME_FEATURES: ReadonlyArray<HomeFeature> = [
-  {
-    key: "author",
-    title: "Author",
-    details:
-      "Specs and plans with a status and an approval, drafted headless from a brief, open questions decided with <code>phax artifact decide</code>, plans linted, estimated and checked for overlap.",
-    link: "/guide/specs-and-plans",
-  },
-  {
-    key: "run",
-    title: "Run",
-    details:
-      "Each phase in its own worktree with the agent you pick; nothing moves until your gates pass; every file planned vs. done.",
-    link: "/guide/run",
-  },
-  {
-    key: "review",
-    title: "Review",
-    details:
-      "A compliance verdict against the plan, a headless code review whose findings each get a fate, and a pull request that explains itself.",
-    link: "/guide/review-and-land",
-  },
-  {
-    key: "keep",
-    title: "Keep",
-    details: "Each phase's record on <code>phax/records/v1</code> and a cost ledger per run.",
-    link: "/guide/records",
-  },
-];
-
 /** What proves a claim: a route every build of the site renders, or a command of phax's tree (`phax …`). */
 export type Proof =
   | { readonly kind: "route"; readonly route: string }
   | { readonly kind: "command"; readonly command: string };
 
-/** What a claim backs: a pitch, the agent detail, or one home feature by its key. */
+/** What a claim backs: a pitch, the agent detail, or one reader's overview or page by its key. */
 export type ClaimOf =
   | "person pitch"
   | "agent pitch"
   | "agent detail"
-  | `home feature ${string}`
   | `overview ${string}`
   | `reader ${string}`;
 
@@ -259,47 +226,6 @@ export const CLAIMS: ReadonlyArray<Claim> = [
   { of: "agent detail", text: AGENT_DETAIL[2] ?? "", proof: command("phax review-handoff") },
   { of: "agent detail", text: AGENT_DETAIL[3] ?? "", proof: command("phax resume") },
   { of: "agent detail", text: AGENT_DETAIL[4] ?? "", proof: route("/reference/json-output") },
-  {
-    of: "home feature author",
-    text: "Specs and plans with a status and an approval",
-    proof: route("/guide/specs-and-plans"),
-  },
-  {
-    of: "home feature author",
-    text: "open questions decided with phax artifact decide",
-    proof: command("phax artifact decide"),
-  },
-  { of: "home feature author", text: "plans linted", proof: command("phax plans lint") },
-  { of: "home feature author", text: "estimated", proof: command("phax plans estimate") },
-  { of: "home feature author", text: "checked for overlap", proof: command("phax plans overlap") },
-  { of: "home feature run", text: "Each phase in its own worktree", proof: command("phax run") },
-  {
-    of: "home feature run",
-    text: "nothing moves until your gates pass",
-    proof: route("/guide/run"),
-  },
-  { of: "home feature run", text: "every file planned vs. done", proof: route("/guide/concepts") },
-  {
-    of: "home feature review",
-    text: "A compliance verdict against the plan",
-    proof: command("phax review-compliance"),
-  },
-  {
-    of: "home feature review",
-    text: "a headless code review whose findings each get a fate",
-    proof: route("/guide/findings"),
-  },
-  {
-    of: "home feature review",
-    text: "a pull request that explains itself",
-    proof: command("phax publish-pr"),
-  },
-  {
-    of: "home feature keep",
-    text: "Each phase's record on phax/records/v1",
-    proof: route("/guide/records"),
-  },
-  { of: "home feature keep", text: "a cost ledger per run", proof: command("phax cost") },
   ...readerClaims(READERS),
 ];
 
@@ -617,10 +543,6 @@ export interface Shipped {
   readonly commands: ReadonlySet<string>;
 }
 
-function stripTags(html: string): string {
-  return html.replace(/<[^>]*>/g, "");
-}
-
 /** A reader page's text as a claim is checked against: its title, opening, items and links. */
 export function readerPageText(reader: ReaderEntry): string {
   return [
@@ -633,11 +555,9 @@ export function readerPageText(reader: ReaderEntry): string {
 
 /**
  * The text each claim of the store backs: the pitches, the joined detail,
- * each feature's title and details untagged, each reader's overview (label
- * and sentence) and each reader's page.
+ * each reader's overview (label and sentence) and each reader's page.
  */
 export function claimTexts(
-  features: ReadonlyArray<HomeFeature> = HOME_FEATURES,
   readers: ReadonlyArray<ReaderEntry> = READERS,
 ): Readonly<Record<string, string>> {
   const texts: Record<string, string> = {
@@ -645,9 +565,6 @@ export function claimTexts(
     "agent pitch": AGENT_PITCH,
     "agent detail": AGENT_DETAIL.join(" "),
   };
-  for (const feature of features) {
-    texts[`home feature ${feature.key}`] = `${feature.title} ${stripTags(feature.details)}`;
-  }
   for (const reader of readers) {
     texts[`overview ${reader.key}`] = `${reader.label} ${reader.overview}`;
     texts[`reader ${reader.key}`] = readerPageText(reader);

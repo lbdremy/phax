@@ -27,10 +27,9 @@ const MAP = definePageMap({
     },
     { route: "/security", title: "Security", source: "docs/security.md", description: DESCRIBED },
     {
-      route: "/compare/other-vs-tool",
-      title: "Other vs. tool",
-      source: "docs/comparisons/other.md",
-      description: DESCRIBED,
+      omit: "docs/comparisons/other.md",
+      why: "rendered on the tool's own site",
+      url: "https://tool.example/compare/other-vs-tool",
     },
     {
       route: "/blog/announcing-tool-1-0",
@@ -167,42 +166,6 @@ describe("checkPageMap", () => {
       "✗ page map: /reference/cli's description is 10 characters, not 50 to 160",
     ]);
   });
-
-  it("lets only / have a home, and only link to routes every build renders", () => {
-    const home = {
-      name: "tool",
-      text: "Plans, gated.",
-      tagline: "Runs plans.",
-      actions: [{ text: "Run", link: "/guide/run", theme: "brand" as const }],
-      install: "npm install -g tool",
-      video: { label: "Watch it", src: "/tour.mp4", poster: "/tour.jpg" },
-      features: [
-        { key: "post", title: "1.0", details: "Shipped.", link: "/blog/announcing-tool-1-0" },
-        { key: "gone", title: "Gone", details: "Missing.", link: "/guide/missing" },
-      ],
-    };
-    const map: PageMap = {
-      ...MAP,
-      readme: [
-        { route: "/", title: "Tool", sections: [INTRO, "Quickstart"], home },
-        {
-          route: "/guide/run",
-          title: "Running",
-          sections: ["Run", "Locks"],
-          home,
-          description: DESCRIBED,
-        },
-        { omit: ["Generated reference"], why: "generated" },
-      ],
-    };
-    expect(checkPageMap(map, SOURCES)).toEqual([
-      "✗ page map: the home links to /blog/announcing-tool-1-0, which is not a route every build renders",
-      "✗ page map: the home links to /guide/missing, which is not a route every build renders",
-      "✗ page map: /guide/run has a home, which only / may have",
-      "✗ page map: the home links to /blog/announcing-tool-1-0, which is not a route every build renders",
-      "✗ page map: the home links to /guide/missing, which is not a route every build renders",
-    ]);
-  });
 });
 
 describe("siteNavigation", () => {
@@ -212,7 +175,6 @@ describe("siteNavigation", () => {
       "Guide",
       "Reference",
       "Security",
-      "Compare",
       "v0.17.0",
     ]);
     expect(navigation.nav.at(-1)).toEqual({
@@ -232,7 +194,6 @@ describe("siteNavigation", () => {
       "Guide",
       "Reference",
       "Security",
-      "Compare",
       "Blog",
       "v1.0.0",
     ]);
@@ -240,6 +201,11 @@ describe("siteNavigation", () => {
     expect(groups.find((group) => group.text === "Blog")?.items).toEqual([
       { text: "Announcing tool 1.0", link: "/blog/announcing-tool-1-0" },
     ]);
+  });
+
+  it("puts no omitted file in the nav or the sidebar, a comparison rendered elsewhere included", () => {
+    const navigation = siteNavigation(MAP, "1.0.0");
+    expect(JSON.stringify(navigation)).not.toContain("compare");
   });
 
   it("never offers a version switcher", () => {

@@ -65,8 +65,8 @@ export const WWW_OUT_LABEL = "site/www/doc_build";
 
 /**
  * The frontmatter value that marks a phax.run page for the shared theme
- * (`phaxSite: www`): site/theme/index.tsx renders such a home with
- * site/theme/MarketingHome.tsx instead of the docs home.
+ * (`phaxSite: www`): site/theme/index.tsx renders a home with
+ * site/theme/MarketingHome.tsx, and only phax.run has one.
  */
 export const WWW_SITE_MARK = "www";
 
@@ -321,7 +321,9 @@ export function comparisonLinkTargets(
   const pageMap: PageMap = {
     ...docs.pageMap,
     files: [
-      ...docs.pageMap.files.filter((entry) => !(isFilePage(entry) && sources.has(entry.source))),
+      ...docs.pageMap.files.filter(
+        (entry) => !sources.has(isFilePage(entry) ? entry.source : entry.omit),
+      ),
       ...comparisons,
       ...releaseNotePages([...docs.files.keys()]).pages,
     ],

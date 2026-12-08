@@ -169,6 +169,38 @@ describe("link rewriting", () => {
     );
   });
 
+  it("points a link to a file another site renders at that site's URL, its anchor kept", () => {
+    const map = definePageMap({
+      ...MAP,
+      files: MAP.files.map((entry) =>
+        "route" in entry && entry.source === "docs/comparisons/openspec-vs-tool.md"
+          ? {
+              omit: entry.source,
+              why: "rendered on tool.example",
+              url: "https://tool.example/compare/openspec-vs-tool",
+            }
+          : entry,
+      ),
+    });
+    const sources = withSource(
+      "docs/security.md",
+      "# Security\n\n## Shell command execution\n\nCompare with [OpenSpec](comparisons/openspec-vs-tool.md#the-loop) and [again](comparisons/openspec-vs-tool.md).\n",
+    );
+    const result = generateSite({
+      files: sources,
+      pageMap: map,
+      version: "0.17.0",
+      repository: repositoryOf([...REPOSITORY.keys(), ...sources.keys()]),
+    });
+    expect(result.findings).toEqual([]);
+    const security = result.files.get("docs/security.md") ?? "";
+    expect(security).toContain(
+      "[OpenSpec](https://tool.example/compare/openspec-vs-tool#the-loop)",
+    );
+    expect(security).toContain("[again](https://tool.example/compare/openspec-vs-tool)");
+    expect(result.files.has("docs/compare/openspec-vs-tool.md")).toBe(false);
+  });
+
   it("points a link into an omitted README section at README.md on GitHub", () => {
     expect(page("0.17.0", "docs/index.md")).toContain(
       "[generated reference](https://github.com/example/tool/blob/v0.17.0/README.md#generated-reference)",

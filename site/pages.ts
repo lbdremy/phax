@@ -3,29 +3,19 @@
 // reason. `pnpm site:build` fails naming any section or file this map misses
 // or names in vain.
 import { INTRO, definePageMap } from "./build/pageMap.js";
-import { HOME_FEATURES, PERSON_PITCH } from "./build/positioning.js";
-import { COMPARISONS, INSTALL_COMMAND, REPOSITORY, TOUR_VIDEO } from "./www/pages.js";
+import { WWW_ORIGIN } from "./build/www.js";
+import { COMPARISONS, REPOSITORY } from "./www/pages.js";
 
 export default definePageMap({
   repository: REPOSITORY,
   readme: [
     {
       route: "/",
-      title: "phax",
-      sections: [INTRO, "Quickstart"],
-      home: {
-        name: "phax",
-        text: "The golden path, just facts.",
-        tagline: PERSON_PITCH,
-        actions: [
-          { text: "Get started", link: "/guide/install", theme: "brand" },
-          { text: "How phax works", link: "/guide/concepts", theme: "alt" },
-        ],
-        install: INSTALL_COMMAND,
-        video: TOUR_VIDEO,
-        features: HOME_FEATURES,
-      },
+      title: "phax documentation",
+      sections: ["Quickstart"],
+      generated: "contents",
     },
+    { omit: [INTRO], why: "what phax is lives on phax.run" },
     {
       route: "/guide/install",
       title: "Installation",
@@ -264,8 +254,13 @@ export default definePageMap({
       description:
         "Cut a phax release: SSH signing, the trusted publisher, cutting and tagging, the release workflow, staged npm packages and the docs site deploy.",
     },
-    // Rendered on phax.run too; docs.phax.run keeps them until it redirects their routes there.
-    ...COMPARISONS,
+    // Rendered on phax.run: a link to one goes there, and site/build/redirects.ts
+    // answers each old /compare route with a 301 to it.
+    ...COMPARISONS.map((comparison) => ({
+      omit: comparison.source,
+      why: "rendered on phax.run",
+      url: `${WWW_ORIGIN}${comparison.route}`,
+    })),
     {
       route: "/blog/announcing-phax-1-0",
       title: "Announcing phax 1.0",

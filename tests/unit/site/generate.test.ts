@@ -1,12 +1,12 @@
 import { boundedOutput, GIT_BOUND_MS } from "../../helpers/boundedSpawn.js";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import type { Paragraph } from "mdast";
 import { describe, expect, it } from "vitest";
 import { generateSite, summaryLine, type SiteJson } from "../../../site/build/generate.js";
-import { liveRun } from "../../../site/build/liveRun.js";
 import { parseMarkdown, plainText } from "../../../site/build/markdown.js";
-import { INTRO, definePageMap, type ReadmePage } from "../../../site/build/pageMap.js";
+import { INTRO, definePageMap } from "../../../site/build/pageMap.js";
+import { WWW_ORIGIN } from "../../../site/build/www.js";
 import { AGENT_PITCH, PERSON_PITCH } from "../../../site/build/positioning.js";
 import { readSources } from "../../../site/build/sources.js";
 
@@ -45,12 +45,6 @@ const FILES = new Map([
 
 const DESCRIBED = "A page of the made-up tool these tests build, said in one sentence.";
 
-/** The site/public files the test homes' video names. */
-const VIDEO_ASSETS = new Map([
-  ["/tour.mp4", new Uint8Array()],
-  ["/tour.jpg", new Uint8Array()],
-]);
-
 const MAP = definePageMap({
   repository: "https://github.com/example/tool",
   readme: [
@@ -72,6 +66,45 @@ const MAP = definePageMap({
       holdUntil: "1.0.0",
       description: DESCRIBED,
     },
+  ],
+});
+
+/** FILES with the three pages a contents page starts on. */
+const CONTENTS_FILES = new Map([
+  ...FILES,
+  ["docs/install.md", "# Install\n\nGet it.\n"],
+  ["docs/concepts.md", "# Concepts\n\nIdeas.\n"],
+  ["docs/set-up.md", "# Set up\n\nConfigure it.\n"],
+]);
+
+/** A map whose / is the contents and the Quickstart, the docs home's shape. */
+const CONTENTS_MAP = definePageMap({
+  repository: MAP.repository,
+  readme: [
+    { route: "/", title: "tool documentation", sections: ["Quickstart"], generated: "contents" },
+    MAP.readme[1]!,
+    { omit: [INTRO, "Generated reference"], why: "elsewhere" },
+  ],
+  files: [
+    {
+      route: "/guide/install",
+      title: "Installation",
+      source: "docs/install.md",
+      description: DESCRIBED,
+    },
+    {
+      route: "/guide/concepts",
+      title: "How tool works",
+      source: "docs/concepts.md",
+      description: DESCRIBED,
+    },
+    {
+      route: "/guide/set-up",
+      title: "Project setup",
+      source: "docs/set-up.md",
+      description: DESCRIBED,
+    },
+    ...MAP.files,
   ],
 });
 
@@ -201,108 +234,81 @@ describe("generateSite", () => {
     ]);
   });
 
-  it("renders the home's hero, features and live run into / as Rspress's home", () => {
-    const map = definePageMap({
-      ...MAP,
-      readme: [
-        {
-          ...(MAP.readme[0] as ReadmePage),
-          home: {
-            name: "tool",
-            text: "Plans, gated.",
-            tagline: "Runs plans.",
-            actions: [{ text: "Run", link: "/guide/run", theme: "brand" }],
-            install: "Install it",
-            video: { label: "Watch it", src: "/tour.mp4", poster: "/tour.jpg" },
-            features: [
-              { key: "gates", title: "Gated", details: "Green first.", link: "/guide/run" },
-            ],
-          },
-        },
-        MAP.readme[1]!,
-        MAP.readme[2]!,
-      ],
-    });
+  it("opens a contents page on Start, Guides and Reference, then phax.run, before its Quickstart", () => {
     const result = generateSite({
-      files: FILES,
-      pageMap: map,
+      files: CONTENTS_FILES,
+      pageMap: CONTENTS_MAP,
       version: "0.17.0",
-      assets: VIDEO_ASSETS,
     });
     expect(result.findings).toEqual([]);
-    const page = result.files.get("docs/index.md") ?? "";
-    const frontmatter = page.slice(0, page.indexOf("\n---\n", 4) + 5).split("\n");
-    expect(frontmatter.slice(0, 4)).toEqual([
-      "---",
-      'title: "tool"',
-      'description: "Tool runs plans <name> by name."',
-      "pageType: home",
-    ]);
-    const value = (key: string): unknown =>
-      JSON.parse(
-        frontmatter.find((line) => line.startsWith(`${key}: `))?.slice(key.length + 2) ?? "null",
-      );
-    expect(value("hero")).toEqual({
-      name: "tool",
-      text: "Plans, gated.",
-      tagline: "Runs plans.",
-      actions: [{ text: "Run", link: "/guide/run", theme: "brand" }],
-    });
-    expect(value("features")).toEqual([
-      {
-        icon: '<span class="phax-feature-key">gates</span>',
-        title: "Gated",
-        details: "Green first.",
-        link: "/guide/run",
-      },
-    ]);
-    expect(value("install")).toBe("Install it");
-    expect(value("video")).toEqual({ label: "Watch it", src: "/tour.mp4", poster: "/tour.jpg" });
-    expect(value("description")).toBe("Tool runs plans <name> by name.");
-    expect(value("liveRun")).toEqual(liveRun());
-    expect(page).toContain("## Quickstart \\{#quickstart\\}");
+    expect(result.files.get("docs/index.md")).toBe(
+      [
+        "---",
+        'title: "tool documentation"',
+        'description: "Tool runs plans <name> by name."',
+        "---",
+        "",
+        "**Start**",
+        "",
+        "- [Installation](/guide/install)",
+        "- [How tool works](/guide/concepts)",
+        "- [Project setup](/guide/set-up)",
+        "- [Quickstart ↓](#quickstart)",
+        "",
+        "**Guides**",
+        "",
+        "- [Running a plan](/guide/run)",
+        "",
+        "**Reference**",
+        "",
+        "- [Security](/security)",
+        "",
+        `What phax is, for whom, and how it compares → [phax.run](${WWW_ORIGIN})`,
+        "",
+        "## Quickstart \\{#quickstart\\}",
+        "",
+        "Install it, then run it.",
+        "",
+        "```md",
+        "## Not a section",
+        "```",
+        "",
+      ].join("\n"),
+    );
+    expect(siteJson(result.files).headingIds["/"]).toEqual(["quickstart"]);
   });
 
-  it("refuses a home whose install command README.md does not contain", () => {
-    const home = {
-      name: "tool",
-      text: "Plans, gated.",
-      tagline: "Runs plans.",
-      actions: [],
-      install: "npm install -g other-tool",
-      video: { label: "Watch it", src: "/tour.mp4", poster: "/tour.jpg" },
-      features: [],
-    };
+  it("leaves release notes and held posts out of the contents", () => {
+    const files = new Map(CONTENTS_FILES);
+    files.set("docs/releases/0.9.0.md", "# phax 0.9.0\n");
+    const page =
+      generateSite({ files, pageMap: CONTENTS_MAP, version: "1.0.0" }).files.get("docs/index.md") ??
+      "";
+    expect(page).not.toContain("/releases/");
+    expect(page).not.toContain("/blog/");
+  });
+
+  it("refuses contents whose Start route is not rendered, or a page with no #quickstart", () => {
     const map = definePageMap({
-      ...MAP,
-      readme: [{ ...(MAP.readme[0] as ReadmePage), home }, MAP.readme[1]!, MAP.readme[2]!],
+      ...CONTENTS_MAP,
+      readme: [
+        { route: "/", title: "tool documentation", sections: ["Locks"], generated: "contents" },
+        { route: "/guide/run", title: "Running a plan", sections: ["Run"], description: DESCRIBED },
+        { omit: [INTRO, "Quickstart", "Generated reference"], why: "not here" },
+      ],
+      files: [
+        ...CONTENTS_MAP.files.filter(
+          (entry) => !("route" in entry) || entry.route !== "/guide/set-up",
+        ),
+        { omit: "docs/set-up.md", why: "not here" },
+      ],
     });
     expect(
-      generateSite({ files: FILES, pageMap: map, version: "0.17.0", assets: VIDEO_ASSETS })
-        .findings,
+      generateSite({ files: CONTENTS_FILES, pageMap: map, version: "0.17.0" }).findings,
     ).toEqual([
-      '✗ page map: the home\'s install command "npm install -g other-tool" is not in README.md',
+      "✗ page map: / lists the contents, but carries no #quickstart heading",
+      "✗ page map: the contents of / start with /guide/set-up, which is not rendered",
     ]);
-  });
-
-  it("refuses a home whose video or poster site/public does not hold", () => {
-    const home = {
-      name: "tool",
-      text: "Plans, gated.",
-      tagline: "Runs plans.",
-      actions: [],
-      install: "Install it",
-      video: { label: "Watch it", src: "/tour.mp4", poster: "/tour.jpg" },
-      features: [],
-    };
-    const map = definePageMap({
-      ...MAP,
-      readme: [{ ...(MAP.readme[0] as ReadmePage), home }, MAP.readme[1]!, MAP.readme[2]!],
-    });
-    const assets = new Map([["/tour.jpg", new Uint8Array()]]);
-    expect(
-      generateSite({ files: FILES, pageMap: map, version: "0.17.0", assets }).findings,
-    ).toEqual(["✗ page map: the home's video names /tour.mp4, which site/public does not hold"]);
   });
 
   it("refuses a page title whose heading id a section already uses", () => {
@@ -377,7 +383,8 @@ describe("the committed site", () => {
       boundMs: GIT_BOUND_MS,
     })
       .split("\0")
-      .filter((name) => name !== "");
+      // A tracked file the working tree deletes holds no prose.
+      .filter((name) => name !== "" && existsSync(join(ROOT, name)));
     expect(tracked.length).toBeGreaterThan(0);
     const committed = tracked.map((name) =>
       readFileSync(join(ROOT, name), "utf8").replace(/\s+/g, " "),
