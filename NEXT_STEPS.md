@@ -73,7 +73,7 @@ The files where items collide, which set the order below: `src/infra/git.ts` and
 (SEC-06/07, `finding-fix-identity`, `fewer-git-processes`); `src/app/worktree.ts` (SEC-08,
 `run-start-and-base`, `fewer-git-processes`); `gates.ts`/`fixLoop.ts` (`gate-step-times`,
 `machine-slots`, `gate-tolerances`, `protected-path-exceptions`); `resume.ts`/`executePlan.ts`
-(security phase 2, `next-steps-as-data`, `phase-handoff-answered`, `phax-do`);
+(`next-steps-as-data`, `phase-handoff-answered`, `phax-do`);
 `loadConfig.ts` (SEC-03, `e2e-phax-home`, security phase 5).
 
 ### Wave A — one task, one gate (now)
@@ -87,12 +87,14 @@ order; each line names the spec authored beside it, which touches no code.
       with the install's own update command, a gate refusal stops as `gate_refused`, and command
       variables are usage `env` nodes (usage 7.5.0, #304). Waits for the next release. The spec of
       `phase-handoff-answered` is approved (2026-12-07).
-- [ ] **Security phase 2 — run state tells the truth** — `docs/briefs/run-state-truth.md`
-      (2026-12-07), spec `run-state-truth` being authored; one run with two Small
-      follow-ups on the same files (`src/schemas/status.ts`, `resume.ts`, `executePlan.ts`): "a
-      refused `phax resume` should leave the run as it was" and "a run does not keep its
-      `--provider-priority`". SEC-04, SEC-05 (needs a probe of the real Codex CLI), SEC-36.
-      Beside it: the spec of `phax-do`.
+- [x] **Security phase 2 — run state tells the truth** landed (#307, 2026-12-08, spec
+      `run-state-truth`): a run records its security mode and provider priority and resumes with
+      them (an explicit `--provider-priority` replaces the record, a configuration drift is
+      warned), a refused resume changes nothing, older runs are refused at every writer (finish
+      them with 0.46.x), Codex gets `--ignore-user-config` and the allowlisted `mcp_servers` under
+      `disabled`, `local-only` and `allowlist`, Vibe's `grep` and `local-only` gaps are closed, and
+      `security.json` is version 5. SEC-04, SEC-05, SEC-36. Waits for the next release. The spec
+      of `phax-do` is approved (2026-12-07).
 - [ ] **`phase-handoff-answered`** — `docs/briefs/phase-handoff-answered.md` (2026-11-13), spec to
       author. The handoff becomes a structured answer with a published schema, and every
       file-plan deviation the reconciliation found must be justified by an entry naming it
@@ -337,7 +339,8 @@ security mode from the current config. The phases, as the cross-validation order
 above places their slices. This section is managed from the roadmap session since 2026-11-27.
 
 Landed so far: SEC-26, SEC-28, SEC-29 (`launcher-release-fixes`, #261, #262); SEC-02, SEC-06/07,
-SEC-08, SEC-09 and SEC-23 (`security-high-fixes`, #265); SEC-30 (`small-fixes-wave-2`, #277).
+SEC-08, SEC-09 and SEC-23 (`security-high-fixes`, #265); SEC-30 (`small-fixes-wave-2`, #277);
+SEC-04, SEC-05 and SEC-36 (`run-state-truth`, #307).
 
 - **Phase 1 — stop trusting agent-written files.** Implicit protected set (`.claude/**`,
   `CLAUDE.md`, `.codex/**`, `.vibe/**`, `.agents/**`, `.mcp.json`, `**/phax*.json`, the hooks
@@ -359,7 +362,9 @@ SEC-08, SEC-09 and SEC-23 (`security-high-fixes`, #265); SEC-30 (`small-fixes-wa
 - **Phase 2 — run state tells the truth.** Persist the effective security mode in
   `run-status.json` and rebuild it on resume (warn on drift, unsafe banner on resume too); enforce
   or honestly mark Codex MCP (`-c mcp_servers={}` or `mcp-unenforced`); record enforcement
-  assumptions in `security.json`. (SEC-04, SEC-05, SEC-36.) Wave 3.
+  assumptions in `security.json`. (SEC-04, SEC-05, SEC-36.) Landed (#307): Codex enforced with
+  `--ignore-user-config` (the probe refuted `-c mcp_servers={}`); residual: sealed Codex
+  completions (plan extraction) do not carry the MCP mode yet (Small follow-ups).
 - **Phase 3 — records privacy and publish hardening.** Record allowlist with transcript-class
   files; PR adoption checks owner and head SHA; model text rendered as plain text in PR bodies and
   comments; `phax report` previews and redacts. (SEC-02, SEC-10, SEC-11, SEC-21.) SEC-02 landed
