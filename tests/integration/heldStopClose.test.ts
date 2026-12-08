@@ -975,6 +975,7 @@ describe("a held closing turn through the provider CLIs", () => {
         "--json",
         ...codexSchemaArgs(),
         "--skip-git-repo-check",
+        "--ignore-user-config",
         "-c",
         `sandbox_mode="read-only"`,
         "-c",

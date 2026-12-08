@@ -67,7 +67,7 @@ const gitEntries = (agentCommands: readonly string[]): readonly string[] =>
 
 describe("no review-like session is granted a bare git", () => {
   // ac-review-git
-  it.fails("grants no review, authoring, decide or revise session git alone, and any git only as the six named subcommands", () => {
+  it("grants no review, authoring, decide or revise session git alone, and any git only as the six named subcommands", () => {
     for (const mode of ["secure", "unsafe"] as const) {
       for (const [session, policy] of sessionPolicies(mode)) {
         const label = `${session} (${mode})`;

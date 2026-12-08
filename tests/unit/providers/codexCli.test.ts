@@ -7,9 +7,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   buildCodexArgs,
   buildCodexCompletionArgs,
+  codexConfinementRefusal,
   runCodexAgent,
   runCodexCompletion,
 } from "../../../src/infra/providers/codexCli.js";
+import type { CodexMcpServer } from "../../../src/domain/session/codexMcp.js";
 import { makeFakeProviderCli, type FakeProviderCli } from "../../helpers/fakeProviderCli.js";
 import {
   AgentInvocationError,
@@ -17,7 +19,7 @@ import {
   SecurityEnforcementError,
 } from "../../../src/domain/errors.js";
 import type { AgentRunOptions, CompletionOptions } from "../../../src/ports/backend.js";
-import type { SecurityPolicy } from "../../../src/domain/security/types.js";
+import type { McpMode, SecurityPolicy } from "../../../src/domain/security/types.js";
 import { readCodexOutcome } from "../../../src/domain/session/outcome.js";
 
 const baseEntry = {
@@ -166,6 +168,92 @@ describe("buildCodexArgs — secure mode", () => {
     const args = buildCodexArgs(baseOptions({ ...securePolicy, mode: "isolated" }));
     expect(args).not.toContain("--dangerously-bypass-approvals-and-sandbox");
     expect(args).toContain(`sandbox_mode="workspace-write"`);
+  });
+});
+
+describe("buildCodexArgs — MCP", () => {
+  const NX: CodexMcpServer = {
+    name: "nx",
+    command: "npx",
+    args: ["-y", "nx-mcp"],
+    env: { NX_DAEMON: "false" },
+  };
+  const NX_VALUE = 'mcp_servers.nx={command="npx",args=["-y","nx-mcp"],env={"NX_DAEMON"="false"}}';
+  const under = (policy: SecurityPolicy, mode: McpMode): AgentRunOptions => ({
+    ...baseOptions({
+      ...policy,
+      mcp: { mode, allow: mode === "allowlist" ? ["/mcp/nx.json"] : [] },
+    }),
+    mcpServers: [NX],
+  });
+  /** Every way phax builds a codex session's argv for `options`: exec, exec resume, read-only. */
+  const everyArgv = (options: AgentRunOptions): readonly string[][] => [
+    buildCodexArgs(options),
+    buildCodexArgs(options, "session-xyz"),
+    buildCodexArgs({ ...options, readOnly: true }),
+    buildCodexArgs({ ...options, readOnly: true }, "session-xyz"),
+  ];
+
+  it.each(["disabled", "local-only"] as const)(
+    "tells every session under %s --ignore-user-config and no MCP server, secure or unsafe",
+    (mode) => {
+      for (const policy of [securePolicy, unsafePolicy]) {
+        for (const args of everyArgv(under(policy, mode))) {
+          expect(args).toContain("--ignore-user-config");
+          expect(args.filter((arg) => arg.includes("mcp_servers"))).toEqual([]);
+        }
+      }
+    },
+  );
+
+  it("tells every session under allowlist --ignore-user-config then exactly the allowlisted servers", () => {
+    for (const policy of [securePolicy, unsafePolicy]) {
+      for (const args of everyArgv(under(policy, "allowlist"))) {
+        const at = args.indexOf("--ignore-user-config");
+        expect(at).toBeGreaterThan(0);
+        expect(args.slice(at, at + 3)).toEqual(["--ignore-user-config", "-c", NX_VALUE]);
+        expect(args.filter((arg) => arg.includes("mcp_servers"))).toEqual([NX_VALUE]);
+      }
+    }
+  });
+
+  it("tells a session under allowlist with no server given --ignore-user-config alone", () => {
+    const { mcpServers: _none, ...options } = under(securePolicy, "allowlist");
+    for (const args of everyArgv(options)) {
+      expect(args).toContain("--ignore-user-config");
+      expect(args.filter((arg) => arg.includes("mcp_servers"))).toEqual([]);
+    }
+  });
+
+  it("tells a session under provider-default nothing about MCP: Codex loads the user's config", () => {
+    for (const policy of [securePolicy, unsafePolicy]) {
+      for (const args of everyArgv(under(policy, "provider-default"))) {
+        expect(args).not.toContain("--ignore-user-config");
+        expect(args.filter((arg) => arg.includes("mcp_servers"))).toEqual([]);
+      }
+    }
+  });
+
+  it("never tells a session mcp_servers={}", () => {
+    for (const mode of ["disabled", "local-only", "allowlist", "provider-default"] as const) {
+      for (const policy of [securePolicy, unsafePolicy]) {
+        for (const args of everyArgv(under(policy, mode))) {
+          expect(args.some((arg) => arg.startsWith("mcp_servers="))).toBe(false);
+        }
+      }
+    }
+  });
+
+  it("refuses a server whose name Codex cannot key, before any process starts", () => {
+    const options = { ...under(securePolicy, "allowlist"), mcpServers: [{ ...NX, name: "n.x" }] };
+    expect(() => buildCodexArgs(options)).toThrow(SecurityEnforcementError);
+    expect(codexConfinementRefusal(options)).toMatch(
+      /^MCP server name "n\.x" is not a TOML bare key/,
+    );
+  });
+
+  it("leaves a sealed completion as it was: it carries no security policy", () => {
+    expect(buildCodexCompletionArgs(completionOptions())).not.toContain("--ignore-user-config");
   });
 });
 

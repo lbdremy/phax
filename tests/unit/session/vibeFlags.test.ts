@@ -89,14 +89,14 @@ describe("buildVibeFlags — secure", () => {
       read_file: { allowlist: [], outside_workdir: "deny" },
       write_file: { allowlist: [], denylist: guards, outside_workdir: "deny" },
       edit: { allowlist: [], denylist: guards, outside_workdir: "deny" },
-      grep: { allowlist: [] },
+      grep: { allowlist: [], outside_workdir: "deny" },
     });
   });
 
   it.each([
     ["disabled", true],
     ["allowlist", true],
-    ["local-only", false],
+    ["local-only", true],
     ["provider-default", false],
   ] as const)("turns MCP servers and connectors off under mcp.mode %s: %s", (mode, off) => {
     const flags = buildVibeFlags({
@@ -167,8 +167,24 @@ describe("buildVibeFlags — read-only", () => {
     const tools = JSON.parse(readOnly(securePolicy, []).env["VIBE_TOOLS"] ?? "null");
     expect(tools.bash).toEqual({ permission: "ask", allowlist: [], outside_workdir: "deny" });
     expect(tools.read_file).toEqual({ allowlist: [], outside_workdir: "deny" });
-    expect(tools.grep).toEqual({ allowlist: [] });
+    expect(tools.grep).toEqual({ allowlist: [], outside_workdir: "deny" });
   });
+
+  it.each([
+    ["disabled", true],
+    ["allowlist", true],
+    ["local-only", true],
+    ["provider-default", false],
+  ] as const)(
+    "turns MCP servers and connectors off under mcp.mode %s, whatever the policy mode: %s",
+    (mode, off) => {
+      for (const policy of [securePolicy, unsafePolicy]) {
+        const { env } = readOnly({ ...policy, mcp: { mode, allow: [] } }, []);
+        expect(env["VIBE_ENABLE_MCP"]).toBe(off ? "false" : undefined);
+        expect(env["VIBE_ENABLE_CONNECTORS"]).toBe(off ? "false" : undefined);
+      }
+    },
+  );
 
   it("adds bash, allowlisted to the agent commands, when it has some", () => {
     const flags = readOnly(securePolicy, AGENT_COMMANDS);
@@ -245,6 +261,31 @@ describe("vibeConfigMismatch", () => {
     tools["read_file"] = { allowlist: ["/home/me/notes/**"], outside_workdir: "deny" };
     expect(vibeConfigMismatch(secureInput, config, SELECTION)).toBe(
       'tools.read_file.allowlist is ["/home/me/notes/**"], phax set []',
+    );
+  });
+
+  it.each([
+    ["secure", secureInput],
+    ["read-only", readOnlyInput],
+  ])("names grep's outside_workdir when a profile let a %s turn's grep out", (_kind, input) => {
+    const config = resolvedConfig(input);
+    const tools = Object.assign({}, config["tools"], { grep: { allowlist: [] } });
+    expect(vibeConfigMismatch(input, { ...config, tools }, SELECTION)).toBe(
+      'tools.grep.outside_workdir is absent, phax set "deny"',
+    );
+  });
+
+  it.each([
+    ["enable_mcp", { enable_mcp: true }],
+    ["enable_connectors", { enable_connectors: true }],
+  ])("names %s when a profile turned it back on in a local-only turn", (field, change) => {
+    const input: VibeFlagsInput = {
+      ...secureInput,
+      security: { ...securePolicy, mcp: { mode: "local-only", allow: [] } },
+    };
+    expect(vibeConfigMismatch(input, resolvedConfig(input), SELECTION)).toBeUndefined();
+    expect(vibeConfigMismatch(input, { ...resolvedConfig(input), ...change }, SELECTION)).toBe(
+      `${field} is true, phax set false`,
     );
   });
 
@@ -543,6 +584,18 @@ describe("buildVibeFlags — unsafe", () => {
       env: {},
     });
   });
+
+  it.each(["disabled", "local-only", "allowlist"] as const)(
+    "tells an unsafe session no MCP variable under mcp.mode %s (its session is marked mcp-unenforced)",
+    (mode) => {
+      const flags = buildVibeFlags({
+        security: { ...unsafePolicy, mcp: { mode, allow: [] } },
+        cwd: "/work/tree",
+        agentCommands: [],
+      });
+      expect(flags.env).toEqual({});
+    },
+  );
 
   it("runs the provider entry's agent when one is given", () => {
     const flags = buildVibeFlags({

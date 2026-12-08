@@ -40,9 +40,11 @@ const readOnly = (security: SecurityPolicy): AgentRunOptions => ({
   readOnly: true,
 });
 
-const READ_ONLY_TAIL = [
+// The read-only flags after the MCP part the policy's MCP mode gives (codexMcpFlags).
+const readOnlyTail = (mcp: readonly string[]): readonly string[] => [
   "--json",
   "--skip-git-repo-check",
+  ...mcp,
   "-c",
   `sandbox_mode="read-only"`,
   "-c",
@@ -52,6 +54,9 @@ const READ_ONLY_TAIL = [
   "-c",
   `model_reasoning_effort="medium"`,
 ];
+
+// The secure policy's `disabled` MCP mode: the user's config.toml, MCP servers included, stays out.
+const READ_ONLY_TAIL = readOnlyTail(["--ignore-user-config"]);
 
 describe("buildCodexArgs — read-only turn", () => {
   it("runs `exec` under the read-only sandbox with no writable root or network override", () => {
@@ -72,10 +77,17 @@ describe("buildCodexArgs — read-only turn", () => {
     ]);
   });
 
-  it("drops an unsafe policy's bypass flag", () => {
+  it("drops an unsafe policy's bypass flag, and keeps its provider-default MCP as Codex's own", () => {
     const args = buildCodexArgs(readOnly(unsafePolicy));
-    expect(args).toEqual(["exec", "-C", worktree, ...READ_ONLY_TAIL]);
+    expect(args).toEqual(["exec", "-C", worktree, ...readOnlyTail([])]);
     expect(args).not.toContain("--dangerously-bypass-approvals-and-sandbox");
+  });
+
+  it("tells a read-only turn of an unsafe policy under local-only no MCP server", () => {
+    const args = buildCodexArgs(
+      readOnly({ ...unsafePolicy, mcp: { mode: "local-only", allow: [] } }),
+    );
+    expect(args).toEqual(["exec", "-C", worktree, ...readOnlyTail(["--ignore-user-config"])]);
   });
 
   it("never names a writable root or the network", () => {

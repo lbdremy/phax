@@ -51,7 +51,7 @@ const CLAUDE_UNSAFE_ARGV: readonly string[] = [
 
 describe("mcpMarksOf reads the marks from what the session was told", () => {
   // ac-codex-capability: marks
-  it.fails("marks a secure Codex session under disabled whose argv lacks --ignore-user-config mcp-unenforced", () => {
+  it("marks a secure Codex session under disabled whose argv lacks --ignore-user-config mcp-unenforced", () => {
     expect(
       mcpMarksOf({
         provider: "codex-cli",
@@ -65,7 +65,7 @@ describe("mcpMarksOf reads the marks from what the session was told", () => {
   });
 
   // ac-codex-capability: marks
-  it.fails("marks nothing for a secure Codex session under disabled told --ignore-user-config", () => {
+  it("marks nothing for a secure Codex session under disabled told --ignore-user-config", () => {
     expect(
       mcpMarksOf({
         provider: "codex-cli",
@@ -79,7 +79,7 @@ describe("mcpMarksOf reads the marks from what the session was told", () => {
   });
 
   // ac-codex-capability: marks
-  it.fails("marks a secure Codex session under local-only told --ignore-user-config mcp-narrowed", () => {
+  it("marks a secure Codex session under local-only told --ignore-user-config mcp-narrowed", () => {
     expect(
       mcpMarksOf({
         provider: "codex-cli",
@@ -93,7 +93,7 @@ describe("mcpMarksOf reads the marks from what the session was told", () => {
   });
 
   // ac-unsafe-mcp-marked
-  it.fails("marks an unsafe Claude Code session under disabled whose argv carries no --strict-mcp-config mcp-unenforced", () => {
+  it("marks an unsafe Claude Code session under disabled whose argv carries no --strict-mcp-config mcp-unenforced", () => {
     expect(
       mcpMarksOf({
         provider: "claude-code",
@@ -107,7 +107,7 @@ describe("mcpMarksOf reads the marks from what the session was told", () => {
   });
 
   // ac-codex-capability: marks
-  it.fails("marks nothing under provider-default, whatever the provider, mode and argv", () => {
+  it("marks nothing under provider-default, whatever the provider, mode and argv", () => {
     const providers: readonly ProviderId[] = ["claude-code", "codex-cli", "mistral-vibe"];
     for (const provider of providers) {
       for (const securityMode of ["secure", "unsafe"] as const) {

@@ -10,6 +10,7 @@ import type {
 import type { ProviderId } from "../domain/routing/types.js";
 import type { ProtectedList } from "../domain/security/protectedPaths.js";
 import type { SecurityPolicy } from "../domain/security/types.js";
+import type { CodexMcpServer } from "../domain/session/codexMcp.js";
 import type { StructuredValue } from "../domain/session/outcome.js";
 import type { AnswerSchemaRequest } from "../domain/session/structuredCalls.js";
 import type { FsError } from "./fs.js";
@@ -81,6 +82,14 @@ export interface AgentRunOptions {
    * it; codex ignores it. Absent means nothing is declared.
    */
   readonly protectedPaths?: ProtectedList | undefined;
+  /**
+   * The allowlisted local MCP servers, decoded from the files `mcp.allow` names (the run
+   * preflight's clearing): a Codex session under `mcp.mode: "allowlist"` is told exactly these,
+   * one `-c mcp_servers.<name>={…}` each, after `--ignore-user-config`. Claude Code is given the
+   * files themselves and Vibe loads no server, so neither reads it. Absent means none: a Codex
+   * session under `allowlist` then loads no server.
+   */
+  readonly mcpServers?: readonly CodexMcpServer[] | undefined;
   /**
    * A session that answers and never writes (decide's handback, headless
    * authoring). The claude provider keeps only its reading tools, plus the

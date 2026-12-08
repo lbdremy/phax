@@ -18,7 +18,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { loadConfig } from "../../src/app/loadConfig.js";
 import { phaxHomeOf } from "../../src/app/phaxHome.js";
 import { resolveGateProfileById } from "../../src/domain/gate/gateProfile.js";
-import { loadModelRouting } from "../../src/app/loadRouting.js";
+import { loadModelRouting, loadProviderConfig } from "../../src/app/loadRouting.js";
+import { DEFAULT_PROVIDER_CONFIG } from "../../src/domain/routing/defaults.js";
+import type { ProviderConfig } from "../../src/schemas/providerConfig.js";
 import { loadOrExtractPlan } from "../../src/app/loadOrExtractPlan.js";
 import { reconcileRecordsSync } from "../../src/app/recordsSync.js";
 import type { FreshRunPreflightStep } from "../../src/app/runPreflight.js";
@@ -124,6 +126,21 @@ const RECORDS_CONFIG = {
   autoPush: false,
 };
 const UNKNOWN_MODEL = "claude-nope-9";
+// An mcp.allow file declaring a remote server, which no Codex session can be given.
+const REMOTE_ALLOW = "mcp/remote.json";
+const REMOTE_ALLOW_FILE = JSON.stringify({
+  mcpServers: { remote: { type: "http", url: "https://mcp.example/" } },
+});
+// The built-in provider config with codex-cli enabled.
+const BUILT_IN_CODEX = DEFAULT_PROVIDER_CONFIG.providers["codex-cli"];
+if (BUILT_IN_CODEX === undefined) throw new Error("the built-in provider config has no codex-cli");
+const CODEX_PROVIDER_CONFIG: ProviderConfig = {
+  ...DEFAULT_PROVIDER_CONFIG,
+  providers: {
+    ...DEFAULT_PROVIDER_CONFIG.providers,
+    "codex-cli": { ...BUILT_IN_CODEX, enabled: true },
+  },
+};
 const STALE_PLAN = "docs/plans/2612011200-foo-plan.md";
 const ROUTING_PARSE_ERROR = `Failed to parse "/fixture-home/.phax/model-routing.json": SyntaxError: Unexpected token`;
 
@@ -341,6 +358,19 @@ const SCENARIOS = {
         `Missing: "mcp/missing.json"`,
         `mcp.allow entries must be paths to MCP server config files (not server names).`,
       ].join("\n")}`,
+  },
+  "codex-mcp-allow": {
+    fixture: {
+      config: { security: { mcp: { mode: "allowlist", allow: [REMOTE_ALLOW] } } },
+      files: { [REMOTE_ALLOW]: REMOTE_ALLOW_FILE },
+      plan: { phases: [{ model: "gpt-6.2-sol", effort: "high" }] },
+    },
+    arrange: () => {
+      vi.mocked(loadProviderConfig).mockReturnValue(Effect.succeed(CODEX_PROVIDER_CONFIG));
+    },
+    exitCode: 11,
+    errorLine: () =>
+      `phax run failed: Security preflight failed: phase-01 routes to codex-cli under mcp.mode "allowlist", and server "remote" of ${REMOTE_ALLOW} is not a local command Codex can be given (only command, args and env are passed to Codex).`,
   },
   "records-destination": {
     fixture: { config: { records: RECORDS_CONFIG } },

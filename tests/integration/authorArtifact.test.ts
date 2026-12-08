@@ -18,6 +18,7 @@ import {
   RateLimitError,
 } from "../../src/domain/errors.js";
 import { EXTRACTOR_VERSION, planCacheKey } from "../../src/domain/planCache/key.js";
+import { CODE_REVIEW_AGENT_COMMANDS } from "../../src/domain/security/agentCommands.js";
 import type { RoutingResolution } from "../../src/domain/routing/types.js";
 import { validateArtifact } from "../../src/domain/artifact/document.js";
 import { splitFrontmatter } from "../../src/domain/artifact/frontmatter.js";
@@ -619,7 +620,10 @@ describe("authorArtifact — the architecture provider", () => {
     expect(Result.isSuccess(result)).toBe(true);
     const options = backend.runCalls[0]?.options;
     expect(options?.agentCommands).toEqual(["phax architecture"]);
-    expect(options?.security.agentCommands).toEqual(["git", "phax architecture"]);
+    expect(options?.security.agentCommands).toEqual([
+      ...CODE_REVIEW_AGENT_COMMANDS,
+      "phax architecture",
+    ]);
     // Read-only, so the planner cannot rewrite the provider it is granted.
     expect(options?.readOnly).toBe(true);
     expect(backend.runCalls[0]?.prompt).toContain("An architecture provider is configured");
@@ -637,7 +641,10 @@ describe("authorArtifact — the architecture provider", () => {
     expect(Result.isSuccess(result)).toBe(true);
     const options = backend.runCalls[0]?.options;
     expect(options?.agentCommands).toEqual(["phax architecture"]);
-    expect(options?.security.agentCommands).toEqual(["git", "phax architecture"]);
+    expect(options?.security.agentCommands).toEqual([
+      ...CODE_REVIEW_AGENT_COMMANDS,
+      "phax architecture",
+    ]);
     expect(options?.readOnly).toBe(true);
     expect(backend.runCalls[0]?.prompt).toContain("Assignment bounds are declared");
     expect(backend.runCalls[0]?.prompt).not.toContain("assignments[");
@@ -654,7 +661,7 @@ describe("authorArtifact — the architecture provider", () => {
     const options = backend.runCalls[0]?.options;
     expect(options).toBeDefined();
     expect(options).not.toHaveProperty("agentCommands");
-    expect(options?.security.agentCommands).toEqual(["git"]);
+    expect(options?.security.agentCommands).toEqual(CODE_REVIEW_AGENT_COMMANDS);
     expect(options?.readOnly).toBe(true);
     expect(fs.getFile(`${SESSION_FOLDER}/prompt.md`)).toContain(
       "No architecture provider is configured",
@@ -671,7 +678,9 @@ describe("authorArtifact — the architecture provider", () => {
       "An acceptance provider is configured",
     );
     expect(configured.backend.runCalls[0]?.options).not.toHaveProperty("agentCommands");
-    expect(configured.backend.runCalls[0]?.options.security.agentCommands).toEqual(["git"]);
+    expect(configured.backend.runCalls[0]?.options.security.agentCommands).toEqual(
+      CODE_REVIEW_AGENT_COMMANDS,
+    );
 
     const absent = setup(JSON.stringify(PLAN_DOCUMENT));
     absent.fs.setFile(SOURCE_SPEC, APPROVED_SPEC);
@@ -687,7 +696,7 @@ describe("authorArtifact — the architecture provider", () => {
     expect(Result.isSuccess(result)).toBe(true);
     const options = backend.runCalls[0]?.options;
     expect(options).not.toHaveProperty("agentCommands");
-    expect(options?.security.agentCommands).toEqual(["git"]);
+    expect(options?.security.agentCommands).toEqual(CODE_REVIEW_AGENT_COMMANDS);
     expect(backend.runCalls[0]?.prompt).not.toContain("architecture provider");
   });
 });

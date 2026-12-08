@@ -78,21 +78,34 @@ export interface ClaudePermissionInput {
   readonly grantSettings: object | undefined;
 }
 
+const STRICT_MCP_CONFIG = "--strict-mcp-config";
+
+/**
+ * The MCP flags of a Claude Code session, which its MCP marks are read from
+ * (src/domain/security/mcpMarks.ts). A read-only session loads no server
+ * (`--strict-mcp-config` alone), whatever the policy. An unsafe session is told
+ * nothing. A secure one is told `--strict-mcp-config` for every mode but
+ * `provider-default`, and one `--mcp-config <path>` per `mcp.allow` file under
+ * `allowlist`: `local-only` loads none.
+ */
+export function claudeMcpFlags(security: SecurityPolicy, readOnly: boolean): string[] {
+  if (readOnly) return [STRICT_MCP_CONFIG];
+  if (security.mode === "unsafe" || security.mcp.mode === "provider-default") return [];
+  return [
+    STRICT_MCP_CONFIG,
+    ...(security.mcp.mode === "allowlist"
+      ? security.mcp.allow.flatMap((path) => ["--mcp-config", path])
+      : []),
+  ];
+}
+
 function secureClaudeFlags(input: ClaudePermissionInput): string[] {
   const { security, cwd } = input;
   const addDirs = security.filesystem.allowWrite
     .filter((p) => p !== cwd)
     .flatMap((p) => ["--add-dir", p]);
 
-  const mcpFlags: string[] = [];
-  if (security.mcp.mode !== "provider-default") {
-    mcpFlags.push("--strict-mcp-config");
-  }
-  if (security.mcp.mode === "allowlist") {
-    for (const path of security.mcp.allow) {
-      mcpFlags.push("--mcp-config", path);
-    }
-  }
+  const mcpFlags = claudeMcpFlags(security, false);
 
   // Allowlist the frozen agentCommands set (config ∪ gates) as sandboxed Bash
   // so the agent can run the commands it needs; everything else stays denied.
@@ -152,7 +165,8 @@ export function claudeReadOnlyFlags(
     "--tools",
     (allowRules.length > 0 ? [...READ_TOOLS, "Bash"] : READ_TOOLS).join(","),
     ...(allowRules.length > 0 ? ["--allowedTools", allowRules.join(",")] : []),
-    "--strict-mcp-config",
+    // What claudeMcpFlags tells a read-only session.
+    STRICT_MCP_CONFIG,
   ];
 }
 

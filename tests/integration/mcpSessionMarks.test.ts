@@ -106,7 +106,7 @@ function writeNxFile(scratch: string): string {
 
 describe("a session's MCP marks follow what it was told", { timeout: 120_000 }, () => {
   // ac-unsafe-mcp-marked
-  it.fails("marks an unsafe Claude Code session under mcp.mode disabled mcp-unenforced", async () => {
+  it("marks an unsafe Claude Code session under mcp.mode disabled mcp-unenforced", async () => {
     const run = await runOn("claude-code", CLAUDE_PHASE, () => ({
       profile: "unsafe",
       mcp: { mode: "disabled" },
@@ -116,7 +116,7 @@ describe("a session's MCP marks follow what it was told", { timeout: 120_000 }, 
   });
 
   // ac-vibe-allowlist-narrowed
-  it.fails("turns MCP off for a secure Vibe session under mcp.mode allowlist and marks it mcp-narrowed", async () => {
+  it("turns MCP off for a secure Vibe session under mcp.mode allowlist and marks it mcp-narrowed", async () => {
     const run = await runOn("mistral-vibe", VIBE_PHASE, (scratch) => ({
       profile: "secure",
       mcp: { mode: "allowlist", allow: [writeNxFile(scratch)] },
@@ -129,7 +129,7 @@ describe("a session's MCP marks follow what it was told", { timeout: 120_000 }, 
   });
 
   // ac-vibe-local-only
-  it.fails("turns MCP and connectors off for a secure Vibe session under mcp.mode local-only and marks it mcp-narrowed", async () => {
+  it("turns MCP and connectors off for a secure Vibe session under mcp.mode local-only and marks it mcp-narrowed", async () => {
     const run = await runOn("mistral-vibe", VIBE_PHASE, () => ({
       profile: "secure",
       mcp: { mode: "local-only" },

@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import type { ResolvedSecurityConfig } from "../../schemas/securityConfig.js";
+import { CODE_REVIEW_AGENT_COMMANDS } from "./agentCommands.js";
 import type { SecurityMode, SecurityPolicy } from "./types.js";
 
 export interface ResolveReviewPolicyInput {
@@ -28,9 +29,10 @@ export function resolveReviewSecurityPolicy(input: ResolveReviewPolicyInput): Se
     // reason to reach external APIs beyond the provider CLI (which runs outside the sandbox).
     network: { profile: "provider-only" },
     mcp: { mode: "disabled", allow: [] },
-    // Git is needed for read-only diff and log inspection. The FS jail ensures
-    // git commands cannot write outside .phax-context/, so broad token is safe.
-    agentCommands: ["git"],
+    // Git is needed for read-only history and diff inspection: exactly the six
+    // named read-only subcommands, never a bare `git`, which would admit every
+    // subcommand (a writing one included) wherever the FS jail does not hold.
+    agentCommands: [...CODE_REVIEW_AGENT_COMMANDS],
     failClosed: true,
   };
 }
