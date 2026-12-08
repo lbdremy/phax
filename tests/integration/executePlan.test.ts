@@ -1588,7 +1588,7 @@ describe("executePlan — resume from gates_exhausted", () => {
     fakeShell.impl.setResponse("true", { exitCode: 0, stdout: "", stderr: "" });
     const fakeBackend = makeFakeBackend();
     fakeBackend.impl.addResumeResponse({
-      sessionId: "sess-01-handoff" as ClaudeSessionId,
+      sessionId: Result.getOrThrow(decodeClaudeSessionId("sess-01-handoff")),
       outputPath: "",
       finalText: "",
     });
@@ -1632,24 +1632,25 @@ describe("executePlan — resume from gates_exhausted", () => {
     );
 
     expect(Result.isSuccess(result)).toBe(true);
-    // No phase was entered fresh: the one event is the resume's rewrite.
+    // No phase was entered fresh: the one event is the resume's rewrite, and it tells the
+    // posture security.json now holds.
     expect(fakeBackend.impl.runCalls).toHaveLength(0);
-    const security = JSON.parse(
-      await readFile(join(runPath, "phase-01", "security.json"), "utf8"),
-    ) as { mode: string; provider: string; mcp: { mode: string } };
     const applied = fakeTelemetry.impl
       .events()
       .filter((event) => event.type === "security.policy.applied");
-    expect(applied).toEqual([
-      expect.objectContaining({
-        type: "security.policy.applied",
-        runId,
-        operationId: "phase-01",
-        mode: security.mode,
-        provider: security.provider,
-        mcpMode: security.mcp.mode,
-      }),
-    ]);
+    expect(applied).toHaveLength(1);
+    const [event] = applied;
+    expect(event).toMatchObject({ runId, operationId: "phase-01" });
+    const security: unknown = JSON.parse(
+      await readFile(join(runPath, "phase-01", "security.json"), "utf8"),
+    );
+    if (event?.type === "security.policy.applied") {
+      expect(security).toMatchObject({
+        mode: event.mode,
+        provider: event.provider,
+        mcp: { mode: event.mcpMode },
+      });
+    }
   });
 
   it("pauses the run again (does not fail it) when the gate keeps failing on resume", async () => {
