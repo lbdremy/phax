@@ -142,18 +142,13 @@ describe("next-step lines carry --yes (table)", () => {
     ],
     [
       "a network failure (what's next)",
-      whatsNext({
-        kind: "network",
-        shortName: SHORT,
-        phaseId: "phase-02",
-        providerPriority: "claude-code,codex",
-      }),
+      whatsNext({ kind: "network", shortName: SHORT, phaseId: "phase-02" }),
     ],
     [
       "a network failure (resume instructions)",
       instructions({ kind: "network_failure", reason: "Network failure" }),
     ],
-    ["a network failure (retry line)", resumeRetryCommand(SHORT, "claude-code")],
+    ["a network failure (retry line)", resumeRetryCommand(SHORT)],
     [
       "exhausted gates (what's next)",
       whatsNext({

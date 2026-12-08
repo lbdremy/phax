@@ -26,6 +26,7 @@ import {
 import { buildWhatsNext, renderWhatsNext, toKeepAwakePlatform } from "../../domain/whatsNext.js";
 import type { OutputPort } from "../../ports/output.js";
 import { InteractiveSessionFileSchema } from "../../schemas/interactiveSession.js";
+import { ProviderIdSchema } from "../../schemas/providerId.js";
 import {
   DeclaredReviewStopFileSchema,
   HeldReviewStopFileSchema,
@@ -251,6 +252,18 @@ const PauseReason = Schema.Literals([
   "close-refused",
 ]);
 
+/** The security mode a resume preview names: a run records only `secure` or `unsafe`. */
+const PreviewSecurity = Schema.Struct({
+  mode: Schema.Literals(["secure", "unsafe"]),
+  source: Schema.Literals(["flag", "config"]),
+});
+
+/** The provider priority a resume preview names. */
+const PreviewPriority = Schema.Struct({
+  providers: Schema.NonEmptyArray(ProviderIdSchema),
+  source: Schema.Literals(["flag", "model-routing"]),
+});
+
 const Outcome = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("dry-run"), report: DryRunReportSchema }),
   Schema.Struct({
@@ -261,6 +274,11 @@ const Outcome = Schema.Union([
     skippedPhaseIds: Schema.Array(Schema.String),
     owedStep: Schema.Literals(["none", "handoff", "post-handoff"]),
     skipAcceptance: Schema.Boolean,
+    /** The security mode the resume runs with: the one the run recorded, with its source. */
+    security: PreviewSecurity,
+    /** The provider priority the resume routes by: the recorded one, or the one its
+     *  `--provider-priority` replaces it with (source `flag`). */
+    providerPriority: PreviewPriority,
   }),
   Schema.Struct({
     kind: Schema.Literal("already-in-review"),
@@ -418,7 +436,6 @@ interface PauseContext {
   readonly shortName: string;
   /** The run folder: resume-instructions.md is written there. */
   readonly runFolder: string;
-  readonly providerPriority: string | null;
   /** `paused again` on resume, `paused` on run. */
   readonly limitVerb: string;
 }
@@ -439,7 +456,7 @@ function paused(
     kind: "paused",
     reason: fields.reason,
     phase: fields.phase ?? null,
-    resumeCommand: fields.resumeCommand ?? resumeRetryCommand(ctx.shortName, ctx.providerPriority),
+    resumeCommand: fields.resumeCommand ?? resumeRetryCommand(ctx.shortName),
     resumeInstructions: fields.resumeInstructions,
     resetAt: fields.resetAt,
     exit: exitCodeForError(err),
@@ -483,7 +500,7 @@ export function pauseOf(err: unknown, ctx: PauseContext): PausedOutcome | null {
       phase: networkPause.phaseId,
       resetAt: null,
       resumeInstructions: instructions,
-      lines: renderNetworkPause(networkPause, ctx.shortName, instructions, ctx.providerPriority),
+      lines: renderNetworkPause(networkPause, ctx.shortName, instructions),
     });
   }
   const handoffTurn = pausedHandoffFailure(err);
@@ -493,7 +510,7 @@ export function pauseOf(err: unknown, ctx: PauseContext): PausedOutcome | null {
       phase: handoffTurn.phaseId,
       resetAt: null,
       resumeInstructions: null,
-      lines: renderHandoffTurnPause(handoffTurn, ctx.shortName, ctx.providerPriority),
+      lines: renderHandoffTurnPause(handoffTurn, ctx.shortName),
     });
   }
   if (err instanceof GateAttemptsExhaustedError) {

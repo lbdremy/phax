@@ -642,6 +642,9 @@ describe("phax resume — the resume preflight's decision, previewed then cleare
       `Run "${r.namespace}.${shortName}" (state: interrupted) — would resume from phase 2: phase-02`,
       // The run folder was built without a snapshot, so the resume takes one; a preview saves none.
       "configuration: the run had no snapshot; taken now from the main checkout",
+      // The mode and priority the run recorded, each with its source.
+      "security: secure (recorded at start, from phax.json security.profile)",
+      "provider priority: mistral-vibe → codex-cli → claude-code (recorded at start, from model-routing.json)",
     ]);
     expect(out.errors).toEqual([]);
     expect(phaseBranches(r, "phase-02")).toBe("");

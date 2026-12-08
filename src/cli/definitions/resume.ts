@@ -15,9 +15,11 @@
 // resume would make has passed, each refusal keeping its code. The definition then prints the
 // decision and with --yes hands the cleared plan to executePlan. It reads none of the run's files
 // itself. The cleared resume also answers what the resume runs with (the recorded mode and
-// priority, or the priority --provider-priority replaces it with): the definition prints its drift
-// warnings (stderr) and the replaced-priority line, and hands the mode and the priority owed to
-// run-status.json to executePlan.
+// priority, or the priority --provider-priority replaces it with): the definition prints, after the
+// confirmation check, the unsafe banner for a run that recorded `unsafe` (stderr), its drift
+// warnings (stderr) and a `security:` and a `provider priority:` line naming each source, answers
+// both in the preview, and hands the mode and the priority owed to run-status.json to executePlan.
+// Every resume command it names is the plain `phax resume <run> --yes`: the run keeps its priority.
 import { join, resolve } from "node:path";
 import { Effect, Match, Result, type Layer } from "effect";
 import * as Schema from "effect/Schema";
@@ -72,6 +74,7 @@ import {
 import { renderStopClosed } from "../commands/stopOutput.js";
 import { readPackageVersion } from "../commands/usage.js";
 import { clearRunInterruptContext, setRunInterruptContext } from "../interruptHandler.js";
+import { UNSAFE_BANNER } from "../unsafeBanner.js";
 import {
   closeRefusedPause,
   completionsValue,
@@ -192,12 +195,28 @@ function driftWarnings(recorded: ResumeRecorded): ReadonlyArray<string> {
   ];
 }
 
-/** The line naming the priority a resume's --provider-priority replaces, or null. */
-function priorityReplacedLine(recorded: ResumeRecorded): string | null {
-  const replaced = recorded.priorityReplaced;
-  return replaced === null
-    ? null
-    : `provider priority: ${providerList(replaced.given)} (from --provider-priority, replaces ${providerList(replaced.replaced)} recorded at start)`;
+/** Where a recorded value came from, as the resume's lines name it. */
+const SECURITY_SOURCE_TEXT = {
+  flag: "--security",
+  config: "phax.json security.profile",
+} as const;
+const PRIORITY_SOURCE_TEXT = {
+  flag: "--provider-priority",
+  "model-routing": "model-routing.json",
+} as const;
+
+/**
+ * The lines naming the mode and priority the resume runs with, each with its source. A priority
+ * the resume's --provider-priority replaces is named by its own line, which says what it replaces.
+ */
+function recordedLines(recorded: ResumeRecorded): ReadonlyArray<string> {
+  const { security, providerPriority, priorityReplaced } = recorded;
+  return [
+    `security: ${security.mode} (recorded at start, from ${SECURITY_SOURCE_TEXT[security.source]})`,
+    priorityReplaced === null
+      ? `provider priority: ${providerList(providerPriority.providers)} (recorded at start, from ${PRIORITY_SOURCE_TEXT[providerPriority.source]})`
+      : `provider priority: ${providerList(priorityReplaced.given)} (from --provider-priority, replaces ${providerList(priorityReplaced.replaced)} recorded at start)`,
+  ];
 }
 
 /** The exit of each resume preflight refusal, as `phax resume` refused it before the move: 1 for
@@ -265,14 +284,12 @@ function runResumeCommand(
     const configuration = configurationResult.success;
     const { config } = configuration;
 
-    // The invoked command, as a failure outside a pause names it for a retry.
+    // The invoked command, as a failure outside a pause names it for a retry. It never repeats
+    // --provider-priority: the run remembers its priority, so the plain resume keeps it.
     const retry = retryCommandLine([
       "resume",
       call.runRefArg,
       "--yes",
-      ...(call.providerPriority === undefined
-        ? []
-        : ["--provider-priority", call.providerPriority]),
       ...(call.skipAcceptance ? ["--skip-acceptance"] : []),
       ...(call.reloadConfig ? ["--reload-config"] : []),
     ]);
@@ -346,6 +363,8 @@ function runResumeCommand(
         ),
       );
     }
+    // A resume that runs unsafe says so as `phax run` does, before anything else it prints.
+    if (recorded.security.mode === "unsafe") yield* call.progress(UNSAFE_BANNER);
     for (const skippedId of decision.skippedPhaseIds) {
       yield* call.say(`  Skipping ${skippedId} (produced no changes).`);
     }
@@ -369,8 +388,7 @@ function runResumeCommand(
     yield* call.say(configurationLine(configuration.source));
     // The resume runs with the recorded mode and priority: drift is warned, never followed.
     for (const warning of driftWarnings(recorded)) yield* call.progress(warning);
-    const replacedLine = priorityReplacedLine(recorded);
-    if (replacedLine !== null) yield* call.say(replacedLine);
+    for (const line of recordedLines(recorded)) yield* call.say(line);
 
     if (call.confirmation === "dry-run") {
       const answer: RunAnswer = {
@@ -384,6 +402,8 @@ function runResumeCommand(
           skippedPhaseIds: [...decision.skippedPhaseIds],
           owedStep: decision.owedStep,
           skipAcceptance: call.skipAcceptance,
+          security: { ...recorded.security },
+          providerPriority: { ...recorded.providerPriority },
         },
       };
       return answer;
@@ -470,18 +490,13 @@ function runResumeCommand(
         qualifiedName,
         shortName,
         runFolder: runPath,
-        providerPriority: call.providerPriority ?? null,
         limitVerb: "paused again",
       };
       if (err instanceof StopCloseRefusedError) {
         const answer: RunAnswer = {
           qualifiedName,
           crossProject,
-          outcome: closeRefusedPause(
-            err,
-            pauseContext,
-            resumeRetryCommand(call.runRefArg, call.providerPriority ?? null),
-          ),
+          outcome: closeRefusedPause(err, pauseContext, resumeRetryCommand(call.runRefArg)),
         };
         return answer;
       }

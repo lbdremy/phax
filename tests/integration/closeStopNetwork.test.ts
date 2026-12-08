@@ -210,12 +210,12 @@ describe("the terminal after a closing turn that lost the network", () => {
 
     if (Result.isSuccess(result)) throw new Error("the close was not refused");
     const error = result.failure as StopCloseRefusedError;
-    const retry = resumeRetryCommand(run.shortName, "claude-code,codex-cli");
+    const retry = resumeRetryCommand(run.shortName);
     expect(renderStopCloseRefusal(error, retry)).toEqual([
       `✗ claude-code session failed (network): ${PROVIDER_MESSAGE}`,
       "  session: X1",
       `  See ${join(run.phaseFolder, "agent-error.log")} and closing-turn-01.jsonl`,
-      `  Retry once the network is back: phax resume ${run.shortName} --yes --provider-priority claude-code,codex-cli`,
+      `  Retry once the network is back: phax resume ${run.shortName} --yes`,
       expect.stringMatching(
         /^✗ phase-03 stays awaiting review: the closing turn could not reach the provider/,
       ),
