@@ -40,6 +40,7 @@ import {
   ConfigSnapshotUnreadableError,
   ConfigValidationError,
   InvalidRunIdError,
+  LegacyRunRefusedError,
   RunsFromMissingError,
   PlanMdUnreadableError,
   StopCloseRefusedError,
@@ -99,6 +100,10 @@ import {
   confirmationExits,
   confirmationRequired,
   confirmationTexts,
+  exposeMessage,
+  legacyRunErrors,
+  legacyRunExits,
+  legacyRunTexts,
   usableHomeOf,
   ShortNameArg,
   defineHomeCommand,
@@ -225,7 +230,7 @@ function resumeRefusalExit(refusal: ResumePreflightRefusal): 1 | 2 {
   return Match.valueTags(refusal, {
     RunRefUnresolvedError: () => 1 as const,
     RunStatusUnreadableError: () => 2 as const,
-    // A run an earlier phax started: finished with that release, never written by this one.
+    // A run an earlier phax started: answered as its own tagged refusal before this is read.
     LegacyRunRefusedError: () => 2 as const,
     RunPhasesUnreadableError: () => 2 as const,
     ResumeRefusedError: () => 1 as const,
@@ -239,7 +244,7 @@ function resumeRefusalExit(refusal: ResumePreflightRefusal): 1 | 2 {
 function runResumeCommand(
   call: ResumeCall,
   deps: ResumeDeps,
-): Effect.Effect<RunAnswer, RunCommandError | ConfirmationRequiredError> {
+): Effect.Effect<RunAnswer, RunCommandError | ConfirmationRequiredError | LegacyRunRefusedError> {
   return Effect.gen(function* () {
     const out = outputPortOf(call);
     const { home } = call;
@@ -316,6 +321,9 @@ function runResumeCommand(
     );
     if (Result.isFailure(checkedResult)) {
       const err = checkedResult.failure;
+      // A run an earlier phax started keeps its own refusal, as reset-phase and archive answer
+      // it: exit 2, its sentence, and under --json its run, stamp and release.
+      if (err instanceof LegacyRunRefusedError) return yield* Effect.fail(exposeMessage(err));
       if (isResumePreflightRefusal(err)) return yield* refuse(resumeRefusalExit(err), err.message);
       if (err instanceof ConfigValidationError) {
         return yield* refuse(2, `Failed to load routing config: ${err.message}`);
@@ -616,9 +624,9 @@ export function makeResumeCommand(deps: ResumeDeps = {}) {
           deps,
         ),
       ),
-    exits: { ...runExits, ...confirmationExits },
-    errors: { ...runErrors, ...confirmationErrors },
-    texts: { ...runTexts, ...confirmationTexts },
+    exits: { ...runExits, ...confirmationExits, ...legacyRunExits },
+    errors: { ...runErrors, ...confirmationErrors, ...legacyRunErrors },
+    texts: { ...runTexts, ...confirmationTexts, ...legacyRunTexts },
     verdicts: runVerdicts,
     render: renderOutcome(false),
     notes: outcomeNotes,

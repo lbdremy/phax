@@ -19,6 +19,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createLegacyRun,
+  expectLegacyErrorLine,
   expectLegacySentence,
   type LegacyRun,
   type LegacyRunSnapshot,
@@ -103,6 +104,14 @@ describe("phax reset-phase refuses a legacy run", { timeout: 120_000 }, () => {
 
     expect(call.code).not.toBe(15);
     expectRefused(call);
+    expectUntouched();
+  });
+
+  // ac-legacy-reset-refused
+  it("reset-phase phase-03 --yes --json writes one LegacyRunRefusedError line with the run, stamp and release", async () => {
+    const call = await run.call(["reset-phase", run.runRef, "phase-03", "--yes", "--json"]);
+
+    expectLegacyErrorLine(call, run);
     expectUntouched();
   });
 

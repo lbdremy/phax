@@ -16,6 +16,7 @@ import { existsSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createLegacyRun,
+  expectLegacyErrorLine,
   expectLegacySentence,
   type LegacyRun,
   type LegacyRunSnapshot,
@@ -84,6 +85,14 @@ describe("phax archive refuses a legacy run", { timeout: 120_000 }, () => {
     const call = await run.call(["archive", run.runRef, "--force"]);
 
     expectRefused(call);
+    expectUntouched();
+  });
+
+  // ac-legacy-archive-refused
+  it("archive --json writes one LegacyRunRefusedError line with the run, stamp and release", async () => {
+    const call = await run.call(["archive", run.runRef, "--json"]);
+
+    expectLegacyErrorLine(call, run);
     expectUntouched();
   });
 });
