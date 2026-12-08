@@ -149,5 +149,9 @@ describe("phax resume routes by the recorded provider priority", { timeout: 120_
     expect(providersOf("phase-02"), again.err).not.toEqual([]);
     expect(providersOf("phase-02")).toEqual(providersOf("phase-02").map(() => "codex-cli"));
     expect(run.readRunStatus()["providerPriority"]).toEqual(replaced);
+    // It names that list as the run's recorded one, not as the one the run started with.
+    expect(again.outLines).toContain(
+      "provider priority: codex-cli → claude-code (recorded for this run, from --provider-priority)",
+    );
   });
 });

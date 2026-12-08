@@ -500,13 +500,13 @@ $ phax resume garden-sync --dry-run
 Run "example.garden-sync" (state: rate_limited) — would resume from phase 3: phase-03
 configuration: the run's snapshot of 2026-12-07T09:12:00.000Z
 security: secure (recorded at start, from --security)
-provider priority: claude-code → codex-cli (recorded at start, from --provider-priority)
+provider priority: claude-code → codex-cli (recorded for this run, from --provider-priority)
 ```
 
 - **Drift is warned, the recorded value kept.** When the configuration a resume reloads with `--reload-config` gives a `security.profile` other than the run's snapshot gave, and other than the recorded mode, the resume prints `Warning: phax.local.json now says security.profile "unsafe"; this run keeps "secure", the mode it started with. Start a new run to change it.`, naming the file that sets the profile (`phax.json`, `phax.local.json` or the global overlay; `the configuration` when none does and the default applies), and resumes with the recorded mode. Nothing that has not changed is drift: a run started with `--security secure` over an `unsafe` phax.json resumes without a warning. A configuration now saying `isolated` is drift too: a run records only `secure` or `unsafe`, so a resume never runs isolated. A changed `model-routing.json` is warned the same way for a priority taken from it.
 - **`phax resume` has no `--security` option.** The mode of a run does not change.
 - **The banner on resume.** Resuming an `unsafe` run prints the unsafe banner below before anything else.
-- **`--provider-priority` is recorded.** A priority given to a resume replaces the run's recorded priority, and every later resume keeps it without the flag. The resume prints `provider priority: codex-cli → claude-code (from --provider-priority, replaces claude-code → mistral-vibe recorded at start)`. Pause hints are the plain `phax resume <run> --yes`.
+- **`--provider-priority` is recorded.** A priority given to a resume replaces the run's recorded priority, and every later resume keeps it without the flag. The resume prints `provider priority: codex-cli → claude-code (from --provider-priority, replaces claude-code → mistral-vibe recorded for this run)`. Pause hints are the plain `phax resume <run> --yes`.
 - **A refused resume changes nothing.** The checks of the restarted phase (routing, provider confinement, the acceptance commit, the legacy check) run before the run leaves its state, so a refusal leaves the run, its lock and its files as they were.
 - **`security.json` is rewritten.** Every session a resume starts rewrites its phase's `security.json` with the posture it ran under.
 - **A run started by an earlier release is not resumed.** `phax resume`, `phax reset-phase` and `phax archive` refuse it with exit 2 (see [Upgrading](upgrading.md#release-by-release)).

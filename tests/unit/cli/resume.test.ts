@@ -489,7 +489,7 @@ describe("runResume — a committed phase owing its handoff", () => {
       "  Writing the missing handoff of phase-01 first (its handoff turn did not finish).",
       "configuration: the run had no snapshot; taken now from the main checkout",
       "security: secure (recorded at start, from phax.json security.profile)",
-      "provider priority: claude-code (recorded at start, from model-routing.json)",
+      "provider priority: claude-code (recorded for this run, from model-routing.json)",
     ]);
     // A preview writes nothing: the snapshot taken now is saved only by a cleared resume.
     expect(existsSync(join(runPath, "config-snapshot.json"))).toBe(false);
@@ -505,7 +505,7 @@ describe("runResume — a committed phase owing its handoff", () => {
       "  Finishing phase-01 first: its handoff is in place, its record and cleanup did not run.",
       "configuration: the run had no snapshot; taken now from the main checkout",
       "security: secure (recorded at start, from phax.json security.profile)",
-      "provider priority: claude-code (recorded at start, from model-routing.json)",
+      "provider priority: claude-code (recorded for this run, from model-routing.json)",
     ]);
   });
 
