@@ -1,4 +1,5 @@
 import type { ProviderId, SecurityFilter } from "../routing/types.js";
+import type { McpMark } from "./mcpMarks.js";
 import type { SecurityPolicy } from "./types.js";
 
 export type JailStrength = "strong" | "partial" | "none";
@@ -31,7 +32,7 @@ export const PROVIDER_SECURITY_CAPABILITIES: Record<ProviderId, ProviderSecurity
   },
 };
 
-export type SecurityMark = "partial-filesystem" | "mcp-unenforced";
+export type SecurityMark = "partial-filesystem" | McpMark;
 
 export interface SecurityEvaluation {
   readonly provider: ProviderId;
