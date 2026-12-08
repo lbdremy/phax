@@ -1,8 +1,9 @@
 // Rspress config for phax.run. It renders site/generated/www/docs, which
 // `pnpm site:build` (site/build/site.ts) writes from site/www/pages.ts, into
 // site/www/doc_build, with the nav site/build/www.ts gives the page map. It
-// shares the docs' theme (site/theme), whose home tells a phax.run page by its
-// `phaxSite: www` frontmatter. The meta description is the person pitch; link
+// shares the docs' theme (site/theme), whose home layout renders phax.run's
+// marketing home from the home page's `marketingHome` frontmatter (only
+// phax.run's home has it). The meta description is the person pitch; link
 // previews name phax.run's page URLs and the same social card. No search,
 // llms.txt, last-updated, edit links, analytics or remote resource.
 import { resolve } from "node:path";

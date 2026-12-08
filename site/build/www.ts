@@ -66,13 +66,6 @@ const GOLDEN_PATH_LABEL = "The golden path";
 /** phax.run's build output, as findings name it. */
 export const WWW_OUT_LABEL = "site/www/doc_build";
 
-/**
- * The frontmatter value that marks a phax.run page for the shared theme
- * (`phaxSite: www`): site/theme/index.tsx renders a home with
- * site/theme/MarketingHome.tsx, and only phax.run has one.
- */
-export const WWW_SITE_MARK = "www";
-
 /** A link the marketing home shows: its text and where it goes. */
 export interface WwwHomeLink {
   readonly text: string;
@@ -393,10 +386,9 @@ export function generateWww(input: GenerateWwwInput): GeneratedWww {
   for (const page of pageMap.pages) {
     const transform = transformMarkdown(`${PAGE_MAP_LABEL} ${page.route}`, page.body);
     findings.push(...transform.findings.map((finding) => finding.message));
-    const extra = [
-      `phaxSite: ${WWW_SITE_MARK}`,
-      ...(page.home === undefined ? [] : homeFrontmatter(page, page.home)),
-    ];
+    // The `marketingHome` key homeFrontmatter writes is what the shared
+    // theme's HomeLayout renders MarketingHome from; no other page has it.
+    const extra = page.home === undefined ? [] : homeFrontmatter(page, page.home);
     const body = applyEdits(page.body, transform.edits).trim();
     rendered.push({
       route: page.route,
@@ -424,7 +416,7 @@ export function generateWww(input: GenerateWwwInput): GeneratedWww {
       const body = applyEdits(text, withEdits(transform, links.edits).edits).trimEnd();
       rendered.push({
         route: comparison.route,
-        content: `${frontmatter(comparison.title, comparison.description, [`phaxSite: ${WWW_SITE_MARK}`])}${body}\n`,
+        content: `${frontmatter(comparison.title, comparison.description)}${body}\n`,
         headingIds: transform.headings.map((heading) => heading.id),
       });
     }

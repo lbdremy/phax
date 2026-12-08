@@ -100,11 +100,10 @@ describe("generateWww", () => {
   it("renders the home as the marketing home: title, tagline, pitch, start, tour, overviews in reader order, footer", () => {
     const home = result.files.get("docs/index.md") ?? "";
     const lines = home.split("\n");
-    expect(lines.slice(0, 6)).toEqual([
+    expect(lines.slice(0, 5)).toEqual([
       "---",
       `title: ${JSON.stringify(TITLE)}`,
       `description: ${JSON.stringify(PERSON_PITCH)}`,
-      "phaxSite: www",
       "pageType: home",
       'titleSuffix: "Build your software factory with phax"',
     ]);
@@ -140,7 +139,7 @@ describe("generateWww", () => {
   it("renders a comparison at its /compare route with the docs' title and description", () => {
     const page = result.files.get("docs/compare/spec-kit-vs-phax.md") ?? "";
     expect(page).toContain('title: "Spec Kit vs. phax"\n');
-    expect(page).toContain("phaxSite: www\n");
+    expect(page).not.toContain("marketingHome");
     expect(page).toContain("](https://docs.phax.run/guide/findings)");
     expect(page).not.toContain("](../findings.md)");
   });
@@ -183,7 +182,7 @@ describe("generateWww", () => {
     });
     const markdown = acme.files.get("docs/tech-leads.md") ?? "";
     expect(markdown).toContain('title: "For tech leads"\n');
-    expect(markdown).toContain("phaxSite: www\n");
+    expect(markdown).not.toContain("marketingHome");
     expect(markdown).not.toContain("pageType");
     expect(markdown).toContain("Because \\{braces\\} stay text.");
   });
