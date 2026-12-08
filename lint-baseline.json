@@ -2847,7 +2847,7 @@
       "kind": "diagnostic",
       "file": "tests/integration/legacyRunFiles.test.ts",
       "rule": "typescript/no-unsafe-type-assertion",
-      "count": 7,
+      "count": 6,
       "reason": "debt"
     },
     {
