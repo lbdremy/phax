@@ -1276,12 +1276,6 @@
     {
       "type": "types",
       "file": "src/domain/security/capabilities.ts",
-      "name": "CapabilitySupport",
-      "reason": "debt"
-    },
-    {
-      "type": "types",
-      "file": "src/domain/security/capabilities.ts",
       "name": "JailStrength",
       "reason": "debt"
     },
