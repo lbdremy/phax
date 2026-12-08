@@ -2,8 +2,8 @@
   "$schema": "https://docs.phax.run/schemas/plan-approval-record/0.40.0.json",
   "artifact": "docs/plans/2612080940-marketing-site-plan.md",
   "planFingerprint": "64a2f17ff3c26d6e8df6f1f2b091c704fa7f93c0385e752340884bf87e066ca3",
-  "approvedAt": "2026-12-08T10:17:06.404Z",
-  "baseline": "8b8aa2d6a5275ccdcae4aa5837566d84370af9c2",
+  "approvedAt": "2026-12-08T15:18:11.994Z",
+  "baseline": "bd36cf032c792cb248d7c35a29208f2a8b79bc66",
   "code": null,
   "sourceSpec": {
     "path": "docs/specs/2612071619-marketing-site.md",
