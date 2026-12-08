@@ -33,7 +33,7 @@ Each of these is already covered. `pnpm gen:usage-spec` and `pnpm docs:cli` are 
 - The build output `site/www/doc_build/` is kept out of lint, format, knip and typecheck through `.gitignore` alone (the existing `site/doc_build` entries in .oxfmtrc.json and .oxlintrc.json are protected). Phase-03 verifies that oxlint, oxfmt and knip skip it after a build. If any tool does not, the phase stops and names the ignorePatterns line the operator must add. Loss accepted: a possible stop in phase-03 rather than a workaround.
 - The acceptance pair covers the store's pure checks only: exact texts, the factory exception, verified-against, proven and drift. These are the requirements the spec states as input/output rules. The site build checks, the page rendering and the preview check are tested in-phase, because their shape is the build's design, not the spec's surface. Loss accepted: those guarantees are not frozen before their code exists.
 
-## Open questions
+## Arbitrated questions
 
 ### q-compare-checks — The phax.run-page checks (no "proven" §5.8, "verified code" without its checks §5.7, rejected names §5.24): do they read the full text of the moved comparison pages, or phax.run's own pages plus the comparisons' name places (one-line difference, key distinction, description, composability note) as today?
 
@@ -41,6 +41,13 @@ Each of these is already covered. `pnpm gen:usage-spec` and `pnpm docs:cli` are 
 - full-text-quotes-exempt — Full text of every phax.run page, the comparisons included, with quoted material (blockquotes, text in quotation marks, link text and headings naming other tools' concepts) exempted — abandons: An exact, reviewable check: the comparisons quote other vendors ("proven adapters", "agent harness", "Harness engineering") and name a section "The loop and the harness". The exemption becomes a heuristic that judges grammar and needs an allowlist of headings the spec forbids changing.
 
 Recommendation: own-pages — The comparisons describe other tools in their own words and quote them, and the spec forbids changing their titles and axes. A string check over their full text either fails on those quotes or needs a heuristic exemption, which is the kind of judging grammar that q-factory-exception rejected. The places where a comparison speaks for phax (one-line difference, key distinction, description, composability note) are already checked, and ac-rejected's edited comparison is caught there.
+
+Decision: own-pages — by operator (Rémy Loubradou), 2026-12-08
+Why: Decided by the operator on 2026-12-08. Advocate: The strongest case for full-text-quotes-exempt: a sentence deep in a comparison that calls phax a harness or says proven in phax's own voice would slip past the name-place checks, and only a full-text check over every phax.run page would catch it. Principles: C1, C2. Reversibility: cheap. Revised: none. Phase: phase-04.
+
+## Decision log
+
+- 2026-12-08 q-compare-checks decided own-pages — operator (Rémy Loubradou)
 
 ---
 

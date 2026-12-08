@@ -27,7 +27,8 @@
       "The build output `site/www/doc_build/` is kept out of lint, format, knip and typecheck through `.gitignore` alone (the existing `site/doc_build` entries in .oxfmtrc.json and .oxlintrc.json are protected). Phase-03 verifies that oxlint, oxfmt and knip skip it after a build. If any tool does not, the phase stops and names the ignorePatterns line the operator must add. Loss accepted: a possible stop in phase-03 rather than a workaround.",
       "The acceptance pair covers the store's pure checks only: exact texts, the factory exception, verified-against, proven and drift. These are the requirements the spec states as input/output rules. The site build checks, the page rendering and the preview check are tested in-phase, because their shape is the build's design, not the spec's surface. Loss accepted: those guarantees are not frozen before their code exists."
     ],
-    "openQuestions": [
+    "openQuestions": [],
+    "arbitratedQuestions": [
       {
         "id": "q-compare-checks",
         "question": "The phax.run-page checks (no \"proven\" §5.8, \"verified code\" without its checks §5.7, rejected names §5.24): do they read the full text of the moved comparison pages, or phax.run's own pages plus the comparisons' name places (one-line difference, key distinction, description, composability note) as today?",
@@ -44,10 +45,31 @@
           }
         ],
         "recommendation": "own-pages",
-        "rationale": "The comparisons describe other tools in their own words and quote them, and the spec forbids changing their titles and axes. A string check over their full text either fails on those quotes or needs a heuristic exemption, which is the kind of judging grammar that q-factory-exception rejected. The places where a comparison speaks for phax (one-line difference, key distinction, description, composability note) are already checked, and ac-rejected's edited comparison is caught there."
+        "rationale": "The comparisons describe other tools in their own words and quote them, and the spec forbids changing their titles and axes. A string check over their full text either fails on those quotes or needs a heuristic exemption, which is the kind of judging grammar that q-factory-exception rejected. The places where a comparison speaks for phax (one-line difference, key distinction, description, composability note) are already checked, and ac-rejected's edited comparison is caught there.",
+        "verdict": {
+          "kind": "decided",
+          "chosen": "own-pages",
+          "abandoned": [
+            "full-text-quotes-exempt"
+          ],
+          "why": "Decided by the operator on 2026-12-08.",
+          "advocate": "The strongest case for full-text-quotes-exempt: a sentence deep in a comparison that calls phax a harness or says proven in phax's own voice would slip past the name-place checks, and only a full-text check over every phax.run page would catch it.",
+          "principles": [
+            "C1",
+            "C2"
+          ],
+          "reversibility": "cheap",
+          "by": {
+            "kind": "operator",
+            "name": "Rémy Loubradou"
+          },
+          "at": "2026-12-08T10:06:14.069Z",
+          "revised": [],
+          "phase": "phase-04"
+        },
+        "history": []
       }
-    ],
-    "arbitratedQuestions": []
+    ]
   },
   "phases": [
     {
