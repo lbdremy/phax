@@ -1,7 +1,10 @@
 ---
-status: Draft
+status: Approved
 source-spec: docs/specs/2612071619-marketing-site.md
 completes-spec: true
+approved:
+  date: 2026-12-08
+  baseline: 8b8aa2d
 ---
 # Marketing site
 
