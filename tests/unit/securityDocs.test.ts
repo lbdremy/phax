@@ -71,10 +71,14 @@ describe("docs/security.md", () => {
   it("says a Codex session leaves out the user's other Codex settings under every enforced mode", () => {
     for (const mode of ENFORCED_MCP_MODES) expect(page).toContain(`\`${mode}\``);
     expect(page).toMatch(
-      /Under `disabled`, `local-only` and `allowlist`, every session starts with `--ignore-user-config`/,
+      /Under `disabled`, `local-only` and `allowlist`, every agent session starts with `--ignore-user-config`/,
     );
     expect(page).toMatch(/leaves out every other key of `\$CODEX_HOME\/config\.toml`/);
     expect(page).toMatch(/`provider-default` is the mode that keeps them/);
+  });
+
+  it("says sealed Codex completions (plan extraction) do not get --ignore-user-config yet", () => {
+    expect(page).toMatch(/Sealed Codex completions do not get it yet\. Plan extraction/);
   });
 
   it("shows the unsafe banner the code prints", () => {
