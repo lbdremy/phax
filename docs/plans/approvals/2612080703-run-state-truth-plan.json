@@ -1,0 +1,16 @@
+{
+  "$schema": "https://docs.phax.run/schemas/plan-approval-record/0.40.0.json",
+  "artifact": "docs/plans/2612080703-run-state-truth-plan.md",
+  "planFingerprint": "295d80c494f803307b42c4f0dee1c40c8f9fd4fcbae6d4baa0ac91acfc64fb8d",
+  "approvedAt": "2026-12-08T09:37:33.124Z",
+  "baseline": "b3c856cc4220055e054fb5e77caba0b58670497b",
+  "code": null,
+  "sourceSpec": {
+    "path": "docs/specs/2612071703-run-state-truth.md",
+    "fingerprint": "3578aa29a21243c524ed6446845a06aba9b1deb6f4444ba9944e5509ac0a1cc4"
+  },
+  "approvedBy": {
+    "kind": "operator",
+    "name": "Rémy Loubradou"
+  }
+}

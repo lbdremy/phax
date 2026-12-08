@@ -1,7 +1,10 @@
 ---
-status: Draft
+status: Approved
 source-spec: docs/specs/2612071703-run-state-truth.md
 completes-spec: true
+approved:
+  date: 2026-12-08
+  baseline: b3c856c
 ---
 # Run state tells the truth
 
