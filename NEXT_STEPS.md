@@ -353,7 +353,9 @@ SEC-08, SEC-09 and SEC-23 (`security-high-fixes`, #265); SEC-30 (`small-fixes-wa
   config the session wrote, so SEC-01 closes PHAX_HOME inside phase worktrees too), SEC-03 (the brief's
   config root), explicit `GIT_DIR`/`GIT_WORK_TREE`, and the residual #265 names: config planted in
   the common `.git/config` by gate code, closed only by an OS sandbox (wave 2's "allowed shell
-  commands run unconfined").
+  commands run unconfined"). Also SEC-01 (the Codex probe's finding 4, codex-cli 0.172.0,
+  2026-12-08): a worktree's `.codex/config.toml` loads under a trusted main repository whenever
+  the user config loads, that is under `mcp.mode: "provider-default"`.
 - **Phase 2 — run state tells the truth.** Persist the effective security mode in
   `run-status.json` and rebuild it on resume (warn on drift, unsafe banner on resume too); enforce
   or honestly mark Codex MCP (`-c mcp_servers={}` or `mcp-unenforced`); record enforcement
@@ -632,9 +634,9 @@ desktop — none is promised by the announcement.
 - [ ] **A resume after a network pause starts a new provider session.** It keeps the worktree but
       not the session's context; resuming the paused session would save the tokens spent before the
       outage.
-- [ ] **A run does not keep its `--provider-priority`.** A resume without it routes by
-      `providers.json`: on 2026-10-28 a Claude run resumed on Vibe. The hints now repeat the flag;
-      persisting it with the run would make the plain resume right.
+- [x] **A run does not keep its `--provider-priority`.** A resume without it routes by
+      `providers.json`: on 2026-10-28 a Claude run resumed on Vibe. Closed by `run-state-truth`: the
+      run records its priority, a resume keeps it, and the hints are the plain `phax resume`.
 - [ ] **Codex with a ChatGPT login accepts only `gpt-6-luna`.** Probed 2026-10-30 (codex-cli 0.165.0):
       `gpt-6-sol`, the config default, and `gpt-5.5` fail the turn with "model is not supported when
       using Codex with a ChatGPT account". phax's routing catalog offers both for Codex, so a phase routed
@@ -700,7 +702,12 @@ desktop — none is promised by the announcement.
       as the turn's and moves it to `refused-turn-NN/`. Nothing is lost, but the person must copy
       it back. Compare against the fingerprint only for a turn that could write, or name the file
       in the resume output.
-- [ ] **A refused `phax resume` should leave the run as it was.** Today `RunResumeRequested` moves the
+- [ ] **Codex completions carry no MCP mode.** `buildCodexCompletionArgs` (plan extraction and
+      the other sealed structured calls) has no security policy, so a sealed Codex completion still
+      loads the user's MCP servers. Residual of `run-state-truth`, beside SEC-01: give completions
+      the policy's MCP mode and `--ignore-user-config`.
+- [x] **A refused `phax resume` should leave the run as it was.** Closed by `run-state-truth`: the
+      restart checks run before `RunResumeRequested`. Before it, `RunResumeRequested` moved the
       run to `running` before the start preflight re-checks it. A refusal (exit 11) then reaches the
       `RunFailed` guard in `executePlan`, and the run becomes `failed`, which `resume` refuses for
       good until `phax reset-phase`. This holds for every re-check: MCP file, records clone,
