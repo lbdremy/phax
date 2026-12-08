@@ -6060,14 +6060,14 @@
       "kind": "diagnostic",
       "file": "tests/unit/site/generate.test.ts",
       "rule": "typescript/no-unnecessary-type-assertion",
-      "count": 8,
+      "count": 3,
       "reason": "debt"
     },
     {
       "kind": "diagnostic",
       "file": "tests/unit/site/generate.test.ts",
       "rule": "typescript/no-unsafe-type-assertion",
-      "count": 4,
+      "count": 1,
       "reason": "debt"
     },
     {
