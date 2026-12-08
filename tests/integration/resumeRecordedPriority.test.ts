@@ -74,7 +74,7 @@ const allOutput = (call: RunnerCallResult): string => `${call.out}\n${call.err}`
 
 describe("phax resume routes by the recorded provider priority", { timeout: 120_000 }, () => {
   // ac-priority-kept
-  it.fails("routes phase-02 by the --provider-priority the run started with, not model-routing.json", async () => {
+  it("routes phase-02 by the --provider-priority the run started with, not model-routing.json", async () => {
     run = await createRecordedRun({
       profile: "secure",
       homePriority: ["mistral-vibe", "codex-cli", "claude-code"],
@@ -91,7 +91,7 @@ describe("phax resume routes by the recorded provider priority", { timeout: 120_
   });
 
   // ac-routing-drift-warned
-  it.fails("warns that model-routing.json's priority changed and routes the restarted phase by the recorded list", async () => {
+  it("warns that model-routing.json's priority changed and routes the restarted phase by the recorded list", async () => {
     const recordedList: ReadonlyArray<ProviderId> = ["claude-code", "codex-cli"];
     const editedList: ReadonlyArray<ProviderId> = ["codex-cli", "claude-code"];
     run = await createRecordedRun({ profile: "secure", homePriority: recordedList });
@@ -110,7 +110,7 @@ describe("phax resume routes by the recorded provider priority", { timeout: 120_
   });
 
   // ac-priority-flag-replaces
-  it.fails("records a resume's --provider-priority before the restarted phase starts, and a later plain resume routes by it", async () => {
+  it("records a resume's --provider-priority before the restarted phase starts, and a later plain resume routes by it", async () => {
     const startList: ReadonlyArray<ProviderId> = ["claude-code", "mistral-vibe"];
     const givenList: ReadonlyArray<ProviderId> = ["codex-cli", "claude-code"];
     run = await createRecordedRun({ profile: "secure", homePriority: startList });

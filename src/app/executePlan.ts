@@ -129,6 +129,7 @@ import type { RecordPhaseOutcome, RecordStop } from "../schemas/runRecord.js";
 import type { PhaseMode } from "../schemas/phaxPlan.js";
 import { recordStopFromPersisted, recordStopOf } from "../domain/records/stopRecord.js";
 import { tracedStep } from "./telemetry/stopTelemetry.js";
+import type { NonEmptyArray } from "../domain/routing/priorityOverride.js";
 import type { ProviderId } from "../domain/routing/types.js";
 import { reconcilePhaseFiles } from "./reconcilePhaseFiles.js";
 import { dispatch, type DispatcherContext } from "./dispatcher.js";
@@ -371,7 +372,14 @@ export interface ExecutePlanOptions {
   readonly home: UsableHome;
   readonly runPath: string;
   readonly runId: RunId;
+  /** The mode every session runs with: `phax run`'s effective mode, or the one a resumed run recorded. */
   readonly securityMode?: SecurityMode | undefined;
+  /**
+   * A resume's `--provider-priority` that replaces the run's recorded priority: recorded in
+   * run-status.json (ProviderPriorityRecorded) before RunResumeRequested. `cleared.routing`
+   * already routes by it.
+   */
+  readonly priorityToRecord?: NonEmptyArray<ProviderId> | undefined;
   // Skill edit consent: `phax run --allow-skill-edits`, or the consent recorded
   // in run-status.json on resume. Absent means no consent, so a plan declaring
   // `.claude/skills/**` files is refused at preflight.
@@ -1607,6 +1615,20 @@ export function executePlan(
       resumeAfterHandoff && config.records.enabled && resumePhaseId !== undefined
         ? !(yield* phaseRecordExists(resumePhaseId))
         : false;
+    // A resume's --provider-priority that replaces the recorded one is recorded
+    // once every check has passed and before RunResumeRequested, so the
+    // restarted phase's first session already sees it. Still under
+    // reentryReading: a failed write leaves the run's state as it was.
+    if (opts.priorityToRecord !== undefined) {
+      yield* dispatch(
+        {
+          ...eventBase(resumePhaseId),
+          type: "ProviderPriorityRecorded",
+          providers: opts.priorityToRecord,
+        },
+        dispatchCtx(resumePhaseFolderPath, resumePhaseId),
+      );
+    }
     reentryReading = false;
 
     // Lift a rate-limited run+phase back to running. On a fresh run the reducer

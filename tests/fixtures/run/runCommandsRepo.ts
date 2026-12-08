@@ -20,6 +20,7 @@ import {
 } from "../../../src/cli/commandLibrary/contract/index.js";
 import { phaxProgram } from "../../../src/cli/definitions/program.js";
 import { decodeShortName } from "../../../src/domain/branded.js";
+import { DEFAULT_MODEL_ROUTING } from "../../../src/domain/routing/defaults.js";
 import { finalizeExtractedPlan } from "../../../src/domain/plan/finalize.js";
 import { extractPlanDeterministic } from "../../../src/domain/plan/parsePlanMarkdown.js";
 import { makeFakeBackend } from "../../../src/infra/fakes/backend.js";
@@ -237,8 +238,17 @@ export async function makeRunCommandsRepo(): Promise<RunCommandsRepo> {
     NodeFileSystemLayer,
     NoopSystemTelemetryLayer,
   );
+  // What `phax run` records against the temporary home, which holds no model-routing.json: the
+  // built-in priority, so a resume finds no drift.
+  const recording = {
+    ...RECORDED_RUN,
+    providerPriority: {
+      providers: DEFAULT_MODEL_ROUTING.providerPriority,
+      source: "model-routing",
+    },
+  } as const;
   const { runPath } = await Effect.runPromise(
-    createRunFolder(shortName, RESUMABLE_PLAN, plan, config, RECORDED_RUN).pipe(
+    createRunFolder(shortName, RESUMABLE_PLAN, plan, config, recording).pipe(
       Effect.provide(setupLayers),
     ),
   );

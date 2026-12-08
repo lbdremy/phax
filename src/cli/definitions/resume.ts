@@ -14,7 +14,10 @@
 // lock: an unconfirmed call is refused with 15, and a preview answered, only once every check the
 // resume would make has passed, each refusal keeping its code. The definition then prints the
 // decision and with --yes hands the cleared plan to executePlan. It reads none of the run's files
-// itself.
+// itself. The cleared resume also answers what the resume runs with (the recorded mode and
+// priority, or the priority --provider-priority replaces it with): the definition prints its drift
+// warnings (stderr) and the replaced-priority line, and hands the mode and the priority owed to
+// run-status.json to executePlan.
 import { join, resolve } from "node:path";
 import { Effect, Match, Result, type Layer } from "effect";
 import * as Schema from "effect/Schema";
@@ -43,6 +46,7 @@ import {
   type NonEmptyArray,
   parseProviderPriority,
 } from "../../domain/routing/priorityOverride.js";
+import type { ResumeRecorded } from "../../domain/resumeRecorded.js";
 import type { ProviderId } from "../../domain/routing/types.js";
 import { runKey } from "../../domain/runRef.js";
 import { makeNodeGitLayer } from "../../infra/git.js";
@@ -166,6 +170,34 @@ function configurationLine(source: ResumeConfigSource): string {
   const files =
     source.localOverlay === null ? source.project : `${source.project} and ${source.localOverlay}`;
   return `configuration reloaded from ${files} (${source.changed ? "changed" : "unchanged"})`;
+}
+
+/** A provider priority as the resume's lines write it. */
+const providerList = (providers: ReadonlyArray<ProviderId>): string => providers.join(" → ");
+
+/** The warnings (stderr) a resume prints about drift: the recorded value is kept. */
+function driftWarnings(recorded: ResumeRecorded): ReadonlyArray<string> {
+  const { modeDrift, priorityDrift } = recorded;
+  return [
+    ...(modeDrift === null
+      ? []
+      : [
+          `Warning: phax.json now says security.profile "${modeDrift.current}"; this run keeps "${modeDrift.recorded}", the mode it started with. Start a new run to change it.`,
+        ]),
+    ...(priorityDrift === null
+      ? []
+      : [
+          `Warning: model-routing.json now says providerPriority ${providerList(priorityDrift.current)}; this run keeps ${providerList(priorityDrift.recorded)}, the priority it started with. Start a new run to change it.`,
+        ]),
+  ];
+}
+
+/** The line naming the priority a resume's --provider-priority replaces, or null. */
+function priorityReplacedLine(recorded: ResumeRecorded): string | null {
+  const replaced = recorded.priorityReplaced;
+  return replaced === null
+    ? null
+    : `provider priority: ${providerList(replaced.given)} (from --provider-priority, replaces ${providerList(replaced.replaced)} recorded at start)`;
 }
 
 /** The exit of each resume preflight refusal, as `phax resume` refused it before the move: 1 for
@@ -300,7 +332,7 @@ function runResumeCommand(
     }
 
     const { resumable } = checked;
-    const { cleared, runId } = checked.cleared;
+    const { cleared, runId, recorded } = checked.cleared;
     const { namespace, shortName, crossProject, qualifiedName, runPath } = resumable.located;
     const { runStatus, decision, plan } = resumable;
 
@@ -335,6 +367,10 @@ function runResumeCommand(
       );
     }
     yield* call.say(configurationLine(configuration.source));
+    // The resume runs with the recorded mode and priority: drift is warned, never followed.
+    for (const warning of driftWarnings(recorded)) yield* call.progress(warning);
+    const replacedLine = priorityReplacedLine(recorded);
+    if (replacedLine !== null) yield* call.say(replacedLine);
 
     if (call.confirmation === "dry-run") {
       const answer: RunAnswer = {
@@ -391,6 +427,10 @@ function runResumeCommand(
           skipAcceptance: call.skipAcceptance,
           phaxVersion: readPackageVersion(),
           output: out,
+          // Every session, fix turn, handoff turn and run-end review runs with the recorded
+          // mode; `cleared.routing` already routes by the effective priority.
+          securityMode: recorded.security.mode,
+          priorityToRecord: recorded.priorityToRecord ?? undefined,
           // Skill edit consent is given only at `phax run`; resume inherits it.
           allowSkillEdits: runStatus.allowSkillEdits === true,
           verbose: call.verbose,

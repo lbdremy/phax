@@ -13,6 +13,7 @@ export const phaxDispositionMatrix = {
   created: {
     RunStarted: "Handled",
     RunResumeRequested: "Rejected",
+    ProviderPriorityRecorded: "Rejected",
     RunInterruptRequested: "Rejected",
     RunArchiveRequested: "Rejected",
     RunFailed: "Rejected",
@@ -54,6 +55,7 @@ export const phaxDispositionMatrix = {
   running: {
     RunStarted: "Rejected",
     RunResumeRequested: "Ignored",
+    ProviderPriorityRecorded: "Handled",
     RunInterruptRequested: "Handled",
     RunArchiveRequested: "Rejected",
     RunFailed: "Handled",
@@ -95,6 +97,7 @@ export const phaxDispositionMatrix = {
   rate_limited: {
     RunStarted: "Rejected",
     RunResumeRequested: "Handled",
+    ProviderPriorityRecorded: "Handled",
     RunInterruptRequested: "Handled",
     RunArchiveRequested: "Rejected",
     RunFailed: "Handled",
@@ -136,6 +139,7 @@ export const phaxDispositionMatrix = {
   interrupted: {
     RunStarted: "Rejected",
     RunResumeRequested: "Handled",
+    ProviderPriorityRecorded: "Handled",
     RunInterruptRequested: "Ignored",
     RunArchiveRequested: "Rejected",
     RunFailed: "Handled",
@@ -177,6 +181,7 @@ export const phaxDispositionMatrix = {
   review_open: {
     RunStarted: "Rejected",
     RunResumeRequested: "Rejected",
+    ProviderPriorityRecorded: "Rejected",
     RunInterruptRequested: "Rejected",
     RunArchiveRequested: "Handled",
     RunFailed: "Rejected",
@@ -218,6 +223,7 @@ export const phaxDispositionMatrix = {
   awaiting_review: {
     RunStarted: "Rejected",
     RunResumeRequested: "Handled",
+    ProviderPriorityRecorded: "Handled",
     RunInterruptRequested: "Ignored",
     RunArchiveRequested: "Rejected",
     RunFailed: "Rejected",
@@ -259,6 +265,7 @@ export const phaxDispositionMatrix = {
   failed: {
     RunStarted: "Rejected",
     RunResumeRequested: "Rejected",
+    ProviderPriorityRecorded: "Rejected",
     RunInterruptRequested: "Rejected",
     RunArchiveRequested: "Rejected",
     RunFailed: "Ignored",
@@ -300,6 +307,7 @@ export const phaxDispositionMatrix = {
   completed: {
     RunStarted: "Rejected",
     RunResumeRequested: "Rejected",
+    ProviderPriorityRecorded: "Rejected",
     RunInterruptRequested: "Rejected",
     RunArchiveRequested: "Handled",
     RunFailed: "Rejected",
@@ -341,6 +349,7 @@ export const phaxDispositionMatrix = {
   stopped: {
     RunStarted: "Rejected",
     RunResumeRequested: "Rejected",
+    ProviderPriorityRecorded: "Rejected",
     RunInterruptRequested: "Rejected",
     RunArchiveRequested: "Rejected",
     RunFailed: "Rejected",
@@ -382,6 +391,7 @@ export const phaxDispositionMatrix = {
   archived: {
     RunStarted: "Rejected",
     RunResumeRequested: "Rejected",
+    ProviderPriorityRecorded: "Rejected",
     RunInterruptRequested: "Rejected",
     RunArchiveRequested: "Rejected",
     RunFailed: "Rejected",

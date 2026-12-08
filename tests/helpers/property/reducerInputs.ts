@@ -20,6 +20,8 @@ import {
 } from "../../../src/domain/errors.js";
 import type { PhaxEvent, PhaxEventType } from "../../../src/domain/events.js";
 import { interpret } from "../../../src/domain/reducer.js";
+import type { NonEmptyArray } from "../../../src/domain/routing/priorityOverride.js";
+import type { ProviderId } from "../../../src/domain/routing/types.js";
 import type { RunReviewInfo } from "../../../src/domain/runReviewInfo.js";
 import type { ProtectedChange } from "../../../src/domain/security/protectedPaths.js";
 import { TERMINAL_PHASE_STATES } from "../../../src/domain/state.js";
@@ -172,6 +174,14 @@ const lastCloseArb: fc.Arbitrary<LastClose> = reviewStopFile
 
 const stopCause: fc.Arbitrary<StopCause> = fc.constantFrom("declared", "held");
 
+// A provider priority as `--provider-priority` gives it: distinct ids, at least one.
+const providerPriority: fc.Arbitrary<NonEmptyArray<ProviderId>> = fc
+  .uniqueArray(fc.constantFrom<ProviderId>("claude-code", "mistral-vibe", "codex-cli"), {
+    minLength: 1,
+    maxLength: 3,
+  })
+  .map(([first, ...rest]) => [first ?? "claude-code", ...rest]);
+
 const closedBy = fc.record({ name: word, email: word });
 const acceptanceStep = fc.constantFrom("authored", "none");
 
@@ -220,6 +230,10 @@ export const EVENT_GENERATORS: {
 } = {
   RunStarted: plain("RunStarted"),
   RunResumeRequested: plain("RunResumeRequested"),
+  ProviderPriorityRecorded: event(
+    "ProviderPriorityRecorded",
+    fc.record({ providers: providerPriority }),
+  ),
   RunInterruptRequested: plain("RunInterruptRequested"),
   RunArchiveRequested: event(
     "RunArchiveRequested",

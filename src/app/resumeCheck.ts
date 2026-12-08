@@ -37,7 +37,11 @@ type InReviewResumable = Extract<
   { readonly kind: "in-review" }
 >;
 
-/** A run every check of a resume passed: the resume preflight's proof and the cleared plan. */
+/**
+ * A run every check of a resume passed: the resume preflight's proof and the cleared plan, with
+ * what the resume runs with (`cleared.recorded`: the recorded mode, the effective priority, the
+ * priority owed to run-status.json and the drift facts).
+ */
 interface ClearedResume {
   readonly kind: "resume";
   readonly resumable: ResumingRun;
@@ -66,9 +70,10 @@ export function isResumePreflightRefusal(
 
 /**
  * The resume preflight, then, for a run that resumes, the clearing of its plan from the next
- * phase: the plan.md read, the run preflight set with its assignment and acceptance checks, the
- * routing configuration and the runsFrom globs. A run already in review is not cleared. Takes no
- * lock and writes nothing.
+ * phase: the plan.md read, the recorded mode and priority decided against the configuration,
+ * model-routing.json and the resume's `--provider-priority`, the run preflight set routed by the
+ * effective priority with its assignment and acceptance checks, the routing configuration and the
+ * runsFrom globs. A run already in review is not cleared. Takes no lock and writes nothing.
  */
 export function checkResume(
   input: ResumePreflightInput,

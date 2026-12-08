@@ -76,6 +76,11 @@ const networkFailureError = new AgentSessionFailedError({
 const samples = {
   RunStarted: { ...base, type: "RunStarted" },
   RunResumeRequested: { ...base, type: "RunResumeRequested" },
+  ProviderPriorityRecorded: {
+    ...base,
+    type: "ProviderPriorityRecorded",
+    providers: ["codex-cli", "claude-code"],
+  },
   RunInterruptRequested: { ...base, type: "RunInterruptRequested" },
   RunArchiveRequested: {
     ...base,
@@ -291,6 +296,8 @@ function visit(event: PhaxEvent): string {
       return event.type;
     case "RunFailed":
       return `${event.type}:${String(event.cause)}`;
+    case "ProviderPriorityRecorded":
+      return `${event.type}:${event.providers.join(",")}`;
     case "PhaseStartRequested":
       return `${event.type}:${event.phaseId}`;
     case "WorktreeCreated":
