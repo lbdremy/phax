@@ -36,6 +36,7 @@ import { phaseStatusFile } from "../helpers/phaseStatusFixture.js";
 import { liftFixturePhaxPlanToCurrent } from "../helpers/liftFixturePhaxPlan.js";
 import { processOutput } from "../helpers/processOutput.js";
 import { checkedHome } from "../helpers/testHome.js";
+import { runStatusFile, RECORDED_RUN } from "../helpers/runStatusFixture.js";
 
 // A temporary home for the modules that compute their ~/.phax paths at import.
 /** `phax resume <ref>` through the runner: stdout lines to `port.log`, stderr (notes and a
@@ -192,7 +193,9 @@ describe("executePlan — resume from startIndex: 1", () => {
       NoopSystemTelemetryLayer,
     );
     const { runPath, runId } = await Effect.runPromise(
-      createRunFolder(shortName, planMdFor(plan), plan, config).pipe(Effect.provide(setupLayers)),
+      createRunFolder(shortName, planMdFor(plan), plan, config, RECORDED_RUN).pipe(
+        Effect.provide(setupLayers),
+      ),
     );
 
     // Simulate phase-01 already completed: write committed status with worktreePath.
@@ -244,17 +247,18 @@ describe("executePlan — resume from startIndex: 1", () => {
     // Advance run-status to "running" (as it would be after the run started).
     await writeFile(
       join(runPath, "run-status.json"),
-      JSON.stringify({
-        version: 1,
-        namespace: "test-project",
-        shortName: "my-run",
-        runId,
-        state: "running",
-        createdAt: now,
-        updatedAt: now,
-        phasesCount: 2,
-        gateProfileId: "full",
-      }),
+      JSON.stringify(
+        runStatusFile({
+          namespace: "test-project",
+          shortName: "my-run",
+          runId,
+          state: "running",
+          createdAt: now,
+          updatedAt: now,
+          phasesCount: 2,
+          gateProfileId: "full",
+        }),
+      ),
     );
 
     // Pre-create phase-02 worktree directory with the handoff file the agent would produce.
@@ -401,7 +405,9 @@ describe("executePlan — resume from startIndex: 1", () => {
       NoopSystemTelemetryLayer,
     );
     const { runPath, runId } = await Effect.runPromise(
-      createRunFolder(shortName, planMdFor(plan), plan, config).pipe(Effect.provide(setupLayers)),
+      createRunFolder(shortName, planMdFor(plan), plan, config, RECORDED_RUN).pipe(
+        Effect.provide(setupLayers),
+      ),
     );
 
     const now = new Date().toISOString();
@@ -451,17 +457,18 @@ describe("executePlan — resume from startIndex: 1", () => {
 
     await writeFile(
       join(runPath, "run-status.json"),
-      JSON.stringify({
-        version: 1,
-        namespace: "test-project",
-        shortName: "my-run",
-        runId,
-        state: "running",
-        createdAt: now,
-        updatedAt: now,
-        phasesCount: 2,
-        gateProfileId: "full",
-      }),
+      JSON.stringify(
+        runStatusFile({
+          namespace: "test-project",
+          shortName: "my-run",
+          runId,
+          state: "running",
+          createdAt: now,
+          updatedAt: now,
+          phasesCount: 2,
+          gateProfileId: "full",
+        }),
+      ),
     );
 
     const phase02WorktreePath = join(stateRoot, "worktrees", "test-project.my-run", "phase-02");
@@ -606,6 +613,7 @@ describe.each(OLDER_PLAN_SHAPES)(
           readFileSync(planMdPath, "utf8"),
           plan,
           config,
+          RECORDED_RUN,
           "plan.md",
         ).pipe(Effect.provide(NodeFileSystemLayer)),
       );

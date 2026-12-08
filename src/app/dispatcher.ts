@@ -5,7 +5,11 @@ import type { PhaxCommandType, StatePatch } from "../domain/effects.js";
 import type { PhaxEvent } from "../domain/events.js";
 import { interpret } from "../domain/reducer.js";
 import type { PhaxState } from "../domain/state.js";
-import type { RegistryCorruptionError, SetupCommandFailedError } from "../domain/errors.js";
+import type {
+  LegacyRunRefusedError,
+  RegistryCorruptionError,
+  SetupCommandFailedError,
+} from "../domain/errors.js";
 import type { RunId } from "../domain/branded.js";
 import {
   makeStateTransitionTelemetryEvent,
@@ -15,10 +19,11 @@ import { FileSystem, FsError } from "../ports/fs.js";
 import { Git, type GitError } from "../ports/git.js";
 import { Shell, type ShellError } from "../ports/shell.js";
 import { SystemTelemetry } from "../ports/systemTelemetry.js";
-import { readPhaseStatusFile, readRunStatusFile } from "../schemas/persisted.js";
+import { readPhaseStatusFile } from "../schemas/persisted.js";
 import type { PhaseStatus, RunStatus } from "../schemas/status.js";
 import { run as runEffect, type EffectRunnerContext } from "./effectRunner.js";
 import { composePhaxState } from "./phaxState.js";
+import { readRunStatusForWrite } from "./runStatusStore.js";
 
 export interface DispatcherContext {
   readonly runPath: string;
@@ -35,16 +40,14 @@ export interface DispatchResult {
   readonly executedEffects: readonly PhaxCommandType[];
 }
 
-function readPhaxState(ctx: DispatcherContext): Effect.Effect<PhaxState, FsError, FileSystem> {
+// The run's status is read for a write: every dispatch may persist it, so a
+// run an earlier phax started is refused before the reducer runs.
+function readPhaxState(
+  ctx: DispatcherContext,
+): Effect.Effect<PhaxState, FsError | LegacyRunRefusedError, FileSystem> {
   return Effect.gen(function* () {
     const fs = yield* FileSystem;
-    const runStatusPath = join(ctx.runPath, "run-status.json");
-    const runRaw = yield* fs.readText(runStatusPath);
-    const runParsed = JSON.parse(runRaw) as unknown;
-    const runDecoded = readRunStatusFile(runStatusPath, runParsed);
-    if (Result.isFailure(runDecoded)) {
-      return yield* Effect.fail(new FsError({ message: runDecoded.failure.message }));
-    }
+    const runStatus = yield* readRunStatusForWrite(ctx.runPath);
 
     let phase: PhaseStatus | undefined;
     if (ctx.phaseFolderPath !== undefined) {
@@ -61,7 +64,7 @@ function readPhaxState(ctx: DispatcherContext): Effect.Effect<PhaxState, FsError
       }
     }
 
-    return composePhaxState(runDecoded.success.state, runDecoded.success.lastError, phase);
+    return composePhaxState(runStatus.state, runStatus.lastError, phase);
   });
 }
 
@@ -119,7 +122,12 @@ export function dispatch(
   ctx: DispatcherContext,
 ): Effect.Effect<
   DispatchResult,
-  FsError | GitError | ShellError | SetupCommandFailedError | RegistryCorruptionError,
+  | FsError
+  | GitError
+  | ShellError
+  | SetupCommandFailedError
+  | RegistryCorruptionError
+  | LegacyRunRefusedError,
   FileSystem | Git | Shell | SystemTelemetry
 > {
   return Effect.gen(function* () {

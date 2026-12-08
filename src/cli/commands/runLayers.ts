@@ -68,6 +68,7 @@ import {
   PlanValidationError,
   ShortNameMismatchError,
   InvalidShortNameError,
+  LegacyRunRefusedError,
   RateLimitError,
   RecordsSyncRequiredError,
   RegistryCorruptionError,
@@ -260,7 +261,8 @@ export function exitCodeForError(err: unknown): number {
     err instanceof GateProfileUndefinedError ||
     err instanceof RunsFromMissingError ||
     err instanceof ShortNameMismatchError ||
-    err instanceof InvalidShortNameError
+    err instanceof InvalidShortNameError ||
+    err instanceof LegacyRunRefusedError
   )
     return 2;
   if (err instanceof UnsafeGitStateError) return 3;

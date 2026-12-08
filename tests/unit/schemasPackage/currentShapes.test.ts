@@ -130,6 +130,7 @@ import {
   readRecordManifestFile,
   readRegistryFile,
   readRunStatusFile,
+  runStatusView,
   readSpecApprovalsFile,
   readSpecDocumentFile,
   readSpecRecordFile,
@@ -335,7 +336,11 @@ type BridgeReader = (file: string, input: unknown) => Result.Result<unknown, unk
 // (the retired hand-decision-answer nowhere).
 const BRIDGE_READERS: { readonly [F in FormatId]: BridgeReader | undefined } = {
   registry: readRegistryFile,
-  "run-status": readRunStatusFile,
+  // The reader tags a current status apart from a legacy file; the current status is the lift.
+  "run-status": (file, input) =>
+    Result.map(readRunStatusFile(file, input), (read) =>
+      read.kind === "current" ? read.status : read,
+    ),
   "phase-status": readPhaseStatusFile,
   // The reader reports the shape it read beside the plan; the plan is the lift.
   "phax-plan": (file, input) => Result.map(readPhaxPlanFile(file, input), (read) => read.plan),
@@ -416,10 +421,13 @@ const READ_BY_PHAX = FORMAT_IDS.filter((id) => BRIDGE_READERS[id] !== undefined)
 // pre-schema compliance review never recorded its ledgers: phax's reader gives
 // it no ledger key, the package `Unknown` ones. A pre-schema plan document
 // recorded no gate profile: phax's reader of a current document refuses it,
-// and its sidecar lift agrees with the package (covered below).
+// and its sidecar lift agrees with the package (covered below). A pre-schema
+// run status recorded no mode or priority: phax reads it in its own shape,
+// never lifted, the package with both `Unknown` (covered below).
 const PRE_SCHEMA_READ_BY_PHAX = PRE_SCHEMA_FORMAT_IDS.filter(
   (id) =>
     BRIDGE_READERS[id] !== undefined &&
+    id !== "run-status" &&
     id !== "plan-document" &&
     id !== "phase-status" &&
     id !== "spec-document" &&
@@ -440,8 +448,11 @@ const PRE_SCHEMA_READ_BY_PHAX = PRE_SCHEMA_FORMAT_IDS.filter(
 // recorded), a phax-written one names the run's profile.
 // A pre-schema plan document upgrades without a gate profile, a phax-written
 // one declares its own.
+// A pre-schema run status upgrades with its mode and priority Unknown, a
+// phax-written one records both.
 const UPGRADED_ALIKE = PRE_SCHEMA_FORMAT_IDS.filter(
   (id) =>
+    id !== "run-status" &&
     id !== "plan-document" &&
     id !== "phase-record-manifest" &&
     id !== "authoring-record-manifest" &&
@@ -503,6 +514,31 @@ describe("phax's bridge and the package agree", () => {
     expect(read(`/work/example-repo/${id}.json`, document)).toEqual(
       Result.succeed(PACKAGE_LATEST[id](document)),
     );
+  });
+
+  // Where they part: a pre-schema run status recorded no mode or priority. The
+  // package lifts it with both `Unknown` and the hold `none`; phax reads it in
+  // its own shape, never lifted, and a command that only reads sees the same
+  // facts through its view.
+  it("run-status: a pre-schema document lifts with Unknown mode and priority in the package, and stays in its own shape in phax", () => {
+    const document = preSchemaDocuments["run-status"];
+    const parsed = parseRunStatus(document);
+    if (!parsed.ok) throw new Error("the package rejected the pre-schema run status");
+    const lifted = toLatestRunStatus(parsed.value);
+    expect(lifted).toMatchObject({
+      hold: { selection: "none" },
+      security: UNKNOWN,
+      providerPriority: UNKNOWN,
+    });
+    const read = readRunStatusFile("/work/example-repo/run-status.json", document);
+    expect(read).toEqual(Result.succeed({ kind: "legacy", stamp: "pre-schema", status: document }));
+    const {
+      hold: _hold,
+      security: _security,
+      providerPriority: _providerPriority,
+      ...facts
+    } = lifted;
+    expect(Result.map(read, runStatusView)).toEqual(Result.succeed(facts));
   });
 
   // Where they part: a pre-schema gate attribution ran no protected-paths

@@ -19,6 +19,7 @@ import { planMdFor } from "../helpers/planMarkdown.js";
 import { testHome } from "../helpers/testHome.js";
 import { liftFixturePhaxPlanToCurrent } from "../helpers/liftFixturePhaxPlan.js";
 import { processOutput } from "../helpers/processOutput.js";
+import { RECORDED_RUN } from "../helpers/runStatusFixture.js";
 
 const HANDOFF_CONTENT = [
   "## What was delivered",
@@ -160,7 +161,9 @@ describe("State Machine Contract", () => {
     );
 
     const { runPath, runId } = await Effect.runPromise(
-      createRunFolder(shortName, planMdFor(plan), plan, config).pipe(Effect.provide(layers)),
+      createRunFolder(shortName, planMdFor(plan), plan, config, RECORDED_RUN).pipe(
+        Effect.provide(layers),
+      ),
     );
 
     const result = await Effect.runPromise(
@@ -277,7 +280,9 @@ describe("State Machine Contract", () => {
     );
 
     const { runPath, runId } = await Effect.runPromise(
-      createRunFolder(shortName, planMdFor(plan), plan, config).pipe(Effect.provide(layers)),
+      createRunFolder(shortName, planMdFor(plan), plan, config, RECORDED_RUN).pipe(
+        Effect.provide(layers),
+      ),
     );
 
     const runResult = await Effect.runPromise(
@@ -416,7 +421,9 @@ describe("State Machine Contract", () => {
     );
 
     const { runPath, runId } = await Effect.runPromise(
-      createRunFolder(shortName, planMdFor(plan), plan, config).pipe(Effect.provide(layers)),
+      createRunFolder(shortName, planMdFor(plan), plan, config, RECORDED_RUN).pipe(
+        Effect.provide(layers),
+      ),
     );
 
     const runResult = await Effect.runPromise(

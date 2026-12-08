@@ -9,10 +9,11 @@ import {
   type RunId,
   type ShortName,
 } from "../domain/branded.js";
-import type {
-  LockConflictError,
-  RegistryCorruptionError,
-  SetupCommandFailedError,
+import {
+  LegacyRunRefusedError,
+  type LockConflictError,
+  type RegistryCorruptionError,
+  type SetupCommandFailedError,
 } from "../domain/errors.js";
 import { PERSON_HANDOFF_PATH, type ChangedPath } from "../domain/interactive/worktreeChange.js";
 import {
@@ -28,12 +29,7 @@ import { Git, type GitError } from "../ports/git.js";
 import type { Lock } from "../ports/lock.js";
 import { Shell, type ShellError } from "../ports/shell.js";
 import { SystemTelemetry } from "../ports/systemTelemetry.js";
-import {
-  readPhaxPlanFile,
-  readRunStatusFile,
-  withSchemaUrl,
-  type AnyShapePhaxPlan,
-} from "../schemas/persisted.js";
+import { readPhaxPlanFile, withSchemaUrl, type AnyShapePhaxPlan } from "../schemas/persisted.js";
 import type { PhaseStatus, RunStatus } from "../schemas/status.js";
 import { stepCommitsAfter, type StepCommit } from "./commit.js";
 import { dispatch } from "./dispatcher.js";
@@ -41,6 +37,7 @@ import { withRunLock } from "./lock.js";
 import { readPhaxContextFile } from "./phaxContext.js";
 import { composePhaxState } from "./phaxState.js";
 import { resolveRun } from "./resolveRunInfo.js";
+import { refuseLegacyRun, runStatusForWrite, writeRunStatus } from "./runStatusStore.js";
 
 export class ResetPhaseError extends Data.TaggedError("ResetPhaseError")<{
   readonly reason: "run_not_found" | "phase_not_found" | ResetRefusalReason;
@@ -124,6 +121,7 @@ export function resetPhase(
   ResetPhaseResult,
   | ResetPhaseError
   | LockConflictError
+  | LegacyRunRefusedError
   | FsError
   | GitError
   | ShellError
@@ -131,7 +129,14 @@ export function resetPhase(
   | RegistryCorruptionError,
   FileSystem | Git | Lock | Shell | SystemTelemetry
 > {
-  return withRunLock(runKey(opts.namespace, opts.shortName), resetPhaseLocked(opts));
+  // A run an earlier phax started is refused before the lock is taken.
+  return refuseLegacyRun(runPathOf(opts)).pipe(
+    Effect.andThen(withRunLock(runKey(opts.namespace, opts.shortName), resetPhaseLocked(opts))),
+  );
+}
+
+function runPathOf(opts: ResetPhaseOptions): string {
+  return join(opts.stateRoot, "runs", runKey(opts.namespace, opts.shortName));
 }
 
 function resetPhaseLocked(
@@ -139,6 +144,7 @@ function resetPhaseLocked(
 ): Effect.Effect<
   ResetPhaseResult,
   | ResetPhaseError
+  | LegacyRunRefusedError
   | FsError
   | GitError
   | ShellError
@@ -265,10 +271,17 @@ function resetPhaseLocked(
  */
 export function previewResetPhase(
   opts: ResetPhaseOptions,
-): Effect.Effect<ResetPreview, ResetPhaseError | FsError | GitError, FileSystem | Git> {
+): Effect.Effect<
+  ResetPreview,
+  ResetPhaseError | LegacyRunRefusedError | FsError | GitError,
+  FileSystem | Git
+> {
   return Effect.gen(function* () {
     const fs = yield* FileSystem;
     const git = yield* Git;
+
+    // A run an earlier phax started is refused before anything is previewed.
+    yield* refuseLegacyRun(runPathOf(opts));
 
     const infoResult = resolveRun(opts.namespace, opts.shortName, opts.stateRoot);
     if (Result.isFailure(infoResult)) {
@@ -423,7 +436,9 @@ function readPlanPhases(
   }).pipe(Effect.orElseSucceed(() => undefined));
 }
 
-function clearRunStatusLastError(runPath: string): Effect.Effect<void, FsError, FileSystem> {
+function clearRunStatusLastError(
+  runPath: string,
+): Effect.Effect<void, LegacyRunRefusedError | FsError, FileSystem> {
   return Effect.gen(function* () {
     const fs = yield* FileSystem;
     const path = join(runPath, "run-status.json");
@@ -436,13 +451,16 @@ function clearRunStatusLastError(runPath: string): Effect.Effect<void, FsError, 
     } catch {
       return;
     }
-    const decoded = readRunStatusFile(path, parsed);
-    if (Result.isFailure(decoded)) return;
+    const current = runStatusForWrite(runPath, parsed);
+    if (Result.isFailure(current)) {
+      if (current.failure instanceof LegacyRunRefusedError) yield* Effect.fail(current.failure);
+      return;
+    }
     // Drop `lastError` from the bridge-read status and stamp `$schema`. We don't
     // go through a status encoder here — the architectural guard reserves those
     // for the dispatcher and effect runner.
-    const { lastError: _lastError, ...cleared } = decoded.success;
+    const { lastError: _lastError, ...cleared } = current.success;
     const updated: RunStatus = { ...cleared, updatedAt: new Date().toISOString() };
-    yield* fs.writeAtomic(path, JSON.stringify(withSchemaUrl("run-status", updated), null, 2));
+    yield* writeRunStatus(runPath, withSchemaUrl("run-status", updated));
   });
 }

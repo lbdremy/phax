@@ -82,7 +82,7 @@ function expectUntouched(): void {
 
 describe("phax reset-phase refuses a legacy run", { timeout: 120_000 }, () => {
   // ac-legacy-reset-refused
-  it.fails("reset-phase phase-03 --yes exits 2 with the legacy sentence and keeps the phase", async () => {
+  it("reset-phase phase-03 --yes exits 2 with the legacy sentence and keeps the phase", async () => {
     const call = await run.call(["reset-phase", run.runRef, "phase-03", "--yes"]);
 
     expectRefused(call);
@@ -90,7 +90,7 @@ describe("phax reset-phase refuses a legacy run", { timeout: 120_000 }, () => {
   });
 
   // ac-legacy-reset-refused
-  it.fails("reset-phase phase-03 --dry-run exits 2 with the legacy sentence instead of a preview", async () => {
+  it("reset-phase phase-03 --dry-run exits 2 with the legacy sentence instead of a preview", async () => {
     const call = await run.call(["reset-phase", run.runRef, "phase-03", "--dry-run"]);
 
     expectRefused(call);
@@ -98,7 +98,7 @@ describe("phax reset-phase refuses a legacy run", { timeout: 120_000 }, () => {
   });
 
   // ac-legacy-reset-refused
-  it.fails("a bare reset-phase phase-03 exits 2 with the legacy sentence, before the confirmation refusal (15)", async () => {
+  it("a bare reset-phase phase-03 exits 2 with the legacy sentence, before the confirmation refusal (15)", async () => {
     const call = await run.call(["reset-phase", run.runRef, "phase-03"]);
 
     expect(call.code).not.toBe(15);
@@ -107,7 +107,7 @@ describe("phax reset-phase refuses a legacy run", { timeout: 120_000 }, () => {
   });
 
   // ac-legacy-reset-refused
-  it.fails("reset-phase phase-03 --yes refuses a legacy run it would otherwise reset", async () => {
+  it("reset-phase phase-03 --yes refuses a legacy run it would otherwise reset", async () => {
     // The same legacy file, still stamped 0.33.0 without `security` or `providerPriority`, as an
     // earlier-release run interrupted after phase-03 exhausted its gates left it: states
     // reset-phase acts on, so the legacy refusal is all that keeps phase-03's folder, worktree

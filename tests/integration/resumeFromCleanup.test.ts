@@ -27,6 +27,7 @@ import { testHome } from "../helpers/testHome.js";
 import { phaseStatusFile } from "../helpers/phaseStatusFixture.js";
 import { liftFixturePhaxPlanToCurrent } from "../helpers/liftFixturePhaxPlan.js";
 import { processOutput } from "../helpers/processOutput.js";
+import { runStatusFile, RECORDED_RUN } from "../helpers/runStatusFixture.js";
 
 const HANDOFF_CONTENT = [
   "## What was delivered",
@@ -130,20 +131,21 @@ async function seedCleanupFailedRun(opts: {
 
   await writeFile(
     join(opts.runPath, "run-status.json"),
-    JSON.stringify({
-      version: 1,
-      namespace: "test-project",
-      shortName: "my-run",
-      runId: opts.runId,
-      state: "interrupted",
-      createdAt: now,
-      updatedAt: now,
-      phasesCount: 2,
-      currentPhaseIndex: 0,
-      gateProfileId: "full",
-      stoppedReason: "cleanup_failed",
-      lastError: "git worktree remove exited 1: worktree is dirty",
-    }),
+    JSON.stringify(
+      runStatusFile({
+        namespace: "test-project",
+        shortName: "my-run",
+        runId: opts.runId,
+        state: "interrupted",
+        createdAt: now,
+        updatedAt: now,
+        phasesCount: 2,
+        currentPhaseIndex: 0,
+        gateProfileId: "full",
+        stoppedReason: "cleanup_failed",
+        lastError: "git worktree remove exited 1: worktree is dirty",
+      }),
+    ),
   );
 
   const phaseFolder = join(opts.runPath, "phase-01");
@@ -246,7 +248,9 @@ describe("executePlan — resume from cleanup-paused (cleaning_up+interrupted)",
       NoopSystemTelemetryLayer,
     );
     const { runPath, runId } = await Effect.runPromise(
-      createRunFolder(shortName, planMdFor(plan), plan, config).pipe(Effect.provide(setupLayers)),
+      createRunFolder(shortName, planMdFor(plan), plan, config, RECORDED_RUN).pipe(
+        Effect.provide(setupLayers),
+      ),
     );
 
     const phase01WorktreePath = join(stateRoot, "worktrees", "test-project.my-run", "phase-01");
@@ -375,7 +379,9 @@ describe("executePlan — resume from cleanup-paused (cleaning_up+interrupted)",
       NoopSystemTelemetryLayer,
     );
     const { runPath, runId } = await Effect.runPromise(
-      createRunFolder(shortName, planMdFor(plan), plan, config).pipe(Effect.provide(setupLayers)),
+      createRunFolder(shortName, planMdFor(plan), plan, config, RECORDED_RUN).pipe(
+        Effect.provide(setupLayers),
+      ),
     );
 
     const phase01WorktreePath = join(stateRoot, "worktrees", "test-project.my-run", "phase-01");

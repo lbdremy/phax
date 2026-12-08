@@ -72,7 +72,7 @@ function expectUntouched(): void {
 
 describe("phax archive refuses a legacy run", { timeout: 120_000 }, () => {
   // ac-legacy-archive-refused
-  it.fails("archive exits 2 with the legacy sentence, moving and registering nothing", async () => {
+  it("archive exits 2 with the legacy sentence, moving and registering nothing", async () => {
     const call = await run.call(["archive", run.runRef]);
 
     expectRefused(call);
@@ -80,7 +80,7 @@ describe("phax archive refuses a legacy run", { timeout: 120_000 }, () => {
   });
 
   // ac-legacy-archive-refused
-  it.fails("archive --force exits 2 with the legacy sentence, moving and registering nothing", async () => {
+  it("archive --force exits 2 with the legacy sentence, moving and registering nothing", async () => {
     const call = await run.call(["archive", run.runRef, "--force"]);
 
     expectRefused(call);

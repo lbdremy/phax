@@ -48,6 +48,7 @@ import { processOutput } from "../helpers/processOutput.js";
 import { storelessNodeBackendLayer } from "../helpers/providerStoreRoots.js";
 import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
 import { testHome } from "../helpers/testHome.js";
+import { RECORDED_RUN } from "../helpers/runStatusFixture.js";
 
 // The protection a before-gate configuration makes visible (spec §5.14, §5.17,
 // §5.35, §5.36 and the §6 surfaces), on the spec's §6 phax.json example in a
@@ -250,7 +251,7 @@ async function runPhase(): Promise<Observed> {
   const { plan, planMd } = planOf();
   const shortName = Result.getOrThrow(decodeShortName(SHORT));
   const { runPath, runId } = await Effect.runPromise(
-    createRunFolder(shortName, planMd, plan, config, undefined, true).pipe(
+    createRunFolder(shortName, planMd, plan, config, RECORDED_RUN, undefined, true).pipe(
       Effect.provide(NodeFileSystemLayer),
     ),
   );
@@ -333,7 +334,7 @@ describe("the spec's §6 example, made visible", { timeout: 60_000 }, () => {
     const observed = await runPhase();
     const posture = readPosture(observed.phaseFolder);
 
-    expect(posture.version).toBe(4);
+    expect(posture.version).toBe(5);
     // tools/debt/** has no native form, so Claude Code enforces part of the list.
     expect(posture.protectedPaths).toEqual({
       globs: [

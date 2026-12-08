@@ -1,0 +1,230 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "phax run status",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "pattern": "^https:\\/\\/docs\\.phax\\.run\\/schemas\\/run-status\\/(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.json$",
+      "description": "The run-status format's shape, named by the phax release that last changed it (not necessarily the release that wrote this file): https://docs.phax.run/schemas/run-status/<X.Y.Z>.json"
+    },
+    "namespace": {
+      "type": "string",
+      "minLength": 1
+    },
+    "shortName": {
+      "type": "string",
+      "minLength": 1
+    },
+    "runId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "state": {
+      "type": "string",
+      "enum": [
+        "created",
+        "running",
+        "failed",
+        "review_open",
+        "completed",
+        "stopped",
+        "archived",
+        "interrupted",
+        "rate_limited",
+        "awaiting_review"
+      ]
+    },
+    "createdAt": {
+      "type": "string",
+      "minLength": 1
+    },
+    "updatedAt": {
+      "type": "string",
+      "minLength": 1
+    },
+    "phasesCount": {
+      "type": "number"
+    },
+    "currentPhaseIndex": {
+      "type": "number"
+    },
+    "gateProfileId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "stoppedReason": {
+      "type": "string",
+      "minLength": 1
+    },
+    "lastError": {
+      "type": "string",
+      "minLength": 1
+    },
+    "planRepoRelPath": {
+      "type": "string",
+      "minLength": 1
+    },
+    "allowSkillEdits": {
+      "type": "boolean"
+    },
+    "hold": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "selection": {
+              "type": "string",
+              "enum": [
+                "none"
+              ]
+            }
+          },
+          "required": [
+            "selection"
+          ],
+          "additionalProperties": true
+        },
+        {
+          "type": "object",
+          "properties": {
+            "selection": {
+              "type": "string",
+              "enum": [
+                "all"
+              ]
+            },
+            "phases": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string",
+                "pattern": "^phase-\\d{2}$"
+              }
+            }
+          },
+          "required": [
+            "selection",
+            "phases"
+          ],
+          "additionalProperties": true
+        },
+        {
+          "type": "object",
+          "properties": {
+            "selection": {
+              "type": "string",
+              "enum": [
+                "listed"
+              ]
+            },
+            "phases": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string",
+                "pattern": "^phase-\\d{2}$"
+              }
+            }
+          },
+          "required": [
+            "selection",
+            "phases"
+          ],
+          "additionalProperties": true
+        },
+        {
+          "type": "object",
+          "properties": {
+            "selection": {
+              "type": "string",
+              "enum": [
+                "acceptance"
+              ]
+            },
+            "phases": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string",
+                "pattern": "^phase-\\d{2}$"
+              }
+            }
+          },
+          "required": [
+            "selection",
+            "phases"
+          ],
+          "additionalProperties": true
+        }
+      ]
+    },
+    "security": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": [
+            "secure",
+            "unsafe"
+          ]
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "flag",
+            "config"
+          ]
+        }
+      },
+      "required": [
+        "mode",
+        "source"
+      ],
+      "additionalProperties": true
+    },
+    "providerPriority": {
+      "type": "object",
+      "properties": {
+        "providers": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "enum": [
+              "claude-code",
+              "codex-cli",
+              "mistral-vibe"
+            ]
+          }
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "flag",
+            "model-routing"
+          ]
+        }
+      },
+      "required": [
+        "providers",
+        "source"
+      ],
+      "additionalProperties": true
+    }
+  },
+  "required": [
+    "$schema",
+    "namespace",
+    "shortName",
+    "runId",
+    "state",
+    "createdAt",
+    "updatedAt",
+    "phasesCount",
+    "hold",
+    "security",
+    "providerPriority"
+  ],
+  "additionalProperties": true
+}

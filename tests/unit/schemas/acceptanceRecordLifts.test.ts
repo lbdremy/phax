@@ -8,13 +8,15 @@ import {
   readPhaseStatusFile,
   readRecordManifestFile,
   readRunStatusFile,
+  runStatusView,
 } from "../../../src/schemas/persisted.js";
 import { liftCases, stampCases, type LiftFormat } from "./acceptanceRecordLiftCases.js";
 
 type Read = (file: string, input: unknown) => Result.Result<unknown, unknown>;
 
 const READERS: Readonly<Record<LiftFormat, Read>> = {
-  "run-status": readRunStatusFile,
+  // An older run status is never lifted: a command that only reads takes its view.
+  "run-status": (file, input) => Result.map(readRunStatusFile(file, input), runStatusView),
   "phase-status": readPhaseStatusFile,
   "gate-attribution": readGateAttributionFile,
   "phase-record-manifest": readRecordManifestFile,

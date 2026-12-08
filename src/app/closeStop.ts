@@ -29,6 +29,7 @@ import {
   RateLimitError,
   StopCloseRefusedError,
   UsageLimitError,
+  type LegacyRunRefusedError,
   type RefusedClose,
   type RegistryCorruptionError,
   type SetupCommandFailedError,
@@ -1576,7 +1577,8 @@ export function closeStop(
   | GitError
   | ShellError
   | SetupCommandFailedError
-  | RegistryCorruptionError,
+  | RegistryCorruptionError
+  | LegacyRunRefusedError,
   Backend | FileSystem | Git | Shell | SystemTelemetry
 > {
   return Effect.gen(function* () {

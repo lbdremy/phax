@@ -44,6 +44,7 @@ import { liftFixturePhaxPlanToCurrent } from "../helpers/liftFixturePhaxPlan.js"
 import { planMdFor } from "../helpers/planMarkdown.js";
 import { processOutput } from "../helpers/processOutput.js";
 import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
+import { RECORDED_RUN } from "../helpers/runStatusFixture.js";
 
 // A phase whose agent rewrote the worktree's .git to a gitdir of its own, with
 // a planted fsmonitor, run end to end through executePlan with the rooted real
@@ -255,7 +256,9 @@ async function newRun(): Promise<Run> {
   const { plan, planMd } = planOf();
   const config = configOf();
   const { runPath, runId } = await Effect.runPromise(
-    createRunFolder(shortName, planMd, plan, config).pipe(Effect.provide(NodeFileSystemLayer)),
+    createRunFolder(shortName, planMd, plan, config, RECORDED_RUN).pipe(
+      Effect.provide(NodeFileSystemLayer),
+    ),
   );
   return { shortName, plan, planMd, config, runPath, runId, lock: makeFakeLock() };
 }

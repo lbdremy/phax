@@ -59,6 +59,7 @@ import { inspectResumeOnDisk } from "../helpers/inspectResume.js";
 import { makeFakeProviderCli, type FakeProviderCli } from "../helpers/fakeProviderCli.js";
 import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
 import { processOutput } from "../helpers/processOutput.js";
+import { RECORDED_RUN } from "../helpers/runStatusFixture.js";
 
 // A made-up two-phase run, end to end through executePlan: real git on a
 // temporary repository, the real file system, a backend playing every provider
@@ -322,7 +323,9 @@ async function startRun(
   const turns: Turn[] = [];
   const state = { current: outage };
   const { runPath, runId } = await Effect.runPromise(
-    createRunFolder(shortName, planMd, plan, config).pipe(Effect.provide(NodeFileSystemLayer)),
+    createRunFolder(shortName, planMd, plan, config, RECORDED_RUN).pipe(
+      Effect.provide(NodeFileSystemLayer),
+    ),
   );
   const harness: Harness = {
     shortName,

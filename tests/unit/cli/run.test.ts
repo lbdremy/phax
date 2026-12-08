@@ -45,8 +45,14 @@ vi.mock("../../../src/app/runFolder.js", () => ({ createRunFolder: vi.fn() }));
 vi.mock("../../../src/app/executePlan.js", () => ({ executePlan: vi.fn() }));
 vi.mock("../../../src/app/lock.js", () => ({ withRunLock: vi.fn((_key, effect) => effect) }));
 // What the mocked preflight answers as its cleared plan. executePlan and the run layers are
-// mocked too, so nothing reads it: the test only follows it from the preflight to executePlan.
-const preflightAnswer = vi.hoisted(() => ({ cleared: { clearedBy: "the mocked preflight" } }));
+// mocked too, so nothing reads it but the run's recorded priority, from its routing: the test
+// only follows it from the preflight to executePlan.
+const preflightAnswer = vi.hoisted(() => ({
+  cleared: {
+    clearedBy: "the mocked preflight",
+    routing: { providerPriority: ["claude-code"] },
+  },
+}));
 vi.mock("../../../src/app/runPreflight.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../../src/app/runPreflight.js")>();
   const effect = await import("effect");
@@ -428,7 +434,7 @@ describe("runRun — skill edit consent is refused before the run is created", (
 
     expect(code).toBe(0);
     expect(createRunFolder).toHaveBeenCalledOnce();
-    expect(createRunFolder.mock.calls[0]?.[5]).toBe(true);
+    expect(createRunFolder.mock.calls[0]?.[6]).toBe(true);
   });
 });
 

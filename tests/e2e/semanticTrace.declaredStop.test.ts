@@ -50,6 +50,7 @@ import type { PhaxPlan, PhaxPlanPhase } from "../../src/schemas/phaxPlan.js";
 import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
 import { withTelemetryCapture } from "./helpers/telemetry.js";
 import { processOutput } from "../helpers/processOutput.js";
+import { RECORDED_RUN } from "../helpers/runStatusFixture.js";
 
 const UNSTABLE_FIELD_NAMES = ["timestamp", "traceId", "spanId", "durationMs"] as const;
 
@@ -326,7 +327,9 @@ describe.skipIf(!shouldRun)("E2E semantic trace — declared interactive stop sn
     const { plan, planMd } = planOf();
     const config = configOf();
     const { runPath, runId } = await Effect.runPromise(
-      createRunFolder(shortName, planMd, plan, config).pipe(Effect.provide(NodeFileSystemLayer)),
+      createRunFolder(shortName, planMd, plan, config, RECORDED_RUN).pipe(
+        Effect.provide(NodeFileSystemLayer),
+      ),
     );
     const lock = makeFakeLock();
 

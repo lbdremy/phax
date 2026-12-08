@@ -7,8 +7,7 @@ import { holdsPhase } from "../domain/hold.js";
 import { interpret } from "../domain/reducer.js";
 import { TERMINAL_PHASE_STATES } from "../domain/state.js";
 import type { PhaxState } from "../domain/state.js";
-import { FileSystem, FsError } from "../ports/fs.js";
-import { readRunStatusFile } from "../schemas/persisted.js";
+import { FileSystem, type FsError } from "../ports/fs.js";
 import type { RunHold, RunStatus, PhaseStatus } from "../schemas/status.js";
 import { resolveRun, findCurrentPhase } from "./resolveRunInfo.js";
 import { composePhaxState } from "./phaxState.js";
@@ -18,8 +17,10 @@ import { committedHandoffIsValid, handoffPath } from "./handoffInjection.js";
 import {
   type ConfigSnapshotUnreadableError,
   type ConfigValidationError,
+  type LegacyRunRefusedError,
   RunRefUnresolvedError,
 } from "../domain/errors.js";
+import { readRunStatusForWrite } from "./runStatusStore.js";
 import { runKey } from "../domain/runRef.js";
 import type { ConfigSnapshot } from "../schemas/configSnapshot.js";
 import type { ResolvedConfig } from "../schemas/phaxConfig.js";
@@ -451,25 +452,15 @@ export function readOwedHandoffs(
 }
 
 /**
- * The hold recorded in the run's run-status.json, read through the
- * FileSystem port and the persisted reader. Fails with the reader's message
- * when the file cannot be read or decoded.
+ * The hold recorded in the run's run-status.json, read for the run a resume
+ * writes, through the run-status store: a run an earlier phax started is
+ * refused (LegacyRunRefusedError). Fails with the reader's message when the
+ * file cannot be read or decoded.
  */
-export function readRunHold(runPath: string): Effect.Effect<RunHold, FsError, FileSystem> {
-  return Effect.gen(function* () {
-    const fs = yield* FileSystem;
-    const path = join(runPath, "run-status.json");
-    const raw = yield* fs.readText(path);
-    const parsed = yield* Effect.try({
-      try: () => JSON.parse(raw) as unknown,
-      catch: () => new FsError({ message: `${path}: not valid JSON` }),
-    });
-    const decoded = readRunStatusFile(path, parsed);
-    if (Result.isFailure(decoded)) {
-      return yield* Effect.fail(new FsError({ message: decoded.failure.message }));
-    }
-    return decoded.success.hold;
-  });
+export function readRunHold(
+  runPath: string,
+): Effect.Effect<RunHold, FsError | LegacyRunRefusedError, FileSystem> {
+  return readRunStatusForWrite(runPath).pipe(Effect.map((status) => status.hold));
 }
 
 /** Where a resume's configuration comes from, as `phax resume` says it. */

@@ -1,6 +1,7 @@
 import { Schema, SchemaTransformation, type Types } from "effect";
 import { BranchNameSchema } from "../domain/branded.js";
 import { PhaseModeSchema } from "./phaxPlan.js";
+import { ProviderIdSchema } from "./providerId.js";
 import { refusalLabel, refusalOverride } from "./refusal/adapter.js";
 import { schemaUrlField } from "./schemaUrl.js";
 import { isExportedPattern } from "./strictString.js";
@@ -66,6 +67,37 @@ const RunHoldSchema = Schema.Union([
 
 export type RunHold = Schema.Schema.Type<typeof RunHoldSchema>;
 
+/**
+ * The security mode a run records: only the two a run can start with. A
+ * configuration's `isolated` is refused before a run starts, so it is never
+ * recorded. Declared here, not taken from the security configuration's
+ * schema, which the schemas package does not carry.
+ */
+const RecordedSecurityModeSchema = Schema.Literals(["secure", "unsafe"]);
+
+/**
+ * The security mode the run started with, and where it came from: `flag` for
+ * `phax run --security`, `config` for the configuration's `security.profile`.
+ */
+const RecordedSecuritySchema = Schema.Struct({
+  mode: RecordedSecurityModeSchema,
+  source: Schema.Literals(["flag", "config"]),
+});
+
+export type RecordedSecurity = Schema.Schema.Type<typeof RecordedSecuritySchema>;
+
+/**
+ * The provider priority the run started with, and where it came from: `flag`
+ * for `phax run --provider-priority`, `model-routing` for the phax home's
+ * model-routing.json.
+ */
+const RecordedPrioritySchema = Schema.Struct({
+  providers: Schema.NonEmptyArray(ProviderIdSchema),
+  source: Schema.Literals(["flag", "model-routing"]),
+});
+
+export type RecordedPriority = Schema.Schema.Type<typeof RecordedPrioritySchema>;
+
 const runStatusFields = {
   namespace: Schema.NonEmptyString,
   shortName: Schema.NonEmptyString,
@@ -91,9 +123,14 @@ const runStatusFields = {
   allowSkillEdits: Schema.optionalKey(Schema.Boolean),
   // The hold resolved when the run was named (`phax run --hold`; the CLI word
   // `acceptance` holds the acceptance phases) and never
-  // changed, so every `phax resume` holds exactly these phases. Required: the
-  // readers lift a run written before it to `none`.
+  // changed, so every `phax resume` holds exactly these phases. Required: a
+  // run written before it is read by its own frozen shape.
   hold: RunHoldSchema,
+  // The security mode and the provider priority the run started with, each
+  // with its source, written by `phax run`. Required: a run written before
+  // them is read by its own frozen shape and never written by this phax.
+  security: RecordedSecuritySchema,
+  providerPriority: RecordedPrioritySchema,
 };
 
 /** A run's status in memory: never a `version`, never a `$schema`. */

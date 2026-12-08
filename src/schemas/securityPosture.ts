@@ -2,38 +2,52 @@ import { Array as Arr, Result, Schema } from "effect";
 import { ProviderIdSchema } from "./modelRouting.js";
 import { NetworkProfileSchema, McpModeSchema } from "./securityConfig.js";
 
-const PostureBaseFields = {
-  mode: Schema.Literals(["secure", "unsafe", "isolated"]),
-  provider: ProviderIdSchema,
-  sandboxEnabled: Schema.Boolean,
-  filesystem: Schema.Struct({
-    allowRead: Schema.Array(Schema.NonEmptyString),
-    allowWrite: Schema.Array(Schema.NonEmptyString),
-  }),
-  network: Schema.Struct({
-    profile: NetworkProfileSchema,
-  }),
-  mcp: Schema.Struct({
-    mode: McpModeSchema,
-    allow: Schema.Array(Schema.NonEmptyString),
-  }),
-  downgraded: Schema.Boolean,
-  marks: Schema.Array(
-    Schema.Literals(["partial-filesystem", "mcp-unenforced", "command-precision"]),
-  ),
-  agentCommands: Schema.Array(
-    Schema.Struct({
-      command: Schema.NonEmptyString,
-      source: Schema.Literals(["config", "gate", "partial", "brief", "before-gate"]),
-      explicit: Schema.Boolean,
-      requiredByPlan: Schema.Boolean,
-      enforcement: Schema.Literals(["exact", "prefix", "executable", "none"]),
-      degraded: Schema.Boolean,
+/** The marks of version 5: `mcp-narrowed` joins the marks earlier versions wrote. */
+const MarksSchema = Schema.Array(
+  Schema.Literals(["partial-filesystem", "mcp-unenforced", "mcp-narrowed", "command-precision"]),
+);
+
+/** The marks versions 1 to 4 wrote, before `mcp-narrowed`. */
+const MarksBeforeV5Schema = Schema.Array(
+  Schema.Literals(["partial-filesystem", "mcp-unenforced", "command-precision"]),
+);
+
+/** The fields every version writes, with that version's marks in their place. */
+function postureBaseFields<Marks extends Schema.Top>(marks: Marks) {
+  return {
+    mode: Schema.Literals(["secure", "unsafe", "isolated"]),
+    provider: ProviderIdSchema,
+    sandboxEnabled: Schema.Boolean,
+    filesystem: Schema.Struct({
+      allowRead: Schema.Array(Schema.NonEmptyString),
+      allowWrite: Schema.Array(Schema.NonEmptyString),
     }),
-  ),
-  // Repo-relative `.claude/skills/**` files the phase may edit (--allow-skill-edits).
-  skillEditGrants: Schema.Array(Schema.NonEmptyString),
-};
+    network: Schema.Struct({
+      profile: NetworkProfileSchema,
+    }),
+    mcp: Schema.Struct({
+      mode: McpModeSchema,
+      allow: Schema.Array(Schema.NonEmptyString),
+    }),
+    downgraded: Schema.Boolean,
+    marks,
+    agentCommands: Schema.Array(
+      Schema.Struct({
+        command: Schema.NonEmptyString,
+        source: Schema.Literals(["config", "gate", "partial", "brief", "before-gate"]),
+        explicit: Schema.Boolean,
+        requiredByPlan: Schema.Boolean,
+        enforcement: Schema.Literals(["exact", "prefix", "executable", "none"]),
+        degraded: Schema.Boolean,
+      }),
+    ),
+    // Repo-relative `.claude/skills/**` files the phase may edit (--allow-skill-edits).
+    skillEditGrants: Schema.Array(Schema.NonEmptyString),
+  };
+}
+
+const PostureBaseFields = postureBaseFields(MarksSchema);
+const PostureBaseBeforeV5Fields = postureBaseFields(MarksBeforeV5Schema);
 
 const ProviderSkippedForSecurityField = {
   providerSkippedForSecurity: Schema.Array(
@@ -69,9 +83,7 @@ const ProtectedOriginSchema = Schema.Union([
   Schema.TemplateLiteral(["beforeGate:", Schema.NonEmptyString]),
 ]);
 
-const SecurityPostureSchema = Schema.Struct({
-  version: Schema.Literal(4),
-  ...PostureBaseFields,
+const PostureAfterBaseFields = {
   // Null when phax.json declares nothing protected; else each glob with its
   // origin (the loaded phax.json last) and how far the provider enforces them.
   protectedPaths: Schema.NullOr(
@@ -85,6 +97,12 @@ const SecurityPostureSchema = Schema.Struct({
   ...ProviderSkippedForSecurityField,
   // Null until a close of the phase's stop sets it.
   stop: Schema.NullOr(StopPostureSchema),
+};
+
+const SecurityPostureSchema = Schema.Struct({
+  version: Schema.Literal(5),
+  ...PostureBaseFields,
+  ...PostureAfterBaseFields,
 });
 
 export type SecurityPosture = Schema.Schema.Type<typeof SecurityPostureSchema>;
@@ -92,14 +110,14 @@ export type SecurityPosture = Schema.Schema.Type<typeof SecurityPostureSchema>;
 /** The file as 0.25.0 wrote it, before a stop could add to it. */
 const SecurityPostureV1Schema = Schema.Struct({
   version: Schema.Literal(1),
-  ...PostureBaseFields,
+  ...PostureBaseBeforeV5Fields,
   ...ProviderSkippedForSecurityField,
 });
 
 /** The file as 0.26.0 through 0.30.x wrote it, before protected paths. */
 const SecurityPostureV2Schema = Schema.Struct({
   version: Schema.Literal(2),
-  ...PostureBaseFields,
+  ...PostureBaseBeforeV5Fields,
   ...ProviderSkippedForSecurityField,
   stop: Schema.NullOr(StopPostureSchema),
 });
@@ -107,7 +125,7 @@ const SecurityPostureV2Schema = Schema.Struct({
 /** The file as written before each protected glob kept its origin. */
 const SecurityPostureV3Schema = Schema.Struct({
   version: Schema.Literal(3),
-  ...PostureBaseFields,
+  ...PostureBaseBeforeV5Fields,
   protectedPaths: Schema.NullOr(
     Schema.Struct({
       globs: Schema.NonEmptyArray(Schema.NonEmptyString),
@@ -118,9 +136,16 @@ const SecurityPostureV3Schema = Schema.Struct({
   stop: Schema.NullOr(StopPostureSchema),
 });
 
+/** The file as written before the `mcp-narrowed` mark: version 5's shape otherwise. */
+const SecurityPostureV4Schema = Schema.Struct({
+  version: Schema.Literal(4),
+  ...PostureBaseBeforeV5Fields,
+  ...PostureAfterBaseFields,
+});
+
 const STRICT = { onExcessProperty: "error" } as const;
 
-/** Version 4 only, strictly. Readers of a file on disk use `readSecurityPosture`. */
+/** Version 5 only, strictly. Readers of a file on disk use `readSecurityPosture`. */
 export const decodeSecurityPosture = Schema.decodeUnknownResult(SecurityPostureSchema, {
   ...STRICT,
   reportInput: true,
@@ -136,12 +161,17 @@ const decodeSecurityPostureV3 = Schema.decodeUnknownResult(SecurityPostureV3Sche
   ...STRICT,
   reportInput: true,
 });
+const decodeSecurityPostureV4 = Schema.decodeUnknownResult(SecurityPostureV4Schema, {
+  ...STRICT,
+  reportInput: true,
+});
 export const encodeSecurityPosture = Schema.encodeSync(SecurityPostureSchema);
 
 /**
- * The one reader of `security.json`: version 4 strictly; version 3 lifted with
- * origin `unrecorded` on each glob; version 2 lifted with `protectedPaths:
- * null`; or version 1 lifted with `protectedPaths: null` and `stop: null`.
+ * The one reader of `security.json`: version 5 strictly; version 4 lifted
+ * unchanged but for its version; version 3 lifted with origin `unrecorded` on
+ * each glob; version 2 lifted with `protectedPaths: null`; or version 1 lifted
+ * with `protectedPaths: null` and `stop: null`.
  */
 export function readSecurityPosture(
   input: unknown,
@@ -152,7 +182,7 @@ export function readSecurityPosture(
     return Result.map(decodeSecurityPostureV1(input), (v1) => {
       const { version: _version, providerSkippedForSecurity, ...rest } = v1;
       return {
-        version: 4 as const,
+        version: 5 as const,
         ...rest,
         protectedPaths: null,
         providerSkippedForSecurity,
@@ -164,7 +194,7 @@ export function readSecurityPosture(
     return Result.map(decodeSecurityPostureV2(input), (v2) => {
       const { version: _version, providerSkippedForSecurity, stop, ...rest } = v2;
       return {
-        version: 4 as const,
+        version: 5 as const,
         ...rest,
         protectedPaths: null,
         providerSkippedForSecurity,
@@ -172,11 +202,14 @@ export function readSecurityPosture(
       };
     });
   }
+  if (version === 4) {
+    return Result.map(decodeSecurityPostureV4(input), (v4) => ({ ...v4, version: 5 as const }));
+  }
   if (version === 3) {
     return Result.map(decodeSecurityPostureV3(input), (v3) => {
       const { version: _version, protectedPaths, providerSkippedForSecurity, stop, ...rest } = v3;
       return {
-        version: 4 as const,
+        version: 5 as const,
         ...rest,
         protectedPaths:
           protectedPaths === null

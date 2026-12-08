@@ -328,6 +328,7 @@ Exit codes:
 
 - `0` success
 - `1` generic failure
+- `2` plan or config validation
 
 ### Arguments
 - **`<short-name>`** — Run short name, e.g. usage-cli
@@ -1208,6 +1209,7 @@ Exit codes:
 
 - `0` success
 - `1` generic failure
+- `2` plan or config validation
 - `7` lock conflict
 - `15` confirmation required
 

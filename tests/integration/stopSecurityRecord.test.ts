@@ -121,7 +121,7 @@ describe(
     it("is null before the close and, after it, says the person's work ran outside phax's enforcement and names each turn phax ran", async () => {
       const run = await declaredAtPhase03();
       expect(securityOf(run, "phase-03")["stop"]).toBeNull();
-      expect(securityOf(run, "phase-03")["version"]).toBe(4);
+      expect(securityOf(run, "phase-03")["version"]).toBe(5);
       const provider = securityOf(run, "phase-03")["provider"] as string;
       correctPhase03(run);
 
@@ -174,7 +174,7 @@ describe(
       for (const turn of stop.turns) expect(turn.agentCommands).toEqual([]);
     });
 
-    it("lifts a version-3 file at the close, which becomes version 4 with each glob's origin unrecorded", async () => {
+    it("lifts a version-3 file at the close, which becomes version 5 with each glob's origin unrecorded", async () => {
       const run = await declaredAtPhase03();
       const current = securityOf(run, "phase-03");
       const v3 = {
@@ -188,7 +188,7 @@ describe(
       expect(Result.isSuccess(await resumeHeldRun(run))).toBe(true);
 
       const after = securityOf(run, "phase-03");
-      expect(after["version"]).toBe(4);
+      expect(after["version"]).toBe(5);
       expect(after["stop"]).toMatchObject({ cause: "declared" });
       expect(after["protectedPaths"]).toEqual({
         globs: [{ glob: "phax.json", origin: "unrecorded" }],
@@ -196,7 +196,24 @@ describe(
       });
     });
 
-    it("lifts a version-1 file at the close, which becomes version 4 with the stop and nothing else changed", async () => {
+    it("lifts a version-4 file at the close, which becomes version 5 with the stop and nothing else changed", async () => {
+      const run = await declaredAtPhase03();
+      const current = securityOf(run, "phase-03");
+      writeFileSync(
+        securityPath(run, "phase-03"),
+        JSON.stringify({ ...current, version: 4 }, null, 2),
+      );
+      correctPhase03(run);
+
+      expect(Result.isSuccess(await resumeHeldRun(run))).toBe(true);
+
+      const after = securityOf(run, "phase-03");
+      expect(after["version"]).toBe(5);
+      expect(after["stop"]).toMatchObject({ cause: "declared" });
+      expect(withoutStop(after)).toEqual(withoutStop(current));
+    });
+
+    it("lifts a version-1 file at the close, which becomes version 5 with the stop and nothing else changed", async () => {
       const run = await declaredAtPhase03();
       const current = securityOf(run, "phase-03");
       const { stop: _stop, protectedPaths: _protectedPaths, ...v1 } = current;
@@ -206,7 +223,7 @@ describe(
       expect(Result.isSuccess(await resumeHeldRun(run))).toBe(true);
 
       const after = securityOf(run, "phase-03");
-      expect(after["version"]).toBe(4);
+      expect(after["version"]).toBe(5);
       expect(after["stop"]).toMatchObject({ cause: "declared" });
       expect(withoutStop({ ...after, version: 1 })).toEqual(
         withoutStop({ ...current, version: 1 }),

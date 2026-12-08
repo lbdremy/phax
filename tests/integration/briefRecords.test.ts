@@ -40,6 +40,7 @@ import { planMdFor } from "../helpers/planMarkdown.js";
 import { testHome } from "../helpers/testHome.js";
 import { liftFixturePhaxPlanToCurrent } from "../helpers/liftFixturePhaxPlan.js";
 import { processOutput } from "../helpers/processOutput.js";
+import { RECORDED_RUN } from "../helpers/runStatusFixture.js";
 
 const HANDOFF_CONTENT = [
   "## What was delivered",
@@ -226,7 +227,7 @@ async function startRun(config: ResolvedConfig, layers: Fakes["layers"]) {
     liftFixturePhaxPlanToCurrent("phax-plan.json", rawPlan, "full"),
   ).plan;
   const { runPath, runId } = await Effect.runPromise(
-    createRunFolder(shortName, planMdFor(plan), plan, config, undefined, true).pipe(
+    createRunFolder(shortName, planMdFor(plan), plan, config, RECORDED_RUN, undefined, true).pipe(
       Effect.provide(layers),
     ),
   );

@@ -50,6 +50,7 @@ import { liftFixturePhaxPlanToCurrent } from "../helpers/liftFixturePhaxPlan.js"
 import { planMdFor } from "../helpers/planMarkdown.js";
 import { processOutput } from "../helpers/processOutput.js";
 import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
+import { RECORDED_RUN } from "../helpers/runStatusFixture.js";
 
 // A `.phax-context` that is a symbolic link, on a real filesystem and with
 // real git: committed on the phase base, it is refused at phase preparation
@@ -198,7 +199,9 @@ describe("a .phax-context committed on the phase base as a symbolic link", () =>
     const planMd = planMdFor(plan);
     const config = configOf();
     const { runPath, runId } = await Effect.runPromise(
-      createRunFolder(shortName, planMd, plan, config).pipe(Effect.provide(NodeFileSystemLayer)),
+      createRunFolder(shortName, planMd, plan, config, RECORDED_RUN).pipe(
+        Effect.provide(NodeFileSystemLayer),
+      ),
     );
     const backend = makeFakeBackend();
     backend.impl.addRunResponse({

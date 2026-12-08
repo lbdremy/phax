@@ -48,6 +48,7 @@ import {
   writeFakeVibe,
 } from "../helpers/vibe3Fixtures.js";
 import { processOutput } from "../helpers/processOutput.js";
+import { RECORDED_RUN } from "../helpers/runStatusFixture.js";
 
 // The native protected-path rules (spec §5.9 to §5.11): in secure mode, Claude
 // Code's phase turn, fix attempt and handoff turn each carry one --settings
@@ -311,7 +312,7 @@ async function runPhase(
   const shortName = Result.getOrThrow(decodeShortName(SHORT));
   const config = configOf(globs, profile);
   const { runPath, runId } = await Effect.runPromise(
-    createRunFolder(shortName, planMd, plan, config, undefined, true).pipe(
+    createRunFolder(shortName, planMd, plan, config, RECORDED_RUN, undefined, true).pipe(
       Effect.provide(NodeFileSystemLayer),
     ),
   );

@@ -27,6 +27,7 @@ import { planMdFor } from "../helpers/planMarkdown.js";
 import { testHome } from "../helpers/testHome.js";
 import { liftFixturePhaxPlanToCurrent } from "../helpers/liftFixturePhaxPlan.js";
 import { processOutput } from "../helpers/processOutput.js";
+import { RECORDED_RUN } from "../helpers/runStatusFixture.js";
 
 const HANDOFF_CONTENT = [
   "## What was delivered",
@@ -168,9 +169,15 @@ describe("executePlan — skill edit grants wiring", () => {
       NoopSystemTelemetryLayer,
     );
     const { runPath, runId } = await Effect.runPromise(
-      createRunFolder(shortName, planMdFor(opts.plan), opts.plan, config, undefined, true).pipe(
-        Effect.provide(layer),
-      ),
+      createRunFolder(
+        shortName,
+        planMdFor(opts.plan),
+        opts.plan,
+        config,
+        RECORDED_RUN,
+        undefined,
+        true,
+      ).pipe(Effect.provide(layer)),
     );
     const result = await Effect.runPromise(
       Effect.result(

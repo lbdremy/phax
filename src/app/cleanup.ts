@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import type { PhaseId, RunId, WorktreePath } from "../domain/branded.js";
 import {
   ArchiveBlockedByDirtyWorktreeError,
+  type LegacyRunRefusedError,
   RegistryCorruptionError,
   SetupCommandFailedError,
 } from "../domain/errors.js";
@@ -37,7 +38,8 @@ export function cleanupPhase(
   | GitError
   | ShellError
   | FsError
-  | RegistryCorruptionError,
+  | RegistryCorruptionError
+  | LegacyRunRefusedError,
   Git | Shell | FileSystem | SystemTelemetry
 > {
   const {

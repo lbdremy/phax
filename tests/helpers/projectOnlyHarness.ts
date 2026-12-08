@@ -29,6 +29,7 @@ import { isolateGit } from "./isolateGit.js";
 import { processOutput } from "./processOutput.js";
 import { disableGitAutoMaintenance, removeTempDir } from "./tempGit.js";
 import { boundedOutput, GIT_BOUND_MS } from "./boundedSpawn.js";
+import { RECORDED_RUN } from "./runStatusFixture.js";
 
 // The shared setup of the project-only acceptance tests. Every Claude Code
 // session phax launches headless must carry `--setting-sources project` in its
@@ -334,7 +335,9 @@ export async function runHeadlessPlan(fake: FakeClaude, options: PlanRunOptions)
   const shortName = Result.getOrThrow(decodeShortName(RUN_SHORT));
   const config = configOf(repoRoot, stateRoot, options);
   const { runPath, runId } = await Effect.runPromise(
-    createRunFolder(shortName, planMd, plan, config).pipe(Effect.provide(NodeFileSystemLayer)),
+    createRunFolder(shortName, planMd, plan, config, RECORDED_RUN).pipe(
+      Effect.provide(NodeFileSystemLayer),
+    ),
   );
   const providerConfig = providerConfigOf(fake.cli);
   const result = await Effect.runPromise(

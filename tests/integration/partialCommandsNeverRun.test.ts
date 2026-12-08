@@ -26,6 +26,7 @@ import { testHome } from "../helpers/testHome.js";
 import { clearedPlan } from "../helpers/clearPlan.js";
 import { planMdFor } from "../helpers/planMarkdown.js";
 import { processOutput } from "../helpers/processOutput.js";
+import { RECORDED_RUN } from "../helpers/runStatusFixture.js";
 
 // ac-never-run: phax shows partial commands and allows their prefixes, but
 // never executes one. The harness is the fake shell (the gate integration
@@ -186,7 +187,7 @@ describe("partial commands are never run", () => {
       makeFakeGitHub().layer,
     );
     const { runPath, runId } = await Effect.runPromise(
-      createRunFolder(shortName, planMd, plan, config).pipe(Effect.provide(layers)),
+      createRunFolder(shortName, planMd, plan, config, RECORDED_RUN).pipe(Effect.provide(layers)),
     );
     const result = await Effect.runPromise(
       Effect.result(

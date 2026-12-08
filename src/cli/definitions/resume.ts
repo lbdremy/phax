@@ -174,6 +174,8 @@ function resumeRefusalExit(refusal: ResumePreflightRefusal): 1 | 2 {
   return Match.valueTags(refusal, {
     RunRefUnresolvedError: () => 1 as const,
     RunStatusUnreadableError: () => 2 as const,
+    // A run an earlier phax started: finished with that release, never written by this one.
+    LegacyRunRefusedError: () => 2 as const,
     RunPhasesUnreadableError: () => 2 as const,
     ResumeRefusedError: () => 1 as const,
     RunPlanUnloadableError: () => 2 as const,

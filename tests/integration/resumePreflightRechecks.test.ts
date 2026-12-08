@@ -39,6 +39,7 @@ import {
 } from "./helpers/preflightRepo.js";
 import { phaseStatusFile } from "../helpers/phaseStatusFixture.js";
 import { checkedHome } from "../helpers/testHome.js";
+import { RECORDED_RUN } from "../helpers/runStatusFixture.js";
 
 /** `phax resume <ref> --yes`, or `--dry-run` without `yes`, through the runner: stdout lines to
  *  `port.log`, stderr (notes and a declared error's sentence alike) to `port.error` as one
@@ -138,7 +139,7 @@ async function pauseAfterPhase01(roots: PreflightRepo): Promise<string> {
   );
   const shortName = Result.getOrThrow(decodeShortName(plan.run.shortName));
   const { runPath } = await Effect.runPromise(
-    createRunFolder(shortName, planMd, plan, config, "plan.md").pipe(
+    createRunFolder(shortName, planMd, plan, config, RECORDED_RUN, "plan.md").pipe(
       Effect.provide(NodeFileSystemLayer),
     ),
   );

@@ -7,10 +7,11 @@ import { makeFakeShell } from "../../src/infra/fakes/shell.js";
 import { NoopSystemTelemetryLayer } from "../../src/ports/systemTelemetry.js";
 import type { RunReviewInfo } from "../../src/app/resolveRunInfo.js";
 import { withSchemaUrl } from "../../src/schemas/persisted.js";
-import type { PhaseStatus } from "../../src/schemas/status.js";
+import type { PhaseStatus, RunStatus } from "../../src/schemas/status.js";
 import type { BranchName } from "../../src/domain/branded.js";
 import { encodePhaseFileReconciliation } from "../../src/schemas/reconciliation.js";
 import { phaseStatus as makePhaseStatus } from "../helpers/phaseStatusFixture.js";
+import { runStatusFile } from "../helpers/runStatusFixture.js";
 import { reconciliationResult } from "../helpers/reconciliationFixture.js";
 
 const stateRoot = "/fake-state";
@@ -54,17 +55,18 @@ const runReviewInfo: RunReviewInfo = {
   lastError: undefined,
 };
 
-function makeRunStatusJson(state: string): string {
-  return JSON.stringify({
-    version: 1,
-    namespace: "test-project",
-    shortName,
-    runId: "my-run-1234567890",
-    state,
-    createdAt: now,
-    updatedAt: now,
-    phasesCount: 1,
-  });
+function makeRunStatusJson(state: RunStatus["state"]): string {
+  return JSON.stringify(
+    runStatusFile({
+      namespace: "test-project",
+      shortName,
+      runId: "my-run-1234567890",
+      state,
+      createdAt: now,
+      updatedAt: now,
+      phasesCount: 1,
+    }),
+  );
 }
 
 function makePhaseStatusJson(state: string): string {
@@ -88,7 +90,10 @@ function setupLayers() {
   return { impl: fs.impl, layers };
 }
 
-function setupRequiredFiles(impl: ReturnType<typeof makeFakeFileSystem>["impl"], state: string) {
+function setupRequiredFiles(
+  impl: ReturnType<typeof makeFakeFileSystem>["impl"],
+  state: RunStatus["state"],
+) {
   impl.setFile(`${runPath}/run-status.json`, makeRunStatusJson(state));
   impl.setFile(`${runPath}/phase-01/status.json`, makePhaseStatusJson("committed"));
   impl.setFile(`${runPath}/phase-01/file-reconciliation.json`, makePhaseReconciliationJson());

@@ -2,7 +2,11 @@ import { Effect } from "effect";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import type { PhaseId, RunId } from "../domain/branded.js";
-import type { RegistryCorruptionError, SetupCommandFailedError } from "../domain/errors.js";
+import type {
+  LegacyRunRefusedError,
+  RegistryCorruptionError,
+  SetupCommandFailedError,
+} from "../domain/errors.js";
 import type { RunReviewInfo } from "../domain/runReviewInfo.js";
 import { FileSystem, type FsError } from "../ports/fs.js";
 import { Git, type GitError } from "../ports/git.js";
@@ -22,7 +26,12 @@ export function openFinalReview(
   info: RunReviewInfo,
 ): Effect.Effect<
   void,
-  FsError | GitError | ShellError | SetupCommandFailedError | RegistryCorruptionError,
+  | FsError
+  | GitError
+  | ShellError
+  | SetupCommandFailedError
+  | RegistryCorruptionError
+  | LegacyRunRefusedError,
   FileSystem | Git | Shell | SystemTelemetry
 > {
   return dispatch(

@@ -17,6 +17,7 @@ import {
   type DeclaredStopReport,
   type FirstTurnProblem,
   type HeldStopReport,
+  type LegacyRunRefusedError,
   type PhaxContextRefusedError,
   type RegistryCorruptionError,
   type SetupCommandFailedError,
@@ -630,6 +631,7 @@ function dispatchStopReached(
   | ShellError
   | SetupCommandFailedError
   | RegistryCorruptionError
+  | LegacyRunRefusedError
   | InvalidTransitionError,
   FileSystem | Git | Shell | SystemTelemetry
 > {
@@ -685,6 +687,7 @@ export function stopAtDeclaredPhase(
   | ShellError
   | SetupCommandFailedError
   | RegistryCorruptionError
+  | LegacyRunRefusedError
   | InvalidTransitionError,
   Backend | FileSystem | Git | Shell | SystemTelemetry
 > {
@@ -820,6 +823,7 @@ export function stopAtHeldPhase(
   | ShellError
   | SetupCommandFailedError
   | RegistryCorruptionError
+  | LegacyRunRefusedError
   | InvalidTransitionError,
   FileSystem | Git | Shell | SystemTelemetry
 > {

@@ -16,6 +16,7 @@ import { CURRENT_STAMPS } from "../../src/schemas/release.js";
 import { schemaUrl } from "../../src/schemas/schemaUrl.js";
 import { decodeRunStatusFile, decodePhaseStatusFile } from "../../src/schemas/status.js";
 import { decodeRegistryFile } from "../../src/schemas/registry.js";
+import { RECORDED_RUN } from "../helpers/runStatusFixture.js";
 
 const stateRoot = "/fake-state";
 
@@ -105,7 +106,9 @@ describe("createRunFolder", () => {
     const shortName = Result.getOrThrow(decodeShortName("my-run"));
 
     await Effect.runPromise(
-      createRunFolder(shortName, "# My Plan", plan, resolvedConfig).pipe(Effect.provide(layer)),
+      createRunFolder(shortName, "# My Plan", plan, resolvedConfig, RECORDED_RUN).pipe(
+        Effect.provide(layer),
+      ),
     );
 
     const runPath = `${stateRoot}/runs/test-project.my-run`;
@@ -127,9 +130,16 @@ describe("createRunFolder", () => {
     const shortName = Result.getOrThrow(decodeShortName("my-run"));
 
     await Effect.runPromise(
-      createRunFolder(shortName, "# Plan", plan, resolvedConfig, undefined, undefined, hold).pipe(
-        Effect.provide(layer),
-      ),
+      createRunFolder(
+        shortName,
+        "# Plan",
+        plan,
+        resolvedConfig,
+        RECORDED_RUN,
+        undefined,
+        undefined,
+        hold,
+      ).pipe(Effect.provide(layer)),
     );
 
     const raw = impl.getFile(`${stateRoot}/runs/test-project.my-run/run-status.json`);
@@ -142,7 +152,9 @@ describe("createRunFolder", () => {
     const shortName = Result.getOrThrow(decodeShortName("my-run"));
 
     await Effect.runPromise(
-      createRunFolder(shortName, "# Plan", plan, resolvedConfig).pipe(Effect.provide(layer)),
+      createRunFolder(shortName, "# Plan", plan, resolvedConfig, RECORDED_RUN).pipe(
+        Effect.provide(layer),
+      ),
     );
 
     const raw = impl.getFile(`${stateRoot}/runs/test-project.my-run/run-status.json`);
@@ -165,7 +177,9 @@ describe("createRunFolder", () => {
     const shortName = Result.getOrThrow(decodeShortName("my-run"));
 
     await Effect.runPromise(
-      createRunFolder(shortName, "# Plan", plan, resolvedConfig).pipe(Effect.provide(layer)),
+      createRunFolder(shortName, "# Plan", plan, resolvedConfig, RECORDED_RUN).pipe(
+        Effect.provide(layer),
+      ),
     );
 
     const raw = impl.getFile(`${stateRoot}/runs/test-project.my-run/phax-plan.json`);
@@ -188,7 +202,9 @@ describe("createRunFolder", () => {
     const shortName = Result.getOrThrow(decodeShortName("my-run"));
 
     await Effect.runPromise(
-      createRunFolder(shortName, "# Plan", plan, resolvedConfig).pipe(Effect.provide(layer)),
+      createRunFolder(shortName, "# Plan", plan, resolvedConfig, RECORDED_RUN).pipe(
+        Effect.provide(layer),
+      ),
     );
 
     const regRaw = impl.getFile(`${stateRoot}/registry.json`);
@@ -207,7 +223,9 @@ describe("createRunFolder", () => {
     const shortName = Result.getOrThrow(decodeShortName("my-run"));
 
     const result = await Effect.runPromise(
-      createRunFolder(shortName, "# Plan", plan, resolvedConfig).pipe(Effect.provide(layer)),
+      createRunFolder(shortName, "# Plan", plan, resolvedConfig, RECORDED_RUN).pipe(
+        Effect.provide(layer),
+      ),
     );
 
     expect(result.runPath).toBe(`${stateRoot}/runs/test-project.my-run`);

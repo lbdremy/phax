@@ -40,6 +40,7 @@ import { isolateGit } from "../helpers/isolateGit.js";
 import { providerStoreRootsUnder } from "../helpers/providerStoreRoots.js";
 import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
 import { checkedHome, testHome } from "../helpers/testHome.js";
+import { RECORDED_RUN } from "../helpers/runStatusFixture.js";
 
 // A protected writer's changes land in a step commit of their own after the
 // phase commit (spec gate-tolerances §5.28 to §5.34). The made-up project
@@ -406,7 +407,7 @@ const quietOutput: OutputPort = {
 
 function createRun(world: HeldWorld) {
   return Effect.runPromise(
-    createRunFolder(shortName, PLAN_MD, PLAN, world.config, undefined, undefined, {
+    createRunFolder(shortName, PLAN_MD, PLAN, world.config, RECORDED_RUN, undefined, undefined, {
       selection: "listed",
       phases: ["phase-01"],
     }).pipe(Effect.provide(NodeFileSystemLayer)),

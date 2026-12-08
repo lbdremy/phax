@@ -148,7 +148,7 @@ const WRITE_ENTRIES: readonly WriteEntry[] = [
 describe("every other run-status write entry refuses a legacy run", { timeout: 120_000 }, () => {
   for (const entry of WRITE_ENTRIES) {
     // ac-legacy-writers-refused
-    it.fails(`${entry.name} fails with ${LEGACY_TAG} and writes nothing`, async () => {
+    it(`${entry.name} fails with ${LEGACY_TAG} and writes nothing`, async () => {
       await expectLegacyRefused(entry.write());
 
       expect(run.snapshot()).toEqual(before);
@@ -157,7 +157,7 @@ describe("every other run-status write entry refuses a legacy run", { timeout: 1
   }
 
   // ac-legacy-writers-refused
-  it.fails("the interrupt handler saves nothing on a legacy run that was running", async () => {
+  it("the interrupt handler saves nothing on a legacy run that was running", async () => {
     // The handler writes only a running run: the legacy file, still stamped 0.33.0 without
     // `security` or `providerPriority`, as an interrupted earlier-release resume left it.
     patchState(run.runStatusPath, "running");

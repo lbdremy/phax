@@ -43,6 +43,7 @@ import {
   writeFixtureFile,
 } from "./helpers/preflightRepo.js";
 import { checkedHome } from "../helpers/testHome.js";
+import { RECORDED_RUN } from "../helpers/runStatusFixture.js";
 
 // HOME goes to a temporary folder, so nothing reaches the developer's dotfiles.
 vi.mock("node:os", async (importOriginal) =>
@@ -159,7 +160,7 @@ async function pauseAfterPhase01(w: World): Promise<void> {
   );
   const shortName = Result.getOrThrow(decodeShortName(plan.run.shortName));
   const { runPath } = await Effect.runPromise(
-    createRunFolder(shortName, planMd, plan, config, "plan.md").pipe(
+    createRunFolder(shortName, planMd, plan, config, RECORDED_RUN, "plan.md").pipe(
       Effect.provide(NodeFileSystemLayer),
     ),
   );

@@ -9,6 +9,7 @@ import {
 } from "../../src/schemas/persisted.js";
 import { schemaUrl } from "../../src/schemas/schemaUrl.js";
 import { phaseStatus, phaseStatusFile } from "../helpers/phaseStatusFixture.js";
+import { RECORDED_RUN } from "../helpers/runStatusFixture.js";
 
 const at = "2026-10-22T09:30:00.000Z";
 const base = "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678";
@@ -303,9 +304,12 @@ describe("composePhaxState at a stop", () => {
 });
 
 describe("run status readers", () => {
-  it("reads a 0.17.0 run status unchanged", () => {
-    const document = { $schema: schemaUrl("run-status", "0.17.0"), ...runStatus };
-    expect(readRunStatusFile("run-status.json", document)).toEqual(Result.succeed(runStatus));
+  it("reads a 0.17.0 run status unchanged, in its own shape", () => {
+    const { hold: _hold, ...v0_17_0 } = runStatus;
+    const document = { $schema: schemaUrl("run-status", "0.17.0"), ...v0_17_0 };
+    expect(readRunStatusFile("run-status.json", document)).toEqual(
+      Result.succeed({ kind: "legacy", stamp: "0.17.0", status: document }),
+    );
   });
 
   it("refuses a 0.17.0 run status at awaiting_review", () => {
@@ -318,9 +322,16 @@ describe("run status readers", () => {
   });
 
   it("reads a current run status at awaiting_review", () => {
-    const status = { ...runStatus, state: "awaiting_review", stoppedReason: "awaiting_review" };
+    const status = {
+      ...runStatus,
+      ...RECORDED_RUN,
+      state: "awaiting_review",
+      stoppedReason: "awaiting_review",
+    };
     const document = { $schema: currentSchemaUrl("run-status"), ...status };
-    expect(readRunStatusFile("run-status.json", document)).toEqual(Result.succeed(status));
+    expect(readRunStatusFile("run-status.json", document)).toEqual(
+      Result.succeed({ kind: "current", status }),
+    );
   });
 });
 

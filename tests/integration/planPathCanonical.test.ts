@@ -18,6 +18,7 @@ import { makeFakeShell } from "../../src/infra/fakes/shell.js";
 import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import type { ResolvedConfig } from "../../src/schemas/phaxConfig.js";
 import { schemaUrl } from "../../src/schemas/schemaUrl.js";
+import { RECORDED_RUN } from "../helpers/runStatusFixture.js";
 
 const REPO_ROOT = "/repo";
 
@@ -295,9 +296,13 @@ describe("ac-persisted-canonical: phax-plan.json holds the canonical form", () =
 
     const run = await Effect.runPromise(
       Effect.result(
-        createRunFolder("thing" as ShortName, md, loaded.success.plan, baseConfig).pipe(
-          Effect.provide(layer),
-        ),
+        createRunFolder(
+          "thing" as ShortName,
+          md,
+          loaded.success.plan,
+          baseConfig,
+          RECORDED_RUN,
+        ).pipe(Effect.provide(layer)),
       ),
     );
     expect(Result.isSuccess(run)).toBe(true);

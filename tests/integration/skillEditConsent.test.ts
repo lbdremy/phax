@@ -27,6 +27,7 @@ import { planMdFor } from "../helpers/planMarkdown.js";
 import { testHome } from "../helpers/testHome.js";
 import { liftFixturePhaxPlanToCurrent } from "../helpers/liftFixturePhaxPlan.js";
 import { processOutput } from "../helpers/processOutput.js";
+import { RECORDED_RUN } from "../helpers/runStatusFixture.js";
 
 const HANDOFF_CONTENT = [
   "## What was delivered",
@@ -227,7 +228,7 @@ describe("executePlan — skill edit consent preflight", () => {
     const plan = makePlan(1);
     const { layer, fakeGit, fakeBackend } = makeLayers();
     const { runPath, runId } = await Effect.runPromise(
-      createRunFolder(shortName, planMdFor(plan), plan, makeConfig(stateRoot)).pipe(
+      createRunFolder(shortName, planMdFor(plan), plan, makeConfig(stateRoot), RECORDED_RUN).pipe(
         Effect.provide(layer),
       ),
     );
@@ -262,6 +263,7 @@ describe("executePlan — skill edit consent preflight", () => {
         planMdFor(plan),
         plan,
         makeConfig(stateRoot, [".claude/skills/**"]),
+        RECORDED_RUN,
         undefined,
         true,
       ).pipe(Effect.provide(layer)),
@@ -296,6 +298,7 @@ describe("executePlan — skill edit consent preflight", () => {
         planMdFor(plan),
         plan,
         makeConfig(stateRoot, [".claude/skills/**"]),
+        RECORDED_RUN,
         undefined,
         true,
       ).pipe(Effect.provide(layer)),
@@ -312,7 +315,7 @@ describe("executePlan — skill edit consent preflight", () => {
     const plan = makePlan(1);
     const { layer } = makeLayers();
     const { runPath, runId } = await Effect.runPromise(
-      createRunFolder(shortName, planMdFor(plan), plan, makeConfig(stateRoot)).pipe(
+      createRunFolder(shortName, planMdFor(plan), plan, makeConfig(stateRoot), RECORDED_RUN).pipe(
         Effect.provide(layer),
       ),
     );
@@ -331,6 +334,7 @@ describe("executePlan — skill edit consent preflight", () => {
         planMdFor(plan),
         plan,
         makeConfig(stateRoot),
+        RECORDED_RUN,
         undefined,
         true,
       ).pipe(Effect.provide(layer)),
@@ -347,7 +351,7 @@ describe("executePlan — skill edit consent preflight", () => {
     const plan = makePlan(-1);
     const { layer, fakeBackend } = makeLayers();
     const { runPath, runId } = await Effect.runPromise(
-      createRunFolder(shortName, planMdFor(plan), plan, makeConfig(stateRoot)).pipe(
+      createRunFolder(shortName, planMdFor(plan), plan, makeConfig(stateRoot), RECORDED_RUN).pipe(
         Effect.provide(layer),
       ),
     );
@@ -367,6 +371,7 @@ describe("executePlan — skill edit consent preflight", () => {
         planMdFor(plan),
         plan,
         makeConfig(stateRoot),
+        RECORDED_RUN,
         undefined,
         true,
       ).pipe(Effect.provide(layer)),
@@ -383,7 +388,7 @@ describe("executePlan — skill edit consent preflight", () => {
     const plan = makePlan(1);
     const { layer, fakeBackend } = makeLayers();
     const { runPath, runId } = await Effect.runPromise(
-      createRunFolder(shortName, planMdFor(plan), plan, makeConfig(stateRoot)).pipe(
+      createRunFolder(shortName, planMdFor(plan), plan, makeConfig(stateRoot), RECORDED_RUN).pipe(
         Effect.provide(layer),
       ),
     );

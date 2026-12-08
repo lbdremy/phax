@@ -48,6 +48,7 @@ import { planMdFor } from "../helpers/planMarkdown.js";
 import { phaseStatusFile } from "../helpers/phaseStatusFixture.js";
 import { liftFixturePhaxPlanToCurrent } from "../helpers/liftFixturePhaxPlan.js";
 import { processOutput } from "../helpers/processOutput.js";
+import { runStatusFile, RECORDED_RUN } from "../helpers/runStatusFixture.js";
 
 // Made-up full commit shas for the fake git's branch tips.
 const RUN_TIP = "1111111111111111111111111111111111111111";
@@ -438,7 +439,9 @@ describe("executePlan — per-phase branch regression", () => {
     );
 
     const { runPath, runId } = await Effect.runPromise(
-      createRunFolder(shortName, planMdFor(plan), plan, config).pipe(Effect.provide(layers)),
+      createRunFolder(shortName, planMdFor(plan), plan, config, RECORDED_RUN).pipe(
+        Effect.provide(layers),
+      ),
     );
 
     const result = await Effect.runPromise(
@@ -555,7 +558,9 @@ describe("executePlan — per-phase branch regression", () => {
       NoopSystemTelemetryLayer,
     );
     const { runPath, runId } = await Effect.runPromise(
-      createRunFolder(shortName, planMdFor(plan), plan, config).pipe(Effect.provide(setupLayers)),
+      createRunFolder(shortName, planMdFor(plan), plan, config, RECORDED_RUN).pipe(
+        Effect.provide(setupLayers),
+      ),
     );
 
     // Simulate phase-01 already committed
@@ -606,17 +611,18 @@ describe("executePlan — per-phase branch regression", () => {
     await writeFile(join(phase01FolderPath, "phase-handoff.md"), HANDOFF_CONTENT);
     await writeFile(
       join(runPath, "run-status.json"),
-      JSON.stringify({
-        version: 1,
-        namespace: "test-project",
-        shortName: "my-run",
-        runId,
-        state: "running",
-        createdAt: now,
-        updatedAt: now,
-        phasesCount: 2,
-        gateProfileId: "full",
-      }),
+      JSON.stringify(
+        runStatusFile({
+          namespace: "test-project",
+          shortName: "my-run",
+          runId,
+          state: "running",
+          createdAt: now,
+          updatedAt: now,
+          phasesCount: 2,
+          gateProfileId: "full",
+        }),
+      ),
     );
 
     const phase02WorktreePath = join(stateRoot, "worktrees", "test-project.my-run", "phase-02");

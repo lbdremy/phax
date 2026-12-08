@@ -7,7 +7,7 @@ export const PHAX_RELEASE = "0.47.0";
 // packages/schemas/snapshots/<format id>/next.schema.json exists.
 export const CURRENT_STAMPS = {
   registry: "0.26.0",
-  "run-status": "0.33.0",
+  "run-status": "0.47.0",
   "phase-status": "0.33.0",
   "phax-plan": "0.43.0",
   "compliance-review": "0.40.0",

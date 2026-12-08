@@ -1065,6 +1065,599 @@
         "ok": false,
         "refusal": "updatedAt: is missing"
       }
+    },
+    {
+      "name": "accepts a next-shaped document recording the configured mode and the routing's priority",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/run-status/0.47.0.json",
+        "namespace": "example",
+        "shortName": "example-run",
+        "runId": "run-0001",
+        "state": "running",
+        "createdAt": "2026-01-01T09:00:00.000Z",
+        "updatedAt": "2026-01-01T09:30:00.000Z",
+        "phasesCount": 2,
+        "currentPhaseIndex": 0,
+        "gateProfileId": "standard",
+        "hold": {
+          "selection": "none"
+        },
+        "security": {
+          "mode": "secure",
+          "source": "config"
+        },
+        "providerPriority": {
+          "providers": [
+            "claude-code"
+          ],
+          "source": "model-routing"
+        }
+      },
+      "expected": {
+        "ok": true,
+        "shape": "next",
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/run-status/0.47.0.json",
+          "createdAt": "2026-01-01T09:00:00.000Z",
+          "currentPhaseIndex": 0,
+          "gateProfileId": "standard",
+          "hold": {
+            "selection": "none"
+          },
+          "namespace": "example",
+          "phasesCount": 2,
+          "providerPriority": {
+            "providers": [
+              "claude-code"
+            ],
+            "source": "model-routing"
+          },
+          "runId": "run-0001",
+          "security": {
+            "mode": "secure",
+            "source": "config"
+          },
+          "shortName": "example-run",
+          "state": "running",
+          "updatedAt": "2026-01-01T09:30:00.000Z"
+        }
+      }
+    },
+    {
+      "name": "accepts a next-shaped document recording the flag's mode and the flag's priority",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/run-status/0.47.0.json",
+        "namespace": "example",
+        "shortName": "example-run",
+        "runId": "run-0001",
+        "state": "running",
+        "createdAt": "2026-01-01T09:00:00.000Z",
+        "updatedAt": "2026-01-01T09:30:00.000Z",
+        "phasesCount": 2,
+        "currentPhaseIndex": 0,
+        "gateProfileId": "standard",
+        "hold": {
+          "selection": "none"
+        },
+        "security": {
+          "mode": "unsafe",
+          "source": "flag"
+        },
+        "providerPriority": {
+          "providers": [
+            "codex-cli",
+            "claude-code",
+            "mistral-vibe"
+          ],
+          "source": "flag"
+        }
+      },
+      "expected": {
+        "ok": true,
+        "shape": "next",
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/run-status/0.47.0.json",
+          "createdAt": "2026-01-01T09:00:00.000Z",
+          "currentPhaseIndex": 0,
+          "gateProfileId": "standard",
+          "hold": {
+            "selection": "none"
+          },
+          "namespace": "example",
+          "phasesCount": 2,
+          "providerPriority": {
+            "providers": [
+              "codex-cli",
+              "claude-code",
+              "mistral-vibe"
+            ],
+            "source": "flag"
+          },
+          "runId": "run-0001",
+          "security": {
+            "mode": "unsafe",
+            "source": "flag"
+          },
+          "shortName": "example-run",
+          "state": "running",
+          "updatedAt": "2026-01-01T09:30:00.000Z"
+        }
+      }
+    },
+    {
+      "name": "accepts a next-shaped document setting every field",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/run-status/0.47.0.json",
+        "namespace": "example",
+        "shortName": "example-run",
+        "runId": "run-0001",
+        "state": "running",
+        "createdAt": "2026-01-01T09:00:00.000Z",
+        "updatedAt": "2026-01-01T09:30:00.000Z",
+        "phasesCount": 2,
+        "currentPhaseIndex": 0,
+        "gateProfileId": "standard",
+        "hold": {
+          "selection": "acceptance",
+          "phases": [
+            "phase-02"
+          ]
+        },
+        "security": {
+          "mode": "secure",
+          "source": "flag"
+        },
+        "providerPriority": {
+          "providers": [
+            "mistral-vibe",
+            "claude-code"
+          ],
+          "source": "model-routing"
+        },
+        "stoppedReason": "text-7",
+        "lastError": "text-8",
+        "planRepoRelPath": "text-9",
+        "allowSkillEdits": true
+      },
+      "expected": {
+        "ok": true,
+        "shape": "next",
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/run-status/0.47.0.json",
+          "allowSkillEdits": true,
+          "createdAt": "2026-01-01T09:00:00.000Z",
+          "currentPhaseIndex": 0,
+          "gateProfileId": "standard",
+          "hold": {
+            "phases": [
+              "phase-02"
+            ],
+            "selection": "acceptance"
+          },
+          "lastError": "text-8",
+          "namespace": "example",
+          "phasesCount": 2,
+          "planRepoRelPath": "text-9",
+          "providerPriority": {
+            "providers": [
+              "mistral-vibe",
+              "claude-code"
+            ],
+            "source": "model-routing"
+          },
+          "runId": "run-0001",
+          "security": {
+            "mode": "secure",
+            "source": "flag"
+          },
+          "shortName": "example-run",
+          "state": "running",
+          "stoppedReason": "text-7",
+          "updatedAt": "2026-01-01T09:30:00.000Z"
+        }
+      }
+    },
+    {
+      "name": "refuses a next-shaped document without security",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/run-status/0.47.0.json",
+        "namespace": "example",
+        "shortName": "example-run",
+        "runId": "run-0001",
+        "state": "running",
+        "createdAt": "2026-01-01T09:00:00.000Z",
+        "updatedAt": "2026-01-01T09:30:00.000Z",
+        "phasesCount": 2,
+        "currentPhaseIndex": 0,
+        "gateProfileId": "standard",
+        "hold": {
+          "selection": "none"
+        },
+        "providerPriority": {
+          "providers": [
+            "claude-code"
+          ],
+          "source": "model-routing"
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "security: is missing"
+      }
+    },
+    {
+      "name": "refuses a next-shaped document without providerPriority",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/run-status/0.47.0.json",
+        "namespace": "example",
+        "shortName": "example-run",
+        "runId": "run-0001",
+        "state": "running",
+        "createdAt": "2026-01-01T09:00:00.000Z",
+        "updatedAt": "2026-01-01T09:30:00.000Z",
+        "phasesCount": 2,
+        "currentPhaseIndex": 0,
+        "gateProfileId": "standard",
+        "hold": {
+          "selection": "none"
+        },
+        "security": {
+          "mode": "secure",
+          "source": "config"
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "providerPriority: is missing"
+      }
+    },
+    {
+      "name": "refuses a next-shaped security without its mode",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/run-status/0.47.0.json",
+        "namespace": "example",
+        "shortName": "example-run",
+        "runId": "run-0001",
+        "state": "running",
+        "createdAt": "2026-01-01T09:00:00.000Z",
+        "updatedAt": "2026-01-01T09:30:00.000Z",
+        "phasesCount": 2,
+        "currentPhaseIndex": 0,
+        "gateProfileId": "standard",
+        "hold": {
+          "selection": "none"
+        },
+        "security": {
+          "source": "config"
+        },
+        "providerPriority": {
+          "providers": [
+            "claude-code"
+          ],
+          "source": "model-routing"
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "security.mode: is missing"
+      }
+    },
+    {
+      "name": "refuses a next-shaped security without its source",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/run-status/0.47.0.json",
+        "namespace": "example",
+        "shortName": "example-run",
+        "runId": "run-0001",
+        "state": "running",
+        "createdAt": "2026-01-01T09:00:00.000Z",
+        "updatedAt": "2026-01-01T09:30:00.000Z",
+        "phasesCount": 2,
+        "currentPhaseIndex": 0,
+        "gateProfileId": "standard",
+        "hold": {
+          "selection": "none"
+        },
+        "security": {
+          "mode": "secure"
+        },
+        "providerPriority": {
+          "providers": [
+            "claude-code"
+          ],
+          "source": "model-routing"
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "security.source: is missing"
+      }
+    },
+    {
+      "name": "refuses a next-shaped security mode outside secure and unsafe",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/run-status/0.47.0.json",
+        "namespace": "example",
+        "shortName": "example-run",
+        "runId": "run-0001",
+        "state": "running",
+        "createdAt": "2026-01-01T09:00:00.000Z",
+        "updatedAt": "2026-01-01T09:30:00.000Z",
+        "phasesCount": 2,
+        "currentPhaseIndex": 0,
+        "gateProfileId": "standard",
+        "hold": {
+          "selection": "none"
+        },
+        "security": {
+          "mode": "isolated",
+          "source": "config"
+        },
+        "providerPriority": {
+          "providers": [
+            "claude-code"
+          ],
+          "source": "model-routing"
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "security.mode: Expected \"secure\" | \"unsafe\", actual \"isolated\""
+      }
+    },
+    {
+      "name": "refuses a next-shaped security source of unrecorded",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/run-status/0.47.0.json",
+        "namespace": "example",
+        "shortName": "example-run",
+        "runId": "run-0001",
+        "state": "running",
+        "createdAt": "2026-01-01T09:00:00.000Z",
+        "updatedAt": "2026-01-01T09:30:00.000Z",
+        "phasesCount": 2,
+        "currentPhaseIndex": 0,
+        "gateProfileId": "standard",
+        "hold": {
+          "selection": "none"
+        },
+        "security": {
+          "mode": "secure",
+          "source": "unrecorded"
+        },
+        "providerPriority": {
+          "providers": [
+            "claude-code"
+          ],
+          "source": "model-routing"
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "security.source: Expected \"flag\" | \"config\", actual \"unrecorded\""
+      }
+    },
+    {
+      "name": "refuses a next-shaped providerPriority without its providers",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/run-status/0.47.0.json",
+        "namespace": "example",
+        "shortName": "example-run",
+        "runId": "run-0001",
+        "state": "running",
+        "createdAt": "2026-01-01T09:00:00.000Z",
+        "updatedAt": "2026-01-01T09:30:00.000Z",
+        "phasesCount": 2,
+        "currentPhaseIndex": 0,
+        "gateProfileId": "standard",
+        "hold": {
+          "selection": "none"
+        },
+        "security": {
+          "mode": "secure",
+          "source": "config"
+        },
+        "providerPriority": {
+          "source": "model-routing"
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "providerPriority.providers: is missing"
+      }
+    },
+    {
+      "name": "refuses a next-shaped providerPriority without its source",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/run-status/0.47.0.json",
+        "namespace": "example",
+        "shortName": "example-run",
+        "runId": "run-0001",
+        "state": "running",
+        "createdAt": "2026-01-01T09:00:00.000Z",
+        "updatedAt": "2026-01-01T09:30:00.000Z",
+        "phasesCount": 2,
+        "currentPhaseIndex": 0,
+        "gateProfileId": "standard",
+        "hold": {
+          "selection": "none"
+        },
+        "security": {
+          "mode": "secure",
+          "source": "config"
+        },
+        "providerPriority": {
+          "providers": [
+            "claude-code"
+          ]
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "providerPriority.source: is missing"
+      }
+    },
+    {
+      "name": "refuses a next-shaped providerPriority with no provider",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/run-status/0.47.0.json",
+        "namespace": "example",
+        "shortName": "example-run",
+        "runId": "run-0001",
+        "state": "running",
+        "createdAt": "2026-01-01T09:00:00.000Z",
+        "updatedAt": "2026-01-01T09:30:00.000Z",
+        "phasesCount": 2,
+        "currentPhaseIndex": 0,
+        "gateProfileId": "standard",
+        "hold": {
+          "selection": "none"
+        },
+        "security": {
+          "mode": "secure",
+          "source": "config"
+        },
+        "providerPriority": {
+          "providers": [],
+          "source": "model-routing"
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "providerPriority.providers.0: is missing"
+      }
+    },
+    {
+      "name": "refuses a next-shaped providerPriority naming an unknown provider",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/run-status/0.47.0.json",
+        "namespace": "example",
+        "shortName": "example-run",
+        "runId": "run-0001",
+        "state": "running",
+        "createdAt": "2026-01-01T09:00:00.000Z",
+        "updatedAt": "2026-01-01T09:30:00.000Z",
+        "phasesCount": 2,
+        "currentPhaseIndex": 0,
+        "gateProfileId": "standard",
+        "hold": {
+          "selection": "none"
+        },
+        "security": {
+          "mode": "secure",
+          "source": "config"
+        },
+        "providerPriority": {
+          "providers": [
+            "gemini-cli"
+          ],
+          "source": "flag"
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "providerPriority.providers.0: Expected \"claude-code\" | \"codex-cli\" | \"mistral-vibe\", actual \"gemini-cli\""
+      }
+    },
+    {
+      "name": "refuses a next-shaped providerPriority source of unrecorded",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/run-status/0.47.0.json",
+        "namespace": "example",
+        "shortName": "example-run",
+        "runId": "run-0001",
+        "state": "running",
+        "createdAt": "2026-01-01T09:00:00.000Z",
+        "updatedAt": "2026-01-01T09:30:00.000Z",
+        "phasesCount": 2,
+        "currentPhaseIndex": 0,
+        "gateProfileId": "standard",
+        "hold": {
+          "selection": "none"
+        },
+        "security": {
+          "mode": "secure",
+          "source": "config"
+        },
+        "providerPriority": {
+          "providers": [
+            "claude-code"
+          ],
+          "source": "unrecorded"
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "providerPriority.source: Expected \"flag\" | \"model-routing\", actual \"unrecorded\""
+      }
+    },
+    {
+      "name": "reads a document stamped 0.46.0 in the 0.33.0 shape",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/run-status/0.46.0.json",
+        "namespace": "example",
+        "shortName": "example-run",
+        "runId": "run-0001",
+        "state": "running",
+        "createdAt": "2026-01-01T09:00:00.000Z",
+        "updatedAt": "2026-01-01T09:30:00.000Z",
+        "phasesCount": 2,
+        "currentPhaseIndex": 0,
+        "gateProfileId": "standard",
+        "hold": {
+          "selection": "acceptance",
+          "phases": [
+            "phase-02"
+          ]
+        }
+      },
+      "expected": {
+        "ok": true,
+        "shape": "0.33.0",
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/run-status/0.46.0.json",
+          "createdAt": "2026-01-01T09:00:00.000Z",
+          "currentPhaseIndex": 0,
+          "gateProfileId": "standard",
+          "hold": {
+            "phases": [
+              "phase-02"
+            ],
+            "selection": "acceptance"
+          },
+          "namespace": "example",
+          "phasesCount": 2,
+          "runId": "run-0001",
+          "shortName": "example-run",
+          "state": "running",
+          "updatedAt": "2026-01-01T09:30:00.000Z"
+        }
+      }
+    },
+    {
+      "name": "refuses a document stamped 0.33.0 holding the oracle phases",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/run-status/0.33.0.json",
+        "namespace": "example",
+        "shortName": "example-run",
+        "runId": "run-0001",
+        "state": "running",
+        "createdAt": "2026-01-01T09:00:00.000Z",
+        "updatedAt": "2026-01-01T09:30:00.000Z",
+        "phasesCount": 2,
+        "currentPhaseIndex": 0,
+        "gateProfileId": "standard",
+        "hold": {
+          "selection": "oracle",
+          "phases": [
+            "phase-02"
+          ]
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "hold.selection: Expected \"none\" | \"all\" | \"listed\" | \"acceptance\", actual \"oracle\""
+      }
     }
   ],
   "shapes": {
@@ -3196,6 +3789,967 @@
         "name": "constraint updatedAt required",
         "input": {
           "$schema": "https://docs.phax.run/schemas/run-status/0.26.0.json",
+          "namespace": "example",
+          "shortName": "example-run",
+          "runId": "run-0001",
+          "state": "running",
+          "createdAt": "2026-01-01T09:00:00.000Z",
+          "phasesCount": 2,
+          "currentPhaseIndex": 0,
+          "gateProfileId": "standard",
+          "stoppedReason": "text-7",
+          "lastError": "text-8",
+          "planRepoRelPath": "text-9",
+          "allowSkillEdits": true,
+          "hold": {
+            "selection": "all",
+            "phases": [
+              "phase-01"
+            ]
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "updatedAt: is missing"
+        }
+      }
+    ],
+    "0.33.0": [
+      {
+        "name": "accepts a document setting every field",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/run-status/0.33.0.json",
+          "namespace": "example",
+          "shortName": "example-run",
+          "runId": "run-0001",
+          "state": "running",
+          "createdAt": "2026-01-01T09:00:00.000Z",
+          "updatedAt": "2026-01-01T09:30:00.000Z",
+          "phasesCount": 2,
+          "currentPhaseIndex": 0,
+          "gateProfileId": "standard",
+          "stoppedReason": "text-7",
+          "lastError": "text-8",
+          "planRepoRelPath": "text-9",
+          "allowSkillEdits": true,
+          "hold": {
+            "selection": "all",
+            "phases": [
+              "phase-01"
+            ]
+          }
+        },
+        "expected": {
+          "ok": true,
+          "value": {
+            "$schema": "https://docs.phax.run/schemas/run-status/0.33.0.json",
+            "allowSkillEdits": true,
+            "createdAt": "2026-01-01T09:00:00.000Z",
+            "currentPhaseIndex": 0,
+            "gateProfileId": "standard",
+            "hold": {
+              "phases": [
+                "phase-01"
+              ],
+              "selection": "all"
+            },
+            "lastError": "text-8",
+            "namespace": "example",
+            "phasesCount": 2,
+            "planRepoRelPath": "text-9",
+            "runId": "run-0001",
+            "shortName": "example-run",
+            "state": "running",
+            "stoppedReason": "text-7",
+            "updatedAt": "2026-01-01T09:30:00.000Z"
+          }
+        }
+      },
+      {
+        "name": "accepts a document with only its required fields",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/run-status/0.33.0.json",
+          "namespace": "example",
+          "shortName": "example-run",
+          "runId": "run-0001",
+          "state": "running",
+          "createdAt": "2026-01-01T09:00:00.000Z",
+          "updatedAt": "2026-01-01T09:30:00.000Z",
+          "phasesCount": 2,
+          "hold": {
+            "selection": "all",
+            "phases": [
+              "phase-01"
+            ]
+          }
+        },
+        "expected": {
+          "ok": true,
+          "value": {
+            "$schema": "https://docs.phax.run/schemas/run-status/0.33.0.json",
+            "createdAt": "2026-01-01T09:00:00.000Z",
+            "hold": {
+              "phases": [
+                "phase-01"
+              ],
+              "selection": "all"
+            },
+            "namespace": "example",
+            "phasesCount": 2,
+            "runId": "run-0001",
+            "shortName": "example-run",
+            "state": "running",
+            "updatedAt": "2026-01-01T09:30:00.000Z"
+          }
+        }
+      },
+      {
+        "name": "refuses a document missing namespace",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/run-status/0.33.0.json",
+          "shortName": "example-run",
+          "runId": "run-0001",
+          "state": "running",
+          "createdAt": "2026-01-01T09:00:00.000Z",
+          "updatedAt": "2026-01-01T09:30:00.000Z",
+          "phasesCount": 2,
+          "currentPhaseIndex": 0,
+          "gateProfileId": "standard",
+          "stoppedReason": "text-7",
+          "lastError": "text-8",
+          "planRepoRelPath": "text-9",
+          "allowSkillEdits": true,
+          "hold": {
+            "selection": "all",
+            "phases": [
+              "phase-01"
+            ]
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "namespace: is missing"
+        }
+      },
+      {
+        "name": "refuses namespace of the wrong type",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/run-status/0.33.0.json",
+          "namespace": 42,
+          "shortName": "example-run",
+          "runId": "run-0001",
+          "state": "running",
+          "createdAt": "2026-01-01T09:00:00.000Z",
+          "updatedAt": "2026-01-01T09:30:00.000Z",
+          "phasesCount": 2,
+          "currentPhaseIndex": 0,
+          "gateProfileId": "standard",
+          "stoppedReason": "text-7",
+          "lastError": "text-8",
+          "planRepoRelPath": "text-9",
+          "allowSkillEdits": true,
+          "hold": {
+            "selection": "all",
+            "phases": [
+              "phase-01"
+            ]
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "namespace: Expected string, actual 42"
+        }
+      },
+      {
+        "name": "refuses state outside its values",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/run-status/0.33.0.json",
+          "namespace": "example",
+          "shortName": "example-run",
+          "runId": "run-0001",
+          "state": "bogus-value",
+          "createdAt": "2026-01-01T09:00:00.000Z",
+          "updatedAt": "2026-01-01T09:30:00.000Z",
+          "phasesCount": 2,
+          "currentPhaseIndex": 0,
+          "gateProfileId": "standard",
+          "stoppedReason": "text-7",
+          "lastError": "text-8",
+          "planRepoRelPath": "text-9",
+          "allowSkillEdits": true,
+          "hold": {
+            "selection": "all",
+            "phases": [
+              "phase-01"
+            ]
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "state: Expected \"created\" | \"running\" | \"failed\" | \"review_open\" | \"completed\" | \"stopped\" | \"archived\" | \"interrupted\" | \"rate_limited\" | \"awaiting_review\", actual \"bogus-value\""
+        }
+      },
+      {
+        "name": "refuses namespace when empty",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/run-status/0.33.0.json",
+          "namespace": "",
+          "shortName": "example-run",
+          "runId": "run-0001",
+          "state": "running",
+          "createdAt": "2026-01-01T09:00:00.000Z",
+          "updatedAt": "2026-01-01T09:30:00.000Z",
+          "phasesCount": 2,
+          "currentPhaseIndex": 0,
+          "gateProfileId": "standard",
+          "stoppedReason": "text-7",
+          "lastError": "text-8",
+          "planRepoRelPath": "text-9",
+          "allowSkillEdits": true,
+          "hold": {
+            "selection": "all",
+            "phases": [
+              "phase-01"
+            ]
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "namespace: Expected a non empty string, actual \"\""
+        }
+      },
+      {
+        "name": "accepts an unexpected key without reading it",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/run-status/0.33.0.json",
+          "namespace": "example",
+          "shortName": "example-run",
+          "runId": "run-0001",
+          "state": "running",
+          "createdAt": "2026-01-01T09:00:00.000Z",
+          "updatedAt": "2026-01-01T09:30:00.000Z",
+          "phasesCount": 2,
+          "currentPhaseIndex": 0,
+          "gateProfileId": "standard",
+          "stoppedReason": "text-7",
+          "lastError": "text-8",
+          "planRepoRelPath": "text-9",
+          "allowSkillEdits": true,
+          "hold": {
+            "selection": "all",
+            "phases": [
+              "phase-01"
+            ]
+          },
+          "unexpectedKey": 1
+        },
+        "expected": {
+          "ok": true,
+          "value": {
+            "$schema": "https://docs.phax.run/schemas/run-status/0.33.0.json",
+            "allowSkillEdits": true,
+            "createdAt": "2026-01-01T09:00:00.000Z",
+            "currentPhaseIndex": 0,
+            "gateProfileId": "standard",
+            "hold": {
+              "phases": [
+                "phase-01"
+              ],
+              "selection": "all"
+            },
+            "lastError": "text-8",
+            "namespace": "example",
+            "phasesCount": 2,
+            "planRepoRelPath": "text-9",
+            "runId": "run-0001",
+            "shortName": "example-run",
+            "state": "running",
+            "stoppedReason": "text-7",
+            "updatedAt": "2026-01-01T09:30:00.000Z"
+          }
+        }
+      },
+      {
+        "name": "constraint $schema pattern",
+        "input": {
+          "$schema": "",
+          "namespace": "example",
+          "shortName": "example-run",
+          "runId": "run-0001",
+          "state": "running",
+          "createdAt": "2026-01-01T09:00:00.000Z",
+          "updatedAt": "2026-01-01T09:30:00.000Z",
+          "phasesCount": 2,
+          "currentPhaseIndex": 0,
+          "gateProfileId": "standard",
+          "stoppedReason": "text-7",
+          "lastError": "text-8",
+          "planRepoRelPath": "text-9",
+          "allowSkillEdits": true,
+          "hold": {
+            "selection": "all",
+            "phases": [
+              "phase-01"
+            ]
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "$schema: Expected a string matching the pattern ^https:\\/\\/docs\\.phax\\.run\\/schemas\\/run-status\\/(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.json$, actual \"\""
+        }
+      },
+      {
+        "name": "constraint $schema required",
+        "input": {
+          "namespace": "example",
+          "shortName": "example-run",
+          "runId": "run-0001",
+          "state": "running",
+          "createdAt": "2026-01-01T09:00:00.000Z",
+          "updatedAt": "2026-01-01T09:30:00.000Z",
+          "phasesCount": 2,
+          "currentPhaseIndex": 0,
+          "gateProfileId": "standard",
+          "stoppedReason": "text-7",
+          "lastError": "text-8",
+          "planRepoRelPath": "text-9",
+          "allowSkillEdits": true,
+          "hold": {
+            "selection": "all",
+            "phases": [
+              "phase-01"
+            ]
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "$schema: is missing"
+        }
+      },
+      {
+        "name": "constraint createdAt minLength",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/run-status/0.33.0.json",
+          "namespace": "example",
+          "shortName": "example-run",
+          "runId": "run-0001",
+          "state": "running",
+          "createdAt": "",
+          "updatedAt": "2026-01-01T09:30:00.000Z",
+          "phasesCount": 2,
+          "currentPhaseIndex": 0,
+          "gateProfileId": "standard",
+          "stoppedReason": "text-7",
+          "lastError": "text-8",
+          "planRepoRelPath": "text-9",
+          "allowSkillEdits": true,
+          "hold": {
+            "selection": "all",
+            "phases": [
+              "phase-01"
+            ]
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "createdAt: Expected a non empty string, actual \"\""
+        }
+      },
+      {
+        "name": "constraint createdAt required",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/run-status/0.33.0.json",
+          "namespace": "example",
+          "shortName": "example-run",
+          "runId": "run-0001",
+          "state": "running",
+          "updatedAt": "2026-01-01T09:30:00.000Z",
+          "phasesCount": 2,
+          "currentPhaseIndex": 0,
+          "gateProfileId": "standard",
+          "stoppedReason": "text-7",
+          "lastError": "text-8",
+          "planRepoRelPath": "text-9",
+          "allowSkillEdits": true,
+          "hold": {
+            "selection": "all",
+            "phases": [
+              "phase-01"
+            ]
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "createdAt: is missing"
+        }
+      },
+      {
+        "name": "constraint gateProfileId minLength",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/run-status/0.33.0.json",
+          "namespace": "example",
+          "shortName": "example-run",
+          "runId": "run-0001",
+          "state": "running",
+          "createdAt": "2026-01-01T09:00:00.000Z",
+          "updatedAt": "2026-01-01T09:30:00.000Z",
+          "phasesCount": 2,
+          "currentPhaseIndex": 0,
+          "gateProfileId": "",
+          "stoppedReason": "text-7",
+          "lastError": "text-8",
+          "planRepoRelPath": "text-9",
+          "allowSkillEdits": true,
+          "hold": {
+            "selection": "all",
+            "phases": [
+              "phase-01"
+            ]
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "gateProfileId: Expected a non empty string, actual \"\""
+        }
+      },
+      {
+        "name": "constraint hold required",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/run-status/0.33.0.json",
+          "namespace": "example",
+          "shortName": "example-run",
+          "runId": "run-0001",
+          "state": "running",
+          "createdAt": "2026-01-01T09:00:00.000Z",
+          "updatedAt": "2026-01-01T09:30:00.000Z",
+          "phasesCount": 2,
+          "currentPhaseIndex": 0,
+          "gateProfileId": "standard",
+          "stoppedReason": "text-7",
+          "lastError": "text-8",
+          "planRepoRelPath": "text-9",
+          "allowSkillEdits": true
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "hold: is missing"
+        }
+      },
+      {
+        "name": "constraint hold.phases minItems",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/run-status/0.33.0.json",
+          "namespace": "example",
+          "shortName": "example-run",
+          "runId": "run-0001",
+          "state": "running",
+          "createdAt": "2026-01-01T09:00:00.000Z",
+          "updatedAt": "2026-01-01T09:30:00.000Z",
+          "phasesCount": 2,
+          "currentPhaseIndex": 0,
+          "gateProfileId": "standard",
+          "stoppedReason": "text-7",
+          "lastError": "text-8",
+          "planRepoRelPath": "text-9",
+          "allowSkillEdits": true,
+          "hold": {
+            "selection": "all",
+            "phases": []
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "hold.phases[0]: is missing"
+        }
+      },
+      {
+        "name": "constraint hold.phases required",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/run-status/0.33.0.json",
+          "namespace": "example",
+          "shortName": "example-run",
+          "runId": "run-0001",
+          "state": "running",
+          "createdAt": "2026-01-01T09:00:00.000Z",
+          "updatedAt": "2026-01-01T09:30:00.000Z",
+          "phasesCount": 2,
+          "currentPhaseIndex": 0,
+          "gateProfileId": "standard",
+          "stoppedReason": "text-7",
+          "lastError": "text-8",
+          "planRepoRelPath": "text-9",
+          "allowSkillEdits": true,
+          "hold": {
+            "selection": "all"
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "hold.phases: is missing"
+        }
+      },
+      {
+        "name": "constraint hold.phases[] pattern",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/run-status/0.33.0.json",
+          "namespace": "example",
+          "shortName": "example-run",
+          "runId": "run-0001",
+          "state": "running",
+          "createdAt": "2026-01-01T09:00:00.000Z",
+          "updatedAt": "2026-01-01T09:30:00.000Z",
+          "phasesCount": 2,
+          "currentPhaseIndex": 0,
+          "gateProfileId": "standard",
+          "stoppedReason": "text-7",
+          "lastError": "text-8",
+          "planRepoRelPath": "text-9",
+          "allowSkillEdits": true,
+          "hold": {
+            "selection": "all",
+            "phases": [
+              ""
+            ]
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "hold.phases[0]: Expected PhaseId, actual \"\""
+        }
+      },
+      {
+        "name": "constraint hold.selection enum",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/run-status/0.33.0.json",
+          "namespace": "example",
+          "shortName": "example-run",
+          "runId": "run-0001",
+          "state": "running",
+          "createdAt": "2026-01-01T09:00:00.000Z",
+          "updatedAt": "2026-01-01T09:30:00.000Z",
+          "phasesCount": 2,
+          "currentPhaseIndex": 0,
+          "gateProfileId": "standard",
+          "stoppedReason": "text-7",
+          "lastError": "text-8",
+          "planRepoRelPath": "text-9",
+          "allowSkillEdits": true,
+          "hold": {
+            "selection": "bogus-value",
+            "phases": [
+              "phase-01"
+            ]
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "hold.selection: Expected \"none\" | \"all\" | \"listed\" | \"acceptance\", actual \"bogus-value\""
+        }
+      },
+      {
+        "name": "constraint hold.selection required",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/run-status/0.33.0.json",
+          "namespace": "example",
+          "shortName": "example-run",
+          "runId": "run-0001",
+          "state": "running",
+          "createdAt": "2026-01-01T09:00:00.000Z",
+          "updatedAt": "2026-01-01T09:30:00.000Z",
+          "phasesCount": 2,
+          "currentPhaseIndex": 0,
+          "gateProfileId": "standard",
+          "stoppedReason": "text-7",
+          "lastError": "text-8",
+          "planRepoRelPath": "text-9",
+          "allowSkillEdits": true,
+          "hold": {
+            "phases": [
+              "phase-01"
+            ]
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "hold.selection: is missing"
+        }
+      },
+      {
+        "name": "constraint lastError minLength",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/run-status/0.33.0.json",
+          "namespace": "example",
+          "shortName": "example-run",
+          "runId": "run-0001",
+          "state": "running",
+          "createdAt": "2026-01-01T09:00:00.000Z",
+          "updatedAt": "2026-01-01T09:30:00.000Z",
+          "phasesCount": 2,
+          "currentPhaseIndex": 0,
+          "gateProfileId": "standard",
+          "stoppedReason": "text-7",
+          "lastError": "",
+          "planRepoRelPath": "text-9",
+          "allowSkillEdits": true,
+          "hold": {
+            "selection": "all",
+            "phases": [
+              "phase-01"
+            ]
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "lastError: Expected a non empty string, actual \"\""
+        }
+      },
+      {
+        "name": "constraint namespace minLength",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/run-status/0.33.0.json",
+          "namespace": "",
+          "shortName": "example-run",
+          "runId": "run-0001",
+          "state": "running",
+          "createdAt": "2026-01-01T09:00:00.000Z",
+          "updatedAt": "2026-01-01T09:30:00.000Z",
+          "phasesCount": 2,
+          "currentPhaseIndex": 0,
+          "gateProfileId": "standard",
+          "stoppedReason": "text-7",
+          "lastError": "text-8",
+          "planRepoRelPath": "text-9",
+          "allowSkillEdits": true,
+          "hold": {
+            "selection": "all",
+            "phases": [
+              "phase-01"
+            ]
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "namespace: Expected a non empty string, actual \"\""
+        }
+      },
+      {
+        "name": "constraint namespace required",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/run-status/0.33.0.json",
+          "shortName": "example-run",
+          "runId": "run-0001",
+          "state": "running",
+          "createdAt": "2026-01-01T09:00:00.000Z",
+          "updatedAt": "2026-01-01T09:30:00.000Z",
+          "phasesCount": 2,
+          "currentPhaseIndex": 0,
+          "gateProfileId": "standard",
+          "stoppedReason": "text-7",
+          "lastError": "text-8",
+          "planRepoRelPath": "text-9",
+          "allowSkillEdits": true,
+          "hold": {
+            "selection": "all",
+            "phases": [
+              "phase-01"
+            ]
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "namespace: is missing"
+        }
+      },
+      {
+        "name": "constraint phasesCount required",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/run-status/0.33.0.json",
+          "namespace": "example",
+          "shortName": "example-run",
+          "runId": "run-0001",
+          "state": "running",
+          "createdAt": "2026-01-01T09:00:00.000Z",
+          "updatedAt": "2026-01-01T09:30:00.000Z",
+          "currentPhaseIndex": 0,
+          "gateProfileId": "standard",
+          "stoppedReason": "text-7",
+          "lastError": "text-8",
+          "planRepoRelPath": "text-9",
+          "allowSkillEdits": true,
+          "hold": {
+            "selection": "all",
+            "phases": [
+              "phase-01"
+            ]
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "phasesCount: is missing"
+        }
+      },
+      {
+        "name": "constraint planRepoRelPath minLength",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/run-status/0.33.0.json",
+          "namespace": "example",
+          "shortName": "example-run",
+          "runId": "run-0001",
+          "state": "running",
+          "createdAt": "2026-01-01T09:00:00.000Z",
+          "updatedAt": "2026-01-01T09:30:00.000Z",
+          "phasesCount": 2,
+          "currentPhaseIndex": 0,
+          "gateProfileId": "standard",
+          "stoppedReason": "text-7",
+          "lastError": "text-8",
+          "planRepoRelPath": "",
+          "allowSkillEdits": true,
+          "hold": {
+            "selection": "all",
+            "phases": [
+              "phase-01"
+            ]
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "planRepoRelPath: Expected a non empty string, actual \"\""
+        }
+      },
+      {
+        "name": "constraint runId minLength",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/run-status/0.33.0.json",
+          "namespace": "example",
+          "shortName": "example-run",
+          "runId": "",
+          "state": "running",
+          "createdAt": "2026-01-01T09:00:00.000Z",
+          "updatedAt": "2026-01-01T09:30:00.000Z",
+          "phasesCount": 2,
+          "currentPhaseIndex": 0,
+          "gateProfileId": "standard",
+          "stoppedReason": "text-7",
+          "lastError": "text-8",
+          "planRepoRelPath": "text-9",
+          "allowSkillEdits": true,
+          "hold": {
+            "selection": "all",
+            "phases": [
+              "phase-01"
+            ]
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "runId: Expected a non empty string, actual \"\""
+        }
+      },
+      {
+        "name": "constraint runId required",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/run-status/0.33.0.json",
+          "namespace": "example",
+          "shortName": "example-run",
+          "state": "running",
+          "createdAt": "2026-01-01T09:00:00.000Z",
+          "updatedAt": "2026-01-01T09:30:00.000Z",
+          "phasesCount": 2,
+          "currentPhaseIndex": 0,
+          "gateProfileId": "standard",
+          "stoppedReason": "text-7",
+          "lastError": "text-8",
+          "planRepoRelPath": "text-9",
+          "allowSkillEdits": true,
+          "hold": {
+            "selection": "all",
+            "phases": [
+              "phase-01"
+            ]
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "runId: is missing"
+        }
+      },
+      {
+        "name": "constraint shortName minLength",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/run-status/0.33.0.json",
+          "namespace": "example",
+          "shortName": "",
+          "runId": "run-0001",
+          "state": "running",
+          "createdAt": "2026-01-01T09:00:00.000Z",
+          "updatedAt": "2026-01-01T09:30:00.000Z",
+          "phasesCount": 2,
+          "currentPhaseIndex": 0,
+          "gateProfileId": "standard",
+          "stoppedReason": "text-7",
+          "lastError": "text-8",
+          "planRepoRelPath": "text-9",
+          "allowSkillEdits": true,
+          "hold": {
+            "selection": "all",
+            "phases": [
+              "phase-01"
+            ]
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "shortName: Expected a non empty string, actual \"\""
+        }
+      },
+      {
+        "name": "constraint shortName required",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/run-status/0.33.0.json",
+          "namespace": "example",
+          "runId": "run-0001",
+          "state": "running",
+          "createdAt": "2026-01-01T09:00:00.000Z",
+          "updatedAt": "2026-01-01T09:30:00.000Z",
+          "phasesCount": 2,
+          "currentPhaseIndex": 0,
+          "gateProfileId": "standard",
+          "stoppedReason": "text-7",
+          "lastError": "text-8",
+          "planRepoRelPath": "text-9",
+          "allowSkillEdits": true,
+          "hold": {
+            "selection": "all",
+            "phases": [
+              "phase-01"
+            ]
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "shortName: is missing"
+        }
+      },
+      {
+        "name": "constraint state enum",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/run-status/0.33.0.json",
+          "namespace": "example",
+          "shortName": "example-run",
+          "runId": "run-0001",
+          "state": "bogus-value",
+          "createdAt": "2026-01-01T09:00:00.000Z",
+          "updatedAt": "2026-01-01T09:30:00.000Z",
+          "phasesCount": 2,
+          "currentPhaseIndex": 0,
+          "gateProfileId": "standard",
+          "stoppedReason": "text-7",
+          "lastError": "text-8",
+          "planRepoRelPath": "text-9",
+          "allowSkillEdits": true,
+          "hold": {
+            "selection": "all",
+            "phases": [
+              "phase-01"
+            ]
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "state: Expected \"created\" | \"running\" | \"failed\" | \"review_open\" | \"completed\" | \"stopped\" | \"archived\" | \"interrupted\" | \"rate_limited\" | \"awaiting_review\", actual \"bogus-value\""
+        }
+      },
+      {
+        "name": "constraint state required",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/run-status/0.33.0.json",
+          "namespace": "example",
+          "shortName": "example-run",
+          "runId": "run-0001",
+          "createdAt": "2026-01-01T09:00:00.000Z",
+          "updatedAt": "2026-01-01T09:30:00.000Z",
+          "phasesCount": 2,
+          "currentPhaseIndex": 0,
+          "gateProfileId": "standard",
+          "stoppedReason": "text-7",
+          "lastError": "text-8",
+          "planRepoRelPath": "text-9",
+          "allowSkillEdits": true,
+          "hold": {
+            "selection": "all",
+            "phases": [
+              "phase-01"
+            ]
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "state: is missing"
+        }
+      },
+      {
+        "name": "constraint stoppedReason minLength",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/run-status/0.33.0.json",
+          "namespace": "example",
+          "shortName": "example-run",
+          "runId": "run-0001",
+          "state": "running",
+          "createdAt": "2026-01-01T09:00:00.000Z",
+          "updatedAt": "2026-01-01T09:30:00.000Z",
+          "phasesCount": 2,
+          "currentPhaseIndex": 0,
+          "gateProfileId": "standard",
+          "stoppedReason": "",
+          "lastError": "text-8",
+          "planRepoRelPath": "text-9",
+          "allowSkillEdits": true,
+          "hold": {
+            "selection": "all",
+            "phases": [
+              "phase-01"
+            ]
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "stoppedReason: Expected a non empty string, actual \"\""
+        }
+      },
+      {
+        "name": "constraint updatedAt minLength",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/run-status/0.33.0.json",
+          "namespace": "example",
+          "shortName": "example-run",
+          "runId": "run-0001",
+          "state": "running",
+          "createdAt": "2026-01-01T09:00:00.000Z",
+          "updatedAt": "",
+          "phasesCount": 2,
+          "currentPhaseIndex": 0,
+          "gateProfileId": "standard",
+          "stoppedReason": "text-7",
+          "lastError": "text-8",
+          "planRepoRelPath": "text-9",
+          "allowSkillEdits": true,
+          "hold": {
+            "selection": "all",
+            "phases": [
+              "phase-01"
+            ]
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "updatedAt: Expected a non empty string, actual \"\""
+        }
+      },
+      {
+        "name": "constraint updatedAt required",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/run-status/0.33.0.json",
           "namespace": "example",
           "shortName": "example-run",
           "runId": "run-0001",

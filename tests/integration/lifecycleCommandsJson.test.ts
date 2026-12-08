@@ -32,6 +32,7 @@ import {
   boundedSpawn,
   cliArgs,
 } from "../helpers/boundedSpawn.js";
+import { runStatusFile } from "../helpers/runStatusFixture.js";
 
 // `init`, `unlock`, `archive` and `prune` on the command runner (spec command-contracts:
 // ac-json-every-command, ac-written, ac-no-person, ac-error-sentence, ac-text-unchanged): each
@@ -80,22 +81,23 @@ function writeLock(name: string, pid: number, updatedAt: string): void {
 }
 
 /** The run folder of a run phax can read: its run status and one phase status. */
-function seedRunFolder(name: string, state: string): void {
+function seedRunFolder(name: string, state: "review_open" | "created"): void {
   const runDir = join(roots.stateRoot, "runs", `acme.${name}`);
   mkdirSync(join(runDir, "phase-01"), { recursive: true });
   writeFileSync(
     join(runDir, "run-status.json"),
-    JSON.stringify({
-      version: 1,
-      namespace: "acme",
-      shortName: name,
-      runId: `run-${name}-0001`,
-      createdAt: "2026-09-01T10:00:00.000Z",
-      updatedAt: "2026-09-02T10:00:00.000Z",
-      phasesCount: 1,
-      currentPhaseIndex: 0,
-      state,
-    }),
+    JSON.stringify(
+      runStatusFile({
+        namespace: "acme",
+        shortName: name,
+        runId: `run-${name}-0001`,
+        createdAt: "2026-09-01T10:00:00.000Z",
+        updatedAt: "2026-09-02T10:00:00.000Z",
+        phasesCount: 1,
+        currentPhaseIndex: 0,
+        state,
+      }),
+    ),
   );
   writeFileSync(
     join(runDir, "phase-01", "status.json"),

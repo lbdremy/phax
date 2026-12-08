@@ -32,6 +32,7 @@ import { GIT_BOUND_MS, boundedOutput } from "../helpers/boundedSpawn.js";
 import { isolateGit } from "../helpers/isolateGit.js";
 import { phaseStatusFile } from "../helpers/phaseStatusFixture.js";
 import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
+import { runStatusFile } from "../helpers/runStatusFixture.js";
 
 // A pipe in a before-gate step (spec piped-writers §5.2, §5.5 to §5.12),
 // run by `runBeforeGateSteps` with the real shell, file system and git over a
@@ -404,17 +405,18 @@ function seedStatusFiles(): void {
   );
   writeFileSync(
     join(runPath(), "run-status.json"),
-    JSON.stringify({
-      version: 1,
-      namespace: "test-project",
-      shortName: "my-run",
-      runId: "my-run-2026-12-04",
-      state: "running",
-      createdAt: now,
-      updatedAt: now,
-      phasesCount: 1,
-      currentPhaseIndex: 0,
-    }),
+    JSON.stringify(
+      runStatusFile({
+        namespace: "test-project",
+        shortName: "my-run",
+        runId: "my-run-2026-12-04",
+        state: "running",
+        createdAt: now,
+        updatedAt: now,
+        phasesCount: 1,
+        currentPhaseIndex: 0,
+      }),
+    ),
   );
 }
 

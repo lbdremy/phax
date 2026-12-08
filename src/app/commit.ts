@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { isAbsolute, join, relative } from "node:path";
 import type { ClaudeSessionId, PhaseId, RunId, WorktreePath } from "../domain/branded.js";
 import {
+  type LegacyRunRefusedError,
   PhaseHadNoChangesError,
   type RegistryCorruptionError,
   type SetupCommandFailedError,
@@ -494,6 +495,7 @@ export function commitPhaseSequence(
   | FsError
   | SetupCommandFailedError
   | RegistryCorruptionError
+  | LegacyRunRefusedError
   | PhaseHadNoChangesError,
   Git | Shell | FileSystem | SystemTelemetry
 > {
@@ -568,6 +570,7 @@ export function commitPhase(
   | FsError
   | SetupCommandFailedError
   | RegistryCorruptionError
+  | LegacyRunRefusedError
   | PhaseHadNoChangesError,
   Git | Shell | FileSystem | SystemTelemetry
 > {

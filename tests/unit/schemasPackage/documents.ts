@@ -1049,7 +1049,15 @@ export const validDocuments: { readonly [F in FormatId]: Doc } = {
   registry: encoded(RegistryFileSchema, withSchemaUrl("registry", { runs: registry.runs })),
   "run-status": encoded(
     RunStatusFileSchema,
-    withSchemaUrl("run-status", { ...stepped(runStatus), hold: { selection: "none" as const } }),
+    withSchemaUrl("run-status", {
+      ...stepped(runStatus),
+      hold: { selection: "none" as const },
+      security: { mode: "secure" as const, source: "config" as const },
+      providerPriority: {
+        providers: ["claude-code" as const] as const,
+        source: "model-routing" as const,
+      },
+    }),
   ),
   "phase-status": encoded(
     PhaseStatusFileSchema,

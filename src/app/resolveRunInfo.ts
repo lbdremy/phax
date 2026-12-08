@@ -10,6 +10,7 @@ import {
   readPhaseStatusFile,
   readPhaxPlanFile,
   readRunStatusFile,
+  runStatusView,
   type AnyShapePhaxPlan,
 } from "../schemas/persisted.js";
 import { runKey } from "../domain/runRef.js";
@@ -85,7 +86,8 @@ function loadRunReviewInfo(
   if (Result.isFailure(runStatusResult)) {
     return Result.fail(runStatusResult.failure.message);
   }
-  const runStatus = runStatusResult.success;
+  // Read only: a run an earlier phax started is shown as any run, by its own shape.
+  const runStatus = runStatusView(runStatusResult.success);
 
   const planPath = join(runPath, "phax-plan.json");
   const planResult = readPhaxPlanFile(planPath, tryReadJson(planPath));

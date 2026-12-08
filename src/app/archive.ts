@@ -9,6 +9,7 @@ import { SystemTelemetry } from "../ports/systemTelemetry.js";
 import {
   ArchiveBlockedByDirtyWorktreeError,
   ArchiveRefusedError,
+  type LegacyRunRefusedError,
   RegistryCorruptionError,
   LockConflictError,
   SetupCommandFailedError,
@@ -18,6 +19,7 @@ import { resolveRun } from "./resolveRunInfo.js";
 import { patchAgentBindingStatus } from "./agentBinding.js";
 import { setRunStatus } from "./registry.js";
 import { dispatch } from "./dispatcher.js";
+import { refuseLegacyRun } from "./runStatusStore.js";
 import { runKey } from "../domain/runRef.js";
 
 export interface ArchiveOptions {
@@ -39,13 +41,18 @@ export function archive(
   | RegistryCorruptionError
   | ArchiveBlockedByDirtyWorktreeError
   | ArchiveRefusedError
-  | LockConflictError,
+  | LockConflictError
+  | LegacyRunRefusedError,
   FileSystem | Git | Shell | Lock | SystemTelemetry
 > {
   return Effect.gen(function* () {
     const fs = yield* FileSystem;
     const git = yield* Git;
     const lock = yield* Lock;
+    const runPath = join(stateRoot, "runs", runKey(namespace, shortName));
+
+    // 0. Refuse a run an earlier phax started, before anything is moved, patched or registered.
+    yield* refuseLegacyRun(runPath);
 
     // 1. Refuse when lock is active
     const qualifiedKey = runKey(namespace, shortName);
@@ -62,7 +69,6 @@ export function archive(
     }
 
     // 2. Find the final worktree path from phase statuses
-    const runPath = join(stateRoot, "runs", runKey(namespace, shortName));
     const infoResult = yield* Effect.sync(() => resolveRun(namespace, shortName, stateRoot));
 
     const worktreePath =

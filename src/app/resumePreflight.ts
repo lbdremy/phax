@@ -16,6 +16,7 @@ import { decodeRunId, decodeShortName, type RunId, type ShortName } from "../dom
 import {
   type ConfigValidationError,
   InvalidRunIdError,
+  LegacyRunRefusedError,
   PlanMdUnreadableError,
   RecordedGateProfileMissingError,
   RecordedGateProfileUndefinedError,
@@ -39,7 +40,6 @@ import { runKey } from "../domain/runRef.js";
 import type { RunReviewInfo } from "../domain/runReviewInfo.js";
 import { FileSystem } from "../ports/fs.js";
 import type { Shell } from "../ports/shell.js";
-import { readRunStatusFile } from "../schemas/persisted.js";
 import type { ResolvedConfig } from "../schemas/phaxConfig.js";
 import type { PhaxPlan } from "../schemas/phaxPlan.js";
 import { decodePublication } from "../schemas/publication.js";
@@ -49,6 +49,7 @@ import type { UsableHome } from "./phaxHome.js";
 import { definePreflight, type Proof } from "./proof.js";
 import { resolveRunRef } from "./resolveRunRef.js";
 import { inspectResumeOfRun, type ResumeInspection } from "./resume.js";
+import { runStatusForWrite } from "./runStatusStore.js";
 import {
   type ClearedPlan,
   type RunPreflightError,
@@ -125,6 +126,7 @@ export type ResumingRun = Extract<ResumableRun, { readonly kind: "resume" }>;
 export type ResumePreflightRefusal =
   | RunRefUnresolvedError
   | RunStatusUnreadableError
+  | LegacyRunRefusedError
   | RunPhasesUnreadableError
   | ResumeRefusedError
   | RunPlanUnloadableError
@@ -160,10 +162,14 @@ function locate(input: ResumePreflightInput): Effect.Effect<LocatedRun, RunRefUn
   });
 }
 
-/** The run's run-status.json, read through the FileSystem port and decoded. */
+/**
+ * The run's run-status.json, read for the write a resume makes: through the run-status store,
+ * so a run an earlier phax started is refused (LegacyRunRefusedError) before any lock, preview
+ * or confirmation refusal.
+ */
 function readRunStatus(
   runPath: string,
-): Effect.Effect<RunStatus, RunStatusUnreadableError, FileSystem> {
+): Effect.Effect<RunStatus, RunStatusUnreadableError | LegacyRunRefusedError, FileSystem> {
   const path = join(runPath, "run-status.json");
   const unreadable = (cause: unknown) =>
     new RunStatusUnreadableError({
@@ -174,13 +180,16 @@ function readRunStatus(
     const fs = yield* FileSystem;
     const text = yield* fs.readText(path).pipe(Effect.mapError(unreadable));
     const raw = yield* Effect.try({ try: (): unknown => JSON.parse(text), catch: unreadable });
-    const decoded = readRunStatusFile(path, raw);
-    if (Result.isFailure(decoded)) {
+    const status = runStatusForWrite(runPath, raw);
+    if (Result.isFailure(status)) {
+      const failure = status.failure;
       return yield* Effect.fail(
-        new RunStatusUnreadableError({ path, message: decoded.failure.message }),
+        failure instanceof LegacyRunRefusedError
+          ? failure
+          : new RunStatusUnreadableError({ path, message: failure.message }),
       );
     }
-    return decoded.success;
+    return status.success;
   });
 }
 
@@ -222,8 +231,9 @@ function recordedGateProfile(
 
 /**
  * Decide where a run resumes, or refuse with its first refusal. In order: the run reference
- * resolved (RunRefUnresolvedError), its run-status.json read through the FileSystem port
- * (RunStatusUnreadableError), its phases inspected (RunPhasesUnreadableError), then the decision.
+ * resolved (RunRefUnresolvedError), its run-status.json read for a write through the run-status
+ * store (RunStatusUnreadableError, or LegacyRunRefusedError for a run an earlier phax started),
+ * its phases inspected (RunPhasesUnreadableError), then the decision.
  * A run already in review yields the in-review kind, with the pull request publication.json
  * names. Any other refusal of the decision is a ResumeRefusedError; then the plan is reread
  * (RunPlanUnloadableError), the recorded gate profile checked (RecordedGateProfileMissingError,

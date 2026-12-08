@@ -8,7 +8,11 @@ import { isPhaseTerminal } from "../domain/state.js";
 import { COMPLIANCE_REVIEW_JSON_FILENAME } from "../domain/review/compliancePrompt.js";
 import type { ResolvedConfig, ResolvedPublishConfig } from "../schemas/phaxConfig.js";
 import type { ResolvedRecordsConfig } from "../schemas/recordsConfig.js";
-import { readComplianceReviewFile, readRunStatusFile } from "../schemas/persisted.js";
+import {
+  readComplianceReviewFile,
+  readRunStatusFile,
+  runStatusView,
+} from "../schemas/persisted.js";
 import { selectPrTitle } from "../domain/publish/title.js";
 import { buildShortPrBody, type ShortPrBodyInput } from "../domain/publish/prBody.js";
 import type { PrFindings } from "../domain/publish/prFindings.js";
@@ -93,7 +97,7 @@ function loadRecordedPlanPath(
     const path = join(runPath, RUN_STATUS_FILENAME);
     const raw = yield* fs.readText(path);
     const parsed = yield* Effect.try(() => JSON.parse(raw) as unknown);
-    const status = yield* Effect.fromResult(readRunStatusFile(path, parsed));
+    const status = runStatusView(yield* Effect.fromResult(readRunStatusFile(path, parsed)));
     return status.planRepoRelPath ?? null;
   });
 }

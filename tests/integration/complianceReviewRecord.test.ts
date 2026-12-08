@@ -57,6 +57,7 @@ import { planMdFor } from "../helpers/planMarkdown.js";
 import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
 import { processOutput } from "../helpers/processOutput.js";
 import { checkedHome } from "../helpers/testHome.js";
+import { RECORDED_RUN } from "../helpers/runStatusFixture.js";
 
 const COMPLIANCE_AGENT_JSON = JSON.stringify({
   $schema: schemaUrl("compliance-review-answer", CURRENT_STAMPS["compliance-review-answer"]),
@@ -245,7 +246,9 @@ describe("compliance review entry at run end", () => {
     );
 
     const { runPath, runId } = await Effect.runPromise(
-      createRunFolder(shortName, planMdFor(plan), plan, config).pipe(Effect.provide(layers)),
+      createRunFolder(shortName, planMdFor(plan), plan, config, RECORDED_RUN).pipe(
+        Effect.provide(layers),
+      ),
     );
     const stderr: string[] = [];
     vi.spyOn(process.stderr, "write").mockImplementation((chunk) => {

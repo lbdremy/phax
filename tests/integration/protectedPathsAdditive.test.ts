@@ -49,6 +49,7 @@ import {
   vibe3ExportText,
 } from "../helpers/vibe3Fixtures.js";
 import { processOutput } from "../helpers/processOutput.js";
+import { RECORDED_RUN } from "../helpers/runStatusFixture.js";
 
 // The no-change guarantee of the protected-paths work (spec §5.5): a project
 // that declares no `protectedPaths` sees exactly what it saw before. One phase
@@ -339,7 +340,9 @@ async function runPhase(
   const shortName = Result.getOrThrow(decodeShortName(SHORT));
   const config = configOf(protectedPaths);
   const { runPath, runId } = await Effect.runPromise(
-    createRunFolder(shortName, planMd, plan, config).pipe(Effect.provide(NodeFileSystemLayer)),
+    createRunFolder(shortName, planMd, plan, config, RECORDED_RUN).pipe(
+      Effect.provide(NodeFileSystemLayer),
+    ),
   );
 
   const baseline = { ...process.env };
@@ -473,12 +476,12 @@ describe.each<ProviderName>(["claude-code", "codex-cli", "mistral-vibe"])(
         const observed = await runPhase(provider);
         if (Result.isFailure(observed.result)) throw observed.result.failure as Error;
 
-        // The records' values, spelled out: security.json at version 4 and
+        // The records' values, spelled out: security.json at version 5 and
         // gate-attribution.json at 0.33.0, each with `protectedPaths: null`.
         const worktree = join(world.stateRoot, "worktrees", `${NAMESPACE}.${SHORT}`, "phase-01");
         const commandPrecision = provider === "codex-cli";
         expect(readJson(join(observed.phaseFolder, "security.json"))).toEqual({
-          version: 4,
+          version: 5,
           mode: "secure",
           provider,
           sandboxEnabled: true,
@@ -536,7 +539,7 @@ describe("a phase on claude-code in a project that declares protectedPaths", () 
         version: number;
         protectedPaths: unknown;
       };
-      expect(posture.version).toBe(4);
+      expect(posture.version).toBe(5);
       expect(posture.protectedPaths).toEqual({
         globs: [
           { glob: "**/steme.baseline.json", origin: "global" },

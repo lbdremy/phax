@@ -5,7 +5,12 @@ import type { ShortName, RunId } from "../domain/branded.js";
 import type { ResolvedConfig } from "../schemas/phaxConfig.js";
 import { withSchemaUrl } from "../schemas/persisted.js";
 import { encodePhaxPlanFile, type PhaxPlan } from "../schemas/phaxPlan.js";
-import { type RunHold, type RunStatus } from "../schemas/status.js";
+import {
+  type RecordedPriority,
+  type RecordedSecurity,
+  type RunHold,
+  type RunStatus,
+} from "../schemas/status.js";
 import { upsertRun } from "./registry.js";
 import { RegistryCorruptionError } from "../domain/errors.js";
 import { runKey } from "../domain/runRef.js";
@@ -25,11 +30,22 @@ export interface RunFolderResult {
   runId: RunId;
 }
 
+/**
+ * What a new run records in its run-status.json about how it started: the effective security
+ * mode and provider priority, each with its source. `phax run` gives both.
+ */
+export interface RunRecording {
+  readonly security: RecordedSecurity;
+  readonly providerPriority: RecordedPriority;
+}
+
 export function createRunFolder(
   shortName: ShortName,
   planMd: string,
   plan: PhaxPlan,
   config: ResolvedConfig,
+  // The security mode and provider priority the run starts with, recorded so a resume knows them.
+  recording: RunRecording,
   // Repo-relative POSIX path of the plan, persisted into run-status.json so
   // `phax resume` can re-supply it to the run-completion step (spec 27).
   planRepoRelPath?: string,
@@ -76,6 +92,8 @@ export function createRunFolder(
       ...(planRepoRelPath !== undefined && planRepoRelPath.length > 0 ? { planRepoRelPath } : {}),
       ...(allowSkillEdits === true ? { allowSkillEdits: true } : {}),
       hold,
+      security: recording.security,
+      providerPriority: recording.providerPriority,
     };
 
     yield* fs.writeAtomic(

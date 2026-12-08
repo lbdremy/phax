@@ -15,6 +15,7 @@ import { NoopSystemTelemetryLayer } from "../../src/ports/systemTelemetry.js";
 import { withSchemaUrl } from "../../src/schemas/persisted.js";
 import type { PhaxPlan } from "../../src/schemas/phaxPlan.js";
 import { phaseStatusFile } from "../helpers/phaseStatusFixture.js";
+import { runStatusFile } from "../helpers/runStatusFixture.js";
 import type { PhaseStatus } from "../../src/schemas/status.js";
 
 const SHORT_NAME = "my-run";
@@ -44,27 +45,22 @@ async function seedRun(
 ): Promise<{ runPath: string }> {
   const runPath = join(stateRoot, "runs", `${NAMESPACE}.${SHORT_NAME}`);
   await mkdir(runPath, { recursive: true });
-  const runStatus: Record<string, unknown> = {
-    version: 1,
-    namespace: "test-project",
-    shortName: SHORT_NAME,
-    runId: `${SHORT_NAME}-2026-06-12`,
-    state: opts.runState,
-    createdAt: nowIso(),
-    updatedAt: nowIso(),
-    phasesCount: opts.phases.length,
-    gateProfileId: "full",
-  };
-  if (opts.lastError !== undefined) runStatus["lastError"] = opts.lastError;
-  if (opts.stoppedReason !== undefined) runStatus["stoppedReason"] = opts.stoppedReason;
-  // `awaiting_review` is newer than the pre-schema shape, so its run status is stamped.
-  const { version: _version, ...current } = runStatus;
+  // A run this phax started: its run status is written at the current stamp.
   await writeFile(
     join(runPath, "run-status.json"),
     JSON.stringify(
-      opts.runState === "awaiting_review"
-        ? withSchemaUrl("run-status", { ...current, hold: { selection: "none" } })
-        : runStatus,
+      runStatusFile({
+        namespace: "test-project",
+        shortName: SHORT_NAME,
+        runId: `${SHORT_NAME}-2026-06-12`,
+        state: opts.runState,
+        createdAt: nowIso(),
+        updatedAt: nowIso(),
+        phasesCount: opts.phases.length,
+        gateProfileId: "full",
+        ...(opts.lastError !== undefined ? { lastError: opts.lastError } : {}),
+        ...(opts.stoppedReason !== undefined ? { stoppedReason: opts.stoppedReason } : {}),
+      }),
     ),
   );
 
