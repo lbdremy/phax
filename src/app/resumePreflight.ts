@@ -50,7 +50,7 @@ import { loadModelRouting } from "./loadRouting.js";
 import type { UsableHome } from "./phaxHome.js";
 import { definePreflight, type Proof } from "./proof.js";
 import { resolveRunRef } from "./resolveRunRef.js";
-import { inspectResumeOfRun, type ResumeInspection } from "./resume.js";
+import { inspectResumeOfRun, type ResumeConfigProfile, type ResumeInspection } from "./resume.js";
 import { runStatusForWrite } from "./runStatusStore.js";
 import {
   type ClearedPlan,
@@ -320,6 +320,8 @@ export interface ClearResumedRunOptions {
   readonly home: UsableHome;
   /** The run's configuration (its snapshot, or reloaded). */
   readonly config: ResolvedConfig;
+  /** Where its `security.profile` is set, and the run's snapshot's profile before this resume. */
+  readonly configProfile: ResumeConfigProfile;
   /**
    * The resume's `--provider-priority`: it replaces the run's recorded priority when it differs
    * from it (resumeRecorded), and changes nothing when it is the recorded list.
@@ -391,6 +393,8 @@ export function clearResumedRun(
       recordedSecurity: runStatus.security,
       recordedPriority: runStatus.providerPriority,
       configProfile: options.config.security.profile,
+      configProfileFile: options.configProfile.file,
+      snapshotProfile: options.configProfile.snapshotProfile,
       routingPriority: routing.providerPriority,
       flagPriority: options.priorityOverride,
     });

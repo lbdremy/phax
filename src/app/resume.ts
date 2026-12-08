@@ -22,7 +22,10 @@ import {
 } from "../domain/errors.js";
 import { readRunStatusForWrite } from "./runStatusStore.js";
 import { runKey } from "../domain/runRef.js";
+import { profileOrigin } from "../domain/config/profileOrigin.js";
+import type { SecurityMode } from "../domain/security/types.js";
 import type { ConfigSnapshot } from "../schemas/configSnapshot.js";
+import { DEFAULT_SECURITY_PROFILE } from "../schemas/securityConfig.js";
 import type { ResolvedConfig } from "../schemas/phaxConfig.js";
 import {
   readConfigSnapshot,
@@ -477,11 +480,21 @@ export type ResumeConfigSource =
       readonly changed: boolean;
     };
 
+/** Where the resume's `security.profile` is set, and what the run's snapshot said before. */
+export interface ResumeConfigProfile {
+  /** The file that sets the configuration's `security.profile`; null when it is the default. */
+  readonly file: string | null;
+  /** The profile the run's snapshot gave before this resume; null when the run had none. */
+  readonly snapshotProfile: SecurityMode | null;
+}
+
 /** The configuration a resume runs with, and the snapshot it saves once cleared. */
 export interface ResumeConfiguration {
   /** The run's configuration: protection, before-gate steps, gate profiles and the rest. */
   readonly config: ResolvedConfig;
   readonly source: ResumeConfigSource;
+  /** Where its `security.profile` is set, and the snapshot's before this resume. */
+  readonly profile: ResumeConfigProfile;
   /** The snapshot to write once the resume is cleared; null when the run's one stands. */
   readonly save: ConfigSnapshot | null;
   /** The run folder the snapshot belongs to. */
@@ -531,10 +544,15 @@ export function resumeConfiguration(
     );
     const snapshot = yield* readConfigSnapshot(runPath);
     if (snapshot === null) {
+      const save = takeConfigSnapshot(input.main, configRoot, input.now);
       const taken: ResumeConfiguration = {
         config: main,
         source: { kind: "taken-now" },
-        save: takeConfigSnapshot(input.main, configRoot, input.now),
+        profile: {
+          file: profileOrigin(save, DEFAULT_SECURITY_PROFILE).file,
+          snapshotProfile: null,
+        },
+        save,
         runPath,
       };
       return taken;
@@ -549,6 +567,10 @@ export function resumeConfiguration(
           localOverlay: input.main.files.localOverlay,
           changed: save.reloads.at(-1)?.changed === true,
         },
+        profile: {
+          file: profileOrigin(save, DEFAULT_SECURITY_PROFILE).file,
+          snapshotProfile: profileOrigin(snapshot, DEFAULT_SECURITY_PROFILE).profile,
+        },
         save,
         runPath,
       };
@@ -559,6 +581,10 @@ export function resumeConfiguration(
     const fromSnapshot: ResumeConfiguration = {
       config: { ...resolved.success, stateRoot },
       source: { kind: "snapshot", takenAt: snapshot.takenAt },
+      profile: {
+        file: profileOrigin(snapshot, DEFAULT_SECURITY_PROFILE).file,
+        snapshotProfile: profileOrigin(snapshot, DEFAULT_SECURITY_PROFILE).profile,
+      },
       save: null,
       runPath,
     };

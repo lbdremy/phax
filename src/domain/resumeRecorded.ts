@@ -5,9 +5,12 @@
  * model-routing.json's list and the resume's `--provider-priority`, and this answers what the
  * resume runs with, what it owes run-status.json and what it reports.
  *
- * - The recorded mode always wins. Drift is reported whenever the configuration's
- *   `security.profile` differs, `isolated` included, whatever the recorded source. A run records
- *   only `secure` or `unsafe`, so the effective mode is never `isolated`.
+ * - The recorded mode always wins. Drift is reported when the configuration's `security.profile`
+ *   now differs from what it said when the run started (the run's snapshot as it stood before this
+ *   resume; for a run with no snapshot, the recorded mode when it came from the configuration),
+ *   and from the recorded mode, `isolated` included. A run started with `--security` over another
+ *   profile is not drift until the configuration changes. A run records only `secure` or
+ *   `unsafe`, so the effective mode is never `isolated`.
  * - Without a flag the recorded priority wins. Drift is reported only for a `model-routing`
  *   source whose list model-routing.json no longer holds.
  * - A flag equal to the recorded list changes nothing: the answer is the one without it.
@@ -27,16 +30,26 @@ export interface ResumeRecordedInput {
   readonly recordedPriority: RecordedPriority;
   /** The run's configuration's `security.profile`: its snapshot's, or the reloaded one. */
   readonly configProfile: SecurityMode;
+  /** The file that sets `configProfile`, as the snapshot names it; null when it is the default. */
+  readonly configProfileFile: string | null;
+  /**
+   * The `security.profile` the run's configuration snapshot gave before this resume (what the
+   * configuration said when the run started, or at its last reload), or null when the run had no
+   * snapshot.
+   */
+  readonly snapshotProfile: SecurityMode | null;
   /** model-routing.json's `providerPriority` in the home now (the built-in one when absent). */
   readonly routingPriority: NonEmptyArray<ProviderId>;
   /** The resume's `--provider-priority`, or undefined when it was not given. */
   readonly flagPriority: NonEmptyArray<ProviderId> | undefined;
 }
 
-/** The configuration says another `security.profile` than the recorded mode. */
+/** The configuration now says another `security.profile` than it did when the run started. */
 interface ModeDrift {
   readonly recorded: RecordedSecurity["mode"];
   readonly current: SecurityMode;
+  /** The file that now sets the profile; null when it is the default. */
+  readonly file: string | null;
 }
 
 /** model-routing.json lists another priority than the `model-routing`-sourced recorded one. */
@@ -61,7 +74,7 @@ export interface ResumeRecorded {
    * starts (a flag that differs from the recorded list), or null when the recorded one stands.
    */
   readonly priorityToRecord: NonEmptyArray<ProviderId> | null;
-  /** The configuration's profile differs from the recorded mode, or null. */
+  /** The configuration's profile changed since the run started, or null. */
   readonly modeDrift: ModeDrift | null;
   /** model-routing.json's list differs from a `model-routing`-sourced recorded one, or null. */
   readonly priorityDrift: PriorityDrift | null;
@@ -77,10 +90,16 @@ function sameList(a: ReadonlyArray<ProviderId>, b: ReadonlyArray<ProviderId>): b
 export function resumeRecorded(input: ResumeRecordedInput): ResumeRecorded {
   const { recordedSecurity, recordedPriority, configProfile, routingPriority, flagPriority } =
     input;
+  // What the configuration said when the run started: its snapshot's profile, or, for a run with
+  // no snapshot, the recorded mode when the configuration gave it (unknown after a flag).
+  const startProfile =
+    input.snapshotProfile ?? (recordedSecurity.source === "config" ? recordedSecurity.mode : null);
   const modeDrift: ModeDrift | null =
+    startProfile === null ||
+    configProfile === startProfile ||
     configProfile === recordedSecurity.mode
       ? null
-      : { recorded: recordedSecurity.mode, current: configProfile };
+      : { recorded: recordedSecurity.mode, current: configProfile, file: input.configProfileFile };
 
   if (flagPriority !== undefined && !sameList(flagPriority, recordedPriority.providers)) {
     return {

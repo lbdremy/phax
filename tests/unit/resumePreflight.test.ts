@@ -428,6 +428,7 @@ describe("clearResumedRun", () => {
         // A path the disk does not hold: the built-in routing table and catalog load.
         home: testHome(join(stateRoot, "no-home")),
         config: makeConfig(stateRoot),
+        configProfile: { file: null, snapshotProfile: null },
       }).pipe(
         Effect.provide(
           Layer.mergeAll(NodeFileSystemLayer, makeFakeShell().layer, makeFakeGit().layer),
@@ -451,6 +452,7 @@ describe("clearResumedRun", () => {
         clearResumedRun(run, {
           home: testHome(join(stateRoot, "no-home")),
           config: makeConfig(stateRoot),
+          configProfile: { file: null, snapshotProfile: null },
         }).pipe(
           Effect.provide(
             Layer.mergeAll(NodeFileSystemLayer, makeFakeShell().layer, makeFakeGit().layer),
@@ -502,6 +504,7 @@ describe("clearResumedRun", () => {
           clearResumedRun(run, {
             home: testHome(join(stateRoot, "no-home")),
             config: writerConfig(),
+            configProfile: { file: null, snapshotProfile: null },
           }).pipe(
             Effect.provide(Layer.mergeAll(NodeFileSystemLayer, makeFakeShell().layer, git.layer)),
           ),

@@ -183,14 +183,15 @@ function configurationLine(source: ResumeConfigSource): string {
 /** A provider priority as the resume's lines write it. */
 const providerList = (providers: ReadonlyArray<ProviderId>): string => providers.join(" → ");
 
-/** The warnings (stderr) a resume prints about drift: the recorded value is kept. */
+/** The warnings (stderr) a resume prints about drift: the recorded value is kept. The mode's
+ *  names the file that now sets the profile, or the configuration when none does (the default). */
 function driftWarnings(recorded: ResumeRecorded): ReadonlyArray<string> {
   const { modeDrift, priorityDrift } = recorded;
   return [
     ...(modeDrift === null
       ? []
       : [
-          `Warning: phax.json now says security.profile "${modeDrift.current}"; this run keeps "${modeDrift.recorded}", the mode it started with. Start a new run to change it.`,
+          `Warning: ${modeDrift.file ?? "the configuration"} now says security.profile "${modeDrift.current}"; this run keeps "${modeDrift.recorded}", the mode it started with. Start a new run to change it.`,
         ]),
     ...(priorityDrift === null
       ? []
@@ -312,7 +313,13 @@ function runResumeCommand(
           stateRoot,
           skipAcceptance: call.skipAcceptance,
         },
-        { home, config, priorityOverride, workspaceId: undefined },
+        {
+          home,
+          config,
+          configProfile: configuration.profile,
+          priorityOverride,
+          workspaceId: undefined,
+        },
       ).pipe(
         Effect.provide(fileSystemLayer),
         Effect.provide(deps.shellLayer ?? NodeShellLayer),

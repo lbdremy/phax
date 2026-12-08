@@ -13,6 +13,8 @@
  * Sessions are observed through the Backend port's options (`security.mode`), the persisted
  * files through run-status.json's `security` and each phase's security.json.
  */
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   createRecordedRun,
@@ -56,6 +58,10 @@ const sessionModes = (): ReadonlyArray<string> =>
 const allSecure = (): ReadonlyArray<string> =>
   providerSessions.map((s) => `${s.kind} ${s.phase}: secure`);
 
+/** The stderr lines warning about the security profile, whatever they say. */
+const profileWarnings = (err: string): ReadonlyArray<string> =>
+  err.split("\n").filter((line) => line.includes("security.profile") && /warning/i.test(line));
+
 /** The stderr line warning that phax.json's profile is ignored: it names the profile phax.json now
  *  says, the recorded mode, and that a new run is how to change it. The wording is indicative. */
 function driftWarning(err: string, current: string, recorded: string): string | undefined {
@@ -90,6 +96,37 @@ describe("phax resume runs with the recorded security mode", { timeout: 120_000 
     }
     expect(resumed.err).not.toContain("UNSAFE MODE");
     expect(run.readRunStatus()["security"]).toEqual({ mode: "secure", source: "flag" });
+    // phax.json said unsafe when the run started and says it still: nothing drifted.
+    expect(profileWarnings(resumed.err), resumed.err).toEqual([]);
+  });
+
+  it("warns of no drift when a reloaded configuration still says what it said when the run started", async () => {
+    run = await createRecordedRun({
+      profile: "unsafe",
+      homePriority: ["claude-code"],
+      runFlags: ["--security", "secure"],
+    });
+
+    const preview = await run.call(["resume", run.runRef, "--dry-run", "--reload-config"]);
+
+    expect(preview.code, preview.err).toBe(0);
+    expect(profileWarnings(preview.err), preview.err).toEqual([]);
+  });
+
+  it("names phax.local.json when the profile that drifted is set there", async () => {
+    run = await createRecordedRun({ profile: "secure", homePriority: ["claude-code"] });
+    writeFileSync(
+      join(run.repo, "phax.local.json"),
+      `${JSON.stringify({ security: { profile: "unsafe" } }, null, 2)}\n`,
+    );
+
+    const preview = await run.call(["resume", run.runRef, "--dry-run", "--reload-config"]);
+
+    expect(preview.code, preview.err).toBe(0);
+    const warning = driftWarning(preview.err, "unsafe", "secure");
+    expect(warning, preview.err).toBeDefined();
+    expect(warning).toContain("phax.local.json now says");
+    expect(profileWarnings(preview.err)).toHaveLength(1);
   });
 
   // ac-drift-warned
