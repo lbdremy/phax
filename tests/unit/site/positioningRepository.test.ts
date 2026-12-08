@@ -16,6 +16,7 @@ import {
   CLAIMS,
   PERSON_PITCH,
   READERS,
+  TITLE,
   TAGLINE,
   builtRoutes,
   checkAgentDetail,
@@ -39,6 +40,7 @@ import {
 } from "../../../site/build/positioning.js";
 import { wwwPageTexts, type WwwPageMap } from "../../../site/build/www.js";
 import { README, splitReadme } from "../../../site/build/sources.js";
+import { isBadgeParagraph, parseMarkdown, plainText } from "../../../site/build/markdown.js";
 import wwwPageMap, { COMPARISONS } from "../../../site/www/pages.js";
 import { phaxProgram } from "../../../src/cli/definitions/program.js";
 
@@ -729,5 +731,33 @@ describe("every check over every place and claim", () => {
       ...checkAgentDetail(AGENT_PAGE_PATH, agentPageOpening.list),
       ...checkClaims(CLAIMS, shipped, claimTexts()),
     ]).toEqual([]);
+  });
+});
+
+describe("the README opening", () => {
+  const readme = read("README.md");
+  const paragraphs = parseMarkdown(readme).children.filter(
+    (node) => node.type === "paragraph" && !isBadgeParagraph(node),
+  );
+
+  it("opens, past its badges, on the bold title and then the person pitch", () => {
+    const [title, pitch] = paragraphs;
+    expect(title?.type).toBe("paragraph");
+    if (title?.type !== "paragraph" || pitch?.type !== "paragraph") return;
+    expect(title.children).toHaveLength(1);
+    expect(title.children[0]?.type).toBe("strong");
+    expect(plainText(title)).toBe(TITLE);
+    expect(plainText(pitch).replace(/\s+/g, " ")).toBe(PERSON_PITCH);
+  });
+
+  it("keeps the four moments", () => {
+    for (const label of ["Author", "Run", "Review", "Keep"]) {
+      expect(readme).toContain(`- **${label}.**`);
+    }
+  });
+
+  it("links phax.run/compare once and no per-tool comparison", () => {
+    expect(readme).not.toContain("docs/comparisons/");
+    expect(readme.split("](https://phax.run/compare)")).toHaveLength(2);
   });
 });

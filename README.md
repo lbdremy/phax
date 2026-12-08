@@ -4,9 +4,11 @@
 [![Security](https://github.com/lbdremy/phax/actions/workflows/security.yml/badge.svg?branch=main)](https://github.com/lbdremy/phax/actions/workflows/security.yml)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/lbdremy/phax/badge)](https://scorecard.dev/viewer/?uri=github.com/lbdremy/phax)
 
+**Build your software factory with phax.**
+
 phax is the backbone of your software factory: it drives your AI coding agents (Claude Code, OpenAI Codex, Mistral Vibe) phase by phase through your project's own checks. You approve the plan, it ships verified code, and you keep the whole memory. Every phase passed your gates, every file is accounted for, every finding has a fate: facts, not claims.
 
-**Documentation:** [docs.phax.run](https://docs.phax.run) · **npm:** [`@lbdremy/phax`](https://www.npmjs.com/package/@lbdremy/phax)
+**Site:** [phax.run](https://phax.run) · **Documentation:** [docs.phax.run](https://docs.phax.run) · **npm:** [`@lbdremy/phax`](https://www.npmjs.com/package/@lbdremy/phax)
 
 You hand phax a change in two documents: what to build (a **spec**) and how, phase by phase (a **plan**). phax drives the agent you pick through the plan and gives you back a change whose every step a program checked, not one a model vouches for. Sequencing, gates, retries and state are plain code; the agent is the only non-deterministic part.
 
@@ -21,7 +23,7 @@ The one delegating can be a person or another agent. Every command answers JSON 
 spec ──decide, approve──▶ plan ──lint, approve──▶ run: phase-01 ─gate─▶ … ─gate─▶ review: compliance, findings ──▶ pull request
 ```
 
-**How phax compares.** Spec-driven tools such as GitHub Spec Kit and OpenSpec share the spec → plan → implement idea and work with dozens of agents, but by default what checks the code there is a person's review or a model's judgment. phax is verified delegation instead: it starts the agent itself, runs each phase in an isolated worktree, moves on only when your real checks exit green, and reconciles the plan file by file against the diff. It trades breadth of agents for that enforcement. The comparisons go axis by axis: [GitHub Spec Kit vs. phax](docs/comparisons/spec-kit-vs-phax.md) and [OpenSpec vs. phax](docs/comparisons/openspec-vs-phax.md). The same goes for the agents phax drives, used on their own ([Claude Code](docs/comparisons/claude-code-vs-phax.md), [Codex](docs/comparisons/codex-vs-phax.md)), and for neighbouring tools: [Kiro](docs/comparisons/kiro-vs-phax.md), [BMad Loop](docs/comparisons/bmad-loop-vs-phax.md), [Archon](docs/comparisons/archon-vs-phax.md), [zeroshot](docs/comparisons/zeroshot-vs-phax.md), [Fabro](docs/comparisons/fabro-vs-phax.md), [Bernstein](docs/comparisons/bernstein-vs-phax.md), [Goose](docs/comparisons/goose-vs-phax.md) and [Entire](docs/comparisons/entire-vs-phax.md).
+How phax compares with Spec Kit, OpenSpec, Claude Code, Codex and others, axis by axis: [phax.run/compare](https://phax.run/compare).
 
 ## Quickstart
 
