@@ -1,9 +1,10 @@
 // The one store of phax's positioning: its two names (the title and the
 // person pitch for people, verified delegation for delegators), the agent
-// pitch and its detail, the home page's four moments, every claim those make
-// with the docs route or phax command that proves it, the names phax is never
-// given (with the exact texts allowed to say "software factory"), and the
-// rules on "verified code" and "proven". `site/pages.ts` and
+// pitch and its detail, the tagline, the home page's four moments, phax.run's
+// readers (each one's overview and page), every claim those make with the
+// docs route or phax command that proves it, the names phax is never given
+// (with the exact texts allowed to say "software factory"), and the rules on
+// "verified code" and "proven". `site/pages.ts`, `site/www/pages.ts` and
 // `site/build/llms.ts` read from it; every other place (README.md's opening,
 // both package.json descriptions, the docs site description, the CLI's summary
 // with its usage spec, CLI reference and help fixture, context7.json, the
@@ -16,6 +17,9 @@ import type { HomeFeature, PageMap } from "./pageMap.js";
 
 /** The title: phax.run's home heading. */
 export const TITLE = "Build your software factory with phax.";
+
+/** The line right under the title on phax.run's home. */
+export const TAGLINE = "The golden path, just facts.";
 
 /** The pitch to a person: README.md, both package.json files, the home tagline, the site description. */
 export const PERSON_PITCH =
@@ -92,6 +96,147 @@ export interface Claim {
 const route = (path: string): Proof => ({ kind: "route", route: path });
 const command = (path: `phax ${string}`): Proof => ({ kind: "command", command: path });
 
+/** One fact a reader's text states, with what proves it. */
+export interface Fact {
+  /** Words the text says, matched case-insensitively. */
+  readonly text: string;
+  readonly proof: Proof;
+}
+
+/** A link a reader's page ends on, into the docs. */
+export interface ReaderLink {
+  readonly text: string;
+  readonly href: string;
+}
+
+/** One reader of phax.run: the overview on the home, and the page it links. */
+export interface ReaderEntry {
+  readonly key: "tech-leads" | "developers" | "delegation";
+  readonly route: string;
+  /** The overview's label on the home. */
+  readonly label: string;
+  /** The overview's one sentence on the home. */
+  readonly overview: string;
+  /** What the overview says, each with its proof. */
+  readonly overviewFacts: ReadonlyArray<Fact>;
+  /** The page's title and heading. */
+  readonly title: string;
+  /** The page's meta description. */
+  readonly description: string;
+  /** The page's paragraphs under its heading, before its items. */
+  readonly opening: ReadonlyArray<string>;
+  /** What the opening says, each with its proof. */
+  readonly openingFacts: ReadonlyArray<Fact>;
+  /** The page's list: each item names its proof beside it. */
+  readonly items: ReadonlyArray<Fact>;
+  /** Links into the docs under the list; none when empty. */
+  readonly links: ReadonlyArray<ReaderLink>;
+}
+
+/** phax.run's readers, in the home's order: technical leads, developers, delegators. */
+export const READERS: ReadonlyArray<ReaderEntry> = [
+  {
+    key: "tech-leads",
+    route: "/tech-leads",
+    label: "For technical leads",
+    overview: "Approve every spec and plan, and keep the factory's memory in your repository.",
+    overviewFacts: [
+      { text: "Approve every spec and plan", proof: command("phax artifact approve") },
+      { text: "keep the factory's memory in your repository", proof: route("/guide/records") },
+    ],
+    title: "Approve the plan, keep the memory",
+    description:
+      "phax for technical leads: approve every spec and plan, and keep each run's memory in your repository, in open, versioned formats.",
+    opening: [
+      "Your team's agents write the code; you approve what they build, and the record of what they did stays with your code.",
+    ],
+    openingFacts: [
+      { text: "you approve what they build", proof: command("phax artifact approve") },
+      { text: "the record of what they did stays with your code", proof: route("/guide/records") },
+    ],
+    items: [
+      {
+        text: "Specs and plans with a status and an approval",
+        proof: command("phax artifact approve"),
+      },
+      {
+        text: "The memory stays in your repository, in open, versioned formats",
+        proof: route("/reference/formats"),
+      },
+      { text: "Each phase's record on phax/records/v1", proof: route("/guide/records") },
+      { text: "A cost ledger per run", proof: command("phax cost") },
+    ],
+    links: [],
+  },
+  {
+    key: "developers",
+    route: "/developers",
+    label: "For developers",
+    overview: "A pull request every step of which passed your gates.",
+    overviewFacts: [
+      { text: "A pull request", proof: command("phax publish-pr") },
+      { text: "every step of which passed your gates", proof: route("/guide/run") },
+    ],
+    title: "A pull request whose every step was checked",
+    description:
+      "phax for developers: a pull request whose every phase passed your gates, every file planned vs. done, and every review finding with a fate.",
+    opening: [
+      "Your agent's change reaches you as a pull request: each phase ran your project's own checks before the next one started, and its files were matched with the plan.",
+    ],
+    openingFacts: [
+      { text: "reaches you as a pull request", proof: command("phax publish-pr") },
+      {
+        text: "each phase ran your project's own checks before the next one started",
+        proof: route("/guide/run"),
+      },
+      { text: "its files were matched with the plan", proof: route("/guide/concepts") },
+    ],
+    items: [
+      { text: "Nothing moves until your gates pass", proof: route("/guide/run") },
+      { text: "Every file planned vs. done", proof: route("/guide/concepts") },
+      { text: "Every finding has a fate", proof: command("phax finding list") },
+      { text: "A pull request that explains itself", proof: command("phax publish-pr") },
+    ],
+    links: [],
+  },
+  {
+    key: "delegation",
+    route: "/delegation",
+    label: "For delegators",
+    overview: "Hand a change to a coding agent and get results you can verify.",
+    overviewFacts: [{ text: "get results you can verify", proof: route("/guide/delegating") }],
+    title: "Verified delegation",
+    description:
+      "phax for delegators: verified delegation for AI coding agents. Delegate a change to a coding agent and get results you can verify.",
+    opening: [AGENT_PITCH],
+    openingFacts: [{ text: "results you can verify", proof: route("/guide/delegating") }],
+    items: [
+      { text: "Every command answers JSON with a schema", proof: route("/reference/json-output") },
+      { text: "A stopped run picks up where it stopped", proof: command("phax resume") },
+    ],
+    links: [
+      { text: "How to delegate", href: "https://docs.phax.run/guide/delegating" },
+      { text: "For agents", href: "https://docs.phax.run/llms.txt" },
+    ],
+  },
+];
+
+/** Every claim a reader's overview and page make: one per fact, in READERS order. */
+function readerClaims(readers: ReadonlyArray<ReaderEntry>): ReadonlyArray<Claim> {
+  return readers.flatMap((reader) => [
+    ...reader.overviewFacts.map((fact): Claim => ({
+      of: `overview ${reader.key}`,
+      text: fact.text,
+      proof: fact.proof,
+    })),
+    ...[...reader.openingFacts, ...reader.items].map((fact): Claim => ({
+      of: `reader ${reader.key}`,
+      text: fact.text,
+      proof: fact.proof,
+    })),
+  ]);
+}
+
 export const CLAIMS: ReadonlyArray<Claim> = [
   {
     of: "person pitch",
@@ -155,6 +300,7 @@ export const CLAIMS: ReadonlyArray<Claim> = [
     proof: route("/guide/records"),
   },
   { of: "home feature keep", text: "a cost ledger per run", proof: command("phax cost") },
+  ...readerClaims(READERS),
 ];
 
 /** Names phax is never given, matched as whole words in any letter case, plural included. */
@@ -475,9 +621,24 @@ function stripTags(html: string): string {
   return html.replace(/<[^>]*>/g, "");
 }
 
-/** The text each claim of the store backs: the pitches, the joined detail, each feature's title and details untagged. */
+/** A reader page's text as a claim is checked against: its title, opening, items and links. */
+export function readerPageText(reader: ReaderEntry): string {
+  return [
+    reader.title,
+    ...reader.opening,
+    ...reader.items.map((item) => item.text),
+    ...reader.links.map((link) => link.text),
+  ].join(" ");
+}
+
+/**
+ * The text each claim of the store backs: the pitches, the joined detail,
+ * each feature's title and details untagged, each reader's overview (label
+ * and sentence) and each reader's page.
+ */
 export function claimTexts(
   features: ReadonlyArray<HomeFeature> = HOME_FEATURES,
+  readers: ReadonlyArray<ReaderEntry> = READERS,
 ): Readonly<Record<string, string>> {
   const texts: Record<string, string> = {
     "person pitch": PERSON_PITCH,
@@ -486,6 +647,10 @@ export function claimTexts(
   };
   for (const feature of features) {
     texts[`home feature ${feature.key}`] = `${feature.title} ${stripTags(feature.details)}`;
+  }
+  for (const reader of readers) {
+    texts[`overview ${reader.key}`] = `${reader.label} ${reader.overview}`;
+    texts[`reader ${reader.key}`] = readerPageText(reader);
   }
   return texts;
 }

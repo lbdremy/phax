@@ -488,3 +488,119 @@
     transition: none;
   }
 }
+
+/* phax.run's home (MarketingHome.tsx): the title, the tagline, the pitch, the start, the run, the overviews. */
+.phax-www {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: 48px 24px 64px;
+}
+
+.phax-www__hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: 48px;
+  align-items: center;
+}
+
+.phax-www__title {
+  margin: 0;
+  font-size: 3.25rem;
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+  color: var(--rp-c-text-1);
+}
+
+.phax-www__tagline {
+  margin: 12px 0 0;
+  font-size: 1.5rem;
+  color: var(--rp-c-brand);
+}
+
+.phax-www__pitch {
+  margin: 20px 0 0;
+  font-size: 1.05rem;
+  line-height: 1.6;
+  color: var(--rp-c-text-2);
+}
+
+.phax-www__start {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  margin-top: 24px;
+}
+
+.phax-www__start .phax-install {
+  margin: 0;
+}
+
+.phax-www__docs {
+  padding: 10px 20px;
+  border-radius: 999px;
+  background: var(--phax-c-fill);
+  color: var(--phax-c-fill-text);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.phax-www__intro .phax-watch {
+  margin-top: 20px;
+}
+
+.phax-www__overviews {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin: 56px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.phax-www__overview {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 20px;
+  border: 1px solid var(--rp-c-divider-light);
+  border-radius: 12px;
+  background: var(--rp-c-bg-soft);
+  color: var(--rp-c-text-2);
+  text-decoration: none;
+}
+
+.phax-www__overview:hover {
+  border-color: var(--rp-c-brand);
+}
+
+.phax-www__overview b {
+  color: var(--rp-c-text-1);
+}
+
+.phax-www__footer {
+  margin-top: 48px;
+  text-align: center;
+  color: var(--rp-c-text-2);
+}
+
+.phax-www__footer a {
+  color: var(--rp-c-text-2);
+}
+
+@media (max-width: 1000px) {
+  .phax-www__hero,
+  .phax-www__overviews {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 600px) {
+  .phax-www__title {
+    font-size: 2.25rem;
+  }
+}

@@ -9,7 +9,9 @@ import {
   checkClaims,
   checkName,
   checkPitches,
+  checkProven,
   checkRejectedNames,
+  checkVerifiedAgainst,
   CLAIMS,
   claimTexts,
   commandPaths,
@@ -18,6 +20,8 @@ import {
   llmsIntroduction,
   packageDescription,
   PERSON_PITCH,
+  READERS,
+  readerPageText,
   readmeOpening,
   REJECTED_NAMES,
   sectionOpening,
@@ -383,6 +387,85 @@ describe("the store", () => {
     for (const item of AGENT_DETAIL) {
       expect(CLAIMS.some((claim) => claim.of === "agent detail" && claim.text === item)).toBe(true);
     }
+  });
+
+  it("lists the readers in the home's order, each with its route and overview label", () => {
+    expect(READERS.map((reader) => [reader.key, reader.route, reader.label])).toEqual([
+      ["tech-leads", "/tech-leads", "For technical leads"],
+      ["developers", "/developers", "For developers"],
+      ["delegation", "/delegation", "For delegators"],
+    ]);
+  });
+
+  it("opens the delegator's page with the agent pitch and links the agent page and llms.txt", () => {
+    const delegation = READERS.find((reader) => reader.key === "delegation");
+    expect(delegation?.opening[0]).toBe(AGENT_PITCH);
+    expect(delegation?.links.map((link) => link.href)).toEqual([
+      "https://docs.phax.run/guide/delegating",
+      "https://docs.phax.run/llms.txt",
+    ]);
+  });
+
+  it("backs every overview and every reader page with claims, each item with its own", () => {
+    const texts = claimTexts();
+    for (const reader of READERS) {
+      for (const of of [`overview ${reader.key}`, `reader ${reader.key}`] as const) {
+        expect(
+          CLAIMS.some((claim) => claim.of === of),
+          of,
+        ).toBe(true);
+        expect(texts[of], of).toBeDefined();
+      }
+      expect(texts[`overview ${reader.key}`]).toBe(`${reader.label} ${reader.overview}`);
+      expect(texts[`reader ${reader.key}`]).toBe(readerPageText(reader));
+      for (const item of reader.items) {
+        expect(
+          CLAIMS.filter((claim) => claim.of === `reader ${reader.key}` && claim.text === item.text),
+          item.text,
+        ).toEqual([{ of: `reader ${reader.key}`, text: item.text, proof: item.proof }]);
+      }
+    }
+  });
+
+  it("reports a reader claim its page does not say, and an overview claim its overview does not say", () => {
+    const claims: ReadonlyArray<Claim> = [
+      {
+        of: "reader developers",
+        text: "an inbox of finished delegations",
+        proof: { kind: "route", route: "/guide/run" },
+      },
+      {
+        of: "overview tech-leads",
+        text: "Every finding has a fate",
+        proof: { kind: "route", route: "/guide/run" },
+      },
+    ];
+    expect(checkClaims(claims, shippedByStore(), claimTexts())).toEqual([
+      '✗ claim "an inbox of finished delegations" (reader developers): not said by its reader developers',
+      '✗ claim "Every finding has a fate" (overview tech-leads): not said by its overview tech-leads',
+    ]);
+  });
+
+  it("says no proven, no unqualified verified code and no rejected name in any reader text", () => {
+    const pages = READERS.map((reader) => ({
+      label: reader.route,
+      paragraphs: [
+        `${reader.label} ${reader.overview}`,
+        reader.description,
+        readerPageText(reader),
+      ],
+    }));
+    expect(checkProven(pages)).toEqual([]);
+    expect(checkVerifiedAgainst(pages)).toEqual([]);
+    expect(
+      checkRejectedNames(
+        pages.map((page) => ({
+          label: page.label,
+          reader: "name",
+          text: page.paragraphs.join(" "),
+        })),
+      ),
+    ).toEqual([]);
   });
 
   it("names every command proof as a phax command", () => {

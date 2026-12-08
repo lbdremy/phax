@@ -37,6 +37,8 @@ import {
   WWW_OUT_LABEL,
   checkDocsLinks,
   checkNoCollection,
+  checkWwwPages,
+  checkWwwWords,
   generateWww,
   readBuiltPaths,
   wwwLinks,
@@ -162,10 +164,14 @@ function generateWwwSite(): ReadonlyMap<string, Uint8Array> {
     pageMap: wwwPageMap,
     version: rootVersion(),
     assets: readPublicAssets(resolve(SITE_DIR, "public")),
+    docs: { files: readSources(REPO_ROOT), pageMap, repository: diskRepository(REPO_ROOT) },
   });
-  if (result.findings.length > 0) fail(result.findings);
+  const findings = [...result.findings, ...checkWwwWords(wwwPageMap)];
+  if (findings.length > 0) fail(findings);
   writeGeneratedSite(WWW_GENERATED_DIR, result.files, result.publicFiles);
-  process.stdout.write(`site: phax.run — ${wwwPageMap.pages.length} pages\n`);
+  process.stdout.write(
+    `site: phax.run — ${wwwPageMap.pages.length} pages and ${wwwPageMap.comparisons.length} comparisons\n`,
+  );
   return result.publicFiles;
 }
 
@@ -200,6 +206,7 @@ function checkWww(
   const findings = [
     ...checkBuiltSite(site, built, WWW_OUT_LABEL, WWW_ORIGIN),
     ...checkNoCollection(built),
+    ...checkWwwPages(wwwPageMap, site, built),
     ...checkDocsLinks(wwwLinks(built), { site: docsSite, files: readBuiltPaths(OUT_DIR) }),
     ...checkServedSchemas(
       publicFiles,

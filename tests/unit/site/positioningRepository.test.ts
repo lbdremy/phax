@@ -15,6 +15,7 @@ import {
   AGENT_PITCH,
   CLAIMS,
   PERSON_PITCH,
+  READERS,
   builtRoutes,
   checkAgentDetail,
   checkClaims,
@@ -35,6 +36,8 @@ import {
   type PageText,
   type Place,
 } from "../../../site/build/positioning.js";
+import { wwwPageTexts, type WwwPageMap } from "../../../site/build/www.js";
+import wwwPageMap from "../../../site/www/pages.js";
 import { phaxProgram } from "../../../src/cli/definitions/program.js";
 
 const ROOT = resolve(import.meta.dirname, "../../..");
@@ -46,6 +49,8 @@ function read(path: string): string {
 const home = pageMap.readme.flatMap((entry) =>
   "route" in entry && entry.route === "/" && entry.home !== undefined ? [entry.home] : [],
 )[0];
+
+const wwwHome = wwwPageMap.pages.find((page) => page.route === "/");
 
 function pageDescription(route: string): string {
   const page = pageMap.files.find((entry) => "route" in entry && entry.route === route);
@@ -62,7 +67,29 @@ const PERSON_PLACES: ReadonlyArray<Place> = [
     text: packageDescription(read("npm/package.json")),
   },
   { label: "site description", reader: "person", text: readmeDescription(read("README.md")) },
+  { label: "phax.run home", reader: "person", text: wwwHome?.home?.pitch ?? "" },
+  { label: "phax.run meta description", reader: "person", text: wwwHome?.description ?? "" },
 ];
+
+/** The places of a phax.run page map that carry the title: its home heading. */
+function titlePlaces(map: WwwPageMap): ReadonlyArray<Place> {
+  const page = map.pages.find((entry) => entry.route === "/");
+  return [{ label: "phax.run home", reader: "title", text: page?.title ?? "" }];
+}
+
+const TITLE_PLACES = titlePlaces(wwwPageMap);
+
+/** phax.run's own pages (home, reader pages, Work with us, /compare), paragraph by paragraph. */
+const WWW_PAGES: ReadonlyArray<PageText> = wwwPageTexts(wwwPageMap);
+
+/** Each phax.run page as one place, for the rejected-names check. */
+function wwwPlaces(pages: ReadonlyArray<PageText>): ReadonlyArray<Place> {
+  return pages.map((page) => ({
+    label: page.label,
+    reader: "name",
+    text: page.paragraphs.join("\n"),
+  }));
+}
 
 const ONE_LINE_DIFFERENCE = "The one-line difference";
 
@@ -388,7 +415,12 @@ const AGENT_PLACES: ReadonlyArray<Place> = [
   },
 ];
 
-const PLACES: ReadonlyArray<Place> = [...PERSON_PLACES, ...NAME_PLACES, ...AGENT_PLACES];
+const PLACES: ReadonlyArray<Place> = [
+  ...TITLE_PLACES,
+  ...PERSON_PLACES,
+  ...NAME_PLACES,
+  ...AGENT_PLACES,
+];
 
 /** The places that must name verified delegation: the agent and name places, never the person places. */
 const NAMING_PLACES: ReadonlyArray<Place> = [...NAME_PLACES, ...AGENT_PLACES];
@@ -407,6 +439,32 @@ describe("the person places", () => {
   it("say verified code against your project's own checks or your gates, and never proven", () => {
     expect(checkVerifiedAgainst(PERSON_PAGES)).toEqual([]);
     expect(checkProven(PERSON_PAGES)).toEqual([]);
+  });
+});
+
+describe("phax.run", () => {
+  it("carries the title in its home heading, and the person pitch under the tagline and as its description", () => {
+    expect(checkPitches(TITLE_PLACES)).toEqual([]);
+    expect(wwwHome?.home?.tagline).toBe("The golden path, just facts.");
+  });
+
+  it("names the phax.run home when the page map's home heading drifts from the title", () => {
+    const drifted: WwwPageMap = {
+      ...wwwPageMap,
+      pages: wwwPageMap.pages.map((page) =>
+        page.route === "/" ? { ...page, title: "Build your factory with phax." } : page,
+      ),
+    };
+    expect(checkPitches(titlePlaces(drifted))).toEqual([
+      "✗ phax.run home: does not carry the title pitch word for word",
+    ]);
+  });
+
+  it("says no proven, no verified code without its checks and no rejected name on its own pages", () => {
+    expect(WWW_PAGES.length).toBe(6);
+    expect(checkVerifiedAgainst(WWW_PAGES)).toEqual([]);
+    expect(checkProven(WWW_PAGES)).toEqual([]);
+    expect(checkRejectedNames(wwwPlaces(WWW_PAGES))).toEqual([]);
   });
 });
 
@@ -621,6 +679,16 @@ describe("the claims", () => {
     expect(checkClaims(CLAIMS, shipped, claimTexts(home?.features))).toEqual([]);
   });
 
+  it("back every overview and reader page with a shipped proof", () => {
+    const readerClaims = CLAIMS.filter(
+      (claim) => claim.of.startsWith("overview ") || claim.of.startsWith("reader "),
+    );
+    expect(new Set(readerClaims.map((claim) => claim.of))).toEqual(
+      new Set(READERS.flatMap((reader) => [`overview ${reader.key}`, `reader ${reader.key}`])),
+    );
+    expect(checkClaims(readerClaims, shipped, claimTexts(home?.features))).toEqual([]);
+  });
+
   it("a reader claim proven by a command or route phax does not ship is a finding naming both", () => {
     const text = "an inbox of finished delegations";
     const texts = { "reader delegation": `phax.run gives you ${text}.` };
@@ -652,9 +720,9 @@ describe("every check over every place and claim", () => {
     expect([
       ...checkPitches(PLACES),
       ...checkName(NAMING_PLACES),
-      ...checkRejectedNames([...PLACES, ...UNNAMED_SENTENCES]),
-      ...checkVerifiedAgainst(PERSON_PAGES),
-      ...checkProven(PERSON_PAGES),
+      ...checkRejectedNames([...PLACES, ...UNNAMED_SENTENCES, ...wwwPlaces(WWW_PAGES)]),
+      ...checkVerifiedAgainst([...PERSON_PAGES, ...WWW_PAGES]),
+      ...checkProven([...PERSON_PAGES, ...WWW_PAGES]),
       ...checkAgentDetail("phax-cli skill", skillOpening.list),
       ...checkAgentDetail(AGENT_PAGE_PATH, agentPageOpening.list),
       ...checkClaims(CLAIMS, shipped, claimTexts(home?.features)),

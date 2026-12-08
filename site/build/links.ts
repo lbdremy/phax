@@ -59,6 +59,12 @@ export interface LinkTargets {
   /** GitHub heading ids of README.md and of every rendered file, by source path. */
   readonly headings: ReadonlyMap<string, ReadonlyArray<SourceHeading>>;
   readonly readmeSections: ReadonlyArray<ReadmeSection>;
+  /**
+   * The href a link to a route becomes, before its anchor: the route itself
+   * when omitted (the docs build). phax.run passes one that sends a docs
+   * route to its absolute docs.phax.run URL.
+   */
+  readonly routeUrl?: (route: string) => string;
 }
 
 export interface LinkRewrite {
@@ -355,7 +361,8 @@ export function rewriteLinks(
         const fragment = splitUrl(written).fragment;
         const anchor = resolution.anchor === null || fragment === null ? "" : `#${fragment}`;
         const samePage = resolver.page(offset) === resolution.route;
-        const href = samePage && anchor !== "" ? anchor : `${resolution.route}${anchor}`;
+        const target = targets.routeUrl?.(resolution.route) ?? resolution.route;
+        const href = samePage && anchor !== "" ? anchor : `${target}${anchor}`;
         if (href !== written) edits.push({ ...range, text: destination(href) });
         links.push({
           source: path,
