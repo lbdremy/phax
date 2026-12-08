@@ -52,6 +52,16 @@ The docs site at docs.phax.run is set up once, by hand. These steps are done by 
    - attach docs.phax.run in the dashboard, then confirm that `https://docs.phax.run/schemas/index.json` answers 404.
 4. Keep the workers.dev subdomain and the preview URLs enabled on the Worker. Each release's preview URL is how the release is checked before its npm packages are approved.
 
+### phax.run (one-time, by hand — never automated)
+
+phax.run, the marketing site, is a second Worker built from the same repository. Like the docs site, it is set up once, by hand, and never automated: no workflow creates a Cloudflare resource.
+
+1. Create the `phax-www` Worker. From a local checkout, run `pnpm exec wrangler deploy --config site/www/wrangler.jsonc --assets <empty directory holding only a 404.html>`. This creates `phax-www` and enables its workers.dev subdomain and preview URLs from the config. Do not create it from the dashboard's Hello World template.
+2. Attach the custom domain phax.run to `phax-www` in the Cloudflare dashboard. Attaching the domain creates its DNS record and certificate.
+3. Confirm that the existing `CLOUDFLARE_API_TOKEN`'s scope covers a second Worker. The "Edit Cloudflare Workers" template limited to the account covers every Worker on it. A token limited to `phax-docs` does not, so widen it. The same `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` secrets serve both Workers.
+4. Set up the forwarding of hey@phax.run (Cloudflare Email Routing on the phax.run zone) to the operator's mailbox, since Work with us gives that address.
+5. Keep the workers.dev subdomain and the preview URLs enabled on `phax-www`. Each release's preview is checked before phax.run is promoted.
+
 ## Release process
 
 A release ships two npm packages in lockstep, at the tag's version:
@@ -120,15 +130,44 @@ The `release.yml` workflow triggers automatically on the pushed tag. In order, i
 4. Smoke-tests the schemas package under Node 22 (`mise exec node@22 -- pnpm exec tsx scripts/schemas-smoke.ts`; mise installs Node 22 next to Node 26 from `mise.toml`): it packs the built package, installs the tarball into an empty project, and runs the schemas spec's `read-record.mjs` consumer against a made-up phase record on a `phax/records/v1` branch. It also checks the installed version, one JSON Schema per format, and that `node_modules` holds only the package, `effect` and `effect`'s dependencies. CI runs the same smoke on every push and pull request.
 5. Prepares the npm wrapper: `npm/package.json` is set to the tag's version, and `npm/README.md` is written from `README.md` with its relative links pinned on GitHub at the tag (the file is ignored by Git and shipped in the package).
 6. Checks that `npm/package.json` and `packages/schemas/package.json` both carry the tag's version, and that the last entry of the release ledger `packages/schemas/releases.json` equals it. Only the cut appends the ledger, so a tag on a commit that is not a release commit fails here — an opening commit included, whose manifests name the tag's version while its ledger ends earlier.
-7. Deploys docs.phax.run, after the version check and before any npm stage publish, in four steps:
+7. Deploys phax.run, after the version check and before the docs deploy, in four steps. The operator adds them to `release.yml` after "Verify package versions match tag" and before "Deploy docs: guard" (`.github/workflows/**` is the operator's). The Gate is unchanged: `pnpm site:build` builds both sites, and the checkout keeps `lfs: true`.
+
+   ```yaml
+         - name: "Deploy www: guard"
+           run: pnpm exec tsx site/build/www-deploy-guard.ts
+
+         - name: "Deploy www: upload"
+           run: pnpm exec wrangler versions upload --config site/www/wrangler.jsonc --preview-alias "${RELEASE_TAG//./-}" --tag "$RELEASE_TAG"
+           env:
+             # runner.* is only available at step level, not in a job's env.
+             WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/wrangler-www-output.ndjson
+             CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+             CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+         - name: "Deploy www: check preview"
+           id: www-preview
+           run: pnpm exec tsx site/build/www-preview-check.ts --upload-output "$WRANGLER_OUTPUT_FILE_PATH" --tag "$RELEASE_TAG"
+           env:
+             WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/wrangler-www-output.ndjson
+
+         - name: "Deploy www: promote"
+           run: pnpm exec wrangler versions deploy "${VERSION_ID}@100%" --config site/www/wrangler.jsonc --yes
+           env:
+             VERSION_ID: ${{ steps.www-preview.outputs.version-id }}
+             CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+             CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+   ```
+
+   The guard refuses a build holding a Git LFS pointer. The preview check requires the preview's home to show the title, and `/work-with-us` and every `/compare/<name>` to answer 200. phax.run is promoted before docs.phax.run deploys, so the old `/compare` routes on docs.phax.run, which now redirect, always find their target.
+8. Deploys docs.phax.run, after the phax.run deploy and before any npm stage publish, in four steps:
    - **guard**: refuses the build if it would stop serving a schema URL listed in the live index at `https://docs.phax.run/schemas/index.json`;
    - **upload**: uploads the built site as a version with the preview alias `vX-Y-Z`, so its preview URL names the release;
    - **check**: fetches the preview URL and requires the release's schema and a page showing `vX.Y.Z`;
    - **promote**: makes that version the live site at docs.phax.run.
 
    A failed guard, upload or check stages nothing, creates no GitHub Release and leaves the previous site serving. It can leave at most an unpromoted version with its preview URL. The remedy is the same as for any failed release: fix the cause, then delete and re-push the tag (below).
-8. Stage-publishes `@lbdremy/phax-schemas`, then `@lbdremy/phax`, with `npm stage publish --access public --provenance`.
-9. Creates the GitHub Release and uploads the binaries, their checksums and the attestation bundle. The release body is the short form of `docs/releases/<version>.md`: the notes without their examples (the `Now:` blocks and the `Before` folds), with a link to the release's page on the docs site. GitHub generates no notes.
+9. Stage-publishes `@lbdremy/phax-schemas`, then `@lbdremy/phax`, with `npm stage publish --access public --provenance`.
+10. Creates the GitHub Release and uploads the binaries, their checksums and the attestation bundle. The release body is the short form of `docs/releases/<version>.md`: the notes without their examples (the `Now:` blocks and the `Before` folds), with a link to the release's page on the docs site. GitHub generates no notes.
 
 A failed gate, smoke or version check stages nothing. The stage publishes themselves can still fail (a registry error, a misconfigured trusted publisher): the schemas package goes first, so a failure there stages nothing, and a failure on the wrapper leaves only a staged schemas package, which nobody can install until you approve it. Fix the cause, then delete and re-push the tag (below).
 
@@ -205,6 +244,10 @@ The `docs-deploy.yml` workflow runs in this order:
 4. Only then does it install and build the site.
 
 It then runs the same guard, preview upload, preview check and promotion as the release. It stages nothing on npm and creates no GitHub Release. The guard refuses the redeploy if it would drop a schema URL that docs.phax.run serves, so once a newer release is live, an older tag cannot be redeployed. A fix to the site on `main` reaches docs.phax.run only with the next release. To look at the site locally before redeploying, run `pnpm site:preview`, which serves the built site from `site/doc_build`.
+
+### Redeploying phax.run by hand
+
+A tag redeploys phax.run by hand with the same four steps as the release process, with the `www` names and `site/www/wrangler.jsonc`. The operator puts them in `docs-deploy.yml` before its docs steps, or in a sibling workflow; both work. phax.run is checked at the preview (the title, every `/compare` page and Work with us) and promoted before docs.phax.run deploys, whose old `/compare` routes now redirect to it.
 
 ## macOS Gatekeeper
 

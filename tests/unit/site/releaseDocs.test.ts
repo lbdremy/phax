@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { commitPlace } from "../../../scripts/releaseNotes.js";
@@ -135,5 +135,58 @@ describe("docs/release.md documents the docs site", () => {
     ]) {
       expect(releaseDocs).toContain(`\n${heading}\n`);
     }
+  });
+});
+
+describe("docs/release.md documents phax.run", () => {
+  it("has a one-time phax.run setup, stated as by hand", () => {
+    const setup = sectionOf("### phax.run (one-time, by hand — never automated)");
+    for (const text of [
+      "phax-www",
+      "phax.run",
+      "CLOUDFLARE_API_TOKEN",
+      "CLOUDFLARE_ACCOUNT_ID",
+      "hey@phax.run",
+      "never automated",
+    ]) {
+      expect(setup).toContain(text);
+    }
+  });
+
+  it("gives the four phax.run steps before the docs deploy, naming files that exist", () => {
+    const process = sectionOf("## Release process");
+    const steps = [
+      "pnpm exec tsx site/build/www-deploy-guard.ts",
+      "pnpm exec wrangler versions upload --config site/www/wrangler.jsonc",
+      "WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/wrangler-www-output.ndjson",
+      "id: www-preview",
+      "pnpm exec tsx site/build/www-preview-check.ts --upload-output",
+      "pnpm exec wrangler versions deploy",
+      "VERSION_ID: ${{ steps.www-preview.outputs.version-id }}",
+    ];
+    let at = -1;
+    for (const step of steps) {
+      const found = process.indexOf(step);
+      expect(found, step).toBeGreaterThan(at);
+      at = found;
+    }
+    expect(process).toContain("Verify package versions match tag");
+    expect(process).toContain("lfs: true");
+    expect(at).toBeLessThan(process.indexOf("8. Deploys docs.phax.run"));
+    const root = join(import.meta.dirname, "../../..");
+    for (const path of [
+      "site/build/www-deploy-guard.ts",
+      "site/build/www-preview-check.ts",
+      "site/www/wrangler.jsonc",
+    ]) {
+      expect(existsSync(join(root, path)), path).toBe(true);
+    }
+  });
+
+  it("explains the by-hand redeploy of phax.run", () => {
+    const redeploy = sectionOf("### Redeploying phax.run by hand");
+    expect(redeploy).toContain("docs-deploy.yml");
+    expect(redeploy).toContain("sibling workflow");
+    expect(redeploy).toContain("redirect");
   });
 });
