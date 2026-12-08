@@ -148,6 +148,7 @@ import { stampBriefRequest } from "./briefProvider.js";
 import { PHASE_BRIEF_REQUEST_FILE, pushBrief, writePhaseBriefRequest } from "./pushedBrief.js";
 import { closePulledBriefs } from "./pullBrief.js";
 import { readRunHold } from "./resume.js";
+import { readRunStatusForWrite } from "./runStatusStore.js";
 import { runGatesWithFixLoop } from "./fixLoop.js";
 import { checkProtectedPaths } from "./protectedPathsCheck.js";
 import { generatePhaseHandoff, HandoffValidationError } from "./handoffGeneration.js";
@@ -1256,23 +1257,26 @@ export function executePlan(
     // The plan was cleared before this call (the ClearedPlan it requires): a new check
     // that does not need the run belongs in the shared run preflight set, not inline here.
 
-    let branch: BranchName;
-    if (startIndex === 0) {
-      branch = yield* prepareRunBranch(shortName, runBranch, config.repoRoot);
+    const branchResult = decodeBranchName(runBranch);
+    if (Result.isFailure(branchResult)) {
+      return yield* Effect.fail(
+        new UnsafeGitStateError({
+          message: `Invalid branch name "${runBranch}": must be non-empty`,
+          repoPath: config.repoRoot,
+        }),
+      );
+    }
+    const branch: BranchName = branchResult.success;
+    // A run `phax run` just created starts here. A resume that restarts at
+    // phase-01 runs the same start only once its restart check has passed
+    // (below), so a refused resume changes nothing.
+    const freshRun = (yield* readRunStatusForWrite(runPath)).state === "created";
+    const startRun = Effect.gen(function* () {
+      yield* prepareRunBranch(shortName, runBranch, config.repoRoot);
       yield* dispatch({ ...eventBase(), type: "RunStarted" }, dispatchCtx());
       yield* recordGateProfileInRunStatus(runPath, gateProfileId);
-    } else {
-      const branchResult = decodeBranchName(runBranch);
-      if (Result.isFailure(branchResult)) {
-        return yield* Effect.fail(
-          new UnsafeGitStateError({
-            message: `Invalid branch name "${runBranch}": must be non-empty`,
-            repoPath: config.repoRoot,
-          }),
-        );
-      }
-      branch = branchResult.success;
-    }
+    });
+    if (startIndex === 0 && freshRun) yield* startRun;
 
     // `previousPhaseBranch` tracks the ref each new phase branches off.
     // On a fresh run phase-01 branches off the run branch; phase-N branches off
@@ -1726,10 +1730,11 @@ export function executePlan(
     // above has passed: its acceptance commit, a fresh entry's routing and
     // the provider's confinement answer for its first session. Still under
     // reentryReading, so a refusal leaves the run exactly as it was, and it
-    // comes before the priority record below. A fresh run (its first phase not
-    // entered yet) is not checked: a refusal there still fails it.
+    // comes before the priority record and, for a resume restarting at
+    // phase-01, the run's start below. A fresh run is not checked: a refusal
+    // there still fails it.
     if (
-      (startIndex > 0 || resumePhaseEntered) &&
+      (startIndex > 0 || resumePhaseEntered || !freshRun) &&
       resumePhase !== undefined &&
       resumePhaseFolderPath !== undefined
     ) {
@@ -1757,6 +1762,9 @@ export function executePlan(
       );
     }
     reentryReading = false;
+    // A resume restarting at phase-01 prepares the run branch and records the
+    // gate profile only now, every check passed.
+    if (startIndex === 0 && !freshRun) yield* startRun;
 
     // Lift a rate-limited run+phase back to running. On a fresh run the reducer
     // returns Ignored (run already running) and produces no writes; on resume
