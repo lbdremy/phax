@@ -276,8 +276,10 @@ const codexMcpRefusal = (phaseId: string, cannot: string): SecurityPreflightErro
  * cannot take. Read only under `mcp.mode: "allowlist"` when a phase still to run routes to
  * codex-cli (`firstCodexPhase`): every `mcp.allow` file is decoded, and the first server that is
  * not a local command Codex can be given (a remote one, one with other options, or one whose
- * name is no TOML bare key), or the first file that holds no MCP server config, refuses the run
- * with exit 11, naming the phase, the file and the server. Empty when no Codex phase is to run.
+ * name is no TOML bare key), the first server whose name an earlier file already declares, or
+ * the first file that holds no MCP server config, refuses the run with exit 11, naming the phase,
+ * the file (both files for a name declared twice) and the server. Empty when no Codex phase is to
+ * run.
  */
 function resolveCodexMcpServers(input: CheckInput): CodexServers {
   return Effect.gen(function* () {
@@ -294,6 +296,13 @@ function resolveCodexMcpServers(input: CheckInput): CodexServers {
           codexMcpRefusal(
             phaseId,
             `server "${read.server}" of ${read.path} is not a local command Codex can be given (only command, args and env are passed to Codex)`,
+          ),
+        );
+      case "duplicate":
+        return yield* Effect.fail(
+          codexMcpRefusal(
+            phaseId,
+            `server "${read.server}" of ${read.path} is also declared by ${read.firstPath} (Codex is given one server per name)`,
           ),
         );
       case "undecodable":

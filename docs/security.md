@@ -131,7 +131,7 @@ network control at all.
 - Writable roots limited to worktree + state root + configured paths
 - Network egress toggled on/off by `network.profile` (`provider-only` → off); no domain allowlist
 - Under `disabled`, `local-only` and `allowlist`, every session starts with `--ignore-user-config`, including `codex exec resume` turns. That leaves out every other key of `$CODEX_HOME/config.toml` (profiles, model providers, any other setting) while sign-in still uses `CODEX_HOME`. `provider-default` is the mode that keeps them
-- Under `allowlist`, each allowlisted server is passed to Codex on its own, as a `-c mcp_servers.<name>=…` override. An entry that is not a local command (a `url`, a name outside letters, digits, `_` and `-`, or any key phax cannot translate) is refused with exit 11, naming the file and the server
+- Under `allowlist`, each allowlisted server is passed to Codex on its own, as a `-c mcp_servers.<name>=…` override. An entry that is not a local command (a `url`, a name outside letters, digits, `_` and `-`, or any key phax cannot translate) is refused with exit 11, naming the file and the server. So is a server name two `mcp.allow` files both declare, naming the server and both files: Codex is given exactly one server per name
 - Non-escaping approval mode
 - Shell runs inside the OS sandbox — any command is permitted but confined (see [Shell command execution](#shell-command-execution))
 
