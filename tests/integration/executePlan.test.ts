@@ -22,6 +22,7 @@ import { makeFakeGit } from "../../src/infra/fakes/git.js";
 import { makeFakeLock } from "../../src/infra/fakes/lock.js";
 import { makeFakeGitHub } from "../../src/infra/fakes/github.js";
 import { makeFakeShell } from "../../src/infra/fakes/shell.js";
+import { makeFakeSystemTelemetry } from "../../src/infra/fakes/systemTelemetry.js";
 import { NodeFileSystemLayer } from "../../src/infra/fs.js";
 import { NoopSystemTelemetryLayer } from "../../src/ports/systemTelemetry.js";
 import {
@@ -1569,6 +1570,86 @@ describe("executePlan — resume from gates_exhausted", () => {
     await expect(
       access(join(runPath, "phase-01", "checks-attempt-01.log")),
     ).resolves.toBeUndefined();
+  });
+
+  // The rewrite of security.json for the resumed session is told as a fresh phase entry tells it.
+  it("emits security.policy.applied when the resume rewrites the phase's security.json", async () => {
+    const plan = Result.getOrThrow(
+      liftFixturePhaxPlanToCurrent("phax-plan.json", singlePhaseRawPlan, "full"),
+    ).plan;
+    const config = baseConfig();
+    const worktreePath = join(stateRoot, "worktrees", "test-project.my-run", "phase-01");
+
+    const fakeGit = makeFakeGit();
+    fakeGit.impl.setRepoIsClean(true);
+    fakeGit.impl.enqueueWorktreeIsClean(worktreePath, false);
+    fakeGit.impl.setHeadCommit("feedface12345678");
+    const fakeShell = makeFakeShell();
+    fakeShell.impl.setResponse("true", { exitCode: 0, stdout: "", stderr: "" });
+    const fakeBackend = makeFakeBackend();
+    fakeBackend.impl.addResumeResponse({
+      sessionId: "sess-01-handoff" as ClaudeSessionId,
+      outputPath: "",
+      finalText: "",
+    });
+    const fakeTelemetry = makeFakeSystemTelemetry();
+
+    const layers = Layer.mergeAll(
+      fakeGit.layer,
+      fakeShell.layer,
+      fakeBackend.layer,
+      NodeFileSystemLayer,
+      fakeTelemetry.layer,
+      makeFakeGitHub().layer,
+    );
+
+    const { runPath, runId } = await Effect.runPromise(
+      createRunFolder(shortName, planMdFor(plan), plan, config, RECORDED_RUN).pipe(
+        Effect.provide(layers),
+      ),
+    );
+    await seedGatesExhaustedRun({
+      runPath,
+      worktreePath,
+      claudeSessionId: "sess-original-abc",
+    });
+
+    const result = await Effect.runPromise(
+      Effect.result(
+        executePlan({
+          phaxVersion: "0.0.0-test",
+          output: processOutput,
+          shortName,
+          namespace: "test-project",
+          cleared: await clearedPlan({ plan, config, gateProfileId: "full" }),
+          branch: plan.run.branch,
+          config,
+          home: testHome(config.stateRoot),
+          runPath,
+          runId,
+        }).pipe(Effect.provide(layers)),
+      ),
+    );
+
+    expect(Result.isSuccess(result)).toBe(true);
+    // No phase was entered fresh: the one event is the resume's rewrite.
+    expect(fakeBackend.impl.runCalls).toHaveLength(0);
+    const security = JSON.parse(
+      await readFile(join(runPath, "phase-01", "security.json"), "utf8"),
+    ) as { mode: string; provider: string; mcp: { mode: string } };
+    const applied = fakeTelemetry.impl
+      .events()
+      .filter((event) => event.type === "security.policy.applied");
+    expect(applied).toEqual([
+      expect.objectContaining({
+        type: "security.policy.applied",
+        runId,
+        operationId: "phase-01",
+        mode: security.mode,
+        provider: security.provider,
+        mcpMode: security.mcp.mode,
+      }),
+    ]);
   });
 
   it("pauses the run again (does not fail it) when the gate keeps failing on resume", async () => {

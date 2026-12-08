@@ -96,6 +96,7 @@ import { isAgentFailure, reportAgentFailure } from "./telemetry/reportBuilders.j
 import type { ResolvedConfig } from "../schemas/phaxConfig.js";
 import type { BeforeGateEntry } from "../schemas/gateAttribution.js";
 import type { PhaxPlanPhase } from "../schemas/phaxPlan.js";
+import type { SecurityPosture } from "../schemas/securityPosture.js";
 import { resolveModel } from "../domain/routing/resolve.js";
 import type { SecurityMode, SecurityPolicy } from "../domain/security/types.js";
 import { evaluateProviderSecurity, securityFilterFor } from "../domain/security/capabilities.js";
@@ -1008,23 +1009,35 @@ export function executePlan(
         providerSkippedForSecurity: resolution.skippedForSecurity ?? [],
         stop: null,
       });
-      yield* writeSecurityFile(phaseFolderPath, securityPosture);
+      yield* applySecurityPosture(phase.id, phaseFolderPath, securityPosture);
+      return { resolution, securityPolicy, frozenResult };
+    });
+  }
 
-      // Emit security.policy.applied telemetry event
+  // A phase's security.json, written with the posture its next session is given, and the
+  // `security.policy.applied` event that says so: at a fresh phase entry, and when a resume
+  // rewrites it for the fix session or handoff turn it resumes.
+  function applySecurityPosture(
+    phaseId: string,
+    phaseFolderPath: string,
+    posture: SecurityPosture,
+  ): Effect.Effect<void, FsError, FileSystem | SystemTelemetry> {
+    return Effect.gen(function* () {
+      const telemetry = yield* SystemTelemetry;
+      yield* writeSecurityFile(phaseFolderPath, posture);
       yield* telemetry.recordEvent(
         makeSecurityPolicyAppliedTelemetryEvent({
           runId,
-          operationId: phase.id,
-          mode: securityPosture.mode,
-          provider: securityPosture.provider,
-          sandboxEnabled: securityPosture.sandboxEnabled,
-          networkProfile: securityPosture.network.profile,
-          mcpMode: securityPosture.mcp.mode,
-          downgraded: securityPosture.downgraded,
-          skippedForSecurity: securityPosture.providerSkippedForSecurity,
+          operationId: phaseId,
+          mode: posture.mode,
+          provider: posture.provider,
+          sandboxEnabled: posture.sandboxEnabled,
+          networkProfile: posture.network.profile,
+          mcpMode: posture.mcp.mode,
+          downgraded: posture.downgraded,
+          skippedForSecurity: posture.providerSkippedForSecurity,
         }),
       );
-      return { resolution, securityPolicy, frozenResult };
     });
   }
 
@@ -2340,7 +2353,8 @@ export function executePlan(
         // none and leaves the file as it was.
         if (isResumeFromGate || isResumeFromHandoff || isResumeFromCommit) {
           const evaluation = evaluateProviderSecurity(binding.provider, securityPolicy);
-          yield* writeSecurityFile(
+          yield* applySecurityPosture(
+            phase.id,
             phaseFolderPath,
             phasePosture({
               policy: securityPolicy,
