@@ -645,7 +645,8 @@
       ]
     }
   ],
-  "openQuestions": [
+  "openQuestions": [],
+  "arbitratedQuestions": [
     {
       "id": "q-bound",
       "question": "What bound makes `phax do` refuse a task and ask for a plan, and does it depend on the gate profile?",
@@ -672,7 +673,30 @@
         }
       ],
       "recommendation": "files-global",
-      "rationale": "The planned files are the one size the caller states before anything runs, so the refusal costs nothing. A large diff inside a small footprint still goes through the gate, the reconciliation and the review, so the lost measure is covered by the guarantees. A per-profile bound can be added later without changing the refusal."
+      "rationale": "The planned files are the one size the caller states before anything runs, so the refusal costs nothing. A large diff inside a small footprint still goes through the gate, the reconciliation and the review, so the lost measure is covered by the guarantees. A per-profile bound can be added later without changing the refusal.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "files-global",
+        "abandoned": [
+          "files-per-profile",
+          "lines-changed",
+          "architecture-part"
+        ],
+        "why": "Decided by the operator on 2026-12-08.",
+        "advocate": "The strongest case for lines-changed: the diff is the true size of a change, so a bound on lines catches a 3-file task that rewrites 2 000 lines, which a file count lets through.",
+        "principles": [
+          "S1",
+          "S5"
+        ],
+        "reversibility": "cheap",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-08T08:55:53.450Z",
+        "revised": []
+      },
+      "history": []
     },
     {
       "id": "q-approval",
@@ -695,7 +719,29 @@
         }
       ],
       "recommendation": "by-flag",
-      "rationale": "It reuses the approver vocabulary agents already use for plans and specs, so a delegated task says which grant started it, and a person at a terminal types nothing more. One flag per call is the price of an honest record."
+      "rationale": "It reuses the approver vocabulary agents already use for plans and specs, so a delegated task says which grant started it, and a person at a terminal types nothing more. One flag per call is the price of an honest record.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "by-flag",
+        "abandoned": [
+          "implicit-operator",
+          "no-approval-mark"
+        ],
+        "why": "Decided by the operator on 2026-12-08.",
+        "advocate": "The strongest case for implicit-operator: every call stays as short as possible, and the checkout's git identity already says whose machine ran the task.",
+        "principles": [
+          "S1",
+          "S4"
+        ],
+        "reversibility": "cheap",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-08T08:55:53.450Z",
+        "revised": []
+      },
+      "history": []
     },
     {
       "id": "q-derive-files",
@@ -718,7 +764,29 @@
         }
       ],
       "recommendation": "caller-gives",
-      "rationale": "The brief's direction makes the planned files the caller's contract; a derived list would reconcile the agent against itself. A caller that does not know its footprint has the plan path. Derivation can be a later slice behind its own flag."
+      "rationale": "The brief's direction makes the planned files the caller's contract; a derived list would reconcile the agent against itself. A caller that does not know its footprint has the plan path. Derivation can be a later slice behind its own flag.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "caller-gives",
+        "abandoned": [
+          "derive-turn",
+          "derive-then-confirm"
+        ],
+        "why": "Decided by the operator on 2026-12-08.",
+        "advocate": "The strongest case for derive-turn: an agent often cannot know its footprint before reading the code, and a one-argument call is what would move the most delegated tasks to phax.",
+        "principles": [
+          "S1",
+          "S2"
+        ],
+        "reversibility": "cheap",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-08T08:55:53.450Z",
+        "revised": []
+      },
+      "history": []
     },
     {
       "id": "q-model-effort",
@@ -741,7 +809,29 @@
         }
       ],
       "recommendation": "flags-else-catalog",
-      "rationale": "The catalog already picks a model per provider and the assignment bounds already constrain what a project allows, so a task needs no new setting. A project default can be added later as config without changing the flags."
+      "rationale": "The catalog already picks a model per provider and the assignment bounds already constrain what a project allows, so a task needs no new setting. A project default can be added later as config without changing the flags.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "flags-else-catalog",
+        "abandoned": [
+          "flags-else-config",
+          "flags-required"
+        ],
+        "why": "Decided by the operator on 2026-12-08.",
+        "advocate": "The strongest case for flags-else-config: a project that wants every task on a stronger model sets it once in phax.json instead of repeating a flag on every call.",
+        "principles": [
+          "S1",
+          "S4"
+        ],
+        "reversibility": "cheap",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-08T08:55:53.450Z",
+        "revised": []
+      },
+      "history": []
     },
     {
       "id": "q-gate-default",
@@ -764,7 +854,29 @@
         }
       ],
       "recommendation": "required",
-      "rationale": "A plan always declares its profile; a task should say as much. The refusal names the profiles, so the cost is one flag the caller sees once. A config default can be added later without breaking calls that pass the flag."
+      "rationale": "A plan always declares its profile; a task should say as much. The refusal names the profiles, so the cost is one flag the caller sees once. A config default can be added later without breaking calls that pass the flag.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "required",
+        "abandoned": [
+          "config-default",
+          "first-listed"
+        ],
+        "why": "Decided by the operator on 2026-12-08.",
+        "advocate": "The strongest case for config-default: a project with one obvious profile names it once in phax.json, and every call is shorter for it.",
+        "principles": [
+          "S1",
+          "S3"
+        ],
+        "reversibility": "cheap",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-08T08:55:53.450Z",
+        "revised": []
+      },
+      "history": []
     },
     {
       "id": "q-keep",
@@ -787,7 +899,29 @@
         }
       ],
       "recommendation": "request-and-trailer",
-      "rationale": "The records branch is phax's lasting memory, and the phase record already carries the run folder's files; a new document it carries is the smallest addition that survives pruning, and no existing shape moves. The trailer lets the release notes tell a task from an unmatched run without reading records."
+      "rationale": "The records branch is phax's lasting memory, and the phase record already carries the run folder's files; a new document it carries is the smallest addition that survives pruning, and no existing shape moves. The trailer lets the release notes tell a task from an unmatched run without reading records.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "request-and-trailer",
+        "abandoned": [
+          "run-folder-only",
+          "run-status-field"
+        ],
+        "why": "Decided by the operator on 2026-12-08.",
+        "advocate": "The strongest case for run-folder-only: no new persisted format, no new trailer and no release-notes section to maintain, so the slice ships with the smallest persisted surface.",
+        "principles": [
+          "S1",
+          "S5"
+        ],
+        "reversibility": "costly",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-08T08:55:53.450Z",
+        "revised": []
+      },
+      "history": []
     },
     {
       "id": "q-concurrency",
@@ -810,10 +944,31 @@
         }
       ],
       "recommendation": "warn-overlap",
-      "rationale": "Runs already proceed side by side in their own worktrees, and the overlap surfaces at merge exactly as `phax plans overlap` reports for plans. A warning gives the caller the facts without blocking the work phax do exists to make quick."
+      "rationale": "Runs already proceed side by side in their own worktrees, and the overlap surfaces at merge exactly as `phax plans overlap` reports for plans. A warning gives the caller the facts without blocking the work phax do exists to make quick.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "warn-overlap",
+        "abandoned": [
+          "refuse-overlap",
+          "refuse-any"
+        ],
+        "why": "Decided by the operator on 2026-12-08.",
+        "advocate": "The strongest case for refuse-overlap: two runs editing the same file are a conflict known before they start, and refusing it up front is stricter than discovering it at merge.",
+        "principles": [
+          "S1",
+          "S5"
+        ],
+        "reversibility": "cheap",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-08T08:55:53.450Z",
+        "revised": []
+      },
+      "history": []
     }
   ],
-  "arbitratedQuestions": [],
   "planningNote": {
     "settled": [
       "The brief's direction (operator, 2026-11-19 and 2026-11-25) is not reopened: guarantees stay and ceremony goes; the caller states the footprint; a bound refuses beyond it; `phax do` is its own command and runs through the same use case as `phax run` (createRunFolder then executePlan); runs stay autonomous; the caller names the gate profile, an unknown one refused before the worktree. §5 is written to each §9 recommendation; another verdict reshapes only the requirements that question touches (q-bound: do-bound; q-approval: do-requester, do-requester-headless; q-model-effort: do-model-effort; q-gate-default: do-gate-missing; q-keep: do-request-record, do-explain, do-trailer, do-release-notes; q-concurrency: do-overlap).",
