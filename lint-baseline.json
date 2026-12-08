@@ -2980,7 +2980,7 @@
       "kind": "diagnostic",
       "file": "tests/integration/networkPause.test.ts",
       "rule": "typescript/no-unsafe-type-assertion",
-      "count": 10,
+      "count": 9,
       "reason": "debt"
     },
     {
