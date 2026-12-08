@@ -405,7 +405,7 @@ describe(
   { timeout: 120_000 },
   () => {
     // ac-refused-resume-unchanged: Vibe confinement
-    it.fails("refuses a Vibe phase-03 beside a user accept-edits agent with exit 11, changes no file, and resumes once the agent is gone", async () => {
+    it("refuses a Vibe phase-03 beside a user accept-edits agent with exit 11, changes no file, and resumes once the agent is gone", async () => {
       run = await createPausedRun({ phase03Model: VIBE_MODEL });
       world.realVibe = true;
       const override = join(run.vibeHome, "agents", "accept-edits.toml");
@@ -426,7 +426,7 @@ describe(
     });
 
     // ac-refused-resume-unchanged: missing acceptance commit
-    it.fails("refuses a passing phase-03 whose acceptance phase noted no commit with exit 11, changes no file, and resumes once the commit is noted again", async () => {
+    it("refuses a passing phase-03 whose acceptance phase noted no commit with exit 11, changes no file, and resumes once the commit is noted again", async () => {
       run = await createPausedRun({ acceptancePair: true });
       const phase02Status = join(run.runPath, "phase-02", "status.json");
       const noted = readFileSync(phase02Status, "utf8");

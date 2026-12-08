@@ -795,6 +795,7 @@ describe("acceptance phases in a run", () => {
     expect(phase02).toMatchObject({ state: "skipped" });
     expect(phase02["commitHash"]).toBeUndefined();
     const agentRuns = h.fakeBackend.impl.runCalls.length;
+    const runStatusBefore = await readFile(join(h.runPath, "run-status.json"), "utf8");
 
     const resumed = await h.execute(2);
 
@@ -815,7 +816,9 @@ describe("acceptance phases in a run", () => {
     expect(h.fakeBackend.impl.runCalls.length).toBe(agentRuns);
     expect(h.providerCalls.map((c) => c.request["verdict"])).toEqual(["authored"]);
     expect(existsSync(join(h.runPath, "phase-03", "checks-attempt-01.log"))).toBe(false);
-    expect(await h.readJson("run-status.json")).toMatchObject({ state: "failed" });
+    // Refused before the resume moved anything: the run is left as it was, paused.
+    expect(await readFile(join(h.runPath, "run-status.json"), "utf8")).toBe(runStatusBefore);
+    expect(await h.readJson("run-status.json")).toMatchObject({ state: "interrupted" });
   });
 
   it.each([

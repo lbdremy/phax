@@ -184,7 +184,7 @@ afterEach(() => {
 
 describe("a resumed session rewrites its phase's security.json", { timeout: 120_000 }, () => {
   // ac-resumed-security-json
-  it.fails("lists a reloaded allowWrite path and the session's provider in security.json when the fix session starts, keeping its stop byte-equal", async () => {
+  it("lists a reloaded allowWrite path and the session's provider in security.json when the fix session starts, keeping its stop byte-equal", async () => {
     const restoreGit = isolateGit();
     const isolation = isolatePhaxHome();
     const origCwd = process.cwd();

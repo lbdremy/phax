@@ -162,6 +162,16 @@ export interface BackendOps {
     | FsError
   >;
 
+  /**
+   * Why an agent session started with `options` would be refused for its confinement before it
+   * spawns, or null when it would not be: the refusal `runAgent` and `resumeAgentSession` make
+   * before spawning, asked without spawning anything and writing nothing. Claude Code and codex
+   * refuse a secure policy with no writable path; Mistral Vibe refuses that too, and a confined
+   * session beside a user `accept-edits` profile, or (secure) beside Vibe config under an
+   * --add-dir root. The sessions themselves still check at spawn.
+   */
+  confinementRefusal(options: AgentRunOptions): Effect.Effect<string | null, FsError>;
+
   complete(
     prompt: string,
     options: CompletionOptions,

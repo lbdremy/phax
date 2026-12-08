@@ -10,12 +10,23 @@ import {
 import type { ProviderConfig } from "../../schemas/providerConfig.js";
 import {
   captureClaudeTranscript,
+  claudeConfinementRefusal,
   runClaudeAgent,
   runClaudeCompletion,
   runClaudeProbe,
 } from "./claudeCode.js";
-import { captureCodexTranscript, runCodexAgent, runCodexCompletion } from "./codexCli.js";
-import { captureVibeTranscript, runVibeAgent, runVibeCompletion } from "./mistralVibe.js";
+import {
+  captureCodexTranscript,
+  codexConfinementRefusal,
+  runCodexAgent,
+  runCodexCompletion,
+} from "./codexCli.js";
+import {
+  captureVibeTranscript,
+  runVibeAgent,
+  runVibeCompletion,
+  vibeConfinementRefusal,
+} from "./mistralVibe.js";
 import { archivePreviousFailure } from "./agentErrorLog.js";
 import type { AgentRunOptions } from "../../ports/backend.js";
 
@@ -97,6 +108,24 @@ function nodeBackend(
         }
         return notWired(options.provider, providerConfig);
       }),
+
+    // What each adapter refuses before it spawns, asked of the same builders and checks.
+    confinementRefusal: (options) => {
+      switch (options.provider) {
+        case "claude-code":
+          return Effect.sync(() => claudeConfinementRefusal(options, table));
+        case "codex-cli":
+          return Effect.sync(() => codexConfinementRefusal(options));
+        case "mistral-vibe":
+          return vibeConfinementRefusal(
+            options,
+            providerConfig.providers["mistral-vibe"],
+            roots.vibeAcceptEditsOverride,
+          );
+        default:
+          return absurd(options.provider);
+      }
+    },
 
     complete: (prompt, options) => {
       if (options.provider === "claude-code") {
