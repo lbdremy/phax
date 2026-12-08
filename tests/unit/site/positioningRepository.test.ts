@@ -20,7 +20,9 @@ import {
   checkClaims,
   checkName,
   checkPitches,
+  checkProven,
   checkRejectedNames,
+  checkVerifiedAgainst,
   claimTexts,
   commandPaths,
   llmsIntroduction,
@@ -30,6 +32,7 @@ import {
   sectionOpening,
   skillDescription,
   usageAbout,
+  type PageText,
   type Place,
 } from "../../../site/build/positioning.js";
 import { phaxProgram } from "../../../src/cli/definitions/program.js";
@@ -58,7 +61,6 @@ const PERSON_PLACES: ReadonlyArray<Place> = [
     reader: "person",
     text: packageDescription(read("npm/package.json")),
   },
-  { label: "home tagline", reader: "person", text: home?.tagline ?? "" },
   { label: "site description", reader: "person", text: readmeDescription(read("README.md")) },
 ];
 
@@ -388,9 +390,23 @@ const AGENT_PLACES: ReadonlyArray<Place> = [
 
 const PLACES: ReadonlyArray<Place> = [...PERSON_PLACES, ...NAME_PLACES, ...AGENT_PLACES];
 
+/** The places that must name verified delegation: the agent and name places, never the person places. */
+const NAMING_PLACES: ReadonlyArray<Place> = [...NAME_PLACES, ...AGENT_PLACES];
+
+/** Each person place as one paragraph, for the "verified code" and "proven" checks. */
+const PERSON_PAGES: ReadonlyArray<PageText> = PERSON_PLACES.map((place) => ({
+  label: place.label,
+  paragraphs: [place.text],
+}));
+
 describe("the person places", () => {
   it("carry the person pitch word for word", () => {
     expect(checkPitches(PERSON_PLACES)).toEqual([]);
+  });
+
+  it("say verified code against your project's own checks or your gates, and never proven", () => {
+    expect(checkVerifiedAgainst(PERSON_PAGES)).toEqual([]);
+    expect(checkProven(PERSON_PAGES)).toEqual([]);
   });
 });
 
@@ -409,9 +425,11 @@ describe("the agent places", () => {
     }
   });
 
-  it("the skill description names verified delegation and keeps its Use when sentence", () => {
+  it("the skill description names verified delegation, delegates to a coding agent and keeps its Use when sentence", () => {
     const description = skillDescription(read(SKILL_PATH));
     expect(description).toMatch(/\bverified delegation\b/i);
+    expect(description).toContain("delegate a change to a coding agent");
+    expect(description).not.toContain("another coding agent");
     expect(description).toMatch(/\bUse when\b/);
     expect(
       checkRejectedNames([
@@ -564,8 +582,8 @@ describe("every place", () => {
     }
   });
 
-  it("names verified delegation", () => {
-    expect(checkName(PLACES)).toEqual([]);
+  it("names verified delegation, the person places excepted", () => {
+    expect(checkName(NAMING_PLACES)).toEqual([]);
   });
 
   it("gives phax no rejected name", () => {
@@ -602,6 +620,30 @@ describe("the claims", () => {
     expect(CLAIMS.length).toBeGreaterThan(0);
     expect(checkClaims(CLAIMS, shipped, claimTexts(home?.features))).toEqual([]);
   });
+
+  it("a reader claim proven by a command or route phax does not ship is a finding naming both", () => {
+    const text = "an inbox of finished delegations";
+    const texts = { "reader delegation": `phax.run gives you ${text}.` };
+    const byCommand = checkClaims(
+      [{ of: "reader delegation", text, proof: { kind: "command", command: "phax inbox" } }],
+      shipped,
+      texts,
+    );
+    expect(byCommand).toHaveLength(1);
+    expect(byCommand[0]).toMatch(/^✗ /);
+    expect(byCommand[0]).toContain(text);
+    expect(byCommand[0]).toContain("phax inbox");
+
+    const byRoute = checkClaims(
+      [{ of: "reader delegation", text, proof: { kind: "route", route: "/guide/inbox" } }],
+      shipped,
+      texts,
+    );
+    expect(byRoute).toHaveLength(1);
+    expect(byRoute[0]).toMatch(/^✗ /);
+    expect(byRoute[0]).toContain(text);
+    expect(byRoute[0]).toContain("/guide/inbox");
+  });
 });
 
 describe("every check over every place and claim", () => {
@@ -609,8 +651,10 @@ describe("every check over every place and claim", () => {
     const shipped = { routes: builtRoutes(pageMap), commands: commandPaths(phaxProgram) };
     expect([
       ...checkPitches(PLACES),
-      ...checkName(PLACES),
+      ...checkName(NAMING_PLACES),
       ...checkRejectedNames([...PLACES, ...UNNAMED_SENTENCES]),
+      ...checkVerifiedAgainst(PERSON_PAGES),
+      ...checkProven(PERSON_PAGES),
       ...checkAgentDetail("phax-cli skill", skillOpening.list),
       ...checkAgentDetail(AGENT_PAGE_PATH, agentPageOpening.list),
       ...checkClaims(CLAIMS, shipped, claimTexts(home?.features)),

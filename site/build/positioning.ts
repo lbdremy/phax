@@ -1,15 +1,17 @@
-// The one store of phax's positioning: what phax says about itself, to a
-// person and to an agent, the home page's four moments, every claim those
-// make with the docs route or phax command that proves it, and the names phax
-// is never given. `site/pages.ts` and `site/build/llms.ts` read from it; every
-// other place (README.md, both package.json files, the CLI's summary and its
-// usage spec, context7.json, the phax-cli skill, the agent page and the
-// comparison pages) is
-// compared with it word for word by the checks below. The module is pure:
-// callers read the files and hand their text to the readers and the checks.
+// The one store of phax's positioning: its two names (the title and the
+// person pitch for people, verified delegation for delegators), the agent
+// pitch and its detail, the home page's four moments, every claim those make
+// with the docs route or phax command that proves it, the names phax is never
+// given (with the exact texts allowed to say "software factory"), and the
+// rules on "verified code" and "proven". `site/pages.ts` and
+// `site/build/llms.ts` read from it; every other place (README.md's opening,
+// both package.json descriptions, the docs site description, the CLI's summary
+// with its usage spec, CLI reference and help fixture, context7.json, the
+// phax-cli skill, the agent page and the comparison pages) is compared with it
+// word for word by the checks below. The module is pure: callers read the
+// files and hand their text to the readers and the checks.
 import type { Nodes } from "mdast";
-import { readmeDescription } from "./generate.js";
-import { parseMarkdown, plainText } from "./markdown.js";
+import { isBadgeParagraph, parseMarkdown, plainText } from "./markdown.js";
 import type { HomeFeature, PageMap } from "./pageMap.js";
 
 /** The title: phax.run's home heading. */
@@ -17,11 +19,14 @@ export const TITLE = "Build your software factory with phax.";
 
 /** The pitch to a person: README.md, both package.json files, the home tagline, the site description. */
 export const PERSON_PITCH =
-  "phax is verified delegation for AI coding agents: hand work to Claude Code, OpenAI Codex or Mistral Vibe and get back facts, not claims. Every phase passed your checks, every file is accounted for, every finding has a fate, and the history stays in Git.";
+  "phax is the backbone of your software factory: it drives your AI coding agents (Claude Code, OpenAI Codex, Mistral Vibe) phase by phase through your project's own checks. You approve the plan, it ships verified code, and you keep the whole memory. Every phase passed your gates, every file is accounted for, every finding has a fate: facts, not claims.";
 
 /** The one-sentence pitch to an agent: `phax --help`, the usage spec, the phax-cli skill, llms.txt, the agent page. */
 export const AGENT_PITCH =
-  "phax is verified delegation for AI coding agents: delegate a change to another coding agent and get results you can verify.";
+  "phax is verified delegation for AI coding agents: delegate a change to a coding agent and get results you can verify.";
+
+/** The only texts allowed to say "software factory": each exact occurrence is set aside before the rejected names are matched. */
+export const FACTORY_EXCEPTIONS: ReadonlyArray<string> = [TITLE, PERSON_PITCH];
 
 /** The list directly under the agent pitch on the agent page and in the phax-cli skill; never in `phax --help` or llms.txt. */
 export const AGENT_DETAIL: ReadonlyArray<string> = [
@@ -69,7 +74,13 @@ export type Proof =
   | { readonly kind: "command"; readonly command: string };
 
 /** What a claim backs: a pitch, the agent detail, or one home feature by its key. */
-export type ClaimOf = "person pitch" | "agent pitch" | "agent detail" | `home feature ${string}`;
+export type ClaimOf =
+  | "person pitch"
+  | "agent pitch"
+  | "agent detail"
+  | `home feature ${string}`
+  | `overview ${string}`
+  | `reader ${string}`;
 
 export interface Claim {
   readonly of: ClaimOf;
@@ -84,13 +95,19 @@ const command = (path: `phax ${string}`): Proof => ({ kind: "command", command: 
 export const CLAIMS: ReadonlyArray<Claim> = [
   {
     of: "person pitch",
-    text: "hand work to Claude Code, OpenAI Codex or Mistral Vibe",
+    text: "drives your AI coding agents (Claude Code, OpenAI Codex, Mistral Vibe)",
     proof: route("/guide/providers-and-security"),
   },
-  { of: "person pitch", text: "every phase passed your checks", proof: route("/guide/run") },
+  {
+    of: "person pitch",
+    text: "phase by phase through your project's own checks",
+    proof: route("/guide/run"),
+  },
+  { of: "person pitch", text: "You approve the plan", proof: command("phax artifact approve") },
+  { of: "person pitch", text: "you keep the whole memory", proof: route("/guide/records") },
+  { of: "person pitch", text: "Every phase passed your gates", proof: route("/guide/run") },
   { of: "person pitch", text: "every file is accounted for", proof: route("/guide/concepts") },
   { of: "person pitch", text: "every finding has a fate", proof: route("/guide/findings") },
-  { of: "person pitch", text: "the history stays in Git", proof: route("/guide/records") },
   { of: "agent pitch", text: "results you can verify", proof: route("/guide/delegating") },
   { of: "agent detail", text: AGENT_DETAIL[0] ?? "", proof: command("phax run") },
   { of: "agent detail", text: AGENT_DETAIL[1] ?? "", proof: route("/guide/set-up") },
@@ -175,9 +192,18 @@ function normalise(text: string): string {
   return text.replace(/\s+/g, " ").trim();
 }
 
-/** README.md's opening: its first paragraph that is not badges, the site's description too. */
+/**
+ * README.md's opening, the site's description too: its first paragraph that is
+ * not badges and whose plain text is not the title (the bold title line
+ * README.md may open on).
+ */
 export function readmeOpening(readme: string): string {
-  return readmeDescription(readme);
+  for (const node of parseMarkdown(readme).children) {
+    if (node.type !== "paragraph" || isBadgeParagraph(node)) continue;
+    const text = normalise(plainText(node));
+    if (text !== TITLE) return text;
+  }
+  return "";
 }
 
 /** A JSON file's `description` field (package.json, context7.json); empty when there is none. */
@@ -382,23 +408,50 @@ const REJECTED_PATTERN = new RegExp(
   "gi",
 );
 
-/** Each rejected name a place uses, as written in its text. */
+/**
+ * Each rejected name a place uses, as written in its text. Every exact
+ * occurrence of a FACTORY_EXCEPTIONS text is set aside first, so "software
+ * factory" passes inside the title and the person pitch and nowhere else.
+ */
 export function checkRejectedNames(places: ReadonlyArray<Place>): ReadonlyArray<string> {
-  return places.flatMap((place) =>
-    [...place.text.matchAll(REJECTED_PATTERN)].map(
+  return places.flatMap((place) => {
+    const text = FACTORY_EXCEPTIONS.reduce(
+      (remaining, exception) => remaining.split(exception).join(" "),
+      place.text,
+    );
+    return [...text.matchAll(REJECTED_PATTERN)].map(
       (match) => `✗ ${place.label}: names phax "${match[0]}"`,
-    ),
+    );
+  });
+}
+
+const VERIFIED_CODE = /\bverified\s+code\b/i;
+const VERIFIED_AGAINST: ReadonlyArray<string> = ["your project's own checks", "your gates"];
+
+/** A paragraph saying "verified code" without naming your project's own checks or your gates. */
+export function checkVerifiedAgainst(pages: ReadonlyArray<PageText>): ReadonlyArray<string> {
+  return pages.flatMap((page) =>
+    page.paragraphs.flatMap((paragraph) => {
+      if (!VERIFIED_CODE.test(paragraph)) return [];
+      const said = normalise(paragraph).toLowerCase();
+      return VERIFIED_AGAINST.some((words) => said.includes(words))
+        ? []
+        : [
+            `✗ ${page.label}: says "verified code" without naming your project's own checks or your gates: "${normalise(paragraph)}"`,
+          ];
+    }),
   );
 }
 
-/** A paragraph saying "verified code" without naming your project's own checks or your gates. */
-export function checkVerifiedAgainst(_pages: ReadonlyArray<PageText>): ReadonlyArray<string> {
-  throw new Error("not implemented: checkVerifiedAgainst");
-}
+const PROVEN = /\bproven\b/i;
 
 /** A paragraph using the whole word "proven". */
-export function checkProven(_pages: ReadonlyArray<PageText>): ReadonlyArray<string> {
-  throw new Error("not implemented: checkProven");
+export function checkProven(pages: ReadonlyArray<PageText>): ReadonlyArray<string> {
+  return pages.flatMap((page) =>
+    page.paragraphs.flatMap((paragraph) =>
+      PROVEN.test(paragraph) ? [`✗ ${page.label}: says "proven"`] : [],
+    ),
+  );
 }
 
 /** A list under the agent pitch that is not AGENT_DETAIL, item for item and in order. */

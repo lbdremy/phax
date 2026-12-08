@@ -37,19 +37,19 @@ function expectFinding(finding: string | undefined, ...parts: ReadonlyArray<stri
 }
 
 describe("the store's texts", () => {
-  it.fails("holds the title and the person pitch word for word (ac-person-places)", () => {
+  it("holds the title and the person pitch word for word (ac-person-places)", () => {
     expect(TITLE).toBe(SPEC_TITLE);
     expect(PERSON_PITCH).toBe(SPEC_PERSON_PITCH);
   });
 
-  it.fails("holds the reworded agent pitch, without 'another' (ac-agent-pitch)", () => {
+  it("holds the reworded agent pitch, without 'another' (ac-agent-pitch)", () => {
     expect(AGENT_PITCH).toBe(SPEC_AGENT_PITCH);
     expect(AGENT_PITCH).not.toContain("another");
   });
 });
 
 describe("checkVerifiedAgainst", () => {
-  it.fails("reports 'verified code' in a paragraph naming neither your checks nor your gates (ac-verified-against)", () => {
+  it("reports 'verified code' in a paragraph naming neither your checks nor your gates (ac-verified-against)", () => {
     const bare: PageText = {
       label: "phax.run /developers",
       paragraphs: ["Acme Widgets ships verified code every week."],
@@ -77,7 +77,7 @@ describe("checkVerifiedAgainst", () => {
 });
 
 describe("checkProven", () => {
-  it.fails("reports the whole word 'proven', never 'Provenance' (ac-no-proven)", () => {
+  it("reports the whole word 'proven', never 'Provenance' (ac-no-proven)", () => {
     const findings = checkProven([
       { label: "phax.run /tech-leads", paragraphs: ["Acme Widgets runs proven code."] },
     ]);
@@ -94,7 +94,7 @@ describe("checkProven", () => {
 });
 
 describe("checkRejectedNames", () => {
-  it.fails("lets 'software factory' pass inside the exact title and person pitch only, and 'harness' never (ac-rejected)", () => {
+  it("lets 'software factory' pass inside the exact title and person pitch only, and 'harness' never (ac-rejected)", () => {
     expect(
       checkRejectedNames([{ label: "phax.run home", reader: "title", text: SPEC_TITLE }]),
     ).toEqual([]);
@@ -135,7 +135,7 @@ describe("checkRejectedNames", () => {
 });
 
 describe("checkPitches", () => {
-  it.fails("reports a person place or the phax.run home heading that drifts from its text (ac-drift)", () => {
+  it("reports a person place or the phax.run home heading that drifts from its text (ac-drift)", () => {
     const oldPitch = checkPitches([
       { label: "package.json", reader: "person", text: OLD_PERSON_PITCH },
     ]);

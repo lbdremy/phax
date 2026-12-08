@@ -35,14 +35,8 @@ import {
 } from "./links.js";
 import { robotsTxt, sitemapXml, type SitemapEntry } from "./discovery.js";
 import { liveRun } from "./liveRun.js";
-import {
-  applyEdits,
-  isBadgeParagraph,
-  parseMarkdown,
-  plainText,
-  transformMarkdown,
-  type MarkdownTransform,
-} from "./markdown.js";
+import { applyEdits, transformMarkdown, type MarkdownTransform } from "./markdown.js";
+import { readmeOpening } from "./positioning.js";
 import { README, splitReadme, type ReadmeSection } from "./sources.js";
 import { publicSchemas, servedUrl, type SchemaSources } from "./schemas.js";
 import { themeCss } from "../theme/tokens.js";
@@ -82,14 +76,11 @@ export interface SiteJson {
 }
 
 /**
- * README.md's first paragraph as plain text, the site's description in link
- * previews; a paragraph of badges is not one.
+ * README.md's opening as plain text, the site's description in link previews:
+ * its first paragraph that is neither badges nor the title line.
  */
 export function readmeDescription(readme: string): string {
-  const paragraph = parseMarkdown(readme).children.find(
-    (node) => node.type === "paragraph" && !isBadgeParagraph(node),
-  );
-  return paragraph === undefined ? "" : plainText(paragraph).replace(/\s+/g, " ").trim();
+  return readmeOpening(readme);
 }
 
 export interface SiteSummary {

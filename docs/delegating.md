@@ -1,6 +1,6 @@
 # Delegating from an agent
 
-phax is verified delegation for AI coding agents: delegate a change to another coding agent and get results you can verify.
+phax is verified delegation for AI coding agents: delegate a change to a coding agent and get results you can verify.
 
 - Each phase runs in an isolated Git worktree.
 - Its gate commands must exit 0 before the next phase starts.

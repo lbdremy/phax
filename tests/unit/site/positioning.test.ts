@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { readmeDescription } from "../../../site/build/generate.js";
 import { definePageMap, INTRO } from "../../../site/build/pageMap.js";
 import {
   AGENT_DETAIL,
@@ -12,6 +13,7 @@ import {
   CLAIMS,
   claimTexts,
   commandPaths,
+  FACTORY_EXCEPTIONS,
   HOME_FEATURES,
   llmsIntroduction,
   packageDescription,
@@ -20,6 +22,7 @@ import {
   REJECTED_NAMES,
   sectionOpening,
   skillDescription,
+  TITLE,
   usageAbout,
   type Claim,
   type Place,
@@ -272,6 +275,24 @@ describe("readers", () => {
     expect(readmeOpening(readme)).toBe("phax is verified delegation.");
   });
 
+  it("skips a leading paragraph that is the title, in the opening and the site description", () => {
+    const readme = (title: boolean): string =>
+      [
+        "# phax",
+        "",
+        "[![CI](https://example.test/ci.svg)](https://example.test/ci)",
+        "",
+        ...(title ? [`**${TITLE}**`, ""] : []),
+        PERSON_PITCH,
+        "",
+        "## Install",
+      ].join("\n");
+    for (const withTitle of [true, false]) {
+      expect(readmeOpening(readme(withTitle))).toBe(PERSON_PITCH);
+      expect(readmeDescription(readme(withTitle))).toBe(PERSON_PITCH);
+    }
+  });
+
   it("reads a package.json description", () => {
     expect(packageDescription('{ "name": "phax", "description": "phax is it." }')).toBe(
       "phax is it.",
@@ -370,12 +391,23 @@ describe("the store", () => {
     }
   });
 
-  it("names verified delegation in both pitches", () => {
+  it("names verified delegation in the agent pitch only; the person pitch need not", () => {
+    expect(checkName([{ label: "agent", reader: "agent", text: AGENT_PITCH }])).toEqual([]);
+    expect(PERSON_PITCH).not.toMatch(/\bverified\s+delegation\b/i);
+  });
+
+  it("allows software factory only in the exact title and person pitch", () => {
+    expect(FACTORY_EXCEPTIONS).toEqual([TITLE, PERSON_PITCH]);
     expect(
-      checkName([
-        { label: "person", reader: "person", text: PERSON_PITCH },
-        { label: "agent", reader: "agent", text: AGENT_PITCH },
+      checkRejectedNames([
+        { label: "home", reader: "title", text: TITLE },
+        { label: "README.md", reader: "person", text: PERSON_PITCH },
       ]),
     ).toEqual([]);
+    expect(
+      checkRejectedNames([
+        { label: "x", reader: "name", text: TITLE.replace("phax.", "phax today.") },
+      ]),
+    ).toEqual(['✗ x: names phax "software factory"']);
   });
 });

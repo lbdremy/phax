@@ -1,6 +1,6 @@
 ---
 name: phax-cli
-description: Verified delegation through the phax CLI — delegate a change to another coding agent and get results you can verify; its concepts, run lifecycle and the init → plan → run → review → publish flow. Use when driving phax, explaining it to a developer, or scripting against it. Defers to `phax --usage` for the exact command/flag contract.
+description: Verified delegation through the phax CLI — delegate a change to a coding agent and get results you can verify; its concepts, run lifecycle and the init → plan → run → review → publish flow. Use when driving phax, explaining it to a developer, or scripting against it. Defers to `phax --usage` for the exact command/flag contract.
 ---
 
 # phax CLI skill
@@ -21,7 +21,7 @@ lifecycle, and how commands fit together.
 
 ## What phax is
 
-phax is verified delegation for AI coding agents: delegate a change to another coding agent and get results you can verify.
+phax is verified delegation for AI coding agents: delegate a change to a coding agent and get results you can verify.
 
 - Each phase runs in an isolated Git worktree.
 - Its gate commands must exit 0 before the next phase starts.

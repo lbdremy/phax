@@ -3,7 +3,7 @@
 - **Version:** 0.47.0
 - **License:** Apache-2.0
 
-phax is verified delegation for AI coding agents: delegate a change to another coding agent and get results you can verify.
+phax is verified delegation for AI coding agents: delegate a change to a coding agent and get results you can verify.
 
 
 - **Usage:** `phax [FLAGS] [SUBCOMMAND]`

@@ -144,7 +144,7 @@ export function makePhaxProgram(deps: { readonly fileSystemLayer?: Layer.Layer<F
     // Literal, not imported from site/: the binary must never import `site/`. The
     // repository test compares this against AGENT_PITCH in site/build/positioning.ts.
     summary:
-      "phax is verified delegation for AI coding agents: delegate a change to another coding agent and get results you can verify.",
+      "phax is verified delegation for AI coding agents: delegate a change to a coding agent and get results you can verify.",
     license: PHAX_LICENSE,
     versionAlias: "V",
     helpCommand: true,
