@@ -1258,7 +1258,7 @@
       }
     },
     {
-      "name": "refuses a next-shaped document without security",
+      "name": "constraint security required",
       "input": {
         "$schema": "https://docs.phax.run/schemas/run-status/0.47.0.json",
         "namespace": "example",
@@ -1286,7 +1286,7 @@
       }
     },
     {
-      "name": "refuses a next-shaped document without providerPriority",
+      "name": "constraint providerPriority required",
       "input": {
         "$schema": "https://docs.phax.run/schemas/run-status/0.47.0.json",
         "namespace": "example",
@@ -1312,7 +1312,7 @@
       }
     },
     {
-      "name": "refuses a next-shaped security without its mode",
+      "name": "constraint security.mode required",
       "input": {
         "$schema": "https://docs.phax.run/schemas/run-status/0.47.0.json",
         "namespace": "example",
@@ -1343,7 +1343,7 @@
       }
     },
     {
-      "name": "refuses a next-shaped security without its source",
+      "name": "constraint security.source required",
       "input": {
         "$schema": "https://docs.phax.run/schemas/run-status/0.47.0.json",
         "namespace": "example",
@@ -1374,7 +1374,7 @@
       }
     },
     {
-      "name": "refuses a next-shaped security mode outside secure and unsafe",
+      "name": "constraint security.mode enum",
       "input": {
         "$schema": "https://docs.phax.run/schemas/run-status/0.47.0.json",
         "namespace": "example",
@@ -1406,7 +1406,7 @@
       }
     },
     {
-      "name": "refuses a next-shaped security source of unrecorded",
+      "name": "constraint security.source enum",
       "input": {
         "$schema": "https://docs.phax.run/schemas/run-status/0.47.0.json",
         "namespace": "example",
@@ -1438,7 +1438,7 @@
       }
     },
     {
-      "name": "refuses a next-shaped providerPriority without its providers",
+      "name": "constraint providerPriority.providers required",
       "input": {
         "$schema": "https://docs.phax.run/schemas/run-status/0.47.0.json",
         "namespace": "example",
@@ -1467,7 +1467,7 @@
       }
     },
     {
-      "name": "refuses a next-shaped providerPriority without its source",
+      "name": "constraint providerPriority.source required",
       "input": {
         "$schema": "https://docs.phax.run/schemas/run-status/0.47.0.json",
         "namespace": "example",
@@ -1498,7 +1498,7 @@
       }
     },
     {
-      "name": "refuses a next-shaped providerPriority with no provider",
+      "name": "constraint providerPriority.providers minItems",
       "input": {
         "$schema": "https://docs.phax.run/schemas/run-status/0.47.0.json",
         "namespace": "example",
@@ -1528,7 +1528,7 @@
       }
     },
     {
-      "name": "refuses a next-shaped providerPriority naming an unknown provider",
+      "name": "constraint providerPriority.providers[] enum",
       "input": {
         "$schema": "https://docs.phax.run/schemas/run-status/0.47.0.json",
         "namespace": "example",
@@ -1560,7 +1560,7 @@
       }
     },
     {
-      "name": "refuses a next-shaped providerPriority source of unrecorded",
+      "name": "constraint providerPriority.source enum",
       "input": {
         "$schema": "https://docs.phax.run/schemas/run-status/0.47.0.json",
         "namespace": "example",
