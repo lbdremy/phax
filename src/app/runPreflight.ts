@@ -11,7 +11,7 @@
  * A check that needs the run's folder, registry entry or branch must be
  * declared outside this set, explicitly.
  */
-import { Effect, type Layer, Result } from "effect";
+import { Effect, type Layer, Result, absurd } from "effect";
 import { classifyArtifactPath } from "../domain/artifact/document.js";
 import { decodeShortName, type ShortName } from "../domain/branded.js";
 import {
@@ -49,11 +49,15 @@ import {
   applyProviderPriorityOverride,
   type NonEmptyArray,
 } from "../domain/routing/priorityOverride.js";
+import { resolveModel } from "../domain/routing/resolve.js";
 import type { ProviderId } from "../domain/routing/types.js";
 import { checkRequiredCommands } from "../domain/security/agentCommands.js";
+import { securityFilterFor } from "../domain/security/capabilities.js";
+import { resolveSecurityPolicy } from "../domain/security/resolvePolicy.js";
 import { missingRunsFrom, resolvedRunOrder } from "../domain/gate/beforeGate.js";
 import { stepCommandStrings } from "../domain/gate/stepCommand.js";
-import type { McpMode } from "../domain/security/types.js";
+import type { McpMode, SecurityMode } from "../domain/security/types.js";
+import type { CodexMcpServer } from "../domain/session/codexMcp.js";
 import { FileSystem, type FsError } from "../ports/fs.js";
 import { Git, type GitError } from "../ports/git.js";
 import type { Shell } from "../ports/shell.js";
@@ -65,6 +69,7 @@ import type { RunHold } from "../schemas/status.js";
 import { assignmentBoundFindings } from "./assignmentBounds.js";
 import { resolveCodeLink } from "./codeLink.js";
 import { loadModelRouting, loadProviderConfig } from "./loadRouting.js";
+import { readCodexMcpAllowServers } from "./mcpAllowServers.js";
 import type { UsableHome } from "./phaxHome.js";
 import type { PlanLink } from "./planLink.js";
 import { computeStalenessForPlan } from "./planStaleness.js";
@@ -118,6 +123,7 @@ export const RUN_PREFLIGHT_CHECKS = [
   "required-commands",
   "skill-edit-consent",
   "mcp-allow",
+  "codex-mcp-allow",
   "records-destination",
   "phase-models",
   "phase-sections",
@@ -145,6 +151,11 @@ export interface RunPreflightInput {
   readonly home: UsableHome;
   /** `--provider-priority`, applied to the routing table the home holds. */
   readonly priorityOverride?: NonEmptyArray<ProviderId> | undefined;
+  /**
+   * The mode the run's sessions run with: `phax run`'s effective mode, or the mode a resumed run
+   * recorded. The routing's security filter reads it. Absent: the configuration's profile.
+   */
+  readonly securityMode?: SecurityMode | undefined;
 }
 
 interface ClearedPlanFields {
@@ -164,13 +175,20 @@ interface ClearedPlanFields {
   readonly routing: ModelRouting;
   /** The provider catalog the phase models were checked against. */
   readonly providerConfig: ProviderConfig;
+  /**
+   * The allowlisted local MCP servers a Codex session is told under `mcp.mode: "allowlist"`,
+   * decoded from the `mcp.allow` files when a phase still to run routes to codex-cli; empty
+   * otherwise.
+   */
+  readonly mcpServers: readonly CodexMcpServer[];
 }
 
 /**
  * The proof that a plan was cleared to run from `startIndex`: the plan as the
  * shared run preflight set checked it, with what the checks resolved (the gate
- * steps, the located sections) and the routing table and provider catalog they
- * checked it against, loaded from the home. executePlan requires one, so no
+ * steps, the located sections, the allowlisted MCP servers a Codex session is
+ * told) and the routing table and provider catalog they checked it against,
+ * loaded from the home. executePlan requires one, so no
  * run executes a plan that was not cleared. Minted only by runPreflights.
  */
 export type ClearedPlan = Proof<ClearedPlanFields, "ClearedPlan">;
@@ -222,6 +240,76 @@ export function mcpAllowlistPreflight(mcp: {
     }
   });
 }
+
+/**
+ * The first phase still to run (from `startIndex`) that routes to codex-cli, routed as
+ * executePlan routes a phase entered fresh: the cleared routing and catalog, under the security
+ * filter of the run's mode. A phase the routing refuses routes nowhere (phase-models names it).
+ */
+function firstCodexPhase(input: CheckInput): string | undefined {
+  const policy = resolveSecurityPolicy({
+    mode: input.securityMode ?? input.config.security.profile,
+    // The filter reads the mode alone; the phase's worktree does not exist yet.
+    worktreePath: input.config.repoRoot,
+    config: input.config.security,
+  });
+  const filter = securityFilterFor(policy);
+  return input.plan.phases.slice(input.startIndex).find((phase) => {
+    const outcome = resolveModel(
+      { model: phase.model, effort: phase.effort },
+      input.routing,
+      input.providerConfig,
+      filter,
+    );
+    return outcome.kind === "resolved" && outcome.resolution.selected.provider === "codex-cli";
+  })?.id;
+}
+
+const codexMcpRefusal = (phaseId: string, cannot: string): SecurityPreflightError =>
+  new SecurityPreflightError({
+    message: `Security preflight failed: ${phaseId} routes to codex-cli under mcp.mode "allowlist", and ${cannot}.`,
+    missing: [],
+  });
+
+/**
+ * The allowlisted local MCP servers a Codex session is told, or the refusal of an entry Codex
+ * cannot take. Read only under `mcp.mode: "allowlist"` when a phase still to run routes to
+ * codex-cli (`firstCodexPhase`): every `mcp.allow` file is decoded, and the first server that is
+ * not a local command Codex can be given (a remote one, one with other options, or one whose
+ * name is no TOML bare key), or the first file that holds no MCP server config, refuses the run
+ * with exit 11, naming the phase, the file and the server. Empty when no Codex phase is to run.
+ */
+function resolveCodexMcpServers(input: CheckInput): CodexServers {
+  return Effect.gen(function* () {
+    const { mcp } = input.config.security;
+    if (mcp.mode !== "allowlist") return [];
+    const phaseId = firstCodexPhase(input);
+    if (phaseId === undefined) return [];
+    const read = yield* readCodexMcpAllowServers(mcp.allow);
+    switch (read.kind) {
+      case "servers":
+        return read.servers;
+      case "unsupported":
+        return yield* Effect.fail(
+          codexMcpRefusal(
+            phaseId,
+            `server "${read.server}" of ${read.path} is not a local command Codex can be given (only command, args and env are passed to Codex)`,
+          ),
+        );
+      case "undecodable":
+        return yield* Effect.fail(
+          codexMcpRefusal(
+            phaseId,
+            `${read.path} is not an MCP server config file Codex can be given (${read.reason})`,
+          ),
+        );
+      default:
+        return absurd(read);
+    }
+  });
+}
+
+type CodexServers = Effect.Effect<readonly CodexMcpServer[], SecurityPreflightError, FileSystem>;
 
 function resolveGateSteps(input: CheckInput): GateSteps {
   const { config, gateProfileId, workspaceId } = input;
@@ -387,6 +475,11 @@ const checks = {
   // Verify all mcp.allow entries resolve to readable files.
   "mcp-allow": (input) => mcpAllowlistPreflight(input.config.security.mcp),
 
+  // Under an allowlist, a Codex phase still to run is told each allowlisted server: every
+  // mcp.allow file must declare only local commands Codex can be given.
+  "codex-mcp-allow": (_input, _gateSteps, _planSections, _headers, codexServers) =>
+    Effect.asVoid(codexServers),
+
   // A dedicated records destination with no local clone yet refuses the run
   // before any phase spawns (spec §5.7) — phax never clones on its own here,
   // so this only checks and names `phax records sync`.
@@ -519,6 +612,7 @@ const checks = {
     gateSteps: GateSteps,
     planSections: LocatedSections,
     headers: readonly PhaseHeader[],
+    codexServers: CodexServers,
   ) => Effect.Effect<void, RunPreflightError, FileSystem | Shell>
 >;
 
@@ -554,9 +648,10 @@ export const runPreflights = definePreflight<ClearedPlanFields, "ClearedPlan">()
       // Each resolved once, by the first check that needs it, and shared with the rest.
       const gateSteps = yield* Effect.cached(resolveGateSteps(checked));
       const planSections = yield* Effect.cached(locateSections(checked));
+      const codexServers = yield* Effect.cached(resolveCodexMcpServers(checked));
       const headers = readPhaseHeaders(input.planMd);
       for (const id of RUN_PREFLIGHT_CHECKS) {
-        yield* checks[id](checked, gateSteps, planSections, headers);
+        yield* checks[id](checked, gateSteps, planSections, headers, codexServers);
       }
       return {
         plan: input.plan,
@@ -569,6 +664,7 @@ export const runPreflights = definePreflight<ClearedPlanFields, "ClearedPlan">()
         planSections: yield* planSections,
         routing,
         providerConfig: loaded.providerConfig,
+        mcpServers: yield* codexServers,
       };
     }),
 );
@@ -709,6 +805,8 @@ export interface FreshRunPreflightInput extends RunnablePlanChecksInput {
   readonly priorityOverride?: NonEmptyArray<ProviderId> | undefined;
   /** The command's phax home: the routing table and provider catalog are read from it. */
   readonly home: UsableHome;
+  /** The run's effective security mode (`--security`, else the configuration's profile). */
+  readonly securityMode?: SecurityMode | undefined;
 }
 
 interface FreshRunClearanceFields {
@@ -785,6 +883,7 @@ export const freshRunPreflight = definePreflight<FreshRunClearanceFields, "Fresh
         startIndex: 0,
         home: input.home,
         priorityOverride: input.priorityOverride,
+        securityMode: input.securityMode,
       });
 
       const resolved = resolveHold(input.hold, input.plan.phases);

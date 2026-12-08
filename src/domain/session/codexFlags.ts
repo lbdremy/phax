@@ -96,15 +96,16 @@ export type CodexApprovalPolicy = "never" | "on-request";
 //       domain-level allowlist, and the policy carries none — only the binary
 //       network.profile maps here (04b confirmed no provider enforces domains).
 //
+// MCP is not among these flags: `codexMcpFlags` (./codexMcp.ts) builds it, for
+// secure, unsafe and read-only sessions alike — `--ignore-user-config` under
+// `disabled`, `local-only` and `allowlist` (no server of the user's
+// ~/.codex/config.toml, nor of a project's, starts), plus one
+// `-c mcp_servers.<name>={…}` per allowlisted local server under `allowlist`.
+//
 // Not yet expressible via Codex CLI flags (tracked in 04b):
 //   - Per-command allowlist: Codex provides no command-level restriction flag.
 //     The frozen agentCommands set (config ∪ gates) is recorded in security.json
 //     with enforcement: "none"; the sandbox boundary is the effective constraint.
-//   - MCP scoping: codex configures MCP via [mcp_servers.*] tables in
-//     ~/.codex/config.toml. There is no single-flag disable that PHAX can rely
-//     on across versions. The resolved mcp policy is carried on SecurityPolicy
-//     and recorded in security.json; live enforcement awaits 04b confirmation
-//     of an override surface (or the future external sandbox).
 export function buildCodexSecurityFlags(
   security: SecurityPolicy,
   approval: CodexApprovalPolicy = "never",

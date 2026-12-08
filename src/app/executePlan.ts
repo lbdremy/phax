@@ -547,6 +547,7 @@ export function executePlan(
     providerConfig,
     gateSteps,
     planSections,
+    mcpServers,
   } = cleared;
   // The providers.json a routing refusal names: the one this run's catalog came from.
   const providersPath = phaxHomeFile(opts.home, "providers.json");
@@ -613,6 +614,9 @@ export function executePlan(
       agentCommands: args.frozen.records.map((r) => r.command),
       skillEditGrants: args.skillEditGrants,
       ...(runProtectedList === undefined ? {} : { protectedPaths: runProtectedList }),
+      // The cleared allowlisted servers: what a Codex session under allowlist is told, and what
+      // the phase's security.json reads its MCP marks from (phasePosture).
+      mcpServers,
       outputJsonlPath: join(args.phaseFolderPath, "output.jsonl"),
       phaseFolderPath: args.phaseFolderPath,
     };
@@ -997,6 +1001,7 @@ export function executePlan(
         provider: resolution.selected.provider,
         downgraded: evaluation.downgraded,
         marks: evaluation.marks,
+        mcpServers,
         frozen: frozenResult,
         skillEditGrants: args.skillEditGrants,
         protectedList: runProtectedList,
@@ -2342,6 +2347,7 @@ export function executePlan(
               provider: binding.provider,
               downgraded: evaluation.downgraded,
               marks: evaluation.marks,
+              mcpServers,
               frozen: resumeFrozenResult,
               skillEditGrants,
               protectedList: runProtectedList,

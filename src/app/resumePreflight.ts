@@ -410,6 +410,8 @@ export function clearResumedRun(
       // Always the effective priority, so an edited model-routing.json cannot reorder the
       // routing that clears the resume and every phase and run-end review it runs.
       priorityOverride: recorded.providerPriority.providers,
+      // The mode every session of the resume runs with, whatever the configuration now says.
+      securityMode: recorded.security.mode,
     });
 
     // The run's base: the run branch's tip, which the next phase branches from,

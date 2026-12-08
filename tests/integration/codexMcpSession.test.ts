@@ -107,7 +107,7 @@ describe(
   { timeout: 120_000 },
   () => {
     // ac-codex-mcp-off
-    it.fails("under mcp.mode disabled, tells every phase session --ignore-user-config and no MCP server, and marks nothing for MCP", async () => {
+    it("under mcp.mode disabled, tells every phase session --ignore-user-config and no MCP server, and marks nothing for MCP", async () => {
       const run = await runCodex(() => ({ profile: "secure", mcp: { mode: "disabled" } }));
 
       for (const turn of run.phaseTurns) {
@@ -119,7 +119,7 @@ describe(
     });
 
     // ac-codex-mcp-off
-    it.fails("under mcp.mode local-only, tells every phase session --ignore-user-config and no MCP server, and marks it mcp-narrowed", async () => {
+    it("under mcp.mode local-only, tells every phase session --ignore-user-config and no MCP server, and marks it mcp-narrowed", async () => {
       const run = await runCodex(() => ({ profile: "secure", mcp: { mode: "local-only" } }));
 
       for (const turn of run.phaseTurns) {
@@ -131,7 +131,7 @@ describe(
     });
 
     // ac-codex-allowlist
-    it.fails("under mcp.mode allowlist, tells every phase session exactly the allowlisted server, translated from its file, and nothing of the user's config", async () => {
+    it("under mcp.mode allowlist, tells every phase session exactly the allowlisted server, translated from its file, and nothing of the user's config", async () => {
       const run = await runCodex((scratch) => {
         const allow = join(scratch, "nx.mcp.json");
         writeFileSync(allow, JSON.stringify(NX_FILE));
@@ -151,7 +151,7 @@ describe(
     });
 
     // ac-codex-own-settings
-    it.fails("tells a phase session phax's model, effort, sandbox, approval, writable roots and network, nothing of the user's config.toml, under the CODEX_HOME it was given", async () => {
+    it("tells a phase session phax's model, effort, sandbox, approval, writable roots and network, nothing of the user's config.toml, under the CODEX_HOME it was given", async () => {
       const run = await runCodex(() => ({ profile: "secure", mcp: { mode: "disabled" } }));
 
       for (const turn of run.phaseTurns) {

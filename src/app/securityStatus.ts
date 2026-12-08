@@ -1,7 +1,12 @@
 import { Effect } from "effect";
 import { Shell } from "../ports/shell.js";
 import { probeProviders } from "./providerProbe.js";
-import { PROVIDER_SECURITY_CAPABILITIES } from "../domain/security/capabilities.js";
+import {
+  ENFORCED_MCP_MODES,
+  type McpSupport,
+  PROVIDER_SECURITY_CAPABILITIES,
+  type ProviderSecurityCapability,
+} from "../domain/security/capabilities.js";
 import type { ProviderConfig } from "../schemas/providerConfig.js";
 import type { ProviderProbeResult } from "../domain/routing/providerSetup.js";
 import type { ProviderId } from "../domain/routing/types.js";
@@ -10,7 +15,8 @@ interface ProviderStatus {
   readonly provider: ProviderId;
   readonly available: boolean;
   readonly filesystemJail: string;
-  readonly mcpAllowlist: string;
+  /** What a secure session is told, per MCP mode: the capability record's own. */
+  readonly mcp: ProviderSecurityCapability["mcp"];
   readonly defaultSecureSupported: boolean;
 }
 
@@ -40,7 +46,7 @@ function buildSecurityStatusReport(
       provider,
       available,
       filesystemJail: cap.filesystemJail,
-      mcpAllowlist: cap.mcpAllowlist,
+      mcp: cap.mcp,
       defaultSecureSupported: cap.filesystemJail === "strong",
     });
   }
@@ -60,29 +66,45 @@ export function getSecurityStatus(
   });
 }
 
+/** A cell of the MCP columns: `narrowed` says that none is loaded. */
+const mcpCell = (support: McpSupport): string =>
+  support === "narrowed" ? "narrowed (none)" : support;
+
 /**
  * Format a security status report for CLI output.
  */
 export function formatSecurityStatusReport(report: SecurityStatusReport): string {
-  const lines: string[] = [
-    "Provider Security Status",
-    "",
-    "Provider          | Available | Filesystem Jail | MCP Allowlist | Secure Default",
-    "-".repeat(72),
-  ];
+  const mcpHeaders = ENFORCED_MCP_MODES.map((mode) => `MCP ${mode}`);
+  const mcpWidths = mcpHeaders.map((header) => Math.max(header.length, "narrowed (none)".length));
+  const header = [
+    "Provider        ",
+    "Available",
+    "Filesystem Jail",
+    ...mcpHeaders.map((h, i) => h.padEnd(mcpWidths[i] ?? 0)),
+    "Secure Default",
+  ].join(" | ");
+  const lines: string[] = ["Provider Security Status", "", header, "-".repeat(header.length)];
 
   for (const p of report.providers) {
     const availableStr = p.available ? "✓" : "✗";
     const secureStr = p.defaultSecureSupported ? "✓" : "✗";
     lines.push(
-      `${p.provider.padEnd(16)} | ${availableStr.padEnd(9)} | ${p.filesystemJail.padEnd(15)} | ${p.mcpAllowlist.padEnd(12)} | ${secureStr}`,
+      [
+        p.provider.padEnd(16),
+        availableStr.padEnd(9),
+        p.filesystemJail.padEnd(15),
+        ...ENFORCED_MCP_MODES.map((mode, i) => mcpCell(p.mcp[mode]).padEnd(mcpWidths[i] ?? 0)),
+        secureStr,
+      ].join(" | "),
     );
   }
 
   lines.push("");
   lines.push("Legend:");
   lines.push("  Filesystem Jail: strong | partial | none");
-  lines.push("  MCP Allowlist: supported | unsupported");
+  lines.push(
+    "  MCP <mode>: what a secure session is told under that mcp.mode: enforced | narrowed (none: no server loads) | unsupported",
+  );
   lines.push("  Secure Default: ✓ = can satisfy strict secure mode");
 
   return lines.join("\n");

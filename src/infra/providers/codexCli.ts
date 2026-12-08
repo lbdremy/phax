@@ -21,6 +21,7 @@ import {
   type UsageLimitError,
 } from "../../domain/errors.js";
 import { buildCodexSecurityFlags, checkCodexEffort } from "../../domain/session/codexFlags.js";
+import { codexMcpFlags } from "../../domain/session/codexMcp.js";
 import {
   CODEX_NETWORK_WATCH_START,
   type CodexNetworkWatch,
@@ -164,6 +165,13 @@ function explainUnserved(failure: SessionFailure, stderr: string): Effect.Effect
 const outputSchemaFlags = (schemaPath: string | undefined): string[] =>
   schemaPath === undefined ? [] : ["--output-schema", schemaPath];
 
+/**
+ * The argv of a codex session (`codex exec`, or `codex exec resume <id>` with
+ * `resumeSessionId`). Every one carries the MCP part `codexMcpFlags` builds for
+ * the policy's MCP mode, whether the session is secure, unsafe or read-only, so
+ * the session's MCP marks (read from the same builder) say what it was told.
+ * Throws `SecurityEnforcementError` for a policy codex cannot be given.
+ */
 export function buildCodexArgs(
   options: AgentRunOptions,
   resumeSessionId?: string,
@@ -178,6 +186,7 @@ export function buildCodexArgs(
     "--json",
     ...outputSchemaFlags(schemaPath),
     "--skip-git-repo-check",
+    ...codexMcpFlags(options.security.mcp.mode, options.mcpServers ?? []),
     ...securityFlags,
     "-m",
     model,

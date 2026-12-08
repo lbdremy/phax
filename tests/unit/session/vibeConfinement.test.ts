@@ -71,12 +71,12 @@ function resolvedConfig(
 
 describe("Vibe grep stays in the working directories", () => {
   // ac-vibe-grep
-  it.fails("tells a secure phase session grep {allowlist: [], outside_workdir: deny}", () => {
+  it("tells a secure phase session grep {allowlist: [], outside_workdir: deny}", () => {
     expect(vibeTools(phaseSession())["grep"]).toEqual({ allowlist: [], outside_workdir: "deny" });
   });
 
   // ac-vibe-grep
-  it.fails("tells a read-only session grep {allowlist: [], outside_workdir: deny}", () => {
+  it("tells a read-only session grep {allowlist: [], outside_workdir: deny}", () => {
     expect(vibeTools(readOnlySession())["grep"]).toEqual({
       allowlist: [],
       outside_workdir: "deny",
@@ -84,7 +84,7 @@ describe("Vibe grep stays in the working directories", () => {
   });
 
   // ac-vibe-grep
-  it.fails("refuses a turn whose exported config gives grep another outside_workdir, naming tools.grep.outside_workdir", () => {
+  it("refuses a turn whose exported config gives grep another outside_workdir, naming tools.grep.outside_workdir", () => {
     for (const input of [phaseSession(), readOnlySession()]) {
       const config = resolvedConfig(input, {
         ...vibeTools(input),
@@ -100,7 +100,7 @@ describe("Vibe grep stays in the working directories", () => {
 
 describe("Vibe local-only loads no MCP server and no connector", () => {
   // ac-vibe-local-only: refusal
-  it.fails("turns MCP servers and connectors off for a local-only session", () => {
+  it("turns MCP servers and connectors off for a local-only session", () => {
     for (const input of [phaseSession("local-only"), readOnlySession("local-only")]) {
       const { env } = buildVibeFlags(input);
 
@@ -110,7 +110,7 @@ describe("Vibe local-only loads no MCP server and no connector", () => {
   });
 
   // ac-vibe-local-only: refusal
-  it.fails("refuses a local-only turn whose exported config holds enable_mcp true", () => {
+  it("refuses a local-only turn whose exported config holds enable_mcp true", () => {
     const input = phaseSession("local-only");
     const config = { ...resolvedConfig(input), enable_mcp: true, enable_connectors: false };
 

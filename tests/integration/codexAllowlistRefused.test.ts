@@ -99,7 +99,7 @@ function runFiles(runPath: string): ReadonlyMap<string, string> {
 
 describe("an allowlist entry Codex cannot take is refused", { timeout: 120_000 }, () => {
   // ac-codex-allowlist-refused: run
-  it.fails("refuses phax run with exit 11 naming the file and the server, before any worktree or run folder", async () => {
+  it("refuses phax run with exit 11 naming the file and the server, before any worktree or run folder", async () => {
     let allowPath = "";
     const w = createProviderWorld({
       security: (scratch) => allowlist((allowPath = writeRemoteFile(scratch))),
@@ -119,7 +119,7 @@ describe("an allowlist entry Codex cannot take is refused", { timeout: 120_000 }
   });
 
   // ac-codex-allowlist-refused: resume
-  it.fails("refuses phax resume --reload-config of a run paused before the Codex phase with exit 11 naming both, changing no file", async () => {
+  it("refuses phax resume --reload-config of a run paused before the Codex phase with exit 11 naming both, changing no file", async () => {
     let allowPath = "";
     const w = createProviderWorld({
       security: (scratch) => {

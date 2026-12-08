@@ -11,13 +11,20 @@ import { NodeShellLayer } from "../../infra/shell.js";
 import { defineGroup, reject } from "../commandLibrary/contract/index.js";
 import { exposeMessage, MessageFields, usableHomeOf, defineHomeCommand } from "./shared.js";
 
+/** What a secure session of the provider is told under one MCP mode. */
+const McpSupportOutput = Schema.Literals(["enforced", "narrowed", "unsupported"]);
+
 const SecurityStatusOutput = Schema.Struct({
   providers: Schema.Array(
     Schema.Struct({
       provider: Schema.Literals(["claude-code", "codex-cli", "mistral-vibe"]),
       available: Schema.Boolean,
       filesystemJail: Schema.String,
-      mcpAllowlist: Schema.String,
+      mcp: Schema.Struct({
+        disabled: McpSupportOutput,
+        "local-only": McpSupportOutput,
+        allowlist: McpSupportOutput,
+      }),
       defaultSecureSupported: Schema.Boolean,
     }),
   ),

@@ -29,20 +29,23 @@ import type { SecurityPolicy } from "../security/types.js";
 //       bash asks (and so is refused headless) for anything not on its
 //       allowlist, which is exactly the phase's agent commands; the file tools
 //       get an empty allowlist so a user's own entries cannot widen them, and
-//       every tool phax names denies reaching outside the working directories
-//       whatever a user's per-tool `outside_workdir` says. write_file and edit
-//       deny `<root>/.vibe/**` and `<root>/.agents/**` in every root, then (a
-//       secure session) the worktree's `.git` and everything under it, then
-//       (with protected paths) the worktree's protected literal and `**/`
-//       entries, under its resolved path.
+//       every tool phax names (grep included) denies reaching outside the
+//       working directories whatever a user's per-tool `outside_workdir` says.
+//       write_file and edit deny `<root>/.vibe/**` and `<root>/.agents/**` in
+//       every root, then (a secure session) the worktree's `.git` and
+//       everything under it, then (with protected paths) the worktree's
+//       protected literal and `**/` entries, under its resolved path.
 //       web_fetch/web_search are left alone, as Claude Code's secure flags do.
 //   VIBE_ENABLE_MCP=false, VIBE_ENABLE_CONNECTORS=false
-//       When the policy disables MCP or allowlists servers: no MCP server or
-//       connector tool loads (Vibe cannot load only an allowlist).
+//       When the policy's MCP mode is `disabled`, `local-only` or `allowlist`:
+//       no MCP server or connector tool loads. Vibe cannot load only the local
+//       servers nor only an allowlist, so `local-only` and `allowlist` load
+//       none (the session is marked `mcp-narrowed`).
 //
 // A read-only session (whatever the policy mode) enables only read_file and
 // grep, plus bash when it was granted commands, in the worktree alone (no
-// --add-dir), and carries the secure variables, VIBE_TOOLS included. A sealed
+// --add-dir), and carries the secure variables, VIBE_TOOLS and the MCP
+// variables included. An unsafe session is told none of them. A sealed
 // completion disables every tool (`--disabled-tools '*'`): the model still
 // sees tool names, its calls are refused.
 //
@@ -52,7 +55,8 @@ import type { SecurityPolicy } from "../security/types.js";
 // The environment layer sits below an agent profile in Vibe's config, so a
 // profile can undo any of it. `vibeConfigMismatch` reads the config a turn
 // actually ran with (its export's `config`) back against what phax set: the
-// confinement above, and the model and thinking level the session was started
+// confinement above (grep's `outside_workdir` and the MCP and connector
+// switches included), and the model and thinking level the session was started
 // with (`--model`/`--thinking`, which the adapter builds, not this file), the
 // model read under the canonical name Vibe's cached catalog resolves it to.
 
@@ -87,6 +91,11 @@ const SECURE_ENV = {
   VIBE_BYPASS_TOOL_PERMISSIONS: "false",
 } as const;
 
+// A confined session: a secure (or isolated) one, or any read-only one.
+function confined(input: Pick<VibeFlagsInput, "security" | "readOnly">): boolean {
+  return input.readOnly === true || input.security.mode !== "unsafe";
+}
+
 function readOnlyFlags(input: VibeFlagsInput): VibeFlags {
   return {
     agent: [
@@ -97,7 +106,7 @@ function readOnlyFlags(input: VibeFlagsInput): VibeFlags {
     scope: ["--workdir", input.cwd],
     env: {
       ...SECURE_ENV,
-      ...mcpEnv(input.security),
+      ...vibeMcpEnv(input),
       VIBE_TOOLS: JSON.stringify(vibeTools(input.agentCommands, [input.cwd])),
     },
   };
@@ -123,8 +132,8 @@ export const VIBE_PROJECT_CONFIG_DIRS = [".vibe", ".agents"] as const;
 /**
  * The tool settings phax gives a secure or read-only session: bash allowlists
  * exactly `agentCommands`, the file tools allowlist nothing, every named tool
- * but grep denies reaching outside the working directories, and write_file and
- * edit deny the Vibe config directories of every root in `roots`.
+ * denies reaching outside the working directories, and write_file and edit
+ * deny the Vibe config directories of every root in `roots`.
  */
 function vibeTools(
   agentCommands: readonly string[],
@@ -140,17 +149,21 @@ function vibeTools(
     read_file: { allowlist: [], outside_workdir: "deny" },
     write_file: { allowlist: [], denylist, outside_workdir: "deny" },
     edit: { allowlist: [], denylist, outside_workdir: "deny" },
-    grep: { allowlist: [] },
+    grep: { allowlist: [], outside_workdir: "deny" },
   };
 }
 
 /**
- * The variables that turn MCP servers and connectors off when the policy
- * disables MCP, or allowlists servers: Vibe cannot load only those, so it
- * loads none.
+ * The variables of a confined session (secure, or read-only) that turn MCP
+ * servers and connectors off: under every MCP mode but `provider-default`.
+ * Vibe cannot load only the local servers nor only an allowlist, so
+ * `local-only` and `allowlist` load none. An unsafe session is told nothing.
+ * The session's MCP marks are read from this (src/domain/security/mcpMarks.ts).
  */
-function mcpEnv(security: SecurityPolicy): Readonly<Record<string, string>> {
-  return security.mcp.mode === "disabled" || security.mcp.mode === "allowlist"
+export function vibeMcpEnv(
+  input: Pick<VibeFlagsInput, "security" | "readOnly">,
+): Readonly<Record<string, string>> {
+  return confined(input) && input.security.mcp.mode !== "provider-default"
     ? { VIBE_ENABLE_MCP: "false", VIBE_ENABLE_CONNECTORS: "false" }
     : {};
 }
@@ -200,7 +213,7 @@ export function buildVibeFlags(input: VibeFlagsInput): VibeFlags {
     scope: ["--workdir", cwd, ...extraRoots.flatMap((path) => ["--add-dir", path])],
     env: {
       ...SECURE_ENV,
-      ...mcpEnv(security),
+      ...vibeMcpEnv(input),
       VIBE_TOOLS: JSON.stringify(
         vibeTools(
           input.agentCommands,
@@ -220,7 +233,7 @@ export function buildVibeFlags(input: VibeFlagsInput): VibeFlags {
 
 /** Whether phax confines this session: a secure (or isolated) one, or any read-only one. */
 export function isConfinedVibeSession(input: VibeFlagsInput): boolean {
-  return input.readOnly === true || input.security.mode !== "unsafe";
+  return confined(input);
 }
 
 /** Why a confined session does not start beside a user `accept-edits` profile at `override`. */

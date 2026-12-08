@@ -92,7 +92,7 @@ async function statusProviders(): Promise<ReadonlyArray<Record<string, unknown>>
 describe("phax security status --json reports MCP support per mode", { timeout: 60_000 }, () => {
   for (const [provider, support] of Object.entries(MCP_SUPPORT)) {
     // ac-codex-capability: status
-    it.fails(`gives ${provider} ${support.disabled} under disabled, ${support["local-only"]} under local-only and ${support.allowlist} under allowlist`, async () => {
+    it(`gives ${provider} ${support.disabled} under disabled, ${support["local-only"]} under local-only and ${support.allowlist} under allowlist`, async () => {
       const providers = await statusProviders();
       const entry = providers.find((candidate) => candidate["provider"] === provider);
       if (entry === undefined) throw new Error(`no status entry for ${provider}`);

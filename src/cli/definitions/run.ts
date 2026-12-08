@@ -507,6 +507,7 @@ function runRunCommand(call: RunCall, deps: RunDeps): Effect.Effect<RunAnswer, R
         hold: holdRequest,
         priorityOverride,
         home,
+        securityMode: effectiveSecurityMode,
       }).pipe(
         Effect.provide(makeRepoRootedFileSystemLayer(config)),
         Effect.provide(makeNodeGitLayer()),

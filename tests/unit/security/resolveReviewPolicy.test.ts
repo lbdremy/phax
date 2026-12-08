@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { CODE_REVIEW_AGENT_COMMANDS } from "../../../src/domain/security/agentCommands.js";
 import { resolveReviewSecurityPolicy } from "../../../src/domain/security/resolveReviewPolicy.js";
 import type { ResolvedSecurityConfig } from "../../../src/schemas/securityConfig.js";
 
@@ -119,13 +120,20 @@ describe("resolveReviewSecurityPolicy — fixed overrides", () => {
 });
 
 describe("resolveReviewSecurityPolicy — agentCommands", () => {
-  it("includes git for read-only inspection", () => {
-    const policy = resolveReviewSecurityPolicy({
-      mode: "secure",
-      worktreePath,
-      config: baseConfig,
-    });
-    expect(policy.agentCommands).toContain("git");
+  it("grants exactly the six read-only git subcommands, never a bare git, in either mode", () => {
+    for (const mode of ["secure", "unsafe"] as const) {
+      const policy = resolveReviewSecurityPolicy({ mode, worktreePath, config: baseConfig });
+      expect(policy.agentCommands).toEqual([
+        "git log",
+        "git diff",
+        "git show",
+        "git status",
+        "git ls-files",
+        "git blame",
+      ]);
+      expect(policy.agentCommands).toEqual(CODE_REVIEW_AGENT_COMMANDS);
+      expect(policy.agentCommands).not.toContain("git");
+    }
   });
 });
 

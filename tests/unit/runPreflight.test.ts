@@ -269,9 +269,30 @@ const LINT_HINT = `Fix the plan, then check it with \`phax plans lint ${PLAN_PAT
 
 interface RefusalCase {
   readonly input: RunPreflightInput;
+  /** Files the fake filesystem holds for the case, by path. */
+  readonly files?: Readonly<Record<string, string>>;
   readonly errorClass: new (...args: never[]) => Error;
   readonly message: string;
 }
+
+/** A model only codex-cli serves, at an effort its catalog entry lists. */
+const CODEX_PHASE = makePhase("phase-01", { model: "gpt-6.2-sol", effort: "high" });
+/** The built-in providers.json with codex-cli enabled. */
+const CODEX_PROVIDERS = JSON.stringify({
+  ...DEFAULT_PROVIDER_CONFIG,
+  providers: {
+    ...DEFAULT_PROVIDER_CONFIG.providers,
+    "codex-cli": { ...DEFAULT_PROVIDER_CONFIG.providers["codex-cli"], enabled: true },
+  },
+});
+const allowlistConfig = (allow: readonly string[]): ResolvedConfig =>
+  makeConfig({
+    security: { ...makeConfig().security, mcp: { mode: "allowlist", allow: [...allow] } },
+  });
+const REMOTE_ALLOW = "/mcp/remote.json";
+const REMOTE_FILE = JSON.stringify({
+  mcpServers: { remote: { type: "http", url: "https://mcp.example/" } },
+});
 
 const REFUSALS = {
   "gate-profile": {
@@ -310,6 +331,12 @@ const REFUSALS = {
       'Missing: "/missing/mcp.json"',
       "mcp.allow entries must be paths to MCP server config files (not server names).",
     ].join("\n"),
+  },
+  "codex-mcp-allow": {
+    input: makeInput({ plan: makePlan([CODEX_PHASE]), config: allowlistConfig([REMOTE_ALLOW]) }),
+    files: { [phaxHomeFile(HOME, "providers.json")]: CODEX_PROVIDERS, [REMOTE_ALLOW]: REMOTE_FILE },
+    errorClass: SecurityPreflightError,
+    message: `Security preflight failed: phase-01 routes to codex-cli under mcp.mode "allowlist", and server "remote" of ${REMOTE_ALLOW} is not a local command Codex can be given (only command, args and env are passed to Codex).`,
   },
   "records-destination": {
     input: makeInput({ config: recordsRepoConfig }),
@@ -371,6 +398,7 @@ describe("runPreflights", () => {
       "required-commands",
       "skill-edit-consent",
       "mcp-allow",
+      "codex-mcp-allow",
       "records-destination",
       "phase-models",
       "phase-sections",
@@ -496,7 +524,9 @@ describe("runPreflights", () => {
   it.each(Object.entries(REFUSALS))(
     "%s refuses with the unchanged error and message",
     async (_id, c: RefusalCase) => {
-      const result = await run(c.input);
+      const fs = makeFakeFileSystem();
+      for (const [path, text] of Object.entries(c.files ?? {})) fs.impl.setFile(path, text);
+      const result = await run(c.input, fs);
       expect(Result.isFailure(result)).toBe(true);
       if (Result.isFailure(result)) {
         expect(result.failure).toBeInstanceOf(c.errorClass);
@@ -565,6 +595,121 @@ describe("runPreflights", () => {
     const plan = makePlan([skillPhase, makePhase("phase-02")]);
     expect(Result.isFailure(await run(makeInput({ plan, startIndex: 0 })))).toBe(true);
     expect(Result.isSuccess(await run(makeInput({ plan, startIndex: 1 })))).toBe(true);
+  });
+
+  describe("codex-mcp-allow", () => {
+    const LOCAL_ALLOW = "/mcp/local.json";
+    const LOCAL_FILE = JSON.stringify({
+      mcpServers: {
+        zed: { command: "zed-mcp" },
+        nx: { command: "npx", args: ["-y", "nx-mcp"], env: { NX_DAEMON: "false" }, type: "stdio" },
+      },
+    });
+    const codexFs = (files: Readonly<Record<string, string>>) => {
+      const fs = makeFakeFileSystem();
+      fs.impl.setFile(phaxHomeFile(HOME, "providers.json"), CODEX_PROVIDERS);
+      for (const [path, text] of Object.entries(files)) fs.impl.setFile(path, text);
+      return fs;
+    };
+
+    it("clears a Codex phase with the allowlisted local servers, the files in order and each file's servers by name", async () => {
+      const other = "/mcp/other.json";
+      const result = await run(
+        makeInput({
+          plan: makePlan([CODEX_PHASE]),
+          config: allowlistConfig([LOCAL_ALLOW, other]),
+        }),
+        codexFs({
+          [LOCAL_ALLOW]: LOCAL_FILE,
+          [other]: JSON.stringify({ mcpServers: { alpha: { command: "alpha" } } }),
+        }),
+      );
+      expect(Result.isSuccess(result)).toBe(true);
+      if (Result.isSuccess(result)) {
+        expect(result.success.mcpServers).toEqual([
+          { name: "nx", command: "npx", args: ["-y", "nx-mcp"], env: { NX_DAEMON: "false" } },
+          { name: "zed", command: "zed-mcp", args: [], env: {} },
+          { name: "alpha", command: "alpha", args: [], env: {} },
+        ]);
+      }
+    });
+
+    // Claude Code first, so a Claude model stays on it and only a Codex-only model routes to Codex.
+    const claudeFirst = { priorityOverride: ["claude-code", "codex-cli"] } as const;
+
+    it("reads no allow file when no phase still to run routes to codex-cli", async () => {
+      const codexFirst = makePlan([CODEX_PHASE, makePhase("phase-02")]);
+      const config = allowlistConfig([REMOTE_ALLOW]);
+      for (const input of [
+        makeInput({ ...claudeFirst, config }),
+        makeInput({ ...claudeFirst, plan: codexFirst, startIndex: 1, config }),
+      ]) {
+        const result = await run(input, codexFs({ [REMOTE_ALLOW]: REMOTE_FILE }));
+        expect(Result.isSuccess(result)).toBe(true);
+        if (Result.isSuccess(result)) expect(result.success.mcpServers).toEqual([]);
+      }
+    });
+
+    it("reads no allow file outside mcp.mode allowlist", async () => {
+      const result = await run(makeInput({ plan: makePlan([CODEX_PHASE]) }), codexFs({}));
+      expect(Result.isSuccess(result)).toBe(true);
+      if (Result.isSuccess(result)) expect(result.success.mcpServers).toEqual([]);
+    });
+
+    it("names the first Codex phase still to run", async () => {
+      const plan = makePlan([
+        makePhase("phase-01"),
+        { ...CODEX_PHASE, id: "phase-02" },
+        { ...CODEX_PHASE, id: "phase-03" },
+      ]);
+      const result = await run(
+        makeInput({ ...claudeFirst, plan, config: allowlistConfig([REMOTE_ALLOW]) }),
+        codexFs({ [REMOTE_ALLOW]: REMOTE_FILE }),
+      );
+      expect(Result.isFailure(result) && result.failure.message).toMatch(
+        /^Security preflight failed: phase-02 routes to codex-cli under mcp\.mode "allowlist"/,
+      );
+    });
+
+    it.each([
+      [
+        "a server with another option",
+        { mcpServers: { nx: { command: "npx", cwd: "/tmp" } } },
+        "nx",
+      ],
+      [
+        "a server name Codex cannot key",
+        { mcpServers: { "my.server": { command: "x" } } },
+        "my.server",
+      ],
+      ["a stdio server with no command", { mcpServers: { bare: { type: "stdio" } } }, "bare"],
+    ])("refuses %s, naming the file and the server", async (_case, file, server) => {
+      const result = await run(
+        makeInput({ plan: makePlan([CODEX_PHASE]), config: allowlistConfig([LOCAL_ALLOW]) }),
+        codexFs({ [LOCAL_ALLOW]: JSON.stringify(file) }),
+      );
+      expect(Result.isFailure(result)).toBe(true);
+      if (Result.isFailure(result)) {
+        expect(result.failure).toBeInstanceOf(SecurityPreflightError);
+        expect(result.failure.message).toBe(
+          `Security preflight failed: phase-01 routes to codex-cli under mcp.mode "allowlist", and server "${server}" of ${LOCAL_ALLOW} is not a local command Codex can be given (only command, args and env are passed to Codex).`,
+        );
+      }
+    });
+
+    it("refuses an allow file that holds no MCP server config, naming it", async () => {
+      const result = await run(
+        makeInput({ plan: makePlan([CODEX_PHASE]), config: allowlistConfig([LOCAL_ALLOW]) }),
+        codexFs({ [LOCAL_ALLOW]: "not json" }),
+      );
+      expect(Result.isFailure(result)).toBe(true);
+      if (Result.isFailure(result)) {
+        expect(result.failure).toBeInstanceOf(SecurityPreflightError);
+        expect(result.failure.message).toMatch(
+          /^Security preflight failed: phase-01 routes to codex-cli under mcp\.mode "allowlist", and \/mcp\/local\.json is not an MCP server config file Codex can be given \(/,
+        );
+      }
+    });
   });
 
   it("records destination passes once the clone exists", async () => {
