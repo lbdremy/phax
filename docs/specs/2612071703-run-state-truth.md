@@ -32,7 +32,15 @@ What is already true at 0.46.0, rechecked against the code:
   - it says `local-only` allows local servers;
   - it shows an unsafe banner that is not the one the code prints.
 
-Evidence to gather before approval, by a person, outside any phase: the Codex probe in §10. It runs in a temporary `CODEX_HOME` with a made-up config and a made-up local MCP server. It never reads `~/.codex`, `auth.json` or any credential. Its findings are pasted here, or into the run's review.
+Evidence: the Codex probe (codex-cli 0.172.0, 2026-12-08). Claude Code ran it for the operator in a scratch directory with its own `CODEX_HOME`, a made-up config and a fake MCP server that writes a marker file. No credential existed or was read, and `OPENAI_API_KEY` and `CODEX_API_KEY` were unset.
+1. **`-c 'mcp_servers={}'` does not empty the table.** `codex mcp list` and `codex -c 'mcp_servers={}' mcp list` both list the user config's `fake_user`: a `-c` table override merges into the table rather than replacing it.
+2. **Servers start even with the override.** `codex exec 'say ok'` started the user's server before failing on the missing credential (marker: `started user`). `codex exec -c 'mcp_servers={}' 'say ok'` did the same (marker: `started user`). So `-c mcp_servers={}` does not stop servers from loading. The baseline was conclusive: servers start before authentication.
+3. **A `-c` server is added on top of the user's.** `codex -c "mcp_servers={fake_allowed={...}}" mcp list` lists both `fake_allowed` and `fake_user`.
+4. **A worktree's project config loads under a trusted main repository.** With the main repository trusted in the user config, `codex mcp list` in the worktree lists `fake_worktree`, and `-c 'mcp_servers={}'` still lists it. `codex exec -c 'mcp_servers={}'` started both servers (`started worktree`, `started user`).
+5. **`--ignore-user-config` starts no server.** `codex exec --ignore-user-config` ("Do not load `$CODEX_HOME/config.toml`; auth still uses `CODEX_HOME`") left no marker: not in the repository, not in the trusted worktree, and not with `-c 'mcp_servers={}'` added. Trust lives in the user config, so the worktree's project config is not loaded either.
+6. **`--ignore-user-config` plus one `-c` server starts exactly that server.** In the worktree, `codex exec --ignore-user-config -c "mcp_servers.fake_allowed={command='…',args=['allowed'],env={MARK='…'}}"` started `fake_allowed` (marker: `started allowed`) and neither the user's nor the worktree's server.
+
+So the audit's fix, `-c mcp_servers={}`, does not work. `--ignore-user-config` loads no server (5), and with one `-c mcp_servers.<name>` entry per server it loads exactly the chosen ones (6). It also leaves out every other key of the user's `$CODEX_HOME/config.toml` (profiles, model providers, any other setting), while authentication still uses `CODEX_HOME`. Finding 4 still holds whenever the user config loads, that is under `mcp.mode: "provider-default"`.
 
 Ground read:
 
@@ -154,29 +162,37 @@ WHEN a session's provider is told to load fewer MCP servers than the policy allo
 
 ### 5.16 Codex starts no MCP server under disabled and local-only
 
-WHERE the Codex probe confirmed the override THE system SHALL tell every Codex session phax starts whose MCP mode is `disabled` or `local-only` to load no MCP server (`-c mcp_servers={}`).
+WHERE a Codex session's MCP mode is `disabled` or `local-only` THE system SHALL start every such Codex session it starts with `--ignore-user-config` and no `-c mcp_servers` entry, so that no MCP server loads, neither the user's nor a project's.
 
-### 5.17 Codex unconfirmed stays marked
+### 5.17 Codex's MCP capability follows the flags
 
-IF the Codex probe has not confirmed an override THEN the system SHALL record Codex's MCP capability as `unsupported` and mark every Codex session whose MCP mode is not `provider-default` `mcp-unenforced`.
+The system SHALL record Codex's MCP capability as supported for `disabled`, `local-only` (narrowed) and `allowlist`, and SHALL derive each Codex session's MCP marks from the arguments that session was actually given, never from the configured mode alone.
 
 ### 5.18 Codex under allowlist
 
-WHERE a Codex session's MCP mode is `allowlist` THE system SHALL tell Codex to load only the allowlisted servers if the probe proved a per-server override, and otherwise tell it to load none and mark the session `mcp-narrowed`.
+WHERE a Codex session's MCP mode is `allowlist` THE system SHALL start it with `--ignore-user-config` plus one `-c mcp_servers.<name>={…}` per allowlisted server. Each entry is translated from the files `mcp.allow` names, never from the user's Codex config, so Codex loads exactly the allowlisted servers.
 
-### 5.19 The capability table follows the code
+### 5.19 An allowlist entry Codex cannot take is refused
 
-The system SHALL report, in `phax security status` and in docs/security.md's capability table, for each provider and MCP mode exactly what the provider is told: `enforced`, `narrowed` (none loaded) or `unsupported`.
+IF a phase still to run routes to codex-cli under `allowlist` and an `mcp.allow` file declares a server phax cannot express as a Codex server definition (any server that is not a local command with its arguments and environment) THEN the system SHALL refuse the run, or the resume, with exit 11 before any phase starts, naming the file and the server.
 
-### 5.20 Vibe grep stays in the working directories
+### 5.20 Codex sessions carry phax's settings only
+
+WHILE a Codex session runs with `--ignore-user-config` THE system SHALL give it, on its command line, every setting phax relies on (model, reasoning effort, sandbox mode, approval policy, writable roots, network access) and no key of the user's `$CODEX_HOME/config.toml`, leaving `CODEX_HOME` as it is for authentication.
+
+### 5.21 The capability table follows the code
+
+The system SHALL report, in `phax security status` and in docs/security.md's capability table, for each provider and MCP mode exactly what the provider is told (`enforced`, `narrowed` (none loaded) or `unsupported`), and docs/security.md SHALL say that a Codex session under `disabled`, `local-only` or `allowlist` leaves out the user's other Codex settings.
+
+### 5.22 Vibe grep stays in the working directories
 
 The system SHALL give the `grep` tool of every secure or read-only Vibe session `outside_workdir: "deny"`, as it does the other tools it names.
 
-### 5.21 Vibe local-only loads no remote server
+### 5.23 Vibe local-only loads no remote server
 
 WHERE a Vibe session's MCP mode is `local-only` THE system SHALL turn MCP servers and connectors off (`VIBE_ENABLE_MCP=false`, `VIBE_ENABLE_CONNECTORS=false`) and check them in the turn's exported config.
 
-### 5.22 The review policy names its git subcommands
+### 5.24 The review policy names its git subcommands
 
 The system SHALL grant review, authoring, decide and revise sessions, when they are granted git at all, exactly `git log`, `git diff`, `git show`, `git status`, `git ls-files` and `git blame`, and never a bare `git`.
 
@@ -357,7 +373,7 @@ before:
       "version": 4,
       "mode": "secure",
       "provider": "codex-cli",
-      "mcp": { "mode": "disabled", "allow": [] },
+      "mcp": { "mode": "local-only", "allow": [] },
       "downgraded": false,
       "marks": [],
       "stop": null
@@ -369,17 +385,17 @@ after:
       "version": 5,
       "mode": "secure",
       "provider": "codex-cli",
-      "mcp": { "mode": "disabled", "allow": [] },
+      "mcp": { "mode": "local-only", "allow": [] },
       "downgraded": false,
-      "marks": ["mcp-unenforced"],
+      "marks": ["mcp-narrowed"],
       "stop": null
     }
 
     marks: "partial-filesystem" | "mcp-unenforced" | "mcp-narrowed" | "command-precision"
 
-### internal: codex session arguments — indicative
+### internal: codex session arguments — normative
 
-Summary: A Codex session phax starts under MCP mode disabled or local-only loads no MCP server from the user's Codex config.
+Summary: A Codex session phax starts under MCP mode disabled, local-only or allowlist loads none of the user's or a project's MCP servers, only the allowlisted ones it is given.
 
 before:
 
@@ -387,7 +403,18 @@ before:
 
 after:
 
-    codex exec -c sandbox_mode="workspace-write" -c approval_policy="never" -c sandbox_workspace_write.writable_roots=["/wt"] -c sandbox_workspace_write.network_access=false -c mcp_servers={} …
+    # disabled, local-only
+    codex exec --ignore-user-config -c sandbox_mode="workspace-write" -c approval_policy="never" -c sandbox_workspace_write.writable_roots=["/wt"] -c sandbox_workspace_write.network_access=false …
+    # allowlist, one local server "nx" declared in an mcp.allow file
+    codex exec --ignore-user-config -c sandbox_mode="workspace-write" … -c mcp_servers.nx={command="npx",args=["-y","nx-mcp"],env={}} …
+
+### cli: phax run refusal of an allowlist entry Codex cannot take — indicative
+
+Summary: A run or resume whose Codex phase would need an allowlisted server Codex cannot load is refused before any phase starts, naming the server.
+
+    $ phax run --plan docs/plans/2612081000-garden-sync-plan.md
+    Security preflight failed: phase-02 routes to codex-cli under mcp.mode "allowlist", and server "remote" of /home/me/mcp/remote.json is not a local command Codex can be given (only command, args and env are passed to Codex).
+    $? = 11   # no worktree, no run folder
 
 ### internal: Vibe session environment — normative
 
@@ -420,19 +447,18 @@ after:
 
     | Provider       | MCP `disabled` | MCP `local-only`   | MCP `allowlist`      |
     | `claude-code`  | enforced       | narrowed (none)    | enforced             |
-    | `codex-cli`    | enforced       | narrowed (none)    | narrowed (none)      |
+    | `codex-cli`    | enforced       | narrowed (none)    | enforced             |
     | `mistral-vibe` | enforced       | narrowed (none)    | narrowed (none)      |
 
-    (codex-cli reads `unsupported` in all three until the probe confirms the override; unsafe sessions read `unsupported` wherever their flags carry no MCP restriction)
+    (codex-cli is enforced with --ignore-user-config, which also leaves out the rest of your $CODEX_HOME/config.toml: profiles, model providers and every other setting; sign-in still uses CODEX_HOME. Unsafe sessions read `unsupported` wherever their flags carry no MCP restriction.)
 
 ## 7. Non-goals
 
-- SEC-34 (the environment passed to agents and gates), the OS sandbox (`secure-mode-sandbox`), security phases 3 and 6, SEC-01 and SEC-03. A finding of the Codex probe about a worktree's `.codex/config.toml` goes to SEC-01, not to this run.
+- SEC-34 (the environment passed to agents and gates), the OS sandbox (`secure-mode-sandbox`), security phases 3 and 6, SEC-01 and SEC-03. The Codex probe's finding 4 goes to SEC-01 in NEXT_STEPS, not to this run: a worktree's `.codex/config.toml` loads under a trusted main repository whenever the user config loads, that is under `mcp.mode: "provider-default"`.
 - The `isolated` mode itself: it stays refused.
 - A `--security` option on `phax resume`, or any other way to change a running run's mode.
 - Recording the whole security policy in run-status.json: the run's configuration snapshot already pins `allowWrite`, `agentCommands` and `mcp`, and `--reload-config` stays the explicit way to change them.
-- Reading any provider's user configuration (`~/.codex`, `~/.vibe`, `~/.claude`) to find which MCP servers are local: phax never reads a provider's configuration.
-- Translating `mcp.allow` files into Codex server definitions unless the probe proves a per-server override.
+- Reading any provider's user configuration (`~/.codex`, `~/.vibe`, `~/.claude`) to find which MCP servers are local, or to carry any of its settings into a session: phax never reads a provider's configuration.
 - Rewriting existing security.json files or run-status.json files of runs that are not resumed.
 - Showing the recorded mode and priority in `phax ls` or `phax session-info`.
 - The `git diff --output` write residual of allowed shell commands on Claude Code and Vibe (secure-mode-sandbox).
@@ -497,19 +523,27 @@ Given a run paused as `rate_limited` at phase-03, and in turn: providers.json di
 
 ### Codex is told to load no MCP server
 
-Given the probe confirmed `-c mcp_servers={}`, and a secure run whose phase routes to codex-cli with `mcp.mode` `disabled`, then `local-only`, when the phase's session starts (a fake codex records its argv), then the argument vector carries `-c mcp_servers={}`, and security.json's `marks` holds no `mcp-unenforced` (and `mcp-narrowed` under `local-only`). (refs §5.16, §5.14, §5.15)
+Given a secure run whose phase routes to codex-cli with `mcp.mode` `disabled`, then `local-only`, and a temporary CODEX_HOME whose config.toml declares an `[mcp_servers]` entry, when the phase's session starts (a fake codex records its argv), then the argument vector carries `--ignore-user-config` and no `-c mcp_servers` entry, and security.json's `marks` holds no `mcp-unenforced` (and `mcp-narrowed` under `local-only`). (refs §5.16, §5.14, §5.15)
 
-### Unconfirmed Codex MCP is marked
+### Codex marks follow the arguments given
 
-Given the probe did not confirm the override, and a secure Codex phase with `mcp.mode: "disabled"`, when the session starts, and `phax security status --json` runs, then security.json's `marks` holds `mcp-unenforced`, and the status report gives codex-cli's MCP support as `unsupported`. (refs §5.17, §5.14, §5.19)
+Given the capability record phax holds, and a Codex session under `mcp.mode: "disabled"` whose argument vector, as phax built it, lacks `--ignore-user-config`, when `phax security status --json` runs, and that session's security.json is written, then the status report gives codex-cli's MCP support as enforced for `disabled` and `allowlist` and narrowed for `local-only`, and that session's `marks` holds `mcp-unenforced`. (refs §5.17, §5.14, §5.21)
 
 ### Unsafe sessions mark unenforced MCP
 
 Given an unsafe run with `mcp.mode: "disabled"` on claude-code, whose unsafe flags carry no MCP restriction, when a phase session starts, then its security.json's `marks` holds `mcp-unenforced`. (refs §5.14)
 
-### Codex allowlist loads none, marked
+### Codex allowlist loads exactly the allowlisted servers
 
-Given the probe proved no per-server override, and a Codex phase with `mcp.mode: "allowlist"` and one `mcp.allow` file, when the session starts, then its argument vector carries `-c mcp_servers={}` and its security.json's `marks` holds `mcp-narrowed`. (refs §5.18, §5.15)
+Given a Codex phase with `mcp.mode: "allowlist"` and one `mcp.allow` file declaring a local server `nx` with its command, arguments and environment, and a temporary CODEX_HOME whose config.toml declares another server, when the session starts (a fake codex records its argv), then its argument vector carries `--ignore-user-config` and exactly one `-c mcp_servers.nx={command=…,args=[…],env={…}}` built from that file, nothing from the CODEX_HOME config, and its security.json's `marks` holds neither `mcp-unenforced` nor `mcp-narrowed`. (refs §5.18, §5.14)
+
+### An allowlist entry Codex cannot take is refused
+
+Given a plan whose phase-02 routes to codex-cli under `mcp.mode: "allowlist"`, with an `mcp.allow` file declaring `{"mcpServers":{"remote":{"type":"http","url":"https://mcp.example/"}}}`, when `phax run --plan <plan>` runs, then, for a paused run with the same allowlist, `phax resume <run> --yes`, then each exits 11 naming the file and `remote`, the run creates no worktree and no run folder, and the resumed run's run-status.json, status.json and security.json are byte-identical. (refs §5.19, §5.13)
+
+### A Codex session carries phax's settings only
+
+Given a temporary CODEX_HOME whose config.toml sets a `profile`, a `model_provider` and an `[mcp_servers]` entry, and a Codex phase under `mcp.mode: "disabled"`, when the session starts (a fake codex records its argv and environment), then the argument vector carries `--ignore-user-config`, the model, the reasoning effort, the sandbox mode, the approval policy, the writable roots and the network access, and no value from that config.toml; `CODEX_HOME` reaches the session unchanged. (refs §5.20)
 
 ### Vibe allowlist is marked narrowed
 
@@ -517,23 +551,29 @@ Given a secure Vibe phase with `mcp.mode: "allowlist"`, when the session starts,
 
 ### The docs table matches the code
 
-Given the capability record phax holds per provider and MCP mode, when the docs test compares docs/security.md's capability table with it, then every cell matches the `enforced`, `narrowed` or `unsupported` the code reports, and docs/security.md's unsafe banner block is the one `phax run` prints. (refs §5.19)
+Given the capability record phax holds per provider and MCP mode, when the docs test compares docs/security.md's capability table with it, then every cell matches the `enforced`, `narrowed` or `unsupported` the code reports, the page says that a Codex session under `disabled`, `local-only` or `allowlist` leaves out the user's other Codex settings, and docs/security.md's unsafe banner block is the one `phax run` prints. (refs §5.21)
 
 ### Vibe grep denies outside the working directories
 
-Given a secure Vibe phase session, and a read-only Vibe closing turn, when each starts (a fake vibe records its environment), then `VIBE_TOOLS`'s `grep` entry is `{"allowlist":[],"outside_workdir":"deny"}`, and a turn whose exported config gives grep another `outside_workdir` is refused, naming `tools.grep.outside_workdir`. (refs §5.20)
+Given a secure Vibe phase session, and a read-only Vibe closing turn, when each starts (a fake vibe records its environment), then `VIBE_TOOLS`'s `grep` entry is `{"allowlist":[],"outside_workdir":"deny"}`, and a turn whose exported config gives grep another `outside_workdir` is refused, naming `tools.grep.outside_workdir`. (refs §5.22)
 
 ### Vibe local-only loads no server
 
-Given a secure Vibe phase with `mcp.mode: "local-only"`, when the session starts, then its environment carries `VIBE_ENABLE_MCP=false` and `VIBE_ENABLE_CONNECTORS=false`, its security.json's `marks` holds `mcp-narrowed`, and a turn whose exported config has `enable_mcp: true` is refused. (refs §5.21, §5.15)
+Given a secure Vibe phase with `mcp.mode: "local-only"`, when the session starts, then its environment carries `VIBE_ENABLE_MCP=false` and `VIBE_ENABLE_CONNECTORS=false`, its security.json's `marks` holds `mcp-narrowed`, and a turn whose exported config has `enable_mcp: true` is refused. (refs §5.23, §5.15)
 
 ### No session is granted a bare git
 
-Given a code review, a compliance review, an authoring, a decide and a revise session on each provider, when each session starts, then no agent-command allowlist it is given holds `git` alone, and any git it is granted is exactly `git log`, `git diff`, `git show`, `git status`, `git ls-files` and `git blame`. (refs §5.22)
+Given a code review, a compliance review, an authoring, a decide and a revise session on each provider, when each session starts, then no agent-command allowlist it is given holds `git` alone, and any git it is granted is exactly `git log`, `git diff`, `git show`, `git status`, `git ls-files` and `git blame`. (refs §5.24)
 
 ## 9. Open questions
 
-None.
+### q-codex-user-settings — `--ignore-user-config` drops every other key of the user's `$CODEX_HOME/config.toml` from phax's Codex sessions under `disabled`, `local-only` and `allowlist`: profiles, model providers (a gateway, Azure or a local endpoint), and any other setting. Authentication is unaffected. Is that loss accepted, or does phax carry some settings over?
+
+- documented-loss — Accept it: phax passes only its own settings (model, effort, sandbox, approval, writable roots, network), and docs/security.md and docs/upgrading.md say what is left out and that `provider-default` keeps the user config — abandons: A Codex set up through config.toml with a custom model provider or profile: under `disabled`, `local-only` or `allowlist` its sessions run against Codex's defaults, or fail, until the operator switches that run to `provider-default` (with its MCP servers) or moves the setting elsewhere.
+- declared-overrides — Let the codex-cli entry of providers.json list `-c` settings phax passes to every Codex session, refusing any key under `mcp_servers` or `projects` — abandons: A bounded run: a new config key to design, validate and document, and a second route by which a setting can reach a confined session, which this spec would have to keep honest.
+- read-and-carry — Read the user's config.toml and carry its non-MCP keys over with `-c` — abandons: phax's promise that it never reads a provider's configuration, and the rule that tests never read ~/.codex.
+
+Recommendation: documented-loss — phax already passes every setting its sessions rely on, so the loss falls only on setups that route Codex through a custom provider in config.toml. Those setups keep `provider-default` as a stated way out. Carrying settings over would either break the never-read promise or open a new surface this run does not need. A declared-overrides key can follow as its own change if the records show operators need it. §5 (`codex-own-settings`, `capability-truth`) is written to this option.
 
 ## 9b. Arbitrated questions
 
@@ -584,33 +624,42 @@ Why: Decided by the operator on 2026-12-07. Advocate: The strongest case for rea
 Settled:
 
 - The operator's direction of 2026-12-07 (the brief's five points) is not reopened. §5 is written to each question's recommendation, and a different verdict reshapes only the requirements that question names.
+- The Codex probe ran on 2026-12-08 (codex-cli 0.172.0); its evidence is in §1. `-c mcp_servers={}` does not stop servers from loading, and `--ignore-user-config` is the means. q-codex-allowlist's condition ("if Codex can only drop every server") turned out false, so under `allowlist` Codex loads exactly the allowlisted servers, as the direction asks. Its decision stands as recorded.
+- Bound for NEXT_STEPS, not this run's work: the probe's finding 4. A worktree's `.codex/config.toml` loads under a trusted main repository whenever the user config loads, that is under `mcp.mode: "provider-default"`. It joins SEC-01.
 - run-status moves. Its current shape (stamp 0.33.0) is frozen as `src/schemas/history/run-status/0.33.0.ts`, with behaviour-corpus cases in the same change. The new shape adds the required `security` and `providerPriority` fields, with no default and nothing optional. Older files are read by their own frozen shape: 0.33.0, 0.26.0, 0.17.0 and pre-schema.
 - The guard's CLOSURE_SRC_PENDING names exactly one module: `src/schemas/history/run-status/0.33.0.ts`. That holds only if status.ts's new fields import nothing outside the current closure. ProviderIdSchema in providerId.ts is in it; securityConfig.ts and securityPosture.ts are not, so the mode literal is declared inside the closure.
 - security.json moves to version 5, read by its own reader: version 4 is lifted unchanged and versions 1 to 3 as today. The only change is the `mcp-narrowed` mark. It is not a `$schema` format and not in the schemas package, so the closure does not change. phase-status does not move.
-- Exit codes keep their labels. `isolated` on resume is 2 ('Plan or config validation'), as on `phax run`. `--security` on resume is 64 (refused). The refusals that now leave the run unchanged keep their codes: 1, 2, 7, 11 or 15. Under q-drift's `refuse` option, drift would be 11 ('Security or preflight refusal').
+- Exit codes keep their labels:
+  - `isolated` on resume is 2 ('Plan or config validation'), as on `phax run`.
+  - `--security` on resume is 64 (refused).
+  - An `mcp.allow` entry Codex cannot take is 11 ('Security or preflight refusal'), like the existing `mcp.allow` preflight.
+  - The refusals that now leave the run unchanged keep their codes: 1, 2, 7, 11 or 15.
+  - Under q-drift's `refuse` option, drift would be 11.
 - Docs, by file:
-  - docs/upgrading.md (the open release section): run-status's new fields and stamp; legacy runs resuming marked; `--provider-priority` on resume now recorded; the pause hints dropping the flag; Codex sessions given `-c mcp_servers={}` or marked; Vibe `local-only` loading none; security.json version 5 with `mcp-narrowed`; a refused resume no longer failing the run.
-  - docs/security.md: the capability table per MCP mode, the MCP modes list (`local-only` loads none), the resume behaviour (recorded mode, banner, drift warning, rewritten security.json), and the unsafe banner block replaced by the code's.
+  - docs/upgrading.md (the open release section): run-status's new fields and stamp; legacy runs resuming marked; `--provider-priority` on resume now recorded; the pause hints dropping the flag; Codex sessions under `disabled`, `local-only` and `allowlist` started with `--ignore-user-config`, which leaves out the rest of the user's Codex config (profiles, model providers, any other key) while sign-in still uses `CODEX_HOME`; allowlisted servers passed to Codex one by one, and an entry Codex cannot take refused; Vibe `local-only` loading none; security.json version 5 with `mcp-narrowed`; a refused resume no longer failing the run.
+  - docs/security.md: the capability table per MCP mode; the MCP modes list (`local-only` loads none); the Codex section (`--ignore-user-config`, its consequence for the user's other settings, `provider-default` as the mode that keeps them); the resume behaviour (recorded mode, banner, drift warning, rewritten security.json); and the unsafe banner block replaced by the code's.
   - docs/json-output.md: the preview's `security` and `providerPriority`; the banner and drift warnings as `note` lines; the `isolated` refusal as an `error` line, exit 2.
   - docs/model-routing.md: `--provider-priority` is recorded with the run.
   - The `phax help resume` topics `configuration` and `acceptance`: a missing acceptance commit no longer fails the run.
 
 Left open:
 
-- Whether the Codex probe confirms `-c mcp_servers={}` (`codex-mcp-off`) and a per-server override (`codex-allowlist`). Until it does, `codex-unconfirmed` is what ships.
+- Whether `codex exec resume` (the fix and handoff turns that continue a Codex session) accepts `--ignore-user-config`. The probe exercised `codex exec` only, and `codex exec resume` rejected `--sandbox` at 0.136.0. The plan's probe script adds that check and a person runs it before the Codex phase. If the flag is refused, those turns are marked `mcp-unenforced` under `told-or-marked`, and the capability table says so.
+- The exact translation of an `mcp.allow` file's local server into `-c mcp_servers.<name>={…}`: TOML quoting of the command, arguments and environment, and a server name Codex accepts as a key. The observable rule is `codex-allowlist` and `codex-allowlist-refused`.
 - How the restarted phase's late refusals leave the run unchanged: moved before `RunResumeRequested`, or the transition undone. The observable rule is `refused-resume-unchanged`.
-- The final wording of the indicative lines (preview, drift warning, override line, legacy note).
+- The final wording of the indicative lines (preview, drift warning, override line, legacy note, allowlist refusal).
 
 Constraints:
 
-- One run, ordered from core to surface: (1) the persisted shapes, with the run-status freeze, the corpus cases and security.json version 5; (2) `phax run` recording, and the resume use case (recorded values, drift, legacy lift, `isolated`, unchanged refusals, security.json rewrite); (3) the provider flags and marks (Codex per the probe, Vibe grep and local-only, the review policy's git, the capability record and `phax security status`); (4) the CLI lines, the JSON answers, the hints and the docs. It splits after (2): if the probe is not in by then, (3) ships `codex-unconfirmed` and leaves `codex-mcp-off` and `codex-allowlist` to a follow-up, while the rest of the run stands.
+- One run, ordered from core to surface:
+  1. the persisted shapes: the run-status freeze, the corpus cases and security.json version 5;
+  2. `phax run` recording, and the resume use case: recorded values, drift, legacy lift, `isolated`, unchanged refusals, security.json rewrite;
+  3. the provider flags and marks: Codex `--ignore-user-config` with the allowlist translation and its refusal, Vibe grep and local-only, the review policy's git, the capability record and `phax security status`;
+  4. the CLI lines, the JSON answers, the hints and the docs.
+  If it must split, it splits after step 2: steps 3 and 4 follow as a second run, without changing steps 1 and 2.
 - No back-compat shims: the new run-status fields are required, and older files are read only by their frozen shapes.
 - Tests never read ~/.phax, ~/.claude, ~/.codex or ~/.vibe. They use a temporary PHAX_HOME, CODEX_HOME and VIBE_HOME, and fake provider binaries that record their argument vector and environment.
-- The Codex probe is written by the plan as a script and run by a person, outside any phase, against the installed codex-cli (0.165.0 at the last probe). It reads only what it creates: never ~/.codex, never auth.json, never a credential. The person pastes `codex --version` and each command's output into this spec's evidence before approval, or into the run's review. Dependencies:
-  - Steps 1–2 decide `codex-mcp-off`.
-  - Step 3 decides `codex-allowlist` and q-codex-allowlist.
-  - Step 4's first line is a SEC-01 finding that goes to NEXT_STEPS, not this run. Its last two lines must show the override still wins over a worktree's config.
-  - If the step-2 baseline leaves no marker (codex stopped on the missing credential before starting any server), step 2 is inconclusive and `codex-unconfirmed` ships.
+- The Codex probe is kept as the plan's script and is rerun by a person, outside any phase, whenever the supported codex-cli moves. The last run used codex-cli 0.172.0, on 2026-12-08. It reads only what it creates: never ~/.codex, never auth.json, never a credential, with `OPENAI_API_KEY` and `CODEX_API_KEY` unset. Steps 1–4 below are the ones recorded in §1's evidence 1–4. The script adds the `--ignore-user-config` runs (evidence 5 and 6) and an argument-acceptance check of `codex exec resume --ignore-user-config`.
 
   ```sh
   P=$(mktemp -d) && export CODEX_HOME="$P/codex-home" && mkdir -p "$CODEX_HOME"
