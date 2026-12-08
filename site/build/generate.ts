@@ -133,18 +133,18 @@ export function pagePath(route: string): string {
 /**
  * A page's frontmatter: its title, its description (search results, link
  * previews and llms.txt; Rspress would otherwise take the site's or a long
- * first paragraph), and on the home its hero and cards.
+ * first paragraph), and `extra` lines (on the docs home, its hero and cards).
+ * JSON is YAML, so a structured value goes in as a single-line flow value.
  */
-function frontmatter(
+export function frontmatter(
   title: string | undefined,
   description: string | undefined,
-  home?: Home,
+  extra: ReadonlyArray<string> = [],
 ): string {
   const lines = [
     ...(title === undefined ? [] : [`title: ${JSON.stringify(title)}`]),
     ...(description === undefined ? [] : [`description: ${JSON.stringify(description)}`]),
-    // JSON is YAML: the hero and features go in as single-line flow values.
-    ...(home === undefined ? [] : homeFrontmatter(home)),
+    ...extra,
   ];
   return lines.length === 0 ? "" : `---\n${lines.join("\n")}\n---\n\n`;
 }
@@ -223,7 +223,7 @@ function readmePage(
     content: `${frontmatter(
       page.title,
       page.route === "/" ? readmeDescription(readme) : page.description,
-      page.home,
+      page.home === undefined ? [] : homeFrontmatter(page.home),
     )}${body}\n`,
     headingIds: ordered.map((heading) => heading.id),
   };

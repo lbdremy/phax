@@ -21,7 +21,7 @@ export const SITE_ORIGIN = new URL(SCHEMA_URL_BASE).origin;
 export const OG_IMAGE_PATH = "/og.png";
 export const OG_IMAGE_WIDTH = 1200;
 export const OG_IMAGE_HEIGHT = 630;
-export const OG_IMAGE_URL = `${SITE_ORIGIN}${OG_IMAGE_PATH}`;
+export const OG_IMAGE_URL = ogImageUrl(SITE_ORIGIN);
 export const OG_IMAGE_ALT = "phax — the golden path, just facts";
 
 type HeadTag = [string, Record<string, string>];
@@ -30,48 +30,59 @@ function meta(key: "property" | "name", name: string, content: string): HeadTag 
   return ["meta", { [key]: name, content }];
 }
 
-/** A page's URL on the site: the origin and its clean route. */
-export function pageUrl(routePath: string): string {
-  return `${SITE_ORIGIN}${routePath}`;
+/** A page's URL on a site: the origin (docs.phax.run unless given) and its clean route. */
+export function pageUrl(routePath: string, origin: string = SITE_ORIGIN): string {
+  return `${origin}${routePath}`;
+}
+
+/** The social card's URL on a site: each site serves the same card from its own origin. */
+export function ogImageUrl(origin: string): string {
+  return `${origin}${OG_IMAGE_PATH}`;
 }
 
 /**
- * The home's structured data: a schema.org WebSite, the signal Google reads
+ * A home's structured data: a schema.org WebSite, the signal Google reads
  * for the site name it shows in results.
  */
-export const WEBSITE_JSON_LD = JSON.stringify({
-  "@context": "https://schema.org",
-  "@type": "WebSite",
-  name: "phax",
-  url: pageUrl("/"),
-});
+export function websiteJsonLd(origin: string): string {
+  return JSON.stringify({
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    name: "phax",
+    url: pageUrl("/", origin),
+  });
+}
+
+/** docs.phax.run's home structured data. */
+export const WEBSITE_JSON_LD = websiteJsonLd(SITE_ORIGIN);
 
 /**
  * What every page's head carries for search engines and link previews: its
  * canonical URL (its clean route), the card as og:image and twitter:image (a
- * large-image card), its URL as og:url, and on the home the WebSite JSON-LD.
+ * large-image card), its URL as og:url, and on the home the WebSite JSON-LD,
+ * all on `origin` (docs.phax.run unless given; phax.run passes its own).
  * Rspress adds og:title and og:description from each page's title and
  * description.
  */
-export function socialHead(): Array<
-  HeadTag | ((route: { routePath: string }) => HeadTag | string | undefined)
-> {
+export function socialHead(
+  origin: string = SITE_ORIGIN,
+): Array<HeadTag | ((route: { routePath: string }) => HeadTag | string | undefined)> {
+  const image = ogImageUrl(origin);
+  const jsonLd = websiteJsonLd(origin);
   return [
     meta("property", "og:type", "website"),
     meta("property", "og:site_name", "phax"),
-    meta("property", "og:image", OG_IMAGE_URL),
+    meta("property", "og:image", image),
     meta("property", "og:image:width", String(OG_IMAGE_WIDTH)),
     meta("property", "og:image:height", String(OG_IMAGE_HEIGHT)),
     meta("property", "og:image:alt", OG_IMAGE_ALT),
     meta("name", "twitter:card", "summary_large_image"),
-    meta("name", "twitter:image", OG_IMAGE_URL),
+    meta("name", "twitter:image", image),
     meta("name", "twitter:image:alt", OG_IMAGE_ALT),
-    (route) => ["link", { rel: "canonical", href: pageUrl(route.routePath) }],
-    (route) => meta("property", "og:url", pageUrl(route.routePath)),
+    (route) => ["link", { rel: "canonical", href: pageUrl(route.routePath, origin) }],
+    (route) => meta("property", "og:url", pageUrl(route.routePath, origin)),
     (route) =>
-      route.routePath === "/"
-        ? `<script type="application/ld+json">${WEBSITE_JSON_LD}</script>`
-        : undefined,
+      route.routePath === "/" ? `<script type="application/ld+json">${jsonLd}</script>` : undefined,
   ];
 }
 

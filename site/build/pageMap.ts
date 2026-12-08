@@ -312,7 +312,7 @@ function titleCase(segment: string): string {
   return segment.charAt(0).toUpperCase() + segment.slice(1).replaceAll("-", " ");
 }
 
-export function releaseUrl(map: PageMap, version: string): string {
+export function releaseUrl(map: Pick<PageMap, "repository">, version: string): string {
   return `${map.repository}/releases/tag/v${version}`;
 }
 

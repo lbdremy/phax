@@ -128,6 +128,22 @@ describe("checkBuiltSite", () => {
     ]);
   });
 
+  it("checks another site's canonical links and card against its own origin and label", () => {
+    const files = new Map(
+      [...built()].map(([path, content]) => [
+        path,
+        content.replaceAll("https://docs.phax.run", "https://phax.run"),
+      ]),
+    );
+    expect(checkBuiltSite(SITE, files, "site/www/doc_build", "https://phax.run")).toEqual([]);
+    expect(checkBuiltSite(SITE, built(), "site/www/doc_build", "https://phax.run")).toEqual([
+      "✗ site/www/doc_build/index.html: canonical is https://docs.phax.run/, not https://phax.run/",
+      '✗ site/www/doc_build/index.html: og:image is "https://docs.phax.run/og.png", not "https://phax.run/og.png"',
+      "✗ site/www/doc_build/guide/run.html: canonical is https://docs.phax.run/guide/run, not https://phax.run/guide/run",
+      '✗ site/www/doc_build/guide/run.html: og:image is "https://docs.phax.run/og.png", not "https://phax.run/og.png"',
+    ]);
+  });
+
   it("names a page without the release label", () => {
     const files = built({
       "guide/run.html": run('<h2 id="run">Run</h2><h2 id="locks">Locks</h2>').replace(

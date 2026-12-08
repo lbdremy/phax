@@ -5,6 +5,7 @@ import { readmeDescription } from "../../../site/build/generate.js";
 import {
   GITHUB_PREVIEW_PATH,
   GITHUB_PREVIEW_SIZE,
+  OG_IMAGE_ALT,
   OG_IMAGE_HEIGHT,
   OG_IMAGE_URL,
   OG_IMAGE_WIDTH,
@@ -75,6 +76,22 @@ describe("the link-preview tags", () => {
       ["link", { rel: "canonical", href: "https://docs.phax.run/guide/run" }],
       ["meta", { property: "og:url", content: "https://docs.phax.run/guide/run" }],
     ]);
+  });
+
+  it("name phax.run's own URLs and card on phax.run, with the same alt text", () => {
+    const www = socialHead("https://phax.run");
+    expect(www).toContainEqual([
+      "meta",
+      { property: "og:image", content: "https://phax.run/og.png" },
+    ]);
+    expect(www).toContainEqual(["meta", { name: "twitter:image:alt", content: OG_IMAGE_ALT }]);
+    const perWwwRoute = www.flatMap((tag) => {
+      if (typeof tag !== "function") return [];
+      const result = tag({ routePath: "/" });
+      return result === undefined ? [] : [result];
+    });
+    expect(perWwwRoute[0]).toEqual(["link", { rel: "canonical", href: "https://phax.run/" }]);
+    expect(perWwwRoute[2]).toContain('"url":"https://phax.run/"');
   });
 
   it("give the home the WebSite structured data", () => {

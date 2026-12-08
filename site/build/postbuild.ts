@@ -13,7 +13,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { extname, join, relative } from "node:path";
 import type { SiteJson } from "./generate.js";
 import type { SiteLink } from "./links.js";
-import { OG_IMAGE_URL, pageUrl } from "./og.js";
+import { SITE_ORIGIN, ogImageUrl, pageUrl } from "./og.js";
 import { AGENT_PITCH } from "./positioning.js";
 
 /** The built files a check reads, relative to the output directory → text. */
@@ -161,11 +161,15 @@ export function iconHrefs(html: string): ReadonlyArray<string> {
   return hrefs;
 }
 
-/** The link-preview tags every page carries, as [attribute, name, content]. */
-export const SOCIAL_TAGS: ReadonlyArray<readonly ["property" | "name", string, string]> = [
-  ["property", "og:image", OG_IMAGE_URL],
-  ["name", "twitter:card", "summary_large_image"],
-];
+/** The link-preview tags every page of the site at `origin` carries, as [attribute, name, content]. */
+export function socialTags(
+  origin: string,
+): ReadonlyArray<readonly ["property" | "name", string, string]> {
+  return [
+    ["property", "og:image", ogImageUrl(origin)],
+    ["name", "twitter:card", "summary_large_image"],
+  ];
+}
 
 /** The content of the first `<meta>` whose `attribute` (property or name) is `name`. */
 export function metaContent(
@@ -179,6 +183,19 @@ export function metaContent(
     if (attrs.get(attribute) === name) return attrs.get("content");
   }
   return undefined;
+}
+
+/** Every `<name …>` start tag in `html`: its source and its attributes. */
+export function tagsNamed(
+  html: string,
+  name: string,
+): ReadonlyArray<{ readonly source: string; readonly attributes: ReadonlyMap<string, string> }> {
+  const tags: Array<{ source: string; attributes: ReadonlyMap<string, string> }> = [];
+  for (const match of html.matchAll(TAG)) {
+    if ((match[1] ?? "").toLowerCase() !== name) continue;
+    tags.push({ source: match[0], attributes: attributes(match[2] ?? "") });
+  }
+  return tags;
 }
 
 /** The href of every `<link rel="canonical">` in `html`. */
@@ -210,11 +227,16 @@ export function showsRelease(html: string, releaseUrl: string, version: string):
   );
 }
 
-/** Every finding about the built files against site.json, as `✗ …` lines. */
+/**
+ * Every finding about the built files against site.json, as `✗ …` lines.
+ * `outLabel` names the output directory; `origin` is the site's own origin
+ * (docs.phax.run unless given), which canonical links and og:image must use.
+ */
 export function checkBuiltSite(
   site: SiteJson,
   built: BuiltFiles,
   outLabel = "site/doc_build",
+  origin: string = SITE_ORIGIN,
 ): ReadonlyArray<string> {
   const findings: Array<string> = [];
   for (const route of site.routes) {
@@ -237,12 +259,13 @@ export function checkBuiltSite(
       );
     }
     const canonicals = canonicalHrefs(html);
-    if (canonicals.length !== 1 || canonicals[0] !== pageUrl(route)) {
+    const canonical = pageUrl(route, origin);
+    if (canonicals.length !== 1 || canonicals[0] !== canonical) {
       findings.push(
-        `✗ ${outLabel}/${path}: canonical is ${canonicals.length === 0 ? "missing" : canonicals.join(", ")}, not ${pageUrl(route)}`,
+        `✗ ${outLabel}/${path}: canonical is ${canonicals.length === 0 ? "missing" : canonicals.join(", ")}, not ${canonical}`,
       );
     }
-    for (const [attribute, name, content] of SOCIAL_TAGS) {
+    for (const [attribute, name, content] of socialTags(origin)) {
       const actual = metaContent(html, attribute, name);
       if (actual !== content) {
         findings.push(

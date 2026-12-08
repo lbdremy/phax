@@ -1,7 +1,8 @@
-// The docs site's one entry: `pnpm site:build|site:dev|site:preview`.
-//   build    generate site/generated/, build it with Rspress into
-//            site/doc_build, then run the post-build checks
-//   dev      generate, then serve it with Rspress's dev server
+// The sites' one entry: `pnpm site:build|site:dev|site:preview`.
+//   build    generate site/generated/ (docs.phax.run) and site/generated/www/
+//            (phax.run), build them with Rspress into site/doc_build and
+//            site/www/doc_build, then run both sites' post-build checks
+//   dev      generate the docs, then serve them with Rspress's dev server
 //   preview  serve the built site/doc_build
 // Every finding is printed as a `✗ …` line and fails the build. Runs offline.
 import { spawnSync } from "node:child_process";
@@ -9,6 +10,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
 import pageMap from "../pages.js";
+import wwwPageMap from "../www/pages.js";
 import {
   generateSite,
   linksLine,
@@ -30,6 +32,15 @@ import {
 } from "./postbuild.js";
 import { readSchemaSources } from "./schemas.js";
 import { listSources, readSources } from "./sources.js";
+import {
+  WWW_ORIGIN,
+  WWW_OUT_LABEL,
+  checkDocsLinks,
+  checkNoCollection,
+  generateWww,
+  readBuiltPaths,
+  wwwLinks,
+} from "./www.js";
 
 const SITE_DIR = resolve(import.meta.dirname, "..");
 const REPO_ROOT = resolve(SITE_DIR, "..");
@@ -37,6 +48,9 @@ const GENERATED_DIR = resolve(SITE_DIR, "generated");
 const OUT_DIR = resolve(SITE_DIR, "doc_build");
 const CONFIG_FILE = resolve(SITE_DIR, "rspress.config.ts");
 const LLMS_TXT = resolve(OUT_DIR, "llms.txt");
+const WWW_GENERATED_DIR = resolve(GENERATED_DIR, "www");
+const WWW_OUT_DIR = resolve(SITE_DIR, "www/doc_build");
+const WWW_CONFIG_FILE = resolve(SITE_DIR, "build/www-rspress.config.ts");
 
 const MODES = ["build", "dev", "preview"] as const;
 type Mode = (typeof MODES)[number];
@@ -140,14 +154,30 @@ function generate(): ReadonlyMap<string, Uint8Array> {
 }
 
 /**
+ * Generates phax.run into site/generated/www/, after the docs (whose writer
+ * replaces site/generated/), and returns the files Rspress must copy verbatim.
+ */
+function generateWwwSite(): ReadonlyMap<string, Uint8Array> {
+  const result = generateWww({
+    pageMap: wwwPageMap,
+    version: rootVersion(),
+    assets: readPublicAssets(resolve(SITE_DIR, "public")),
+  });
+  if (result.findings.length > 0) fail(result.findings);
+  writeGeneratedSite(WWW_GENERATED_DIR, result.files, result.publicFiles);
+  process.stdout.write(`site: phax.run — ${wwwPageMap.pages.length} pages\n`);
+  return result.publicFiles;
+}
+
+/**
  * Runs the installed Rspress CLI in a plain Node process. @rspress/core
  * exports build/dev/serve, but under tsx's loader its SSG step imports the
  * server bundle without a default export and fails, so the CLI is spawned.
  */
-function rspress(command: "build" | "dev" | "preview"): void {
+function rspress(command: "build" | "dev" | "preview", config = CONFIG_FILE): void {
   const require = createRequire(import.meta.url);
   const bin = resolve(dirname(require.resolve("@rspress/core/package.json")), "bin/rspress.js");
-  const result = spawnSync(process.execPath, [bin, command, "--config", CONFIG_FILE], {
+  const result = spawnSync(process.execPath, [bin, command, "--config", config], {
     cwd: REPO_ROOT,
     stdio: "inherit",
   });
@@ -155,12 +185,40 @@ function rspress(command: "build" | "dev" | "preview"): void {
     fail([`✗ rspress ${command} exited with ${result.status ?? result.signal}`]);
 }
 
+/** A site.json the generators wrote in this build. */
+function readSiteJson(directory: string): SiteJson {
+  return JSON.parse(readFileSync(resolve(directory, "site.json"), "utf8")) as SiteJson;
+}
+
+/** Every finding about the built phax.run, its links into the built docs included. */
+function checkWww(
+  docsSite: SiteJson,
+  publicFiles: ReadonlyMap<string, Uint8Array>,
+): ReadonlyArray<string> {
+  const site = readSiteJson(WWW_GENERATED_DIR);
+  const built = readBuiltSite(WWW_OUT_DIR);
+  const findings = [
+    ...checkBuiltSite(site, built, WWW_OUT_LABEL, WWW_ORIGIN),
+    ...checkNoCollection(built),
+    ...checkDocsLinks(wwwLinks(built), { site: docsSite, files: readBuiltPaths(OUT_DIR) }),
+    ...checkServedSchemas(
+      publicFiles,
+      readBuiltPublic(WWW_OUT_DIR, publicFiles.keys()),
+      WWW_OUT_LABEL,
+    ),
+  ];
+  // A remote load is a finding of both the build check and the collection check: said once.
+  return [...new Set(findings)];
+}
+
 function run(mode: Mode): void {
   if (mode === "preview") return rspress("preview");
   const publicFiles = generate();
   if (mode === "dev") return rspress("dev");
+  const wwwPublicFiles = generateWwwSite();
   rspress("build");
-  const site = JSON.parse(readFileSync(resolve(GENERATED_DIR, "site.json"), "utf8")) as SiteJson;
+  rspress("build", WWW_CONFIG_FILE);
+  const site = readSiteJson(GENERATED_DIR);
   const links = JSON.parse(
     readFileSync(resolve(GENERATED_DIR, "links.json"), "utf8"),
   ) as ReadonlyArray<SiteLink>;
@@ -170,9 +228,10 @@ function run(mode: Mode): void {
     ...checkLinkAnchors(links, built),
     ...checkServedSchemas(publicFiles, readBuiltPublic(OUT_DIR, publicFiles.keys())),
     ...checkBuiltLlmsTxt(existsSync(LLMS_TXT) ? readFileSync(LLMS_TXT, "utf8") : undefined),
+    ...checkWww(site, wwwPublicFiles),
   ];
   if (findings.length > 0) fail(findings);
-  process.stdout.write("site: built site/doc_build\n");
+  process.stdout.write(`site: built site/doc_build and ${WWW_OUT_LABEL}\n`);
 }
 
 const mode = process.argv[2];

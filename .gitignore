@@ -15,6 +15,9 @@ packages/schemas/json/
 site/generated/
 site/doc_build/
 
+# phax.run: build output of pnpm site:build (its generated sources are under site/generated/www/)
+site/www/doc_build/
+
 # Written by scripts/prepare-npm.ts at release time from README.md
 npm/README.md
 

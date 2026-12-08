@@ -352,10 +352,11 @@ describe("release notes pages", () => {
 describe("the committed site", () => {
   const ROOT = resolve(import.meta.dirname, "../../..");
 
-  it("keeps both generated directories out of git", () => {
+  it("keeps the generated directories and both sites' build output out of git", () => {
     const ignored = readFileSync(join(ROOT, ".gitignore"), "utf8").split("\n");
     expect(ignored).toContain("site/generated/");
     expect(ignored).toContain("site/doc_build/");
+    expect(ignored).toContain("site/www/doc_build/");
   });
 
   it("copies no source prose into a committed file", () => {
