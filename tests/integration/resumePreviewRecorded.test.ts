@@ -44,7 +44,7 @@ afterEach(() => {
 
 const SECURITY_LINE = "security: secure (recorded at start, from --security)";
 const PRIORITY_LINE =
-  "provider priority: claude-code → codex-cli (recorded at start, from --provider-priority)";
+  "provider priority: claude-code → codex-cli (recorded for this run, from --provider-priority)";
 
 async function flagRecordedRun(): Promise<RecordedRun> {
   const recorded = await createRecordedRun({
@@ -110,7 +110,7 @@ describe("phax resume --dry-run names the recorded mode and priority", { timeout
       "security: secure (recorded at start, from phax.json security.profile)",
     );
     expect(preview.outLines).toContain(
-      "provider priority: claude-code (recorded at start, from model-routing.json)",
+      "provider priority: claude-code (recorded for this run, from model-routing.json)",
     );
   });
 
@@ -127,7 +127,7 @@ describe("phax resume --dry-run names the recorded mode and priority", { timeout
 
     expect(preview.code, preview.err).toBe(0);
     expect(preview.outLines.filter((l) => l.startsWith("provider priority:"))).toEqual([
-      "provider priority: codex-cli → claude-code (from --provider-priority, replaces claude-code → codex-cli recorded at start)",
+      "provider priority: codex-cli → claude-code (from --provider-priority, replaces claude-code → codex-cli recorded for this run)",
     ]);
     expect(preview.outLines).toContain(SECURITY_LINE);
   });

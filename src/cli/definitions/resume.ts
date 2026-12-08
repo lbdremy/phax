@@ -212,16 +212,18 @@ const PRIORITY_SOURCE_TEXT = {
 } as const;
 
 /**
- * The lines naming the mode and priority the resume runs with, each with its source. A priority
- * the resume's --provider-priority replaces is named by its own line, which says what it replaces.
+ * The lines naming the mode and priority the resume runs with, each with its source. The mode is
+ * recorded at start and never changes; the priority is the one recorded for this run, at start or
+ * by an earlier resume's --provider-priority. A priority the resume's --provider-priority replaces
+ * is named by its own line, which says what it replaces.
  */
 function recordedLines(recorded: ResumeRecorded): ReadonlyArray<string> {
   const { security, providerPriority, priorityReplaced } = recorded;
   return [
     `security: ${security.mode} (recorded at start, from ${SECURITY_SOURCE_TEXT[security.source]})`,
     priorityReplaced === null
-      ? `provider priority: ${providerList(providerPriority.providers)} (recorded at start, from ${PRIORITY_SOURCE_TEXT[providerPriority.source]})`
-      : `provider priority: ${providerList(priorityReplaced.given)} (from --provider-priority, replaces ${providerList(priorityReplaced.replaced)} recorded at start)`,
+      ? `provider priority: ${providerList(providerPriority.providers)} (recorded for this run, from ${PRIORITY_SOURCE_TEXT[providerPriority.source]})`
+      : `provider priority: ${providerList(priorityReplaced.given)} (from --provider-priority, replaces ${providerList(priorityReplaced.replaced)} recorded for this run)`,
   ];
 }
 
