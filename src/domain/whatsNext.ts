@@ -31,11 +31,6 @@ export type WhatsNextScenario =
       readonly kind: "network";
       readonly shortName: string;
       readonly phaseId?: string | undefined;
-      /**
-       * The `--provider-priority` the paused invocation was given, carried
-       * into the retry (a run does not record it), or null.
-       */
-      readonly providerPriority: string | null;
     }
   | {
       readonly kind: "gates_exhausted";
@@ -251,16 +246,13 @@ export function buildWhatsNext(scenario: WhatsNextScenario, now: Date): WhatsNex
     }
     case "network": {
       const at = scenario.phaseId !== undefined ? ` at ${scenario.phaseId}` : "";
-      const priority =
-        scenario.providerPriority === null
-          ? ""
-          : ` --provider-priority ${scenario.providerPriority}`;
+      // The plain resume: the run records its provider priority and every resume keeps it.
       return {
         headline: `Run ${scenario.shortName} is paused${at}.`,
         steps: [
           {
             title: "Retry once the network is back — no reset time to wait for",
-            command: `phax resume ${scenario.shortName} --yes${priority}`,
+            command: `phax resume ${scenario.shortName} --yes`,
           },
         ],
       };

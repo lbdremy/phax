@@ -102,16 +102,11 @@ export function pausedHandoffFailure(err: unknown): AgentSessionFailedError | nu
 }
 
 /**
- * The `phax resume` that retries a paused run, with the `--provider-priority`
- * the paused invocation was given (a run does not record it), or null.
+ * The `phax resume` that retries a paused run: the plain `phax resume <run> --yes`, since the run
+ * records its provider priority and every resume keeps it.
  */
-export function resumeRetryCommand(shortName: string, providerPriority: string | null): string {
-  return retryCommandLine([
-    "resume",
-    shortName,
-    "--yes",
-    ...(providerPriority === null ? [] : ["--provider-priority", providerPriority]),
-  ]);
+export function resumeRetryCommand(shortName: string): string {
+  return retryCommandLine(["resume", shortName, "--yes"]);
 }
 
 /**
@@ -123,12 +118,8 @@ export function renderNetworkPause(
   err: AgentSessionFailedError,
   shortName: string,
   resumeInstructionsPath: string,
-  providerPriority: string | null,
 ): readonly string[] {
-  const next = buildWhatsNext(
-    { kind: "network", shortName, phaseId: err.phaseId, providerPriority },
-    new Date(),
-  );
+  const next = buildWhatsNext({ kind: "network", shortName, phaseId: err.phaseId }, new Date());
   return [
     ...renderSessionFailure(err, null),
     renderWhatsNext(next),
@@ -143,9 +134,8 @@ export function renderNetworkPause(
 export function renderHandoffTurnPause(
   err: AgentSessionFailedError,
   shortName: string,
-  providerPriority: string | null,
 ): readonly string[] {
-  const resume = resumeRetryCommand(shortName, providerPriority);
+  const resume = resumeRetryCommand(shortName);
   const lines = renderSessionFailure(err, resume);
   return err.failure.kind === "network"
     ? lines

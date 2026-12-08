@@ -82,6 +82,7 @@ import {
 } from "../commands/sessionFailureOutput.js";
 import { readPackageVersion } from "../commands/usage.js";
 import { clearRunInterruptContext, setRunInterruptContext } from "../interruptHandler.js";
+import { UNSAFE_BANNER } from "../unsafeBanner.js";
 import {
   completionsValue,
   dryRunReportValue,
@@ -215,26 +216,6 @@ function resolveSecurityMode(
   return configMode;
 }
 
-const UNSAFE_WARNING = [
-  "",
-  "┌─────────────────────────────────────────────────────────────┐",
-  "│  ⚠️  UNSAFE MODE — HOST UNRESTRICTED                               │",
-  "│                                                                 │",
-  "│  Running in unsafe mode grants the agent full host access:     │",
-  "│    • Full filesystem read/write (including ~/.ssh, /etc)       │",
-  "│    • Unrestricted network access                               │",
-  "│    • MCP servers can connect to any endpoint                  │",
-  "│    • Shell commands run with full user permissions             │",
-  "│                                                                 │",
-  "│  THIS IS NOT RECOMMENDED for untrusted prompts or code.        │",
-  "│  Use --security secure (the default) for provider-native      │",
-  "│  sandboxing, or wait for the future external-sandbox mode.     │",
-  "│                                                                 │",
-  "│  Set security.profile in phax.json to change the default.       │",
-  "└─────────────────────────────────────────────────────────────┘",
-  "",
-].join("\n");
-
 interface RunCall {
   readonly shortNameArg: string | undefined;
   readonly flags: RunFlagValues;
@@ -346,7 +327,7 @@ function runRunCommand(call: RunCall, deps: RunDeps): Effect.Effect<RunAnswer, R
       );
     }
     if (effectiveSecurityMode === "unsafe") {
-      yield* call.progress(UNSAFE_WARNING);
+      yield* call.progress(UNSAFE_BANNER);
     }
 
     let priorityOverride: NonEmptyArray<ProviderId> | undefined;
@@ -623,7 +604,6 @@ function runRunCommand(call: RunCall, deps: RunDeps): Effect.Effect<RunAnswer, R
         qualifiedName,
         shortName,
         runFolder,
-        providerPriority: flags.providerPriority ?? null,
         limitVerb: "paused",
       });
       if (pause !== null) {

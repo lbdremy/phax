@@ -26,6 +26,8 @@ const PREVIEW: RunAnswer = {
     skippedPhaseIds: [],
     owedStep: "none",
     skipAcceptance: false,
+    security: { mode: "secure", source: "config" },
+    providerPriority: { providers: ["claude-code"], source: "model-routing" },
   },
 };
 
