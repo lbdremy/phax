@@ -744,8 +744,11 @@ describe("the README opening", () => {
 
   it("opens, past its badges, on the bold title and then the person pitch", () => {
     const [title, pitch] = paragraphs;
-    expect(title?.type).toBe("paragraph");
-    if (title?.type !== "paragraph" || pitch?.type !== "paragraph") return;
+    expect(title?.type, "the title paragraph").toBe("paragraph");
+    expect(pitch?.type, "the pitch paragraph").toBe("paragraph");
+    if (title?.type !== "paragraph" || pitch?.type !== "paragraph") {
+      throw new Error("README.md opens on no title and pitch paragraphs past its badges");
+    }
     expect(title.children).toHaveLength(1);
     expect(title.children[0]?.type).toBe("strong");
     expect(plainText(title)).toBe(TITLE);
