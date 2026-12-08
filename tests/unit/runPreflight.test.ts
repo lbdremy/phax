@@ -697,6 +697,26 @@ describe("runPreflights", () => {
       }
     });
 
+    it("refuses a server name two allow files declare, naming the name and both files", async () => {
+      const other = "/mcp/other.json";
+      const result = await run(
+        makeInput({ plan: makePlan([CODEX_PHASE]), config: allowlistConfig([LOCAL_ALLOW, other]) }),
+        codexFs({
+          [LOCAL_ALLOW]: LOCAL_FILE,
+          [other]: JSON.stringify({
+            mcpServers: { alpha: { command: "a" }, nx: { command: "nx" } },
+          }),
+        }),
+      );
+      expect(Result.isFailure(result)).toBe(true);
+      if (Result.isFailure(result)) {
+        expect(result.failure).toBeInstanceOf(SecurityPreflightError);
+        expect(result.failure.message).toBe(
+          `Security preflight failed: phase-01 routes to codex-cli under mcp.mode "allowlist", and server "nx" of ${other} is also declared by ${LOCAL_ALLOW} (Codex is given one server per name).`,
+        );
+      }
+    });
+
     it("refuses an allow file that holds no MCP server config, naming it", async () => {
       const result = await run(
         makeInput({ plan: makePlan([CODEX_PHASE]), config: allowlistConfig([LOCAL_ALLOW]) }),

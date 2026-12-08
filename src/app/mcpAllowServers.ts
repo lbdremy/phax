@@ -14,13 +14,24 @@ type CodexMcpAllowServers =
   | { readonly kind: "servers"; readonly servers: readonly CodexMcpServer[] }
   /** The first server, in that order, that is not a local command Codex can be given. */
   | { readonly kind: "unsupported"; readonly path: string; readonly server: string }
+  /**
+   * The first server, in that order, whose name an earlier file already declares (`firstPath`):
+   * Codex would be given two `mcp_servers.<name>` entries for one name.
+   */
+  | {
+      readonly kind: "duplicate";
+      readonly path: string;
+      readonly server: string;
+      readonly firstPath: string;
+    }
   /** The first file that could not be read, or holds no MCP server config. */
   | { readonly kind: "undecodable"; readonly path: string; readonly reason: string };
 
 /**
  * Read and decode every file of `allow`, in order, stopping at the first one that is unreadable
- * or undecodable, or that declares a server Codex cannot take. Writes nothing and never fails: a
- * file that cannot be read is answered `undecodable` with the read's message.
+ * or undecodable, that declares a server Codex cannot take, or that declares a server name an
+ * earlier file declares. Writes nothing and never fails: a file that cannot be read is answered
+ * `undecodable` with the read's message.
  */
 export function readCodexMcpAllowServers(
   allow: readonly string[],
@@ -28,6 +39,8 @@ export function readCodexMcpAllowServers(
   return Effect.gen(function* () {
     const fs = yield* FileSystem;
     const servers: CodexMcpServer[] = [];
+    // The file that first declared each server name.
+    const declaredIn = new Map<string, string>();
     for (const path of allow) {
       const text = yield* Effect.result(fs.readText(path));
       if (Result.isFailure(text)) {
@@ -41,6 +54,11 @@ export function readCodexMcpAllowServers(
         if (entry.kind === "unsupported") {
           return { kind: "unsupported", path, server: entry.name } as const;
         }
+        const firstPath = declaredIn.get(entry.server.name);
+        if (firstPath !== undefined) {
+          return { kind: "duplicate", path, server: entry.server.name, firstPath } as const;
+        }
+        declaredIn.set(entry.server.name, path);
         servers.push(entry.server);
       }
     }
