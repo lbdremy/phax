@@ -190,6 +190,20 @@ export function buildCodexArgs(
   return ["exec", "-C", options.cwd, ...commonFlags];
 }
 
+/**
+ * Why a codex session started with `options` is refused before it spawns, or null: the refusal
+ * `buildCodexArgs` throws (a secure policy with no writable path), asked without spawning.
+ */
+export function codexConfinementRefusal(options: AgentRunOptions): string | null {
+  try {
+    buildCodexArgs(options);
+    return null;
+  } catch (err) {
+    if (err instanceof SecurityEnforcementError) return err.message;
+    throw err;
+  }
+}
+
 function spawnCodex(
   entry: CodexProviderEntry,
   args: readonly string[],

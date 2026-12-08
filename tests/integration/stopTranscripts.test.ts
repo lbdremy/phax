@@ -198,6 +198,7 @@ function withStore(fake: FakeBackendImpl, home: string): BackendOps {
     resumeAgentSession: (sessionId, prompt, options) =>
       fake.resumeAgentSession(sessionId, prompt, options),
     complete: (prompt, options) => fake.complete(prompt, options),
+    confinementRefusal: (options) => fake.confinementRefusal(options),
     probe: (prompt, options) => fake.probe(prompt, options),
     captureTranscript: (request) => real.captureTranscript(request),
   };

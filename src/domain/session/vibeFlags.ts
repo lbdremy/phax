@@ -223,6 +223,16 @@ export function isConfinedVibeSession(input: VibeFlagsInput): boolean {
   return input.readOnly === true || input.security.mode !== "unsafe";
 }
 
+/** Why a confined session does not start beside a user `accept-edits` profile at `override`. */
+export function vibeAcceptEditsOverrideRefusal(override: string): string {
+  return `${override} replaces Vibe's built-in accept-edits agent, which phax's secure and read-only Vibe sessions run under, so phax cannot vouch for their confinement. Rename it (for example to my-accept-edits.toml) and pick it with --agent my-accept-edits in your own sessions.`;
+}
+
+/** Why a secure session does not start beside Vibe config at `path`, under the --add-dir `root`. */
+export function vibeExtraRootConfigRefusal(path: string, root: string): string {
+  return `${path} is Vibe config under a writable root phax opens with --add-dir, which Vibe trusts and loads (hooks, agents, tools), so phax cannot vouch for the session's confinement. Move it out of ${root}, or drop ${root} from security.filesystem.allowWrite.`;
+}
+
 const shown = (value: unknown): string => (value === undefined ? "absent" : JSON.stringify(value));
 
 /** The model and thinking level phax resolved for a Vibe session. */

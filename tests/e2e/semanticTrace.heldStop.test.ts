@@ -237,6 +237,7 @@ const backend: BackendOps = {
     });
   },
   complete: unused,
+  confinementRefusal: () => Effect.succeed(null),
   probe: unused,
   // The held builder's session has a transcript in the provider's store; the
   // close copies it into the run folder.

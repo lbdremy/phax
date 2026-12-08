@@ -31,7 +31,9 @@ import {
   buildVibeFlags,
   isConfinedVibeSession,
   VIBE_PROJECT_CONFIG_DIRS,
+  vibeAcceptEditsOverrideRefusal,
   vibeConfigMismatch,
+  vibeExtraRootConfigRefusal,
   vibeExtraRoots,
   type VibeFlags,
   type VibeFlagsInput,
@@ -83,7 +85,10 @@ interface SpawnResult {
 // (its export's `config`) is read back against what phax set, and a turn that
 // ran under anything else is refused: a resumed session can bring back the
 // agent it last ran with.
-function vibeFlagsInputOf(entry: VibeProviderEntry, options: AgentRunOptions): VibeFlagsInput {
+function vibeFlagsInputOf(
+  entry: Pick<VibeProviderEntry, "defaultAgent">,
+  options: AgentRunOptions,
+): VibeFlagsInput {
   return {
     security: options.security,
     cwd: options.cwd,
@@ -139,18 +144,44 @@ async function confinementRefusal(
 ): Promise<string | undefined> {
   if (!isConfinedVibeSession(input)) return undefined;
   if (override !== null && (await exists(override))) {
-    return `${override} replaces Vibe's built-in accept-edits agent, which phax's secure and read-only Vibe sessions run under, so phax cannot vouch for their confinement. Rename it (for example to my-accept-edits.toml) and pick it with --agent my-accept-edits in your own sessions.`;
+    return vibeAcceptEditsOverrideRefusal(override);
   }
   if (input.readOnly === true) return undefined;
   for (const root of vibeExtraRoots(input.security, input.cwd)) {
     for (const dir of VIBE_PROJECT_CONFIG_DIRS) {
       const path = join(root, dir);
       if (await exists(path)) {
-        return `${path} is Vibe config under a writable root phax opens with --add-dir, which Vibe trusts and loads (hooks, agents, tools), so phax cannot vouch for the session's confinement. Move it out of ${root}, or drop ${root} from security.filesystem.allowWrite.`;
+        return vibeExtraRootConfigRefusal(path, root);
       }
     }
   }
   return undefined;
+}
+
+/**
+ * Why a Vibe session started with `options` is refused before it spawns, or null: the refusals
+ * `runVibeAgent` makes before spawning (a secure policy with no writable path, then
+ * `confinementRefusal`), asked without spawning anything. `entry` is the provider entry, undefined
+ * when providers.json has none (its unsafe agent only, which no refusal reads).
+ */
+export function vibeConfinementRefusal(
+  options: AgentRunOptions,
+  entry: VibeProviderEntry | undefined,
+  acceptEditsOverride: string | null,
+): Effect.Effect<string | null, FsError> {
+  return Effect.suspend(() => {
+    const input = vibeFlagsInputOf(entry ?? {}, options);
+    try {
+      buildVibeFlags(input);
+    } catch (err) {
+      if (err instanceof SecurityEnforcementError) return Effect.succeed(err.message);
+      throw err;
+    }
+    return Effect.tryPromise({
+      try: () => confinementRefusal(input, acceptEditsOverride),
+      catch: wrapFsError,
+    }).pipe(Effect.map((refusal) => refusal ?? null));
+  });
 }
 
 export function buildVibeArgs(

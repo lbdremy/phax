@@ -66,6 +66,7 @@ vi.mock("../../src/infra/providers/dispatcher.js", async (importOriginal) => {
           ),
         resumeAgentSession: unused,
         complete: unused,
+        confinementRefusal: () => Effect.succeed(null),
         probe: unused,
         captureTranscript: () =>
           Effect.succeed({

@@ -287,6 +287,23 @@ export function buildArgs(
 }
 
 /**
+ * Why a Claude Code session started with `options` is refused before it spawns, or null: the
+ * refusal `buildArgs` throws (a secure policy with no writable path), asked without spawning.
+ */
+export function claudeConfinementRefusal(
+  options: AgentRunOptions,
+  table: StructuredCallsTable = STRUCTURED_CALLS,
+): string | null {
+  try {
+    buildArgs(options, undefined, table);
+    return null;
+  } catch (err) {
+    if (err instanceof SecurityEnforcementError) return err.message;
+    throw err;
+  }
+}
+
+/**
  * Build the sealed argument set for a tool-less model completion call.
  *
  * Security guarantees that are intrinsic to this arg set (not configurable):

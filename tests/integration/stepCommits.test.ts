@@ -370,6 +370,7 @@ function scriptedBackend(): BackendOps {
         return { sessionId, outputPath: "", finalText: "", structured: null };
       }),
     complete: unused,
+    confinementRefusal: () => Effect.succeed(null),
     probe: unused,
     captureTranscript: ({ sessionId }) =>
       Effect.succeed({

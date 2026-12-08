@@ -15,6 +15,10 @@ import {
 } from "../../domain/session/failureError.js";
 import type { SessionFailure } from "../../domain/session/outcome.js";
 import {
+  isConfinedVibeSession,
+  vibeAcceptEditsOverrideRefusal,
+} from "../../domain/session/vibeFlags.js";
+import {
   Backend,
   type BackendOps,
   type AgentRunOptions,
@@ -224,6 +228,47 @@ export class FakeBackendImpl implements BackendOps {
     files?: Partial<SessionFailureFiles>,
   ): void {
     this.completeFailures.set(completeIndex, failureKnob(failure, files));
+  }
+
+  /** Every session whose confinement was asked, in order. */
+  readonly confinementCalls: AgentRunOptions[] = [];
+
+  /** The refusal every confinement question answers, whatever the session; null for none. */
+  private scriptedConfinementRefusal: string | null = null;
+
+  /** A user `accept-edits` profile at this path, as a confined Vibe session finds it; null for none. */
+  private vibeAcceptEditsOverride: string | null = null;
+
+  /** Refuse the confinement of every session asked about with `message`; null stops refusing. */
+  refuseConfinement(message: string | null): void {
+    this.scriptedConfinementRefusal = message;
+  }
+
+  /**
+   * Play a user `accept-edits` profile at `path` (null: none): a confined Vibe session is refused
+   * beside it with the message the real backend gives, and every other session is not.
+   */
+  setVibeAcceptEditsOverride(path: string | null): void {
+    this.vibeAcceptEditsOverride = path;
+  }
+
+  confinementRefusal(options: AgentRunOptions): Effect.Effect<string | null> {
+    this.confinementCalls.push(options);
+    if (this.scriptedConfinementRefusal !== null) {
+      return Effect.succeed(this.scriptedConfinementRefusal);
+    }
+    const override = this.vibeAcceptEditsOverride;
+    const confined = isConfinedVibeSession({
+      security: options.security,
+      cwd: options.cwd,
+      agentCommands: options.agentCommands ?? [],
+      readOnly: options.readOnly,
+    });
+    return Effect.succeed(
+      options.provider === "mistral-vibe" && override !== null && confined
+        ? vibeAcceptEditsOverrideRefusal(override)
+        : null,
+    );
   }
 
   private knobError(knob: FailureKnob): SessionError {

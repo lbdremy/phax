@@ -281,6 +281,7 @@ function playingBackend(turns: Turn[], outage: { current: Outage | null }): Back
       });
     },
     complete: unused,
+    confinementRefusal: () => Effect.succeed(null),
     probe: unused,
     captureTranscript: () =>
       Effect.succeed({ status: "missing", reason: "not-found", detail: "not played by this test" }),

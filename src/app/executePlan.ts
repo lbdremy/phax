@@ -95,10 +95,9 @@ import {
 import { isAgentFailure, reportAgentFailure } from "./telemetry/reportBuilders.js";
 import type { ResolvedConfig } from "../schemas/phaxConfig.js";
 import type { BeforeGateEntry } from "../schemas/gateAttribution.js";
-import { encodeSecurityPosture, type SecurityPosture } from "../schemas/securityPosture.js";
 import type { PhaxPlanPhase } from "../schemas/phaxPlan.js";
 import { resolveModel } from "../domain/routing/resolve.js";
-import type { SecurityMode } from "../domain/security/types.js";
+import type { SecurityMode, SecurityPolicy } from "../domain/security/types.js";
 import { evaluateProviderSecurity, securityFilterFor } from "../domain/security/capabilities.js";
 import { partialAllowPrefixes } from "../domain/gate/partialCommand.js";
 import {
@@ -108,7 +107,7 @@ import {
 import { resolvedRunOrder } from "../domain/gate/beforeGate.js";
 import { resolveSecurityPolicy } from "../domain/security/resolvePolicy.js";
 import { phaseSkillEditGrants } from "../domain/security/skillEditGrants.js";
-import { effectiveProtectedList, protectedEnforcement } from "../domain/security/protectedPaths.js";
+import { effectiveProtectedList } from "../domain/security/protectedPaths.js";
 import { cleanupPhase } from "./cleanup.js";
 import {
   commitPhase,
@@ -162,7 +161,21 @@ import {
   readInteractiveSession,
   readModelResolution,
   readPhasePosture,
+  writeSecurityFile,
 } from "./interactiveFiles.js";
+import {
+  type FrozenAgentCommands,
+  type KeptPosture,
+  phasePosture,
+  readKeptPosture,
+} from "./phasePosture.js";
+import {
+  acceptanceCommitOf,
+  checkRestart,
+  type RestartEntry,
+  type SessionAssignment,
+} from "./restartCheck.js";
+import { runKey } from "../domain/runRef.js";
 import { stopAtDeclaredPhase, stopAtHeldPhase } from "./interactiveStop.js";
 import { holdsPhase } from "../domain/hold.js";
 import type { PhaseStatus, RunHold } from "../schemas/status.js";
@@ -196,7 +209,6 @@ import {
 import { providerToAdapter } from "../domain/providerAdapter.js";
 import {
   acceptanceRoleOf,
-  latestAuthoredCommit,
   passedAcceptanceTestFiles,
   recordAcceptanceRole,
   type AcceptancePair,
@@ -560,6 +572,51 @@ export function executePlan(
     (placed) => placed.step,
   );
   const beforeGateCommands = plainBeforeGateCommands(runBeforeGate);
+  // Each command string a gate step spawns, a pipe its two: what the agent is granted.
+  const gateCommandStrings = gateSteps.flatMap((s) => stepCommandStrings(s.command));
+  // Every segment prefix of every partial command of the resolved profile (all
+  // firings): a secure phase may run each, though phax never does.
+  const partialPrefixes = partialAllowPrefixes(gateSteps);
+  // A configured brief provider grants the in-phase agent `phax brief`.
+  const briefCommands = config.brief !== undefined ? ["phax brief"] : [];
+
+  // The frozen agent commands a phase session of `provider` is given under `policy`.
+  function frozenCommandsFor(provider: ProviderId, policy: SecurityPolicy): FrozenAgentCommands {
+    return computeFrozenAgentCommands({
+      configCommands: policy.agentCommands,
+      gateCommands: gateCommandStrings,
+      beforeGateCommands,
+      partialCommands: partialPrefixes,
+      briefCommands,
+      requiredCommands: plan.run.requiredCommands,
+      provider,
+    });
+  }
+
+  // The options a phase's agent session starts with, whether the phase was
+  // entered fresh or re-entered: one builder, so the restart check asks the
+  // provider about the very session the phase starts.
+  function phaseAgentOptions(args: {
+    readonly assignment: SessionAssignment;
+    readonly worktreePath: string;
+    readonly phaseFolderPath: string;
+    readonly policy: SecurityPolicy;
+    readonly frozen: FrozenAgentCommands;
+    readonly skillEditGrants: readonly string[];
+  }): AgentRunOptions {
+    return {
+      provider: args.assignment.provider,
+      model: args.assignment.model,
+      effort: args.assignment.effort,
+      cwd: args.worktreePath,
+      security: args.policy,
+      agentCommands: args.frozen.records.map((r) => r.command),
+      skillEditGrants: args.skillEditGrants,
+      ...(runProtectedList === undefined ? {} : { protectedPaths: runProtectedList }),
+      outputJsonlPath: join(args.phaseFolderPath, "output.jsonl"),
+      phaseFolderPath: args.phaseFolderPath,
+    };
+  }
 
   // Tracked as the loop progresses so the rate-limit catch handler knows which
   // phase, worktree, and session were in flight when the limit was hit. These
@@ -852,8 +909,7 @@ export function executePlan(
         role.role === "acceptance" ? phaseFolderPath : join(runPath, role.pair.acceptancePhase);
       if (skip) return { kind: "skipped", command: config.acceptance.command };
       const base = yield* readPhaseBase(acceptanceFolder);
-      const acceptanceCommit =
-        role.role === "acceptance" ? null : yield* acceptanceCommitOf(role.pair);
+      const acceptanceCommit = role.role === "acceptance" ? null : yield* pairCommitOf(role.pair);
       return {
         kind: "run",
         command: config.acceptance.command,
@@ -865,41 +921,11 @@ export function executePlan(
     });
   }
 
-  // The commit a passing phase judges, from status.json facts only: the
-  // latest commit of the pair that passed `authored` (a closed stop's that ran
-  // the step, or else the acceptance phase's own). An acceptance phase that
-  // noted no commit was skipped for producing no changes, so there is nothing
-  // to pass, and no resume can change that.
-  function acceptanceCommitOf(
+  // The commit a passing phase judges (see `acceptanceCommitOf`).
+  function pairCommitOf(
     pair: AcceptancePair,
   ): Effect.Effect<string, FsError | AcceptanceCommitMissingError, FileSystem> {
-    return Effect.gen(function* () {
-      const from = plan.phases.findIndex((p) => p.id === pair.acceptancePhase);
-      const to = plan.phases.findIndex((p) => p.id === pair.passingPhase);
-      // A phase of the pair a reset archived, or one not entered, has no status.
-      const statuses = yield* Effect.forEach(plan.phases.slice(from, to), (p) =>
-        Effect.gen(function* () {
-          const fs = yield* FileSystem;
-          const folder = join(runPath, p.id);
-          if (!(yield* fs.exists(join(folder, "status.json")))) return [];
-          return [yield* readPhaseStatus(folder)];
-        }),
-      );
-      // Read through readPhaseCommit, which refuses a noted hash that is not a full name.
-      const noted = yield* readPhaseCommit(join(runPath, pair.acceptancePhase));
-      const latest = latestAuthoredCommit(pair, plan.phases, statuses.flat());
-      if (noted.commit !== null && latest !== null) return latest;
-      return yield* Effect.fail(
-        new AcceptanceCommitMissingError({
-          message: [
-            `Cannot run passing phase "${pair.passingPhase}" of run "${shortName}": its acceptance phase "${pair.acceptancePhase}" is ${noted.state} and noted no commit, so there are no acceptance tests to pass.`,
-            `No resume gives a skipped acceptance phase a commit: archive the run (phax archive ${shortName} --force) and run a corrected plan whose acceptance phase writes its acceptance tests.`,
-          ].join("\n"),
-          acceptancePhase: pair.acceptancePhase,
-          passingPhase: pair.passingPhase,
-        }),
-      );
-    });
+    return acceptanceCommitOf({ runPath, shortName, phases: plan.phases, pair });
   }
 
   // The model resolution and the security posture of a phase entered fresh,
@@ -909,9 +935,6 @@ export function executePlan(
     readonly phase: PhaxPlanPhase;
     readonly worktreePath: string;
     readonly phaseFolderPath: string;
-    readonly gateCommands: readonly string[];
-    readonly partialCommands: readonly string[];
-    readonly briefCommands: readonly string[];
     readonly skillEditGrants: readonly string[];
   }) {
     return Effect.gen(function* () {
@@ -963,63 +986,24 @@ export function executePlan(
 
       // Build and write security posture artifact
       const evaluation = evaluateProviderSecurity(resolution.selected.provider, securityPolicy);
-      const frozenResult = computeFrozenAgentCommands({
-        configCommands: securityPolicy.agentCommands,
-        gateCommands: args.gateCommands,
-        beforeGateCommands,
-        partialCommands: args.partialCommands,
-        briefCommands: args.briefCommands,
-        requiredCommands: plan.run.requiredCommands,
-        provider: resolution.selected.provider,
-      });
-      const postureMarks: Array<"partial-filesystem" | "mcp-unenforced" | "command-precision"> = [
-        ...evaluation.marks,
-      ];
+      const frozenResult = frozenCommandsFor(resolution.selected.provider, securityPolicy);
       if (frozenResult.degraded) {
-        postureMarks.push("command-precision");
         output.warn(
           `[phax] Warning: phase "${phase.id}" — command-precision enforcement is degraded for provider "${resolution.selected.provider}". Narrow allowances are not enforceable at command level (enforcement: none). See security.json for details.`,
         );
       }
-      const securityPosture: SecurityPosture = {
-        version: 5,
-        mode: securityPolicy.mode,
+      const securityPosture = phasePosture({
+        policy: securityPolicy,
         provider: resolution.selected.provider,
-        sandboxEnabled: securityPolicy.mode === "secure",
-        filesystem: {
-          allowRead: securityPolicy.filesystem.allowRead,
-          allowWrite: securityPolicy.filesystem.allowWrite,
-        },
-        network: {
-          profile: securityPolicy.network.profile,
-        },
-        mcp: {
-          mode: securityPolicy.mcp.mode,
-          allow: securityPolicy.mcp.allow,
-        },
         downgraded: evaluation.downgraded,
-        marks: postureMarks,
-        agentCommands: frozenResult.records,
-        skillEditGrants: [...args.skillEditGrants],
-        // A declared list always holds the loaded phax.json, so it is never empty.
-        protectedPaths:
-          runProtectedList !== undefined && Arr.isReadonlyArrayNonEmpty(runProtectedList)
-            ? {
-                globs: Arr.map(runProtectedList, ({ glob, origin }) => ({ glob, origin })),
-                enforcement: protectedEnforcement(
-                  runProtectedList,
-                  resolution.selected.provider,
-                  securityPolicy.mode,
-                ),
-              }
-            : null,
+        marks: evaluation.marks,
+        frozen: frozenResult,
+        skillEditGrants: args.skillEditGrants,
+        protectedList: runProtectedList,
         providerSkippedForSecurity: resolution.skippedForSecurity ?? [],
         stop: null,
-      };
-      yield* fs.writeAtomic(
-        join(phaseFolderPath, "security.json"),
-        JSON.stringify(encodeSecurityPosture(securityPosture), null, 2),
-      );
+      });
+      yield* writeSecurityFile(phaseFolderPath, securityPosture);
 
       // Emit security.policy.applied telemetry event
       yield* telemetry.recordEvent(
@@ -1253,13 +1237,6 @@ export function executePlan(
 
     // The plan was cleared before this call (the ClearedPlan it requires): a new check
     // that does not need the run belongs in the shared run preflight set, not inline here.
-    // Each command string a gate step spawns, a pipe its two: what the agent is granted.
-    const gateCommandStrings = gateSteps.flatMap((s) => stepCommandStrings(s.command));
-    // Every segment prefix of every partial command of the resolved profile (all
-    // firings): a secure phase may run each, though phax never does.
-    const partialPrefixes = partialAllowPrefixes(gateSteps);
-    // A configured brief provider grants the in-phase agent `phax brief`.
-    const briefCommands = config.brief !== undefined ? ["phax brief"] : [];
 
     let branch: BranchName;
     if (startIndex === 0) {
@@ -1335,6 +1312,9 @@ export function executePlan(
     let resumeAtHoldPoint = false;
     let resumeSessionId: string | undefined;
     let resumeWorktreePath: string | undefined;
+    // Whether the start phase has a status already: a fresh run's first phase
+    // has none, a resumed phase has one (unless a reset archived it).
+    let resumePhaseEntered = false;
     reentryReading = true;
     if (resumePhase !== undefined) {
       const infoResult = resolveRun(namespace, shortName, config.stateRoot);
@@ -1342,6 +1322,7 @@ export function executePlan(
         const phaseStatus = infoResult.success.phaseStatuses.find(
           (p) => p.phaseId === resumePhase.id,
         );
+        resumePhaseEntered = phaseStatus !== undefined;
         const owesHeldStop =
           phaseStatus !== undefined &&
           phaseStatus.stop === null &&
@@ -1615,6 +1596,134 @@ export function executePlan(
       resumeAfterHandoff && config.records.enabled && resumePhaseId !== undefined
         ? !(yield* phaseRecordExists(resumePhaseId))
         : false;
+    // The start phase's gate already ran on these re-entries, so it judges no
+    // acceptance commit again.
+    const startGateAlreadyRan =
+      resumeFromStop ||
+      resumeFromHeldStop ||
+      resumeFromClosedStop ||
+      resumeAtHoldPoint ||
+      resumeAfterHandoff;
+    // The re-entries whose phase session resumes (a fix session, a handoff
+    // turn): each rewrites the phase's security.json with what it is given,
+    // keeping what is read now, so an unreadable file changes nothing.
+    const resumesPhaseSession = resumeFromGate || resumeFromHandoff || resumeFromCommit;
+    const keptPosture: KeptPosture | null =
+      resumesPhaseSession && resumePhaseFolderPath !== undefined
+        ? yield* readKeptPosture(resumePhaseFolderPath)
+        : null;
+
+    // How the start phase is entered, as the loop below enters it, and the
+    // session it starts first: what the restart check routes and asks the
+    // provider about.
+    function restartEntryOf(
+      phase: PhaxPlanPhase,
+      phaseFolderPath: string,
+    ): Effect.Effect<RestartEntry, FsError, FileSystem> {
+      return Effect.gen(function* () {
+        const skillEditGrants = allowSkillEdits ? phaseSkillEditGrants(phase) : [];
+        const reentered =
+          phase.mode === "interactive"
+            ? resumeFromStop || resumeFromClosedStop || resumeFromCleanup
+            : resumeAtHoldPoint ||
+              resumeFromHeldStop ||
+              resumeFromClosedStop ||
+              resumeAfterHandoff ||
+              resumeFromGate ||
+              resumeFromHandoff ||
+              resumeFromCommit ||
+              resumeFromCleanup ||
+              resumeFromCompletion;
+        if (!reentered) {
+          // Where createPhaseWorktree puts the phase's worktree.
+          const worktreePath = join(
+            config.stateRoot,
+            "worktrees",
+            runKey(namespace, shortName),
+            phase.id,
+          );
+          const policy = resolveSecurityPolicy({
+            mode: securityMode,
+            worktreePath,
+            config: config.security,
+          });
+          return {
+            kind: "routed",
+            route: {
+              request: { model: phase.model, effort: phase.effort },
+              routing,
+              providerConfig,
+              providersPath,
+              policy,
+            },
+            sessionFor:
+              phase.mode === "interactive"
+                ? null
+                : (assignment) =>
+                    phaseAgentOptions({
+                      assignment,
+                      worktreePath,
+                      phaseFolderPath,
+                      policy,
+                      frozen: frozenCommandsFor(assignment.provider, policy),
+                      skillEditGrants,
+                    }),
+          };
+        }
+        // A session re-entry the loop refuses before its session (no session
+        // id, no worktree, no readable binding) starts none to ask about.
+        if (
+          phase.mode === "interactive" ||
+          !resumesPhaseSession ||
+          resumeSessionId === undefined ||
+          resumeWorktreePath === undefined
+        ) {
+          return { kind: "none" };
+        }
+        const fs = yield* FileSystem;
+        if (!(yield* fs.exists(resumeWorktreePath))) return { kind: "none" };
+        const binding = yield* Effect.promise(() => readAgentBinding(phaseFolderPath));
+        if (Result.isFailure(binding)) return { kind: "none" };
+        const { provider, model, effort } = binding.success;
+        const policy = resolveSecurityPolicy({
+          mode: securityMode,
+          worktreePath: resumeWorktreePath,
+          config: config.security,
+        });
+        return {
+          kind: "bound",
+          session: phaseAgentOptions({
+            assignment: { provider, model, effort },
+            worktreePath: resumeWorktreePath,
+            phaseFolderPath,
+            policy,
+            frozen: frozenCommandsFor(provider, policy),
+            skillEditGrants,
+          }),
+        };
+      });
+    }
+
+    // A resume checks the phase it restarts at, read-only, once every read
+    // above has passed: its acceptance commit, a fresh entry's routing and
+    // the provider's confinement answer for its first session. Still under
+    // reentryReading, so a refusal leaves the run exactly as it was, and it
+    // comes before the priority record below. A fresh run (its first phase not
+    // entered yet) is not checked: a refusal there still fails it.
+    if (
+      (startIndex > 0 || resumePhaseEntered) &&
+      resumePhase !== undefined &&
+      resumePhaseFolderPath !== undefined
+    ) {
+      const role = acceptanceRoleOf(plan.phases, resumePhase.id);
+      yield* checkRestart({
+        runPath,
+        shortName,
+        phases: plan.phases,
+        acceptancePair: role?.role === "passing" && !startGateAlreadyRan ? role.pair : null,
+        entry: yield* restartEntryOf(resumePhase, resumePhaseFolderPath),
+      });
+    }
     // A resume's --provider-priority that replaces the recorded one is recorded
     // once every check has passed and before RunResumeRequested, so the
     // restarted phase's first session already sees it. Still under
@@ -1664,16 +1773,11 @@ export function executePlan(
       // anything of the phase runs when the acceptance phase noted none.
       // A stop's re-entry, a closed stop's and a hold point's skip it: that
       // phase's gate already ran.
-      const gateAlreadyRan =
-        i === startIndex &&
-        (resumeFromStop ||
-          resumeFromHeldStop ||
-          resumeFromClosedStop ||
-          resumeAtHoldPoint ||
-          resumeAfterHandoff);
+      // On a resume the restart check judged the start phase's already.
+      const gateAlreadyRan = i === startIndex && startGateAlreadyRan;
       const phaseAcceptanceRole = acceptanceRoleOf(plan.phases, phase.id);
       if (phaseAcceptanceRole?.role === "passing" && !gateAlreadyRan) {
-        yield* acceptanceCommitOf(phaseAcceptanceRole.pair);
+        yield* pairCommitOf(phaseAcceptanceRole.pair);
       }
       // The preflight already refused skill-declaring phases without consent,
       // so the `[]` branch is defense in depth only.
@@ -1844,9 +1948,6 @@ export function executePlan(
           phase,
           worktreePath: stopWorktree,
           phaseFolderPath: stopFolder,
-          gateCommands: gateCommandStrings,
-          partialCommands: partialPrefixes,
-          briefCommands,
           skillEditGrants,
         });
 
@@ -2218,27 +2319,37 @@ export function executePlan(
           );
         }
         const binding = bindingEither.success;
-        const resumeFrozenResult = computeFrozenAgentCommands({
-          configCommands: securityPolicy.agentCommands,
-          gateCommands: gateCommandStrings,
-          beforeGateCommands,
-          partialCommands: partialPrefixes,
-          briefCommands,
-          requiredCommands: plan.run.requiredCommands,
-          provider: binding.provider,
-        });
-        agentOptions = {
-          provider: binding.provider,
-          model: binding.model,
-          effort: binding.effort,
-          cwd: worktreePath,
-          security: securityPolicy,
-          agentCommands: resumeFrozenResult.records.map((r) => r.command),
-          skillEditGrants,
-          ...(runProtectedList === undefined ? {} : { protectedPaths: runProtectedList }),
-          outputJsonlPath: join(phaseFolderPath, "output.jsonl"),
+        const resumeFrozenResult = frozenCommandsFor(binding.provider, securityPolicy);
+        agentOptions = phaseAgentOptions({
+          assignment: binding,
+          worktreePath,
           phaseFolderPath,
-        };
+          policy: securityPolicy,
+          frozen: resumeFrozenResult,
+          skillEditGrants,
+        });
+        // Every session this re-entry resumes (a fix session, a handoff turn)
+        // is given this posture: the phase's security.json says so before the
+        // first of them, its stop section and routing skips kept as read
+        // before RunResumeRequested. A cleanup or completion re-entry resumes
+        // none and leaves the file as it was.
+        if (isResumeFromGate || isResumeFromHandoff || isResumeFromCommit) {
+          const evaluation = evaluateProviderSecurity(binding.provider, securityPolicy);
+          yield* writeSecurityFile(
+            phaseFolderPath,
+            phasePosture({
+              policy: securityPolicy,
+              provider: binding.provider,
+              downgraded: evaluation.downgraded,
+              marks: evaluation.marks,
+              frozen: resumeFrozenResult,
+              skillEditGrants,
+              protectedList: runProtectedList,
+              providerSkippedForSecurity: keptPosture?.providerSkippedForSecurity ?? [],
+              stop: keptPosture?.stop ?? null,
+            }),
+          );
+        }
       } else {
         // Each phase gets its own branch (<run.branch>--<phaseId>) so multiple
         // worktrees can coexist — git refuses to check out one branch in two
@@ -2361,9 +2472,6 @@ export function executePlan(
           phase,
           worktreePath,
           phaseFolderPath,
-          gateCommands: gateCommandStrings,
-          partialCommands: partialPrefixes,
-          briefCommands,
           skillEditGrants,
         });
 
@@ -2394,18 +2502,18 @@ export function executePlan(
             }),
         });
 
-        agentOptions = {
-          provider: resolution.selected.provider,
-          model: resolution.selected.concreteModel,
-          effort: resolution.selected.thinking ?? phase.effort,
-          cwd: worktreePath,
-          security: securityPolicy,
-          agentCommands: frozenResult.records.map((r) => r.command),
-          skillEditGrants,
-          ...(runProtectedList === undefined ? {} : { protectedPaths: runProtectedList }),
-          outputJsonlPath: join(phaseFolderPath, "output.jsonl"),
+        agentOptions = phaseAgentOptions({
+          assignment: {
+            provider: resolution.selected.provider,
+            model: resolution.selected.concreteModel,
+            effort: resolution.selected.thinking ?? phase.effort,
+          },
+          worktreePath,
           phaseFolderPath,
-        };
+          policy: securityPolicy,
+          frozen: frozenResult,
+          skillEditGrants,
+        });
 
         const backend = yield* Backend;
         const resolvedProvider = resolution.selected.provider;

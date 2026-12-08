@@ -399,6 +399,7 @@ function makeHeldBackend(): HeldBackend {
       });
     },
     complete: unused,
+    confinementRefusal: () => Effect.succeed(null),
     probe: unused,
     captureTranscript: ({ sessionId }) => {
       const text = backend.transcripts.get(sessionId);
