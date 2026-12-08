@@ -341,6 +341,33 @@ function legacySentenceParts(run: Pick<LegacyRun, "qualifiedName">): readonly st
   ];
 }
 
+/**
+ * A `--json` call's legacy refusal: exit 2, nothing on stdout, and one stderr line of kind
+ * `error` tagged `LegacyRunRefusedError` whose fields carry the sentence, the run's qualified
+ * name, the legacy stamp and the running release. The `phax home` note PHAX_HOME prints may
+ * precede it.
+ */
+export function expectLegacyErrorLine(
+  call: RunnerCallResult,
+  run: Pick<LegacyRun, "qualifiedName">,
+): void {
+  expect(call.code, call.err).toBe(2);
+  expect(call.out).toBe("");
+  const errors = call.errLines
+    .map((line) => parseJsonObject(line))
+    .filter((line) => line["kind"] === "error");
+  expect(errors).toHaveLength(1);
+  expect(errors[0]).toMatchObject({
+    kind: "error",
+    error: "LegacyRunRefusedError",
+    exit: 2,
+    fields: { run: run.qualifiedName, stamp: LEGACY_STAMP, release: expect.any(String) },
+  });
+  const fields = errors[0]?.["fields"];
+  expect(isJsonObject(fields)).toBe(true);
+  if (isJsonObject(fields)) expectLegacySentence(String(fields["message"]), run);
+}
+
 /** `text` holds every part of the legacy sentence for `run`. */
 export function expectLegacySentence(text: string, run: Pick<LegacyRun, "qualifiedName">): void {
   for (const part of legacySentenceParts(run)) {

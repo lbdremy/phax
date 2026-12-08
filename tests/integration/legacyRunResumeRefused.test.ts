@@ -8,20 +8,17 @@
  * phase-03, its run-status.json rewritten as a 0.33.0 file with no `security` and no
  * `providerPriority`.
  *
- * Every test is marked `it.fails`: today the file is this release's own shape, so `--yes` resumes
- * phase-03 (a session starts and the run's files change), `--dry-run` previews it with exit 0, a
- * bare call refuses with 15 and `--json` answers the resume. phase-02 removes the markers.
- *
- * Under `--json` the error is the only line of kind `error`: with PHAX_HOME set, the program's
- * `phax home` note line may precede it on stderr.
+ * Under `--json` the error is the only line of kind `error`, tagged `LegacyRunRefusedError` with
+ * the run, stamp and release among its fields, as reset-phase and archive answer it: with
+ * PHAX_HOME set, the program's `phax home` note line may precede it on stderr.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createLegacyRun,
+  expectLegacyErrorLine,
   expectLegacySentence,
   type LegacyRun,
   type LegacyRunSnapshot,
-  parseJsonObject,
   providerSessions,
 } from "../helpers/legacyRunFixture.js";
 import type { RunnerCallResult } from "../helpers/runnerCall.js";
@@ -102,16 +99,7 @@ describe("phax resume refuses a legacy run", { timeout: 120_000 }, () => {
   it("resume --yes --json writes one error line with exit 2 and nothing on stdout", async () => {
     const call = await run.call(["resume", run.runRef, "--yes", "--json"]);
 
-    expect(call.code, call.err).toBe(2);
-    expect(call.out).toBe("");
-    // Every stderr line is a JSON line; the `phax home` note PHAX_HOME prints may precede the
-    // one error line.
-    const errors = call.errLines
-      .map((line) => parseJsonObject(line))
-      .filter((line) => line["kind"] === "error");
-    expect(errors).toHaveLength(1);
-    expect(errors[0]).toMatchObject({ kind: "error", exit: 2 });
-    expectLegacySentence(JSON.stringify(errors[0]), run);
+    expectLegacyErrorLine(call, run);
     expectUntouched();
   });
 });
