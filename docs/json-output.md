@@ -15,7 +15,13 @@ A successful command writes its answer on stdout: one JSON value, indented by tw
 - When the answer is a published document (`artifact-status`, `plan-overview`, `plan-lint`, `run-list`, `finding-list`), `$schema` is its first key and names the format and the release that shapes it. `@lbdremy/phax-schemas` reads these. See [Read phax files from code](../README.md#read-phax-files-from-code).
 - Any other answer is an object described by the command's contract (see [Contracts](#contracts)). It has no `$schema`, every key is required, and an absent value is `null`.
 
-`phax run` and `phax resume` answer `{ qualifiedName, crossProject, outcome }`. The outcome is tagged by `kind`: `dry-run`, `preview`, `already-in-review`, `review_open`, `stopped`, or `paused` with its reason, phase, resume command, resume-instructions path and, when known, the time the limit resets. `phax reset-phase` answers `preview` or `reset` the same way. `resume` and `reset-phase` answer `preview` only with `--dry-run`; `run`'s `--dry-run` answers `dry-run`. The other commands that run or review a run (`review-handoff`, `publish-pr`, `review-compliance`, `review-code --headless`) answer an object that starts with `qualifiedName` and `crossProject`.
+`phax run` and `phax resume` answer `{ qualifiedName, crossProject, outcome }`. The outcome is tagged by `kind`: `dry-run`, `preview`, `already-in-review`, `review_open`, `stopped`, or `paused` with its reason, phase, resume command, resume-instructions path and, when known, the time the limit resets. `phax reset-phase` answers `preview` or `reset` the same way. `resume` and `reset-phase` answer `preview` only with `--dry-run`; `run`'s `--dry-run` answers `dry-run`. The `preview` outcome carries `security` (`{ mode, source }`: the mode the run resumes with and where it was recorded from, `flag` or `config`) and `providerPriority` (`{ providers, source }`, source `flag` or `model-routing`):
+
+```
+{"kind":"preview","fromState":"rate_limited","nextPhaseId":"phase-03","nextPhaseIndex":2,"skippedPhaseIds":[],"owedStep":"none","skipAcceptance":false,"security":{"mode":"secure","source":"flag"},"providerPriority":{"providers":["claude-code","codex-cli"],"source":"flag"}}
+```
+
+The other commands that run or review a run (`review-handoff`, `publish-pr`, `review-compliance`, `review-code --headless`) answer an object that starts with `qualifiedName` and `crossProject`.
 
 ## Message lines on stderr
 
@@ -50,6 +56,7 @@ A command's documented codes stay, in both modes. See [Exit codes](../README.md#
 - A verdict code is written with its answer. `phax plans lint` exits 1 when a finding is an error and still prints its document. `phax run` and `phax resume` exit 13 at a stop, with the `stopped` outcome on stdout.
 - A run that pauses answers with its `paused` outcome on stdout and exits with the pause's code: 8 for a rate or usage limit, 14 for a network failure, 5 for a failed handoff turn, 4 for gates exhausted or a gate step refused, 9 for a phase with no changes, and on `resume` a refused close with 1, 4, 5, 8 or 14. These codes are also the codes of declared failures of the same commands (an agent invocation failure is 5), so read stdout to tell a pause from a failure: a pause writes an answer, a failure writes an `error` line and nothing on stdout. Both exit-4 stops leave the phase `gates_exhausted`; `phax session-info --json`'s `stoppedReason` is `gate_refused` for a refused gate stop and `gates_exhausted` for exhaustion.
 - **15** is 'confirmation required': the command would act; pass `--yes` to proceed or `--dry-run` to preview. `phax resume`, `phax reset-phase`, `phax prune` and `phax agent setup providers` exit 15 only for a call that would act; their own refusals come first and keep their codes. Under `--json` it is one `error` line (`ConfirmationRequiredError`, its sentence in `fields.message`) and nothing on stdout.
+- **2** is also the refusal of a run started by an earlier phax release. `phax resume`, `phax reset-phase` and `phax archive` each write one `error` line (`LegacyRunRefusedError`, its sentence naming the run and the release to finish it with in `fields.message`) and nothing on stdout, before any lock or write and ahead of exit 15. `phax ls` and the other reading commands still answer for that run, and `phax prune` still deletes it. See [Upgrading](upgrading.md#release-by-release).
 - **64** is `refused`: an unknown command, an undeclared argument or option, a source or document that does not decode, or a terminal read as stdin. It exits before any command runs.
 - **70** is `defect`: a command died with something it did not declare, or its output did not encode.
 - The phase guard is the exception: a call made inside a phase worktree is refused with exit 1, as one `refused` line under `--json`.
@@ -144,9 +151,16 @@ These commands exit with the code of the process they handed the terminal to, wh
 `phax run` and `phax resume` take a long time, and write their lines as they go. Without `--json`, each stays on the stream it always used. Under `--json`, each becomes a `note` line at the moment it happens, so an agent follows the run on stderr while stdout stays empty until the answer.
 
 - The lines `phax run` and `phax resume` print before their outcome (`Run: <name>`, `using cached extraction`, the `Skipping …` and `would resume …` lines) are notes. The `Run: <name>` note is not part of the answer, which carries `qualifiedName`.
+- A resume of an `unsafe` run writes the unsafe banner as one `note` line per banner line. Its drift warning (`Warning: phax.json now says security.profile "unsafe"; this run keeps "secure", …`) and its priority override line (`provider priority: codex-cli → claude-code (from --provider-priority, replaces …)`) are `note` lines too, as are the `security:` and `provider priority:` lines of a resume.
 - `--verbose` event lines, `phax·error` lines and warnings (the unsafe-mode box, `already exists; using …`) are notes.
 - The what's-next lines after a run reaches review are notes. The answer holds the phase count, the pull request, the completions and the final report's path.
 - Under `--json`, the order of stdout against stderr is not a contract. Within stderr, the order is the order they happened.
+
+`phax security status --json` answers each provider's `mcp` as an object keyed by MCP mode, `{ "disabled", "local-only", "allowlist" }`, each `enforced`, `narrowed` or `unsupported`:
+
+```
+{"provider":"codex-cli","available":true,"filesystemJail":"strong","mcp":{"disabled":"enforced","local-only":"narrowed","allowlist":"enforced"},"defaultSecureSupported":true}
+```
 
 ## Examples
 

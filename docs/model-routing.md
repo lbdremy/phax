@@ -369,7 +369,7 @@ Vibe is confined per invocation and recorded as a strong jail, so a `secure` run
 
 ### Per-invocation override with `--provider-priority`
 
-Both `phax run` and `phax resume` accept a `--provider-priority <list>` flag that overrides `providerPriority` for that single invocation without writing any file on disk:
+Both `phax run` and `phax resume` accept a `--provider-priority <list>` flag that overrides `providerPriority`. The run records the list it starts with (source `flag`, or `model-routing` when none was given), in its run-status, and a plain `phax resume` keeps it: it routes by the recorded priority, not by `model-routing.json`. A priority given to `phax resume` replaces the recorded one, is recorded in turn, and is kept by every later resume. No file other than the run's own status is written:
 
 ```bash
 phax run --provider-priority mistral-vibe,claude-code
@@ -378,7 +378,7 @@ phax resume my-run --yes --provider-priority codex-cli,claude-code
 
 `<list>` is a comma-separated sequence of provider ids. Valid ids: `claude-code`, `mistral-vibe`, `codex-cli`. Whitespace around commas is trimmed; trailing commas and duplicates are silently dropped. An empty or invalid list fails fast with a non-zero exit and a descriptive error.
 
-The flag replaces `routing.providerPriority` in memory for that invocation only. `claude-code` stays the terminal fallback while it is enabled, whatever the override; a disabled `claude-code` never runs, and a request nothing enabled serves is refused (see [Refusals](#refusals)).
+The flag replaces `routing.providerPriority` for the run, from that invocation on. A changed `model-routing.json` does not move a run that recorded its priority from it: the resume warns and keeps the recorded list. `claude-code` stays the terminal fallback while it is enabled, whatever the override; a disabled `claude-code` never runs, and a request nothing enabled serves is refused (see [Refusals](#refusals)).
 
 ## phax agent commands
 

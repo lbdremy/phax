@@ -22,7 +22,25 @@ phax schema upgrade                   # phax.schema.json, the editor schema of p
 
 Only the releases that ask for something are listed. phax never asks for a step silently: a command that needs one refuses with exit 12 and names it.
 
+A run is finished with the phax release that started it. When a release changes what a run's state must hold, it does not write the state of a run started by an earlier release: every command that would (`phax resume`, `phax reset-phase`, `phax archive`, …) refuses with exit 2 and names the run, while `phax ls` and the other reading commands still show it and `phax prune` still deletes it. Finish or archive such a run with the last release before the upgrade, or start its plan again. The release's section says when this applies.
+
 ### 0.47.0
+
+- **Finish paused runs with 0.46.** A run now records its security mode and provider priority. A run started before 0.47.0 is finished or archived with phax 0.46, or its plan is started again: 0.47.0 refuses to resume, reset or archive it (exit 2), before any lock or write. `phax ls` and the other reading commands still show it, and `phax prune` still deletes it.
+
+  ```
+  $ phax resume garden-sync --yes
+  Run "example.garden-sync" was started by an earlier phax (run-status 0.33.0), whose run state phax 0.47.0 does not write. Finish or archive it with phax 0.46, the last release before this one, or start the plan again.
+  ```
+
+- **run-status gains `security` and `providerPriority`, and a new stamp.** Each records its value and its source (`flag`, `config` or `model-routing`). A resume runs with them, warns when the configuration or `model-routing.json` now says otherwise, and keeps the recorded value. See [Resuming a run](security.md#resuming-a-run).
+- **`--provider-priority` on `phax resume` is recorded** with the run, and a later plain resume keeps it. Pause hints no longer repeat the flag: they are `phax resume <run> --yes`.
+- **Codex sessions under `disabled`, `local-only` and `allowlist` start with `--ignore-user-config`**, including fix and handoff turns. That leaves out every other key of `$CODEX_HOME/config.toml` (profiles, model providers, any other setting); sign-in still uses `CODEX_HOME`. `provider-default` keeps them.
+- **Allowlisted servers are passed to Codex one by one.** An `mcp.allow` entry Codex cannot take (a `url`, a remote server, a name outside letters, digits, `_` and `-`, or any key phax does not translate) is refused with exit 11, naming the file and the server.
+- **Vibe `local-only` loads no server**, and Vibe's `grep` tool stays inside the working directories.
+- **`security.json` is version 5** with the `mcp-narrowed` mark. MCP marks follow what each session was told, and `phax security status` reports them per MCP mode.
+- **A refused resume no longer fails the run.** The checks of the restarted phase run before the run leaves its state, so a refusal leaves it as it was. A resumed session rewrites its phase's `security.json`.
+- **Review sessions are granted the named git subcommands only**, not a bare `git`.
 
 - **A refused gate stop says so.** A gate step that refuses to run, or a before-gate writer phax refuses, now records `stoppedReason: "gate_refused"` in run-status and `phax session-info`, where it recorded `gates_exhausted`. The phase stays `gates_exhausted` and the exit code stays 4. A script that found every gate stop by `gates_exhausted` matches both values. Runs paused before 0.47.0 keep `gates_exhausted` and are not rewritten.
 

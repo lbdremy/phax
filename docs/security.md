@@ -64,9 +64,9 @@ Codex is the only one that enforces a hard on/off egress boundary.
 ### MCP Modes
 
 - **`disabled`**: MCP is disabled entirely
-- **`local-only`**: Only local MCP servers are allowed
-- **`allowlist`**: Only MCP servers whose config files are listed in `mcp.allow` (as file paths) can be used
-- **`provider-default`**: Use the provider's default MCP behavior. A headless Claude Code session no longer loads user-scope servers (see [What a Claude Code session loads](#what-a-claude-code-session-loads))
+- **`local-only`**: No server loads, on any provider. phax has no way to tell a local server from a remote one, so it loads none and marks the session `mcp-narrowed`
+- **`allowlist`**: Only the servers in the files listed in `mcp.allow` can be used. Claude Code and Codex load exactly those; Mistral Vibe loads none (`mcp-narrowed`)
+- **`provider-default`**: Use the provider's default MCP behavior, including the user's own configuration on Codex. A headless Claude Code session no longer loads user-scope servers (see [What a Claude Code session loads](#what-a-claude-code-session-loads))
 
 ## CLI Override
 
@@ -84,11 +84,21 @@ The CLI flag takes precedence over the configuration file.
 
 PHAX applies the strongest available provider-native controls for each provider:
 
-| Provider       | Filesystem Jail                         | Network control                  | MCP Allowlist         |
-| -------------- | --------------------------------------- | -------------------------------- | --------------------- |
-| `claude-code`  | Strong, file-editing tools only (no OS sandbox) | None enforced (profile recorded) | Supported   |
-| `codex-cli`    | Strong, OS sandbox                      | On/off (sandbox egress toggle)   | Supported             |
-| `mistral-vibe` | Strong, file-editing tools only (no OS sandbox) | None                     | Unsupported (MCP off) |
+| Provider       | Filesystem Jail                         | Network control                  |
+| -------------- | --------------------------------------- | -------------------------------- |
+| `claude-code`  | Strong, file-editing tools only (no OS sandbox) | None enforced (profile recorded) |
+| `codex-cli`    | Strong, OS sandbox                      | On/off (sandbox egress toggle)   |
+| `mistral-vibe` | Strong, file-editing tools only (no OS sandbox) | None                     |
+
+What each provider is told, per MCP mode, for a secure session:
+
+| Provider       | MCP `disabled` | MCP `local-only`   | MCP `allowlist`      |
+| -------------- | -------------- | ------------------ | -------------------- |
+| `claude-code`  | enforced       | narrowed (none)    | enforced             |
+| `codex-cli`    | enforced       | narrowed (none)    | enforced             |
+| `mistral-vibe` | enforced       | narrowed (none)    | narrowed (none)      |
+
+`enforced` means the session loads exactly what the mode allows. `narrowed (none)` means it loads no server where the mode allows some, and the session is marked `mcp-narrowed`. `unsupported` means the session is told nothing that holds the mode, and it is marked `mcp-unenforced`. Unsafe sessions read `unsupported` wherever their flags carry no MCP restriction. `codex-cli` is enforced with `--ignore-user-config`, which also leaves out the rest of your `$CODEX_HOME/config.toml`: profiles, model providers and every other setting; sign-in still uses `CODEX_HOME`. `phax security status` reports the same table per MCP mode.
 
 **On Claude Code and Vibe the filesystem jail is not an OS sandbox.** There, `strong` (the
 value `security.json` records) means the file-editing tools are held to the worktree and the
@@ -120,6 +130,8 @@ network control at all.
 - Secure mode uses workspace-write sandbox
 - Writable roots limited to worktree + state root + configured paths
 - Network egress toggled on/off by `network.profile` (`provider-only` → off); no domain allowlist
+- Under `disabled`, `local-only` and `allowlist`, every session starts with `--ignore-user-config`, including `codex exec resume` turns. That leaves out every other key of `$CODEX_HOME/config.toml` (profiles, model providers, any other setting) while sign-in still uses `CODEX_HOME`. `provider-default` is the mode that keeps them
+- Under `allowlist`, each allowlisted server is passed to Codex on its own, as a `-c mcp_servers.<name>=…` override. An entry that is not a local command (a `url`, a name outside letters, digits, `_` and `-`, or any key phax cannot translate) is refused with exit 11, naming the file and the server
 - Non-escaping approval mode
 - Shell runs inside the OS sandbox — any command is permitted but confined (see [Shell command execution](#shell-command-execution))
 
@@ -131,7 +143,8 @@ network control at all.
 - A Vibe agent profile sits above those variables, so phax checks both sides of a turn. Before it, a secure or read-only session is refused when `$VIBE_HOME/agents/accept-edits.toml` (by default `~/.vibe/agents/accept-edits.toml`) exists: it would replace the built-in agent phax runs. Rename it, for example to `my-accept-edits.toml`, and pick it with `--agent my-accept-edits` in your own sessions. After it, phax reads the config the turn ran with from its `export.json` and refuses the turn's result when the bypass flag, `outside_workdir`, a tool setting phax made, MCP or a read-only turn's enabled tools differ, naming the field in `agent-error.log`. This also catches a resumed session that brought back the agent it last ran with
 - The worktree is `--workdir`; each writable root beyond it is one `--add-dir`. Vibe trusts an `--add-dir` root as a project and loads the hooks, agents and tools under its `.vibe/` and `.agents/`, so phax refuses a secure session whose extra writable root already holds either, naming it, and `write_file` and `edit` deny `<root>/.vibe/**` and `<root>/.agents/**` in every root, the worktree included. A repository that tracks its own `.vibe/` config cannot have a phase edit it on Vibe
 - A read-only session (a stop's first and closing turns, decide, authoring) runs in the worktree alone, with no `--add-dir`
-- MCP servers and connectors are off (`VIBE_ENABLE_MCP=false`, `VIBE_ENABLE_CONNECTORS=false`) when `mcp.mode` is `disabled`, and under `allowlist` too: Vibe cannot load only some servers, so it loads none
+- MCP servers and connectors are off (`VIBE_ENABLE_MCP=false`, `VIBE_ENABLE_CONNECTORS=false`) when `mcp.mode` is `disabled`, and under `local-only` and `allowlist` too: Vibe cannot load only some servers, so it loads none and the session is marked `mcp-narrowed`
+- Its `grep` tool stays inside the working directories, like the file tools
 - Network controls are unsupported
 - Shell tool calls are checked against a prefix allowlist of the phase's agent commands through `VIBE_TOOLS` (see [Shell command execution](#shell-command-execution))
 - Vibe 3.1.3 or later is required (`uv tool upgrade mistral-vibe`)
@@ -377,7 +390,7 @@ Each phase writes a `security.json` artifact containing:
 
 ```json
 {
-  "version": 2,
+  "version": 5,
   "mode": "secure",
   "provider": "claude-code",
   "sandboxEnabled": true,
@@ -401,9 +414,11 @@ Each phase writes a `security.json` artifact containing:
 }
 ```
 
+`security.json` is version 5. Its `marks` name what a session was not held to: `partial-filesystem` (the provider's jail is not strong), `mcp-unenforced` (the session was told nothing that holds the MCP mode) and, new in version 5, `mcp-narrowed` (the session loads no server where the mode allows some). MCP marks come from what the session was told (its arguments and the environment phax adds), not from the configured mode alone. Older files still read.
+
 These artifacts are:
 
-- Written to `<run-path>/<phase-id>/security.json`
+- Written to `<run-path>/<phase-id>/security.json`, and rewritten by every session a resume starts, so it shows the posture that session ran under
 - Emitted as `security.policy.applied` semantic telemetry events
 - Included in the `final-report.md` under the **Security** section
 
@@ -476,23 +491,45 @@ Three residuals remain:
 - `phax enter-phase` on another project's run does not know that project's main checkout, so its git calls in that phase worktree run without the `.git` check, with hooks and with fsmonitor.
 - phax takes the main checkout from the directory you run it in. A phax command run from inside a phase worktree takes that worktree for the main checkout, and its git calls there run unchecked. Run phax from the main checkout.
 
+## Resuming a run
+
+A run records its security mode and its provider priority when it starts, each with where it came from (`flag`, `config` or `model-routing`). A resume runs with the recorded values, and says so:
+
+```
+$ phax resume garden-sync --dry-run
+Run "example.garden-sync" (state: rate_limited) — would resume from phase 3: phase-03
+configuration: the run's snapshot of 2026-12-07T09:12:00.000Z
+security: secure (recorded at start, from --security)
+provider priority: claude-code → codex-cli (recorded at start, from --provider-priority)
+```
+
+- **Drift is warned, the recorded value kept.** When the run's configuration (its snapshot, or the file reloaded with `--reload-config`) now gives a `security.profile` other than the recorded mode, the resume prints `Warning: phax.json now says security.profile "unsafe"; this run keeps "secure", the mode it started with. Start a new run to change it.` and resumes with the recorded mode. A configuration saying `isolated` is drift too: a run records only `secure` or `unsafe`, so a resume never runs isolated. A changed `model-routing.json` is warned the same way for a priority taken from it.
+- **`phax resume` has no `--security` option.** The mode of a run does not change.
+- **The banner on resume.** Resuming an `unsafe` run prints the unsafe banner below before anything else.
+- **`--provider-priority` is recorded.** A priority given to a resume replaces the run's recorded priority, and every later resume keeps it without the flag. The resume prints `provider priority: codex-cli → claude-code (from --provider-priority, replaces claude-code → mistral-vibe recorded at start)`. Pause hints are the plain `phax resume <run> --yes`.
+- **A refused resume changes nothing.** The checks of the restarted phase (routing, provider confinement, the acceptance commit, the legacy check) run before the run leaves its state, so a refusal leaves the run, its lock and its files as they were.
+- **`security.json` is rewritten.** Every session a resume starts rewrites its phase's `security.json` with the posture it ran under.
+- **A run started by an earlier release is not resumed.** `phax resume`, `phax reset-phase` and `phax archive` refuse it with exit 2 (see [Upgrading](upgrading.md#release-by-release)).
+
 ## Unsafe Mode Warning
 
-When running in `unsafe` mode, PHAX prints a warning:
+When running in `unsafe` mode, `phax run` prints a warning, and so does `phax resume` of an unsafe run:
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
-│                    ⚠️  UNSAFE MODE WARNING                      │
-│                                                                  │
-│  Running in UNSAFE mode: the agent has HOST-UNRESTRICTED       │
-│  access to:                                                        │
-│    • Filesystem: full host read/write access                   │
-│    • Network: no domain restrictions                             │
-│    • MCP: no MCP server restrictions                             │
-│    • Commands: can run any shell command                        │
-│                                                                  │
-│  This is NOT RECOMMENDED for production use.                   │
-│  Use --security secure or remove --security unsafe.             │
+│  ⚠️  UNSAFE MODE — HOST UNRESTRICTED                               │
+│                                                                 │
+│  Running in unsafe mode grants the agent full host access:     │
+│    • Full filesystem read/write (including ~/.ssh, /etc)       │
+│    • Unrestricted network access                               │
+│    • MCP servers can connect to any endpoint                  │
+│    • Shell commands run with full user permissions             │
+│                                                                 │
+│  THIS IS NOT RECOMMENDED for untrusted prompts or code.        │
+│  Use --security secure (the default) for provider-native      │
+│  sandboxing, or wait for the future external-sandbox mode.     │
+│                                                                 │
+│  Set security.profile in phax.json to change the default.       │
 └─────────────────────────────────────────────────────────────┘
 ```
 
