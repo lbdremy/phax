@@ -12,6 +12,9 @@ import { readmeDescription } from "./generate.js";
 import { parseMarkdown, plainText } from "./markdown.js";
 import type { HomeFeature, PageMap } from "./pageMap.js";
 
+/** The title: phax.run's home heading. */
+export const TITLE = "Build your software factory with phax.";
+
 /** The pitch to a person: README.md, both package.json files, the home tagline, the site description. */
 export const PERSON_PITCH =
   "phax is verified delegation for AI coding agents: hand work to Claude Code, OpenAI Codex or Mistral Vibe and get back facts, not claims. Every phase passed your checks, every file is accounted for, every finding has a fate, and the history stays in Git.";
@@ -146,14 +149,23 @@ export const REJECTED_NAMES: ReadonlyArray<string> = [
   "software factory",
 ];
 
-/** Who a place speaks to: a person, an agent, or no one in particular (it carries the name but no pitch). */
-export type Reader = "person" | "agent" | "name";
+/**
+ * Who a place speaks to: a person, an agent, no one in particular (it carries
+ * the name but no pitch), or anyone reading the title (phax.run's home heading).
+ */
+export type Reader = "person" | "agent" | "name" | "title";
 
 /** What one place says about phax. `label` is what a finding names: a file path or a surface. */
 export interface Place {
   readonly label: string;
   readonly reader: Reader;
   readonly text: string;
+}
+
+/** The text of one page or place, paragraph by paragraph. `label` is what a finding names. */
+export interface PageText {
+  readonly label: string;
+  readonly paragraphs: ReadonlyArray<string>;
 }
 
 // ---------------------------------------------------------------------------
@@ -340,6 +352,7 @@ export function commandPaths(tree: CommandTree): ReadonlySet<string> {
 const PITCHES: Readonly<Record<Exclude<Reader, "name">, string>> = {
   person: PERSON_PITCH,
   agent: AGENT_PITCH,
+  title: TITLE,
 };
 
 /** A person or agent place that does not carry its reader's pitch word for word. */
@@ -376,6 +389,16 @@ export function checkRejectedNames(places: ReadonlyArray<Place>): ReadonlyArray<
       (match) => `✗ ${place.label}: names phax "${match[0]}"`,
     ),
   );
+}
+
+/** A paragraph saying "verified code" without naming your project's own checks or your gates. */
+export function checkVerifiedAgainst(_pages: ReadonlyArray<PageText>): ReadonlyArray<string> {
+  throw new Error("not implemented: checkVerifiedAgainst");
+}
+
+/** A paragraph using the whole word "proven". */
+export function checkProven(_pages: ReadonlyArray<PageText>): ReadonlyArray<string> {
+  throw new Error("not implemented: checkProven");
 }
 
 /** A list under the agent pitch that is not AGENT_DETAIL, item for item and in order. */
