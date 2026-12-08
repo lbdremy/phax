@@ -156,7 +156,7 @@ These commands exit with the code of the process they handed the terminal to, wh
 - The what's-next lines after a run reaches review are notes. The answer holds the phase count, the pull request, the completions and the final report's path.
 - Under `--json`, the order of stdout against stderr is not a contract. Within stderr, the order is the order they happened.
 
-`phax security status --json` answers each provider's `mcp` as an object keyed by MCP mode, `{ "disabled", "local-only", "allowlist" }`, each `enforced`, `narrowed` or `unsupported`:
+`phax security status --json` answers each provider's `mcp` as an object keyed by MCP mode, `{ "disabled", "local-only", "allowlist" }`, each `enforced`, `narrowed` or `unsupported`. It replaces the `mcpAllowlist` key (`"supported"` or `"unsupported"`) releases before 0.47.0 answered:
 
 ```
 {"provider":"codex-cli","available":true,"filesystemJail":"strong","mcp":{"disabled":"enforced","local-only":"narrowed","allowlist":"enforced"},"defaultSecureSupported":true}
