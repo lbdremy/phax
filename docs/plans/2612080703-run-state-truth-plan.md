@@ -37,9 +37,9 @@ This plan introduces no new command: every step it relies on is already in the `
 - The writers, taken from the code (§10 open item). run-status.json is written by the effect runner behind `dispatch()` (reached by executePlan, fixLoop, handoffGeneration, commit, closeStop, interactiveStop, cleanup, finalReview, archive and resetPhase), by reset-phase's direct write in `src/app/resetPhase.ts`, by `recordGateProfileInRunStatus` in `src/app/gates.ts`, by resume's write in `src/app/resume.ts`, by the interrupt handler in `src/cli/interruptHandler.ts`, and by `createRunFolder` (new runs only, never a legacy one). The only CLI commands that name an existing run and reach them are `phax resume`, `phax reset-phase` and `phax archive`. Every other writer is covered at its write entry. `phax prune` deletes a run folder without dispatching. phase-02 confirms that against the code, and changes prune so it never dispatches on a legacy run if it does.
 - "The last release before this one" in the legacy sentence is the previous minor of PHAX_RELEASE (`phax 0.46` for 0.47.0), since phax releases every minor. Loss accepted: a skipped minor would make the sentence name a release that was never published.
 - Reading a legacy run. `readRunStatusFile` answers either the current status or the legacy file in its own frozen type with its stamp, never an older file lifted into the current type. The commands that only read (`phax ls`, `phax session-info` and the other status and records readers) take what they show from a read-only view built from either answer. Writers accept only the current answer. Loss accepted: reading commands are written against that view, not against `RunStatus`.
-- q-legacy-at-rest is superseded. The revised spec re-decides q-legacy as `refuse-legacy`: no legacy run is ever written, lifted or held in an in-memory variant, so none of the question's three options applies. The revision rules keep the question as it was; the operator closes it with the reserved `other` through `phax artifact decide`. No phase is written to any of its options.
+- q-legacy-at-rest is closed by the operator's verdict `other` of 2026-12-08: the revised spec re-decides q-legacy as `refuse-legacy`, so no legacy run is ever written, lifted or held in an in-memory variant, and none of the question's three options applies. No phase is written to any of its options; phase-01 and phase-02 follow the revised spec.
 
-## Open questions
+## Arbitrated questions
 
 ### q-legacy-at-rest — A legacy run (run-status.json stamped 0.33.0 or older, with no `security` or `providerPriority`) can be rewritten before its first resume by any `dispatch()` that is not a resume: `phax archive`, `phax reset-phase`, a cleanup. The new fields are required and the reader has no configuration from which to lift them. How is such a run held in memory and written back?
 
@@ -48,6 +48,13 @@ This plan introduces no new command: every step it relies on is already in the `
 - lift-with-context — Give every reader of run-status.json the run's configuration snapshot and the home's model-routing.json, so a legacy file lifts to `{ mode, source: "unrecorded" }` wherever it is read. — abandons: Pure readers and the first resume as the moment of recording: every read site gains configuration reads, and an archive or reset-phase records a value the spec says the resume takes.
 
 Recommendation: keep-frozen-shape — It honours the normative surface exactly (every current-stamp file names a mode and a priority) and the non-goal of not rewriting the run-status.json of runs that are not resumed into the new shape. The cost sits in one place, `dispatch()`, which is already the only writer. pending-variant changes an approved normative surface, and lift-with-context records values at a moment the spec does not name. Phase-01 is written to the recommendation. Another verdict reshapes only phase-01's reader and writer instructions.
+
+Decision: other — by operator (Rémy Loubradou), 2026-12-08
+Why: Decided by the operator on 2026-12-08: moot. The spec's q-legacy is now refuse-legacy: every writer of an older run's run-status.json refuses with exit 2 naming the release to finish it with, so a legacy run is never held in a new variant nor written back; read-only commands read it by its frozen shape. The phases follow the revised spec (phase-01/02). Advocate: The strongest case for keep-frozen-shape: it lets a run started by an earlier release be archived or reset with the current phax, writing it back at its frozen shape, so no operator is forced to keep an older release installed just to finish a paused run. Principles: E0, C2, P9. Reversibility: cheap. Revised: preamble.technicalArbitrations. Phase: phase-02.
+
+## Decision log
+
+- 2026-12-08 q-legacy-at-rest decided other — operator (Rémy Loubradou) — revised 1 section
 
 ---
 
