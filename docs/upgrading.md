@@ -39,6 +39,7 @@ A run is finished with the phax release that started it. When a release changes 
 - **Allowlisted servers are passed to Codex one by one.** An `mcp.allow` entry Codex cannot take (a `url`, a remote server, a name outside letters, digits, `_` and `-`, or any key phax does not translate) is refused with exit 11, naming the file and the server.
 - **Vibe `local-only` loads no server**, and Vibe's `grep` tool stays inside the working directories.
 - **`security.json` is version 5** with the `mcp-narrowed` mark. MCP marks follow what each session was told, and `phax security status` reports them per MCP mode.
+- **`phax security status --json` no longer has `mcpAllowlist`.** Each provider's `mcpAllowlist` (`"supported"` or `"unsupported"`) is replaced by `mcp`, an object keyed by MCP mode, `{ "disabled", "local-only", "allowlist" }`, each `enforced`, `narrowed` or `unsupported`. A script that read `.mcpAllowlist` reads `.mcp.allowlist` now. See [Machine answers](json-output.md).
 - **A refused resume no longer fails the run.** The checks of the restarted phase run before the run leaves its state, so a refusal leaves it as it was. A resumed session rewrites its phase's `security.json`.
 - **Review sessions are granted the named git subcommands only**, not a bare `git`.
 
