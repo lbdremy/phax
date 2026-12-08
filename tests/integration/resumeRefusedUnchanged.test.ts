@@ -1,6 +1,7 @@
 /**
  * A resume refused at the restarted phase changes nothing (spec run-state-truth,
- * ac-refused-resume-unchanged): a Vibe confinement refusal and a missing acceptance commit each
+ * ac-refused-resume-unchanged): a Vibe confinement refusal (at phase-03, and at phase-01, where a
+ * resume also restarts the run's start) and a missing acceptance commit each
  * exit with that refusal's own code (11) and leave run-status.json, every phase's status.json and
  * every security.json byte-identical, the run still `rate_limited` with the same stoppedReason,
  * lastError and updatedAt. Once the cause is removed, the same resume restarts phase-03.
@@ -193,9 +194,11 @@ function routedBackend(real: BackendOps): BackendOps {
 }
 
 interface PausedRunOptions {
-  /** The plan's phase-03 model; the fixture's Claude model, like phase-01's and phase-02's, when
-   *  undefined. */
-  readonly phase03Model?: string;
+  /** The phase the run pauses at (its first session hits a rate limit); phase-03 by default. */
+  readonly pauseAt?: "phase-01" | "phase-03";
+  /** The model of the phase the run pauses at; the fixture's Claude model, like the other
+   *  phases', when undefined. */
+  readonly pausedModel?: string;
   /** Whether phase-02 is an acceptance phase passed by phase-03. */
   readonly acceptancePair?: boolean;
 }
@@ -254,7 +257,8 @@ const readJson = (path: string): Record<string, unknown> =>
 /**
  * The `foo` run of the `acme` project (three phases, secure, priority claude-code then
  * mistral-vibe), started by `phax run` and paused as `rate_limited` before phase-03 once phase-01
- * and phase-02 committed. The process's working directory is the repository until `cleanup`.
+ * and phase-02 committed, or at phase-01's first session with `pauseAt: "phase-01"`. The
+ * process's working directory is the repository until `cleanup`.
  */
 async function createPausedRun(options: PausedRunOptions = {}): Promise<PausedRun> {
   const restoreGit = isolateGit();
@@ -293,6 +297,9 @@ async function createPausedRun(options: PausedRunOptions = {}): Promise<PausedRu
     const env = { PHAX_HOME: phaxHome, CODEX_HOME: codexHome, VIBE_HOME: vibeHome };
 
     const pair = options.acceptancePair === true;
+    const pauseAt = options.pauseAt ?? "phase-03";
+    const pausedPhase =
+      options.pausedModel === undefined ? {} : { model: options.pausedModel, effort: "high" };
     const r = createPreflightRepo({
       config: {
         security: { profile: "secure" },
@@ -300,7 +307,7 @@ async function createPausedRun(options: PausedRunOptions = {}): Promise<PausedRu
       },
       plan: {
         phases: [
-          {},
+          pauseAt === "phase-01" ? pausedPhase : {},
           pair
             ? {
                 headerLines: [
@@ -310,7 +317,7 @@ async function createPausedRun(options: PausedRunOptions = {}): Promise<PausedRu
                 plannedFilesToCreate: [ACCEPTANCE_FILE, "src/step-02.ts"],
               }
             : {},
-          options.phase03Model === undefined ? {} : { model: options.phase03Model, effort: "high" },
+          pauseAt === "phase-03" ? pausedPhase : {},
         ],
       },
       files: { ".gitignore": ".phax-context/\n" },
@@ -324,7 +331,7 @@ async function createPausedRun(options: PausedRunOptions = {}): Promise<PausedRu
 
     world.sessions.length = 0;
     world.pausing.clear();
-    world.pausing.add("phase-03");
+    world.pausing.add(pauseAt);
     world.acceptancePair = pair;
     world.realVibe = false;
     const paused = await call(["run", "--plan", "plan.md"]);
@@ -334,14 +341,14 @@ async function createPausedRun(options: PausedRunOptions = {}): Promise<PausedRu
       paused.code === 0 ||
       state !== "rate_limited" ||
       !world.sessions.includes(
-        `run phase-03 ${options.phase03Model === VIBE_MODEL ? "mistral-vibe" : "claude-code"}`,
+        `run ${pauseAt} ${options.pausedModel === VIBE_MODEL ? "mistral-vibe" : "claude-code"}`,
       )
     ) {
       throw new Error(
-        `the run did not pause before phase-03 (exit ${paused.code}, ${String(state)}, ${world.sessions.join("; ")}):\n${paused.err}`,
+        `the run did not pause before ${pauseAt} (exit ${paused.code}, ${String(state)}, ${world.sessions.join("; ")}):\n${paused.err}`,
       );
     }
-    for (const phase of ["phase-01", "phase-02"]) {
+    for (const phase of pauseAt === "phase-03" ? ["phase-01", "phase-02"] : []) {
       const phaseState = readJson(join(runPath, phase, "status.json"))["state"];
       if (phaseState !== "cleaned_up" && phaseState !== "committed") {
         throw new Error(`${phase} did not commit (${String(phaseState)})`);
@@ -388,9 +395,9 @@ function expectUnchanged(
   expect(status["updatedAt"]).toEqual(was["updatedAt"]);
 }
 
-/** The first session the resume asked for is phase-03's. */
-function expectResumedFromPhase03(resumed: RunnerCallResult): void {
-  expect(world.sessions[0], resumed.err).toMatch(/^run phase-03 /);
+/** The first session the resume asked for is `phase`'s. */
+function expectResumedFrom(resumed: RunnerCallResult, phase = "phase-03"): void {
+  expect(world.sessions[0], resumed.err).toMatch(new RegExp(`^run ${phase} `));
 }
 
 let run: PausedRun | undefined;
@@ -406,7 +413,7 @@ describe(
   () => {
     // ac-refused-resume-unchanged: Vibe confinement
     it("refuses a Vibe phase-03 beside a user accept-edits agent with exit 11, changes no file, and resumes once the agent is gone", async () => {
-      run = await createPausedRun({ phase03Model: VIBE_MODEL });
+      run = await createPausedRun({ pausedModel: VIBE_MODEL });
       world.realVibe = true;
       const override = join(run.vibeHome, "agents", "accept-edits.toml");
       mkdirSync(join(run.vibeHome, "agents"), { recursive: true });
@@ -422,7 +429,29 @@ describe(
       rmSync(override);
       world.sessions.length = 0;
       const resumed = await run.call(["resume", run.runRef, "--yes"]);
-      expectResumedFromPhase03(resumed);
+      expectResumedFrom(resumed);
+    });
+
+    // ac-refused-resume-unchanged: a resume restarting at phase-01, where the run's start (its
+    // branch, its gate profile) is run again only once the restart check passed
+    it("refuses a Vibe phase-01 beside a user accept-edits agent with exit 11, changes no file, and resumes once the agent is gone", async () => {
+      run = await createPausedRun({ pauseAt: "phase-01", pausedModel: VIBE_MODEL });
+      world.realVibe = true;
+      const override = join(run.vibeHome, "agents", "accept-edits.toml");
+      mkdirSync(join(run.vibeHome, "agents"), { recursive: true });
+      writeFileSync(override, 'name = "accept-edits"\n');
+      const before = runFiles(run.runPath);
+
+      const refused = await run.call(["resume", run.runRef, "--yes"]);
+
+      expect(refused.code, refused.err).toBe(11);
+      expect(refused.err).toContain(`${override} replaces Vibe's built-in accept-edits agent`);
+      expectUnchanged(run, before, refused);
+
+      rmSync(override);
+      world.sessions.length = 0;
+      const resumed = await run.call(["resume", run.runRef, "--yes"]);
+      expectResumedFrom(resumed, "phase-01");
     });
 
     // ac-refused-resume-unchanged: missing acceptance commit
@@ -445,7 +474,7 @@ describe(
       writeFileSync(phase02Status, noted);
       world.sessions.length = 0;
       const resumed = await run.call(["resume", run.runRef, "--yes"]);
-      expectResumedFromPhase03(resumed);
+      expectResumedFrom(resumed);
     });
   },
 );
