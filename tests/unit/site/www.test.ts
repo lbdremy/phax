@@ -397,11 +397,16 @@ function docPage(h1: string, body: string): string {
   );
 }
 
-function homePage(overrides: { title?: string; tagline?: string; links?: string[] } = {}): string {
+function homePage(
+  overrides: { title?: string; tagline?: string; links?: string[]; goldenPath?: boolean } = {},
+): string {
   const links = overrides.links ?? READERS.map((reader) => reader.route);
   return docPage(
     overrides.title ?? TITLE,
     `<p class="phax-www__tagline">${overrides.tagline ?? TAGLINE}</p><p>${PERSON_PITCH.replaceAll("'", "&#x27;")}</p>` +
+      (overrides.goldenPath === false
+        ? ""
+        : '<section class="phax-path" aria-label="The golden path"><svg></svg></section>') +
       links.map((link) => `<a class="phax-www__overview" href="${link}">o</a>`).join("") +
       '<a href="/compare">Compare</a>',
   );
@@ -445,6 +450,13 @@ describe("checkWwwPages", () => {
       `✗ site/www/doc_build/index.html: the first text after the h1 is not the tagline "${TAGLINE}"`,
       "✗ site/www/doc_build/index.html: the overviews link /developers, /tech-leads, not /tech-leads, /developers, /delegation",
       '✗ site/www/doc_build/index.html: og:image:alt is "phax", not "phax — the golden path, just facts"',
+    ]);
+  });
+
+  it("names a home without the golden path", () => {
+    const home = homePage({ goldenPath: false });
+    expect(checkWwwPages(wwwPageMap, WWW_SITE, builtWww({ "index.html": home }))).toEqual([
+      "✗ site/www/doc_build/index.html: the golden path (site/theme/GoldenPath.tsx) is missing",
     ]);
   });
 

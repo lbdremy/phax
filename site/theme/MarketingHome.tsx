@@ -1,11 +1,13 @@
 // phax.run's home (the `marketingHome` frontmatter site/build/www.ts writes),
 // in order: the title as the page's h1, the tagline right under it, the person
-// pitch, the install command and the docs link, the tour and the live run, one
-// overview per reader linking that reader's page, and the footer row. The
-// build checks the built page against the positioning store.
+// pitch, the install command and the docs link, the tour and the live run, the
+// golden path under them following that run (GoldenPath.tsx), one overview per
+// reader linking that reader's page, and the footer row. The build checks the
+// built page against the positioning store.
 import { useFrontmatter } from "@rspress/core/runtime";
 import { Fragment, type ReactElement } from "react";
 import type { WwwHomeLink, WwwOverview } from "../build/www.js";
+import { GoldenPath } from "./GoldenPath.js";
 import { InstallCommand } from "./InstallCommand.js";
 import { LiveRun } from "./LiveRun.js";
 import { LiveRunPlayback } from "./playback.js";
@@ -81,6 +83,7 @@ export function MarketingHome(): ReactElement | null {
             <LiveRun />
           </div>
         </section>
+        <GoldenPath />
         <ul className="phax-www__overviews">
           {home.overviews.map((overview) => (
             <li key={overview.link}>

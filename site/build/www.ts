@@ -60,6 +60,9 @@ import { README, splitReadme } from "./sources.js";
 /** phax.run's origin. */
 export const WWW_ORIGIN = "https://phax.run";
 
+/** The accessible name of the golden path's section (site/theme/GoldenPath.tsx) on the home. */
+const GOLDEN_PATH_LABEL = "The golden path";
+
 /** phax.run's build output, as findings name it. */
 export const WWW_OUT_LABEL = "site/www/doc_build";
 
@@ -765,7 +768,8 @@ function sentenceCount(text: string): number {
  * Every way a built phax.run page differs from what it must say, as
  * `✗ site/www/doc_build/<page>: …` lines: the home's h1 is the title, the
  * first text after it the tagline and the next paragraph the person pitch,
- * its overviews link the reader routes in READERS order, each one built, and
+ * it holds the golden path, its overviews link the reader routes in READERS
+ * order, each one built, and
  * its og:image:alt is OG_IMAGE_ALT; /delegation opens with the agent pitch and
  * links the docs' agent page and llms.txt; Work with us has its title, at most
  * two sentences and the mailto link; every comparison of the map is built.
@@ -810,6 +814,12 @@ export function checkWwwPages(
         findings.push(`${at}: the paragraph after the tagline is not the person pitch`);
       }
     }
+    const path = tagsNamed(home.html, "section").some(
+      (section) =>
+        /\bphax-path\b/.test(section.attributes.get("class") ?? "") &&
+        section.attributes.get("aria-label") === GOLDEN_PATH_LABEL,
+    );
+    if (!path) findings.push(`${at}: the golden path (site/theme/GoldenPath.tsx) is missing`);
     const overviews = tagsNamed(home.html, "a")
       .filter((anchor) => /\bphax-www__overview\b/.test(anchor.attributes.get("class") ?? ""))
       .map((anchor) => wwwPath(decodeEntities(anchor.attributes.get("href") ?? "")) ?? "");
