@@ -1,5 +1,5 @@
 ---
-status: Approved
+status: Completed
 source-spec: docs/specs/2612071703-run-state-truth.md
 completes-spec: true
 approved:
