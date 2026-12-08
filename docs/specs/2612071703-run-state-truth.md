@@ -567,13 +567,7 @@ Given a code review, a compliance review, an authoring, a decide and a revise se
 
 ## 9. Open questions
 
-### q-codex-user-settings — `--ignore-user-config` drops every other key of the user's `$CODEX_HOME/config.toml` from phax's Codex sessions under `disabled`, `local-only` and `allowlist`: profiles, model providers (a gateway, Azure or a local endpoint), and any other setting. Authentication is unaffected. Is that loss accepted, or does phax carry some settings over?
-
-- documented-loss — Accept it: phax passes only its own settings (model, effort, sandbox, approval, writable roots, network), and docs/security.md and docs/upgrading.md say what is left out and that `provider-default` keeps the user config — abandons: A Codex set up through config.toml with a custom model provider or profile: under `disabled`, `local-only` or `allowlist` its sessions run against Codex's defaults, or fail, until the operator switches that run to `provider-default` (with its MCP servers) or moves the setting elsewhere.
-- declared-overrides — Let the codex-cli entry of providers.json list `-c` settings phax passes to every Codex session, refusing any key under `mcp_servers` or `projects` — abandons: A bounded run: a new config key to design, validate and document, and a second route by which a setting can reach a confined session, which this spec would have to keep honest.
-- read-and-carry — Read the user's config.toml and carry its non-MCP keys over with `-c` — abandons: phax's promise that it never reads a provider's configuration, and the rule that tests never read ~/.codex.
-
-Recommendation: documented-loss — phax already passes every setting its sessions rely on, so the loss falls only on setups that route Codex through a custom provider in config.toml. Those setups keep `provider-default` as a stated way out. Carrying settings over would either break the never-read promise or open a new surface this run does not need. A declared-overrides key can follow as its own change if the records show operators need it. §5 (`codex-own-settings`, `capability-truth`) is written to this option.
+None.
 
 ## 9b. Arbitrated questions
 
@@ -618,6 +612,17 @@ Recommendation: none-marked — It keeps the part of the direction that matters,
 
 Decision: none-marked — by operator (Rémy Loubradou), 2026-12-07
 Why: Decided by the operator on 2026-12-07. Advocate: The strongest case for read-provider-config: it is the only option that honours `local-only` as written, keeping local servers while excluding remote ones. Principles: S1, C1. Reversibility: cheap. Revised: none.
+
+### q-codex-user-settings — `--ignore-user-config` drops every other key of the user's `$CODEX_HOME/config.toml` from phax's Codex sessions under `disabled`, `local-only` and `allowlist`: profiles, model providers (a gateway, Azure or a local endpoint), and any other setting. Authentication is unaffected. Is that loss accepted, or does phax carry some settings over?
+
+- documented-loss — Accept it: phax passes only its own settings (model, effort, sandbox, approval, writable roots, network), and docs/security.md and docs/upgrading.md say what is left out and that `provider-default` keeps the user config — abandons: A Codex set up through config.toml with a custom model provider or profile: under `disabled`, `local-only` or `allowlist` its sessions run against Codex's defaults, or fail, until the operator switches that run to `provider-default` (with its MCP servers) or moves the setting elsewhere.
+- declared-overrides — Let the codex-cli entry of providers.json list `-c` settings phax passes to every Codex session, refusing any key under `mcp_servers` or `projects` — abandons: A bounded run: a new config key to design, validate and document, and a second route by which a setting can reach a confined session, which this spec would have to keep honest.
+- read-and-carry — Read the user's config.toml and carry its non-MCP keys over with `-c` — abandons: phax's promise that it never reads a provider's configuration, and the rule that tests never read ~/.codex.
+
+Recommendation: documented-loss — phax already passes every setting its sessions rely on, so the loss falls only on setups that route Codex through a custom provider in config.toml. Those setups keep `provider-default` as a stated way out. Carrying settings over would either break the never-read promise or open a new surface this run does not need. A declared-overrides key can follow as its own change if the records show operators need it. §5 (`codex-own-settings`, `capability-truth`) is written to this option.
+
+Decision: documented-loss — by operator (Rémy Loubradou), 2026-12-08
+Why: Decided by the operator on 2026-12-08. Probe of the same day (codex-cli 0.172.0, same scratch CODEX_HOME, no credential): `codex exec resume --help` lists `--ignore-user-config`; `codex exec resume --last --ignore-user-config 'say ok'` started no MCP server (no marker), while `codex exec resume --last 'say ok'` without it started the user's (`started user`). So the fix and handoff turns that resume a Codex session take the flag too; §10's open item on `codex exec resume` is settled: they are told, not marked. Advocate: The strongest case for declared-overrides: a Codex set up through a custom model provider or profile keeps working under every MCP mode, through a setting the operator declares in providers.json, instead of being sent back to provider-default with its MCP servers. Principles: S1, C1, E0. Reversibility: cheap. Revised: none.
 
 ## 10. Implementation-planning note
 
@@ -721,3 +726,4 @@ provider priority: claude-code → codex-cli (recorded at start, from --provider
 - 2026-12-07 q-legacy decided lift-marked — operator (Rémy Loubradou)
 - 2026-12-07 q-codex-allowlist decided all-off-marked — operator (Rémy Loubradou)
 - 2026-12-07 q-local-only decided none-marked — operator (Rémy Loubradou)
+- 2026-12-08 q-codex-user-settings decided documented-loss — operator (Rémy Loubradou)
