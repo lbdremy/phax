@@ -835,14 +835,15 @@
       "rationale": "The lifted resume reproduces SEC-04 only for a run started with a `--security` that contradicts its own configuration, which is rare. The note and the `unrecorded` source make that case visible on screen and on the record. `isolated` stays refused either way. Refusing costs every operator their paused runs at the upgrade. Neither option adds a shim: `unrecorded` is an explicit variant of a required field.",
       "verdict": {
         "kind": "decided",
-        "chosen": "lift-marked",
+        "chosen": "refuse-legacy",
         "abandoned": [
-          "refuse-legacy"
+          "lift-marked"
         ],
-        "why": "Decided by the operator on 2026-12-07.",
-        "advocate": "The strongest case for refuse-legacy: refusing leaves no run resuming under a mode nobody recorded, closing SEC-04 completely for in-flight runs.",
+        "why": "Re-decided by the operator on 2026-12-08: a run is finished with the release that started it; a release refuses an older run only where the run-state contract changed, at every writer, naming the release to finish it with. Replaces lift-marked.",
+        "advocate": "The strongest case for lift-marked: operators keep the completed phases of every run in flight at the upgrade, and the one case it leaves open (a `--security` that contradicts its own profile) resumes once, visibly, with a note and an `unrecorded` source.",
         "principles": [
-          "S1",
+          "S2",
+          "S3",
           "E0"
         ],
         "reversibility": "cheap",
@@ -850,10 +851,38 @@
           "kind": "operator",
           "name": "Rémy Loubradou"
         },
-        "at": "2026-12-07T19:36:43.253Z",
-        "revised": []
+        "at": "2026-12-08T08:49:48.310Z",
+        "revised": [
+          "terminology",
+          "requirements",
+          "surface",
+          "acceptanceCriteria",
+          "nonGoals",
+          "planningNote"
+        ]
       },
-      "history": []
+      "history": [
+        {
+          "kind": "decided",
+          "chosen": "lift-marked",
+          "abandoned": [
+            "refuse-legacy"
+          ],
+          "why": "Decided by the operator on 2026-12-07.",
+          "advocate": "The strongest case for refuse-legacy: refusing leaves no run resuming under a mode nobody recorded, closing SEC-04 completely for in-flight runs.",
+          "principles": [
+            "S1",
+            "E0"
+          ],
+          "reversibility": "cheap",
+          "by": {
+            "kind": "operator",
+            "name": "Rémy Loubradou"
+          },
+          "at": "2026-12-07T19:36:43.253Z",
+          "revised": []
+        }
+      ]
     },
     {
       "id": "q-codex-allowlist",

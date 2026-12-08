@@ -673,8 +673,9 @@ Why: Decided by the operator on 2026-12-07. Advocate: The strongest case for ref
 
 Recommendation: lift-marked — The lifted resume reproduces SEC-04 only for a run started with a `--security` that contradicts its own configuration, which is rare. The note and the `unrecorded` source make that case visible on screen and on the record. `isolated` stays refused either way. Refusing costs every operator their paused runs at the upgrade. Neither option adds a shim: `unrecorded` is an explicit variant of a required field.
 
-Decision: lift-marked — by operator (Rémy Loubradou), 2026-12-07
-Why: Decided by the operator on 2026-12-07. Advocate: The strongest case for refuse-legacy: refusing leaves no run resuming under a mode nobody recorded, closing SEC-04 completely for in-flight runs. Principles: S1, E0. Reversibility: cheap. Revised: none.
+Decision: refuse-legacy — by operator (Rémy Loubradou), 2026-12-08
+Why: Re-decided by the operator on 2026-12-08: a run is finished with the release that started it; a release refuses an older run only where the run-state contract changed, at every writer, naming the release to finish it with. Replaces lift-marked. Advocate: The strongest case for lift-marked: operators keep the completed phases of every run in flight at the upgrade, and the one case it leaves open (a `--security` that contradicts its own profile) resumes once, visibly, with a note and an `unrecorded` source. Principles: S2, S3, E0. Reversibility: cheap. Revised: terminology, requirements, surface, acceptanceCriteria, nonGoals, planningNote.
+Earlier decision: lift-marked — by operator (Rémy Loubradou), 2026-12-07
 
 ### q-codex-allowlist — Codex under `mcp.mode: "allowlist"` if the probe shows Codex can only drop every server, not load chosen ones: refuse it at start, or run with no server and a mark?
 
@@ -814,4 +815,5 @@ provider priority: claude-code → codex-cli (recorded at start, from --provider
 - 2026-12-07 q-legacy decided lift-marked — operator (Rémy Loubradou)
 - 2026-12-07 q-codex-allowlist decided all-off-marked — operator (Rémy Loubradou)
 - 2026-12-07 q-local-only decided none-marked — operator (Rémy Loubradou)
+- 2026-12-08 q-legacy decided refuse-legacy — operator (Rémy Loubradou) — revised 6 sections
 - 2026-12-08 q-codex-user-settings decided documented-loss — operator (Rémy Loubradou)
