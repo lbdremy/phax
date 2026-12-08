@@ -2,7 +2,9 @@
 // /compare/<name> answers 301 to the same path on phax.run. The `_redirects`
 // file is generated from the COMPARISONS list phax.run renders (the Worker's
 // static assets serve it with no script), and the build checks it against the
-// routes phax.run built. Pure: callers read the built files.
+// routes phax.run built. At deploy, the docs preview check
+// (site/build/preview-check.ts) requests one old route on the uploaded
+// preview and requires the 301 itself. Pure: callers read the built files.
 import { WWW_ORIGIN, type Comparison } from "./www.js";
 
 /** The generated file's URL path in docs.phax.run's public files. */

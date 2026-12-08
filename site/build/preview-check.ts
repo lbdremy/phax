@@ -3,18 +3,26 @@
 // uploaded version's id and preview alias URL from wrangler's ND-JSON output
 // file (WRANGLER_OUTPUT_FILE_PATH), requires that preview to serve the
 // release's registry schema as CORS-readable JSON and a home page labelled
-// with the release, then hands the version id to the promote step as the
-// step output `version-id`. It reads no credential. Exits 1 on failure.
+// with the release, and one old /compare/<name> route, requested without
+// following redirects, to answer 301 to the same path on phax.run (the
+// `_redirects` file the Worker's static assets apply), then hands the version
+// id to the promote step as the step output `version-id`. It reads no
+// credential. Exits 1 on failure.
 //   tsx site/build/preview-check.ts --upload-output <file> --tag vX.Y.Z
 import { appendFileSync, readFileSync } from "node:fs";
 import { setTimeout } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { COMPARISONS } from "../www/pages.js";
 import type { Fetch } from "./deploy-guard.js";
+import { WWW_ORIGIN } from "./www.js";
 
 const ATTEMPTS = 12;
 const RETRY_DELAY_MS = 5_000;
 const FETCH_TIMEOUT_MS = 30_000;
+
+/** The old docs route the check requests: the first comparison phax.run renders. */
+const REDIRECTED_ROUTE = COMPARISONS[0]?.route ?? "/compare";
 
 /** The preview alias for a release tag, as release.yml's `${RELEASE_TAG//./-}`: v0.18.0 → v0-18-0. */
 export function previewAlias(tag: string): string {
@@ -87,6 +95,17 @@ async function probe(
     const body = await home.text();
     if (home.status !== 200) return `${homeUrl} answered ${home.status}`;
     if (!body.includes(`v${release}`)) return `${homeUrl} does not show v${release}`;
+    const redirectUrl = `${base}${REDIRECTED_ROUTE}`;
+    const redirect = await fetch(redirectUrl, {
+      redirect: "manual",
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+    });
+    await redirect.body?.cancel();
+    const location = redirect.headers.get("location") ?? "(none)";
+    const target = `${WWW_ORIGIN}${REDIRECTED_ROUTE}`;
+    if (redirect.status !== 301 || location !== target) {
+      return `${redirectUrl} answered ${redirect.status} with Location ${location}, not 301 to ${target}`;
+    }
     return undefined;
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);

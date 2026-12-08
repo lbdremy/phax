@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Fetch } from "../../../site/build/deploy-guard.js";
 import { checkPreview, previewAlias, readUpload } from "../../../site/build/preview-check.js";
+import { COMPARISONS } from "../../../site/www/pages.js";
 
 const PREVIEW = "https://v0-18-0-phax-docs.example.workers.dev";
 
@@ -75,12 +76,23 @@ interface Site {
   readonly cors?: string | undefined;
   readonly homeStatus?: number;
   readonly home?: string;
+  readonly redirectStatus?: number;
+  readonly location?: string | undefined;
 }
 
-/** A fake preview answering the registry schema and the home page as `site` says. */
+/** The old docs route the check requests, and where it must redirect. */
+const OLD_ROUTE = COMPARISONS[0]?.route ?? "";
+const TARGET = `https://phax.run${OLD_ROUTE}`;
+
+/**
+ * A fake preview answering the registry schema, the home page and the old
+ * comparison route as `site` says. The old route answers its redirect only to
+ * a request that does not follow redirects; a following request sees the
+ * target's page, as a fetch that followed the 301 would.
+ */
 function previewSite(site: Site): { readonly fetch: Fetch; readonly urls: Array<string> } {
   const urls: Array<string> = [];
-  const fetch: Fetch = async (url) => {
+  const fetch: Fetch = async (url, init) => {
     urls.push(url);
     if (url === `${PREVIEW}/schemas/registry/0.18.0.json`) {
       const headers = new Headers({ "content-type": site.contentType ?? "application/json" });
@@ -93,6 +105,13 @@ function previewSite(site: Site): { readonly fetch: Fetch; readonly urls: Array<
         status: site.homeStatus ?? 200,
         headers: { "content-type": "text/html" },
       });
+    }
+    if (url === `${PREVIEW}${OLD_ROUTE}`) {
+      if (init?.redirect !== "manual") return new Response("<h1>moved</h1>", { status: 200 });
+      const headers = new Headers();
+      const location = "location" in site ? site.location : TARGET;
+      if (location !== undefined) headers.set("location", location);
+      return new Response(null, { status: site.redirectStatus ?? 301, headers });
     }
     return new Response("not found", { status: 404 });
   };
@@ -118,7 +137,11 @@ describe("checkPreview", () => {
     expect(
       await checkPreview({ fetch, sleep, previewUrl: PREVIEW, release: "0.18.0" }),
     ).toBeUndefined();
-    expect(urls).toEqual([`${PREVIEW}/schemas/registry/0.18.0.json`, `${PREVIEW}/`]);
+    expect(urls).toEqual([
+      `${PREVIEW}/schemas/registry/0.18.0.json`,
+      `${PREVIEW}/`,
+      `${PREVIEW}${OLD_ROUTE}`,
+    ]);
     expect(sleeps).toEqual([]);
   });
 
@@ -148,6 +171,21 @@ describe("checkPreview", () => {
     ["no CORS header", { cors: undefined }, "answered Access-Control-Allow-Origin (none)"],
     ["a home page that fails", { homeStatus: 500 }, `${PREVIEW}/ answered 500`],
     ["a page with another version", { home: "<nav>v0.17.0</nav>" }, "does not show v0.18.0"],
+    [
+      "an old comparison route served, not redirected",
+      { redirectStatus: 200, location: undefined },
+      `${PREVIEW}${OLD_ROUTE} answered 200 with Location (none), not 301 to ${TARGET}`,
+    ],
+    [
+      "an old comparison route redirected for a while only",
+      { redirectStatus: 302 },
+      `${PREVIEW}${OLD_ROUTE} answered 302 with Location ${TARGET}, not 301 to ${TARGET}`,
+    ],
+    [
+      "an old comparison route redirected elsewhere",
+      { location: "https://docs.phax.run/" },
+      `${PREVIEW}${OLD_ROUTE} answered 301 with Location https://docs.phax.run/, not 301 to ${TARGET}`,
+    ],
   ])("fails %s after the bounded retries, naming what it saw", async (_name, site, seen) => {
     const { fetch } = previewSite(site);
     const { sleep, sleeps } = counter();
