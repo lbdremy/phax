@@ -428,7 +428,13 @@ export function generateWww(input: GenerateWwwInput): GeneratedWww {
     if (bytes === undefined) findings.push(`✗ site/public${path}: missing, and phax.run serves it`);
     else publicFiles.set(path, bytes);
   }
+  const readme = input.docs.files.get(README) ?? "";
   for (const page of pageMap.pages) {
+    if (page.home !== undefined && !readme.includes(page.home.install)) {
+      findings.push(
+        `✗ ${PAGE_MAP_LABEL}: the home's install command "${page.home.install}" is not in ${README}`,
+      );
+    }
     const video = page.home?.video;
     for (const path of video === undefined ? [] : [video.src, video.poster]) {
       if (!WWW_ASSETS.includes(path)) {

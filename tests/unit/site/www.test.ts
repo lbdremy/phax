@@ -172,8 +172,14 @@ describe("generateWww", () => {
     comparisons: [],
   };
 
+  /** Docs whose README carries ACME's install command. */
+  const ACME_DOCS: WwwDocs = {
+    ...NO_DOCS,
+    files: new Map([["README.md", "# Acme Widgets\n\n```sh\nnpm install -g acme-widgets\n```\n"]]),
+  };
+
   it("lists every route with its heading ids, and renders a page's Markdown", () => {
-    const acme = generateWww({ pageMap: ACME, version: "1.2.3", assets: ASSETS, docs: NO_DOCS });
+    const acme = generateWww({ pageMap: ACME, version: "1.2.3", assets: ASSETS, docs: ACME_DOCS });
     expect(acme.findings).toEqual([]);
     expect(siteJson(acme.files)).toMatchObject({
       routes: ["/", "/tech-leads"],
@@ -185,6 +191,20 @@ describe("generateWww", () => {
     expect(markdown).not.toContain("marketingHome");
     expect(markdown).not.toContain("pageType");
     expect(markdown).toContain("Because \\{braces\\} stay text.");
+  });
+
+  it("names a home whose install command README.md does not carry", () => {
+    const docs: WwwDocs = {
+      ...NO_DOCS,
+      files: new Map([
+        ["README.md", "# Acme Widgets\n\n```sh\nnpm install -g acme-gadgets\n```\n"],
+      ]),
+    };
+    const acme = generateWww({ pageMap: ACME, version: "1.2.3", assets: ASSETS, docs });
+    expect(acme.files.size).toBe(0);
+    expect(acme.findings).toEqual([
+      '✗ site/www/pages.ts: the home\'s install command "npm install -g acme-widgets" is not in README.md',
+    ]);
   });
 
   it("names a missing asset, a duplicate or unclean route, and a map without a home", () => {

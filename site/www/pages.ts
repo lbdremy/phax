@@ -19,7 +19,7 @@ import {
 /** The repository both sites link into. */
 export const REPOSITORY = "https://github.com/lbdremy/phax";
 
-/** The install command the home shows; README.md carries it. */
+/** The install command the home shows; README.md carries it, and the build fails if it does not (generateWww). */
 const INSTALL_COMMAND = "npm install -g @lbdremy/phax";
 
 /** The tour the home plays in a dialog, by its site/public paths. */
