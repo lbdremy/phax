@@ -3617,21 +3617,14 @@
       "kind": "diagnostic",
       "file": "tests/integration/reviewedPhasesSurfaces.test.ts",
       "rule": "typescript/no-unnecessary-type-assertion",
-      "count": 3,
+      "count": 2,
       "reason": "debt"
     },
     {
       "kind": "diagnostic",
       "file": "tests/integration/reviewedPhasesSurfaces.test.ts",
       "rule": "typescript/no-unsafe-type-assertion",
-      "count": 2,
-      "reason": "debt"
-    },
-    {
-      "kind": "diagnostic",
-      "file": "tests/integration/reviewHandoff.test.ts",
-      "rule": "typescript/no-unnecessary-type-assertion",
-      "count": 2,
+      "count": 1,
       "reason": "debt"
     },
     {
