@@ -48,36 +48,40 @@ interface ToolCall {
   isError?: boolean;
 }
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+const stringAt = (record: Record<string, unknown>, key: string): string | undefined => {
+  const value = record[key];
+  return typeof value === "string" ? value : undefined;
+};
+
 // The tool calls of a Claude stream-json transcript, each with its result.
 function toolCalls(transcript: string): ToolCall[] {
   const calls = new Map<string, ToolCall>();
   for (const raw of transcript.split("\n")) {
-    let event: { message?: { content?: unknown } };
+    let event: unknown;
     try {
       event = JSON.parse(raw);
     } catch {
       continue;
     }
-    const content = Array.isArray(event.message?.content) ? event.message.content : [];
-    for (const block of content as {
-      type?: string;
-      id?: string;
-      name?: string;
-      input?: unknown;
-      tool_use_id?: string;
-      content?: unknown;
-      is_error?: boolean;
-    }[]) {
-      if (block.type === "tool_use" && block.id !== undefined) {
-        calls.set(block.id, { id: block.id, name: block.name ?? "", input: block.input });
+    const message = isRecord(event) ? event["message"] : undefined;
+    const content: unknown = isRecord(message) ? message["content"] : undefined;
+    const blocks: readonly unknown[] = Array.isArray(content) ? content : [];
+    for (const block of blocks) {
+      if (!isRecord(block)) continue;
+      const type = stringAt(block, "type");
+      const id = stringAt(block, "id");
+      if (type === "tool_use" && id !== undefined) {
+        calls.set(id, { id, name: stringAt(block, "name") ?? "", input: block["input"] });
       }
-      if (block.type === "tool_result" && block.tool_use_id !== undefined) {
-        const call = calls.get(block.tool_use_id);
-        if (call !== undefined) {
-          call.result =
-            typeof block.content === "string" ? block.content : JSON.stringify(block.content);
-          call.isError = block.is_error === true;
-        }
+      const useId = stringAt(block, "tool_use_id");
+      const call = useId === undefined ? undefined : calls.get(useId);
+      if (type === "tool_result" && call !== undefined) {
+        const result = block["content"];
+        call.result = typeof result === "string" ? result : JSON.stringify(result);
+        call.isError = block["is_error"] === true;
       }
     }
   }
@@ -85,7 +89,7 @@ function toolCalls(transcript: string): ToolCall[] {
 }
 
 const inputOf = (call: ToolCall, key: string): string =>
-  String((call.input as Record<string, unknown> | null)?.[key] ?? "");
+  (isRecord(call.input) ? stringAt(call.input, key) : undefined) ?? "";
 
 // A tool result Claude Code wrote because a permission rule refused the call, not phax's answer.
 const PERMISSION_REFUSAL =
@@ -201,8 +205,9 @@ describe.skipIf(!shouldRun)(
         // The accepted document carries what the commands added.
         const documentPath = join(phaseFolder, "phase-handoff.json");
         expect(existsSync(documentPath), "phase-01/phase-handoff.json").toBe(true);
-        const document = JSON.parse(readFileSync(documentPath, "utf8")) as { delivered: unknown[] };
-        expect(document.delivered.length).toBeGreaterThan(0);
+        const document: unknown = JSON.parse(readFileSync(documentPath, "utf8"));
+        const delivered = isRecord(document) ? document["delivered"] : undefined;
+        expect(Array.isArray(delivered) && delivered.length > 0, "delivered").toBe(true);
         expect(existsSync(join(phaseFolder, "phase-handoff.md")), "its rendering").toBe(true);
         failed = false;
       },
