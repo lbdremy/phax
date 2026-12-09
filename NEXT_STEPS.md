@@ -130,14 +130,6 @@ order; each line names the spec authored beside it, which touches no code.
       Structural (operator, 2026-12-07): in a lull, with no code run open, since it touches
       all of `src/`.
 
-**Beside wave A, the lane outside `src/`:**
-
-- [ ] **`marketing-site`** — `docs/briefs/marketing-site.md` (2026-12-07), spec to author. `phax.run`
-      as a marketing site in this repository, opening on "Build your software factory with phax", a
-      page per reader, the comparisons moved there and a "Work with us" page giving `hey@phax.run`;
-      docs.phax.run becomes the documentation only. Revises `positioning`: two names, one per reader
-      ("backbone of your software factory" for a person, "verified delegation" for whoever delegates).
-
 ### Wave B — the proof that sells
 
 What a client's code needs before phax runs on it: a gate no agent can weaken, debt accepted by a
@@ -288,6 +280,16 @@ Decisions that turn the rest into mechanical work an agent can run:
 
 ### Later
 
+- [ ] **Marketing site (`phax.run`)** — postponed 2026-12-09 (operator). The run of spec
+      `marketing-site` reached review (#309) and was closed unmerged: a marketing site is built by
+      iterating together, not through a plan, probably in a private repository, and only once what
+      it sells has shipped (wave A, `phax-do`). The abandoned spec
+      (`docs/specs/archive/2612071619-marketing-site.md`) keeps the positioning decisions: two names
+      ("backbone of your software factory" for a person, "verified delegation" for whoever
+      delegates), "verified" never "proven", three readers, "Work with us" with `hey@phax.run`.
+      The run's commits stay reachable as `refs/pull/309/head` (the golden-path diagram on the
+      home, the `/compare` redirect check). Until then the README, `package.json` and `phax --help`
+      keep today's pitch.
 - [ ] **`review-map`** — `docs/briefs/review-map.md` (2026-10-23), spec to author. phax computes,
       without a model, where review attention belongs and gives it to the review session.
       Deprioritised 2026-11-10 (operator): wait until steme is well advanced.
