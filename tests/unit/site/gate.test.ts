@@ -4,8 +4,15 @@ import { describe, expect, it } from "vitest";
 
 const root = join(import.meta.dirname, "../../..");
 
+/** A gate step's command: a string, or a pipe of two (phax.json's `{ "pipe": [...], "exit": ... }`). */
+type Command = string | { readonly pipe: readonly [string, string]; readonly exit: string };
+
+/** A command as one line, a pipe's two commands joined as a shell writes them. */
+const commandText = (command: Command): string =>
+  typeof command === "string" ? command : command.pipe.join(" | ");
+
 interface GateStep {
-  readonly command: string;
+  readonly command: Command;
   readonly surface: string;
   readonly firing: string;
 }
@@ -22,7 +29,7 @@ const packageJson = JSON.parse(readFileSync(join(root, "package.json"), "utf-8")
 };
 
 const standard: ReadonlyArray<GateStep> = phaxConfig.gateProfiles["standard"]!.steps;
-const siteSteps = standard.filter((step) => step.command.includes("site:"));
+const siteSteps = standard.filter((step) => commandText(step.command).includes("site:"));
 
 describe("phax standard gate: the docs site", () => {
   it("runs pnpm site:build exactly once, as a terminal product step", () => {
@@ -38,7 +45,7 @@ describe("phax standard gate: the docs site", () => {
 
   it("adds no every-phase step that mentions the site", () => {
     const everyPhase = standard.filter((step) => step.firing === "every-phase");
-    expect(everyPhase.some((step) => step.command.includes("site:"))).toBe(false);
+    expect(everyPhase.some((step) => commandText(step.command).includes("site:"))).toBe(false);
   });
 });
 

@@ -71,36 +71,50 @@
         {
           "id": "prune-lint",
           "command": [
-            "pnpm exec tsx scripts/lint-baseline.ts --prune",
-            "pnpm exec oxfmt lint-baseline.json"
+            {
+              "pipe": [
+                "pnpm exec oxlint --type-aware --report-unused-disable-directives-severity=error -f json .",
+                "pnpm exec holdline oxlint prune --base HEAD"
+              ],
+              "exit": "last"
+            },
+            "pnpm exec oxfmt oxlint-baseline.json"
           ],
-          "protectedWrites": ["lint-baseline.json"],
-          "runsFrom": [
-            "scripts/lint-baseline.ts",
-            "scripts/lintBaseline.ts",
-            ".oxlintrc.json",
-            ".oxfmtrc.json"
-          ]
+          "protectedWrites": ["oxlint-baseline.json"],
+          "runsFrom": [".oxlintrc.json", ".oxfmtrc.json"]
         },
         {
           "id": "prune-knip",
           "command": [
-            "pnpm exec tsx scripts/knip-baseline.ts --prune",
+            "rm -f reports/knip-default.json",
+            "pnpm exec knip --no-exit-code --reporter @lbdremy/holdline/knip-reporter --output-file reports/knip-default.json",
+            {
+              "pipe": [
+                "pnpm exec knip --production --strict --no-exit-code --reporter @lbdremy/holdline/knip-reporter",
+                "pnpm exec holdline knip prune --report reports/knip-default.json --report - --base HEAD"
+              ],
+              "exit": "first-failure"
+            },
             "pnpm exec oxfmt knip-baseline.json"
           ],
           "protectedWrites": ["knip-baseline.json"],
-          "runsFrom": [
-            "scripts/knip-baseline.ts",
-            "scripts/knipBaseline.ts",
-            "knip.json",
-            ".oxfmtrc.json"
-          ]
+          "runsFrom": ["knip.json", ".oxfmtrc.json"]
         }
       ],
       "steps": [
         { "command": "pnpm typecheck", "surface": "local", "firing": "every-phase" },
         { "command": "pnpm test:type", "surface": "local", "firing": "every-phase" },
-        { "command": "pnpm lint", "surface": "local", "firing": "every-phase" },
+        {
+          "command": {
+            "pipe": [
+              "pnpm exec oxlint --type-aware --report-unused-disable-directives-severity=error -f json .",
+              "pnpm exec holdline oxlint check --base HEAD"
+            ],
+            "exit": "last"
+          },
+          "surface": "local",
+          "firing": "every-phase"
+        },
         { "command": "pnpm format:check", "surface": "local", "firing": "every-phase" },
         {
           "command": "pnpm test",
@@ -108,7 +122,17 @@
           "firing": "every-phase",
           "partial": { "files": "pnpm test <files>", "diff": "pnpm test --changed" }
         },
-        { "command": "pnpm knip", "surface": "structural", "firing": "every-phase" },
+        {
+          "command": {
+            "pipe": [
+              "pnpm exec knip --production --strict --no-exit-code --reporter @lbdremy/holdline/knip-reporter",
+              "pnpm exec holdline knip check --report reports/knip-default.json --report - --base HEAD"
+            ],
+            "exit": "first-failure"
+          },
+          "surface": "structural",
+          "firing": "every-phase"
+        },
         { "command": "pnpm audit:architecture", "surface": "structural", "firing": "every-phase" },
         {
           "command": "pnpm gen:model-catalog --check",
