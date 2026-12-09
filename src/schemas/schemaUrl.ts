@@ -30,7 +30,9 @@ export const SCHEMA_URL_BASE = "https://docs.phax.run/schemas";
  * answers of the code review and compliance review sessions, of spec
  * finding-ids-and-fates; then the answer of `phax finding list --json`, of the
  * same spec, never saved; then the `record.json` of a finding's fate record on
- * phax/records/v1, of the same spec.
+ * phax/records/v1, of the same spec; then the phase handoff a headless phase
+ * hands back and the handoff findings its accepted handoff leaves, of spec
+ * phase-handoff-answered.
  */
 export const FORMAT_IDS = [
   "registry",
@@ -79,6 +81,8 @@ export const FORMAT_IDS = [
   "compliance-review-answer",
   "finding-list",
   "finding-fate-record-manifest",
+  "phase-handoff",
+  "handoff-findings",
 ] as const;
 
 export type FormatId = (typeof FORMAT_IDS)[number];
@@ -120,7 +124,9 @@ export function isFormatId(value: string): value is FormatId {
  * at 0.38.0. So are the answers of the code review and compliance review
  * sessions, and the finding list `phax finding list --json` prints (never
  * saved), and the `record.json` of a finding's fate record on phax/records/v1, of
- * spec finding-ids-and-fates, born at this release.
+ * spec finding-ids-and-fates, born at 0.40.0. So are the phase handoff a
+ * headless phase hands back and the handoff findings its accepted handoff
+ * leaves, of spec phase-handoff-answered, born at this release.
  */
 export const SCHEMA_BORN_FORMAT_IDS = [
   "plan-approval-record",
@@ -156,6 +162,8 @@ export const SCHEMA_BORN_FORMAT_IDS = [
   "compliance-review-answer",
   "finding-list",
   "finding-fate-record-manifest",
+  "phase-handoff",
+  "handoff-findings",
 ] as const satisfies ReadonlyArray<FormatId>;
 
 export type SchemaBornFormatId = (typeof SCHEMA_BORN_FORMAT_IDS)[number];

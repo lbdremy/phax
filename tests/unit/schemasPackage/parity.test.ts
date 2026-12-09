@@ -7,6 +7,8 @@ import {
   parseAcceptanceRequest,
   parseArtifactStatus,
   parseFindingFateRecordManifest,
+  parseHandoffFindings,
+  parsePhaseHandoff,
   parseFindingList,
   parsePlanLint,
   parsePlanOverview,
@@ -72,6 +74,8 @@ import { decodeReviewStopFile } from "../../../src/schemas/reviewStop.js";
 import { decodeRunListFile } from "../../../src/schemas/runList.js";
 import { decodeArtifactStatusFile } from "../../../src/schemas/artifactStatusDocument.js";
 import { decodeFindingFateRecordManifestFile } from "../../../src/schemas/findingFateRecord.js";
+import { decodeHandoffFindingsFile } from "../../../src/schemas/handoffFindings.js";
+import { decodePhaseHandoffFile } from "../../../src/schemas/phaseHandoff.js";
 import { decodeFindingListFile } from "../../../src/schemas/findingList.js";
 import { decodePlanLintFile } from "../../../src/schemas/planLint.js";
 import { decodePlanOverviewFile } from "../../../src/schemas/planOverview.js";
@@ -428,6 +432,22 @@ const FORMATS: { readonly [F in FormatId]: FormatParity } = {
     phax: decodeAcceptanceRequestFile,
     wrongType: ["files", {}],
     required: "files",
+    excess: "error",
+  },
+  "phase-handoff": {
+    id: "phase-handoff",
+    parse: parsePhaseHandoff,
+    phax: decodePhaseHandoffFile,
+    wrongType: ["delivered", {}],
+    required: "mustKnow",
+    excess: "error",
+  },
+  "handoff-findings": {
+    id: "handoff-findings",
+    parse: parseHandoffFindings,
+    phax: decodeHandoffFindingsFile,
+    wrongType: ["findings", {}],
+    required: "phaseId",
     excess: "error",
   },
   "artifact-status": {

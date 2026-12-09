@@ -55,4 +55,6 @@ export const CURRENT_SHAPES = {
   "compliance-review-answer": "0.40.0",
   "finding-list": "0.44.0",
   "finding-fate-record-manifest": "0.40.0",
+  "phase-handoff": "next",
+  "handoff-findings": "next",
 } as const;

@@ -133,6 +133,8 @@ import { ReviewStopFileSchema } from "../../../src/schemas/reviewStop.js";
 import { RunListFileSchema } from "../../../src/schemas/runList.js";
 import { ArtifactStatusFileSchema } from "../../../src/schemas/artifactStatusDocument.js";
 import { FindingFateRecordManifestFileSchema } from "../../../src/schemas/findingFateRecord.js";
+import { HandoffFindingsFileSchema } from "../../../src/schemas/handoffFindings.js";
+import { PhaseHandoffFileSchema } from "../../../src/schemas/phaseHandoff.js";
 import { FindingListFileSchema } from "../../../src/schemas/findingList.js";
 import { PlanLintFileSchema } from "../../../src/schemas/planLint.js";
 import { PlanOverviewFileSchema } from "../../../src/schemas/planOverview.js";
@@ -1470,6 +1472,43 @@ export const validDocuments: { readonly [F in FormatId]: Doc } = {
       ],
       patternFromNowOn: ["Round each line, then sum."],
       nextPhasesNeedToKnow: ["The credit-note rows follow the per-line rounding."],
+    }),
+  ),
+  "phase-handoff": encoded(
+    PhaseHandoffFileSchema,
+    withSchemaUrl("phase-handoff", {
+      delivered: ["src/app/exportInvoices.ts: the CSV export use case"],
+      decisions: [{ decision: "Amounts in minor units", why: "the ledger stores cents" }],
+      locations: [{ path: "src/app/exportInvoices.ts", names: ["exportInvoices", "ExportError"] }],
+      mustKnow: ["An export reads at most 10 000 invoices per call"],
+      deviations: [
+        { kind: "renamed", path: "src/app/csv.ts", from: "src/legacy/csv.ts" },
+        { kind: "unplanned-created", path: "tests/fixtures/invoices/a.csv" },
+      ],
+      deviationJustifications: [
+        { paths: ["tests/fixtures/invoices/a.csv"], why: "a fixture the plan named by folder" },
+        { paths: ["src/app/csv.ts"], why: "moved from src/legacy/ so the export owns it" },
+      ],
+    }),
+  ),
+  "handoff-findings": encoded(
+    HandoffFindingsFileSchema,
+    withSchemaUrl("handoff-findings", {
+      phaseId: "phase-02",
+      findings: [
+        {
+          kind: "uncovered",
+          path: "docs/export.md",
+          deviation: "missing-edit",
+          message: "covered by no justification",
+        },
+        {
+          kind: "unknown",
+          path: "src/legacy/csv.ts",
+          deviation: null,
+          message: "old path of the rename to src/app/csv.ts",
+        },
+      ],
     }),
   ),
   "interactive-session": encoded(

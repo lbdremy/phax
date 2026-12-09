@@ -1,0 +1,560 @@
+{
+  "format": "handoff-findings",
+  "current": [
+    {
+      "name": "accepts the spec's example findings",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/handoff-findings/0.47.0.json",
+        "phaseId": "phase-02",
+        "findings": [
+          {
+            "kind": "uncovered",
+            "path": "docs/export.md",
+            "deviation": "missing-edit",
+            "message": "covered by no justification"
+          },
+          {
+            "kind": "unknown",
+            "path": "src/legacy/csv.ts",
+            "deviation": null,
+            "message": "old path of the rename to src/app/csv.ts"
+          }
+        ]
+      },
+      "expected": {
+        "ok": true,
+        "shape": "next",
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/handoff-findings/0.47.0.json",
+          "findings": [
+            {
+              "deviation": "missing-edit",
+              "kind": "uncovered",
+              "message": "covered by no justification",
+              "path": "docs/export.md"
+            },
+            {
+              "deviation": null,
+              "kind": "unknown",
+              "message": "old path of the rename to src/app/csv.ts",
+              "path": "src/legacy/csv.ts"
+            }
+          ],
+          "phaseId": "phase-02"
+        }
+      }
+    },
+    {
+      "name": "accepts findings of every kind and deviation kind",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/handoff-findings/0.47.0.json",
+        "phaseId": "phase-03",
+        "findings": [
+          {
+            "kind": "uncovered",
+            "path": "src/app/csv.ts",
+            "deviation": "renamed",
+            "message": "covered by no justification"
+          },
+          {
+            "kind": "uncovered",
+            "path": "src/legacy/format.ts",
+            "deviation": "deleted",
+            "message": "covered by no justification"
+          },
+          {
+            "kind": "uncovered",
+            "path": "package.json",
+            "deviation": "unplanned-edited",
+            "message": "covered by no justification"
+          },
+          {
+            "kind": "uncovered",
+            "path": "docs/api.md",
+            "deviation": "missing-create",
+            "message": "covered by no justification"
+          },
+          {
+            "kind": "twice",
+            "path": "tests/fixtures/invoices/a.csv",
+            "deviation": "unplanned-created",
+            "message": "already named by deviationJustifications[0].paths[0]"
+          },
+          {
+            "kind": "unknown",
+            "path": "src/legacy/csv.ts",
+            "deviation": null,
+            "message": "not a deviation of this phase"
+          }
+        ]
+      },
+      "expected": {
+        "ok": true,
+        "shape": "next",
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/handoff-findings/0.47.0.json",
+          "findings": [
+            {
+              "deviation": "renamed",
+              "kind": "uncovered",
+              "message": "covered by no justification",
+              "path": "src/app/csv.ts"
+            },
+            {
+              "deviation": "deleted",
+              "kind": "uncovered",
+              "message": "covered by no justification",
+              "path": "src/legacy/format.ts"
+            },
+            {
+              "deviation": "unplanned-edited",
+              "kind": "uncovered",
+              "message": "covered by no justification",
+              "path": "package.json"
+            },
+            {
+              "deviation": "missing-create",
+              "kind": "uncovered",
+              "message": "covered by no justification",
+              "path": "docs/api.md"
+            },
+            {
+              "deviation": "unplanned-created",
+              "kind": "twice",
+              "message": "already named by deviationJustifications[0].paths[0]",
+              "path": "tests/fixtures/invoices/a.csv"
+            },
+            {
+              "deviation": null,
+              "kind": "unknown",
+              "message": "not a deviation of this phase",
+              "path": "src/legacy/csv.ts"
+            }
+          ],
+          "phaseId": "phase-03"
+        }
+      }
+    },
+    {
+      "name": "constraint $schema pattern",
+      "input": {
+        "$schema": "https://example.com/not-a-phax-schema.json",
+        "phaseId": "phase-02",
+        "findings": [
+          {
+            "kind": "uncovered",
+            "path": "docs/export.md",
+            "deviation": "missing-edit",
+            "message": "covered by no justification"
+          },
+          {
+            "kind": "unknown",
+            "path": "src/legacy/csv.ts",
+            "deviation": null,
+            "message": "old path of the rename to src/app/csv.ts"
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "$schema: expected https://docs.phax.run/schemas/<format-id>/<X.Y.Z>.json, got \"https://example.com/not-a-phax-schema.json\""
+      }
+    },
+    {
+      "name": "constraint $schema required",
+      "input": {
+        "phaseId": "phase-02",
+        "findings": [
+          {
+            "kind": "uncovered",
+            "path": "docs/export.md",
+            "deviation": "missing-edit",
+            "message": "covered by no justification"
+          },
+          {
+            "kind": "unknown",
+            "path": "src/legacy/csv.ts",
+            "deviation": null,
+            "message": "old path of the rename to src/app/csv.ts"
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "$schema: handoff findings has no $schema — every handoff findings is written with one"
+      }
+    },
+    {
+      "name": "constraint findings minItems",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/handoff-findings/0.47.0.json",
+        "phaseId": "phase-02",
+        "findings": []
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "findings.0: is missing"
+      }
+    },
+    {
+      "name": "constraint findings required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/handoff-findings/0.47.0.json",
+        "phaseId": "phase-02"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "findings: is missing"
+      }
+    },
+    {
+      "name": "constraint findings[].deviation enum",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/handoff-findings/0.47.0.json",
+        "phaseId": "phase-02",
+        "findings": [
+          {
+            "kind": "uncovered",
+            "path": "docs/export.md",
+            "deviation": "not-a-kind",
+            "message": "covered by no justification"
+          },
+          {
+            "kind": "unknown",
+            "path": "src/legacy/csv.ts",
+            "deviation": null,
+            "message": "old path of the rename to src/app/csv.ts"
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "findings.0.deviation: Expected \"renamed\" | \"deleted\" | \"unplanned-created\" | \"unplanned-edited\" | \"missing-create\" | \"missing-edit\", actual \"not-a-kind\""
+      }
+    },
+    {
+      "name": "constraint findings[].deviation required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/handoff-findings/0.47.0.json",
+        "phaseId": "phase-02",
+        "findings": [
+          {
+            "kind": "uncovered",
+            "path": "docs/export.md",
+            "message": "covered by no justification"
+          },
+          {
+            "kind": "unknown",
+            "path": "src/legacy/csv.ts",
+            "deviation": null,
+            "message": "old path of the rename to src/app/csv.ts"
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "findings.0.deviation: is missing"
+      }
+    },
+    {
+      "name": "constraint findings[].kind enum",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/handoff-findings/0.47.0.json",
+        "phaseId": "phase-02",
+        "findings": [
+          {
+            "kind": "not-a-kind",
+            "path": "docs/export.md",
+            "deviation": "missing-edit",
+            "message": "covered by no justification"
+          },
+          {
+            "kind": "unknown",
+            "path": "src/legacy/csv.ts",
+            "deviation": null,
+            "message": "old path of the rename to src/app/csv.ts"
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "findings.0.kind: Expected \"uncovered\" | \"twice\" | \"unknown\", actual \"not-a-kind\""
+      }
+    },
+    {
+      "name": "constraint findings[].kind required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/handoff-findings/0.47.0.json",
+        "phaseId": "phase-02",
+        "findings": [
+          {
+            "path": "docs/export.md",
+            "deviation": "missing-edit",
+            "message": "covered by no justification"
+          },
+          {
+            "kind": "unknown",
+            "path": "src/legacy/csv.ts",
+            "deviation": null,
+            "message": "old path of the rename to src/app/csv.ts"
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "findings.0.kind: is missing"
+      }
+    },
+    {
+      "name": "constraint findings[].message pattern",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/handoff-findings/0.47.0.json",
+        "phaseId": "phase-02",
+        "findings": [
+          {
+            "kind": "uncovered",
+            "path": "docs/export.md",
+            "deviation": "missing-edit",
+            "message": ""
+          },
+          {
+            "kind": "unknown",
+            "path": "src/legacy/csv.ts",
+            "deviation": null,
+            "message": "old path of the rename to src/app/csv.ts"
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "findings.0.message: Expected a non empty string, actual \"\""
+      }
+    },
+    {
+      "name": "constraint findings[].message required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/handoff-findings/0.47.0.json",
+        "phaseId": "phase-02",
+        "findings": [
+          {
+            "kind": "uncovered",
+            "path": "docs/export.md",
+            "deviation": "missing-edit"
+          },
+          {
+            "kind": "unknown",
+            "path": "src/legacy/csv.ts",
+            "deviation": null,
+            "message": "old path of the rename to src/app/csv.ts"
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "findings.0.message: is missing"
+      }
+    },
+    {
+      "name": "constraint findings[].path pattern",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/handoff-findings/0.47.0.json",
+        "phaseId": "phase-02",
+        "findings": [
+          {
+            "kind": "uncovered",
+            "path": "",
+            "deviation": "missing-edit",
+            "message": "covered by no justification"
+          },
+          {
+            "kind": "unknown",
+            "path": "src/legacy/csv.ts",
+            "deviation": null,
+            "message": "old path of the rename to src/app/csv.ts"
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "findings.0.path: Expected a non empty string, actual \"\""
+      }
+    },
+    {
+      "name": "constraint findings[].path required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/handoff-findings/0.47.0.json",
+        "phaseId": "phase-02",
+        "findings": [
+          {
+            "kind": "uncovered",
+            "deviation": "missing-edit",
+            "message": "covered by no justification"
+          },
+          {
+            "kind": "unknown",
+            "path": "src/legacy/csv.ts",
+            "deviation": null,
+            "message": "old path of the rename to src/app/csv.ts"
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "findings.0.path: is missing"
+      }
+    },
+    {
+      "name": "constraint phaseId pattern",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/handoff-findings/0.47.0.json",
+        "phaseId": "",
+        "findings": [
+          {
+            "kind": "uncovered",
+            "path": "docs/export.md",
+            "deviation": "missing-edit",
+            "message": "covered by no justification"
+          },
+          {
+            "kind": "unknown",
+            "path": "src/legacy/csv.ts",
+            "deviation": null,
+            "message": "old path of the rename to src/app/csv.ts"
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "phaseId: Expected a non empty string, actual \"\""
+      }
+    },
+    {
+      "name": "constraint phaseId required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/handoff-findings/0.47.0.json",
+        "findings": [
+          {
+            "kind": "uncovered",
+            "path": "docs/export.md",
+            "deviation": "missing-edit",
+            "message": "covered by no justification"
+          },
+          {
+            "kind": "unknown",
+            "path": "src/legacy/csv.ts",
+            "deviation": null,
+            "message": "old path of the rename to src/app/csv.ts"
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "phaseId: is missing"
+      }
+    },
+    {
+      "name": "refuses an unknown finding with a deviation kind",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/handoff-findings/0.47.0.json",
+        "phaseId": "phase-02",
+        "findings": [
+          {
+            "kind": "unknown",
+            "path": "src/legacy/csv.ts",
+            "deviation": "renamed",
+            "message": "x"
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "findings.0.deviation: Expected null, actual \"renamed\""
+      }
+    },
+    {
+      "name": "refuses an uncovered finding with a null deviation",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/handoff-findings/0.47.0.json",
+        "phaseId": "phase-02",
+        "findings": [
+          {
+            "kind": "uncovered",
+            "path": "docs/export.md",
+            "deviation": null,
+            "message": "x"
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "findings.0.deviation: Expected \"renamed\" | \"deleted\" | \"unplanned-created\" | \"unplanned-edited\" | \"missing-create\" | \"missing-edit\", actual null"
+      }
+    },
+    {
+      "name": "refuses an unknown root key",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/handoff-findings/0.47.0.json",
+        "phaseId": "phase-02",
+        "findings": [
+          {
+            "kind": "uncovered",
+            "path": "docs/export.md",
+            "deviation": "missing-edit",
+            "message": "covered by no justification"
+          },
+          {
+            "kind": "unknown",
+            "path": "src/legacy/csv.ts",
+            "deviation": null,
+            "message": "old path of the rename to src/app/csv.ts"
+          }
+        ],
+        "notes": "x"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "notes: is unexpected, expected: \"$schema\" | \"phaseId\" | \"findings\""
+      }
+    },
+    {
+      "name": "refuses an unknown key in a finding",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/handoff-findings/0.47.0.json",
+        "phaseId": "phase-02",
+        "findings": [
+          {
+            "kind": "uncovered",
+            "path": "docs/export.md",
+            "deviation": "missing-edit",
+            "message": "covered by no justification",
+            "severity": "high"
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "findings.0.severity: is unexpected, expected: \"kind\" | \"path\" | \"deviation\" | \"message\""
+      }
+    },
+    {
+      "name": "refuses a finding of an unknown kind",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/handoff-findings/0.47.0.json",
+        "phaseId": "phase-02",
+        "findings": [
+          {
+            "kind": "dropped",
+            "path": "docs/export.md",
+            "deviation": "missing-edit",
+            "message": "x"
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "findings.0.kind: Expected \"uncovered\" | \"twice\" | \"unknown\", actual \"dropped\""
+      }
+    }
+  ],
+  "shapes": {}
+}

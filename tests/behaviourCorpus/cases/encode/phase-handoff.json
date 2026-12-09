@@ -1,0 +1,301 @@
+{
+  "subject": "encode/phase-handoff",
+  "cases": [
+    {
+      "name": "encodes the spec's example document",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/phase-handoff/0.47.0.json",
+        "delivered": [
+          "src/app/exportInvoices.ts: the CSV export use case"
+        ],
+        "decisions": [
+          {
+            "decision": "Amounts in minor units",
+            "why": "the ledger stores cents"
+          }
+        ],
+        "locations": [
+          {
+            "path": "src/app/exportInvoices.ts",
+            "names": [
+              "exportInvoices",
+              "ExportError"
+            ]
+          }
+        ],
+        "mustKnow": [
+          "An export reads at most 10 000 invoices per call"
+        ],
+        "deviations": [
+          {
+            "kind": "renamed",
+            "path": "src/app/csv.ts",
+            "from": "src/legacy/csv.ts"
+          },
+          {
+            "kind": "unplanned-created",
+            "path": "tests/fixtures/invoices/a.csv"
+          },
+          {
+            "kind": "unplanned-created",
+            "path": "tests/fixtures/invoices/b.csv"
+          }
+        ],
+        "deviationJustifications": [
+          {
+            "paths": [
+              "tests/fixtures/invoices/a.csv",
+              "tests/fixtures/invoices/b.csv"
+            ],
+            "why": "fixtures the plan named by folder"
+          },
+          {
+            "paths": [
+              "src/app/csv.ts"
+            ],
+            "why": "moved from src/legacy/ so the export owns it"
+          }
+        ]
+      },
+      "expected": {
+        "ok": true,
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/phase-handoff/0.47.0.json",
+          "decisions": [
+            {
+              "decision": "Amounts in minor units",
+              "why": "the ledger stores cents"
+            }
+          ],
+          "delivered": [
+            "src/app/exportInvoices.ts: the CSV export use case"
+          ],
+          "deviationJustifications": [
+            {
+              "paths": [
+                "tests/fixtures/invoices/a.csv",
+                "tests/fixtures/invoices/b.csv"
+              ],
+              "why": "fixtures the plan named by folder"
+            },
+            {
+              "paths": [
+                "src/app/csv.ts"
+              ],
+              "why": "moved from src/legacy/ so the export owns it"
+            }
+          ],
+          "deviations": [
+            {
+              "from": "src/legacy/csv.ts",
+              "kind": "renamed",
+              "path": "src/app/csv.ts"
+            },
+            {
+              "kind": "unplanned-created",
+              "path": "tests/fixtures/invoices/a.csv"
+            },
+            {
+              "kind": "unplanned-created",
+              "path": "tests/fixtures/invoices/b.csv"
+            }
+          ],
+          "locations": [
+            {
+              "names": [
+                "exportInvoices",
+                "ExportError"
+              ],
+              "path": "src/app/exportInvoices.ts"
+            }
+          ],
+          "mustKnow": [
+            "An export reads at most 10 000 invoices per call"
+          ]
+        }
+      }
+    },
+    {
+      "name": "encodes a document with one deviation of every kind",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/phase-handoff/0.47.0.json",
+        "delivered": [
+          "src/app/exportInvoices.ts: the CSV export use case"
+        ],
+        "decisions": [
+          {
+            "decision": "Amounts in minor units",
+            "why": "the ledger stores cents"
+          }
+        ],
+        "locations": [
+          {
+            "path": "src/app/exportInvoices.ts",
+            "names": [
+              "exportInvoices",
+              "ExportError"
+            ]
+          }
+        ],
+        "mustKnow": [
+          "An export reads at most 10 000 invoices per call"
+        ],
+        "deviations": [
+          {
+            "kind": "renamed",
+            "path": "src/app/csv.ts",
+            "from": "src/legacy/csv.ts"
+          },
+          {
+            "kind": "deleted",
+            "path": "src/legacy/format.ts"
+          },
+          {
+            "kind": "unplanned-created",
+            "path": "tests/fixtures/invoices/a.csv"
+          },
+          {
+            "kind": "unplanned-edited",
+            "path": "package.json"
+          },
+          {
+            "kind": "missing-create",
+            "path": "docs/export.md"
+          },
+          {
+            "kind": "missing-edit",
+            "path": "README.md"
+          }
+        ],
+        "deviationJustifications": [
+          {
+            "paths": [
+              "src/app/csv.ts",
+              "src/legacy/format.ts"
+            ],
+            "why": "the export owns its CSV writer"
+          },
+          {
+            "paths": [
+              "tests/fixtures/invoices/a.csv",
+              "package.json"
+            ],
+            "why": "a fixture and its script"
+          },
+          {
+            "paths": [
+              "docs/export.md",
+              "README.md"
+            ],
+            "why": "the docs land in a later phase"
+          }
+        ]
+      },
+      "expected": {
+        "ok": true,
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/phase-handoff/0.47.0.json",
+          "decisions": [
+            {
+              "decision": "Amounts in minor units",
+              "why": "the ledger stores cents"
+            }
+          ],
+          "delivered": [
+            "src/app/exportInvoices.ts: the CSV export use case"
+          ],
+          "deviationJustifications": [
+            {
+              "paths": [
+                "src/app/csv.ts",
+                "src/legacy/format.ts"
+              ],
+              "why": "the export owns its CSV writer"
+            },
+            {
+              "paths": [
+                "tests/fixtures/invoices/a.csv",
+                "package.json"
+              ],
+              "why": "a fixture and its script"
+            },
+            {
+              "paths": [
+                "docs/export.md",
+                "README.md"
+              ],
+              "why": "the docs land in a later phase"
+            }
+          ],
+          "deviations": [
+            {
+              "from": "src/legacy/csv.ts",
+              "kind": "renamed",
+              "path": "src/app/csv.ts"
+            },
+            {
+              "kind": "deleted",
+              "path": "src/legacy/format.ts"
+            },
+            {
+              "kind": "unplanned-created",
+              "path": "tests/fixtures/invoices/a.csv"
+            },
+            {
+              "kind": "unplanned-edited",
+              "path": "package.json"
+            },
+            {
+              "kind": "missing-create",
+              "path": "docs/export.md"
+            },
+            {
+              "kind": "missing-edit",
+              "path": "README.md"
+            }
+          ],
+          "locations": [
+            {
+              "names": [
+                "exportInvoices",
+                "ExportError"
+              ],
+              "path": "src/app/exportInvoices.ts"
+            }
+          ],
+          "mustKnow": [
+            "An export reads at most 10 000 invoices per call"
+          ]
+        }
+      }
+    },
+    {
+      "name": "encodes a document with only delivered filled",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/phase-handoff/0.47.0.json",
+        "delivered": [
+          "src/app/exportInvoices.ts: the CSV export use case"
+        ],
+        "decisions": [],
+        "locations": [],
+        "mustKnow": [],
+        "deviations": [],
+        "deviationJustifications": []
+      },
+      "expected": {
+        "ok": true,
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/phase-handoff/0.47.0.json",
+          "decisions": [],
+          "delivered": [
+            "src/app/exportInvoices.ts: the CSV export use case"
+          ],
+          "deviationJustifications": [],
+          "deviations": [],
+          "locations": [],
+          "mustKnow": []
+        }
+      }
+    }
+  ]
+}

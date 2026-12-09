@@ -39,6 +39,8 @@ import {
   PlanDocumentSchema,
   PlanHandDecisionAnswerSchema,
   FindingFateRecordManifestSchema,
+  HandoffFindingsSchema,
+  PhaseHandoffSchema,
   FindingListSchema,
   PlanLintSchema,
   PlanOverviewSchema,
@@ -85,6 +87,8 @@ import {
   parsePlanDocument,
   parsePlanHandDecisionAnswer,
   parseFindingFateRecordManifest,
+  parseHandoffFindings,
+  parsePhaseHandoff,
   parseFindingList,
   parsePlanLint,
   parsePlanOverview,
@@ -1260,6 +1264,20 @@ export const FORMAT_REGISTRY: { readonly [F in FormatId]: FormatEntry & { readon
     schema: FindingFateRecordManifestSchema,
     phax: read(persisted(readFindingFateRecordManifestFile)),
     parse: fromPackage(parseFindingFateRecordManifest),
+  }),
+  "phase-handoff": entry("phase-handoff", {
+    schema: PhaseHandoffSchema,
+    phax: null,
+    writeOnly:
+      "no phax reader of a phase handoff exists yet: the readers land in phases 04 to 09 of plan phase-handoff-answered",
+    parse: fromPackage(parsePhaseHandoff),
+  }),
+  "handoff-findings": entry("handoff-findings", {
+    schema: HandoffFindingsSchema,
+    phax: null,
+    writeOnly:
+      "no phax reader of handoff findings exists yet: the readers land in phases 07 to 09 of plan phase-handoff-answered",
+    parse: fromPackage(parseHandoffFindings),
   }),
 };
 
