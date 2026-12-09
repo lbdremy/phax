@@ -32,6 +32,9 @@ import { isolateGit } from "../helpers/isolateGit.js";
 import { liftFixturePhaxPlanToCurrent } from "../helpers/liftFixturePhaxPlan.js";
 import { processOutput } from "../helpers/processOutput.js";
 import { expectRecordedHandoff } from "../helpers/recordedHandoff.js";
+import { loadReviewHandoffInputs } from "../../src/app/loadReviewHandoffInputs.js";
+import { resolveRun } from "../../src/app/resolveRunInfo.js";
+import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import { runStatusFile, RECORDED_RUN } from "../helpers/runStatusFixture.js";
 
 const HANDOFF_CONTENT = [
@@ -900,6 +903,61 @@ describe("executePlan — a limit inside a committed phase's handoff turn", () =
     expect(recordedPhases(fakeGit)).toEqual(["phase-01", "phase-02", "phase-03"]);
     expect((await readJson(join(runPath, "phase-01", "status.json")))["state"]).toBe("cleaned_up");
     expect(result.success.completedPhaseCount).toBe(3);
+  });
+
+  it("(g) a hand-written phase-handoff.json is judged and rendered on resume: the next prompt carries it, its gaps reach the review", async () => {
+    await pauseInPhase01Handoff();
+    await dropSessionId("phase-01");
+    // Its one justification names a path that is no deviation of the phase: a gap.
+    await writeFile(
+      join(runPath, "phase-01", "phase-handoff.json"),
+      JSON.stringify({
+        $schema: currentSchemaUrl("phase-handoff"),
+        delivered: ["Written by hand."],
+        decisions: [],
+        locations: [],
+        mustKnow: [],
+        deviations: [],
+        deviationJustifications: [{ paths: ["src/not-a-deviation.ts"], why: "Listed by hand." }],
+      }),
+    );
+    expect(existsSync(runHandoffOf("phase-01"))).toBe(false);
+
+    const decision = await decide();
+    if (Result.isFailure(decision)) throw new Error(decision.failure.message);
+    expect(decision.success).toMatchObject({ nextPhaseId: "phase-01", owedStep: "post-handoff" });
+
+    const { result, fakeBackend } = await invoke({
+      startIndex: decision.success.nextPhaseIndex,
+      bodies: ["phase-02", "phase-03"],
+      handoffTurns: 2,
+      cleanups: ["phase-01", "phase-02"],
+      handoff: HANDOFF_CONTENT,
+    });
+    if (Result.isFailure(result)) throw result.failure;
+    // No agent turn for phase-01: its document is judged and rendered as the turn's draft is.
+    expect(fakeBackend.impl.resumeCalls).toHaveLength(2);
+    expectPhaseHandoff("phase-01", "Written by hand.");
+    expect(await readJson(join(runPath, "phase-01", "phase-handoff-findings.json"))).toMatchObject({
+      phaseId: "phase-01",
+      findings: [{ kind: "unknown", path: "src/not-a-deviation.ts", deviation: null }],
+    });
+    expect(fakeBackend.impl.runCalls[0]?.prompt).toContain("Written by hand.");
+
+    // The review handoff and the PR body read the gap from the findings file.
+    expect(await readFile(join(runPath, "review-handoff.md"), "utf8")).toContain(
+      "- `src/not-a-deviation.ts` — unknown in phase-01: not a deviation of this phase",
+    );
+    const info = resolveRun("test-project", shortName, stateRoot);
+    if (Result.isFailure(info)) throw new Error(info.failure);
+    const inputs = await Effect.runPromise(
+      loadReviewHandoffInputs(info.success).pipe(Effect.provide(NodeFileSystemLayer)),
+    );
+    const phase01 = inputs.phaseHandoffs.find((entry) => entry.phaseId === "phase-01")?.handoff;
+    expect(phase01?.kind).toBe("structured");
+    expect(phase01?.kind === "structured" ? phase01.gaps.map((gap) => gap.path) : []).toEqual([
+      "src/not-a-deviation.ts",
+    ]);
   });
 
   it("(f) with its worktree gone too, the phase is cleaned up, warning of the cleanup commands not run", async () => {

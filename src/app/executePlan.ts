@@ -152,7 +152,7 @@ import { readRunHold } from "./resume.js";
 import { readRunStatusForWrite } from "./runStatusStore.js";
 import { runGatesWithFixLoop } from "./fixLoop.js";
 import { checkProtectedPaths } from "./protectedPathsCheck.js";
-import { generatePhaseHandoff } from "./handoffGeneration.js";
+import { generatePhaseHandoff, recordWrittenHandoff } from "./handoffGeneration.js";
 import {
   committedHandoffIsValid,
   readPreviousHandoff,
@@ -1260,6 +1260,67 @@ export function executePlan(
     });
   }
 
+  // A phase's reconciliation as its run folder holds it, read on a resume
+  // before RunResumeRequested: one that is missing, not JSON or does not
+  // decode refuses the resume, naming the file, with the run as it was.
+  function readRunFolderReconciliation(
+    phaseFolderPath: string,
+    phaseId: string,
+  ): Effect.Effect<ReconciliationResult, FsError | RegistryCorruptionError, FileSystem> {
+    return Effect.gen(function* () {
+      const fs = yield* FileSystem;
+      const path = join(phaseFolderPath, "file-reconciliation.json");
+      const refuse = (problem: string) =>
+        Effect.fail(
+          new RegistryCorruptionError({
+            message: `Cannot resume phase "${phaseId}" of run "${shortName}": ${path} ${problem}. Restore it, then resume again.`,
+            registryPath: path,
+          }),
+        );
+      if (!(yield* fs.exists(path))) return yield* refuse("is missing");
+      const text = yield* fs.readText(path);
+      const parsed = yield* Effect.try({
+        try: () => JSON.parse(text) as unknown,
+        catch: () => "not-json" as const,
+      }).pipe(Effect.result);
+      if (Result.isFailure(parsed)) return yield* refuse("is not JSON");
+      const decoded = readPhaseFileReconciliationFile(path, parsed.success);
+      if (Result.isFailure(decoded)) {
+        return yield* refuse(`does not decode (${decoded.failure.message})`);
+      }
+      return decoded.success;
+    });
+  }
+
+  // A phase-handoff.json found in the phase folder on a re-entry past the
+  // handoff turn, written by hand when the turn could not run again: judged
+  // against the run folder's reconciliation and recorded as the turn records
+  // its draft (phase-handoff.md, phase-handoff-findings.json), with no agent
+  // turn. A refused one pauses the run as a refused draft does.
+  function recordHandWrittenHandoff(
+    phaseId: string,
+    phaseFolderPath: string,
+    reconciliation: ReconciliationResult,
+  ) {
+    return recordWrittenHandoff({
+      phaseFolderPath,
+      runPath,
+      shortName,
+      phaseId,
+      reconciliation,
+    }).pipe(
+      Effect.catchTag("HandoffRefusedError", (e) =>
+        Effect.fail(
+          new HandoffPausedError({
+            message: `Phase "${phaseId}" handoff refused: ${e.message}`,
+            phaseId,
+            cause: e,
+          }),
+        ),
+      ),
+    );
+  }
+
   // Whether the records branch already holds a phase record of this run's
   // phase. A listing failure fails before RunResumeRequested.
   function phaseRecordExists(phaseId: string) {
@@ -1650,6 +1711,17 @@ export function executePlan(
     const postHandoffInputs =
       resumeAfterHandoff && resumePhase !== undefined && resumePhaseFolderPath !== undefined
         ? yield* readPostHandoffInputs(resumePhaseFolderPath, resumePhase.id, resumeWorktreePath)
+        : undefined;
+    // A phase-handoff.json on these re-entries may have been written by hand,
+    // so it is judged and recorded before what follows it; the reconciliation
+    // it is judged against is read now, so an unreadable one refuses the
+    // resume with the run as it was.
+    const handWrittenHandoffReconciliation =
+      (resumeAfterHandoff || resumeAtHoldPoint) &&
+      resumePhase !== undefined &&
+      resumePhaseFolderPath !== undefined &&
+      (yield* (yield* FileSystem).exists(join(resumePhaseFolderPath, "phase-handoff.json")))
+        ? yield* readRunFolderReconciliation(resumePhaseFolderPath, resumePhase.id)
         : undefined;
     const postHandoffOwesRecord =
       resumeAfterHandoff && config.records.enabled && resumePhaseId !== undefined
@@ -2094,6 +2166,9 @@ export function executePlan(
             );
           }
         }
+        if (handWrittenHandoffReconciliation !== undefined) {
+          yield* recordHandWrittenHandoff(phase.id, heldFolder, handWrittenHandoffReconciliation);
+        }
         // The pulled briefs land before the hold point, as on a first entry,
         // so the record written at closing lists them. A no-op when the
         // first entry already closed them.
@@ -2219,6 +2294,9 @@ export function executePlan(
         currentModel = undefined;
         currentEffort = undefined;
 
+        if (handWrittenHandoffReconciliation !== undefined) {
+          yield* recordHandWrittenHandoff(phase.id, folder, handWrittenHandoffReconciliation);
+        }
         // Briefs pulled into a gone worktree are gone with it; collecting
         // would only recreate its directory.
         if (config.brief !== undefined && worktree !== null) {
