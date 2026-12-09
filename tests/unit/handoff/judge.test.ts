@@ -175,6 +175,27 @@ describe("judgeHandoff: an accepted document", () => {
     expect(judgment.document.deviations).toEqual(DEVIATIONS);
     expect(judgment.findings.map((finding) => finding.kind)).toEqual(["dropped"]);
   });
+
+  it("says a real deviation listed twice is listed twice, not that it is no deviation", () => {
+    const judgment = judgeHandoff(
+      text({
+        ...FILLED,
+        deviations: [...DEVIATIONS, DEVIATIONS[1]],
+        deviationJustifications: COVERING,
+      }),
+      DEVIATIONS,
+    );
+    expect(judgment.kind).toBe("decoded");
+    if (judgment.kind !== "decoded") return;
+    expect(judgment.findings).toEqual([
+      { kind: "added", field: "deviations[5]", listed: DEVIATIONS[1], first: "deviations[1]" },
+    ]);
+    expect(lines(judgment.findings)).toEqual([
+      `deviations[5]: "${DELETED}" (deleted) is listed twice; deviations[1] already lists it`,
+    ]);
+    // The recorded document carries the reconciliation's list, once each.
+    expect(judgment.document.deviations).toEqual(DEVIATIONS);
+  });
 });
 
 describe("judgeHandoff: the finding order", () => {
@@ -233,7 +254,7 @@ describe("judgeHandoff: the finding order", () => {
         `deviations: "${EXPORT_DOC}" (missing-edit) was dropped from the list; list it as the reconciliation does`,
         `deviations[0]: "${RENAMED}" was changed to deleted; the reconciliation lists it as renamed from ${RENAMED_FROM}`,
         `deviations[3]: "src/extra.ts" (unplanned-created) was added to the list; it is not a deviation of this phase`,
-        `deviations[4]: "${A_CSV}" (unplanned-created) was added to the list; it is not a deviation of this phase`,
+        `deviations[4]: "${A_CSV}" (unplanned-created) is listed twice; deviations[2] already lists it`,
         `deviation "${RENAMED}" (renamed from ${RENAMED_FROM}) is covered by no justification`,
         `deviation "${B_CSV}" (unplanned-created) is covered by no justification`,
         `deviation "${EXPORT_DOC}" (missing-edit) is covered by no justification`,

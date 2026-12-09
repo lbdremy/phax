@@ -56,9 +56,14 @@ export type HandoffFinding =
       readonly listed: Deviation;
       readonly deviation: Deviation;
     }
-  /** The entry at `field` of the document's list is no deviation of the reconciliation, or one
-   *  the list already named. */
-  | { readonly kind: "added"; readonly field: string; readonly listed: Deviation }
+  /** The entry at `field` of the document's list is no deviation of the reconciliation, or
+   *  names again a deviation the entry at `first` already names (else `first` is null). */
+  | {
+      readonly kind: "added";
+      readonly field: string;
+      readonly listed: Deviation;
+      readonly first: string | null;
+    }
   /** A deviation no justification names: its path, kind, and a rename's old path (else null). */
   | {
       readonly kind: "uncovered";
@@ -185,8 +190,11 @@ function coverageFindings(
   draft.deviations.forEach((listed, index) => {
     const field = `deviations[${index}]`;
     const deviation = byPath.get(listed.path);
-    if (deviation === undefined || firstListed.get(listed.path) !== index) {
-      added.push({ kind: "added", field, listed });
+    const first = firstListed.get(listed.path);
+    if (deviation === undefined) {
+      added.push({ kind: "added", field, listed, first: null });
+    } else if (first !== index) {
+      added.push({ kind: "added", field, listed, first: `deviations[${first}]` });
     } else if (!sameDeviation(listed, deviation)) {
       changed.push({ kind: "changed", field, listed, deviation });
     }
@@ -368,7 +376,9 @@ export function renderFindingLine(finding: HandoffFinding): string {
     case "changed":
       return `${finding.field}: ${JSON.stringify(finding.listed.path)} was changed to ${kindWords(finding.listed)}; the reconciliation lists it as ${kindWords(finding.deviation)}`;
     case "added":
-      return `${finding.field}: ${described(finding.listed)} was added to the list; it is not a deviation of this phase`;
+      return finding.first === null
+        ? `${finding.field}: ${described(finding.listed)} was added to the list; it is not a deviation of this phase`
+        : `${finding.field}: ${described(finding.listed)} is listed twice; ${finding.first} already lists it`;
     case "uncovered":
       return `deviation ${JSON.stringify(finding.path)} (${finding.from === null ? finding.deviation : `renamed from ${finding.from}`}) is covered by no justification`;
     case "unknown":
