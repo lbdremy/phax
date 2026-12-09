@@ -49,7 +49,7 @@ function runCli(cwd: string, args: string[]): BoundedExit {
 }
 
 const guardMessage = (command: string): string =>
-  `✗ phax ${command} is not available inside a phase worktree; run it from the main checkout (inside, only phax brief, phax architecture and read-only commands run)`;
+  `✗ phax ${command} is not available inside a phase worktree; run it from the main checkout (inside, only phax brief, phax architecture, phax handoff and read-only commands run)`;
 
 beforeAll(() => {
   base = realpathSync(mkdtempSync(join(tmpdir(), "phax-phase-guard-")));
@@ -276,6 +276,32 @@ describe("phase guard — phaxProgram's guard on the runner", () => {
     expect((await call(phaseWorktree, ["plans", "status", "--apply"])).code).toBe(1);
     expect((await call(phaseWorktree, ["plans", "status"])).code).toBe(0);
     expect((await call(phaseWorktree, ["plans", "status", "--", "--apply"])).code).not.toBe(1);
+  });
+
+  // ac-guard: phax's own handoff commands, behind phax's own guard. What each then answers is its
+  // own business; the guard refuses none of them.
+  it("lets phax handoff justify, add, check and deviations through (ac-guard)", async () => {
+    const handoff = defineProgram({
+      name: "phax",
+      version: phaxProgram.version,
+      exits: phaxProgram.exits,
+      ...(phaxProgram.guard === undefined ? {} : { guard: phaxProgram.guard }),
+      ...(phaxProgram.env === undefined ? {} : { env: phaxProgram.env }),
+      ...(phaxProgram.preflight === undefined ? {} : { preflight: phaxProgram.preflight }),
+      commands: phaxProgram.commands.filter((command) => command.group?.name === "handoff"),
+    });
+    vi.spyOn(process, "cwd").mockReturnValue(phaseWorktree);
+    for (const argv of [
+      ["handoff", "justify", "src/a.ts", "--why", "x"],
+      ["handoff", "add", "delivered", "x"],
+      ["handoff", "check"],
+      ["handoff", "deviations"],
+    ]) {
+      // The made-up home, never the person's.
+      const memory = memoryIo({ argv, env: { PHAX_HOME: home } });
+      await Effect.runPromise(runner.run(handoff, memory.io));
+      expect(memory.err(), argv.join(" ")).not.toContain("not available inside a phase worktree");
+    }
   });
 
   it("refuses nothing outside a phase worktree", async () => {

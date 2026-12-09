@@ -123,6 +123,17 @@ const ROWS: ReadonlyArray<Row> = [
   { command: "review-compliance", provedBy: "tests/integration/reviewCommandsJson.test.ts" },
   { command: "brief", provedBy: "tests/integration/inspectionCommandsJson.test.ts" },
   { command: "architecture", provedBy: "tests/integration/inspectionCommandsJson.test.ts" },
+  // The phase worktree fixture's family: a linked worktree with a reconciliation and a draft.
+  {
+    command: "handoff justify",
+    provedBy: "tests/integration/handoffCommands.acceptance.test.ts",
+  },
+  { command: "handoff add", provedBy: "tests/integration/handoffCommands.acceptance.test.ts" },
+  { command: "handoff check", provedBy: "tests/integration/handoffCommands.acceptance.test.ts" },
+  {
+    command: "handoff deviations",
+    provedBy: "tests/integration/handoffCommands.acceptance.test.ts",
+  },
   { command: "init", provedBy: "tests/integration/lifecycleCommandsJson.test.ts" },
   { command: "report", provedBy: "tests/integration/inspectionCommandsJson.test.ts" },
   { command: "completions", provedBy: "tests/integration/inspectionCommandsJson.test.ts" },

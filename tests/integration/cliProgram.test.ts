@@ -33,6 +33,7 @@ const TOP_LEVEL_COMMANDS = [
   "adjust-plan",
   "brief",
   "architecture",
+  "handoff",
   "init",
   "resume",
   "reset-phase",

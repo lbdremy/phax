@@ -10,13 +10,18 @@ export type PhaseGuardClass = "allowed" | "refused";
 
 /**
  * Every command of phaxProgram (src/cli/definitions/program.ts), by its full name. Allowed are
- * `phax brief`, `phax architecture`, `schema upgrade` (it writes only the working tree's local
- * schemas) and the commands that only read. A unit test fails on a registered
+ * `phax brief`, `phax architecture`, `phax handoff` (its four commands write nothing but the
+ * handoff draft under `.phax-context/`, as `schema upgrade` writes only the working tree's local
+ * schemas), `schema upgrade` and the commands that only read. A unit test fails on a registered
  * command missing here, so a new command is refused until it is classified.
  */
 export const PHASE_GUARD_CLASSIFICATION: Readonly<Record<string, PhaseGuardClass>> = {
   brief: "allowed",
   architecture: "allowed",
+  "handoff justify": "allowed",
+  "handoff add": "allowed",
+  "handoff check": "allowed",
+  "handoff deviations": "allowed",
   "schema upgrade": "allowed",
   validate: "allowed",
   ls: "allowed",
@@ -113,5 +118,5 @@ export function phaseGuardRefusal(
     );
   return allowed
     ? undefined
-    : `✗ phax ${commandPath} is not available inside a phase worktree; run it from the main checkout (inside, only phax brief, phax architecture and read-only commands run)`;
+    : `✗ phax ${commandPath} is not available inside a phase worktree; run it from the main checkout (inside, only phax brief, phax architecture, phax handoff and read-only commands run)`;
 }

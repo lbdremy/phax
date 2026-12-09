@@ -34,6 +34,7 @@ Commands:
   adjust-plan [options] <plan>                   Open an interactive session to adjust a plan after a landed run
   brief [options] [path...]                      Ask the configured brief provider for the rules over the given paths and the findings there; with no path, inside a phase, the phase's brief
   architecture [options] [path...]               Ask the configured architecture provider for the repository's architecture; with paths, for the parts that hold them
+  handoff                                        Fill and check a phase's handoff draft (.phax-context/handoff.json), inside a phase worktree
   init [options]                                 Create phax.json and phax.schema.json in the current directory
   report [options] [short-name]                  Open a GitHub issue from local telemetry (run semantic.jsonl or latest daily journal)
   completions [options] <shell>                  Generate a shell completion script (zsh, bash, fish, nu, powershell). Requires the usage CLI.

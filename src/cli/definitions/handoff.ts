@@ -1,0 +1,319 @@
+// `phax handoff justify | add | check | deviations` as the runner reads them: the commands an
+// agent fills and checks its phase's handoff draft (.phax-context/handoff.json) with, inside a
+// phase worktree. Each reads only the worktree's .phax-context/file-reconciliation.json and
+// .phax-context/handoff.json; `justify` and `add` write only the draft, and only when they exit 0.
+// The declared surface (arguments, flags, errors with their exits, `--json` answers) is final;
+// the run bodies are not implemented yet and die.
+import { Data, Effect } from "effect";
+import * as Schema from "effect/Schema";
+import { DEVIATION_KINDS } from "../../schemas/deviation.js";
+import { PhaseHandoffFileSchema } from "../../schemas/phaseHandoff.js";
+import { defineCommand, defineGroup, reject } from "../commandLibrary/contract/index.js";
+import { MessageFields } from "./shared.js";
+
+/** Not a phase worktree, or no readable .phax-context/file-reconciliation.json in it. */
+class NotPhaseWorktreeError extends Data.TaggedError("NotPhaseWorktreeError")<{
+  readonly message: string;
+}> {}
+
+/** The draft is missing, a link, not a regular file, or does not read as a draft. */
+class DraftUnreadableError extends Data.TaggedError("DraftUnreadableError")<{
+  readonly message: string;
+}> {}
+
+/** A justify path that is not a deviation of the phase, or is already covered. */
+class JustifyRefusedError extends Data.TaggedError("JustifyRefusedError")<{
+  readonly message: string;
+}> {}
+
+/** A call the decode lets through but the command refuses: `add decision` without `--why`,
+ *  `add location` without `--names` or with an empty name, a path named twice in one `justify`,
+ *  `check -` with a terminal on stdin. */
+class CallRefusedError extends Data.TaggedError("CallRefusedError")<{
+  readonly message: string;
+}> {}
+
+/** The phase worktree's errors, as each command declares them. */
+const worktreeExits = { NotPhaseWorktreeError: 1 } as const;
+const worktreeErrors = { NotPhaseWorktreeError: MessageFields } as const;
+const worktreeTexts = {
+  NotPhaseWorktreeError: (error: NotPhaseWorktreeError): string => error.message,
+} as const;
+
+/** A run body not implemented yet: a defect naming the command. Typed with the errors the
+ *  command declares, which its implementation fails with. */
+function notImplemented<E>(command: string): Effect.Effect<never, E> {
+  return Effect.die(new Error(`not implemented: phax handoff ${command} (phase-04)`));
+}
+
+const PathArg = Schema.NonEmptyString.annotate({
+  identifier: "path",
+  description: "A deviation path, as `phax handoff deviations` lists it (a rename by its new path)",
+});
+
+const DeviationKind = Schema.Literals(DEVIATION_KINDS);
+
+// ── justify ─────────────────────────────────────────────────────────────────────
+
+const JustifyOutput = Schema.Struct({
+  /** The draft's justifications after the call. */
+  justifications: Schema.Number,
+  /** The paths the new justification covers, as given. */
+  covered: Schema.Array(Schema.String),
+  /** The deviation paths no justification covers yet, in the reconciliation's order. */
+  remaining: Schema.Array(Schema.String),
+});
+
+const justifyCommand = defineCommand({
+  name: "justify",
+  summary: "Add one justification covering the named deviation paths to the handoff draft",
+  help: "Adds to .phax-context/handoff.json one justification naming exactly the given deviation paths, with --why as its reason. One reason may cover several paths, and each path is covered once: a path that is not a deviation of the phase (a rename's old path included: name its new path) or that another justification already covers is refused with exit 1, and the draft is left unchanged. --replace first takes the named paths out of the justifications that cover them, dropping one left empty, then adds the new one.\n\nSide effects: writes .phax-context/handoff.json, only when it exits 0.",
+  examples: [
+    'phax handoff justify tests/fixtures/invoices/a.csv tests/fixtures/invoices/b.csv --why "fixtures the plan named by folder"',
+    'phax handoff justify --replace docs/export.md --why "the page moved to the next release"',
+  ],
+  input: {
+    args: reject(Schema.NonEmptyArray(PathArg)),
+    flags: reject(
+      Schema.Struct({
+        why: Schema.NonEmptyString.annotate({
+          identifier: "text",
+          description: "The reason the named deviations were needed (required, non-empty)",
+        }),
+        replace: Schema.optionalKey(
+          Schema.Boolean.annotate({
+            description:
+              "Take the named paths out of their current justifications (dropping one left empty) before adding this one",
+          }),
+        ),
+      }),
+    ),
+  },
+  output: reject(JustifyOutput),
+  run: () =>
+    notImplemented<
+      NotPhaseWorktreeError | DraftUnreadableError | JustifyRefusedError | CallRefusedError
+    >("justify"),
+  exits: {
+    ...worktreeExits,
+    DraftUnreadableError: 1,
+    JustifyRefusedError: 1,
+    CallRefusedError: 64,
+  },
+  errors: {
+    ...worktreeErrors,
+    DraftUnreadableError: MessageFields,
+    JustifyRefusedError: MessageFields,
+    CallRefusedError: MessageFields,
+  },
+  texts: {
+    ...worktreeTexts,
+    DraftUnreadableError: (error) => error.message,
+    JustifyRefusedError: (error) => error.message,
+    CallRefusedError: (error) => error.message,
+  },
+  render: (value) =>
+    `✓ justification ${value.justifications} covers ${value.covered.length} deviations (${value.remaining.length} deviations still need a reason)`,
+});
+
+// ── add ─────────────────────────────────────────────────────────────────────────
+
+const AddField = Schema.Literals(["delivered", "decision", "location", "must-know"]).annotate({
+  identifier: "field",
+  description:
+    "The section to append to: delivered, decision (--why), location (--names), must-know",
+});
+
+/** The draft as `add` leaves it, without `$schema`: the document's keys, `delivered` possibly
+ *  still empty. */
+const document = PhaseHandoffFileSchema.fields;
+const DraftOutput = Schema.Struct({
+  delivered: Schema.Array(Schema.String),
+  decisions: document.decisions,
+  locations: document.locations,
+  mustKnow: document.mustKnow,
+  deviations: document.deviations,
+  deviationJustifications: document.deviationJustifications,
+});
+
+const AddOutput = Schema.Struct({
+  field: AddField,
+  draft: DraftOutput,
+});
+
+const addCommand = defineCommand({
+  name: "add",
+  summary:
+    "Append to a section of the handoff draft: delivered | decision (--why) | location (--names) | must-know",
+  help: "Appends the value to the named section of .phax-context/handoff.json: delivered (what exists now that did not before), decision (with --why, its reason), location (a file path, with --names, the comma-separated names a reader uses there) or must-know (a fact a reader needs that the code does not show). An unknown field, an empty value, a decision without --why or a location without --names is a refused call, exit 64, and the draft is left unchanged.\n\nSide effects: writes .phax-context/handoff.json, only when it exits 0.",
+  examples: [
+    'phax handoff add delivered "src/app/exportInvoices.ts: the CSV export use case"',
+    'phax handoff add decision "Amounts in minor units" --why "the ledger stores cents"',
+    "phax handoff add location src/app/exportInvoices.ts --names exportInvoices,ExportError",
+    'phax handoff add must-know "An export reads at most 10 000 invoices per call"',
+  ],
+  input: {
+    args: reject(
+      Schema.Tuple([
+        AddField,
+        Schema.NonEmptyString.annotate({
+          identifier: "value",
+          description: "The text to append (a decision, a file path for location)",
+        }),
+      ]),
+    ),
+    flags: reject(
+      Schema.Struct({
+        why: Schema.optionalKey(
+          Schema.NonEmptyString.annotate({
+            identifier: "text",
+            description: "The decision's reason (required with decision)",
+          }),
+        ),
+        names: Schema.optionalKey(
+          Schema.NonEmptyString.annotate({
+            identifier: "a,b",
+            description: "The location's names, comma-separated (required with location)",
+          }),
+        ),
+      }),
+    ),
+  },
+  output: reject(AddOutput),
+  run: () => notImplemented<NotPhaseWorktreeError | DraftUnreadableError | CallRefusedError>("add"),
+  exits: { ...worktreeExits, DraftUnreadableError: 1, CallRefusedError: 64 },
+  errors: {
+    ...worktreeErrors,
+    DraftUnreadableError: MessageFields,
+    CallRefusedError: MessageFields,
+  },
+  texts: {
+    ...worktreeTexts,
+    DraftUnreadableError: (error) => error.message,
+    CallRefusedError: (error) => error.message,
+  },
+  render: () => "✓ added to .phax-context/handoff.json",
+});
+
+// ── check ───────────────────────────────────────────────────────────────────────
+
+const Finding = Schema.Struct({
+  /** What the finding is about: the document itself, a decoder issue, the draft's deviations list
+   *  against the reconciliation's, or a deviation's coverage. */
+  kind: Schema.Literals([
+    "file",
+    "field",
+    "dropped",
+    "changed",
+    "added",
+    "uncovered",
+    "unknown",
+    "twice",
+  ]),
+  /** The document field it names (`mustKnow`, `deviationJustifications[1].paths[0]`), or null. */
+  field: Schema.NullOr(Schema.String),
+  /** The deviation path it names, or null. */
+  path: Schema.NullOr(Schema.String),
+  /** The finding's line, as the text prints it. */
+  message: Schema.String,
+});
+
+const CheckOutput = Schema.Struct({
+  /** No finding: the document is accepted. */
+  accepted: Schema.Boolean,
+  /** How many deviations the reconciliation lists. */
+  deviations: Schema.Number,
+  /** How many justifications the document holds (0 when it does not decode). */
+  justifications: Schema.Number,
+  findings: Schema.Array(Finding),
+});
+
+const checkCommand = defineCommand({
+  name: "check",
+  summary: "Print what phax would refuse in the handoff draft, or in a file or stdin (-)",
+  help: "Judges a phase-handoff document against the phase's reconciliation with the decoder and the coverage check phax applies after the handoff turn, and prints every finding: each decoder issue by its field, each deviation no justification covers by its path and kind, each justification path that is not a deviation (a rename's old path names the new one) and each path named twice. A path written only in a text field covers nothing. With no argument it checks .phax-context/handoff.json; with a file, that file, relative to the current directory; with -, the document piped on stdin (a terminal on stdin is a refused call, exit 64). Exits 0 when the document is accepted, 1 when there is a finding.\n\nSide effects: none.",
+  examples: ["phax handoff check", "phax handoff check - < other-draft.json"],
+  input: {
+    args: reject(
+      Schema.Tuple([
+        Schema.optionalKey(
+          Schema.NonEmptyString.annotate({
+            identifier: "file",
+            description: "A document to check instead of the draft, or - to read it on stdin",
+          }),
+        ),
+      ]),
+    ),
+  },
+  output: reject(CheckOutput),
+  // `-` is read by the run, not the runner (the runner binds stdin only to a flag): through the
+  // Terminal port, built at call time over `process.stdin`. Today the runner's word reader takes a
+  // lone `-` for an undeclared option and refuses the call with 64 before the run.
+  run: () => notImplemented<NotPhaseWorktreeError | CallRefusedError>("check"),
+  exits: { ...worktreeExits, CallRefusedError: 64 },
+  errors: { ...worktreeErrors, CallRefusedError: MessageFields },
+  texts: { ...worktreeTexts, CallRefusedError: (error) => error.message },
+  verdicts: { 1: (value) => !value.accepted },
+  render: (value) =>
+    value.accepted
+      ? `✓ handoff accepted: ${value.deviations} deviations, ${value.justifications} justifications`
+      : [
+          `✗ handoff refused: ${value.findings.length} findings`,
+          ...value.findings.map((finding) => `  ${finding.message}`),
+        ].join("\n"),
+});
+
+// ── deviations ──────────────────────────────────────────────────────────────────
+
+const DeviationsOutput = Schema.Struct({
+  deviations: Schema.Array(
+    Schema.Struct({
+      kind: DeviationKind,
+      path: Schema.String,
+      /** A rename's old path; null for every other kind. */
+      from: Schema.NullOr(Schema.String),
+    }),
+  ),
+  /** The deviation paths, in order: what `justify` takes. */
+  paths: Schema.Array(Schema.String),
+});
+
+const deviationsCommand = defineCommand({
+  name: "deviations",
+  summary:
+    "List the phase's deviations with their kinds, then the paths as a JSON array ready to paste",
+  help: "Prints each deviation of the phase's reconciliation on its own line, its kind then its path (a rename by its new path, with the old one it came from), in the reconciliation's order, then a blank line and the deviation paths as one JSON array.\n\nSide effects: none.",
+  examples: ["phax handoff deviations"],
+  input: {},
+  output: reject(DeviationsOutput),
+  run: () => notImplemented<NotPhaseWorktreeError>("deviations"),
+  exits: worktreeExits,
+  errors: worktreeErrors,
+  texts: worktreeTexts,
+  render: (value) =>
+    [
+      ...value.deviations.map((deviation) =>
+        deviation.from === null
+          ? `${deviation.kind}  ${deviation.path}`
+          : `${deviation.kind}  ${deviation.path}  (from ${deviation.from})`,
+      ),
+      "",
+      JSON.stringify(value.paths),
+    ].join("\n"),
+});
+
+// ── the group ───────────────────────────────────────────────────────────────────
+
+export const handoffGroup = defineGroup({
+  name: "handoff",
+  summary:
+    "Fill and check a phase's handoff draft (.phax-context/handoff.json), inside a phase worktree",
+  help: "Before a phase's handoff turn, phax writes .phax-context/handoff.json, a draft listing every deviation of the phase's file reconciliation, and a copy of that reconciliation as .phax-context/file-reconciliation.json. These commands fill and check the draft, reading only those two files of the phase worktree they run in; outside one, or with no reconciliation in it, each exits 1 saying it works on a phase worktree's handoff draft and reconciliation.\n\njustify <path>... --why <text> adds one justification covering the named deviation paths (--replace moves them from earlier ones). add <field> <value> appends to a section: delivered, decision (with --why <text>), location (with --names <a,b>) or must-know. check [file|-] prints what phax would refuse, the draft by default. deviations lists the phase's deviations with their kinds, then the paths as a JSON array.\n\nExit codes: 0 done or accepted · 1 refused (a path that is not a deviation, a path already covered, findings, or not a phase worktree) · 64 refused call (no path, empty --why, unknown field, a missing --why or --names, a terminal read as stdin)",
+  examples: [
+    "phax handoff deviations",
+    'phax handoff justify tests/fixtures/invoices/a.csv tests/fixtures/invoices/b.csv --why "fixtures the plan named by folder"',
+    'phax handoff add delivered "src/app/exportInvoices.ts: the CSV export use case"',
+    "phax handoff check",
+  ],
+  commands: [justifyCommand, addCommand, checkCommand, deviationsCommand],
+});

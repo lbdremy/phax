@@ -231,6 +231,43 @@ cmd architecture help="Ask the configured architecture provider for the reposito
     flag --json help="Answer in JSON: the output on stdout, messages as JSON lines on stderr"
     arg "[path]..." help="Paths to ask about, existing or not, relative to the current directory"
 }
+cmd handoff help="Fill and check a phase's handoff draft (.phax-context/handoff.json), inside a phase worktree" long_help="Before a phase's handoff turn, phax writes .phax-context/handoff.json, a draft listing every deviation of the phase's file reconciliation, and a copy of that reconciliation as .phax-context/file-reconciliation.json. These commands fill and check the draft, reading only those two files of the phase worktree they run in; outside one, or with no reconciliation in it, each exits 1 saying it works on a phase worktree's handoff draft and reconciliation.\n\njustify <path>... --why <text> adds one justification covering the named deviation paths (--replace moves them from earlier ones). add <field> <value> appends to a section: delivered, decision (with --why <text>), location (with --names <a,b>) or must-know. check [file|-] prints what phax would refuse, the draft by default. deviations lists the phase's deviations with their kinds, then the paths as a JSON array.\n\nExit codes: 0 done or accepted · 1 refused (a path that is not a deviation, a path already covered, findings, or not a phase worktree) · 64 refused call (no path, empty --why, unknown field, a missing --why or --names, a terminal read as stdin)" {
+    example "phax handoff deviations"
+    example "phax handoff justify tests/fixtures/invoices/a.csv tests/fixtures/invoices/b.csv --why \"fixtures the plan named by folder\""
+    example "phax handoff add delivered \"src/app/exportInvoices.ts: the CSV export use case\""
+    example "phax handoff check"
+    cmd justify help="Add one justification covering the named deviation paths to the handoff draft" long_help="Adds to .phax-context/handoff.json one justification naming exactly the given deviation paths, with --why as its reason. One reason may cover several paths, and each path is covered once: a path that is not a deviation of the phase (a rename's old path included: name its new path) or that another justification already covers is refused with exit 1, and the draft is left unchanged. --replace first takes the named paths out of the justifications that cover them, dropping one left empty, then adds the new one.\n\nSide effects: writes .phax-context/handoff.json, only when it exits 0.\n\nExit codes:\n\n- `0` success\n- `1` generic failure\n- `64` refused call" {
+        example "phax handoff justify tests/fixtures/invoices/a.csv tests/fixtures/invoices/b.csv --why \"fixtures the plan named by folder\""
+        example "phax handoff justify --replace docs/export.md --why \"the page moved to the next release\""
+        flag "--why <text>" help="The reason the named deviations were needed (required, non-empty)" required=#true
+        flag --replace help="Take the named paths out of their current justifications (dropping one left empty) before adding this one"
+        flag --json help="Answer in JSON: the output on stdout, messages as JSON lines on stderr"
+        arg "<path>..." help="A deviation path, as `phax handoff deviations` lists it (a rename by its new path)"
+    }
+    cmd add help="Append to a section of the handoff draft: delivered | decision (--why) | location (--names) | must-know" long_help="Appends the value to the named section of .phax-context/handoff.json: delivered (what exists now that did not before), decision (with --why, its reason), location (a file path, with --names, the comma-separated names a reader uses there) or must-know (a fact a reader needs that the code does not show). An unknown field, an empty value, a decision without --why or a location without --names is a refused call, exit 64, and the draft is left unchanged.\n\nSide effects: writes .phax-context/handoff.json, only when it exits 0.\n\nExit codes:\n\n- `0` success\n- `1` generic failure\n- `64` refused call" {
+        example "phax handoff add delivered \"src/app/exportInvoices.ts: the CSV export use case\""
+        example "phax handoff add decision \"Amounts in minor units\" --why \"the ledger stores cents\""
+        example "phax handoff add location src/app/exportInvoices.ts --names exportInvoices,ExportError"
+        example "phax handoff add must-know \"An export reads at most 10 000 invoices per call\""
+        flag "--why <text>" help="The decision's reason (required with decision)"
+        flag "--names <a,b>" help="The location's names, comma-separated (required with location)"
+        flag --json help="Answer in JSON: the output on stdout, messages as JSON lines on stderr"
+        arg <field> help="The section to append to: delivered, decision (--why), location (--names), must-know" {
+            choices delivered decision location must-know
+        }
+        arg <value> help="The text to append (a decision, a file path for location)"
+    }
+    cmd check help="Print what phax would refuse in the handoff draft, or in a file or stdin (-)" long_help="Judges a phase-handoff document against the phase's reconciliation with the decoder and the coverage check phax applies after the handoff turn, and prints every finding: each decoder issue by its field, each deviation no justification covers by its path and kind, each justification path that is not a deviation (a rename's old path names the new one) and each path named twice. A path written only in a text field covers nothing. With no argument it checks .phax-context/handoff.json; with a file, that file, relative to the current directory; with -, the document piped on stdin (a terminal on stdin is a refused call, exit 64). Exits 0 when the document is accepted, 1 when there is a finding.\n\nSide effects: none.\n\nExit codes:\n\n- `0` success\n- `1` generic failure\n- `64` refused call" {
+        example "phax handoff check"
+        example "phax handoff check - < other-draft.json"
+        flag --json help="Answer in JSON: the output on stdout, messages as JSON lines on stderr"
+        arg "[file]" help="A document to check instead of the draft, or - to read it on stdin"
+    }
+    cmd deviations help="List the phase's deviations with their kinds, then the paths as a JSON array ready to paste" long_help="Prints each deviation of the phase's reconciliation on its own line, its kind then its path (a rename by its new path, with the old one it came from), in the reconciliation's order, then a blank line and the deviation paths as one JSON array.\n\nSide effects: none.\n\nExit codes:\n\n- `0` success\n- `1` generic failure" {
+        example "phax handoff deviations"
+        flag --json help="Answer in JSON: the output on stdout, messages as JSON lines on stderr"
+    }
+}
 cmd init help="Create phax.json and phax.schema.json in the current directory" long_help="Creates phax.json and phax.schema.json in the current directory. Use --force to overwrite an existing phax.json. Does not connect to any network or external service.\n\nExit codes:\n\n- `0` success\n- `1` generic failure" {
     example "phax init"
     example "phax init --force"
