@@ -1,5 +1,5 @@
 ---
-status: Approved
+status: Completed
 source-spec: docs/specs/2612071502-phase-handoff-answered.md
 completes-spec: true
 approved:
