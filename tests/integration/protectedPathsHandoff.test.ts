@@ -20,6 +20,7 @@ import {
   resumeHeldRun,
   startHeldRun,
   worktreeOf,
+  writeAcceptedHandoff,
   type HeldRun,
   type HeldWorld,
 } from "../helpers/heldRunFixture.js";
@@ -233,7 +234,7 @@ describe("a held phase's hold-point re-entry", { timeout: 60_000 }, () => {
     expect(readPhaseStatus(run, "phase-02")["state"]).toBe("handoff_failed");
     // The handoff was validated and copied before the process died, and the
     // file was changed since.
-    writeFileSync(join(run.runPath, "phase-02", "phase-handoff.md"), handoffOf("phase-02"));
+    writeAcceptedHandoff(join(run.runPath, "phase-02"), "phase-02");
     writeBaseline(run, "phase-02", EDITED);
     const calls = backendCalls(run).length;
     const commits = commitsAhead(run, "phase-02");

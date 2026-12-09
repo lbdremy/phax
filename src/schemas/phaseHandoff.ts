@@ -91,3 +91,7 @@ export const decodePhaseHandoffDraft = Schema.decodeUnknownResult(PhaseHandoffDr
 
 /** A draft as the file holds it: `$schema` first, then the document's keys in order. */
 export const encodePhaseHandoffDraft = Schema.encodeSync(PhaseHandoffDraftSchema);
+
+/** An accepted document as phase-handoff.json holds it: `$schema` first, then its keys in
+ *  order. */
+export const encodePhaseHandoffFile = Schema.encodeSync(PhaseHandoffFileSchema);

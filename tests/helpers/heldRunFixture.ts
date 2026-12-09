@@ -10,7 +10,9 @@ import { testHome } from "./testHome.js";
 import { createRunFolder } from "../../src/app/runFolder.js";
 import { decodeShortName, type ClaudeSessionId, type RunId } from "../../src/domain/branded.js";
 import { AgentInvocationError, RateLimitError } from "../../src/domain/errors.js";
+import { renderHandoffMarkdown } from "../../src/domain/handoff/render.js";
 import { DEFAULT_PROVIDER_CONFIG } from "../../src/domain/routing/defaults.js";
+import { fillHandoffDraftIn, isHandoffStream } from "../../src/infra/fakes/backend.js";
 import { makeFakeGitHub } from "../../src/infra/fakes/github.js";
 import { makeFakeLock } from "../../src/infra/fakes/lock.js";
 import { NodeFileSystemLayer } from "../../src/infra/fs.js";
@@ -30,6 +32,7 @@ import {
   resolvePublishConfig,
   type ResolvedConfig,
 } from "../../src/schemas/phaxConfig.js";
+import { encodePhaseHandoffFile, type PhaseHandoff } from "../../src/schemas/phaseHandoff.js";
 import type { PhaxPlan, PhaxPlanPhase } from "../../src/schemas/phaxPlan.js";
 import type { ProviderConfig } from "../../src/schemas/providerConfig.js";
 import type { RunHold } from "../../src/schemas/status.js";
@@ -80,18 +83,35 @@ const CLOSING_ANSWER = JSON.stringify({
   nextPhasesNeedToKnow: ["phase-04 copies the header wording"],
 });
 
+/** What a headless phase's handoff turn delivers: the one entry it fills the draft with. */
+const deliveredOf = (phaseId: string): string => `${phaseId} delivered src/${phaseId}.ts.`;
+
+/** The handoff a headless phase's turn fills (its planned file created, so no deviation). */
+const handoffDocumentOf = (phaseId: string): PhaseHandoff => ({
+  delivered: [deliveredOf(phaseId)],
+  decisions: [],
+  locations: [],
+  mustKnow: [],
+  deviations: [],
+  deviationJustifications: [],
+});
+
+/** A headless phase's phase-handoff.md as phax records it: its handoff's rendering. */
 export const handoffOf = (phaseId: string): string =>
-  [
-    "## What was delivered",
-    `- ${phaseId} delivered src/${phaseId}.ts.`,
-    "## Key decisions and why",
-    "- None.",
-    "## Exact locations (file paths and exported names)",
-    `- src/${phaseId}.ts`,
-    "## What the next phase needs to know",
-    `- ${phaseId} is ready.`,
-    "",
-  ].join("\n");
+  renderHandoffMarkdown(handoffDocumentOf(phaseId));
+
+/**
+ * Writes phase-handoff.json and phase-handoff.md into `phaseFolder` as phax
+ * records `phaseId`'s accepted handoff.
+ */
+export function writeAcceptedHandoff(phaseFolder: string, phaseId: string): void {
+  const file = { $schema: currentSchemaUrl("phase-handoff"), ...handoffDocumentOf(phaseId) };
+  writeFileSync(
+    join(phaseFolder, "phase-handoff.json"),
+    `${JSON.stringify(encodePhaseHandoffFile(file), null, 2)}\n`,
+  );
+  writeFileSync(join(phaseFolder, "phase-handoff.md"), handoffOf(phaseId));
+}
 
 // ── The world ──────────────────────────────────────────────────────────────
 
@@ -284,7 +304,8 @@ export interface BackendCall {
 
 interface HeldBackend extends BackendOps {
   readonly calls: BackendCall[];
-  /** Phases whose next handoff turn writes a handoff missing its sections. */
+  /** Phases whose next handoff turn leaves the draft undecodable (`delivered` empty) through
+   *  both corrective resumes. */
   readonly brokenHandoffs: Set<string>;
   /** Phases whose next headless run hits the provider's rate limit before any work. */
   readonly rateLimited: Set<string>;
@@ -308,6 +329,9 @@ const phaseOf = (options: AgentRunOptions): string =>
   basename(options.phaseFolderPath ?? options.cwd);
 
 const unused = () => Effect.fail(new AgentInvocationError({ message: "not played by this test" }));
+
+/** The stream of a handoff turn's last corrective resume. */
+const LAST_HANDOFF_STREAM = "handoff-correction-02.jsonl";
 
 const stream = (options: AgentRunOptions): void => {
   if (options.outputJsonlPath !== undefined) writeFileSync(options.outputJsonlPath, "");
@@ -389,11 +413,16 @@ function makeHeldBackend(): HeldBackend {
         });
       }
       return Effect.sync(() => {
-        const broken = brokenHandoffs.delete(phase);
-        writeFileSync(
-          join(options.cwd, ".phax-context", "phase-handoff.md"),
-          broken ? "## What was delivered\n- Half a handoff.\n" : handoffOf(phase),
-        );
+        const streamPath = options.outputJsonlPath;
+        // Only a handoff turn and its corrective resumes touch the draft.
+        if (streamPath !== undefined && isHandoffStream(streamPath)) {
+          if (brokenHandoffs.has(phase)) {
+            // Left as phax prepared it, `delivered` empty: undecodable, up to the last resume.
+            if (basename(streamPath) === LAST_HANDOFF_STREAM) brokenHandoffs.delete(phase);
+          } else {
+            fillHandoffDraftIn(options.cwd, deliveredOf(phase));
+          }
+        }
         backend.onHandoff?.(phase, options.phaseFolderPath);
         return { sessionId, outputPath: "", finalText: "", structured: null };
       });

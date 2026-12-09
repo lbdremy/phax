@@ -10,7 +10,11 @@ import { join } from "node:path";
  *   once the process ends) when it was given that flag;
  * - reads its stdin (the prompt) to the end;
  * - follows the JSON script file named by `PHAX_FAKE_CLI_SCRIPT`: optionally
- *   writes a file in its cwd, then prints a canned stream (Claude's
+ *   writes a file in its cwd; when its cwd's `.phax-context/` then holds both a
+ *   Markdown handoff (`phase-handoff.md`) and the draft phax prepared for the
+ *   handoff turn (`handoff.json`), fills the draft as the `phax handoff`
+ *   commands would, the Markdown as its one delivered entry and one
+ *   justification naming every deviation; then prints a canned stream (Claude's
  *   stream-json init, assistant message and result; codex's `--json` thread,
  *   item and turn events) carrying the script's final text and session id,
  *   or reports a rate limit and exits 1, or replays the script's raw
@@ -157,6 +161,34 @@ function keepInStore(storeFile) {
     fs.appendFileSync(file, printed.join("\\n") + "\\n");
   });
 }
+// An agent that left its phase's handoff as Markdown in .phax-context/phase-handoff.md also
+// fills the draft phax prepared for the handoff turn, .phax-context/handoff.json, as the phax
+// handoff commands would: the Markdown as its one delivered entry, and one justification naming
+// every deviation the draft lists. Neither is read unless it is a regular file.
+function fillHandoffDraft() {
+  const context = path.join(process.cwd(), ".phax-context");
+  const read = (name) => {
+    try {
+      const file = path.join(context, name);
+      return fs.lstatSync(file).isFile() ? fs.readFileSync(file, "utf8") : undefined;
+    } catch {
+      return undefined;
+    }
+  };
+  const markdown = read("phase-handoff.md");
+  const text = read("handoff.json");
+  if (markdown === undefined || text === undefined) return;
+  let draft;
+  try {
+    draft = JSON.parse(text);
+  } catch {
+    return;
+  }
+  const paths = Array.isArray(draft.deviations) ? draft.deviations.map((deviation) => deviation.path) : [];
+  draft.delivered = [markdown];
+  draft.deviationJustifications = paths.length === 0 ? [] : [{ paths, why: "fake handoff" }];
+  fs.writeFileSync(path.join(context, "handoff.json"), JSON.stringify(draft, null, 2) + "\\n");
+}
 // Replay the script's raw stream instead of the canned one, when it has one.
 // Then write its stderr and end on its signal or exit code, whichever stream
 // was printed.
@@ -166,6 +198,7 @@ function answer(stream) {
     fs.mkdirSync(path.dirname(target), { recursive: true });
     fs.writeFileSync(target, script.writeFile.content);
   }
+  fillHandoffDraft();
   if (script.stream !== undefined) {
     for (const entry of script.stream) {
       const line = typeof entry === "string" ? entry : JSON.stringify(entry);

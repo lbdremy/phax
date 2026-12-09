@@ -244,6 +244,45 @@ describe("phase record allowlist (SEC-02)", () => {
     expect(shape).toBe("skeleton");
   });
 
+  // The handoff turn's files: the accepted document and its gaps are carried
+  // like phase-handoff.md; a corrective resume's stream is transcript-class.
+  it.each([
+    [
+      true,
+      [
+        "handoff-correction-01.jsonl",
+        "handoff-correction-02.jsonl",
+        "phase-handoff-findings.json",
+        "phase-handoff.json",
+        "phase-handoff.md",
+      ],
+    ],
+    [false, ["phase-handoff-findings.json", "phase-handoff.json", "phase-handoff.md"]],
+  ] as const)(
+    "with transcripts %s, carries the handoff turn's files it allows",
+    async (transcript, carried) => {
+      await seed({
+        "output.jsonl": '{"type":"result"}\n',
+        "prompt.md": "the prompt\n",
+        "status.json": "{}\n",
+        "handoff-generation.jsonl": '{"type":"result"}\n',
+        "handoff-correction-01.jsonl": '{"type":"result"}\n',
+        "handoff-correction-02.jsonl": '{"type":"result"}\n',
+        "phase-handoff.json": "{}\n",
+        "phase-handoff-findings.json": "{}\n",
+        "phase-handoff.md": "# handoff\n",
+      });
+
+      const { files } = await record(transcript);
+
+      const handoffFiles = files.filter(
+        (name) => name.startsWith("phase-handoff") || name.startsWith("handoff-correction"),
+      );
+      expect(handoffFiles).toEqual(carried);
+      expect(files.includes("handoff-generation.jsonl")).toBe(transcript);
+    },
+  );
+
   it.each([true, false])(
     "with transcripts %s, carries no file outside the allowlist",
     async (transcript) => {

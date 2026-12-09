@@ -18,6 +18,7 @@ import { Effect, Result } from "effect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { decodeClaudeSessionId } from "../../src/domain/branded.js";
 import { AgentInvocationError } from "../../src/domain/errors.js";
+import { fillHandoffDraftIn } from "../../src/infra/fakes/backend.js";
 import type { AgentRunOptions, BackendOps } from "../../src/ports/backend.js";
 import { isolatePhaxHome } from "../helpers/isolatePhaxHome.js";
 import { phaxCall } from "../helpers/runnerCall.js";
@@ -76,7 +77,7 @@ const readJson = (path: string): unknown => JSON.parse(readFileSync(path, "utf8"
 const phaseOf = (options: AgentRunOptions): string =>
   basename(options.phaseFolderPath ?? options.cwd);
 
-/** A headless run writes its phase's planned file; a resume writes the phase's handoff. */
+/** A headless run writes its phase's planned file; a resume fills the phase's handoff draft. */
 function builderBackend(): BackendOps {
   const unused = () => Effect.fail(new AgentInvocationError({ message: "not played here" }));
   return {
@@ -94,7 +95,7 @@ function builderBackend(): BackendOps {
       }),
     resumeAgentSession: (sessionId, _prompt, options) =>
       Effect.sync(() => {
-        writeFileSync(join(options.cwd, ".phax-context", "phase-handoff.md"), HANDOFF);
+        fillHandoffDraftIn(options.cwd, HANDOFF);
         return { sessionId, outputPath: "", finalText: "", structured: null };
       }),
     complete: unused,

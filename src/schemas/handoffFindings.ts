@@ -67,3 +67,6 @@ export const decodeHandoffFindingsFile = Schema.decodeUnknownResult(HandoffFindi
   onExcessProperty: "error",
   reportInput: true,
 });
+
+/** Handoff findings as phase-handoff-findings.json holds them: `$schema` first. */
+export const encodeHandoffFindingsFile = Schema.encodeSync(HandoffFindingsFileSchema);

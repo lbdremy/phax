@@ -144,6 +144,13 @@ exports[`executePlan — semantic telemetry end-to-end > emits the expected sema
     "type": "security.policy.applied",
   },
   {
+    "dispatcher": "dispatch",
+    "event": "HandoffValidated",
+    "stateAfter": "running:committed",
+    "stateBefore": "running:committed",
+    "type": "state.transition",
+  },
+  {
     "operationId": "phase-01",
     "result": "success",
     "step": "handoff.generate",

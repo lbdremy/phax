@@ -51,9 +51,6 @@ export function renderReconciliationMarkdown(
   // Unplanned created
   if (result.unplannedCreated.length > 0) {
     lines.push("### Unplanned files created");
-    lines.push(
-      '> Deviation — agent must explain in `phase-handoff.md` under "What the next phase needs to know".',
-    );
     for (const f of result.unplannedCreated) {
       lines.push(`- ${f}`);
     }
@@ -63,9 +60,6 @@ export function renderReconciliationMarkdown(
   // Unplanned edited
   if (result.unplannedEdited.length > 0) {
     lines.push("### Unplanned files edited");
-    lines.push(
-      '> Deviation — agent must explain in `phase-handoff.md` under "What the next phase needs to know".',
-    );
     for (const f of result.unplannedEdited) {
       lines.push(`- ${f}`);
     }
@@ -96,6 +90,17 @@ export function renderReconciliationMarkdown(
     lines.push("> Changed by a person at an interactive stop: not a deviation.");
     for (const f of result.reviewCorrections) {
       lines.push(`- ${f}`);
+    }
+    lines.push("");
+  }
+
+  // Deviations, by kind: what the phase handoff justifies.
+  if (result.deviations.length > 0) {
+    lines.push("### Deviations");
+    lines.push("> Each deviation is justified in the phase handoff with `phax handoff justify`.");
+    for (const deviation of result.deviations) {
+      const from = deviation.kind === "renamed" ? ` (from ${deviation.from})` : "";
+      lines.push(`- ${deviation.kind} ${deviation.path}${from}`);
     }
     lines.push("");
   }

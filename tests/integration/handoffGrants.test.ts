@@ -158,11 +158,18 @@ function grantedTurns(provider: ProviderId, w: ProviderWorld): GrantedTurns {
   const phase = turns.find((turn) => !turn.argv.includes("--resume"));
   const handoff = turns.find((turn) => turn.argv.includes("--resume"));
   if (phase === undefined || handoff === undefined) throw new Error("two Vibe sessions");
+  // Vibe takes its prompt in argv, after -p: the text compared is argv and
+  // environment, as for the other providers, so the prompt is left out of it
+  // (the phase prompt names `phax handoff` to say the handoff is a later turn).
+  const withoutPrompt = (turn: typeof phase) => ({
+    ...turn,
+    argv: turn.argv.map((arg, i) => (turn.argv[i - 1] === "-p" ? "<prompt>" : arg)),
+  });
   return {
     phaseTurn: vibeGranted(phase.env),
     handoffTurn: vibeGranted(handoff.env),
-    phaseText: JSON.stringify(phase),
-    handoffText: JSON.stringify(handoff),
+    phaseText: JSON.stringify(withoutPrompt(phase)),
+    handoffText: JSON.stringify(withoutPrompt(handoff)),
   };
 }
 

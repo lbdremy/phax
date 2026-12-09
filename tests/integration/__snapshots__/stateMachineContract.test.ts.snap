@@ -144,6 +144,13 @@ exports[`State Machine Contract > snapshots the ordered semantic trace for a hap
     "type": "security.policy.applied",
   },
   {
+    "dispatcher": "dispatch",
+    "event": "HandoffValidated",
+    "stateAfter": "running:committed",
+    "stateBefore": "running:committed",
+    "type": "state.transition",
+  },
+  {
     "operationId": "phase-01",
     "result": "success",
     "step": "handoff.generate",

@@ -42,6 +42,7 @@ import { Effect, Result } from "effect";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { decodeClaudeSessionId } from "../../src/domain/branded.js";
 import { AgentInvocationError, RateLimitError } from "../../src/domain/errors.js";
+import { fillHandoffDraftIn } from "../../src/infra/fakes/backend.js";
 import {
   DEFAULT_MODEL_ROUTING,
   DEFAULT_PROVIDER_CONFIG,
@@ -100,17 +101,8 @@ vi.mock("../../src/infra/providers/dispatcher.js", async (importOriginal) => {
   };
 });
 
-const HANDOFF = [
-  "## What was delivered",
-  "- The step.",
-  "## Key decisions and why",
-  "- None.",
-  "## Exact locations (file paths and exported names)",
-  "- src/",
-  "## What the next phase needs to know",
-  "- Nothing.",
-  "",
-].join("\n");
+/** What a phase's handoff turn delivers: the one entry it fills the draft with. */
+const DELIVERED = "The step.";
 
 /** The acceptance test file phase-02 writes when it is an acceptance phase. */
 const ACCEPTANCE_FILE = "tests/accept.test.ts";
@@ -126,7 +118,7 @@ type PlayedOps = Pick<
   "runAgent" | "resumeAgentSession" | "complete" | "probe" | "captureTranscript"
 >;
 
-/** A phase's first session writes its planned files; its resumed session writes the handoff. */
+/** A phase's first session writes its planned files; its resumed session fills the handoff draft. */
 function fakeBackend(): PlayedOps {
   const unused = () => Effect.fail(new AgentInvocationError({ message: "not played here" }));
   return {
@@ -159,7 +151,7 @@ function fakeBackend(): PlayedOps {
     },
     resumeAgentSession: (sessionId, _prompt, options) =>
       Effect.sync(() => {
-        writeFileSync(join(options.cwd, ".phax-context", "phase-handoff.md"), HANDOFF);
+        fillHandoffDraftIn(options.cwd, DELIVERED);
         return { sessionId, outputPath: "", finalText: "", structured: null };
       }),
     complete: unused,

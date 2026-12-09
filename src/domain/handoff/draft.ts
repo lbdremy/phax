@@ -1,11 +1,53 @@
-// The operations the `phax handoff` commands apply to a phase's handoff draft:
-// `justify` adds one justification naming explicit deviation paths, `addToDraft`
-// appends to a section, and `renderDeviationLines` lists the deviations an
-// agent names. Each returns the new draft or a refusal, never a partial
-// change, so a refused call leaves the draft as it was. Pure.
+// The handoff draft phax prepares before the handoff turn (`prepareDraft`) and
+// the operations the `phax handoff` commands apply to it: `justify` adds one
+// justification naming explicit deviation paths, `addToDraft` appends to a
+// section, and `renderDeviationLines` lists the deviations an agent names. Each
+// operation returns the new draft or a refusal, never a partial change, so a
+// refused call leaves the draft as it was. Pure.
 import { absurd, Result } from "effect";
 import type { Deviation } from "../../schemas/deviation.js";
 import type { PhaseHandoffDraft } from "../../schemas/phaseHandoff.js";
+import { CURRENT_STAMPS } from "../../schemas/release.js";
+import { schemaUrl } from "../../schemas/schemaUrl.js";
+
+/**
+ * The draft phax writes before a handoff turn: `$schema` at the current
+ * `phase-handoff` stamp, the phase's `deviations` in their order, and every
+ * other list empty.
+ */
+export function prepareDraft(deviations: ReadonlyArray<Deviation>): PhaseHandoffDraft {
+  return {
+    $schema: schemaUrl("phase-handoff", CURRENT_STAMPS["phase-handoff"]),
+    delivered: [],
+    decisions: [],
+    locations: [],
+    mustKnow: [],
+    deviations,
+    deviationJustifications: [],
+  };
+}
+
+/** Whether `listed` names exactly `deviations`, in order: each kind, path and a rename's old
+ *  path alike. */
+export function listsDeviations(
+  listed: ReadonlyArray<Deviation>,
+  deviations: ReadonlyArray<Deviation>,
+): boolean {
+  return (
+    listed.length === deviations.length &&
+    listed.every((entry, index) => {
+      const deviation = deviations[index];
+      return (
+        deviation !== undefined &&
+        entry.kind === deviation.kind &&
+        entry.path === deviation.path &&
+        (entry.kind === "renamed"
+          ? deviation.kind === "renamed" && entry.from === deviation.from
+          : true)
+      );
+    })
+  );
+}
 
 type Paths = readonly [string, ...string[]];
 

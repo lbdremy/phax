@@ -1,14 +1,39 @@
-import { Array as Arr, Effect } from "effect";
+// A headless phase's handoff turn, after its commit. phax copies the phase's
+// reconciliation into the worktree and prepares the handoff draft listing its
+// deviations; the session is resumed to fill the draft through the `phax
+// handoff` commands; phax then judges the draft with the judge `phax handoff
+// check` runs, against the run folder's reconciliation, and resumes the same
+// session with every finding at most twice. A draft that decodes is recorded
+// as phase-handoff.json and its rendering phase-handoff.md, with its gaps in
+// phase-handoff-findings.json; one that still does not decode leaves the phase
+// with no handoff.
+import { absurd, Array as Arr, Effect } from "effect";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import type { ClaudeSessionId, PhaseId, RunId } from "../domain/branded.js";
-import { deviationPaths, findUnexplainedDeviations } from "../domain/reconciliation/explained.js";
+import { listsDeviations, prepareDraft } from "../domain/handoff/draft.js";
+import {
+  type DraftRead,
+  gapsOf,
+  HANDOFF_DRAFT_FILE,
+  type HandoffJudgment,
+  judgeHandoff,
+  readDraft,
+  renderFindingLine,
+} from "../domain/handoff/judge.js";
+import {
+  buildCorrectionPrompt,
+  buildHandoffPrompt,
+  MAX_HANDOFF_CORRECTIONS,
+} from "../domain/handoff/prompt.js";
+import { renderHandoffMarkdown } from "../domain/handoff/render.js";
 import type { ReconciliationResult } from "../domain/reconciliation/types.js";
 import {
   type AgentInvocationError,
   type AgentSessionFailedError,
   type AgentSessionIdMissingError,
   HandoffProtectedPathsError,
+  HandoffRefusedError,
   type LegacyRunRefusedError,
   type PhaxContextRefusedError,
   type RateLimitError,
@@ -23,74 +48,68 @@ import { FileSystem, type FsError } from "../ports/fs.js";
 import { Git, type GitError } from "../ports/git.js";
 import { Shell, type ShellError } from "../ports/shell.js";
 import { SystemTelemetry } from "../ports/systemTelemetry.js";
+import { encodeHandoffFindingsFile } from "../schemas/handoffFindings.js";
+import { currentSchemaUrl, withSchemaUrl } from "../schemas/persisted.js";
+import {
+  encodePhaseHandoffDraft,
+  encodePhaseHandoffFile,
+  PhaseHandoffFileSchema,
+  type PhaseHandoffDraft,
+} from "../schemas/phaseHandoff.js";
+import { renderPublishedJsonSchema } from "../schemas/publishedJsonSchema.js";
+import { encodePhaseFileReconciliationFile } from "../schemas/reconciliation.js";
 import { withInvocationCost } from "./costLedger.js";
 import { dispatch } from "./dispatcher.js";
 import type { ProtectedList } from "../domain/security/protectedPaths.js";
-import { HANDOFF_GUIDANCE_LINES, REQUIRED_HANDOFF_SECTIONS } from "./handoffGuidance.js";
-import { readPhaxContextFile } from "./phaxContext.js";
+import {
+  type PhaxContextFileRead,
+  readPhaxContextFile,
+  writePhaxContextFile,
+} from "./phaxContext.js";
 import { checkProtectedPaths } from "./protectedPathsCheck.js";
 
-/** The handoff the phase writes, relative to its worktree. */
-const PHASE_HANDOFF_FILE = ".phax-context/phase-handoff.md";
+/** The reconciliation copy the `phax handoff` commands read, relative to the worktree. */
+const RECONCILIATION_COPY = ".phax-context/file-reconciliation.json";
 
-function buildDeviationBlock(result: ReconciliationResult): string {
-  if (!result.hasDeviations) {
-    return "phax found no file-plan deviations for this phase.";
-  }
+/** The phase-folder files an accepted handoff is recorded as. */
+const HANDOFF_DOCUMENT = "phase-handoff.json";
+const HANDOFF_RENDERING = "phase-handoff.md";
+const HANDOFF_FINDINGS = "phase-handoff-findings.json";
 
-  const lines: string[] = [
-    "phax compared the files you changed against this phase's plan and found these deviations.",
-    "Justify each one under `## What the next phase needs to know`:",
-    "",
-  ];
-  if (result.unplannedCreated.length > 0) {
-    lines.push(`Unplanned files created: ${result.unplannedCreated.join(", ")}`);
-  }
-  if (result.unplannedEdited.length > 0) {
-    lines.push(`Unplanned files edited: ${result.unplannedEdited.join(", ")}`);
-  }
-  if (result.missingPlannedCreate.length > 0) {
-    lines.push(`Planned to create but not created: ${result.missingPlannedCreate.join(", ")}`);
-  }
-  if (result.missingPlannedEdit.length > 0) {
-    lines.push(`Planned to edit but not edited: ${result.missingPlannedEdit.join(", ")}`);
-  }
-  return lines.join("\n");
-}
+/** The stream of the handoff turn, then of its corrective resume `attempt` (1-based). */
+const HANDOFF_STREAM = "handoff-generation.jsonl";
+const correctionStream = (attempt: number): string =>
+  `handoff-correction-${String(attempt).padStart(2, "0")}.jsonl`;
 
-function buildHandoffPrompt(reconciliation: ReconciliationResult): string {
-  return [
-    "# Generate phase handoff",
-    "",
-    "Gates have passed. Now write `.phax-context/phase-handoff.md` (the `.phax-context/` folder is gitignored phax metadata — do not write at the worktree root).",
-    "",
-    "The file must include these four sections in order:",
-    ...REQUIRED_HANDOFF_SECTIONS.map((s) => `- \`${s}\``),
-    "",
-    "Guidance for each section:",
-    ...HANDOFF_GUIDANCE_LINES,
-    "",
-    "Be concise and precise. Focus on what the next phase needs to know.",
-    "Do not repeat the phase instructions — only what was actually done and decided.",
-    "Do not summarise the session transcript — write facts and decisions only.",
-    "",
-    "File-plan deviation report:",
-    buildDeviationBlock(reconciliation),
-  ].join("\n");
-}
+/** A JSON file as phax writes it: indented, with a trailing newline. */
+const jsonText = (value: unknown): string => `${JSON.stringify(value, null, 2)}\n`;
 
-/** The required handoff sections `content` lacks; empty when it has them all. */
-export function validateHandoffSections(content: string): string[] {
-  return REQUIRED_HANDOFF_SECTIONS.filter((section) => !content.includes(section));
-}
+/** The `phase-handoff` JSON Schema as the handoff prompt states it, rendered as the build
+ *  renders the format. */
+const handoffSchemaJson = (): string =>
+  JSON.stringify(
+    renderPublishedJsonSchema({
+      schema: PhaseHandoffFileSchema,
+      title: "phax phase handoff",
+      excess: "error",
+    }),
+    null,
+    2,
+  );
 
-export class HandoffValidationError extends Error {
-  readonly _tag = "HandoffValidationError";
-  constructor(
-    readonly missingSections: readonly string[],
-    readonly worktreePath: string,
-  ) {
-    super(`phase-handoff.md is missing required sections: ${missingSections.join(", ")}`);
+/** A `.phax-context` read as the judge takes it: the text only of a regular file. */
+function draftReadOf(read: PhaxContextFileRead): DraftRead {
+  switch (read.kind) {
+    case "absent":
+      return { kind: "absent" };
+    case "linked":
+      return { kind: "linked", target: read.target };
+    case "not-a-file":
+      return { kind: "not-a-file" };
+    case "file":
+      return { kind: "text", text: read.text };
+    default:
+      return absurd(read);
   }
 }
 
@@ -105,13 +124,17 @@ export interface GenerateHandoffOptions {
   readonly shortName: string;
   /** Current phase id, for dispatch context and event base. */
   readonly phaseId: string;
-  /** Reconciliation result computed after commit, injected into the handoff prompt. */
+  /**
+   * The phase's reconciliation, as the run folder holds it: computed after the
+   * commit, or read back on a resume. Copied into the worktree for the
+   * commands, and the one the draft is judged against.
+   */
   readonly reconciliation: ReconciliationResult;
   /**
    * The protected list and the phase's last commit (`lastPhaseCommit`: its
    * last step commit, else the phase commit status.json records), or null when
-   * the project declares none. Checked right after the turn, before the
-   * handoff is read, validated or copied.
+   * the project declares none. Checked right after every turn, before the
+   * draft is read or judged.
    */
   readonly protectedPaths: {
     readonly list: ProtectedList;
@@ -133,7 +156,7 @@ export function generatePhaseHandoff(
   | RateLimitError
   | UsageLimitError
   | SecurityEnforcementError
-  | HandoffValidationError
+  | HandoffRefusedError
   | HandoffProtectedPathsError
   | PhaxContextRefusedError
   | RegistryCorruptionError
@@ -151,32 +174,38 @@ export function generatePhaseHandoff(
     reconciliation,
     protectedPaths,
   } = opts;
+  const deviations = reconciliation.deviations;
+  const dispatchContext = { runPath, shortName, phaseFolderPath, phaseId };
+  const eventBase = () => ({
+    eventId: randomUUID(),
+    occurredAt: new Date().toISOString(),
+    run: shortName as RunId,
+    phase: phaseId as PhaseId,
+  });
 
-  return Effect.gen(function* () {
-    const backend = yield* Backend;
-    const fs = yield* FileSystem;
-
-    const handoffPrompt = buildHandoffPrompt(reconciliation);
-
-    const outputJsonlPath = join(phaseFolderPath, "handoff-generation.jsonl");
-    yield* withInvocationCost(
-      backend.resumeAgentSession(sessionId, handoffPrompt, {
-        ...agentOptions,
-        cwd: worktreePath,
-        outputJsonlPath,
-        phaseFolderPath,
-      }),
-      {
-        role: "handoff",
-        phase: phaseId,
-        runId: shortName as RunId,
-        runPath,
-        provider: agentOptions.provider,
-        streamPath: outputJsonlPath,
-      },
-    );
-
-    if (protectedPaths !== null) {
+  // One resume of the phase's session, costed under the handoff role, then
+  // the protected-paths check.
+  const turn = (prompt: string, stream: string) =>
+    Effect.gen(function* () {
+      const backend = yield* Backend;
+      const outputJsonlPath = join(phaseFolderPath, stream);
+      yield* withInvocationCost(
+        backend.resumeAgentSession(sessionId, prompt, {
+          ...agentOptions,
+          cwd: worktreePath,
+          outputJsonlPath,
+          phaseFolderPath,
+        }),
+        {
+          role: "handoff",
+          phase: phaseId,
+          runId: shortName as RunId,
+          runPath,
+          provider: agentOptions.provider,
+          streamPath: outputJsonlPath,
+        },
+      );
+      if (protectedPaths === null) return undefined;
       const changes = yield* checkProtectedPaths({
         worktree: worktreePath,
         base: protectedPaths.lastCommit,
@@ -190,60 +219,105 @@ export function generatePhaseHandoff(
           }),
         );
       }
-    }
+      return undefined;
+    });
 
-    // Read through the `.phax-context` guard: a linked handoff is never read,
-    // and reads as a missing one.
-    const handoff = yield* readPhaxContextFile(worktreePath, PHASE_HANDOFF_FILE);
-    if (handoff.kind === "linked") {
-      yield* Effect.logWarning(
-        `[phax] ${phaseId}: ${PHASE_HANDOFF_FILE} is a symbolic link (→ ${handoff.target}); not read.`,
+  // The draft the turn left, read through the `.phax-context` guard (a link is
+  // never followed) and judged against the run folder's reconciliation.
+  const judgeDraft: Effect.Effect<HandoffJudgment, FsError | PhaxContextRefusedError, FileSystem> =
+    Effect.gen(function* () {
+      const read = yield* readPhaxContextFile(worktreePath, HANDOFF_DRAFT_FILE);
+      if (read.kind === "linked") {
+        yield* Effect.logWarning(
+          `[phax] ${phaseId}: ${HANDOFF_DRAFT_FILE} is a symbolic link (→ ${read.target}); not read.`,
+        );
+      }
+      return judgeHandoff(draftReadOf(read), deviations);
+    });
+
+  return Effect.gen(function* () {
+    const fs = yield* FileSystem;
+
+    // What the commands read: the reconciliation copy and the draft. A draft
+    // that reads as one and lists exactly these deviations is kept (a resume
+    // into the handoff turn); any other is replaced by a fresh one.
+    yield* writePhaxContextFile(
+      worktreePath,
+      RECONCILIATION_COPY,
+      jsonText(
+        encodePhaseFileReconciliationFile(
+          withSchemaUrl("phase-file-reconciliation", { ...reconciliation, phaseId }),
+        ),
+      ),
+    );
+    const existing = yield* readPhaxContextFile(worktreePath, HANDOFF_DRAFT_FILE);
+    const kept = existing.kind === "file" ? readDraft(draftReadOf(existing)) : null;
+    if (kept?.kind !== "draft" || !listsDeviations(kept.draft.deviations, deviations)) {
+      const draft: PhaseHandoffDraft = prepareDraft(deviations);
+      yield* writePhaxContextFile(
+        worktreePath,
+        HANDOFF_DRAFT_FILE,
+        jsonText(encodePhaseHandoffDraft(draft)),
       );
     }
 
-    const dispatchHandoffMissing = (missing: readonly string[]) =>
-      Effect.gen(function* () {
-        const event: PhaxEvent = {
-          eventId: randomUUID(),
-          occurredAt: new Date().toISOString(),
-          run: shortName as RunId,
-          phase: phaseId as PhaseId,
-          type: "HandoffMissing",
-          findings: missing,
-        };
-        yield* dispatch(event, {
-          runPath,
-          shortName,
-          phaseFolderPath,
-          phaseId,
-        });
-      });
+    yield* turn(buildHandoffPrompt({ deviations, schema: handoffSchemaJson() }), HANDOFF_STREAM);
+    let judgment = yield* judgeDraft;
+    for (
+      let attempt = 1;
+      attempt <= MAX_HANDOFF_CORRECTIONS && judgment.findings.length > 0;
+      attempt++
+    ) {
+      yield* turn(
+        buildCorrectionPrompt({ findings: judgment.findings.map(renderFindingLine), attempt }),
+        correctionStream(attempt),
+      );
+      judgment = yield* judgeDraft;
+    }
 
-    if (handoff.kind !== "file") {
-      yield* dispatchHandoffMissing(REQUIRED_HANDOFF_SECTIONS);
+    if (judgment.kind === "undecodable") {
+      const findings = judgment.findings.map(renderFindingLine);
+      const event: PhaxEvent = { ...eventBase(), type: "HandoffMissing", findings };
+      yield* dispatch(event, dispatchContext);
       return yield* Effect.fail(
-        new HandoffValidationError(REQUIRED_HANDOFF_SECTIONS, worktreePath),
+        new HandoffRefusedError({
+          message: `the handoff draft was refused after ${MAX_HANDOFF_CORRECTIONS} corrective resumes: ${findings.join("; ")}`,
+          findings,
+        }),
       );
     }
 
-    const content = handoff.text;
-    const missingSections = validateHandoffSections(content);
-    if (missingSections.length > 0) {
-      yield* dispatchHandoffMissing(missingSections);
-      return yield* Effect.fail(new HandoffValidationError(missingSections, worktreePath));
-    }
-
-    const unexplained = findUnexplainedDeviations(deviationPaths(reconciliation), content);
-    if (unexplained.length > 0) {
+    // Accepted: the document (with the reconciliation's deviations) and its
+    // rendering, then its gaps, if any.
+    const { document } = judgment;
+    yield* fs.writeAtomic(
+      join(phaseFolderPath, HANDOFF_DOCUMENT),
+      jsonText(encodePhaseHandoffFile(document)),
+    );
+    const { $schema: _schema, ...handoff } = document;
+    yield* fs.writeAtomic(join(phaseFolderPath, HANDOFF_RENDERING), renderHandoffMarkdown(handoff));
+    const gaps = gapsOf(judgment.findings);
+    const findingsPath = join(phaseFolderPath, HANDOFF_FINDINGS);
+    const [first, ...rest] = gaps;
+    if (first === undefined) {
+      if (yield* fs.exists(findingsPath)) yield* fs.remove(findingsPath);
+    } else {
+      yield* fs.writeAtomic(
+        findingsPath,
+        jsonText(
+          encodeHandoffFindingsFile({
+            $schema: currentSchemaUrl("handoff-findings"),
+            phaseId,
+            findings: [first, ...rest],
+          }),
+        ),
+      );
       yield* Effect.logWarning(
-        `[phax] Handoff for ${phaseId} did not explain file-plan deviations: ${unexplained.join(", ")}`,
+        `[phax] ${phaseId}: handoff accepted with ${gaps.length} gap${gaps.length === 1 ? "" : "s"}: ${gaps.map((gap) => `${gap.path} (${gap.deviation ?? "not a deviation"}): ${gap.message}`).join("; ")}`,
       );
     }
-
-    // Persist a copy in the phax run folder so later phases (via handoffInjection)
-    // and post-run consumers (review, archive) can read it without depending on
-    // the gitignored `.phax-context/` folder in the worktree.
-    yield* fs.writeAtomic(join(phaseFolderPath, "phase-handoff.md"), content);
+    const event: PhaxEvent = { ...eventBase(), type: "HandoffValidated", gaps: gaps.length };
+    yield* dispatch(event, dispatchContext);
     return undefined;
   });
 }

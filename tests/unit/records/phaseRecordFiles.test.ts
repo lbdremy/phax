@@ -19,6 +19,9 @@ const TABLE: readonly (readonly [string, Kind])[] = [
   ["setup.log", "transcript"],
   ["agent-error.log", "transcript"],
   ["agent-error.failed-01.log", "transcript"],
+  // A handoff turn's corrective resumes.
+  ["handoff-correction-01.jsonl", "transcript"],
+  ["handoff-correction-02.jsonl", "transcript"],
   // Carried by both shapes.
   ["prompt.md", "carried"],
   ["status.json", "carried"],
@@ -31,6 +34,8 @@ const TABLE: readonly (readonly [string, Kind])[] = [
   ["file-reconciliation.md", "carried"],
   ["gate-attribution.json", "carried"],
   ["phase-handoff.md", "carried"],
+  ["phase-handoff.json", "carried"],
+  ["phase-handoff-findings.json", "carried"],
   ["brief-00.json", "carried"],
   ["brief-01.json", "carried"],
   ["checks-attempt-01.request.json", "carried"],
@@ -61,6 +66,10 @@ const TABLE: readonly (readonly [string, Kind])[] = [
   ["fix-attempt-01.log", "never"],
   ["brief-request.json", "never"],
   ["summary.md", "never"],
+  // The worktree's draft and reconciliation copy are never phase-folder files.
+  ["handoff.json", "never"],
+  ["handoff-correction-1.jsonl", "never"],
+  ["handoff-correction-01.log", "never"],
 ];
 
 describe("phase record allowlist", () => {

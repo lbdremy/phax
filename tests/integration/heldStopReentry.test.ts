@@ -25,6 +25,7 @@ import {
   SHORT,
   startHeldRun,
   worktreeOf,
+  writeAcceptedHandoff,
   type HeldRun,
   type HeldWorld,
 } from "../helpers/heldRunFixture.js";
@@ -123,8 +124,15 @@ describe("re-entering a hold point", { timeout: 30_000 }, () => {
     expect(readFileSync(join(run.runPath, "phase-02", "phase-handoff.md"), "utf8")).toBe(
       handoffOf("phase-02"),
     );
-    // Its work, the broken handoff, then the resumed handoff: no other turn.
-    expect(backendCalls(run, "phase-02").map((c) => c.kind)).toEqual(["run", "resume", "resume"]);
+    // Its work, the broken handoff and its two corrective resumes, then the
+    // resumed handoff: no other turn.
+    expect(backendCalls(run, "phase-02").map((c) => c.kind)).toEqual([
+      "run",
+      "resume",
+      "resume",
+      "resume",
+      "resume",
+    ]);
   });
 
   it("stops on resume after an interruption before the stop, with no turn, gate or commit", async () => {
@@ -164,6 +172,7 @@ describe("re-entering a hold point", { timeout: 30_000 }, () => {
     // The disk a process killed during phase-02's handoff turn leaves: the
     // phase committed (CommitCreated came first), no handoff copied yet.
     rewindToTheHoldPoint(run);
+    rmSync(join(run.runPath, "phase-02", "phase-handoff.json"));
     rmSync(join(run.runPath, "phase-02", "phase-handoff.md"));
     expect(
       syncSaveInterruptedRun({
@@ -221,7 +230,7 @@ describe("re-entering a hold point", { timeout: 30_000 }, () => {
     });
     failedWith(result, HandoffPausedError);
     // The handoff was validated and copied before the process died.
-    writeFileSync(join(run.runPath, "phase-02", "phase-handoff.md"), handoffOf("phase-02"));
+    writeAcceptedHandoff(join(run.runPath, "phase-02"), "phase-02");
     const callsBefore = backendCalls(run).length;
 
     expectHeldStop(run, await resumeHeldRun(run));

@@ -270,6 +270,17 @@ export class HandoffProtectedPathsError extends Data.TaggedError("HandoffProtect
   changes: NonEmptyProtectedChanges;
 }> {}
 
+/**
+ * The handoff draft still did not decode after the handoff turn's second
+ * corrective resume, so the phase has no handoff at all. `findings` are the
+ * rendered decoder findings, in the judgment's order. executePlan wraps it in
+ * a HandoffPausedError.
+ */
+export class HandoffRefusedError extends Data.TaggedError("HandoffRefusedError")<{
+  message: string;
+  findings: readonly string[];
+}> {}
+
 /** A first turn at a stop that did not answer: refused for an edit, or failed. */
 export type FirstTurnProblem = Exclude<
   InteractiveSession["firstTurns"][number],

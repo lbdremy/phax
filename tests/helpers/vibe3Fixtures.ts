@@ -284,8 +284,14 @@ interface FakeVibe {
 //   `models` are keyed by canonical names, each entry's `name` and `alias` that
 //   name (a level set on the alias stays on the canonical entry).
 // - `configOverride` is laid over everything, last.
+//
+// After its writes, a turn whose cwd's .phax-context holds both a
+// phase-handoff.md and a handoff draft (handoff.json), each a regular file,
+// fills the draft as an agent would through the phax handoff commands: the
+// Markdown as its one delivered entry, and one justification, "fake handoff",
+// naming every deviation the draft lists.
 const FAKE_VIBE_SCRIPT = `
-const { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } = process.getBuiltinModule("node:fs");
+const { appendFileSync, existsSync, lstatSync, mkdirSync, readFileSync, writeFileSync } = process.getBuiltinModule("node:fs");
 const { dirname, join } = process.getBuiltinModule("node:path");
 const here = dirname(process.argv[1]);
 const args = process.argv.slice(2);
@@ -313,6 +319,31 @@ if (existsSync(writesFile)) {
     const target = join(process.cwd(), write.path);
     mkdirSync(dirname(target), { recursive: true });
     writeFileSync(target, write.content);
+  }
+}
+{
+  const context = join(process.cwd(), ".phax-context");
+  const read = (name) => {
+    try {
+      const file = join(context, name);
+      return lstatSync(file).isFile() ? readFileSync(file, "utf8") : undefined;
+    } catch {
+      return undefined;
+    }
+  };
+  const markdown = read("phase-handoff.md");
+  const text = read("handoff.json");
+  let draft;
+  try {
+    draft = text === undefined ? undefined : JSON.parse(text);
+  } catch {
+    draft = undefined;
+  }
+  if (markdown !== undefined && draft !== undefined) {
+    const paths = Array.isArray(draft.deviations) ? draft.deviations.map((deviation) => deviation.path) : [];
+    draft.delivered = [markdown];
+    draft.deviationJustifications = paths.length === 0 ? [] : [{ paths, why: "fake handoff" }];
+    writeFileSync(join(context, "handoff.json"), JSON.stringify(draft, null, 2) + "\\n");
   }
 }
 const out = valueOf("--output-dir");

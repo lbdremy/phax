@@ -152,7 +152,7 @@ import { readRunHold } from "./resume.js";
 import { readRunStatusForWrite } from "./runStatusStore.js";
 import { runGatesWithFixLoop } from "./fixLoop.js";
 import { checkProtectedPaths } from "./protectedPathsCheck.js";
-import { generatePhaseHandoff, HandoffValidationError } from "./handoffGeneration.js";
+import { generatePhaseHandoff } from "./handoffGeneration.js";
 import {
   committedHandoffIsValid,
   readPreviousHandoff,
@@ -451,7 +451,6 @@ export type ExecutePlanError =
   | GateFailedError
   | GateAttemptsExhaustedError
   | GateStepRefusedError
-  | HandoffValidationError
   | HandoffPausedError
   | CommitPausedError
   | CleanupPausedError
@@ -2962,16 +2961,10 @@ export function executePlan(
                   }),
                 );
               }),
-            HandoffValidationError: (e) =>
+            // A draft still undecodable after its corrective resumes: the
+            // handoff turn dispatched HandoffMissing, once, before failing.
+            HandoffRefusedError: (e) =>
               Effect.gen(function* () {
-                yield* dispatch(
-                  {
-                    ...eventBase(phase.id),
-                    type: "HandoffMissing",
-                    findings: e.missingSections,
-                  },
-                  ctx,
-                );
                 yield* telemetry.recordEvent(
                   makeStepCompletedTelemetryEvent({
                     runId,
@@ -2982,7 +2975,7 @@ export function executePlan(
                 );
                 return yield* Effect.fail(
                   new HandoffPausedError({
-                    message: `Phase "${phase.id}" handoff generation failed: missing sections [${e.missingSections.join(", ")}]`,
+                    message: `Phase "${phase.id}" handoff refused: ${e.message}`,
                     phaseId: phase.id,
                     cause: e,
                   }),

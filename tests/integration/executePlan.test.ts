@@ -1329,14 +1329,17 @@ describe("executePlan — handoff prompt deviation injection", () => {
     );
     expect(handoffResume).toBeDefined();
     const prompt = handoffResume?.prompt ?? "";
-    expect(prompt).toContain("File-plan deviation report:");
     expect(prompt).toContain(
-      "phax compared the files you changed against this phase's plan and found these deviations.",
+      "This phase has 4 deviations, already listed in the draft (`phax handoff deviations` shows them with their kinds):",
     );
-    expect(prompt).toContain("Unplanned files edited: src/unplanned-edit.ts");
-    expect(prompt).toContain("Unplanned files created: src/unplanned-new.ts");
-    expect(prompt).toContain("Planned to create but not created: src/planned-new.ts");
-    expect(prompt).toContain("Planned to edit but not edited: src/planned-edit.ts");
+    expect(prompt).toContain(
+      [
+        "- unplanned-created src/unplanned-new.ts",
+        "- unplanned-edited src/unplanned-edit.ts",
+        "- missing-create src/planned-new.ts",
+        "- missing-edit src/planned-edit.ts",
+      ].join("\n"),
+    );
   });
 
   it("renders the no-deviation line when the commit matches the plan exactly", async () => {
@@ -1410,9 +1413,13 @@ describe("executePlan — handoff prompt deviation injection", () => {
     );
     expect(handoffResume).toBeDefined();
     const prompt = handoffResume?.prompt ?? "";
-    expect(prompt).toContain("phax found no file-plan deviations for this phase.");
-    expect(prompt).not.toContain("Unplanned files");
-    expect(prompt).not.toContain("Planned to create but not created");
+    expect(prompt).toContain(
+      "This phase has no deviations: the draft lists none, and no justification is needed.",
+    );
+    // No deviation line (the schema's descriptions still name the kinds).
+    expect(prompt).not.toMatch(
+      /^- (renamed|deleted|unplanned-created|unplanned-edited|missing-create|missing-edit) /m,
+    );
   });
 });
 

@@ -42,6 +42,7 @@ import { Effect, Result } from "effect";
 import { expect } from "vitest";
 import { decodeClaudeSessionId } from "../../src/domain/branded.js";
 import { AgentInvocationError, RateLimitError } from "../../src/domain/errors.js";
+import { fillHandoffDraftIn } from "../../src/infra/fakes/backend.js";
 import type { AgentRunOptions, BackendOps } from "../../src/ports/backend.js";
 import {
   createPreflightRepo,
@@ -119,7 +120,7 @@ export function legacyRunBackend(): BackendOps {
     resumeAgentSession: (sessionId, _prompt, options) => {
       providerSessions.push(`resume ${phaseOf(options)}`);
       return Effect.sync(() => {
-        writeFileSync(join(options.cwd, ".phax-context", "phase-handoff.md"), HANDOFF);
+        fillHandoffDraftIn(options.cwd, HANDOFF);
         return { sessionId, outputPath: "", finalText: "", structured: null };
       });
     },

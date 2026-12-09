@@ -7,7 +7,6 @@ import {
   renderReviewCorrectionsSection,
   type ReviewCorrectionStop,
 } from "../domain/interactive/reviewCorrections.js";
-import { HANDOFF_GUIDANCE_LINES, REQUIRED_HANDOFF_SECTIONS } from "./handoffGuidance.js";
 import { PHASE_PLAN_FILE } from "./worktree.js";
 import type { PreviousHandoff } from "./handoffInjection.js";
 
@@ -131,7 +130,7 @@ export function buildPhasePrompt(opts: BuildPhasePromptOptions): string {
     "Do not add speculative features.",
     "Do not change the planned commit message.",
     "Do not run `git commit` yourself — phax commits your changes after gates pass.",
-    "Write `phase-handoff.md` and `summary.md` inside `.phax-context/` (gitignored phax metadata folder), not at the worktree root.",
+    "Write `summary.md` inside `.phax-context/` (gitignored phax metadata folder), not at the worktree root.",
     "",
     "## Source intent/spec document",
     "",
@@ -173,15 +172,14 @@ export function buildPhasePrompt(opts: BuildPhasePromptOptions): string {
     "- Do not include unrelated refactors.",
     "- Do not implement excluded scope.",
     "- Do not move work from future phases into this phase unless required to keep the current phase coherent.",
-    '- If any planned file was not touched or any unplanned (non-optional) file was changed, explain why under "## What the next phase needs to know" in `phase-handoff.md`.',
+    "- Every deviation from the planned file lists (a planned file not touched, an unplanned (non-optional) file changed, a rename or a deletion) is justified after the gates, in the handoff turn.",
     "",
     ...renderGateSection(gateSteps, beforeGate ?? []),
     "## Required output",
     "",
-    "At the end, produce two Markdown artifacts inside `.phax-context/`:",
+    "At the end, produce `.phax-context/summary.md`, a concise record of what happened in the phase.",
     "",
-    "1. `.phax-context/summary.md`, a concise record of what happened in the phase;",
-    "2. `.phax-context/phase-handoff.md`, the context that should be passed to the next phase.",
+    "The phase handoff is not written in this turn. Once the gates pass and phax commits the phase, it resumes this session for a separate handoff turn, in which you fill `.phax-context/handoff.json` through `phax handoff` commands.",
     "",
     "`summary.md` should use this format:",
     "",
@@ -198,21 +196,5 @@ export function buildPhasePrompt(opts: BuildPhasePromptOptions): string {
     "## Known limitations",
     "",
     "## Follow-up for next phase",
-    "",
-    "`phase-handoff.md` must contain exactly these four sections in order (phax validates them):",
-    "",
-    ...REQUIRED_HANDOFF_SECTIONS,
-    "",
-    ...HANDOFF_GUIDANCE_LINES,
-    "Keep it 150–400 words. No session transcript summaries.",
-    "",
-    "The handoff must be concise but sufficient for the next phase to start in a fresh Claude Code session using only:",
-    "",
-    "- the plan preamble;",
-    "- its own section of the plan;",
-    "- the plan outline;",
-    `- \`${PHASE_PLAN_FILE}\`, the full plan;`,
-    "- its phase definition;",
-    "- this `phase-handoff.md`.",
   ].join("\n");
 }

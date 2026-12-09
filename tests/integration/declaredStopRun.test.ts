@@ -11,7 +11,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
-import { Effect, Result, Layer } from "effect";
+import { Effect, Layer, Predicate, Result } from "effect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { executePlan, type ClosedStop } from "../../src/app/executePlan.js";
 import { withRunLock } from "../../src/app/lock.js";
@@ -36,6 +36,7 @@ import {
 import { DEFAULT_PROVIDER_CONFIG } from "../../src/domain/routing/defaults.js";
 import { clearPlan } from "../helpers/clearPlan.js";
 import { storelessNodeBackendLayer } from "../helpers/providerStoreRoots.js";
+import { fillHandoffDraftIn, isHandoffStream } from "../../src/infra/fakes/backend.js";
 import { makeFakeGitHub } from "../../src/infra/fakes/github.js";
 import { makeFakeLock } from "../../src/infra/fakes/lock.js";
 import { NodeFileSystemLayer } from "../../src/infra/fs.js";
@@ -90,18 +91,19 @@ const CLOSING_ANSWER = JSON.stringify({
 
 const CORRECTED_HEADER = "export const header = 'Invoice number';\n";
 
-const handoffOf = (phaseId: string, tail = "Ready to proceed."): string =>
-  [
-    "## What was delivered",
-    `- ${phaseId} delivered its file.`,
-    "## Key decisions and why",
-    "- None.",
-    "## Exact locations (file paths and exported names)",
-    `- src/${phaseId}.ts`,
-    "## What the next phase needs to know",
-    `- ${tail}`,
-    "",
-  ].join("\n");
+// A headless phase's handoff turn fills the draft phax prepared: what it
+// delivered, its file, and `tail` as the one fact a reader needs to know.
+const fillHandoffOf = (cwd: string, phaseId: string, tail = "Ready to proceed."): void => {
+  fillHandoffDraftIn(cwd, `${phaseId} delivered its file.`);
+  const draftPath = join(cwd, ".phax-context", "handoff.json");
+  const draft: unknown = JSON.parse(readFileSync(draftPath, "utf8"));
+  const filled = {
+    ...(Predicate.isObject(draft) ? draft : {}),
+    locations: [{ path: `src/${phaseId}.ts`, names: [phaseId.replace("-", "")] }],
+    mustKnow: [tail],
+  };
+  writeFileSync(draftPath, `${JSON.stringify(filled, null, 2)}\n`);
+};
 
 // ── The world ──────────────────────────────────────────────────────────────
 
@@ -277,8 +279,8 @@ const stream = (options: AgentRunOptions): void => {
   if (options.outputJsonlPath !== undefined) writeFileSync(options.outputJsonlPath, "");
 };
 
-// A headless phase writes its planned file, and its handoff when phax resumes
-// it for one. A read-only turn answers a first reading on a run and a closing
+// A headless phase writes its planned file, and fills its handoff draft when
+// phax resumes it for the handoff turn. A read-only turn answers a first reading on a run and a closing
 // handoff on a resume. `readOnly` turns go to `readOnlyBackend` when given.
 function playingBackend(opts: {
   readonly turns: Turn[];
@@ -330,10 +332,9 @@ function playingBackend(opts: {
       }
       const phase = phaseOf(options);
       return Effect.sync(() => {
-        writeFileSync(
-          join(options.cwd, ".phax-context", "phase-handoff.md"),
-          handoffOf(phase, opts.handoffTail?.[phase]),
-        );
+        if (options.outputJsonlPath !== undefined && isHandoffStream(options.outputJsonlPath)) {
+          fillHandoffOf(options.cwd, phase, opts.handoffTail?.[phase]);
+        }
         return { sessionId, outputPath: "", finalText: "", structured: null };
       });
     },
