@@ -31,7 +31,7 @@ export function definePreflight<T, K extends string>(): <I, E, R>(
   check: (input: I) => Effect.Effect<T, E, R>,
 ) => (input: I) => Effect.Effect<Proof<T, K>, E, R> {
   // The one assertion to a proof type: the checked value becomes the proof only here, after its
-  // check succeeded (lint-baseline.json names it).
+  // check succeeded (oxlint-baseline.json names it).
   const mint = (value: T): Proof<T, K> => value as Proof<T, K>;
   return (check) => (input) => Effect.map(check(input), mint);
 }

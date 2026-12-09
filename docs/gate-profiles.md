@@ -147,7 +147,7 @@ A protected writer that prunes a baseline from a piped report, then formats it:
 {
   "id": "prune-lint",
   "command": [
-    { "pipe": ["oxlint -f json .", "holdline oxlint prune --from HEAD"], "exit": "last" },
+    { "pipe": ["oxlint -f json .", "holdline oxlint prune --base HEAD"], "exit": "last" },
     "pnpm exec oxfmt oxlint-baseline.json"
   ],
   "protectedWrites": ["oxlint-baseline.json"],
@@ -159,7 +159,7 @@ A gate step that checks a piped report:
 
 ```json
 {
-  "command": { "pipe": ["oxlint -f json .", "holdline oxlint check"], "exit": "last" },
+  "command": { "pipe": ["oxlint -f json .", "holdline oxlint check --base origin/main"], "exit": "last" },
   "surface": "local",
   "firing": "every-phase"
 }
@@ -192,14 +192,14 @@ Under either rule:
 **The step's log.** A pipe's entry names both commands on one line, holds a copy of the producer's standard output, and says how each command ended, whichever failed. The `prune-lint` writer above logs:
 
 ```text
-$ oxlint -f json . | holdline oxlint prune --from HEAD
+$ oxlint -f json . | holdline oxlint prune --base HEAD
 [producer] oxlint -f json .
 [producer stdout]
 {"diagnostics": [ ... ]}
 
 [producer] exit 1
-[consumer] holdline oxlint prune --from HEAD
-lowered oxlint-baseline.json: 3 entries removed
+[consumer] holdline oxlint prune --base HEAD
+✓ pruned oxlint-baseline.json from HEAD: 3 lowered, 0 dropped
 exit 0
 
 $ pnpm exec oxfmt oxlint-baseline.json
@@ -267,8 +267,8 @@ The review handoff and the pull request description name the run's profile. So d
 ```text
 gates    committed after 1 attempt(s)   surfaces  local
   attempt 01   4.1 s
-    before-gate  prune-lint  accepted  oxlint -f json . | holdline oxlint prune --from HEAD; pnpm exec oxfmt oxlint-baseline.json
-    oxlint -f json . | holdline oxlint check    local        pass      4.1 s
+    before-gate  prune-lint  accepted  oxlint -f json . | holdline oxlint prune --base HEAD; pnpm exec oxfmt oxlint-baseline.json
+    oxlint -f json . | holdline oxlint check --base origin/main    local        pass      4.1 s
 ```
 
 ## Older plans

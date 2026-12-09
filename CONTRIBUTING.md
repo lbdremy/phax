@@ -31,9 +31,11 @@ pnpm site:build          # the docs site
 
 When a check fails, fix the cause: run `pnpm format` rather than adding a lint exception, and remove dead code or wire it into an entry point rather than silencing knip.
 
-A knip finding is fixed in the code. `knip-baseline.json` holds the findings accepted for now and is the operator's (a protected path): `pnpm knip --prune` and `pnpm knip --init` are the operator's to run.
+A knip finding is fixed in the code. `knip-baseline.json` holds the findings accepted for now and is the operator's (a protected path): `pnpm knip:prune` (drop what the code no longer has) is the operator's to run.
 
-A lint error is fixed in the code. A new disable directive (`// oxlint-disable-next-line <rule> -- <why>`) also needs the operator's entry in `lint-baseline.json`, a protected path; `pnpm lint --prune` (drop what the code no longer has) and `pnpm lint --init` are the operator's.
+A lint error is fixed in the code. A new disable directive (`// oxlint-disable-next-line <rule> -- <why>`) also needs the operator's entry in `oxlint-baseline.json`, a protected path; `pnpm lint:prune` (lower what the code no longer has) is the operator's.
+
+Both baselines are held by [holdline](https://www.npmjs.com/package/@lbdremy/holdline) (`@lbdremy/holdline`, a devDependency): `pnpm lint` and `pnpm knip` pipe Oxlint's and Knip's JSON reports into `holdline oxlint check` and `holdline knip check`, which fail on a finding past the baseline, an entry above what the code has, and an entry grown since the base.
 
 ## Branch rules
 

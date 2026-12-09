@@ -3,7 +3,7 @@
   // published schemas package, suffixed `!` so that `knip --production` reads it too; then the scripts,
   // the site and the tests, for the default run.
   // An entry's exports are never checked, so no folder of src/ is an entry. What knip finds and the
-  // operator accepted is in knip-baseline.json, compared by scripts/knip-baseline.ts.
+  // operator accepted is in knip-baseline.json, compared by holdline (`pnpm knip`).
   "entry": [
     "packages/schemas/src/index.ts!",
     "tests/**/*.test.ts",

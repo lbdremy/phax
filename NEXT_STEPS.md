@@ -161,7 +161,7 @@ order; each line names the spec authored beside it, which touches no code.
       together.
 - [ ] **`type-escapes`** — `docs/briefs/type-escapes.md` (2026-12-01), spec to author;
       cross-cutting, runs alone. Every way out of the type checker refused by default and allowed
-      only by a named `lint-baseline.json` entry, as narrowing `as` already is (153 in `src/`):
+      only by a named `oxlint-baseline.json` entry, as narrowing `as` already is (153 in `src/`):
       turn on `no-non-null-assertion` (147), the `no-unsafe-*` family for a flowing `any` (41) and
       `ban-ts-comment`, each with its baseline as `debt`; a rule of phax's own for type predicates
       (81, no linter has one); reasons other than `debt` for wanted exceptions (a proof's
