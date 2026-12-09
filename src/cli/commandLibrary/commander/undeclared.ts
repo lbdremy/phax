@@ -41,8 +41,12 @@ export const END_OF_OPTIONS = "--";
  *  Only a word that does not is a positional argument. */
 export const isOption = (word: string): boolean => word.startsWith("-");
 
+/** The word that names standard input as an operand (POSIX guideline 13), as Commander reads it. */
+const STDIN_OPERAND = "-";
+
 /** Reads the words after a command's name: each option declared, help, the version or
- *  undeclared, and every other word a positional argument. A declared valued option written
+ *  undeclared, and every other word a positional argument. A lone `-` is a positional argument
+ *  too, standing for stdin; it is still never a declared option's value. A declared valued option written
  *  without `=` takes the next word as its value only when that word is not an option; written
  *  with `=`, its value is what follows, even a word that starts with `-`. The first `--` ends the
  *  options, as POSIX guideline 10 and clap have it: it is kept for Commander, and every word after
@@ -66,7 +70,7 @@ export function readWords(
       operands.push(...after);
       break;
     }
-    if (!isOption(word)) {
+    if (!isOption(word) || word === STDIN_OPERAND) {
       kept.push(word);
       operands.push(word);
       continue;

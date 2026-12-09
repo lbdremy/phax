@@ -1,0 +1,197 @@
+// The operations the `phax handoff` commands apply to a phase's handoff draft:
+// `justify` adds one justification naming explicit deviation paths, `addToDraft`
+// appends to a section, and `renderDeviationLines` lists the deviations an
+// agent names. Each returns the new draft or a refusal, never a partial
+// change, so a refused call leaves the draft as it was. Pure.
+import { absurd, Result } from "effect";
+import type { Deviation } from "../../schemas/deviation.js";
+import type { PhaseHandoffDraft } from "../../schemas/phaseHandoff.js";
+
+type Paths = readonly [string, ...string[]];
+
+/** One `phax handoff justify` call: the paths it names, its reason, and `--replace`. */
+export interface JustifyCall {
+  readonly paths: Paths;
+  readonly why: string;
+  readonly replace: boolean;
+}
+
+/** A path `justify` refuses: no deviation of the phase (`renamedTo` when it is a rename's old
+ *  path, else null), or already covered by the justification at index `justification`. */
+type RefusedPath =
+  | { readonly kind: "unknown"; readonly path: string; readonly renamedTo: string | null }
+  | { readonly kind: "covered"; readonly path: string; readonly justification: number };
+
+/** Why `justify` refuses a call: a path named twice in it (a refused call), or the paths it
+ *  refuses, each once, in the call's order. */
+export type JustifyRefusal =
+  | { readonly kind: "call"; readonly path: string }
+  | { readonly kind: "paths"; readonly refused: readonly [RefusedPath, ...RefusedPath[]] };
+
+const nonEmpty = <T>(items: ReadonlyArray<T>): readonly [T, ...T[]] | undefined => {
+  const [first, ...rest] = items;
+  return first === undefined ? undefined : [first, ...rest];
+};
+
+/**
+ * The draft with one more justification, last, naming exactly the call's
+ * paths with its reason. Every path must be a deviation of the phase (by its
+ * path; a rename by its new one) and, without `replace`, covered by no
+ * justification yet. With `replace`, the paths are first taken out of the
+ * justifications that name them, and a justification left with no path is
+ * dropped; an unknown path is still refused.
+ */
+export function justify(
+  draft: PhaseHandoffDraft,
+  deviations: ReadonlyArray<Deviation>,
+  call: JustifyCall,
+): Result.Result<PhaseHandoffDraft, JustifyRefusal> {
+  const twice = call.paths.find((path, index) => call.paths.indexOf(path) !== index);
+  if (twice !== undefined) return Result.fail({ kind: "call", path: twice });
+
+  const known = new Set(deviations.map((deviation) => deviation.path));
+  const renamedTo = new Map(
+    deviations.flatMap((deviation) =>
+      deviation.kind === "renamed" ? [[deviation.from, deviation.path] as const] : [],
+    ),
+  );
+  const coveredBy = new Map<string, number>();
+  draft.deviationJustifications.forEach((justification, index) => {
+    for (const path of justification.paths) if (!coveredBy.has(path)) coveredBy.set(path, index);
+  });
+  const refused = nonEmpty(
+    call.paths.flatMap((path): RefusedPath[] => {
+      if (!known.has(path)) {
+        return [{ kind: "unknown", path, renamedTo: renamedTo.get(path) ?? null }];
+      }
+      const justification = coveredBy.get(path);
+      return call.replace || justification === undefined
+        ? []
+        : [{ kind: "covered", path, justification }];
+    }),
+  );
+  if (refused !== undefined) return Result.fail({ kind: "paths", refused });
+
+  const named = new Set(call.paths);
+  const kept = call.replace
+    ? draft.deviationJustifications.flatMap((justification) => {
+        const paths = nonEmpty(justification.paths.filter((path) => !named.has(path)));
+        return paths === undefined ? [] : [{ ...justification, paths }];
+      })
+    : draft.deviationJustifications;
+  return Result.succeed({
+    ...draft,
+    deviationJustifications: [...kept, { paths: call.paths, why: call.why }],
+  });
+}
+
+/** The line a refused path prints as. */
+function refusedPathLine(refused: RefusedPath): string {
+  if (refused.kind === "covered") {
+    return `✗ ${refused.path} is already covered by deviationJustifications[${refused.justification}] (--replace moves it)`;
+  }
+  return refused.renamedTo === null
+    ? `✗ ${refused.path} is not a deviation of this phase (phax handoff deviations lists them)`
+    : `✗ ${refused.path} is not a deviation of this phase; it is the old path of the rename to ${refused.renamedTo}, name ${refused.renamedTo}`;
+}
+
+/** What a refused `justify` call prints: one line per refused path, or the path named twice. */
+export function renderJustifyRefusal(refusal: JustifyRefusal): string {
+  const lines =
+    refusal.kind === "call"
+      ? [`✗ ${refusal.path} is named twice in this call; name each path once`]
+      : refusal.refused.map(refusedPathLine);
+  return `${lines.join("\n")}; the draft is unchanged`;
+}
+
+/** The sections `phax handoff add` appends to. */
+export type AddField = "delivered" | "decision" | "location" | "must-know";
+
+/** One `phax handoff add` call. `names` is the comma-separated text `--names` was given. */
+export interface AddCall {
+  readonly field: AddField;
+  readonly value: string;
+  readonly why?: string | undefined;
+  readonly names?: string | undefined;
+}
+
+/** A refused `add` call, with the sentence it prints. */
+export interface AddRefusal {
+  readonly kind: "call";
+  readonly message: string;
+}
+
+const refusedAdd = (message: string): Result.Result<PhaseHandoffDraft, AddRefusal> =>
+  Result.fail({ kind: "call", message: `✗ ${message}; the draft is unchanged` });
+
+/**
+ * The draft with the call's value appended to its section: `delivered`,
+ * `decisions` (with `why`), `locations` (the value as the path, `names` split
+ * on commas, each trimmed) or `mustKnow`. A decision without `why` and a
+ * location without `names` or with an empty name are refused calls; `why` and
+ * `names` are read only by the section that takes them.
+ */
+export function addToDraft(
+  draft: PhaseHandoffDraft,
+  call: AddCall,
+): Result.Result<PhaseHandoffDraft, AddRefusal> {
+  switch (call.field) {
+    case "delivered":
+      return Result.succeed({ ...draft, delivered: [...draft.delivered, call.value] });
+    case "must-know":
+      return Result.succeed({ ...draft, mustKnow: [...draft.mustKnow, call.value] });
+    case "decision":
+      if (call.why === undefined) {
+        return refusedAdd("add decision needs --why <text>, the decision's reason");
+      }
+      return Result.succeed({
+        ...draft,
+        decisions: [...draft.decisions, { decision: call.value, why: call.why }],
+      });
+    case "location": {
+      if (call.names === undefined) {
+        return refusedAdd("add location needs --names <a,b>, the names a reader uses there");
+      }
+      const split = call.names.split(",").map((name) => name.trim());
+      const names = nonEmpty(split);
+      if (names === undefined || split.includes("")) {
+        return refusedAdd(`--names ${JSON.stringify(call.names)} holds an empty name`);
+      }
+      return Result.succeed({
+        ...draft,
+        locations: [...draft.locations, { path: call.value, names }],
+      });
+    }
+    default:
+      return absurd(call.field);
+  }
+}
+
+/** A deviation as `phax handoff deviations` lists it: `from` is a rename's old path. */
+interface DeviationLine {
+  readonly kind: string;
+  readonly path: string;
+  readonly from?: string | null | undefined;
+}
+
+/**
+ * Each deviation on its own line, its kind padded to one column then its path
+ * (a rename with `(from <old>)`), in the given order; then a blank line and
+ * the paths as one JSON array, ready to paste.
+ */
+export function renderDeviationLines(deviations: ReadonlyArray<DeviationLine>): string {
+  const width = Math.max(0, ...deviations.map((deviation) => deviation.kind.length)) + 2;
+  const lines =
+    deviations.length === 0
+      ? ["(no deviations)"]
+      : deviations.map(
+          (deviation) =>
+            `${deviation.kind.padEnd(width)}${deviation.path}${
+              deviation.from === undefined || deviation.from === null
+                ? ""
+                : `  (from ${deviation.from})`
+            }`,
+        );
+  const paths = deviations.map((deviation) => JSON.stringify(deviation.path)).join(", ");
+  return [...lines, "", `[${paths}]`].join("\n");
+}
