@@ -184,7 +184,8 @@ const PhaseExplained = Schema.Struct({
   diffStat: Schema.NullOr(DiffStat),
   /**
    * The record's handoff: structured with its counts, a declared stop's
-   * interactive one, an earlier release's legacy Markdown, or null for none.
+   * interactive one, an earlier release's legacy Markdown, a phase-handoff.json
+   * that does not read, or null for none.
    */
   handoff: Schema.NullOr(
     Schema.Union([
@@ -196,6 +197,7 @@ const PhaseExplained = Schema.Struct({
       }),
       Schema.Struct({ kind: Schema.Literal("interactive") }),
       Schema.Struct({ kind: Schema.Literal("legacy") }),
+      Schema.Struct({ kind: Schema.Literal("unreadable") }),
     ]),
   ),
   /** How many brief records the record carries. */
@@ -589,7 +591,7 @@ const sizeLabel = (byteLength: number | null): string =>
 const counted = (n: number, singular: string, plural: string): string =>
   `${n} ${n === 1 ? singular : plural}`;
 
-/** `structured · 5 deviations, 3 justifications, 1 gap`, `interactive`, `legacy` or `absent`. */
+/** `structured · 5 deviations, 3 justifications, 1 gap`, `interactive`, `legacy`, `unreadable` or `absent`. */
 function handoffLabel(handoff: PhaseFacts["handoff"]): string {
   if (handoff === null) return "absent";
   if (handoff.kind !== "structured") return handoff.kind;

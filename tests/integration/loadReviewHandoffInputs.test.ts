@@ -124,6 +124,32 @@ describe("loadReviewHandoffInputs", () => {
     ]);
   });
 
+  it.each([
+    ["not JSON", "{ not json"],
+    ["not a phase-handoff document", JSON.stringify({ delivered: ["The export."] })],
+  ])(
+    "reads a phase-handoff.json that is %s as unreadable, never as legacy, though Markdown sits beside it",
+    async (_label, content) => {
+      const { impl, layer } = makeFakeFileSystem();
+      for (const phaseId of ["phase-01", "phase-02"]) {
+        impl.setFile(
+          `${RUN_PATH}/${phaseId}/file-reconciliation.json`,
+          makeStampedPhaseJson(phaseId),
+        );
+        impl.setFile(`${RUN_PATH}/${phaseId}/phase-handoff.md`, "## What was delivered\n");
+      }
+      impl.setFile(`${RUN_PATH}/phase-01/phase-handoff.json`, content);
+
+      const result = await runWith(loadReviewHandoffInputs(makeInfo()).pipe(Effect.provide(layer)));
+
+      if (!Result.isSuccess(result)) throw new Error(String(result.failure));
+      expect(result.success.phaseHandoffs).toEqual([
+        { phaseId: "phase-01", handoff: { kind: "unreadable" } },
+        { phaseId: "phase-02", handoff: { kind: "legacy", deviations: 0 } },
+      ]);
+    },
+  );
+
   it("happy path: aggregates per-phase JSON and reads markdown files", async () => {
     const { impl, layer } = makeFakeFileSystem();
 

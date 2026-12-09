@@ -1315,6 +1315,16 @@ describe("records explain and list (real git)", () => {
         expect(json).toEqual({ kind: "legacy" });
       });
 
+      it("reports a phase-handoff.json that does not decode as unreadable, never as legacy", async () => {
+        const sha = await handoffRecord("run-unreadable-1786800000034", null, {
+          "phase-handoff.json": JSON.stringify({ delivered: ["The invoice export."] }),
+          "phase-handoff.md": "## What was delivered\n\nThe invoice export.\n",
+        });
+        const { line, json } = await handoffOf(sha);
+        expect(line).toBe("prompt   1 bytes   diff  absent   handoff  unreadable");
+        expect(json).toEqual({ kind: "unreadable" });
+      });
+
       it("reports a declared stop's handoff as interactive", async () => {
         const sha = await handoffRecord(
           "run-interactive-1786800000033",

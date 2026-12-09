@@ -262,7 +262,9 @@ function readJsonFile<T>(
 /**
  * One phase's handoff facts, read from its run folder: `structured` when its
  * phase-handoff.json reads, with the gaps its phase-handoff-findings.json
- * records (none without one); `none` at a declared stop, whose
+ * records (none without one); `unreadable` when its phase-handoff.json is
+ * there but is not JSON or does not decode, whatever Markdown sits beside it;
+ * `none` at a declared stop, whose
  * phase-handoff.md is the person's; `legacy` when an earlier release left
  * phase-handoff.md alone, with the deviation count of its lifted
  * reconciliation; `none` otherwise. No handoff text is ever matched.
@@ -274,13 +276,17 @@ function loadPhaseHandoffFacts(
   return Effect.gen(function* () {
     const fs = yield* FileSystem;
     const folder = join(runPath, status.phaseId);
-    const document = yield* readJsonFile(join(folder, "phase-handoff.json"), readPhaseHandoffFile);
+    const documentPath = join(folder, "phase-handoff.json");
+    const document = yield* readJsonFile(documentPath, readPhaseHandoffFile);
     if (document !== undefined) {
       const findings = yield* readJsonFile(
         join(folder, "phase-handoff-findings.json"),
         readHandoffFindingsFile,
       );
       return { kind: "structured", document, gaps: findings?.findings ?? [] } as const;
+    }
+    if (yield* fs.exists(documentPath).pipe(Effect.orElseSucceed(() => false))) {
+      return { kind: "unreadable" } as const;
     }
     if (status.stop?.cause === "declared") return { kind: "none" } as const;
     const markdown = yield* fs
