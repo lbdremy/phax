@@ -51,13 +51,14 @@ vi.mock("../../src/app/loadTelemetryConfig.js", async (importOriginal) => {
 // recording fakes through the real backend.
 vi.mock("../../src/infra/providers/dispatcher.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../src/infra/providers/dispatcher.js")>();
-  const { Effect, Layer } = await import("effect");
+  const effect = await import("effect");
+  const { Layer } = effect;
   const { Backend } = await import("../../src/ports/backend.js");
   const { recordingBackend } = await import("../helpers/recordingProviders.js");
   return {
     ...actual,
     makeNodeBackendLayer: vi.fn((...args: Parameters<typeof actual.makeNodeBackendLayer>) =>
-      Layer.effect(Backend, Effect.map(Backend, recordingBackend)).pipe(
+      Layer.effect(Backend, effect.Effect.map(Backend, recordingBackend)).pipe(
         Layer.provide(actual.makeNodeBackendLayer(...args)),
       ),
     ),
