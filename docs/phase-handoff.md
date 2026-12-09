@@ -58,7 +58,7 @@ An undecodable draft pauses the run with reason `handoff-refused` and exit 1. Th
 phax resume garden-sync --yes
 ```
 
-Resume runs the phase's handoff turn again in its session, with two corrective resumes again, and keeps the draft when it still decodes. When the worktree or session id is gone, resume refuses with exit 1 and names the remedy; you can also write `<run folder>/<phase>/phase-handoff.json` by hand as a `phase-handoff` document, then resume. See [`phax resume`](../README.md#when-a-run-stops).
+Resume runs the phase's handoff turn again in its session, with two corrective resumes again, and keeps the draft when it still decodes. When the worktree or session id is gone, resume refuses with exit 1 and names the remedy; you can also write `<run folder>/<phase>/phase-handoff.json` by hand as a `phase-handoff` document, then resume. The resume judges that file against the run folder's reconciliation as it judges a draft, with no agent turn: it renders `phase-handoff.md`, records the gaps in `phase-handoff-findings.json`, and a file that does not decode pauses the run on `handoff-refused`. See [`phax resume`](../README.md#when-a-run-stops).
 
 A run started by an earlier release resumes as before: a committed phase whose `phase-handoff.md` holds the four sections that release asked for, and no `phase-handoff.json`, owes nothing, and the next prompt carries that Markdown as written. See [Upgrading](upgrading.md).
 

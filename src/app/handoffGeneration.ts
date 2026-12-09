@@ -176,12 +176,6 @@ export function generatePhaseHandoff(
   } = opts;
   const deviations = reconciliation.deviations;
   const dispatchContext = { runPath, shortName, phaseFolderPath, phaseId };
-  const eventBase = () => ({
-    eventId: randomUUID(),
-    occurredAt: new Date().toISOString(),
-    run: shortName as RunId,
-    phase: phaseId as PhaseId,
-  });
 
   // One resume of the phase's session, costed under the handoff role, then
   // the protected-paths check.
@@ -236,8 +230,6 @@ export function generatePhaseHandoff(
     });
 
   return Effect.gen(function* () {
-    const fs = yield* FileSystem;
-
     // What the commands read: the reconciliation copy and the draft. A draft
     // that reads as one and lists exactly these deviations is kept (a resume
     // into the handoff turn); any other is replaced by a fresh one.
@@ -275,13 +267,62 @@ export function generatePhaseHandoff(
       judgment = yield* judgeDraft;
     }
 
+    return yield* recordHandoffJudgment({
+      ...dispatchContext,
+      judgment,
+      refused: `the handoff draft was refused after ${MAX_HANDOFF_CORRECTIONS} corrective resumes`,
+    });
+  });
+}
+
+interface RecordHandoffOptions {
+  readonly phaseFolderPath: string;
+  readonly runPath: string;
+  readonly shortName: string;
+  readonly phaseId: string;
+  readonly judgment: HandoffJudgment;
+  /** What a refusal's message says was refused, before its findings. */
+  readonly refused: string;
+}
+
+/**
+ * Records a judged handoff in the phase folder, as the handoff turn ends: an
+ * undecodable one dispatches HandoffMissing and fails with HandoffRefusedError;
+ * an accepted one is written as phase-handoff.json (with the reconciliation's
+ * deviations) and its rendering phase-handoff.md, its gaps as
+ * phase-handoff-findings.json (removed when none remain), then HandoffValidated
+ * is dispatched.
+ */
+function recordHandoffJudgment(
+  opts: RecordHandoffOptions,
+): Effect.Effect<
+  void,
+  | FsError
+  | GitError
+  | ShellError
+  | SetupCommandFailedError
+  | HandoffRefusedError
+  | RegistryCorruptionError
+  | LegacyRunRefusedError,
+  FileSystem | Git | Shell | SystemTelemetry
+> {
+  const { phaseFolderPath, runPath, shortName, phaseId, judgment, refused } = opts;
+  const dispatchContext = { runPath, shortName, phaseFolderPath, phaseId };
+  const eventBase = () => ({
+    eventId: randomUUID(),
+    occurredAt: new Date().toISOString(),
+    run: shortName as RunId,
+    phase: phaseId as PhaseId,
+  });
+  return Effect.gen(function* () {
+    const fs = yield* FileSystem;
     if (judgment.kind === "undecodable") {
       const findings = judgment.findings.map(renderFindingLine);
       const event: PhaxEvent = { ...eventBase(), type: "HandoffMissing", findings };
       yield* dispatch(event, dispatchContext);
       return yield* Effect.fail(
         new HandoffRefusedError({
-          message: `the handoff draft was refused after ${MAX_HANDOFF_CORRECTIONS} corrective resumes: ${findings.join("; ")}`,
+          message: `${refused}: ${findings.join("; ")}`,
           findings,
         }),
       );
@@ -319,5 +360,44 @@ export function generatePhaseHandoff(
     const event: PhaxEvent = { ...eventBase(), type: "HandoffValidated", gaps: gaps.length };
     yield* dispatch(event, dispatchContext);
     return undefined;
+  });
+}
+
+/**
+ * Judges and records the phase-handoff.json a person wrote by hand in the phase
+ * folder, against the run folder's `reconciliation`, exactly as the handoff
+ * turn's draft is judged and recorded, with no agent turn: a resume that finds
+ * one renders phase-handoff.md from it and writes its gaps. Judging an accepted
+ * document again yields the same files.
+ */
+export function recordWrittenHandoff(opts: {
+  readonly phaseFolderPath: string;
+  readonly runPath: string;
+  readonly shortName: string;
+  readonly phaseId: string;
+  readonly reconciliation: ReconciliationResult;
+}): Effect.Effect<
+  void,
+  | FsError
+  | GitError
+  | ShellError
+  | SetupCommandFailedError
+  | HandoffRefusedError
+  | RegistryCorruptionError
+  | LegacyRunRefusedError,
+  FileSystem | Git | Shell | SystemTelemetry
+> {
+  return Effect.gen(function* () {
+    const fs = yield* FileSystem;
+    const path = join(opts.phaseFolderPath, HANDOFF_DOCUMENT);
+    const read: DraftRead = (yield* fs.exists(path))
+      ? { kind: "text", text: yield* fs.readText(path) }
+      : { kind: "absent" };
+    const judgment = judgeHandoff(read, opts.reconciliation.deviations, path);
+    return yield* recordHandoffJudgment({
+      ...opts,
+      judgment,
+      refused: `${path}, written by hand, was refused`,
+    });
   });
 }
