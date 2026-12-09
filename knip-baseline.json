@@ -1682,12 +1682,6 @@
       "reason": "debt"
     },
     {
-      "type": "exports",
-      "file": "src/infra/terminal.ts",
-      "name": "makeNodeTerminalLayer",
-      "reason": "debt"
-    },
-    {
       "type": "types",
       "file": "src/ports/fs.ts",
       "name": "WriteModeOptions",
