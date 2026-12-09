@@ -63,6 +63,11 @@ export function buildCompliancePrompt(input: BuildCompliancePromptInput): string
       : [
           "## Phase handoffs",
           "",
+          "Each handoff lists its phase's deviations' justifications under",
+          '"Deviations and their justifications", each reason followed by the paths it covers.',
+          "A handoff without that section was written as Markdown by an earlier phax release:",
+          "judge its deviations from its text.",
+          "",
           ...phaseHandoffs.flatMap((h) => [`### Phase ${h.phaseId} handoff`, "", h.handoffMd, ""]),
         ].join("\n");
 
@@ -80,11 +85,11 @@ export function buildCompliancePrompt(input: BuildCompliancePromptInput): string
         `Judge this phase against its plan section across these dimensions:\n` +
         `- **objective**: Was the phase objective delivered as specified?\n` +
         `- **excluded-scope**: Was the "Excluded scope" respected (no scope creep)?\n` +
-        `- **files**: Were planned file deviations justified in the phase's phase-handoff.md?\n` +
+        `- **files**: Is each of this phase's deviations from its planned files justified in its handoff's "Deviations and their justifications" section, shown above?\n` +
         `- **tests**: Are the promised tests from "Test strategy" present at the stated layer?\n` +
         `- **boundaries**: Were the declared "Boundary contracts" respected?\n` +
         `- **commit**: Does the actual commit subject/body match the planned commit?\n` +
-        `- **handoff**: Does the inlined phase-handoff.md for this phase, shown above, cover the required handoff content?` +
+        `- **handoff**: Does this phase's handoff, shown above, cover the required handoff content in its sections "What was delivered", "Key decisions and why", "Exact locations (file paths and exported names)", "What a reader needs to know" and "Deviations and their justifications"?` +
         stopInstruction(p.id),
     )
     .join("\n\n");

@@ -2,7 +2,7 @@ import { Effect } from "effect";
 import { join } from "node:path";
 import { ReviewHandoffArtifactMissingError } from "../domain/errors.js";
 import type { GlobalFileReconciliation } from "../domain/reconciliation/global.js";
-import { findUnexplainedGlobalDeviations } from "../domain/reconciliation/explained.js";
+import { renderHandoffGap } from "../domain/publish/prBody.js";
 import type { RunReviewInfo } from "../domain/runReviewInfo.js";
 import { renderReviewedPhases } from "../domain/interactive/reviewedPhases.js";
 import { runKey } from "../domain/runRef.js";
@@ -39,7 +39,7 @@ export interface ReviewHandoffExtras {
   // The `## Review notes` section gathered from the phases' last gate
   // attempts, rendered directly before `## Phase details`.
   readonly reviewNotesMd?: string | undefined;
-  // The acceptance pairs section, rendered after the unexplained deviations
+  // The acceptance pairs section, rendered after the handoff gaps
   // and before the plan compliance review.
   readonly acceptancePairsMd?: string | undefined;
   // The `## Reviewed phases` section, rendered after the acceptance pairs and
@@ -47,16 +47,11 @@ export interface ReviewHandoffExtras {
   readonly reviewedPhasesMd?: string | undefined;
 }
 
-function buildUnexplainedSection(
-  global: GlobalFileReconciliation,
-  phases: readonly PhaseContent[],
-): string {
-  const unexplained = findUnexplainedGlobalDeviations(
-    global,
-    phases.map((p) => ({ phaseId: p.phaseId, handoffMd: p.phaseHandoffMd })),
-  );
-  if (unexplained.length === 0) return "_None._";
-  return unexplained.map((d) => `- \`${d.path}\``).join("\n");
+// Every gap the phases' handoffs were accepted with, in plan order, each by
+// its exact path, kind and phase, as its findings file records it.
+function buildGapsSection(phases: readonly PhaseContent[]): string {
+  const lines = phases.flatMap((p) => p.gaps.map((gap) => renderHandoffGap(p.phaseId, gap)));
+  return lines.length === 0 ? "_None._" : lines.join("\n");
 }
 
 function buildAttentionSection(global: GlobalFileReconciliation): string {
@@ -138,9 +133,9 @@ ${missingSection}
 
 ${buildAttentionSection(global)}
 
-## Deviations not explained in any handoff
+## Handoff gaps
 
-${buildUnexplainedSection(global, phases)}
+${buildGapsSection(phases)}
 ${acceptancePairsMd !== undefined ? `\n${acceptancePairsMd.trimEnd()}\n` : ""}${reviewedPhasesMd !== undefined ? `\n${reviewedPhasesMd.trimEnd()}\n` : ""}${complianceReviewMd !== undefined ? `\n${PLAN_COMPLIANCE_REVIEW_HEADING}\n\n${complianceReviewMd.trimEnd()}\n` : ""}${reviewNotesMd !== undefined ? `\n${reviewNotesMd.trimEnd()}\n` : ""}
 ## Phase details
 

@@ -604,7 +604,7 @@ export function publishRun(
         { baseBranch },
       );
     }
-    const { global, phaseContents, sourceSpecOutcomeMd, reviewNoteGroups } = loadResult.success;
+    const { phaseHandoffs, sourceSpecOutcomeMd, reviewNoteGroups } = loadResult.success;
 
     const planResult = yield* Effect.result(loadRecordedPlanPath(info.runPath));
     if (Result.isFailure(planResult)) {
@@ -669,11 +669,7 @@ export function publishRun(
       verifiedSurfaces,
       compliance,
       findings,
-      global,
-      phaseHandoffs: phaseContents.map((p) => ({
-        phaseId: p.phaseId,
-        handoffMd: p.phaseHandoffMd,
-      })),
+      phaseHandoffs,
       reviewNoteGroups,
       runFolder: { path: info.runPath, homeDir: opts.homeDir ?? homedir() },
       records: opts.records?.enabled === true ? "configured" : "not-configured",

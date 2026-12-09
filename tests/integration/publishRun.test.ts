@@ -750,10 +750,110 @@ describe("publishRun", () => {
     expect(handoff).toContain("## Global File Reconciliation");
 
     const body = fs.impl.getFile(`${runPath}/pr-body.md`)!;
-    expect(body).toContain("- `phase-01` Greeting — not reviewed · 1 deviation, 1 unexplained");
+    // A handoff written as Markdown alone: its deviations are never matched, only not checked.
+    expect(body).toContain("- `phase-01` Greeting — not reviewed · 1 deviation, not checked");
+    expect(body).toContain(
+      "### Justified deviations\n\n- phase-01 · 1 path — not checked: handoff written before phax 0.47.0",
+    );
     expect(body).not.toContain("## Phase details");
     expect(body).not.toContain("Global File Reconciliation");
     expect(body).not.toContain("Greeting handoff.");
+  });
+
+  // ac-pr-body
+  it("counts, justifies and lists the gaps of a structured handoff in the PR body", async () => {
+    const { fs, git, layers } = setupLayers();
+    const info = makeInfo({
+      phaseStatuses: [makePhaseStatus("phase-01", 0)],
+      planPhases: [{ id: "phase-01", title: "Greeting" }],
+    });
+    fs.impl.setFile(
+      `${runPath}/phase-01/file-reconciliation.json`,
+      JSON.stringify(
+        encodePhaseFileReconciliation({
+          phaseId: "phase-01",
+          ...reconciliationResult({
+            createdAsPlanned: ["src/greet.ts"],
+            unplannedCreated: ["src/colors.ts", "src/theme.ts"],
+            hasDeviations: true,
+          }),
+        }),
+      ),
+    );
+    fs.impl.setFile(`${runPath}/phase-01/file-reconciliation.md`, "Greeting reconciliation.");
+    fs.impl.setFile(`${runPath}/phase-01/phase-handoff.md`, "Greeting handoff.");
+    fs.impl.setFile(
+      `${runPath}/phase-01/phase-handoff.json`,
+      JSON.stringify(
+        withSchemaUrl("phase-handoff", {
+          delivered: ["src/greet.ts greets."],
+          decisions: [],
+          locations: [],
+          mustKnow: [],
+          deviations: [
+            { kind: "unplanned-created", path: "src/colors.ts" },
+            { kind: "unplanned-created", path: "src/theme.ts" },
+          ],
+          // Names no path in its reason: it still justifies src/colors.ts.
+          deviationJustifications: [
+            { paths: ["src/colors.ts"], why: "the palette the greeting uses" },
+          ],
+        }),
+      ),
+    );
+    fs.impl.setFile(
+      `${runPath}/phase-01/phase-handoff-findings.json`,
+      JSON.stringify(
+        withSchemaUrl("handoff-findings", {
+          phaseId: "phase-01",
+          findings: [
+            {
+              kind: "uncovered",
+              path: "src/theme.ts",
+              deviation: "unplanned-created",
+              message: "covered by no justification",
+            },
+          ],
+        }),
+      ),
+    );
+    fs.impl.setFile(`${runPath}/run-status.json`, runStatusJson());
+    git.impl.addExistingBranch(finalBranch);
+    git.impl.addExistingRemote("origin");
+    await Effect.runPromise(
+      generateReviewHandoff(info, { allowPartial: false }).pipe(Effect.provide(layers)),
+    );
+
+    await Effect.runPromise(
+      publishRun(info, defaultConfig(), {
+        repoRoot,
+        config: resolvedConfig,
+        home: testHome(stateRoot),
+        now: constNow,
+        phaxVersion: "0.0.0-test",
+        output: processOutput,
+      }).pipe(Effect.provide(layers)),
+    );
+
+    const body = fs.impl.getFile(`${runPath}/pr-body.md`)!;
+    expect(body).toContain(
+      "- `phase-01` Greeting — not reviewed · 2 deviations, 1 justification, 1 gap",
+    );
+    expect(body).toContain(
+      [
+        "### Handoff gaps",
+        "",
+        "- `src/theme.ts` — unplanned-created in phase-01: covered by no justification",
+        "",
+        "### Justified deviations",
+        "",
+        "- phase-01 · 1 path — the palette the greeting uses",
+      ].join("\n"),
+    );
+    const handoff = fs.impl.getFile(`${runPath}/review-handoff.md`)!;
+    expect(handoff).toContain(
+      "## Handoff gaps\n\n- `src/theme.ts` — unplanned-created in phase-01: covered by no justification\n",
+    );
   });
 });
 

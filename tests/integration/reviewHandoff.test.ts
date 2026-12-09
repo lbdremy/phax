@@ -160,7 +160,7 @@ function oracleAttribution(phaseId: string, result: "pass" | "fail" | "skipped")
 }
 
 describe("generateReviewHandoff — oracle pairs", () => {
-  it("lists each pair with each side's last oracle-step result, after the unexplained deviations", async () => {
+  it("lists each pair with each side's last oracle-step result, after the handoff gaps", async () => {
     const { impl, layers } = setupLayers();
     const info = makeRunReviewInfo(["phase-01", "phase-02", "phase-03"]);
     for (const id of ["phase-01", "phase-02", "phase-03"]) {
@@ -184,9 +184,7 @@ describe("generateReviewHandoff — oracle pairs", () => {
     expect(handoff).toContain(
       "## Acceptance pairs\n\n| Acceptance phase | Passed by | Authored | Passed |\n| --- | --- | --- | --- |\n| phase-02 | phase-03 | pass | pass |\n",
     );
-    expect(handoff.indexOf("## Deviations not explained in any handoff")).toBeLessThan(
-      handoff.indexOf("## Acceptance pairs"),
-    );
+    expect(handoff.indexOf("## Handoff gaps")).toBeLessThan(handoff.indexOf("## Acceptance pairs"));
     expect(handoff.indexOf("## Acceptance pairs")).toBeLessThan(
       handoff.indexOf("## Phase details"),
     );
@@ -392,7 +390,7 @@ describe("generateReviewHandoff", () => {
     expect(handoff).toContain(phaseHandoffContent);
   });
 
-  it("review-handoff.md includes Deviations not explained section", async () => {
+  it("review-handoff.md includes the Handoff gaps section", async () => {
     const { impl, layers } = setupLayers();
     const info = makeRunReviewInfo(["phase-01"]);
     setupPhaseFiles(impl, "phase-01", makeEmptyReconciliationJson("phase-01"));
@@ -402,13 +400,14 @@ describe("generateReviewHandoff", () => {
     );
 
     const handoff = impl.getFile(`${runPath}/review-handoff.md`)!;
-    expect(handoff).toContain("Deviations not explained in any handoff");
+    expect(handoff).toContain("## Handoff gaps\n\n_None._\n");
+    expect(handoff).not.toContain("Deviations not explained in any handoff");
   });
 
-  it("unexplained deviation is listed when handoff does not mention the path", async () => {
+  it("lists no deviation from a handoff text that does not name it", async () => {
     const { impl, layers } = setupLayers();
     const info = makeRunReviewInfo(["phase-01"]);
-    // phase-01 has unplanned file; handoff does NOT mention it
+    // A legacy handoff naming neither deviating path: it is read as written, never matched.
     setupPhaseFiles(
       impl,
       "phase-01",
@@ -422,20 +421,44 @@ describe("generateReviewHandoff", () => {
     );
 
     const handoff = impl.getFile(`${runPath}/review-handoff.md`)!;
-    expect(handoff).toContain("src/unplanned.ts");
-    expect(handoff).toContain("src/missing-edit.ts");
+    expect(handoff).toContain("## Handoff gaps\n\n_None._\n");
   });
 
-  it("explained deviation is not listed when handoff mentions the path", async () => {
+  it("lists each gap a structured handoff was recorded with, by exact path, kind and phase", async () => {
     const { impl, layers } = setupLayers();
     const info = makeRunReviewInfo(["phase-01"]);
-    // phase-01 has unplanned file; handoff DOES mention both deviating paths
-    setupPhaseFiles(
-      impl,
-      "phase-01",
-      makeReconciliationJsonWithDeviation("phase-01"),
-      undefined,
-      "## What the next phase needs to know\n\nsrc/unplanned.ts was added for X. src/missing-edit.ts was skipped because Y.",
+    setupPhaseFiles(impl, "phase-01", makeReconciliationJsonWithDeviation("phase-01"));
+    impl.setFile(
+      `${runPath}/phase-01/phase-handoff.json`,
+      JSON.stringify(
+        withSchemaUrl("phase-handoff", {
+          delivered: ["src/planned.ts exists."],
+          decisions: [],
+          locations: [],
+          mustKnow: [],
+          deviations: [
+            { kind: "unplanned-created", path: "src/unplanned.ts" },
+            { kind: "missing-edit", path: "src/missing-edit.ts" },
+          ],
+          deviationJustifications: [{ paths: ["src/unplanned.ts"], why: "a helper" }],
+        }),
+      ),
+    );
+    impl.setFile(
+      `${runPath}/phase-01/phase-handoff-findings.json`,
+      JSON.stringify(
+        withSchemaUrl("handoff-findings", {
+          phaseId: "phase-01",
+          findings: [
+            {
+              kind: "uncovered",
+              path: "src/missing-edit.ts",
+              deviation: "missing-edit",
+              message: "covered by no justification",
+            },
+          ],
+        }),
+      ),
     );
 
     await Effect.runPromise(
@@ -443,12 +466,9 @@ describe("generateReviewHandoff", () => {
     );
 
     const handoff = impl.getFile(`${runPath}/review-handoff.md`)!;
-    // Section exists but lists None
-    expect(handoff).toContain("Deviations not explained in any handoff");
-    // The paths are mentioned in the per-phase section (verbatim handoff), but not in the unexplained list
-    const unexplainedSection = handoff.split("## Deviations not explained in any handoff")[1]!;
-    const beforeNextSection = unexplainedSection.split("##")[0]!;
-    expect(beforeNextSection).toContain("_None._");
+    expect(handoff).toContain(
+      "## Handoff gaps\n\n- `src/missing-edit.ts` — missing-edit in phase-01: covered by no justification\n",
+    );
   });
 
   it("with two phases and a deviation, attention points reference the deviating phase", async () => {

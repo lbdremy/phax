@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { GIT_BOUND_MS, boundedOutput } from "../helpers/boundedSpawn.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Effect, Result, Layer } from "effect";
+import { Effect, Predicate, Result, Layer } from "effect";
 import { runner } from "../../src/cli/commandLibrary/commander/index.js";
 import type { ExitCode } from "../../src/cli/commandLibrary/contract/index.js";
 import { phaxProgram as guardedProgram } from "../../src/cli/definitions/program.js";
@@ -290,7 +290,7 @@ describe("records explain and list (real git)", () => {
     expect(outcome.record.phaseId).toBe(phaseId);
     expect(outcome.record.manifest.shape).toBe("full");
     expect(outcome.record.checksAttemptCount).toBe(2);
-    expect(outcome.record.handoffPresent).toBe(true);
+    expect(outcome.record.handoff).toEqual({ kind: "legacy" });
     expect(outcome.record.promptByteLength).toBe(100);
     expect(outcome.record.diffStat).toEqual({ files: 1, insertions: 1, deletions: 1 });
     // The manifest's own back-reference is the original commit, still reachable here.
@@ -1197,6 +1197,145 @@ describe("records explain and list (real git)", () => {
           "gates    committed after 1 attempt(s)   surfaces  local, structural",
           "  attempt 01   steps unknown",
         ]);
+      });
+    });
+
+    describe("the handoff line", () => {
+      // Five deviations justified in three entries, docs/export.md left uncovered.
+      const structuredHandoff = JSON.stringify(
+        withSchemaUrl("phase-handoff", {
+          delivered: ["The invoice export."],
+          decisions: [],
+          locations: [],
+          mustKnow: [],
+          deviations: [
+            { kind: "renamed", path: "src/app/csv.ts", from: "src/legacy/csv.ts" },
+            { kind: "deleted", path: "src/legacy/format.ts" },
+            { kind: "unplanned-created", path: "tests/fixtures/invoices/a.csv" },
+            { kind: "unplanned-created", path: "tests/fixtures/invoices/b.csv" },
+            { kind: "missing-edit", path: "docs/export.md" },
+          ],
+          deviationJustifications: [
+            {
+              paths: ["tests/fixtures/invoices/a.csv", "tests/fixtures/invoices/b.csv"],
+              why: "fixtures the plan named by folder",
+            },
+            { paths: ["src/app/csv.ts"], why: "moved from src/legacy/ so the export owns it" },
+            { paths: ["src/legacy/format.ts"], why: "format.ts deleted with git rm" },
+          ],
+        }),
+      );
+      const findings = JSON.stringify(
+        withSchemaUrl("handoff-findings", {
+          phaseId: "phase-02",
+          findings: [
+            {
+              kind: "uncovered",
+              path: "docs/export.md",
+              deviation: "missing-edit",
+              message: "covered by no justification",
+            },
+          ],
+        }),
+      );
+
+      async function handoffRecord(
+        runId: string,
+        stop: RunRecordManifest["stop"],
+        files: Record<string, string>,
+      ): Promise<string> {
+        const sha = commitWithTrailers(repoDir, runId, "phase-02");
+        await writeFullRecordCommit(
+          repoDir,
+          {
+            runId,
+            phaseId: "phase-02",
+            shape: "skeleton",
+            sourceSha: sha,
+            model: "claude-sonnet-5",
+            effort: "high",
+            provider: "claude-code",
+            userConfig: "loaded",
+            gateProfile: "standard",
+            outcome: "committed",
+            usage: { available: false },
+            verifiedSurfaces: ["local"],
+            acceptance: null,
+            mode: stop === null ? "headless" : "interactive",
+            stop,
+          },
+          { "prompt.md": "p", ...files },
+        );
+        return sha;
+      }
+
+      async function handoffOf(sha: string): Promise<{ line: string; json: unknown }> {
+        const text = await records(["explain", sha]);
+        expect(text.code).toBe(0);
+        const json = await records(["explain", sha, "--json"]);
+        expect(json.code).toBe(0);
+        const value: unknown = JSON.parse(json.text);
+        return {
+          line: text.logs.find((l) => l.startsWith("prompt   ")) ?? "",
+          json: Predicate.hasProperty(value, "handoff") ? value.handoff : undefined,
+        };
+      }
+
+      // ac-explain
+      it("reports a structured handoff with its deviation, justification and gap counts", async () => {
+        const sha = await handoffRecord("run-structured-1786800000030", null, {
+          "phase-handoff.json": structuredHandoff,
+          "phase-handoff.md": "## What was delivered\n\n- The invoice export.\n",
+          "phase-handoff-findings.json": findings,
+        });
+        const { line, json } = await handoffOf(sha);
+        expect(line).toBe(
+          "prompt   1 bytes   diff  absent   handoff  structured · 5 deviations, 3 justifications, 1 gap",
+        );
+        expect(json).toEqual({ kind: "structured", deviations: 5, justifications: 3, gaps: 1 });
+      });
+
+      it("reports no gap for a structured handoff without a findings file", async () => {
+        const sha = await handoffRecord("run-nogaps-1786800000031", null, {
+          "phase-handoff.json": structuredHandoff,
+          "phase-handoff.md": "## What was delivered\n\n- The invoice export.\n",
+        });
+        const { line, json } = await handoffOf(sha);
+        expect(line).toContain("handoff  structured · 5 deviations, 3 justifications, 0 gaps");
+        expect(json).toEqual({ kind: "structured", deviations: 5, justifications: 3, gaps: 0 });
+      });
+
+      // ac-explain
+      it("reports a handoff an earlier release wrote as Markdown alone as legacy", async () => {
+        const sha = await handoffRecord("run-legacy-1786800000032", null, {
+          "phase-handoff.md": "## What was delivered\n\nThe invoice export.\n",
+        });
+        const { line, json } = await handoffOf(sha);
+        expect(line).toBe("prompt   1 bytes   diff  absent   handoff  legacy");
+        expect(json).toEqual({ kind: "legacy" });
+      });
+
+      it("reports a declared stop's handoff as interactive", async () => {
+        const sha = await handoffRecord(
+          "run-interactive-1786800000033",
+          {
+            cause: "declared",
+            outcome: "unchanged",
+            closedBy: { name: "Ada Example", email: "ada@example.com" },
+            sessions: [],
+          },
+          { "phase-handoff.md": "## What was reviewed\n\nThe export.\n" },
+        );
+        const { line, json } = await handoffOf(sha);
+        expect(line).toBe("prompt   1 bytes   diff  absent   handoff  interactive");
+        expect(json).toEqual({ kind: "interactive" });
+      });
+
+      it("reports a record without a handoff as absent, and null in --json", async () => {
+        const sha = await handoffRecord("run-absent-1786800000034", null, {});
+        const { line, json } = await handoffOf(sha);
+        expect(line).toBe("prompt   1 bytes   diff  absent   handoff  absent");
+        expect(json).toBeNull();
       });
     });
 

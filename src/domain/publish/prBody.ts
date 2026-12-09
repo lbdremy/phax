@@ -1,13 +1,10 @@
 import type { AnyShapeComplianceReview } from "../../schemas/complianceReview.js";
+import type { HandoffFindings } from "../../schemas/handoffFindings.js";
+import type { PhaseHandoff } from "../../schemas/phaseHandoff.js";
 import type { RecordedSurface } from "../../schemas/surface.js";
-import {
-  findUnexplainedGlobalDeviations,
-  type UnexplainedDeviation,
-} from "../reconciliation/explained.js";
-import type { GlobalFileReconciliation } from "../reconciliation/global.js";
 import { prPhaseStopSuffix, type ReviewedPhase } from "../interactive/reviewedPhases.js";
 import { onOneLine } from "../reportText.js";
-import { withoutMentions } from "./markdownSafe.js";
+import { codeSpan, withoutMentions } from "./markdownSafe.js";
 import { renderPrFindingsSection, splitPrFindings, type PrFindings } from "./prFindings.js";
 import { renderPlanRef, renderPrFooter, type PrFooterInput } from "./prFooter.js";
 import { renderReviewNotesSection, type ReviewNoteGroup } from "../review/reviewNotes.js";
@@ -18,6 +15,48 @@ export const PR_BODY_MAX_BYTES = 60000;
 const SHORTENED_NOTE =
   "\n\n---\n\n*This description was shortened to fit GitHub's limit. " +
   "The review handoff named under Full detail lists every entry.*";
+
+/**
+ * The release that first recorded a phase's handoff as a `phase-handoff`
+ * document: a handoff without one was written by an earlier phax, and its
+ * deviations were never checked.
+ */
+const STRUCTURED_HANDOFF_RELEASE = "0.47.0";
+
+/** One gap an accepted handoff was recorded with, as phase-handoff-findings.json holds it. */
+export type HandoffGap = HandoffFindings["findings"][number];
+
+/**
+ * What a phase's handoff tells its readers: the accepted document with the
+ * gaps it was accepted with (none when the phase has no findings file), the
+ * deviation count of a handoff an earlier release wrote as Markdown alone
+ * (`legacy`, never checked), or nothing (no handoff phax reads, or a person's
+ * handoff at a declared stop).
+ */
+export type PhaseHandoffFacts =
+  | {
+      readonly kind: "structured";
+      readonly document: PhaseHandoff;
+      readonly gaps: ReadonlyArray<HandoffGap>;
+    }
+  | { readonly kind: "legacy"; readonly deviations: number }
+  | { readonly kind: "none" };
+
+/** A phase's handoff facts, by phase. */
+export interface PhaseHandoffEntry {
+  readonly phaseId: string;
+  readonly handoff: PhaseHandoffFacts;
+}
+
+/**
+ * One gap as the PR body and the review handoff list it: its exact path, its
+ * deviation's kind (`unknown` for a path that is no deviation of the phase),
+ * its phase and phax's message.
+ */
+export function renderHandoffGap(phaseId: string, gap: HandoffGap): string {
+  const kind = gap.deviation ?? gap.kind;
+  return `- ${codeSpan(onOneLine(gap.path))} — ${kind} in ${phaseId}: ${onOneLine(gap.message)}`;
+}
 
 /** How a phase ended, as the PR body counts it. */
 type PrBodyPhaseStatus = "passed" | "skipped" | "unfinished";
@@ -44,9 +83,8 @@ export interface ShortPrBodyInput {
     | { readonly kind: "not-reviewed" };
   // Every finding of the run as `phax finding list` reads it, or why it could not be read.
   readonly findings: PrFindings;
-  readonly global: GlobalFileReconciliation;
-  // Used only to decide whether a deviation is explained.
-  readonly phaseHandoffs: ReadonlyArray<{ readonly phaseId: string; readonly handoffMd: string }>;
+  // Each phase's handoff facts; a phase not listed has none.
+  readonly phaseHandoffs: ReadonlyArray<PhaseHandoffEntry>;
   readonly reviewNoteGroups: ReadonlyArray<ReviewNoteGroup>;
   readonly runFolder: { readonly path: string; readonly homeDir: string };
   readonly records: "configured" | "not-configured";
@@ -62,39 +100,54 @@ export interface ShortPrBody {
 
 // How many entries of each cuttable list the body keeps.
 interface Keep {
-  readonly deviations: number;
+  readonly gaps: number;
+  readonly justified: number;
   readonly attentionPoints: number;
   readonly openFindings: number;
   readonly deferredFindings: number;
   readonly notes: number;
 }
 
+// The order the lists are cut in when the body is over its cap.
+const CUT_ORDER: ReadonlyArray<keyof Keep> = [
+  "gaps",
+  "justified",
+  "attentionPoints",
+  "deferredFindings",
+  "openFindings",
+  "notes",
+];
+
 /**
  * The pull request description of a run: a run summary, one line per phase,
  * what needs a person's review, the review notes and where the full review
  * handoff lives, then the phax footer. The Review findings section follows
- * Needs your review. Over `maxBytes`, it cuts unexplained deviations first,
+ * Needs your review. Every deviation count, justification and gap comes from
+ * the phases' handoff documents, never from matching paths in text. Over
+ * `maxBytes`, it cuts the handoff gaps first, then the justified deviations,
  * then attention points, then deferred findings, then open findings, then
  * review notes, and says so just before the footer, which is never cut. The
  * findings' count line is never cut.
  */
 export function buildShortPrBody(input: ShortPrBodyInput): ShortPrBody {
   const maxBytes = input.maxBytes ?? PR_BODY_MAX_BYTES;
-  const unexplained = findUnexplainedGlobalDeviations(input.global, input.phaseHandoffs);
+  const handoffs = phaseHandoffsInOrder(input);
+  const gapLines = handoffs.flatMap(({ phaseId, handoff }) =>
+    handoff.kind === "structured" ? handoff.gaps.map((gap) => renderHandoffGap(phaseId, gap)) : [],
+  );
+  const justifiedLines = renderJustifiedLines(handoffs);
   const attentionPoints =
     input.compliance.kind === "reviewed" ? input.compliance.review.attentionPoints : [];
   const split = splitPrFindings(input.findings.kind === "read" ? input.findings.findings : []);
-  const openCount = split.open.length;
-  const deferredCount = split.deferred.length;
   const noteCount = input.reviewNoteGroups.reduce((n, g) => n + g.notes.length, 0);
 
-  const head = [renderSummary(input), renderPhases(input, unexplained)];
+  const head = [renderSummary(input), renderPhases(input)];
   const fullDetail = renderFullDetail(input);
   const footer = renderPrFooter(input.footer);
   const render = (keep: Keep, shortened: boolean): string => {
     const sections = [
       ...head,
-      renderNeedsYourReview(input, unexplained, keep),
+      renderNeedsYourReview(input, gapLines, justifiedLines, keep),
       renderPrFindingsSection(
         input.findings,
         { open: keep.openFindings, deferred: keep.deferredFindings },
@@ -109,68 +162,30 @@ export function buildShortPrBody(input: ShortPrBodyInput): ShortPrBody {
   };
   const fits = (keep: Keep): boolean => Buffer.byteLength(render(keep, true), "utf8") <= maxBytes;
 
-  const full = render(
-    {
-      deviations: unexplained.length,
-      attentionPoints: attentionPoints.length,
-      openFindings: openCount,
-      deferredFindings: deferredCount,
-      notes: noteCount,
-    },
-    false,
-  );
+  const totals: Keep = {
+    gaps: gapLines.length,
+    justified: justifiedLines.length,
+    attentionPoints: attentionPoints.length,
+    openFindings: split.open.length,
+    deferredFindings: split.deferred.length,
+    notes: noteCount,
+  };
+  const full = render(totals, false);
   if (Buffer.byteLength(full, "utf8") <= maxBytes) {
     return { body: full, shortened: false };
   }
 
-  // Cut order: deviations, then attention points, then deferred findings,
-  // then open findings, then notes. Each stage runs only when emptying the
-  // lists before it was not enough.
-  let keep: Keep = {
-    deviations: 0,
-    attentionPoints: attentionPoints.length,
-    openFindings: openCount,
-    deferredFindings: deferredCount,
-    notes: noteCount,
-  };
-  if (fits(keep)) {
-    keep = {
-      ...keep,
-      deviations: largestFitting(unexplained.length, (n) => fits({ ...keep, deviations: n })),
-    };
-  } else {
-    keep = { ...keep, attentionPoints: 0 };
-    if (fits(keep)) {
-      keep = {
-        ...keep,
-        attentionPoints: largestFitting(attentionPoints.length, (n) =>
-          fits({ ...keep, attentionPoints: n }),
-        ),
-      };
-    } else {
-      keep = { ...keep, deferredFindings: 0 };
-      if (fits(keep)) {
-        keep = {
-          ...keep,
-          deferredFindings: largestFitting(deferredCount, (n) =>
-            fits({ ...keep, deferredFindings: n }),
-          ),
-        };
-      } else {
-        keep = { ...keep, openFindings: 0 };
-        if (fits(keep)) {
-          keep = {
-            ...keep,
-            openFindings: largestFitting(openCount, (n) => fits({ ...keep, openFindings: n })),
-          };
-        } else {
-          // When even no note fits, the never-cut sections alone exceed the cap
-          // and the fully cut body is returned as it is.
-          const notes = largestFitting(noteCount, (n) => fits({ ...keep, notes: n }));
-          keep = { ...keep, notes: Math.max(0, notes) };
-        }
-      }
+  // Each stage runs only when emptying the lists before it was not enough.
+  // When even no note fits, the never-cut sections alone exceed the cap and
+  // the fully cut body is returned as it is.
+  let keep = totals;
+  for (const stage of CUT_ORDER) {
+    const emptied: Keep = { ...keep, [stage]: 0 };
+    if (fits(emptied)) {
+      const kept = largestFitting(totals[stage], (n) => fits({ ...emptied, [stage]: n }));
+      return { body: render({ ...emptied, [stage]: kept }, true), shortened: true };
     }
+    keep = emptied;
   }
   return { body: render(keep, true), shortened: true };
 }
@@ -186,6 +201,41 @@ function largestFitting(total: number, fits: (n: number) => boolean): number {
     else hi = mid - 1;
   }
   return lo;
+}
+
+// The handoff facts of the run's phases, in plan order; a phase without
+// facts is left out.
+function phaseHandoffsInOrder(input: ShortPrBodyInput): ReadonlyArray<PhaseHandoffEntry> {
+  return input.phases.flatMap(({ phaseId }) => {
+    const listed = input.phaseHandoffs.find((h) => h.phaseId === phaseId);
+    return listed === undefined ? [] : [listed];
+  });
+}
+
+function counted(n: number, singular: string, plural: string): string {
+  return `${n} ${n === 1 ? singular : plural}`;
+}
+
+// One line per justification of each structured handoff, in plan order, then
+// one line per legacy phase with a deviation, whose deviations were never
+// checked.
+function renderJustifiedLines(handoffs: ReadonlyArray<PhaseHandoffEntry>): string[] {
+  const justified = handoffs.flatMap(({ phaseId, handoff }) =>
+    handoff.kind === "structured"
+      ? handoff.document.deviationJustifications.map(
+          ({ paths, why }) =>
+            `- ${phaseId} · ${counted(paths.length, "path", "paths")} — ${withoutMentions(onOneLine(why))}`,
+        )
+      : [],
+  );
+  const unchecked = handoffs.flatMap(({ phaseId, handoff }) =>
+    handoff.kind === "legacy" && handoff.deviations > 0
+      ? [
+          `- ${phaseId} · ${counted(handoff.deviations, "path", "paths")} — not checked: handoff written before phax ${STRUCTURED_HANDOFF_RELEASE}`,
+        ]
+      : [],
+  );
+  return [...justified, ...unchecked];
 }
 
 function renderSummary(input: ShortPrBodyInput): string {
@@ -207,10 +257,7 @@ function renderSummary(input: ShortPrBodyInput): string {
   return lines.join("\\\n");
 }
 
-function renderPhases(
-  input: ShortPrBodyInput,
-  unexplained: ReadonlyArray<UnexplainedDeviation>,
-): string {
+function renderPhases(input: ShortPrBodyInput): string {
   const lines = input.phases.map(({ phaseId, title, status, stop }) => {
     const head = `- \`${phaseId}\` ${title} — `;
     if (status === "skipped") return `${head}skipped`;
@@ -219,22 +266,38 @@ function renderPhases(
         ? (input.compliance.review.perPhase.find((p) => p.phaseId === phaseId)?.verdict ??
           "not reviewed")
         : "not reviewed";
-    const deviations =
-      input.global.unplanned.filter((e) => e.touchedInPhases.includes(phaseId)).length +
-      input.global.missing.filter((e) => e.plannedInPhases.includes(phaseId)).length;
-    const unexplainedCount = unexplained.filter((d) => d.phaseIds.includes(phaseId)).length;
-    const count =
-      deviations === 0
-        ? "no deviation"
-        : `${deviations} ${deviations === 1 ? "deviation" : "deviations"}, ${unexplainedCount} unexplained`;
-    return `${head}${verdict} · ${count}${stop === null ? "" : prPhaseStopSuffix(stop)}`;
+    const handoff = input.phaseHandoffs.find((h) => h.phaseId === phaseId)?.handoff;
+    const count = handoff === undefined ? null : handoffCount(handoff);
+    const counts = count === null ? "" : ` · ${count}`;
+    return `${head}${verdict}${counts}${stop === null ? "" : prPhaseStopSuffix(stop)}`;
   });
   return ["## Phases", lines.join("\n")].join("\n\n");
 }
 
+// A phase line's handoff counts, read from its handoff alone; null for a
+// phase without a handoff phax reads.
+function handoffCount(handoff: PhaseHandoffFacts): string | null {
+  if (handoff.kind === "none") return null;
+  if (handoff.kind === "legacy") {
+    return handoff.deviations === 0
+      ? "no deviation"
+      : `${counted(handoff.deviations, "deviation", "deviations")}, not checked`;
+  }
+  const deviations = handoff.document.deviations.length;
+  const gaps = handoff.gaps.length;
+  // A justified path that is no deviation is a gap: never hidden by `no deviation`.
+  if (deviations === 0 && gaps === 0) return "no deviation";
+  return [
+    counted(deviations, "deviation", "deviations"),
+    counted(handoff.document.deviationJustifications.length, "justification", "justifications"),
+    counted(gaps, "gap", "gaps"),
+  ].join(", ");
+}
+
 function renderNeedsYourReview(
   input: ShortPrBodyInput,
-  unexplained: ReadonlyArray<UnexplainedDeviation>,
+  gapLines: readonly string[],
+  justifiedLines: readonly string[],
   keep: Keep,
 ): string {
   const parts = ["## Needs your review"];
@@ -250,15 +313,10 @@ function renderNeedsYourReview(
     );
   }
   parts.push(
-    "### Unexplained deviations",
-    renderCutList(
-      unexplained.map(
-        (d) =>
-          `- \`${d.path}\` — ${d.kind === "unplanned" ? "unplanned, touched in" : "missing, planned in"} ${d.phaseIds.join(", ")}`,
-      ),
-      keep.deviations,
-      ["unexplained deviation", "unexplained deviations"],
-    ),
+    "### Handoff gaps",
+    renderCutList(gapLines, keep.gaps, ["handoff gap", "handoff gaps"]),
+    "### Justified deviations",
+    renderCutList(justifiedLines, keep.justified, ["justification", "justifications"]),
   );
   return parts.join("\n\n");
 }

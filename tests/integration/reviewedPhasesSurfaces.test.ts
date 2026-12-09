@@ -180,9 +180,7 @@ describe("the review surfaces of a run with stops", () => {
     expect(handoff).toContain("### phase-03 (interactive)");
     expect(handoff).toContain("- The credit-note column order matches the invoice order.");
     expect(handoff).not.toContain("### phase-04 (");
-    expect(handoff.indexOf("## Deviations not explained in any handoff")).toBeLessThan(
-      handoff.indexOf("## Reviewed phases"),
-    );
+    expect(handoff.indexOf("## Handoff gaps")).toBeLessThan(handoff.indexOf("## Reviewed phases"));
     expect(handoff.indexOf("## Reviewed phases")).toBeLessThan(handoff.indexOf("## Phase details"));
 
     const reviewed = await Effect.runPromise(
@@ -211,7 +209,6 @@ describe("the review surfaces of a run with stops", () => {
       verifiedSurfaces: [],
       compliance: { kind: "not-reviewed" },
       findings: { kind: "read", records: "read", findings: [] },
-      global: { files: [], unplanned: [], missing: [], attentionPoints: [] } as never,
       phaseHandoffs: [],
       reviewNoteGroups: [],
       runFolder: { path: runPath, homeDir: "/home/ada" },

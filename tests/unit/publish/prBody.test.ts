@@ -2,13 +2,12 @@ import { describe, expect, it } from "vitest";
 import {
   buildShortPrBody,
   PR_BODY_MAX_BYTES,
+  type HandoffGap,
+  type PhaseHandoffEntry,
   type ShortPrBodyInput,
 } from "../../../src/domain/publish/prBody.js";
 import { renderPrFooter } from "../../../src/domain/publish/prFooter.js";
-import type {
-  GlobalFileEntry,
-  GlobalFileReconciliation,
-} from "../../../src/domain/reconciliation/global.js";
+import type { PhaseHandoff } from "../../../src/schemas/phaseHandoff.js";
 import {
   gatherReviewNotes,
   renderReviewNotes,
@@ -22,41 +21,71 @@ import type { PrFinding, PrFindings } from "../../../src/domain/publish/prFindin
 import { CODE_REVIEW_ESCAPES, CODE_REVIEW_LENSES } from "../../../src/schemas/codeReview.js";
 import type { CodeReviewFindingEntry } from "../../../src/schemas/findingList.js";
 
-function entry(
-  path: string,
-  overrides: Partial<GlobalFileEntry> & Pick<GlobalFileEntry, "status">,
-): GlobalFileEntry {
-  return {
-    path,
-    plannedInPhases: [],
-    touchedInPhases: [],
-    optionalInPhases: [],
-    reviewCorrectedInPhases: [],
-    expectedActions: [],
-    actualActions: [],
-    planned: false,
-    unplanned: false,
-    missing: false,
-    extraTouch: false,
-    attention: "review",
-    ...overrides,
-  };
-}
+// A handoff document with no deviation; its text is never in the PR body.
+const emptyDocument: PhaseHandoff = {
+  delivered: ["DELIVERED-TEXT"],
+  decisions: [{ decision: "DECISION-TEXT", why: "DECISION-WHY-TEXT" }],
+  locations: [{ path: "src/greet.ts", names: ["greet"] }],
+  mustKnow: ["MUST-KNOW-TEXT"],
+  deviations: [],
+  deviationJustifications: [],
+};
 
-function unplanned(path: string, phaseIds: readonly string[]): GlobalFileEntry {
-  return entry(path, { status: "unplanned", unplanned: true, touchedInPhases: phaseIds });
-}
+// Phase-02's document: five deviations justified in three entries, the first of
+// whose reasons names no path, and docs/export.md left uncovered.
+const phase02Document: PhaseHandoff = {
+  ...emptyDocument,
+  deviations: [
+    { kind: "renamed", path: "src/app/csv.ts", from: "src/legacy/csv.ts" },
+    { kind: "deleted", path: "src/legacy/format.ts" },
+    { kind: "unplanned-created", path: "tests/fixtures/invoices/a.csv" },
+    { kind: "unplanned-created", path: "tests/fixtures/invoices/b.csv" },
+    { kind: "missing-edit", path: "docs/export.md" },
+  ],
+  deviationJustifications: [
+    {
+      paths: ["tests/fixtures/invoices/a.csv", "tests/fixtures/invoices/b.csv"],
+      why: "fixtures the plan named by folder",
+    },
+    { paths: ["src/app/csv.ts"], why: "moved from src/legacy/ so the export owns it" },
+    { paths: ["src/legacy/format.ts"], why: "format.ts deleted with git rm" },
+  ],
+};
 
-function missing(path: string, phaseIds: readonly string[]): GlobalFileEntry {
-  return entry(path, { status: "missing", missing: true, plannedInPhases: phaseIds });
-}
+const exportGap: HandoffGap = {
+  kind: "uncovered",
+  path: "docs/export.md",
+  deviation: "missing-edit",
+  message: "covered by no justification",
+};
 
-function makeGlobal(
-  unplannedEntries: readonly GlobalFileEntry[],
-  missingEntries: readonly GlobalFileEntry[],
-): GlobalFileReconciliation {
-  const files = [...unplannedEntries, ...missingEntries];
-  return { files, unplanned: unplannedEntries, missing: missingEntries, attentionPoints: files };
+const handoffs: ReadonlyArray<PhaseHandoffEntry> = [
+  { phaseId: "phase-01", handoff: { kind: "legacy", deviations: 3 } },
+  {
+    phaseId: "phase-02",
+    handoff: { kind: "structured", document: phase02Document, gaps: [exportGap] },
+  },
+  { phaseId: "phase-03", handoff: { kind: "structured", document: emptyDocument, gaps: [] } },
+];
+
+const generatedPath = (i: number): string =>
+  `src/generated/module-${String(i).padStart(4, "0")}/index.ts`;
+
+// Phase-02 with `count` uncovered paths and nothing else to justify.
+function manyGaps(count: number): ReadonlyArray<PhaseHandoffEntry> {
+  const gaps = Array.from({ length: count }, (_, i): HandoffGap => ({
+    kind: "uncovered",
+    path: generatedPath(i),
+    deviation: "unplanned-created",
+    message: "covered by no justification",
+  }));
+  const deviations = gaps.map((g) => ({ kind: "unplanned-created" as const, path: g.path }));
+  return [
+    {
+      phaseId: "phase-02",
+      handoff: { kind: "structured", document: { ...emptyDocument, deviations }, gaps },
+    },
+  ];
 }
 
 // The fields every shape carries: a 0.17.0 or pre-schema review has no ledger.
@@ -106,21 +135,7 @@ const base: ShortPrBodyInput = {
   verifiedSurfaces: ["local", "structural"],
   compliance: { kind: "reviewed", review },
   findings: { kind: "read", records: "read", findings: [] },
-  global: makeGlobal(
-    [
-      unplanned("src/render/colors.ts", ["phase-02"]),
-      unplanned("src/render/index.ts", ["phase-02"]),
-    ],
-    [missing("tests/render/plain.test.ts", ["phase-03"])],
-  ),
-  phaseHandoffs: [
-    { phaseId: "phase-01", handoffMd: "## What was delivered\n\nThe greet command." },
-    {
-      phaseId: "phase-02",
-      handoffMd: "## What the next phase needs to know\n\nsrc/render/index.ts re-exports colors.",
-    },
-    { phaseId: "phase-03", handoffMd: "## What was delivered\n\nNothing." },
-  ],
+  phaseHandoffs: handoffs,
   reviewNoteGroups: noteGroups,
   runFolder: { path: "/home/dev/.phax/runs/acme.greet-cli", homeDir: "/home/dev" },
   records: "not-configured",
@@ -174,8 +189,11 @@ describe("buildShortPrBody — shape", () => {
       "File reconciliation",
       "## Plan compliance review",
       "Global File Reconciliation",
-      "re-exports colors",
-      "The greet command.",
+      "DELIVERED-TEXT",
+      "DECISION-TEXT",
+      "DECISION-WHY-TEXT",
+      "MUST-KNOW-TEXT",
+      "src/greet.ts",
       "COMPLIANCE-SUMMARY-TEXT",
       "FINDING-MESSAGE-TEXT",
       "POINTER-TEXT",
@@ -210,15 +228,74 @@ describe("buildShortPrBody — shape", () => {
     expect(body).toContain("**Verified surfaces** none");
   });
 
-  it("writes one line per phase with its verdict and deviation counts", () => {
+  // ac-pr-body, ac-path-in-text-only
+  it("writes one line per phase with the counts its handoff document gives", () => {
     const phases = section(build(), "## Phases");
-    expect(phases).toContain("- `phase-01` The greet command — conformant · no deviation");
     expect(phases).toContain(
-      "- `phase-02` Colored output — conformant-with-deviations · 2 deviations, 1 unexplained",
+      "- `phase-01` The greet command — conformant · 3 deviations, not checked",
     );
     expect(phases).toContain(
-      "- `phase-03` Plain renderer tests — conformant · 1 deviation, 1 unexplained",
+      "- `phase-02` Colored output — conformant-with-deviations · 5 deviations, 3 justifications, 1 gap",
     );
+    expect(phases).toContain("- `phase-03` Plain renderer tests — conformant · no deviation");
+  });
+
+  it("writes singular counts, and counts a gap even with no deviation", () => {
+    const unknownGap: HandoffGap = {
+      kind: "unknown",
+      path: "src/old.ts",
+      deviation: null,
+      message: "not a deviation of this phase",
+    };
+    const phases = section(
+      build({
+        phaseHandoffs: [
+          { phaseId: "phase-01", handoff: { kind: "legacy", deviations: 1 } },
+          {
+            phaseId: "phase-02",
+            handoff: {
+              kind: "structured",
+              document: {
+                ...emptyDocument,
+                deviations: [{ kind: "deleted", path: "src/a.ts" }],
+                deviationJustifications: [{ paths: ["src/a.ts"], why: "gone" }],
+              },
+              gaps: [],
+            },
+          },
+          {
+            phaseId: "phase-03",
+            handoff: {
+              kind: "structured",
+              document: {
+                ...emptyDocument,
+                deviationJustifications: [{ paths: ["src/old.ts"], why: "renamed" }],
+              },
+              gaps: [unknownGap],
+            },
+          },
+        ],
+      }),
+      "## Phases",
+    );
+    expect(phases).toContain("— conformant · 1 deviation, not checked");
+    expect(phases).toContain("— conformant-with-deviations · 1 deviation, 1 justification, 0 gaps");
+    expect(phases).toContain("— conformant · 0 deviations, 1 justification, 1 gap");
+  });
+
+  it("writes no count for a phase without a handoff phax reads, and no deviation for a legacy one without", () => {
+    const body = build({
+      phaseHandoffs: [
+        { phaseId: "phase-01", handoff: { kind: "none" } },
+        { phaseId: "phase-02", handoff: { kind: "legacy", deviations: 0 } },
+      ],
+    });
+    expect(lineOf(body, "phase-01")).toBe("- `phase-01` The greet command — conformant");
+    expect(lineOf(body, "phase-02")).toBe(
+      "- `phase-02` Colored output — conformant-with-deviations · no deviation",
+    );
+    expect(lineOf(body, "phase-03")).toBe("- `phase-03` Plain renderer tests — conformant");
+    expect(section(body, "## Needs your review")).toContain("### Justified deviations\n\nNone.");
   });
 
   it("suffixes a stopped phase's line and leaves the others as they are", () => {
@@ -277,19 +354,89 @@ describe("buildShortPrBody — shape", () => {
     expect(body).toContain("**Phases** 2/3 passed");
   });
 
-  it("lists only the unexplained deviations", () => {
+  // ac-pr-body
+  it("lists each exact gap, then each justification, then the legacy phase as not checked", () => {
     const needs = section(build(), "## Needs your review");
-    expect(needs).toContain("- `src/render/colors.ts` — unplanned, touched in phase-02");
-    expect(needs).toContain("- `tests/render/plain.test.ts` — missing, planned in phase-03");
-    expect(needs).not.toContain("src/render/index.ts");
+    expect(needs).toContain(
+      [
+        "### Handoff gaps",
+        "",
+        "- `docs/export.md` — missing-edit in phase-02: covered by no justification",
+        "",
+        "### Justified deviations",
+        "",
+        "- phase-02 · 2 paths — fixtures the plan named by folder",
+        "- phase-02 · 1 path — moved from src/legacy/ so the export owns it",
+        "- phase-02 · 1 path — format.ts deleted with git rm",
+        "- phase-01 · 3 paths — not checked: handoff written before phax 0.47.0",
+      ].join("\n"),
+    );
+    // Nothing else names phase-02, and no deviation is listed from a text match.
+    expect(needs.split("\n").filter((l) => l.includes("phase-02"))).toHaveLength(4);
+    expect(needs).not.toMatch(/unexplained/i);
+    expect(needs).not.toContain("tests/fixtures/invoices");
   });
 
-  it("writes None. when no deviation is unexplained", () => {
-    const needs = section(build({ global: makeGlobal([], []) }), "## Needs your review");
-    expect(needs).toContain("### Unexplained deviations\n\nNone.");
+  it("names an unknown path's kind and keeps a gap on one line", () => {
+    const needs = section(
+      build({
+        phaseHandoffs: [
+          {
+            phaseId: "phase-02",
+            handoff: {
+              kind: "structured",
+              document: emptyDocument,
+              gaps: [
+                {
+                  kind: "unknown",
+                  path: "src/legacy/csv.ts",
+                  deviation: null,
+                  message:
+                    "not a deviation of this phase:\nold path of the rename to src/app/csv.ts",
+                },
+              ],
+            },
+          },
+        ],
+      }),
+      "## Needs your review",
+    );
+    expect(needs).toContain(
+      "- `src/legacy/csv.ts` — unknown in phase-02: not a deviation of this phase: old path of the rename to src/app/csv.ts\n",
+    );
   });
 
-  it("lists the attention points verbatim, before the deviations", () => {
+  it("keeps a justification on one line and renders an @-token as code", () => {
+    const needs = section(
+      build({
+        phaseHandoffs: [
+          {
+            phaseId: "phase-02",
+            handoff: {
+              kind: "structured",
+              document: {
+                ...emptyDocument,
+                deviations: [{ kind: "unplanned-edited", path: "package.json" }],
+                deviationJustifications: [
+                  { paths: ["package.json"], why: "bumps @effect/platform\n\n## for the fix" },
+                ],
+              },
+              gaps: [],
+            },
+          },
+        ],
+      }),
+      "## Needs your review",
+    );
+    expect(needs).toContain("- phase-02 · 1 path — bumps `@effect/platform` ## for the fix");
+  });
+
+  it("writes None. when no handoff leaves a gap or a justification", () => {
+    const needs = section(build({ phaseHandoffs: [] }), "## Needs your review");
+    expect(needs).toContain("### Handoff gaps\n\nNone.\n\n### Justified deviations\n\nNone.");
+  });
+
+  it("lists the attention points verbatim, before the gaps", () => {
     const needs = section(build(), "## Needs your review");
     expect(needs).toContain(
       "### Compliance attention points\n\n" +
@@ -297,7 +444,7 @@ describe("buildShortPrBody — shape", () => {
         "- The greeting width is hard-coded to 80 columns.",
     );
     expect(needs.indexOf("### Compliance attention points")).toBeLessThan(
-      needs.indexOf("### Unexplained deviations"),
+      needs.indexOf("### Handoff gaps"),
     );
   });
 
@@ -354,8 +501,10 @@ describe("buildShortPrBody — shape", () => {
   it("writes not reviewed everywhere and no attention points without a review", () => {
     const body = build({ compliance: { kind: "not-reviewed" } });
     expect(body).toContain("**Compliance** not reviewed");
-    expect(body).toContain("- `phase-01` The greet command — not reviewed · no deviation");
-    expect(body).toContain("- `phase-02` Colored output — not reviewed · 2 deviations");
+    expect(body).toContain(
+      "- `phase-01` The greet command — not reviewed · 3 deviations, not checked",
+    );
+    expect(body).toContain("- `phase-02` Colored output — not reviewed · 5 deviations");
     expect(body).not.toContain("### Compliance attention points");
   });
 
@@ -363,7 +512,7 @@ describe("buildShortPrBody — shape", () => {
     const body = build({
       compliance: { kind: "reviewed", review: { ...review, perPhase: [] } },
     });
-    expect(body).toContain("- `phase-01` The greet command — not reviewed · no deviation");
+    expect(body).toContain("- `phase-03` Plain renderer tests — not reviewed · no deviation");
   });
 
   it("renders the review notes exactly as the review handoff does", () => {
@@ -411,12 +560,6 @@ const SHORTENED_NOTE =
   "\n\n---\n\n*This description was shortened to fit GitHub's limit. " +
   "The review handoff named under Full detail lists every entry.*";
 
-function manyDeviations(count: number): GlobalFileEntry[] {
-  return Array.from({ length: count }, (_, i) =>
-    unplanned(`src/generated/module-${String(i).padStart(4, "0")}/index.ts`, ["phase-02"]),
-  );
-}
-
 function manyNotes(count: number): ReadonlyArray<ReviewNoteGroup> {
   return gatherReviewNotes([
     {
@@ -430,7 +573,7 @@ function manyNotes(count: number): ReadonlyArray<ReviewNoteGroup> {
 }
 
 describe("buildShortPrBody — size cap", () => {
-  it("cuts unexplained deviations first and keeps attention points and notes whole", () => {
+  it("cuts handoff gaps first and keeps attention points and notes whole", () => {
     const attentionPoints = Array.from(
       { length: 30 },
       (_, i) => `Attention point ${i}: check the greeting edge case.`,
@@ -445,7 +588,7 @@ describe("buildShortPrBody — size cap", () => {
     const { body, shortened } = buildShortPrBody({
       ...base,
       compliance: { kind: "reviewed", review: { ...review, attentionPoints } },
-      global: makeGlobal(manyDeviations(2000), []),
+      phaseHandoffs: manyGaps(2000),
       reviewNoteGroups: groups,
     });
     expect(performance.now() - started).toBeLessThan(2000);
@@ -457,8 +600,8 @@ describe("buildShortPrBody — size cap", () => {
     const kept = body.match(/- `src\/generated\/module-\d{4}\/index\.ts`/g) ?? [];
     expect(kept.length).toBeGreaterThan(0);
     expect(kept.length).toBeLessThan(2000);
-    expect(body).toContain(`- …and ${2000 - kept.length} more unexplained deviations`);
-    // Keeping one more deviation would not fit.
+    expect(body).toContain(`- …and ${2000 - kept.length} more handoff gaps`);
+    // Keeping one more gap would not fit.
     expect(Buffer.byteLength(body, "utf8")).toBeGreaterThan(PR_BODY_MAX_BYTES - 200);
 
     for (const point of attentionPoints) expect(body).toContain(`- ${point}`);
@@ -468,7 +611,39 @@ describe("buildShortPrBody — size cap", () => {
     expect(body).toContain("## Full detail");
   });
 
-  it("cuts attention points once every deviation is cut", () => {
+  it("cuts justified deviations once every gap is cut, before the attention points", () => {
+    const justified: PhaseHandoffEntry = {
+      phaseId: "phase-03",
+      handoff: {
+        kind: "structured",
+        document: {
+          ...emptyDocument,
+          deviationJustifications: Array.from({ length: 50 }, (_, i) => ({
+            paths: [`docs/page-${i}.md`],
+            why: `Justification ${i}: ${"y".repeat(80)}`,
+          })),
+        },
+        gaps: [],
+      },
+    };
+    const input: ShortPrBodyInput = { ...base, phaseHandoffs: [...manyGaps(10), justified] };
+    const full = Buffer.byteLength(buildShortPrBody(input).body, "utf8");
+
+    // One byte over: only gaps are cut.
+    const nearly = buildShortPrBody({ ...input, maxBytes: full - 1 }).body;
+    expect(nearly).toMatch(/- …and \d+ more handoff gaps?\n/);
+    expect(nearly).not.toContain("more justification");
+
+    // Past every gap: the justifications are cut, the attention points kept.
+    const { body, shortened } = buildShortPrBody({ ...input, maxBytes: full - 2000 });
+    expect(shortened).toBe(true);
+    expect(body).toContain("### Handoff gaps\n\n- …and 10 more handoff gaps");
+    expect(body).toContain("- phase-03 · 1 path — Justification 0:");
+    expect(body).toMatch(/- …and \d+ more justifications/);
+    expect(body).not.toContain("more attention point");
+  });
+
+  it("cuts attention points once every gap and justification is cut", () => {
     const attentionPoints = Array.from(
       { length: 50 },
       (_, i) => `Attention point ${i}: ${"x".repeat(80)}`,
@@ -476,12 +651,12 @@ describe("buildShortPrBody — size cap", () => {
     const { body, shortened } = buildShortPrBody({
       ...base,
       compliance: { kind: "reviewed", review: { ...review, attentionPoints } },
-      global: makeGlobal(manyDeviations(10), []),
+      phaseHandoffs: manyGaps(10),
       maxBytes: 4000,
     });
     expect(shortened).toBe(true);
     expect(Buffer.byteLength(body, "utf8")).toBeLessThanOrEqual(4000);
-    expect(body).toContain("### Unexplained deviations\n\n- …and 10 more unexplained deviations");
+    expect(body).toContain("### Handoff gaps\n\n- …and 10 more handoff gaps");
     expect(body).not.toContain("src/generated/");
     expect(body).toContain("- Attention point 0:");
     expect(body).toMatch(/- …and \d+ more attention points/);
@@ -492,14 +667,14 @@ describe("buildShortPrBody — size cap", () => {
     const groups = manyNotes(2000);
     const { body, shortened } = buildShortPrBody({
       ...base,
-      global: makeGlobal(manyDeviations(10), []),
+      phaseHandoffs: manyGaps(10),
       reviewNoteGroups: groups,
     });
     expect(shortened).toBe(true);
     expect(Buffer.byteLength(body, "utf8")).toBeLessThanOrEqual(PR_BODY_MAX_BYTES);
 
     const needs = section(body, "## Needs your review");
-    expect(needs).toContain("### Unexplained deviations\n\n- …and 10 more unexplained deviations");
+    expect(needs).toContain("### Handoff gaps\n\n- …and 10 more handoff gaps");
     expect(needs).toContain("### Compliance attention points\n\n- …and 2 more attention points");
     expect(needs).not.toContain("src/generated/");
     expect(needs).not.toContain("NO_COLOR");
@@ -518,7 +693,7 @@ describe("buildShortPrBody — size cap", () => {
     const input: ShortPrBodyInput = {
       ...base,
       compliance: { kind: "not-reviewed" },
-      global: makeGlobal([], []),
+      phaseHandoffs: [],
       reviewNoteGroups: manyNotes(4),
     };
     const fullyCut = buildShortPrBody({ ...input, maxBytes: 1 }).body;
@@ -535,7 +710,8 @@ describe("buildShortPrBody — size cap", () => {
   it("returns the fully cut body when the never-cut sections alone exceed the cap", () => {
     const { body, shortened } = buildShortPrBody({ ...base, maxBytes: 100 });
     expect(shortened).toBe(true);
-    expect(body).toContain("- …and 2 more unexplained deviations");
+    expect(body).toContain("- …and 1 more handoff gap\n");
+    expect(body).toContain("- …and 4 more justifications");
     expect(body).toContain("- …and 2 more attention points");
     expect(body).toContain("- …and 2 more review notes");
     expect(body).toContain("## Phases");
@@ -544,16 +720,22 @@ describe("buildShortPrBody — size cap", () => {
   });
 
   it("writes the singular count line for one cut entry", () => {
+    const longGap: HandoffGap = { ...exportGap, path: `src/${"long/".repeat(60)}last.ts` };
     const input: ShortPrBodyInput = {
       ...base,
-      global: makeGlobal([unplanned(`src/${"long/".repeat(60)}last.ts`, ["phase-02"])], []),
+      phaseHandoffs: [
+        {
+          phaseId: "phase-02",
+          handoff: { kind: "structured", document: emptyDocument, gaps: [longGap] },
+        },
+      ],
     };
     const full = buildShortPrBody(input).body;
     const { body } = buildShortPrBody({
       ...input,
       maxBytes: Buffer.byteLength(full, "utf8") - 1,
     });
-    expect(body).toContain("### Unexplained deviations\n\n- …and 1 more unexplained deviation\n");
+    expect(body).toContain("### Handoff gaps\n\n- …and 1 more handoff gap\n");
   });
 });
 
@@ -669,14 +851,14 @@ describe("buildShortPrBody — review findings", () => {
     const input: ShortPrBodyInput = {
       ...base,
       findings: read(...findings),
-      global: makeGlobal(manyDeviations(10), []),
+      phaseHandoffs: manyGaps(10),
       maxBytes: 12000,
     };
     const { body, shortened } = buildShortPrBody(input);
     expect(shortened).toBe(true);
     expect(Buffer.byteLength(body, "utf8")).toBeLessThanOrEqual(12000);
     const needs = section(body, "## Needs your review");
-    expect(needs).toContain("### Unexplained deviations\n\n- …and 10 more unexplained deviations");
+    expect(needs).toContain("### Handoff gaps\n\n- …and 10 more handoff gaps");
     expect(needs).toContain("### Compliance attention points\n\n- …and 2 more attention points");
     const found = section(body, "## Review findings");
     expect(found).toContain("Open (100)\n- F1 concern");
@@ -689,7 +871,7 @@ describe("buildShortPrBody — review findings", () => {
     const { body } = buildShortPrBody({
       ...base,
       findings: read(finding(1, "open"), finding(2, "open"), finding(3, "deferred")),
-      global: makeGlobal(manyDeviations(10), []),
+      phaseHandoffs: manyGaps(10),
       reviewNoteGroups: manyNotes(2000),
     });
     const found = section(body, "## Review findings");
@@ -704,7 +886,7 @@ describe("buildShortPrBody — review findings", () => {
     const input: ShortPrBodyInput = {
       ...base,
       compliance: { kind: "reviewed", review: { ...review, attentionPoints: [] } },
-      global: makeGlobal([], []),
+      phaseHandoffs: [],
       findings: read(finding(1, "open", { message: "y".repeat(3000) })),
     };
     const full = buildShortPrBody(input).body;
@@ -727,7 +909,7 @@ describe("buildShortPrBody — footer", () => {
     for (const maxBytes of [100, 4000, PR_BODY_MAX_BYTES]) {
       const { body, shortened } = buildShortPrBody({
         ...base,
-        global: makeGlobal(manyDeviations(2000), []),
+        phaseHandoffs: manyGaps(2000),
         maxBytes,
       });
       expect(shortened).toBe(true);

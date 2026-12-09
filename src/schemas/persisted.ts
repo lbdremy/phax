@@ -271,6 +271,7 @@ import {
   type PlanDocumentWithoutGateProfile,
 } from "./planDocument.js";
 import { decodePhaseHandoffFile, type PhaseHandoff } from "./phaseHandoff.js";
+import { decodeHandoffFindingsFile, type HandoffFindings } from "./handoffFindings.js";
 import { liftMarkedQuestions } from "./questions.js";
 import {
   decodePhaseFileReconciliationFile,
@@ -2035,6 +2036,19 @@ export const readPhaseHandoffFile: Reader<PhaseHandoff> = (file, input) =>
     file,
     decodeCurrent: decodePhaseHandoffFile,
     fromCurrent: ({ $schema: _schema, ...handoff }) => handoff,
+  });
+
+/**
+ * Reads a phase folder's `phase-handoff-findings.json`, the gaps an accepted
+ * handoff was recorded with. Born with `$schema`.
+ */
+export const readHandoffFindingsFile: Reader<HandoffFindings> = (file, input) =>
+  readSchemaBornPersisted(input, {
+    format: "handoff-findings",
+    label: "handoff findings",
+    file,
+    decodeCurrent: decodeHandoffFindingsFile,
+    fromCurrent: ({ $schema: _schema, ...findings }) => findings,
   });
 
 // A session stamped below the format's current stamp is read by the frozen
