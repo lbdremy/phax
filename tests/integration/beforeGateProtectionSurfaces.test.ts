@@ -17,6 +17,7 @@ import { createRunFolder } from "../../src/app/runFolder.js";
 import { runsFromPreflight } from "../../src/app/runPreflight.js";
 import { decodeShortName } from "../../src/domain/branded.js";
 import { RunsFromMissingError } from "../../src/domain/errors.js";
+import { HANDOFF_AGENT_COMMANDS } from "../../src/domain/security/agentCommands.js";
 import {
   DEFAULT_MODEL_ROUTING,
   DEFAULT_PROVIDER_CONFIG,
@@ -349,18 +350,24 @@ describe("the spec's §6 example, made visible", { timeout: 60_000 }, () => {
       enforcement: "partial",
     });
 
-    // The plain step is granted as gate steps are; no writer's command is.
+    // The plain step is granted as gate steps are; no writer's command is. The handoff turn,
+    // the last session, is also granted the phax handoff commands.
     expect(posture.agentCommands.map(({ command, source }) => ({ command, source }))).toEqual([
       { command: "node scripts/gate.mjs", source: "gate" },
       { command: "npm run fmt", source: "before-gate" },
+      ...HANDOFF_AGENT_COMMANDS.map((command) => ({ command, source: "handoff" })),
     ]);
 
     const wt = realpathSync(observed.worktree);
     // The work turn and the handoff turn.
     expect(observed.argv).toHaveLength(2);
-    for (const argv of observed.argv) {
+    for (const [turn, argv] of observed.argv.entries()) {
       const allowed = argv[argv.indexOf("--allowedTools") + 1] ?? "";
-      expect(allowed.split(",")).toEqual(["Bash(node scripts/gate.mjs:*)", "Bash(npm run fmt:*)"]);
+      expect(allowed.split(",")).toEqual([
+        "Bash(node scripts/gate.mjs:*)",
+        "Bash(npm run fmt:*)",
+        ...(turn === 1 ? HANDOFF_AGENT_COMMANDS.map((command) => `Bash(${command}:*)`) : []),
+      ]);
       for (const writerCommand of [PRUNE_DEBT.command, ...PRUNE_OTHER.command]) {
         expect(allowed).not.toContain(writerCommand);
       }

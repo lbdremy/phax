@@ -1632,15 +1632,15 @@ describe("executePlan — resume from gates_exhausted", () => {
     );
 
     expect(Result.isSuccess(result)).toBe(true);
-    // No phase was entered fresh: the one event is the resume's rewrite, and it tells the
-    // posture security.json now holds.
+    // No phase was entered fresh: the events are the resume's rewrite for the fix session and
+    // the rewrite before the handoff turn, and the last tells the posture security.json now holds.
     expect(fakeBackend.impl.runCalls).toHaveLength(0);
     const applied = fakeTelemetry.impl
       .events()
       .filter((event) => event.type === "security.policy.applied");
-    expect(applied).toHaveLength(1);
-    const [event] = applied;
-    expect(event).toMatchObject({ runId, operationId: "phase-01" });
+    expect(applied).toHaveLength(2);
+    for (const each of applied) expect(each).toMatchObject({ runId, operationId: "phase-01" });
+    const event = applied.at(-1);
     const security: unknown = JSON.parse(
       await readFile(join(runPath, "phase-01", "security.json"), "utf8"),
     );

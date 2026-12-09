@@ -385,7 +385,7 @@ describe("SecurityPostureSchema", () => {
       ],
     });
 
-    it.each(["config", "gate", "partial", "brief", "before-gate"])(
+    it.each(["config", "gate", "partial", "brief", "before-gate", "handoff"])(
       "accepts agentCommands source %s",
       (source) => {
         const result = decodeSecurityPosture(postureWithSource(source));
@@ -549,6 +549,25 @@ describe("SecurityPostureSchema", () => {
     const v2 = { version: 2, ...v1Fields, stop: null };
     const v3 = { ...baseSecurePosture, version: 3 };
     const v4 = { ...baseSecurePosture, version: 4 };
+    // The handoff turn's grant, a source version 5 gained without a version bump.
+    const handoffCommand = {
+      command: "phax handoff check",
+      source: "handoff" as const,
+      explicit: false,
+      requiredByPlan: false,
+      enforcement: "prefix" as const,
+      degraded: false,
+    };
+
+    it("readSecurityPosture reads a version-5 file with and without a handoff source", () => {
+      const withHandoff = { ...baseSecurePosture, agentCommands: [handoffCommand] };
+      expect(readSecurityPosture(withHandoff)).toEqual(Result.succeed(withHandoff));
+      const withoutHandoff = {
+        ...baseSecurePosture,
+        agentCommands: [{ ...handoffCommand, command: "pnpm test", source: "gate" as const }],
+      };
+      expect(readSecurityPosture(withoutHandoff)).toEqual(Result.succeed(withoutHandoff));
+    });
 
     it.each([
       ["a version-5 file without protectedPaths", { ...v1Fields, version: 5, stop: null }],
@@ -588,6 +607,8 @@ describe("SecurityPostureSchema", () => {
       ["a version-4 file without protectedPaths", { ...v1Fields, version: 4, stop: null }],
       ["a version-4 file with an extra key", { ...v4, extra: true }],
       ["a version-4 file with the mcp-narrowed mark", { ...v4, marks: ["mcp-narrowed"] }],
+      ["a version-4 file with a handoff source", { ...v4, agentCommands: [handoffCommand] }],
+      ["a version-1 file with a handoff source", { ...v1, agentCommands: [handoffCommand] }],
       ["a version-3 file with the mcp-narrowed mark", { ...v3, marks: ["mcp-narrowed"] }],
       ["a version-2 file with the mcp-narrowed mark", { ...v2, marks: ["mcp-narrowed"] }],
       ["a version-1 file with the mcp-narrowed mark", { ...v1, marks: ["mcp-narrowed"] }],

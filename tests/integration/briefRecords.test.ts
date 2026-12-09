@@ -306,7 +306,10 @@ describe("the brief grant", () => {
       enforcement: "prefix",
       degraded: false,
     });
-    expect(posture.agentCommands.at(-1)?.command).toBe("phax brief");
+    // After every entry but the handoff turn's own commands.
+    expect(posture.agentCommands.filter((r) => r.source !== "handoff").at(-1)?.command).toBe(
+      "phax brief",
+    );
     expect(agentCommands).toContain("phax brief");
   });
 

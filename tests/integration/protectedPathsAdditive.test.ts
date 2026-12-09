@@ -16,6 +16,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { executePlan } from "../../src/app/executePlan.js";
 import { createRunFolder } from "../../src/app/runFolder.js";
 import { decodeShortName } from "../../src/domain/branded.js";
+import { HANDOFF_AGENT_COMMANDS } from "../../src/domain/security/agentCommands.js";
 import {
   DEFAULT_MODEL_ROUTING,
   DEFAULT_PROVIDER_CONFIG,
@@ -499,6 +500,15 @@ describe.each<ProviderName>(["claude-code", "codex-cli", "mistral-vibe"])(
               enforcement: commandPrecision ? "none" : "prefix",
               degraded: commandPrecision,
             },
+            // The handoff turn, the last session, is also granted the phax handoff commands.
+            ...HANDOFF_AGENT_COMMANDS.map((command) => ({
+              command,
+              source: "handoff",
+              explicit: false,
+              requiredByPlan: false,
+              enforcement: commandPrecision ? "none" : "prefix",
+              degraded: commandPrecision,
+            })),
           ],
           skillEditGrants: [],
           protectedPaths: null,

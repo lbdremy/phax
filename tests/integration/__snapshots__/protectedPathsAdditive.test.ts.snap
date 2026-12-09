@@ -48,7 +48,7 @@ exports[`a phase on claude-code in a project that declares no protectedPaths > k
     "--permission-mode",
     "acceptEdits",
     "--allowedTools",
-    "Bash(node scripts/gate.mjs:*)",
+    "Bash(node scripts/gate.mjs:*),Bash(phax handoff justify:*),Bash(phax handoff add:*),Bash(phax handoff check:*),Bash(phax handoff deviations:*)",
     "--strict-mcp-config",
     "--model",
     "claude-sonnet-5-5",
@@ -688,7 +688,7 @@ exports[`a phase on mistral-vibe in a project that declares no protectedPaths > 
     "VIBE_ENABLE_CONNECTORS": "false",
     "VIBE_ENABLE_MCP": "false",
     "VIBE_OUTSIDE_WORKDIR": "deny",
-    "VIBE_TOOLS": "{"bash":{"permission":"ask","allowlist":["node scripts/gate.mjs"],"outside_workdir":"deny"},"read_file":{"allowlist":[],"outside_workdir":"deny"},"write_file":{"allowlist":[],"denylist":["<ROOT>/state/worktrees/example.invoice-export/phase-01/.vibe/**","<ROOT>/state/worktrees/example.invoice-export/phase-01/.agents/**","<ROOT>/state/worktrees/example.invoice-export/phase-01/.git","<ROOT>/state/worktrees/example.invoice-export/phase-01/.git/**"],"outside_workdir":"deny"},"edit":{"allowlist":[],"denylist":["<ROOT>/state/worktrees/example.invoice-export/phase-01/.vibe/**","<ROOT>/state/worktrees/example.invoice-export/phase-01/.agents/**","<ROOT>/state/worktrees/example.invoice-export/phase-01/.git","<ROOT>/state/worktrees/example.invoice-export/phase-01/.git/**"],"outside_workdir":"deny"},"grep":{"allowlist":[],"outside_workdir":"deny"}}",
+    "VIBE_TOOLS": "{"bash":{"permission":"ask","allowlist":["node scripts/gate.mjs","phax handoff justify","phax handoff add","phax handoff check","phax handoff deviations"],"outside_workdir":"deny"},"read_file":{"allowlist":[],"outside_workdir":"deny"},"write_file":{"allowlist":[],"denylist":["<ROOT>/state/worktrees/example.invoice-export/phase-01/.vibe/**","<ROOT>/state/worktrees/example.invoice-export/phase-01/.agents/**","<ROOT>/state/worktrees/example.invoice-export/phase-01/.git","<ROOT>/state/worktrees/example.invoice-export/phase-01/.git/**"],"outside_workdir":"deny"},"edit":{"allowlist":[],"denylist":["<ROOT>/state/worktrees/example.invoice-export/phase-01/.vibe/**","<ROOT>/state/worktrees/example.invoice-export/phase-01/.agents/**","<ROOT>/state/worktrees/example.invoice-export/phase-01/.git","<ROOT>/state/worktrees/example.invoice-export/phase-01/.git/**"],"outside_workdir":"deny"},"grep":{"allowlist":[],"outside_workdir":"deny"}}",
   },
 ]
 `;

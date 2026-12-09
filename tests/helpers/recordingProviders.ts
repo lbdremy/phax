@@ -39,9 +39,11 @@
  *     mapped through (await import("../helpers/recordingProviders.js")).recordingBackend);
  *
  * `recordingBackend` plays Claude Code sessions itself (no `claude` runs: a first session writes
- * the planned file, a resumed one the handoff) and hands Codex and Vibe sessions, and every other
+ * the planned file, a resumed one the handoff; `claudeArgvs` records the argv the adapter's
+ * `buildArgs` gives each) and hands Codex and Vibe sessions, and every other
  * operation, to the real backend, which spawns the fakes. A phase named in `pausing` hits a rate
- * limit on its next first session instead, whatever its provider.
+ * limit on its next first session instead, whatever its provider; a phase named in
+ * `silentHandoffs` writes no handoff on its next resumed Claude Code session.
  *
  * Nothing reads ~/.phax, ~/.claude, ~/.codex, ~/.vibe or the global git config.
  */
@@ -61,6 +63,7 @@ import { Effect, Result } from "effect";
 import { vi } from "vitest";
 import { decodeClaudeSessionId } from "../../src/domain/branded.js";
 import { RateLimitError } from "../../src/domain/errors.js";
+import { buildArgs as buildClaudeArgs } from "../../src/infra/providers/claudeCode.js";
 import {
   DEFAULT_MODEL_ROUTING,
   DEFAULT_PROVIDER_CONFIG,
@@ -292,8 +295,18 @@ export function configValues(argv: readonly string[]): readonly string[] {
 /** The phases whose next first session hits a rate limit, once, whatever their provider. */
 export const pausing = new Set<string>();
 
+/** The phases whose next resumed Claude Code session writes no handoff, once. */
+export const silentHandoffs = new Set<string>();
+
 /** Every Claude Code session the backend played, as `<kind> <phase>`, in order. */
 export const claudeSessions: string[] = [];
+
+/**
+ * The argv each Claude Code session the backend played would have spawned `claude` with, built by
+ * the adapter's own `buildArgs` from the options the session was given, in the order of
+ * `claudeSessions`.
+ */
+export const claudeArgvs: (readonly string[])[] = [];
 
 const phaseOf = (options: AgentRunOptions): string =>
   basename(options.phaseFolderPath ?? options.cwd);
@@ -319,6 +332,7 @@ export function recordingBackend(real: BackendOps): BackendOps {
       }
       if (options.provider !== "claude-code") return real.runAgent(prompt, options);
       claudeSessions.push(`run ${phase}`);
+      claudeArgvs.push(buildClaudeArgs(options));
       const n = phase.slice("phase-".length);
       return Effect.sync(() => {
         mkdirSync(join(options.cwd, "src"), { recursive: true });
@@ -335,8 +349,12 @@ export function recordingBackend(real: BackendOps): BackendOps {
       if (options.provider !== "claude-code") {
         return real.resumeAgentSession(sessionId, prompt, options);
       }
-      claudeSessions.push(`resume ${phaseOf(options)}`);
+      const phase = phaseOf(options);
+      claudeSessions.push(`resume ${phase}`);
+      claudeArgvs.push(buildClaudeArgs(options, sessionId));
+      const silent = silentHandoffs.delete(phase);
       return Effect.sync(() => {
+        if (silent) return { sessionId, outputPath: "", finalText: "", structured: null };
         mkdirSync(join(options.cwd, ".phax-context"), { recursive: true });
         writeFileSync(join(options.cwd, ".phax-context", "phase-handoff.md"), HANDOFF);
         return { sessionId, outputPath: "", finalText: "", structured: null };
@@ -426,7 +444,9 @@ export function createProviderWorld(options: ProviderWorldOptions): ProviderWorl
   const homes = realpathSync(mkdtempSync(join(tmpdir(), "phax-recording-providers-")));
   const cleanup = (): void => {
     pausing.clear();
+    silentHandoffs.clear();
     claudeSessions.length = 0;
+    claudeArgvs.length = 0;
     vi.unstubAllEnvs();
     process.chdir(origCwd);
     removePreflightRepo(repo);
@@ -465,7 +485,9 @@ export function createProviderWorld(options: ProviderWorldOptions): ProviderWorl
     repo = r;
     process.chdir(r.repo);
     pausing.clear();
+    silentHandoffs.clear();
     claudeSessions.length = 0;
+    claudeArgvs.length = 0;
 
     const runRef = `${r.namespace}.foo`;
     const runPath = join(r.stateRoot, "runs", runRef);
