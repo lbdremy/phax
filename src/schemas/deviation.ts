@@ -9,7 +9,7 @@ import { Schema, SchemaTransformation } from "effect";
 import { refusalOverride } from "./refusal/adapter.js";
 
 /** Every deviation kind, in the order a reconciliation lists its deviations. */
-const DEVIATION_KINDS = [
+export const DEVIATION_KINDS = [
   "renamed",
   "deleted",
   "unplanned-created",

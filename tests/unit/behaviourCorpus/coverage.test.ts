@@ -309,6 +309,8 @@ const WRITTEN_FORMATS = [
   "revision-record-manifest",
   "finding-list",
   "finding-fate-record-manifest",
+  "phase-handoff",
+  "handoff-findings",
 ];
 
 const encodeRoot = `${repoRoot}tests/behaviourCorpus/cases/encode/`;

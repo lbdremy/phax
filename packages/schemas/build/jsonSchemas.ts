@@ -42,6 +42,7 @@ import {
   reviewStopFormat,
   runListFormat,
 } from "../src/formats/interactive.js";
+import { handoffFindingsFormat, phaseHandoffFormat } from "../src/formats/phaseHandoff.js";
 import { acceptanceRequestFormat, oracleRequestFormat } from "../src/formats/acceptanceRequest.js";
 import {
   artifactStatusFormat,
@@ -131,6 +132,8 @@ export const FORMAT_DEFINITIONS: { readonly [F in FormatId]: CurrentShape } = {
   "compliance-review-answer": complianceReviewAnswerFormat,
   "finding-list": findingListFormat,
   "finding-fate-record-manifest": findingFateRecordManifestFormat,
+  "phase-handoff": phaseHandoffFormat,
+  "handoff-findings": handoffFindingsFormat,
   "cost-ledger": costLedgerFormat,
   "architecture-request": architectureRequestFormat,
   "architecture-report": architectureReportFormat,
@@ -183,6 +186,8 @@ const EXCESS: { readonly [F in JsonSchemaFormatId]: Excess } = {
   "compliance-review-answer": "error",
   "finding-list": "error",
   "finding-fate-record-manifest": "error",
+  "phase-handoff": "error",
+  "handoff-findings": "error",
   "cost-ledger": "error",
   "architecture-request": "error",
   "architecture-report": "error",

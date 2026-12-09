@@ -954,6 +954,11 @@ const NEVER_WRITTEN: ReadonlyArray<FormatId> = [
   // phax never writes the plan extraction answer: it is the fallback
   // extraction model's final message, read at the boundary.
   "phax-plan-extraction",
+  // No writer of the phase handoff or the handoff findings exists yet: the
+  // handoff turn writes both in phase-07 of plan phase-handoff-answered (and
+  // phase-04's commands write the draft), which removes these two entries.
+  "phase-handoff",
+  "handoff-findings",
 ];
 
 describe("every persisted file phax writes", () => {

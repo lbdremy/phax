@@ -52,6 +52,8 @@ import {
   parsePlanDocument,
   parsePlanHandDecisionAnswer,
   parseFindingFateRecordManifest,
+  parseHandoffFindings,
+  parsePhaseHandoff,
   parseFindingList,
   parsePlanLint,
   parsePlanOverview,
@@ -207,6 +209,11 @@ import {
   decodeFindingFateRecordManifestFile,
   encodeFindingFateRecordManifest,
 } from "../../src/schemas/findingFateRecord.js";
+import {
+  HandoffFindingsFileSchema,
+  decodeHandoffFindingsFile,
+} from "../../src/schemas/handoffFindings.js";
+import { PhaseHandoffFileSchema, decodePhaseHandoffFile } from "../../src/schemas/phaseHandoff.js";
 import { decodeFindingListFile, encodeFindingListFile } from "../../src/schemas/findingList.js";
 import { decodePlanLintFile, encodePlanLintFile } from "../../src/schemas/planLint.js";
 import { decodePlanOverviewFile, encodePlanOverviewFile } from "../../src/schemas/planOverview.js";
@@ -466,6 +473,8 @@ const PACKAGE_PARSERS: { readonly [F in FormatId]: PackageParse } = {
   "plan-lint": parsePlanLint,
   "finding-list": parseFindingList,
   "finding-fate-record-manifest": parseFindingFateRecordManifest,
+  "phase-handoff": parsePhaseHandoff,
+  "handoff-findings": parseHandoffFindings,
 };
 
 function isFormatId(id: string): id is FormatId {
@@ -653,6 +662,8 @@ const WRITTEN_FORMAT_IDS = [
   "revision-record-manifest",
   "finding-list",
   "finding-fate-record-manifest",
+  "phase-handoff",
+  "handoff-findings",
 ] as const satisfies ReadonlyArray<FormatId>;
 
 type WrittenFormatId = (typeof WRITTEN_FORMAT_IDS)[number];
@@ -750,6 +761,15 @@ const ENCODE_SUBJECTS: { readonly [F in WrittenFormatId]: Subject } = {
   "finding-fate-record-manifest": roundTrip(
     decodeFindingFateRecordManifestFile,
     encodeFindingFateRecordManifest,
+  ),
+  // the phase handoff: decodePhaseHandoffFile. Its writer lands with the handoff turn (plan
+  // phase-handoff-answered phase-07); until then the encoder is the file schema's own.
+  "phase-handoff": roundTrip(decodePhaseHandoffFile, Schema.encodeSync(PhaseHandoffFileSchema)),
+  // the handoff findings: decodeHandoffFindingsFile. Its writer lands with the handoff turn too;
+  // until then the encoder is the file schema's own.
+  "handoff-findings": roundTrip(
+    decodeHandoffFindingsFile,
+    Schema.encodeSync(HandoffFindingsFileSchema),
   ),
 };
 

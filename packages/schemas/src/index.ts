@@ -27,6 +27,12 @@ import {
   type RunListShapes,
 } from "./formats/interactive.js";
 import {
+  handoffFindingsFormat,
+  phaseHandoffFormat,
+  type HandoffFindingsShapes,
+  type PhaseHandoffShapes,
+} from "./formats/phaseHandoff.js";
+import {
   acceptanceRequestFormat,
   oracleRequestFormat,
   type AcceptanceRequestShapes,
@@ -488,6 +494,28 @@ export {
   type RunListShape,
 } from "./formats/interactive.js";
 
+// The phase handoff a headless phase hands back and the handoff findings its
+// accepted handoff leaves, born at this release. Each schema and type is phax's
+// own file schema and type.
+export {
+  PhaseHandoffFileSchema as PhaseHandoffSchema,
+  type PhaseHandoffFile as PhaseHandoff,
+} from "../../../src/schemas/phaseHandoff.js";
+export {
+  HandoffFindingsFileSchema as HandoffFindingsSchema,
+  type HandoffFindingsFile as HandoffFindings,
+} from "../../../src/schemas/handoffFindings.js";
+export {
+  parseHandoffFindings,
+  parsePhaseHandoff,
+  toLatestHandoffFindings,
+  toLatestPhaseHandoff,
+  type HandoffFindingsShape,
+  type LatestHandoffFindings,
+  type LatestPhaseHandoff,
+  type PhaseHandoffShape,
+} from "./formats/phaseHandoff.js";
+
 // The answer a decide session returns for a hand-authored spec or plan: since
 // 0.32.0 one format per kind, whose schema and type are phax's own file schema
 // and type. The retired hand decision answer, their 0.25.0 root union, is its
@@ -944,6 +972,8 @@ type DocumentShapes = EveryFormat<{
   "compliance-review-answer": ComplianceReviewAnswerShapes;
   "finding-list": FindingListShapes;
   "finding-fate-record-manifest": FindingFateRecordManifestShapes;
+  "phase-handoff": PhaseHandoffShapes;
+  "handoff-findings": HandoffFindingsShapes;
   "phax-plan-extraction": PhaxPlanExtractionShapes;
   "spec-hand-decision-answer": SpecHandDecisionAnswerShapes;
   "plan-hand-decision-answer": PlanHandDecisionAnswerShapes;
@@ -1005,6 +1035,8 @@ export const parseDocument: (input: unknown) => ParsedDocument<DocumentShapes> =
     "compliance-review-answer": complianceReviewAnswerFormat,
     "finding-list": findingListFormat,
     "finding-fate-record-manifest": findingFateRecordManifestFormat,
+    "phase-handoff": phaseHandoffFormat,
+    "handoff-findings": handoffFindingsFormat,
     "phax-plan-extraction": phaxPlanExtractionFormat,
     "spec-hand-decision-answer": specHandDecisionAnswerFormat,
     "plan-hand-decision-answer": planHandDecisionAnswerFormat,

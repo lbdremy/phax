@@ -1,0 +1,473 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "phax phase handoff",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "enum": [
+        "https://docs.phax.run/schemas/phase-handoff/0.47.0.json"
+      ],
+      "description": "The phase-handoff format's shape, exactly: https://docs.phax.run/schemas/phase-handoff/0.47.0.json",
+      "const": "https://docs.phax.run/schemas/phase-handoff/0.47.0.json"
+    },
+    "delivered": {
+      "type": "array",
+      "minItems": 1,
+      "description": "One sentence per significant artifact: what exists now that did not before. Name files and exported symbols; do not restate the phase objective.",
+      "items": {
+        "$ref": "#/$defs/NonEmptyString"
+      }
+    },
+    "decisions": {
+      "type": "array",
+      "description": "The decisions a reader needs, each with its reason.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "decision": {
+            "$ref": "#/$defs/NonEmptyString_1"
+          },
+          "why": {
+            "$ref": "#/$defs/NonEmptyString_2"
+          }
+        },
+        "required": [
+          "decision",
+          "why"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "locations": {
+      "type": "array",
+      "description": "Every file and exported name a reader imports or reads.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "$ref": "#/$defs/NonEmptyString_3"
+          },
+          "names": {
+            "type": "array",
+            "minItems": 1,
+            "description": "The exported names at that path a reader uses (a page's title for a file that exports nothing).",
+            "items": {
+              "$ref": "#/$defs/NonEmptyString"
+            }
+          }
+        },
+        "required": [
+          "path",
+          "names"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "mustKnow": {
+      "type": "array",
+      "description": "Facts not derivable from reading the code: invariants, known gaps, ordering constraints, deliberate non-implementations, and workarounds that look odd but are intentional.",
+      "items": {
+        "$ref": "#/$defs/NonEmptyString"
+      }
+    },
+    "deviations": {
+      "type": "array",
+      "description": "The phase's deviations from its planned files, by kind and path, as its file reconciliation lists them.",
+      "items": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "renamed"
+                ]
+              },
+              "path": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The renamed file's new path."
+              },
+              "from": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The renamed file's old path."
+              }
+            },
+            "required": [
+              "kind",
+              "path",
+              "from"
+            ],
+            "propertyNames": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "kind",
+                    "path",
+                    "from"
+                  ]
+                },
+                {
+                  "type": "string",
+                  "allOf": [
+                    {
+                      "not": {
+                        "enum": [
+                          "kind",
+                          "path",
+                          "from"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            "additionalProperties": false,
+            "allOf": [
+              {
+                "propertyNames": {
+                  "enum": [
+                    "kind",
+                    "path",
+                    "from"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "deleted"
+                ]
+              },
+              "path": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "kind",
+              "path"
+            ],
+            "propertyNames": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "kind",
+                    "path"
+                  ]
+                },
+                {
+                  "type": "string",
+                  "allOf": [
+                    {
+                      "not": {
+                        "enum": [
+                          "kind",
+                          "path"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            "additionalProperties": false,
+            "allOf": [
+              {
+                "propertyNames": {
+                  "enum": [
+                    "kind",
+                    "path"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "unplanned-created"
+                ]
+              },
+              "path": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "kind",
+              "path"
+            ],
+            "propertyNames": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "kind",
+                    "path"
+                  ]
+                },
+                {
+                  "type": "string",
+                  "allOf": [
+                    {
+                      "not": {
+                        "enum": [
+                          "kind",
+                          "path"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            "additionalProperties": false,
+            "allOf": [
+              {
+                "propertyNames": {
+                  "enum": [
+                    "kind",
+                    "path"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "unplanned-edited"
+                ]
+              },
+              "path": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "kind",
+              "path"
+            ],
+            "propertyNames": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "kind",
+                    "path"
+                  ]
+                },
+                {
+                  "type": "string",
+                  "allOf": [
+                    {
+                      "not": {
+                        "enum": [
+                          "kind",
+                          "path"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            "additionalProperties": false,
+            "allOf": [
+              {
+                "propertyNames": {
+                  "enum": [
+                    "kind",
+                    "path"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "missing-create"
+                ]
+              },
+              "path": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "kind",
+              "path"
+            ],
+            "propertyNames": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "kind",
+                    "path"
+                  ]
+                },
+                {
+                  "type": "string",
+                  "allOf": [
+                    {
+                      "not": {
+                        "enum": [
+                          "kind",
+                          "path"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            "additionalProperties": false,
+            "allOf": [
+              {
+                "propertyNames": {
+                  "enum": [
+                    "kind",
+                    "path"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "missing-edit"
+                ]
+              },
+              "path": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "kind",
+              "path"
+            ],
+            "propertyNames": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "kind",
+                    "path"
+                  ]
+                },
+                {
+                  "type": "string",
+                  "allOf": [
+                    {
+                      "not": {
+                        "enum": [
+                          "kind",
+                          "path"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            "additionalProperties": false,
+            "allOf": [
+              {
+                "propertyNames": {
+                  "enum": [
+                    "kind",
+                    "path"
+                  ]
+                }
+              }
+            ]
+          }
+        ],
+        "description": "One deviation of the phase: renamed (by its new path, with from), deleted, unplanned-created, unplanned-edited, missing-create or missing-edit."
+      }
+    },
+    "deviationJustifications": {
+      "type": "array",
+      "description": "The reasons for the deviations; together they name every deviation's path once.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "paths": {
+            "type": "array",
+            "minItems": 1,
+            "description": "The paths of the deviations this justification covers, each named once in the document.",
+            "items": {
+              "$ref": "#/$defs/NonEmptyString"
+            }
+          },
+          "why": {
+            "$ref": "#/$defs/NonEmptyString_4"
+          }
+        },
+        "required": [
+          "paths",
+          "why"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "$schema",
+    "delivered",
+    "decisions",
+    "locations",
+    "mustKnow",
+    "deviations",
+    "deviationJustifications"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "NonEmptyString": {
+      "type": "string",
+      "pattern": "^[\\s\\S]+$"
+    },
+    "NonEmptyString_1": {
+      "type": "string",
+      "pattern": "^[\\s\\S]+$",
+      "description": "A decision a reader would find surprising, or one that constrains later work. Omit decisions the code makes obvious."
+    },
+    "NonEmptyString_2": {
+      "type": "string",
+      "pattern": "^[\\s\\S]+$",
+      "description": "The reason for the decision."
+    },
+    "NonEmptyString_3": {
+      "type": "string",
+      "pattern": "^[\\s\\S]+$",
+      "description": "A file path, relative to the repository."
+    },
+    "NonEmptyString_4": {
+      "type": "string",
+      "pattern": "^[\\s\\S]+$",
+      "description": "Why these deviations were needed."
+    }
+  }
+}

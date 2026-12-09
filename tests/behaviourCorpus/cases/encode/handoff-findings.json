@@ -1,0 +1,137 @@
+{
+  "subject": "encode/handoff-findings",
+  "cases": [
+    {
+      "name": "encodes the spec's example findings",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/handoff-findings/0.47.0.json",
+        "phaseId": "phase-02",
+        "findings": [
+          {
+            "kind": "uncovered",
+            "path": "docs/export.md",
+            "deviation": "missing-edit",
+            "message": "covered by no justification"
+          },
+          {
+            "kind": "unknown",
+            "path": "src/legacy/csv.ts",
+            "deviation": null,
+            "message": "old path of the rename to src/app/csv.ts"
+          }
+        ]
+      },
+      "expected": {
+        "ok": true,
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/handoff-findings/0.47.0.json",
+          "findings": [
+            {
+              "deviation": "missing-edit",
+              "kind": "uncovered",
+              "message": "covered by no justification",
+              "path": "docs/export.md"
+            },
+            {
+              "deviation": null,
+              "kind": "unknown",
+              "message": "old path of the rename to src/app/csv.ts",
+              "path": "src/legacy/csv.ts"
+            }
+          ],
+          "phaseId": "phase-02"
+        }
+      }
+    },
+    {
+      "name": "encodes findings of every kind and deviation kind",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/handoff-findings/0.47.0.json",
+        "phaseId": "phase-03",
+        "findings": [
+          {
+            "kind": "uncovered",
+            "path": "src/app/csv.ts",
+            "deviation": "renamed",
+            "message": "covered by no justification"
+          },
+          {
+            "kind": "uncovered",
+            "path": "src/legacy/format.ts",
+            "deviation": "deleted",
+            "message": "covered by no justification"
+          },
+          {
+            "kind": "uncovered",
+            "path": "package.json",
+            "deviation": "unplanned-edited",
+            "message": "covered by no justification"
+          },
+          {
+            "kind": "uncovered",
+            "path": "docs/api.md",
+            "deviation": "missing-create",
+            "message": "covered by no justification"
+          },
+          {
+            "kind": "twice",
+            "path": "tests/fixtures/invoices/a.csv",
+            "deviation": "unplanned-created",
+            "message": "already named by deviationJustifications[0].paths[0]"
+          },
+          {
+            "kind": "unknown",
+            "path": "src/legacy/csv.ts",
+            "deviation": null,
+            "message": "not a deviation of this phase"
+          }
+        ]
+      },
+      "expected": {
+        "ok": true,
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/handoff-findings/0.47.0.json",
+          "findings": [
+            {
+              "deviation": "renamed",
+              "kind": "uncovered",
+              "message": "covered by no justification",
+              "path": "src/app/csv.ts"
+            },
+            {
+              "deviation": "deleted",
+              "kind": "uncovered",
+              "message": "covered by no justification",
+              "path": "src/legacy/format.ts"
+            },
+            {
+              "deviation": "unplanned-edited",
+              "kind": "uncovered",
+              "message": "covered by no justification",
+              "path": "package.json"
+            },
+            {
+              "deviation": "missing-create",
+              "kind": "uncovered",
+              "message": "covered by no justification",
+              "path": "docs/api.md"
+            },
+            {
+              "deviation": "unplanned-created",
+              "kind": "twice",
+              "message": "already named by deviationJustifications[0].paths[0]",
+              "path": "tests/fixtures/invoices/a.csv"
+            },
+            {
+              "deviation": null,
+              "kind": "unknown",
+              "message": "not a deviation of this phase",
+              "path": "src/legacy/csv.ts"
+            }
+          ],
+          "phaseId": "phase-03"
+        }
+      }
+    }
+  ]
+}

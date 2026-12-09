@@ -132,6 +132,16 @@ import type {
   RevisionRecordManifestV0_38_0,
   FindingFateRecordManifest,
   FindingFateRecordManifestShape,
+  PhaseHandoff,
+  PhaseHandoffShape,
+  LatestPhaseHandoff,
+  parsePhaseHandoff,
+  toLatestPhaseHandoff,
+  HandoffFindings,
+  HandoffFindingsShape,
+  LatestHandoffFindings,
+  parseHandoffFindings,
+  toLatestHandoffFindings,
   DecisionRecordManifestV0_25_0,
   DecisionRecordManifestV0_28_0,
   DecisionRecordManifestV0_30_0,
@@ -441,6 +451,14 @@ import type {
   FindingFateRecordManifest as PhaxFindingFateRecordManifest,
   FindingFateRecordManifestFile as PhaxFindingFateRecordManifestFile,
 } from "../../src/schemas/findingFateRecord.js";
+import type {
+  PhaseHandoff as PhaxPhaseHandoff,
+  PhaseHandoffFile as PhaxPhaseHandoffFile,
+} from "../../src/schemas/phaseHandoff.js";
+import type {
+  HandoffFindings as PhaxHandoffFindings,
+  HandoffFindingsFile as PhaxHandoffFindingsFile,
+} from "../../src/schemas/handoffFindings.js";
 import type {
   DecisionRecordManifest as PhaxDecisionRecordManifest,
   DecisionRecordManifestFile as PhaxDecisionRecordManifestFile,
@@ -756,6 +774,8 @@ const formats: Equals<
   | "compliance-review-answer"
   | "finding-list"
   | "finding-fate-record-manifest"
+  | "phase-handoff"
+  | "handoff-findings"
   | "architecture-request"
   | "architecture-report"
   | "oracle-request"
@@ -1532,6 +1552,36 @@ declare const latestFindingFateManifest: LatestFindingFateRecordManifest;
 void latestFindingFateManifest.$schema;
 if (document.ok && document.format === "finding-fate-record-manifest") {
   const exact: Equals<typeof document.value, PhaxFindingFateRecordManifestFile> = true;
+  void exact;
+}
+// The phase handoff and the handoff findings are born with $schema at the opened
+// release: phax's own file types, one current shape each, in-memory values
+// without $schema.
+const phaseHandoffTypes: [
+  Equals<PhaseHandoff, PhaxPhaseHandoffFile>,
+  Equals<PhaseHandoffShape, Current<"phase-handoff">>,
+  Equals<Value<typeof parsePhaseHandoff>, PhaxPhaseHandoffFile>,
+  Equals<LatestPhaseHandoff, PhaxPhaseHandoff>,
+  Equals<Parameters<typeof toLatestPhaseHandoff>, [value: PhaxPhaseHandoffFile]>,
+  Equals<HandoffFindings, PhaxHandoffFindingsFile>,
+  Equals<HandoffFindingsShape, Current<"handoff-findings">>,
+  Equals<Value<typeof parseHandoffFindings>, PhaxHandoffFindingsFile>,
+  Equals<LatestHandoffFindings, PhaxHandoffFindings>,
+  Equals<Parameters<typeof toLatestHandoffFindings>, [value: PhaxHandoffFindingsFile]>,
+] = [true, true, true, true, true, true, true, true, true, true];
+void phaseHandoffTypes;
+declare const latestPhaseHandoff: LatestPhaseHandoff;
+// @ts-expect-error: the in-memory phase handoff carries no $schema
+void latestPhaseHandoff.$schema;
+declare const latestHandoffFindings: LatestHandoffFindings;
+// @ts-expect-error: the in-memory handoff findings carry no $schema
+void latestHandoffFindings.$schema;
+if (document.ok && document.format === "phase-handoff") {
+  const exact: Equals<typeof document.value, PhaxPhaseHandoffFile> = true;
+  void exact;
+}
+if (document.ok && document.format === "handoff-findings") {
+  const exact: Equals<typeof document.value, PhaxHandoffFindingsFile> = true;
   void exact;
 }
 // The decide verdicts file is born with $schema: phax's own types, both ways,

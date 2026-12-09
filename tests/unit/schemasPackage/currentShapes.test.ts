@@ -23,6 +23,8 @@ import {
   parseAcceptanceRequest,
   parseArtifactStatus,
   parseFindingFateRecordManifest,
+  parseHandoffFindings,
+  parsePhaseHandoff,
   parseFindingList,
   parsePlanLint,
   parsePlanOverview,
@@ -87,6 +89,8 @@ import {
   toLatestDecisionRecordManifest,
   toLatestReviewRecordManifest,
   toLatestFindingFateRecordManifest,
+  toLatestHandoffFindings,
+  toLatestPhaseHandoff,
   toLatestRevisionRecordManifest,
   toLatestGateAttribution,
   toLatestGateReport,
@@ -323,6 +327,8 @@ const PACKAGE_LATEST: { readonly [F in FormatId]: PackageLatest } = {
   "interactive-session": latest(parseInteractiveSession, toLatestInteractiveSession),
   "review-stop": latest(parseReviewStop, toLatestReviewStop),
   "run-list": latest(parseRunList, toLatestRunList),
+  "phase-handoff": latest(parsePhaseHandoff, toLatestPhaseHandoff),
+  "handoff-findings": latest(parseHandoffFindings, toLatestHandoffFindings),
   "decide-verdicts": latest(parseDecideVerdicts, toLatestDecideVerdicts),
   "phax-plan-extraction": latest(parsePhaxPlanExtraction, toLatestPhaxPlanExtraction),
 };
@@ -393,6 +399,10 @@ const BRIDGE_READERS: { readonly [F in FormatId]: BridgeReader | undefined } = {
   "finding-list": undefined,
   // A fate record is read by its own reader, outside the record-manifest union.
   "finding-fate-record-manifest": readFindingFateRecordManifestFile,
+  // No phax reader of the phase handoff or the handoff findings exists yet:
+  // the readers land in later phases of plan phase-handoff-answered.
+  "phase-handoff": undefined,
+  "handoff-findings": undefined,
   // phax reads the first reading and the interactive handoff only as a turn's
   // answer, through readFirstReadingAnswer and readInteractiveHandoffAnswer,
   // which name no file.
