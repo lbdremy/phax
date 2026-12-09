@@ -308,10 +308,10 @@ export const EVENT_GENERATORS: {
     }),
   ),
   HandoffRequested: plain("HandoffRequested"),
-  HandoffValidated: plain("HandoffValidated"),
+  HandoffValidated: event("HandoffValidated", fc.record({ gaps: fc.nat({ max: 20 }) })),
   HandoffMissing: event(
     "HandoffMissing",
-    fc.record({ missingSections: fc.array(word, { maxLength: 4 }) }),
+    fc.record({ findings: fc.array(text, { maxLength: 4 }) }),
   ),
   CommitCreated: event("CommitCreated", fc.record({ hash })),
   CommitFailed: event(

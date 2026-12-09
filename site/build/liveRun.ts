@@ -117,7 +117,7 @@ function runEvents(): ReadonlyArray<{
     const attempt = index === 1 ? 2 : 1;
     push({ ...base(phaseId), type: "GateStarted", attempt });
     push({ ...base(phaseId), type: "GatePassed", attempt }, "passed");
-    push({ ...base(phaseId), type: "HandoffValidated" });
+    push({ ...base(phaseId), type: "HandoffValidated", gaps: 0 });
     push({ ...base(phaseId), type: "CommitCreated", hash: `c0ffee${index + 1}` });
     if (!last) {
       push({ ...base(phaseId), type: "CleanupStarted" });

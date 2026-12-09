@@ -314,7 +314,7 @@ describe("events while the run awaits review", () => {
     const events: PhaxEvent[] = [
       { ...base, type: "AgentInvocationStarted" },
       { ...base, type: "GatePassed", attempt: 1 },
-      { ...base, type: "HandoffValidated" },
+      { ...base, type: "HandoffValidated", gaps: 0 },
       { ...base, type: "CommitCreated", hash: "abc" },
     ];
     for (const event of events) {

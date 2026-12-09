@@ -169,13 +169,18 @@ interface HandoffRequested extends PhaxEventBase {
   readonly type: "HandoffRequested";
 }
 
+/** An accepted handoff. Its gaps are recorded, never a stop. */
 interface HandoffValidated extends PhaxEventBase {
   readonly type: "HandoffValidated";
+  /** How many coverage gaps the accepted handoff was recorded with. */
+  readonly gaps: number;
 }
 
+/** A handoff draft still undecodable after its second corrective resume. */
 export interface HandoffMissing extends PhaxEventBase {
   readonly type: "HandoffMissing";
-  readonly missingSections: readonly string[];
+  /** The rendered decoder findings that leave the phase with no handoff. */
+  readonly findings: readonly string[];
 }
 
 export interface CommitCreated extends PhaxEventBase {

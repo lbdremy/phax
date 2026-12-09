@@ -2968,7 +2968,7 @@ export function executePlan(
                   {
                     ...eventBase(phase.id),
                     type: "HandoffMissing",
-                    missingSections: e.missingSections,
+                    findings: e.missingSections,
                   },
                   ctx,
                 );
@@ -3026,7 +3026,7 @@ export function executePlan(
                   {
                     ...eventBase(phase.id),
                     type: "HandoffMissing",
-                    missingSections: [],
+                    findings: [],
                   },
                   ctx,
                 );
