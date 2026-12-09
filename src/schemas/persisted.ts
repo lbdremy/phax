@@ -270,7 +270,11 @@ import {
   type PlanDocumentFile,
   type PlanDocumentWithoutGateProfile,
 } from "./planDocument.js";
-import { decodePhaseHandoffFile, type PhaseHandoff } from "./phaseHandoff.js";
+import {
+  decodePhaseHandoffFile,
+  type PhaseHandoff,
+  type PhaseHandoffFile,
+} from "./phaseHandoff.js";
 import { decodeHandoffFindingsFile, type HandoffFindings } from "./handoffFindings.js";
 import { liftMarkedQuestions } from "./questions.js";
 import {
@@ -1724,6 +1728,18 @@ export function decodeCurrentDecideVerdicts(
   input: unknown,
 ): Result.Result<DecideVerdicts, Schema.SchemaError> {
   return Result.map(decodeDecideVerdictsFile(input), ({ $schema: _schema, ...file }) => file);
+}
+
+/**
+ * Decodes a parsed handoff document with its current file decoder only,
+ * `$schema` kept. For the handoff judge, which reports every decoder issue of
+ * the document an agent wrote: its draft or a hand-written phase-handoff.json.
+ * Unknown keys are refused.
+ */
+export function decodeCurrentPhaseHandoff(
+  input: unknown,
+): Result.Result<PhaseHandoffFile, Schema.SchemaError> {
+  return decodePhaseHandoffFile(input);
 }
 
 /** Reads a spec's JSON sidecar as the current in-memory document; see `readDocumentSidecar`. */

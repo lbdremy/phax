@@ -9,9 +9,9 @@ import { absurd, Result } from "effect";
 import type { SchemaError } from "effect/Schema";
 import type { Deviation } from "../../schemas/deviation.js";
 import type { HandoffFindings } from "../../schemas/handoffFindings.js";
+import { decodeCurrentPhaseHandoff } from "../../schemas/persisted.js";
 import {
   decodePhaseHandoffDraft,
-  decodePhaseHandoffFile,
   type PhaseHandoffDraft,
   type PhaseHandoffFile,
 } from "../../schemas/phaseHandoff.js";
@@ -249,7 +249,7 @@ export function judgeHandoff(
 ): HandoffJudgment {
   const json = parsed(read, file);
   if (json.kind === "refused") return { kind: "undecodable", findings: [json.finding] };
-  const asDocument = decodePhaseHandoffFile(json.value);
+  const asDocument = decodeCurrentPhaseHandoff(json.value);
   if (Result.isSuccess(asDocument)) {
     return {
       kind: "decoded",
