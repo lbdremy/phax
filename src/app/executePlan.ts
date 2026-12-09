@@ -1712,6 +1712,14 @@ export function executePlan(
       resumeAfterHandoff && resumePhase !== undefined && resumePhaseFolderPath !== undefined
         ? yield* readPostHandoffInputs(resumePhaseFolderPath, resumePhase.id, resumeWorktreePath)
         : undefined;
+    // A resume into the handoff turn judges the draft against the phase's
+    // reconciliation as its run folder holds it (the phase committed, so a
+    // diff of HEAD would be empty): read now, so an unreadable one refuses the
+    // resume with the run as it was.
+    const handoffTurnReconciliation =
+      resumeFromHandoff && resumePhase !== undefined && resumePhaseFolderPath !== undefined
+        ? yield* readRunFolderReconciliation(resumePhaseFolderPath, resumePhase.id)
+        : undefined;
     // A phase-handoff.json on these re-entries may have been written by hand,
     // so it is judged and recorded before what follows it; the reconciliation
     // it is judged against is read now, so an unreadable one refuses the
@@ -2926,30 +2934,14 @@ export function executePlan(
       if (!isResumeFromCleanup && !isResumeFromCompletion) {
         let reconciliation: ReconciliationResult;
         if (isResumeFromHandoff) {
-          // The phase already committed; read the persisted reconciliation rather than
-          // re-diffing HEAD (the worktree is clean and the diff would be empty).
-          const fs = yield* FileSystem;
-          const reconPath = join(phaseFolderPath, "file-reconciliation.json");
-          const reconRaw = yield* fs.readText(reconPath);
-          const reconDecoded = readPhaseFileReconciliationFile(reconPath, JSON.parse(reconRaw));
-          reconciliation = Result.isSuccess(reconDecoded)
-            ? reconDecoded.success
-            : {
-                createdAsPlanned: [],
-                editedAsPlanned: [],
-                missingPlannedCreate: [],
-                missingPlannedEdit: [],
-                createdButPlannedEdit: [],
-                editedButPlannedCreate: [],
-                unplannedCreated: [],
-                unplannedEdited: [],
-                optionalTouched: [],
-                deletions: [],
-                renames: [],
-                deviations: [],
-                reviewCorrections: [],
-                hasDeviations: false,
-              };
+          // The phase already committed: its reconciliation as the run folder
+          // holds it, read before RunResumeRequested.
+          if (handoffTurnReconciliation === undefined) {
+            return yield* Effect.die(
+              new Error(`No checked reconciliation for ${phase.id}'s handoff turn`),
+            );
+          }
+          reconciliation = handoffTurnReconciliation;
         } else {
           // Reconcile after commit: the phase commit against its parent, never
           // a step commit after it (HEAD when a protected writer wrote).
