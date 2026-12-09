@@ -1,9 +1,11 @@
 /**
- * A run started before this release resumes with its earlier handoffs read as written (spec
- * phase-handoff-answered, ac-legacy-resume). Such a run's committed phase holds a
- * file-reconciliation.json stamped 0.26.0 (no `deviations`, a planned file it deleted still
- * listed as missing) and, once its handoff turn finished, a four-section phase-handoff.md and no
- * phase-handoff.json.
+ * A run a 0.47.0 pre-release build started, before the structured handoff landed, resumes with its
+ * Markdown handoffs read as written (spec phase-handoff-answered, ac-legacy-resume). Its run-status
+ * already has the 0.47.0 shape, but its committed phase holds a file-reconciliation.json stamped
+ * 0.26.0 (no `deviations`, a planned file it deleted still listed as missing) and, once its
+ * handoff turn finished, a four-section phase-handoff.md and no phase-handoff.json. A run 0.46 or
+ * earlier started is not covered here: 0.47.0 refuses to resume it (LegacyRunRefusedError), and it
+ * is finished with the release that started it.
  *
  * The run is made by `phax run` through the runner (phaxCall) from a temporary git repository
  * (createPreflightRepo: phax.json `name: "acme"`, a separate temporary state root, the two-phase
@@ -12,7 +14,7 @@
  * configuration (isolateGit). The fake provider's phase-01 creates its planned file and
  * src/extra-01.ts and deletes src/legacy.ts; its handoff turn hits a rate limit, which leaves the
  * run paused with phase-01 committed and phase-02 not started. The test then rewrites phase-01's
- * run folder as the earlier release left it.
+ * run folder as such a pre-release build left it.
  *
  * Nothing reads ~/.phax, ~/.claude, ~/.codex, ~/.vibe or the global git config.
  */
@@ -84,7 +86,7 @@ vi.mock("../../src/infra/providers/dispatcher.js", async (importOriginal) => {
 const LEGACY_FILE = "src/legacy.ts";
 const EXTRA_FILE = "src/extra-01.ts";
 
-/** A Markdown handoff as the earlier release recorded it, four sections. */
+/** A Markdown handoff as a pre-release build recorded it, four sections. */
 const LEGACY_HANDOFF = [
   "## What was delivered",
   "- src/step-01.ts: the first step, written by the earlier release.",
@@ -257,7 +259,7 @@ function fieldOf(path: string, key: string): unknown {
 
 /**
  * `phax run` until phase-01's handoff turn hits a rate limit: phase-01 committed with no handoff,
- * phase-02 not started. Then phase-01's run folder is rewritten as the earlier release left it:
+ * phase-02 not started. Then phase-01's run folder is rewritten as a pre-release build left it:
  * its reconciliation stamped 0.26.0, and `handoff` (when given) as its phase-handoff.md.
  */
 async function legacyRunAtPhase01(handoff: string | null): Promise<void> {
@@ -276,7 +278,7 @@ async function legacyRunAtPhase01(handoff: string | null): Promise<void> {
   sessions.length = 0;
 }
 
-describe("a run started before this release resumes", { timeout: 180_000 }, () => {
+describe("a run a 0.47.0 pre-release build started resumes", { timeout: 180_000 }, () => {
   // ac-legacy-resume
   it("reads phase-01's Markdown handoff as written, and phase-02 records a structured handoff", async () => {
     await legacyRunAtPhase01(LEGACY_HANDOFF);
