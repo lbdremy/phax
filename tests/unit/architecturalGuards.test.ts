@@ -692,6 +692,7 @@ const CLOSURE_SRC_ALLOWLIST = [
   "src/schemas/costLedger.ts",
   "src/schemas/decideVerdicts.ts",
   "src/schemas/decisionRecord.ts",
+  "src/schemas/deviation.ts",
   "src/schemas/findingFateRecord.ts",
   "src/schemas/findingList.ts",
   "src/schemas/firstReading.ts",
@@ -701,6 +702,7 @@ const CLOSURE_SRC_ALLOWLIST = [
   "src/schemas/gateRequest.ts",
   "src/schemas/gateTimeLift.ts",
   "src/schemas/handDecisionAnswer.ts",
+  "src/schemas/handoffFindings.ts",
   "src/schemas/history/authoring-record-manifest/0.17.0.ts",
   "src/schemas/history/authoring-record-manifest/0.23.0.ts",
   "src/schemas/history/authoring-record-manifest/0.30.0.ts",
@@ -732,6 +734,7 @@ const CLOSURE_SRC_ALLOWLIST = [
   "src/schemas/history/interactive-session/0.26.0.ts",
   "src/schemas/history/oracle-request/0.26.0.ts",
   "src/schemas/history/phase-file-reconciliation/0.17.0.ts",
+  "src/schemas/history/phase-file-reconciliation/0.26.0.ts",
   "src/schemas/history/phase-file-reconciliation/pre-schema.ts",
   "src/schemas/history/phase-record-manifest/0.17.0.ts",
   "src/schemas/history/phase-record-manifest/0.26.0.ts",
@@ -785,6 +788,7 @@ const CLOSURE_SRC_ALLOWLIST = [
   "src/schemas/interactiveHandoff.ts",
   "src/schemas/interactiveSession.ts",
   "src/schemas/pathClass.ts",
+  "src/schemas/phaseHandoff.ts",
   "src/schemas/phaxPlan.ts",
   "src/schemas/planDocument.ts",
   "src/schemas/planExtraction.ts",
@@ -814,16 +818,6 @@ const CLOSURE_SRC_ALLOWLIST = [
   "src/schemas/strictString.ts",
   "src/schemas/surface.ts",
   "src/schemas/testLine.ts",
-];
-// Lifted for the phase-handoff-answered run: it adds the phase-handoff and handoff-findings
-// formats and the deviation module they share, and freezes the 0.26.0 file reconciliation,
-// which brings these modules into the closure. The restore after the run moves them into
-// CLOSURE_SRC_ALLOWLIST and removes this list.
-const CLOSURE_SRC_PENDING = [
-  "src/schemas/deviation.ts",
-  "src/schemas/handoffFindings.ts",
-  "src/schemas/history/phase-file-reconciliation/0.26.0.ts",
-  "src/schemas/phaseHandoff.ts",
 ];
 const CLOSURE_FORBIDDEN_DIRS = ["src/app/", "src/ports/", "src/infra/", "src/cli/"];
 // The bridge reads phax's own files; it is phax's, never published.
@@ -883,9 +877,7 @@ describe("architectural guard: schemas package closure", () => {
   });
 
   it("reaches exactly the allowlisted src/ modules", () => {
-    expect(
-      files.filter((rel) => rel.startsWith("src/") && !CLOSURE_SRC_PENDING.includes(rel)),
-    ).toEqual(CLOSURE_SRC_ALLOWLIST);
+    expect(files.filter((rel) => rel.startsWith("src/"))).toEqual(CLOSURE_SRC_ALLOWLIST);
   });
 
   it("imports no Node or @effect/platform module and references no Deno global", () => {
@@ -1034,17 +1026,7 @@ describe("architectural guard: phax never imports packages/", () => {
 // Every persisted file phax reads goes through the bridge. Each format's file
 // decoder may be named only by the bridge and by the src/schemas module that
 // declares it; any other src/ module reads the file through a bridge reader.
-// Lifted for the phase-handoff-answered run: it registers these two formats, whose decoders
-// the restore after the run adds below; until then they are not named here. The restore
-// removes this list, the type and the predicate.
-type BridgePendingFormat = "handoff-findings" | "phase-handoff";
-const BRIDGE_ONLY_PENDING: ReadonlyArray<string> = ["handoff-findings", "phase-handoff"];
-function bridgeGuarded(id: FormatId): id is Exclude<FormatId, BridgePendingFormat> {
-  return !BRIDGE_ONLY_PENDING.includes(id);
-}
-const BRIDGE_ONLY_DECODERS: {
-  readonly [F in Exclude<FormatId, BridgePendingFormat>]: ReadonlyArray<string>;
-} = {
+const BRIDGE_ONLY_DECODERS: { readonly [F in FormatId]: ReadonlyArray<string> } = {
   registry: ["decodeRegistryFile"],
   "run-status": ["decodeRunStatusFile"],
   "phase-status": ["decodePhaseStatusFile"],
@@ -1093,6 +1075,8 @@ const BRIDGE_ONLY_DECODERS: {
   "decide-verdicts": ["decodeDecideVerdictsFile"],
   "architecture-report": ["decodeArchitectureReportFile"],
   "phax-plan-extraction": ["decodePlanExtractionAnswer"],
+  "phase-handoff": ["decodePhaseHandoffFile"],
+  "handoff-findings": ["decodeHandoffFindingsFile"],
 };
 
 /** Whether `content` names `name` as a whole word. */
@@ -1110,7 +1094,6 @@ describe("architectural guard: only the bridge names a file decoder", () => {
 
   it("names at least one file decoder for every format", () => {
     for (const formatId of FORMAT_IDS) {
-      if (!bridgeGuarded(formatId)) continue;
       expect(BRIDGE_ONLY_DECODERS[formatId].length, formatId).toBeGreaterThan(0);
     }
   });
