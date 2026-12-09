@@ -1,5 +1,5 @@
 ---
-status: Approved
+status: Abandoned
 source-spec: docs/specs/2612071619-marketing-site.md
 completes-spec: true
 approved:
