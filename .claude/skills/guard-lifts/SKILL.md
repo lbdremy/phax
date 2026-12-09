@@ -81,6 +81,12 @@ In the post-merge routine, one PR:
   remove the pending type, list, predicate and the loop's `continue`;
 - run the guard file, `pnpm test:type` and `pnpm lint`. The check is exact again.
 
+A lift hides more than the registration it was made for: while a format is pending, nothing checks
+who names its decoder. If the restored guard fails, the run broke the rule under the lift; fix the
+code in the same PR (for a decoder named outside the bridge, add a `decodeCurrent<Format>` to
+`src/schemas/persisted.ts` and call that), never the guard. The `phase-handoff-answered` restore
+found the handoff judge calling `decodePhaseHandoffFile` directly.
+
 ## Checklist before `phax run`
 
 1. `phax plans lint <plan>`: no findings.
