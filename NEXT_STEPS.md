@@ -95,13 +95,20 @@ order; each line names the spec authored beside it, which touches no code.
       `disabled`, `local-only` and `allowlist`, Vibe's `grep` and `local-only` gaps are closed, and
       `security.json` is version 5. SEC-04, SEC-05, SEC-36. Waits for the next release. The spec
       of `phax-do` is approved (2026-12-07).
-- [ ] **`phase-handoff-answered`** — `docs/briefs/phase-handoff-answered.md` (2026-11-13), spec to
-      author. The handoff becomes a structured answer with a published schema, and every
+- [ ] **`phase-handoff-answered`** — `docs/briefs/phase-handoff-answered.md` (2026-11-13), spec
+      approved (2026-12-07), plan drafted (2026-12-09). The handoff becomes a structured answer with a published schema, and every
       file-plan deviation the reconciliation found must be justified by an entry naming it
       (operator, 2026-11-19: the reviews keep tripping on handoffs that claim what is not so).
       Before `phax-do` (operator, 2026-12-07): `phax do` hands back one phase's handoff, so it
       ships as a structured answer; both touch `executePlan.ts`. Beside it: the spec of
       `fewer-git-processes`.
+- [ ] **`stamped-run-files`** — `docs/briefs/stamped-run-files.md` (2026-12-09), spec to author.
+      The seven JSON files phax writes in a run folder without a `$schema` stamp (`security.json`,
+      `config-snapshot.json`, `publication.json`, `code-review-session.json`, `agent-binding.json`,
+      `global-file-reconciliation.json`, `model-resolution.json`) become stamped formats published in
+      `@lbdremy/phax-schemas`, with frozen history shapes and corpus cases; the integer `version`
+      goes. After `phase-handoff-answered` (both touch `securityPosture.ts`); an auditor reads
+      `security.json` first, so before the compliance file of wave B.
 - [ ] **`fewer-git-processes`** — `docs/briefs/fewer-git-processes.md` (2026-11-23), spec to author.
       Same records in fewer git processes (one phase is about 15 to start and commit and 23 to
       write its record), and a test that counts one phase's. It meets `run-start-and-base` at the
