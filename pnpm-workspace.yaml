@@ -3,3 +3,5 @@ allowBuilds:
   esbuild: true
   msgpackr-extract: true
   workerd: false
+minimumReleaseAgeExclude:
+  - "@lbdremy/holdline@0.1.0"

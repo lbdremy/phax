@@ -1,1983 +1,2014 @@
 {
-  "$comment": "Findings of knip the operator accepted, each with its reason; `debt` is paid by a clean-up. scripts/knip-baseline.ts fails on a finding outside this file and on an entry nothing matches; `pnpm knip --prune` drops the latter. A protected path: a run never adds to it.",
+  "$schema": "https://unpkg.com/@lbdremy/holdline@0.1.0/json/knip-baseline.schema.json",
+  "$comment": "Written by holdline: the dead code Knip finds that this repository accepts, each with its reason. Remove the code and run `holdline knip prune` to remove an entry; only the maintainer adds one, by hand, with its reason.",
   "entries": [
     {
-      "type": "exports",
       "file": "packages/schemas/src/document.ts",
+      "type": "exports",
       "name": "MISSING_SCHEMA_MESSAGE",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "packages/schemas/src/formats/recordManifests.ts",
+      "type": "types",
       "name": "RecordManifestShapes",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "packages/schemas/src/shapes.ts",
+      "type": "exports",
       "name": "developmentBuildMessage",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "packages/schemas/src/shapes.ts",
+      "type": "exports",
       "name": "missingSchemaMessage",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "packages/schemas/src/shapes.ts",
+      "type": "exports",
       "name": "newerReleaseMessage",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "packages/schemas/src/shapes.ts",
+      "type": "exports",
       "name": "preSchemaUnsupportedMessage",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "packages/schemas/src/shapes.ts",
+      "type": "types",
       "name": "Shape",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/app/artifactStatus.ts",
+      "type": "types",
       "name": "ApprovalInfo",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/app/artifactStatus.ts",
+      "type": "types",
       "name": "ArtifactAuthoring",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/app/artifactStatus.ts",
+      "type": "types",
       "name": "ArtifactQuestions",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/app/artifactStatus.ts",
+      "type": "types",
       "name": "BoundPlan",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/app/assignmentBounds.ts",
+      "type": "exports",
       "name": "resolveBoundParts",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/app/authorArtifact.ts",
+      "type": "exports",
       "name": "AUTHORING_DOCUMENT_FILENAME",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/app/authorArtifact.ts",
+      "type": "exports",
       "name": "AUTHORING_TRANSCRIPT_FILENAME",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/app/authorArtifact.ts",
+      "type": "exports",
       "name": "authoringCommitMessage",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/app/commit.ts",
+      "type": "exports",
       "name": "buildCommitBody",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/app/commit.ts",
+      "type": "exports",
       "name": "gateLogTrailerValue",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/app/createArtifact.ts",
+      "type": "types",
       "name": "ResolvedSourceSpec",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/app/decideArtifact.ts",
+      "type": "exports",
       "name": "decideCommitMessage",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/app/estimatePlan.ts",
+      "type": "exports",
       "name": "readEstimatePlan",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/app/estimatePlan.ts",
+      "type": "types",
       "name": "SizedPlanPhase",
       "reason": "debt"
     },
     {
-      "type": "files",
       "file": "src/app/eventAdapter.ts",
+      "type": "files",
       "name": "src/app/eventAdapter.ts",
       "reason": "debt"
     },
     {
-      "type": "files",
       "file": "src/app/finalReview.ts",
+      "type": "files",
       "name": "src/app/finalReview.ts",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/app/findingFateRecords.ts",
+      "type": "exports",
       "name": "fateRecordKey",
       "reason": "debt"
     },
     {
+      "file": "src/app/handoffGuidance.ts",
       "type": "exports",
+      "name": "buildHandoffGuidanceBlock",
+      "reason": "debt"
+    },
+    {
       "file": "src/app/initProject.ts",
+      "type": "exports",
       "name": "initProject",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/app/initProject.ts",
+      "type": "exports",
       "name": "writeConfigSchemaFile",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/app/interactiveStop.ts",
+      "type": "exports",
       "name": "detailedInstructionsOf",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/app/loadPlan.ts",
+      "type": "exports",
       "name": "olderPhaxPlanMessage",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/app/migrateApprovals.ts",
+      "type": "exports",
       "name": "MIGRATION_COMMIT_SUBJECT",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/app/planCacheStore.ts",
+      "type": "exports",
       "name": "cacheEntryPath",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/app/planStaleness.ts",
+      "type": "exports",
       "name": "computePlanStaleness",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/app/planStaleness.ts",
+      "type": "types",
       "name": "ComputePlanStalenessOptions",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/app/proof.ts",
+      "type": "exports",
       "name": "ProofMark",
       "reason": "named by the commands' inferred proof types, which TypeScript cannot emit for an unexported class with a private member"
     },
     {
-      "type": "types",
       "file": "src/app/publishRun.ts",
+      "type": "types",
       "name": "GitError",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/app/publishRun.ts",
+      "type": "types",
       "name": "GitHubError",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/app/publishRun.ts",
+      "type": "types",
       "name": "PublicationResultKind",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/app/recordsBranchSync.ts",
+      "type": "types",
       "name": "RecordsBranchOutcome",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/app/resolveRunInfo.ts",
+      "type": "exports",
       "name": "resolvePhaseInfo",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/app/resolveRunInfo.ts",
+      "type": "types",
       "name": "PhaseInfo",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/app/resolveRunRef.ts",
+      "type": "types",
       "name": "ResolveRunRefVariant",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/app/resume.ts",
+      "type": "exports",
       "name": "findNextResumablePhase",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/app/resume.ts",
+      "type": "exports",
       "name": "inspectResume",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/app/resume.ts",
+      "type": "exports",
       "name": "inspectResumeFromInfo",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/app/resume.ts",
+      "type": "exports",
       "name": "readOwedHandoffs",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/app/resume.ts",
+      "type": "exports",
       "name": "readPresentWorktrees",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/app/resume.ts",
+      "type": "types",
       "name": "OwedStep",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/app/resume.ts",
+      "type": "types",
       "name": "ResumeDecision",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/app/resume.ts",
+      "type": "types",
       "name": "ResumeFacts",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/app/resume.ts",
+      "type": "types",
       "name": "ResumeRefusal",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/app/resume.ts",
+      "type": "types",
       "name": "ResumeRefusalReason",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/app/resumeInstructions.ts",
+      "type": "exports",
       "name": "buildResumeInstructions",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/app/reviewCode.ts",
+      "type": "exports",
       "name": "loadCodeReviewWorklist",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/app/reviewCode.ts",
+      "type": "exports",
       "name": "reviewCodeHeadless",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/app/reviewCode.ts",
+      "type": "types",
       "name": "CodeReviewWorklist",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/app/reviewCode.ts",
+      "type": "types",
       "name": "HeadlessCodeReviewResult",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/app/reviewCode.ts",
+      "type": "types",
       "name": "PrepareCodeReviewResultReady",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/app/reviewCode.ts",
+      "type": "types",
       "name": "PrepareCodeReviewResultRefused",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/app/reviewCode.ts",
+      "type": "types",
       "name": "PrepareCodeReviewResultUnsupported",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/app/reviewCompliance.ts",
+      "type": "exports",
       "name": "reviewCompliance",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/app/reviewCompliance.ts",
+      "type": "types",
       "name": "ComplianceReviewResult",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/app/reviewHandoff.ts",
+      "type": "exports",
       "name": "buildReviewHandoffContent",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/app/reviewHandoff.ts",
+      "type": "types",
       "name": "PhaseContent",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/app/reviewHandoff.ts",
+      "type": "types",
       "name": "ReviewHandoffExtras",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/app/runPreflight.ts",
+      "type": "exports",
       "name": "RUN_PREFLIGHT_CHECKS",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/app/runPreflight.ts",
+      "type": "exports",
       "name": "mcpAllowlistPreflight",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/app/runPreflight.ts",
+      "type": "types",
       "name": "FreshRunPreflightStep",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/app/runPreflight.ts",
+      "type": "types",
       "name": "RunPreflightCheck",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/app/runPreflight.ts",
+      "type": "types",
       "name": "RunPreflightRefusal",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/app/telemetry/reportBuilders.ts",
+      "type": "exports",
       "name": "reportShellFailure",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/cli/commandLibrary/contract/catalogue.ts",
+      "type": "types",
       "name": "ErrorContract",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/cli/commandLibrary/contract/catalogue.ts",
+      "type": "types",
       "name": "StdinContract",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/cli/commandLibrary/contract/command.ts",
+      "type": "types",
       "name": "Parsed",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/cli/commandLibrary/contract/command.ts",
+      "type": "types",
       "name": "Terminal",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/cli/commandLibrary/contract/define.ts",
+      "type": "exports",
       "name": "DocumentOutput",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/cli/commandLibrary/contract/index.ts",
+      "type": "exports",
       "name": "DocumentOutput",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/cli/commandLibrary/contract/index.ts",
+      "type": "exports",
       "name": "kebabCase",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/cli/commandLibrary/contract/index.ts",
+      "type": "types",
       "name": "ArgShape",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/cli/commandLibrary/contract/index.ts",
+      "type": "types",
       "name": "Binding",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/cli/commandLibrary/contract/index.ts",
+      "type": "types",
       "name": "Catalogue",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/cli/commandLibrary/contract/index.ts",
+      "type": "types",
       "name": "CommandContract",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/cli/commandLibrary/contract/index.ts",
+      "type": "types",
       "name": "CommandDef",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/cli/commandLibrary/contract/index.ts",
+      "type": "types",
       "name": "Completer",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/cli/commandLibrary/contract/index.ts",
+      "type": "types",
       "name": "Document",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/cli/commandLibrary/contract/index.ts",
+      "type": "types",
       "name": "ErrorContract",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/cli/commandLibrary/contract/index.ts",
+      "type": "types",
       "name": "Group",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/cli/commandLibrary/contract/index.ts",
+      "type": "types",
       "name": "JsonSchema",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/cli/commandLibrary/contract/index.ts",
+      "type": "types",
       "name": "Parsed",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/cli/commandLibrary/contract/index.ts",
+      "type": "types",
       "name": "ProgramExits",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/cli/commandLibrary/contract/index.ts",
+      "type": "types",
       "name": "StdinContract",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/cli/commandLibrary/contract/index.ts",
+      "type": "types",
       "name": "Tagged",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/cli/commandLibrary/contract/index.ts",
+      "type": "types",
       "name": "Terminal",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/cli/commandLibrary/contract/index.ts",
+      "type": "types",
       "name": "Undeclared",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/cli/commandLibrary/contract/shapes.ts",
+      "type": "types",
       "name": "Completer",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/cli/commandLibrary/contract/written.ts",
+      "type": "exports",
       "name": "utf8Bytes",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/cli/commandLibrary/contract/written.ts",
+      "type": "exports",
       "name": "utf8Text",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/cli/commands/reportConfigError.ts",
+      "type": "exports",
       "name": "reportConfigError",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/cli/commands/runLayers.ts",
+      "type": "exports",
       "name": "EXIT_CODE_MEANINGS",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/cli/commands/stopOutput.ts",
+      "type": "exports",
       "name": "renderStopCloseRefused",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/cli/definitions/adjustPlan.ts",
+      "type": "exports",
       "name": "DEFAULT_EFFORT",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/cli/definitions/adjustPlan.ts",
+      "type": "exports",
       "name": "DEFAULT_MODEL",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/cli/definitions/adjustPlan.ts",
+      "type": "exports",
       "name": "makeAdjustPlanCommand",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/cli/definitions/agent.ts",
+      "type": "exports",
       "name": "REAL_AGENT_LAYERS",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/cli/definitions/agent.ts",
+      "type": "exports",
       "name": "makeAgentGroup",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/cli/definitions/agent.ts",
+      "type": "exports",
       "name": "makeAgentResolveCommand",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/cli/definitions/artifact.ts",
+      "type": "exports",
       "name": "ARCHIVE_RETIRED",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/cli/definitions/artifactDecide.ts",
+      "type": "exports",
       "name": "renderVerdictsReport",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/cli/definitions/artifactDecide.ts",
+      "type": "exports",
       "name": "verdictsReportJson",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/cli/definitions/artifactRevise.ts",
+      "type": "exports",
       "name": "renderReviseReport",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/cli/definitions/artifactRevise.ts",
+      "type": "types",
       "name": "ReviseReport",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/cli/definitions/artifactStatus.ts",
+      "type": "exports",
       "name": "renderArtifactStatus",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/cli/definitions/finding.ts",
+      "type": "exports",
       "name": "FindingFixOutput",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/cli/definitions/finding.ts",
+      "type": "exports",
       "name": "FindingPostOutput",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/cli/definitions/finding.ts",
+      "type": "exports",
       "name": "renderFindingDefer",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/cli/definitions/finding.ts",
+      "type": "exports",
       "name": "renderFindingDismiss",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/cli/definitions/finding.ts",
+      "type": "exports",
       "name": "renderFindingFix",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/cli/definitions/finding.ts",
+      "type": "exports",
       "name": "renderFindingList",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/cli/definitions/finding.ts",
+      "type": "exports",
       "name": "renderFindingPost",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/cli/definitions/ls.ts",
+      "type": "exports",
       "name": "renderRunList",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/cli/definitions/plansEstimate.ts",
+      "type": "exports",
       "name": "PlansEstimateOutput",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/cli/definitions/program.ts",
+      "type": "exports",
       "name": "PHAX_LICENSE",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/cli/definitions/program.ts",
+      "type": "exports",
       "name": "makePhaxProgram",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/cli/definitions/publishPr.ts",
+      "type": "exports",
       "name": "makePublishPrCommand",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/cli/definitions/records.ts",
+      "type": "exports",
       "name": "makeRecordsInitCommand",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/cli/definitions/resetPhase.ts",
+      "type": "exports",
       "name": "makeResetPhaseCommand",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/cli/definitions/resume.ts",
+      "type": "exports",
       "name": "makeResumeCommand",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/cli/definitions/review.ts",
+      "type": "exports",
       "name": "makeReviewCodeCommand",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/cli/definitions/review.ts",
+      "type": "exports",
       "name": "makeReviewComplianceCommand",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/cli/definitions/review.ts",
+      "type": "exports",
       "name": "makeReviewHandoffCommand",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/cli/definitions/run.ts",
+      "type": "exports",
       "name": "makeRunCommand",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/cli/definitions/sessions.ts",
+      "type": "exports",
       "name": "makeEnterCommand",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/cli/definitions/sessions.ts",
+      "type": "exports",
       "name": "makeEnterPhaseCommand",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/cli/definitions/sessions.ts",
+      "type": "exports",
       "name": "makeOpenCommand",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/cli/definitions/sessions.ts",
+      "type": "exports",
       "name": "makeShellCommand",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/cli/definitions/skills.ts",
+      "type": "exports",
       "name": "makeSkillsInstallCommand",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/cli/definitions/skills.ts",
+      "type": "types",
       "name": "SkillsInstallRoots",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/cli/interruptHandler.ts",
+      "type": "exports",
       "name": "syncRecordInterruptedInvocation",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/cli/interruptHandler.ts",
+      "type": "exports",
       "name": "syncSaveInterruptedRun",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/cli/interruptHandler.ts",
+      "type": "types",
       "name": "SavedInterrupt",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/domain/artifact/approvalRecordFile.ts",
+      "type": "exports",
       "name": "PLAN_APPROVAL_RECORD_DIR",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/domain/artifact/approvalRecordFile.ts",
+      "type": "exports",
       "name": "SPEC_APPROVAL_RECORD_DIR",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/domain/artifact/approvalRecordFile.ts",
+      "type": "exports",
       "name": "isLiveArtifactPath",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/domain/artifact/lineage.ts",
+      "type": "exports",
       "name": "STALENESS_REASONS",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/domain/artifact/lineage.ts",
+      "type": "types",
       "name": "StalenessReason",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/domain/artifact/name.ts",
+      "type": "exports",
       "name": "SLUG_PATTERN",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/domain/artifact/sidecar.ts",
+      "type": "exports",
       "name": "sidecarAgreement",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/domain/artifact/status.ts",
+      "type": "exports",
       "name": "PLAN_STATUSES",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/domain/artifact/status.ts",
+      "type": "exports",
       "name": "SPEC_STATUSES",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/domain/artifact/status.ts",
+      "type": "exports",
       "name": "parsePlanStatus",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/domain/artifact/status.ts",
+      "type": "exports",
       "name": "parseSpecStatus",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/domain/branded.ts",
+      "type": "exports",
       "name": "decodeGateProfileId",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/domain/branded.ts",
+      "type": "exports",
       "name": "decodeWorkspaceId",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/domain/branded.ts",
+      "type": "types",
       "name": "GateProfileId",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/domain/branded.ts",
+      "type": "types",
       "name": "WorkspaceId",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/domain/brief/render.ts",
+      "type": "exports",
       "name": "BRIEF_PUSH_CAP",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/domain/cost/fit.ts",
+      "type": "exports",
       "name": "REFERENCE_MODEL",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/domain/cost/fit.ts",
+      "type": "exports",
       "name": "RUN_DRAWS",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/domain/cost/fit.ts",
+      "type": "exports",
       "name": "RUN_SEED",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/domain/cost/fit.ts",
+      "type": "exports",
       "name": "repriceRatio",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/domain/cost/history.ts",
+      "type": "exports",
       "name": "MIN_SAMPLE_USD",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/domain/cost/ledger.ts",
+      "type": "exports",
       "name": "CUMULATIVE_SINCE",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/domain/cost/ledger.ts",
+      "type": "exports",
       "name": "messageCostUsd",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/domain/cost/ledger.ts",
+      "type": "exports",
       "name": "reportsCumulative",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/domain/decide/doctrine.ts",
+      "type": "exports",
       "name": "principleIdsOf",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/domain/decide/handAuthored.ts",
+      "type": "exports",
       "name": "stampHandVerdicts",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/domain/decide/revision.ts",
+      "type": "exports",
       "name": "stampSessionVerdicts",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/domain/decide/verdicts.ts",
+      "type": "types",
       "name": "GivenVerdict",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/domain/disposition.ts",
+      "type": "types",
       "name": "DispositionKind",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/domain/disposition.ts",
+      "type": "types",
       "name": "EventDispositionMatrix",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/domain/events.ts",
+      "type": "types",
       "name": "AgentInvocationCompleted",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/domain/events.ts",
+      "type": "types",
       "name": "ArtifactCompletionFailed",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/domain/events.ts",
+      "type": "types",
       "name": "CleanupCompleted",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/domain/events.ts",
+      "type": "types",
       "name": "CleanupFailed",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/domain/events.ts",
+      "type": "types",
       "name": "CommitCreated",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/domain/events.ts",
+      "type": "types",
       "name": "CommitFailed",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/domain/events.ts",
+      "type": "types",
       "name": "GateFailed",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/domain/events.ts",
+      "type": "types",
       "name": "GatePassed",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/domain/events.ts",
+      "type": "types",
       "name": "GateStepRefused",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/domain/events.ts",
+      "type": "types",
       "name": "HandoffMissing",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/domain/events.ts",
+      "type": "types",
       "name": "PhaxEventType",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/domain/events.ts",
+      "type": "types",
       "name": "RateLimitDetected",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/domain/events.ts",
+      "type": "types",
       "name": "WorktreeCreated",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/domain/gate/attemptFiles.ts",
+      "type": "exports",
       "name": "attemptNumberOf",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/domain/gate/attemptFiles.ts",
+      "type": "exports",
       "name": "recordedAttempts",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/domain/init/detect.ts",
+      "type": "exports",
       "name": "slugify",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/domain/interactive/handoff.ts",
+      "type": "exports",
       "name": "INTERACTIVE_HANDOFF_SECTIONS",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/domain/interactive/turnPrompts.ts",
+      "type": "exports",
       "name": "CLOSING_DIFF_LIMIT_BYTES",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/domain/plan/acceptanceCheck.ts",
+      "type": "types",
       "name": "AcceptanceCheckPhase",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/domain/plan/interactiveCheck.ts",
+      "type": "types",
       "name": "InteractiveCheckPhase",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/domain/plan/lint.ts",
+      "type": "types",
       "name": "LintCheck",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/domain/plan/lint.ts",
+      "type": "types",
       "name": "LintSeverity",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/domain/plan/phaseHeader.ts",
+      "type": "exports",
       "name": "readHeaderParagraph",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/domain/plan/phaseHeader.ts",
+      "type": "types",
       "name": "HeaderParagraph",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/domain/plan/planPath.ts",
+      "type": "exports",
       "name": "describeNotCanonical",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/domain/plan/planPath.ts",
+      "type": "exports",
       "name": "isCanonicalPlanPath",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/domain/plan/testLineGrammar.ts",
+      "type": "exports",
       "name": "parseTestLine",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/domain/planOverlap/compute.ts",
+      "type": "exports",
       "name": "classifyShared",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/domain/publish/prBody.ts",
+      "type": "exports",
       "name": "PR_BODY_MAX_BYTES",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/domain/reconciliation/global.ts",
+      "type": "types",
       "name": "GlobalFileEntry",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/domain/reconciliation/global.ts",
+      "type": "types",
       "name": "GlobalFileStatus",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/domain/reconciliation/types.ts",
+      "type": "types",
       "name": "ChangeStatus",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/domain/reducer.ts",
+      "type": "exports",
       "name": "describeCause",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/domain/revise/revision.ts",
+      "type": "exports",
       "name": "appendedOpenQuestions",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/domain/revise/revision.ts",
+      "type": "exports",
       "name": "firstQuestionFreezeViolation",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/domain/revise/revision.ts",
+      "type": "exports",
       "name": "restoreLineage",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/domain/revise/revision.ts",
+      "type": "exports",
       "name": "revisedByTrailer",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/domain/routing/catalog.ts",
+      "type": "exports",
       "name": "isDeprecated",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/domain/routing/phaseModelPolicy.ts",
+      "type": "exports",
       "name": "phaseModelPolicyFindings",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/domain/routing/prices.ts",
+      "type": "exports",
       "name": "CLAUDE_LIST_PRICES",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/domain/runRef.ts",
+      "type": "exports",
       "name": "formatQualifiedName",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/domain/runRef.ts",
+      "type": "exports",
       "name": "parseRunKey",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/domain/security/agentCommands.ts",
+      "type": "exports",
       "name": "ARCHITECTURE_AGENT_COMMAND",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/domain/security/capabilities.ts",
+      "type": "types",
       "name": "JailStrength",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/domain/security/capabilities.ts",
+      "type": "types",
       "name": "SecurityMark",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/domain/security/phaseGuard.ts",
+      "type": "exports",
       "name": "PHASE_GUARD_CLASSIFICATION",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/domain/security/phaseGuard.ts",
+      "type": "types",
       "name": "PhaseGuardClass",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/domain/security/protectedPaths.ts",
+      "type": "exports",
       "name": "mirroredAtTarget",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/domain/security/protectedPaths.ts",
+      "type": "exports",
       "name": "nativeProtectedGlobs",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/domain/security/protectedPaths.ts",
+      "type": "exports",
       "name": "reachesBelow",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/domain/security/protectedPaths.ts",
+      "type": "types",
       "name": "NativeProtectedGlob",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/domain/security/protectedPaths.ts",
+      "type": "types",
       "name": "ProtectedChangeKind",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/domain/security/skillEditGrants.ts",
+      "type": "exports",
       "name": "resolveSkillEditGrants",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/domain/security/stopPosture.ts",
+      "type": "exports",
       "name": "phaxTurnsOf",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/domain/security/stopPosture.ts",
+      "type": "exports",
       "name": "readOnlyNarrowingOf",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/domain/security/stopPosture.ts",
+      "type": "types",
       "name": "PhaxTurn",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/domain/security/stopPosture.ts",
+      "type": "types",
       "name": "ReadOnlyNarrowing",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/domain/session/claudeAuthentication.ts",
+      "type": "exports",
       "name": "CLAUDE_NOT_AUTHENTICATED_SIGNATURES",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/domain/session/claudePermissionFlags.ts",
+      "type": "exports",
       "name": "gateCommandAllowRules",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/domain/session/outcome.ts",
+      "type": "exports",
       "name": "FAILURE_KINDS",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/domain/session/outcome.ts",
+      "type": "exports",
       "name": "isTransientFailure",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/domain/session/signatures.ts",
+      "type": "exports",
       "name": "NETWORK_SIGNATURES",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/domain/session/signatures.ts",
+      "type": "exports",
       "name": "normalizeResetAt",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/domain/skills/catalog.ts",
+      "type": "exports",
       "name": "EXPOSED_SKILLS",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/domain/skills/catalog.ts",
+      "type": "exports",
       "name": "PHAX_CLI_SKILL",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/domain/skills/catalog.ts",
+      "type": "exports",
       "name": "PHAX_DECIDE_REVIEW_SKILL",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/domain/skills/catalog.ts",
+      "type": "exports",
       "name": "PHAX_PLANNING_SKILL",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/domain/skills/catalog.ts",
+      "type": "exports",
       "name": "PHAX_SPEC_SKILL",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/domain/state.ts",
+      "type": "exports",
       "name": "archiveRun",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/domain/state.ts",
+      "type": "exports",
       "name": "committedToCleanedUp",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/domain/state.ts",
+      "type": "exports",
       "name": "committedToReviewOpen",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/domain/state.ts",
+      "type": "exports",
       "name": "completeRun",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/domain/state.ts",
+      "type": "exports",
       "name": "failRun",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/domain/state.ts",
+      "type": "exports",
       "name": "interruptRun",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/domain/state.ts",
+      "type": "exports",
       "name": "openRunReview",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/domain/state.ts",
+      "type": "exports",
       "name": "pendingToSettingUp",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/domain/state.ts",
+      "type": "exports",
       "name": "rateLimitPhase",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/domain/state.ts",
+      "type": "exports",
       "name": "rateLimitRun",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/domain/state.ts",
+      "type": "exports",
       "name": "rateLimitedToRunning",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/domain/state.ts",
+      "type": "exports",
       "name": "resumeRateLimitedRun",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/domain/state.ts",
+      "type": "exports",
       "name": "runningToPassed",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/domain/state.ts",
+      "type": "exports",
       "name": "settingUpToRunning",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/domain/state.ts",
+      "type": "exports",
       "name": "skipPhase",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/domain/state.ts",
+      "type": "exports",
       "name": "startRun",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/domain/state.ts",
+      "type": "exports",
       "name": "stopRun",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/domain/state.ts",
+      "type": "types",
       "name": "PhaseSubStateName",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/domain/state.ts",
+      "type": "types",
       "name": "PhaxStateName",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/domain/state.ts",
+      "type": "types",
       "name": "RunState",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/domain/telemetry/report.ts",
+      "type": "exports",
       "name": "BODY_THRESHOLD_BYTES",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/domain/telemetry/report.ts",
+      "type": "exports",
       "name": "TAIL_SIZE",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/domain/whatsNext.ts",
+      "type": "exports",
       "name": "RESUME_BUFFER_SECONDS",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/domain/whatsNext.ts",
+      "type": "exports",
       "name": "resumeWhenClearCommand",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/domain/whatsNext.ts",
+      "type": "exports",
       "name": "secondsUntil",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/infra/fakes/editor.ts",
+      "type": "exports",
       "name": "FakeEditorImpl",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/infra/fakes/github.ts",
+      "type": "exports",
       "name": "FakeGitHubImpl",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/infra/fakes/github.ts",
+      "type": "types",
       "name": "GitHubCall",
       "reason": "debt"
     },
     {
-      "type": "files",
       "file": "src/infra/fakes/index.ts",
+      "type": "files",
       "name": "src/infra/fakes/index.ts",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/infra/fakes/lock.ts",
+      "type": "exports",
       "name": "FakeLockImpl",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/infra/fakes/session.ts",
+      "type": "exports",
       "name": "FakeSessionImpl",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/infra/fakes/session.ts",
+      "type": "types",
       "name": "FakeSessionInvocation",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/infra/providers/claudeCode.ts",
+      "type": "exports",
       "name": "buildArgs",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/infra/providers/claudeCode.ts",
+      "type": "exports",
       "name": "buildCompletionArgs",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/infra/providers/claudeCode.ts",
+      "type": "exports",
       "name": "buildProbeArgs",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/infra/providers/claudeSkillEditSettings.ts",
+      "type": "exports",
       "name": "buildSkillEditGrantSettings",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/infra/providers/codexCli.ts",
+      "type": "exports",
       "name": "buildCodexArgs",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/infra/providers/codexCli.ts",
+      "type": "exports",
       "name": "buildCodexCompletionArgs",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/infra/providers/codexCli.ts",
+      "type": "exports",
       "name": "codexSessionDayFolders",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/infra/providers/mistralVibe.ts",
+      "type": "exports",
       "name": "buildVibeArgs",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/infra/telemetry/composite.ts",
+      "type": "exports",
       "name": "makeCompositeSystemTelemetryLayer",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/infra/telemetry/inMemory.ts",
+      "type": "exports",
       "name": "makeInMemoryTelemetryLayer",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/infra/telemetry/jsonFile.ts",
+      "type": "exports",
       "name": "makeJsonFileSystemTelemetryLayer",
       "reason": "debt"
     },
     {
-      "type": "types",
+      "file": "src/infra/terminal.ts",
+      "type": "exports",
+      "name": "makeNodeTerminalLayer",
+      "reason": "debt"
+    },
+    {
       "file": "src/ports/fs.ts",
+      "type": "types",
       "name": "WriteModeOptions",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/ports/git.ts",
+      "type": "types",
       "name": "WriteTreeCommitInput",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/ports/shell.ts",
+      "type": "types",
       "name": "ShellRunOptions",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/schemas/answerSchemas.ts",
+      "type": "exports",
       "name": "ANSWER_FORMATS",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/schemas/approvalRecord.ts",
+      "type": "exports",
       "name": "encodeApprovalRecordFile",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/schemas/artifactStatus.ts",
+      "type": "exports",
       "name": "decodePlanStatus",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/schemas/artifactStatus.ts",
+      "type": "exports",
       "name": "decodeSpecStatus",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/schemas/artifactStatusDocument.ts",
+      "type": "exports",
       "name": "encodeArtifactStatusFile",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/schemas/claudeStream.ts",
+      "type": "types",
       "name": "ClaudeStreamEvent",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/schemas/claudeStream.ts",
+      "type": "types",
       "name": "StreamWindowReading",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/schemas/codeReview.ts",
+      "type": "exports",
       "name": "encodeCodeReviewFile",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/schemas/complianceReview.ts",
+      "type": "exports",
       "name": "encodeComplianceReviewFile",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/schemas/complianceReview.ts",
+      "type": "types",
       "name": "Verdict",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/schemas/decisionRecord.ts",
+      "type": "exports",
       "name": "DecisionRecordModeSchema",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/schemas/decisionRecord.ts",
+      "type": "exports",
       "name": "InteractiveDecisionOutcomeSchema",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/schemas/decisionRecord.ts",
+      "type": "exports",
       "name": "VerdictsDecisionOutcomeSchema",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/schemas/findingList.ts",
+      "type": "exports",
       "name": "encodeFindingListFile",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/schemas/firstReading.ts",
+      "type": "exports",
       "name": "encodeFirstReadingFile",
       "reason": "debt"
     },
     {
-      "type": "exports",
+      "file": "src/schemas/globalReconciliation.ts",
+      "type": "types",
+      "name": "GlobalFileEntry",
+      "reason": "debt"
+    },
+    {
       "file": "src/schemas/interactiveHandoff.ts",
+      "type": "exports",
       "name": "encodeInteractiveHandoffFile",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/schemas/persisted.ts",
+      "type": "exports",
       "name": "readPersisted",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/schemas/persisted.ts",
+      "type": "exports",
       "name": "readPlanDocumentFile",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/schemas/persisted.ts",
+      "type": "exports",
       "name": "readSchemaBornPersisted",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/schemas/persisted.ts",
+      "type": "exports",
       "name": "readSpecDocumentFile",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/schemas/persisted.ts",
+      "type": "types",
       "name": "MissingFact",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/schemas/persisted.ts",
+      "type": "types",
       "name": "PersistedSpec",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/schemas/persisted.ts",
+      "type": "types",
       "name": "SchemaBornPersistedSpec",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/schemas/phaxConfig.ts",
+      "type": "exports",
       "name": "BriefConfigSchema",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/schemas/phaxConfig.ts",
+      "type": "exports",
       "name": "ComplianceReviewConfigSchema",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/schemas/phaxConfig.ts",
+      "type": "exports",
       "name": "DEFAULT_AUTHORING_EFFORT",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/schemas/phaxConfig.ts",
+      "type": "exports",
       "name": "DEFAULT_AUTHORING_MODEL",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/schemas/phaxConfig.ts",
+      "type": "exports",
       "name": "DEFAULT_CODE_REVIEW_MODEL",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/schemas/phaxConfig.ts",
+      "type": "exports",
       "name": "DEFAULT_COMPLIANCE_REVIEW_MODEL",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/schemas/phaxConfig.ts",
+      "type": "exports",
       "name": "PlanAuditorConfigSchema",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/schemas/phaxConfig.ts",
+      "type": "exports",
       "name": "PublishConfigSchema",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/schemas/phaxConfig.ts",
+      "type": "types",
       "name": "BriefConfig",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/schemas/planLint.ts",
+      "type": "exports",
       "name": "encodePlanLintFile",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/schemas/planOverview.ts",
+      "type": "exports",
       "name": "encodePlanOverviewFile",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/schemas/planPath.ts",
+      "type": "exports",
       "name": "PLAN_PATH_PATTERN",
       "reason": "debt"
     },
     {
-      "type": "exports",
+      "file": "src/schemas/publication.ts",
+      "type": "types",
+      "name": "Publication",
+      "reason": "debt"
+    },
+    {
       "file": "src/schemas/questions.ts",
+      "type": "exports",
       "name": "AUTHORING_ARBITRATED_MESSAGE",
       "reason": "debt"
     },
     {
-      "type": "types",
       "file": "src/schemas/questions.ts",
+      "type": "types",
       "name": "LiftedVerdict",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/schemas/reconciliation.ts",
+      "type": "exports",
       "name": "encodePhaseFileReconciliation",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/schemas/recordsConfig.ts",
+      "type": "exports",
       "name": "RecordsDestinationSchema",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/schemas/refusal/render.ts",
+      "type": "exports",
       "name": "formatActual",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/schemas/runList.ts",
+      "type": "exports",
       "name": "encodeRunListFile",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/schemas/schemaUrl.ts",
+      "type": "exports",
       "name": "FORMAT_IDS",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/schemas/schemaUrl.ts",
+      "type": "exports",
       "name": "PRE_SCHEMA_FORMAT_IDS",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/schemas/schemaUrl.ts",
+      "type": "exports",
       "name": "SCHEMA_BORN_FORMAT_IDS",
       "reason": "debt"
     },
     {
+      "file": "src/schemas/securityPosture.ts",
       "type": "exports",
+      "name": "decodeSecurityPosture",
+      "reason": "debt"
+    },
+    {
       "file": "src/schemas/specApprovalRecord.ts",
+      "type": "exports",
       "name": "encodeSpecApprovalRecordFile",
       "reason": "debt"
     },
     {
-      "type": "files",
       "file": "src/schemas/telemetryEvents.ts",
+      "type": "files",
       "name": "src/schemas/telemetryEvents.ts",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/schemas/testLine.ts",
+      "type": "exports",
       "name": "RESERVED_CRITERIA",
       "reason": "debt"
     },
     {
-      "type": "exports",
       "file": "src/schemas/testLine.ts",
+      "type": "exports",
       "name": "TestLoopSchema",
       "reason": "debt"
     }
