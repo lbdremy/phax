@@ -68,7 +68,9 @@ interface RecordDiffStat {
  * that reads, with its deviation, justification and gap counts (no gap
  * without a phase-handoff-findings.json); `interactive` at a declared stop,
  * whose phase-handoff.md is the person's; `legacy` when it carries an earlier
- * release's phase-handoff.md alone; null when it carries none.
+ * release's phase-handoff.md alone; `unreadable` when it carries a
+ * phase-handoff.json that is not JSON or does not decode; null when it carries
+ * none.
  */
 type ExplainedHandoff =
   | {
@@ -79,6 +81,7 @@ type ExplainedHandoff =
     }
   | { readonly kind: "interactive" }
   | { readonly kind: "legacy" }
+  | { readonly kind: "unreadable" }
   | null;
 
 export interface ExplainedRecord {
@@ -260,6 +263,7 @@ function handoffOf(
       gaps: findings?.findings.length ?? 0,
     };
   }
+  if (artifacts.has("phase-handoff.json")) return { kind: "unreadable" };
   if (manifest.stop?.cause === "declared") return { kind: "interactive" };
   return artifacts.has("phase-handoff.md") ? { kind: "legacy" } : null;
 }

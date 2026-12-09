@@ -72,11 +72,11 @@ A run started by 0.46 or earlier does not resume: 0.47.0 refuses it with exit 2,
 | `handoff-generation.jsonl`     | The handoff turn's transcript.                                                               |
 | `handoff-correction-0N.jsonl`  | A corrective resume's transcript.                                                            |
 
-The record carries the same files. `phax records explain` shows the phase's handoff as `structured` (it carries `phase-handoff.json`), `interactive` (a declared stop's files, no `phase-handoff.json`) or `legacy` (Markdown only).
+The record carries the same files. `phax records explain` shows the phase's handoff as `structured` (it carries `phase-handoff.json`), `interactive` (a declared stop's files, no `phase-handoff.json`), `legacy` (Markdown only) or `unreadable` (a `phase-handoff.json` that is not JSON or does not decode, whatever Markdown sits beside it).
 
 The rendering has five sections: `## What was delivered`, `## Key decisions and why`, `## Exact locations (file paths and exported names)`, `## What a reader needs to know` and `## Deviations and their justifications`. An empty section reads `- (none)`.
 
-The readers read the document or this rendering: the next phase's prompt, a stop's seeds, the review handoff, the compliance review, the PR body and `phax records explain`. The PR body's phase lines read `N deviations, J justifications, G gaps`, and its **Needs your review** section lists `### Handoff gaps` and `### Justified deviations`. A phase with a Markdown handoff alone reads `N deviations, not checked`.
+The readers read the document or this rendering: the next phase's prompt, a stop's seeds, the review handoff, the compliance review, the PR body and `phax records explain`. The PR body's phase lines read `N deviations, J justifications, G gaps`, and its **Needs your review** section lists `### Handoff gaps` and `### Justified deviations`. A phase with a Markdown handoff alone reads `N deviations, not checked`. A phase whose `phase-handoff.json` does not read reads `handoff unreadable`, and **Handoff gaps** lists it as not checked.
 
 ## Renamed and deleted deviations
 

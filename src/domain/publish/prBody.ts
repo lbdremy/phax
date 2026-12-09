@@ -30,7 +30,8 @@ export type HandoffGap = HandoffFindings["findings"][number];
  * What a phase's handoff tells its readers: the accepted document with the
  * gaps it was accepted with (none when the phase has no findings file), the
  * deviation count of a handoff an earlier release wrote as Markdown alone
- * (`legacy`, never checked), or nothing (no handoff phax reads, or a person's
+ * (`legacy`, never checked), a phase-handoff.json that is there but does not
+ * read (`unreadable`), or nothing (no handoff phax reads, or a person's
  * handoff at a declared stop).
  */
 export type PhaseHandoffFacts =
@@ -40,12 +41,21 @@ export type PhaseHandoffFacts =
       readonly gaps: ReadonlyArray<HandoffGap>;
     }
   | { readonly kind: "legacy"; readonly deviations: number }
+  | { readonly kind: "unreadable" }
   | { readonly kind: "none" };
 
 /** A phase's handoff facts, by phase. */
 export interface PhaseHandoffEntry {
   readonly phaseId: string;
   readonly handoff: PhaseHandoffFacts;
+}
+
+/**
+ * The line the PR body lists under its handoff gaps for a phase whose
+ * phase-handoff.json does not read: none of its deviations was checked.
+ */
+export function renderUnreadableHandoff(phaseId: string): string {
+  return `- ${phaseId} · \`phase-handoff.json\` does not read: its deviations were not checked`;
 }
 
 /**
@@ -133,7 +143,11 @@ export function buildShortPrBody(input: ShortPrBodyInput): ShortPrBody {
   const maxBytes = input.maxBytes ?? PR_BODY_MAX_BYTES;
   const handoffs = phaseHandoffsInOrder(input);
   const gapLines = handoffs.flatMap(({ phaseId, handoff }) =>
-    handoff.kind === "structured" ? handoff.gaps.map((gap) => renderHandoffGap(phaseId, gap)) : [],
+    handoff.kind === "structured"
+      ? handoff.gaps.map((gap) => renderHandoffGap(phaseId, gap))
+      : handoff.kind === "unreadable"
+        ? [renderUnreadableHandoff(phaseId)]
+        : [],
   );
   const justifiedLines = renderJustifiedLines(handoffs);
   const attentionPoints =
@@ -278,6 +292,7 @@ function renderPhases(input: ShortPrBodyInput): string {
 // phase without a handoff phax reads.
 function handoffCount(handoff: PhaseHandoffFacts): string | null {
   if (handoff.kind === "none") return null;
+  if (handoff.kind === "unreadable") return "handoff unreadable";
   if (handoff.kind === "legacy") {
     return handoff.deviations === 0
       ? "no deviation"

@@ -23,7 +23,7 @@ A successful command writes its answer on stdout: one JSON value, indented by tw
 
 A `paused` outcome's `reason` includes `handoff-refused`: a phase's handoff draft still did not decode after its two corrective resumes (exit 1; see [The phase handoff](phase-handoff.md#handoff-refused-and-phax-resume)).
 
-`phax records explain <commit> --json` answers a `handoff` field in place of the earlier `handoffPresent` boolean: `{"kind":"structured","deviations":3,"justifications":2,"gaps":0}` for a phase that carries `phase-handoff.json`, `{"kind":"interactive"}` for a declared stop's handoff, `{"kind":"legacy"}` for a Markdown-only one, or `null` when the record has none.
+`phax records explain <commit> --json` answers a `handoff` field in place of the earlier `handoffPresent` boolean: `{"kind":"structured","deviations":3,"justifications":2,"gaps":0}` for a phase that carries `phase-handoff.json`, `{"kind":"interactive"}` for a declared stop's handoff, `{"kind":"legacy"}` for a Markdown-only one, `{"kind":"unreadable"}` for a `phase-handoff.json` that is not JSON or does not decode (whatever Markdown sits beside it), or `null` when the record has none.
 
 ### The `phax handoff` commands
 

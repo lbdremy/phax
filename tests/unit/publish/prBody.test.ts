@@ -377,6 +377,21 @@ describe("buildShortPrBody — shape", () => {
     expect(needs).not.toContain("tests/fixtures/invoices");
   });
 
+  it("reports a phase whose phase-handoff.json does not read as unreadable, never as legacy", () => {
+    const body = build({
+      phaseHandoffs: [{ phaseId: "phase-01", handoff: { kind: "unreadable" } }],
+    });
+    expect(section(body, "## Phases")).toContain(
+      "- `phase-01` The greet command — conformant · handoff unreadable",
+    );
+    const needs = section(body, "## Needs your review");
+    expect(needs).toContain(
+      "### Handoff gaps\n\n- phase-01 · `phase-handoff.json` does not read: its deviations were not checked",
+    );
+    expect(body).not.toContain("handoff written before phax");
+    expect(body).not.toContain("not checked: handoff");
+  });
+
   it("names an unknown path's kind and keeps a gap on one line", () => {
     const needs = section(
       build({
