@@ -147,12 +147,6 @@
     },
     {
       "type": "exports",
-      "file": "src/app/handoffGuidance.ts",
-      "name": "buildHandoffGuidanceBlock",
-      "reason": "debt"
-    },
-    {
-      "type": "exports",
       "file": "src/app/initProject.ts",
       "name": "initProject",
       "reason": "debt"
