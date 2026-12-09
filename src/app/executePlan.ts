@@ -103,6 +103,7 @@ import { evaluateProviderSecurity, securityFilterFor } from "../domain/security/
 import { partialAllowPrefixes } from "../domain/gate/partialCommand.js";
 import {
   computeFrozenAgentCommands,
+  HANDOFF_AGENT_COMMANDS,
   plainBeforeGateCommands,
 } from "../domain/security/agentCommands.js";
 import { resolvedRunOrder } from "../domain/gate/beforeGate.js";
@@ -583,14 +584,21 @@ export function executePlan(
   // A configured brief provider grants the in-phase agent `phax brief`.
   const briefCommands = config.brief !== undefined ? ["phax brief"] : [];
 
-  // The frozen agent commands a phase session of `provider` is given under `policy`.
-  function frozenCommandsFor(provider: ProviderId, policy: SecurityPolicy): FrozenAgentCommands {
+  // The frozen agent commands a phase session of `provider` is given under `policy`. The
+  // handoff turn (its corrective resumes included), and only it, is also given the
+  // `phax handoff` commands; the phase turn and a fix session never are.
+  function frozenCommandsFor(
+    provider: ProviderId,
+    policy: SecurityPolicy,
+    turn: "phase" | "handoff" = "phase",
+  ): FrozenAgentCommands {
     return computeFrozenAgentCommands({
       configCommands: policy.agentCommands,
       gateCommands: gateCommandStrings,
       beforeGateCommands,
       partialCommands: partialPrefixes,
       briefCommands,
+      ...(turn === "handoff" ? { handoffCommands: HANDOFF_AGENT_COMMANDS } : {}),
       requiredCommands: plan.run.requiredCommands,
       provider,
     });
@@ -1040,6 +1048,36 @@ export function executePlan(
         }),
       );
     });
+  }
+
+  // The phase's security.json rewritten with the posture a resumed session (a fix session, the
+  // handoff turn) is given, keeping its stop section and routing skips.
+  function applySessionPosture(args: {
+    readonly phaseId: string;
+    readonly phaseFolderPath: string;
+    readonly provider: ProviderId;
+    readonly policy: SecurityPolicy;
+    readonly frozen: FrozenAgentCommands;
+    readonly skillEditGrants: readonly string[];
+    readonly kept: KeptPosture;
+  }): Effect.Effect<void, FsError, FileSystem | SystemTelemetry> {
+    const evaluation = evaluateProviderSecurity(args.provider, args.policy);
+    return applySecurityPosture(
+      args.phaseId,
+      args.phaseFolderPath,
+      phasePosture({
+        policy: args.policy,
+        provider: args.provider,
+        downgraded: evaluation.downgraded,
+        marks: evaluation.marks,
+        mcpServers,
+        frozen: args.frozen,
+        skillEditGrants: args.skillEditGrants,
+        protectedList: runProtectedList,
+        providerSkippedForSecurity: args.kept.providerSkippedForSecurity,
+        stop: args.kept.stop,
+      }),
+    );
   }
 
   // cleanupPhase dispatches CleanupStarted/CleanupCompleted internally.
@@ -1719,7 +1757,8 @@ export function executePlan(
             worktreePath: resumeWorktreePath,
             phaseFolderPath,
             policy,
-            frozen: frozenCommandsFor(provider, policy),
+            // A resume into the handoff turn starts the handoff turn's session.
+            frozen: frozenCommandsFor(provider, policy, resumeFromHandoff ? "handoff" : "phase"),
             skillEditGrants,
           }),
         };
@@ -2242,6 +2281,9 @@ export function executePlan(
       let worktreePath: WorktreePath;
       let sessionId: ClaudeSessionId;
       let agentOptions: AgentRunOptions;
+      // What each rewrite of the phase's security.json keeps (its stop section and the routing
+      // skips of the phase's entry): set by the fresh entry or the re-entry below.
+      let phaseKept: KeptPosture;
       // Built at most once per phase entry, and shared by the brief request
       // and the gate request.
       let phaseFacts: GateRequest | undefined;
@@ -2354,29 +2396,28 @@ export function executePlan(
           frozen: resumeFrozenResult,
           skillEditGrants,
         });
-        // Every session this re-entry resumes (a fix session, a handoff turn)
-        // is given this posture: the phase's security.json says so before the
-        // first of them, its stop section and routing skips kept as read
-        // before RunResumeRequested. A cleanup or completion re-entry resumes
-        // none and leaves the file as it was.
-        if (isResumeFromGate || isResumeFromHandoff || isResumeFromCommit) {
-          const evaluation = evaluateProviderSecurity(binding.provider, securityPolicy);
-          yield* applySecurityPosture(
-            phase.id,
+        // Its stop section and routing skips are kept as read before
+        // RunResumeRequested.
+        phaseKept = {
+          providerSkippedForSecurity: keptPosture?.providerSkippedForSecurity ?? [],
+          stop: keptPosture?.stop ?? null,
+        };
+        // A fix session this re-entry resumes is given this posture: the
+        // phase's security.json says so before the first of them. A handoff
+        // turn is given its own, which the file is rewritten with just before
+        // it (below), so a resume into the handoff turn writes it there alone.
+        // A cleanup or completion re-entry resumes none and leaves the file as
+        // it was.
+        if (isResumeFromGate || isResumeFromCommit) {
+          yield* applySessionPosture({
+            phaseId: phase.id,
             phaseFolderPath,
-            phasePosture({
-              policy: securityPolicy,
-              provider: binding.provider,
-              downgraded: evaluation.downgraded,
-              marks: evaluation.marks,
-              mcpServers,
-              frozen: resumeFrozenResult,
-              skillEditGrants,
-              protectedList: runProtectedList,
-              providerSkippedForSecurity: keptPosture?.providerSkippedForSecurity ?? [],
-              stop: keptPosture?.stop ?? null,
-            }),
-          );
+            provider: binding.provider,
+            policy: securityPolicy,
+            frozen: resumeFrozenResult,
+            skillEditGrants,
+            kept: phaseKept,
+          });
         }
       } else {
         // Each phase gets its own branch (<run.branch>--<phaseId>) so multiple
@@ -2502,6 +2543,10 @@ export function executePlan(
           phaseFolderPath,
           skillEditGrants,
         });
+        phaseKept = {
+          providerSkippedForSecurity: resolution.skippedForSecurity ?? [],
+          stop: null,
+        };
 
         yield* Effect.tryPromise({
           try: () =>
@@ -2859,9 +2904,28 @@ export function executePlan(
                   runId,
                 }),
               };
+        // The handoff turn is given the phase's commands and the `phax handoff`
+        // ones, fresh or resumed into: its security.json says so first.
+        const handoffFrozen = frozenCommandsFor(
+          agentOptions.provider,
+          agentOptions.security,
+          "handoff",
+        );
+        yield* applySessionPosture({
+          phaseId: phase.id,
+          phaseFolderPath,
+          provider: agentOptions.provider,
+          policy: agentOptions.security,
+          frozen: handoffFrozen,
+          skillEditGrants,
+          kept: phaseKept,
+        });
         yield* generatePhaseHandoff({
           sessionId,
-          agentOptions,
+          agentOptions: {
+            ...agentOptions,
+            agentCommands: handoffFrozen.records.map((r) => r.command),
+          },
           phaseFolderPath,
           worktreePath,
           runPath,

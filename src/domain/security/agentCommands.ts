@@ -6,7 +6,7 @@ import { stepCommandStrings, type StepCommand } from "../gate/stepCommand.js";
 
 export interface AgentCommandRecord {
   readonly command: string;
-  readonly source: "config" | "gate" | "before-gate" | "partial" | "brief";
+  readonly source: "config" | "gate" | "before-gate" | "partial" | "brief" | "handoff";
   readonly explicit: boolean;
   readonly requiredByPlan: boolean;
   readonly enforcement: CommandEnforcement;
@@ -37,6 +37,18 @@ export const CODE_REVIEW_AGENT_COMMANDS: readonly string[] = [
   "git status",
   "git ls-files",
   "git blame",
+];
+
+/**
+ * The commands the handoff turn of a headless phase, and only it (its corrective resumes
+ * included), is granted: how its agent fills and checks `.phax-context/handoff.json`. Granted
+ * narrowly, so no other `phax` command is.
+ */
+export const HANDOFF_AGENT_COMMANDS: readonly string[] = [
+  "phax handoff justify",
+  "phax handoff add",
+  "phax handoff check",
+  "phax handoff deviations",
 ];
 
 /** The one command a headless plan authoring session is granted when a provider or assignment bounds are configured. */
@@ -87,6 +99,9 @@ export function computeFrozenAgentCommands(input: {
   readonly partialCommands: readonly string[];
   /** Granted by a configured brief provider (`phax brief`), after config and gate entries. */
   readonly briefCommands: readonly string[];
+  /** Granted to the handoff turn alone (`HANDOFF_AGENT_COMMANDS`), after brief entries.
+   *  Absent: the session is not a handoff turn. */
+  readonly handoffCommands?: readonly string[];
   readonly requiredCommands: readonly string[];
   readonly provider: ProviderId;
 }): { readonly records: readonly AgentCommandRecord[]; readonly degraded: boolean } {
@@ -94,7 +109,8 @@ export function computeFrozenAgentCommands(input: {
   const normalisedRequired = new Set(input.requiredCommands.map(normalise).filter(Boolean));
 
   // Build ordered, deduplicated map: config entries take precedence over gate
-  // entries, then before-gate entries, then partial entries, then brief entries.
+  // entries, then before-gate entries, then partial entries, then brief entries, then
+  // handoff entries.
   const seen = new Map<string, { source: AgentCommandRecord["source"]; explicit: boolean }>();
 
   for (const raw of input.configCommands) {
@@ -129,6 +145,13 @@ export function computeFrozenAgentCommands(input: {
     const cmd = normalise(raw);
     if (cmd && !seen.has(cmd)) {
       seen.set(cmd, { source: "brief", explicit: false });
+    }
+  }
+
+  for (const raw of input.handoffCommands ?? []) {
+    const cmd = normalise(raw);
+    if (cmd && !seen.has(cmd)) {
+      seen.set(cmd, { source: "handoff", explicit: false });
     }
   }
 

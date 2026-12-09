@@ -12,8 +12,32 @@ const MarksBeforeV5Schema = Schema.Array(
   Schema.Literals(["partial-filesystem", "mcp-unenforced", "command-precision"]),
 );
 
-/** The fields every version writes, with that version's marks in their place. */
-function postureBaseFields<Marks extends Schema.Top>(marks: Marks) {
+/** Where version 5 records an agent command came from: `handoff` (the handoff turn's grant)
+ *  joined the sources earlier versions wrote, within version 5. */
+const AgentCommandSourceSchema = Schema.Literals([
+  "config",
+  "gate",
+  "partial",
+  "brief",
+  "before-gate",
+  "handoff",
+]);
+
+/** The agent-command sources versions 1 to 4 wrote, before `handoff`. */
+const AgentCommandSourceBeforeV5Schema = Schema.Literals([
+  "config",
+  "gate",
+  "partial",
+  "brief",
+  "before-gate",
+]);
+
+/** The fields every version writes, with that version's marks and agent-command sources in
+ *  their place. */
+function postureBaseFields<Marks extends Schema.Top, Source extends Schema.Top>(
+  marks: Marks,
+  source: Source,
+) {
   return {
     mode: Schema.Literals(["secure", "unsafe", "isolated"]),
     provider: ProviderIdSchema,
@@ -34,7 +58,7 @@ function postureBaseFields<Marks extends Schema.Top>(marks: Marks) {
     agentCommands: Schema.Array(
       Schema.Struct({
         command: Schema.NonEmptyString,
-        source: Schema.Literals(["config", "gate", "partial", "brief", "before-gate"]),
+        source,
         explicit: Schema.Boolean,
         requiredByPlan: Schema.Boolean,
         enforcement: Schema.Literals(["exact", "prefix", "executable", "none"]),
@@ -46,8 +70,11 @@ function postureBaseFields<Marks extends Schema.Top>(marks: Marks) {
   };
 }
 
-const PostureBaseFields = postureBaseFields(MarksSchema);
-const PostureBaseBeforeV5Fields = postureBaseFields(MarksBeforeV5Schema);
+const PostureBaseFields = postureBaseFields(MarksSchema, AgentCommandSourceSchema);
+const PostureBaseBeforeV5Fields = postureBaseFields(
+  MarksBeforeV5Schema,
+  AgentCommandSourceBeforeV5Schema,
+);
 
 const ProviderSkippedForSecurityField = {
   providerSkippedForSecurity: Schema.Array(

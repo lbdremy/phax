@@ -4,6 +4,7 @@ import {
   authoringAgentCommands,
   checkRequiredCommands,
   computeFrozenAgentCommands,
+  HANDOFF_AGENT_COMMANDS,
   plainBeforeGateCommands,
 } from "../../../src/domain/security/agentCommands.js";
 
@@ -253,6 +254,90 @@ describe("computeFrozenAgentCommands — brief grant", () => {
       provider: "codex-cli",
     });
     expect(records[0]?.degraded).toBe(true);
+    expect(degraded).toBe(true);
+  });
+});
+
+describe("computeFrozenAgentCommands — handoff grant", () => {
+  it("HANDOFF_AGENT_COMMANDS names the four phax handoff commands", () => {
+    expect(HANDOFF_AGENT_COMMANDS).toEqual([
+      "phax handoff justify",
+      "phax handoff add",
+      "phax handoff check",
+      "phax handoff deviations",
+    ]);
+  });
+
+  it("handoff commands come after brief commands with source handoff, not explicit", () => {
+    const { records } = computeFrozenAgentCommands({
+      configCommands: ["deno"],
+      gateCommands: ["git commit"],
+      beforeGateCommands: ["pnpm format"],
+      partialCommands: ["pnpm test"],
+      briefCommands: ["phax brief"],
+      handoffCommands: HANDOFF_AGENT_COMMANDS,
+      requiredCommands: [],
+      provider: "claude-code",
+    });
+    expect(records.map((r) => [r.command, r.source])).toEqual([
+      ["deno", "config"],
+      ["git commit", "gate"],
+      ["pnpm format", "before-gate"],
+      ["pnpm test", "partial"],
+      ["phax brief", "brief"],
+      ["phax handoff justify", "handoff"],
+      ["phax handoff add", "handoff"],
+      ["phax handoff check", "handoff"],
+      ["phax handoff deviations", "handoff"],
+    ]);
+    for (const record of records.slice(5)) {
+      expect(record).toMatchObject({ explicit: false, enforcement: "prefix", degraded: false });
+    }
+  });
+
+  it("a handoff command named by an earlier source keeps that source and appears once", () => {
+    const { records } = computeFrozenAgentCommands({
+      configCommands: ["phax  handoff check"],
+      gateCommands: ["phax handoff add"],
+      partialCommands: ["phax handoff justify"],
+      briefCommands: ["phax handoff deviations"],
+      handoffCommands: [...HANDOFF_AGENT_COMMANDS, "phax handoff add"],
+      requiredCommands: [],
+      provider: "claude-code",
+    });
+    expect(records.map((r) => [r.command, r.source])).toEqual([
+      ["phax handoff check", "config"],
+      ["phax handoff add", "gate"],
+      ["phax handoff justify", "partial"],
+      ["phax handoff deviations", "brief"],
+    ]);
+  });
+
+  it("an absent handoff list grants no handoff command", () => {
+    const { records } = computeFrozenAgentCommands({
+      configCommands: ["deno"],
+      gateCommands: [],
+      partialCommands: [],
+      briefCommands: ["phax brief"],
+      requiredCommands: [],
+      provider: "claude-code",
+    });
+    expect(records.map((r) => r.source)).toEqual(["config", "brief"]);
+  });
+
+  it("the narrow handoff commands are degraded on codex, which enforces no command list", () => {
+    const { records, degraded } = computeFrozenAgentCommands({
+      configCommands: [],
+      gateCommands: [],
+      partialCommands: [],
+      briefCommands: [],
+      handoffCommands: HANDOFF_AGENT_COMMANDS,
+      requiredCommands: [],
+      provider: "codex-cli",
+    });
+    expect(records.map((r) => [r.enforcement, r.degraded])).toEqual(
+      HANDOFF_AGENT_COMMANDS.map(() => ["none", true]),
+    );
     expect(degraded).toBe(true);
   });
 });
