@@ -11,7 +11,7 @@ Before the handoff turn, phax writes two files into the phase worktree's `.phax-
 - `handoff.json`, the draft. It has the document's keys, `$schema` first: `delivered`, `decisions`, `locations`, `mustKnow`, `deviations` and `deviationJustifications`. Every deviation of the phase's file reconciliation is already listed in `deviations`; the other lists are empty.
 - `file-reconciliation.json`, a copy of the phase's reconciliation. The commands read only this copy and the draft, never `plan.md` or another phase.
 
-The draft as written is refused: `delivered` needs at least one entry, and each deviation needs a justification. The agent edits the draft only through the commands below. A hand-edited `deviations` list changes nothing: phax judges coverage against the run folder's reconciliation, never against the draft's own list.
+The draft as written is refused: `delivered` needs at least one entry, and each deviation needs a justification. The agent edits the draft only through the commands below. phax judges coverage against the run folder's reconciliation, never against the draft's own list. A hand-edited `deviations` list is still a finding: an entry left out is `dropped`, one whose kind or old path differs is `changed`, and one that is no deviation, or names a path again, is `added`. `phax handoff check` then exits 1, and phax's judgment after the turn sends these findings to the corrective resumes. After the last resume they are not recorded as gaps: the recorded document carries the reconciliation's `deviations`, whatever the draft listed.
 
 On `phax resume` into a handoff turn, phax keeps an existing draft when it decodes and its `deviations` equal the reconciliation's, and writes a fresh one otherwise.
 
