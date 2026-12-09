@@ -1036,6 +1036,161 @@ phax architecture
 phax architecture src/core/billing/totals.ts
 ```
 
+## `phax handoff`
+
+- **Usage:** `phax handoff [SUBCOMMAND]`
+
+Before a phase's handoff turn, phax writes .phax-context/handoff.json, a draft listing every deviation of the phase's file reconciliation, and a copy of that reconciliation as .phax-context/file-reconciliation.json. These commands fill and check the draft, reading only those two files of the phase worktree they run in; outside one, or with no reconciliation in it, each exits 1 saying it works on a phase worktree's handoff draft and reconciliation.
+
+justify <path>... --why <text> adds one justification covering the named deviation paths (--replace moves them from earlier ones). add <field> <value> appends to a section: delivered, decision (with --why <text>), location (with --names <a,b>) or must-know. check [file|-] prints what phax would refuse, the draft by default. deviations lists the phase's deviations with their kinds, then the paths as a JSON array.
+
+Exit codes: 0 done or accepted · 1 refused (a path that is not a deviation, a path already covered, findings, or not a phase worktree) · 64 refused call (no path, empty --why, unknown field, a missing --why or --names, a terminal read as stdin)
+
+### Examples
+
+```
+phax handoff deviations
+```
+
+```
+phax handoff justify tests/fixtures/invoices/a.csv tests/fixtures/invoices/b.csv --why "fixtures the plan named by folder"
+```
+
+```
+phax handoff add delivered "src/app/exportInvoices.ts: the CSV export use case"
+```
+
+```
+phax handoff check
+```
+
+## `phax handoff justify`
+
+- **Usage:** `phax handoff justify <FLAGS> <path>…`
+
+Adds to .phax-context/handoff.json one justification naming exactly the given deviation paths, with --why as its reason. One reason may cover several paths, and each path is covered once: a path that is not a deviation of the phase (a rename's old path included: name its new path) or that another justification already covers is refused with exit 1, and the draft is left unchanged. --replace first takes the named paths out of the justifications that cover them, dropping one left empty, then adds the new one.
+
+Side effects: writes .phax-context/handoff.json, only when it exits 0.
+
+Exit codes:
+
+- `0` success
+- `1` generic failure
+- `64` refused call
+
+### Arguments
+- **`<path>…`** — A deviation path, as `phax handoff deviations` lists it (a rename by its new path)
+
+### Flags
+- **`--why <text>`** — The reason the named deviations were needed (required, non-empty)
+- **`--replace`** — Take the named paths out of their current justifications (dropping one left empty) before adding this one
+- **`--json`** — Answer in JSON: the output on stdout, messages as JSON lines on stderr
+
+### Examples
+
+```
+phax handoff justify tests/fixtures/invoices/a.csv tests/fixtures/invoices/b.csv --why "fixtures the plan named by folder"
+```
+
+```
+phax handoff justify --replace docs/export.md --why "the page moved to the next release"
+```
+
+## `phax handoff add`
+
+- **Usage:** `phax handoff add [FLAGS] <field> <value>`
+
+Appends the value to the named section of .phax-context/handoff.json: delivered (what exists now that did not before), decision (with --why, its reason), location (a file path, with --names, the comma-separated names a reader uses there) or must-know (a fact a reader needs that the code does not show). An unknown field, an empty value, a decision without --why or a location without --names is a refused call, exit 64, and the draft is left unchanged.
+
+Side effects: writes .phax-context/handoff.json, only when it exits 0.
+
+Exit codes:
+
+- `0` success
+- `1` generic failure
+- `64` refused call
+
+### Arguments
+- **`<field>`** — The section to append to: delivered, decision (--why), location (--names), must-know
+
+  **Choices:** `delivered`, `decision`, `location`, `must-know`
+- **`<value>`** — The text to append (a decision, a file path for location)
+
+### Flags
+- **`--why <text>`** — The decision's reason (required with decision)
+- **`--names <a,b>`** — The location's names, comma-separated (required with location)
+- **`--json`** — Answer in JSON: the output on stdout, messages as JSON lines on stderr
+
+### Examples
+
+```
+phax handoff add delivered "src/app/exportInvoices.ts: the CSV export use case"
+```
+
+```
+phax handoff add decision "Amounts in minor units" --why "the ledger stores cents"
+```
+
+```
+phax handoff add location src/app/exportInvoices.ts --names exportInvoices,ExportError
+```
+
+```
+phax handoff add must-know "An export reads at most 10 000 invoices per call"
+```
+
+## `phax handoff check`
+
+- **Usage:** `phax handoff check [--json] [file]`
+
+Judges a phase-handoff document against the phase's reconciliation with the decoder and the coverage check phax applies after the handoff turn, and prints every finding: each decoder issue by its field, each deviation no justification covers by its path and kind, each justification path that is not a deviation (a rename's old path names the new one) and each path named twice. A path written only in a text field covers nothing. With no argument it checks .phax-context/handoff.json; with a file, that file, relative to the current directory; with -, the document piped on stdin (a terminal on stdin is a refused call, exit 64). Exits 0 when the document is accepted, 1 when there is a finding.
+
+Side effects: none.
+
+Exit codes:
+
+- `0` success
+- `1` generic failure
+- `64` refused call
+
+### Arguments
+- **`[file]`** — A document to check instead of the draft, or - to read it on stdin
+
+### Flags
+- **`--json`** — Answer in JSON: the output on stdout, messages as JSON lines on stderr
+
+### Examples
+
+```
+phax handoff check
+```
+
+```
+phax handoff check - < other-draft.json
+```
+
+## `phax handoff deviations`
+
+- **Usage:** `phax handoff deviations [--json]`
+
+Prints each deviation of the phase's reconciliation on its own line, its kind then its path (a rename by its new path, with the old one it came from), in the reconciliation's order, then a blank line and the deviation paths as one JSON array.
+
+Side effects: none.
+
+Exit codes:
+
+- `0` success
+- `1` generic failure
+
+### Flags
+- **`--json`** — Answer in JSON: the output on stdout, messages as JSON lines on stderr
+
+### Examples
+
+```
+phax handoff deviations
+```
+
 ## `phax init`
 
 - **Usage:** `phax init [FLAGS]`
