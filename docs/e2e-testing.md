@@ -22,7 +22,7 @@ Without `PHAX_E2E_RUN=1`, the suite skips every test immediately with a clear me
 
 ## Isolation model
 
-The suites that spawn phax (`realFlow`, `headlessAuthoring` and the `phax run` cases of `vibeSecure`) run it in a temporary [phax home](phax-home.md).
+The suites that spawn phax (`realFlow`, `headlessAuthoring`, `claudeHandoffCommands` and the `phax run` cases of `vibeSecure`) run it in a temporary [phax home](phax-home.md). `claudeHandoffCommands` also puts a `phax` shim on the agent's `PATH` that runs the branch's CLI, so the handoff turn's `phax handoff` commands are the branch's, not an installed release's.
 
 `createTempEnv({ enable, routing })` (`tests/e2e/helpers/tempEnv.ts`):
 
