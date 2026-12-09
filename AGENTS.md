@@ -67,17 +67,18 @@ Non-negotiables (enforced by `audit:architecture`):
 
 These load on demand. Reach for the matching one before editing that area:
 
-| Skill                     | When                                                          |
-| ------------------------- | ------------------------------------------------------------- |
-| `boundaries`              | adding/moving code across the four layers                     |
-| `cli-view-layer`          | touching `src/cli/definitions/`                               |
-| `effect-services`         | adding a side-effecting operation (route it through a port)   |
-| `infrastructure-adapters` | implementing an adapter in `src/infra/`                       |
-| `validation-boundaries`   | decoding any external input                                   |
-| `state-machines`          | changing `RunState`/`PhaseState` transitions                  |
-| `model-routing`           | provider adapters, model families/tiers, resolution algorithm |
-| `observability`           | OpenTelemetry / `SystemTelemetry` port wiring                 |
-| `phax-planning`           | authoring/reviewing `plan.md` → `phax-plan.json`              |
+| Skill                     | When                                                                        |
+| ------------------------- | --------------------------------------------------------------------------- |
+| `boundaries`              | adding/moving code across the four layers                                   |
+| `cli-view-layer`          | touching `src/cli/definitions/`                                             |
+| `effect-services`         | adding a side-effecting operation (route it through a port)                 |
+| `infrastructure-adapters` | implementing an adapter in `src/infra/`                                     |
+| `validation-boundaries`   | decoding any external input                                                 |
+| `state-machines`          | changing `RunState`/`PhaseState` transitions                                |
+| `model-routing`           | provider adapters, model families/tiers, resolution algorithm               |
+| `observability`           | OpenTelemetry / `SystemTelemetry` port wiring                               |
+| `phax-planning`           | authoring/reviewing `plan.md` → `phax-plan.json`                            |
+| `guard-lifts`             | before a run: lift the protected guards the plan trips; restore after merge |
 
 ## Conventions
 
