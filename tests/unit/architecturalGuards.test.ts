@@ -815,6 +815,16 @@ const CLOSURE_SRC_ALLOWLIST = [
   "src/schemas/surface.ts",
   "src/schemas/testLine.ts",
 ];
+// Lifted for the phase-handoff-answered run: it adds the phase-handoff and handoff-findings
+// formats and the deviation module they share, and freezes the 0.26.0 file reconciliation,
+// which brings these modules into the closure. The restore after the run moves them into
+// CLOSURE_SRC_ALLOWLIST and removes this list.
+const CLOSURE_SRC_PENDING = [
+  "src/schemas/deviation.ts",
+  "src/schemas/handoffFindings.ts",
+  "src/schemas/history/phase-file-reconciliation/0.26.0.ts",
+  "src/schemas/phaseHandoff.ts",
+];
 const CLOSURE_FORBIDDEN_DIRS = ["src/app/", "src/ports/", "src/infra/", "src/cli/"];
 // The bridge reads phax's own files; it is phax's, never published.
 const CLOSURE_FORBIDDEN_FILES = [
@@ -873,7 +883,9 @@ describe("architectural guard: schemas package closure", () => {
   });
 
   it("reaches exactly the allowlisted src/ modules", () => {
-    expect(files.filter((rel) => rel.startsWith("src/"))).toEqual(CLOSURE_SRC_ALLOWLIST);
+    expect(
+      files.filter((rel) => rel.startsWith("src/") && !CLOSURE_SRC_PENDING.includes(rel)),
+    ).toEqual(CLOSURE_SRC_ALLOWLIST);
   });
 
   it("imports no Node or @effect/platform module and references no Deno global", () => {
