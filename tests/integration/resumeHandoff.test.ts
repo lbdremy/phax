@@ -837,7 +837,9 @@ describe("executePlan — a limit inside a committed phase's handoff turn", () =
     if (Result.isSuccess(refused)) throw new Error("expected a refusal");
     expect(refused.failure.reason).toBe("handoff_unrecoverable");
     expect(refused.failure.message).toContain("no session id is recorded for it");
-    expect(refused.failure.message).toContain(`Write ${runHandoffOf("phase-01")} by hand`);
+    expect(refused.failure.message).toContain(
+      `Write ${join(runPath, "phase-01", "phase-handoff.json")} by hand as a \`phase-handoff\` document`,
+    );
     expect(refused.failure.message).not.toContain("git worktree add");
   });
 
@@ -858,7 +860,9 @@ describe("executePlan — a limit inside a committed phase's handoff turn", () =
     if (Result.isSuccess(refused)) throw new Error("expected a refusal");
     expect(refused.failure.reason).toBe("handoff_unrecoverable");
     expect(refused.failure.message).toContain("no session id is recorded for it");
-    expect(refused.failure.message).toContain(`Write ${runHandoffOf("phase-03")} by hand`);
+    expect(refused.failure.message).toContain(
+      `Write ${join(runPath, "phase-03", "phase-handoff.json")} by hand as a \`phase-handoff\` document`,
+    );
     expect(refused.failure.message).toContain(
       `git worktree add ${worktreeOf("phase-03")} ai/my-run--phase-03`,
     );

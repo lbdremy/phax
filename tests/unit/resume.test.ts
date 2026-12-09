@@ -4,7 +4,12 @@ import { tmpdir } from "node:os";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Effect, Result } from "effect";
 import { decodeShortName } from "../../src/domain/branded.js";
-import { findNextResumablePhase, inspectResumeOfRun, readRunHold } from "../../src/app/resume.js";
+import {
+  findNextResumablePhase,
+  inspectResumeOfRun,
+  readOwedHandoffs,
+  readRunHold,
+} from "../../src/app/resume.js";
 import type { RunReviewInfo } from "../../src/domain/runReviewInfo.js";
 import { makeFakeFileSystem } from "../../src/infra/fakes/fs.js";
 import { FsError } from "../../src/ports/fs.js";
@@ -14,7 +19,31 @@ import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import { phaseStatus, phaseStatusFile } from "../helpers/phaseStatusFixture.js";
 import { RECORDED_RUN } from "../helpers/runStatusFixture.js";
 import type { PhaseStatus, RunHold } from "../../src/schemas/status.js";
-import { REQUIRED_HANDOFF_SECTIONS } from "../../src/app/handoffGuidance.js";
+
+/** The four sections of a Markdown handoff an earlier release recorded. */
+const LEGACY_SECTIONS = [
+  "## What was delivered",
+  "## Key decisions and why",
+  "## Exact locations (file paths and exported names)",
+  "## What the next phase needs to know",
+] as const;
+
+/** A Markdown handoff holding `sections`, each with one made-up fact. */
+const markdownHandoff = (sections: readonly string[]): string =>
+  `${sections.map((s) => `${s}\n\n- A made-up fact.`).join("\n\n")}\n`;
+
+/** An accepted `phase-handoff` document's text, `overrides` laid over it. */
+const handoffDocument = (overrides: Record<string, unknown> = {}): string =>
+  JSON.stringify({
+    $schema: currentSchemaUrl("phase-handoff"),
+    delivered: ["src/app/exportInvoices.ts: the CSV export use case"],
+    decisions: [],
+    locations: [{ path: "src/app/exportInvoices.ts", names: ["exportInvoices"] }],
+    mustKnow: [],
+    deviations: [],
+    deviationJustifications: [],
+    ...overrides,
+  });
 
 function unwrap<T>(e: Result.Result<T, unknown>): T {
   if (Result.isFailure(e)) throw new Error("decode failed");
@@ -297,10 +326,7 @@ describe("inspectResume", () => {
   // A committed phase whose handoff turn finished: its run-folder copy has
   // every required section.
   function writeValidHandoff(phaseId: string): void {
-    writeFileSync(
-      join(runPath, phaseId, "phase-handoff.md"),
-      `${REQUIRED_HANDOFF_SECTIONS.map((s) => `${s}\n\n- A made-up fact.`).join("\n\n")}\n`,
-    );
+    writeFileSync(join(runPath, phaseId, "phase-handoff.md"), markdownHandoff(LEGACY_SECTIONS));
   }
 
   it("refuses runs in created state with reason=created", async () => {
@@ -704,7 +730,7 @@ describe("inspectResume", () => {
       if (Result.isSuccess(result)) throw new Error("expected refusal");
       expect(result.failure).toEqual({
         reason: "handoff_unrecoverable",
-        message: `Phase "phase-01" of run "test-run" committed, but its handoff turn did not finish, and no session id is recorded for it. Write ${join(runPath, "phase-01", "phase-handoff.md")} by hand with these four sections: ${REQUIRED_HANDOFF_SECTIONS.join(", ")}. Then run \`phax resume test-run --yes\`.`,
+        message: `Phase "phase-01" of run "test-run" committed, but its handoff turn did not finish, and no session id is recorded for it. Write ${join(runPath, "phase-01", "phase-handoff.json")} by hand as a \`phase-handoff\` document (${currentSchemaUrl("phase-handoff")}). Then run \`phax resume test-run --yes\`.`,
       });
     });
 
@@ -717,7 +743,7 @@ describe("inspectResume", () => {
       if (Result.isSuccess(result)) throw new Error("expected refusal");
       expect(result.failure).toEqual({
         reason: "handoff_unrecoverable",
-        message: `Phase "phase-01" of run "test-run" committed, but its handoff turn did not finish, and its worktree "${gone}" no longer exists and no session id is recorded for it. Write ${join(runPath, "phase-01", "phase-handoff.md")} by hand with these four sections: ${REQUIRED_HANDOFF_SECTIONS.join(", ")}. Restore its worktree, which completing the run needs: \`git worktree prune\` then \`git worktree add ${gone} ai/test-run--phase-01\`. Then run \`phax resume test-run --yes\`.`,
+        message: `Phase "phase-01" of run "test-run" committed, but its handoff turn did not finish, and its worktree "${gone}" no longer exists and no session id is recorded for it. Write ${join(runPath, "phase-01", "phase-handoff.json")} by hand as a \`phase-handoff\` document (${currentSchemaUrl("phase-handoff")}). Restore its worktree, which completing the run needs: \`git worktree prune\` then \`git worktree add ${gone} ai/test-run--phase-01\`. Then run \`phax resume test-run --yes\`.`,
       });
     });
 
@@ -731,6 +757,72 @@ describe("inspectResume", () => {
       expect(result.failure.reason).toBe("handoff_unrecoverable");
       expect(result.failure.message).not.toContain("git worktree add");
     });
+  });
+});
+
+describe("readOwedHandoffs — a committed phase owes its handoff unless it holds a readable one", () => {
+  const runPath = "/example/runs/test-project.test-run";
+  const folder = `${runPath}/phase-01`;
+  const committed = { phaseId: "phase-01", state: "committed", stop: null } as const;
+
+  function owes(
+    files: Readonly<Record<string, string>>,
+    status: Pick<PhaseStatus, "phaseId" | "state" | "stop"> = committed,
+  ): boolean {
+    const fs = makeFakeFileSystem();
+    for (const [name, content] of Object.entries(files))
+      fs.impl.setFile(`${folder}/${name}`, content);
+    const owed = Effect.runSync(readOwedHandoffs(runPath, [status]).pipe(Effect.provide(fs.layer)));
+    return owed.has("phase-01");
+  }
+
+  const legacy = markdownHandoff(LEGACY_SECTIONS);
+
+  it.each([
+    ["a phase-handoff.json that decodes", { "phase-handoff.json": handoffDocument() }, false],
+    [
+      "a phase-handoff.json that decodes, beside a Markdown handoff lacking a section",
+      { "phase-handoff.json": handoffDocument(), "phase-handoff.md": "## What was delivered\n" },
+      false,
+    ],
+    [
+      "no phase-handoff.json and a four-section phase-handoff.md (an earlier release's)",
+      { "phase-handoff.md": legacy },
+      false,
+    ],
+    [
+      "no phase-handoff.json and a phase-handoff.md lacking a section",
+      { "phase-handoff.md": markdownHandoff(LEGACY_SECTIONS.slice(0, 3)) },
+      true,
+    ],
+    ["no handoff at all", {}, true],
+    [
+      "a phase-handoff.json that is not JSON, beside a four-section phase-handoff.md",
+      { "phase-handoff.json": "{", "phase-handoff.md": legacy },
+      true,
+    ],
+    [
+      "a phase-handoff.json with an empty delivered, beside a four-section phase-handoff.md",
+      { "phase-handoff.json": handoffDocument({ delivered: [] }), "phase-handoff.md": legacy },
+      true,
+    ],
+    [
+      "a phase-handoff.json with no $schema",
+      { "phase-handoff.json": handoffDocument({ $schema: undefined }) },
+      true,
+    ],
+    [
+      "a phase-handoff.json with a key the document does not have",
+      { "phase-handoff.json": handoffDocument({ summary: "Done." }) },
+      true,
+    ],
+  ] as const)("%s → owed: %s", (_case, files, owed) => {
+    expect(owes(files)).toBe(owed);
+  });
+
+  it("a phase that is not committed, or committed at a stop, owes nothing", () => {
+    expect(owes({}, { ...committed, state: "cleaned_up" })).toBe(false);
+    expect(owes({}, { ...committed, stop: { cause: "declared", status: "waiting" } })).toBe(false);
   });
 });
 

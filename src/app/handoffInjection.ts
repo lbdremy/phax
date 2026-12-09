@@ -2,11 +2,9 @@ import { Effect, Result } from "effect";
 import { join } from "node:path";
 import type { ReviewCorrectionStop } from "../domain/interactive/reviewCorrections.js";
 import { FileSystem, FsError } from "../ports/fs.js";
-import { readPhaseFileReconciliationFile } from "../schemas/persisted.js";
-import { decodePhaseHandoffFile } from "../schemas/phaseHandoff.js";
+import { readPhaseFileReconciliationFile, readPhaseHandoffFile } from "../schemas/persisted.js";
 import type { PhaseMode } from "../schemas/phaxPlan.js";
 import type { PhaseStatus } from "../schemas/status.js";
-import { REQUIRED_HANDOFF_SECTIONS } from "./handoffGuidance.js";
 import { readPhaseStatus } from "./phaseStatusUpdates.js";
 
 /** What the lookups read of a plan phase: its id and whether an agent built it. */
@@ -15,7 +13,7 @@ export interface InjectionPhase {
   readonly mode: PhaseMode;
 }
 
-export function handoffPath(runPath: string, phaseId: string): string {
+function handoffPath(runPath: string, phaseId: string): string {
   return join(runPath, phaseId, "phase-handoff.md");
 }
 
@@ -66,11 +64,25 @@ export function readPreviousHandoff(
 }
 
 /**
+ * The four sections of a Markdown phase handoff as an earlier release asked
+ * for it, before the handoff became a `phase-handoff` document. A run that
+ * release started recorded only this file: its handoff is read as written.
+ */
+const LEGACY_HANDOFF_SECTIONS = [
+  "## What was delivered",
+  "## Key decisions and why",
+  "## Exact locations (file paths and exported names)",
+  "## What the next phase needs to know",
+] as const;
+
+/**
  * Whether a committed phase's handoff was accepted and recorded in its run
- * folder: its phase-handoff.json decodes as a `phase-handoff` document, or,
- * with no phase-handoff.json, its phase-handoff.md has every required section
- * (a handoff written by hand, or by an earlier release). A `committed` phase
- * with no stop for which this is false still owes its handoff.
+ * folder: its phase-handoff.json reads as a `phase-handoff` document, or, with
+ * no phase-handoff.json, its phase-handoff.md holds every one of the
+ * `LEGACY_HANDOFF_SECTIONS` (a handoff an earlier release recorded). A
+ * phase-handoff.json that does not read is not valid, whatever the Markdown
+ * beside it holds. A `committed` phase with no stop for which this is false
+ * still owes its handoff.
  */
 export function committedHandoffIsValid(
   phaseFolderPath: string,
@@ -80,16 +92,18 @@ export function committedHandoffIsValid(
     const document = join(phaseFolderPath, "phase-handoff.json");
     if (yield* fs.exists(document)) {
       const text = yield* fs.readText(document);
+      let parsed: unknown;
       try {
-        return Result.isSuccess(decodePhaseHandoffFile(JSON.parse(text)));
+        parsed = JSON.parse(text);
       } catch {
         return false;
       }
+      return Result.isSuccess(readPhaseHandoffFile(document, parsed));
     }
     const path = join(phaseFolderPath, "phase-handoff.md");
     if (!(yield* fs.exists(path))) return false;
     const content = yield* fs.readText(path);
-    return REQUIRED_HANDOFF_SECTIONS.every((section) => content.includes(section));
+    return LEGACY_HANDOFF_SECTIONS.every((section) => content.includes(section));
   });
 }
 
