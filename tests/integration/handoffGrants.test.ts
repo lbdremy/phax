@@ -2,7 +2,9 @@
  * The handoff turn, and only it, is granted the `phax handoff` commands (ac-granted): on Claude
  * Code, Codex and Mistral Vibe, the handoff turn's session is given `phax handoff justify`, `add`,
  * `check` and `deviations` as that provider receives grants, the phase turn is not, and the
- * phase's security.json lists the four with source `handoff`.
+ * phase's security.json lists the four with source `handoff` while the turn runs. Once the turn
+ * ends, security.json says the phase's posture again, so a later session of the phase
+ * (`phax enter-phase`) and the final report carry none of the four.
  *
  * Each case runs `phax run --plan plan.md` in process (phax's whole program through the runner) in
  * secure mode on a one-phase plan from a temporary git repository, with a temporary PHAX_HOME whose
@@ -16,7 +18,13 @@
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { Effect, Result } from "effect";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { planEnterPhase } from "../../src/app/enterPhase.js";
+import { resolveRun } from "../../src/app/resolveRunInfo.js";
+import { decodeShortName } from "../../src/domain/branded.js";
+import { NodeFileSystemLayer } from "../../src/infra/fs.js";
+import { DEFAULT_PROVIDER_CONFIG } from "../../src/domain/routing/defaults.js";
 import { HANDOFF_AGENT_COMMANDS } from "../../src/domain/security/agentCommands.js";
 import type { ProviderId } from "../../src/domain/routing/types.js";
 import {
@@ -24,6 +32,7 @@ import {
   claudeSessions,
   createProviderWorld,
   type ProviderWorld,
+  resumedPostures,
   silentHandoffs,
   type WorldPhase,
 } from "../helpers/recordingProviders.js";
@@ -173,9 +182,11 @@ function grantedTurns(provider: ProviderId, w: ProviderWorld): GrantedTurns {
   };
 }
 
-/** security.json's agent-command records, as [command, source, enforcement, degraded]. */
-function recordedCommands(w: ProviderWorld): readonly (readonly unknown[])[] {
-  const records = w.readSecurityJson("phase-01")["agentCommands"];
+/** A security.json's agent-command records, as [command, source, enforcement, degraded]. */
+function commandsOf(
+  security: Record<string, unknown> | null | undefined,
+): readonly (readonly unknown[])[] {
+  const records = security?.["agentCommands"];
   if (!Array.isArray(records) || !records.every(isObject)) {
     throw new Error("phase-01's security.json has no agentCommands");
   }
@@ -187,6 +198,12 @@ function recordedCommands(w: ProviderWorld): readonly (readonly unknown[])[] {
     record["degraded"],
   ]);
 }
+
+/** phase-01's security.json as it is now, once the run is done with its sessions. */
+const recordedCommands = (w: ProviderWorld) => commandsOf(w.readSecurityJson("phase-01"));
+
+/** phase-01's security.json as the handoff turn (the last resumed session) found it. */
+const handoffTurnCommands = () => commandsOf(resumedPostures.at(-1));
 
 describe("the handoff turn is granted the phax handoff commands", { timeout: 120_000 }, () => {
   // ac-granted
@@ -203,7 +220,7 @@ describe("the handoff turn is granted the phax handoff commands", { timeout: 120
       expect(turns.handoffTurn).toEqual([GATE_COMMAND, ...HANDOFF_AGENT_COMMANDS]);
       expect(turns.phaseText).not.toContain("phax handoff");
 
-      expect(recordedCommands(w)).toEqual([
+      expect(handoffTurnCommands()).toEqual([
         [GATE_COMMAND, "gate", false, enforcement, false],
         ...HANDOFF_AGENT_COMMANDS.map((command) => [
           command,
@@ -213,6 +230,8 @@ describe("the handoff turn is granted the phax handoff commands", { timeout: 120
           degraded,
         ]),
       ]);
+      // Once the turn ends, the phase's posture again.
+      expect(recordedCommands(w)).toEqual([[GATE_COMMAND, "gate", false, enforcement, false]]);
     },
   );
 
@@ -225,11 +244,12 @@ describe("the handoff turn is granted the phax handoff commands", { timeout: 120
     expect(turns.phaseText).not.toContain("phax handoff");
     expect(turns.handoffText).not.toContain("phax handoff");
 
-    expect(recordedCommands(w)).toEqual([
+    expect(handoffTurnCommands()).toEqual([
       [GATE_COMMAND, "gate", false, "none", false],
       ...HANDOFF_AGENT_COMMANDS.map((command) => [command, "handoff", false, "none", true]),
     ]);
-    expect(w.readSecurityJson("phase-01")["marks"]).toContain("command-precision");
+    expect(resumedPostures.at(-1)?.["marks"]).toContain("command-precision");
+    expect(recordedCommands(w)).toEqual([[GATE_COMMAND, "gate", false, "none", false]]);
   });
 
   it("a resume into the handoff turn grants it the four commands, and security.json says so first", async () => {
@@ -269,20 +289,43 @@ describe("the handoff turn is granted the phax handoff commands", { timeout: 120
     if (handoff === undefined) throw new Error(`no handoff turn resumed:\n${resumed.err}`);
     expect(handoff).toContain("--resume");
     expect(claudeGranted(handoff)).toEqual([GATE_COMMAND, ...HANDOFF_AGENT_COMMANDS]);
-    expect(recordedCommands(w)).toEqual([
+    expect(handoffTurnCommands()).toEqual([
       [GATE_COMMAND, "gate", false, "prefix", false],
       ...HANDOFF_AGENT_COMMANDS.map((command) => [command, "handoff", false, "prefix", false]),
     ]);
+    expect(recordedCommands(w)).toEqual([[GATE_COMMAND, "gate", false, "prefix", false]]);
   });
 
   // `phax security status` reports the providers' capabilities and reads no run: the run's
   // final report is the reader of each phase's security.json.
-  it("the final report reads the phase's security.json with its handoff commands", async () => {
+  it("the final report reads the phase's security.json with the phase's grants, not the handoff turn's", async () => {
     const w = await runSecure("claude-code");
     const report = readFileSync(join(w.runPath, "final-report.md"), "utf8");
 
-    for (const command of HANDOFF_AGENT_COMMANDS) {
-      expect(report).toContain(`| \`${command}\` | handoff | false | false | prefix | false |`);
-    }
+    expect(report).toContain(`| \`${GATE_COMMAND}\` | gate |`);
+    for (const command of HANDOFF_AGENT_COMMANDS) expect(report).not.toContain(command);
+  });
+
+  it("a later phax enter-phase session of the phase is not granted the phax handoff commands", async () => {
+    const w = await runSecure("claude-code");
+    const namespace = w.runRef.slice(0, -".foo".length);
+    const shortName = Result.getOrThrow(decodeShortName("foo"));
+    const info = Result.getOrThrow(resolveRun(namespace, shortName, w.stateRoot));
+
+    const planned = await Effect.runPromise(
+      planEnterPhase({
+        namespace,
+        shortName: "foo",
+        info,
+        phaseId: "phase-01",
+        newSession: false,
+        stateRoot: w.stateRoot,
+        providerConfig: DEFAULT_PROVIDER_CONFIG,
+      }).pipe(Effect.provide(NodeFileSystemLayer)),
+    );
+
+    if (planned.kind !== "command") throw new Error(`enter-phase refused: ${planned.message}`);
+    expect(claudeGranted(planned.command.args)).toEqual([GATE_COMMAND]);
+    expect(planned.command.args.join("\n")).not.toContain("phax handoff");
   });
 });

@@ -18,7 +18,6 @@ import { resumePreflight } from "../../src/app/resumePreflight.js";
 import { createRunFolder } from "../../src/app/runFolder.js";
 import { decodeShortName, type RunId, type ShortName } from "../../src/domain/branded.js";
 import { RecordedGateProfileUndefinedError } from "../../src/domain/errors.js";
-import { HANDOFF_AGENT_COMMANDS } from "../../src/domain/security/agentCommands.js";
 import { effectiveProtectedList } from "../../src/domain/security/protectedPaths.js";
 import {
   DEFAULT_MODEL_ROUTING,
@@ -418,11 +417,9 @@ describe("ac-run-snapshot: phax run snapshots the main checkout's configuration"
       // The gate ran the main checkout's step, never the worktree's failing one.
       const phaseFolder = join(run.runPath, "phase-01");
       const posture = readPosture(run.runPath, "phase-01");
-      // The handoff turn, the last session, is also granted the phax handoff commands.
-      expect(posture.agentCommands.map(({ command }) => command)).toEqual([
-        GATE.command,
-        ...HANDOFF_AGENT_COMMANDS,
-      ]);
+      // Once the handoff turn ends, security.json says the phase's posture again: none of the
+      // phax handoff commands that turn was granted.
+      expect(posture.agentCommands.map(({ command }) => command)).toEqual([GATE.command]);
       const gateLog = readFileSync(join(phaseFolder, "checks-attempt-01.log"), "utf8");
       expect(gateLog).toContain(GATE.command);
       expect(gateLog).not.toContain("scripts/fail.mjs");
