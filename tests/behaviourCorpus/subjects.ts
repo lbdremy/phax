@@ -101,6 +101,7 @@ import { decodeInteractiveHandoffV0_26_0 } from "../../src/schemas/history/inter
 import { decodeInteractiveSessionV0_26_0 } from "../../src/schemas/history/interactive-session/0.26.0.js";
 import { decodeOracleRequestV0_26_0 } from "../../src/schemas/history/oracle-request/0.26.0.js";
 import { decodePhaseFileReconciliationV0_17_0 } from "../../src/schemas/history/phase-file-reconciliation/0.17.0.js";
+import { decodePhaseFileReconciliationV0_26_0 } from "../../src/schemas/history/phase-file-reconciliation/0.26.0.js";
 import { decodePhaseFileReconciliationPreSchema } from "../../src/schemas/history/phase-file-reconciliation/pre-schema.js";
 import { decodePhaseRecordManifestV0_17_0 } from "../../src/schemas/history/phase-record-manifest/0.17.0.js";
 import { decodePhaseRecordManifestV0_26_0 } from "../../src/schemas/history/phase-record-manifest/0.26.0.js";
@@ -540,6 +541,7 @@ const FROZEN_SUBJECTS = new Map<string, Subject>([
   frozen("interactive-session/0.26.0", decodeInteractiveSessionV0_26_0, "first"),
   frozen("oracle-request/0.26.0", decodeOracleRequestV0_26_0, "package"),
   frozen("phase-file-reconciliation/0.17.0", decodePhaseFileReconciliationV0_17_0, "first"),
+  frozen("phase-file-reconciliation/0.26.0", decodePhaseFileReconciliationV0_26_0, "first"),
   frozen("phase-file-reconciliation/pre-schema", decodePhaseFileReconciliationPreSchema, "first"),
   frozen("phase-record-manifest/0.17.0", decodePhaseRecordManifestV0_17_0, "first"),
   frozen("phase-record-manifest/0.26.0", decodePhaseRecordManifestV0_26_0, "first"),

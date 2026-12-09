@@ -170,6 +170,8 @@ import { decodeGateAttributionV0_45_0 } from "./history/gate-attribution/0.45.0.
 import { liftBeforeGatelessAttribution, liftUntimedGateAttribution } from "./gateTimeLift.js";
 import { decodeGateAttributionPreSchema } from "./history/gate-attribution/pre-schema.js";
 import { decodePhaseFileReconciliationV0_17_0 } from "./history/phase-file-reconciliation/0.17.0.js";
+import { decodePhaseFileReconciliationV0_26_0 } from "./history/phase-file-reconciliation/0.26.0.js";
+import { liftMovedPlannedFiles } from "./deviation.js";
 import { decodePhaseFileReconciliationPreSchema } from "./history/phase-file-reconciliation/pre-schema.js";
 import { decodeInteractiveSessionV0_26_0 } from "./history/interactive-session/0.26.0.js";
 import { decodePhaseRecordManifestV0_17_0 } from "./history/phase-record-manifest/0.17.0.js";
@@ -2161,12 +2163,25 @@ export const readCodeReviewFile: Reader<CodeReviewRead> = (file, input) => {
 
 /**
  * Reads a phase's `file-reconciliation.json`. It never carried a `version`:
- * the pre-schema reconciliation is the in-memory value as it is. One written
- * before `reviewCorrections` (pre-schema, or stamped below the format's
- * current stamp and read by the frozen 0.17.0 decoder) is upgraded with
- * `reviewCorrections: []`: no phax before it could run an interactive stop.
+ * the pre-schema reconciliation is the in-memory value as it is. A file
+ * stamped below the format's current stamp is read by the frozen 0.26.0
+ * decoder when stamped 0.26.0 or later, else by the frozen 0.17.0 decoder.
+ * One written before `reviewCorrections` (pre-schema, or read by the 0.17.0
+ * decoder) is upgraded with `reviewCorrections: []`: no phax before it could
+ * run an interactive stop. Every older file is lifted to the current rules by
+ * `liftMovedPlannedFiles`, which derives its `deviations`.
  */
 export const readPhaseFileReconciliationFile: Reader<PhaseFileReconciliation> = (file, input) => {
+  if (isDocumentObject(input) && isStampedAtOrAbove("phase-file-reconciliation", input, "0.26.0")) {
+    const older = decodePhaseFileReconciliationV0_26_0(input);
+    if (Result.isFailure(older)) {
+      return Result.fail(
+        readError(file, "phase-file-reconciliation", formatFirstViolation(older.failure)),
+      );
+    }
+    const { $schema: _schema, ...reconciliation } = older.success;
+    return Result.succeed(liftMovedPlannedFiles(reconciliation));
+  }
   if (isDocumentObject(input) && isStampedBelowCurrent("phase-file-reconciliation", input)) {
     const older = decodePhaseFileReconciliationV0_17_0(input);
     if (Result.isFailure(older)) {
@@ -2175,7 +2190,7 @@ export const readPhaseFileReconciliationFile: Reader<PhaseFileReconciliation> = 
       );
     }
     const { $schema: _schema, ...reconciliation } = older.success;
-    return Result.succeed({ ...reconciliation, reviewCorrections: [] });
+    return Result.succeed(liftMovedPlannedFiles({ ...reconciliation, reviewCorrections: [] }));
   }
   return readPersisted(input, {
     format: "phase-file-reconciliation",
@@ -2184,7 +2199,8 @@ export const readPhaseFileReconciliationFile: Reader<PhaseFileReconciliation> = 
     decodeCurrent: decodePhaseFileReconciliationFile,
     decodePreSchema: decodePhaseFileReconciliationPreSchema,
     fromCurrent: ({ $schema: _schema, ...reconciliation }) => reconciliation,
-    fromPreSchema: (reconciliation) => Result.succeed({ ...reconciliation, reviewCorrections: [] }),
+    fromPreSchema: (reconciliation) =>
+      Result.succeed(liftMovedPlannedFiles({ ...reconciliation, reviewCorrections: [] })),
   });
 };
 

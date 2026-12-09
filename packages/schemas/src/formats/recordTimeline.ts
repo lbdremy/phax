@@ -72,6 +72,12 @@ import {
   type PhaseFileReconciliationV0_17_0,
 } from "../../../../src/schemas/history/phase-file-reconciliation/0.17.0.js";
 import {
+  PhaseFileReconciliationV0_26_0Schema,
+  decodePhaseFileReconciliationV0_26_0,
+  type PhaseFileReconciliationV0_26_0,
+} from "../../../../src/schemas/history/phase-file-reconciliation/0.26.0.js";
+import { liftMovedPlannedFiles } from "../../../../src/schemas/deviation.js";
+import {
   PhaseFileReconciliationPreSchemaSchema,
   decodePhaseFileReconciliationPreSchema,
   type PhaseFileReconciliationPreSchema,
@@ -256,6 +262,7 @@ function isGateAttributionV0_26_0(
 export type PhaseFileReconciliationShapes = {
   "pre-schema": PhaseFileReconciliationPreSchema;
   "0.17.0": PhaseFileReconciliationV0_17_0;
+  "0.26.0": PhaseFileReconciliationV0_26_0;
 } & {
   [K in CurrentShapeName<"phase-file-reconciliation">]: PhaseFileReconciliationFile;
 };
@@ -276,6 +283,13 @@ export const phaseFileReconciliationFormat = defineFormat<PhaseFileReconciliatio
       {
         schema: PhaseFileReconciliationV0_17_0Schema,
         decode: decodePhaseFileReconciliationV0_17_0,
+      },
+    ],
+    [
+      "0.26.0",
+      {
+        schema: PhaseFileReconciliationV0_26_0Schema,
+        decode: decodePhaseFileReconciliationV0_26_0,
       },
     ],
   ],
@@ -299,23 +313,31 @@ export type LatestPhaseFileReconciliation = PhaseFileReconciliation;
 /**
  * Upgrades a parsed file reconciliation in memory: drops `$schema`, keeps every
  * other fact. A shape written before `reviewCorrections` gets `[]`, as phax's
- * reader lifts it: no phax before it could run an interactive stop.
+ * reader lifts it: no phax before it could run an interactive stop. A shape
+ * written before `deviations` is lifted to the current rules by
+ * `liftMovedPlannedFiles`, as phax's reader lifts it: a planned file renamed
+ * away or deleted leaves the missing lists, and its deviations are derived.
  */
 export function toLatestPhaseFileReconciliation(
   value:
     | PhaseFileReconciliationPreSchema
     | PhaseFileReconciliationV0_17_0
+    | PhaseFileReconciliationV0_26_0
     | PhaseFileReconciliationFile,
 ): LatestPhaseFileReconciliation {
-  if ("reviewCorrections" in value) {
+  if ("deviations" in value) {
     const { $schema: _schema, ...recorded } = value;
     return recorded;
   }
+  if ("reviewCorrections" in value) {
+    const { $schema: _schema, ...recorded } = value;
+    return liftMovedPlannedFiles(recorded);
+  }
   if ("$schema" in value) {
     const { $schema: _schema, ...recorded } = value;
-    return { ...recorded, reviewCorrections: [] };
+    return liftMovedPlannedFiles({ ...recorded, reviewCorrections: [] });
   }
-  return { ...value, reviewCorrections: [] };
+  return liftMovedPlannedFiles({ ...value, reviewCorrections: [] });
 }
 
 // ── gate request

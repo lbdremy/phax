@@ -4,7 +4,7 @@
     {
       "name": "accepts a typical document",
       "input": {
-        "$schema": "https://docs.phax.run/schemas/phase-file-reconciliation/0.26.0.json",
+        "$schema": "https://docs.phax.run/schemas/phase-file-reconciliation/0.47.0.json",
         "phaseId": "phase-01",
         "createdAsPlanned": [
           "src/example.ts"
@@ -28,23 +28,37 @@
             "to": "src/new.ts"
           }
         ],
+        "deviations": [
+          {
+            "kind": "renamed",
+            "path": "src/new.ts",
+            "from": "src/old.ts"
+          }
+        ],
         "reviewCorrections": [],
-        "hasDeviations": false
+        "hasDeviations": true
       },
       "expected": {
         "ok": true,
         "value": {
-          "$schema": "https://docs.phax.run/schemas/phase-file-reconciliation/0.26.0.json",
+          "$schema": "https://docs.phax.run/schemas/phase-file-reconciliation/0.47.0.json",
           "createdAsPlanned": [
             "src/example.ts"
           ],
           "createdButPlannedEdit": [],
           "deletions": [],
+          "deviations": [
+            {
+              "from": "src/old.ts",
+              "kind": "renamed",
+              "path": "src/new.ts"
+            }
+          ],
           "editedAsPlanned": [
             "src/index.ts"
           ],
           "editedButPlannedCreate": [],
-          "hasDeviations": false,
+          "hasDeviations": true,
           "missingPlannedCreate": [],
           "missingPlannedEdit": [],
           "optionalTouched": [
@@ -66,7 +80,7 @@
     {
       "name": "accepts a document setting every field",
       "input": {
-        "$schema": "https://docs.phax.run/schemas/phase-file-reconciliation/0.26.0.json",
+        "$schema": "https://docs.phax.run/schemas/phase-file-reconciliation/0.47.0.json",
         "phaseId": "phase-01",
         "createdAsPlanned": [
           "src/example.ts"
@@ -104,15 +118,42 @@
             "to": "src/new.ts"
           }
         ],
+        "deviations": [
+          {
+            "kind": "renamed",
+            "path": "src/new.ts",
+            "from": "src/old.ts"
+          },
+          {
+            "kind": "deleted",
+            "path": "text-11"
+          },
+          {
+            "kind": "unplanned-created",
+            "path": "text-8"
+          },
+          {
+            "kind": "unplanned-edited",
+            "path": "text-9"
+          },
+          {
+            "kind": "missing-create",
+            "path": "text-4"
+          },
+          {
+            "kind": "missing-edit",
+            "path": "text-5"
+          }
+        ],
         "reviewCorrections": [
           "text-14"
         ],
-        "hasDeviations": false
+        "hasDeviations": true
       },
       "expected": {
         "ok": true,
         "value": {
-          "$schema": "https://docs.phax.run/schemas/phase-file-reconciliation/0.26.0.json",
+          "$schema": "https://docs.phax.run/schemas/phase-file-reconciliation/0.47.0.json",
           "createdAsPlanned": [
             "src/example.ts"
           ],
@@ -122,13 +163,40 @@
           "deletions": [
             "text-11"
           ],
+          "deviations": [
+            {
+              "from": "src/old.ts",
+              "kind": "renamed",
+              "path": "src/new.ts"
+            },
+            {
+              "kind": "deleted",
+              "path": "text-11"
+            },
+            {
+              "kind": "unplanned-created",
+              "path": "text-8"
+            },
+            {
+              "kind": "unplanned-edited",
+              "path": "text-9"
+            },
+            {
+              "kind": "missing-create",
+              "path": "text-4"
+            },
+            {
+              "kind": "missing-edit",
+              "path": "text-5"
+            }
+          ],
           "editedAsPlanned": [
             "src/index.ts"
           ],
           "editedButPlannedCreate": [
             "text-7"
           ],
-          "hasDeviations": false,
+          "hasDeviations": true,
           "missingPlannedCreate": [
             "text-4"
           ],
@@ -160,7 +228,7 @@
     {
       "name": "accepts a document with only its required fields",
       "input": {
-        "$schema": "https://docs.phax.run/schemas/phase-file-reconciliation/0.26.0.json",
+        "$schema": "https://docs.phax.run/schemas/phase-file-reconciliation/0.47.0.json",
         "phaseId": "phase-01",
         "createdAsPlanned": [
           "src/example.ts"
@@ -198,15 +266,42 @@
             "to": "src/new.ts"
           }
         ],
+        "deviations": [
+          {
+            "kind": "renamed",
+            "path": "src/new.ts",
+            "from": "src/old.ts"
+          },
+          {
+            "kind": "deleted",
+            "path": "text-11"
+          },
+          {
+            "kind": "unplanned-created",
+            "path": "text-8"
+          },
+          {
+            "kind": "unplanned-edited",
+            "path": "text-9"
+          },
+          {
+            "kind": "missing-create",
+            "path": "text-4"
+          },
+          {
+            "kind": "missing-edit",
+            "path": "text-5"
+          }
+        ],
         "reviewCorrections": [
           "text-14"
         ],
-        "hasDeviations": false
+        "hasDeviations": true
       },
       "expected": {
         "ok": true,
         "value": {
-          "$schema": "https://docs.phax.run/schemas/phase-file-reconciliation/0.26.0.json",
+          "$schema": "https://docs.phax.run/schemas/phase-file-reconciliation/0.47.0.json",
           "createdAsPlanned": [
             "src/example.ts"
           ],
@@ -216,13 +311,40 @@
           "deletions": [
             "text-11"
           ],
+          "deviations": [
+            {
+              "from": "src/old.ts",
+              "kind": "renamed",
+              "path": "src/new.ts"
+            },
+            {
+              "kind": "deleted",
+              "path": "text-11"
+            },
+            {
+              "kind": "unplanned-created",
+              "path": "text-8"
+            },
+            {
+              "kind": "unplanned-edited",
+              "path": "text-9"
+            },
+            {
+              "kind": "missing-create",
+              "path": "text-4"
+            },
+            {
+              "kind": "missing-edit",
+              "path": "text-5"
+            }
+          ],
           "editedAsPlanned": [
             "src/index.ts"
           ],
           "editedButPlannedCreate": [
             "text-7"
           ],
-          "hasDeviations": false,
+          "hasDeviations": true,
           "missingPlannedCreate": [
             "text-4"
           ],
@@ -254,7 +376,7 @@
     {
       "name": "accepts an unexpected key without reading it",
       "input": {
-        "$schema": "https://docs.phax.run/schemas/phase-file-reconciliation/0.26.0.json",
+        "$schema": "https://docs.phax.run/schemas/phase-file-reconciliation/0.47.0.json",
         "phaseId": "phase-01",
         "createdAsPlanned": [
           "src/example.ts"
@@ -278,24 +400,38 @@
             "to": "src/new.ts"
           }
         ],
+        "deviations": [
+          {
+            "kind": "renamed",
+            "path": "src/new.ts",
+            "from": "src/old.ts"
+          }
+        ],
         "reviewCorrections": [],
-        "hasDeviations": false,
+        "hasDeviations": true,
         "unexpectedKey": 1
       },
       "expected": {
         "ok": true,
         "value": {
-          "$schema": "https://docs.phax.run/schemas/phase-file-reconciliation/0.26.0.json",
+          "$schema": "https://docs.phax.run/schemas/phase-file-reconciliation/0.47.0.json",
           "createdAsPlanned": [
             "src/example.ts"
           ],
           "createdButPlannedEdit": [],
           "deletions": [],
+          "deviations": [
+            {
+              "from": "src/old.ts",
+              "kind": "renamed",
+              "path": "src/new.ts"
+            }
+          ],
           "editedAsPlanned": [
             "src/index.ts"
           ],
           "editedButPlannedCreate": [],
-          "hasDeviations": false,
+          "hasDeviations": true,
           "missingPlannedCreate": [],
           "missingPlannedEdit": [],
           "optionalTouched": [
@@ -311,6 +447,138 @@
           "reviewCorrections": [],
           "unplannedCreated": [],
           "unplannedEdited": []
+        }
+      }
+    },
+    {
+      "name": "encodes every deviation kind",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/phase-file-reconciliation/0.47.0.json",
+        "phaseId": "phase-02",
+        "createdAsPlanned": [
+          "src/app/totals.ts"
+        ],
+        "editedAsPlanned": [
+          "src/app/index.ts"
+        ],
+        "missingPlannedCreate": [
+          "src/app/report.ts"
+        ],
+        "missingPlannedEdit": [
+          "docs/export.md"
+        ],
+        "createdButPlannedEdit": [],
+        "editedButPlannedCreate": [],
+        "unplannedCreated": [
+          "tests/fixtures/invoices/a.csv"
+        ],
+        "unplannedEdited": [
+          "src/app/labels.ts"
+        ],
+        "optionalTouched": [],
+        "deletions": [
+          "src/legacy/format.ts"
+        ],
+        "renames": [
+          {
+            "from": "src/legacy/csv.ts",
+            "to": "src/app/csv.ts"
+          }
+        ],
+        "deviations": [
+          {
+            "kind": "renamed",
+            "path": "src/app/csv.ts",
+            "from": "src/legacy/csv.ts"
+          },
+          {
+            "kind": "deleted",
+            "path": "src/legacy/format.ts"
+          },
+          {
+            "kind": "unplanned-created",
+            "path": "tests/fixtures/invoices/a.csv"
+          },
+          {
+            "kind": "unplanned-edited",
+            "path": "src/app/labels.ts"
+          },
+          {
+            "kind": "missing-create",
+            "path": "src/app/report.ts"
+          },
+          {
+            "kind": "missing-edit",
+            "path": "docs/export.md"
+          }
+        ],
+        "reviewCorrections": [],
+        "hasDeviations": true
+      },
+      "expected": {
+        "ok": true,
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/phase-file-reconciliation/0.47.0.json",
+          "createdAsPlanned": [
+            "src/app/totals.ts"
+          ],
+          "createdButPlannedEdit": [],
+          "deletions": [
+            "src/legacy/format.ts"
+          ],
+          "deviations": [
+            {
+              "from": "src/legacy/csv.ts",
+              "kind": "renamed",
+              "path": "src/app/csv.ts"
+            },
+            {
+              "kind": "deleted",
+              "path": "src/legacy/format.ts"
+            },
+            {
+              "kind": "unplanned-created",
+              "path": "tests/fixtures/invoices/a.csv"
+            },
+            {
+              "kind": "unplanned-edited",
+              "path": "src/app/labels.ts"
+            },
+            {
+              "kind": "missing-create",
+              "path": "src/app/report.ts"
+            },
+            {
+              "kind": "missing-edit",
+              "path": "docs/export.md"
+            }
+          ],
+          "editedAsPlanned": [
+            "src/app/index.ts"
+          ],
+          "editedButPlannedCreate": [],
+          "hasDeviations": true,
+          "missingPlannedCreate": [
+            "src/app/report.ts"
+          ],
+          "missingPlannedEdit": [
+            "docs/export.md"
+          ],
+          "optionalTouched": [],
+          "phaseId": "phase-02",
+          "renames": [
+            {
+              "from": "src/legacy/csv.ts",
+              "to": "src/app/csv.ts"
+            }
+          ],
+          "reviewCorrections": [],
+          "unplannedCreated": [
+            "tests/fixtures/invoices/a.csv"
+          ],
+          "unplannedEdited": [
+            "src/app/labels.ts"
+          ]
         }
       }
     }

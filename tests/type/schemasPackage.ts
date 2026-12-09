@@ -103,6 +103,7 @@ import type {
   parseCodeReview,
   toLatestCodeReview,
   PhaseFileReconciliationV0_17_0,
+  PhaseFileReconciliationV0_26_0,
   AuthoringRecordManifest,
   AuthoringRecordManifestShape,
   AuthoringRecordManifestV0_17_0,
@@ -502,6 +503,7 @@ import type { GateAttributionV0_20_0 as FrozenGateAttributionV0_20_0 } from "../
 import type { GateAttributionPreSchema as FrozenGateAttribution } from "../../src/schemas/history/gate-attribution/pre-schema.js";
 import type { PhaseFileReconciliationPreSchema as FrozenPhaseFileReconciliation } from "../../src/schemas/history/phase-file-reconciliation/pre-schema.js";
 import type { PhaseFileReconciliationV0_17_0 as FrozenPhaseFileReconciliationV0_17_0 } from "../../src/schemas/history/phase-file-reconciliation/0.17.0.js";
+import type { PhaseFileReconciliationV0_26_0 as FrozenPhaseFileReconciliationV0_26_0 } from "../../src/schemas/history/phase-file-reconciliation/0.26.0.js";
 import type { CostLedgerV0_25_0 as FrozenCostLedgerV0_25_0 } from "../../src/schemas/history/cost-ledger/0.25.0.js";
 import type { CostLedgerV0_26_0 as FrozenCostLedgerV0_26_0 } from "../../src/schemas/history/cost-ledger/0.26.0.js";
 import type { GateAttributionV0_21_0 as FrozenGateAttributionV0_21_0 } from "../../src/schemas/history/gate-attribution/0.21.0.js";
@@ -945,7 +947,7 @@ const eachShapeId: [
   >,
   Equals<
     PhaseFileReconciliationShape,
-    "pre-schema" | "0.17.0" | Current<"phase-file-reconciliation">
+    "pre-schema" | "0.17.0" | "0.26.0" | Current<"phase-file-reconciliation">
   >,
   Equals<PlanApprovalRecordShape, "0.19.0" | "0.25.0" | Current<"plan-approval-record">>,
   Equals<SpecApprovalRecordShape, "0.19.0" | Current<"spec-approval-record">>,
@@ -1075,6 +1077,7 @@ const parseValues: [
     Value<typeof parsePhaseFileReconciliation>,
     | FrozenPhaseFileReconciliation
     | FrozenPhaseFileReconciliationV0_17_0
+    | FrozenPhaseFileReconciliationV0_26_0
     | PhaxPhaseFileReconciliationFile
   >,
   Equals<
@@ -2087,6 +2090,7 @@ const toLatestParameters: [
       value:
         | FrozenPhaseFileReconciliation
         | FrozenPhaseFileReconciliationV0_17_0
+        | FrozenPhaseFileReconciliationV0_26_0
         | PhaxPhaseFileReconciliationFile,
     ]
   >,
@@ -2422,6 +2426,16 @@ const phaseFileReconciliationV0_17_0IsFrozen: Equals<
   FrozenPhaseFileReconciliationV0_17_0
 > = true;
 void phaseFileReconciliationV0_17_0IsFrozen;
+const phaseFileReconciliationV0_26_0IsFrozen: Equals<
+  PhaseFileReconciliationV0_26_0,
+  FrozenPhaseFileReconciliationV0_26_0
+> = true;
+void phaseFileReconciliationV0_26_0IsFrozen;
+// A 0.26.0 file reconciliation upgrades to the latest value: its deviations are derived.
+declare const phaseFileReconciliationV0_26_0: PhaseFileReconciliationV0_26_0;
+const upgradedPhaseFileReconciliationV0_26_0: LatestPhaseFileReconciliation =
+  toLatestPhaseFileReconciliation(phaseFileReconciliationV0_26_0);
+void upgradedPhaseFileReconciliationV0_26_0;
 const phaseRecordManifestV0_17_0IsFrozen: Equals<
   PhaseRecordManifestV0_17_0,
   FrozenPhaseRecordManifestV0_17_0

@@ -1,3 +1,5 @@
+import type { Deviation } from "../../schemas/deviation.js";
+
 export type ChangeStatus = "added" | "modified" | "deleted" | "renamed";
 
 export interface NameStatusEntry {
@@ -24,6 +26,8 @@ export interface ReconciliationResult {
   readonly optionalTouched: readonly string[];
   readonly deletions: readonly string[];
   readonly renames: readonly { from: string; to: string }[];
+  /** One entry per path, derived by `deviationsOf` (src/schemas/deviation.ts). */
+  readonly deviations: readonly Deviation[];
   /** Paths a person changed at an interactive stop: never a deviation. */
   readonly reviewCorrections: readonly string[];
   readonly hasDeviations: boolean;
