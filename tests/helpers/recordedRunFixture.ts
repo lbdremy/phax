@@ -47,6 +47,7 @@ import {
   DEFAULT_PROVIDER_CONFIG,
 } from "../../src/domain/routing/defaults.js";
 import type { ProviderId } from "../../src/domain/routing/types.js";
+import { fillHandoffDraftIn } from "../../src/infra/fakes/backend.js";
 import type { ProviderConfig } from "../../src/schemas/providerConfig.js";
 import type { AgentRunOptions, BackendOps } from "../../src/ports/backend.js";
 import {
@@ -155,7 +156,7 @@ export function recordedRunBackend(): BackendOps {
     resumeAgentSession: (sessionId, _prompt, options) => {
       record("resume", options);
       return Effect.sync(() => {
-        writeFileSync(join(options.cwd, ".phax-context", "phase-handoff.md"), HANDOFF);
+        fillHandoffDraftIn(options.cwd, HANDOFF);
         return { sessionId, outputPath: "", finalText: "", structured: null };
       });
     },

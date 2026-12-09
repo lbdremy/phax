@@ -224,19 +224,19 @@ describe("buildPhasePrompt", () => {
     expect(offsets).toEqual(offsets.toSorted((a, b) => a - b));
   });
 
-  it("names the six items the next phase is given in Required output", () => {
+  it("asks for summary.md alone in Required output: the handoff is a separate turn through phax handoff", () => {
     const prompt = buildPhasePrompt(base);
     const requiredOutput = prompt.slice(prompt.indexOf("## Required output"));
     expect(requiredOutput).toContain(
-      [
-        "- the plan preamble;",
-        "- its own section of the plan;",
-        "- the plan outline;",
-        "- `.phax-context/plan.md`, the full plan;",
-        "- its phase definition;",
-        "- this `phase-handoff.md`.",
-      ].join("\n"),
+      "At the end, produce `.phax-context/summary.md`, a concise record of what happened in the phase.",
     );
+    expect(requiredOutput).toContain(
+      "The phase handoff is not written in this turn. Once the gates pass and phax commits the phase, it resumes this session for a separate handoff turn, in which you fill `.phax-context/handoff.json` through `phax handoff` commands.",
+    );
+    // No Markdown handoff, its four sections, or the guidance for them.
+    expect(prompt).not.toContain("phase-handoff.md");
+    expect(prompt).not.toContain("## What the next phase needs to know");
+    expect(prompt).not.toContain("150–400 words");
     expect(prompt).not.toContain("phax-plan.json");
   });
 
@@ -279,8 +279,10 @@ describe("buildPhasePrompt", () => {
 
   it("includes required output instructions", () => {
     const prompt = buildPhasePrompt(base);
-    expect(prompt).toContain("summary.md");
-    expect(prompt).toContain("phase-handoff.md");
+    expect(prompt).toContain(
+      "Write `summary.md` inside `.phax-context/` (gitignored phax metadata folder), not at the worktree root.",
+    );
+    expect(prompt).toContain("phax handoff");
   });
 
   it("includes scope-restriction rules", () => {
@@ -293,10 +295,11 @@ describe("buildPhasePrompt", () => {
     expect(buildPhasePrompt(base)).toBe(buildPhasePrompt(base));
   });
 
-  it("includes the deviation explanation instruction", () => {
+  it("says each deviation is justified in the handoff turn", () => {
     const prompt = buildPhasePrompt(base);
-    expect(prompt).toContain("planned file was not touched");
-    expect(prompt).toContain("phase-handoff.md");
+    expect(prompt).toContain(
+      "- Every deviation from the planned file lists (a planned file not touched, an unplanned (non-optional) file changed, a rename or a deletion) is justified after the gates, in the handoff turn.",
+    );
   });
 
   it("does not include the reconciliation section when previousReconciliation is absent", () => {

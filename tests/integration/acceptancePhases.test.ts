@@ -400,7 +400,7 @@ describe("acceptance phases in a run", () => {
     const fixPrompts = () =>
       fakeBackend.impl.resumeCalls
         .map((c) => c.prompt)
-        .filter((prompt) => !prompt.startsWith("# Generate phase handoff"));
+        .filter((prompt) => !prompt.startsWith("# Phase handoff"));
     return {
       runPath,
       execute,

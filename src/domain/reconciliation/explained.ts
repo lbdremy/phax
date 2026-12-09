@@ -1,29 +1,4 @@
 import type { GlobalFileReconciliation } from "./global.js";
-import type { ReconciliationResult } from "./types.js";
-
-export function deviationPaths(result: ReconciliationResult): string[] {
-  const seen = new Set<string>();
-  const paths: string[] = [];
-  for (const p of [
-    ...result.unplannedCreated,
-    ...result.unplannedEdited,
-    ...result.missingPlannedCreate,
-    ...result.missingPlannedEdit,
-  ]) {
-    if (!seen.has(p)) {
-      seen.add(p);
-      paths.push(p);
-    }
-  }
-  return paths;
-}
-
-export function findUnexplainedDeviations(
-  paths: readonly string[],
-  handoffMarkdown: string,
-): string[] {
-  return paths.filter((p) => !handoffMarkdown.includes(p));
-}
 
 /** A run-wide deviation that no handoff of its phases names. */
 export interface UnexplainedDeviation {
@@ -46,7 +21,7 @@ export function findUnexplainedGlobalDeviations(
   const handoffs = new Map(phaseHandoffs.map((p) => [p.phaseId, p.handoffMd]));
   const isUnexplained = (path: string, phaseIds: readonly string[]): boolean => {
     const combined = phaseIds.map((pid) => handoffs.get(pid) ?? "").join("\n");
-    return findUnexplainedDeviations([path], combined).length > 0;
+    return !combined.includes(path);
   };
   const unexplained: UnexplainedDeviation[] = [];
   for (const entry of global.unplanned) {

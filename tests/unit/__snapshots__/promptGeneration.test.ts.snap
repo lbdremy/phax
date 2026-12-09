@@ -13,7 +13,7 @@ Do not redesign unrelated parts of the system.
 Do not add speculative features.
 Do not change the planned commit message.
 Do not run \`git commit\` yourself — phax commits your changes after gates pass.
-Write \`phase-handoff.md\` and \`summary.md\` inside \`.phax-context/\` (gitignored phax metadata folder), not at the worktree root.
+Write \`summary.md\` inside \`.phax-context/\` (gitignored phax metadata folder), not at the worktree root.
 
 ## Source intent/spec document
 
@@ -94,7 +94,7 @@ All done.
 - Do not include unrelated refactors.
 - Do not implement excluded scope.
 - Do not move work from future phases into this phase unless required to keep the current phase coherent.
-- If any planned file was not touched or any unplanned (non-optional) file was changed, explain why under "## What the next phase needs to know" in \`phase-handoff.md\`.
+- Every deviation from the planned file lists (a planned file not touched, an unplanned (non-optional) file changed, a rename or a deletion) is justified after the gates, in the handoff turn.
 
 ## Gate
 
@@ -109,10 +109,9 @@ You need not run a whole gate step before finishing: the gate runs it.
 
 ## Required output
 
-At the end, produce two Markdown artifacts inside \`.phax-context/\`:
+At the end, produce \`.phax-context/summary.md\`, a concise record of what happened in the phase.
 
-1. \`.phax-context/summary.md\`, a concise record of what happened in the phase;
-2. \`.phax-context/phase-handoff.md\`, the context that should be passed to the next phase.
+The phase handoff is not written in this turn. Once the gates pass and phax commits the phase, it resumes this session for a separate handoff turn, in which you fill \`.phax-context/handoff.json\` through \`phax handoff\` commands.
 
 \`summary.md\` should use this format:
 
@@ -128,43 +127,5 @@ At the end, produce two Markdown artifacts inside \`.phax-context/\`:
 
 ## Known limitations
 
-## Follow-up for next phase
-
-\`phase-handoff.md\` must contain exactly these four sections in order (phax validates them):
-
-## What was delivered
-## Key decisions and why
-## Exact locations (file paths and exported names)
-## What the next phase needs to know
-
-### What was delivered
-One sentence per significant artifact: what exists now that did not before.
-Name files and exported symbols. Do not summarise the phase objective — the reader already has \`plan.md\`.
-
-### Key decisions and why
-List only decisions a future reader would find surprising or that constrain the next phase.
-Include the reason. Omit decisions the code makes obvious.
-
-### Exact locations (file paths and exported names)
-A flat list of every file and symbol the next phase imports, e.g.:
-  src/ports/fs.ts  — FileSystem port (ReadFileSystem, WriteFileSystem)
-
-### What the next phase needs to know
-Facts not derivable from reading the code: invariants, known gaps, ordering constraints,
-deliberate non-implementations, and workarounds that look odd but are intentional.
-If the file-plan deviation report above lists any deviations, justify each one here.
-
-Tone: short sentences, bullet lists, 150–400 words total.
-No transcript summaries — write decisions and facts only.
-Never say 'I implemented X' — state what exists.
-Keep it 150–400 words. No session transcript summaries.
-
-The handoff must be concise but sufficient for the next phase to start in a fresh Claude Code session using only:
-
-- the plan preamble;
-- its own section of the plan;
-- the plan outline;
-- \`.phax-context/plan.md\`, the full plan;
-- its phase definition;
-- this \`phase-handoff.md\`."
+## Follow-up for next phase"
 `;

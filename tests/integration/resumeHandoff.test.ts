@@ -8,7 +8,6 @@ import { createRunFolder } from "../../src/app/runFolder.js";
 import { decodeShortName } from "../../src/domain/branded.js";
 import type { ClaudeSessionId } from "../../src/domain/branded.js";
 import { HandoffPausedError, UsageLimitError } from "../../src/domain/errors.js";
-import { validateHandoffSections } from "../../src/app/handoffGeneration.js";
 import { inspectResumeOnDisk } from "../helpers/inspectResume.js";
 import { clearedPlan } from "../helpers/clearPlan.js";
 import { testHome } from "../helpers/testHome.js";
@@ -32,6 +31,7 @@ import { phaseStatusFile } from "../helpers/phaseStatusFixture.js";
 import { isolateGit } from "../helpers/isolateGit.js";
 import { liftFixturePhaxPlanToCurrent } from "../helpers/liftFixturePhaxPlan.js";
 import { processOutput } from "../helpers/processOutput.js";
+import { expectRecordedHandoff } from "../helpers/recordedHandoff.js";
 import { runStatusFile, RECORDED_RUN } from "../helpers/runStatusFixture.js";
 
 const HANDOFF_CONTENT = [
@@ -517,6 +517,12 @@ describe("executePlan — a limit inside a committed phase's handoff turn", () =
     join(stateRoot, "worktrees", "test-project.my-run", phaseId);
   const runHandoffOf = (phaseId: string) => join(runPath, phaseId, "phase-handoff.md");
 
+  /** The phase folder holds an accepted handoff delivering `delivered`, and phase-handoff.md is
+   *  its rendering. */
+  const expectPhaseHandoff = (phaseId: string, delivered: string): void => {
+    expectRecordedHandoff(join(runPath, phaseId), delivered);
+  };
+
   beforeEach(async () => {
     stateRoot = await mkdtemp(join(tmpdir(), "phax-test-"));
     config = makeConfig(stateRoot);
@@ -674,7 +680,7 @@ describe("executePlan — a limit inside a committed phase's handoff turn", () =
       join(runPath, "phase-03"),
     ]);
     expect(fakeGit.impl.calls.filter((c) => c.method === "commit")).toHaveLength(2);
-    expect(validateHandoffSections(await readFile(runHandoffOf("phase-01"), "utf8"))).toEqual([]);
+    expectPhaseHandoff("phase-01", RESUMED_HANDOFF);
     const phase02Prompt = fakeBackend.impl.runCalls[0]?.prompt ?? "";
     expect(phase02Prompt).toContain("Written by the resumed handoff turn.");
     expect(phase02Prompt).not.toContain("(no previous phase)");
@@ -708,7 +714,7 @@ describe("executePlan — a limit inside a committed phase's handoff turn", () =
 
     if (Result.isFailure(result)) throw result.failure;
     expect(result.success.completedPhaseCount).toBe(3);
-    expect(validateHandoffSections(await readFile(runHandoffOf("phase-03"), "utf8"))).toEqual([]);
+    expectPhaseHandoff("phase-03", RESUMED_HANDOFF);
     expect(existsSync(join(runPath, "review-handoff.md"))).toBe(true);
     expect((await readJson(join(runPath, "run-status.json")))["state"]).toBe("review_open");
   });
@@ -740,7 +746,7 @@ describe("executePlan — a limit inside a committed phase's handoff turn", () =
       handoff: RESUMED_HANDOFF,
     });
     if (Result.isFailure(result)) throw result.failure;
-    expect(validateHandoffSections(await readFile(runHandoffOf("phase-01"), "utf8"))).toEqual([]);
+    expectPhaseHandoff("phase-01", RESUMED_HANDOFF);
     expect((await readJson(join(runPath, "run-status.json")))["state"]).toBe("review_open");
   });
 
@@ -813,7 +819,7 @@ describe("executePlan — a limit inside a committed phase's handoff turn", () =
       handoff: RESUMED_HANDOFF,
     });
     if (Result.isFailure(result)) throw result.failure;
-    expect(validateHandoffSections(await readFile(runHandoffOf("phase-01"), "utf8"))).toEqual([]);
+    expectPhaseHandoff("phase-01", RESUMED_HANDOFF);
   }
 
   async function dropSessionId(phaseId: string): Promise<void> {

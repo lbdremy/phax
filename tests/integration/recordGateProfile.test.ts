@@ -21,6 +21,7 @@ import { Effect, Result, Schema } from "effect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { decodeBranchName, decodeClaudeSessionId } from "../../src/domain/branded.js";
 import { AgentInvocationError } from "../../src/domain/errors.js";
+import { fillHandoffDraftIn } from "../../src/infra/fakes/backend.js";
 import { NodeGitLayer } from "../../src/infra/git.js";
 import type { AgentRunOptions, BackendOps } from "../../src/ports/backend.js";
 import { Git } from "../../src/ports/git.js";
@@ -65,17 +66,8 @@ vi.mock("../../src/infra/providers/dispatcher.js", async (importOriginal) => {
   };
 });
 
-const HANDOFF = [
-  "## What was delivered",
-  "- The step.",
-  "## Key decisions and why",
-  "- None.",
-  "## Exact locations (file paths and exported names)",
-  "- src/",
-  "## What the next phase needs to know",
-  "- Nothing.",
-  "",
-].join("\n");
+/** What a phase's handoff turn delivers: the one entry it fills the draft with. */
+const DELIVERED = "The step.";
 
 const RECORDS_BRANCH = "phax/records/v1";
 
@@ -88,7 +80,7 @@ const readJson = (path: string): Json => jsonObject(readFileSync(path, "utf8"));
 const phaseOf = (options: AgentRunOptions): string =>
   basename(options.phaseFolderPath ?? options.cwd);
 
-/** A headless run writes its phase's planned file; a resume writes the phase's handoff. */
+/** A headless run writes its phase's planned file; a resume fills the phase's handoff draft. */
 function builderBackend(): BackendOps {
   const unused = () => Effect.fail(new AgentInvocationError({ message: "not played here" }));
   return {
@@ -106,7 +98,7 @@ function builderBackend(): BackendOps {
       }),
     resumeAgentSession: (sessionId, _prompt, options) =>
       Effect.sync(() => {
-        writeFileSync(join(options.cwd, ".phax-context", "phase-handoff.md"), HANDOFF);
+        fillHandoffDraftIn(options.cwd, DELIVERED);
         return { sessionId, outputPath: "", finalText: "", structured: null };
       }),
     complete: unused,

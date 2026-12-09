@@ -14,6 +14,7 @@ import {
   type ShortName,
 } from "../../src/domain/branded.js";
 import { AgentInvocationError, AwaitingReviewStopError } from "../../src/domain/errors.js";
+import { fillHandoffDraftIn } from "../../src/infra/fakes/backend.js";
 import { makeFakeGitHub } from "../../src/infra/fakes/github.js";
 import { makeFakeLock } from "../../src/infra/fakes/lock.js";
 import { NodeFileSystemLayer } from "../../src/infra/fs.js";
@@ -38,6 +39,7 @@ import { clearedPlan } from "../helpers/clearPlan.js";
 import { inspectResumeOnDisk } from "../helpers/inspectResume.js";
 import { isolateGit } from "../helpers/isolateGit.js";
 import { providerStoreRootsUnder } from "../helpers/providerStoreRoots.js";
+import { expectRecordedHandoff } from "../helpers/recordedHandoff.js";
 import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
 import { checkedHome, testHome } from "../helpers/testHome.js";
 import { RECORDED_RUN } from "../helpers/runStatusFixture.js";
@@ -193,7 +195,7 @@ describe("the handoff check after a step commit (§5.33)", () => {
       // Against the phase commit, debt-baseline.json would differ and pause the handoff.
       expect(Result.isSuccess(outcome.result)).toBe(true);
       expect(outcome.phaseStatus).not.toMatchObject({ state: "handoff_failed" });
-      expect(readFileSync(join(outcome.phaseFolder, "phase-handoff.md"), "utf8")).toBe(HANDOFF);
+      expectRecordedHandoff(outcome.phaseFolder, HANDOFF);
       expect(outcome.output.join("\n")).not.toContain("debt-baseline.json");
       expect(outcome.runLog.map((entry) => entry.subject)).toEqual([
         STEP_SUBJECT,
@@ -343,7 +345,7 @@ function createHeldWorld(): HeldWorld {
 
 const unused = () => Effect.fail(new AgentInvocationError({ message: "not played by this test" }));
 
-/** A phase turn leaves src/totals.ts unformatted; a handoff turn writes the handoff. */
+/** A phase turn leaves src/totals.ts unformatted; a handoff turn fills the handoff draft. */
 function scriptedBackend(): BackendOps {
   const stream = (options: AgentRunOptions) => {
     if (options.outputJsonlPath !== undefined) writeFileSync(options.outputJsonlPath, "");
@@ -366,7 +368,7 @@ function scriptedBackend(): BackendOps {
     resumeAgentSession: (sessionId, _prompt, options) =>
       Effect.sync(() => {
         stream(options);
-        writeFileSync(join(options.cwd, ".phax-context", "phase-handoff.md"), HANDOFF);
+        fillHandoffDraftIn(options.cwd, HANDOFF);
         return { sessionId, outputPath: "", finalText: "", structured: null };
       }),
     complete: unused,

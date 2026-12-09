@@ -38,6 +38,7 @@ import { DEFAULT_PROVIDER_CONFIG } from "../../src/domain/routing/defaults.js";
 import { sessionFailureError } from "../../src/domain/session/failureError.js";
 import type { FailureKind, SessionFailure } from "../../src/domain/session/outcome.js";
 import { storelessNodeBackendLayer } from "../helpers/providerStoreRoots.js";
+import { fillHandoffDraftIn } from "../../src/infra/fakes/backend.js";
 import { makeFakeGitHub } from "../../src/infra/fakes/github.js";
 import { makeFakeSystemTelemetry } from "../../src/infra/fakes/systemTelemetry.js";
 import { NodeFileSystemLayer } from "../../src/infra/fs.js";
@@ -240,8 +241,8 @@ interface Outage {
   readonly kind: FailureKind;
 }
 
-// A headless phase writes its planned file, and its handoff when phax resumes
-// it for one. The outage fails its turn once, then is over.
+// A headless phase writes its planned file, and fills its handoff draft when
+// phax resumes it for the handoff turn. The outage fails its turn once, then is over.
 function playingBackend(turns: Turn[], outage: { current: Outage | null }): BackendOps {
   const fails = (kind: "run" | "resume", phase: string) => {
     const current = outage.current;
@@ -276,7 +277,7 @@ function playingBackend(turns: Turn[], outage: { current: Outage | null }): Back
       const failed = fails("resume", phase);
       if (failed !== null) return failed;
       return Effect.sync(() => {
-        writeFileSync(join(options.cwd, ".phax-context", "phase-handoff.md"), handoffOf(phase));
+        fillHandoffDraftIn(options.cwd, `${phase} delivered its file.`);
         return { sessionId, outputPath: "", finalText: "", structured: null };
       });
     },

@@ -1,6 +1,6 @@
-import { Effect, Layer } from "effect";
-import { writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { Effect, Layer, Predicate } from "effect";
+import { lstatSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { basename, join } from "node:path";
 import type { ClaudeSessionId } from "../../domain/branded.js";
 import {
   AgentInvocationError,
@@ -92,11 +92,20 @@ export class FakeBackendImpl implements BackendOps {
   private completeRateLimitKnob: RateLimitKnob | undefined;
 
   /**
-   * When set, each `resumeAgentSession` call writes this content to
-   * `<options.cwd>/.phax-context/phase-handoff.md` before returning.
-   * Useful in tests that need the handoff file without pre-creating worktrees.
+   * When set, each handoff turn fills the draft phax prepared in
+   * `<options.cwd>/.phax-context/handoff.json` as an agent would
+   * (`fillHandoffDraft`), with this text as its one `delivered` entry. Unset,
+   * the text of `<options.cwd>/.phax-context/phase-handoff.md` is used when a
+   * test left one there; with neither, the draft is left as phax wrote it.
    */
   private autoHandoffContent: string | undefined;
+
+  /**
+   * Raw draft contents, one written on each successive handoff turn (its
+   * corrective resumes included) in place of the filled draft; `null`
+   * deletes the draft. Once empty, the turns fill the draft again.
+   */
+  private readonly autoHandoffDrafts: Array<string | null> = [];
 
   /**
    * When set, called synchronously at the start of every `runAgent` call,
@@ -116,6 +125,27 @@ export class FakeBackendImpl implements BackendOps {
 
   setAutoHandoffContent(content: string): void {
     this.autoHandoffContent = content;
+  }
+
+  /** Queue raw drafts for the next handoff turns, in order; `null` deletes the draft. */
+  setAutoHandoffDrafts(drafts: ReadonlyArray<string | null>): void {
+    this.autoHandoffDrafts.push(...drafts);
+  }
+
+  /** A handoff turn (one whose stream is a `handoff-*.jsonl`) plays the agent filling its draft. */
+  private playHandoffTurn(options: AgentRunOptions): void {
+    if (options.outputJsonlPath === undefined || !isHandoffStream(options.outputJsonlPath)) return;
+    const draftPath = join(options.cwd, ".phax-context", "handoff.json");
+    if (this.autoHandoffDrafts.length > 0) {
+      const next = this.autoHandoffDrafts.shift();
+      if (next === null || next === undefined) rmSync(draftPath, { force: true });
+      else writeFileSync(draftPath, next);
+      return;
+    }
+    const delivered =
+      this.autoHandoffContent ??
+      regularFileText(join(options.cwd, ".phax-context", "phase-handoff.md"));
+    if (delivered !== undefined) fillHandoffDraftIn(options.cwd, delivered);
   }
 
   setOnRunAgent(callback: (prompt: string, options: AgentRunOptions) => void): void {
@@ -408,15 +438,8 @@ export class FakeBackendImpl implements BackendOps {
       this.resumeFailure = undefined;
       return Effect.fail(new AgentInvocationError({ message }));
     }
-    // If configured, write the handoff file so generatePhaseHandoff can read it.
-    // By the time resumeAgentSession is called, ensurePhaxContextIgnored has
-    // already created <cwd>/.phax-context/, so the write is always safe.
-    if (this.autoHandoffContent !== undefined) {
-      writeFileSync(
-        join(options.cwd, ".phax-context", "phase-handoff.md"),
-        this.autoHandoffContent,
-      );
-    }
+    // A handoff turn fills the draft generatePhaseHandoff prepared and then reads.
+    this.playHandoffTurn(options);
     const result = this.resumeResponses[this.resumeIdx++];
     if (result === undefined) {
       return Effect.fail(
@@ -427,6 +450,58 @@ export class FakeBackendImpl implements BackendOps {
     }
     return Effect.succeed(result);
   }
+}
+
+/** Whether `path` is a handoff turn's stream: `handoff-generation.jsonl` or a correction's. */
+export function isHandoffStream(path: string): boolean {
+  return /^handoff-(generation|correction-\d{2})\.jsonl$/.test(basename(path));
+}
+
+/** The text of `path` when it is a regular file (a link is not followed), else undefined. */
+function regularFileText(path: string): string | undefined {
+  try {
+    return lstatSync(path).isFile() ? readFileSync(path, "utf8") : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * A handoff draft (its JSON text) filled as an agent would fill it through the
+ * `phax handoff` commands: `delivered` holds `delivered` alone, and one
+ * justification, `fake handoff`, names every deviation the draft lists (none
+ * when it lists none). Every other key is kept as it was.
+ */
+function fillHandoffDraft(draft: string, delivered: string): string {
+  const json: unknown = JSON.parse(draft);
+  const parsed = Predicate.isObject(json) ? json : {};
+  const listed: unknown = Predicate.hasProperty(parsed, "deviations") ? parsed.deviations : [];
+  const deviations: readonly unknown[] = Array.isArray(listed) ? listed : [];
+  const paths = deviations.flatMap((deviation) =>
+    Predicate.hasProperty(deviation, "path") && typeof deviation.path === "string"
+      ? [deviation.path]
+      : [],
+  );
+  return `${JSON.stringify(
+    {
+      ...parsed,
+      delivered: [delivered],
+      deviationJustifications: paths.length === 0 ? [] : [{ paths, why: "fake handoff" }],
+    },
+    null,
+    2,
+  )}\n`;
+}
+
+/**
+ * Fills the handoff draft phax prepared in `cwd` (`.phax-context/handoff.json`) as
+ * `fillHandoffDraft` does, with `delivered` as its one entry. A draft that is
+ * not a regular file is left alone.
+ */
+export function fillHandoffDraftIn(cwd: string, delivered: string): void {
+  const draftPath = join(cwd, ".phax-context", "handoff.json");
+  const draft = regularFileText(draftPath);
+  if (draft !== undefined) writeFileSync(draftPath, fillHandoffDraft(draft, delivered));
 }
 
 export const makeFakeBackend = () => {

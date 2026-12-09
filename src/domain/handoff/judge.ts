@@ -8,6 +8,7 @@
 import { absurd, Result } from "effect";
 import type { SchemaError } from "effect/Schema";
 import type { Deviation } from "../../schemas/deviation.js";
+import type { HandoffFindings } from "../../schemas/handoffFindings.js";
 import {
   decodePhaseHandoffDraft,
   decodePhaseHandoffFile,
@@ -256,6 +257,64 @@ export function judgeHandoff(
       ? [...decoder, ...coverageFindings(asDraft.success, deviations)]
       : decoder,
   };
+}
+
+/** One gap of an accepted handoff, as phase-handoff-findings.json records it. */
+type Gap = HandoffFindings["findings"][number];
+
+/**
+ * The gaps an accepted handoff is recorded with: its uncovered, unknown and
+ * twice-named paths, in the judgment's order, each with its exact path and
+ * kind. The list findings (dropped, changed, added) are no gaps: the recorded
+ * document carries the reconciliation's deviations in place of the draft's
+ * list.
+ */
+export function gapsOf(findings: ReadonlyArray<HandoffFinding>): Gap[] {
+  return findings.flatMap((finding): Gap[] => {
+    switch (finding.kind) {
+      case "uncovered":
+        return [
+          {
+            kind: "uncovered",
+            path: finding.path,
+            deviation: finding.deviation,
+            message:
+              finding.from === null
+                ? "covered by no justification"
+                : `covered by no justification (renamed from ${finding.from})`,
+          },
+        ];
+      case "unknown":
+        return [
+          {
+            kind: "unknown",
+            path: finding.path,
+            deviation: null,
+            message:
+              finding.renamedTo === null
+                ? "not a deviation of this phase"
+                : `not a deviation of this phase: old path of the rename to ${finding.renamedTo}`,
+          },
+        ];
+      case "twice":
+        return [
+          {
+            kind: "twice",
+            path: finding.path,
+            deviation: finding.deviation,
+            message: `named again by ${finding.field}, first named by ${finding.first}`,
+          },
+        ];
+      case "file":
+      case "field":
+      case "dropped":
+      case "changed":
+      case "added":
+        return [];
+      default:
+        return absurd(finding);
+    }
+  });
 }
 
 /** A draft as read for `justify` and `add`: decoded, or the findings that refuse it. */

@@ -52,7 +52,7 @@ describe("renderReconciliationMarkdown", () => {
     expect(md).toContain("[x] src/existing.ts");
   });
 
-  it("renders the deviation note for unplanned created files", () => {
+  it("lists an unplanned created file among its section and the deviations", () => {
     const result = reconciliationResult({
       createdAsPlanned: [],
       editedAsPlanned: [],
@@ -69,12 +69,12 @@ describe("renderReconciliationMarkdown", () => {
       hasDeviations: true,
     });
     const md = renderReconciliationMarkdown(result, planned);
-    expect(md).toContain("src/surprise.ts");
-    expect(md).toContain("Deviation");
-    expect(md).toContain("phase-handoff.md");
+    expect(md).toContain("### Unplanned files created\n- src/surprise.ts\n");
+    expect(md).toContain("- unplanned-created src/surprise.ts\n");
+    expect(md).not.toContain("phase-handoff.md");
   });
 
-  it("renders the deviation note for unplanned edited files", () => {
+  it("lists an unplanned edited file among its section and the deviations", () => {
     const result = reconciliationResult({
       createdAsPlanned: [],
       editedAsPlanned: [],
@@ -91,9 +91,41 @@ describe("renderReconciliationMarkdown", () => {
       hasDeviations: true,
     });
     const md = renderReconciliationMarkdown(result, planned);
-    expect(md).toContain("src/extra.ts");
-    expect(md).toContain("Deviation");
-    expect(md).toContain("phase-handoff.md");
+    expect(md).toContain("### Unplanned files edited\n- src/extra.ts\n");
+    expect(md).toContain("- unplanned-edited src/extra.ts\n");
+    expect(md).not.toContain("phase-handoff.md");
+  });
+
+  it("lists the deviations by kind, a rename with its old path, each justified with phax handoff justify", () => {
+    const md = renderReconciliationMarkdown(
+      reconciliationResult({
+        createdAsPlanned: ["src/new.ts", "src/other.ts"],
+        missingPlannedEdit: ["src/existing.ts"],
+        unplannedCreated: ["tests/fixtures/a.csv"],
+        deletions: ["src/legacy/format.ts"],
+        renames: [{ from: "src/legacy/csv.ts", to: "src/app/csv.ts" }],
+        hasDeviations: true,
+      }),
+      planned,
+    );
+    expect(md).toContain(
+      [
+        "### Deviations",
+        "> Each deviation is justified in the phase handoff with `phax handoff justify`.",
+        "- renamed src/app/csv.ts (from src/legacy/csv.ts)",
+        "- deleted src/legacy/format.ts",
+        "- unplanned-created tests/fixtures/a.csv",
+        "- missing-edit src/existing.ts",
+        "",
+      ].join("\n"),
+    );
+    expect(md.indexOf("### Deviations")).toBeLessThan(md.indexOf("**Summary:**"));
+  });
+
+  it("renders no Deviations section when there are none", () => {
+    expect(renderReconciliationMarkdown(reconciliationResult(), planned)).not.toContain(
+      "### Deviations",
+    );
   });
 
   it("renders optional touched section", () => {

@@ -3,9 +3,10 @@ import { join } from "node:path";
 import type { ReviewCorrectionStop } from "../domain/interactive/reviewCorrections.js";
 import { FileSystem, FsError } from "../ports/fs.js";
 import { readPhaseFileReconciliationFile } from "../schemas/persisted.js";
+import { decodePhaseHandoffFile } from "../schemas/phaseHandoff.js";
 import type { PhaseMode } from "../schemas/phaxPlan.js";
 import type { PhaseStatus } from "../schemas/status.js";
-import { validateHandoffSections } from "./handoffGeneration.js";
+import { REQUIRED_HANDOFF_SECTIONS } from "./handoffGuidance.js";
 import { readPhaseStatus } from "./phaseStatusUpdates.js";
 
 /** What the lookups read of a plan phase: its id and whether an agent built it. */
@@ -65,18 +66,30 @@ export function readPreviousHandoff(
 }
 
 /**
- * Whether a committed phase's handoff was validated and copied to its run
- * folder: the copy exists and has every required section. A `committed`
- * phase with no stop for which this is false still owes its handoff.
+ * Whether a committed phase's handoff was accepted and recorded in its run
+ * folder: its phase-handoff.json decodes as a `phase-handoff` document, or,
+ * with no phase-handoff.json, its phase-handoff.md has every required section
+ * (a handoff written by hand, or by an earlier release). A `committed` phase
+ * with no stop for which this is false still owes its handoff.
  */
 export function committedHandoffIsValid(
   phaseFolderPath: string,
 ): Effect.Effect<boolean, FsError, FileSystem> {
   return Effect.gen(function* () {
     const fs = yield* FileSystem;
+    const document = join(phaseFolderPath, "phase-handoff.json");
+    if (yield* fs.exists(document)) {
+      const text = yield* fs.readText(document);
+      try {
+        return Result.isSuccess(decodePhaseHandoffFile(JSON.parse(text)));
+      } catch {
+        return false;
+      }
+    }
     const path = join(phaseFolderPath, "phase-handoff.md");
     if (!(yield* fs.exists(path))) return false;
-    return validateHandoffSections(yield* fs.readText(path)).length === 0;
+    const content = yield* fs.readText(path);
+    return REQUIRED_HANDOFF_SECTIONS.every((section) => content.includes(section));
   });
 }
 

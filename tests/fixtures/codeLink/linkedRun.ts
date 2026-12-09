@@ -18,6 +18,7 @@ import { dirname, join } from "node:path";
 import { Effect } from "effect";
 import type { ClaudeSessionId } from "../../../src/domain/branded.js";
 import { AgentInvocationError } from "../../../src/domain/errors.js";
+import { fillHandoffDraftIn } from "../../../src/infra/fakes/backend.js";
 import type { AgentRunOptions, BackendOps } from "../../../src/ports/backend.js";
 import { phaxCall } from "../../helpers/runnerCall.js";
 import { disableGitAutoMaintenance } from "../../helpers/tempGit.js";
@@ -162,29 +163,18 @@ export function createControlRepo(): ControlRepo {
   };
 }
 
-const handoff = [
-  "## What was delivered",
-  "- The csv export.",
-  "## Key decisions and why",
-  "- None.",
-  "## Exact locations (file paths and exported names)",
-  `- ${CSV_FILE}`,
-  "## What the next phase needs to know",
-  "- Nothing.",
-  "",
-].join("\n");
-
 const unused = () => Effect.fail(new AgentInvocationError({ message: "not played by this test" }));
 
+/** Writes the phase's file, and fills the handoff draft once phax has prepared one. */
 function writePhaseFiles(options: AgentRunOptions): void {
   mkdirSync(join(options.cwd, "src", "export"), { recursive: true });
   writeFileSync(join(options.cwd, CSV_FILE), "export const csv = 2;\n");
-  mkdirSync(join(options.cwd, ".phax-context"), { recursive: true });
-  writeFileSync(join(options.cwd, ".phax-context", "phase-handoff.md"), handoff);
+  fillHandoffDraftIn(options.cwd, "The csv export.");
 }
 
-/** A backend whose phase turn writes `src/export/csv.ts` and a valid handoff in the phase
- *  worktree, so the one-phase plan commits and the run reaches review. */
+/** A backend whose phase turn writes `src/export/csv.ts` and whose handoff turn fills a valid
+ *  handoff draft in the phase worktree, so the one-phase plan commits and the run reaches
+ *  review. */
 export function scriptedBackend(): BackendOps {
   const turn = (options: AgentRunOptions, sessionId: string) =>
     Effect.sync(() => {

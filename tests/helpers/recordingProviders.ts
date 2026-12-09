@@ -10,13 +10,13 @@
  * the process saw them. Then each answers a minimal successful session:
  * - `codex --version` prints a version;
  * - `codex exec …` (a first session) writes the phase's planned file `src/step-NN.ts` in its cwd
- *   (a phase worktree, named after its phase `phase-NN`), and `codex exec resume <id> …` writes the
- *   phase's handoff; both print codex's `--json` events (thread started, one agent message, turn
+ *   (a phase worktree, named after its phase `phase-NN`), and `codex exec resume <id> …` fills the
+ *   phase's handoff draft; both print codex's `--json` events (thread started, one agent message, turn
  *   completed) under the session id, a new one on a first session;
  * - `vibe` hands every invocation to the Vibe 3.1.3 stand-in of tests/helpers/vibe3Fixtures.ts
  *   (`--version`, the stream and the export whose `config` reads back the flags and `VIBE_*`
- *   variables it was given), after writing the planned file on a first `-p` turn and the handoff
- *   on a `--resume` turn.
+ *   variables it was given), after writing the planned file on a first `-p` turn and filling the
+ *   handoff draft on a `--resume` turn.
  *
  * It also writes `dir/codex-home/config.toml`, a user's own Codex configuration declaring an MCP
  * server (`[mcp_servers.fake_user]`), a `profile` and a `model_provider`, and an empty
@@ -43,7 +43,8 @@
  * `buildArgs` gives each) and hands Codex and Vibe sessions, and every other
  * operation, to the real backend, which spawns the fakes. A phase named in `pausing` hits a rate
  * limit on its next first session instead, whatever its provider; a phase named in
- * `silentHandoffs` writes no handoff on its next resumed Claude Code session.
+ * `silentHandoffs` leaves its draft unfilled through its next Claude Code handoff turn and both
+ * corrective resumes.
  *
  * Nothing reads ~/.phax, ~/.claude, ~/.codex, ~/.vibe or the global git config.
  */
@@ -69,6 +70,7 @@ import {
   DEFAULT_PROVIDER_CONFIG,
 } from "../../src/domain/routing/defaults.js";
 import type { ProviderId } from "../../src/domain/routing/types.js";
+import { fillHandoffDraftIn } from "../../src/infra/fakes/backend.js";
 import type { AgentRunOptions, BackendOps } from "../../src/ports/backend.js";
 import type { ProviderConfig } from "../../src/schemas/providerConfig.js";
 import {
@@ -170,11 +172,23 @@ fs.appendFileSync(
   path.join(here, "..", "recorded.jsonl"),
   JSON.stringify({ executable: path.basename(process.argv[1]), argv: args, cwd: process.cwd(), env }) + "\\n",
 );
-// A first turn writes the phase's planned file, a resumed one the phase's handoff.
+// A first turn writes the phase's planned file; a resumed one fills the handoff draft phax
+// prepared, as the phax handoff commands would: one delivered entry, and one justification
+// naming every deviation the draft lists.
 function writeTurnFiles(resumed) {
   if (resumed) {
-    fs.mkdirSync(path.join(process.cwd(), ".phax-context"), { recursive: true });
-    fs.writeFileSync(path.join(process.cwd(), ".phax-context", "phase-handoff.md"), ${JSON.stringify(HANDOFF)});
+    const draftPath = path.join(process.cwd(), ".phax-context", "handoff.json");
+    let draft;
+    try {
+      draft = fs.lstatSync(draftPath).isFile() ? JSON.parse(fs.readFileSync(draftPath, "utf8")) : undefined;
+    } catch {
+      draft = undefined;
+    }
+    if (draft === undefined) return;
+    const paths = Array.isArray(draft.deviations) ? draft.deviations.map((deviation) => deviation.path) : [];
+    draft.delivered = [${JSON.stringify(HANDOFF)}];
+    draft.deviationJustifications = paths.length === 0 ? [] : [{ paths, why: "fake handoff" }];
+    fs.writeFileSync(draftPath, JSON.stringify(draft, null, 2) + "\\n");
     return;
   }
   const phase = /^phase-(\\d+)$/.exec(path.basename(process.cwd()));
@@ -295,7 +309,8 @@ export function configValues(argv: readonly string[]): readonly string[] {
 /** The phases whose next first session hits a rate limit, once, whatever their provider. */
 export const pausing = new Set<string>();
 
-/** The phases whose next resumed Claude Code session writes no handoff, once. */
+/** The phases whose next Claude Code handoff turn leaves the draft unfilled through both of its
+ *  corrective resumes, once. */
 export const silentHandoffs = new Set<string>();
 
 /** Every Claude Code session the backend played, as `<kind> <phase>`, in order. */
@@ -352,11 +367,13 @@ export function recordingBackend(real: BackendOps): BackendOps {
       const phase = phaseOf(options);
       claudeSessions.push(`resume ${phase}`);
       claudeArgvs.push(buildClaudeArgs(options, sessionId));
-      const silent = silentHandoffs.delete(phase);
+      const silent = silentHandoffs.has(phase);
+      // The last corrective resume of the handoff turn ends the silence.
+      if (basename(options.outputJsonlPath ?? "") === "handoff-correction-02.jsonl") {
+        silentHandoffs.delete(phase);
+      }
       return Effect.sync(() => {
-        if (silent) return { sessionId, outputPath: "", finalText: "", structured: null };
-        mkdirSync(join(options.cwd, ".phax-context"), { recursive: true });
-        writeFileSync(join(options.cwd, ".phax-context", "phase-handoff.md"), HANDOFF);
+        if (!silent) fillHandoffDraftIn(options.cwd, HANDOFF);
         return { sessionId, outputPath: "", finalText: "", structured: null };
       });
     },
