@@ -1,7 +1,10 @@
 ---
-status: Draft
+status: Approved
 source-spec: docs/specs/2612071502-phase-handoff-answered.md
 completes-spec: true
+approved:
+  date: 2026-12-09
+  baseline: 0d35cbd
 ---
 # Phase handoff answered
 
