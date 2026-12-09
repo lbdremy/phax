@@ -29,13 +29,16 @@ phax gate profiles both invoke `pnpm`. Don't use `npm`/`yarn` or commit a
 - `pnpm audit:architecture` — enforces the layer boundaries below as a test. The guards
   (`tests/unit/architecturalGuards*.test.ts`) are the operator's (protected): a boundary that
   fails is fixed in the code, and a new or changed guard is the operator's to write.
-- `pnpm lint` / `lint:fix` — **oxlint** (not eslint); `pnpm lint` runs it type-aware and checks it against `lint-baseline.json`.
-  A lint error is fixed in the code; a new disable directive needs the operator's entry in
-  `lint-baseline.json` (protected); `pnpm lint --prune` / `--init` are the operator's.
+- `pnpm lint` / `lint:fix` — **oxlint** (not eslint); `pnpm lint` runs it type-aware and pipes its
+  report into `holdline oxlint check`, against `oxlint-baseline.json`. A lint error is fixed in the
+  code; a new disable directive needs the operator's entry in `oxlint-baseline.json` (protected);
+  `pnpm lint:prune` (lowers the baseline to what the code has) is the operator's, and the gate's
+  `prune-lint` step.
 - `pnpm format` / `format:check` — **oxfmt** (not prettier).
 - `pnpm knip` — dead-code / unused-dependency check: knip in default and `--production --strict`
-  mode, compared with `knip-baseline.json`. A finding is fixed in the code; the baseline is the
-  operator's (protected), and so are `pnpm knip --prune` and `pnpm knip --init`.
+  mode, its reports piped into `holdline knip check`, against `knip-baseline.json`. A finding is
+  fixed in the code; the baseline is the operator's (protected), and so is `pnpm knip:prune`
+  (drops the entries the code no longer has), which the gate's `prune-knip` step also runs.
 
 ## Architecture
 
