@@ -194,6 +194,13 @@ export default definePageMap({
         "What Claude Code, Codex and Mistral Vibe each check of a structured answer, what phax checks after them, and the one corrective resume.",
     },
     {
+      route: "/guide/phase-handoff",
+      title: "The phase handoff",
+      source: "docs/phase-handoff.md",
+      description:
+        "What a phase hands back: the draft, the four phax handoff commands, exact coverage of deviations, corrective resumes, gaps and handoff-refused.",
+    },
+    {
       route: "/guide/plan-estimate",
       title: "Estimating a plan",
       source: "docs/plan-estimate.md",

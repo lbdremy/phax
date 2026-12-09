@@ -21,6 +21,21 @@ A successful command writes its answer on stdout: one JSON value, indented by tw
 {"kind":"preview","fromState":"rate_limited","nextPhaseId":"phase-03","nextPhaseIndex":2,"skippedPhaseIds":[],"owedStep":"none","skipAcceptance":false,"security":{"mode":"secure","source":"flag"},"providerPriority":{"providers":["claude-code","codex-cli"],"source":"flag"}}
 ```
 
+A `paused` outcome's `reason` includes `handoff-refused`: a phase's handoff draft still did not decode after its two corrective resumes (exit 1; see [The phase handoff](phase-handoff.md#handoff-refused-and-phax-resume)).
+
+`phax records explain <commit> --json` answers a `handoff` field in place of the earlier `handoffPresent` boolean: `{"kind":"structured","deviations":3,"justifications":2,"gaps":0}` for a phase that carries `phase-handoff.json`, `{"kind":"interactive"}` for a declared stop's handoff, `{"kind":"legacy"}` for a Markdown-only one, or `null` when the record has none.
+
+### The `phax handoff` commands
+
+Inside a phase worktree, `phax handoff justify`, `add`, `check` and `deviations` answer with `--json` as follows:
+
+- `justify`: `{ justifications, covered, remaining }`: the draft's justification count, the paths just covered and the deviation paths still uncovered.
+- `add`: `{ field, draft }`: the section appended to and the draft after the call, without `$schema`.
+- `check`: `{ accepted, deviations, justifications, findings }`, where each finding is `{ kind, field, path, message }` (`kind` is `file`, `field`, `dropped`, `changed`, `added`, `uncovered`, `unknown` or `twice`; `field` and `path` are `null` when the finding names none). It exits 0 when `accepted` and 1 otherwise; the answer is written either way.
+- `deviations`: `{ deviations, paths }`: each deviation as `{ kind, path, from }` (`from` is a rename's old path, `null` for every other kind), and the paths as an array.
+
+A refused call (exit 64) and a refusal outside a phase worktree (exit 1) are `refused` or `error` lines as described below.
+
 The other commands that run or review a run (`review-handoff`, `publish-pr`, `review-compliance`, `review-code --headless`) answer an object that starts with `qualifiedName` and `crossProject`.
 
 ## Message lines on stderr
@@ -54,7 +69,7 @@ Without `--json`, the same failure is the sentence phax has always written, on s
 A command's documented codes stay, in both modes. See [Exit codes](../README.md#exit-codes) for the full table.
 
 - A verdict code is written with its answer. `phax plans lint` exits 1 when a finding is an error and still prints its document. `phax run` and `phax resume` exit 13 at a stop, with the `stopped` outcome on stdout.
-- A run that pauses answers with its `paused` outcome on stdout and exits with the pause's code: 8 for a rate or usage limit, 14 for a network failure, 5 for a failed handoff turn, 4 for gates exhausted or a gate step refused, 9 for a phase with no changes, and on `resume` a refused close with 1, 4, 5, 8 or 14. These codes are also the codes of declared failures of the same commands (an agent invocation failure is 5), so read stdout to tell a pause from a failure: a pause writes an answer, a failure writes an `error` line and nothing on stdout. Both exit-4 stops leave the phase `gates_exhausted`; `phax session-info --json`'s `stoppedReason` is `gate_refused` for a refused gate stop and `gates_exhausted` for exhaustion.
+- A run that pauses answers with its `paused` outcome on stdout and exits with the pause's code: 8 for a rate or usage limit, 14 for a network failure, 5 for a failed handoff turn, 1 for a handoff draft still undecodable after its two corrective resumes (`handoff-refused`), 4 for gates exhausted or a gate step refused, 9 for a phase with no changes, and on `resume` a refused close with 1, 4, 5, 8 or 14. These codes are also the codes of declared failures of the same commands (an agent invocation failure is 5), so read stdout to tell a pause from a failure: a pause writes an answer, a failure writes an `error` line and nothing on stdout. Both exit-4 stops leave the phase `gates_exhausted`; `phax session-info --json`'s `stoppedReason` is `gate_refused` for a refused gate stop and `gates_exhausted` for exhaustion.
 - **15** is 'confirmation required': the command would act; pass `--yes` to proceed or `--dry-run` to preview. `phax resume`, `phax reset-phase`, `phax prune` and `phax agent setup providers` exit 15 only for a call that would act; their own refusals come first and keep their codes. Under `--json` it is one `error` line (`ConfirmationRequiredError`, its sentence in `fields.message`) and nothing on stdout.
 - **2** is also the refusal of a run started by an earlier phax release. `phax resume`, `phax reset-phase` and `phax archive` each write one `error` line (`LegacyRunRefusedError`, its sentence naming the run and the release to finish it with in `fields.message`) and nothing on stdout, before any lock or write and ahead of exit 15. `phax ls` and the other reading commands still answer for that run, and `phax prune` still deletes it. See [Upgrading](upgrading.md#release-by-release).
 - **64** is `refused`: an unknown command, an undeclared argument or option, a source or document that does not decode, or a terminal read as stdin. It exits before any command runs.
