@@ -1,4 +1,5 @@
 import { Result } from "effect";
+import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
   decodeBranchName,
@@ -147,12 +148,12 @@ const sampleEvents: { readonly [K in PhaxEventType]: PhaxEvent & { type: K } } =
     protectedChanges: [],
   },
   HandoffRequested: { ...base, type: "HandoffRequested", phase: phaseId },
-  HandoffValidated: { ...base, type: "HandoffValidated", phase: phaseId },
+  HandoffValidated: { ...base, type: "HandoffValidated", phase: phaseId, gaps: 0 },
   HandoffMissing: {
     ...base,
     type: "HandoffMissing",
     phase: phaseId,
-    missingSections: ["## Summary"],
+    findings: ["delivered: expected at least 1 entry"],
   },
   CommitCreated: { ...base, type: "CommitCreated", phase: phaseId, hash: "abc123" },
   CommitFailed: {
@@ -819,18 +820,21 @@ describe("interpret — phase lifecycle within running", () => {
     expect(d.nextState).toEqual({ run: "running", phase: { state: "cleaned_up" } });
   });
 
-  it("HandoffMissing from passed → handoff_failed with missing sections", () => {
+  it("HandoffMissing from passed → handoff_failed with its findings", () => {
     const state: PhaxState = { run: "running", phase: { state: "passed" } };
     const event: PhaxEvent = {
       ...sampleEvents.HandoffMissing,
-      missingSections: ["## Summary", "## Risk"],
+      findings: ["delivered: expected at least 1 entry", "decisions[0].why: empty"],
     };
     const d = interpret(state, event);
     expect(d.kind).toBe("Handled");
     if (d.kind !== "Handled") return;
     expect(d.nextState).toEqual({
       run: "running",
-      phase: { state: "handoff_failed", missing: ["## Summary", "## Risk"] },
+      phase: {
+        state: "handoff_failed",
+        missing: ["delivered: expected at least 1 entry", "decisions[0].why: empty"],
+      },
     });
   });
 
@@ -840,6 +844,81 @@ describe("interpret — phase lifecycle within running", () => {
     expect(d.kind).toBe("Handled");
     if (d.kind !== "Handled") return;
     expect(d.nextState).toEqual(state);
+  });
+});
+
+describe("interpret — handoff events over (phase state, event)", () => {
+  const findings = ["delivered: expected at least 1 entry"];
+  const handoffPhases: readonly PhaxState[] = [
+    { run: "running", phase: { state: "passed" } },
+    { run: "running", phase: { state: "committed", hash: "abc123" } },
+    { run: "running", phase: { state: "handoff_failed", missing: ["earlier"] } },
+  ];
+  const missingRun = (state: PhaxState): PhaxStateName =>
+    state.run === "running" && state.phase.state === "passed" ? "running" : "interrupted";
+
+  it.each(handoffPhases.flatMap((state) => [0, 3].map((gaps) => [state, gaps] as const)))(
+    "HandoffValidated on %o with %i gaps is Handled without a state change",
+    (state, gaps) => {
+      const d = interpret(state, { ...sampleEvents.HandoffValidated, gaps });
+      expect(d).toEqual({ kind: "Handled", nextState: state, effects: [] });
+    },
+  );
+
+  it.each(handoffPhases)(
+    "HandoffMissing on %o lands in handoff_failed with its findings",
+    (state) => {
+      const d = interpret(state, { ...sampleEvents.HandoffMissing, findings });
+      expect(d.kind).toBe("Handled");
+      if (d.kind !== "Handled") return;
+      expect(d.nextState).toEqual({
+        run: missingRun(state),
+        phase: { state: "handoff_failed", missing: findings },
+      });
+    },
+  );
+
+  it.each<PhaxState>([
+    { run: "running", phase: { state: "running" } },
+    { run: "running", phase: { state: "gates_failed", attempt: 1 } },
+    { run: "running", phase: { state: "cleaning_up" } },
+  ])("both events are Unexpected on %o", (state) => {
+    expect(interpret(state, sampleEvents.HandoffValidated).kind).toBe("Unexpected");
+    expect(interpret(state, sampleEvents.HandoffMissing).kind).toBe("Unexpected");
+  });
+
+  // A model of the handoff events on a fixed seed: the phase sits in handoff_failed only when
+  // the last handled handoff event that moved it was a HandoffMissing.
+  it("only HandoffMissing ever puts a phase in handoff_failed among handoff events", () => {
+    const handoffEvent = fc.oneof(
+      fc.nat({ max: 5 }).map((gaps): PhaxEvent => ({ ...sampleEvents.HandoffValidated, gaps })),
+      fc
+        .array(fc.string({ minLength: 1, maxLength: 12 }), { maxLength: 3 })
+        .map((f): PhaxEvent => ({ ...sampleEvents.HandoffMissing, findings: f })),
+      fc.constant<PhaxEvent>(sampleEvents.HandoffRequested),
+    );
+    fc.assert(
+      fc.property(
+        fc.constantFrom(...handoffPhases.slice(0, 2)),
+        fc.array(handoffEvent, { maxLength: 12 }),
+        (start, events) => {
+          let state = start;
+          let failedByMissing = false;
+          for (const event of events) {
+            const d = interpret(state, event);
+            if (d.kind !== "Handled") continue;
+            state = d.nextState;
+            if (event.type === "HandoffMissing") failedByMissing = true;
+            const inFailed = "phase" in state && state.phase.state === "handoff_failed";
+            expect(inFailed).toBe(failedByMissing);
+            if (inFailed && event.type === "HandoffMissing") {
+              expect(state).toMatchObject({ phase: { missing: event.findings } });
+            }
+          }
+        },
+      ),
+      { seed: 20_261_209, numRuns: 300 },
+    );
   });
 
   it("FinalReviewOpened when last phase is cleaned_up → review_open", () => {

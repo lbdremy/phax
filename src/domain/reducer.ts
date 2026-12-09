@@ -728,7 +728,9 @@ export function interpret(state: PhaxState, event: PhaxEvent): Disposition<PhaxS
       switch (state.run) {
         case "running": {
           const ps = state.phase.state;
-          if (ps === "passed") {
+          // An accepted handoff, gaps or none, never moves the phase: before
+          // the commit, after it, or on a resume out of a failed handoff.
+          if (ps === "passed" || ps === "committed" || ps === "handoff_failed") {
             return handled(state);
           }
           return unexpected(`handoff validated while phase is ${ps}`);
@@ -758,20 +760,20 @@ export function interpret(state: PhaxState, event: PhaxEvent): Disposition<PhaxS
           if (ps === "passed") {
             return handled({
               run: "running",
-              phase: { state: "handoff_failed", missing: event.missingSections },
+              phase: { state: "handoff_failed", missing: event.findings },
             });
           }
           if (ps === "committed") {
             return handled({
               run: "interrupted",
-              phase: { state: "handoff_failed", missing: event.missingSections },
+              phase: { state: "handoff_failed", missing: event.findings },
             });
           }
           // A second handoff failure during resume-from-handoff: pause again.
           if (ps === "handoff_failed") {
             return handled({
               run: "interrupted",
-              phase: { state: "handoff_failed", missing: event.missingSections },
+              phase: { state: "handoff_failed", missing: event.findings },
             });
           }
           return unexpected(`handoff missing while phase is ${ps}`);

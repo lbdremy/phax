@@ -49,7 +49,7 @@ PhaseSubState
   ├── committed      { hash: string }
   ├── cleaning_up
   ├── cleaned_up
-  ├── handoff_failed { missing: string[] }
+  ├── handoff_failed { missing: string[] }   (HandoffMissing's decoder findings; [] for a failed turn)
   ├── failed         { cause: string }
   ├── skipped
   ├── rate_limited
@@ -145,9 +145,9 @@ interface PhaxEventBase {
 | `FixStarted`               | fix-loop iteration begins (carries `attempt`)                                                                             |
 | `FixCompleted`             | fix agent exited (carries `sessionId`)                                                                                    |
 | `FixAttemptsExhausted`     | max fix attempts reached without passing                                                                                  |
-| `HandoffRequested`         | orchestrator asks Claude to write `phase-handoff.md`                                                                      |
-| `HandoffValidated`         | handoff sections all present                                                                                              |
-| `HandoffMissing`           | handoff validation failed (carries `missingSections`)                                                                     |
+| `HandoffRequested`         | orchestrator starts the handoff turn, in which the agent fills the phase's handoff draft                                  |
+| `HandoffValidated`         | the handoff was accepted (carries `gaps`, the number of coverage gaps recorded with it; gaps are never a stop); no state change while the phase is `passed`, `committed`, or `handoff_failed` during a resume |
+| `HandoffMissing`           | the handoff draft is still undecodable after the second corrective resume (carries `findings`, the rendered decoder findings, kept as `handoff_failed`'s `missing`) |
 | `HandoffTurnFailed`        | the handoff turn's session failed, any kind but a limit (carries the `AgentSessionFailedError`); takes `HandoffMissing`'s transitions with `missing: []`, persists `stoppedReason: handoff_turn_failed` and `lastError` |
 | `HandoffProtectedPathsChanged` | a protected path differs from the phase commit after the handoff turn, at a resume out of a failed handoff, or at a held phase's hold-point re-entry (carries the non-empty `changes` and `worktreePath`); takes `HandoffMissing`'s transitions with `missing: []`, persists `lastError` (`Protected paths changed after the commit: <path>, …`) with no `stoppedReason`, and writes `resume-instructions.md` naming each path and the two ways on |
 | `CommitCreated`            | `git commit` succeeded (carries `hash`)                                                                                   |

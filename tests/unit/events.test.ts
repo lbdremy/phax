@@ -144,12 +144,12 @@ const samples = {
     protectedChanges: [],
   },
   HandoffRequested: { ...base, type: "HandoffRequested", phase: phaseId },
-  HandoffValidated: { ...base, type: "HandoffValidated", phase: phaseId },
+  HandoffValidated: { ...base, type: "HandoffValidated", phase: phaseId, gaps: 2 },
   HandoffMissing: {
     ...base,
     type: "HandoffMissing",
     phase: phaseId,
-    missingSections: ["## Summary"],
+    findings: ["delivered: expected at least 1 entry"],
   },
   CommitCreated: { ...base, type: "CommitCreated", phase: phaseId, hash: "abc123" },
   CommitFailed: {
@@ -290,7 +290,6 @@ function visit(event: PhaxEvent): string {
     case "AgentInvocationStarted":
     case "FixAttemptsExhausted":
     case "HandoffRequested":
-    case "HandoffValidated":
     case "CleanupStarted":
     case "CleanupCompleted":
       return event.type;
@@ -316,8 +315,10 @@ function visit(event: PhaxEvent): string {
         : `${event.type}:${event.command}:${event.exitCode}:${event.attempt}`;
     case "GateStepRefused":
       return `${event.type}:${event.command}:${event.remedy}`;
+    case "HandoffValidated":
+      return `${event.type}:${event.gaps}`;
     case "HandoffMissing":
-      return `${event.type}:${event.missingSections.join(",")}`;
+      return `${event.type}:${event.findings.join(",")}`;
     case "HandoffProtectedPathsChanged":
       return `${event.type}:${event.changes.map((change) => change.path).join(",")}`;
     case "CommitCreated":
@@ -390,6 +391,10 @@ describe("PhaxEvent", () => {
   });
 
   it("preserves payload on HandoffMissing", () => {
-    expect(samples.HandoffMissing.missingSections).toEqual(["## Summary"]);
+    expect(samples.HandoffMissing.findings).toEqual(["delivered: expected at least 1 entry"]);
+  });
+
+  it("preserves payload on HandoffValidated", () => {
+    expect(samples.HandoffValidated.gaps).toBe(2);
   });
 });

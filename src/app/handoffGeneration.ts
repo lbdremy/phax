@@ -209,7 +209,7 @@ export function generatePhaseHandoff(
           run: shortName as RunId,
           phase: phaseId as PhaseId,
           type: "HandoffMissing",
-          missingSections: missing,
+          findings: missing,
         };
         yield* dispatch(event, {
           runPath,

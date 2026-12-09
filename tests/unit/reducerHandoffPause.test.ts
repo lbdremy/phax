@@ -23,17 +23,17 @@ const base = {
 const handoffMissingEmpty: HandoffMissing = {
   ...base,
   type: "HandoffMissing",
-  missingSections: [],
+  findings: [],
 };
 
-const handoffMissingWithSections: HandoffMissing = {
+const handoffMissingWithFindings: HandoffMissing = {
   ...base,
   type: "HandoffMissing",
-  missingSections: ["## Summary", "## What the next phase needs to know"],
+  findings: ["delivered: expected at least 1 entry", "mustKnow: expected an array"],
 };
 
 describe("HandoffMissing reducer — post-commit handoff pause", () => {
-  it("running + committed → interrupted + handoff_failed (transient failure, empty missingSections)", () => {
+  it("running + committed → interrupted + handoff_failed (transient failure, no findings)", () => {
     const state: PhaxState = {
       run: "running",
       phase: { state: "committed", hash: "abc123def456" },
@@ -47,21 +47,30 @@ describe("HandoffMissing reducer — post-commit handoff pause", () => {
     });
   });
 
-  it("running + committed → interrupted + handoff_failed (validation failure, sections captured)", () => {
+  it("running + committed → interrupted + handoff_failed (undecodable draft, findings captured)", () => {
     const state: PhaxState = {
       run: "running",
       phase: { state: "committed", hash: "deadbeef" },
     };
-    const result = interpret(state, handoffMissingWithSections);
+    const result = interpret(state, handoffMissingWithFindings);
     expect(result.kind).toBe("Handled");
     if (result.kind !== "Handled") return;
     expect(result.nextState).toEqual({
       run: "interrupted",
       phase: {
         state: "handoff_failed",
-        missing: ["## Summary", "## What the next phase needs to know"],
+        missing: ["delivered: expected at least 1 entry", "mustKnow: expected an array"],
       },
     });
+  });
+
+  it("running + handoff_failed × HandoffValidated → unchanged (a resume's accepted handoff)", () => {
+    const state: PhaxState = {
+      run: "running",
+      phase: { state: "handoff_failed", missing: ["delivered: expected at least 1 entry"] },
+    };
+    const result = interpret(state, { ...base, type: "HandoffValidated", gaps: 1 });
+    expect(result).toEqual({ kind: "Handled", nextState: state, effects: [] });
   });
 
   it("running + passed → running + handoff_failed (existing pre-commit path is unchanged)", () => {
