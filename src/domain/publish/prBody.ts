@@ -54,7 +54,7 @@ export interface PhaseHandoffEntry {
  * The line the PR body lists under its handoff gaps for a phase whose
  * phase-handoff.json does not read: none of its deviations was checked.
  */
-export function renderUnreadableHandoff(phaseId: string): string {
+function renderUnreadableHandoff(phaseId: string): string {
   return `- ${phaseId} · \`phase-handoff.json\` does not read: its deviations were not checked`;
 }
 
