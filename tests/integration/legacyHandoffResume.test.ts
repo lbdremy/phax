@@ -29,12 +29,21 @@ import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { Effect, Predicate, Result } from "effect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { decodeClaudeSessionId } from "../../src/domain/branded.js";
+import { loadConfig } from "../../src/app/loadConfig.js";
+import { publishRun } from "../../src/app/publishRun.js";
+import { resolveRun } from "../../src/app/resolveRunInfo.js";
+import { decodeClaudeSessionId, decodeShortName } from "../../src/domain/branded.js";
 import { AgentInvocationError, RateLimitError } from "../../src/domain/errors.js";
 import { fillHandoffDraftIn, isHandoffStream } from "../../src/infra/fakes/backend.js";
+import { makeFakeGit } from "../../src/infra/fakes/git.js";
+import { makeFakeGitHub } from "../../src/infra/fakes/github.js";
+import { NodeFileSystemLayer } from "../../src/infra/fs.js";
 import { persistSessionId } from "../../src/infra/providers/sessionWriter.js";
 import type { AgentRunOptions, BackendOps } from "../../src/ports/backend.js";
+import { NoopSystemTelemetryLayer } from "../../src/ports/systemTelemetry.js";
 import { schemaUrl } from "../../src/schemas/schemaUrl.js";
+import { processOutput } from "../helpers/processOutput.js";
+import { testHome } from "../helpers/testHome.js";
 import {
   createPreflightRepo,
   type PreflightRepo,
@@ -293,6 +302,18 @@ describe("a run started before this release resumes", { timeout: 180_000 }, () =
     expect(recordedHandoffIn(phaseFolder("phase-02")).delivered).toEqual([
       "phase-02 delivered its step.",
     ]);
+    // The PR body lists phase-01's deviations (lifted: the deleted planned file and the
+    // unplanned one) as not checked, never matched against its Markdown.
+    const body = await publishedBody();
+    const phaseLine = (id: string): string =>
+      body.split("\n").find((line) => line.startsWith(`- \`${id}\``)) ?? "";
+    expect(phaseLine("phase-01")).toContain(" · 2 deviations, not checked");
+    expect(phaseLine("phase-02")).toContain(" · no deviation");
+    expect(body).toContain(
+      "### Justified deviations\n\n- phase-01 · 2 paths — not checked: handoff written before phax 0.47.0\n",
+    );
+    expect(body).toContain("### Handoff gaps\n\nNone.");
+    expect(body).not.toMatch(/unexplained/i);
   });
 
   // ac-legacy-resume
@@ -323,6 +344,46 @@ describe("a run started before this release resumes", { timeout: 180_000 }, () =
     ]);
   });
 });
+
+/**
+ * The PR body `publishRun` writes for the finished run, from its run folder on disk, with git
+ * and GitHub played by fakes: nothing is pushed and no pull request is opened.
+ */
+async function publishedBody(): Promise<string> {
+  const shortName = Result.getOrThrow(decodeShortName("foo"));
+  const info = Result.getOrThrow(resolveRun(repo.namespace, shortName, repo.stateRoot));
+  const git = makeFakeGit();
+  git.impl.addExistingBranch(info.finalPhaseBranch);
+  git.impl.addExistingRemote("origin");
+  const github = makeFakeGitHub();
+  const home = testHome(env["PHAX_HOME"] ?? "");
+  const config = Result.getOrThrow(loadConfig(repo.repo, home));
+  await Effect.runPromise(
+    publishRun(
+      info,
+      {
+        auto: true,
+        remote: "origin",
+        provider: "github",
+        pushBranch: true,
+        createPullRequest: true,
+      },
+      {
+        repoRoot: repo.repo,
+        config,
+        home,
+        phaxVersion: "0.0.0-test",
+        output: processOutput,
+      },
+    ).pipe(
+      Effect.provide(NodeFileSystemLayer),
+      Effect.provide(git.layer),
+      Effect.provide(github.layer),
+      Effect.provide(NoopSystemTelemetryLayer),
+    ),
+  );
+  return readFileSync(join(runPath(), "pr-body.md"), "utf8");
+}
 
 function readJsonText(text: string | null): unknown {
   if (text === null) throw new Error("no draft when the handoff turn started");

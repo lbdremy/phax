@@ -160,10 +160,30 @@ describe("buildCompliancePrompt", () => {
     expect(prompt).toContain("### Phase phase-02 handoff");
   });
 
-  it("handoff dimension instruction references the inlined handoff, not a disk path", () => {
+  it("handoff dimension instruction names the rendered sections of the handoff shown, not a disk path", () => {
     const prompt = buildCompliancePrompt(baseInput);
-    expect(prompt).toContain("inlined phase-handoff.md for this phase");
+    expect(prompt).toContain(
+      '- **handoff**: Does this phase\'s handoff, shown above, cover the required handoff content in its sections "What was delivered", "Key decisions and why", "Exact locations (file paths and exported names)", "What a reader needs to know" and "Deviations and their justifications"?',
+    );
     expect(prompt).not.toMatch(/locate.*file.*disk/i);
+  });
+
+  it("files dimension asks whether each deviation is justified in the handoff's section shown above", () => {
+    const prompt = buildCompliancePrompt(baseInput);
+    expect(prompt).toContain(
+      "- **files**: Is each of this phase's deviations from its planned files justified in its handoff's \"Deviations and their justifications\" section, shown above?",
+    );
+    expect(prompt).not.toContain("phase-handoff.md");
+  });
+
+  it("says how a handoff lists its justifications, and how to read one written before them", () => {
+    const prompt = buildCompliancePrompt(baseInput);
+    const handoffs = prompt.slice(
+      prompt.indexOf("## Phase handoffs"),
+      prompt.indexOf("### Phase phase-01 handoff"),
+    );
+    expect(handoffs).toContain('"Deviations and their justifications", each reason followed by');
+    expect(handoffs).toContain("written as Markdown by an earlier phax release");
   });
 
   it("places the Phase handoffs section after reconciliation and before per-phase instructions", () => {

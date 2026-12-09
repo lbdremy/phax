@@ -16,7 +16,12 @@ import {
   type DecisionRecordManifest,
 } from "../schemas/decisionRecord.js";
 import type { AcceptanceStepResult, GateAttribution } from "../schemas/gateAttribution.js";
-import { readGateAttributionFile, readRecordManifestFile } from "../schemas/persisted.js";
+import {
+  readGateAttributionFile,
+  readHandoffFindingsFile,
+  readPhaseHandoffFile,
+  readRecordManifestFile,
+} from "../schemas/persisted.js";
 import {
   isReviewRecordKind,
   isReviewRecordManifest,
@@ -58,6 +63,24 @@ interface RecordDiffStat {
   readonly deletions: number;
 }
 
+/**
+ * A phase record's handoff: `structured` when it carries a phase-handoff.json
+ * that reads, with its deviation, justification and gap counts (no gap
+ * without a phase-handoff-findings.json); `interactive` at a declared stop,
+ * whose phase-handoff.md is the person's; `legacy` when it carries an earlier
+ * release's phase-handoff.md alone; null when it carries none.
+ */
+type ExplainedHandoff =
+  | {
+      readonly kind: "structured";
+      readonly deviations: number;
+      readonly justifications: number;
+      readonly gaps: number;
+    }
+  | { readonly kind: "interactive" }
+  | { readonly kind: "legacy" }
+  | null;
+
 export interface ExplainedRecord {
   readonly runId: string;
   readonly phaseId: string;
@@ -77,7 +100,7 @@ export interface ExplainedRecord {
   readonly checksAttemptCount: number;
   readonly promptByteLength?: number;
   readonly diffStat?: RecordDiffStat;
-  readonly handoffPresent: boolean;
+  readonly handoff: ExplainedHandoff;
   /** The last step with surface `acceptance` in the record's own `gate-attribution.json`, or null. */
   readonly acceptanceStep: Pick<AcceptanceStepResult, "command" | "result"> | null;
   /**
@@ -198,6 +221,47 @@ function lastAcceptanceStep(
     (s): s is AcceptanceStepResult => s.surface === "acceptance",
   );
   return step === undefined ? null : { command: step.command, result: step.result };
+}
+
+/** The record's `name` as `read` reads it, or undefined when absent, not JSON, or refused. */
+function readArtifact<T>(
+  artifacts: ReadonlyMap<string, Uint8Array>,
+  name: string,
+  read: (file: string, input: unknown) => Result.Result<T, unknown>,
+): T | undefined {
+  const bytes = artifacts.get(name);
+  if (bytes === undefined) return undefined;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(decodeText(bytes));
+  } catch {
+    return undefined;
+  }
+  const decoded = read(name, parsed);
+  return Result.isSuccess(decoded) ? decoded.success : undefined;
+}
+
+/** The record's handoff, read from its own files and its stop. */
+function handoffOf(
+  manifest: RunRecordManifest,
+  artifacts: ReadonlyMap<string, Uint8Array>,
+): ExplainedHandoff {
+  const document = readArtifact(artifacts, "phase-handoff.json", readPhaseHandoffFile);
+  if (document !== undefined) {
+    const findings = readArtifact(
+      artifacts,
+      "phase-handoff-findings.json",
+      readHandoffFindingsFile,
+    );
+    return {
+      kind: "structured",
+      deviations: document.deviations.length,
+      justifications: document.deviationJustifications.length,
+      gaps: findings?.findings.length ?? 0,
+    };
+  }
+  if (manifest.stop?.cause === "declared") return { kind: "interactive" };
+  return artifacts.has("phase-handoff.md") ? { kind: "legacy" } : null;
 }
 
 /** Each attempt the record holds a log for, in attempt order, with its own step record. */
@@ -715,7 +779,7 @@ function explainPhaseRecord(
     checksAttemptCount,
     ...(promptBytes !== undefined ? { promptByteLength: promptBytes.length } : {}),
     ...(diffBytes !== undefined ? { diffStat: parseDiffStat(decodeText(diffBytes)) } : {}),
-    handoffPresent: artifacts.has("phase-handoff.md"),
+    handoff: handoffOf(manifest, artifacts),
     acceptanceStep: lastAcceptanceStep(artifacts),
     gateAttempts: gateAttemptsOf(artifacts),
     artifacts,

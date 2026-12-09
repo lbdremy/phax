@@ -49,14 +49,15 @@ const info: RunReviewInfo = {
   lastError: undefined,
 };
 
-const phaseContents = [
-  {
-    phaseId: "phase-01",
-    title: "Phase 01",
-    fileReconciliationMd: "## PHAX File Reconciliation\n\nAll matched.",
-    phaseHandoffMd: "## What was delivered\n\nDone.",
-  },
-];
+const phaseContent = {
+  phaseId: "phase-01",
+  title: "Phase 01",
+  fileReconciliationMd: "## PHAX File Reconciliation\n\nAll matched.",
+  phaseHandoffMd: "## What was delivered\n\nDone.",
+  gaps: [],
+};
+
+const phaseContents = [phaseContent];
 
 describe("buildReviewHandoffContent — without compliance", () => {
   it("includes ## Phase details section", () => {
@@ -64,9 +65,41 @@ describe("buildReviewHandoffContent — without compliance", () => {
     expect(output).toContain("## Phase details");
   });
 
-  it("includes ## Deviations not explained in any handoff section", () => {
+  it("writes ## Handoff gaps as _None._ when no handoff left a gap", () => {
     const output = buildReviewHandoffContent(info, globalEmpty, globalMd, phaseContents);
-    expect(output).toContain("## Deviations not explained in any handoff");
+    expect(output).toContain("## Handoff gaps\n\n_None._\n");
+    expect(output).not.toContain("## Deviations not explained in any handoff");
+  });
+
+  it("lists each gap by its exact path, kind and phase", () => {
+    const output = buildReviewHandoffContent(info, globalEmpty, globalMd, [
+      {
+        ...phaseContent,
+        gaps: [
+          {
+            kind: "uncovered",
+            path: "docs/export.md",
+            deviation: "missing-edit",
+            message: "covered by no justification",
+          },
+          {
+            kind: "unknown",
+            path: "src/legacy/csv.ts",
+            deviation: null,
+            message: "not a deviation of this phase",
+          },
+        ],
+      },
+    ]);
+    expect(output).toContain(
+      [
+        "## Handoff gaps",
+        "",
+        "- `docs/export.md` — missing-edit in phase-01: covered by no justification",
+        "- `src/legacy/csv.ts` — unknown in phase-01: not a deviation of this phase",
+        "",
+      ].join("\n"),
+    );
   });
 
   it("does not include ## Plan compliance review section", () => {
@@ -87,15 +120,13 @@ describe("buildReviewHandoffContent — acceptance pairs", () => {
   const acceptancePairsMd =
     "## Acceptance pairs\n\n| Acceptance phase | Passed by | Authored | Passed |";
 
-  it("renders the section between the unexplained deviations and the compliance review", () => {
+  it("renders the section between the handoff gaps and the compliance review", () => {
     const output = buildReviewHandoffContent(info, globalEmpty, globalMd, phaseContents, {
       acceptancePairsMd,
       complianceReviewMd: "conformant",
     });
     const at = (heading: string) => output.indexOf(heading);
-    expect(at("## Deviations not explained in any handoff")).toBeLessThan(
-      at("## Acceptance pairs"),
-    );
+    expect(at("## Handoff gaps")).toBeLessThan(at("## Acceptance pairs"));
     expect(at("## Acceptance pairs")).toBeLessThan(at("## Plan compliance review"));
   });
 
@@ -125,11 +156,11 @@ describe("buildReviewHandoffContent — with compliance", () => {
     expect(output).toContain(complianceMd);
   });
 
-  it("places ## Plan compliance review after ## Deviations not explained in any handoff", () => {
+  it("places ## Plan compliance review after ## Handoff gaps", () => {
     const output = buildReviewHandoffContent(info, globalEmpty, globalMd, phaseContents, {
       complianceReviewMd: complianceMd,
     });
-    const deviationsIdx = output.indexOf("## Deviations not explained in any handoff");
+    const deviationsIdx = output.indexOf("## Handoff gaps");
     const complianceIdx = output.indexOf("## Plan compliance review");
     expect(deviationsIdx).toBeGreaterThanOrEqual(0);
     expect(complianceIdx).toBeGreaterThan(deviationsIdx);

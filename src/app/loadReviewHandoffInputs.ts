@@ -19,10 +19,13 @@ import { runKey } from "../domain/runRef.js";
 import type { RunReviewInfo } from "../domain/runReviewInfo.js";
 import { FileSystem, type FsError } from "../ports/fs.js";
 import type { ReviewNote } from "../schemas/gateReport.js";
+import type { HandoffGap, PhaseHandoffEntry, PhaseHandoffFacts } from "../domain/publish/prBody.js";
 import {
   readGateAttributionFile,
   readGateReport,
+  readHandoffFindingsFile,
   readPhaseFileReconciliationFile,
+  readPhaseHandoffFile,
   readPhaxPlanFile,
   type AnyShapePhaxPlan,
 } from "../schemas/persisted.js";
@@ -39,6 +42,8 @@ export interface PhaseContent {
   readonly title: string;
   readonly fileReconciliationMd: string;
   readonly phaseHandoffMd: string;
+  // The gaps the phase's structured handoff was accepted with; empty for any other handoff.
+  readonly gaps: ReadonlyArray<HandoffGap>;
 }
 
 export interface LoadPhaseContentsResult {
@@ -57,6 +62,8 @@ export interface ReviewHandoffInputs {
   readonly reviewNotesMd: string | undefined;
   // The gathered notes behind `reviewNotesMd`; empty when no phase left one.
   readonly reviewNoteGroups: ReadonlyArray<ReviewNoteGroup>;
+  // Each phase's handoff facts, in plan order.
+  readonly phaseHandoffs: readonly PhaseHandoffEntry[];
 }
 
 // Reads the source-spec outcome run completion left in the run folder, or
@@ -194,21 +201,21 @@ export function loadPhaseContents(
   return Effect.gen(function* () {
     const fs = yield* FileSystem;
 
-    const phaseIds = info.phaseStatuses
-      .toSorted((a, b) => a.phaseIndex - b.phaseIndex)
-      .map((p) => p.phaseId);
+    const statuses = info.phaseStatuses.toSorted((a, b) => a.phaseIndex - b.phaseIndex);
 
     const missingPhases: string[] = [];
     const missingPaths: string[] = [];
     const phaseContents: PhaseContent[] = [];
 
-    for (const phaseId of phaseIds) {
+    for (const status of statuses) {
+      const phaseId = status.phaseId;
       const title = info.planPhases.find((p) => p.id === phaseId)?.title ?? phaseId;
       const fileRecMdPath = join(info.runPath, phaseId, "file-reconciliation.md");
       const phaseHandoffPath = join(info.runPath, phaseId, "phase-handoff.md");
 
       const fileRecMdResult = yield* Effect.result(fs.readText(fileRecMdPath));
       const phaseHandoffResult = yield* Effect.result(fs.readText(phaseHandoffPath));
+      const handoff = yield* loadPhaseHandoffFacts(info.runPath, status);
 
       if (Result.isFailure(fileRecMdResult)) {
         missingPhases.push(phaseId);
@@ -228,10 +235,82 @@ export function loadPhaseContents(
         phaseHandoffMd: Result.isSuccess(phaseHandoffResult)
           ? phaseHandoffResult.success
           : `> PARTIAL — phase-handoff.md missing for ${phaseId}`,
+        gaps: handoff.kind === "structured" ? handoff.gaps : [],
       });
     }
 
     return { phaseContents, missingPhases, missingPaths };
+  });
+}
+
+// The JSON file at `path` as `read` reads it, or undefined when it is
+// missing, not JSON, or refused.
+function readJsonFile<T>(
+  path: string,
+  read: (file: string, input: unknown) => Result.Result<T, unknown>,
+): Effect.Effect<T | undefined, never, FileSystem> {
+  return Effect.gen(function* () {
+    const fs = yield* FileSystem;
+    if (!(yield* fs.exists(path))) return undefined;
+    const raw = yield* fs.readText(path);
+    const parsed = yield* Effect.try(() => JSON.parse(raw) as unknown);
+    const decoded = read(path, parsed);
+    return Result.isSuccess(decoded) ? decoded.success : undefined;
+  }).pipe(Effect.orElseSucceed(() => undefined));
+}
+
+/**
+ * One phase's handoff facts, read from its run folder: `structured` when its
+ * phase-handoff.json reads, with the gaps its phase-handoff-findings.json
+ * records (none without one); `none` at a declared stop, whose
+ * phase-handoff.md is the person's; `legacy` when an earlier release left
+ * phase-handoff.md alone, with the deviation count of its lifted
+ * reconciliation; `none` otherwise. No handoff text is ever matched.
+ */
+function loadPhaseHandoffFacts(
+  runPath: string,
+  status: RunReviewInfo["phaseStatuses"][number],
+): Effect.Effect<PhaseHandoffFacts, never, FileSystem> {
+  return Effect.gen(function* () {
+    const fs = yield* FileSystem;
+    const folder = join(runPath, status.phaseId);
+    const document = yield* readJsonFile(join(folder, "phase-handoff.json"), readPhaseHandoffFile);
+    if (document !== undefined) {
+      const findings = yield* readJsonFile(
+        join(folder, "phase-handoff-findings.json"),
+        readHandoffFindingsFile,
+      );
+      return { kind: "structured", document, gaps: findings?.findings ?? [] } as const;
+    }
+    if (status.stop?.cause === "declared") return { kind: "none" } as const;
+    const markdown = yield* fs
+      .exists(join(folder, "phase-handoff.md"))
+      .pipe(Effect.orElseSucceed(() => false));
+    if (!markdown) return { kind: "none" } as const;
+    const reconciliation = yield* readJsonFile(
+      join(folder, "file-reconciliation.json"),
+      readPhaseFileReconciliationFile,
+    );
+    return reconciliation === undefined
+      ? ({ kind: "none" } as const)
+      : ({ kind: "legacy", deviations: reconciliation.deviations.length } as const);
+  });
+}
+
+/** Every phase's handoff facts, in plan order. */
+function loadPhaseHandoffs(
+  info: RunReviewInfo,
+): Effect.Effect<readonly PhaseHandoffEntry[], never, FileSystem> {
+  return Effect.gen(function* () {
+    const ordered = info.phaseStatuses.toSorted((a, b) => a.phaseIndex - b.phaseIndex);
+    const entries: PhaseHandoffEntry[] = [];
+    for (const status of ordered) {
+      entries.push({
+        phaseId: status.phaseId,
+        handoff: yield* loadPhaseHandoffFacts(info.runPath, status),
+      });
+    }
+    return entries;
   });
 }
 
@@ -336,6 +415,7 @@ export function loadReviewHandoffInputs(
     const sourceSpecOutcomeMd = yield* loadSourceSpecOutcome(info);
     const reviewNoteGroups = yield* loadReviewNoteGroups(info);
     const reviewNotesMd = renderReviewNotes(reviewNoteGroups);
+    const phaseHandoffs = yield* loadPhaseHandoffs(info);
 
     return {
       global,
@@ -344,6 +424,7 @@ export function loadReviewHandoffInputs(
       sourceSpecOutcomeMd,
       reviewNotesMd,
       reviewNoteGroups,
+      phaseHandoffs,
     };
   });
 }

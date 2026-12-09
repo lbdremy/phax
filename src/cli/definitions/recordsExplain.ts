@@ -182,7 +182,22 @@ const PhaseExplained = Schema.Struct({
   sourceReachable: Schema.Boolean,
   promptBytes: Schema.NullOr(Schema.Number),
   diffStat: Schema.NullOr(DiffStat),
-  handoffPresent: Schema.Boolean,
+  /**
+   * The record's handoff: structured with its counts, a declared stop's
+   * interactive one, an earlier release's legacy Markdown, or null for none.
+   */
+  handoff: Schema.NullOr(
+    Schema.Union([
+      Schema.Struct({
+        kind: Schema.Literal("structured"),
+        deviations: Schema.Number,
+        justifications: Schema.Number,
+        gaps: Schema.Number,
+      }),
+      Schema.Struct({ kind: Schema.Literal("interactive") }),
+      Schema.Struct({ kind: Schema.Literal("legacy") }),
+    ]),
+  ),
   /** How many brief records the record carries. */
   briefCount: Schema.Number,
   requested: PhaseRequested,
@@ -423,7 +438,7 @@ function phaseFacts(record: ExplainedRecord, flags: Flags): PhaseFacts {
             insertions: record.diffStat.insertions,
             deletions: record.diffStat.deletions,
           },
-    handoffPresent: record.handoffPresent,
+    handoff: record.handoff,
     briefCount: briefs.length,
     requested: {
       ...requestedDocuments(artifacts, "diff.patch", flags),
@@ -570,6 +585,20 @@ function shapeAndUsageLabel(facts: {
 
 const sizeLabel = (byteLength: number | null): string =>
   byteLength !== null ? `${byteLength} bytes` : "absent";
+
+const counted = (n: number, singular: string, plural: string): string =>
+  `${n} ${n === 1 ? singular : plural}`;
+
+/** `structured · 5 deviations, 3 justifications, 1 gap`, `interactive`, `legacy` or `absent`. */
+function handoffLabel(handoff: PhaseFacts["handoff"]): string {
+  if (handoff === null) return "absent";
+  if (handoff.kind !== "structured") return handoff.kind;
+  return `structured · ${[
+    counted(handoff.deviations, "deviation", "deviations"),
+    counted(handoff.justifications, "justification", "justifications"),
+    counted(handoff.gaps, "gap", "gaps"),
+  ].join(", ")}`;
+}
 
 const reachability = (reachable: boolean): string =>
   reachable ? "reachable" : "not reachable — rebased or squashed";
@@ -739,7 +768,7 @@ function renderPhase(facts: PhaseFacts): string[] {
       ? `${facts.diffStat.files} files, +${facts.diffStat.insertions} -${facts.diffStat.deletions}`
       : "absent";
   lines.push(
-    `prompt   ${sizeLabel(facts.promptBytes)}   diff  ${diffLabel}   handoff  ${facts.handoffPresent ? "present" : "absent"}`,
+    `prompt   ${sizeLabel(facts.promptBytes)}   diff  ${diffLabel}   handoff  ${handoffLabel(facts.handoff)}`,
   );
   if (facts.briefCount > 0) lines.push(`briefs   ${facts.briefCount} (--briefs prints them)`);
 

@@ -81,7 +81,6 @@ const baseInput = (findings: readonly PrFinding[], maxBytes?: number): ShortPrBo
   verifiedSurfaces: ["local"],
   compliance: { kind: "not-reviewed" },
   findings: { kind: "read", records: "read", findings },
-  global: { files: [], unplanned: [], missing: [], attentionPoints: [] },
   phaseHandoffs: [],
   reviewNoteGroups: [],
   runFolder: { path: "/home/dev/.phax/runs/acme.greet-cli", homeDir: "/home/dev" },
