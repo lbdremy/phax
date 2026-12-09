@@ -2824,6 +2824,7 @@ export function executePlan(
                 optionalTouched: [],
                 deletions: [],
                 renames: [],
+                deviations: [],
                 reviewCorrections: [],
                 hasDeviations: false,
               };

@@ -1,11 +1,16 @@
 import type { ReconciliationResult } from "../../src/domain/reconciliation/types.js";
+import { deviationsOf } from "../../src/schemas/deviation.js";
 import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 
-/** A reconciliation with nothing in it: no file touched, no deviation, no review correction. */
+/**
+ * A reconciliation with nothing in it: no file touched, no deviation, no review
+ * correction. Its `deviations` are derived from the overridden lists unless the
+ * overrides give them.
+ */
 export function reconciliationResult(
   overrides: Partial<ReconciliationResult> = {},
 ): ReconciliationResult {
-  return {
+  const lists = {
     createdAsPlanned: [],
     editedAsPlanned: [],
     missingPlannedCreate: [],
@@ -21,6 +26,7 @@ export function reconciliationResult(
     hasDeviations: false,
     ...overrides,
   };
+  return { ...lists, deviations: overrides.deviations ?? deviationsOf(lists) };
 }
 
 /**

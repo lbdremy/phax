@@ -84,10 +84,12 @@ function makePhaseJson(phaseId: string, overrides: Record<string, unknown> = {})
   });
 }
 
-// The same reconciliation as phax writes it today: `$schema` first.
+// The same reconciliation as phax writes it today: `$schema` first, with its
+// deviations (none, for the lists the tests give it).
 function makeStampedPhaseJson(phaseId: string, overrides: Record<string, unknown> = {}): string {
   return JSON.stringify(
     withSchemaUrl("phase-file-reconciliation", {
+      deviations: [],
       reviewCorrections: [],
       ...JSON.parse(makePhaseJson(phaseId, overrides)),
     }),

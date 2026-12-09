@@ -131,6 +131,7 @@ import { HandDecisionAnswerV0_25_0Schema } from "../../../src/schemas/history/ha
 import { InteractiveHandoffV0_26_0Schema } from "../../../src/schemas/history/interactive-handoff/0.26.0.js";
 import { InteractiveSessionV0_26_0Schema } from "../../../src/schemas/history/interactive-session/0.26.0.js";
 import { PhaseFileReconciliationV0_17_0Schema } from "../../../src/schemas/history/phase-file-reconciliation/0.17.0.js";
+import { PhaseFileReconciliationV0_26_0Schema } from "../../../src/schemas/history/phase-file-reconciliation/0.26.0.js";
 import { PhaseFileReconciliationPreSchemaSchema } from "../../../src/schemas/history/phase-file-reconciliation/pre-schema.js";
 import { PhaseRecordManifestV0_17_0Schema } from "../../../src/schemas/history/phase-record-manifest/0.17.0.js";
 import { PhaseRecordManifestV0_26_0Schema } from "../../../src/schemas/history/phase-record-manifest/0.26.0.js";
@@ -942,6 +943,7 @@ const FROZEN_SPECS: { readonly [F in FormatId]?: ReadonlyArray<FrozenSpec> } = {
   "phase-file-reconciliation": [
     shape("pre-schema", PhaseFileReconciliationPreSchemaSchema),
     shape("0.17.0", PhaseFileReconciliationV0_17_0Schema),
+    shape("0.26.0", PhaseFileReconciliationV0_26_0Schema),
   ],
   "spec-document": [
     shape("pre-schema", SpecDocumentPreSchemaSchema),

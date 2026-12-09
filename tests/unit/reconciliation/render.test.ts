@@ -1,10 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { renderReconciliationMarkdown } from "../../../src/domain/reconciliation/render.js";
 import { reconciliationResult } from "../../helpers/reconciliationFixture.js";
-import type {
-  PlannedFiles,
-  ReconciliationResult,
-} from "../../../src/domain/reconciliation/types.js";
+import type { PlannedFiles } from "../../../src/domain/reconciliation/types.js";
 
 const planned: PlannedFiles = {
   create: ["src/new.ts", "src/other.ts"],
@@ -14,7 +11,7 @@ const planned: PlannedFiles = {
 
 describe("renderReconciliationMarkdown", () => {
   it("renders the section heading", () => {
-    const result: ReconciliationResult = {
+    const result = reconciliationResult({
       createdAsPlanned: ["src/new.ts", "src/other.ts"],
       editedAsPlanned: ["src/existing.ts"],
       missingPlannedCreate: [],
@@ -28,13 +25,13 @@ describe("renderReconciliationMarkdown", () => {
       renames: [],
       reviewCorrections: [],
       hasDeviations: false,
-    };
+    });
     const md = renderReconciliationMarkdown(result, planned);
     expect(md).toContain("## PHAX File Reconciliation");
   });
 
   it("renders checkbox lists for planned creates and edits", () => {
-    const result: ReconciliationResult = {
+    const result = reconciliationResult({
       createdAsPlanned: ["src/new.ts"],
       editedAsPlanned: ["src/existing.ts"],
       missingPlannedCreate: ["src/other.ts"],
@@ -48,7 +45,7 @@ describe("renderReconciliationMarkdown", () => {
       renames: [],
       reviewCorrections: [],
       hasDeviations: true,
-    };
+    });
     const md = renderReconciliationMarkdown(result, planned);
     expect(md).toContain("[x] src/new.ts");
     expect(md).toContain("[ ] src/other.ts");
@@ -56,7 +53,7 @@ describe("renderReconciliationMarkdown", () => {
   });
 
   it("renders the deviation note for unplanned created files", () => {
-    const result: ReconciliationResult = {
+    const result = reconciliationResult({
       createdAsPlanned: [],
       editedAsPlanned: [],
       missingPlannedCreate: [],
@@ -70,7 +67,7 @@ describe("renderReconciliationMarkdown", () => {
       renames: [],
       reviewCorrections: [],
       hasDeviations: true,
-    };
+    });
     const md = renderReconciliationMarkdown(result, planned);
     expect(md).toContain("src/surprise.ts");
     expect(md).toContain("Deviation");
@@ -78,7 +75,7 @@ describe("renderReconciliationMarkdown", () => {
   });
 
   it("renders the deviation note for unplanned edited files", () => {
-    const result: ReconciliationResult = {
+    const result = reconciliationResult({
       createdAsPlanned: [],
       editedAsPlanned: [],
       missingPlannedCreate: [],
@@ -92,7 +89,7 @@ describe("renderReconciliationMarkdown", () => {
       renames: [],
       reviewCorrections: [],
       hasDeviations: true,
-    };
+    });
     const md = renderReconciliationMarkdown(result, planned);
     expect(md).toContain("src/extra.ts");
     expect(md).toContain("Deviation");
@@ -100,7 +97,7 @@ describe("renderReconciliationMarkdown", () => {
   });
 
   it("renders optional touched section", () => {
-    const result: ReconciliationResult = {
+    const result = reconciliationResult({
       createdAsPlanned: [],
       editedAsPlanned: [],
       missingPlannedCreate: [],
@@ -114,13 +111,13 @@ describe("renderReconciliationMarkdown", () => {
       renames: [],
       reviewCorrections: [],
       hasDeviations: false,
-    };
+    });
     const md = renderReconciliationMarkdown(result, planned);
     expect(md).toContain("src/maybe.ts");
   });
 
   it("includes a one-line summary", () => {
-    const result: ReconciliationResult = {
+    const result = reconciliationResult({
       createdAsPlanned: ["src/new.ts", "src/other.ts"],
       editedAsPlanned: ["src/existing.ts"],
       missingPlannedCreate: [],
@@ -134,13 +131,13 @@ describe("renderReconciliationMarkdown", () => {
       renames: [],
       reviewCorrections: [],
       hasDeviations: false,
-    };
+    });
     const md = renderReconciliationMarkdown(result, planned);
     expect(md).toContain("No deviations");
   });
 
   it("summary mentions deviations when present", () => {
-    const result: ReconciliationResult = {
+    const result = reconciliationResult({
       createdAsPlanned: [],
       editedAsPlanned: [],
       missingPlannedCreate: ["src/new.ts"],
@@ -154,13 +151,13 @@ describe("renderReconciliationMarkdown", () => {
       renames: [],
       reviewCorrections: [],
       hasDeviations: true,
-    };
+    });
     const md = renderReconciliationMarkdown(result, planned);
     expect(md.toLowerCase()).toContain("deviation");
   });
 
   it("renders a planned-to-edit file that was created as checked with action note", () => {
-    const result: ReconciliationResult = {
+    const result = reconciliationResult({
       createdAsPlanned: ["src/new.ts", "src/other.ts"],
       editedAsPlanned: [],
       missingPlannedCreate: [],
@@ -174,14 +171,14 @@ describe("renderReconciliationMarkdown", () => {
       renames: [],
       reviewCorrections: [],
       hasDeviations: false,
-    };
+    });
     const md = renderReconciliationMarkdown(result, planned);
     expect(md).toContain("[x] src/existing.ts");
     expect(md).toContain("created though planned as edit");
   });
 
   it("renders a planned-to-create file that was modified as checked with action note", () => {
-    const result: ReconciliationResult = {
+    const result = reconciliationResult({
       createdAsPlanned: ["src/other.ts"],
       editedAsPlanned: ["src/existing.ts"],
       missingPlannedCreate: [],
@@ -195,7 +192,7 @@ describe("renderReconciliationMarkdown", () => {
       renames: [],
       reviewCorrections: [],
       hasDeviations: false,
-    };
+    });
     const md = renderReconciliationMarkdown(result, planned);
     expect(md).toContain("[x] src/new.ts");
     expect(md).toContain("modified though planned as create");

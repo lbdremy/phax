@@ -19,7 +19,7 @@ export const CURRENT_SHAPES = {
   "phase-record-manifest": "0.43.0",
   "authoring-record-manifest": "0.45.0",
   "gate-attribution": "0.46.0",
-  "phase-file-reconciliation": "0.26.0",
+  "phase-file-reconciliation": "next",
   "spec-document": "0.32.0",
   "plan-document": "0.43.0",
   "plan-approval-record": "0.40.0",

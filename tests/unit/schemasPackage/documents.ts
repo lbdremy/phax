@@ -407,6 +407,15 @@ const phaseFileReconciliation: PhaseFileReconciliationPreSchema = {
   hasDeviations: false,
 };
 
+/**
+ * The reconciliation above under the current rules: its rename into an
+ * unplanned path is one `renamed` deviation, so it has deviations.
+ */
+const phaseFileReconciliationDeviations = {
+  deviations: [{ kind: "renamed" as const, path: "src/new.ts", from: "src/old.ts" }],
+  hasDeviations: true,
+};
+
 const gateRequest: GateRequest = {
   phase: "phase-02",
   base: EXAMPLE_BASE,
@@ -1033,7 +1042,9 @@ function liftPreSchema(id: PreSchemaFormatId, summary: unknown): Doc {
     }));
     return { ...rest, phases };
   }
-  if (id === "phase-file-reconciliation") return { ...rest, reviewCorrections: [] };
+  if (id === "phase-file-reconciliation") {
+    return { ...rest, reviewCorrections: [], ...phaseFileReconciliationDeviations };
+  }
   return rest;
 }
 
@@ -1146,6 +1157,7 @@ export const validDocuments: { readonly [F in FormatId]: Doc } = {
     withSchemaUrl("phase-file-reconciliation", {
       ...phaseFileReconciliation,
       reviewCorrections: [],
+      ...phaseFileReconciliationDeviations,
     }),
   ),
   "spec-document": encoded(

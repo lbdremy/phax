@@ -1,0 +1,297 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "phax phase file reconciliation",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "pattern": "^https:\\/\\/docs\\.phax\\.run\\/schemas\\/phase-file-reconciliation\\/(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.json$",
+      "description": "The phase-file-reconciliation format's shape, named by the phax release that last changed it (not necessarily the release that wrote this file): https://docs.phax.run/schemas/phase-file-reconciliation/<X.Y.Z>.json"
+    },
+    "phaseId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "createdAsPlanned": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "editedAsPlanned": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "missingPlannedCreate": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "missingPlannedEdit": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "createdButPlannedEdit": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "editedButPlannedCreate": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "unplannedCreated": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "unplannedEdited": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "optionalTouched": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "deletions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "renames": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "deviations": {
+      "type": "array",
+      "description": "The phase's deviations, one per path, in kind order: renamed, deleted, unplanned-created, unplanned-edited, missing-create, missing-edit.",
+      "items": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "renamed"
+                ]
+              },
+              "path": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The renamed file's new path."
+              },
+              "from": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The renamed file's old path."
+              }
+            },
+            "required": [
+              "kind",
+              "path",
+              "from"
+            ],
+            "additionalProperties": true,
+            "propertyNames": {
+              "enum": [
+                "kind",
+                "path",
+                "from"
+              ]
+            }
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "deleted"
+                ]
+              },
+              "path": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "kind",
+              "path"
+            ],
+            "additionalProperties": true,
+            "propertyNames": {
+              "enum": [
+                "kind",
+                "path"
+              ]
+            }
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "unplanned-created"
+                ]
+              },
+              "path": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "kind",
+              "path"
+            ],
+            "additionalProperties": true,
+            "propertyNames": {
+              "enum": [
+                "kind",
+                "path"
+              ]
+            }
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "unplanned-edited"
+                ]
+              },
+              "path": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "kind",
+              "path"
+            ],
+            "additionalProperties": true,
+            "propertyNames": {
+              "enum": [
+                "kind",
+                "path"
+              ]
+            }
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "missing-create"
+                ]
+              },
+              "path": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "kind",
+              "path"
+            ],
+            "additionalProperties": true,
+            "propertyNames": {
+              "enum": [
+                "kind",
+                "path"
+              ]
+            }
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "missing-edit"
+                ]
+              },
+              "path": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "kind",
+              "path"
+            ],
+            "additionalProperties": true,
+            "propertyNames": {
+              "enum": [
+                "kind",
+                "path"
+              ]
+            }
+          }
+        ],
+        "description": "One deviation of the phase: renamed (by its new path, with from), deleted, unplanned-created, unplanned-edited, missing-create or missing-edit."
+      }
+    },
+    "reviewCorrections": {
+      "type": "array",
+      "description": "Paths a person changed at an interactive stop: never a deviation.",
+      "items": {
+        "type": "string"
+      }
+    },
+    "hasDeviations": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "$schema",
+    "phaseId",
+    "createdAsPlanned",
+    "editedAsPlanned",
+    "missingPlannedCreate",
+    "missingPlannedEdit",
+    "createdButPlannedEdit",
+    "editedButPlannedCreate",
+    "unplannedCreated",
+    "unplannedEdited",
+    "optionalTouched",
+    "deletions",
+    "renames",
+    "deviations",
+    "reviewCorrections",
+    "hasDeviations"
+  ],
+  "additionalProperties": true
+}

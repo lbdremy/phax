@@ -138,6 +138,7 @@ describe("schemas package entry", () => {
       "PhaseFileReconciliationPreSchemaSchema",
       "PhaseFileReconciliationSchema",
       "PhaseFileReconciliationV0_17_0Schema",
+      "PhaseFileReconciliationV0_26_0Schema",
       "PhaseRecordManifestPreSchemaSchema",
       "PhaseRecordManifestSchema",
       "PhaseRecordManifestV0_17_0Schema",

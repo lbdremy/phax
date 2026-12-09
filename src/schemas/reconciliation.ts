@@ -1,4 +1,5 @@
 import { Schema } from "effect";
+import { DeviationSchema } from "./deviation.js";
 import { schemaUrlField } from "./schemaUrl.js";
 
 const PhaseFileReconciliationSchema = Schema.Struct({
@@ -14,6 +15,10 @@ const PhaseFileReconciliationSchema = Schema.Struct({
   optionalTouched: Schema.Array(Schema.String),
   deletions: Schema.Array(Schema.String),
   renames: Schema.Array(Schema.Struct({ from: Schema.String, to: Schema.String })),
+  deviations: Schema.Array(DeviationSchema).annotate({
+    description:
+      "The phase's deviations, one per path, in kind order: renamed, deleted, unplanned-created, unplanned-edited, missing-create, missing-edit.",
+  }),
   reviewCorrections: Schema.Array(Schema.String).annotate({
     description: "Paths a person changed at an interactive stop: never a deviation.",
   }),
