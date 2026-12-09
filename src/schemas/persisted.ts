@@ -270,6 +270,7 @@ import {
   type PlanDocumentFile,
   type PlanDocumentWithoutGateProfile,
 } from "./planDocument.js";
+import { decodePhaseHandoffFile, type PhaseHandoff } from "./phaseHandoff.js";
 import { liftMarkedQuestions } from "./questions.js";
 import {
   decodePhaseFileReconciliationFile,
@@ -2021,6 +2022,19 @@ export const readBriefRecordFile: Reader<BriefRecord> = (file, input) =>
     file,
     decodeCurrent: decodeBriefRecordFile,
     fromCurrent: ({ $schema: _schema, ...record }) => record,
+  });
+
+/**
+ * Reads a phase folder's `phase-handoff.json`, the handoff document phax
+ * recorded once it accepted the phase's draft. Born with `$schema`.
+ */
+export const readPhaseHandoffFile: Reader<PhaseHandoff> = (file, input) =>
+  readSchemaBornPersisted(input, {
+    format: "phase-handoff",
+    label: "phase handoff",
+    file,
+    decodeCurrent: decodePhaseHandoffFile,
+    fromCurrent: ({ $schema: _schema, ...handoff }) => handoff,
   });
 
 // A session stamped below the format's current stamp is read by the frozen

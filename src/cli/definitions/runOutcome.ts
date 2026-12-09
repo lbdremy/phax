@@ -35,7 +35,9 @@ import { exitCodeForError, renderAgentInvocationError } from "../commands/runLay
 import {
   isSessionFailureError,
   pausedHandoffFailure,
+  pausedHandoffRefusal,
   pausedNetworkFailure,
+  renderHandoffRefusedPause,
   renderHandoffTurnPause,
   renderNetworkPause,
   renderSessionFailure,
@@ -246,6 +248,7 @@ const PauseReason = Schema.Literals([
   "limit",
   "network",
   "handoff-turn",
+  "handoff-refused",
   "gates-exhausted",
   "gate-refused",
   "no-changes",
@@ -511,6 +514,16 @@ export function pauseOf(err: unknown, ctx: PauseContext): PausedOutcome | null {
       resetAt: null,
       resumeInstructions: null,
       lines: renderHandoffTurnPause(handoffTurn, ctx.shortName),
+    });
+  }
+  const handoffRefusal = pausedHandoffRefusal(err);
+  if (handoffRefusal !== null) {
+    return paused(err, ctx, {
+      reason: "handoff-refused",
+      phase: handoffRefusal.phaseId,
+      resetAt: null,
+      resumeInstructions: null,
+      lines: renderHandoffRefusedPause(handoffRefusal, ctx.shortName),
     });
   }
   if (err instanceof GateAttemptsExhaustedError) {

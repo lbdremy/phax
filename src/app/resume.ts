@@ -12,8 +12,8 @@ import type { RunHold, RunStatus, PhaseStatus } from "../schemas/status.js";
 import { resolveRun, findCurrentPhase } from "./resolveRunInfo.js";
 import { composePhaxState } from "./phaxState.js";
 import type { RunReviewInfo } from "../domain/runReviewInfo.js";
-import { REQUIRED_HANDOFF_SECTIONS } from "./handoffGuidance.js";
-import { committedHandoffIsValid, handoffPath } from "./handoffInjection.js";
+import { committedHandoffIsValid } from "./handoffInjection.js";
+import { currentSchemaUrl } from "../schemas/persisted.js";
 import {
   type ConfigSnapshotUnreadableError,
   type ConfigValidationError,
@@ -276,7 +276,7 @@ function handoffUnrecoverable(
   const head = `Phase "${status.phaseId}" of run "${shortName}" committed, but its handoff turn did not finish, and ${gone}.`;
   const remedy = sessionGone
     ? [
-        `Write ${handoffPath(info.runPath, status.phaseId)} by hand with these four sections: ${REQUIRED_HANDOFF_SECTIONS.join(", ")}.`,
+        `Write ${join(info.runPath, status.phaseId, "phase-handoff.json")} by hand as a \`phase-handoff\` document (${currentSchemaUrl("phase-handoff")}).`,
         // Completion runs in the final phase's worktree.
         ...(worktreeGone && isFinal
           ? [`Restore its worktree, which completing the run needs: ${restore}.`]
@@ -435,8 +435,9 @@ export function readPresentWorktrees(
 
 /**
  * The ids of the run's phases that owe their handoff: `committed`, with no
- * stop, and no valid `phase-handoff.md` in their run folder. executePlan's
- * re-entry applies the same predicate, `committedHandoffIsValid`.
+ * stop, and no valid handoff in their run folder (a phase-handoff.json that
+ * reads, or, with none, an earlier release's four-section phase-handoff.md).
+ * executePlan's re-entry applies the same predicate, `committedHandoffIsValid`.
  */
 export function readOwedHandoffs(
   runPath: string,

@@ -3,9 +3,11 @@ import {
   AgentSessionFailedError,
   FailureWithFollowUpsError,
   HandoffPausedError,
+  HandoffRefusedError,
   RateLimitError,
   UsageLimitError,
 } from "../../domain/errors.js";
+import { MAX_HANDOFF_CORRECTIONS } from "../../domain/handoff/prompt.js";
 import { NOT_AUTHENTICATED_REMEDY_LINES } from "../../domain/session/claudeAuthentication.js";
 import { sessionFailureLine } from "../../domain/session/failureError.js";
 import type { SessionFailure } from "../../domain/session/outcome.js";
@@ -99,6 +101,35 @@ export function pausedHandoffFailure(err: unknown): AgentSessionFailedError | nu
   return err instanceof HandoffPausedError && err.cause instanceof AgentSessionFailedError
     ? err.cause
     : null;
+}
+
+/** A phase whose handoff draft still did not decode after its corrective resumes. */
+interface HandoffRefusal {
+  readonly phaseId: string;
+  /** The rendered decoder findings, in the judgment's order. */
+  readonly findings: readonly string[];
+}
+
+/** The refused handoff a run paused on, or null for any other error. */
+export function pausedHandoffRefusal(err: unknown): HandoffRefusal | null {
+  return err instanceof HandoffPausedError && err.cause instanceof HandoffRefusedError
+    ? { phaseId: err.phaseId, findings: err.cause.findings }
+    : null;
+}
+
+/**
+ * What a run whose handoff was refused prints: the phase and its refusal, then,
+ * indented, each finding and the resume that runs the handoff turn again.
+ */
+export function renderHandoffRefusedPause(
+  refusal: HandoffRefusal,
+  shortName: string,
+): readonly string[] {
+  return [
+    `⏸ ${refusal.phaseId}: handoff refused after ${MAX_HANDOFF_CORRECTIONS} corrective resumes`,
+    ...refusal.findings.map((finding) => `  ${finding}`),
+    `  Resume: ${resumeRetryCommand(shortName)}   (runs the handoff turn again)`,
+  ];
 }
 
 /**
