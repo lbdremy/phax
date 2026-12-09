@@ -64,9 +64,13 @@ What that costs:
 
 ## Persisted shapes
 
-Every file in the table moves: name each new format id, each frozen history module, and the corpus cases. Freezing
-brings modules into the schemas package closure, which `tests/unit/architecturalGuards.test.ts` checks exactly; the
-operator lifts it before the run with a `CLOSURE_SRC_PENDING` list: say which modules it names.
+Every file in the table moves: name each new format id, each frozen history module, and the corpus cases. The
+operator's guard `tests/unit/architecturalGuards.test.ts` must be lifted before the run in two places, and the spec
+names what goes in each:
+
+- the schemas package closure (`CLOSURE_SRC_PENDING`): every `src/` module the new and frozen shapes bring in;
+- `BRIDGE_ONLY_DECODERS`, typed over every `FormatId`: each new format id is listed as pending, or the phase that
+  registers it cannot typecheck (the `phase-handoff-answered` run stopped on this on 2026-12-09, #311).
 
 ## Out of scope
 
