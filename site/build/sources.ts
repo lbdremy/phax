@@ -26,6 +26,7 @@ const SOURCE_FILES = [
   "docs/upgrading.md",
   "docs/agent-session-failures.md",
   "docs/structured-answers.md",
+  "docs/phase-handoff.md",
   "docs/json-output.md",
   "docs/findings.md",
   "docs/code-repository.md",

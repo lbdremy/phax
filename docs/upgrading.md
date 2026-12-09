@@ -26,6 +26,16 @@ A run is finished with the phax release that started it. When a release changes 
 
 ### 0.47.0
 
+- **A phase's handoff is a structured document.** phax writes a draft, `.phax-context/handoff.json`, and the agent fills it through four commands, `phax handoff justify`, `add`, `check` and `deviations`. phax judges it with one decoder and an exact coverage check by path. See [The phase handoff](phase-handoff.md).
+- **New files in a phase's folder and record.** `phase-handoff.json` is the document, beside `phase-handoff.md`, which phax now renders from it. `phase-handoff-findings.json` is written when gaps remain. Corrective resumes stream to `handoff-correction-0N.jsonl`.
+- **`file-reconciliation.json` has a new stamp and a `deviations` list.** A renamed file and a deleted one are deviations of their own (`renamed`, `deleted`), and a planned file the phase moved or deleted leaves the missing lists.
+- **An older `@lbdremy/phax-schemas` cannot read the new shapes** (the new reconciliation stamp, `phase-handoff` and `handoff-findings`). Upgrade the package.
+- **`phax records explain` answers `handoff` instead of `handoffPresent`**: `structured`, `interactive`, `legacy` or none (`--json`: `{ "kind": … }` or `null`).
+- **Handoff gaps are listed** in the PR body (`### Handoff gaps`, `### Justified deviations`) and in the review handoff (`## Handoff gaps`). A gap never stops a run.
+- **A new pause, `handoff-refused`** (exit 1, as the other handoff pauses were): a handoff draft still undecodable after two corrective resumes. `phax resume` runs the handoff turn again.
+- **Earlier runs resume.** A committed phase with a Markdown `phase-handoff.md` and no `phase-handoff.json` is read as written, and shown as not checked in the PR body and `records explain`. A handoff still owed is prepared from the earlier reconciliation, lifted to the 0.26.0 shape's successor.
+- **`security.json` has a new agent-command source, `handoff`**, for the four `phax handoff` commands granted to the handoff turn. An older phax refuses a `security.json` that holds it.
+
 - **Finish paused runs with 0.46.** A run now records its security mode and provider priority. A run started before 0.47.0 is finished or archived with phax 0.46, or its plan is started again: 0.47.0 refuses to resume, reset or archive it (exit 2), before any lock or write. `phax ls` and the other reading commands still show it, and `phax prune` still deletes it.
 
   ```

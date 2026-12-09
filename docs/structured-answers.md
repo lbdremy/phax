@@ -57,6 +57,10 @@ When the decoder refuses an answer, phax resumes the same session once with the 
 
 The plan-extraction fallback (the extraction model reading `plan.md`) has no resume: its refusal is final.
 
+## The handoff: a file and commands, not a structured call
+
+A phase's handoff is not a row of the table above. It follows a file-and-commands route instead: phax writes a draft, `.phax-context/handoff.json`, listing every deviation of the phase's reconciliation; the agent fills it through `phax handoff justify`, `add`, `check` and `deviations`; and phax judges the file with the same decoder as `phax handoff check`, plus an exact coverage check of the deviations by path. A refused draft goes back to the same session at most twice. When gaps remain after that, phax records a warning (`phase-handoff-findings.json`) and the run goes on; only a draft that still does not decode pauses it. See [The phase handoff](phase-handoff.md).
+
 ## When Claude Code cannot meet the schema
 
 Claude Code enforces `--json-schema` itself: the model answers through a tool whose validation refuses a value that breaks the schema, and the model retries. On 2026-10-30 a session whose model could not meet the schema ended `success` with a prose result and no `structured_output`. phax reads that prose as the answer text, refuses it as not JSON, and takes the one corrective resume.

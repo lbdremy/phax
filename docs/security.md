@@ -329,6 +329,8 @@ phax runs it itself, outside any agent session (see
 step or a plain before-gate step grants each of its two command strings; one in a
 protected writer grants neither.
 
+The handoff turn, and its corrective resumes, are also granted the four narrow commands `phax handoff justify`, `phax handoff add`, `phax handoff check` and `phax handoff deviations`, recorded in `security.json` with `source` `"handoff"`. The phase turn and a fix session do not get them. The [phase guard](#protected-paths) lets these four through inside a phase worktree: they write nothing but the handoff draft, `.phax-context/handoff.json`, and read only it and the reconciliation copy. See [The phase handoff](phase-handoff.md).
+
 | Provider       | Shell model in secure mode                                                                                                                                                                                      |
 | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `claude-code`  | **Per-command allowlist.** Bash is denied by default; phax allowlists exactly the config `agentCommands`, the gate commands and the pipe segments of the gate steps' partial commands (`--allowedTools "Bash(<cmd>:*)"`). Every other shell command is denied.                                        |

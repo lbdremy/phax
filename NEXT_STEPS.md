@@ -95,7 +95,7 @@ order; each line names the spec authored beside it, which touches no code.
       `disabled`, `local-only` and `allowlist`, Vibe's `grep` and `local-only` gaps are closed, and
       `security.json` is version 5. SEC-04, SEC-05, SEC-36. Waits for the next release. The spec
       of `phax-do` is approved (2026-12-07).
-- [ ] **`phase-handoff-answered`** — `docs/briefs/phase-handoff-answered.md` (2026-11-13), spec
+- [x] **`phase-handoff-answered`** — `docs/briefs/phase-handoff-answered.md` (2026-11-13), spec
       approved (2026-12-07), plan drafted (2026-12-09). The handoff becomes a structured answer with a published schema, and every
       file-plan deviation the reconciliation found must be justified by an entry naming it
       (operator, 2026-11-19: the reviews keep tripping on handoffs that claim what is not so).
