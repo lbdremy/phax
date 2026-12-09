@@ -70,3 +70,24 @@ export const decodePhaseHandoffFile = Schema.decodeUnknownResult(PhaseHandoffFil
   onExcessProperty: "error",
   reportInput: true,
 });
+
+/**
+ * The handoff draft phax writes before the handoff turn and the `phax handoff`
+ * commands fill: the document's keys and types, but `delivered` may still be
+ * empty. Not published: the published schema is the accepted document's.
+ */
+const PhaseHandoffDraftSchema = Schema.Struct({
+  ...PhaseHandoffFileSchema.fields,
+  delivered: Schema.Array(NonEmptyString),
+});
+
+export type PhaseHandoffDraft = Schema.Schema.Type<typeof PhaseHandoffDraftSchema>;
+
+export const decodePhaseHandoffDraft = Schema.decodeUnknownResult(PhaseHandoffDraftSchema, {
+  errors: "all",
+  onExcessProperty: "error",
+  reportInput: true,
+});
+
+/** A draft as the file holds it: `$schema` first, then the document's keys in order. */
+export const encodePhaseHandoffDraft = Schema.encodeSync(PhaseHandoffDraftSchema);

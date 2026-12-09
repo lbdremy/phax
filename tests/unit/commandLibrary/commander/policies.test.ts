@@ -213,7 +213,7 @@ describe("the other policies, as declared", () => {
   });
 });
 
-describe("a word that starts with - is an option, under every policy", () => {
+describe("a word that starts with - is an option, under every policy, but a lone -", () => {
   const runs = { num: spy(), tag: spy(), opts: spy() };
   const program = programOf([
     defineCommand({
@@ -257,8 +257,9 @@ describe("a word that starts with - is an option, under every policy", () => {
   const refused: ReadonlyArray<readonly [ReadonlyArray<string>, string]> = [
     [["num", "-5"], "-5"],
     [["num", "t1", "-5"], "-5"],
-    [["num", "-"], "-"],
     [["num", "t1", "-x"], "-x"],
+    // A lone - is a positional argument: one too many here, refused whatever the flags' policy.
+    [["tag", "t1", "-", "--to", "one"], "too many arguments: -"],
     [["opts", "-5", "--to", "one"], "-5"],
     [["opts", "t1", "--to", "one", "-5"], "-5"],
     [["opts", "t1", "--to", "-5"], "--to"],
@@ -282,7 +283,6 @@ describe("a word that starts with - is an option, under every policy", () => {
     ["tag", "-5", "t1", "--to", "one"],
     ["tag", "t1", "-5", "--to", "one"],
     ["tag", "t1", "--to", "one", "-5"],
-    ["tag", "t1", "-", "--to", "one"],
   ];
   for (const argv of stripped) {
     it(`drops each option alone under strip for \`${argv.join(" ")}\``, async () => {
@@ -295,6 +295,13 @@ describe("a word that starts with - is an option, under every policy", () => {
       });
     });
   }
+
+  it("reads a lone - as a positional argument, the stdin operand", async () => {
+    clear();
+    const result = await call(program, { argv: ["num", "-"] });
+    expect(result.code).toBe(0);
+    expect(runs.num).toHaveBeenCalledWith({ args: ["-"] });
+  });
 
   it("names both the undeclared option and the surplus word under reject", async () => {
     clear();

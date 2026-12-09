@@ -2,14 +2,24 @@
 // agent fills and checks its phase's handoff draft (.phax-context/handoff.json) with, inside a
 // phase worktree. Each reads only the worktree's .phax-context/file-reconciliation.json and
 // .phax-context/handoff.json; `justify` and `add` write only the draft, and only when they exit 0.
-// The declared surface (arguments, flags, errors with their exits, `--json` answers) is final;
-// the run bodies are not implemented yet and die.
-import { Data, Effect } from "effect";
+// Each run calls one use case of src/app/handoffCommands.ts over a FileSystem rooted at the
+// invocation directory, and answers its refusal as the error the command declares.
+import { absurd, Data, Effect, Layer } from "effect";
 import * as Schema from "effect/Schema";
+import {
+  handoffAdd,
+  handoffCheck,
+  handoffDeviations,
+  handoffJustify,
+  type HandoffRefusal,
+} from "../../app/handoffCommands.js";
+import { renderDeviationLines } from "../../domain/handoff/draft.js";
+import { makeRootedNodeFileSystemLayer } from "../../infra/fs.js";
+import { makeNodeTerminalLayer } from "../../infra/terminal.js";
 import { DEVIATION_KINDS } from "../../schemas/deviation.js";
 import { PhaseHandoffFileSchema } from "../../schemas/phaseHandoff.js";
 import { defineCommand, defineGroup, reject } from "../commandLibrary/contract/index.js";
-import { MessageFields } from "./shared.js";
+import { exposeMessage, MessageFields } from "./shared.js";
 
 /** Not a phase worktree, or no readable .phax-context/file-reconciliation.json in it. */
 class NotPhaseWorktreeError extends Data.TaggedError("NotPhaseWorktreeError")<{
@@ -40,10 +50,35 @@ const worktreeTexts = {
   NotPhaseWorktreeError: (error: NotPhaseWorktreeError): string => error.message,
 } as const;
 
-/** A run body not implemented yet: a defect naming the command. Typed with the errors the
- *  command declares, which its implementation fails with. */
-function notImplemented<E>(command: string): Effect.Effect<never, E> {
-  return Effect.die(new Error(`not implemented: phax handoff ${command} (phase-04)`));
+type HandoffError =
+  | NotPhaseWorktreeError
+  | DraftUnreadableError
+  | JustifyRefusedError
+  | CallRefusedError;
+
+/** A use case's refusal as the error its command declares, its message exposed. */
+function refusalError(refusal: HandoffRefusal<"worktree">): NotPhaseWorktreeError;
+function refusalError(
+  refusal: HandoffRefusal<"worktree" | "call">,
+): NotPhaseWorktreeError | CallRefusedError;
+function refusalError(
+  refusal: HandoffRefusal<"worktree" | "draft" | "call">,
+): NotPhaseWorktreeError | DraftUnreadableError | CallRefusedError;
+function refusalError(refusal: HandoffRefusal): HandoffError;
+function refusalError(refusal: HandoffRefusal): HandoffError {
+  const fields = { message: refusal.message };
+  switch (refusal.reason) {
+    case "worktree":
+      return exposeMessage(new NotPhaseWorktreeError(fields));
+    case "draft":
+      return exposeMessage(new DraftUnreadableError(fields));
+    case "justify":
+      return exposeMessage(new JustifyRefusedError(fields));
+    case "call":
+      return exposeMessage(new CallRefusedError(fields));
+    default:
+      return absurd(refusal.reason);
+  }
 }
 
 const PathArg = Schema.NonEmptyString.annotate({
@@ -52,6 +87,12 @@ const PathArg = Schema.NonEmptyString.annotate({
 });
 
 const DeviationKind = Schema.Literals(DEVIATION_KINDS);
+
+const counted = (count: number, noun: string): string =>
+  `${count} ${noun}${count === 1 ? "" : "s"}`;
+
+const stillNeed = (count: number): string =>
+  `${counted(count, "deviation")} still need${count === 1 ? "s" : ""} a reason`;
 
 // ── justify ─────────────────────────────────────────────────────────────────────
 
@@ -90,10 +131,26 @@ const justifyCommand = defineCommand({
     ),
   },
   output: reject(JustifyOutput),
-  run: () =>
-    notImplemented<
-      NotPhaseWorktreeError | DraftUnreadableError | JustifyRefusedError | CallRefusedError
-    >("justify"),
+  run: ({ input }) => {
+    const cwd = process.cwd();
+    return handoffJustify({
+      cwd,
+      paths: input.args,
+      why: input.flags.why,
+      replace: input.flags.replace === true,
+    }).pipe(
+      Effect.provide(makeRootedNodeFileSystemLayer(cwd)),
+      Effect.flatMap((answer) =>
+        answer.kind === "refused"
+          ? Effect.fail(refusalError(answer))
+          : Effect.succeed({
+              justifications: answer.justifications,
+              covered: [...answer.covered],
+              remaining: [...answer.remaining],
+            }),
+      ),
+    );
+  },
   exits: {
     ...worktreeExits,
     DraftUnreadableError: 1,
@@ -113,7 +170,7 @@ const justifyCommand = defineCommand({
     CallRefusedError: (error) => error.message,
   },
   render: (value) =>
-    `✓ justification ${value.justifications} covers ${value.covered.length} deviations (${value.remaining.length} deviations still need a reason)`,
+    `✓ 1 justification covers ${counted(value.covered.length, "deviation")} (${stillNeed(value.remaining.length)})`,
 });
 
 // ── add ─────────────────────────────────────────────────────────────────────────
@@ -180,7 +237,18 @@ const addCommand = defineCommand({
     ),
   },
   output: reject(AddOutput),
-  run: () => notImplemented<NotPhaseWorktreeError | DraftUnreadableError | CallRefusedError>("add"),
+  run: ({ input }) => {
+    const cwd = process.cwd();
+    const [field, value] = input.args;
+    return handoffAdd({ cwd, field, value, why: input.flags.why, names: input.flags.names }).pipe(
+      Effect.provide(makeRootedNodeFileSystemLayer(cwd)),
+      Effect.flatMap((answer) => {
+        if (answer.kind === "refused") return Effect.fail(refusalError(answer));
+        const { $schema: _schema, ...draft } = answer.draft;
+        return Effect.succeed({ field: answer.field, draft });
+      }),
+    );
+  },
   exits: { ...worktreeExits, DraftUnreadableError: 1, CallRefusedError: 64 },
   errors: {
     ...worktreeErrors,
@@ -247,9 +315,34 @@ const checkCommand = defineCommand({
   },
   output: reject(CheckOutput),
   // `-` is read by the run, not the runner (the runner binds stdin only to a flag): through the
-  // Terminal port, built at call time over `process.stdin`. Today the runner's word reader takes a
-  // lone `-` for an undeclared option and refuses the call with 64 before the run.
-  run: () => notImplemented<NotPhaseWorktreeError | CallRefusedError>("check"),
+  // Terminal port, built at call time over `process.stdin`, which a test may have swapped.
+  run: ({ input }) => {
+    const cwd = process.cwd();
+    const [file] = input.args;
+    return handoffCheck({
+      cwd,
+      source:
+        file === undefined
+          ? { kind: "draft" }
+          : file === "-"
+            ? { kind: "stdin" }
+            : { kind: "file", path: file },
+    }).pipe(
+      Effect.provide(
+        Layer.mergeAll(makeRootedNodeFileSystemLayer(cwd), makeNodeTerminalLayer(process.stdin)),
+      ),
+      Effect.flatMap((answer) =>
+        answer.kind === "refused"
+          ? Effect.fail(refusalError(answer))
+          : Effect.succeed({
+              accepted: answer.accepted,
+              deviations: answer.deviations,
+              justifications: answer.justifications,
+              findings: answer.findings.map((finding) => ({ ...finding })),
+            }),
+      ),
+    );
+  },
   exits: { ...worktreeExits, CallRefusedError: 64 },
   errors: { ...worktreeErrors, CallRefusedError: MessageFields },
   texts: { ...worktreeTexts, CallRefusedError: (error) => error.message },
@@ -286,20 +379,28 @@ const deviationsCommand = defineCommand({
   examples: ["phax handoff deviations"],
   input: {},
   output: reject(DeviationsOutput),
-  run: () => notImplemented<NotPhaseWorktreeError>("deviations"),
+  run: () => {
+    const cwd = process.cwd();
+    return handoffDeviations({ cwd }).pipe(
+      Effect.provide(makeRootedNodeFileSystemLayer(cwd)),
+      Effect.flatMap((answer) =>
+        answer.kind === "refused"
+          ? Effect.fail(refusalError(answer))
+          : Effect.succeed({
+              deviations: answer.deviations.map((deviation) => ({
+                kind: deviation.kind,
+                path: deviation.path,
+                from: deviation.kind === "renamed" ? deviation.from : null,
+              })),
+              paths: answer.deviations.map((deviation) => deviation.path),
+            }),
+      ),
+    );
+  },
   exits: worktreeExits,
   errors: worktreeErrors,
   texts: worktreeTexts,
-  render: (value) =>
-    [
-      ...value.deviations.map((deviation) =>
-        deviation.from === null
-          ? `${deviation.kind}  ${deviation.path}`
-          : `${deviation.kind}  ${deviation.path}  (from ${deviation.from})`,
-      ),
-      "",
-      JSON.stringify(value.paths),
-    ].join("\n"),
+  render: (value) => renderDeviationLines(value.deviations),
 });
 
 // ── the group ───────────────────────────────────────────────────────────────────

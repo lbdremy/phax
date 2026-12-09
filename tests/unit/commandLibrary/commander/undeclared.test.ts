@@ -68,9 +68,14 @@ describe("the reading step", () => {
       read: { kept: ["t1"], operands: ["t1"], undeclared: ["-5", "-1.5"] },
     },
     {
-      name: "reads a lone dash as an option",
+      name: "reads a lone dash as a positional argument, the stdin operand",
       words: ["-", "t1"],
-      read: { kept: ["t1"], operands: ["t1"], undeclared: ["-"] },
+      read: { kept: ["-", "t1"], operands: ["-", "t1"] },
+    },
+    {
+      name: "never takes a lone dash as a declared option's value",
+      words: ["--to", "-"],
+      read: { kept: ["--to", "-"], operands: ["-"], valueMissing: "--to" },
     },
     {
       name: "reads every word after -- as a positional argument, a dash-word too",

@@ -123,7 +123,7 @@ function snapshot(root: string): Readonly<Record<string, string>> {
 
 describe("phax handoff justify (acceptance)", () => {
   // ac-edit
-  it.fails("adds one justification naming exactly the given paths and changes nothing outside .phax-context (ac-edit)", async () => {
+  it("adds one justification naming exactly the given paths and changes nothing outside .phax-context (ac-edit)", async () => {
     const world = phase();
     const result = await world.handoff(
       world.worktree,
@@ -147,7 +147,7 @@ describe("phax handoff justify (acceptance)", () => {
   });
 
   // ac-justify-refused
-  it.fails("refuses an already covered path and an old rename path, naming them, the draft byte-identical (ac-justify-refused)", async () => {
+  it("refuses an already covered path and an old rename path, naming them, the draft byte-identical (ac-justify-refused)", async () => {
     const world = phase();
     world.writeDraft({
       ...draftOf(world.reconciliation),
@@ -184,7 +184,7 @@ describe("phax handoff justify (acceptance)", () => {
 
 describe("phax handoff add (acceptance)", () => {
   // ac-add
-  it.fails("appends exactly the given items to delivered, decisions and locations (ac-add)", async () => {
+  it("appends exactly the given items to delivered, decisions and locations (ac-add)", async () => {
     const world = phase();
     for (const argv of [
       ["handoff", "add", "delivered", "the CSV export use case"],
@@ -214,7 +214,7 @@ describe("phax handoff add (acceptance)", () => {
 
 describe("phax handoff check (acceptance)", () => {
   // ac-unfilled
-  it.fails("refuses the draft as phax writes it: delivered, and each deviation uncovered by path and kind (ac-unfilled)", async () => {
+  it("refuses the draft as phax writes it: delivered, and each deviation uncovered by path and kind (ac-unfilled)", async () => {
     const world = phase();
     const result = await world.handoff(world.worktree, "handoff", "check");
     expect(result.code, shown(result)).toBe(1);
@@ -233,7 +233,7 @@ describe("phax handoff check (acceptance)", () => {
   });
 
   // ac-strict
-  it.fails("refuses on stdin a document lacking mustKnow and carrying notes, with exactly those two findings (ac-strict)", async () => {
+  it("refuses on stdin a document lacking mustKnow and carrying notes, with exactly those two findings (ac-strict)", async () => {
     const world = phase();
     const whole = filled(world, COVERING);
     const document = {
@@ -267,7 +267,7 @@ describe("phax handoff check (acceptance)", () => {
   });
 
   // ac-folder-justification
-  it.fails("covers nothing by a folder named in mustKnow, and accepts the same paths in one justification (ac-folder-justification)", async () => {
+  it("covers nothing by a folder named in mustKnow, and accepts the same paths in one justification (ac-folder-justification)", async () => {
     const world = phase(reconciliationOf({ unplannedCreated: ["app/src/a.rs", "app/src/b.rs"] }));
     world.writeDraft({
       ...draftOf(world.reconciliation),
@@ -300,7 +300,7 @@ describe("phax handoff check (acceptance)", () => {
   });
 
   // ac-path-in-text-only
-  it.fails("leaves uncovered a deviation path written only in a decision's reason (ac-path-in-text-only)", async () => {
+  it("leaves uncovered a deviation path written only in a decision's reason (ac-path-in-text-only)", async () => {
     const world = phase();
     world.writeDraft({
       ...filled(world, [
@@ -320,7 +320,7 @@ describe("phax handoff check (acceptance)", () => {
   });
 
   // ac-twice
-  it.fails("flags a path named by two justifications, naming both (ac-twice)", async () => {
+  it("flags a path named by two justifications, naming both (ac-twice)", async () => {
     const world = phase();
     world.writeDraft(
       filled(world, [
@@ -342,7 +342,7 @@ describe("phax handoff check (acceptance)", () => {
   });
 
   // ac-unknown
-  it.fails("flags an old rename path and a planned path as not deviations, and the rename as uncovered (ac-unknown)", async () => {
+  it("flags an old rename path and a planned path as not deviations, and the rename as uncovered (ac-unknown)", async () => {
     const world = phase();
     world.writeDraft(
       filled(world, [
@@ -364,7 +364,7 @@ describe("phax handoff check (acceptance)", () => {
   });
 
   // ac-unplanned-delete
-  it.fails("flags an unplanned deletion without a justification by its path and kind (ac-unplanned-delete)", async () => {
+  it("flags an unplanned deletion without a justification by its path and kind (ac-unplanned-delete)", async () => {
     const world = phase(
       reconciliationOf({ createdAsPlanned: ["src/app/kept.ts"], deletions: ["src/unused.ts"] }),
     );
@@ -375,7 +375,7 @@ describe("phax handoff check (acceptance)", () => {
   });
 
   // ac-check-refuses
-  it.fails("refuses an uncovered path in the draft and on stdin, naming the path and kind (ac-check-refuses)", async () => {
+  it("refuses an uncovered path in the draft and on stdin, naming the path and kind (ac-check-refuses)", async () => {
     const world = phase();
     const uncovered = filled(world, [
       { paths: [A_CSV, B_CSV], why: "fixtures the plan named by folder" },
@@ -400,7 +400,7 @@ describe("phax handoff check (acceptance)", () => {
   });
 
   // ac-check-accepts
-  it.fails("accepts a covering, filled draft with its deviation and justification counts (ac-check-accepts)", async () => {
+  it("accepts a covering, filled draft with its deviation and justification counts (ac-check-accepts)", async () => {
     const world = phase();
     world.writeDraft(filled(world, COVERING));
     const result = await world.handoff(world.worktree, "handoff", "check");
@@ -412,7 +412,7 @@ describe("phax handoff check (acceptance)", () => {
 
 describe("phax handoff deviations (acceptance)", () => {
   // ac-deviations
-  it.fails("lists each deviation with its kind, the rename with its old path, then the paths as JSON (ac-deviations)", async () => {
+  it("lists each deviation with its kind, the rename with its old path, then the paths as JSON (ac-deviations)", async () => {
     const world = phase();
     const result = await world.handoff(world.worktree, "handoff", "deviations");
     expect(result.code, shown(result)).toBe(0);
@@ -434,7 +434,7 @@ describe("phax handoff deviations (acceptance)", () => {
 
 describe("phax handoff outside a phase worktree (acceptance)", () => {
   // ac-outside
-  it.fails("refuses check, justify and deviations in the main checkout with the sentence, changing nothing (ac-outside)", async () => {
+  it("refuses check, justify and deviations in the main checkout with the sentence, changing nothing (ac-outside)", async () => {
     const world = phase();
     const files = snapshot(world.mainCheckout);
     const status = world.gitStatus(world.mainCheckout);
@@ -458,7 +458,7 @@ describe("phax handoff outside a phase worktree (acceptance)", () => {
 
 describe("phax handoff in a single-phase worktree (acceptance)", () => {
   // ac-single-phase
-  it.fails("works from a worktree holding only the reconciliation and the draft (ac-single-phase)", async () => {
+  it("works from a worktree holding only the reconciliation and the draft (ac-single-phase)", async () => {
     const world = phase();
     expect(readdirSync(world.phaxContext).toSorted()).toEqual([
       "file-reconciliation.json",
