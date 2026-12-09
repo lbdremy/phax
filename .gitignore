@@ -23,3 +23,6 @@ site/brag-output*/
 
 # Python bytecode from running the spikes
 __pycache__/
+
+# Knip reports read by holdline (pnpm knip, the prune-knip before-gate step)
+reports/
