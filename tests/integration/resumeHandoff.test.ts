@@ -7,7 +7,11 @@ import { executePlan } from "../../src/app/executePlan.js";
 import { createRunFolder } from "../../src/app/runFolder.js";
 import { decodeShortName } from "../../src/domain/branded.js";
 import type { ClaudeSessionId } from "../../src/domain/branded.js";
-import { HandoffPausedError, UsageLimitError } from "../../src/domain/errors.js";
+import {
+  HandoffPausedError,
+  RegistryCorruptionError,
+  UsageLimitError,
+} from "../../src/domain/errors.js";
 import { inspectResumeOnDisk } from "../helpers/inspectResume.js";
 import { clearedPlan } from "../helpers/clearPlan.js";
 import { testHome } from "../helpers/testHome.js";
@@ -454,6 +458,89 @@ describe("executePlan — resume from handoff_failed", () => {
     ) as { state: string };
     expect(phase01Status.state).toBe("handoff_failed");
   });
+
+  it.each([
+    ["not JSON", "{ not json", "is not JSON"],
+    ["not a reconciliation", JSON.stringify({ phaseId: "phase-01" }), "does not decode"],
+  ])(
+    "refuses the resume when phase-01's file-reconciliation.json is %s, naming it, with the run as it was",
+    async (_label, content, problem) => {
+      const plan = Result.getOrThrow(
+        liftFixturePhaxPlanToCurrent("phax-plan.json", rawPlan, "full"),
+      ).plan;
+      const config = makeConfig(stateRoot);
+      const { runPath, runId } = await Effect.runPromise(
+        createRunFolder(shortName, planMdFor(plan), plan, config, RECORDED_RUN).pipe(
+          Effect.provide(
+            Layer.mergeAll(
+              makeFakeGit().layer,
+              makeFakeShell().layer,
+              makeFakeBackend().layer,
+              NodeFileSystemLayer,
+              NoopSystemTelemetryLayer,
+            ),
+          ),
+        ),
+      );
+      const phase01WorktreePath = join(stateRoot, "worktrees", "test-project.my-run", "phase-01");
+      await seedHandoffFailedRun({
+        runPath,
+        runId,
+        phase01WorktreePath,
+        claudeSessionId: "sess-01-original",
+      });
+      await mkdir(join(phase01WorktreePath, ".phax-context"), { recursive: true });
+      const reconciliationPath = join(runPath, "phase-01", "file-reconciliation.json");
+      await writeFile(reconciliationPath, content);
+      const before = {
+        run: await readFile(join(runPath, "run-status.json"), "utf8"),
+        phase: await readFile(join(runPath, "phase-01", "status.json"), "utf8"),
+      };
+      const fakeBackend = makeFakeBackend();
+
+      const result = await Effect.runPromise(
+        Effect.result(
+          executePlan({
+            phaxVersion: "0.0.0-test",
+            output: processOutput,
+            cleared: await clearedPlan({
+              plan,
+              config,
+              namespace: "test-project",
+              gateProfileId: "full",
+            }),
+            shortName,
+            branch: plan.run.branch,
+            namespace: "test-project",
+            config,
+            home: testHome(config.stateRoot),
+            runPath,
+            runId,
+          }).pipe(
+            Effect.provide(
+              Layer.mergeAll(
+                makeFakeGit().layer,
+                makeFakeShell().layer,
+                fakeBackend.layer,
+                NodeFileSystemLayer,
+                NoopSystemTelemetryLayer,
+                makeFakeGitHub().layer,
+              ),
+            ),
+          ),
+        ),
+      );
+
+      if (Result.isSuccess(result)) throw new Error("expected the resume to be refused");
+      expect(result.failure).toBeInstanceOf(RegistryCorruptionError);
+      expect(result.failure.message).toContain(`${reconciliationPath} ${problem}`);
+      // No handoff turn ran, and the run is still paused as it was, resumable once the file is
+      // put back.
+      expect(fakeBackend.impl.resumeCalls).toHaveLength(0);
+      expect(await readFile(join(runPath, "run-status.json"), "utf8")).toBe(before.run);
+      expect(await readFile(join(runPath, "phase-01", "status.json"), "utf8")).toBe(before.phase);
+    },
+  );
 });
 
 async function readJson(path: string): Promise<Record<string, unknown>> {
