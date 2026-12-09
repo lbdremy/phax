@@ -60,7 +60,7 @@ phax resume garden-sync --yes
 
 Resume runs the phase's handoff turn again in its session, with two corrective resumes again, and keeps the draft when it still decodes. When the worktree or session id is gone, resume refuses with exit 1 and names the remedy; you can also write `<run folder>/<phase>/phase-handoff.json` by hand as a `phase-handoff` document, then resume. The resume judges that file against the run folder's reconciliation as it judges a draft, with no agent turn: it renders `phase-handoff.md`, records the gaps in `phase-handoff-findings.json`, and a file that does not decode pauses the run on `handoff-refused`. See [`phax resume`](../README.md#when-a-run-stops).
 
-A run started by an earlier release resumes as before: a committed phase whose `phase-handoff.md` holds the four sections that release asked for, and no `phase-handoff.json`, owes nothing, and the next prompt carries that Markdown as written. See [Upgrading](upgrading.md).
+A run started by 0.46 or earlier does not resume: 0.47.0 refuses it with exit 2, and you finish it with 0.46. A Markdown handoff is read as written only in the records earlier releases wrote and in a run a 0.47.0 pre-release build started: there a committed phase whose `phase-handoff.md` holds the four sections that build asked for, and no `phase-handoff.json`, owes nothing, and the next prompt carries that Markdown as written. See [Upgrading](upgrading.md).
 
 ## Files in the phase folder and the record
 
@@ -76,7 +76,7 @@ The record carries the same files. `phax records explain` shows the phase's hand
 
 The rendering has five sections: `## What was delivered`, `## Key decisions and why`, `## Exact locations (file paths and exported names)`, `## What a reader needs to know` and `## Deviations and their justifications`. An empty section reads `- (none)`.
 
-The readers read the document or this rendering: the next phase's prompt, a stop's seeds, the review handoff, the compliance review, the PR body and `phax records explain`. The PR body's phase lines read `N deviations, J justifications, G gaps`, and its **Needs your review** section lists `### Handoff gaps` and `### Justified deviations`. A phase from an earlier release reads `N deviations, not checked`.
+The readers read the document or this rendering: the next phase's prompt, a stop's seeds, the review handoff, the compliance review, the PR body and `phax records explain`. The PR body's phase lines read `N deviations, J justifications, G gaps`, and its **Needs your review** section lists `### Handoff gaps` and `### Justified deviations`. A phase with a Markdown handoff alone reads `N deviations, not checked`.
 
 ## Renamed and deleted deviations
 
