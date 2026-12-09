@@ -323,6 +323,20 @@ export const claudeSessions: string[] = [];
  */
 export const claudeArgvs: (readonly string[])[] = [];
 
+/**
+ * The phase's security.json as each resumed session (a handoff turn, a fix session) of any
+ * provider found it when it started, in order; null when the phase had none.
+ */
+export const resumedPostures: (Record<string, unknown> | null)[] = [];
+
+function recordResumedPosture(options: AgentRunOptions): void {
+  const path =
+    options.phaseFolderPath === undefined
+      ? undefined
+      : join(options.phaseFolderPath, "security.json");
+  resumedPostures.push(path !== undefined && existsSync(path) ? readJson(path) : null);
+}
+
 const phaseOf = (options: AgentRunOptions): string =>
   basename(options.phaseFolderPath ?? options.cwd);
 
@@ -361,6 +375,7 @@ export function recordingBackend(real: BackendOps): BackendOps {
       });
     },
     resumeAgentSession: (sessionId, prompt, options) => {
+      recordResumedPosture(options);
       if (options.provider !== "claude-code") {
         return real.resumeAgentSession(sessionId, prompt, options);
       }
@@ -464,6 +479,7 @@ export function createProviderWorld(options: ProviderWorldOptions): ProviderWorl
     silentHandoffs.clear();
     claudeSessions.length = 0;
     claudeArgvs.length = 0;
+    resumedPostures.length = 0;
     vi.unstubAllEnvs();
     process.chdir(origCwd);
     removePreflightRepo(repo);
@@ -505,6 +521,7 @@ export function createProviderWorld(options: ProviderWorldOptions): ProviderWorl
     silentHandoffs.clear();
     claudeSessions.length = 0;
     claudeArgvs.length = 0;
+    resumedPostures.length = 0;
 
     const runRef = `${r.namespace}.foo`;
     const runPath = join(r.stateRoot, "runs", runRef);

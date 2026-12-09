@@ -2997,6 +2997,19 @@ export function executePlan(
           skillEditGrants,
           kept: phaseKept,
         });
+        // Once the turn ends, however it ends, security.json says the phase's
+        // posture again: a later session of the phase (`phax enter-phase`, a
+        // held stop's continue or fresh start) and the final report's agent
+        // commands are never given the `phax handoff` commands.
+        const restorePhasePosture = applySessionPosture({
+          phaseId: phase.id,
+          phaseFolderPath,
+          provider: agentOptions.provider,
+          policy: agentOptions.security,
+          frozen: frozenCommandsFor(agentOptions.provider, agentOptions.security, "phase"),
+          skillEditGrants,
+          kept: phaseKept,
+        });
         yield* generatePhaseHandoff({
           sessionId,
           agentOptions: {
@@ -3011,6 +3024,17 @@ export function executePlan(
           reconciliation,
           protectedPaths: handoffProtectedPaths,
         }).pipe(
+          // A turn that fails or is interrupted restores it before its pause;
+          // a failed write there leaves the pause as it is.
+          Effect.onError(() =>
+            restorePhasePosture.pipe(
+              Effect.catch((e) =>
+                Effect.logWarning(
+                  `[phax] ${phase.id}: security.json could not be restored to the phase's posture after the handoff turn: ${e.message}`,
+                ),
+              ),
+            ),
+          ),
           Effect.catchTags({
             HandoffProtectedPathsError: (e) =>
               Effect.gen(function* () {
@@ -3119,6 +3143,7 @@ export function executePlan(
               }),
           }),
         );
+        yield* restorePhasePosture;
         yield* telemetry.recordEvent(
           makeStepCompletedTelemetryEvent({
             runId,

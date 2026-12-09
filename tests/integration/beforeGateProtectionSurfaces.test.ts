@@ -350,12 +350,12 @@ describe("the spec's §6 example, made visible", { timeout: 60_000 }, () => {
       enforcement: "partial",
     });
 
-    // The plain step is granted as gate steps are; no writer's command is. The handoff turn,
-    // the last session, is also granted the phax handoff commands.
+    // The plain step is granted as gate steps are; no writer's command is. The handoff turn is
+    // also granted the phax handoff commands (its argv, below), and once it ends security.json
+    // says the phase's posture again.
     expect(posture.agentCommands.map(({ command, source }) => ({ command, source }))).toEqual([
       { command: "node scripts/gate.mjs", source: "gate" },
       { command: "npm run fmt", source: "before-gate" },
-      ...HANDOFF_AGENT_COMMANDS.map((command) => ({ command, source: "handoff" })),
     ]);
 
     const wt = realpathSync(observed.worktree);
