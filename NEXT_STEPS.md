@@ -73,7 +73,7 @@ The files where items collide, which set the order below: `src/infra/git.ts` and
 (SEC-06/07, `finding-fix-identity`, `fewer-git-processes`); `src/app/worktree.ts` (SEC-08,
 `run-start-and-base`, `fewer-git-processes`); `gates.ts`/`fixLoop.ts` (`gate-step-times`,
 `machine-slots`, `gate-tolerances`, `protected-path-exceptions`); `resume.ts`/`executePlan.ts`
-(`next-steps-as-data`, `phase-handoff-answered`, `phax-do`);
+(`next-steps-as-data`, `phax-do`);
 `loadConfig.ts` (SEC-03, `e2e-phax-home`, security phase 5).
 
 ### Wave A — one task, one gate (now)
@@ -95,13 +95,28 @@ order; each line names the spec authored beside it, which touches no code.
       `disabled`, `local-only` and `allowlist`, Vibe's `grep` and `local-only` gaps are closed, and
       `security.json` is version 5. SEC-04, SEC-05, SEC-36. Waits for the next release. The spec
       of `phax-do` is approved (2026-12-07).
-- [x] **`phase-handoff-answered`** — `docs/briefs/phase-handoff-answered.md` (2026-11-13), spec
-      approved (2026-12-07), plan drafted (2026-12-09). The handoff becomes a structured answer with a published schema, and every
-      file-plan deviation the reconciliation found must be justified by an entry naming it
-      (operator, 2026-11-19: the reviews keep tripping on handoffs that claim what is not so).
-      Before `phax-do` (operator, 2026-12-07): `phax do` hands back one phase's handoff, so it
-      ships as a structured answer; both touch `executePlan.ts`. Beside it: the spec of
-      `fewer-git-processes`.
+- [x] **`phase-handoff-answered`** landed (#314, 2026-12-09): the handoff is a structured answer
+      (`phase-handoff` format, published schema) the handoff turn fills through four `phax handoff`
+      commands granted to that turn only; phax judges it against the run folder's reconciliation,
+      every file-plan deviation needs a justification naming it, uncovered ones are recorded as gaps
+      (`handoff-findings`) and shown in the PR body, the review handoff and `records explain`; a
+      refused handoff pauses as `handoff-refused`. Waits for the next release. Left over:
+  - [ ] **The phax-planning skill's deviation instructions** still describe the Markdown handoff
+        (out of the run's scope: a skill edit needs `--allow-skill-edits`).
+  - [ ] **A hand-written handoff on the final phase**: when the final phase's session id is gone,
+        the resume goes through the completion step and fails with `AgentSessionIdMissingError`
+        before the hand-written `phase-handoff.json` is judged (older than the run; the non-final
+        and held phases are covered).
+  - [ ] **An unreadable `phase-handoff.json` in the review handoff**: the PR body and `records
+        explain` say `unreadable`, but `review-handoff.md` does not list the phase under its
+        `## Handoff gaps`.
+  - [ ] **The spec's ac-granted against `security.json`**: the phase's `security.json` lists the four
+        handoff commands only while the handoff turn runs and is written back to the phase posture
+        afterwards (review fix F3, `docs/security.md`); the phase record carries the phase posture,
+        so an auditor sees the handoff grant only in the turn's events. Decide whether the record
+        should keep the handoff posture too.
+  - [ ] **Codex and Vibe handoff turns end to end**: only Claude Code has an e2e test that runs
+        the `phax handoff` commands (`tests/e2e/claudeHandoffCommands.test.ts`).
 - [ ] **`stamped-run-files`** — `docs/briefs/stamped-run-files.md` (2026-12-09), spec to author.
       The seven JSON files phax writes in a run folder without a `$schema` stamp (`security.json`,
       `config-snapshot.json`, `publication.json`, `code-review-session.json`, `agent-binding.json`,

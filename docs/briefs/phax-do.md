@@ -21,7 +21,7 @@ through the same use case.
 - The extracted plan (`src/schemas/phaxPlan.ts`, `phax-plan`): a run executes an extracted plan, not the
   Markdown. `phax do` builds one directly.
 - The reconciliation (`src/app/reconcilePhaseFiles.ts`): planned against touched files, the handoff justifying
-  each deviation (and `docs/briefs/phase-handoff-answered.md`, which makes that justification structured).
+  each deviation (and `docs/briefs/archive/phase-handoff-answered.md`, which makes that justification structured).
 - Gate profiles in `phax.json`, the partial commands on gate steps, protected paths, security modes.
 - How a run is gated as an artifact today: an Approved plan, fresh against its ground, recorded
   (`src/app/planStaleness.ts`, `src/app/approvalRecordStore.ts`). `phax do` has no artifact to gate.
