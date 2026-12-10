@@ -211,6 +211,7 @@ describe("readPersisted", () => {
         _tag: "PersistedReadError",
         file: FILE,
         format: "registry",
+        reason: "unreadable",
         message: `${FILE}: a toy document is a JSON object`,
       });
     }
@@ -288,6 +289,7 @@ describe("readSchemaBornPersisted", () => {
         _tag: "PersistedReadError",
         file: FILE,
         format: "plan-approval-record",
+        reason: "unreadable",
         message: `${FILE}: a toy record is a JSON object`,
       });
     }
@@ -1716,6 +1718,7 @@ describe("documents from another release", () => {
       _tag: "PersistedReadError",
       file,
       format: id,
+      reason: "newer-release",
       message: `${file}: ${label} ${release} is newer than this phax (${PHAX_RELEASE}) — upgrade phax to read it`,
     });
   });

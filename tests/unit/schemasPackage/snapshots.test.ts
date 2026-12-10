@@ -43,8 +43,15 @@ function format(
   content: string,
   currentShape = "pre-schema",
   releasedShapes: ReadonlyArray<string> = [],
+  preSchema: string | null = null,
 ): SnapshotFormat {
-  return { id: ID, currentShape, releasedShapes, generated: { ok: true, content } };
+  return {
+    id: ID,
+    currentShape,
+    releasedShapes,
+    generated: { ok: true, content },
+    preSchema: preSchema === null ? null : { ok: true, content: preSchema },
+  };
 }
 
 function input(
@@ -204,6 +211,58 @@ describe("the snapshot gate (ac-snapshot-gate)", () => {
     const released = input(format(original, "next"), {});
     expect(planSnapshotWrites(released).writes).toEqual(new Map([[NEXT_PATH, original]]));
     expect(checkSnapshots(apply(released))).toEqual([]);
+  });
+});
+
+// A format registered with pre-schema history (a frozen pre-schema module and a current shape
+// named `next`) gets both snapshots from one --write: `pre-schema` from the frozen module,
+// `next` from the current shape.
+describe("a newly registered format with a frozen pre-schema module", () => {
+  it("gets its pre-schema and its next snapshot from one --write", () => {
+    const registered = input(format(widened, "next", [], original), {});
+    expect(checkSnapshots(registered)).toEqual([
+      `✗ ${ID}: no ${PRE_SCHEMA_PATH} for its frozen pre-schema module — run ${WRITE_COMMAND}`,
+      `✗ ${ID}: no snapshot — run ${WRITE_COMMAND}`,
+    ]);
+    expect(planSnapshotWrites(registered)).toEqual({
+      writes: new Map([
+        [PRE_SCHEMA_PATH, original],
+        [NEXT_PATH, widened],
+      ]),
+      removals: [],
+    });
+    const applied = apply(registered);
+    expect(checkSnapshots(applied)).toEqual([]);
+    expect(planSnapshotWrites(applied)).toEqual({ writes: new Map(), removals: [] });
+  });
+
+  it("reports a missing pre-schema snapshot beside next, and --write adds only it", () => {
+    const halfway = input(format(widened, "next", [], original), { "next.schema.json": widened });
+    expect(checkSnapshots(halfway)).toEqual([
+      `✗ ${ID}: no ${PRE_SCHEMA_PATH} for its frozen pre-schema module — run ${WRITE_COMMAND}`,
+    ]);
+    expect(planSnapshotWrites(halfway)).toEqual({
+      writes: new Map([[PRE_SCHEMA_PATH, original]]),
+      removals: [],
+    });
+    expect(checkSnapshots(apply(halfway))).toEqual([]);
+  });
+
+  it("never rewrites a committed pre-schema snapshot from the frozen module", () => {
+    const committed = input(format(widened, "next", [], narrowed), {
+      "pre-schema.schema.json": original,
+      "next.schema.json": widened,
+    });
+    expect(planSnapshotWrites(committed)).toEqual({ writes: new Map(), removals: [] });
+  });
+
+  it("reports a frozen module that failed to render", () => {
+    const failed = input(
+      { ...format(widened, "next"), preSchema: { ok: false, reason: "boom" } },
+      { "pre-schema.schema.json": original, "next.schema.json": widened },
+    );
+    expect(checkSnapshots(failed)).toEqual([`✗ ${ID}: pre-schema: boom`]);
+    expect(planSnapshotWrites(failed)).toEqual({ writes: new Map(), removals: [] });
   });
 });
 
@@ -482,6 +541,7 @@ describe("stray snapshot files", () => {
           currentShape: "pre-schema",
           releasedShapes: [],
           generated: { ok: false, reason: "boom" },
+          preSchema: null,
         },
       ],
       snapshots: new Map(),
