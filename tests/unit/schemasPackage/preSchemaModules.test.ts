@@ -14,6 +14,7 @@ import {
   parsePublication,
   parseAgentBinding,
   parseModelResolution,
+  parseGlobalFileReconciliation,
   parseComplianceReview,
   parseGateAttribution,
   parsePhaseFileReconciliation,
@@ -34,6 +35,7 @@ import * as codeReviewSession from "../../../src/schemas/history/code-review-ses
 import * as publication from "../../../src/schemas/history/publication/pre-schema.js";
 import * as agentBinding from "../../../src/schemas/history/agent-binding/pre-schema.js";
 import * as modelResolution from "../../../src/schemas/history/model-resolution/pre-schema.js";
+import * as globalFileReconciliation from "../../../src/schemas/history/global-file-reconciliation/pre-schema.js";
 import * as complianceReview from "../../../src/schemas/history/compliance-review/pre-schema.js";
 import * as gateAttribution from "../../../src/schemas/history/gate-attribution/pre-schema.js";
 import * as phaseFileReconciliation from "../../../src/schemas/history/phase-file-reconciliation/pre-schema.js";
@@ -149,6 +151,11 @@ const FROZEN: { readonly [F in PreSchemaFormatId]: FrozenModule } = {
     decode: modelResolution.decodeModelResolutionPreSchema,
     parse: parseModelResolution,
   },
+  "global-file-reconciliation": {
+    schema: globalFileReconciliation.GlobalFileReconciliationPreSchemaSchema,
+    decode: globalFileReconciliation.decodeGlobalFileReconciliationPreSchema,
+    parse: parseGlobalFileReconciliation,
+  },
 };
 
 const MODULES = {
@@ -169,6 +176,7 @@ const MODULES = {
   publication,
   "agent-binding": agentBinding,
   "model-resolution": modelResolution,
+  "global-file-reconciliation": globalFileReconciliation,
 } satisfies { readonly [F in PreSchemaFormatId]: object };
 
 const snapshotsDir = resolve(

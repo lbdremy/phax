@@ -1,0 +1,333 @@
+{
+  "subject": "encode/global-file-reconciliation",
+  "cases": [
+    {
+      "name": "encodes the spec's after example",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/global-file-reconciliation/0.47.0.json",
+        "files": [
+          {
+            "path": "src/beds.ts",
+            "plannedInPhases": [
+              "phase-01"
+            ],
+            "touchedInPhases": [
+              "phase-01"
+            ],
+            "optionalInPhases": [],
+            "expectedActions": [
+              "edit"
+            ],
+            "actualActions": [
+              "modified"
+            ],
+            "planned": true,
+            "unplanned": false,
+            "missing": false,
+            "extraTouch": false,
+            "attention": "ok",
+            "reviewCorrectedInPhases": [],
+            "status": "matched"
+          }
+        ],
+        "unplanned": [],
+        "missing": [],
+        "attentionPoints": []
+      },
+      "expected": {
+        "ok": true,
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/global-file-reconciliation/0.47.0.json",
+          "attentionPoints": [],
+          "files": [
+            {
+              "actualActions": [
+                "modified"
+              ],
+              "attention": "ok",
+              "expectedActions": [
+                "edit"
+              ],
+              "extraTouch": false,
+              "missing": false,
+              "optionalInPhases": [],
+              "path": "src/beds.ts",
+              "planned": true,
+              "plannedInPhases": [
+                "phase-01"
+              ],
+              "reviewCorrectedInPhases": [],
+              "status": "matched",
+              "touchedInPhases": [
+                "phase-01"
+              ],
+              "unplanned": false
+            }
+          ],
+          "missing": [],
+          "unplanned": []
+        }
+      }
+    },
+    {
+      "name": "encodes a review-corrected entry, attention points, unplanned and missing files",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/global-file-reconciliation/0.47.0.json",
+        "files": [
+          {
+            "path": "src/garden/watering.ts",
+            "plannedInPhases": [
+              "phase-01"
+            ],
+            "touchedInPhases": [
+              "phase-01",
+              "phase-02"
+            ],
+            "optionalInPhases": [
+              "phase-02"
+            ],
+            "expectedActions": [
+              "create"
+            ],
+            "actualActions": [
+              "added",
+              "modified"
+            ],
+            "planned": true,
+            "unplanned": false,
+            "missing": false,
+            "extraTouch": false,
+            "attention": "review",
+            "reviewCorrectedInPhases": [
+              "phase-02"
+            ],
+            "status": "review-corrected"
+          }
+        ],
+        "unplanned": [
+          {
+            "path": "src/garden/watering.ts",
+            "plannedInPhases": [
+              "phase-01"
+            ],
+            "touchedInPhases": [
+              "phase-01",
+              "phase-02"
+            ],
+            "optionalInPhases": [
+              "phase-02"
+            ],
+            "expectedActions": [
+              "create"
+            ],
+            "actualActions": [
+              "added",
+              "modified"
+            ],
+            "planned": true,
+            "unplanned": false,
+            "missing": false,
+            "extraTouch": false,
+            "attention": "review",
+            "reviewCorrectedInPhases": [
+              "phase-02"
+            ],
+            "status": "review-corrected"
+          }
+        ],
+        "missing": [
+          {
+            "path": "src/garden/watering.ts",
+            "plannedInPhases": [
+              "phase-01"
+            ],
+            "touchedInPhases": [
+              "phase-01",
+              "phase-02"
+            ],
+            "optionalInPhases": [
+              "phase-02"
+            ],
+            "expectedActions": [
+              "create"
+            ],
+            "actualActions": [
+              "added",
+              "modified"
+            ],
+            "planned": true,
+            "unplanned": false,
+            "missing": false,
+            "extraTouch": false,
+            "attention": "review",
+            "reviewCorrectedInPhases": [
+              "phase-02"
+            ],
+            "status": "review-corrected"
+          }
+        ],
+        "attentionPoints": [
+          {
+            "path": "src/garden/watering.ts",
+            "plannedInPhases": [
+              "phase-01"
+            ],
+            "touchedInPhases": [
+              "phase-01",
+              "phase-02"
+            ],
+            "optionalInPhases": [
+              "phase-02"
+            ],
+            "expectedActions": [
+              "create"
+            ],
+            "actualActions": [
+              "added",
+              "modified"
+            ],
+            "planned": true,
+            "unplanned": false,
+            "missing": false,
+            "extraTouch": false,
+            "attention": "review",
+            "reviewCorrectedInPhases": [
+              "phase-02"
+            ],
+            "status": "review-corrected"
+          }
+        ]
+      },
+      "expected": {
+        "ok": true,
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/global-file-reconciliation/0.47.0.json",
+          "attentionPoints": [
+            {
+              "actualActions": [
+                "added",
+                "modified"
+              ],
+              "attention": "review",
+              "expectedActions": [
+                "create"
+              ],
+              "extraTouch": false,
+              "missing": false,
+              "optionalInPhases": [
+                "phase-02"
+              ],
+              "path": "src/garden/watering.ts",
+              "planned": true,
+              "plannedInPhases": [
+                "phase-01"
+              ],
+              "reviewCorrectedInPhases": [
+                "phase-02"
+              ],
+              "status": "review-corrected",
+              "touchedInPhases": [
+                "phase-01",
+                "phase-02"
+              ],
+              "unplanned": false
+            }
+          ],
+          "files": [
+            {
+              "actualActions": [
+                "added",
+                "modified"
+              ],
+              "attention": "review",
+              "expectedActions": [
+                "create"
+              ],
+              "extraTouch": false,
+              "missing": false,
+              "optionalInPhases": [
+                "phase-02"
+              ],
+              "path": "src/garden/watering.ts",
+              "planned": true,
+              "plannedInPhases": [
+                "phase-01"
+              ],
+              "reviewCorrectedInPhases": [
+                "phase-02"
+              ],
+              "status": "review-corrected",
+              "touchedInPhases": [
+                "phase-01",
+                "phase-02"
+              ],
+              "unplanned": false
+            }
+          ],
+          "missing": [
+            {
+              "actualActions": [
+                "added",
+                "modified"
+              ],
+              "attention": "review",
+              "expectedActions": [
+                "create"
+              ],
+              "extraTouch": false,
+              "missing": false,
+              "optionalInPhases": [
+                "phase-02"
+              ],
+              "path": "src/garden/watering.ts",
+              "planned": true,
+              "plannedInPhases": [
+                "phase-01"
+              ],
+              "reviewCorrectedInPhases": [
+                "phase-02"
+              ],
+              "status": "review-corrected",
+              "touchedInPhases": [
+                "phase-01",
+                "phase-02"
+              ],
+              "unplanned": false
+            }
+          ],
+          "unplanned": [
+            {
+              "actualActions": [
+                "added",
+                "modified"
+              ],
+              "attention": "review",
+              "expectedActions": [
+                "create"
+              ],
+              "extraTouch": false,
+              "missing": false,
+              "optionalInPhases": [
+                "phase-02"
+              ],
+              "path": "src/garden/watering.ts",
+              "planned": true,
+              "plannedInPhases": [
+                "phase-01"
+              ],
+              "reviewCorrectedInPhases": [
+                "phase-02"
+              ],
+              "status": "review-corrected",
+              "touchedInPhases": [
+                "phase-01",
+                "phase-02"
+              ],
+              "unplanned": false
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

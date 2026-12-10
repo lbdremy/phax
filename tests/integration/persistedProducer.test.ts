@@ -12,6 +12,7 @@ import { join as nativeJoin } from "node:path";
 import { basename } from "node:path/posix";
 import { patchAgentBindingSession, writeAgentBinding } from "../../src/app/agentBinding.js";
 import { writeModelResolution } from "../../src/app/interactiveFiles.js";
+import { generateGlobalReconciliation } from "../../src/app/generateGlobalReconciliation.js";
 import {
   DEFAULT_MODEL_ROUTING,
   DEFAULT_PROVIDER_CONFIG,
@@ -361,6 +362,7 @@ function formatAt(
   if (name === "publication.json") return "publication";
   if (name === "agent-binding.json") return "agent-binding";
   if (name === "model-resolution.json") return "model-resolution";
+  if (name === "global-file-reconciliation.json") return "global-file-reconciliation";
   if (name === "cost-ledger.json") return "cost-ledger";
   if (name === "gate-attribution.json") return "gate-attribution";
   // A gate attempt's step record holds the gate-attribution format.
@@ -916,6 +918,19 @@ async function driveWriters(): Promise<ReadonlyArray<Written>> {
     writeModelResolution(`${RUN_PATH}/phase-01`, routed.resolution),
   );
   if (Result.isFailure(resolutionWritten)) throw new Error("writeModelResolution failed");
+
+  // The run's global file reconciliation, written by review-handoff and run completion from
+  // each phase's reconciliation.
+  const globalWritten = await run(
+    generateGlobalReconciliation({
+      runPath: RUN_PATH,
+      phases: [{ phaseId: "phase-01", phaseIndex: 0, stop: null }],
+      allowPartial: true,
+      runId: created.success.runId,
+      qualifiedRunName: SHORT_NAME,
+    }),
+  );
+  if (Result.isFailure(globalWritten)) throw new Error("generateGlobalReconciliation failed");
 
   // Every file phax wrote: on the file system, and in every records commit.
   const locations = new Map<string, string>();

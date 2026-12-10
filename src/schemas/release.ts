@@ -58,4 +58,5 @@ export const CURRENT_STAMPS = {
   publication: "0.47.0",
   "agent-binding": "0.47.0",
   "model-resolution": "0.47.0",
+  "global-file-reconciliation": "0.47.0",
 } as const;

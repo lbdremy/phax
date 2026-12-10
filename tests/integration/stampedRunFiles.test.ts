@@ -8,7 +8,10 @@ import { decodeClaudeSessionId } from "../../src/domain/branded.js";
 import { lsCommand } from "../../src/cli/definitions/ls.js";
 import { makePublishPrCommand } from "../../src/cli/definitions/publishPr.js";
 import { makeResumeCommand } from "../../src/cli/definitions/resume.js";
-import { makeReviewCodeCommand } from "../../src/cli/definitions/review.js";
+import {
+  makeReviewCodeCommand,
+  makeReviewHandoffCommand,
+} from "../../src/cli/definitions/review.js";
 import { sessionInfoCommand } from "../../src/cli/definitions/sessionInfo.js";
 import { makeFakeBackend } from "../../src/infra/fakes/backend.js";
 import { makeFakeGit } from "../../src/infra/fakes/git.js";
@@ -23,13 +26,31 @@ import { phaxPlanJson } from "../helpers/costHistory.js";
 import { phaseStatusFile } from "../helpers/phaseStatusFixture.js";
 import { phaseReconciliationFile } from "../helpers/reconciliationFixture.js";
 import { runStatusFile } from "../helpers/runStatusFixture.js";
-import { runnerCall } from "../helpers/runnerCall.js";
+import { phaxCall, runnerCall } from "../helpers/runnerCall.js";
 import { removeTempDir } from "../helpers/tempGit.js";
+import { createLegacyRun, parseJsonObject, type LegacyRun } from "../helpers/legacyRunFixture.js";
 
 // A temporary home for the modules that compute their ~/.phax paths at import.
 vi.mock("node:os", async (importOriginal) =>
   (await import("../helpers/isolatePhaxHome.js")).isolatedOs(await importOriginal()),
 );
+// The legacy-run fixture's mocks: telemetry off, and every session of `phax run` played by
+// the fixture's fake provider. The other tests pass their own fake layers.
+vi.mock("../../src/app/loadTelemetryConfig.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../src/app/loadTelemetryConfig.js")>();
+  const effect = await import("effect");
+  return { ...actual, loadTelemetryConfig: vi.fn(() => effect.Result.succeed({ enabled: false })) };
+});
+vi.mock("../../src/infra/providers/dispatcher.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../src/infra/providers/dispatcher.js")>();
+  const effect = await import("effect");
+  const { Backend } = await import("../../src/ports/backend.js");
+  const { legacyRunBackend } = await import("../helpers/legacyRunFixture.js");
+  return {
+    ...actual,
+    makeNodeBackendLayer: vi.fn(() => effect.Layer.succeed(Backend, legacyRunBackend())),
+  };
+});
 
 // The run files phax stamps with `$schema` (spec stamped-run-files), through the commands
 // that write them: the command runner over the definition factories, with the fake
@@ -476,5 +497,200 @@ describe("stamped run files", () => {
       expect(session.impl.invocations).toEqual([]);
       expect(readFileSync(bindingPath, "utf8")).toBe(newer);
     });
+  });
+
+  describe("global-file-reconciliation.json", () => {
+    it("is written stamped: review-handoff --json answers its format as the current $schema", async () => {
+      seedRun();
+      writeFileSync(
+        join(runPath, "phase-01", "file-reconciliation.json"),
+        JSON.stringify(phaseReconciliationFile("phase-01")),
+      );
+      writeFileSync(join(runPath, "phase-01", "file-reconciliation.md"), "No deviation.\n");
+      writeFileSync(join(runPath, "phase-01", "phase-handoff.md"), "Garden handoff.\n");
+
+      const result = await runnerCall(
+        [makeReviewHandoffCommand()],
+        ["review-handoff", SHORT_NAME, "--json"],
+      );
+
+      expect(result.code, result.err).toBe(0);
+      const reconciliationPath = join(runPath, "global-file-reconciliation.json");
+      const record = writtenOf(result.out).find((file) => file.path === reconciliationPath);
+      expect(record?.format).toBe(currentSchemaUrl("global-file-reconciliation"));
+      const written: unknown = JSON.parse(readFileSync(reconciliationPath, "utf8"));
+      if (!isRecord(written)) throw new Error("global-file-reconciliation.json holds no object");
+      expect(Object.keys(written)[0]).toBe("$schema");
+      expect("version" in written).toBe(false);
+    });
+
+    it("stamped above the running phax: plans overlap --landed refuses it, naming the file, and leaves it unchanged", async () => {
+      seedRun();
+      seedRegistry();
+      const reconciliationPath = join(runPath, "global-file-reconciliation.json");
+      const newer = `${JSON.stringify(
+        {
+          $schema: schemaUrl("global-file-reconciliation", NEWER_RELEASE),
+          files: [],
+          unplanned: [],
+          missing: [],
+          attentionPoints: [],
+        },
+        null,
+        2,
+      )}\n`;
+      writeFileSync(reconciliationPath, newer);
+      const planPath = join(repoRoot, "next-plan.md");
+      writeFileSync(planPath, "# Plan\n");
+
+      const result = await phaxCall(["plans", "overlap", "--landed", SHORT_NAME, planPath]);
+
+      expect(result.code).toBe(1);
+      expect(result.err).toContain(
+        `${reconciliationPath}: global file reconciliation ${NEWER_RELEASE} is newer than this phax (${PHAX_RELEASE}) — upgrade phax to read it`,
+      );
+      expect(readFileSync(reconciliationPath, "utf8")).toBe(newer);
+    });
+  });
+});
+
+// A live run phax 0.46 started (spec stamped-run-files, ac-reading-older-files): its
+// run-status.json stamped 0.33.0 (the legacy-run fixture), its publication.json and
+// agent-binding.json holding `"version": 1`, its model-resolution.json without `route`, and
+// its global-file-reconciliation.json's entries without `reviewCorrectedInPhases`. The commands
+// that only read still answer from those files.
+describe("a run started by phax 0.46", { timeout: 120_000 }, () => {
+  const PR_URL = "https://github.com/example/garden/pull/46";
+  let run: LegacyRun;
+
+  beforeEach(async () => {
+    run = await createLegacyRun();
+  }, 120_000);
+
+  afterEach(() => {
+    run.cleanup();
+  });
+
+  /** Rewrite the JSON object at `path` as `rewrite` gives it. */
+  function rewrite(
+    path: string,
+    edit: (document: Record<string, unknown>) => Record<string, unknown>,
+  ): void {
+    const document = parseJsonObject(readFileSync(path, "utf8"));
+    writeFileSync(path, `${JSON.stringify(edit(document), null, 2)}\n`);
+  }
+
+  /** An entry as 0.46 wrote it, before review corrections: no reviewCorrectedInPhases. */
+  function olderEntry(path: string, phaseId: string): Record<string, unknown> {
+    return {
+      path,
+      plannedInPhases: [phaseId],
+      touchedInPhases: [phaseId],
+      optionalInPhases: [],
+      expectedActions: ["create"],
+      actualActions: ["added"],
+      status: "matched",
+      planned: true,
+      unplanned: false,
+      missing: false,
+      extraTouch: false,
+      attention: "ok",
+    };
+  }
+
+  /** The run's files rewritten as phax 0.46 wrote them; answers the binding's recorded facts. */
+  function writeAs046(): Readonly<Record<string, unknown>> {
+    const phaseFolder = join(run.runPath, "phase-03");
+    const bindingPath = join(phaseFolder, "agent-binding.json");
+    rewrite(bindingPath, ({ $schema: _schema, ...binding }) => ({ version: 1, ...binding }));
+    rewrite(
+      join(phaseFolder, "model-resolution.json"),
+      ({ $schema: _schema, route: _route, ...resolution }) => resolution,
+    );
+    writeFileSync(
+      join(run.runPath, "publication.json"),
+      `${JSON.stringify(
+        {
+          version: 1,
+          enabled: true,
+          provider: "github",
+          remote: "origin",
+          branch: run.branch,
+          baseBranch: "main",
+          pushStatus: "pushed",
+          prStatus: "created",
+          pullRequestUrl: PR_URL,
+          createdAt: "2026-12-10T11:20:00.000Z",
+        },
+        null,
+        2,
+      )}\n`,
+    );
+    const entries = [
+      olderEntry("src/step-01.ts", "phase-01"),
+      olderEntry("src/step-02.ts", "phase-02"),
+    ];
+    writeFileSync(
+      join(run.runPath, "global-file-reconciliation.json"),
+      `${JSON.stringify({ files: entries, unplanned: [], missing: [], attentionPoints: [] }, null, 2)}\n`,
+    );
+    const { version: _version, ...facts } = parseJsonObject(readFileSync(bindingPath, "utf8"));
+    return facts;
+  }
+
+  it("session-info answers the phase's provider and model from the binding, and ls --json the pull request URL", async () => {
+    const binding = writeAs046();
+    const before = run.snapshot();
+
+    const info = await run.call(["session-info", run.runRef, "--json"]);
+    expect(info.code, info.err).toBe(0);
+    const answer = parseJsonObject(info.out);
+    const answered = answer["binding"];
+    if (!isRecord(answered)) throw new Error(`no binding in ${info.out}`);
+    expect([answered["provider"], answered["model"]]).toEqual([
+      binding["provider"],
+      binding["model"],
+    ]);
+    expect(answered).toEqual(binding);
+
+    const listed = await run.call(["ls", "--json"]);
+    expect(listed.code, listed.err).toBe(0);
+    const runs = parseJsonObject(listed.out)["runs"];
+    if (!Array.isArray(runs)) throw new Error(`no runs in ${listed.out}`);
+    const row: unknown = runs.find((r: unknown) => isRecord(r) && r["shortName"] === run.shortName);
+    expect(isRecord(row) ? row["pullRequest"] : undefined).toBe(PR_URL);
+
+    expect(run.snapshot()).toEqual(before);
+  });
+
+  it("plans overlap --landed answers the run's landed footprint from entries written before review corrections", async () => {
+    writeAs046();
+    const before = run.snapshot();
+
+    const result = await run.call([
+      "plans",
+      "overlap",
+      "--landed",
+      run.runRef,
+      "--json",
+      join(run.repo, "plan.md"),
+    ]);
+
+    expect(result.code, result.err).toBe(0);
+    const answer = parseJsonObject(result.out);
+    const impacted = answer["impacted"];
+    if (!Array.isArray(impacted)) throw new Error(`no impacted list in ${result.out}`);
+    const shared = impacted.flatMap((plan: unknown) =>
+      isRecord(plan) && Array.isArray(plan["shared"])
+        ? plan["shared"].flatMap((file: unknown) =>
+            isRecord(file) && typeof file["path"] === "string" ? [file["path"]] : [],
+          )
+        : [],
+    );
+    expect(shared.toSorted((a, b) => a.localeCompare(b))).toEqual([
+      "src/step-01.ts",
+      "src/step-02.ts",
+    ]);
+    expect(run.snapshot()).toEqual(before);
   });
 });

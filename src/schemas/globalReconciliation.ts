@@ -1,9 +1,14 @@
-// `global-file-reconciliation.json`: the run's files across every phase. It has
-// no `$schema` and no format id, so its older shape is not a frozen module
-// under src/schemas/history/; it is the legacy schema below, which the decoder
-// falls back to and lifts. `plans overlap --landed`, adjust-plan and
+// The `global-file-reconciliation` document:
+// `<run folder>/global-file-reconciliation.json`, the run's files across every
+// phase. `phax review-handoff` and run completion write it with `$schema` first
+// and no `version`; any key it does not name is refused. A file written before
+// `$schema` (either of its two unversioned shapes) is read by the frozen
+// pre-schema module, through the bridge (src/schemas/persisted.ts) only, which
+// lifts an entry written before review corrections with
+// `reviewCorrectedInPhases: []`. `plans overlap --landed`, adjust-plan and
 // review-code read it from live and archived runs.
-import { Result, Schema } from "effect";
+import { Schema } from "effect";
+import { schemaUrlField } from "./schemaUrl.js";
 
 const ActualActionSchema = Schema.Union([
   Schema.Literal("added"),
@@ -14,7 +19,7 @@ const ActualActionSchema = Schema.Union([
 
 const ExpectedActionSchema = Schema.Union([Schema.Literal("create"), Schema.Literal("edit")]);
 
-const LegacyGlobalFileStatusSchema = Schema.Union([
+const GlobalFileStatusSchema = Schema.Union([
   Schema.Literal("matched"),
   Schema.Literal("missing"),
   Schema.Literal("unplanned"),
@@ -25,14 +30,10 @@ const LegacyGlobalFileStatusSchema = Schema.Union([
   Schema.Literal("deleted"),
   Schema.Literal("renamed"),
   Schema.Literal("unknown"),
-]);
-
-const GlobalFileStatusSchema = Schema.Union([
-  LegacyGlobalFileStatusSchema,
   Schema.Literal("review-corrected"),
 ]);
 
-const legacyEntryFields = {
+const GlobalFileEntrySchema = Schema.Struct({
   path: Schema.String,
   plannedInPhases: Schema.Array(Schema.String),
   touchedInPhases: Schema.Array(Schema.String),
@@ -44,66 +45,32 @@ const legacyEntryFields = {
   missing: Schema.Boolean,
   extraTouch: Schema.Boolean,
   attention: Schema.Union([Schema.Literal("ok"), Schema.Literal("review")]),
-};
-
-const GlobalFileEntrySchema = Schema.Struct({
-  ...legacyEntryFields,
   reviewCorrectedInPhases: Schema.Array(Schema.String),
   status: GlobalFileStatusSchema,
 });
 
-const GlobalFileReconciliationSchema = Schema.Struct({
+export const GlobalFileReconciliationFileSchema = Schema.Struct({
+  $schema: schemaUrlField("global-file-reconciliation"),
   files: Schema.Array(GlobalFileEntrySchema),
   unplanned: Schema.Array(GlobalFileEntrySchema),
   missing: Schema.Array(GlobalFileEntrySchema),
   attentionPoints: Schema.Array(GlobalFileEntrySchema),
 });
 
-// The shape before review corrections: no `reviewCorrectedInPhases`, and no
-// `review-corrected` status. Never edit it: archived runs carry this shape.
-const LegacyGlobalFileEntrySchema = Schema.Struct({
-  ...legacyEntryFields,
-  status: LegacyGlobalFileStatusSchema,
-});
+export type GlobalFileReconciliationFile = Schema.Schema.Type<
+  typeof GlobalFileReconciliationFileSchema
+>;
 
-const LegacyGlobalFileReconciliationSchema = Schema.Struct({
-  files: Schema.Array(LegacyGlobalFileEntrySchema),
-  unplanned: Schema.Array(LegacyGlobalFileEntrySchema),
-  missing: Schema.Array(LegacyGlobalFileEntrySchema),
-  attentionPoints: Schema.Array(LegacyGlobalFileEntrySchema),
-});
+/** The global file reconciliation in memory: the file without its `$schema`. */
+export type GlobalFileReconciliation = Omit<GlobalFileReconciliationFile, "$schema">;
 
 export type GlobalFileEntry = Schema.Schema.Type<typeof GlobalFileEntrySchema>;
-export type GlobalFileReconciliation = Schema.Schema.Type<typeof GlobalFileReconciliationSchema>;
 
-const decodeCurrent = Schema.decodeUnknownResult(GlobalFileReconciliationSchema, {
-  reportInput: true,
-});
-const decodeLegacy = Schema.decodeUnknownResult(LegacyGlobalFileReconciliationSchema, {
-  reportInput: true,
-});
+export const decodeGlobalFileReconciliationFile = Schema.decodeUnknownResult(
+  GlobalFileReconciliationFileSchema,
+  { onExcessProperty: "error", reportInput: true },
+);
 
-type LegacyEntry = Schema.Schema.Type<typeof LegacyGlobalFileEntrySchema>;
-
-function lifted(entry: LegacyEntry): GlobalFileEntry {
-  return { ...entry, reviewCorrectedInPhases: [] };
-}
-
-/**
- * Reads a `global-file-reconciliation.json`: the current shape, else the
- * legacy shape lifted with `reviewCorrectedInPhases: []` on every entry. A
- * document neither reads fails with the current shape's error.
- */
-export function decodeGlobalFileReconciliation(input: unknown) {
-  const current = decodeCurrent(input);
-  if (Result.isSuccess(current)) return current;
-  const legacy = decodeLegacy(input);
-  if (Result.isFailure(legacy)) return current;
-  const { files, unplanned, missing, attentionPoints } = legacy.success;
-  return Result.succeed<GlobalFileReconciliation>({
-    files: files.map(lifted),
-    unplanned: unplanned.map(lifted),
-    missing: missing.map(lifted),
-    attentionPoints: attentionPoints.map(lifted),
-  });
-}
+export const encodeGlobalFileReconciliationFile = Schema.encodeSync(
+  GlobalFileReconciliationFileSchema,
+);

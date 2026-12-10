@@ -19,7 +19,7 @@ import type {
 } from "../domain/planOverlap/types.js";
 import { loadOrExtractPlan } from "./loadOrExtractPlan.js";
 import { resolveLandedRun } from "./resolveLandedRun.js";
-import { decodeGlobalFileReconciliation } from "../schemas/globalReconciliation.js";
+import { readGlobalFileReconciliationFile } from "../schemas/persisted.js";
 
 export class AnalyzePlanOverlapError extends Data.TaggedError("AnalyzePlanOverlapError")<{
   readonly message: string;
@@ -167,16 +167,20 @@ function analyzeReadjustmentImpact(
       );
     }
 
-    const decoded = decodeGlobalFileReconciliation(parsed);
+    const decoded = readGlobalFileReconciliationFile(reconciliationPath, parsed);
     if (Result.isFailure(decoded)) {
       return yield* Effect.fail(
         new AnalyzePlanOverlapError({
-          message: `Failed to decode global-file-reconciliation.json at "${reconciliationPath}": ${String(decoded.failure)}`,
+          // A file stamped by a newer phax is refused with the reader's own message.
+          message:
+            decoded.failure.reason === "newer-release"
+              ? decoded.failure.message
+              : `Failed to decode global-file-reconciliation.json at "${reconciliationPath}": ${decoded.failure.message}`,
         }),
       );
     }
 
-    const reconciliation = decoded.success;
+    const reconciliation = decoded.success.value;
     const added: string[] = [];
     const modified: string[] = [];
     const deletedOrRenamed: string[] = [];

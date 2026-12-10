@@ -10,7 +10,8 @@ import {
 import { makeArtifactGeneratedTelemetryEvent } from "../domain/telemetry/events.js";
 import { FileSystem, type FsError } from "../ports/fs.js";
 import { SystemTelemetry } from "../ports/systemTelemetry.js";
-import { readPhaseFileReconciliationFile } from "../schemas/persisted.js";
+import { encodeGlobalFileReconciliationFile } from "../schemas/globalReconciliation.js";
+import { readPhaseFileReconciliationFile, withSchemaUrl } from "../schemas/persisted.js";
 import type { PhaseFileReconciliation } from "../schemas/reconciliation.js";
 import type { PhaseStatus } from "../schemas/status.js";
 
@@ -99,7 +100,11 @@ export function generateGlobalReconciliation(
 
     const global = aggregateGlobalReconciliation(perPhase);
 
-    const jsonContent = JSON.stringify(global, null, 2);
+    const jsonContent = JSON.stringify(
+      encodeGlobalFileReconciliationFile(withSchemaUrl("global-file-reconciliation", global)),
+      null,
+      2,
+    );
 
     let mdContent = renderGlobalReconciliationMarkdown(global, opts.qualifiedRunName);
     if (missingPhases.length > 0) {

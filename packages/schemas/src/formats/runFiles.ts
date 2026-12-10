@@ -49,6 +49,18 @@ import {
   type ModelResolution,
   type ModelResolutionFile,
 } from "../../../../src/schemas/modelResolution.js";
+import {
+  GlobalFileReconciliationPreSchemaSchema,
+  decodeGlobalFileReconciliationPreSchema,
+  type GlobalFileReconciliationPreSchema,
+} from "../../../../src/schemas/history/global-file-reconciliation/pre-schema.js";
+import {
+  GlobalFileReconciliationFileSchema,
+  decodeGlobalFileReconciliationFile,
+  type GlobalFileEntry,
+  type GlobalFileReconciliation,
+  type GlobalFileReconciliationFile,
+} from "../../../../src/schemas/globalReconciliation.js";
 import { CURRENT_SHAPES } from "../generated/index.js";
 import type { ParsedShape } from "../parsed.js";
 import { UNKNOWN, defineFormat, type CurrentShapeName, type Unknown } from "../shapes.js";
@@ -261,5 +273,95 @@ export function toLatestModelResolution(
     ...(value.skippedForSecurity === undefined
       ? {}
       : { skippedForSecurity: value.skippedForSecurity }),
+  };
+}
+
+// ── global file reconciliation
+
+export type GlobalFileReconciliationShapes = {
+  "pre-schema": GlobalFileReconciliationPreSchema;
+} & {
+  [K in CurrentShapeName<"global-file-reconciliation">]: GlobalFileReconciliationFile;
+};
+
+/** The id of every global file reconciliation shape the package reads. */
+export type GlobalFileReconciliationShape = keyof GlobalFileReconciliationShapes;
+
+export const globalFileReconciliationFormat = defineFormat<GlobalFileReconciliationShapes>({
+  id: "global-file-reconciliation",
+  label: "global file reconciliation",
+  preSchema: {
+    schema: GlobalFileReconciliationPreSchemaSchema,
+    decode: decodeGlobalFileReconciliationPreSchema,
+  },
+  releases: [],
+  current: {
+    name: CURRENT_SHAPES["global-file-reconciliation"],
+    shape: {
+      schema: GlobalFileReconciliationFileSchema,
+      decode: decodeGlobalFileReconciliationFile,
+    },
+  },
+});
+
+/** Reads a run's `global-file-reconciliation.json`. Never throws. */
+export const parseGlobalFileReconciliation: (
+  input: unknown,
+) => ParsedShape<GlobalFileReconciliationShapes> = globalFileReconciliationFormat.parse;
+
+/** The latest global file reconciliation: phax's in-memory value, with no `$schema`. */
+export type LatestGlobalFileReconciliation = GlobalFileReconciliation;
+
+type AnyGlobalFileEntry =
+  | GlobalFileReconciliationFile["files"][number]
+  | GlobalFileReconciliationPreSchema["files"][number];
+
+/** One entry as the latest shape holds it: one written before review corrections gets `reviewCorrectedInPhases: []`. */
+function latestGlobalFileEntry(entry: AnyGlobalFileEntry): GlobalFileEntry {
+  const {
+    path,
+    plannedInPhases,
+    touchedInPhases,
+    optionalInPhases,
+    expectedActions,
+    actualActions,
+    planned,
+    unplanned,
+    missing,
+    extraTouch,
+    attention,
+    status,
+  } = entry;
+  return {
+    path,
+    plannedInPhases,
+    touchedInPhases,
+    optionalInPhases,
+    expectedActions,
+    actualActions,
+    planned,
+    unplanned,
+    missing,
+    extraTouch,
+    attention,
+    reviewCorrectedInPhases:
+      "reviewCorrectedInPhases" in entry ? entry.reviewCorrectedInPhases : [],
+    status,
+  };
+}
+
+/**
+ * Upgrades a parsed global file reconciliation in memory: drops `$schema`, and
+ * gives an entry written before review corrections `reviewCorrectedInPhases: []`,
+ * as phax's reader does.
+ */
+export function toLatestGlobalFileReconciliation(
+  value: GlobalFileReconciliationPreSchema | GlobalFileReconciliationFile,
+): LatestGlobalFileReconciliation {
+  return {
+    files: value.files.map(latestGlobalFileEntry),
+    unplanned: value.unplanned.map(latestGlobalFileEntry),
+    missing: value.missing.map(latestGlobalFileEntry),
+    attentionPoints: value.attentionPoints.map(latestGlobalFileEntry),
   };
 }

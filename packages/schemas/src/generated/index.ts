@@ -61,4 +61,5 @@ export const CURRENT_SHAPES = {
   publication: "next",
   "agent-binding": "next",
   "model-resolution": "next",
+  "global-file-reconciliation": "next",
 } as const;

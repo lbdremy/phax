@@ -1,0 +1,862 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "phax global file reconciliation",
+  "anyOf": [
+    {
+      "type": "object",
+      "properties": {
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "plannedInPhases": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "touchedInPhases": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "optionalInPhases": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "expectedActions": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "create",
+                    "edit"
+                  ]
+                }
+              },
+              "actualActions": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "added",
+                    "modified",
+                    "deleted",
+                    "renamed"
+                  ]
+                }
+              },
+              "planned": {
+                "type": "boolean"
+              },
+              "unplanned": {
+                "type": "boolean"
+              },
+              "missing": {
+                "type": "boolean"
+              },
+              "extraTouch": {
+                "type": "boolean"
+              },
+              "attention": {
+                "type": "string",
+                "enum": [
+                  "ok",
+                  "review"
+                ]
+              },
+              "reviewCorrectedInPhases": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "matched",
+                  "missing",
+                  "unplanned",
+                  "optional-touched",
+                  "extra-touch",
+                  "partially-matched",
+                  "action-mismatch",
+                  "deleted",
+                  "renamed",
+                  "unknown",
+                  "review-corrected"
+                ]
+              }
+            },
+            "required": [
+              "path",
+              "plannedInPhases",
+              "touchedInPhases",
+              "optionalInPhases",
+              "expectedActions",
+              "actualActions",
+              "planned",
+              "unplanned",
+              "missing",
+              "extraTouch",
+              "attention",
+              "reviewCorrectedInPhases",
+              "status"
+            ],
+            "additionalProperties": true
+          }
+        },
+        "unplanned": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "plannedInPhases": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "touchedInPhases": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "optionalInPhases": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "expectedActions": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "create",
+                    "edit"
+                  ]
+                }
+              },
+              "actualActions": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "added",
+                    "modified",
+                    "deleted",
+                    "renamed"
+                  ]
+                }
+              },
+              "planned": {
+                "type": "boolean"
+              },
+              "unplanned": {
+                "type": "boolean"
+              },
+              "missing": {
+                "type": "boolean"
+              },
+              "extraTouch": {
+                "type": "boolean"
+              },
+              "attention": {
+                "type": "string",
+                "enum": [
+                  "ok",
+                  "review"
+                ]
+              },
+              "reviewCorrectedInPhases": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "matched",
+                  "missing",
+                  "unplanned",
+                  "optional-touched",
+                  "extra-touch",
+                  "partially-matched",
+                  "action-mismatch",
+                  "deleted",
+                  "renamed",
+                  "unknown",
+                  "review-corrected"
+                ]
+              }
+            },
+            "required": [
+              "path",
+              "plannedInPhases",
+              "touchedInPhases",
+              "optionalInPhases",
+              "expectedActions",
+              "actualActions",
+              "planned",
+              "unplanned",
+              "missing",
+              "extraTouch",
+              "attention",
+              "reviewCorrectedInPhases",
+              "status"
+            ],
+            "additionalProperties": true
+          }
+        },
+        "missing": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "plannedInPhases": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "touchedInPhases": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "optionalInPhases": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "expectedActions": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "create",
+                    "edit"
+                  ]
+                }
+              },
+              "actualActions": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "added",
+                    "modified",
+                    "deleted",
+                    "renamed"
+                  ]
+                }
+              },
+              "planned": {
+                "type": "boolean"
+              },
+              "unplanned": {
+                "type": "boolean"
+              },
+              "missing": {
+                "type": "boolean"
+              },
+              "extraTouch": {
+                "type": "boolean"
+              },
+              "attention": {
+                "type": "string",
+                "enum": [
+                  "ok",
+                  "review"
+                ]
+              },
+              "reviewCorrectedInPhases": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "matched",
+                  "missing",
+                  "unplanned",
+                  "optional-touched",
+                  "extra-touch",
+                  "partially-matched",
+                  "action-mismatch",
+                  "deleted",
+                  "renamed",
+                  "unknown",
+                  "review-corrected"
+                ]
+              }
+            },
+            "required": [
+              "path",
+              "plannedInPhases",
+              "touchedInPhases",
+              "optionalInPhases",
+              "expectedActions",
+              "actualActions",
+              "planned",
+              "unplanned",
+              "missing",
+              "extraTouch",
+              "attention",
+              "reviewCorrectedInPhases",
+              "status"
+            ],
+            "additionalProperties": true
+          }
+        },
+        "attentionPoints": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "plannedInPhases": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "touchedInPhases": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "optionalInPhases": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "expectedActions": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "create",
+                    "edit"
+                  ]
+                }
+              },
+              "actualActions": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "added",
+                    "modified",
+                    "deleted",
+                    "renamed"
+                  ]
+                }
+              },
+              "planned": {
+                "type": "boolean"
+              },
+              "unplanned": {
+                "type": "boolean"
+              },
+              "missing": {
+                "type": "boolean"
+              },
+              "extraTouch": {
+                "type": "boolean"
+              },
+              "attention": {
+                "type": "string",
+                "enum": [
+                  "ok",
+                  "review"
+                ]
+              },
+              "reviewCorrectedInPhases": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "matched",
+                  "missing",
+                  "unplanned",
+                  "optional-touched",
+                  "extra-touch",
+                  "partially-matched",
+                  "action-mismatch",
+                  "deleted",
+                  "renamed",
+                  "unknown",
+                  "review-corrected"
+                ]
+              }
+            },
+            "required": [
+              "path",
+              "plannedInPhases",
+              "touchedInPhases",
+              "optionalInPhases",
+              "expectedActions",
+              "actualActions",
+              "planned",
+              "unplanned",
+              "missing",
+              "extraTouch",
+              "attention",
+              "reviewCorrectedInPhases",
+              "status"
+            ],
+            "additionalProperties": true
+          }
+        }
+      },
+      "required": [
+        "files",
+        "unplanned",
+        "missing",
+        "attentionPoints"
+      ],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "plannedInPhases": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "touchedInPhases": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "optionalInPhases": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "expectedActions": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "create",
+                    "edit"
+                  ]
+                }
+              },
+              "actualActions": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "added",
+                    "modified",
+                    "deleted",
+                    "renamed"
+                  ]
+                }
+              },
+              "planned": {
+                "type": "boolean"
+              },
+              "unplanned": {
+                "type": "boolean"
+              },
+              "missing": {
+                "type": "boolean"
+              },
+              "extraTouch": {
+                "type": "boolean"
+              },
+              "attention": {
+                "type": "string",
+                "enum": [
+                  "ok",
+                  "review"
+                ]
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "matched",
+                  "missing",
+                  "unplanned",
+                  "optional-touched",
+                  "extra-touch",
+                  "partially-matched",
+                  "action-mismatch",
+                  "deleted",
+                  "renamed",
+                  "unknown"
+                ]
+              }
+            },
+            "required": [
+              "path",
+              "plannedInPhases",
+              "touchedInPhases",
+              "optionalInPhases",
+              "expectedActions",
+              "actualActions",
+              "planned",
+              "unplanned",
+              "missing",
+              "extraTouch",
+              "attention",
+              "status"
+            ],
+            "additionalProperties": true
+          }
+        },
+        "unplanned": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "plannedInPhases": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "touchedInPhases": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "optionalInPhases": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "expectedActions": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "create",
+                    "edit"
+                  ]
+                }
+              },
+              "actualActions": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "added",
+                    "modified",
+                    "deleted",
+                    "renamed"
+                  ]
+                }
+              },
+              "planned": {
+                "type": "boolean"
+              },
+              "unplanned": {
+                "type": "boolean"
+              },
+              "missing": {
+                "type": "boolean"
+              },
+              "extraTouch": {
+                "type": "boolean"
+              },
+              "attention": {
+                "type": "string",
+                "enum": [
+                  "ok",
+                  "review"
+                ]
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "matched",
+                  "missing",
+                  "unplanned",
+                  "optional-touched",
+                  "extra-touch",
+                  "partially-matched",
+                  "action-mismatch",
+                  "deleted",
+                  "renamed",
+                  "unknown"
+                ]
+              }
+            },
+            "required": [
+              "path",
+              "plannedInPhases",
+              "touchedInPhases",
+              "optionalInPhases",
+              "expectedActions",
+              "actualActions",
+              "planned",
+              "unplanned",
+              "missing",
+              "extraTouch",
+              "attention",
+              "status"
+            ],
+            "additionalProperties": true
+          }
+        },
+        "missing": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "plannedInPhases": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "touchedInPhases": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "optionalInPhases": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "expectedActions": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "create",
+                    "edit"
+                  ]
+                }
+              },
+              "actualActions": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "added",
+                    "modified",
+                    "deleted",
+                    "renamed"
+                  ]
+                }
+              },
+              "planned": {
+                "type": "boolean"
+              },
+              "unplanned": {
+                "type": "boolean"
+              },
+              "missing": {
+                "type": "boolean"
+              },
+              "extraTouch": {
+                "type": "boolean"
+              },
+              "attention": {
+                "type": "string",
+                "enum": [
+                  "ok",
+                  "review"
+                ]
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "matched",
+                  "missing",
+                  "unplanned",
+                  "optional-touched",
+                  "extra-touch",
+                  "partially-matched",
+                  "action-mismatch",
+                  "deleted",
+                  "renamed",
+                  "unknown"
+                ]
+              }
+            },
+            "required": [
+              "path",
+              "plannedInPhases",
+              "touchedInPhases",
+              "optionalInPhases",
+              "expectedActions",
+              "actualActions",
+              "planned",
+              "unplanned",
+              "missing",
+              "extraTouch",
+              "attention",
+              "status"
+            ],
+            "additionalProperties": true
+          }
+        },
+        "attentionPoints": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "plannedInPhases": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "touchedInPhases": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "optionalInPhases": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "expectedActions": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "create",
+                    "edit"
+                  ]
+                }
+              },
+              "actualActions": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "added",
+                    "modified",
+                    "deleted",
+                    "renamed"
+                  ]
+                }
+              },
+              "planned": {
+                "type": "boolean"
+              },
+              "unplanned": {
+                "type": "boolean"
+              },
+              "missing": {
+                "type": "boolean"
+              },
+              "extraTouch": {
+                "type": "boolean"
+              },
+              "attention": {
+                "type": "string",
+                "enum": [
+                  "ok",
+                  "review"
+                ]
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "matched",
+                  "missing",
+                  "unplanned",
+                  "optional-touched",
+                  "extra-touch",
+                  "partially-matched",
+                  "action-mismatch",
+                  "deleted",
+                  "renamed",
+                  "unknown"
+                ]
+              }
+            },
+            "required": [
+              "path",
+              "plannedInPhases",
+              "touchedInPhases",
+              "optionalInPhases",
+              "expectedActions",
+              "actualActions",
+              "planned",
+              "unplanned",
+              "missing",
+              "extraTouch",
+              "attention",
+              "status"
+            ],
+            "additionalProperties": true
+          }
+        }
+      },
+      "required": [
+        "files",
+        "unplanned",
+        "missing",
+        "attentionPoints"
+      ],
+      "additionalProperties": true
+    }
+  ]
+}

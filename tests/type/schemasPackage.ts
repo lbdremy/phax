@@ -166,6 +166,12 @@ import type {
   LatestModelResolution,
   parseModelResolution,
   toLatestModelResolution,
+  GlobalFileReconciliation,
+  GlobalFileReconciliationPreSchema,
+  GlobalFileReconciliationShape,
+  LatestGlobalFileReconciliation,
+  parseGlobalFileReconciliation,
+  toLatestGlobalFileReconciliation,
   DecisionRecordManifestV0_25_0,
   DecisionRecordManifestV0_28_0,
   DecisionRecordManifestV0_30_0,
@@ -504,6 +510,11 @@ import type {
 } from "../../src/schemas/modelResolution.js";
 import type { ModelResolutionPreSchema as FrozenModelResolution } from "../../src/schemas/history/model-resolution/pre-schema.js";
 import type {
+  GlobalFileReconciliation as PhaxGlobalFileReconciliation,
+  GlobalFileReconciliationFile as PhaxGlobalFileReconciliationFile,
+} from "../../src/schemas/globalReconciliation.js";
+import type { GlobalFileReconciliationPreSchema as FrozenGlobalFileReconciliation } from "../../src/schemas/history/global-file-reconciliation/pre-schema.js";
+import type {
   DecisionRecordManifest as PhaxDecisionRecordManifest,
   DecisionRecordManifestFile as PhaxDecisionRecordManifestFile,
 } from "../../src/schemas/decisionRecord.js";
@@ -824,6 +835,7 @@ const formats: Equals<
   | "publication"
   | "agent-binding"
   | "model-resolution"
+  | "global-file-reconciliation"
   | "architecture-request"
   | "architecture-report"
   | "oracle-request"
@@ -1736,6 +1748,42 @@ void latestModelResolution.normalizedTier;
 if (document.ok && document.format === "model-resolution") {
   const exact: Equals<typeof document.value, FrozenModelResolution | PhaxModelResolutionFile> =
     true;
+  void exact;
+}
+// The global file reconciliation phax wrote with no version: its frozen module's type (both
+// unversioned shapes) as the pre-schema shape, phax's own file type as the current one, and
+// an in-memory value without $schema in which every entry carries reviewCorrectedInPhases.
+const globalFileReconciliationTypes: [
+  Equals<GlobalFileReconciliation, PhaxGlobalFileReconciliationFile>,
+  Equals<GlobalFileReconciliationPreSchema, FrozenGlobalFileReconciliation>,
+  Equals<GlobalFileReconciliationShape, "pre-schema" | Current<"global-file-reconciliation">>,
+  Equals<
+    ShapeValue<typeof parseGlobalFileReconciliation, "pre-schema">,
+    FrozenGlobalFileReconciliation
+  >,
+  Equals<
+    ShapeValue<typeof parseGlobalFileReconciliation, Current<"global-file-reconciliation">>,
+    PhaxGlobalFileReconciliationFile
+  >,
+  Equals<LatestGlobalFileReconciliation, PhaxGlobalFileReconciliation>,
+  Equals<
+    LatestGlobalFileReconciliation["files"][number]["reviewCorrectedInPhases"],
+    ReadonlyArray<string>
+  >,
+  Equals<
+    Parameters<typeof toLatestGlobalFileReconciliation>,
+    [value: FrozenGlobalFileReconciliation | PhaxGlobalFileReconciliationFile]
+  >,
+] = [true, true, true, true, true, true, true, true];
+void globalFileReconciliationTypes;
+declare const latestGlobalFileReconciliation: LatestGlobalFileReconciliation;
+// @ts-expect-error: the in-memory global file reconciliation carries no $schema
+void latestGlobalFileReconciliation.$schema;
+if (document.ok && document.format === "global-file-reconciliation") {
+  const exact: Equals<
+    typeof document.value,
+    FrozenGlobalFileReconciliation | PhaxGlobalFileReconciliationFile
+  > = true;
   void exact;
 }
 // The decide verdicts file is born with $schema: phax's own types, both ways,

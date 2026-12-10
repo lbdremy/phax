@@ -71,7 +71,7 @@
 // name, and names the URL it reads.
 //
 // A run file — one of the files of a run folder phax wrote before `$schema`
-// and stamps since the stamped-run-files spec (code-review-session.json first, then publication.json, agent-binding.json and model-resolution.json)
+// and stamps since the stamped-run-files spec (code-review-session.json first, then publication.json, agent-binding.json, model-resolution.json and global-file-reconciliation.json)
 // — is read through `readRunFile`, on `readPersisted`, and its reader answers a
 // `RunFileRead`: the value tagged with the shape it was read in, `current` (a
 // stamped document, its `$schema` dropped) or `pre-schema` (an unstamped one,
@@ -137,6 +137,15 @@ import {
   type ModelResolutionPreSchema,
 } from "./history/model-resolution/pre-schema.js";
 import { decodeModelResolutionFile, type ModelResolution } from "./modelResolution.js";
+import {
+  decodeGlobalFileReconciliationPreSchema,
+  type GlobalFileReconciliationPreSchema,
+} from "./history/global-file-reconciliation/pre-schema.js";
+import {
+  decodeGlobalFileReconciliationFile,
+  type GlobalFileEntry,
+  type GlobalFileReconciliation,
+} from "./globalReconciliation.js";
 import {
   decodeCodeReviewFile,
   type CodeReview,
@@ -632,6 +641,37 @@ export function modelResolutionSelection(
 ): ModelResolutionSelection {
   return read.value.selected;
 }
+
+type GlobalFileEntryPreSchema = GlobalFileReconciliationPreSchema["files"][number];
+
+/** An entry as phax reads it: one written before review corrections gets `reviewCorrectedInPhases: []`. */
+function liftGlobalFileEntry(entry: GlobalFileEntryPreSchema): GlobalFileEntry {
+  return "reviewCorrectedInPhases" in entry ? entry : { ...entry, reviewCorrectedInPhases: [] };
+}
+
+/**
+ * Reads a run's `global-file-reconciliation.json`. One written before `$schema`
+ * is read in either of its two unversioned shapes, and every entry written
+ * before review corrections is lifted with `reviewCorrectedInPhases: []`. A
+ * stamped one that carries `version` is refused.
+ */
+export const readGlobalFileReconciliationFile: Reader<RunFileRead<GlobalFileReconciliation>> = (
+  file,
+  input,
+) =>
+  readRunFile(input, {
+    format: "global-file-reconciliation",
+    label: "global file reconciliation",
+    file,
+    decodeCurrent: decodeGlobalFileReconciliationFile,
+    decodePreSchema: decodeGlobalFileReconciliationPreSchema,
+    fromPreSchema: ({ files, unplanned, missing, attentionPoints }) => ({
+      files: files.map(liftGlobalFileEntry),
+      unplanned: unplanned.map(liftGlobalFileEntry),
+      missing: missing.map(liftGlobalFileEntry),
+      attentionPoints: attentionPoints.map(liftGlobalFileEntry),
+    }),
+  });
 
 /**
  * The `$schema` phax writes for `formatId`: its current stamp, which names the
