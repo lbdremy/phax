@@ -148,6 +148,12 @@ import type {
   LatestCodeReviewSession,
   parseCodeReviewSession,
   toLatestCodeReviewSession,
+  Publication,
+  PublicationPreSchema,
+  PublicationShape,
+  LatestPublication,
+  parsePublication,
+  toLatestPublication,
   DecisionRecordManifestV0_25_0,
   DecisionRecordManifestV0_28_0,
   DecisionRecordManifestV0_30_0,
@@ -471,6 +477,11 @@ import type {
 } from "../../src/schemas/codeReviewSession.js";
 import type { CodeReviewSessionPreSchema as FrozenCodeReviewSession } from "../../src/schemas/history/code-review-session/pre-schema.js";
 import type {
+  Publication as PhaxPublication,
+  PublicationFile as PhaxPublicationFile,
+} from "../../src/schemas/publication.js";
+import type { PublicationPreSchema as FrozenPublication } from "../../src/schemas/history/publication/pre-schema.js";
+import type {
   DecisionRecordManifest as PhaxDecisionRecordManifest,
   DecisionRecordManifestFile as PhaxDecisionRecordManifestFile,
 } from "../../src/schemas/decisionRecord.js";
@@ -788,6 +799,7 @@ const formats: Equals<
   | "phase-handoff"
   | "handoff-findings"
   | "code-review-session"
+  | "publication"
   | "architecture-request"
   | "architecture-report"
   | "oracle-request"
@@ -1623,6 +1635,28 @@ void latestCodeReviewSession.version;
 if (document.ok && document.format === "code-review-session") {
   const exact: Equals<typeof document.value, FrozenCodeReviewSession | PhaxCodeReviewSessionFile> =
     true;
+  void exact;
+}
+// The publication record phax wrote before $schema: its frozen module's type
+// as the pre-schema shape, phax's own file type as the current one, and an
+// in-memory value with neither $schema nor version.
+const publicationTypes: [
+  Equals<Publication, PhaxPublicationFile>,
+  Equals<PublicationPreSchema, FrozenPublication>,
+  Equals<PublicationShape, "pre-schema" | Current<"publication">>,
+  Equals<ShapeValue<typeof parsePublication, "pre-schema">, FrozenPublication>,
+  Equals<ShapeValue<typeof parsePublication, Current<"publication">>, PhaxPublicationFile>,
+  Equals<LatestPublication, PhaxPublication>,
+  Equals<Parameters<typeof toLatestPublication>, [value: FrozenPublication | PhaxPublicationFile]>,
+] = [true, true, true, true, true, true, true];
+void publicationTypes;
+declare const latestPublication: LatestPublication;
+// @ts-expect-error: the in-memory publication record carries no $schema
+void latestPublication.$schema;
+// @ts-expect-error: the in-memory publication record carries no version
+void latestPublication.version;
+if (document.ok && document.format === "publication") {
+  const exact: Equals<typeof document.value, FrozenPublication | PhaxPublicationFile> = true;
   void exact;
 }
 // The decide verdicts file is born with $schema: phax's own types, both ways,

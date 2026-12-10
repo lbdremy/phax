@@ -118,7 +118,12 @@ import {
   type RegistryShapes,
   type RunStatusShapes,
 } from "./formats/runDirectory.js";
-import { codeReviewSessionFormat, type CodeReviewSessionShapes } from "./formats/runFiles.js";
+import {
+  codeReviewSessionFormat,
+  publicationFormat,
+  type CodeReviewSessionShapes,
+  type PublicationShapes,
+} from "./formats/runFiles.js";
 import type { FormatId } from "../../../src/schemas/schemaUrl.js";
 import { makeDocumentParser } from "./document.js";
 import type { IdentifiedDocument, Parsed, ParsedDocument, ParsedShape } from "./parsed.js";
@@ -529,6 +534,16 @@ export {
   toLatestCodeReviewSession,
   type CodeReviewSessionShape,
   type LatestCodeReviewSession,
+} from "./formats/runFiles.js";
+export {
+  PublicationFileSchema as PublicationSchema,
+  type PublicationFile as Publication,
+} from "../../../src/schemas/publication.js";
+export {
+  parsePublication,
+  toLatestPublication,
+  type LatestPublication,
+  type PublicationShape,
 } from "./formats/runFiles.js";
 
 // The answer a decide session returns for a hand-authored spec or plan: since
@@ -947,6 +962,10 @@ export {
   CodeReviewSessionPreSchemaSchema,
   type CodeReviewSessionPreSchema,
 } from "../../../src/schemas/history/code-review-session/pre-schema.js";
+export {
+  PublicationPreSchemaSchema,
+  type PublicationPreSchema,
+} from "../../../src/schemas/history/publication/pre-schema.js";
 
 // Fails to compile when a format id has no entry: parseDocument reads every one.
 type EveryFormat<M extends { readonly [F in FormatId]: unknown }> = M;
@@ -994,6 +1013,7 @@ type DocumentShapes = EveryFormat<{
   "phase-handoff": PhaseHandoffShapes;
   "handoff-findings": HandoffFindingsShapes;
   "code-review-session": CodeReviewSessionShapes;
+  publication: PublicationShapes;
   "phax-plan-extraction": PhaxPlanExtractionShapes;
   "spec-hand-decision-answer": SpecHandDecisionAnswerShapes;
   "plan-hand-decision-answer": PlanHandDecisionAnswerShapes;
@@ -1058,6 +1078,7 @@ export const parseDocument: (input: unknown) => ParsedDocument<DocumentShapes> =
     "phase-handoff": phaseHandoffFormat,
     "handoff-findings": handoffFindingsFormat,
     "code-review-session": codeReviewSessionFormat,
+    publication: publicationFormat,
     "phax-plan-extraction": phaxPlanExtractionFormat,
     "spec-hand-decision-answer": specHandDecisionAnswerFormat,
     "plan-hand-decision-answer": planHandDecisionAnswerFormat,

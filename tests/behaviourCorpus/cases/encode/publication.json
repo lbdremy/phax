@@ -1,0 +1,63 @@
+{
+  "subject": "encode/publication",
+  "cases": [
+    {
+      "name": "encodes the spec's after example",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/publication/0.47.0.json",
+        "enabled": true,
+        "provider": "github",
+        "remote": "origin",
+        "branch": "phax/garden-sync",
+        "baseBranch": "main",
+        "pushStatus": "pushed",
+        "prStatus": "created",
+        "pullRequestUrl": "https://github.com/example/garden/pull/42",
+        "createdAt": "2026-12-10T10:02:11.000Z"
+      },
+      "expected": {
+        "ok": true,
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/publication/0.47.0.json",
+          "baseBranch": "main",
+          "branch": "phax/garden-sync",
+          "createdAt": "2026-12-10T10:02:11.000Z",
+          "enabled": true,
+          "prStatus": "created",
+          "provider": "github",
+          "pullRequestUrl": "https://github.com/example/garden/pull/42",
+          "pushStatus": "pushed",
+          "remote": "origin"
+        }
+      }
+    },
+    {
+      "name": "encodes a failed publication with its reason",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/publication/0.47.0.json",
+        "enabled": true,
+        "provider": "github",
+        "remote": "origin",
+        "branch": "phax/garden-sync",
+        "pushStatus": "failed",
+        "prStatus": "not_attempted",
+        "createdAt": "2026-12-10T12:04:51.000Z",
+        "failureReason": "the remote refused the push"
+      },
+      "expected": {
+        "ok": true,
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/publication/0.47.0.json",
+          "branch": "phax/garden-sync",
+          "createdAt": "2026-12-10T12:04:51.000Z",
+          "enabled": true,
+          "failureReason": "the remote refused the push",
+          "prStatus": "not_attempted",
+          "provider": "github",
+          "pushStatus": "failed",
+          "remote": "origin"
+        }
+      }
+    }
+  ]
+}

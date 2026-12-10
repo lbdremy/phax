@@ -117,6 +117,11 @@ import {
 } from "../../../src/schemas/history/code-review-session/pre-schema.js";
 import { CodeReviewSessionFileSchema } from "../../../src/schemas/codeReviewSession.js";
 import {
+  PublicationPreSchemaSchema,
+  type PublicationPreSchema,
+} from "../../../src/schemas/history/publication/pre-schema.js";
+import { PublicationFileSchema } from "../../../src/schemas/publication.js";
+import {
   RunStatusPreSchemaSchema,
   type RunStatusPreSchema,
 } from "../../../src/schemas/history/run-status/pre-schema.js";
@@ -397,6 +402,19 @@ const gateAttribution = {
     { command: "pnpm test", surface: "local", result: "fail" },
   ],
 } satisfies GateAttributionPreSchema;
+
+const publication: PublicationPreSchema = {
+  version: 1,
+  enabled: true,
+  provider: "github",
+  remote: "origin",
+  branch: "phax/example-run",
+  baseBranch: "main",
+  pushStatus: "pushed",
+  prStatus: "created",
+  pullRequestUrl: "https://example.com/garden/pull/7",
+  createdAt: CREATED_AT,
+};
 
 const codeReviewSession: CodeReviewSessionPreSchema = {
   version: 1,
@@ -801,6 +819,7 @@ export const preSchemaDocuments: { readonly [F in PreSchemaFormatId]: Doc } = {
   "spec-document": encoded(SpecDocumentPreSchemaSchema, specDocument),
   "plan-document": encoded(PlanDocumentPreSchemaSchema, planDocument),
   "code-review-session": encoded(CodeReviewSessionPreSchemaSchema, codeReviewSession),
+  publication: encoded(PublicationPreSchemaSchema, publication),
 };
 
 /** A pre-schema value as phax holds it in memory: the same fields, without `version`. */
@@ -1512,6 +1531,7 @@ export const validDocuments: { readonly [F in FormatId]: Doc } = {
     CodeReviewSessionFileSchema,
     withSchemaUrl("code-review-session", stepped(codeReviewSession)),
   ),
+  publication: encoded(PublicationFileSchema, withSchemaUrl("publication", stepped(publication))),
   "handoff-findings": encoded(
     HandoffFindingsFileSchema,
     withSchemaUrl("handoff-findings", {

@@ -17,6 +17,7 @@ import {
   CodeReviewAnswerSchema,
   CodeReviewSchema,
   CodeReviewSessionSchema,
+  PublicationSchema,
   ComplianceReviewAnswerSchema,
   ComplianceReviewSchema,
   CostLedgerSchema,
@@ -66,6 +67,7 @@ import {
   parseCodeReview,
   parseCodeReviewAnswer,
   parseCodeReviewSession,
+  parsePublication,
   parseComplianceReviewAnswer,
   parseComplianceReview,
   parseCostLedger,
@@ -116,6 +118,7 @@ import { BriefRecordV0_20_0Schema } from "../../../src/schemas/history/brief-rec
 import { CodeReviewV0_29_0Schema } from "../../../src/schemas/history/code-review/0.29.0.js";
 import { CodeReviewV0_32_0Schema } from "../../../src/schemas/history/code-review/0.32.0.js";
 import { CodeReviewSessionPreSchemaSchema } from "../../../src/schemas/history/code-review-session/pre-schema.js";
+import { PublicationPreSchemaSchema } from "../../../src/schemas/history/publication/pre-schema.js";
 import { ComplianceReviewV0_17_0Schema } from "../../../src/schemas/history/compliance-review/0.17.0.js";
 import { ComplianceReviewV0_32_0Schema } from "../../../src/schemas/history/compliance-review/0.32.0.js";
 import { ComplianceReviewPreSchemaSchema } from "../../../src/schemas/history/compliance-review/pre-schema.js";
@@ -198,6 +201,7 @@ import {
   readBriefRequestFile,
   readCodeReviewFile,
   readCodeReviewSessionFile,
+  readPublicationFile,
   readComplianceReviewFile,
   readCostLedgerFile,
   readDocumentSidecar,
@@ -938,6 +942,7 @@ const FROZEN_SPECS: { readonly [F in FormatId]?: ReadonlyArray<FrozenSpec> } = {
   ],
   "plan-approvals": [shape("pre-schema", PlanApprovalsPreSchemaSchema)],
   "code-review-session": [shape("pre-schema", CodeReviewSessionPreSchemaSchema)],
+  publication: [shape("pre-schema", PublicationPreSchemaSchema)],
   "spec-approvals": [shape("pre-schema", SpecApprovalsPreSchemaSchema)],
   "phase-record-manifest": [
     shape("pre-schema", PhaseRecordManifestPreSchemaSchema),
@@ -1303,6 +1308,11 @@ export const FORMAT_REGISTRY: { readonly [F in FormatId]: FormatEntry & { readon
     schema: CodeReviewSessionSchema,
     phax: read(runFile(readCodeReviewSessionFile)),
     parse: fromPackage(parseCodeReviewSession),
+  }),
+  publication: entry("publication", {
+    schema: PublicationSchema,
+    phax: read(runFile(readPublicationFile)),
+    parse: fromPackage(parsePublication),
   }),
 };
 

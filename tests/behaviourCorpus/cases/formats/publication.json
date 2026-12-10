@@ -1,0 +1,878 @@
+{
+  "format": "publication",
+  "current": [
+    {
+      "name": "accepts the spec's after example",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/publication/0.47.0.json",
+        "enabled": true,
+        "provider": "github",
+        "remote": "origin",
+        "branch": "phax/garden-sync",
+        "baseBranch": "main",
+        "pushStatus": "pushed",
+        "prStatus": "created",
+        "pullRequestUrl": "https://github.com/example/garden/pull/42",
+        "createdAt": "2026-12-10T10:02:11.000Z"
+      },
+      "expected": {
+        "ok": true,
+        "shape": "next",
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/publication/0.47.0.json",
+          "baseBranch": "main",
+          "branch": "phax/garden-sync",
+          "createdAt": "2026-12-10T10:02:11.000Z",
+          "enabled": true,
+          "prStatus": "created",
+          "provider": "github",
+          "pullRequestUrl": "https://github.com/example/garden/pull/42",
+          "pushStatus": "pushed",
+          "remote": "origin"
+        }
+      }
+    },
+    {
+      "name": "accepts a failed publication with its reason",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/publication/0.47.0.json",
+        "enabled": true,
+        "provider": "github",
+        "remote": "origin",
+        "branch": "phax/garden-sync",
+        "pushStatus": "failed",
+        "prStatus": "not_attempted",
+        "createdAt": "2026-12-10T12:04:51.000Z",
+        "failureReason": "the remote refused the push"
+      },
+      "expected": {
+        "ok": true,
+        "shape": "next",
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/publication/0.47.0.json",
+          "branch": "phax/garden-sync",
+          "createdAt": "2026-12-10T12:04:51.000Z",
+          "enabled": true,
+          "failureReason": "the remote refused the push",
+          "prStatus": "not_attempted",
+          "provider": "github",
+          "pushStatus": "failed",
+          "remote": "origin"
+        }
+      }
+    },
+    {
+      "name": "accepts a pull request found on the run branch",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/publication/0.47.0.json",
+        "enabled": true,
+        "provider": "github",
+        "remote": "origin",
+        "branch": "phax/garden-sync",
+        "baseBranch": "main",
+        "pushStatus": "pushed",
+        "prStatus": "exists",
+        "pullRequestUrl": "https://github.com/example/garden/pull/41",
+        "createdAt": "2026-12-10T10:02:11.000Z"
+      },
+      "expected": {
+        "ok": true,
+        "shape": "next",
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/publication/0.47.0.json",
+          "baseBranch": "main",
+          "branch": "phax/garden-sync",
+          "createdAt": "2026-12-10T10:02:11.000Z",
+          "enabled": true,
+          "prStatus": "exists",
+          "provider": "github",
+          "pullRequestUrl": "https://github.com/example/garden/pull/41",
+          "pushStatus": "pushed",
+          "remote": "origin"
+        }
+      }
+    },
+    {
+      "name": "constraint $schema pattern",
+      "input": {
+        "$schema": "https://example.com/not-a-phax-schema.json",
+        "enabled": true,
+        "provider": "github",
+        "remote": "origin",
+        "branch": "phax/garden-sync",
+        "baseBranch": "main",
+        "pushStatus": "pushed",
+        "prStatus": "created",
+        "pullRequestUrl": "https://github.com/example/garden/pull/42",
+        "createdAt": "2026-12-10T10:02:11.000Z"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "$schema: expected https://docs.phax.run/schemas/<format-id>/<X.Y.Z>.json, got \"https://example.com/not-a-phax-schema.json\""
+      }
+    },
+    {
+      "name": "constraint $schema required",
+      "input": {
+        "enabled": true,
+        "provider": "github",
+        "remote": "origin",
+        "branch": "phax/garden-sync",
+        "baseBranch": "main",
+        "pushStatus": "pushed",
+        "prStatus": "created",
+        "pullRequestUrl": "https://github.com/example/garden/pull/42",
+        "createdAt": "2026-12-10T10:02:11.000Z"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "version: publication record {older-than-release:0.47.0} — not supported (is missing)"
+      }
+    },
+    {
+      "name": "constraint version additionalProperties",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/publication/0.47.0.json",
+        "enabled": true,
+        "provider": "github",
+        "remote": "origin",
+        "branch": "phax/garden-sync",
+        "baseBranch": "main",
+        "pushStatus": "pushed",
+        "prStatus": "created",
+        "pullRequestUrl": "https://github.com/example/garden/pull/42",
+        "createdAt": "2026-12-10T10:02:11.000Z",
+        "version": 1
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "version: is unexpected, expected: \"$schema\" | \"enabled\" | \"provider\" | \"remote\" | \"branch\" | \"baseBranch\" | \"pushStatus\" | \"prStatus\" | \"pullRequestUrl\" | \"createdAt\" | \"failureReason\""
+      }
+    },
+    {
+      "name": "constraint remote minLength",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/publication/0.47.0.json",
+        "enabled": true,
+        "provider": "github",
+        "remote": "",
+        "branch": "phax/garden-sync",
+        "baseBranch": "main",
+        "pushStatus": "pushed",
+        "prStatus": "created",
+        "pullRequestUrl": "https://github.com/example/garden/pull/42",
+        "createdAt": "2026-12-10T10:02:11.000Z"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "remote: Expected a non empty string, actual \"\""
+      }
+    },
+    {
+      "name": "constraint remote required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/publication/0.47.0.json",
+        "enabled": true,
+        "provider": "github",
+        "branch": "phax/garden-sync",
+        "baseBranch": "main",
+        "pushStatus": "pushed",
+        "prStatus": "created",
+        "pullRequestUrl": "https://github.com/example/garden/pull/42",
+        "createdAt": "2026-12-10T10:02:11.000Z"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "remote: is missing"
+      }
+    },
+    {
+      "name": "constraint branch minLength",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/publication/0.47.0.json",
+        "enabled": true,
+        "provider": "github",
+        "remote": "origin",
+        "branch": "",
+        "baseBranch": "main",
+        "pushStatus": "pushed",
+        "prStatus": "created",
+        "pullRequestUrl": "https://github.com/example/garden/pull/42",
+        "createdAt": "2026-12-10T10:02:11.000Z"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "branch: Expected a non empty string, actual \"\""
+      }
+    },
+    {
+      "name": "constraint branch required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/publication/0.47.0.json",
+        "enabled": true,
+        "provider": "github",
+        "remote": "origin",
+        "baseBranch": "main",
+        "pushStatus": "pushed",
+        "prStatus": "created",
+        "pullRequestUrl": "https://github.com/example/garden/pull/42",
+        "createdAt": "2026-12-10T10:02:11.000Z"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "branch: is missing"
+      }
+    },
+    {
+      "name": "constraint baseBranch minLength",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/publication/0.47.0.json",
+        "enabled": true,
+        "provider": "github",
+        "remote": "origin",
+        "branch": "phax/garden-sync",
+        "baseBranch": "",
+        "pushStatus": "pushed",
+        "prStatus": "created",
+        "pullRequestUrl": "https://github.com/example/garden/pull/42",
+        "createdAt": "2026-12-10T10:02:11.000Z"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "baseBranch: Expected a non empty string, actual \"\""
+      }
+    },
+    {
+      "name": "constraint enabled required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/publication/0.47.0.json",
+        "provider": "github",
+        "remote": "origin",
+        "branch": "phax/garden-sync",
+        "baseBranch": "main",
+        "pushStatus": "pushed",
+        "prStatus": "created",
+        "pullRequestUrl": "https://github.com/example/garden/pull/42",
+        "createdAt": "2026-12-10T10:02:11.000Z"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "enabled: is missing"
+      }
+    },
+    {
+      "name": "constraint provider enum",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/publication/0.47.0.json",
+        "enabled": true,
+        "provider": "gitlab",
+        "remote": "origin",
+        "branch": "phax/garden-sync",
+        "baseBranch": "main",
+        "pushStatus": "pushed",
+        "prStatus": "created",
+        "pullRequestUrl": "https://github.com/example/garden/pull/42",
+        "createdAt": "2026-12-10T10:02:11.000Z"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "provider: Expected \"github\", actual \"gitlab\""
+      }
+    },
+    {
+      "name": "constraint provider required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/publication/0.47.0.json",
+        "enabled": true,
+        "remote": "origin",
+        "branch": "phax/garden-sync",
+        "baseBranch": "main",
+        "pushStatus": "pushed",
+        "prStatus": "created",
+        "pullRequestUrl": "https://github.com/example/garden/pull/42",
+        "createdAt": "2026-12-10T10:02:11.000Z"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "provider: is missing"
+      }
+    },
+    {
+      "name": "constraint pushStatus enum",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/publication/0.47.0.json",
+        "enabled": true,
+        "provider": "github",
+        "remote": "origin",
+        "branch": "phax/garden-sync",
+        "baseBranch": "main",
+        "pushStatus": "in_progress",
+        "prStatus": "created",
+        "pullRequestUrl": "https://github.com/example/garden/pull/42",
+        "createdAt": "2026-12-10T10:02:11.000Z"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "pushStatus: Expected \"not_attempted\" | \"pushed\" | \"failed\", actual \"in_progress\""
+      }
+    },
+    {
+      "name": "constraint pushStatus required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/publication/0.47.0.json",
+        "enabled": true,
+        "provider": "github",
+        "remote": "origin",
+        "branch": "phax/garden-sync",
+        "baseBranch": "main",
+        "prStatus": "created",
+        "pullRequestUrl": "https://github.com/example/garden/pull/42",
+        "createdAt": "2026-12-10T10:02:11.000Z"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "pushStatus: is missing"
+      }
+    },
+    {
+      "name": "constraint prStatus enum",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/publication/0.47.0.json",
+        "enabled": true,
+        "provider": "github",
+        "remote": "origin",
+        "branch": "phax/garden-sync",
+        "baseBranch": "main",
+        "pushStatus": "pushed",
+        "prStatus": "pending",
+        "pullRequestUrl": "https://github.com/example/garden/pull/42",
+        "createdAt": "2026-12-10T10:02:11.000Z"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "prStatus: Expected \"not_attempted\" | \"created\" | \"exists\" | \"failed\", actual \"pending\""
+      }
+    },
+    {
+      "name": "constraint prStatus required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/publication/0.47.0.json",
+        "enabled": true,
+        "provider": "github",
+        "remote": "origin",
+        "branch": "phax/garden-sync",
+        "baseBranch": "main",
+        "pushStatus": "pushed",
+        "pullRequestUrl": "https://github.com/example/garden/pull/42",
+        "createdAt": "2026-12-10T10:02:11.000Z"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "prStatus: is missing"
+      }
+    },
+    {
+      "name": "constraint pullRequestUrl minLength",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/publication/0.47.0.json",
+        "enabled": true,
+        "provider": "github",
+        "remote": "origin",
+        "branch": "phax/garden-sync",
+        "baseBranch": "main",
+        "pushStatus": "pushed",
+        "prStatus": "created",
+        "pullRequestUrl": "",
+        "createdAt": "2026-12-10T10:02:11.000Z"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "pullRequestUrl: Expected a non empty string, actual \"\""
+      }
+    },
+    {
+      "name": "constraint createdAt minLength",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/publication/0.47.0.json",
+        "enabled": true,
+        "provider": "github",
+        "remote": "origin",
+        "branch": "phax/garden-sync",
+        "baseBranch": "main",
+        "pushStatus": "pushed",
+        "prStatus": "created",
+        "pullRequestUrl": "https://github.com/example/garden/pull/42",
+        "createdAt": ""
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "createdAt: Expected a non empty string, actual \"\""
+      }
+    },
+    {
+      "name": "constraint createdAt required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/publication/0.47.0.json",
+        "enabled": true,
+        "provider": "github",
+        "remote": "origin",
+        "branch": "phax/garden-sync",
+        "baseBranch": "main",
+        "pushStatus": "pushed",
+        "prStatus": "created",
+        "pullRequestUrl": "https://github.com/example/garden/pull/42"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "createdAt: is missing"
+      }
+    },
+    {
+      "name": "refuses an unknown root key",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/publication/0.47.0.json",
+        "enabled": true,
+        "provider": "github",
+        "remote": "origin",
+        "branch": "phax/garden-sync",
+        "baseBranch": "main",
+        "pushStatus": "pushed",
+        "prStatus": "created",
+        "pullRequestUrl": "https://github.com/example/garden/pull/42",
+        "createdAt": "2026-12-10T10:02:11.000Z",
+        "comment": "opened by hand"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "comment: is unexpected, expected: \"$schema\" | \"enabled\" | \"provider\" | \"remote\" | \"branch\" | \"baseBranch\" | \"pushStatus\" | \"prStatus\" | \"pullRequestUrl\" | \"createdAt\" | \"failureReason\""
+      }
+    },
+    {
+      "name": "refuses a publication stamped as another format",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/code-review/0.40.0.json",
+        "enabled": true,
+        "provider": "github",
+        "remote": "origin",
+        "branch": "phax/garden-sync",
+        "baseBranch": "main",
+        "pushStatus": "pushed",
+        "prStatus": "created",
+        "pullRequestUrl": "https://github.com/example/garden/pull/42",
+        "createdAt": "2026-12-10T10:02:11.000Z"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "$schema: https://docs.phax.run/schemas/code-review/0.40.0.json is a code-review document, not a publication"
+      }
+    }
+  ],
+  "shapes": {
+    "pre-schema": [
+      {
+        "name": "accepts the spec's before example",
+        "input": {
+          "version": 1,
+          "enabled": true,
+          "provider": "github",
+          "remote": "origin",
+          "branch": "phax/garden-sync",
+          "baseBranch": "main",
+          "pushStatus": "pushed",
+          "prStatus": "created",
+          "pullRequestUrl": "https://github.com/example/garden/pull/42",
+          "createdAt": "2026-12-10T10:02:11.000Z"
+        },
+        "expected": {
+          "ok": true,
+          "value": {
+            "baseBranch": "main",
+            "branch": "phax/garden-sync",
+            "createdAt": "2026-12-10T10:02:11.000Z",
+            "enabled": true,
+            "prStatus": "created",
+            "provider": "github",
+            "pullRequestUrl": "https://github.com/example/garden/pull/42",
+            "pushStatus": "pushed",
+            "remote": "origin",
+            "version": 1
+          }
+        }
+      },
+      {
+        "name": "accepts a failed publication with its reason",
+        "input": {
+          "version": 1,
+          "enabled": true,
+          "provider": "github",
+          "remote": "origin",
+          "branch": "phax/garden-sync",
+          "pushStatus": "failed",
+          "prStatus": "not_attempted",
+          "createdAt": "2026-12-10T12:04:51.000Z",
+          "failureReason": "the remote refused the push"
+        },
+        "expected": {
+          "ok": true,
+          "value": {
+            "branch": "phax/garden-sync",
+            "createdAt": "2026-12-10T12:04:51.000Z",
+            "enabled": true,
+            "failureReason": "the remote refused the push",
+            "prStatus": "not_attempted",
+            "provider": "github",
+            "pushStatus": "failed",
+            "remote": "origin",
+            "version": 1
+          }
+        }
+      },
+      {
+        "name": "ignores an unknown root key, as phax did",
+        "input": {
+          "version": 1,
+          "enabled": true,
+          "provider": "github",
+          "remote": "origin",
+          "branch": "phax/garden-sync",
+          "baseBranch": "main",
+          "pushStatus": "pushed",
+          "prStatus": "created",
+          "pullRequestUrl": "https://github.com/example/garden/pull/42",
+          "createdAt": "2026-12-10T10:02:11.000Z",
+          "comment": "opened by hand"
+        },
+        "expected": {
+          "ok": true,
+          "value": {
+            "baseBranch": "main",
+            "branch": "phax/garden-sync",
+            "createdAt": "2026-12-10T10:02:11.000Z",
+            "enabled": true,
+            "prStatus": "created",
+            "provider": "github",
+            "pullRequestUrl": "https://github.com/example/garden/pull/42",
+            "pushStatus": "pushed",
+            "remote": "origin",
+            "version": 1
+          }
+        }
+      },
+      {
+        "name": "constraint version enum",
+        "input": {
+          "version": 2,
+          "enabled": true,
+          "provider": "github",
+          "remote": "origin",
+          "branch": "phax/garden-sync",
+          "baseBranch": "main",
+          "pushStatus": "pushed",
+          "prStatus": "created",
+          "pullRequestUrl": "https://github.com/example/garden/pull/42",
+          "createdAt": "2026-12-10T10:02:11.000Z"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "version: Expected 1, actual 2"
+        }
+      },
+      {
+        "name": "constraint version required",
+        "input": {
+          "enabled": true,
+          "provider": "github",
+          "remote": "origin",
+          "branch": "phax/garden-sync",
+          "baseBranch": "main",
+          "pushStatus": "pushed",
+          "prStatus": "created",
+          "pullRequestUrl": "https://github.com/example/garden/pull/42",
+          "createdAt": "2026-12-10T10:02:11.000Z"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "version: is missing"
+        }
+      },
+      {
+        "name": "constraint remote minLength",
+        "input": {
+          "version": 1,
+          "enabled": true,
+          "provider": "github",
+          "remote": "",
+          "branch": "phax/garden-sync",
+          "baseBranch": "main",
+          "pushStatus": "pushed",
+          "prStatus": "created",
+          "pullRequestUrl": "https://github.com/example/garden/pull/42",
+          "createdAt": "2026-12-10T10:02:11.000Z"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "remote: Expected a non empty string, actual \"\""
+        }
+      },
+      {
+        "name": "constraint remote required",
+        "input": {
+          "version": 1,
+          "enabled": true,
+          "provider": "github",
+          "branch": "phax/garden-sync",
+          "baseBranch": "main",
+          "pushStatus": "pushed",
+          "prStatus": "created",
+          "pullRequestUrl": "https://github.com/example/garden/pull/42",
+          "createdAt": "2026-12-10T10:02:11.000Z"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "remote: is missing"
+        }
+      },
+      {
+        "name": "constraint branch minLength",
+        "input": {
+          "version": 1,
+          "enabled": true,
+          "provider": "github",
+          "remote": "origin",
+          "branch": "",
+          "baseBranch": "main",
+          "pushStatus": "pushed",
+          "prStatus": "created",
+          "pullRequestUrl": "https://github.com/example/garden/pull/42",
+          "createdAt": "2026-12-10T10:02:11.000Z"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "branch: Expected a non empty string, actual \"\""
+        }
+      },
+      {
+        "name": "constraint branch required",
+        "input": {
+          "version": 1,
+          "enabled": true,
+          "provider": "github",
+          "remote": "origin",
+          "baseBranch": "main",
+          "pushStatus": "pushed",
+          "prStatus": "created",
+          "pullRequestUrl": "https://github.com/example/garden/pull/42",
+          "createdAt": "2026-12-10T10:02:11.000Z"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "branch: is missing"
+        }
+      },
+      {
+        "name": "constraint baseBranch minLength",
+        "input": {
+          "version": 1,
+          "enabled": true,
+          "provider": "github",
+          "remote": "origin",
+          "branch": "phax/garden-sync",
+          "baseBranch": "",
+          "pushStatus": "pushed",
+          "prStatus": "created",
+          "pullRequestUrl": "https://github.com/example/garden/pull/42",
+          "createdAt": "2026-12-10T10:02:11.000Z"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "baseBranch: Expected a non empty string, actual \"\""
+        }
+      },
+      {
+        "name": "constraint enabled required",
+        "input": {
+          "version": 1,
+          "provider": "github",
+          "remote": "origin",
+          "branch": "phax/garden-sync",
+          "baseBranch": "main",
+          "pushStatus": "pushed",
+          "prStatus": "created",
+          "pullRequestUrl": "https://github.com/example/garden/pull/42",
+          "createdAt": "2026-12-10T10:02:11.000Z"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "enabled: is missing"
+        }
+      },
+      {
+        "name": "constraint provider enum",
+        "input": {
+          "version": 1,
+          "enabled": true,
+          "provider": "gitlab",
+          "remote": "origin",
+          "branch": "phax/garden-sync",
+          "baseBranch": "main",
+          "pushStatus": "pushed",
+          "prStatus": "created",
+          "pullRequestUrl": "https://github.com/example/garden/pull/42",
+          "createdAt": "2026-12-10T10:02:11.000Z"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "provider: Expected \"github\", actual \"gitlab\""
+        }
+      },
+      {
+        "name": "constraint provider required",
+        "input": {
+          "version": 1,
+          "enabled": true,
+          "remote": "origin",
+          "branch": "phax/garden-sync",
+          "baseBranch": "main",
+          "pushStatus": "pushed",
+          "prStatus": "created",
+          "pullRequestUrl": "https://github.com/example/garden/pull/42",
+          "createdAt": "2026-12-10T10:02:11.000Z"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "provider: is missing"
+        }
+      },
+      {
+        "name": "constraint pushStatus enum",
+        "input": {
+          "version": 1,
+          "enabled": true,
+          "provider": "github",
+          "remote": "origin",
+          "branch": "phax/garden-sync",
+          "baseBranch": "main",
+          "pushStatus": "in_progress",
+          "prStatus": "created",
+          "pullRequestUrl": "https://github.com/example/garden/pull/42",
+          "createdAt": "2026-12-10T10:02:11.000Z"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "pushStatus: Expected \"not_attempted\" | \"pushed\" | \"failed\", actual \"in_progress\""
+        }
+      },
+      {
+        "name": "constraint pushStatus required",
+        "input": {
+          "version": 1,
+          "enabled": true,
+          "provider": "github",
+          "remote": "origin",
+          "branch": "phax/garden-sync",
+          "baseBranch": "main",
+          "prStatus": "created",
+          "pullRequestUrl": "https://github.com/example/garden/pull/42",
+          "createdAt": "2026-12-10T10:02:11.000Z"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "pushStatus: is missing"
+        }
+      },
+      {
+        "name": "constraint prStatus enum",
+        "input": {
+          "version": 1,
+          "enabled": true,
+          "provider": "github",
+          "remote": "origin",
+          "branch": "phax/garden-sync",
+          "baseBranch": "main",
+          "pushStatus": "pushed",
+          "prStatus": "pending",
+          "pullRequestUrl": "https://github.com/example/garden/pull/42",
+          "createdAt": "2026-12-10T10:02:11.000Z"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "prStatus: Expected \"not_attempted\" | \"created\" | \"exists\" | \"failed\", actual \"pending\""
+        }
+      },
+      {
+        "name": "constraint prStatus required",
+        "input": {
+          "version": 1,
+          "enabled": true,
+          "provider": "github",
+          "remote": "origin",
+          "branch": "phax/garden-sync",
+          "baseBranch": "main",
+          "pushStatus": "pushed",
+          "pullRequestUrl": "https://github.com/example/garden/pull/42",
+          "createdAt": "2026-12-10T10:02:11.000Z"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "prStatus: is missing"
+        }
+      },
+      {
+        "name": "constraint pullRequestUrl minLength",
+        "input": {
+          "version": 1,
+          "enabled": true,
+          "provider": "github",
+          "remote": "origin",
+          "branch": "phax/garden-sync",
+          "baseBranch": "main",
+          "pushStatus": "pushed",
+          "prStatus": "created",
+          "pullRequestUrl": "",
+          "createdAt": "2026-12-10T10:02:11.000Z"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "pullRequestUrl: Expected a non empty string, actual \"\""
+        }
+      },
+      {
+        "name": "constraint createdAt minLength",
+        "input": {
+          "version": 1,
+          "enabled": true,
+          "provider": "github",
+          "remote": "origin",
+          "branch": "phax/garden-sync",
+          "baseBranch": "main",
+          "pushStatus": "pushed",
+          "prStatus": "created",
+          "pullRequestUrl": "https://github.com/example/garden/pull/42",
+          "createdAt": ""
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "createdAt: Expected a non empty string, actual \"\""
+        }
+      },
+      {
+        "name": "constraint createdAt required",
+        "input": {
+          "version": 1,
+          "enabled": true,
+          "provider": "github",
+          "remote": "origin",
+          "branch": "phax/garden-sync",
+          "baseBranch": "main",
+          "pushStatus": "pushed",
+          "prStatus": "created",
+          "pullRequestUrl": "https://github.com/example/garden/pull/42"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "createdAt: is missing"
+        }
+      }
+    ]
+  }
+}

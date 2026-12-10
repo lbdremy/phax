@@ -12,6 +12,7 @@ import {
   readComplianceReviewFile,
   readRunStatusFile,
   runStatusView,
+  withSchemaUrl,
 } from "../schemas/persisted.js";
 import { selectPrTitle } from "../domain/publish/title.js";
 import { buildShortPrBody, type ShortPrBodyInput } from "../domain/publish/prBody.js";
@@ -28,7 +29,7 @@ import { archivePathFor, classifyArtifactPath } from "../domain/artifact/documen
 import { readSourceSpec } from "../domain/artifact/lineage.js";
 import { decodePhaseAgentBinding } from "../schemas/phaseAgentBinding.js";
 import type { PublicationRecord, PrStatus, PushStatus } from "../domain/publish/types.js";
-import { encodePublication } from "../schemas/publication.js";
+import { encodePublicationFile } from "../schemas/publication.js";
 import type { RunId } from "../domain/branded.js";
 import { FileSystem, type FsError } from "../ports/fs.js";
 import { Git, type GitError } from "../ports/git.js";
@@ -298,10 +299,10 @@ export function publishRun(
       record: PublicationRecord,
     ): Effect.Effect<void, FsError, FileSystem> =>
       Effect.gen(function* () {
-        const encoded = encodePublication({ version: 1, ...record });
         yield* fs.writeAtomic(
           join(info.runPath, PUBLICATION_FILENAME),
-          JSON.stringify(encoded, null, 2) + "\n",
+          JSON.stringify(encodePublicationFile(withSchemaUrl("publication", record)), null, 2) +
+            "\n",
         );
         yield* writeFinalReport(info, record);
         yield* telemetry.recordEvent(

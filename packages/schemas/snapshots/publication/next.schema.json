@@ -1,0 +1,72 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "phax publication record",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "pattern": "^https:\\/\\/docs\\.phax\\.run\\/schemas\\/publication\\/(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.json$",
+      "description": "The publication format's shape, named by the phax release that last changed it (not necessarily the release that wrote this file): https://docs.phax.run/schemas/publication/<X.Y.Z>.json"
+    },
+    "enabled": {
+      "type": "boolean"
+    },
+    "provider": {
+      "type": "string",
+      "enum": [
+        "github"
+      ]
+    },
+    "remote": {
+      "type": "string",
+      "minLength": 1
+    },
+    "branch": {
+      "type": "string",
+      "minLength": 1
+    },
+    "baseBranch": {
+      "type": "string",
+      "minLength": 1
+    },
+    "pushStatus": {
+      "type": "string",
+      "enum": [
+        "not_attempted",
+        "pushed",
+        "failed"
+      ]
+    },
+    "prStatus": {
+      "type": "string",
+      "enum": [
+        "not_attempted",
+        "created",
+        "exists",
+        "failed"
+      ]
+    },
+    "pullRequestUrl": {
+      "type": "string",
+      "minLength": 1
+    },
+    "createdAt": {
+      "type": "string",
+      "minLength": 1
+    },
+    "failureReason": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "$schema",
+    "enabled",
+    "provider",
+    "remote",
+    "branch",
+    "pushStatus",
+    "prStatus",
+    "createdAt"
+  ],
+  "additionalProperties": false
+}

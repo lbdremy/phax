@@ -369,6 +369,7 @@ const WRITTEN_FORMATS = [
   "phase-handoff",
   "handoff-findings",
   "code-review-session",
+  "publication",
 ];
 
 const encodeRoot = `${repoRoot}tests/behaviourCorpus/cases/encode/`;

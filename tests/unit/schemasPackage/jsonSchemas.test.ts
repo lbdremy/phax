@@ -61,7 +61,10 @@ import {
   handoffFindingsFormat,
   phaseHandoffFormat,
 } from "../../../packages/schemas/src/formats/phaseHandoff.js";
-import { codeReviewSessionFormat } from "../../../packages/schemas/src/formats/runFiles.js";
+import {
+  codeReviewSessionFormat,
+  publicationFormat,
+} from "../../../packages/schemas/src/formats/runFiles.js";
 import {
   acceptanceRequestFormat,
   oracleRequestFormat,
@@ -176,6 +179,7 @@ const DECODERS: { readonly [F in JsonSchemaFormatId]: Decode } = {
   "phase-handoff": phaseHandoffFormat.current.shape.decode,
   "handoff-findings": handoffFindingsFormat.current.shape.decode,
   "code-review-session": codeReviewSessionFormat.current.shape.decode,
+  publication: publicationFormat.current.shape.decode,
   "first-reading": firstReadingFormat.current.shape.decode,
   "interactive-handoff": interactiveHandoffFormat.current.shape.decode,
   "interactive-session": interactiveSessionFormat.current.shape.decode,
@@ -262,6 +266,7 @@ describe("the JSON Schema table", () => {
       phaseHandoffFormat,
       handoffFindingsFormat,
       codeReviewSessionFormat,
+      publicationFormat,
       firstReadingFormat,
       interactiveHandoffFormat,
       interactiveSessionFormat,
@@ -290,10 +295,10 @@ describe("the JSON Schema table", () => {
 });
 
 describe("renderJsonSchemas over the real table", () => {
-  it("renders 50 files and no failure", () => {
+  it("renders 51 files and no failure", () => {
     expect(rendered.failures).toEqual([]);
     expect([...rendered.files.keys()]).toEqual(JSON_SCHEMA_FORMATS.map(({ fileName }) => fileName));
-    expect(rendered.files.size).toBe(50);
+    expect(rendered.files.size).toBe(51);
   });
 
   it.each(JSON_SCHEMA_FORMATS)(

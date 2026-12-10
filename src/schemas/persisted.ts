@@ -71,7 +71,7 @@
 // name, and names the URL it reads.
 //
 // A run file — one of the files of a run folder phax wrote before `$schema`
-// and stamps since the stamped-run-files spec (code-review-session.json first)
+// and stamps since the stamped-run-files spec (code-review-session.json first, then publication.json)
 // — is read through `readRunFile`, on `readPersisted`, and its reader answers a
 // `RunFileRead`: the value tagged with the shape it was read in, `current` (a
 // stamped document, its `$schema` dropped) or `pre-schema` (an unstamped one,
@@ -128,6 +128,8 @@ import { decodeArchitectureReportFile, type ArchitectureReportFile } from "./arc
 import { decodeBriefReportFile, type BriefReportFile } from "./briefReport.js";
 import { decodeCodeReviewSessionFile, type CodeReviewSession } from "./codeReviewSession.js";
 import { decodeCodeReviewSessionPreSchema } from "./history/code-review-session/pre-schema.js";
+import { decodePublicationPreSchema } from "./history/publication/pre-schema.js";
+import { decodePublicationFile, type Publication } from "./publication.js";
 import {
   decodeCodeReviewFile,
   type CodeReview,
@@ -564,6 +566,21 @@ export const readCodeReviewSessionFile: Reader<RunFileRead<CodeReviewSession>> =
     decodeCurrent: decodeCodeReviewSessionFile,
     decodePreSchema: decodeCodeReviewSessionPreSchema,
     fromPreSchema: ({ version: _version, ...session }) => session,
+  });
+
+/**
+ * Reads a run's `publication.json`. One written before `$schema` (version 1)
+ * carries every fact the stamped one does, so its value is lifted by dropping
+ * `version`. A stamped one that still carries `version` is refused.
+ */
+export const readPublicationFile: Reader<RunFileRead<Publication>> = (file, input) =>
+  readRunFile(input, {
+    format: "publication",
+    label: "publication record",
+    file,
+    decodeCurrent: decodePublicationFile,
+    decodePreSchema: decodePublicationPreSchema,
+    fromPreSchema: ({ version: _version, ...publication }) => publication,
   });
 
 /**
