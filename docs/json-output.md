@@ -144,6 +144,15 @@ A command reports each file it wrote on this call as a written-file record: `{ p
 - `format` is the document's `$schema`, or `null` when the file names none.
 - `digest` is `sha256:` followed by 64 lowercase hex digits, taken from the file read back after the write.
 
+Every JSON file a run writes names its format, so a record's `format` is that document's `$schema`, `code-review-session.json` and `global-file-reconciliation.json` included. A Markdown file names none.
+
+```
+$ phax review-code garden-sync --headless --json | jq '.written[] | select(.path | endswith("code-review-session.json")) | .format'
+"https://docs.phax.run/schemas/code-review-session/0.47.0.json"
+$ phax review-handoff garden-sync --json | jq '.written[] | select(.path | endswith("global-file-reconciliation.json")) | .format'
+"https://docs.phax.run/schemas/global-file-reconciliation/0.47.0.json"
+```
+
 The records are in the answer on success, and in the `written` field of the `error` line when the command fails part way. Under `--json`, a document answer also gets one `written` line per file. `run`, `resume`, `publish-pr` and `reset-phase` report none: their work is commits and phax's own state, and their answers name the paths that matter (`finalReport`, `pullRequest`, `archivedPath`).
 
 ## Commands that never answer --json

@@ -1031,7 +1031,9 @@ Reviews a plan's shape for `phax plans lint` (never during a run). It receives e
 
 ## Persisted formats
 
-Every file phax writes starts with `$schema`, naming its format and that format's shape — the release that last changed the format, not the release that wrote the file — for example `https://docs.phax.run/schemas/run-status/0.17.0.json`. Each URL serves that format's JSON Schema, and stays up for good. Files written before 0.17.0 have no `$schema`.
+Every file of a format below that phax saves as JSON starts with `$schema`, naming its format and that format's shape — the release that last changed the format, not the release that wrote the file — for example `https://docs.phax.run/schemas/run-status/0.17.0.json`. Each URL serves that format's JSON Schema, and stays up for good. In a run folder, every JSON file phax writes starts with `$schema` except two, which carry an integer `version` instead: the run's copy of `phax.json`, and `adjust-plan-sessions/<plan>/session.json`.
+
+Files written before 0.17.0 have no `$schema`. Nor do `security.json`, `config-snapshot.json`, `publication.json`, `code-review-session.json`, `agent-binding.json`, `global-file-reconciliation.json` and `model-resolution.json` written before 0.47.0; each reads as its format's `pre-schema` shape. A `security.json` or `config-snapshot.json` without `$schema` is read only as a record: the package parses it, and phax refuses it in a run it would continue.
 
 | Format                                       | Format id                      | Where it lives                                                                                                                               | Read it with                     | JSON Schema                                     |
 | -------------------------------------------- | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- | ----------------------------------------------- |

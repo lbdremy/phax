@@ -244,7 +244,7 @@ Some files of a project record a human decision, and a gate reads them. A linter
 
 **phax.json alone declares protection.** `protectedPaths`, a top-level `beforeGate`, a profile's own `protectedPaths`, and a step's `protectedWrites`/`runsFrom` are accepted only in `phax.json`. `phax.local.json` and `~/.phax/config.json` may not carry any of them (exit 2, naming the overlay and the key), whichever profile an overlay puts in place for a workspace. The key itself is a non-empty list of globs in the dialect `assignments` globs use; a malformed entry exits 2, naming `protectedPaths[N]`. A glob inside a submodule declared in `.gitmodules` is refused, since the submodule's files are not the project's tree. An entry with no `*` or `?` that names a directory, in HEAD or on disk, is refused too (exit 2): a glob covers files, so `vendor/rules` would protect nothing; write `vendor/rules/**`. A `protectedWrites` entry must be a literal file path, named by one step only, and not matched by any `runsFrom` glob or by phax.json's own path; a `runsFrom` glob that matches no tracked file at the run's base stops `phax run` or `phax resume` with exit 2, before any agent turn. `phax validate` lists the protected paths, each with its origin.
 
-**Each entry keeps its origin.** `security.json` moved to version 4: `protectedPaths.globs` is a list of `{ glob, origin }`, origin one of `global`, `profile`, `beforeGate:<id>` or `config` (the loaded phax.json's own path). A version-3 file is lifted with origin `unrecorded` on every glob, a value phax itself never writes.
+**Each entry keeps its origin.** In `security.json`, `protectedPaths.globs` is a list of `{ glob, origin }`, origin one of `global`, `profile`, `beforeGate:<id>` or `config` (the loaded phax.json's own path). A version-3 file from an older record recorded no origin, and the package's upgrade gives `Unknown` for each.
 
 ```json
 "protectedPaths": {
@@ -393,31 +393,49 @@ Each phase writes a `security.json` artifact containing:
 
 ```json
 {
-  "version": 5,
+  "$schema": "https://docs.phax.run/schemas/security-posture/0.47.0.json",
   "mode": "secure",
   "provider": "claude-code",
   "sandboxEnabled": true,
-  "filesystem": {
-    "allowRead": ["/path/to/worktree", "/home/user/.phax"],
-    "allowWrite": ["/path/to/worktree", "/home/user/.phax"]
-  },
-  "network": {
-    "profile": "provider-only",
-    "allowDomains": ["api.anthropic.com"]
-  },
-  "mcp": {
-    "mode": "disabled",
-    "allow": []
-  },
+  "filesystem": { "allowRead": ["/work/garden"], "allowWrite": ["/work/garden"] },
+  "network": { "profile": "provider-only" },
+  "mcp": { "mode": "disabled", "allow": [] },
   "downgraded": false,
   "marks": [],
+  "agentCommands": [{ "command": "pnpm test", "source": "gate", "explicit": true, "requiredByPlan": false, "enforcement": "exact", "degraded": false }],
   "skillEditGrants": [],
+  "protectedPaths": { "globs": [{ "glob": "phax.json", "origin": "config" }], "enforcement": "enforced" },
   "providerSkippedForSecurity": [],
   "stop": null
 }
 ```
 
-`security.json` is version 5. Its `marks` name what a session was not held to: `partial-filesystem` (the provider's jail is not strong), `mcp-unenforced` (the session was told nothing that holds the MCP mode) and, new in version 5, `mcp-narrowed` (the session loads no server where the mode allows some). MCP marks come from what the session was told (its arguments and the environment phax adds), not from the configured mode alone. Older files still read.
+`security.json` is the `security-posture` format: `$schema` names it and the release that last changed its shape, and it has no `version` key. Its `marks` name what a session was not held to: `partial-filesystem` (the provider's jail is not strong), `mcp-unenforced` (the session was told nothing that holds the MCP mode) and `mcp-narrowed` (the session loads no server where the mode allows some). MCP marks come from what the session was told (its arguments and the environment phax adds), not from the configured mode alone.
+
+### Validating a security.json
+
+`parseSecurityPosture` from `@lbdremy/phax-schemas` reads a `security.json` from a run folder or a record, stamped or not. The package also ships the JSON Schema, `json/security-posture.schema.json`.
+
+```js
+import { readFileSync } from "node:fs";
+import { parseSecurityPosture, toLatestSecurityPosture } from "@lbdremy/phax-schemas";
+
+const parsed = parseSecurityPosture(JSON.parse(readFileSync("security.json", "utf8")));
+if (!parsed.ok) throw new Error(`${parsed.error.path}: ${parsed.error.message}`);
+
+console.log(parsed.shape); // "pre-schema" for a file without $schema
+console.log(toLatestSecurityPosture(parsed.value));
+```
+
+A version 4 file from an older record parses as `pre-schema`, and `toLatestSecurityPosture` upgrades it without inventing a fact: where a version recorded nothing, the answer is `Unknown` (`{ "kind": "unknown" }`). That is `stop` before version 2, `protectedPaths` before version 3, and each protected glob's origin before version 4.
+
+phax itself does not upgrade one: in a live run, a `security.json` without `$schema` is refused. `phax enter-phase` says:
+
+```
+Cannot rebuild the posture of phase "phase-02": /work/garden/.phax/runs/example.garden-sync/phase-02/security.json: a security posture written before $schema (pre-schema, version 4) is read only as a record — finish this run with the phax that started it. phax will not open its session unconfined.
+```
+
+The final report lists such a file under **Unreadable Security Files**.
 
 These artifacts are:
 
@@ -441,7 +459,7 @@ These artifacts are:
 
 - `personWork` says that what the person did in the worktree, by hand, with any editor or with any agent, ran outside phax's enforcement. The rest of the file is the posture the builder ran under, which the person's work did not have.
 - `turns` names each first and closing turn phax ran, retries included, with the posture it actually ran under: `read-only-tools` on Claude Code, `read-only-sandbox` on codex, and `read-only-tools` on mistral-vibe too (`read_file` and `grep` only, in the worktree alone). Every such turn runs with no agent commands. A Vibe closing turn resumes the builder's session; phax refuses its result if the session ran under another agent than the one phax set.
-- `version` moved from 1 to 2. A version-1 file reads as a phase that never stopped, and rewriting it at a close makes it version 2.
+- A version-1 file from an older record recorded no `stop`, and the package's upgrade gives `Unknown` for it.
 - The phase's record carries the file.
 
 ### What phax reads from a provider's session store
