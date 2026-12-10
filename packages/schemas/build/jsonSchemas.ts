@@ -86,6 +86,15 @@ import {
 
 export type { Excess };
 
+/**
+ * The excess policy of a frozen decoder that picks it by the member of its
+ * root union a document reads as: one policy per member, in the union's order.
+ */
+export interface PerMemberExcess {
+  readonly kind: "per-member";
+  readonly members: ReadonlyArray<Excess>;
+}
+
 /** One file of `packages/schemas/json/`. */
 export interface JsonSchemaFormat {
   /** A format id, or `record-manifest` for the union of the three manifests. */
@@ -93,7 +102,8 @@ export interface JsonSchemaFormat {
   readonly fileName: string;
   readonly title: string;
   readonly schema: Schema.Top;
-  readonly excess: Excess;
+  /** One policy for the whole document, or one per member of its root union (a frozen decoder's). */
+  readonly excess: Excess | PerMemberExcess;
 }
 
 export interface JsonSchemaFailure {
@@ -242,7 +252,7 @@ const EXCESS: { readonly [F in JsonSchemaFormatId]: Excess } = {
 // Each frozen pre-schema module keeps the excess policy of the decoder phax
 // read the file with before `$schema`, which may be laxer than its current
 // shape's: its pre-schema snapshot is rendered with it.
-const PRE_SCHEMA_EXCESS: { readonly [F in PreSchemaFormatId]: Excess } = {
+const PRE_SCHEMA_EXCESS: { readonly [F in PreSchemaFormatId]: Excess | PerMemberExcess } = {
   registry: "ignore",
   "run-status": "ignore",
   "phase-status": "ignore",
@@ -266,9 +276,12 @@ const PRE_SCHEMA_EXCESS: { readonly [F in PreSchemaFormatId]: Excess } = {
   // config-snapshot.json's version 1 decoder refused any key it did not name.
   "config-snapshot": "error",
   // security.json's decoders of versions 2 to 5 refused any key they did not name. Its version 1
-  // decoder ignored one, as the frozen decoder still does: one excess policy renders the whole
-  // union, so the snapshot shows version 1 as strict as the others.
-  "security-posture": "error",
+  // decoder ignored one, as the frozen decoder still does: the union's members, versions 1 to 5
+  // in order, are rendered each with its own version's policy.
+  "security-posture": {
+    kind: "per-member",
+    members: ["ignore", "error", "error", "error", "error"],
+  },
 };
 
 function tableEntry(
@@ -361,6 +374,39 @@ export function findJsonSchemaGaps(schema: Schema.Top): string[] {
 }
 
 /**
+ * One entry's JSON Schema. A per-member excess policy renders the schema once
+ * per policy and takes each member of the root union from its own policy's
+ * rendering; it throws unless the root is a union of exactly that many members
+ * with no `$defs`.
+ */
+function renderEntry(entry: JsonSchemaFormat): Record<string, unknown> {
+  const { schema, title, excess } = entry;
+  if (typeof excess === "string") return renderPublishedJsonSchema({ schema, title, excess });
+  const strict = renderPublishedJsonSchema({ schema, title, excess: "error" });
+  const lax = renderPublishedJsonSchema({ schema, title, excess: "ignore" });
+  const strictMembers = strict["anyOf"];
+  const laxMembers = lax["anyOf"];
+  if (
+    !Array.isArray(strictMembers) ||
+    !Array.isArray(laxMembers) ||
+    strictMembers.length !== excess.members.length ||
+    laxMembers.length !== excess.members.length ||
+    "$defs" in strict ||
+    "$defs" in lax
+  ) {
+    throw new Error(
+      `a per-member excess policy needs a root union of ${excess.members.length} members and no $defs`,
+    );
+  }
+  return {
+    ...strict,
+    anyOf: excess.members.map((policy, i): unknown =>
+      policy === "error" ? strictMembers[i] : laxMembers[i],
+    ),
+  };
+}
+
+/**
  * Renders every entry. A format with a gap or a rendering error gets a
  * failure naming it and no file; every other format gets its file content.
  */
@@ -380,18 +426,7 @@ export function renderJsonSchemas(table: ReadonlyArray<JsonSchemaFormat>): {
       continue;
     }
     try {
-      files.set(
-        entry.fileName,
-        `${JSON.stringify(
-          renderPublishedJsonSchema({
-            schema: entry.schema,
-            title: entry.title,
-            excess: entry.excess,
-          }),
-          null,
-          2,
-        )}\n`,
-      );
+      files.set(entry.fileName, `${JSON.stringify(renderEntry(entry), null, 2)}\n`);
     } catch (error) {
       failures.push({
         format: entry.format,
