@@ -5987,20 +5987,6 @@
       "reason": "debt"
     },
     {
-      "kind": "line",
-      "file": "tests/unit/security/posture.test.ts",
-      "rule": "no-unused-vars",
-      "count": 1,
-      "reason": "debt"
-    },
-    {
-      "kind": "diagnostic",
-      "file": "tests/unit/security/posture.test.ts",
-      "rule": "unused-disable-directive",
-      "count": 1,
-      "reason": "debt"
-    },
-    {
       "kind": "diagnostic",
       "file": "tests/unit/session/failureError.test.ts",
       "rule": "typescript/no-unsafe-type-assertion",
