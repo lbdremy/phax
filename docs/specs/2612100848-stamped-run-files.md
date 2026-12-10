@@ -579,12 +579,19 @@ Given the change merged, when the README's persisted formats table, docs/upgradi
 
 ## 9. Open questions
 
+None.
+
+## 9b. Arbitrated questions
+
 ### q-enter-pre-schema — `phax enter-phase` is not among the commands 0.47.0 refuses for a run started by 0.46, and it rebuilds the phase's posture from security.json. What does it do with that run's unstamped security.json?
 
 - refuse-unreadable — Refuse through today's 'Cannot rebuild the posture' error, naming the file and its pre-schema shape — abandons: entering a 0.46 run's phase with 0.47.0: the operator enters it with 0.46, which started the run
 - lift-for-enter — Read the pre-schema posture through its frozen module and rebuild the policy from it for this one command — abandons: the rule that no older security.json is lifted in a live run, which keeps a lift path in phax for one command
 
 Recommendation: refuse-unreadable — It follows the operator's decision as it stands: the run is finished with the release that started it, and the refusal already exists and already says phax will not open the session unconfined. The loss only touches runs started by 0.46, which have to be finished with 0.46 anyway.
+
+Decision: refuse-unreadable — by operator (Rémy Loubradou), 2026-12-10
+Why: Decided by the operator on 2026-12-10. Advocate: The strongest case for lift-for-enter: entering a phase is how an operator inspects a paused 0.46 run, and reading its posture through the frozen module would let them do so with the installed phax, under the same confinement the run had, without reinstalling an older release. Principles: S1, C1, C2. Reversibility: cheap. Revised: none.
 
 ### q-security-id — Which format id does security.json take? The id becomes part of a permanent published URL.
 
@@ -593,9 +600,8 @@ Recommendation: refuse-unreadable — It follows the operator's decision as it s
 
 Recommendation: security-posture — Ids already depart from file names when the name is too vague (`status.json` is `phase-status`, `file-reconciliation.json` is `phase-file-reconciliation`), and a URL that names the posture is clearer to an auditor.
 
-## 9b. Arbitrated questions
-
-None.
+Decision: security-posture — by operator (Rémy Loubradou), 2026-12-10
+Why: Decided by the operator on 2026-12-10. Advocate: The strongest case for security: someone holding a security.json finds its schema by the file's own name, with no second name to learn, as for publication.json and agent-binding.json. Principles: S1, S10. Reversibility: irreversible. Revised: none.
 
 ## 10. Implementation-planning note
 
@@ -631,3 +637,8 @@ Page: docs/security.md
 Reader: An auditor or compliance tool reading a phase's security.json from a run folder or a record. They want to validate it against a published schema and know which phax release shaped it.
 
 Example: A phase's security.json starting with `"$schema": "https://docs.phax.run/schemas/security-posture/0.47.0.json"`, validated with `parseSecurityPosture` from `@lbdremy/phax-schemas`. A version 4 file from an older record parses as `pre-schema`, and `toLatestSecurityPosture` upgrades it, never inventing a fact.
+
+## 12. Decision log
+
+- 2026-12-10 q-enter-pre-schema decided refuse-unreadable — operator (Rémy Loubradou)
+- 2026-12-10 q-security-id decided security-posture — operator (Rémy Loubradou)

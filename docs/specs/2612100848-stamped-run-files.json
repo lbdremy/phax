@@ -574,7 +574,8 @@
       ]
     }
   ],
-  "openQuestions": [
+  "openQuestions": [],
+  "arbitratedQuestions": [
     {
       "id": "q-enter-pre-schema",
       "question": "`phax enter-phase` is not among the commands 0.47.0 refuses for a run started by 0.46, and it rebuilds the phase's posture from security.json. What does it do with that run's unstamped security.json?",
@@ -591,7 +592,29 @@
         }
       ],
       "recommendation": "refuse-unreadable",
-      "rationale": "It follows the operator's decision as it stands: the run is finished with the release that started it, and the refusal already exists and already says phax will not open the session unconfined. The loss only touches runs started by 0.46, which have to be finished with 0.46 anyway."
+      "rationale": "It follows the operator's decision as it stands: the run is finished with the release that started it, and the refusal already exists and already says phax will not open the session unconfined. The loss only touches runs started by 0.46, which have to be finished with 0.46 anyway.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "refuse-unreadable",
+        "abandoned": [
+          "lift-for-enter"
+        ],
+        "why": "Decided by the operator on 2026-12-10.",
+        "advocate": "The strongest case for lift-for-enter: entering a phase is how an operator inspects a paused 0.46 run, and reading its posture through the frozen module would let them do so with the installed phax, under the same confinement the run had, without reinstalling an older release.",
+        "principles": [
+          "S1",
+          "C1",
+          "C2"
+        ],
+        "reversibility": "cheap",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-10T09:38:45.100Z",
+        "revised": []
+      },
+      "history": []
     },
     {
       "id": "q-security-id",
@@ -609,10 +632,30 @@
         }
       ],
       "recommendation": "security-posture",
-      "rationale": "Ids already depart from file names when the name is too vague (`status.json` is `phase-status`, `file-reconciliation.json` is `phase-file-reconciliation`), and a URL that names the posture is clearer to an auditor."
+      "rationale": "Ids already depart from file names when the name is too vague (`status.json` is `phase-status`, `file-reconciliation.json` is `phase-file-reconciliation`), and a URL that names the posture is clearer to an auditor.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "security-posture",
+        "abandoned": [
+          "security"
+        ],
+        "why": "Decided by the operator on 2026-12-10.",
+        "advocate": "The strongest case for security: someone holding a security.json finds its schema by the file's own name, with no second name to learn, as for publication.json and agent-binding.json.",
+        "principles": [
+          "S1",
+          "S10"
+        ],
+        "reversibility": "irreversible",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-10T09:38:45.100Z",
+        "revised": []
+      },
+      "history": []
     }
   ],
-  "arbitratedQuestions": [],
   "planningNote": {
     "settled": [
       "The seven format ids are `security-posture`, `config-snapshot`, `publication`, `code-review-session`, `agent-binding`, `global-file-reconciliation` and `model-resolution`. Each is a format with a pre-schema shape (not schema-born), and its current shape is stamped 0.47.0 through a `next` snapshot.",
