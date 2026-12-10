@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { Ajv } from "ajv";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Result, SchemaIssue, type Schema } from "effect";
@@ -54,6 +55,7 @@ import * as specApprovals from "../../../src/schemas/history/spec-approvals/pre-
 import * as specDocument from "../../../src/schemas/history/spec-document/pre-schema.js";
 import {
   PRE_SCHEMA_FORMAT_IDS,
+  type Excess,
   type FormatId,
   type PreSchemaFormatId,
 } from "../../../src/schemas/schemaUrl.js";
@@ -212,6 +214,21 @@ function preSchemaEntry(id: FormatId) {
   return entry;
 }
 
+/**
+ * The excess policy the frozen decoder applies to `document`: the format's
+ * one policy, or, per member, the policy of the member the document's
+ * `version` names (members are versions 1, 2, … in order).
+ */
+function excessOf(id: FormatId, document: Readonly<Record<string, unknown>>): Excess {
+  const { excess } = preSchemaEntry(id);
+  if (typeof excess === "string") return excess;
+  const version = document["version"];
+  const policy = typeof version === "number" ? excess.members[version - 1] : undefined;
+  if (policy === undefined)
+    throw new Error(`${id}: no member policy for version ${String(version)}`);
+  return policy;
+}
+
 function pascal(id: FormatId): string {
   return id
     .split("-")
@@ -288,11 +305,41 @@ describe("the frozen pre-schema modules", () => {
     "%s: the frozen decoder treats an unknown key as phax did",
     (id) => {
       const extra = withKey(preSchemaDocuments[id], "unexpectedKey", true);
-      if (preSchemaEntry(id).excess === "error") {
+      if (excessOf(id, preSchemaDocuments[id]) === "error") {
         expect(firstViolationPath(FROZEN[id].decode(extra))).toBe("unexpectedKey");
       } else {
         expect(Result.isSuccess(FROZEN[id].decode(extra))).toBe(true);
       }
+    },
+  );
+});
+
+describe("a frozen pre-schema module and its pre-schema snapshot", () => {
+  it.each(PRE_SCHEMA_FORMAT_IDS)(
+    "%s: the snapshot treats an unknown key in each corpus document both read as the frozen decoder does",
+    (id) => {
+      const snapshot: unknown = JSON.parse(
+        readFileSync(join(snapshotsDir, id, "pre-schema.schema.json"), "utf8"),
+      );
+      if (typeof snapshot !== "object" || snapshot === null) throw new Error(`${id}: no snapshot`);
+      const validate = new Ajv({ strict: false }).compile(snapshot);
+      const read = (document: unknown): readonly [boolean, boolean] => [
+        validate(document),
+        Result.isSuccess(FROZEN[id].decode(document)),
+      ];
+      const documents = (corpusDocuments.get(id) ?? []).filter(
+        (document): document is Readonly<Record<string, unknown>> =>
+          typeof document === "object" &&
+          document !== null &&
+          !Array.isArray(document) &&
+          !("$schema" in document) &&
+          read(document).every(Boolean),
+      );
+      expect(documents.length).toBeGreaterThan(0);
+      const disagreements = documents
+        .map((document) => withKey(document, "unexpectedKey", true))
+        .filter((document) => new Set(read(document)).size > 1);
+      expect(disagreements).toEqual([]);
     },
   );
 });
