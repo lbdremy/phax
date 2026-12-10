@@ -110,6 +110,39 @@ export type PrepareCodeReviewResult =
   | PrepareCodeReviewResultUnsupported
   | PrepareCodeReviewResultRefused;
 
+/** What a run's code-review-session.json holds, as the review paths read it. */
+type ExistingCodeReviewSession =
+  | { readonly kind: "absent" }
+  | { readonly kind: "record"; readonly session: CodeReviewSession }
+  | { readonly kind: "newer-release"; readonly message: string };
+
+/**
+ * Read a run's code-review-session.json through the bridge. A missing,
+ * malformed or otherwise unreadable record answers `absent`; a record stamped
+ * by a newer phax answers `newer-release` with the reader's message, naming
+ * the file and saying to upgrade phax.
+ */
+function readExistingCodeReviewSession(
+  path: string,
+): Effect.Effect<ExistingCodeReviewSession, never, FileSystem> {
+  return Effect.gen(function* () {
+    const fs = yield* FileSystem;
+    const text = yield* Effect.result(fs.readText(path));
+    if (Result.isFailure(text)) return { kind: "absent" } as const;
+    let json: unknown;
+    try {
+      json = JSON.parse(text.success);
+    } catch {
+      return { kind: "absent" } as const;
+    }
+    const read = readCodeReviewSessionFile(path, json);
+    if (Result.isSuccess(read)) return { kind: "record", session: read.success.value } as const;
+    return read.failure.reason === "newer-release"
+      ? ({ kind: "newer-release", message: read.failure.message } as const)
+      : ({ kind: "absent" } as const);
+  });
+}
+
 export function prepareCodeReviewSession(
   info: RunReviewInfo,
   config: ResolvedCodeReviewConfig,
@@ -138,49 +171,28 @@ export function prepareCodeReviewSession(
     const worktreePath = info.worktreePath;
     const sessionRecordPath = join(info.runPath, CODE_REVIEW_SESSION_FILENAME);
 
-    // Try to read and decode an existing session record (resume path). It
-    // names the provider that ran the session — a headless review's record
-    // may name another provider than the final phase's binding — so a
-    // recorded session never needs the binding. An absent, malformed or
-    // otherwise unreadable record is no record: a new session starts and
-    // replaces it. A record stamped by a newer phax is refused and left as it
-    // is: this phax would rewrite it without what that release recorded.
-    let existingSession: CodeReviewSession | undefined;
-    if (!opts.newSession) {
-      const sessionReadResult = yield* Effect.result(fs.readText(sessionRecordPath));
-      if (Result.isSuccess(sessionReadResult)) {
-        // Malformed JSON stays undefined: no record, fall through to a new session.
-        let sessionJson: unknown;
-        try {
-          sessionJson = JSON.parse(sessionReadResult.success);
-        } catch {
-          sessionJson = undefined;
-        }
-        const sessionDecodeResult =
-          sessionJson === undefined
-            ? Result.succeed(undefined)
-            : Result.map(
-                readCodeReviewSessionFile(sessionRecordPath, sessionJson),
-                (read) => read.value,
-              );
-        if (Result.isSuccess(sessionDecodeResult)) {
-          existingSession = sessionDecodeResult.success;
-        } else if (sessionDecodeResult.failure.reason === "newer-release") {
-          yield* telemetry.recordEvent(
-            makeStepCompletedTelemetryEvent({
-              runId,
-              operationId: info.shortName,
-              step: "code.review.prepare",
-              result: "failure",
-            }),
-          );
-          return {
-            kind: "refused",
-            message: sessionDecodeResult.failure.message,
-          } satisfies PrepareCodeReviewResult;
-        }
-      }
+    // Every path reads the existing record first: a record stamped by a newer
+    // phax is refused and left as it is, whatever the flags — this phax would
+    // rewrite it without what that release recorded. The plain path resumes a
+    // recorded session: it names the provider that ran the session — a
+    // headless review's record may name another provider than the final
+    // phase's binding — so a recorded session never needs the binding.
+    // `--new-session` ignores it. An absent, malformed or otherwise unreadable
+    // record is no record: a new session starts and replaces it.
+    const recorded = yield* readExistingCodeReviewSession(sessionRecordPath);
+    if (recorded.kind === "newer-release") {
+      yield* telemetry.recordEvent(
+        makeStepCompletedTelemetryEvent({
+          runId,
+          operationId: info.shortName,
+          step: "code.review.prepare",
+          result: "failure",
+        }),
+      );
+      return { kind: "refused", message: recorded.message } satisfies PrepareCodeReviewResult;
     }
+    const existingSession =
+      !opts.newSession && recorded.kind === "record" ? recorded.session : undefined;
 
     if (existingSession !== undefined) {
       // Resume branch
@@ -633,6 +645,15 @@ export function reviewCodeHeadless(
       }),
     );
 
+    // A session record stamped by a newer phax is refused before any session
+    // runs, and neither file is written: this phax would replace it without
+    // what that release recorded.
+    const sessionPath = join(info.runPath, CODE_REVIEW_SESSION_FILENAME);
+    const recorded = yield* readExistingCodeReviewSession(sessionPath);
+    if (recorded.kind === "newer-release") {
+      return { kind: "failed", reason: recorded.message } satisfies HeadlessCodeReviewResult;
+    }
+
     const worklistRead = yield* loadCodeReviewWorklist(info, opts.bundledReviewSkill);
     if (Result.isFailure(worklistRead)) {
       return { kind: "failed", reason: worklistRead.failure } satisfies HeadlessCodeReviewResult;
@@ -754,7 +775,6 @@ export function reviewCodeHeadless(
 
     const review = assignCodeReviewIds(answer.success, opts.findingsAfter);
     const reviewPath = join(info.runPath, CODE_REVIEW_JSON_FILENAME);
-    const sessionPath = join(info.runPath, CODE_REVIEW_SESSION_FILENAME);
     const session: CodeReviewSession = {
       shortName: info.shortName,
       runId: info.runId,

@@ -267,9 +267,9 @@ describe("stamped run files", () => {
       expect(isRecord(written) && "version" in written).toBe(false);
     });
 
-    it("stamped above the running phax: review-code refuses it, naming the file, and leaves it unchanged", async () => {
+    /** Seed the run and a code-review-session.json stamped above the running phax; its text. */
+    function seedNewerSession(sessionPath: string): string {
       seedRun();
-      const sessionPath = join(runPath, "code-review-session.json");
       const newer = `${JSON.stringify(
         {
           $schema: schemaUrl("code-review-session", NEWER_RELEASE),
@@ -285,27 +285,39 @@ describe("stamped run files", () => {
         2,
       )}\n`;
       writeFileSync(sessionPath, newer);
-      const session = makeFakeSession();
+      return newer;
+    }
 
-      const result = await runnerCall(
-        [
-          makeReviewCodeCommand({
-            backendLayer: makeFakeBackend().layer,
-            gitLayer: makeFakeGit().layer,
-            githubLayer: makeFakeGitHub().layer,
-            sessionLayer: session.layer,
-          }),
-        ],
-        ["review-code", SHORT_NAME],
-      );
+    it.each([{ flags: [] }, { flags: ["--new-session"] }, { flags: ["--headless"] }])(
+      "stamped above the running phax: review-code $flags refuses it, naming the file, and leaves it unchanged",
+      async ({ flags }) => {
+        const sessionPath = join(runPath, "code-review-session.json");
+        const newer = seedNewerSession(sessionPath);
+        const backend = makeFakeBackend();
+        const session = makeFakeSession();
 
-      expect(result.code).toBe(1);
-      expect(result.err).toContain(
-        `${sessionPath}: code review session ${NEWER_RELEASE} is newer than this phax (${PHAX_RELEASE}) — upgrade phax to read it`,
-      );
-      expect(session.impl.invocations).toEqual([]);
-      expect(readFileSync(sessionPath, "utf8")).toBe(newer);
-    });
+        const result = await runnerCall(
+          [
+            makeReviewCodeCommand({
+              backendLayer: backend.layer,
+              gitLayer: makeFakeGit().layer,
+              githubLayer: makeFakeGitHub().layer,
+              sessionLayer: session.layer,
+            }),
+          ],
+          ["review-code", SHORT_NAME, ...flags],
+        );
+
+        expect(result.code).toBe(1);
+        expect(result.err).toContain(
+          `${sessionPath}: code review session ${NEWER_RELEASE} is newer than this phax (${PHAX_RELEASE}) — upgrade phax to read it`,
+        );
+        expect(session.impl.invocations).toEqual([]);
+        expect(backend.impl.runCalls).toEqual([]);
+        expect(readFileSync(sessionPath, "utf8")).toBe(newer);
+        expect(existsSync(join(runPath, "code-review.json"))).toBe(false);
+      },
+    );
   });
 
   describe("publication.json", () => {
