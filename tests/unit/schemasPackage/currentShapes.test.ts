@@ -27,6 +27,7 @@ import {
   parseAgentBinding,
   parseModelResolution,
   parseGlobalFileReconciliation,
+  parseConfigSnapshot,
   parseFindingFateRecordManifest,
   parseHandoffFindings,
   parsePhaseHandoff,
@@ -99,6 +100,7 @@ import {
   toLatestAgentBinding,
   toLatestModelResolution,
   toLatestGlobalFileReconciliation,
+  toLatestConfigSnapshot,
   toLatestHandoffFindings,
   toLatestPhaseHandoff,
   toLatestRevisionRecordManifest,
@@ -134,6 +136,7 @@ import {
   readAgentBindingFile,
   readModelResolutionFile,
   readGlobalFileReconciliationFile,
+  readConfigSnapshotFile,
   readCostLedgerFile,
   readGateAttributionFile,
   readInteractiveSessionFile,
@@ -352,6 +355,7 @@ const PACKAGE_LATEST: { readonly [F in FormatId]: PackageLatest } = {
     parseGlobalFileReconciliation,
     toLatestGlobalFileReconciliation,
   ),
+  "config-snapshot": latest(parseConfigSnapshot, toLatestConfigSnapshot),
   "decide-verdicts": latest(parseDecideVerdicts, toLatestDecideVerdicts),
   "phax-plan-extraction": latest(parsePhaxPlanExtraction, toLatestPhaxPlanExtraction),
 };
@@ -443,6 +447,10 @@ const BRIDGE_READERS: { readonly [F in FormatId]: BridgeReader | undefined } = {
   // the read, each entry written before review corrections given reviewCorrectedInPhases [].
   "global-file-reconciliation": (file, input) =>
     Result.map(readGlobalFileReconciliationFile(file, input), (read) => read.value),
+  // The reader reports the shape it read beside the snapshot; the snapshot is the read. A
+  // pre-schema one stays in its frozen shape, never lifted (covered below).
+  "config-snapshot": (file, input) =>
+    Result.map(readConfigSnapshotFile(file, input), (read) => read.value),
   // phax reads the first reading and the interactive handoff only as a turn's
   // answer, through readFirstReadingAnswer and readInteractiveHandoffAnswer,
   // which name no file.
@@ -473,11 +481,14 @@ const READ_BY_PHAX = FORMAT_IDS.filter((id) => BRIDGE_READERS[id] !== undefined)
 // recorded no gate profile: phax's reader of a current document refuses it,
 // and its sidecar lift agrees with the package (covered below). A pre-schema
 // run status recorded no mode or priority: phax reads it in its own shape,
-// never lifted, the package with both `Unknown` (covered below).
+// never lifted, the package with both `Unknown` (covered below). A pre-schema
+// config snapshot stays in its frozen shape in phax, `version` kept, never
+// lifted; the package drops `version` (covered below).
 const PRE_SCHEMA_READ_BY_PHAX = PRE_SCHEMA_FORMAT_IDS.filter(
   (id) =>
     BRIDGE_READERS[id] !== undefined &&
     id !== "run-status" &&
+    id !== "config-snapshot" &&
     id !== "plan-document" &&
     id !== "phase-status" &&
     id !== "spec-document" &&
@@ -564,6 +575,17 @@ describe("phax's bridge and the package agree", () => {
     expect(read(`/work/example-repo/${id}.json`, document)).toEqual(
       Result.succeed(PACKAGE_LATEST[id](document)),
     );
+  });
+
+  // Where they part: phax reads a pre-schema config snapshot in its frozen shape, `version`
+  // kept (phax resume then refuses it), and the package upgrades it without `version`, to
+  // the same facts.
+  it("config-snapshot: a pre-schema snapshot stays in its frozen shape in phax, and the package drops version", () => {
+    const document = preSchemaDocuments["config-snapshot"];
+    const read = readConfigSnapshotFile("/work/example-repo/config-snapshot.json", document);
+    expect(read).toEqual(Result.succeed({ shape: "pre-schema", value: document }));
+    const { version: _version, ...facts } = document;
+    expect(PACKAGE_LATEST["config-snapshot"](document)).toEqual(facts);
   });
 
   // Where they part: a pre-schema run status recorded no mode or priority. The

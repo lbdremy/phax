@@ -1,15 +1,19 @@
-// config-snapshot.json: the configuration layers `phax run` read from the main checkout, kept in
-// the run folder so every `phax resume` resolves the run's configuration from them and never from
-// a phax.json. Versioned inline (`version: 1`) like security.json; not a published format of the
-// schemas package. The layers are kept as the JSON read, and re-validated on use through the
-// rules loadConfig runs, so they are decoded here only as JSON values.
+// The `config-snapshot` document: `<run folder>/config-snapshot.json`, the
+// configuration layers `phax run` read from the main checkout, kept in the run
+// folder so every `phax resume` resolves the run's configuration from them and
+// never from a phax.json. A published format of the schemas package, written
+// with `$schema` and no `version`; every key is required and any other key is
+// refused, at the top level and in `sources`, `layers` and `reloads`. The
+// layers' content stays any JSON until the stamped-phax-json spec stamps
+// phax.json: it is re-validated on use through the rules loadConfig runs. A
+// file written before `$schema` is read by the frozen pre-schema module,
+// through the bridge (src/schemas/persisted.ts) only.
 import { Schema } from "effect";
 import { TimestampSchema } from "./questions.js";
+import { schemaUrlField } from "./schemaUrl.js";
 
-const LayerSchema = Schema.Json;
-
-const ConfigSnapshotSchema = Schema.Struct({
-  version: Schema.Literal(1),
+export const ConfigSnapshotFileSchema = Schema.Struct({
+  $schema: schemaUrlField("config-snapshot"),
   /** When the layers were read: at run start, or at the last `--reload-config`. */
   takenAt: TimestampSchema,
   /**
@@ -24,9 +28,9 @@ const ConfigSnapshotSchema = Schema.Struct({
   }),
   /** Each layer's JSON as read; null for an overlay that was absent. */
   layers: Schema.Struct({
-    project: LayerSchema,
-    localOverlay: Schema.NullOr(LayerSchema),
-    globalOverlay: Schema.NullOr(LayerSchema),
+    project: Schema.Json,
+    localOverlay: Schema.NullOr(Schema.Json),
+    globalOverlay: Schema.NullOr(Schema.Json),
   }),
   /** Every `phax resume --reload-config` that replaced the snapshot, oldest first. */
   reloads: Schema.Array(
@@ -38,16 +42,14 @@ const ConfigSnapshotSchema = Schema.Struct({
   ),
 });
 
-export type ConfigSnapshot = Schema.Schema.Type<typeof ConfigSnapshotSchema>;
+export type ConfigSnapshotFile = Schema.Schema.Type<typeof ConfigSnapshotFileSchema>;
 
-export const decodeConfigSnapshot = Schema.decodeUnknownResult(ConfigSnapshotSchema, {
+/** The snapshot in memory: the file without its `$schema`. */
+export type ConfigSnapshot = Omit<ConfigSnapshotFile, "$schema">;
+
+export const decodeConfigSnapshotFile = Schema.decodeUnknownResult(ConfigSnapshotFileSchema, {
   onExcessProperty: "error",
   reportInput: true,
 });
 
-const encodeSync = Schema.encodeSync(ConfigSnapshotSchema);
-
-/** The snapshot as written to disk. */
-export function encodeConfigSnapshot(snapshot: ConfigSnapshot): unknown {
-  return encodeSync(snapshot);
-}
+export const encodeConfigSnapshotFile = Schema.encodeSync(ConfigSnapshotFileSchema);

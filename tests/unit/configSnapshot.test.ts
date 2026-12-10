@@ -16,11 +16,12 @@ import type { LoadedConfig } from "../../src/app/loadConfig.js";
 import { ConfigSnapshotUnreadableError } from "../../src/domain/errors.js";
 import { FakeFileSystemImpl } from "../../src/infra/fakes/fs.js";
 import { FileSystem } from "../../src/ports/fs.js";
+import { type ConfigSnapshot, encodeConfigSnapshotFile } from "../../src/schemas/configSnapshot.js";
 import {
-  type ConfigSnapshot,
-  decodeConfigSnapshot,
-  encodeConfigSnapshot,
-} from "../../src/schemas/configSnapshot.js";
+  currentSchemaUrl,
+  readConfigSnapshotFile,
+  withSchemaUrl,
+} from "../../src/schemas/persisted.js";
 import { checkProperty, propertyTimeout } from "../helpers/property/harness.js";
 
 const repoRoot = "/repo";
@@ -45,7 +46,6 @@ const { json } = fc.letrec<{ json: Schema.Json }>((tie) => ({
 }));
 
 const snapshot: fc.Arbitrary<ConfigSnapshot> = fc.record({
-  version: fc.constant(1 as const),
   takenAt: instant,
   sources: fc.record({
     project: fc.constantFrom("phax.json", "packages/app/phax.json"),
@@ -82,33 +82,49 @@ function withFile(text: string | undefined): Layer.Layer<FileSystem> {
   return Layer.succeed(FileSystem, fake);
 }
 
+/** The snapshot as written: `$schema` first, at the format's current stamp. */
+function fileOf(value: ConfigSnapshot): ReturnType<typeof encodeConfigSnapshotFile> {
+  return encodeConfigSnapshotFile(withSchemaUrl("config-snapshot", value));
+}
+
+const readFile = (input: unknown) => readConfigSnapshotFile(configSnapshotPath(runPath), input);
+
 describe("config-snapshot.json shape", () => {
   it(
-    "decodes what it encodes, through the file's JSON text",
+    "reads back what it writes, through the file's JSON text, in its current shape",
     () => {
       checkProperty(snapshot, (value) => {
-        const text = JSON.stringify(encodeConfigSnapshot(value));
+        const text = JSON.stringify(fileOf(value));
         // The file's JSON, as a reader parses it (plain objects; -0 written as 0).
         const reread: unknown = JSON.parse(text);
-        const decoded = decodeConfigSnapshot(reread);
+        const read = readFile(reread);
+        if (Result.isFailure(read) || read.success.shape !== "current") return false;
         return (
-          Result.isSuccess(decoded) &&
-          isDeepStrictEqual(decoded.success, reread) &&
-          JSON.stringify(encodeConfigSnapshot(decoded.success)) === text
+          isDeepStrictEqual(withSchemaUrl("config-snapshot", read.success.value), reread) &&
+          JSON.stringify(fileOf(read.success.value)) === text
         );
       });
     },
     propertyTimeout(),
   );
 
-  it("refuses an unknown version, an extra key and a missing reload record", () => {
+  it("writes $schema first and no version", () => {
     const good = takeConfigSnapshot(loaded({ name: "acme" }), repoRoot, "2026-12-03T10:00:00.000Z");
-    expect(Result.isSuccess(decodeConfigSnapshot(encodeConfigSnapshot(good)))).toBe(true);
-    expect(Result.isFailure(decodeConfigSnapshot({ ...good, version: 2 }))).toBe(true);
-    expect(Result.isFailure(decodeConfigSnapshot({ ...good, extra: true }))).toBe(true);
+    const file = fileOf(good);
+    expect(Object.keys(file)).toEqual(["$schema", "takenAt", "sources", "layers", "reloads"]);
+    expect(file.$schema).toBe(currentSchemaUrl("config-snapshot"));
+  });
+
+  it("refuses a stamped version, an extra key, a missing reload record and a bad instant", () => {
+    const good = fileOf(
+      takeConfigSnapshot(loaded({ name: "acme" }), repoRoot, "2026-12-03T10:00:00.000Z"),
+    );
+    expect(Result.isSuccess(readFile(good))).toBe(true);
+    expect(Result.isFailure(readFile({ ...good, version: 1 }))).toBe(true);
+    expect(Result.isFailure(readFile({ ...good, extra: true }))).toBe(true);
     const { reloads: _reloads, ...withoutReloads } = good;
-    expect(Result.isFailure(decodeConfigSnapshot(withoutReloads))).toBe(true);
-    expect(Result.isFailure(decodeConfigSnapshot({ ...good, takenAt: "yesterday" }))).toBe(true);
+    expect(Result.isFailure(readFile(withoutReloads))).toBe(true);
+    expect(Result.isFailure(readFile({ ...good, takenAt: "yesterday" }))).toBe(true);
   });
 });
 
@@ -136,6 +152,21 @@ describe("readConfigSnapshot", () => {
     if (Result.isFailure(result)) {
       expect(result.failure).toBeInstanceOf(ConfigSnapshotUnreadableError);
       expect(result.failure.message).toContain("config-snapshot.json");
+    }
+  });
+
+  it("refuses a snapshot written before $schema, naming the file and its pre-schema shape", () => {
+    const { $schema: _schema, ...facts } = fileOf(
+      takeConfigSnapshot(loaded({ name: "acme" }), repoRoot, "2026-12-03T10:00:00.000Z"),
+    );
+    const result = read(withFile(JSON.stringify({ version: 1, ...facts })));
+    expect(Result.isFailure(result)).toBe(true);
+    if (Result.isFailure(result)) {
+      expect(result.failure).toBeInstanceOf(ConfigSnapshotUnreadableError);
+      expect(result.failure.path).toBe(configSnapshotPath(runPath));
+      expect(result.failure.message).toBe(
+        `${configSnapshotPath(runPath)}: a config snapshot written before $schema (pre-schema, version 1) is read only as a record — finish this run with the phax that started it`,
+      );
     }
   });
 

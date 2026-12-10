@@ -21,6 +21,7 @@ import {
   AgentBindingSchema,
   ModelResolutionSchema,
   GlobalFileReconciliationSchema,
+  ConfigSnapshotSchema,
   ComplianceReviewAnswerSchema,
   ComplianceReviewSchema,
   CostLedgerSchema,
@@ -74,6 +75,7 @@ import {
   parseAgentBinding,
   parseModelResolution,
   parseGlobalFileReconciliation,
+  parseConfigSnapshot,
   parseComplianceReviewAnswer,
   parseComplianceReview,
   parseCostLedger,
@@ -128,6 +130,7 @@ import { PublicationPreSchemaSchema } from "../../../src/schemas/history/publica
 import { AgentBindingPreSchemaSchema } from "../../../src/schemas/history/agent-binding/pre-schema.js";
 import { ModelResolutionPreSchemaSchema } from "../../../src/schemas/history/model-resolution/pre-schema.js";
 import { GlobalFileReconciliationPreSchemaSchema } from "../../../src/schemas/history/global-file-reconciliation/pre-schema.js";
+import { ConfigSnapshotPreSchemaSchema } from "../../../src/schemas/history/config-snapshot/pre-schema.js";
 import { ComplianceReviewV0_17_0Schema } from "../../../src/schemas/history/compliance-review/0.17.0.js";
 import { ComplianceReviewV0_32_0Schema } from "../../../src/schemas/history/compliance-review/0.32.0.js";
 import { ComplianceReviewPreSchemaSchema } from "../../../src/schemas/history/compliance-review/pre-schema.js";
@@ -214,6 +217,7 @@ import {
   readAgentBindingFile,
   readModelResolutionFile,
   readGlobalFileReconciliationFile,
+  readConfigSnapshotFile,
   readComplianceReviewFile,
   readCostLedgerFile,
   readDocumentSidecar,
@@ -958,6 +962,7 @@ const FROZEN_SPECS: { readonly [F in FormatId]?: ReadonlyArray<FrozenSpec> } = {
   "agent-binding": [shape("pre-schema", AgentBindingPreSchemaSchema)],
   "model-resolution": [shape("pre-schema", ModelResolutionPreSchemaSchema)],
   "global-file-reconciliation": [shape("pre-schema", GlobalFileReconciliationPreSchemaSchema)],
+  "config-snapshot": [shape("pre-schema", ConfigSnapshotPreSchemaSchema)],
   "spec-approvals": [shape("pre-schema", SpecApprovalsPreSchemaSchema)],
   "phase-record-manifest": [
     shape("pre-schema", PhaseRecordManifestPreSchemaSchema),
@@ -1348,6 +1353,13 @@ export const FORMAT_REGISTRY: { readonly [F in FormatId]: FormatEntry & { readon
     schema: GlobalFileReconciliationSchema,
     phax: read(runFile(readGlobalFileReconciliationFile)),
     parse: fromPackage(parseGlobalFileReconciliation),
+  }),
+  // A pre-schema snapshot is answered in its frozen shape, never lifted: its value is the
+  // package's. Only phax resume refuses it (currentShapeOnly), after this reader.
+  "config-snapshot": entry("config-snapshot", {
+    schema: ConfigSnapshotSchema,
+    phax: read(runFile(readConfigSnapshotFile)),
+    parse: fromPackage(parseConfigSnapshot),
   }),
 };
 

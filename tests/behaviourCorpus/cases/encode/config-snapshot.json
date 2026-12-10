@@ -1,0 +1,145 @@
+{
+  "subject": "encode/config-snapshot",
+  "cases": [
+    {
+      "name": "the spec's after example",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/config-snapshot/0.47.0.json",
+        "takenAt": "2026-12-10T09:14:03.000Z",
+        "sources": {
+          "project": "phax.json",
+          "localOverlay": null,
+          "globalOverlay": null
+        },
+        "layers": {
+          "project": {
+            "version": 1,
+            "protectedPaths": [
+              "phax.json"
+            ]
+          },
+          "localOverlay": null,
+          "globalOverlay": null
+        },
+        "reloads": []
+      },
+      "expected": {
+        "ok": true,
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/config-snapshot/0.47.0.json",
+          "layers": {
+            "globalOverlay": null,
+            "localOverlay": null,
+            "project": {
+              "protectedPaths": [
+                "phax.json"
+              ],
+              "version": 1
+            }
+          },
+          "reloads": [],
+          "sources": {
+            "globalOverlay": null,
+            "localOverlay": null,
+            "project": "phax.json"
+          },
+          "takenAt": "2026-12-10T09:14:03.000Z"
+        }
+      }
+    },
+    {
+      "name": "both overlays, a project layer key no phax.json defines and two reloads",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/config-snapshot/0.47.0.json",
+        "takenAt": "2026-12-10T11:02:41.512Z",
+        "sources": {
+          "project": "packages/garden/phax.json",
+          "localOverlay": "packages/garden/phax.local.json",
+          "globalOverlay": "/work/garden/phax-home/config.json"
+        },
+        "layers": {
+          "project": {
+            "version": 1,
+            "protectedPaths": [
+              "phax.json"
+            ],
+            "gardenSyncExtension": {
+              "beds": 4,
+              "seasons": [
+                "spring",
+                "autumn"
+              ]
+            }
+          },
+          "localOverlay": {
+            "agent": {
+              "maxFixAttempts": 2
+            }
+          },
+          "globalOverlay": {
+            "telemetry": {
+              "enabled": false
+            }
+          }
+        },
+        "reloads": [
+          {
+            "at": "2026-12-10T10:30:00.000Z",
+            "changed": true
+          },
+          {
+            "at": "2026-12-10T11:02:41.512Z",
+            "changed": false
+          }
+        ]
+      },
+      "expected": {
+        "ok": true,
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/config-snapshot/0.47.0.json",
+          "layers": {
+            "globalOverlay": {
+              "telemetry": {
+                "enabled": false
+              }
+            },
+            "localOverlay": {
+              "agent": {
+                "maxFixAttempts": 2
+              }
+            },
+            "project": {
+              "gardenSyncExtension": {
+                "beds": 4,
+                "seasons": [
+                  "spring",
+                  "autumn"
+                ]
+              },
+              "protectedPaths": [
+                "phax.json"
+              ],
+              "version": 1
+            }
+          },
+          "reloads": [
+            {
+              "at": "2026-12-10T10:30:00.000Z",
+              "changed": true
+            },
+            {
+              "at": "2026-12-10T11:02:41.512Z",
+              "changed": false
+            }
+          ],
+          "sources": {
+            "globalOverlay": "/work/garden/phax-home/config.json",
+            "localOverlay": "packages/garden/phax.local.json",
+            "project": "packages/garden/phax.json"
+          },
+          "takenAt": "2026-12-10T11:02:41.512Z"
+        }
+      }
+    }
+  ]
+}

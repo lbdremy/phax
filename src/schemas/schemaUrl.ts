@@ -90,6 +90,7 @@ export const FORMAT_IDS = [
   "agent-binding",
   "model-resolution",
   "global-file-reconciliation",
+  "config-snapshot",
 ] as const;
 
 export type FormatId = (typeof FORMAT_IDS)[number];

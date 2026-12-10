@@ -172,6 +172,12 @@ import type {
   LatestGlobalFileReconciliation,
   parseGlobalFileReconciliation,
   toLatestGlobalFileReconciliation,
+  ConfigSnapshot,
+  ConfigSnapshotPreSchema,
+  ConfigSnapshotShape,
+  LatestConfigSnapshot,
+  parseConfigSnapshot,
+  toLatestConfigSnapshot,
   DecisionRecordManifestV0_25_0,
   DecisionRecordManifestV0_28_0,
   DecisionRecordManifestV0_30_0,
@@ -515,6 +521,11 @@ import type {
 } from "../../src/schemas/globalReconciliation.js";
 import type { GlobalFileReconciliationPreSchema as FrozenGlobalFileReconciliation } from "../../src/schemas/history/global-file-reconciliation/pre-schema.js";
 import type {
+  ConfigSnapshot as PhaxConfigSnapshot,
+  ConfigSnapshotFile as PhaxConfigSnapshotFile,
+} from "../../src/schemas/configSnapshot.js";
+import type { ConfigSnapshotPreSchema as FrozenConfigSnapshot } from "../../src/schemas/history/config-snapshot/pre-schema.js";
+import type {
   DecisionRecordManifest as PhaxDecisionRecordManifest,
   DecisionRecordManifestFile as PhaxDecisionRecordManifestFile,
 } from "../../src/schemas/decisionRecord.js";
@@ -836,6 +847,7 @@ const formats: Equals<
   | "agent-binding"
   | "model-resolution"
   | "global-file-reconciliation"
+  | "config-snapshot"
   | "architecture-request"
   | "architecture-report"
   | "oracle-request"
@@ -1784,6 +1796,34 @@ if (document.ok && document.format === "global-file-reconciliation") {
     typeof document.value,
     FrozenGlobalFileReconciliation | PhaxGlobalFileReconciliationFile
   > = true;
+  void exact;
+}
+// The config snapshot phax wrote before $schema: its frozen module's type as
+// the pre-schema shape, phax's own file type as the current one, and an
+// in-memory value with neither $schema nor version, its layers any JSON.
+const configSnapshotTypes: [
+  Equals<ConfigSnapshot, PhaxConfigSnapshotFile>,
+  Equals<ConfigSnapshotPreSchema, FrozenConfigSnapshot>,
+  Equals<ConfigSnapshotShape, "pre-schema" | Current<"config-snapshot">>,
+  Equals<ShapeValue<typeof parseConfigSnapshot, "pre-schema">, FrozenConfigSnapshot>,
+  Equals<
+    ShapeValue<typeof parseConfigSnapshot, Current<"config-snapshot">>,
+    PhaxConfigSnapshotFile
+  >,
+  Equals<LatestConfigSnapshot, PhaxConfigSnapshot>,
+  Equals<
+    Parameters<typeof toLatestConfigSnapshot>,
+    [value: FrozenConfigSnapshot | PhaxConfigSnapshotFile]
+  >,
+] = [true, true, true, true, true, true, true];
+void configSnapshotTypes;
+declare const latestConfigSnapshot: LatestConfigSnapshot;
+// @ts-expect-error: the in-memory config snapshot carries no $schema
+void latestConfigSnapshot.$schema;
+// @ts-expect-error: the in-memory config snapshot carries no version
+void latestConfigSnapshot.version;
+if (document.ok && document.format === "config-snapshot") {
+  const exact: Equals<typeof document.value, FrozenConfigSnapshot | PhaxConfigSnapshotFile> = true;
   void exact;
 }
 // The decide verdicts file is born with $schema: phax's own types, both ways,

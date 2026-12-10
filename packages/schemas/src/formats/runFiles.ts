@@ -61,6 +61,17 @@ import {
   type GlobalFileReconciliation,
   type GlobalFileReconciliationFile,
 } from "../../../../src/schemas/globalReconciliation.js";
+import {
+  ConfigSnapshotPreSchemaSchema,
+  decodeConfigSnapshotPreSchema,
+  type ConfigSnapshotPreSchema,
+} from "../../../../src/schemas/history/config-snapshot/pre-schema.js";
+import {
+  ConfigSnapshotFileSchema,
+  decodeConfigSnapshotFile,
+  type ConfigSnapshot,
+  type ConfigSnapshotFile,
+} from "../../../../src/schemas/configSnapshot.js";
 import { CURRENT_SHAPES } from "../generated/index.js";
 import type { ParsedShape } from "../parsed.js";
 import { UNKNOWN, defineFormat, type CurrentShapeName, type Unknown } from "../shapes.js";
@@ -364,4 +375,45 @@ export function toLatestGlobalFileReconciliation(
     missing: value.missing.map(latestGlobalFileEntry),
     attentionPoints: value.attentionPoints.map(latestGlobalFileEntry),
   };
+}
+
+// ── config snapshot
+
+export type ConfigSnapshotShapes = { "pre-schema": ConfigSnapshotPreSchema } & {
+  [K in CurrentShapeName<"config-snapshot">]: ConfigSnapshotFile;
+};
+
+/** The id of every config snapshot shape the package reads. */
+export type ConfigSnapshotShape = keyof ConfigSnapshotShapes;
+
+export const configSnapshotFormat = defineFormat<ConfigSnapshotShapes>({
+  id: "config-snapshot",
+  label: "config snapshot",
+  preSchema: { schema: ConfigSnapshotPreSchemaSchema, decode: decodeConfigSnapshotPreSchema },
+  releases: [],
+  current: {
+    name: CURRENT_SHAPES["config-snapshot"],
+    shape: { schema: ConfigSnapshotFileSchema, decode: decodeConfigSnapshotFile },
+  },
+});
+
+/** Reads a run's `config-snapshot.json`. Never throws. */
+export const parseConfigSnapshot: (input: unknown) => ParsedShape<ConfigSnapshotShapes> =
+  configSnapshotFormat.parse;
+
+/**
+ * The latest config snapshot: phax's in-memory value, with no `version` and no
+ * `$schema`. Its layers are any JSON, as read.
+ */
+export type LatestConfigSnapshot = ConfigSnapshot;
+
+/**
+ * Upgrades a parsed config snapshot in memory: drops `$schema` or `version`,
+ * keeps every other fact, and the layers as read.
+ */
+export function toLatestConfigSnapshot(
+  value: ConfigSnapshotPreSchema | ConfigSnapshotFile,
+): LatestConfigSnapshot {
+  const { takenAt, sources, layers, reloads } = value;
+  return { takenAt, sources, layers, reloads };
 }

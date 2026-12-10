@@ -10,13 +10,9 @@ import { join, relative, sep } from "node:path";
 import { Effect, Result, type Schema } from "effect";
 import { ConfigSnapshotUnreadableError } from "../domain/errors.js";
 import { FileSystem, type FsError } from "../ports/fs.js";
-import {
-  type ConfigSnapshot,
-  decodeConfigSnapshot,
-  encodeConfigSnapshot,
-} from "../schemas/configSnapshot.js";
+import { type ConfigSnapshot, encodeConfigSnapshotFile } from "../schemas/configSnapshot.js";
+import { currentShapeOnly, readConfigSnapshotFile, withSchemaUrl } from "../schemas/persisted.js";
 import type { ResolvedConfig } from "../schemas/phaxConfig.js";
-import { formatParseError } from "../schemas/formatError.js";
 import {
   type ConfigLayers,
   type ConfigRoots,
@@ -52,7 +48,6 @@ export function takeConfigSnapshot(
   takenAt: string,
 ): ConfigSnapshot {
   return {
-    version: 1,
     takenAt,
     sources: {
       project: repoRelative(configRoot, loaded.files.project),
@@ -105,23 +100,24 @@ export function reloadConfigSnapshot(
   };
 }
 
-/** Writes the snapshot to `<runPath>/config-snapshot.json`, replacing any. */
+/** Writes the snapshot to `<runPath>/config-snapshot.json`, `$schema` first, replacing any. */
 export function writeConfigSnapshot(
   runPath: string,
   snapshot: ConfigSnapshot,
 ): Effect.Effect<void, FsError, FileSystem> {
   return Effect.gen(function* () {
     const fs = yield* FileSystem;
-    yield* fs.writeAtomic(
-      configSnapshotPath(runPath),
-      `${JSON.stringify(encodeConfigSnapshot(snapshot), null, 2)}\n`,
-    );
+    const file = encodeConfigSnapshotFile(withSchemaUrl("config-snapshot", snapshot));
+    yield* fs.writeAtomic(configSnapshotPath(runPath), `${JSON.stringify(file, null, 2)}\n`);
   });
 }
 
 /**
- * The run folder's snapshot, decoded; null when the run has none (a run started before
- * config-snapshot.json existed). A file that does not read, parse or decode is refused.
+ * The run folder's snapshot, in its current shape; null when the run has none (a run started
+ * before config-snapshot.json existed). It is read through the bridge and only in its current
+ * shape: a snapshot written before `$schema` is refused by name (`currentShapeOnly`), never
+ * lifted. A file that does not read, parse or decode, or is stamped by a newer phax, is refused
+ * with the bridge's message. Writes nothing.
  */
 export function readConfigSnapshot(
   runPath: string,
@@ -138,16 +134,19 @@ export function readConfigSnapshot(
     if (!present) return null;
     const text = yield* fs.readText(path).pipe(Effect.mapError(unreadable));
     const raw = yield* Effect.try({ try: (): unknown => JSON.parse(text), catch: unreadable });
-    const decoded = decodeConfigSnapshot(raw);
-    if (Result.isFailure(decoded)) {
+    const read = Result.flatMap(readConfigSnapshotFile(path, raw), (snapshot) =>
+      currentShapeOnly(snapshot, {
+        file: path,
+        format: "config-snapshot",
+        label: "config snapshot",
+      }),
+    );
+    if (Result.isFailure(read)) {
       return yield* Effect.fail(
-        new ConfigSnapshotUnreadableError({
-          path,
-          message: `Invalid ${CONFIG_SNAPSHOT_FILE} at "${path}":\n${formatParseError(decoded.failure)}`,
-        }),
+        new ConfigSnapshotUnreadableError({ path, message: read.failure.message }),
       );
     }
-    return decoded.success;
+    return read.success;
   });
 }
 

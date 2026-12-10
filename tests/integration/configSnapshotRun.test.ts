@@ -28,7 +28,8 @@ import { NodeFileSystemLayer } from "../../src/infra/fs.js";
 import { NodeGitLayer } from "../../src/infra/git.js";
 import { NodeShellLayer } from "../../src/infra/shell.js";
 import { NoopSystemTelemetryLayer } from "../../src/ports/systemTelemetry.js";
-import { decodeConfigSnapshot } from "../../src/schemas/configSnapshot.js";
+import type { ConfigSnapshot } from "../../src/schemas/configSnapshot.js";
+import { currentSchemaUrl, readConfigSnapshotFile } from "../../src/schemas/persisted.js";
 import type { ResolvedConfig } from "../../src/schemas/phaxConfig.js";
 import type { PhaxPlan, PhaxPlanPhase } from "../../src/schemas/phaxPlan.js";
 import type { ProviderConfig } from "../../src/schemas/providerConfig.js";
@@ -344,8 +345,26 @@ function resumeConfig(cwd: string, reload: boolean, now = new Date().toISOString
 }
 
 const readSnapshotText = (runPath: string) => readFileSync(configSnapshotPath(runPath), "utf8");
-const readSnapshot = (runPath: string) =>
-  Result.getOrThrow(decodeConfigSnapshot(JSON.parse(readSnapshotText(runPath))));
+
+/** The run's snapshot, read through the bridge as `phax resume` reads it: its current shape only. */
+const readSnapshot = (runPath: string): ConfigSnapshot => {
+  const file = configSnapshotPath(runPath);
+  const read = readConfigSnapshotFile(file, JSON.parse(readSnapshotText(runPath)));
+  if (Result.isFailure(read)) throw new Error(read.failure.message);
+  if (read.success.shape !== "current") throw new Error(`${file}: not in its current shape`);
+  return read.success.value;
+};
+
+/** Whether the run's config-snapshot.json starts with the config-snapshot `$schema` and holds no `version`. */
+function expectWrittenStamped(runPath: string): void {
+  const written: unknown = JSON.parse(readSnapshotText(runPath));
+  if (typeof written !== "object" || written === null || Array.isArray(written)) {
+    throw new Error("config-snapshot.json holds no JSON object");
+  }
+  expect(Object.keys(written)[0]).toBe("$schema");
+  expect(Object.entries(written)[0]?.[1]).toBe(currentSchemaUrl("config-snapshot"));
+  expect(Object.hasOwn(written, "version")).toBe(false);
+}
 
 const readPosture = (runPath: string, phaseId: string): SecurityPosture =>
   Result.getOrThrow(
@@ -397,7 +416,9 @@ describe("ac-run-snapshot: phax run snapshots the main checkout's configuration"
       ]);
       const run = await createRun(loaded, 1);
 
-      // The snapshot exists before any phase starts and holds the main checkout's layers.
+      // The snapshot exists before any phase starts, written stamped, and holds the main
+      // checkout's layers.
+      expectWrittenStamped(run.runPath);
       const snapshot = readSnapshot(run.runPath);
       expect(snapshot.layers).toEqual({
         project: phaxJson(),
@@ -510,6 +531,7 @@ describe("ac-reload-config: --reload-config replaces the snapshot", () => {
         ),
       );
 
+      expectWrittenStamped(run.runPath);
       const snapshot = readSnapshot(run.runPath);
       expect(snapshot.layers.project).toEqual(phaxJson({ protectedPaths: [".ruleset.json"] }));
       expect(snapshot.takenAt).toBe(at);

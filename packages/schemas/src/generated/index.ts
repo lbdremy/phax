@@ -62,4 +62,5 @@ export const CURRENT_SHAPES = {
   "agent-binding": "next",
   "model-resolution": "next",
   "global-file-reconciliation": "next",
+  "config-snapshot": "next",
 } as const;
