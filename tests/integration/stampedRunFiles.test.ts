@@ -684,22 +684,19 @@ describe("stamped run files", () => {
   });
 
   describe("config-snapshot.json", () => {
-    // The spec's §6 before example: the snapshot a run written before $schema holds.
-    const preSchemaSnapshot = `${JSON.stringify(
-      {
-        version: 1,
-        takenAt: "2026-12-10T09:14:03.000Z",
-        sources: { project: "phax.json", localOverlay: null, globalOverlay: null },
-        layers: {
-          project: { version: 1, protectedPaths: ["phax.json"] },
-          localOverlay: null,
-          globalOverlay: null,
-        },
-        reloads: [],
+    /** The snapshot's recorded facts, without `version` or `$schema`. */
+    const snapshotFacts = {
+      takenAt: "2026-12-10T09:14:03.000Z",
+      sources: { project: "phax.json", localOverlay: null, globalOverlay: null },
+      layers: {
+        project: { version: 1, protectedPaths: ["phax.json"] },
+        localOverlay: null,
+        globalOverlay: null,
       },
-      null,
-      2,
-    )}\n`;
+      reloads: [],
+    };
+    // The spec's §6 before example: the snapshot a run written before $schema holds.
+    const preSchemaSnapshot = `${JSON.stringify({ version: 1, ...snapshotFacts }, null, 2)}\n`;
 
     /** Every file under `root`, by its path, with its bytes. */
     function filesUnder(root: string): Map<string, string> {
@@ -726,6 +723,32 @@ describe("stamped run files", () => {
       expect(result.code).toBe(2);
       expect(result.err).toContain(
         `${snapshotPath}: a config snapshot written before $schema (pre-schema, version 1) is read only as a record — finish this run with the phax that started it`,
+      );
+      expect(filesUnder(runPath)).toEqual(runBefore);
+      expect(filesUnder(worktreePath)).toEqual(worktreeBefore);
+    });
+
+    it("stamped above the running phax: resume --yes refuses it, naming the file and saying to upgrade phax, and writes nothing", async () => {
+      seedRun();
+      seedRegistry();
+      writeFileSync(join(worktreePath, "garden.txt"), "beds: 4\n");
+      const snapshotPath = join(runPath, "config-snapshot.json");
+      writeFileSync(
+        snapshotPath,
+        `${JSON.stringify(
+          { $schema: schemaUrl("config-snapshot", NEWER_RELEASE), ...snapshotFacts },
+          null,
+          2,
+        )}\n`,
+      );
+      const runBefore = filesUnder(runPath);
+      const worktreeBefore = filesUnder(worktreePath);
+
+      const result = await runnerCall([makeResumeCommand()], ["resume", SHORT_NAME, "--yes"]);
+
+      expect(result.code).toBe(2);
+      expect(result.err).toContain(
+        `${snapshotPath}: config snapshot ${NEWER_RELEASE} is newer than this phax (${PHAX_RELEASE}) — upgrade phax to read it`,
       );
       expect(filesUnder(runPath)).toEqual(runBefore);
       expect(filesUnder(worktreePath)).toEqual(worktreeBefore);
