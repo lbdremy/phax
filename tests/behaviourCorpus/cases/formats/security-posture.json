@@ -1335,7 +1335,7 @@
       },
       "expected": {
         "ok": false,
-        "refusal": "$schema: security-posture 99.0.0 is newer than @lbdremy/phax-schemas 0.47.0 — upgrade the package"
+        "refusal": "$schema: security-posture 99.0.0 is newer than @lbdremy/phax-schemas {package-version} — upgrade the package"
       }
     },
     {
@@ -1480,7 +1480,7 @@
       },
       "expected": {
         "ok": false,
-        "refusal": "version: security posture older than the first release that writes $schema — not supported (is missing)"
+        "refusal": "version: security posture {older-than-release:0.47.0} — not supported (is missing)"
       }
     },
     {
