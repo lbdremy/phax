@@ -16,6 +16,17 @@ import {
   decodeCodeReviewSessionPreSchema,
   type CodeReviewSessionPreSchema,
 } from "../../../../src/schemas/history/code-review-session/pre-schema.js";
+import {
+  PublicationPreSchemaSchema,
+  decodePublicationPreSchema,
+  type PublicationPreSchema,
+} from "../../../../src/schemas/history/publication/pre-schema.js";
+import {
+  PublicationFileSchema,
+  decodePublicationFile,
+  type Publication,
+  type PublicationFile,
+} from "../../../../src/schemas/publication.js";
 import { CURRENT_SHAPES } from "../generated/index.js";
 import type { ParsedShape } from "../parsed.js";
 import { defineFormat, type CurrentShapeName } from "../shapes.js";
@@ -56,4 +67,50 @@ export function toLatestCodeReviewSession(
 ): LatestCodeReviewSession {
   const { shortName, runId, provider, sessionId, worktreePath, createdAt, updatedAt } = value;
   return { shortName, runId, provider, sessionId, worktreePath, createdAt, updatedAt };
+}
+
+// ── publication record
+
+export type PublicationShapes = { "pre-schema": PublicationPreSchema } & {
+  [K in CurrentShapeName<"publication">]: PublicationFile;
+};
+
+/** The id of every publication record shape the package reads. */
+export type PublicationShape = keyof PublicationShapes;
+
+export const publicationFormat = defineFormat<PublicationShapes>({
+  id: "publication",
+  label: "publication record",
+  preSchema: { schema: PublicationPreSchemaSchema, decode: decodePublicationPreSchema },
+  releases: [],
+  current: {
+    name: CURRENT_SHAPES.publication,
+    shape: { schema: PublicationFileSchema, decode: decodePublicationFile },
+  },
+});
+
+/** Reads a run's `publication.json`. Never throws. */
+export const parsePublication: (input: unknown) => ParsedShape<PublicationShapes> =
+  publicationFormat.parse;
+
+/** The latest publication record: phax's in-memory value, with no `version` and no `$schema`. */
+export type LatestPublication = Publication;
+
+/** Upgrades a parsed publication record in memory: drops `$schema` or `version`, keeps every other fact. */
+export function toLatestPublication(
+  value: PublicationPreSchema | PublicationFile,
+): LatestPublication {
+  const { enabled, provider, remote, branch, pushStatus, prStatus, createdAt } = value;
+  return {
+    enabled,
+    provider,
+    remote,
+    branch,
+    ...(value.baseBranch === undefined ? {} : { baseBranch: value.baseBranch }),
+    pushStatus,
+    prStatus,
+    ...(value.pullRequestUrl === undefined ? {} : { pullRequestUrl: value.pullRequestUrl }),
+    createdAt,
+    ...(value.failureReason === undefined ? {} : { failureReason: value.failureReason }),
+  };
 }

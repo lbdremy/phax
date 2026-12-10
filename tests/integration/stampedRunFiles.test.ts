@@ -5,6 +5,9 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Result } from "effect";
 import { decodeClaudeSessionId } from "../../src/domain/branded.js";
+import { lsCommand } from "../../src/cli/definitions/ls.js";
+import { makePublishPrCommand } from "../../src/cli/definitions/publishPr.js";
+import { makeResumeCommand } from "../../src/cli/definitions/resume.js";
 import { makeReviewCodeCommand } from "../../src/cli/definitions/review.js";
 import { makeFakeBackend } from "../../src/infra/fakes/backend.js";
 import { makeFakeGit } from "../../src/infra/fakes/git.js";
@@ -17,6 +20,7 @@ import { isolateGit } from "../helpers/isolateGit.js";
 import { isolatePhaxHome } from "../helpers/isolatePhaxHome.js";
 import { phaxPlanJson } from "../helpers/costHistory.js";
 import { phaseStatusFile } from "../helpers/phaseStatusFixture.js";
+import { phaseReconciliationFile } from "../helpers/reconciliationFixture.js";
 import { runStatusFile } from "../helpers/runStatusFixture.js";
 import { runnerCall } from "../helpers/runnerCall.js";
 import { removeTempDir } from "../helpers/tempGit.js";
@@ -242,6 +246,128 @@ describe("stamped run files", () => {
       );
       expect(session.impl.invocations).toEqual([]);
       expect(readFileSync(sessionPath, "utf8")).toBe(newer);
+    });
+  });
+
+  describe("publication.json", () => {
+    const PR_URL = "https://github.com/example/garden/pull/42";
+    const FINAL_BRANCH = `feature/${SHORT_NAME}--phase-01`;
+
+    /** The registry `phax ls` reads, listing the seeded run. */
+    function seedRegistry(): void {
+      writeFileSync(
+        join(stateRoot, "registry.json"),
+        JSON.stringify({
+          $schema: currentSchemaUrl("registry"),
+          runs: [
+            {
+              namespace: "test",
+              shortName: SHORT_NAME,
+              runId: RUN_ID,
+              state: "review_open",
+              branch: `phax/${SHORT_NAME}`,
+              projectName: "test",
+              phasesCount: 1,
+              createdAt: NOW,
+              updatedAt: NOW,
+            },
+          ],
+        }),
+      );
+    }
+
+    /** The `pullRequest` of the seeded run's row in `phax ls --json`. */
+    async function listedPullRequest(): Promise<unknown> {
+      const result = await runnerCall([lsCommand], ["ls", "--json"]);
+      expect(result.code, result.err).toBe(0);
+      const list: unknown = JSON.parse(result.out);
+      const runs = isRecord(list) ? list["runs"] : undefined;
+      if (!Array.isArray(runs)) throw new Error(`no runs in ${result.out}`);
+      const row: unknown = runs.find((r: unknown) => isRecord(r) && r["shortName"] === SHORT_NAME);
+      return isRecord(row) ? row["pullRequest"] : undefined;
+    }
+
+    it("is written stamped by publish-pr, and ls --json answers its pull request URL", async () => {
+      seedRun();
+      seedRegistry();
+      // The review handoff publish-pr regenerates reads the phase's reconciliation and handoff.
+      writeFileSync(join(runPath, "review-handoff.md"), "# Review Handoff\n");
+      writeFileSync(
+        join(runPath, "phase-01", "file-reconciliation.json"),
+        JSON.stringify(phaseReconciliationFile("phase-01")),
+      );
+      writeFileSync(join(runPath, "phase-01", "file-reconciliation.md"), "No deviation.\n");
+      writeFileSync(join(runPath, "phase-01", "phase-handoff.md"), "Garden handoff.\n");
+      const git = makeFakeGit();
+      git.impl.addExistingBranch(FINAL_BRANCH);
+      git.impl.addExistingRemote("origin");
+      const github = makeFakeGitHub();
+      github.impl.setCreatedPrUrl(PR_URL);
+
+      const published = await runnerCall(
+        [makePublishPrCommand({ gitLayer: git.layer, githubLayer: github.layer })],
+        ["publish-pr", SHORT_NAME],
+      );
+
+      expect(published.code, published.err).toBe(0);
+      const written: unknown = JSON.parse(readFileSync(join(runPath, "publication.json"), "utf8"));
+      if (!isRecord(written)) throw new Error("publication.json holds no JSON object");
+      expect(Object.keys(written)[0]).toBe("$schema");
+      expect(written["$schema"]).toBe(currentSchemaUrl("publication"));
+      expect("version" in written).toBe(false);
+      expect(written["pullRequestUrl"]).toBe(PR_URL);
+      expect(await listedPullRequest()).toBe(PR_URL);
+    });
+
+    it("written before $schema (version 1): ls --json answers its pull request URL", async () => {
+      seedRun();
+      seedRegistry();
+      writeFileSync(
+        join(runPath, "publication.json"),
+        JSON.stringify({
+          version: 1,
+          enabled: true,
+          provider: "github",
+          remote: "origin",
+          branch: FINAL_BRANCH,
+          baseBranch: "main",
+          pushStatus: "pushed",
+          prStatus: "created",
+          pullRequestUrl: PR_URL,
+          createdAt: NOW,
+        }),
+      );
+
+      expect(await listedPullRequest()).toBe(PR_URL);
+    });
+
+    it("stamped above the running phax: resume refuses it, naming the file, and leaves it unchanged", async () => {
+      seedRun();
+      const publicationPath = join(runPath, "publication.json");
+      const newer = `${JSON.stringify(
+        {
+          $schema: schemaUrl("publication", NEWER_RELEASE),
+          enabled: true,
+          provider: "github",
+          remote: "origin",
+          branch: FINAL_BRANCH,
+          pushStatus: "pushed",
+          prStatus: "created",
+          pullRequestUrl: PR_URL,
+          createdAt: NOW,
+        },
+        null,
+        2,
+      )}\n`;
+      writeFileSync(publicationPath, newer);
+
+      const result = await runnerCall([makeResumeCommand()], ["resume", SHORT_NAME]);
+
+      expect(result.code).toBe(1);
+      expect(result.err).toContain(
+        `${publicationPath}: publication record ${NEWER_RELEASE} is newer than this phax (${PHAX_RELEASE}) — upgrade phax to read it`,
+      );
+      expect(readFileSync(publicationPath, "utf8")).toBe(newer);
     });
   });
 });

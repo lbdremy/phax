@@ -1,7 +1,6 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { Result } from "effect";
-import { decodePublication } from "../schemas/publication.js";
 import type { ShortName } from "../domain/branded.js";
 import { decodeBranchName } from "../domain/branded.js";
 import type { RunReviewInfo } from "../domain/runReviewInfo.js";
@@ -10,6 +9,7 @@ import {
   readPhaseStatusFile,
   readPhaxPlanFile,
   readRunStatusFile,
+  readPublicationFile,
   runStatusView,
   type AnyShapePhaxPlan,
 } from "../schemas/persisted.js";
@@ -57,8 +57,13 @@ function tryReadJson(path: string): unknown {
  * cannot be read, or it holds no URL.
  */
 export function readPullRequestUrl(runPath: string): string | undefined {
-  const decoded = decodePublication(tryReadJson(join(runPath, "publication.json")));
-  return Result.isSuccess(decoded) ? decoded.success.pullRequestUrl : undefined;
+  const path = join(runPath, "publication.json");
+  const json = tryReadJson(path);
+  if (json === undefined) return undefined;
+  // Display only, one row among many: a record stamped by a newer phax is shown
+  // as unreadable, as a newer run-status.json leaves its row without details.
+  const read = readPublicationFile(path, json);
+  return Result.isSuccess(read) ? read.success.value.pullRequestUrl : undefined;
 }
 
 /**

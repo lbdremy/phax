@@ -194,9 +194,11 @@ describe("publishRun", () => {
 
     const pubJson = fs.impl.getFile(`${runPath}/publication.json`);
     expect(pubJson).toBeDefined();
-    const pub = JSON.parse(pubJson!) as { pullRequestUrl: string; version: number };
-    expect(pub.version).toBe(1);
-    expect(pub.pullRequestUrl).toBe("https://github.com/owner/repo/pull/42");
+    const pub = JSON.parse(pubJson!) as Record<string, unknown>;
+    expect(Object.keys(pub)[0]).toBe("$schema");
+    expect(pub["$schema"]).toBe(currentSchemaUrl("publication"));
+    expect("version" in pub).toBe(false);
+    expect(pub["pullRequestUrl"]).toBe("https://github.com/owner/repo/pull/42");
 
     const report = fs.impl.getFile(`${runPath}/final-report.md`);
     expect(report).toBeDefined();

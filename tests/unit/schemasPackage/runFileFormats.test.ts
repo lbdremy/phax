@@ -9,7 +9,9 @@ import { CURRENT_SHAPES } from "../../../packages/schemas/src/generated/index.js
 import {
   parseCodeReviewSession,
   parseDocument,
+  parsePublication,
   toLatestCodeReviewSession,
+  toLatestPublication,
 } from "../../../packages/schemas/src/index.js";
 import { preSchemaUnsupportedMessage } from "../../../packages/schemas/src/shapes.js";
 import { currentSchemaUrl } from "../../../src/schemas/persisted.js";
@@ -78,6 +80,88 @@ describe("code-review-session", () => {
       ok: true,
       format: "code-review-session",
       shape: CURRENT_SHAPES["code-review-session"],
+      value: after,
+    });
+  });
+});
+
+describe("publication", () => {
+  // The facts of the spec's §6 before and after examples.
+  const publication = {
+    enabled: true,
+    provider: "github",
+    remote: "origin",
+    branch: "phax/garden-sync",
+    baseBranch: "main",
+    pushStatus: "pushed",
+    prStatus: "created",
+    pullRequestUrl: "https://github.com/example/garden/pull/42",
+    createdAt: "2026-12-10T10:02:11.000Z",
+  } as const;
+  const before = { version: 1, ...publication } as const;
+  const after = { $schema: currentSchemaUrl("publication"), ...publication };
+
+  it("reads the after example at the current shape", () => {
+    expect(parsePublication(after)).toEqual({
+      ok: true,
+      shape: CURRENT_SHAPES.publication,
+      value: after,
+    });
+  });
+
+  it("reads the before example as pre-schema", () => {
+    expect(parsePublication(before)).toEqual({ ok: true, shape: "pre-schema", value: before });
+  });
+
+  it("upgrades both examples to the same value, with neither $schema nor version", () => {
+    expect(toLatestPublication(after)).toEqual(publication);
+    expect(toLatestPublication(before)).toEqual(publication);
+  });
+
+  it("upgrades a failed publication without the keys it never had", () => {
+    const failed = {
+      version: 1,
+      enabled: true,
+      provider: "github",
+      remote: "origin",
+      branch: "phax/garden-sync",
+      pushStatus: "failed",
+      prStatus: "not_attempted",
+      createdAt: "2026-12-10T10:02:11.000Z",
+      failureReason: "the remote refused the push",
+    } as const;
+    const { version: _version, ...latest } = failed;
+    expect(toLatestPublication(failed)).toStrictEqual(latest);
+  });
+
+  it("refuses a stamped document carrying version at version", () => {
+    const result = parsePublication({ ...after, version: 1 });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error.path).toBe("version");
+  });
+
+  // Until a release renames `next`, no release has written its $schema: the
+  // refusal names none. Once one has, it names that release.
+  it("refuses a document without $schema outside the pre-schema shape as older than its first $schema release", () => {
+    const current = CURRENT_SHAPES.publication;
+    const result = parsePublication(publication);
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.error.path).toBe("version");
+    expect(result.error.message).toBe(
+      preSchemaUnsupportedMessage(
+        "publication record",
+        "is missing",
+        isRelease(current) ? current : null,
+      ),
+    );
+  });
+
+  it("is identified by parseDocument from its $schema as publication", () => {
+    expect(parseDocument(after)).toEqual({
+      ok: true,
+      format: "publication",
+      shape: CURRENT_SHAPES.publication,
       value: after,
     });
   });

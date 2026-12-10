@@ -86,6 +86,7 @@ export const FORMAT_IDS = [
   "phase-handoff",
   "handoff-findings",
   "code-review-session",
+  "publication",
 ] as const;
 
 export type FormatId = (typeof FORMAT_IDS)[number];

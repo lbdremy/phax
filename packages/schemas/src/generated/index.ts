@@ -58,4 +58,5 @@ export const CURRENT_SHAPES = {
   "phase-handoff": "next",
   "handoff-findings": "next",
   "code-review-session": "next",
+  publication: "next",
 } as const;

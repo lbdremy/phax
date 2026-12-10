@@ -12,10 +12,15 @@ import type { PrFinding } from "../domain/publish/prFindings.js";
 import { FileSystem, type FsError } from "../ports/fs.js";
 import { Git, type GitError } from "../ports/git.js";
 import { GitHub, type GitHubError, type PullRequestState } from "../ports/github.js";
-import { decodePublication } from "../schemas/publication.js";
+import { readPublicationFile } from "../schemas/persisted.js";
 import type { ResolvedConfig } from "../schemas/phaxConfig.js";
 import type { ResolvedFindingRun } from "./findingList.js";
 import { gitFailureLine } from "./writeReviewRecord.js";
+
+/** The run's publication.json is stamped by a newer phax: its message names the file. */
+export class PublicationNewerError extends Data.TaggedError("PublicationNewerError")<{
+  readonly message: string;
+}> {}
 
 /**
  * The push or a comment failed after the fates were recorded and, for a fix, the commit landed.
@@ -49,16 +54,18 @@ export interface PullRequestPosted {
 /**
  * The URL of the run's pull request: `pullRequestUrl` of `<runFolder>/publication.json` when its
  * `prStatus` is `created` (phax opened it) or `exists` (phax found it on the run branch, a pull
- * request opened by hand included). Null for no folder, no file, a file that does not
- * decode, or any other status.
+ * request opened by hand included), whatever shape phax wrote it in. Null for no folder, no file,
+ * a file that does not read, or any other status. A file stamped by a newer phax is refused: a
+ * `PublicationNewerError` carrying the reader's message, which names the file.
  */
 export function readRunPullRequest(
   runFolder: string | null,
-): Effect.Effect<string | null, never, FileSystem> {
+): Effect.Effect<string | null, PublicationNewerError, FileSystem> {
   return Effect.gen(function* () {
     if (runFolder === null) return null;
     const fs = yield* FileSystem;
-    const text = yield* fs.readText(join(runFolder, "publication.json")).pipe(
+    const path = join(runFolder, "publication.json");
+    const text = yield* fs.readText(path).pipe(
       Effect.map((content): string | null => content),
       Effect.orElseSucceed((): string | null => null),
     );
@@ -69,9 +76,13 @@ export function readRunPullRequest(
     } catch {
       return null;
     }
-    const decoded = decodePublication(json);
-    if (Result.isFailure(decoded)) return null;
-    const { prStatus, pullRequestUrl } = decoded.success;
+    const read = readPublicationFile(path, json);
+    if (Result.isFailure(read)) {
+      return read.failure.reason === "newer-release"
+        ? yield* Effect.fail(new PublicationNewerError({ message: read.failure.message }))
+        : null;
+    }
+    const { prStatus, pullRequestUrl } = read.success.value;
     return (prStatus === "created" || prStatus === "exists") && pullRequestUrl !== undefined
       ? pullRequestUrl
       : null;
@@ -319,7 +330,23 @@ export function pullRequestAfterFates(input: {
     if (!config.publish.auto) {
       return { kind: "not-posted", reason: "publish-auto-off" } as const;
     }
-    const pullRequest = yield* readRunPullRequest(run.runFolder);
+    // A record stamped by a newer phax names no pull request this phax may trust: nothing is
+    // pushed or posted, the fates and the commit stay, and the error names the file.
+    const pullRequest = yield* readRunPullRequest(run.runFolder).pipe(
+      Effect.mapError((newer) =>
+        notUpdated({
+          ref: input.ref,
+          pullRequest: "publication.json",
+          what: newer.message,
+          recorded: input.recorded,
+          commit: input.commit,
+          pushed: false,
+          posted: [],
+          unposted: input.findings.map((finding) => finding.id),
+          hint: null,
+        }),
+      ),
+    );
     if (pullRequest === null) return { kind: "not-posted", reason: "no-pull-request" } as const;
     if (input.verb === "fix" && !config.publish.pushBranch) {
       return { kind: "not-posted", reason: "push-branch-off" } as const;

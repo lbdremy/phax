@@ -43,7 +43,7 @@ import { FileSystem } from "../ports/fs.js";
 import type { Shell } from "../ports/shell.js";
 import type { ResolvedConfig } from "../schemas/phaxConfig.js";
 import type { PhaxPlan } from "../schemas/phaxPlan.js";
-import { decodePublication } from "../schemas/publication.js";
+import { readPublicationFile } from "../schemas/persisted.js";
 import type { RunStatus } from "../schemas/status.js";
 import { loadPlan } from "./loadPlan.js";
 import { loadModelRouting } from "./loadRouting.js";
@@ -195,15 +195,37 @@ function readRunStatus(
   });
 }
 
-/** The pull request publication.json names; null when it is absent, unreadable or names none. */
-function readPullRequestUrl(runPath: string): Effect.Effect<string | null, never, FileSystem> {
+/**
+ * The pull request publication.json names; null when it is absent, unreadable or names none. A
+ * record stamped by a newer phax is refused (ResumeRefusedError, reason `newer-release`), naming
+ * the file.
+ */
+function readPullRequestUrl(
+  runPath: string,
+): Effect.Effect<string | null, ResumeRefusedError, FileSystem> {
   return Effect.gen(function* () {
     const fs = yield* FileSystem;
-    const text = yield* fs.readText(join(runPath, "publication.json"));
-    const raw = yield* Effect.try({ try: (): unknown => JSON.parse(text), catch: () => null });
-    const publication = decodePublication(raw);
-    return Result.isSuccess(publication) ? (publication.success.pullRequestUrl ?? null) : null;
-  }).pipe(Effect.orElseSucceed(() => null));
+    const path = join(runPath, "publication.json");
+    const text = yield* fs.readText(path).pipe(
+      Effect.map((content): string | null => content),
+      Effect.orElseSucceed((): string | null => null),
+    );
+    if (text === null) return null;
+    let raw: unknown;
+    try {
+      raw = JSON.parse(text);
+    } catch {
+      return null;
+    }
+    const publication = readPublicationFile(path, raw);
+    if (Result.isSuccess(publication)) return publication.success.value.pullRequestUrl ?? null;
+    if (publication.failure.reason === "newer-release") {
+      return yield* Effect.fail(
+        new ResumeRefusedError({ reason: "newer-release", message: publication.failure.message }),
+      );
+    }
+    return null;
+  });
 }
 
 /** The gate profile the run recorded, refused when absent or no longer defined in the run's

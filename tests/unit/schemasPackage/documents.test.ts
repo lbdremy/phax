@@ -24,6 +24,8 @@ import { decodeFindingFateRecordManifestFile } from "../../../src/schemas/findin
 import { decodeHandoffFindingsFile } from "../../../src/schemas/handoffFindings.js";
 import { decodeCodeReviewSessionFile } from "../../../src/schemas/codeReviewSession.js";
 import { decodeCodeReviewSessionPreSchema } from "../../../src/schemas/history/code-review-session/pre-schema.js";
+import { decodePublicationFile } from "../../../src/schemas/publication.js";
+import { decodePublicationPreSchema } from "../../../src/schemas/history/publication/pre-schema.js";
 import { decodePhaseHandoffFile } from "../../../src/schemas/phaseHandoff.js";
 import { decodeFindingListFile } from "../../../src/schemas/findingList.js";
 import { decodePlanLintFile } from "../../../src/schemas/planLint.js";
@@ -139,6 +141,7 @@ const PHAX_DECODERS: { readonly [F in FormatId]: Decode } = {
   "phase-handoff": decodePhaseHandoffFile,
   "handoff-findings": decodeHandoffFindingsFile,
   "code-review-session": decodeCodeReviewSessionFile,
+  publication: decodePublicationFile,
   "first-reading": decodeFirstReadingFile,
   "interactive-handoff": decodeInteractiveHandoffFile,
   "interactive-session": decodeInteractiveSessionFile,
@@ -164,6 +167,7 @@ const FROZEN_DECODERS: { readonly [F in PreSchemaFormatId]: Decode } = {
   "spec-document": decodeSpecDocumentPreSchema,
   "plan-document": decodePlanDocumentPreSchema,
   "code-review-session": decodeCodeReviewSessionPreSchema,
+  publication: decodePublicationPreSchema,
 };
 
 const here = dirname(fileURLToPath(import.meta.url));

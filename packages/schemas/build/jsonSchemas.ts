@@ -74,7 +74,7 @@ import {
   registryFormat,
   runStatusFormat,
 } from "../src/formats/runDirectory.js";
-import { codeReviewSessionFormat } from "../src/formats/runFiles.js";
+import { codeReviewSessionFormat, publicationFormat } from "../src/formats/runFiles.js";
 
 export type { Excess };
 
@@ -144,6 +144,7 @@ export const FORMAT_DEFINITIONS: { readonly [F in FormatId]: CurrentShape } = {
   "phase-handoff": phaseHandoffFormat,
   "handoff-findings": handoffFindingsFormat,
   "code-review-session": codeReviewSessionFormat,
+  publication: publicationFormat,
   "cost-ledger": costLedgerFormat,
   "architecture-request": architectureRequestFormat,
   "architecture-report": architectureReportFormat,
@@ -199,6 +200,7 @@ const EXCESS: { readonly [F in JsonSchemaFormatId]: Excess } = {
   "phase-handoff": "error",
   "handoff-findings": "error",
   "code-review-session": "error",
+  publication: "error",
   "cost-ledger": "error",
   "architecture-request": "error",
   "architecture-report": "error",
@@ -237,6 +239,7 @@ const PRE_SCHEMA_EXCESS: { readonly [F in PreSchemaFormatId]: Excess } = {
   "spec-document": "error",
   "plan-document": "error",
   "code-review-session": "error",
+  publication: "ignore",
 };
 
 function tableEntry(

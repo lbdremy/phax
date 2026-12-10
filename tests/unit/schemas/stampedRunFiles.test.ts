@@ -13,8 +13,10 @@ import { encodeCodeReviewSessionFile } from "../../../src/schemas/codeReviewSess
 import {
   currentSchemaUrl,
   readCodeReviewSessionFile,
+  readPublicationFile,
   withSchemaUrl,
 } from "../../../src/schemas/persisted.js";
+import { encodePublicationFile } from "../../../src/schemas/publication.js";
 import { PHAX_RELEASE } from "../../../src/schemas/release.js";
 import { schemaUrl } from "../../../src/schemas/schemaUrl.js";
 
@@ -104,6 +106,90 @@ describe("code-review-session", () => {
     if (!isRecord(written)) throw new Error("the writer wrote no JSON object");
     expect(Object.keys(written)[0]).toBe("$schema");
     expect(written["$schema"]).toBe(currentSchemaUrl("code-review-session"));
+    expect(withoutKey(written, "$schema")).toEqual(withoutKey(before, "version"));
+  });
+});
+
+describe("publication", () => {
+  const file = "/work/garden/.phax/runs/garden-sync/publication.json";
+
+  // The facts of the spec's §6 before and after examples.
+  const publication = {
+    enabled: true,
+    provider: "github",
+    remote: "origin",
+    branch: "phax/garden-sync",
+    baseBranch: "main",
+    pushStatus: "pushed",
+    prStatus: "created",
+    pullRequestUrl: "https://github.com/example/garden/pull/42",
+    createdAt: "2026-12-10T10:02:11.000Z",
+  } as const;
+  const before = { version: 1, ...publication };
+  const after = { $schema: currentSchemaUrl("publication"), ...publication };
+
+  it("reads the spec's after document as current, without its $schema", () => {
+    expect(readPublicationFile(file, after)).toEqual(
+      Result.succeed({ shape: "current", value: publication }),
+    );
+  });
+
+  it("reads the spec's before document as pre-schema, to the after document's facts", () => {
+    const read = readPublicationFile(file, before);
+    expect(read).toEqual(Result.succeed({ shape: "pre-schema", value: publication }));
+    if (Result.isFailure(read)) return;
+    expect(read.success.value).toEqual(withoutKey(after, "$schema"));
+  });
+
+  it("reads a pre-schema document with a key phax never named, as phax read it", () => {
+    expect(readPublicationFile(file, { ...before, note: "kept by hand" })).toEqual(
+      Result.succeed({ shape: "pre-schema", value: publication }),
+    );
+  });
+
+  it("refuses a document stamped at the current stamp that carries version, naming the file and version", () => {
+    const read = readPublicationFile(file, { ...after, version: 1 });
+    expect(Result.isFailure(read)).toBe(true);
+    if (Result.isSuccess(read)) return;
+    expect(read.failure.format).toBe("publication");
+    expect(read.failure.reason).toBe("unreadable");
+    expect(read.failure.message.startsWith(`${file}: `)).toBe(true);
+    expect(read.failure.message).toContain("version");
+  });
+
+  it("refuses a document stamped above the running phax as newer-release, saying to upgrade", () => {
+    const read = readPublicationFile(file, {
+      ...after,
+      $schema: schemaUrl("publication", NEWER_RELEASE),
+    });
+    expect(read).toEqual(
+      Result.fail({
+        _tag: "PersistedReadError",
+        file,
+        format: "publication",
+        reason: "newer-release",
+        message: `${file}: publication record ${NEWER_RELEASE} is newer than this phax (${PHAX_RELEASE}) — upgrade phax to read it`,
+      }),
+    );
+  });
+
+  it("refuses a document without $schema that is not in the pre-schema shape, naming the file", () => {
+    const read = readPublicationFile(file, publication);
+    expect(Result.isFailure(read)).toBe(true);
+    if (Result.isSuccess(read)) return;
+    expect(read.failure.reason).toBe("unreadable");
+    expect(read.failure.message.startsWith(`${file}: publication record without $schema`)).toBe(
+      true,
+    );
+  });
+
+  it("writes the spec's in-memory value as the before example without version, $schema first", () => {
+    const written: unknown = JSON.parse(
+      JSON.stringify(encodePublicationFile(withSchemaUrl("publication", publication))),
+    );
+    if (!isRecord(written)) throw new Error("the writer wrote no JSON object");
+    expect(Object.keys(written)[0]).toBe("$schema");
+    expect(written["$schema"]).toBe(currentSchemaUrl("publication"));
     expect(withoutKey(written, "$schema")).toEqual(withoutKey(before, "version"));
   });
 });

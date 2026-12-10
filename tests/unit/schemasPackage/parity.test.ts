@@ -8,6 +8,7 @@ import {
   parseArtifactStatus,
   parseFindingFateRecordManifest,
   parseCodeReviewSession,
+  parsePublication,
   parseHandoffFindings,
   parsePhaseHandoff,
   parseFindingList,
@@ -77,6 +78,7 @@ import { decodeArtifactStatusFile } from "../../../src/schemas/artifactStatusDoc
 import { decodeFindingFateRecordManifestFile } from "../../../src/schemas/findingFateRecord.js";
 import { decodeHandoffFindingsFile } from "../../../src/schemas/handoffFindings.js";
 import { decodeCodeReviewSessionFile } from "../../../src/schemas/codeReviewSession.js";
+import { decodePublicationFile } from "../../../src/schemas/publication.js";
 import { decodePhaseHandoffFile } from "../../../src/schemas/phaseHandoff.js";
 import { decodeFindingListFile } from "../../../src/schemas/findingList.js";
 import { decodePlanLintFile } from "../../../src/schemas/planLint.js";
@@ -450,6 +452,14 @@ const FORMATS: { readonly [F in FormatId]: FormatParity } = {
     phax: decodeHandoffFindingsFile,
     wrongType: ["findings", {}],
     required: "phaseId",
+    excess: "error",
+  },
+  publication: {
+    id: "publication",
+    parse: parsePublication,
+    phax: decodePublicationFile,
+    wrongType: ["prStatus", "pending"],
+    required: "remote",
     excess: "error",
   },
   "code-review-session": {

@@ -133,7 +133,9 @@ export function postFindings(input: {
     }
 
     // 4. The pull request.
-    const pullRequest = yield* readRunPullRequest(run.runFolder);
+    const pullRequest = yield* readRunPullRequest(run.runFolder).pipe(
+      Effect.mapError((newer) => new FindingPostRefusedError({ message: newer.message })),
+    );
     if (pullRequest === null) {
       return yield* refuse(
         `${run.shortName} has no recorded pull request (no publication.json with its URL in the run folder): nothing to post`,

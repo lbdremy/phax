@@ -27,6 +27,7 @@ import { phaseBriefRequest } from "../../src/domain/brief/request.js";
 import { makeGateRequest } from "../../src/domain/gate/gateRequest.js";
 import { createPhaseFolder } from "../../src/app/phaseFolder.js";
 import { reconcilePhaseFiles } from "../../src/app/reconcilePhaseFiles.js";
+import { publishRun } from "../../src/app/publishRun.js";
 import { reviewCodeHeadless } from "../../src/app/reviewCode.js";
 import { reviewCompliance } from "../../src/app/reviewCompliance.js";
 import { createRunFolder } from "../../src/app/runFolder.js";
@@ -68,6 +69,7 @@ import type { ResolvedSecurityConfig } from "../../src/schemas/securityConfig.js
 import { processOutput } from "../helpers/processOutput.js";
 import { directRouting } from "../helpers/routingRecord.js";
 import { RECORDED_RUN } from "../helpers/runStatusFixture.js";
+import { testHome } from "../helpers/testHome.js";
 
 const STATE_ROOT = "/state";
 const REPO_ROOT = "/work/example-repo";
@@ -346,6 +348,7 @@ function formatAt(
   if (name === "code-review.json" && !location.includes("/.phax-context/")) return "code-review";
   // The headless review writes its session record beside code-review.json.
   if (name === "code-review-session.json") return "code-review-session";
+  if (name === "publication.json") return "publication";
   if (name === "cost-ledger.json") return "cost-ledger";
   if (name === "gate-attribution.json") return "gate-attribution";
   // A gate attempt's step record holds the gate-attribution format.
@@ -857,6 +860,21 @@ async function driveWriters(): Promise<ReadonlyArray<Written>> {
   if (Result.isFailure(codeReviewEntry) || codeReviewEntry.success.kind !== "written") {
     throw new Error("writeReviewRecord wrote no code-review entry");
   }
+
+  // The run published to a fake remote: publication.json beside the run status.
+  git.impl.addExistingBranch("phax/example-run--phase-01");
+  git.impl.addExistingRemote("origin");
+  const published = await run(
+    publishRun(info, config.publish, {
+      repoRoot: REPO_ROOT,
+      config,
+      home: testHome(STATE_ROOT),
+      now: () => "2026-01-01T11:30:00.000Z",
+      phaxVersion: "0.0.0-test",
+      output: { log() {}, warn() {} },
+    }),
+  );
+  if (Result.isFailure(published)) throw new Error("publishRun wrote no publication");
 
   // A finding's fate, committed as a fate record beside the run's review entries.
   const fateEntry = await run(
