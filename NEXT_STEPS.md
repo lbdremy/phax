@@ -117,14 +117,12 @@ order; each line names the spec authored beside it, which touches no code.
         should keep the handoff posture too.
   - [ ] **Codex and Vibe handoff turns end to end**: only Claude Code has an e2e test that runs
         the `phax handoff` commands (`tests/e2e/claudeHandoffCommands.test.ts`).
-- [ ] **`stamped-run-files`** — `docs/briefs/stamped-run-files.md` (2026-12-09), spec to author.
-      The seven JSON files phax writes in a run folder without a `$schema` stamp (`security.json`,
+- [x] **`stamped-run-files`** — spec `2612100848-stamped-run-files`, plan
+      `2612100942-stamped-run-files-plan`. Seven JSON files of a run folder (`security.json`,
       `config-snapshot.json`, `publication.json`, `code-review-session.json`, `agent-binding.json`,
-      `global-file-reconciliation.json`, `model-resolution.json`) become stamped formats published in
-      `@lbdremy/phax-schemas`, with frozen history shapes and corpus cases; the integer `version`
-      goes. One run, and **0.47.0 is held until it lands** (operator, 2026-12-10): the stamps ride
-      on 0.47.0's refusal of runs started by 0.46, so no second refusal; `config-snapshot.json`
-      keeps its layers as any JSON.
+      `global-file-reconciliation.json`, `model-resolution.json`) are stamped formats published in
+      `@lbdremy/phax-schemas`, and their integer `version` is gone. Waits for the next release
+      (0.47.0 was held for it).
 - [ ] **`stamped-phax-json`** — `docs/briefs/stamped-phax-json.md` (2026-12-10), spec to author.
       phax.json and its overlays carry a published release stamp, the integer `version` goes;
       each layer of a run's `config-snapshot.json` then names its own shape. After

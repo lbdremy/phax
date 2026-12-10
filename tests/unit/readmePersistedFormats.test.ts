@@ -54,6 +54,23 @@ describe("README persisted formats", () => {
     }
   });
 
+  it.each([
+    ["security-posture", "<run folder>/<phase-id>/security.json", "parseSecurityPosture"],
+    ["config-snapshot", "<run folder>/config-snapshot.json", "parseConfigSnapshot"],
+    ["publication", "<run folder>/publication.json", "parsePublication"],
+    ["code-review-session", "<run folder>/code-review-session.json", "parseCodeReviewSession"],
+    ["agent-binding", "<run folder>/<phase-id>/agent-binding.json", "parseAgentBinding"],
+    [
+      "global-file-reconciliation",
+      "<run folder>/global-file-reconciliation.json",
+      "parseGlobalFileReconciliation",
+    ],
+    ["model-resolution", "<run folder>/<phase-id>/model-resolution.json", "parseModelResolution"],
+  ])("gives the run file %s its location and parse function", (id, location, parse) => {
+    const row = rows.find((cells) => cellCode(cells[1] ?? "") === id);
+    expect([cellCode(row?.[2] ?? ""), cellCode(row?.[3] ?? "")]).toEqual([location, parse]);
+  });
+
   it("names the right JSON Schema file for every format id", () => {
     const byFormat = new Map(JSON_SCHEMA_FORMATS.map((entry) => [entry.format, entry.fileName]));
     for (const row of rows) {
