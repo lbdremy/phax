@@ -902,6 +902,37 @@ describe("security.json written by phax run", { timeout: 120_000 }, () => {
     expect(session.impl.invocations).toEqual([]);
     expect(readFileSync(securityPath, "utf8")).toBe(preSchema);
   });
+
+  it("enter-phase on a phase whose security.json is stamped above the running phax refuses it, naming the file and saying to upgrade phax, and opens no session", async () => {
+    const { runPath, runRef } = await runPlan();
+    const securityPath = join(runPath, "phase-02", "security.json");
+    const written = parseJsonObject(readFileSync(securityPath, "utf8"));
+    const newer = `${JSON.stringify(
+      { ...written, $schema: schemaUrl("security-posture", NEWER_RELEASE) },
+      null,
+      2,
+    )}\n`;
+    writeFileSync(securityPath, newer);
+    const session = makeFakeSession();
+
+    const result = await runnerCall(
+      [
+        makeEnterPhaseCommand({
+          sessionLayer: session.layer,
+          backendLayer: makeFakeBackend().layer,
+        }),
+      ],
+      ["enter-phase", runRef, "phase-02"],
+      { env },
+    );
+
+    expect(result.code).not.toBe(0);
+    expect(result.err).toContain(
+      `Cannot rebuild the posture of phase "phase-02": ${securityPath}: security posture ${NEWER_RELEASE} is newer than this phax (${PHAX_RELEASE}) — upgrade phax to read it. phax will not open its session unconfined.`,
+    );
+    expect(session.impl.invocations).toEqual([]);
+    expect(readFileSync(securityPath, "utf8")).toBe(newer);
+  });
 });
 
 // A live run phax 0.46 started (spec stamped-run-files, ac-reading-older-files): its
