@@ -72,11 +72,10 @@ function phaseMcpMarks(input: PhasePostureInput): readonly McpMark[] {
   });
 }
 
-/** The posture of one phase session, as security.json records it (version 5). */
+/** The posture of one phase session, as security.json records it (without its `$schema`). */
 export function phasePosture(input: PhasePostureInput): SecurityPosture {
   const { policy, provider, protectedList } = input;
   return {
-    version: 5,
     mode: policy.mode,
     provider,
     sandboxEnabled: policy.mode === "secure",
@@ -119,9 +118,10 @@ export interface KeptPosture {
 }
 
 /**
- * What a rewrite of the phase's security.json keeps, read through `readSecurityPosture`: its stop
- * section exactly, and the routing skips of the phase's entry. Null when the phase has no
- * security.json; an unreadable one is an FsError naming it.
+ * What a rewrite of the phase's security.json keeps, read through `readSecurityFile` in its
+ * current shape only: its stop section exactly, and the routing skips of the phase's entry. Null
+ * when the phase has no security.json; an unreadable one, or one written before `$schema`, is an
+ * FsError naming it.
  */
 export function readKeptPosture(
   phaseFolderPath: string,

@@ -21,7 +21,7 @@ import {
   type ResolvedConfig,
 } from "../../src/schemas/phaxConfig.js";
 import type { PhaxPlan } from "../../src/schemas/phaxPlan.js";
-import { decodeSecurityPosture } from "../../src/schemas/securityPosture.js";
+import { decodeSecurityPostureFile } from "../../src/schemas/securityPosture.js";
 import { clearedPlan } from "../helpers/clearPlan.js";
 import { planMdFor } from "../helpers/planMarkdown.js";
 import { testHome } from "../helpers/testHome.js";
@@ -215,7 +215,7 @@ describe("executePlan — skill edit grants wiring", () => {
       ),
     );
     const posture = Result.getOrThrow(
-      decodeSecurityPosture(
+      decodeSecurityPostureFile(
         JSON.parse(await readFile(join(runPath, "phase-01", "security.json"), "utf8")),
       ),
     );

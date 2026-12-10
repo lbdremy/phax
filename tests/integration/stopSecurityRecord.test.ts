@@ -6,6 +6,7 @@ import { readPhasePosture } from "../../src/app/interactiveFiles.js";
 import { AwaitingReviewStopError } from "../../src/domain/errors.js";
 import { DEFAULT_MODEL_ROUTING } from "../../src/domain/routing/defaults.js";
 import { NodeFileSystemLayer } from "../../src/infra/fs.js";
+import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import type { RunHold } from "../../src/schemas/status.js";
 import {
   createHeldWorld,
@@ -86,6 +87,10 @@ function turnStreamNames(run: HeldRun, phaseId: string): string[] {
   ];
 }
 
+/** A run's failure as the person reads it: its message. */
+const errorText = (failure: unknown): string =>
+  failure instanceof Error ? failure.message : String(failure);
+
 /** Everything of a security.json but its `stop`. */
 const withoutStop = (doc: Record<string, unknown>): Record<string, unknown> => {
   const { stop: _stop, ...rest } = doc;
@@ -121,7 +126,8 @@ describe(
     it("is null before the close and, after it, says the person's work ran outside phax's enforcement and names each turn phax ran", async () => {
       const run = await declaredAtPhase03();
       expect(securityOf(run, "phase-03")["stop"]).toBeNull();
-      expect(securityOf(run, "phase-03")["version"]).toBe(5);
+      expect(securityOf(run, "phase-03")["$schema"]).toBe(currentSchemaUrl("security-posture"));
+      expect(Object.hasOwn(securityOf(run, "phase-03"), "version")).toBe(false);
       const provider = securityOf(run, "phase-03")["provider"] as string;
       correctPhase03(run);
 
@@ -174,60 +180,20 @@ describe(
       for (const turn of stop.turns) expect(turn.agentCommands).toEqual([]);
     });
 
-    it("lifts a version-3 file at the close, which becomes version 5 with each glob's origin unrecorded", async () => {
+    it("refuses a version-4 file written before $schema at the close, by name, never lifting or rewriting it", async () => {
       const run = await declaredAtPhase03();
-      const current = securityOf(run, "phase-03");
-      const v3 = {
-        ...current,
-        version: 3,
-        protectedPaths: { globs: ["phax.json"], enforcement: "enforced" },
-      };
-      writeFileSync(securityPath(run, "phase-03"), JSON.stringify(v3, null, 2));
+      const { $schema: _schema, ...facts } = securityOf(run, "phase-03");
+      const v4 = JSON.stringify({ version: 4, ...facts }, null, 2);
+      writeFileSync(securityPath(run, "phase-03"), v4);
       correctPhase03(run);
 
-      expect(Result.isSuccess(await resumeHeldRun(run))).toBe(true);
+      const result = await resumeHeldRun(run);
 
-      const after = securityOf(run, "phase-03");
-      expect(after["version"]).toBe(5);
-      expect(after["stop"]).toMatchObject({ cause: "declared" });
-      expect(after["protectedPaths"]).toEqual({
-        globs: [{ glob: "phax.json", origin: "unrecorded" }],
-        enforcement: "enforced",
-      });
-    });
-
-    it("lifts a version-4 file at the close, which becomes version 5 with the stop and nothing else changed", async () => {
-      const run = await declaredAtPhase03();
-      const current = securityOf(run, "phase-03");
-      writeFileSync(
-        securityPath(run, "phase-03"),
-        JSON.stringify({ ...current, version: 4 }, null, 2),
+      expect(Result.isFailure(result)).toBe(true);
+      expect(Result.isFailure(result) && errorText(result.failure)).toContain(
+        `${securityPath(run, "phase-03")}: a security posture written before $schema (pre-schema, version 4) is read only as a record — finish this run with the phax that started it`,
       );
-      correctPhase03(run);
-
-      expect(Result.isSuccess(await resumeHeldRun(run))).toBe(true);
-
-      const after = securityOf(run, "phase-03");
-      expect(after["version"]).toBe(5);
-      expect(after["stop"]).toMatchObject({ cause: "declared" });
-      expect(withoutStop(after)).toEqual(withoutStop(current));
-    });
-
-    it("lifts a version-1 file at the close, which becomes version 5 with the stop and nothing else changed", async () => {
-      const run = await declaredAtPhase03();
-      const current = securityOf(run, "phase-03");
-      const { stop: _stop, protectedPaths: _protectedPaths, ...v1 } = current;
-      writeFileSync(securityPath(run, "phase-03"), JSON.stringify({ ...v1, version: 1 }, null, 2));
-      correctPhase03(run);
-
-      expect(Result.isSuccess(await resumeHeldRun(run))).toBe(true);
-
-      const after = securityOf(run, "phase-03");
-      expect(after["version"]).toBe(5);
-      expect(after["stop"]).toMatchObject({ cause: "declared" });
-      expect(withoutStop({ ...after, version: 1 })).toEqual(
-        withoutStop({ ...current, version: 1 }),
-      );
+      expect(securityText(run, "phase-03")).toBe(v4);
     });
 
     it("names exactly the turn streams the phase folder holds, so writing the step again gives the same stop", async () => {

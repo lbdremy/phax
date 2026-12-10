@@ -34,7 +34,7 @@ import {
   type BriefConfig,
   type ResolvedConfig,
 } from "../../src/schemas/phaxConfig.js";
-import { decodeSecurityPosture } from "../../src/schemas/securityPosture.js";
+import { decodeSecurityPostureFile } from "../../src/schemas/securityPosture.js";
 import { clearedPlan } from "../helpers/clearPlan.js";
 import { planMdFor } from "../helpers/planMarkdown.js";
 import { testHome } from "../helpers/testHome.js";
@@ -291,7 +291,7 @@ describe("the brief grant", () => {
     const { phaseFolder, execute } = await startRun(makeConfig({ brief, secure: true }), layers);
     expect(Result.isSuccess(await execute(layers))).toBe(true);
     const posture = Result.getOrThrow(
-      decodeSecurityPosture(await readJson(join(phaseFolder, "security.json"))),
+      decodeSecurityPostureFile(await readJson(join(phaseFolder, "security.json"))),
     );
     return { posture, agentCommands: fakeBackend.impl.runCalls[0]?.options.agentCommands };
   }

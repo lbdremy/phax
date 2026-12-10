@@ -1,5 +1,13 @@
 import { GIT_BOUND_MS, boundedOutput } from "../helpers/boundedSpawn.js";
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -13,6 +21,7 @@ import {
   makeReviewHandoffCommand,
 } from "../../src/cli/definitions/review.js";
 import { sessionInfoCommand } from "../../src/cli/definitions/sessionInfo.js";
+import { makeEnterPhaseCommand } from "../../src/cli/definitions/sessions.js";
 import { makeFakeBackend } from "../../src/infra/fakes/backend.js";
 import { makeFakeGit } from "../../src/infra/fakes/git.js";
 import { makeFakeGitHub } from "../../src/infra/fakes/github.js";
@@ -29,6 +38,11 @@ import { runStatusFile } from "../helpers/runStatusFixture.js";
 import { phaxCall, runnerCall } from "../helpers/runnerCall.js";
 import { removeTempDir } from "../helpers/tempGit.js";
 import { createLegacyRun, parseJsonObject, type LegacyRun } from "../helpers/legacyRunFixture.js";
+import {
+  createPreflightRepo,
+  type PreflightRepo,
+  removePreflightRepo,
+} from "./helpers/preflightRepo.js";
 
 // A temporary home for the modules that compute their ~/.phax paths at import.
 vi.mock("node:os", async (importOriginal) =>
@@ -600,6 +614,154 @@ describe("stamped run files", () => {
       expect(filesUnder(runPath)).toEqual(runBefore);
       expect(filesUnder(worktreePath)).toEqual(worktreeBefore);
     });
+  });
+
+  describe("security.json", () => {
+    it("written before $schema (version 4): the final report review-handoff writes shows it unreadable, naming its shape", async () => {
+      seedRun();
+      writeFileSync(
+        join(runPath, "phase-01", "file-reconciliation.json"),
+        JSON.stringify(phaseReconciliationFile("phase-01")),
+      );
+      writeFileSync(join(runPath, "phase-01", "file-reconciliation.md"), "No deviation.\n");
+      writeFileSync(join(runPath, "phase-01", "phase-handoff.md"), "Garden handoff.\n");
+      const securityPath = join(runPath, "phase-01", "security.json");
+      const preSchema = `${JSON.stringify(preSchemaPosture(worktreePath), null, 2)}\n`;
+      writeFileSync(securityPath, preSchema);
+
+      const result = await runnerCall([makeReviewHandoffCommand()], ["review-handoff", SHORT_NAME]);
+
+      expect(result.code, result.err).toBe(0);
+      const report = readFileSync(join(runPath, "final-report.md"), "utf8");
+      expect(report).toContain(
+        `- phase-01: \`${securityPath}\` is unreadable: a security posture written before $schema (pre-schema, version 4) is read only as a record — finish this run with the phax that started it`,
+      );
+      expect(readFileSync(securityPath, "utf8")).toBe(preSchema);
+    });
+  });
+});
+
+/** A phase's security.json as a phax before $schema wrote it: the spec's §6 before example at
+ *  version 4, confined to `worktree`. */
+function preSchemaPosture(worktree: string): Readonly<Record<string, unknown>> {
+  return {
+    version: 4,
+    mode: "secure",
+    provider: "claude-code",
+    sandboxEnabled: true,
+    filesystem: { allowRead: [worktree], allowWrite: [worktree] },
+    network: { profile: "provider-only" },
+    mcp: { mode: "disabled", allow: [] },
+    downgraded: false,
+    marks: [],
+    agentCommands: [
+      {
+        command: "pnpm test",
+        source: "gate",
+        explicit: true,
+        requiredByPlan: false,
+        enforcement: "exact",
+        degraded: false,
+      },
+    ],
+    skillEditGrants: [],
+    protectedPaths: { globs: [{ glob: "phax.json", origin: "config" }], enforcement: "enforced" },
+    providerSkippedForSecurity: [],
+    stop: null,
+  };
+}
+
+// security.json through `phax run` itself (spec stamped-run-files, ac-security-stamped and
+// ac-enter-pre-schema): a two-phase plan in a temporary repository, every session played by the
+// suite's fake provider (the legacy-run fixture's backend, whose phase-01 and phase-02 sessions
+// write their planned file and handoff), with a temporary PHAX_HOME, CODEX_HOME and VIBE_HOME.
+describe("security.json written by phax run", { timeout: 120_000 }, () => {
+  let repo: PreflightRepo | undefined;
+  let homes: string;
+  let env: Readonly<Record<string, string>>;
+  let origCwd: string;
+  let home: ReturnType<typeof isolatePhaxHome>;
+  let restoreGit: () => void;
+
+  beforeEach(() => {
+    restoreGit = isolateGit();
+    home = isolatePhaxHome();
+    origCwd = process.cwd();
+    homes = realpathSync(mkdtempSync(join(tmpdir(), "phax-stamped-security-homes-")));
+    env = {
+      PHAX_HOME: join(homes, "phax"),
+      CODEX_HOME: join(homes, "codex"),
+      VIBE_HOME: join(homes, "vibe"),
+    };
+    for (const dir of Object.values(env)) mkdirSync(dir, { recursive: true });
+    repo = createPreflightRepo({
+      plan: { phases: [{}, {}] },
+      files: { ".gitignore": ".phax-context/\n" },
+    });
+    process.chdir(repo.repo);
+  });
+
+  afterEach(() => {
+    process.chdir(origCwd);
+    removePreflightRepo(repo);
+    repo = undefined;
+    removeTempDir(homes);
+    home.restore();
+    restoreGit();
+  });
+
+  /** `phax run --plan plan.md`; answers the run's folder and the name commands are given. */
+  async function runPlan(): Promise<{ readonly runPath: string; readonly runRef: string }> {
+    if (repo === undefined) throw new Error("no repository");
+    await phaxCall(["run", "--plan", "plan.md"], { env });
+    const runRef = `${repo.namespace}.foo`;
+    const runPath = join(repo.stateRoot, "runs", runRef);
+    for (const phase of ["phase-01", "phase-02"]) {
+      if (!existsSync(join(runPath, phase, "security.json"))) {
+        throw new Error(`phax run did not enter ${phase}`);
+      }
+    }
+    return { runPath, runRef };
+  }
+
+  it("phase-01/security.json starts with the security-posture $schema at its current stamp and has no version", async () => {
+    const { runPath } = await runPlan();
+
+    const written = parseJsonObject(
+      readFileSync(join(runPath, "phase-01", "security.json"), "utf8"),
+    );
+    expect(Object.keys(written)[0]).toBe("$schema");
+    expect(written["$schema"]).toBe(currentSchemaUrl("security-posture"));
+    expect(Object.hasOwn(written, "version")).toBe(false);
+  });
+
+  it("enter-phase on a phase whose security.json holds version 4 and no $schema refuses by name, and opens no session", async () => {
+    const { runPath, runRef } = await runPlan();
+    const securityPath = join(runPath, "phase-02", "security.json");
+    const worktree = parseJsonObject(
+      readFileSync(join(runPath, "phase-02", "agent-binding.json"), "utf8"),
+    )["worktreePath"];
+    const preSchema = `${JSON.stringify(preSchemaPosture(String(worktree)), null, 2)}\n`;
+    writeFileSync(securityPath, preSchema);
+    const session = makeFakeSession();
+
+    const result = await runnerCall(
+      [
+        makeEnterPhaseCommand({
+          sessionLayer: session.layer,
+          backendLayer: makeFakeBackend().layer,
+        }),
+      ],
+      ["enter-phase", runRef, "phase-02"],
+      { env },
+    );
+
+    expect(result.code).not.toBe(0);
+    expect(result.err).toContain(
+      `Cannot rebuild the posture of phase "phase-02": ${securityPath}: a security posture written before $schema (pre-schema, version 4) is read only as a record — finish this run with the phax that started it. phax will not open its session unconfined.`,
+    );
+    expect(session.impl.invocations).toEqual([]);
+    expect(readFileSync(securityPath, "utf8")).toBe(preSchema);
   });
 });
 

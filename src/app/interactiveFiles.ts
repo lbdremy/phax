@@ -12,23 +12,20 @@ import { PERSON_HANDOFF_PATH } from "../domain/interactive/worktreeChange.js";
 import { policyFromPosture } from "../domain/security/postureToPolicy.js";
 import type { SecurityPolicy } from "../domain/security/types.js";
 import { FileSystem, FsError } from "../ports/fs.js";
-import { formatParseError } from "../schemas/formatError.js";
 import type { ProviderId } from "../schemas/providerId.js";
-import {
-  encodeSecurityPosture,
-  readSecurityPosture,
-  type SecurityPosture,
-} from "../schemas/securityPosture.js";
+import { encodeSecurityPostureFile, type SecurityPosture } from "../schemas/securityPosture.js";
 import { encodeModelResolutionFile, type ModelResolution } from "../schemas/modelResolution.js";
 import {
   encodeInteractiveSessionFile,
   type InteractiveSession,
 } from "../schemas/interactiveSession.js";
 import {
+  currentShapeOnly,
   modelResolutionSelection,
   readInteractiveSessionFile,
   readModelResolutionFile,
   readReviewStopFile,
+  readSecurityPostureFile,
   withSchemaUrl,
 } from "../schemas/persisted.js";
 import { encodeReviewStopFile, type ReviewStop } from "../schemas/reviewStop.js";
@@ -421,8 +418,9 @@ export function readModelResolution(
 const SECURITY_FILE = "security.json";
 
 /**
- * The phase's `security.json`, a version 1 file lifted: a missing or
- * unreadable file is an FsError naming it.
+ * The phase's `security.json`, in its current shape only: a missing or
+ * unreadable file, one stamped by a newer phax, or one written before `$schema`
+ * is an FsError carrying the bridge's message, which names the file.
  */
 export function readSecurityFile(
   phaseFolder: string,
@@ -434,17 +432,22 @@ export function readSecurityFile(
       return yield* Effect.fail(new FsError({ message: `${path}: not found` }));
     }
     const parsed = yield* parseJson(path, yield* fs.readText(path));
-    const decoded = readSecurityPosture(parsed);
-    if (Result.isFailure(decoded)) {
-      return yield* Effect.fail(
-        new FsError({ message: `${path}: ${formatParseError(decoded.failure)}` }),
-      );
+    // The current shape only: a posture written before $schema is refused by name, never lifted.
+    const read = Result.flatMap(readSecurityPostureFile(path, parsed), (posture) =>
+      currentShapeOnly(posture, {
+        file: path,
+        format: "security-posture",
+        label: "security posture",
+      }),
+    );
+    if (Result.isFailure(read)) {
+      return yield* Effect.fail(new FsError({ message: read.failure.message }));
     }
-    return decoded.success;
+    return read.success;
   });
 }
 
-/** Write the phase's `security.json` the way a phase entered fresh writes it. */
+/** Write the phase's `security.json`, stamped, the way a phase entered fresh writes it. */
 export function writeSecurityFile(
   phaseFolder: string,
   posture: SecurityPosture,
@@ -453,7 +456,11 @@ export function writeSecurityFile(
     const fs = yield* FileSystem;
     yield* fs.writeAtomic(
       join(phaseFolder, SECURITY_FILE),
-      JSON.stringify(encodeSecurityPosture(posture), null, 2),
+      JSON.stringify(
+        encodeSecurityPostureFile(withSchemaUrl("security-posture", posture)),
+        null,
+        2,
+      ),
     );
   });
 }

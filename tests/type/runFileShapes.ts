@@ -16,7 +16,7 @@ import type { ModelResolution } from "../../src/schemas/modelResolution.js";
 import type { ProviderIdSchema as RoutingProviderIdSchema } from "../../src/schemas/modelRouting.js";
 import type { Publication } from "../../src/schemas/publication.js";
 import type { SecurityConfig } from "../../src/schemas/securityConfig.js";
-import type { SecurityPostureValue } from "../../src/schemas/securityPosture.js";
+import type { SecurityPosture } from "../../src/schemas/securityPosture.js";
 
 // Each assignable to the other: for two unions of literals, the same set.
 type Equals<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
@@ -64,9 +64,9 @@ type ConfigMcpMode = NonNullable<NonNullable<SecurityConfig["mcp"]>["mode"]>;
 type RoutingProviderId = Schema.Schema.Type<typeof RoutingProviderIdSchema>;
 
 const securityPostureSets: [
-  Equals<SecurityPostureValue["network"]["profile"], ConfigNetworkProfile>,
-  Equals<SecurityPostureValue["mcp"]["mode"], ConfigMcpMode>,
-  Equals<SecurityPostureValue["provider"], RoutingProviderId>,
-  Equals<SecurityPostureValue["providerSkippedForSecurity"][number]["provider"], RoutingProviderId>,
+  Equals<SecurityPosture["network"]["profile"], ConfigNetworkProfile>,
+  Equals<SecurityPosture["mcp"]["mode"], ConfigMcpMode>,
+  Equals<SecurityPosture["provider"], RoutingProviderId>,
+  Equals<SecurityPosture["providerSkippedForSecurity"][number]["provider"], RoutingProviderId>,
 ] = [true, true, true, true];
 void securityPostureSets;

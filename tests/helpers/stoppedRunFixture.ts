@@ -16,7 +16,7 @@ import { currentSchemaUrl, withSchemaUrl } from "../../src/schemas/persisted.js"
 import type { ResolvedConfig } from "../../src/schemas/phaxConfig.js";
 import type { PhaxPlanPhase } from "../../src/schemas/phaxPlan.js";
 import type { ProviderId } from "../../src/schemas/providerId.js";
-import { encodeSecurityPosture } from "../../src/schemas/securityPosture.js";
+import { encodeSecurityPostureFile } from "../../src/schemas/securityPosture.js";
 import { isolateGit } from "./isolateGit.js";
 import { phaseStatusFile } from "./phaseStatusFixture.js";
 import { runStatus } from "./runStatusFixture.js";
@@ -238,8 +238,8 @@ export async function stopRun(world: World, options: StopRunOptions = {}): Promi
   );
   writeJson(
     join(phaseFolder, "security.json"),
-    encodeSecurityPosture({
-      version: 5,
+    encodeSecurityPostureFile({
+      $schema: currentSchemaUrl("security-posture"),
       mode: "secure",
       provider,
       sandboxEnabled: true,

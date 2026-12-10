@@ -139,6 +139,7 @@ import {
   readModelResolutionFile,
   readGlobalFileReconciliationFile,
   readConfigSnapshotFile,
+  readSecurityPostureFile,
   readCostLedgerFile,
   readGateAttributionFile,
   readInteractiveSessionFile,
@@ -454,9 +455,10 @@ const BRIDGE_READERS: { readonly [F in FormatId]: BridgeReader | undefined } = {
   // pre-schema one stays in its frozen shape, never lifted (covered below).
   "config-snapshot": (file, input) =>
     Result.map(readConfigSnapshotFile(file, input), (read) => read.value),
-  // phax's bridge reader of a stamped security.json lands in phase-09 of plan
-  // stamped-run-files; until then phax reads only its version-5 file, outside the bridge.
-  "security-posture": undefined,
+  // The reader reports the shape it read beside the posture; the posture is the read. A
+  // pre-schema one stays in its frozen shape, never lifted (covered below).
+  "security-posture": (file, input) =>
+    Result.map(readSecurityPostureFile(file, input), (read) => read.value),
   // phax reads the first reading and the interactive handoff only as a turn's
   // answer, through readFirstReadingAnswer and readInteractiveHandoffAnswer,
   // which name no file.
@@ -488,13 +490,14 @@ const READ_BY_PHAX = FORMAT_IDS.filter((id) => BRIDGE_READERS[id] !== undefined)
 // and its sidecar lift agrees with the package (covered below). A pre-schema
 // run status recorded no mode or priority: phax reads it in its own shape,
 // never lifted, the package with both `Unknown` (covered below). A pre-schema
-// config snapshot stays in its frozen shape in phax, `version` kept, never
-// lifted; the package drops `version` (covered below).
+// config snapshot or security posture stays in its frozen shape in phax,
+// `version` kept, never lifted; the package drops `version` (covered below).
 const PRE_SCHEMA_READ_BY_PHAX = PRE_SCHEMA_FORMAT_IDS.filter(
   (id) =>
     BRIDGE_READERS[id] !== undefined &&
     id !== "run-status" &&
     id !== "config-snapshot" &&
+    id !== "security-posture" &&
     id !== "plan-document" &&
     id !== "phase-status" &&
     id !== "spec-document" &&
@@ -592,6 +595,17 @@ describe("phax's bridge and the package agree", () => {
     expect(read).toEqual(Result.succeed({ shape: "pre-schema", value: document }));
     const { version: _version, ...facts } = document;
     expect(PACKAGE_LATEST["config-snapshot"](document)).toEqual(facts);
+  });
+
+  // Where they part: phax reads a pre-schema security posture in its frozen shape, `version`
+  // kept (every live reader then refuses it), and the package upgrades it without `version`;
+  // a version 5 posture recorded every fact the current shape holds.
+  it("security-posture: a pre-schema posture stays in its frozen shape in phax, and the package drops version", () => {
+    const document = preSchemaDocuments["security-posture"];
+    const read = readSecurityPostureFile("/work/example-repo/security.json", document);
+    expect(read).toEqual(Result.succeed({ shape: "pre-schema", value: document }));
+    const { version: _version, ...facts } = document;
+    expect(PACKAGE_LATEST["security-posture"](document)).toEqual(facts);
   });
 
   // Where they part: a pre-schema run status recorded no mode or priority. The

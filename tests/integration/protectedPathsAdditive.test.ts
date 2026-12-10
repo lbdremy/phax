@@ -476,12 +476,12 @@ describe.each<ProviderName>(["claude-code", "codex-cli", "mistral-vibe"])(
         const observed = await runPhase(provider);
         if (Result.isFailure(observed.result)) throw observed.result.failure as Error;
 
-        // The records' values, spelled out: security.json at version 5 and
-        // gate-attribution.json at 0.33.0, each with `protectedPaths: null`.
+        // The records' values, spelled out: security.json and gate-attribution.json,
+        // each at its current stamp and with `protectedPaths: null`.
         const worktree = join(world.stateRoot, "worktrees", `${NAMESPACE}.${SHORT}`, "phase-01");
         const commandPrecision = provider === "codex-cli";
         expect(readJson(join(observed.phaseFolder, "security.json"))).toEqual({
-          version: 5,
+          $schema: currentSchemaUrl("security-posture"),
           mode: "secure",
           provider,
           sandboxEnabled: true,
@@ -538,10 +538,11 @@ describe("a phase on claude-code in a project that declares protectedPaths", () 
       if (Result.isFailure(observed.result)) throw observed.result.failure as Error;
 
       const posture = readJson(join(observed.phaseFolder, "security.json")) as {
-        version: number;
+        $schema: unknown;
         protectedPaths: unknown;
       };
-      expect(posture.version).toBe(5);
+      expect(posture.$schema).toBe(currentSchemaUrl("security-posture"));
+      expect(Object.hasOwn(posture, "version")).toBe(false);
       expect(posture.protectedPaths).toEqual({
         globs: [
           { glob: "**/steme.baseline.json", origin: "global" },

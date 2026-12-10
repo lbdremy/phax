@@ -3,11 +3,11 @@ import { join } from "node:path";
 import { FileSystem, type FsError } from "../ports/fs.js";
 import { isPhaseTerminal } from "../domain/state.js";
 import { TURN_STREAM_PATTERN } from "../domain/records/stopArtifacts.js";
-import { formatParseError } from "../schemas/formatError.js";
 import type { PublicationRecord } from "../domain/publish/types.js";
 import type { RunReviewInfo } from "./resolveRunInfo.js";
 import type { PhaseStatus } from "../schemas/status.js";
-import { readSecurityPosture, type SecurityPosture } from "../schemas/securityPosture.js";
+import { currentShapeOnly, readSecurityPostureFile } from "../schemas/persisted.js";
+import type { SecurityPosture } from "../schemas/securityPosture.js";
 import type { RecordedSurface } from "../schemas/surface.js";
 import { aggregateVerifiedSurfaces } from "./gateAttribution.js";
 
@@ -48,12 +48,20 @@ function readPostureOf(
     } catch {
       return { kind: "unreadable", file, violation: "not valid JSON" } as const;
     }
-    const decoded = readSecurityPosture(raw);
-    if (Result.isFailure(decoded)) {
-      const first = formatParseError(decoded.failure).split("\n")[0]?.trim() ?? "does not decode";
+    // The current shape only: a posture written before $schema is unreadable here, by name.
+    const read = Result.flatMap(readSecurityPostureFile(file, raw), (posture) =>
+      currentShapeOnly(posture, { file, format: "security-posture", label: "security posture" }),
+    );
+    if (Result.isFailure(read)) {
+      // The bridge's first line, without the file it starts with: the row names the file.
+      const message = read.failure.message;
+      const withoutFile = message.startsWith(`${file}: `)
+        ? message.slice(file.length + 2)
+        : message;
+      const first = withoutFile.split("\n")[0]?.trim() ?? "does not decode";
       return { kind: "unreadable", file, violation: first } as const;
     }
-    return { kind: "read", posture: decoded.success } as const;
+    return { kind: "read", posture: read.success } as const;
   }).pipe(
     Effect.catch((error) =>
       Effect.succeed({

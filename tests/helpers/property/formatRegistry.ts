@@ -221,6 +221,7 @@ import {
   readModelResolutionFile,
   readGlobalFileReconciliationFile,
   readConfigSnapshotFile,
+  readSecurityPostureFile,
   readComplianceReviewFile,
   readCostLedgerFile,
   readDocumentSidecar,
@@ -1365,11 +1366,13 @@ export const FORMAT_REGISTRY: { readonly [F in FormatId]: FormatEntry & { readon
     phax: read(runFile(readConfigSnapshotFile)),
     parse: fromPackage(parseConfigSnapshot),
   }),
-  // write: the format's Schema encoder (`entry` encodes through `schema`).
+  // A pre-schema posture is answered in its frozen shape, never lifted: its value is the
+  // package's. Every live reader refuses it (currentShapeOnly), after this reader. write: the
+  // format's Schema encoder, the one encodeSecurityPostureFile is (`entry` encodes through
+  // `schema`).
   "security-posture": entry("security-posture", {
     schema: SecurityPostureSchema,
-    phax: null,
-    writeOnly: "phax's bridge reader lands in phase-09 of plan stamped-run-files",
+    phax: read(runFile(readSecurityPostureFile)),
     parse: fromPackage(parseSecurityPosture),
   }),
 };

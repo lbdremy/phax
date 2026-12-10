@@ -6,6 +6,7 @@ import { Result } from "effect";
 import { decodeShortName } from "../../src/domain/branded.js";
 import { resolvePhaseInfo } from "../../src/app/resolveRunInfo.js";
 import type { ResolvedConfig } from "../../src/schemas/phaxConfig.js";
+import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import { phaseStatusFile } from "../helpers/phaseStatusFixture.js";
 import { phaxCall } from "../helpers/runnerCall.js";
 import type { PhaseStatus } from "../../src/schemas/status.js";
@@ -131,7 +132,7 @@ async function writeSecurityFixture(
   await writeFile(
     join(phaseDir, "security.json"),
     JSON.stringify({
-      version: 1,
+      $schema: currentSchemaUrl("security-posture"),
       mode: "secure",
       provider,
       sandboxEnabled: true,
@@ -142,7 +143,9 @@ async function writeSecurityFixture(
       marks: [],
       agentCommands: [],
       skillEditGrants: [],
+      protectedPaths: null,
       providerSkippedForSecurity: [],
+      stop: null,
     }),
   );
 }

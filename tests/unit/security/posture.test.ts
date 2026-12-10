@@ -1,14 +1,33 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
 import { Result } from "effect";
 import {
-  decodeSecurityPosture,
-  encodeSecurityPosture,
-  readSecurityPosture,
+  currentSchemaUrl,
+  currentShapeOnly,
+  readSecurityPostureFile,
+} from "../../../src/schemas/persisted.js";
+import {
+  decodeSecurityPostureFile,
+  encodeSecurityPostureFile,
   type SecurityPosture,
 } from "../../../src/schemas/securityPosture.js";
 
+const STAMP = currentSchemaUrl("security-posture");
+const FILE = "/work/garden/.phax/runs/example.garden-sync/phase-01/security.json";
+
+/** A phase's security.json as every live reader reads it: through the bridge, current shape only. */
+const readLive = (input: unknown) =>
+  Result.flatMap(readSecurityPostureFile(FILE, input), (read) =>
+    currentShapeOnly(read, { file: FILE, format: "security-posture", label: "security posture" }),
+  );
+
+/** A posture as `readLive` answers it: the file without its `$schema`. */
+const withoutSchema = <T extends { readonly $schema: string }>({
+  $schema: _schema,
+  ...value
+}: T): Omit<T, "$schema"> => value;
+
 const baseSecurePosture = {
-  version: 5 as const,
+  $schema: STAMP,
   mode: "secure" as const,
   provider: "claude-code" as const,
   sandboxEnabled: true,
@@ -33,7 +52,7 @@ const baseSecurePosture = {
 };
 
 const unsafePosture = {
-  version: 5 as const,
+  $schema: STAMP,
   mode: "unsafe" as const,
   provider: "codex-cli" as const,
   sandboxEnabled: false,
@@ -58,7 +77,7 @@ const unsafePosture = {
 };
 
 const downgradedVibePosture = {
-  version: 5 as const,
+  $schema: STAMP,
   mode: "secure" as const,
   provider: "mistral-vibe" as const,
   sandboxEnabled: true,
@@ -83,7 +102,7 @@ const downgradedVibePosture = {
 };
 
 const withSkippedProviders = {
-  version: 5 as const,
+  $schema: STAMP,
   mode: "secure" as const,
   provider: "claude-code" as const,
   sandboxEnabled: true,
@@ -112,7 +131,7 @@ const withSkippedProviders = {
 describe("SecurityPostureSchema", () => {
   describe("accepts valid postures", () => {
     it("accepts secure mode with claude-code", () => {
-      const result = decodeSecurityPosture(baseSecurePosture);
+      const result = decodeSecurityPostureFile(baseSecurePosture);
       expect(Result.isSuccess(result)).toBe(true);
       if (Result.isSuccess(result)) {
         expect(result.success.mode).toBe("secure");
@@ -122,7 +141,7 @@ describe("SecurityPostureSchema", () => {
     });
 
     it("accepts unsafe mode", () => {
-      const result = decodeSecurityPosture(unsafePosture);
+      const result = decodeSecurityPostureFile(unsafePosture);
       expect(Result.isSuccess(result)).toBe(true);
       if (Result.isSuccess(result)) {
         expect(result.success.mode).toBe("unsafe");
@@ -132,7 +151,7 @@ describe("SecurityPostureSchema", () => {
 
     it("accepts isolated mode", () => {
       const isolated = { ...baseSecurePosture, mode: "isolated" as const };
-      const result = decodeSecurityPosture(isolated);
+      const result = decodeSecurityPostureFile(isolated);
       expect(Result.isSuccess(result)).toBe(true);
       if (Result.isSuccess(result)) {
         expect(result.success.mode).toBe("isolated");
@@ -140,7 +159,7 @@ describe("SecurityPostureSchema", () => {
     });
 
     it("accepts downgraded posture with marks", () => {
-      const result = decodeSecurityPosture(downgradedVibePosture);
+      const result = decodeSecurityPostureFile(downgradedVibePosture);
       expect(Result.isSuccess(result)).toBe(true);
       if (Result.isSuccess(result)) {
         expect(result.success.downgraded).toBe(true);
@@ -149,7 +168,7 @@ describe("SecurityPostureSchema", () => {
     });
 
     it("accepts posture with skipped providers", () => {
-      const result = decodeSecurityPosture(withSkippedProviders);
+      const result = decodeSecurityPostureFile(withSkippedProviders);
       expect(Result.isSuccess(result)).toBe(true);
       if (Result.isSuccess(result)) {
         expect(result.success.providerSkippedForSecurity).toHaveLength(1);
@@ -160,7 +179,7 @@ describe("SecurityPostureSchema", () => {
     it("accepts all providers", () => {
       for (const provider of ["claude-code", "codex-cli", "mistral-vibe"] as const) {
         const posture = { ...baseSecurePosture, provider };
-        const result = decodeSecurityPosture(posture);
+        const result = decodeSecurityPostureFile(posture);
         expect(Result.isSuccess(result), `should accept provider ${provider}`).toBe(true);
       }
     });
@@ -171,7 +190,7 @@ describe("SecurityPostureSchema", () => {
           ...baseSecurePosture,
           network: { ...baseSecurePosture.network, profile },
         };
-        const result = decodeSecurityPosture(posture);
+        const result = decodeSecurityPostureFile(posture);
         expect(Result.isSuccess(result), `should accept profile ${profile}`).toBe(true);
       }
     });
@@ -179,34 +198,33 @@ describe("SecurityPostureSchema", () => {
     it("accepts all mcp modes", () => {
       for (const mode of ["disabled", "local-only", "allowlist", "provider-default"] as const) {
         const posture = { ...baseSecurePosture, mcp: { ...baseSecurePosture.mcp, mode } };
-        const result = decodeSecurityPosture(posture);
+        const result = decodeSecurityPostureFile(posture);
         expect(Result.isSuccess(result), `should accept mcp mode ${mode}`).toBe(true);
       }
     });
   });
 
   describe("rejects invalid postures", () => {
-    it("rejects missing version", () => {
-      const invalid = { ...baseSecurePosture, version: undefined };
-      const result = decodeSecurityPosture(invalid);
+    it("rejects a missing $schema", () => {
+      const result = decodeSecurityPostureFile(withoutSchema(baseSecurePosture));
       expect(Result.isFailure(result)).toBe(true);
     });
 
-    it("rejects wrong version", () => {
-      const invalid = { ...baseSecurePosture, version: 2 };
-      const result = decodeSecurityPosture(invalid);
+    it("rejects a stamped posture that carries version", () => {
+      const invalid = { ...baseSecurePosture, version: 5 };
+      const result = decodeSecurityPostureFile(invalid);
       expect(Result.isFailure(result)).toBe(true);
     });
 
     it("rejects invalid mode", () => {
       const invalid = { ...baseSecurePosture, mode: "custom" as const };
-      const result = decodeSecurityPosture(invalid);
+      const result = decodeSecurityPostureFile(invalid);
       expect(Result.isFailure(result)).toBe(true);
     });
 
     it("rejects invalid provider", () => {
       const invalid = { ...baseSecurePosture, provider: "custom-provider" as const };
-      const result = decodeSecurityPosture(invalid);
+      const result = decodeSecurityPostureFile(invalid);
       expect(Result.isFailure(result)).toBe(true);
     });
 
@@ -217,13 +235,13 @@ describe("SecurityPostureSchema", () => {
         ...baseSecurePosture,
         filesystem: { ...baseSecurePosture.filesystem, allowRead: "not-an-array" },
       };
-      const result = decodeSecurityPosture(invalid);
+      const result = decodeSecurityPostureFile(invalid);
       expect(Result.isFailure(result)).toBe(true);
     });
 
     it("rejects missing required field sandboxEnabled", () => {
       const invalid = { ...baseSecurePosture, sandboxEnabled: undefined };
-      const result = decodeSecurityPosture(invalid);
+      const result = decodeSecurityPostureFile(invalid);
       expect(Result.isFailure(result)).toBe(true);
     });
 
@@ -232,15 +250,15 @@ describe("SecurityPostureSchema", () => {
         ...baseSecurePosture,
         providerSkippedForSecurity: [{ provider: "claude-code" as const, reason: "" }],
       };
-      const result = decodeSecurityPosture(invalid);
+      const result = decodeSecurityPostureFile(invalid);
       expect(Result.isFailure(result)).toBe(true);
     });
   });
 
   describe("encode/decode round-trip", () => {
     it("round-trips base secure posture", () => {
-      const encoded = encodeSecurityPosture(baseSecurePosture);
-      const decoded = decodeSecurityPosture(encoded);
+      const encoded = encodeSecurityPostureFile(baseSecurePosture);
+      const decoded = decodeSecurityPostureFile(encoded);
       expect(Result.isSuccess(decoded)).toBe(true);
       if (Result.isSuccess(decoded)) {
         expect(decoded.success).toEqual(baseSecurePosture);
@@ -248,8 +266,8 @@ describe("SecurityPostureSchema", () => {
     });
 
     it("round-trips unsafe posture", () => {
-      const encoded = encodeSecurityPosture(unsafePosture);
-      const decoded = decodeSecurityPosture(encoded);
+      const encoded = encodeSecurityPostureFile(unsafePosture);
+      const decoded = decodeSecurityPostureFile(encoded);
       expect(Result.isSuccess(decoded)).toBe(true);
       if (Result.isSuccess(decoded)) {
         expect(decoded.success).toEqual(unsafePosture);
@@ -257,8 +275,8 @@ describe("SecurityPostureSchema", () => {
     });
 
     it("round-trips downgraded vibe posture", () => {
-      const encoded = encodeSecurityPosture(downgradedVibePosture);
-      const decoded = decodeSecurityPosture(encoded);
+      const encoded = encodeSecurityPostureFile(downgradedVibePosture);
+      const decoded = decodeSecurityPostureFile(encoded);
       expect(Result.isSuccess(decoded)).toBe(true);
       if (Result.isSuccess(decoded)) {
         expect(decoded.success).toEqual(downgradedVibePosture);
@@ -266,8 +284,8 @@ describe("SecurityPostureSchema", () => {
     });
 
     it("round-trips posture with skipped providers", () => {
-      const encoded = encodeSecurityPosture(withSkippedProviders);
-      const decoded = decodeSecurityPosture(encoded);
+      const encoded = encodeSecurityPostureFile(withSkippedProviders);
+      const decoded = decodeSecurityPostureFile(encoded);
       expect(Result.isSuccess(decoded)).toBe(true);
       if (Result.isSuccess(decoded)) {
         expect(decoded.success).toEqual(withSkippedProviders);
@@ -298,7 +316,7 @@ describe("SecurityPostureSchema", () => {
           },
         ],
       };
-      const result = decodeSecurityPosture(posture);
+      const result = decodeSecurityPostureFile(posture);
       expect(Result.isSuccess(result)).toBe(true);
       if (Result.isSuccess(result)) {
         expect(result.success.agentCommands).toHaveLength(2);
@@ -326,7 +344,7 @@ describe("SecurityPostureSchema", () => {
           },
         ],
       };
-      const result = decodeSecurityPosture(posture);
+      const result = decodeSecurityPostureFile(posture);
       expect(Result.isSuccess(result)).toBe(true);
       if (Result.isSuccess(result)) {
         expect(result.success.agentCommands[0]?.degraded).toBe(true);
@@ -336,7 +354,7 @@ describe("SecurityPostureSchema", () => {
 
     it("rejects posture missing agentCommands field", () => {
       const invalid = {
-        version: 1,
+        $schema: STAMP,
         mode: "secure" as const,
         provider: "claude-code" as const,
         sandboxEnabled: true,
@@ -346,10 +364,12 @@ describe("SecurityPostureSchema", () => {
         downgraded: false,
         marks: [] as const,
         skillEditGrants: [],
+        protectedPaths: null,
         providerSkippedForSecurity: [],
+        stop: null,
         // agentCommands intentionally omitted
       };
-      const result = decodeSecurityPosture(invalid);
+      const result = decodeSecurityPostureFile(invalid);
       expect(Result.isFailure(result)).toBe(true);
     });
 
@@ -367,7 +387,7 @@ describe("SecurityPostureSchema", () => {
           },
         ],
       };
-      const result = decodeSecurityPosture(posture);
+      const result = decodeSecurityPostureFile(posture);
       expect(Result.isFailure(result)).toBe(true);
     });
 
@@ -388,7 +408,7 @@ describe("SecurityPostureSchema", () => {
     it.each(["config", "gate", "partial", "brief", "before-gate", "handoff"])(
       "accepts agentCommands source %s",
       (source) => {
-        const result = decodeSecurityPosture(postureWithSource(source));
+        const result = decodeSecurityPostureFile(postureWithSource(source));
         expect(Result.isSuccess(result)).toBe(true);
         if (Result.isSuccess(result)) {
           expect(result.success.agentCommands[0]?.source).toBe(source);
@@ -397,7 +417,7 @@ describe("SecurityPostureSchema", () => {
     );
 
     it("rejects an agentCommands source outside the known ones", () => {
-      const result = decodeSecurityPosture(postureWithSource("plugin"));
+      const result = decodeSecurityPostureFile(postureWithSource("plugin"));
       expect(Result.isFailure(result)).toBe(true);
     });
 
@@ -415,8 +435,8 @@ describe("SecurityPostureSchema", () => {
           },
         ],
       };
-      const encoded = encodeSecurityPosture(posture);
-      const decoded = decodeSecurityPosture(encoded);
+      const encoded = encodeSecurityPostureFile(posture);
+      const decoded = decodeSecurityPostureFile(encoded);
       expect(Result.isSuccess(decoded)).toBe(true);
       if (Result.isSuccess(decoded)) {
         expect(decoded.success).toEqual(posture);
@@ -430,7 +450,7 @@ describe("SecurityPostureSchema", () => {
         ...baseSecurePosture,
         skillEditGrants: [".claude/skills/foo/SKILL.md"],
       };
-      const decoded = decodeSecurityPosture(encodeSecurityPosture(posture));
+      const decoded = decodeSecurityPostureFile(encodeSecurityPostureFile(posture));
       expect(Result.isSuccess(decoded)).toBe(true);
       if (Result.isSuccess(decoded)) {
         expect(decoded.success.skillEditGrants).toEqual([".claude/skills/foo/SKILL.md"]);
@@ -439,12 +459,12 @@ describe("SecurityPostureSchema", () => {
 
     it("rejects posture missing skillEditGrants field", () => {
       const { skillEditGrants: _omitted, ...invalid } = baseSecurePosture;
-      expect(Result.isFailure(decodeSecurityPosture(invalid))).toBe(true);
+      expect(Result.isFailure(decodeSecurityPostureFile(invalid))).toBe(true);
     });
 
     it("rejects an empty grant path", () => {
       const posture = { ...baseSecurePosture, skillEditGrants: [""] };
-      expect(Result.isFailure(decodeSecurityPosture(posture))).toBe(true);
+      expect(Result.isFailure(decodeSecurityPostureFile(posture))).toBe(true);
     });
   });
 
@@ -454,7 +474,7 @@ describe("SecurityPostureSchema", () => {
         ...baseSecurePosture,
         marks: ["command-precision"] as const,
       };
-      const result = decodeSecurityPosture(posture);
+      const result = decodeSecurityPostureFile(posture);
       expect(Result.isSuccess(result)).toBe(true);
       if (Result.isSuccess(result)) {
         expect(result.success.marks).toContain("command-precision");
@@ -466,7 +486,7 @@ describe("SecurityPostureSchema", () => {
         ...baseSecurePosture,
         marks: ["partial-filesystem", "mcp-unenforced", "command-precision"] as const,
       };
-      const result = decodeSecurityPosture(posture);
+      const result = decodeSecurityPostureFile(posture);
       expect(Result.isSuccess(result)).toBe(true);
       if (Result.isSuccess(result)) {
         expect(result.success.marks).toHaveLength(3);
@@ -488,8 +508,8 @@ describe("SecurityPostureSchema", () => {
           },
         ],
       };
-      const encoded = encodeSecurityPosture(posture);
-      const decoded = decodeSecurityPosture(encoded);
+      const encoded = encodeSecurityPostureFile(posture);
+      const decoded = decodeSecurityPostureFile(encoded);
       expect(Result.isSuccess(decoded)).toBe(true);
       if (Result.isSuccess(decoded)) {
         expect(decoded.success.marks).toContain("command-precision");
@@ -500,7 +520,6 @@ describe("SecurityPostureSchema", () => {
   describe("schema type inference", () => {
     it("has all required fields", () => {
       expectTypeOf<keyof SecurityPosture>().toEqualTypeOf<
-        | "version"
         | "mode"
         | "provider"
         | "sandboxEnabled"
@@ -534,21 +553,22 @@ describe("SecurityPostureSchema", () => {
 
     it("round-trips a closed stop", () => {
       const posture = { ...baseSecurePosture, stop: closedStop };
-      const decoded = decodeSecurityPosture(encodeSecurityPosture(posture));
+      const decoded = decodeSecurityPostureFile(encodeSecurityPostureFile(posture));
       expect(Result.isSuccess(decoded) && decoded.success.stop).toEqual(closedStop);
     });
 
-    // oxlint-disable-next-line no-unused-vars
     const {
+      $schema: _schema,
       stop: _stop,
-      version: _version,
       protectedPaths: _protectedPaths,
       ...v1Fields
     } = baseSecurePosture;
+    // security.json as phax wrote it before $schema, at each version.
     const v1 = { version: 1, ...v1Fields };
     const v2 = { version: 2, ...v1Fields, stop: null };
-    const v3 = { ...baseSecurePosture, version: 3 };
-    const v4 = { ...baseSecurePosture, version: 4 };
+    const v3 = { version: 3, ...withoutSchema(baseSecurePosture) };
+    const v4 = { version: 4, ...withoutSchema(baseSecurePosture) };
+    const v5 = { version: 5, ...withoutSchema(baseSecurePosture) };
     // The handoff turn's grant, a source version 5 gained without a version bump.
     const handoffCommand = {
       command: "phax handoff check",
@@ -559,42 +579,43 @@ describe("SecurityPostureSchema", () => {
       degraded: false,
     };
 
-    it("readSecurityPosture reads a version-5 file with and without a handoff source", () => {
+    it("the live reader reads a stamped file with and without a handoff source", () => {
       const withHandoff = { ...baseSecurePosture, agentCommands: [handoffCommand] };
-      expect(readSecurityPosture(withHandoff)).toEqual(Result.succeed(withHandoff));
+      expect(readLive(withHandoff)).toEqual(Result.succeed(withoutSchema(withHandoff)));
       const withoutHandoff = {
         ...baseSecurePosture,
         agentCommands: [{ ...handoffCommand, command: "pnpm test", source: "gate" as const }],
       };
-      expect(readSecurityPosture(withoutHandoff)).toEqual(Result.succeed(withoutHandoff));
+      expect(readLive(withoutHandoff)).toEqual(Result.succeed(withoutSchema(withoutHandoff)));
     });
 
     it.each([
-      ["a version-5 file without protectedPaths", { ...v1Fields, version: 5, stop: null }],
-      ["a version-5 file with an extra key", { ...baseSecurePosture, extra: true }],
+      ["a stamped file without protectedPaths", { $schema: STAMP, ...v1Fields, stop: null }],
+      ["a stamped file that carries version", { ...baseSecurePosture, version: 5 }],
+      ["a stamped file with an extra key", { ...baseSecurePosture, extra: true }],
       [
-        "a version-5 file with an empty globs list",
+        "a stamped file with an empty globs list",
         {
           ...baseSecurePosture,
           protectedPaths: { globs: [], enforcement: "enforced" },
         },
       ],
       [
-        "a version-5 file with an unknown enforcement",
+        "a stamped file with an unknown enforcement",
         {
           ...baseSecurePosture,
           protectedPaths: { globs: [{ glob: "phax.json", origin: "config" }], enforcement: "full" },
         },
       ],
       [
-        "a version-5 file with a bare glob",
+        "a stamped file with a bare glob",
         {
           ...baseSecurePosture,
           protectedPaths: { globs: ["phax.json"], enforcement: "enforced" },
         },
       ],
       [
-        "a version-5 file with an unknown origin",
+        "a stamped file with an unknown origin",
         {
           ...baseSecurePosture,
           protectedPaths: {
@@ -603,17 +624,19 @@ describe("SecurityPostureSchema", () => {
           },
         },
       ],
-      ["a version-5 file with an unknown mark", { ...baseSecurePosture, marks: ["mcp-widened"] }],
-      ["a version-4 file without protectedPaths", { ...v1Fields, version: 4, stop: null }],
-      ["a version-4 file with an extra key", { ...v4, extra: true }],
-      ["a version-4 file with the mcp-narrowed mark", { ...v4, marks: ["mcp-narrowed"] }],
-      ["a version-4 file with a handoff source", { ...v4, agentCommands: [handoffCommand] }],
-      ["a version-1 file with a handoff source", { ...v1, agentCommands: [handoffCommand] }],
-      ["a version-3 file with the mcp-narrowed mark", { ...v3, marks: ["mcp-narrowed"] }],
-      ["a version-2 file with the mcp-narrowed mark", { ...v2, marks: ["mcp-narrowed"] }],
-      ["a version-1 file with the mcp-narrowed mark", { ...v1, marks: ["mcp-narrowed"] }],
       [
-        "a version-5 file with a beforeGate origin naming no step",
+        "a stamped file with the origin unrecorded, which phax never wrote",
+        {
+          ...baseSecurePosture,
+          protectedPaths: {
+            globs: [{ glob: "phax.json", origin: "unrecorded" }],
+            enforcement: "enforced",
+          },
+        },
+      ],
+      ["a stamped file with an unknown mark", { ...baseSecurePosture, marks: ["mcp-widened"] }],
+      [
+        "a stamped file with a beforeGate origin naming no step",
         {
           ...baseSecurePosture,
           protectedPaths: {
@@ -622,17 +645,6 @@ describe("SecurityPostureSchema", () => {
           },
         },
       ],
-      [
-        "a version-3 file with origins",
-        {
-          ...v3,
-          protectedPaths: {
-            globs: [{ glob: "phax.json", origin: "config" }],
-            enforcement: "enforced",
-          },
-        },
-      ],
-      ["a version-3 file with an extra key", { ...v3, extra: true }],
       ["a stop with an extra key", { ...baseSecurePosture, stop: { ...closedStop, extra: 1 } }],
       [
         "a turn that ran an agent command",
@@ -644,30 +656,65 @@ describe("SecurityPostureSchema", () => {
           },
         },
       ],
+    ])("the live reader refuses %s", (_label, input) => {
+      const read = readLive(input);
+      expect(Result.isFailure(read) && read.failure.reason).toBe("unreadable");
+    });
+
+    it.each([
+      ["1", v1],
+      ["2", { ...v2, stop: closedStop }],
+      [
+        "3",
+        {
+          ...v3,
+          protectedPaths: { globs: ["phax.json"], enforcement: "enforced" },
+          stop: closedStop,
+        },
+      ],
+      [
+        "4",
+        {
+          ...v4,
+          protectedPaths: {
+            globs: [{ glob: "phax.json", origin: "config" }],
+            enforcement: "enforced",
+          },
+        },
+      ],
+      ["5", { ...v5, agentCommands: [handoffCommand] }],
+    ])(
+      "the live reader refuses a version %s file written before $schema by name, never lifting it",
+      (version, input) => {
+        // The bridge reads it, in its frozen shape...
+        const read = readSecurityPostureFile(FILE, input);
+        expect(Result.isSuccess(read) && read.success).toEqual({
+          shape: "pre-schema",
+          value: input,
+        });
+        // ...and a live run refuses it.
+        expect(readLive(input)).toEqual(
+          Result.fail({
+            _tag: "PersistedReadError",
+            file: FILE,
+            format: "security-posture",
+            reason: "unreadable",
+            message: `${FILE}: a security posture written before $schema (pre-schema, version ${version}) is read only as a record — finish this run with the phax that started it`,
+          }),
+        );
+      },
+    );
+
+    it.each([
       ["a version-2 file with an extra key", { ...v2, extra: true }],
-      ["a version-6 file", { ...baseSecurePosture, version: 6 }],
-    ])("readSecurityPosture refuses %s", (_label, input) => {
-      expect(Result.isFailure(readSecurityPosture(input))).toBe(true);
+      ["a version-4 file with the mcp-narrowed mark", { ...v4, marks: ["mcp-narrowed"] }],
+      ["a version-6 file", { ...v5, version: 6 }],
+    ])("the bridge refuses %s, which no phax wrote", (_label, input) => {
+      const read = readSecurityPostureFile(FILE, input);
+      expect(Result.isFailure(read) && read.failure.reason).toBe("unreadable");
     });
 
-    it("readSecurityPosture lifts a version-1 file with protectedPaths and stop null", () => {
-      const read = readSecurityPosture(v1);
-      expect(Result.isSuccess(read)).toBe(true);
-      if (Result.isSuccess(read)) {
-        expect(read.success).toEqual({ ...baseSecurePosture, stop: null, protectedPaths: null });
-      }
-    });
-
-    it("readSecurityPosture lifts a version-2 file with protectedPaths null, keeping its stop", () => {
-      const read = readSecurityPosture({ ...v2, stop: closedStop });
-      expect(Result.isSuccess(read) && read.success).toEqual({
-        ...baseSecurePosture,
-        stop: closedStop,
-        protectedPaths: null,
-      });
-    });
-
-    it("readSecurityPosture round-trips a version-5 file that declares protected paths with origins", () => {
+    it("the live reader round-trips a stamped file that declares protected paths with origins", () => {
       const posture = {
         ...baseSecurePosture,
         protectedPaths: {
@@ -682,65 +729,28 @@ describe("SecurityPostureSchema", () => {
           enforcement: "partial",
         },
       } as const;
-      const read = readSecurityPosture(encodeSecurityPosture(posture));
-      expect(Result.isSuccess(read) && read.success).toEqual(posture);
+      const read = readLive(encodeSecurityPostureFile(posture));
+      expect(Result.isSuccess(read) && read.success).toEqual(withoutSchema(posture));
     });
 
-    it("readSecurityPosture lifts a version-3 file, every glob with origin unrecorded", () => {
-      const read = readSecurityPosture({
-        ...v3,
-        protectedPaths: { globs: ["**/steme.baseline.json", "phax.json"], enforcement: "enforced" },
-        stop: closedStop,
-      });
-      expect(Result.isSuccess(read) && read.success).toEqual({
-        ...baseSecurePosture,
-        protectedPaths: {
-          globs: [
-            { glob: "**/steme.baseline.json", origin: "unrecorded" },
-            { glob: "phax.json", origin: "unrecorded" },
-          ],
-          enforcement: "enforced",
-        },
-        stop: closedStop,
-      });
-    });
-
-    it("readSecurityPosture lifts a version-3 file with no protected paths as null", () => {
-      const read = readSecurityPosture(v3);
-      expect(Result.isSuccess(read) && read.success).toEqual(baseSecurePosture);
-    });
-
-    it("keeps the keys in order, protectedPaths before providerSkippedForSecurity", () => {
-      const keys = Object.keys(encodeSecurityPosture(baseSecurePosture));
+    it("keeps the keys in order, $schema first and protectedPaths before providerSkippedForSecurity", () => {
+      const keys = Object.keys(encodeSecurityPostureFile(baseSecurePosture));
+      expect(keys[0]).toBe("$schema");
+      expect(keys).not.toContain("version");
       expect(keys.indexOf("protectedPaths")).toBe(keys.indexOf("skillEditGrants") + 1);
       expect(keys.indexOf("providerSkippedForSecurity")).toBe(keys.indexOf("protectedPaths") + 1);
       expect(keys.at(-1)).toBe("stop");
     });
 
-    it("readSecurityPosture reads a version-5 file as decodeSecurityPosture does", () => {
+    it("the live reader reads a stamped file as decodeSecurityPostureFile does, without its $schema", () => {
       const posture = { ...baseSecurePosture, stop: closedStop };
-      const read = readSecurityPosture(encodeSecurityPosture(posture));
-      expect(Result.isSuccess(read) && read.success).toEqual(posture);
+      const read = readLive(encodeSecurityPostureFile(posture));
+      expect(Result.isSuccess(read) && read.success).toEqual(withoutSchema(posture));
     });
 
-    it("readSecurityPosture lifts a version-4 file unchanged but for its version", () => {
-      const v4File = {
-        ...v4,
-        marks: ["partial-filesystem", "mcp-unenforced", "command-precision"],
-        protectedPaths: {
-          globs: [{ glob: "phax.json", origin: "config" }],
-          enforcement: "enforced",
-        },
-        stop: closedStop,
-      };
-      const read = readSecurityPosture(v4File);
-      expect(Result.isSuccess(read) && read.success).toEqual({ ...v4File, version: 5 });
-      expect(Result.isSuccess(read) && Object.keys(read.success)).toEqual(Object.keys(v4File));
-    });
-
-    it("accepts the mcp-narrowed mark in a version-5 file", () => {
+    it("accepts the mcp-narrowed mark in a stamped file", () => {
       const posture = { ...baseSecurePosture, marks: ["mcp-narrowed"] as const };
-      const read = readSecurityPosture(encodeSecurityPosture(posture));
+      const read = readLive(encodeSecurityPostureFile(posture));
       expect(Result.isSuccess(read) && read.success.marks).toEqual(["mcp-narrowed"]);
     });
   });
