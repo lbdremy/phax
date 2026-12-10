@@ -4182,13 +4182,6 @@
     },
     {
       "kind": "diagnostic",
-      "file": "tests/unit/agentBinding.test.ts",
-      "rule": "typescript/no-unsafe-type-assertion",
-      "count": 1,
-      "reason": "debt"
-    },
-    {
-      "kind": "diagnostic",
       "file": "tests/unit/architecture/render.test.ts",
       "rule": "typescript/no-unnecessary-type-assertion",
       "count": 6,
