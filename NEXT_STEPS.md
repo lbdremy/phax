@@ -121,8 +121,23 @@ order; each line names the spec authored beside it, which touches no code.
       `2612100942-stamped-run-files-plan`. Seven JSON files of a run folder (`security.json`,
       `config-snapshot.json`, `publication.json`, `code-review-session.json`, `agent-binding.json`,
       `global-file-reconciliation.json`, `model-resolution.json`) are stamped formats published in
-      `@lbdremy/phax-schemas`, and their integer `version` is gone. Waits for the next release
-      (0.47.0 was held for it).
+      `@lbdremy/phax-schemas`, and their integer `version` is gone. Landed (#319); ships in 0.47.0,
+      which was held for it. Brief archived (`docs/briefs/archive/stamped-run-files.md`). Left over:
+  - [ ] **`publishRun` writes `publication.json` without reading it**: like `review-code` before
+        its review fix F1, publishing can overwrite a `publication.json` stamped by a newer phax.
+        Read it through the bridge first and refuse a newer stamp.
+  - [ ] **security-posture pre-schema snapshot vs its decoder**: the snapshot's glob origin
+        pattern `^beforeGate:[\s\S]*?$` accepts `"beforeGate:"` with nothing after the colon; the
+        frozen decoder refuses it. The parity test added in review only compares unknown keys.
+  - [ ] **`adjust-plan-sessions/<plan>/session.json` is unstamped**: it still carries an integer
+        `version` (`src/app/adjustPlan.ts`); `docs/json-output.md` and the README name it as an
+        exception. Stamp it as a format (the run's `phax.json` copy goes with `stamped-phax-json`).
+  - [ ] **`phax ls` help on `pullRequest`**: null also when the run's `publication.json` is from a
+        newer phax (the row is kept, as for a newer `run-status.json`); the help says only "when it
+        opened none".
+  - [ ] **The spec's session-info pull request URL** (compliance C9, C22): the spec expected
+        `phax session-info` to answer the run's pull request URL; it has no such field, so the tests
+        read it from `phax ls --json`. Add the field or leave it to `ls`.
 - [ ] **`stamped-phax-json`** — `docs/briefs/stamped-phax-json.md` (2026-12-10), spec to author.
       phax.json and its overlays carry a published release stamp, the integer `version` goes;
       each layer of a run's `config-snapshot.json` then names its own shape. After
