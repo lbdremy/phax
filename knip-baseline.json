@@ -1910,12 +1910,6 @@
       "reason": "debt"
     },
     {
-      "type": "types",
-      "file": "src/schemas/publication.ts",
-      "name": "Publication",
-      "reason": "debt"
-    },
-    {
       "type": "exports",
       "file": "src/schemas/questions.ts",
       "name": "AUTHORING_ARBITRATED_MESSAGE",
