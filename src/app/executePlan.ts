@@ -2636,7 +2636,6 @@ export function executePlan(
         yield* Effect.tryPromise({
           try: () =>
             writeAgentBinding(phaseFolderPath, {
-              version: 1,
               shortName,
               runId,
               phaseId: phase.id,

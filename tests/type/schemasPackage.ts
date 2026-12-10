@@ -154,6 +154,12 @@ import type {
   LatestPublication,
   parsePublication,
   toLatestPublication,
+  AgentBinding,
+  AgentBindingPreSchema,
+  AgentBindingShape,
+  LatestAgentBinding,
+  parseAgentBinding,
+  toLatestAgentBinding,
   DecisionRecordManifestV0_25_0,
   DecisionRecordManifestV0_28_0,
   DecisionRecordManifestV0_30_0,
@@ -482,6 +488,11 @@ import type {
 } from "../../src/schemas/publication.js";
 import type { PublicationPreSchema as FrozenPublication } from "../../src/schemas/history/publication/pre-schema.js";
 import type {
+  PhaseAgentBinding as PhaxAgentBinding,
+  AgentBindingFile as PhaxAgentBindingFile,
+} from "../../src/schemas/phaseAgentBinding.js";
+import type { AgentBindingPreSchema as FrozenAgentBinding } from "../../src/schemas/history/agent-binding/pre-schema.js";
+import type {
   DecisionRecordManifest as PhaxDecisionRecordManifest,
   DecisionRecordManifestFile as PhaxDecisionRecordManifestFile,
 } from "../../src/schemas/decisionRecord.js";
@@ -800,6 +811,7 @@ const formats: Equals<
   | "handoff-findings"
   | "code-review-session"
   | "publication"
+  | "agent-binding"
   | "architecture-request"
   | "architecture-report"
   | "oracle-request"
@@ -1657,6 +1669,31 @@ void latestPublication.$schema;
 void latestPublication.version;
 if (document.ok && document.format === "publication") {
   const exact: Equals<typeof document.value, FrozenPublication | PhaxPublicationFile> = true;
+  void exact;
+}
+// The agent binding phax wrote before $schema: its frozen module's type as the
+// pre-schema shape, phax's own file type as the current one, and an in-memory
+// value with neither $schema nor version.
+const agentBindingTypes: [
+  Equals<AgentBinding, PhaxAgentBindingFile>,
+  Equals<AgentBindingPreSchema, FrozenAgentBinding>,
+  Equals<AgentBindingShape, "pre-schema" | Current<"agent-binding">>,
+  Equals<ShapeValue<typeof parseAgentBinding, "pre-schema">, FrozenAgentBinding>,
+  Equals<ShapeValue<typeof parseAgentBinding, Current<"agent-binding">>, PhaxAgentBindingFile>,
+  Equals<LatestAgentBinding, PhaxAgentBinding>,
+  Equals<
+    Parameters<typeof toLatestAgentBinding>,
+    [value: FrozenAgentBinding | PhaxAgentBindingFile]
+  >,
+] = [true, true, true, true, true, true, true];
+void agentBindingTypes;
+declare const latestAgentBinding: LatestAgentBinding;
+// @ts-expect-error: the in-memory agent binding carries no $schema
+void latestAgentBinding.$schema;
+// @ts-expect-error: the in-memory agent binding carries no version
+void latestAgentBinding.version;
+if (document.ok && document.format === "agent-binding") {
+  const exact: Equals<typeof document.value, FrozenAgentBinding | PhaxAgentBindingFile> = true;
   void exact;
 }
 // The decide verdicts file is born with $schema: phax's own types, both ways,

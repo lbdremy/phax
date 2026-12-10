@@ -6,7 +6,11 @@
 // naming its format at that format's current stamp, carries no `version`,
 // and is identified by `parseDocument` from its content alone. Every value
 // here is made up.
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join as nativeJoin } from "node:path";
 import { basename } from "node:path/posix";
+import { patchAgentBindingSession, writeAgentBinding } from "../../src/app/agentBinding.js";
 import { Effect, Result, Layer } from "effect";
 import { beforeAll, describe, expect, it } from "vitest";
 import { CURRENT_SHAPES } from "../../packages/schemas/src/generated/index.js";
@@ -349,6 +353,7 @@ function formatAt(
   // The headless review writes its session record beside code-review.json.
   if (name === "code-review-session.json") return "code-review-session";
   if (name === "publication.json") return "publication";
+  if (name === "agent-binding.json") return "agent-binding";
   if (name === "cost-ledger.json") return "cost-ledger";
   if (name === "gate-attribution.json") return "gate-attribution";
   // A gate attempt's step record holds the gate-attribution format.
@@ -895,6 +900,37 @@ async function driveWriters(): Promise<ReadonlyArray<Written>> {
 
   // Every file phax wrote: on the file system, and in every records commit.
   const locations = new Map<string, string>();
+
+  // The phase's agent binding, written at launch and patched with the session id. Its I/O is
+  // node:fs, not the port, so it goes to a temporary phase folder on disk.
+  const bindingRoot = mkdtempSync(nativeJoin(tmpdir(), "phax-producer-binding-"));
+  try {
+    const bindingFolder = nativeJoin(bindingRoot, "phase-01");
+    await writeAgentBinding(bindingFolder, {
+      shortName: SHORT_NAME,
+      runId: created.success.runId,
+      phaseId: "phase-01",
+      phaseIndex: 0,
+      phaseName: phase.title,
+      provider: "claude-code",
+      adapter: "claude",
+      model: "claude-opus-5-5",
+      effort: "medium",
+      sessionId: null,
+      sessionHandle: null,
+      worktreePath: `${REPO_ROOT}/.phax/worktrees/example-run/phase-01`,
+      cwd: `${REPO_ROOT}/.phax/worktrees/example-run/phase-01`,
+      launchedAt: "2026-01-01T09:30:00.000Z",
+      status: "launching",
+    });
+    await patchAgentBindingSession(bindingFolder, { sessionId: "sess-01", status: "running" });
+    const bindingText = readFileSync(nativeJoin(bindingFolder, "agent-binding.json"), "utf8");
+    if (!bindingText.includes('"sess-01"')) throw new Error("the binding was not patched");
+    locations.set(`${RUN_PATH}/phase-01/agent-binding.json`, bindingText);
+  } finally {
+    rmSync(bindingRoot, { recursive: true, force: true });
+  }
+
   for (const [path, content] of fs.impl.files) {
     if (!seeded.has(path)) locations.set(path, content);
   }

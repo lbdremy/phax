@@ -1,0 +1,120 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "phax agent binding",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "pattern": "^https:\\/\\/docs\\.phax\\.run\\/schemas\\/agent-binding\\/(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.json$",
+      "description": "The agent-binding format's shape, named by the phax release that last changed it (not necessarily the release that wrote this file): https://docs.phax.run/schemas/agent-binding/<X.Y.Z>.json"
+    },
+    "shortName": {
+      "type": "string",
+      "minLength": 1
+    },
+    "runId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "phaseId": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^phase-\\d{2}$"
+    },
+    "phaseIndex": {
+      "type": "number"
+    },
+    "phaseName": {
+      "type": "string",
+      "minLength": 1
+    },
+    "provider": {
+      "type": "string",
+      "enum": [
+        "claude-code",
+        "codex-cli",
+        "mistral-vibe"
+      ]
+    },
+    "adapter": {
+      "type": "string",
+      "enum": [
+        "claude",
+        "codex",
+        "mistral"
+      ]
+    },
+    "model": {
+      "type": "string",
+      "minLength": 1
+    },
+    "effort": {
+      "type": "string",
+      "minLength": 1
+    },
+    "sessionId": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "sessionHandle": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "worktreePath": {
+      "type": "string",
+      "minLength": 1
+    },
+    "cwd": {
+      "type": "string",
+      "minLength": 1
+    },
+    "launchedAt": {
+      "type": "string",
+      "minLength": 1
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "launching",
+        "running",
+        "awaiting_manual_review",
+        "failed",
+        "completed",
+        "archived"
+      ]
+    }
+  },
+  "required": [
+    "$schema",
+    "shortName",
+    "runId",
+    "phaseId",
+    "phaseIndex",
+    "phaseName",
+    "provider",
+    "adapter",
+    "model",
+    "effort",
+    "sessionId",
+    "sessionHandle",
+    "worktreePath",
+    "cwd",
+    "launchedAt",
+    "status"
+  ],
+  "additionalProperties": false
+}

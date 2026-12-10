@@ -9,6 +9,7 @@ import { lsCommand } from "../../src/cli/definitions/ls.js";
 import { makePublishPrCommand } from "../../src/cli/definitions/publishPr.js";
 import { makeResumeCommand } from "../../src/cli/definitions/resume.js";
 import { makeReviewCodeCommand } from "../../src/cli/definitions/review.js";
+import { sessionInfoCommand } from "../../src/cli/definitions/sessionInfo.js";
 import { makeFakeBackend } from "../../src/infra/fakes/backend.js";
 import { makeFakeGit } from "../../src/infra/fakes/git.js";
 import { makeFakeGitHub } from "../../src/infra/fakes/github.js";
@@ -169,6 +170,29 @@ describe("stamped run files", () => {
     writeFileSync(join(runPath, "phax-plan.json"), phaxPlanJson([{ id: "phase-01" }]));
   }
 
+  /** The registry `phax ls` and `phax session-info` read, listing the seeded run. */
+  function seedRegistry(): void {
+    writeFileSync(
+      join(stateRoot, "registry.json"),
+      JSON.stringify({
+        $schema: currentSchemaUrl("registry"),
+        runs: [
+          {
+            namespace: "test",
+            shortName: SHORT_NAME,
+            runId: RUN_ID,
+            state: "review_open",
+            branch: `phax/${SHORT_NAME}`,
+            projectName: "test",
+            phasesCount: 1,
+            createdAt: NOW,
+            updatedAt: NOW,
+          },
+        ],
+      }),
+    );
+  }
+
   const codeAnswer = JSON.stringify({
     $schema: schemaUrl("code-review-answer", CURRENT_STAMPS["code-review-answer"]),
     findings: [],
@@ -252,29 +276,6 @@ describe("stamped run files", () => {
   describe("publication.json", () => {
     const PR_URL = "https://github.com/example/garden/pull/42";
     const FINAL_BRANCH = `feature/${SHORT_NAME}--phase-01`;
-
-    /** The registry `phax ls` reads, listing the seeded run. */
-    function seedRegistry(): void {
-      writeFileSync(
-        join(stateRoot, "registry.json"),
-        JSON.stringify({
-          $schema: currentSchemaUrl("registry"),
-          runs: [
-            {
-              namespace: "test",
-              shortName: SHORT_NAME,
-              runId: RUN_ID,
-              state: "review_open",
-              branch: `phax/${SHORT_NAME}`,
-              projectName: "test",
-              phasesCount: 1,
-              createdAt: NOW,
-              updatedAt: NOW,
-            },
-          ],
-        }),
-      );
-    }
 
     /** The `pullRequest` of the seeded run's row in `phax ls --json`. */
     async function listedPullRequest(): Promise<unknown> {
@@ -368,6 +369,112 @@ describe("stamped run files", () => {
         `${publicationPath}: publication record ${NEWER_RELEASE} is newer than this phax (${PHAX_RELEASE}) — upgrade phax to read it`,
       );
       expect(readFileSync(publicationPath, "utf8")).toBe(newer);
+    });
+  });
+
+  describe("agent-binding.json", () => {
+    /** The binding's recorded facts: what session-info answers, without version or $schema. */
+    function bindingFacts(): Readonly<Record<string, unknown>> {
+      return {
+        shortName: SHORT_NAME,
+        runId: RUN_ID,
+        phaseId: "phase-01",
+        phaseIndex: 0,
+        phaseName: "Dig the beds",
+        provider: "claude-code",
+        adapter: "claude",
+        model: "claude-sonnet-5-5",
+        effort: "high",
+        sessionId: "7d2e9a40-1c3b-4f6e-8a5d-0e4b2c9f1a77",
+        sessionHandle: null,
+        worktreePath,
+        cwd: worktreePath,
+        launchedAt: NOW,
+        status: "completed",
+      };
+    }
+
+    /** `phax session-info <run> --json --debug`'s answer. */
+    async function sessionInfo(): Promise<Readonly<Record<string, unknown>>> {
+      const result = await runnerCall(
+        [sessionInfoCommand],
+        ["session-info", SHORT_NAME, "--json", "--debug"],
+      );
+      expect(result.code, result.err).toBe(0);
+      const answer: unknown = JSON.parse(result.out);
+      if (!isRecord(answer)) throw new Error(`session-info answered no object: ${result.out}`);
+      return answer;
+    }
+
+    function expectRecordedFacts(answer: Readonly<Record<string, unknown>>): void {
+      const binding = answer["binding"];
+      const debug = answer["debug"];
+      const debugBinding = isRecord(debug) ? debug["agentBinding"] : undefined;
+      for (const value of [binding, debugBinding]) {
+        if (!isRecord(value)) throw new Error(`no binding in ${JSON.stringify(answer)}`);
+        expect(value).toEqual(bindingFacts());
+        expect("version" in value).toBe(false);
+        expect("$schema" in value).toBe(false);
+      }
+    }
+
+    it("stamped: session-info --json --debug answers its recorded facts without version or $schema", async () => {
+      seedRun();
+      seedRegistry();
+      writeFileSync(
+        join(runPath, "phase-01", "agent-binding.json"),
+        JSON.stringify({ $schema: currentSchemaUrl("agent-binding"), ...bindingFacts() }, null, 2),
+      );
+
+      expectRecordedFacts(await sessionInfo());
+    });
+
+    it("written before $schema (version 1): session-info --json --debug answers the same facts, provider and model included", async () => {
+      seedRun();
+      seedRegistry();
+      writeFileSync(
+        join(runPath, "phase-01", "agent-binding.json"),
+        JSON.stringify({ version: 1, ...bindingFacts() }, null, 2),
+      );
+
+      const answer = await sessionInfo();
+      expectRecordedFacts(answer);
+      const binding = answer["binding"];
+      expect(isRecord(binding) ? [binding["provider"], binding["model"]] : []).toEqual([
+        "claude-code",
+        "claude-sonnet-5-5",
+      ]);
+    });
+
+    it("stamped above the running phax: review-code refuses it, naming the file, and leaves it unchanged", async () => {
+      seedRun();
+      const bindingPath = join(runPath, "phase-01", "agent-binding.json");
+      const newer = `${JSON.stringify(
+        { $schema: schemaUrl("agent-binding", NEWER_RELEASE), ...bindingFacts() },
+        null,
+        2,
+      )}\n`;
+      writeFileSync(bindingPath, newer);
+      const session = makeFakeSession();
+
+      const result = await runnerCall(
+        [
+          makeReviewCodeCommand({
+            backendLayer: makeFakeBackend().layer,
+            gitLayer: makeFakeGit().layer,
+            githubLayer: makeFakeGitHub().layer,
+            sessionLayer: session.layer,
+          }),
+        ],
+        ["review-code", SHORT_NAME],
+      );
+
+      expect(result.code).toBe(1);
+      expect(result.err).toContain(
+        `${bindingPath}: agent binding ${NEWER_RELEASE} is newer than this phax (${PHAX_RELEASE}) — upgrade phax to read it`,
+      );
+      expect(session.impl.invocations).toEqual([]);
+      expect(readFileSync(bindingPath, "utf8")).toBe(newer);
     });
   });
 });

@@ -68,6 +68,7 @@ const SessionInfoOutput = Schema.Struct({
   stopCause: Schema.NullOr(Schema.String),
   phase: Schema.Struct({ id: Schema.String, title: Schema.String, state: Schema.String }),
   stop: Schema.NullOr(Stop),
+  /** The binding's recorded facts, without `version` or `$schema`, whatever shape its file was read in. */
   binding: Schema.NullOr(PhaseAgentBindingSchema),
   /** Why `phax enter-phase` cannot continue the session, when the binding says it cannot. */
   enterRefusal: Schema.NullOr(Schema.String),

@@ -122,6 +122,11 @@ import {
 } from "../../../src/schemas/history/publication/pre-schema.js";
 import { PublicationFileSchema } from "../../../src/schemas/publication.js";
 import {
+  AgentBindingPreSchemaSchema,
+  type AgentBindingPreSchema,
+} from "../../../src/schemas/history/agent-binding/pre-schema.js";
+import { AgentBindingFileSchema } from "../../../src/schemas/phaseAgentBinding.js";
+import {
   RunStatusPreSchemaSchema,
   type RunStatusPreSchema,
 } from "../../../src/schemas/history/run-status/pre-schema.js";
@@ -414,6 +419,25 @@ const publication: PublicationPreSchema = {
   prStatus: "created",
   pullRequestUrl: "https://example.com/garden/pull/7",
   createdAt: CREATED_AT,
+};
+
+const agentBinding: AgentBindingPreSchema = {
+  version: 1,
+  shortName: "example-run",
+  runId: RUN_ID,
+  phaseId: "phase-01",
+  phaseIndex: 0,
+  phaseName: "Sow the garden beds",
+  provider: "claude-code",
+  adapter: "claude",
+  model: "claude-opus-5-5",
+  effort: "medium",
+  sessionId: "session-0001",
+  sessionHandle: null,
+  worktreePath: "/work/example/.phax/worktrees/example-run/phase-01",
+  cwd: "/work/example/.phax/worktrees/example-run/phase-01",
+  launchedAt: CREATED_AT,
+  status: "completed",
 };
 
 const codeReviewSession: CodeReviewSessionPreSchema = {
@@ -820,6 +844,7 @@ export const preSchemaDocuments: { readonly [F in PreSchemaFormatId]: Doc } = {
   "plan-document": encoded(PlanDocumentPreSchemaSchema, planDocument),
   "code-review-session": encoded(CodeReviewSessionPreSchemaSchema, codeReviewSession),
   publication: encoded(PublicationPreSchemaSchema, publication),
+  "agent-binding": encoded(AgentBindingPreSchemaSchema, agentBinding),
 };
 
 /** A pre-schema value as phax holds it in memory: the same fields, without `version`. */
@@ -1532,6 +1557,10 @@ export const validDocuments: { readonly [F in FormatId]: Doc } = {
     withSchemaUrl("code-review-session", stepped(codeReviewSession)),
   ),
   publication: encoded(PublicationFileSchema, withSchemaUrl("publication", stepped(publication))),
+  "agent-binding": encoded(
+    AgentBindingFileSchema,
+    withSchemaUrl("agent-binding", stepped(agentBinding)),
+  ),
   "handoff-findings": encoded(
     HandoffFindingsFileSchema,
     withSchemaUrl("handoff-findings", {

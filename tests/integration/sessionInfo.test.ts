@@ -3,7 +3,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Result } from "effect";
+import { writeAgentBinding } from "../../src/app/agentBinding.js";
 import { findCurrentPhase } from "../../src/app/resolveRunInfo.js";
+import type { PhaseAgentBinding } from "../../src/schemas/phaseAgentBinding.js";
 import type { PhaseStatus } from "../../src/schemas/status.js";
 import type { ResolvedConfig } from "../../src/schemas/phaxConfig.js";
 import { phaseStatusFile } from "../helpers/phaseStatusFixture.js";
@@ -573,5 +575,40 @@ describe("runSessionInfo", () => {
     expect(exitCode).toBe(0);
     expect(lines.some((l) => l.includes("Debug:"))).toBe(true);
     expect(lines.some((l) => l.includes("claude-sess-001"))).toBe(true);
+  });
+
+  it("answers --json --debug with the binding phax wrote, without version or $schema", async () => {
+    const worktreePath = join(stateRoot, "worktrees", "test.my-run", "phase-01");
+    await buildFakeRunFolder(stateRoot, "review_open", [
+      { id: "phase-01", index: 0, state: "review_open", worktreePath },
+    ]);
+    const binding: PhaseAgentBinding = {
+      shortName: "my-run",
+      runId: "run-abc",
+      phaseId: "phase-01",
+      phaseIndex: 0,
+      phaseName: "My Phase",
+      provider: "codex-cli",
+      adapter: "codex",
+      model: "gpt-6-sol",
+      effort: "high",
+      sessionId: "codex-sess-001",
+      sessionHandle: null,
+      worktreePath,
+      cwd: worktreePath,
+      launchedAt: now,
+      status: "completed",
+    };
+    await writeAgentBinding(join(stateRoot, "runs", "test.my-run", "phase-01"), binding);
+
+    const json = await phaxCall(["session-info", "my-run", "--json", "--debug"]);
+
+    expect(json.code).toBe(0);
+    const info: unknown = JSON.parse(json.out);
+    expect(info).toMatchObject({ binding, debug: { agentBinding: binding } });
+    expect(info).not.toHaveProperty("binding.version");
+    expect(info).not.toHaveProperty(["binding", "$schema"]);
+    expect(info).not.toHaveProperty("debug.agentBinding.version");
+    expect(info).not.toHaveProperty(["debug", "agentBinding", "$schema"]);
   });
 });

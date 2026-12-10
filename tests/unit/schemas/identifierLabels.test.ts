@@ -13,7 +13,7 @@ import { replay } from "../../behaviourCorpus/subjects.js";
 import { CodeReviewFindingIdSchema } from "../../../src/schemas/codeReview.js";
 import { ComplianceFindingIdSchema } from "../../../src/schemas/complianceReview.js";
 import { decodeFindingFateRecordManifestFile } from "../../../src/schemas/findingFateRecord.js";
-import { decodePhaseAgentBinding } from "../../../src/schemas/phaseAgentBinding.js";
+import { decodeAgentBindingFile } from "../../../src/schemas/phaseAgentBinding.js";
 import { firstRefusal } from "../../../src/schemas/refusal/adapter.js";
 import { CURRENT_STAMPS } from "../../../src/schemas/release.js";
 import { isFormatId, schemaUrl } from "../../../src/schemas/schemaUrl.js";
@@ -211,8 +211,8 @@ describe("identifier-like leaves name their label in a refusal", () => {
   );
 
   it("a phase agent binding's phaseId: Expected PhaseId", () => {
-    const decoded = decodePhaseAgentBinding({
-      version: 1,
+    const decoded = decodeAgentBindingFile({
+      $schema: schemaUrl("agent-binding", CURRENT_STAMPS["agent-binding"]),
       shortName: "garden-sync",
       runId: "2611011300-garden-sync",
       phaseId: BAD,

@@ -1,0 +1,131 @@
+{
+  "subject": "encode/agent-binding",
+  "cases": [
+    {
+      "name": "encodes the spec's after example",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/agent-binding/0.47.0.json",
+        "shortName": "garden-sync",
+        "runId": "20261210-0912-garden",
+        "phaseId": "phase-02",
+        "phaseIndex": 1,
+        "phaseName": "Water the beds",
+        "provider": "claude-code",
+        "adapter": "claude",
+        "model": "claude-sonnet-5-5",
+        "effort": "high",
+        "sessionId": "7d2e9a40-1c3b-4f6e-8a5d-0e4b2c9f1a77",
+        "sessionHandle": null,
+        "worktreePath": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+        "cwd": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+        "launchedAt": "2026-12-10T09:30:12.000Z",
+        "status": "running"
+      },
+      "expected": {
+        "ok": true,
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/agent-binding/0.47.0.json",
+          "adapter": "claude",
+          "cwd": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+          "effort": "high",
+          "launchedAt": "2026-12-10T09:30:12.000Z",
+          "model": "claude-sonnet-5-5",
+          "phaseId": "phase-02",
+          "phaseIndex": 1,
+          "phaseName": "Water the beds",
+          "provider": "claude-code",
+          "runId": "20261210-0912-garden",
+          "sessionHandle": null,
+          "sessionId": "7d2e9a40-1c3b-4f6e-8a5d-0e4b2c9f1a77",
+          "shortName": "garden-sync",
+          "status": "running",
+          "worktreePath": "/work/garden/.phax/worktrees/garden-sync/phase-02"
+        }
+      }
+    },
+    {
+      "name": "encodes a launching binding with neither session id nor handle",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/agent-binding/0.47.0.json",
+        "shortName": "garden-sync",
+        "runId": "20261210-0912-garden",
+        "phaseId": "phase-01",
+        "phaseIndex": 0,
+        "phaseName": "Dig the beds",
+        "provider": "codex-cli",
+        "adapter": "codex",
+        "model": "gpt-6-sol",
+        "effort": "medium",
+        "sessionId": null,
+        "sessionHandle": null,
+        "worktreePath": "/work/garden/.phax/worktrees/garden-sync/phase-01",
+        "cwd": "/work/garden/.phax/worktrees/garden-sync/phase-01",
+        "launchedAt": "2026-12-10T09:30:12.000Z",
+        "status": "launching"
+      },
+      "expected": {
+        "ok": true,
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/agent-binding/0.47.0.json",
+          "adapter": "codex",
+          "cwd": "/work/garden/.phax/worktrees/garden-sync/phase-01",
+          "effort": "medium",
+          "launchedAt": "2026-12-10T09:30:12.000Z",
+          "model": "gpt-6-sol",
+          "phaseId": "phase-01",
+          "phaseIndex": 0,
+          "phaseName": "Dig the beds",
+          "provider": "codex-cli",
+          "runId": "20261210-0912-garden",
+          "sessionHandle": null,
+          "sessionId": null,
+          "shortName": "garden-sync",
+          "status": "launching",
+          "worktreePath": "/work/garden/.phax/worktrees/garden-sync/phase-01"
+        }
+      }
+    },
+    {
+      "name": "encodes a binding with both session id and handle",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/agent-binding/0.47.0.json",
+        "shortName": "garden-sync",
+        "runId": "20261210-0912-garden",
+        "phaseId": "phase-03",
+        "phaseIndex": 2,
+        "phaseName": "Harvest",
+        "provider": "mistral-vibe",
+        "adapter": "mistral",
+        "model": "devstral-3",
+        "effort": "low",
+        "sessionId": "vibe-session-0003",
+        "sessionHandle": "vibe-handle-0003",
+        "worktreePath": "/work/garden/.phax/worktrees/garden-sync/phase-03",
+        "cwd": "/work/garden/.phax/worktrees/garden-sync/phase-03",
+        "launchedAt": "2026-12-10T09:30:12.000Z",
+        "status": "awaiting_manual_review"
+      },
+      "expected": {
+        "ok": true,
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/agent-binding/0.47.0.json",
+          "adapter": "mistral",
+          "cwd": "/work/garden/.phax/worktrees/garden-sync/phase-03",
+          "effort": "low",
+          "launchedAt": "2026-12-10T09:30:12.000Z",
+          "model": "devstral-3",
+          "phaseId": "phase-03",
+          "phaseIndex": 2,
+          "phaseName": "Harvest",
+          "provider": "mistral-vibe",
+          "runId": "20261210-0912-garden",
+          "sessionHandle": "vibe-handle-0003",
+          "sessionId": "vibe-session-0003",
+          "shortName": "garden-sync",
+          "status": "awaiting_manual_review",
+          "worktreePath": "/work/garden/.phax/worktrees/garden-sync/phase-03"
+        }
+      }
+    }
+  ]
+}

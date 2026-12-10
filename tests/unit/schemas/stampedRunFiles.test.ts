@@ -12,10 +12,12 @@ import { describe, expect, it } from "vitest";
 import { encodeCodeReviewSessionFile } from "../../../src/schemas/codeReviewSession.js";
 import {
   currentSchemaUrl,
+  readAgentBindingFile,
   readCodeReviewSessionFile,
   readPublicationFile,
   withSchemaUrl,
 } from "../../../src/schemas/persisted.js";
+import { encodeAgentBindingFile } from "../../../src/schemas/phaseAgentBinding.js";
 import { encodePublicationFile } from "../../../src/schemas/publication.js";
 import { PHAX_RELEASE } from "../../../src/schemas/release.js";
 import { schemaUrl } from "../../../src/schemas/schemaUrl.js";
@@ -190,6 +192,94 @@ describe("publication", () => {
     if (!isRecord(written)) throw new Error("the writer wrote no JSON object");
     expect(Object.keys(written)[0]).toBe("$schema");
     expect(written["$schema"]).toBe(currentSchemaUrl("publication"));
+    expect(withoutKey(written, "$schema")).toEqual(withoutKey(before, "version"));
+  });
+});
+
+describe("agent-binding", () => {
+  const file = "/work/garden/.phax/runs/garden-sync/phase-02/agent-binding.json";
+
+  // The facts of the spec's §6 before and after examples.
+  const binding = {
+    shortName: "garden-sync",
+    runId: "20261210-0912-garden",
+    phaseId: "phase-02",
+    phaseIndex: 1,
+    phaseName: "Water the beds",
+    provider: "claude-code",
+    adapter: "claude",
+    model: "claude-sonnet-5-5",
+    effort: "high",
+    sessionId: "7d2e9a40-1c3b-4f6e-8a5d-0e4b2c9f1a77",
+    sessionHandle: null,
+    worktreePath: "/work/garden/.phax/worktrees/garden-sync/phase-02",
+    cwd: "/work/garden/.phax/worktrees/garden-sync/phase-02",
+    launchedAt: "2026-12-10T09:30:12.000Z",
+    status: "running",
+  } as const;
+  const before = { version: 1, ...binding };
+  const after = { $schema: currentSchemaUrl("agent-binding"), ...binding };
+
+  it("reads the spec's after document as current, without its $schema", () => {
+    expect(readAgentBindingFile(file, after)).toEqual(
+      Result.succeed({ shape: "current", value: binding }),
+    );
+  });
+
+  it("reads the spec's before document as pre-schema, to the after document's facts", () => {
+    const read = readAgentBindingFile(file, before);
+    expect(read).toEqual(Result.succeed({ shape: "pre-schema", value: binding }));
+    if (Result.isFailure(read)) return;
+    expect(read.success.value).toEqual(withoutKey(after, "$schema"));
+  });
+
+  it("reads a pre-schema document with a key phax never named, as phax read it", () => {
+    expect(readAgentBindingFile(file, { ...before, note: "kept by hand" })).toEqual(
+      Result.succeed({ shape: "pre-schema", value: binding }),
+    );
+  });
+
+  it("refuses a document stamped at the current stamp that carries version, naming the file and version", () => {
+    const read = readAgentBindingFile(file, { ...after, version: 1 });
+    expect(Result.isFailure(read)).toBe(true);
+    if (Result.isSuccess(read)) return;
+    expect(read.failure.format).toBe("agent-binding");
+    expect(read.failure.reason).toBe("unreadable");
+    expect(read.failure.message.startsWith(`${file}: `)).toBe(true);
+    expect(read.failure.message).toContain("version");
+  });
+
+  it("refuses a document stamped above the running phax as newer-release, saying to upgrade", () => {
+    const read = readAgentBindingFile(file, {
+      ...after,
+      $schema: schemaUrl("agent-binding", NEWER_RELEASE),
+    });
+    expect(read).toEqual(
+      Result.fail({
+        _tag: "PersistedReadError",
+        file,
+        format: "agent-binding",
+        reason: "newer-release",
+        message: `${file}: agent binding ${NEWER_RELEASE} is newer than this phax (${PHAX_RELEASE}) — upgrade phax to read it`,
+      }),
+    );
+  });
+
+  it("refuses a document without $schema that is not in the pre-schema shape, naming the file", () => {
+    const read = readAgentBindingFile(file, binding);
+    expect(Result.isFailure(read)).toBe(true);
+    if (Result.isSuccess(read)) return;
+    expect(read.failure.reason).toBe("unreadable");
+    expect(read.failure.message.startsWith(`${file}: agent binding without $schema`)).toBe(true);
+  });
+
+  it("writes the spec's in-memory value as the before example without version, $schema first", () => {
+    const written: unknown = JSON.parse(
+      JSON.stringify(encodeAgentBindingFile(withSchemaUrl("agent-binding", binding))),
+    );
+    if (!isRecord(written)) throw new Error("the writer wrote no JSON object");
+    expect(Object.keys(written)[0]).toBe("$schema");
+    expect(written["$schema"]).toBe(currentSchemaUrl("agent-binding"));
     expect(withoutKey(written, "$schema")).toEqual(withoutKey(before, "version"));
   });
 });

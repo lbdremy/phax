@@ -30,6 +30,7 @@ import {
 } from "../schemas/codeReview.js";
 import { assignCodeReviewIds, numberRunFindings } from "../domain/findings/runFindings.js";
 import {
+  readAgentBindingFile,
   readCodeReviewSessionFile,
   readComplianceReviewFile,
   withSchemaUrl,
@@ -66,7 +67,6 @@ import {
 } from "./runReviews.js";
 import { decodeGlobalFileReconciliation } from "../schemas/globalReconciliation.js";
 import { toCodeReviewAttentionPoints } from "../domain/review/codeReviewWorklist.js";
-import { decodePhaseAgentBinding } from "../schemas/phaseAgentBinding.js";
 import { getSessionAdapter } from "../domain/session/index.js";
 import { FileSystem, type FsError } from "../ports/fs.js";
 import { PHAX_CONTEXT_DIR, writePhaxContextFile } from "./phaxContext.js";
@@ -272,7 +272,7 @@ export function prepareCodeReviewSession(
       } satisfies PrepareCodeReviewResult;
     }
 
-    const bindingDecodeResult = decodePhaseAgentBinding(bindingJson);
+    const bindingDecodeResult = readAgentBindingFile(bindingPath, bindingJson);
     if (Result.isFailure(bindingDecodeResult)) {
       yield* telemetry.recordEvent(
         makeStepCompletedTelemetryEvent({
@@ -284,11 +284,11 @@ export function prepareCodeReviewSession(
       );
       return {
         kind: "refused",
-        message: `Could not decode agent-binding.json for run "${info.shortName}": ${String(bindingDecodeResult.failure)}`,
+        message: `Could not decode agent-binding.json for run "${info.shortName}": ${bindingDecodeResult.failure.message}`,
       } satisfies PrepareCodeReviewResult;
     }
 
-    const provider = bindingDecodeResult.success.provider;
+    const provider = bindingDecodeResult.success.value.provider;
     const sessionId = randomUUID();
 
     const worklist = yield* loadCodeReviewWorklist(info, opts.bundledReviewSkill);

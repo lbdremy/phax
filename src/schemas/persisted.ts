@@ -71,7 +71,7 @@
 // name, and names the URL it reads.
 //
 // A run file — one of the files of a run folder phax wrote before `$schema`
-// and stamps since the stamped-run-files spec (code-review-session.json first, then publication.json)
+// and stamps since the stamped-run-files spec (code-review-session.json first, then publication.json and agent-binding.json)
 // — is read through `readRunFile`, on `readPersisted`, and its reader answers a
 // `RunFileRead`: the value tagged with the shape it was read in, `current` (a
 // stamped document, its `$schema` dropped) or `pre-schema` (an unstamped one,
@@ -130,6 +130,8 @@ import { decodeCodeReviewSessionFile, type CodeReviewSession } from "./codeRevie
 import { decodeCodeReviewSessionPreSchema } from "./history/code-review-session/pre-schema.js";
 import { decodePublicationPreSchema } from "./history/publication/pre-schema.js";
 import { decodePublicationFile, type Publication } from "./publication.js";
+import { decodeAgentBindingPreSchema } from "./history/agent-binding/pre-schema.js";
+import { decodeAgentBindingFile, type PhaseAgentBinding } from "./phaseAgentBinding.js";
 import {
   decodeCodeReviewFile,
   type CodeReview,
@@ -581,6 +583,21 @@ export const readPublicationFile: Reader<RunFileRead<Publication>> = (file, inpu
     decodeCurrent: decodePublicationFile,
     decodePreSchema: decodePublicationPreSchema,
     fromPreSchema: ({ version: _version, ...publication }) => publication,
+  });
+
+/**
+ * Reads a phase's `agent-binding.json`. One written before `$schema`
+ * (version 1) carries every fact the stamped one does, so its value is lifted
+ * by dropping `version`. A stamped one that still carries `version` is refused.
+ */
+export const readAgentBindingFile: Reader<RunFileRead<PhaseAgentBinding>> = (file, input) =>
+  readRunFile(input, {
+    format: "agent-binding",
+    label: "agent binding",
+    file,
+    decodeCurrent: decodeAgentBindingFile,
+    decodePreSchema: decodeAgentBindingPreSchema,
+    fromPreSchema: ({ version: _version, ...binding }) => binding,
   });
 
 /**

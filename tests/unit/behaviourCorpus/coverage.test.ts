@@ -370,6 +370,7 @@ const WRITTEN_FORMATS = [
   "handoff-findings",
   "code-review-session",
   "publication",
+  "agent-binding",
 ];
 
 const encodeRoot = `${repoRoot}tests/behaviourCorpus/cases/encode/`;

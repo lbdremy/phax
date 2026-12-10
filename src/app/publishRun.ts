@@ -9,6 +9,7 @@ import { COMPLIANCE_REVIEW_JSON_FILENAME } from "../domain/review/complianceProm
 import type { ResolvedConfig, ResolvedPublishConfig } from "../schemas/phaxConfig.js";
 import type { ResolvedRecordsConfig } from "../schemas/recordsConfig.js";
 import {
+  readAgentBindingFile,
   readComplianceReviewFile,
   readRunStatusFile,
   runStatusView,
@@ -27,7 +28,6 @@ import {
 } from "../domain/publish/prFooter.js";
 import { archivePathFor, classifyArtifactPath } from "../domain/artifact/document.js";
 import { readSourceSpec } from "../domain/artifact/lineage.js";
-import { decodePhaseAgentBinding } from "../schemas/phaseAgentBinding.js";
 import type { PublicationRecord, PrStatus, PushStatus } from "../domain/publish/types.js";
 import { encodePublicationFile } from "../schemas/publication.js";
 import type { RunId } from "../domain/branded.js";
@@ -208,9 +208,12 @@ function loadAgentGroups(
     const fs = yield* FileSystem;
     const bindings: Array<{ provider: string; model: string; effort: string }> = [];
     for (const phaseId of phaseIds) {
-      const binding = yield* fs.readText(join(runPath, phaseId, AGENT_BINDING_FILENAME)).pipe(
+      const file = join(runPath, phaseId, AGENT_BINDING_FILENAME);
+      const binding = yield* fs.readText(file).pipe(
         Effect.flatMap((raw) => Effect.try(() => JSON.parse(raw) as unknown)),
-        Effect.map((parsed) => Result.getOrNull(decodePhaseAgentBinding(parsed))),
+        Effect.map((parsed) =>
+          Result.getOrNull(Result.map(readAgentBindingFile(file, parsed), (read) => read.value)),
+        ),
         Effect.orElseSucceed(() => null),
       );
       if (binding !== null) {

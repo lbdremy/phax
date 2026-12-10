@@ -9,6 +9,7 @@ import {
   parseFindingFateRecordManifest,
   parseCodeReviewSession,
   parsePublication,
+  parseAgentBinding,
   parseHandoffFindings,
   parsePhaseHandoff,
   parseFindingList,
@@ -79,6 +80,7 @@ import { decodeFindingFateRecordManifestFile } from "../../../src/schemas/findin
 import { decodeHandoffFindingsFile } from "../../../src/schemas/handoffFindings.js";
 import { decodeCodeReviewSessionFile } from "../../../src/schemas/codeReviewSession.js";
 import { decodePublicationFile } from "../../../src/schemas/publication.js";
+import { decodeAgentBindingFile } from "../../../src/schemas/phaseAgentBinding.js";
 import { decodePhaseHandoffFile } from "../../../src/schemas/phaseHandoff.js";
 import { decodeFindingListFile } from "../../../src/schemas/findingList.js";
 import { decodePlanLintFile } from "../../../src/schemas/planLint.js";
@@ -460,6 +462,14 @@ const FORMATS: { readonly [F in FormatId]: FormatParity } = {
     phax: decodePublicationFile,
     wrongType: ["prStatus", "pending"],
     required: "remote",
+    excess: "error",
+  },
+  "agent-binding": {
+    id: "agent-binding",
+    parse: parseAgentBinding,
+    phax: decodeAgentBindingFile,
+    wrongType: ["status", "paused"],
+    required: "model",
     excess: "error",
   },
   "code-review-session": {
