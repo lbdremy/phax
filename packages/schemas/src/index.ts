@@ -123,10 +123,12 @@ import {
   publicationFormat,
   agentBindingFormat,
   modelResolutionFormat,
+  globalFileReconciliationFormat,
   type CodeReviewSessionShapes,
   type PublicationShapes,
   type AgentBindingShapes,
   type ModelResolutionShapes,
+  type GlobalFileReconciliationShapes,
 } from "./formats/runFiles.js";
 import type { FormatId } from "../../../src/schemas/schemaUrl.js";
 import { makeDocumentParser } from "./document.js";
@@ -569,6 +571,16 @@ export {
   type LatestModelResolution,
   type ModelResolutionShape,
 } from "./formats/runFiles.js";
+export {
+  GlobalFileReconciliationFileSchema as GlobalFileReconciliationSchema,
+  type GlobalFileReconciliationFile as GlobalFileReconciliation,
+} from "../../../src/schemas/globalReconciliation.js";
+export {
+  parseGlobalFileReconciliation,
+  toLatestGlobalFileReconciliation,
+  type GlobalFileReconciliationShape,
+  type LatestGlobalFileReconciliation,
+} from "./formats/runFiles.js";
 
 // The answer a decide session returns for a hand-authored spec or plan: since
 // 0.32.0 one format per kind, whose schema and type are phax's own file schema
@@ -998,6 +1010,10 @@ export {
   ModelResolutionPreSchemaSchema,
   type ModelResolutionPreSchema,
 } from "../../../src/schemas/history/model-resolution/pre-schema.js";
+export {
+  GlobalFileReconciliationPreSchemaSchema,
+  type GlobalFileReconciliationPreSchema,
+} from "../../../src/schemas/history/global-file-reconciliation/pre-schema.js";
 
 // Fails to compile when a format id has no entry: parseDocument reads every one.
 type EveryFormat<M extends { readonly [F in FormatId]: unknown }> = M;
@@ -1048,6 +1064,7 @@ type DocumentShapes = EveryFormat<{
   publication: PublicationShapes;
   "agent-binding": AgentBindingShapes;
   "model-resolution": ModelResolutionShapes;
+  "global-file-reconciliation": GlobalFileReconciliationShapes;
   "phax-plan-extraction": PhaxPlanExtractionShapes;
   "spec-hand-decision-answer": SpecHandDecisionAnswerShapes;
   "plan-hand-decision-answer": PlanHandDecisionAnswerShapes;
@@ -1115,6 +1132,7 @@ export const parseDocument: (input: unknown) => ParsedDocument<DocumentShapes> =
     publication: publicationFormat,
     "agent-binding": agentBindingFormat,
     "model-resolution": modelResolutionFormat,
+    "global-file-reconciliation": globalFileReconciliationFormat,
     "phax-plan-extraction": phaxPlanExtractionFormat,
     "spec-hand-decision-answer": specHandDecisionAnswerFormat,
     "plan-hand-decision-answer": planHandDecisionAnswerFormat,

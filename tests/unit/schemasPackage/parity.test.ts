@@ -11,6 +11,7 @@ import {
   parsePublication,
   parseAgentBinding,
   parseModelResolution,
+  parseGlobalFileReconciliation,
   parseHandoffFindings,
   parsePhaseHandoff,
   parseFindingList,
@@ -83,6 +84,7 @@ import { decodeCodeReviewSessionFile } from "../../../src/schemas/codeReviewSess
 import { decodePublicationFile } from "../../../src/schemas/publication.js";
 import { decodeAgentBindingFile } from "../../../src/schemas/phaseAgentBinding.js";
 import { decodeModelResolutionFile } from "../../../src/schemas/modelResolution.js";
+import { decodeGlobalFileReconciliationFile } from "../../../src/schemas/globalReconciliation.js";
 import { decodePhaseHandoffFile } from "../../../src/schemas/phaseHandoff.js";
 import { decodeFindingListFile } from "../../../src/schemas/findingList.js";
 import { decodePlanLintFile } from "../../../src/schemas/planLint.js";
@@ -480,6 +482,14 @@ const FORMATS: { readonly [F in FormatId]: FormatParity } = {
     phax: decodeModelResolutionFile,
     wrongType: ["relationship", "unrelated"],
     required: "reason",
+    excess: "error",
+  },
+  "global-file-reconciliation": {
+    id: "global-file-reconciliation",
+    parse: parseGlobalFileReconciliation,
+    phax: decodeGlobalFileReconciliationFile,
+    wrongType: ["files", "none"],
+    required: "attentionPoints",
     excess: "error",
   },
   "code-review-session": {

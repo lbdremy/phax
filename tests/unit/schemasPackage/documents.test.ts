@@ -30,6 +30,8 @@ import { decodeAgentBindingFile } from "../../../src/schemas/phaseAgentBinding.j
 import { decodeAgentBindingPreSchema } from "../../../src/schemas/history/agent-binding/pre-schema.js";
 import { decodeModelResolutionFile } from "../../../src/schemas/modelResolution.js";
 import { decodeModelResolutionPreSchema } from "../../../src/schemas/history/model-resolution/pre-schema.js";
+import { decodeGlobalFileReconciliationFile } from "../../../src/schemas/globalReconciliation.js";
+import { decodeGlobalFileReconciliationPreSchema } from "../../../src/schemas/history/global-file-reconciliation/pre-schema.js";
 import { decodePhaseHandoffFile } from "../../../src/schemas/phaseHandoff.js";
 import { decodeFindingListFile } from "../../../src/schemas/findingList.js";
 import { decodePlanLintFile } from "../../../src/schemas/planLint.js";
@@ -148,6 +150,7 @@ const PHAX_DECODERS: { readonly [F in FormatId]: Decode } = {
   publication: decodePublicationFile,
   "agent-binding": decodeAgentBindingFile,
   "model-resolution": decodeModelResolutionFile,
+  "global-file-reconciliation": decodeGlobalFileReconciliationFile,
   "first-reading": decodeFirstReadingFile,
   "interactive-handoff": decodeInteractiveHandoffFile,
   "interactive-session": decodeInteractiveSessionFile,
@@ -176,6 +179,7 @@ const FROZEN_DECODERS: { readonly [F in PreSchemaFormatId]: Decode } = {
   publication: decodePublicationPreSchema,
   "agent-binding": decodeAgentBindingPreSchema,
   "model-resolution": decodeModelResolutionPreSchema,
+  "global-file-reconciliation": decodeGlobalFileReconciliationPreSchema,
 };
 
 const here = dirname(fileURLToPath(import.meta.url));

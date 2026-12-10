@@ -15,12 +15,14 @@ import {
   modelResolutionSelection,
   readAgentBindingFile,
   readCodeReviewSessionFile,
+  readGlobalFileReconciliationFile,
   readModelResolutionFile,
   readPublicationFile,
   withSchemaUrl,
 } from "../../../src/schemas/persisted.js";
 import { encodeAgentBindingFile } from "../../../src/schemas/phaseAgentBinding.js";
 import { encodeModelResolutionFile } from "../../../src/schemas/modelResolution.js";
+import { encodeGlobalFileReconciliationFile } from "../../../src/schemas/globalReconciliation.js";
 import { encodePublicationFile } from "../../../src/schemas/publication.js";
 import { PHAX_RELEASE } from "../../../src/schemas/release.js";
 import { schemaUrl } from "../../../src/schemas/schemaUrl.js";
@@ -385,5 +387,139 @@ describe("model-resolution", () => {
     expect(written["$schema"]).toBe(currentSchemaUrl("model-resolution"));
     expect(withoutKey(written, "$schema")).toEqual(before);
     expect(Object.keys(withoutKey(written, "$schema"))).toEqual(Object.keys(before));
+  });
+});
+
+describe("global-file-reconciliation", () => {
+  const file = "/work/garden/.phax/runs/garden-sync/global-file-reconciliation.json";
+
+  // The facts of the spec's §6 before and after examples.
+  const entry = {
+    path: "src/beds.ts",
+    plannedInPhases: ["phase-01"],
+    touchedInPhases: ["phase-01"],
+    optionalInPhases: [],
+    expectedActions: ["edit"],
+    actualActions: ["modified"],
+    planned: true,
+    unplanned: false,
+    missing: false,
+    extraTouch: false,
+    attention: "ok",
+    reviewCorrectedInPhases: [],
+    status: "matched",
+  } as const;
+  const before = { files: [entry], unplanned: [], missing: [], attentionPoints: [] };
+  const after = { $schema: currentSchemaUrl("global-file-reconciliation"), ...before };
+
+  // An entry phax wrote before review corrections: no reviewCorrectedInPhases.
+  const olderEntry = withoutKey(entry, "reviewCorrectedInPhases");
+  const older = {
+    files: [olderEntry, { ...olderEntry, path: "src/compost.ts", status: "unplanned" }],
+    unplanned: [{ ...olderEntry, path: "src/compost.ts", status: "unplanned" }],
+    missing: [],
+    attentionPoints: [olderEntry],
+  };
+
+  it("reads the spec's after document as current, without its $schema", () => {
+    expect(readGlobalFileReconciliationFile(file, after)).toEqual(
+      Result.succeed({ shape: "current", value: before }),
+    );
+  });
+
+  it("reads the spec's before document as pre-schema, to the after document's facts", () => {
+    const read = readGlobalFileReconciliationFile(file, before);
+    expect(read).toEqual(Result.succeed({ shape: "pre-schema", value: before }));
+    if (Result.isFailure(read)) return;
+    expect(read.success.value).toEqual(withoutKey(after, "$schema"));
+  });
+
+  it("reads a document written after review corrections with a review-corrected entry as pre-schema", () => {
+    const corrected = {
+      ...entry,
+      touchedInPhases: [],
+      reviewCorrectedInPhases: ["phase-02"],
+      status: "review-corrected",
+    };
+    const document = { ...before, files: [corrected], attentionPoints: [corrected] };
+    expect(readGlobalFileReconciliationFile(file, document)).toEqual(
+      Result.succeed({ shape: "pre-schema", value: document }),
+    );
+  });
+
+  it("reads a document written before review corrections with reviewCorrectedInPhases [] on each entry", () => {
+    const lifted = (e: Readonly<Record<string, unknown>>) => ({
+      ...e,
+      reviewCorrectedInPhases: [],
+    });
+    expect(readGlobalFileReconciliationFile(file, older)).toEqual(
+      Result.succeed({
+        shape: "pre-schema",
+        value: {
+          files: older.files.map(lifted),
+          unplanned: older.unplanned.map(lifted),
+          missing: [],
+          attentionPoints: older.attentionPoints.map(lifted),
+        },
+      }),
+    );
+  });
+
+  it("reads a pre-schema document with a key phax never named, as phax read it", () => {
+    expect(readGlobalFileReconciliationFile(file, { ...before, note: "kept by hand" })).toEqual(
+      Result.succeed({ shape: "pre-schema", value: before }),
+    );
+  });
+
+  it("refuses a document stamped at the current stamp that carries version, naming the file and version", () => {
+    const read = readGlobalFileReconciliationFile(file, { ...after, version: 1 });
+    expect(Result.isFailure(read)).toBe(true);
+    if (Result.isSuccess(read)) return;
+    expect(read.failure.format).toBe("global-file-reconciliation");
+    expect(read.failure.reason).toBe("unreadable");
+    expect(read.failure.message.startsWith(`${file}: `)).toBe(true);
+    expect(read.failure.message).toContain("version");
+  });
+
+  it("refuses a document stamped above the running phax as newer-release, saying to upgrade", () => {
+    const read = readGlobalFileReconciliationFile(file, {
+      ...after,
+      $schema: schemaUrl("global-file-reconciliation", NEWER_RELEASE),
+    });
+    expect(read).toEqual(
+      Result.fail({
+        _tag: "PersistedReadError",
+        file,
+        format: "global-file-reconciliation",
+        reason: "newer-release",
+        message: `${file}: global file reconciliation ${NEWER_RELEASE} is newer than this phax (${PHAX_RELEASE}) — upgrade phax to read it`,
+      }),
+    );
+  });
+
+  it("refuses a document without $schema in neither pre-schema shape, naming the file", () => {
+    const read = readGlobalFileReconciliationFile(file, {
+      ...before,
+      files: [{ ...entry, status: "bogus-value" }],
+    });
+    expect(Result.isFailure(read)).toBe(true);
+    if (Result.isSuccess(read)) return;
+    expect(read.failure.reason).toBe("unreadable");
+    expect(
+      read.failure.message.startsWith(`${file}: global file reconciliation without $schema`),
+    ).toBe(true);
+  });
+
+  it("writes the spec's in-memory value as the before example, $schema first", () => {
+    const written: unknown = JSON.parse(
+      JSON.stringify(
+        encodeGlobalFileReconciliationFile(withSchemaUrl("global-file-reconciliation", before)),
+      ),
+    );
+    if (!isRecord(written)) throw new Error("the writer wrote no JSON object");
+    expect(Object.keys(written)[0]).toBe("$schema");
+    expect(written["$schema"]).toBe(currentSchemaUrl("global-file-reconciliation"));
+    expect(Object.hasOwn(written, "version")).toBe(false);
+    expect(withoutKey(written, "$schema")).toEqual(before);
   });
 });

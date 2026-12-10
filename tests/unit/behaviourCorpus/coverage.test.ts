@@ -285,7 +285,10 @@ const SCHEMA_REQUIRED_CASE = "constraint $schema required";
  * and reads today's keys (global-file-reconciliation, model-resolution), the document is
  * accepted with shape `pre-schema` (`pre-schema`). A format is `refused` unless listed here.
  */
-const UNSTAMPED_CURRENT_READS_AS_PRE_SCHEMA: ReadonlyArray<string> = ["model-resolution"];
+const UNSTAMPED_CURRENT_READS_AS_PRE_SCHEMA: ReadonlyArray<string> = [
+  "model-resolution",
+  "global-file-reconciliation",
+];
 
 type UnstampedReading = "refused" | "pre-schema";
 
@@ -372,6 +375,7 @@ const WRITTEN_FORMATS = [
   "publication",
   "agent-binding",
   "model-resolution",
+  "global-file-reconciliation",
 ];
 
 const encodeRoot = `${repoRoot}tests/behaviourCorpus/cases/encode/`;

@@ -10,10 +10,12 @@ import {
   parseAgentBinding,
   parseCodeReviewSession,
   parseDocument,
+  parseGlobalFileReconciliation,
   parseModelResolution,
   parsePublication,
   toLatestAgentBinding,
   toLatestCodeReviewSession,
+  toLatestGlobalFileReconciliation,
   toLatestModelResolution,
   toLatestPublication,
   UNKNOWN,
@@ -321,6 +323,88 @@ describe("model-resolution", () => {
       ok: true,
       format: "model-resolution",
       shape: CURRENT_SHAPES["model-resolution"],
+      value: after,
+    });
+  });
+});
+
+describe("global-file-reconciliation", () => {
+  // The facts of the spec's §6 before and after examples.
+  const entry = {
+    path: "src/beds.ts",
+    plannedInPhases: ["phase-01"],
+    touchedInPhases: ["phase-01"],
+    optionalInPhases: [],
+    expectedActions: ["edit"],
+    actualActions: ["modified"],
+    planned: true,
+    unplanned: false,
+    missing: false,
+    extraTouch: false,
+    attention: "ok",
+    reviewCorrectedInPhases: [],
+    status: "matched",
+  } as const;
+  const before = { files: [entry], unplanned: [], missing: [], attentionPoints: [] };
+  const after = { $schema: currentSchemaUrl("global-file-reconciliation"), ...before };
+  // A reconciliation phax wrote before review corrections: no reviewCorrectedInPhases.
+  const { reviewCorrectedInPhases: _corrected, ...olderEntry } = entry;
+  const older = { files: [olderEntry], unplanned: [], missing: [], attentionPoints: [olderEntry] };
+
+  it("reads the after example at the current shape", () => {
+    expect(parseGlobalFileReconciliation(after)).toEqual({
+      ok: true,
+      shape: CURRENT_SHAPES["global-file-reconciliation"],
+      value: after,
+    });
+  });
+
+  it("reads the before example, and one written before review corrections, as pre-schema", () => {
+    expect(parseGlobalFileReconciliation(before)).toEqual({
+      ok: true,
+      shape: "pre-schema",
+      value: before,
+    });
+    expect(parseGlobalFileReconciliation(older)).toEqual({
+      ok: true,
+      shape: "pre-schema",
+      value: older,
+    });
+  });
+
+  it("upgrades both examples to the same value, without $schema", () => {
+    expect(toLatestGlobalFileReconciliation(after)).toStrictEqual(before);
+    expect(toLatestGlobalFileReconciliation(before)).toStrictEqual(before);
+  });
+
+  it("upgrades an entry written before review corrections with reviewCorrectedInPhases [], as phax reads it", () => {
+    expect(toLatestGlobalFileReconciliation(older)).toStrictEqual({
+      files: [entry],
+      unplanned: [],
+      missing: [],
+      attentionPoints: [entry],
+    });
+  });
+
+  it("refuses a stamped document carrying version at version", () => {
+    const result = parseGlobalFileReconciliation({ ...after, version: 1 });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error.path).toBe("version");
+  });
+
+  it("reads a document without $schema with a key phax never wrote, as phax read it", () => {
+    expect(parseGlobalFileReconciliation({ ...before, note: "kept by hand" })).toEqual({
+      ok: true,
+      shape: "pre-schema",
+      value: before,
+    });
+  });
+
+  it("is identified by parseDocument from its $schema as global-file-reconciliation", () => {
+    expect(parseDocument(after)).toEqual({
+      ok: true,
+      format: "global-file-reconciliation",
+      shape: CURRENT_SHAPES["global-file-reconciliation"],
       value: after,
     });
   });

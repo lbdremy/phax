@@ -58,6 +58,7 @@ import {
   parsePublication,
   parseAgentBinding,
   parseModelResolution,
+  parseGlobalFileReconciliation,
   parseFindingList,
   parsePlanLint,
   parsePlanOverview,
@@ -235,6 +236,11 @@ import {
   encodeModelResolutionFile,
 } from "../../src/schemas/modelResolution.js";
 import { decodeModelResolutionPreSchema } from "../../src/schemas/history/model-resolution/pre-schema.js";
+import {
+  decodeGlobalFileReconciliationFile,
+  encodeGlobalFileReconciliationFile,
+} from "../../src/schemas/globalReconciliation.js";
+import { decodeGlobalFileReconciliationPreSchema } from "../../src/schemas/history/global-file-reconciliation/pre-schema.js";
 import { decodeFindingListFile, encodeFindingListFile } from "../../src/schemas/findingList.js";
 import { decodePlanLintFile, encodePlanLintFile } from "../../src/schemas/planLint.js";
 import { decodePlanOverviewFile, encodePlanOverviewFile } from "../../src/schemas/planOverview.js";
@@ -500,6 +506,7 @@ const PACKAGE_PARSERS: { readonly [F in FormatId]: PackageParse } = {
   publication: parsePublication,
   "agent-binding": parseAgentBinding,
   "model-resolution": parseModelResolution,
+  "global-file-reconciliation": parseGlobalFileReconciliation,
 };
 
 function isFormatId(id: string): id is FormatId {
@@ -555,6 +562,7 @@ const FROZEN_SUBJECTS = new Map<string, Subject>([
   frozen("publication/pre-schema", decodePublicationPreSchema, "first"),
   frozen("agent-binding/pre-schema", decodeAgentBindingPreSchema, "first"),
   frozen("model-resolution/pre-schema", decodeModelResolutionPreSchema, "first"),
+  frozen("global-file-reconciliation/pre-schema", decodeGlobalFileReconciliationPreSchema, "first"),
   frozen("compliance-review/0.17.0", decodeComplianceReviewV0_17_0, "first"),
   frozen("compliance-review/0.32.0", decodeComplianceReviewV0_32_0, "first"),
   frozen("compliance-review/pre-schema", decodeComplianceReviewPreSchema, "first"),
@@ -697,6 +705,7 @@ const WRITTEN_FORMAT_IDS = [
   "publication",
   "agent-binding",
   "model-resolution",
+  "global-file-reconciliation",
 ] as const satisfies ReadonlyArray<FormatId>;
 
 type WrittenFormatId = (typeof WRITTEN_FORMAT_IDS)[number];
@@ -816,6 +825,12 @@ const ENCODE_SUBJECTS: { readonly [F in WrittenFormatId]: Subject } = {
   // the model resolution: decodeModelResolutionFile (how readModelResolutionFile reads it),
   // encodeModelResolutionFile.
   "model-resolution": roundTrip(decodeModelResolutionFile, encodeModelResolutionFile),
+  // the global file reconciliation: decodeGlobalFileReconciliationFile (how
+  // readGlobalFileReconciliationFile reads it), encodeGlobalFileReconciliationFile.
+  "global-file-reconciliation": roundTrip(
+    decodeGlobalFileReconciliationFile,
+    encodeGlobalFileReconciliationFile,
+  ),
 };
 
 function isWrittenFormatId(id: string): id is WrittenFormatId {

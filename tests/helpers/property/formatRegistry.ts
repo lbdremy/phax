@@ -20,6 +20,7 @@ import {
   PublicationSchema,
   AgentBindingSchema,
   ModelResolutionSchema,
+  GlobalFileReconciliationSchema,
   ComplianceReviewAnswerSchema,
   ComplianceReviewSchema,
   CostLedgerSchema,
@@ -72,6 +73,7 @@ import {
   parsePublication,
   parseAgentBinding,
   parseModelResolution,
+  parseGlobalFileReconciliation,
   parseComplianceReviewAnswer,
   parseComplianceReview,
   parseCostLedger,
@@ -125,6 +127,7 @@ import { CodeReviewSessionPreSchemaSchema } from "../../../src/schemas/history/c
 import { PublicationPreSchemaSchema } from "../../../src/schemas/history/publication/pre-schema.js";
 import { AgentBindingPreSchemaSchema } from "../../../src/schemas/history/agent-binding/pre-schema.js";
 import { ModelResolutionPreSchemaSchema } from "../../../src/schemas/history/model-resolution/pre-schema.js";
+import { GlobalFileReconciliationPreSchemaSchema } from "../../../src/schemas/history/global-file-reconciliation/pre-schema.js";
 import { ComplianceReviewV0_17_0Schema } from "../../../src/schemas/history/compliance-review/0.17.0.js";
 import { ComplianceReviewV0_32_0Schema } from "../../../src/schemas/history/compliance-review/0.32.0.js";
 import { ComplianceReviewPreSchemaSchema } from "../../../src/schemas/history/compliance-review/pre-schema.js";
@@ -210,6 +213,7 @@ import {
   readPublicationFile,
   readAgentBindingFile,
   readModelResolutionFile,
+  readGlobalFileReconciliationFile,
   readComplianceReviewFile,
   readCostLedgerFile,
   readDocumentSidecar,
@@ -953,6 +957,7 @@ const FROZEN_SPECS: { readonly [F in FormatId]?: ReadonlyArray<FrozenSpec> } = {
   publication: [shape("pre-schema", PublicationPreSchemaSchema)],
   "agent-binding": [shape("pre-schema", AgentBindingPreSchemaSchema)],
   "model-resolution": [shape("pre-schema", ModelResolutionPreSchemaSchema)],
+  "global-file-reconciliation": [shape("pre-schema", GlobalFileReconciliationPreSchemaSchema)],
   "spec-approvals": [shape("pre-schema", SpecApprovalsPreSchemaSchema)],
   "phase-record-manifest": [
     shape("pre-schema", PhaseRecordManifestPreSchemaSchema),
@@ -1335,6 +1340,14 @@ export const FORMAT_REGISTRY: { readonly [F in FormatId]: FormatEntry & { readon
     schema: ModelResolutionSchema,
     phax: read(runFile(readModelResolutionFile)),
     parse: fromPackage(parseModelResolution),
+  }),
+  // A pre-schema reconciliation is lifted by phax's reader (each entry written before review
+  // corrections given reviewCorrectedInPhases []) and kept as written by the package, which
+  // lifts it the same way in toLatestGlobalFileReconciliation: only the verdicts are compared.
+  "global-file-reconciliation": entry("global-file-reconciliation", {
+    schema: GlobalFileReconciliationSchema,
+    phax: read(runFile(readGlobalFileReconciliationFile)),
+    parse: fromPackage(parseGlobalFileReconciliation),
   }),
 };
 

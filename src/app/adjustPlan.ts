@@ -15,7 +15,7 @@ import {
 } from "../domain/planOverlap/compute.js";
 import { planInputFromPhaxPlan } from "../domain/planOverlap/fromPhaxPlan.js";
 import type { LandedInput } from "../domain/planOverlap/types.js";
-import { decodeGlobalFileReconciliation } from "../schemas/globalReconciliation.js";
+import { readGlobalFileReconciliationFile } from "../schemas/persisted.js";
 import { getSessionAdapter } from "../domain/session/index.js";
 import { FileSystem, type FsError } from "../ports/fs.js";
 import { SystemTelemetry } from "../ports/systemTelemetry.js";
@@ -197,18 +197,22 @@ export function prepareAdjustPlanSession(
       } satisfies PrepareAdjustResult;
     }
 
-    const decodeResult = decodeGlobalFileReconciliation(parsed);
+    const decodeResult = readGlobalFileReconciliationFile(reconciliationPath, parsed);
     if (Result.isFailure(decodeResult)) {
       yield* telemetry.recordEvent(
         makeStepCompletedTelemetryEvent({ runId, operationId, step, result: "failure" }),
       );
       return {
         kind: "refused",
-        message: `Failed to decode global-file-reconciliation.json at "${reconciliationPath}": ${String(decodeResult.failure)}`,
+        // A file stamped by a newer phax is refused with the reader's own message.
+        message:
+          decodeResult.failure.reason === "newer-release"
+            ? decodeResult.failure.message
+            : `Failed to decode global-file-reconciliation.json at "${reconciliationPath}": ${decodeResult.failure.message}`,
       } satisfies PrepareAdjustResult;
     }
 
-    const reconciliation = decodeResult.success;
+    const reconciliation = decodeResult.success.value;
     const added: string[] = [];
     const modified: string[] = [];
     const deletedOrRenamed: string[] = [];

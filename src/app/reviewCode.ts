@@ -33,6 +33,7 @@ import {
   readAgentBindingFile,
   readCodeReviewSessionFile,
   readComplianceReviewFile,
+  readGlobalFileReconciliationFile,
   withSchemaUrl,
 } from "../schemas/persisted.js";
 import {
@@ -65,7 +66,6 @@ import {
   reviewSourceOf,
   runReviewWarnings,
 } from "./runReviews.js";
-import { decodeGlobalFileReconciliation } from "../schemas/globalReconciliation.js";
 import { toCodeReviewAttentionPoints } from "../domain/review/codeReviewWorklist.js";
 import { getSessionAdapter } from "../domain/session/index.js";
 import { FileSystem, type FsError } from "../ports/fs.js";
@@ -291,7 +291,19 @@ export function prepareCodeReviewSession(
     const provider = bindingDecodeResult.success.value.provider;
     const sessionId = randomUUID();
 
-    const worklist = yield* loadCodeReviewWorklist(info, opts.bundledReviewSkill);
+    const worklistRead = yield* loadCodeReviewWorklist(info, opts.bundledReviewSkill);
+    if (Result.isFailure(worklistRead)) {
+      yield* telemetry.recordEvent(
+        makeStepCompletedTelemetryEvent({
+          runId,
+          operationId: info.shortName,
+          step: "code.review.prepare",
+          result: "failure",
+        }),
+      );
+      return { kind: "refused", message: worklistRead.failure } satisfies PrepareCodeReviewResult;
+    }
+    const worklist = worklistRead.success;
     const promptContent = buildCodeReviewPrompt({ worktreePath, ...worklist });
 
     const promptFilePath = join(worktreePath, PHAX_CONTEXT_DIR, CODE_REVIEW_PROMPT_FILENAME);
@@ -472,12 +484,13 @@ export interface CodeReviewWorklist {
  * on the run's branch, else the bundled one). A missing, unparsable or
  * undecodable reconciliation or compliance file degrades to an empty worklist
  * or missing findings — never a refusal — so a review stays usable on
- * interrupted or older runs.
+ * interrupted or older runs. A reconciliation stamped by a newer phax is the
+ * one refusal: the failure is the reader's message, naming the file.
  */
 export function loadCodeReviewWorklist(
   info: RunReviewInfo,
   bundledReviewSkill: string,
-): Effect.Effect<CodeReviewWorklist, FsError, FileSystem | Git> {
+): Effect.Effect<Result.Result<CodeReviewWorklist, string>, FsError, FileSystem | Git> {
   return Effect.gen(function* () {
     const fs = yield* FileSystem;
 
@@ -486,14 +499,23 @@ export function loadCodeReviewWorklist(
     let attentionPoints: BuildCodeReviewPromptInput["attentionPoints"] = [];
 
     if (Result.isSuccess(reconciliationReadResult)) {
+      let reconciliationJson: unknown;
       try {
-        const reconciliationJson = JSON.parse(reconciliationReadResult.success);
-        const reconciliationDecodeResult = decodeGlobalFileReconciliation(reconciliationJson);
-        if (Result.isSuccess(reconciliationDecodeResult)) {
-          attentionPoints = toCodeReviewAttentionPoints(reconciliationDecodeResult.success);
-        }
+        reconciliationJson = JSON.parse(reconciliationReadResult.success);
       } catch {
         // Malformed JSON — treat as an empty worklist
+        reconciliationJson = undefined;
+      }
+      if (reconciliationJson !== undefined) {
+        const reconciliationRead = readGlobalFileReconciliationFile(
+          reconciliationPath,
+          reconciliationJson,
+        );
+        if (Result.isSuccess(reconciliationRead)) {
+          attentionPoints = toCodeReviewAttentionPoints(reconciliationRead.success.value);
+        } else if (reconciliationRead.failure.reason === "newer-release") {
+          return Result.fail(reconciliationRead.failure.message);
+        }
       }
     }
 
@@ -531,13 +553,13 @@ export function loadCodeReviewWorklist(
 
     const { doctrine, skill } = yield* resolveReviewSkill(info, bundledReviewSkill);
 
-    return {
+    return Result.succeed({
       attentionPoints,
       ...(complianceBlock !== undefined ? { compliance: complianceBlock } : {}),
       complianceMissing,
       doctrine,
       skill,
-    };
+    });
   });
 }
 
@@ -611,7 +633,11 @@ export function reviewCodeHeadless(
       }),
     );
 
-    const worklist = yield* loadCodeReviewWorklist(info, opts.bundledReviewSkill);
+    const worklistRead = yield* loadCodeReviewWorklist(info, opts.bundledReviewSkill);
+    if (Result.isFailure(worklistRead)) {
+      return { kind: "failed", reason: worklistRead.failure } satisfies HeadlessCodeReviewResult;
+    }
+    const worklist = worklistRead.success;
     const firstPhase = info.phaseStatuses.toSorted((a, b) => a.phaseIndex - b.phaseIndex)[0];
 
     const prompt = buildHeadlessCodeReviewPrompt({

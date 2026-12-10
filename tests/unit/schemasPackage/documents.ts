@@ -131,6 +131,11 @@ import {
   ModelResolutionFileSchema,
   type ModelResolution,
 } from "../../../src/schemas/modelResolution.js";
+import { GlobalFileReconciliationPreSchemaSchema } from "../../../src/schemas/history/global-file-reconciliation/pre-schema.js";
+import {
+  GlobalFileReconciliationFileSchema,
+  type GlobalFileReconciliation,
+} from "../../../src/schemas/globalReconciliation.js";
 import {
   RunStatusPreSchemaSchema,
   type RunStatusPreSchema,
@@ -464,6 +469,30 @@ const modelResolution: ModelResolution = {
   },
   reason: "mistral-vibe is disabled; routed through the Claude anchor claude-opus-5-5/medium.",
   skippedForSecurity: [{ provider: "mistral-vibe", reason: "network profile offline" }],
+};
+
+// A reconciliation as phax wrote it after review corrections: the latest pre-schema shape,
+// with every key phax writes. global-file-reconciliation.json never held `version`.
+const globalFileEntry: GlobalFileReconciliation["files"][number] = {
+  path: "src/garden/watering.ts",
+  plannedInPhases: ["phase-01"],
+  touchedInPhases: ["phase-01"],
+  optionalInPhases: ["phase-02"],
+  expectedActions: ["edit"],
+  actualActions: ["modified"],
+  planned: true,
+  unplanned: false,
+  missing: false,
+  extraTouch: false,
+  attention: "review",
+  reviewCorrectedInPhases: ["phase-02"],
+  status: "review-corrected",
+};
+const globalFileReconciliation: GlobalFileReconciliation = {
+  files: [globalFileEntry],
+  unplanned: [],
+  missing: [],
+  attentionPoints: [globalFileEntry],
 };
 
 const codeReviewSession: CodeReviewSessionPreSchema = {
@@ -872,6 +901,10 @@ export const preSchemaDocuments: { readonly [F in PreSchemaFormatId]: Doc } = {
   publication: encoded(PublicationPreSchemaSchema, publication),
   "agent-binding": encoded(AgentBindingPreSchemaSchema, agentBinding),
   "model-resolution": encoded(ModelResolutionPreSchemaSchema, modelResolution),
+  "global-file-reconciliation": encoded(
+    GlobalFileReconciliationPreSchemaSchema,
+    globalFileReconciliation,
+  ),
 };
 
 /** A pre-schema value as phax holds it in memory: the same fields, without `version`. */
@@ -1591,6 +1624,10 @@ export const validDocuments: { readonly [F in FormatId]: Doc } = {
   "model-resolution": encoded(
     ModelResolutionFileSchema,
     withSchemaUrl("model-resolution", modelResolution),
+  ),
+  "global-file-reconciliation": encoded(
+    GlobalFileReconciliationFileSchema,
+    withSchemaUrl("global-file-reconciliation", globalFileReconciliation),
   ),
   "handoff-findings": encoded(
     HandoffFindingsFileSchema,
