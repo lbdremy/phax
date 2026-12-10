@@ -30,6 +30,7 @@ import * as publication from "../../../src/schemas/history/publication/pre-schem
 import * as agentBinding from "../../../src/schemas/history/agent-binding/pre-schema.js";
 import * as modelResolution from "../../../src/schemas/history/model-resolution/pre-schema.js";
 import * as globalFileReconciliation from "../../../src/schemas/history/global-file-reconciliation/pre-schema.js";
+import * as configSnapshot from "../../../src/schemas/history/config-snapshot/pre-schema.js";
 import * as complianceReview from "../../../src/schemas/history/compliance-review/pre-schema.js";
 import * as gateAttribution from "../../../src/schemas/history/gate-attribution/pre-schema.js";
 import * as phaseFileReconciliation from "../../../src/schemas/history/phase-file-reconciliation/pre-schema.js";
@@ -69,6 +70,7 @@ const FROZEN_MODULES: { readonly [F in PreSchemaFormatId]: object } = {
   "agent-binding": agentBinding,
   "model-resolution": modelResolution,
   "global-file-reconciliation": globalFileReconciliation,
+  "config-snapshot": configSnapshot,
 };
 
 function pascal(id: FormatId): string {
@@ -116,6 +118,8 @@ describe("schemas package entry", () => {
       "ComplianceReviewSchema",
       "ComplianceReviewV0_17_0Schema",
       "ComplianceReviewV0_32_0Schema",
+      "ConfigSnapshotPreSchemaSchema",
+      "ConfigSnapshotSchema",
       "CostLedgerSchema",
       "CostLedgerV0_25_0Schema",
       "CostLedgerV0_26_0Schema",
@@ -247,6 +251,7 @@ describe("schemas package entry", () => {
       "parseCodeReviewSession",
       "parseComplianceReview",
       "parseComplianceReviewAnswer",
+      "parseConfigSnapshot",
       "parseCostLedger",
       "parseDecideVerdicts",
       "parseDecisionRecordManifest",
@@ -301,6 +306,7 @@ describe("schemas package entry", () => {
       "toLatestCodeReviewSession",
       "toLatestComplianceReview",
       "toLatestComplianceReviewAnswer",
+      "toLatestConfigSnapshot",
       "toLatestCostLedger",
       "toLatestDecideVerdicts",
       "toLatestDecisionRecordManifest",

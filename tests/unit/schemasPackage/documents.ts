@@ -137,6 +137,11 @@ import {
   type GlobalFileReconciliation,
 } from "../../../src/schemas/globalReconciliation.js";
 import {
+  ConfigSnapshotPreSchemaSchema,
+  type ConfigSnapshotPreSchema,
+} from "../../../src/schemas/history/config-snapshot/pre-schema.js";
+import { ConfigSnapshotFileSchema } from "../../../src/schemas/configSnapshot.js";
+import {
   RunStatusPreSchemaSchema,
   type RunStatusPreSchema,
 } from "../../../src/schemas/history/run-status/pre-schema.js";
@@ -493,6 +498,24 @@ const globalFileReconciliation: GlobalFileReconciliation = {
   unplanned: [],
   missing: [],
   attentionPoints: [globalFileEntry],
+};
+
+// A config snapshot as phax wrote it before `$schema`, with both overlays, a project layer key
+// no phax.json defines and a reload, so every key phax writes is set.
+const configSnapshot: ConfigSnapshotPreSchema = {
+  version: 1,
+  takenAt: CREATED_AT,
+  sources: {
+    project: "phax.json",
+    localOverlay: "phax.local.json",
+    globalOverlay: "/work/example/phax-home/config.json",
+  },
+  layers: {
+    project: { version: 1, protectedPaths: ["phax.json"], exampleExtension: { beds: 4 } },
+    localOverlay: { agent: { maxFixAttempts: 2 } },
+    globalOverlay: { telemetry: { enabled: false } },
+  },
+  reloads: [{ at: UPDATED_AT, changed: true }],
 };
 
 const codeReviewSession: CodeReviewSessionPreSchema = {
@@ -905,6 +928,7 @@ export const preSchemaDocuments: { readonly [F in PreSchemaFormatId]: Doc } = {
     GlobalFileReconciliationPreSchemaSchema,
     globalFileReconciliation,
   ),
+  "config-snapshot": encoded(ConfigSnapshotPreSchemaSchema, configSnapshot),
 };
 
 /** A pre-schema value as phax holds it in memory: the same fields, without `version`. */
@@ -1628,6 +1652,10 @@ export const validDocuments: { readonly [F in FormatId]: Doc } = {
   "global-file-reconciliation": encoded(
     GlobalFileReconciliationFileSchema,
     withSchemaUrl("global-file-reconciliation", globalFileReconciliation),
+  ),
+  "config-snapshot": encoded(
+    ConfigSnapshotFileSchema,
+    withSchemaUrl("config-snapshot", stepped(configSnapshot)),
   ),
   "handoff-findings": encoded(
     HandoffFindingsFileSchema,

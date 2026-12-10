@@ -1,5 +1,5 @@
 import { GIT_BOUND_MS, boundedOutput } from "../helpers/boundedSpawn.js";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -550,6 +550,55 @@ describe("stamped run files", () => {
         `${reconciliationPath}: global file reconciliation ${NEWER_RELEASE} is newer than this phax (${PHAX_RELEASE}) — upgrade phax to read it`,
       );
       expect(readFileSync(reconciliationPath, "utf8")).toBe(newer);
+    });
+  });
+
+  describe("config-snapshot.json", () => {
+    // The spec's §6 before example: the snapshot a run written before $schema holds.
+    const preSchemaSnapshot = `${JSON.stringify(
+      {
+        version: 1,
+        takenAt: "2026-12-10T09:14:03.000Z",
+        sources: { project: "phax.json", localOverlay: null, globalOverlay: null },
+        layers: {
+          project: { version: 1, protectedPaths: ["phax.json"] },
+          localOverlay: null,
+          globalOverlay: null,
+        },
+        reloads: [],
+      },
+      null,
+      2,
+    )}\n`;
+
+    /** Every file under `root`, by its path, with its bytes. */
+    function filesUnder(root: string): Map<string, string> {
+      const files = new Map<string, string>();
+      for (const entry of readdirSync(root, { recursive: true, withFileTypes: true })) {
+        if (!entry.isFile()) continue;
+        const path = join(entry.parentPath, entry.name);
+        files.set(path, readFileSync(path).toString("base64"));
+      }
+      return files;
+    }
+
+    it("written before $schema (version 1): resume --yes exits 2 naming the file and its pre-schema shape, and writes nothing", async () => {
+      seedRun();
+      seedRegistry();
+      writeFileSync(join(worktreePath, "garden.txt"), "beds: 4\n");
+      const snapshotPath = join(runPath, "config-snapshot.json");
+      writeFileSync(snapshotPath, preSchemaSnapshot);
+      const runBefore = filesUnder(runPath);
+      const worktreeBefore = filesUnder(worktreePath);
+
+      const result = await runnerCall([makeResumeCommand()], ["resume", SHORT_NAME, "--yes"]);
+
+      expect(result.code).toBe(2);
+      expect(result.err).toContain(
+        `${snapshotPath}: a config snapshot written before $schema (pre-schema, version 1) is read only as a record — finish this run with the phax that started it`,
+      );
+      expect(filesUnder(runPath)).toEqual(runBefore);
+      expect(filesUnder(worktreePath)).toEqual(worktreeBefore);
     });
   });
 });

@@ -71,7 +71,7 @@
 // name, and names the URL it reads.
 //
 // A run file — one of the files of a run folder phax wrote before `$schema`
-// and stamps since the stamped-run-files spec (code-review-session.json first, then publication.json, agent-binding.json, model-resolution.json and global-file-reconciliation.json)
+// and stamps since the stamped-run-files spec (code-review-session.json first, then publication.json, agent-binding.json, model-resolution.json, global-file-reconciliation.json and config-snapshot.json)
 // — is read through `readRunFile`, on `readPersisted`, and its reader answers a
 // `RunFileRead`: the value tagged with the shape it was read in, `current` (a
 // stamped document, its `$schema` dropped) or `pre-schema` (an unstamped one,
@@ -84,6 +84,15 @@
 // the file and says to upgrade phax), and the file is never rewritten; any
 // other failure (`unreadable`, or a file that is not JSON) keeps the outcome
 // that caller gave an unreadable file before `$schema`.
+//
+// The live-run pattern: a run file whose live readers take only the current
+// shape (config-snapshot.json, and security.json after it) is read by its
+// `read<Format>File` reader, which still answers a pre-schema file in its
+// frozen type, never lifted (a record reader may show it), and is then passed
+// through `currentShapeOnly`. That turns a `pre-schema` read into a
+// `PersistedReadError` naming the file, the pre-schema shape and the version it
+// records, and tells the operator to finish the run with the phax that started
+// it: a live run never goes on from a file lifted out of an older shape.
 import { Array as Arr, Result, type Schema, absurd } from "effect";
 import { describePlanPathProblem, readPlanPath } from "../domain/plan/planPath.js";
 import {
@@ -127,6 +136,11 @@ import {
 import { decodeArchitectureReportFile, type ArchitectureReportFile } from "./architecture.js";
 import { decodeBriefReportFile, type BriefReportFile } from "./briefReport.js";
 import { decodeCodeReviewSessionFile, type CodeReviewSession } from "./codeReviewSession.js";
+import { decodeConfigSnapshotFile, type ConfigSnapshot } from "./configSnapshot.js";
+import {
+  decodeConfigSnapshotPreSchema,
+  type ConfigSnapshotPreSchema,
+} from "./history/config-snapshot/pre-schema.js";
 import { decodeCodeReviewSessionPreSchema } from "./history/code-review-session/pre-schema.js";
 import { decodePublicationPreSchema } from "./history/publication/pre-schema.js";
 import { decodePublicationFile, type Publication } from "./publication.js";
@@ -672,6 +686,53 @@ export const readGlobalFileReconciliationFile: Reader<RunFileRead<GlobalFileReco
       attentionPoints: attentionPoints.map(liftGlobalFileEntry),
     }),
   });
+
+/**
+ * Reads a run's `config-snapshot.json`. One written before `$schema`
+ * (version 1) is answered in its frozen shape, never lifted: `phax resume`
+ * takes only the current shape (`currentShapeOnly`), and a record reader may
+ * show the older one as written. A stamped one that carries `version` is
+ * refused.
+ */
+export const readConfigSnapshotFile: Reader<
+  RunFileRead<ConfigSnapshot, ConfigSnapshotPreSchema>
+> = (file, input) =>
+  readRunFile(input, {
+    format: "config-snapshot",
+    label: "config snapshot",
+    file,
+    decodeCurrent: decodeConfigSnapshotFile,
+    decodePreSchema: decodeConfigSnapshotPreSchema,
+    fromPreSchema: (snapshot) => snapshot,
+  });
+
+/** The file a live-run reader read, as its refusal of a pre-schema read names it. */
+interface LiveRunFile {
+  readonly file: string;
+  readonly format: FormatId;
+  readonly label: string;
+}
+
+/**
+ * The live-run pattern: the current value of a run file a `read<Format>File`
+ * reader read, or, for a file written before `$schema`, a `PersistedReadError`
+ * (reason `unreadable`) whose message is `<file>: a <label> written before
+ * $schema (pre-schema, version <n>) is read only as a record — finish this run
+ * with the phax that started it`. The pre-schema value is never lifted.
+ */
+export function currentShapeOnly<Current, PreSchema extends { readonly version: number }>(
+  read: RunFileRead<Current, PreSchema>,
+  { file, format, label }: LiveRunFile,
+): Result.Result<Current, PersistedReadError> {
+  if (read.shape === "current") return Result.succeed(read.value);
+  return Result.fail(
+    readError(
+      file,
+      format,
+      `a ${label} written before $schema (pre-schema, version ${String(read.value.version)}) is read only as a record — finish this run with the phax that started it`,
+    ),
+  );
+}
 
 /**
  * The `$schema` phax writes for `formatId`: its current stamp, which names the

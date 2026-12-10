@@ -12,6 +12,7 @@ import {
   parseAgentBinding,
   parseModelResolution,
   parseGlobalFileReconciliation,
+  parseConfigSnapshot,
   parseHandoffFindings,
   parsePhaseHandoff,
   parseFindingList,
@@ -85,6 +86,7 @@ import { decodePublicationFile } from "../../../src/schemas/publication.js";
 import { decodeAgentBindingFile } from "../../../src/schemas/phaseAgentBinding.js";
 import { decodeModelResolutionFile } from "../../../src/schemas/modelResolution.js";
 import { decodeGlobalFileReconciliationFile } from "../../../src/schemas/globalReconciliation.js";
+import { decodeConfigSnapshotFile } from "../../../src/schemas/configSnapshot.js";
 import { decodePhaseHandoffFile } from "../../../src/schemas/phaseHandoff.js";
 import { decodeFindingListFile } from "../../../src/schemas/findingList.js";
 import { decodePlanLintFile } from "../../../src/schemas/planLint.js";
@@ -490,6 +492,14 @@ const FORMATS: { readonly [F in FormatId]: FormatParity } = {
     phax: decodeGlobalFileReconciliationFile,
     wrongType: ["files", "none"],
     required: "attentionPoints",
+    excess: "error",
+  },
+  "config-snapshot": {
+    id: "config-snapshot",
+    parse: parseConfigSnapshot,
+    phax: decodeConfigSnapshotFile,
+    wrongType: ["reloads", "none"],
+    required: "takenAt",
     excess: "error",
   },
   "code-review-session": {

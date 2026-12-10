@@ -13,6 +13,7 @@ import { basename } from "node:path/posix";
 import { patchAgentBindingSession, writeAgentBinding } from "../../src/app/agentBinding.js";
 import { writeModelResolution } from "../../src/app/interactiveFiles.js";
 import { generateGlobalReconciliation } from "../../src/app/generateGlobalReconciliation.js";
+import { takeConfigSnapshot, writeConfigSnapshot } from "../../src/app/configSnapshot.js";
 import {
   DEFAULT_MODEL_ROUTING,
   DEFAULT_PROVIDER_CONFIG,
@@ -363,6 +364,7 @@ function formatAt(
   if (name === "agent-binding.json") return "agent-binding";
   if (name === "model-resolution.json") return "model-resolution";
   if (name === "global-file-reconciliation.json") return "global-file-reconciliation";
+  if (name === "config-snapshot.json") return "config-snapshot";
   if (name === "cost-ledger.json") return "cost-ledger";
   if (name === "gate-attribution.json") return "gate-attribution";
   // A gate attempt's step record holds the gate-attribution format.
@@ -931,6 +933,31 @@ async function driveWriters(): Promise<ReadonlyArray<Written>> {
     }),
   );
   if (Result.isFailure(globalWritten)) throw new Error("generateGlobalReconciliation failed");
+
+  // The run's configuration snapshot, written when the run folder is created and replaced by
+  // `phax resume --reload-config`: both write through writeConfigSnapshot.
+  const snapshotWritten = await run(
+    writeConfigSnapshot(
+      RUN_PATH,
+      takeConfigSnapshot(
+        {
+          layers: {
+            project: { version: 1, protectedPaths: ["phax.json"] },
+            localOverlay: { agent: { maxFixAttempts: 2 } },
+            globalOverlay: null,
+          },
+          files: {
+            project: `${REPO_ROOT}/phax.json`,
+            localOverlay: `${REPO_ROOT}/phax.local.json`,
+            globalOverlay: null,
+          },
+        },
+        REPO_ROOT,
+        "2026-12-10T09:14:03.000Z",
+      ),
+    ),
+  );
+  if (Result.isFailure(snapshotWritten)) throw new Error("writeConfigSnapshot failed");
 
   // Every file phax wrote: on the file system, and in every records commit.
   const locations = new Map<string, string>();

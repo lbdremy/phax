@@ -9,12 +9,14 @@ import { CURRENT_SHAPES } from "../../../packages/schemas/src/generated/index.js
 import {
   parseAgentBinding,
   parseCodeReviewSession,
+  parseConfigSnapshot,
   parseDocument,
   parseGlobalFileReconciliation,
   parseModelResolution,
   parsePublication,
   toLatestAgentBinding,
   toLatestCodeReviewSession,
+  toLatestConfigSnapshot,
   toLatestGlobalFileReconciliation,
   toLatestModelResolution,
   toLatestPublication,
@@ -405,6 +407,90 @@ describe("global-file-reconciliation", () => {
       ok: true,
       format: "global-file-reconciliation",
       shape: CURRENT_SHAPES["global-file-reconciliation"],
+      value: after,
+    });
+  });
+});
+
+describe("config-snapshot", () => {
+  // The facts of the spec's §6 before and after examples.
+  const snapshot = {
+    takenAt: "2026-12-10T09:14:03.000Z",
+    sources: { project: "phax.json", localOverlay: null, globalOverlay: null },
+    layers: {
+      project: { version: 1, protectedPaths: ["phax.json"] },
+      localOverlay: null,
+      globalOverlay: null,
+    },
+    reloads: [],
+  };
+  const before = { version: 1, ...snapshot } as const;
+  const after = { $schema: currentSchemaUrl("config-snapshot"), ...snapshot };
+
+  it("reads the after example at the current shape", () => {
+    expect(parseConfigSnapshot(after)).toEqual({
+      ok: true,
+      shape: CURRENT_SHAPES["config-snapshot"],
+      value: after,
+    });
+  });
+
+  it("reads the before example as pre-schema", () => {
+    expect(parseConfigSnapshot(before)).toEqual({ ok: true, shape: "pre-schema", value: before });
+  });
+
+  it("upgrades both examples to the same value, with neither $schema nor version, the layers as read", () => {
+    expect(toLatestConfigSnapshot(after)).toEqual(snapshot);
+    expect(toLatestConfigSnapshot(before)).toEqual(snapshot);
+  });
+
+  it('reads a project layer key no phax.json defines, and refuses reloads[0].changed "yes" at reloads.0.changed', () => {
+    const layered = {
+      ...after,
+      layers: { ...after.layers, project: { ...after.layers.project, gardenBeds: { north: 4 } } },
+      reloads: [{ at: "2026-12-10T10:00:00.000Z", changed: true }],
+    };
+    expect(parseConfigSnapshot(layered)).toEqual({
+      ok: true,
+      shape: CURRENT_SHAPES["config-snapshot"],
+      value: layered,
+    });
+    const result = parseConfigSnapshot({
+      ...layered,
+      reloads: [{ at: "2026-12-10T10:00:00.000Z", changed: "yes" }],
+    });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error.path).toBe("reloads.0.changed");
+  });
+
+  it("refuses a stamped document carrying version at version", () => {
+    const result = parseConfigSnapshot({ ...after, version: 1 });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error.path).toBe("version");
+  });
+
+  // Until a release renames `next`, no release has written its $schema: the
+  // refusal names none. Once one has, it names that release.
+  it("refuses a document without $schema outside the pre-schema shape as older than its first $schema release", () => {
+    const current = CURRENT_SHAPES["config-snapshot"];
+    const result = parseConfigSnapshot(snapshot);
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.error.path).toBe("version");
+    expect(result.error.message).toBe(
+      preSchemaUnsupportedMessage(
+        "config snapshot",
+        "is missing",
+        isRelease(current) ? current : null,
+      ),
+    );
+  });
+
+  it("is identified by parseDocument from its $schema as config-snapshot", () => {
+    expect(parseDocument(after)).toEqual({
+      ok: true,
+      format: "config-snapshot",
+      shape: CURRENT_SHAPES["config-snapshot"],
       value: after,
     });
   });

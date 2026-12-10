@@ -77,6 +77,7 @@ import {
 import {
   agentBindingFormat,
   codeReviewSessionFormat,
+  configSnapshotFormat,
   globalFileReconciliationFormat,
   modelResolutionFormat,
   publicationFormat,
@@ -154,6 +155,7 @@ export const FORMAT_DEFINITIONS: { readonly [F in FormatId]: CurrentShape } = {
   "agent-binding": agentBindingFormat,
   "model-resolution": modelResolutionFormat,
   "global-file-reconciliation": globalFileReconciliationFormat,
+  "config-snapshot": configSnapshotFormat,
   "cost-ledger": costLedgerFormat,
   "architecture-request": architectureRequestFormat,
   "architecture-report": architectureReportFormat,
@@ -213,6 +215,7 @@ const EXCESS: { readonly [F in JsonSchemaFormatId]: Excess } = {
   "agent-binding": "error",
   "model-resolution": "error",
   "global-file-reconciliation": "error",
+  "config-snapshot": "error",
   "cost-ledger": "error",
   "architecture-request": "error",
   "architecture-report": "error",
@@ -257,6 +260,8 @@ const PRE_SCHEMA_EXCESS: { readonly [F in PreSchemaFormatId]: Excess } = {
   // `selected` block): its frozen module names every key phax wrote and refuses any other.
   "model-resolution": "error",
   "global-file-reconciliation": "ignore",
+  // config-snapshot.json's version 1 decoder refused any key it did not name.
+  "config-snapshot": "error",
 };
 
 function tableEntry(

@@ -7,14 +7,23 @@
 // writer's document, `$schema` aside, is the
 // pre-schema document without `version`. Stamps come from PHAX_RELEASE and
 // currentSchemaUrl, never named literally.
-import { Result } from "effect";
+import { Effect, Layer, Result } from "effect";
 import { describe, expect, it } from "vitest";
+import {
+  configSnapshotPath,
+  takeConfigSnapshot,
+  writeConfigSnapshot,
+} from "../../../src/app/configSnapshot.js";
+import { FakeFileSystemImpl } from "../../../src/infra/fakes/fs.js";
+import { FileSystem } from "../../../src/ports/fs.js";
 import { encodeCodeReviewSessionFile } from "../../../src/schemas/codeReviewSession.js";
 import {
   currentSchemaUrl,
+  currentShapeOnly,
   modelResolutionSelection,
   readAgentBindingFile,
   readCodeReviewSessionFile,
+  readConfigSnapshotFile,
   readGlobalFileReconciliationFile,
   readModelResolutionFile,
   readPublicationFile,
@@ -521,5 +530,134 @@ describe("global-file-reconciliation", () => {
     expect(written["$schema"]).toBe(currentSchemaUrl("global-file-reconciliation"));
     expect(Object.hasOwn(written, "version")).toBe(false);
     expect(withoutKey(written, "$schema")).toEqual(before);
+  });
+});
+
+describe("config-snapshot", () => {
+  const runPath = "/work/garden/.phax/runs/garden-sync";
+  const file = configSnapshotPath(runPath);
+  const target = { file, format: "config-snapshot", label: "config snapshot" } as const;
+
+  // The facts of the spec's §6 before and after examples.
+  const snapshot = {
+    takenAt: "2026-12-10T09:14:03.000Z",
+    sources: { project: "phax.json", localOverlay: null, globalOverlay: null },
+    layers: {
+      project: { version: 1, protectedPaths: ["phax.json"] },
+      localOverlay: null,
+      globalOverlay: null,
+    },
+    reloads: [],
+  };
+  const before = { version: 1, ...snapshot };
+  const after = { $schema: currentSchemaUrl("config-snapshot"), ...snapshot };
+
+  it("reads the spec's after document as current, without its $schema", () => {
+    expect(readConfigSnapshotFile(file, after)).toEqual(
+      Result.succeed({ shape: "current", value: snapshot }),
+    );
+  });
+
+  it('reads a project layer key no phax.json defines, and refuses reloads[0].changed "yes" at reloads.0.changed', () => {
+    const layered = {
+      ...after,
+      layers: { ...after.layers, project: { ...after.layers.project, gardenBeds: { north: 4 } } },
+      reloads: [{ at: "2026-12-10T10:00:00.000Z", changed: true }],
+    };
+    const read = readConfigSnapshotFile(file, layered);
+    expect(read).toEqual(
+      Result.succeed({ shape: "current", value: withoutKey(layered, "$schema") }),
+    );
+    const refused = readConfigSnapshotFile(file, {
+      ...layered,
+      reloads: [{ at: "2026-12-10T10:00:00.000Z", changed: "yes" }],
+    });
+    expect(Result.isFailure(refused)).toBe(true);
+    if (Result.isSuccess(refused)) return;
+    expect(refused.failure.reason).toBe("unreadable");
+    // The bridge names the path reloads.0.changed as its first violation renders paths.
+    expect(refused.failure.message).toBe(
+      `${file}: reloads[0].changed: Expected boolean, actual "yes"`,
+    );
+  });
+
+  it("reads the spec's before document as pre-schema, in its frozen shape, never lifted", () => {
+    expect(readConfigSnapshotFile(file, before)).toEqual(
+      Result.succeed({ shape: "pre-schema", value: before }),
+    );
+  });
+
+  it("refuses the pre-schema read in a live run with the live-run sentence naming the file, the shape and the version", () => {
+    const read = readConfigSnapshotFile(file, before);
+    if (Result.isFailure(read)) throw new Error(read.failure.message);
+    expect(currentShapeOnly(read.success, target)).toEqual(
+      Result.fail({
+        _tag: "PersistedReadError",
+        file,
+        format: "config-snapshot",
+        reason: "unreadable",
+        message: `${file}: a config snapshot written before $schema (pre-schema, version 1) is read only as a record — finish this run with the phax that started it`,
+      }),
+    );
+  });
+
+  it("answers the current read's value in a live run", () => {
+    const read = readConfigSnapshotFile(file, after);
+    if (Result.isFailure(read)) throw new Error(read.failure.message);
+    expect(currentShapeOnly(read.success, target)).toEqual(Result.succeed(snapshot));
+  });
+
+  it("refuses a document stamped at the current stamp that carries version, naming the file and version", () => {
+    const read = readConfigSnapshotFile(file, { ...after, version: 1 });
+    expect(Result.isFailure(read)).toBe(true);
+    if (Result.isSuccess(read)) return;
+    expect(read.failure.format).toBe("config-snapshot");
+    expect(read.failure.reason).toBe("unreadable");
+    expect(read.failure.message.startsWith(`${file}: `)).toBe(true);
+    expect(read.failure.message).toContain("version");
+  });
+
+  it("refuses a document stamped above the running phax as newer-release, saying to upgrade", () => {
+    const read = readConfigSnapshotFile(file, {
+      ...after,
+      $schema: schemaUrl("config-snapshot", NEWER_RELEASE),
+    });
+    expect(read).toEqual(
+      Result.fail({
+        _tag: "PersistedReadError",
+        file,
+        format: "config-snapshot",
+        reason: "newer-release",
+        message: `${file}: config snapshot ${NEWER_RELEASE} is newer than this phax (${PHAX_RELEASE}) — upgrade phax to read it`,
+      }),
+    );
+  });
+
+  it("refuses a document without $schema that is not in the pre-schema shape, naming the file", () => {
+    const read = readConfigSnapshotFile(file, withoutKey(before, "version"));
+    expect(Result.isFailure(read)).toBe(true);
+    if (Result.isSuccess(read)) return;
+    expect(read.failure.reason).toBe("unreadable");
+    expect(read.failure.message.startsWith(`${file}: config snapshot without $schema`)).toBe(true);
+  });
+
+  it("writes the snapshot a run takes as the spec's before example without version, $schema first", () => {
+    const fs = new FakeFileSystemImpl();
+    const loaded = {
+      layers: snapshot.layers,
+      files: { project: "/work/garden/phax.json", localOverlay: null, globalOverlay: null },
+    };
+    Effect.runSync(
+      writeConfigSnapshot(
+        runPath,
+        takeConfigSnapshot(loaded, "/work/garden", snapshot.takenAt),
+      ).pipe(Effect.provide(Layer.succeed(FileSystem, fs))),
+    );
+    const written: unknown = JSON.parse(fs.getFile(file) ?? "null");
+    if (!isRecord(written)) throw new Error("the writer wrote no JSON object");
+    expect(Object.keys(written)[0]).toBe("$schema");
+    expect(written["$schema"]).toBe(currentSchemaUrl("config-snapshot"));
+    expect(Object.hasOwn(written, "version")).toBe(false);
+    expect(withoutKey(written, "$schema")).toEqual(withoutKey(before, "version"));
   });
 });

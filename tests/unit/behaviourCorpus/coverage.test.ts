@@ -376,6 +376,7 @@ const WRITTEN_FORMATS = [
   "agent-binding",
   "model-resolution",
   "global-file-reconciliation",
+  "config-snapshot",
 ];
 
 const encodeRoot = `${repoRoot}tests/behaviourCorpus/cases/encode/`;
