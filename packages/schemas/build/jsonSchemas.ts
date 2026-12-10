@@ -8,7 +8,12 @@ import {
   renderPublishedJsonSchema,
   type Excess,
 } from "../../../src/schemas/publishedJsonSchema.js";
-import { FORMAT_IDS, type FormatId } from "../../../src/schemas/schemaUrl.js";
+import {
+  FORMAT_IDS,
+  PRE_SCHEMA_FORMAT_IDS,
+  type FormatId,
+  type PreSchemaFormatId,
+} from "../../../src/schemas/schemaUrl.js";
 import { briefRecordFormat, briefRequestFormat } from "../src/formats/brief.js";
 import {
   authoringRecordManifestFormat,
@@ -92,8 +97,11 @@ type JsonSchemaFormatId = FormatId | "record-manifest";
 
 interface CurrentShape {
   readonly label: string;
-  /** The frozen pre-schema shape; null for a format born with `$schema`. */
-  readonly preSchema?: object | null;
+  /**
+   * The frozen pre-schema shape; null for a format born with `$schema`, absent
+   * while the current shape is still the pre-schema one.
+   */
+  readonly preSchema?: { readonly schema: Schema.Top } | null;
   /** The released shapes the format has a frozen decoder for, by release. */
   readonly releases: ReadonlyArray<readonly [string, unknown]>;
   readonly current: {
@@ -211,6 +219,26 @@ const EXCESS: { readonly [F in JsonSchemaFormatId]: Excess } = {
   "record-manifest": "error",
 };
 
+// Each frozen pre-schema module keeps the excess policy of the decoder phax
+// read the file with before `$schema`, which may be laxer than its current
+// shape's: its pre-schema snapshot is rendered with it.
+const PRE_SCHEMA_EXCESS: { readonly [F in PreSchemaFormatId]: Excess } = {
+  registry: "ignore",
+  "run-status": "ignore",
+  "phase-status": "ignore",
+  "phax-plan": "error",
+  "compliance-review": "error",
+  "plan-approvals": "error",
+  "spec-approvals": "error",
+  "phase-record-manifest": "error",
+  "authoring-record-manifest": "error",
+  "gate-attribution": "ignore",
+  "phase-file-reconciliation": "ignore",
+  "spec-document": "error",
+  "plan-document": "error",
+  "code-review-session": "error",
+};
+
 function tableEntry(
   format: JsonSchemaFormatId,
   label: string,
@@ -232,6 +260,19 @@ export const JSON_SCHEMA_FORMATS: ReadonlyArray<JsonSchemaFormat> = [
   ),
   tableEntry("record-manifest", "record manifest", RecordManifestSchema),
 ];
+
+/**
+ * The table entry of format `id`'s frozen pre-schema module, which its
+ * `pre-schema` snapshot records: the format's file name and title, the frozen
+ * schema and the frozen decoder's excess policy. Null for a format with no
+ * frozen pre-schema module.
+ */
+export function preSchemaTableEntry(id: FormatId): JsonSchemaFormat | null {
+  const { label, preSchema } = FORMAT_DEFINITIONS[id];
+  const preSchemaId = PRE_SCHEMA_FORMAT_IDS.find((each) => each === id);
+  if (preSchema === undefined || preSchema === null || preSchemaId === undefined) return null;
+  return { ...tableEntry(id, label, preSchema.schema), excess: PRE_SCHEMA_EXCESS[preSchemaId] };
+}
 
 /** True when a check renders to JSON Schema: it, or every check of its group, has `toJsonSchema`. */
 function isExpressible(check: SchemaAST.Check<never>): boolean {

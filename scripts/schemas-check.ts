@@ -9,7 +9,8 @@
 // against the bytes of every frozen module under phax's src/schemas/history/
 // (keyed by repo-relative path), every format's JSON Schema snapshots
 // under packages/schemas/snapshots/<format id>/ against the schema its
-// current decoder renders, judged against a released snapshot by the
+// current decoder renders (and, for a format with a frozen pre-schema module,
+// a `pre-schema` snapshot rendered from it), judged against a released snapshot by the
 // format's corpus documents (packages/schemas/build/equivalence.ts), and
 // packages/schemas/shipped-json.json, the JSON Schemas the package ships,
 // against the same rendering. `--write` is
@@ -35,6 +36,7 @@ import {
   FORMAT_DEFINITIONS,
   JSON_SCHEMA_FORMATS,
   RECORD_MANIFEST_MEMBERS,
+  preSchemaTableEntry,
   SHIPPED_JSON_PATH,
   parseShippedJson,
   renderJsonSchemas,
@@ -120,21 +122,32 @@ function readSnapshots(root: string): Pick<SchemasState, "snapshots" | "snapshot
   return { snapshots, snapshotRootFiles };
 }
 
-function renderFormats(
-  files: ReadonlyMap<string, string>,
-  failures: ReturnType<typeof renderJsonSchemas>["failures"],
-): SnapshotFormat[] {
+type Rendered = ReturnType<typeof renderJsonSchemas>;
+
+/** What `rendered` holds for format `id`'s file, or why it holds none. */
+function renderingOf(rendered: Rendered, id: FormatId): SnapshotFormat["generated"] {
+  const content = rendered.files.get(`${id}.schema.json`);
+  const failure = rendered.failures.find((entry) => entry.format === id);
+  return content !== undefined
+    ? { ok: true, content }
+    : { ok: false, reason: failure?.reason ?? "no JSON Schema rendered" };
+}
+
+/**
+ * Every format's current shape name, released shapes and two renderings: its
+ * current shape (`rendered`, the JSON Schema table) and its frozen pre-schema
+ * module (`preSchemaTableEntry`), when it has one.
+ */
+function renderFormats(rendered: Rendered): SnapshotFormat[] {
   return FORMAT_IDS.map((id): SnapshotFormat => {
-    const content = files.get(`${id}.schema.json`);
-    const failure = failures.find((entry) => entry.format === id);
+    const preSchemaEntry = preSchemaTableEntry(id);
     return {
       id,
       currentShape: FORMAT_DEFINITIONS[id].current.name,
       releasedShapes: FORMAT_DEFINITIONS[id].releases.map(([name]) => name),
-      generated:
-        content !== undefined
-          ? { ok: true, content }
-          : { ok: false, reason: failure?.reason ?? "no JSON Schema rendered" },
+      generated: renderingOf(rendered, id),
+      preSchema:
+        preSchemaEntry === null ? null : renderingOf(renderJsonSchemas([preSchemaEntry]), id),
     };
   });
 }
@@ -198,7 +211,7 @@ export function readSchemasState(repoRoot: string): SchemasState {
     lock: existsSync(lockPath) ? (JSON.parse(readFileSync(lockPath, "utf8")) as HistoryLock) : {},
     historyFiles,
     ...snapshots,
-    formats: renderFormats(rendered.files, rendered.failures),
+    formats: renderFormats(rendered),
     // The corpus judges this process's renderings, so it is read beside this
     // script, like the schemas it renders, whatever tree is checked.
     documents: readCorpusDocuments(OWN_ROOT),

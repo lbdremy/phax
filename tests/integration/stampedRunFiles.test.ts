@@ -11,12 +11,13 @@ import { makeFakeGit } from "../../src/infra/fakes/git.js";
 import { makeFakeGitHub } from "../../src/infra/fakes/github.js";
 import { makeFakeSession } from "../../src/infra/fakes/session.js";
 import { currentSchemaUrl } from "../../src/schemas/persisted.js";
-import { CURRENT_STAMPS } from "../../src/schemas/release.js";
+import { CURRENT_STAMPS, PHAX_RELEASE } from "../../src/schemas/release.js";
 import { schemaUrl } from "../../src/schemas/schemaUrl.js";
 import { isolateGit } from "../helpers/isolateGit.js";
 import { isolatePhaxHome } from "../helpers/isolatePhaxHome.js";
 import { phaxPlanJson } from "../helpers/costHistory.js";
 import { phaseStatusFile } from "../helpers/phaseStatusFixture.js";
+import { runStatusFile } from "../helpers/runStatusFixture.js";
 import { runnerCall } from "../helpers/runnerCall.js";
 import { removeTempDir } from "../helpers/tempGit.js";
 
@@ -33,6 +34,9 @@ vi.mock("node:os", async (importOriginal) =>
 const SHORT_NAME = "garden-sync";
 const RUN_ID = "garden-sync-1234";
 const NOW = "2026-12-10T11:20:00.000Z";
+const [major = 0, minor = 0] = PHAX_RELEASE.split(".").map(Number);
+/** One minor release above the running phax. */
+const NEWER_RELEASE = `${major}.${minor + 1}.0`;
 
 interface WrittenFile {
   readonly path: string;
@@ -116,24 +120,28 @@ describe("stamped run files", () => {
     home.restore();
   });
 
-  /** A run in review on disk, with the artifacts review-code reads. */
+  /**
+   * A run in review on disk, as the running phax writes it (every file at its current stamp,
+   * through the fixture helpers), with the artifacts review-code reads.
+   */
   function seedRun(): void {
     const phaseDir = join(runPath, "phase-01");
     mkdirSync(phaseDir, { recursive: true });
     mkdirSync(worktreePath, { recursive: true });
     writeFileSync(
       join(runPath, "run-status.json"),
-      JSON.stringify({
-        version: 1,
-        namespace: "test",
-        shortName: SHORT_NAME,
-        runId: RUN_ID,
-        state: "review_open",
-        createdAt: NOW,
-        updatedAt: NOW,
-        phasesCount: 1,
-        gateProfileId: "fast",
-      }),
+      JSON.stringify(
+        runStatusFile({
+          namespace: "test",
+          shortName: SHORT_NAME,
+          runId: RUN_ID,
+          state: "review_open",
+          createdAt: NOW,
+          updatedAt: NOW,
+          phasesCount: 1,
+          gateProfileId: "fast",
+        }),
+      ),
     );
     writeFileSync(
       join(phaseDir, "status.json"),
@@ -194,6 +202,46 @@ describe("stamped run files", () => {
       const written: unknown = JSON.parse(readFileSync(sessionPath, "utf8"));
       expect(isRecord(written) ? Object.keys(written)[0] : undefined).toBe("$schema");
       expect(isRecord(written) && "version" in written).toBe(false);
+    });
+
+    it("stamped above the running phax: review-code refuses it, naming the file, and leaves it unchanged", async () => {
+      seedRun();
+      const sessionPath = join(runPath, "code-review-session.json");
+      const newer = `${JSON.stringify(
+        {
+          $schema: schemaUrl("code-review-session", NEWER_RELEASE),
+          shortName: SHORT_NAME,
+          runId: RUN_ID,
+          provider: "claude-code",
+          sessionId: "session-garden",
+          worktreePath,
+          createdAt: NOW,
+          updatedAt: NOW,
+        },
+        null,
+        2,
+      )}\n`;
+      writeFileSync(sessionPath, newer);
+      const session = makeFakeSession();
+
+      const result = await runnerCall(
+        [
+          makeReviewCodeCommand({
+            backendLayer: makeFakeBackend().layer,
+            gitLayer: makeFakeGit().layer,
+            githubLayer: makeFakeGitHub().layer,
+            sessionLayer: session.layer,
+          }),
+        ],
+        ["review-code", SHORT_NAME],
+      );
+
+      expect(result.code).toBe(1);
+      expect(result.err).toContain(
+        `${sessionPath}: code review session ${NEWER_RELEASE} is newer than this phax (${PHAX_RELEASE}) — upgrade phax to read it`,
+      );
+      expect(session.impl.invocations).toEqual([]);
+      expect(readFileSync(sessionPath, "utf8")).toBe(newer);
     });
   });
 });

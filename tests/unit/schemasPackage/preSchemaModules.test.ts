@@ -5,7 +5,7 @@ import { Result, SchemaIssue, type Schema } from "effect";
 import { describe, expect, it } from "vitest";
 import { judgeEquivalence } from "../../../packages/schemas/build/equivalence.js";
 import {
-  JSON_SCHEMA_FORMATS,
+  preSchemaTableEntry,
   renderJsonSchemas,
 } from "../../../packages/schemas/build/jsonSchemas.js";
 import {
@@ -157,9 +157,10 @@ const snapshotsDir = resolve(
   "snapshots",
 );
 
-function tableEntry(id: FormatId) {
-  const entry = JSON_SCHEMA_FORMATS.find((format) => format.format === id);
-  if (entry === undefined) throw new Error(`no JSON Schema table entry for ${id}`);
+/** The table entry `schemas-check --write` renders the format's pre-schema snapshot from. */
+function preSchemaEntry(id: FormatId) {
+  const entry = preSchemaTableEntry(id);
+  if (entry === null) throw new Error(`no frozen pre-schema table entry for ${id}`);
   return entry;
 }
 
@@ -192,8 +193,9 @@ describe("the frozen pre-schema modules", () => {
   );
 
   it.each(PRE_SCHEMA_FORMAT_IDS)("%s: renders the committed pre-schema snapshot", (id) => {
-    const entry = tableEntry(id);
-    const { files, failures } = renderJsonSchemas([{ ...entry, schema: FROZEN[id].schema }]);
+    const entry = preSchemaEntry(id);
+    expect(entry.schema).toBe(FROZEN[id].schema);
+    const { files, failures } = renderJsonSchemas([entry]);
     expect(failures).toEqual([]);
     const rendered = files.get(entry.fileName);
     expect(rendered).toBeDefined();
@@ -238,7 +240,7 @@ describe("the frozen pre-schema modules", () => {
     "%s: the frozen decoder treats an unknown key as phax did",
     (id) => {
       const extra = withKey(preSchemaDocuments[id], "unexpectedKey", true);
-      if (tableEntry(id).excess === "error") {
+      if (preSchemaEntry(id).excess === "error") {
         expect(firstViolationPath(FROZEN[id].decode(extra))).toBe("unexpectedKey");
       } else {
         expect(Result.isSuccess(FROZEN[id].decode(extra))).toBe(true);

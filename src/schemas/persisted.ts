@@ -78,7 +78,12 @@
 // read by the frozen module and given to the reader's `fromPreSchema`). A
 // caller that must refuse a pre-schema file tells it by that tag; a newer
 // stamp is refused as `readPersisted` refuses it, and a failure's message
-// starts with the file.
+// starts with the file. Every caller of a run-file reader answers three cases
+// apart: an absent file keeps its "no record" outcome; a failure whose
+// `reason` is `newer-release` is refused with the reader's message (it names
+// the file and says to upgrade phax), and the file is never rewritten; any
+// other failure (`unreadable`, or a file that is not JSON) keeps the outcome
+// that caller gave an unreadable file before `$schema`.
 import { Array as Arr, Result, type Schema, absurd } from "effect";
 import { describePlanPathProblem, readPlanPath } from "../domain/plan/planPath.js";
 import {
@@ -336,11 +341,18 @@ import {
   type RunStatusFile,
 } from "./status.js";
 
-/** A persisted file phax could not read. `message` starts with the file. */
+/**
+ * A persisted file phax could not read. `message` starts with the file.
+ * `reason` tells a caller what it may do with the file: `newer-release`, a
+ * document stamped at a release newer than this phax, is never treated as
+ * absent nor rewritten (the message says to upgrade phax); `unreadable` is
+ * every other failure, which each caller answers as it always has.
+ */
 export interface PersistedReadError {
   readonly _tag: "PersistedReadError";
   readonly file: string;
   readonly format: FormatId;
+  readonly reason: "newer-release" | "unreadable";
   readonly message: string;
 }
 
@@ -371,15 +383,21 @@ function isDocumentObject(value: unknown): value is Readonly<Record<string, unkn
 }
 
 function readError(file: string, format: FormatId, message: string): PersistedReadError {
-  return { _tag: "PersistedReadError", file, format, message: `${file}: ${message}` };
+  return {
+    _tag: "PersistedReadError",
+    file,
+    format,
+    reason: "unreadable",
+    message: `${file}: ${message}`,
+  };
 }
 
 /**
  * Reads one parsed JSON document as a persisted format. Never throws. In order:
  * 1. a non-object fails;
  * 2. a document whose `$schema` names this format at a release newer than
- *    `PHAX_RELEASE` is refused, so it is never rewritten without the fields
- *    that release added;
+ *    `PHAX_RELEASE` is refused with reason `newer-release`, so it is never
+ *    rewritten without the fields that release added;
  * 3. any other document with its own `$schema` key is read only by
  *    `decodeCurrent`;
  * 4. a document without `$schema` is read only by `decodePreSchema`, then
@@ -436,13 +454,14 @@ function readCurrent<Current, InMemory>(
     named.formatId === format &&
     compareReleases(named.release, PHAX_RELEASE) > 0
   ) {
-    return Result.fail(
-      readError(
+    return Result.fail({
+      ...readError(
         file,
         format,
         `${label} ${named.release} is newer than this phax (${PHAX_RELEASE}) — upgrade phax to read it`,
       ),
-    );
+      reason: "newer-release",
+    });
   }
   const current = spec.decodeCurrent(input);
   if (Result.isFailure(current)) {

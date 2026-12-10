@@ -284,6 +284,7 @@ describe("ac-older-sidecar: a plan sidecar stamped 0.33.0", () => {
         _tag: "PersistedReadError",
         file: "docs/plans/p-plan.json",
         format: "plan-document",
+        reason: "unreadable",
         message:
           'docs/plans/p-plan.json: phase-02 plannedFilesToEdit "./src/x.ts" is not canonical: write "src/x.ts"',
       }),

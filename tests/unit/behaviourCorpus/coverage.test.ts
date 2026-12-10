@@ -23,6 +23,7 @@ import {
   parseReleaseLedger,
   shapeAt,
   type CorpusFile,
+  type Expected,
   type FormatCaseFile,
   type ReplayTree,
 } from "../../behaviourCorpus/corpus.js";
@@ -272,6 +273,37 @@ function refusedAtItsPath(id: string, name: string, refusal: string): boolean {
   return new RegExp(String.raw`(?:^|\n)\s*${pattern}(?:\.\d+|\[\d+\])?:`).test(refusal);
 }
 
+/** The name of the current case that holds a format's current document without `$schema`. */
+const SCHEMA_REQUIRED_CASE = "constraint $schema required";
+
+/**
+ * How each format reads its current document without `$schema` (the case named
+ * `SCHEMA_REQUIRED_CASE`). Never as its current shape: phax reads a document without
+ * `$schema` only by its pre-schema decoder. Where the pre-schema shape requires a key the
+ * current document lacks (`version`), the document is refused at `$schema`, in the wording
+ * of `olderThanFirstRelease` (`refused`). Where the pre-schema shape requires no such key
+ * and reads today's keys (global-file-reconciliation, model-resolution), the document is
+ * accepted with shape `pre-schema` (`pre-schema`). A format is `refused` unless listed here.
+ */
+const UNSTAMPED_CURRENT_READS_AS_PRE_SCHEMA: ReadonlyArray<string> = [];
+
+type UnstampedReading = "refused" | "pre-schema";
+
+function unstampedReading(id: string): UnstampedReading {
+  return UNSTAMPED_CURRENT_READS_AS_PRE_SCHEMA.includes(id) ? "pre-schema" : "refused";
+}
+
+/** Whether `expected` is the outcome `reading` names for a current document without `$schema`. */
+function readsUnstampedAs(
+  reading: UnstampedReading,
+  expected: Expected | null,
+  input: unknown,
+): boolean {
+  if (expected === null) return false;
+  if (reading === "refused") return !expected.ok;
+  return expected.ok && shapeAt(expected.shape, input, releases) === "pre-schema";
+}
+
 function constraintCaseName(c: Constraint): string {
   return `constraint ${c.path} ${c.keyword}`;
 }
@@ -448,6 +480,23 @@ describe("behaviour corpus coverage", () => {
     });
   }
 
+  it("reads a current document without $schema as each format's reading names", () => {
+    expect(UNSTAMPED_CURRENT_READS_AS_PRE_SCHEMA.filter((id) => !ids.includes(id))).toEqual([]);
+    const refusal: Expected = { ok: false, refusal: "version: x older than y" };
+    const preSchema: Expected = { ok: true, value: {}, shape: "pre-schema" };
+    const current: Expected = { ok: true, value: {}, shape: "next" };
+    expect(readsUnstampedAs("refused", refusal, {})).toBe(true);
+    expect(readsUnstampedAs("refused", preSchema, {})).toBe(false);
+    expect(readsUnstampedAs("pre-schema", preSchema, {})).toBe(true);
+    expect(readsUnstampedAs("pre-schema", refusal, {})).toBe(false);
+    expect(readsUnstampedAs("pre-schema", current, {})).toBe(false);
+    expect(readsUnstampedAs("pre-schema", null, {})).toBe(false);
+  });
+
+  // The `$schema required` constraint is guarded by a case that holds the current document
+  // without `$schema`, read as its format's reading names (`unstampedReading`): refused, or
+  // read as `pre-schema`; never read as the current shape. Every other constraint is guarded
+  // by a refused case.
   for (const id of ids) {
     it(`${id} has a refused current case per constraint of its latest snapshot`, () => {
       const file = readFormatFile(id);
@@ -456,8 +505,27 @@ describe("behaviour corpus coverage", () => {
       const refused = refusedNames(file.current);
       const missing = constraintPaths(readSnapshot(id, release))
         .map(constraintCaseName)
-        .filter((name) => !refused.has(name));
+        .filter((name) => (name === SCHEMA_REQUIRED_CASE ? false : !refused.has(name)));
       expect(missing, `${id} ${release}: constraints without a refused current case`).toEqual([]);
+    });
+
+    it(`${id} reads its current document without $schema as ${unstampedReading(id)}`, () => {
+      const file = readFormatFile(id);
+      if (file === undefined) throw new Error(`no case file for ${id}`);
+      const release = latestRelease(id);
+      const required = constraintPaths(readSnapshot(id, release))
+        .map(constraintCaseName)
+        .includes(SCHEMA_REQUIRED_CASE);
+      const cases = file.current.filter((c) => c.name === SCHEMA_REQUIRED_CASE);
+      if (!required) {
+        expect(cases, `${id} ${release}: no $schema constraint, so no such case`).toEqual([]);
+        return;
+      }
+      expect(cases.length, `${id}: one "${SCHEMA_REQUIRED_CASE}" case`).toBe(1);
+      for (const c of cases) {
+        expect(readsUnstampedAs(unstampedReading(id), c.expected, c.input), c.name).toBe(true);
+        if (isRecord(c.input)) expect(Object.hasOwn(c.input, "$schema"), c.name).toBe(false);
+      }
     });
   }
 

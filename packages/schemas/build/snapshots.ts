@@ -3,6 +3,8 @@
 // packages/schemas/snapshots/<format id>/, named `pre-schema`, a release
 // `X.Y.Z` or `next`. A released snapshot never changes; a shape change is
 // recorded as `next`, which the release renames to the release it ships in.
+// A format with a frozen pre-schema module has a `pre-schema` snapshot
+// rendered from that module, written the first time `--write` sees it missing.
 // The snapshots also name each format's current shape (`CURRENT_SHAPES`):
 // `next` while it exists, else the highest release. A release-named snapshot
 // that is not the current shape must have a frozen decoder in the format's
@@ -132,6 +134,11 @@ export function currentShapeNames(
   return { names, findings };
 }
 
+/** What `renderJsonSchemas` renders for one table entry, or why it could not. */
+type Rendering =
+  | { readonly ok: true; readonly content: string }
+  | { readonly ok: false; readonly reason: string };
+
 export interface SnapshotFormat {
   readonly id: FormatId;
   /** The format's current shape name in this process: `pre-schema`, `next` or a release. */
@@ -139,9 +146,14 @@ export interface SnapshotFormat {
   /** The names of the format's `releases` entries: the released shapes it has a frozen decoder for. */
   readonly releasedShapes: ReadonlyArray<string>;
   /** What `renderJsonSchemas` renders for the format id, or why it could not. */
-  readonly generated:
-    | { readonly ok: true; readonly content: string }
-    | { readonly ok: false; readonly reason: string };
+  readonly generated: Rendering;
+  /**
+   * What `renderJsonSchemas` renders for the format's frozen pre-schema
+   * module (`preSchemaTableEntry`), its `pre-schema` snapshot; null for a
+   * format with none (born with `$schema`, or whose current shape is still
+   * the pre-schema one).
+   */
+  readonly preSchema: Rendering | null;
 }
 
 export interface SnapshotsInput {
@@ -244,6 +256,17 @@ export function checkSnapshots(input: SnapshotsInput): string[] {
     }
   }
   for (const format of input.formats) {
+    if (format.preSchema === null) continue;
+    if (!format.preSchema.ok) {
+      findings.push(`✗ ${format.id}: pre-schema: ${format.preSchema.reason}`);
+    } else if (!formatSnapshots(input.snapshots.get(format.id)).byName.has(PRE_SCHEMA)) {
+      findings.push(
+        `✗ ${format.id}: no ${snapshotPath(format.id, PRE_SCHEMA)} for its frozen pre-schema ` +
+          `module — run ${WRITE_COMMAND}`,
+      );
+    }
+  }
+  for (const format of input.formats) {
     if (!format.generated.ok) {
       findings.push(`✗ ${format.id}: ${format.generated.reason}`);
       continue;
@@ -297,7 +320,11 @@ export function checkSnapshots(input: SnapshotsInput): string[] {
 }
 
 /**
- * What `--write` does to the snapshots. A format with no snapshot gets its
+ * What `--write` does to the snapshots. A format with a frozen pre-schema
+ * module and no `pre-schema` snapshot gets it, rendered from that module, and
+ * the rest of the plan reads the format as having it: a newly registered
+ * format with pre-schema history gets both its `pre-schema` and its `next`
+ * snapshot from one `--write`. A format with no snapshot gets its
  * current shape's (`pre-schema`, else `next`). One without `next` gets it
  * when its generated schema is not equivalent to its latest released snapshot
  * (`equivalentToReleased`, by the corpus documents). One with `next` loses it
@@ -314,9 +341,15 @@ export function planSnapshotWrites(input: SnapshotsInput): {
   const writes = new Map<string, string>();
   const removals: string[] = [];
   for (const format of input.formats) {
+    const files = new Map(input.snapshots.get(format.id));
+    const preSchemaFile = `${PRE_SCHEMA}${SUFFIX}`;
+    if (format.preSchema?.ok === true && !formatSnapshots(files).byName.has(PRE_SCHEMA)) {
+      writes.set(snapshotPath(format.id, PRE_SCHEMA), format.preSchema.content);
+      files.set(preSchemaFile, format.preSchema.content);
+    }
     if (!format.generated.ok) continue;
     const generated = format.generated.content;
-    const { byName, latest, next } = formatSnapshots(input.snapshots.get(format.id));
+    const { byName, latest, next } = formatSnapshots(files);
     const nextPath = snapshotPath(format.id, NEXT);
     if (latest === undefined && next === undefined) {
       const name = format.currentShape === PRE_SCHEMA ? PRE_SCHEMA : NEXT;

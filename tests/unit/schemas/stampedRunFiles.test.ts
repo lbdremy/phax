@@ -1,8 +1,10 @@
 // The run files of spec stamped-run-files, read through the bridge
 // (src/schemas/persisted.ts): each reads its current document as `current` and
 // the document an earlier phax wrote before `$schema` as `pre-schema`, to the
-// same facts; refuses a stamped document carrying `version` and one stamped
-// above the running phax; and its writer's document, `$schema` aside, is the
+// same facts; refuses a stamped document carrying `version` (reason
+// `unreadable`) and one stamped above the running phax (reason
+// `newer-release`, which its callers never answer as an absent file); and its
+// writer's document, `$schema` aside, is the
 // pre-schema document without `version`. Stamps come from PHAX_RELEASE and
 // currentSchemaUrl, never named literally.
 import { Result } from "effect";
@@ -64,11 +66,12 @@ describe("code-review-session", () => {
     expect(Result.isFailure(read)).toBe(true);
     if (Result.isSuccess(read)) return;
     expect(read.failure.format).toBe("code-review-session");
+    expect(read.failure.reason).toBe("unreadable");
     expect(read.failure.message.startsWith(`${file}: `)).toBe(true);
     expect(read.failure.message).toContain("version");
   });
 
-  it("refuses a document stamped above the running phax as newer, saying to upgrade", () => {
+  it("refuses a document stamped above the running phax as newer-release, saying to upgrade", () => {
     const read = readCodeReviewSessionFile(file, {
       ...after,
       $schema: schemaUrl("code-review-session", NEWER_RELEASE),
@@ -78,6 +81,7 @@ describe("code-review-session", () => {
         _tag: "PersistedReadError",
         file,
         format: "code-review-session",
+        reason: "newer-release",
         message: `${file}: code review session ${NEWER_RELEASE} is newer than this phax (${PHAX_RELEASE}) — upgrade phax to read it`,
       }),
     );
@@ -87,6 +91,7 @@ describe("code-review-session", () => {
     const read = readCodeReviewSessionFile(file, withoutKey(before, "version"));
     expect(Result.isFailure(read)).toBe(true);
     if (Result.isSuccess(read)) return;
+    expect(read.failure.reason).toBe("unreadable");
     expect(read.failure.message.startsWith(`${file}: code review session without $schema`)).toBe(
       true,
     );

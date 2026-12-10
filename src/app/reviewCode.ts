@@ -141,19 +141,43 @@ export function prepareCodeReviewSession(
     // Try to read and decode an existing session record (resume path). It
     // names the provider that ran the session — a headless review's record
     // may name another provider than the final phase's binding — so a
-    // recorded session never needs the binding.
+    // recorded session never needs the binding. An absent, malformed or
+    // otherwise unreadable record is no record: a new session starts and
+    // replaces it. A record stamped by a newer phax is refused and left as it
+    // is: this phax would rewrite it without what that release recorded.
     let existingSession: CodeReviewSession | undefined;
     if (!opts.newSession) {
       const sessionReadResult = yield* Effect.result(fs.readText(sessionRecordPath));
       if (Result.isSuccess(sessionReadResult)) {
+        // Malformed JSON stays undefined: no record, fall through to a new session.
+        let sessionJson: unknown;
         try {
-          const sessionJson = JSON.parse(sessionReadResult.success);
-          const sessionDecodeResult = readCodeReviewSessionFile(sessionRecordPath, sessionJson);
-          if (Result.isSuccess(sessionDecodeResult)) {
-            existingSession = sessionDecodeResult.success.value;
-          }
+          sessionJson = JSON.parse(sessionReadResult.success);
         } catch {
-          // Malformed JSON — treat as no record, fall through to new session
+          sessionJson = undefined;
+        }
+        const sessionDecodeResult =
+          sessionJson === undefined
+            ? Result.succeed(undefined)
+            : Result.map(
+                readCodeReviewSessionFile(sessionRecordPath, sessionJson),
+                (read) => read.value,
+              );
+        if (Result.isSuccess(sessionDecodeResult)) {
+          existingSession = sessionDecodeResult.success;
+        } else if (sessionDecodeResult.failure.reason === "newer-release") {
+          yield* telemetry.recordEvent(
+            makeStepCompletedTelemetryEvent({
+              runId,
+              operationId: info.shortName,
+              step: "code.review.prepare",
+              result: "failure",
+            }),
+          );
+          return {
+            kind: "refused",
+            message: sessionDecodeResult.failure.message,
+          } satisfies PrepareCodeReviewResult;
         }
       }
     }
