@@ -122,8 +122,13 @@ order; each line names the spec authored beside it, which touches no code.
       `config-snapshot.json`, `publication.json`, `code-review-session.json`, `agent-binding.json`,
       `global-file-reconciliation.json`, `model-resolution.json`) become stamped formats published in
       `@lbdremy/phax-schemas`, with frozen history shapes and corpus cases; the integer `version`
-      goes. After `phase-handoff-answered` (both touch `securityPosture.ts`); an auditor reads
-      `security.json` first, so before the compliance file of wave B.
+      goes. One run, and **0.47.0 is held until it lands** (operator, 2026-12-10): the stamps ride
+      on 0.47.0's refusal of runs started by 0.46, so no second refusal; `config-snapshot.json`
+      keeps its layers as any JSON.
+- [ ] **`stamped-phax-json`** — `docs/briefs/stamped-phax-json.md` (2026-12-10), spec to author.
+      phax.json and its overlays carry a published release stamp, the integer `version` goes;
+      each layer of a run's `config-snapshot.json` then names its own shape. After
+      `stamped-run-files`.
 - [ ] **`fewer-git-processes`** — `docs/briefs/fewer-git-processes.md` (2026-11-23), spec to author.
       Same records in fewer git processes (one phase is about 15 to start and commit and 23 to
       write its record), and a test that counts one phase's. It meets `run-start-and-base` at the

@@ -1,6 +1,6 @@
 Write the phax spec `stamped-run-files`: every JSON file phax writes in a run folder carries a `$schema` stamp, has
 its schema published in `@lbdremy/phax-schemas`, and is covered by the behaviour corpus, like every other format
-phax persists. One run.
+phax persists. One run, before the 0.47.0 cut.
 
 ## Why
 
@@ -52,15 +52,17 @@ What that costs:
 - The rule that a run finishes with the release that started it (`run-state-truth`, #307): `config-snapshot.json` is
   live run state that resume reads.
 
-## Questions for the spec's §9
+## Decided (the operator, 2026-12-10)
 
-1. **Live runs.** `config-snapshot.json` (and `security.json`, rewritten on resume) are read by a resume. Does
-   stamping them change the run-state contract, so a release refuses older runs at every writer as `run-state-truth`
-   does, or are they read by their frozen shape on resume too? Recommendation first, each option framed by what it
-   abandons.
-2. **`config-snapshot.json` is a copy of phax.json and its overlays.** Publish its schema as its own format, or as a
-   wrapper whose body is the published `phax.json` schema of the same release?
-3. **One run or two**: the seven together, or `security.json` first (the file an auditor reads) and the others after.
+1. **Live runs: rides 0.47.0's refusal.** 0.47.0 is held until this run lands, so the stamps ship in the release
+   that already refuses to resume, reset or archive a run started by 0.46 (`run-state-truth`). No second refusal, no
+   lift of an older `security.json` or `config-snapshot.json` in a live run; persisted records still read every older
+   file by its frozen shape. Lost: shipping the three landed changes now.
+2. **`config-snapshot.json` is its own format with opaque layers.** Its schema covers `takenAt`, `sources`, `reloads`;
+   each layer stays any JSON, as read. Once phax.json is stamped (brief `stamped-phax-json`), each layer names its own
+   shape through its own `$schema`, so the snapshot never moves with a config field. Lost: a snapshot schema that
+   validates the layers' content.
+3. **One run** for the seven files. Lost: a smaller review; 0.47.0 waits for one run, not two.
 
 ## Persisted shapes
 
