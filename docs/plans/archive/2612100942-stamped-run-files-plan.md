@@ -1,5 +1,5 @@
 ---
-status: Approved
+status: Completed
 source-spec: docs/specs/2612100848-stamped-run-files.md
 completes-spec: true
 approved:
