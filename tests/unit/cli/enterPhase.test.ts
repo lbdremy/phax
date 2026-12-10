@@ -135,7 +135,9 @@ describe("runEnterPhase — namespace-scoped resolution", () => {
 
     const { readAgentBinding } = vi.mocked(await import("../../../src/app/agentBinding.js"));
     const { makeNodeSessionLayer } = vi.mocked(await import("../../../src/infra/session.js"));
-    readAgentBinding.mockResolvedValue(Result.fail("no binding"));
+    readAgentBinding.mockResolvedValue(
+      Result.fail({ reason: "unreadable", message: "no binding" }),
+    );
     makeNodeSessionLayer.mockReturnValue(undefined as never);
 
     const { code, lines, errors } = await runEnterPhase("other.fixbug", "phase-01");
@@ -164,7 +166,9 @@ describe("runEnterPhase — namespace-scoped resolution", () => {
     );
 
     const { readAgentBinding } = vi.mocked(await import("../../../src/app/agentBinding.js"));
-    readAgentBinding.mockResolvedValue(Result.fail("no binding"));
+    readAgentBinding.mockResolvedValue(
+      Result.fail({ reason: "unreadable", message: "no binding" }),
+    );
 
     const { code, errors } = await runEnterPhase("fixbug", "phase-02");
 
@@ -208,7 +212,9 @@ describe("runEnterPhase — namespace-scoped resolution", () => {
     const { loadConfig } = vi.mocked(await import("../../../src/app/loadConfig.js"));
     const { resolveRunRef } = vi.mocked(await import("../../../src/app/resolveRunRef.js"));
     const { readAgentBinding } = vi.mocked(await import("../../../src/app/agentBinding.js"));
-    readAgentBinding.mockResolvedValue(Result.fail("no binding"));
+    readAgentBinding.mockResolvedValue(
+      Result.fail({ reason: "unreadable", message: "no binding" }),
+    );
 
     // First call: inside namespace "alpha"
     loadConfig.mockReturnValue(Result.succeed(makeConfig("alpha")));

@@ -21,7 +21,8 @@ import {
   makeReviewHandoffCommand,
 } from "../../src/cli/definitions/review.js";
 import { sessionInfoCommand } from "../../src/cli/definitions/sessionInfo.js";
-import { makeEnterPhaseCommand } from "../../src/cli/definitions/sessions.js";
+import { makeAdjustPlanCommand } from "../../src/cli/definitions/adjustPlan.js";
+import { makeEnterCommand, makeEnterPhaseCommand } from "../../src/cli/definitions/sessions.js";
 import { makeFakeBackend } from "../../src/infra/fakes/backend.js";
 import { makeFakeGit } from "../../src/infra/fakes/git.js";
 import { makeFakeGitHub } from "../../src/infra/fakes/github.js";
@@ -417,6 +418,27 @@ describe("stamped run files", () => {
       );
       expect(readFileSync(publicationPath, "utf8")).toBe(newer);
     });
+
+    it("stamped above the running phax: ls --json keeps the run's row and answers its pull request as unknown (null), as for a newer run-status.json", async () => {
+      seedRun();
+      seedRegistry();
+      const publicationPath = join(runPath, "publication.json");
+      const newer = `${JSON.stringify({
+        $schema: schemaUrl("publication", NEWER_RELEASE),
+        enabled: true,
+        provider: "github",
+        remote: "origin",
+        branch: FINAL_BRANCH,
+        pushStatus: "pushed",
+        prStatus: "created",
+        pullRequestUrl: PR_URL,
+        createdAt: NOW,
+      })}\n`;
+      writeFileSync(publicationPath, newer);
+
+      expect(await listedPullRequest()).toBeNull();
+      expect(readFileSync(publicationPath, "utf8")).toBe(newer);
+    });
   });
 
   describe("agent-binding.json", () => {
@@ -521,6 +543,88 @@ describe("stamped run files", () => {
         `${bindingPath}: agent binding ${NEWER_RELEASE} is newer than this phax (${PHAX_RELEASE}) — upgrade phax to read it`,
       );
       expect(session.impl.invocations).toEqual([]);
+      expect(readFileSync(bindingPath, "utf8")).toBe(newer);
+    });
+
+    /** A binding stamped above the running phax, written in the seeded run's phase-01; its text. */
+    function seedNewerBinding(bindingPath: string): string {
+      const newer = `${JSON.stringify(
+        { $schema: schemaUrl("agent-binding", NEWER_RELEASE), ...bindingFacts() },
+        null,
+        2,
+      )}\n`;
+      writeFileSync(bindingPath, newer);
+      return newer;
+    }
+
+    /** The refusal the bridge gives the newer binding: the file, and to upgrade phax. */
+    const newerBindingRefusal = (bindingPath: string) =>
+      `${bindingPath}: agent binding ${NEWER_RELEASE} is newer than this phax (${PHAX_RELEASE}) — upgrade phax to read it`;
+
+    it("stamped above the running phax: session-info --json refuses it, naming the file, rather than answering no binding", async () => {
+      seedRun();
+      seedRegistry();
+      const bindingPath = join(runPath, "phase-01", "agent-binding.json");
+      const newer = seedNewerBinding(bindingPath);
+
+      const result = await runnerCall([sessionInfoCommand], ["session-info", SHORT_NAME, "--json"]);
+
+      expect(result.code).toBe(1);
+      expect(result.out).toBe("");
+      expect(result.err).toContain(newerBindingRefusal(bindingPath));
+      expect(readFileSync(bindingPath, "utf8")).toBe(newer);
+    });
+
+    it.each([
+      { argv: ["enter", SHORT_NAME] },
+      { argv: ["adjust-plan", "plan.md", "--landed", SHORT_NAME] },
+    ])(
+      "stamped above the running phax: $argv.0 refuses it, naming the file, not as no binding found",
+      async ({ argv }) => {
+        seedRun();
+        writeFileSync(join(repoRoot, "plan.md"), "# Plan\n");
+        const bindingPath = join(runPath, "phase-01", "agent-binding.json");
+        const newer = seedNewerBinding(bindingPath);
+        const session = makeFakeSession();
+
+        const result = await runnerCall(
+          [
+            makeEnterCommand({ sessionLayer: session.layer }),
+            makeAdjustPlanCommand({
+              sessionLayer: session.layer,
+              backendLayer: makeFakeBackend().layer,
+            }),
+          ],
+          argv,
+        );
+
+        expect(result.code).toBe(1);
+        expect(result.err).toContain(newerBindingRefusal(bindingPath));
+        expect(result.err).not.toContain("No agent binding found");
+        expect(session.impl.invocations).toEqual([]);
+        expect(readFileSync(bindingPath, "utf8")).toBe(newer);
+      },
+    );
+
+    it("stamped above the running phax: publish-pr refuses it, naming the file, before anything is pushed", async () => {
+      seedRun();
+      seedRegistry();
+      writeFileSync(join(runPath, "review-handoff.md"), "# Review Handoff\n");
+      const bindingPath = join(runPath, "phase-01", "agent-binding.json");
+      const newer = seedNewerBinding(bindingPath);
+      const git = makeFakeGit();
+      git.impl.addExistingBranch(`feature/${SHORT_NAME}--phase-01`);
+      git.impl.addExistingRemote("origin");
+      const github = makeFakeGitHub();
+
+      const result = await runnerCall(
+        [makePublishPrCommand({ gitLayer: git.layer, githubLayer: github.layer })],
+        ["publish-pr", SHORT_NAME],
+      );
+
+      expect(result.code).not.toBe(0);
+      expect(result.err).toContain(newerBindingRefusal(bindingPath));
+      expect(git.impl.calls.filter((call) => call.method === "pushBranch")).toEqual([]);
       expect(readFileSync(bindingPath, "utf8")).toBe(newer);
     });
   });
