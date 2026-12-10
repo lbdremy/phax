@@ -3616,13 +3616,6 @@
     },
     {
       "file": "tests/integration/reviewHandoff.test.ts",
-      "rule": "typescript/no-unnecessary-type-assertion",
-      "kind": "diagnostic",
-      "count": 2,
-      "reason": "debt"
-    },
-    {
-      "file": "tests/integration/reviewHandoff.test.ts",
       "rule": "typescript/no-unsafe-type-assertion",
       "kind": "diagnostic",
       "count": 1,
@@ -3632,14 +3625,14 @@
       "file": "tests/integration/reviewedPhasesSurfaces.test.ts",
       "rule": "typescript/no-unnecessary-type-assertion",
       "kind": "diagnostic",
-      "count": 3,
+      "count": 2,
       "reason": "debt"
     },
     {
       "file": "tests/integration/reviewedPhasesSurfaces.test.ts",
       "rule": "typescript/no-unsafe-type-assertion",
       "kind": "diagnostic",
-      "count": 2,
+      "count": 1,
       "reason": "debt"
     },
     {
@@ -4136,7 +4129,7 @@
       "file": "tests/type/schemasPackage.ts",
       "rule": "typescript/no-duplicate-type-constituents",
       "kind": "diagnostic",
-      "count": 12,
+      "count": 11,
       "reason": "debt"
     },
     {
@@ -4186,13 +4179,6 @@
       "rule": "typescript/no-unnecessary-type-assertion",
       "kind": "diagnostic",
       "count": 6,
-      "reason": "debt"
-    },
-    {
-      "file": "tests/unit/agentBinding.test.ts",
-      "rule": "typescript/no-unsafe-type-assertion",
-      "kind": "diagnostic",
-      "count": 1,
       "reason": "debt"
     },
     {
@@ -5999,20 +5985,6 @@
       "rule": "typescript/no-unsafe-type-assertion",
       "kind": "diagnostic",
       "count": 5,
-      "reason": "debt"
-    },
-    {
-      "file": "tests/unit/security/posture.test.ts",
-      "rule": "no-unused-vars",
-      "kind": "line",
-      "count": 1,
-      "reason": "debt"
-    },
-    {
-      "file": "tests/unit/security/posture.test.ts",
-      "rule": "unused-disable-directive",
-      "kind": "diagnostic",
-      "count": 1,
       "reason": "debt"
     },
     {

@@ -147,12 +147,6 @@
       "reason": "debt"
     },
     {
-      "file": "src/app/handoffGuidance.ts",
-      "type": "exports",
-      "name": "buildHandoffGuidanceBlock",
-      "reason": "debt"
-    },
-    {
       "file": "src/app/initProject.ts",
       "type": "exports",
       "name": "initProject",
@@ -1683,12 +1677,6 @@
       "reason": "debt"
     },
     {
-      "file": "src/infra/terminal.ts",
-      "type": "exports",
-      "name": "makeNodeTerminalLayer",
-      "reason": "debt"
-    },
-    {
       "file": "src/ports/fs.ts",
       "type": "types",
       "name": "WriteModeOptions",
@@ -1794,12 +1782,6 @@
       "file": "src/schemas/firstReading.ts",
       "type": "exports",
       "name": "encodeFirstReadingFile",
-      "reason": "debt"
-    },
-    {
-      "file": "src/schemas/globalReconciliation.ts",
-      "type": "types",
-      "name": "GlobalFileEntry",
       "reason": "debt"
     },
     {
@@ -1923,12 +1905,6 @@
       "reason": "debt"
     },
     {
-      "file": "src/schemas/publication.ts",
-      "type": "types",
-      "name": "Publication",
-      "reason": "debt"
-    },
-    {
       "file": "src/schemas/questions.ts",
       "type": "exports",
       "name": "AUTHORING_ARBITRATED_MESSAGE",
@@ -1980,12 +1956,6 @@
       "file": "src/schemas/schemaUrl.ts",
       "type": "exports",
       "name": "SCHEMA_BORN_FORMAT_IDS",
-      "reason": "debt"
-    },
-    {
-      "file": "src/schemas/securityPosture.ts",
-      "type": "exports",
-      "name": "decodeSecurityPosture",
       "reason": "debt"
     },
     {
