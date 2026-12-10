@@ -178,6 +178,12 @@ import type {
   LatestConfigSnapshot,
   parseConfigSnapshot,
   toLatestConfigSnapshot,
+  SecurityPosture,
+  SecurityPosturePreSchema,
+  SecurityPostureShape,
+  LatestSecurityPosture,
+  parseSecurityPosture,
+  toLatestSecurityPosture,
   DecisionRecordManifestV0_25_0,
   DecisionRecordManifestV0_28_0,
   DecisionRecordManifestV0_30_0,
@@ -526,6 +532,11 @@ import type {
 } from "../../src/schemas/configSnapshot.js";
 import type { ConfigSnapshotPreSchema as FrozenConfigSnapshot } from "../../src/schemas/history/config-snapshot/pre-schema.js";
 import type {
+  SecurityPostureFile as PhaxSecurityPostureFile,
+  SecurityPostureValue as PhaxSecurityPostureValue,
+} from "../../src/schemas/securityPosture.js";
+import type { SecurityPosturePreSchema as FrozenSecurityPosture } from "../../src/schemas/history/security-posture/pre-schema.js";
+import type {
   DecisionRecordManifest as PhaxDecisionRecordManifest,
   DecisionRecordManifestFile as PhaxDecisionRecordManifestFile,
 } from "../../src/schemas/decisionRecord.js";
@@ -848,6 +859,7 @@ const formats: Equals<
   | "model-resolution"
   | "global-file-reconciliation"
   | "config-snapshot"
+  | "security-posture"
   | "architecture-request"
   | "architecture-report"
   | "oracle-request"
@@ -1824,6 +1836,42 @@ void latestConfigSnapshot.$schema;
 void latestConfigSnapshot.version;
 if (document.ok && document.format === "config-snapshot") {
   const exact: Equals<typeof document.value, FrozenConfigSnapshot | PhaxConfigSnapshotFile> = true;
+  void exact;
+}
+// The security posture phax wrote before $schema: its frozen module's union of
+// versions 1 to 5 as the pre-schema shape, phax's own file type as the current
+// one, and a latest value with neither $schema nor version, where each fact an
+// older version did not record may be Unknown.
+const securityPostureTypes: [
+  Equals<SecurityPosture, PhaxSecurityPostureFile>,
+  Equals<SecurityPosturePreSchema, FrozenSecurityPosture>,
+  Equals<SecurityPostureShape, "pre-schema" | Current<"security-posture">>,
+  Equals<ShapeValue<typeof parseSecurityPosture, "pre-schema">, FrozenSecurityPosture>,
+  Equals<
+    ShapeValue<typeof parseSecurityPosture, Current<"security-posture">>,
+    PhaxSecurityPostureFile
+  >,
+  Equals<FrozenSecurityPosture["version"], 1 | 2 | 3 | 4 | 5>,
+  Equals<
+    Parameters<typeof toLatestSecurityPosture>,
+    [value: FrozenSecurityPosture | PhaxSecurityPostureFile]
+  >,
+  Equals<LatestSecurityPosture["stop"], PhaxSecurityPostureValue["stop"] | Unknown>,
+  Equals<LatestSecurityPosture["mode"], PhaxSecurityPostureValue["mode"]>,
+] = [true, true, true, true, true, true, true, true, true];
+void securityPostureTypes;
+// A current posture's value is a latest posture: the upgrade only widens.
+declare const currentSecurityPosture: PhaxSecurityPostureValue;
+const currentAsLatest: LatestSecurityPosture = currentSecurityPosture;
+void currentAsLatest;
+declare const latestSecurityPosture: LatestSecurityPosture;
+// @ts-expect-error: the latest security posture carries no $schema
+void latestSecurityPosture.$schema;
+// @ts-expect-error: the latest security posture carries no version
+void latestSecurityPosture.version;
+if (document.ok && document.format === "security-posture") {
+  const exact: Equals<typeof document.value, FrozenSecurityPosture | PhaxSecurityPostureFile> =
+    true;
   void exact;
 }
 // The decide verdicts file is born with $schema: phax's own types, both ways,

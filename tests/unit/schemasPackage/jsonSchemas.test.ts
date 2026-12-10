@@ -68,6 +68,7 @@ import {
   modelResolutionFormat,
   globalFileReconciliationFormat,
   configSnapshotFormat,
+  securityPostureFormat,
 } from "../../../packages/schemas/src/formats/runFiles.js";
 import {
   acceptanceRequestFormat,
@@ -188,6 +189,7 @@ const DECODERS: { readonly [F in JsonSchemaFormatId]: Decode } = {
   "model-resolution": modelResolutionFormat.current.shape.decode,
   "global-file-reconciliation": globalFileReconciliationFormat.current.shape.decode,
   "config-snapshot": configSnapshotFormat.current.shape.decode,
+  "security-posture": securityPostureFormat.current.shape.decode,
   "first-reading": firstReadingFormat.current.shape.decode,
   "interactive-handoff": interactiveHandoffFormat.current.shape.decode,
   "interactive-session": interactiveSessionFormat.current.shape.decode,
@@ -279,6 +281,7 @@ describe("the JSON Schema table", () => {
       modelResolutionFormat,
       globalFileReconciliationFormat,
       configSnapshotFormat,
+      securityPostureFormat,
       firstReadingFormat,
       interactiveHandoffFormat,
       interactiveSessionFormat,
@@ -307,10 +310,10 @@ describe("the JSON Schema table", () => {
 });
 
 describe("renderJsonSchemas over the real table", () => {
-  it("renders 55 files and no failure", () => {
+  it("renders 56 files and no failure", () => {
     expect(rendered.failures).toEqual([]);
     expect([...rendered.files.keys()]).toEqual(JSON_SCHEMA_FORMATS.map(({ fileName }) => fileName));
-    expect(rendered.files.size).toBe(55);
+    expect(rendered.files.size).toBe(56);
   });
 
   it.each(JSON_SCHEMA_FORMATS)(

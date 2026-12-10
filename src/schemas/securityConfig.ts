@@ -2,13 +2,8 @@ import { Schema } from "effect";
 import type { SecurityMode, NetworkProfile, McpMode } from "../domain/security/types.js";
 
 const SecurityProfileSchema = Schema.Literals(["secure", "unsafe", "isolated"]);
-export const NetworkProfileSchema = Schema.Literals(["provider-only", "dev-allowlist", "open"]);
-export const McpModeSchema = Schema.Literals([
-  "disabled",
-  "local-only",
-  "allowlist",
-  "provider-default",
-]);
+const NetworkProfileSchema = Schema.Literals(["provider-only", "dev-allowlist", "open"]);
+const McpModeSchema = Schema.Literals(["disabled", "local-only", "allowlist", "provider-default"]);
 
 const FilesystemConfigSchema = Schema.Struct({
   allowRead: Schema.optional(Schema.Array(Schema.NonEmptyString)),

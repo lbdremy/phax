@@ -1,0 +1,693 @@
+{
+  "subject": "encode/security-posture",
+  "cases": [
+    {
+      "name": "the spec's after example",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/security-posture/0.47.0.json",
+        "mode": "secure",
+        "provider": "claude-code",
+        "sandboxEnabled": true,
+        "filesystem": {
+          "allowRead": [
+            "/work/garden"
+          ],
+          "allowWrite": [
+            "/work/garden"
+          ]
+        },
+        "network": {
+          "profile": "provider-only"
+        },
+        "mcp": {
+          "mode": "disabled",
+          "allow": []
+        },
+        "downgraded": false,
+        "marks": [],
+        "agentCommands": [
+          {
+            "command": "pnpm test",
+            "source": "gate",
+            "explicit": true,
+            "requiredByPlan": false,
+            "enforcement": "exact",
+            "degraded": false
+          }
+        ],
+        "skillEditGrants": [],
+        "protectedPaths": {
+          "globs": [
+            {
+              "glob": "phax.json",
+              "origin": "config"
+            }
+          ],
+          "enforcement": "enforced"
+        },
+        "providerSkippedForSecurity": [],
+        "stop": null
+      },
+      "expected": {
+        "ok": true,
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/security-posture/0.47.0.json",
+          "agentCommands": [
+            {
+              "command": "pnpm test",
+              "degraded": false,
+              "enforcement": "exact",
+              "explicit": true,
+              "requiredByPlan": false,
+              "source": "gate"
+            }
+          ],
+          "downgraded": false,
+          "filesystem": {
+            "allowRead": [
+              "/work/garden"
+            ],
+            "allowWrite": [
+              "/work/garden"
+            ]
+          },
+          "marks": [],
+          "mcp": {
+            "allow": [],
+            "mode": "disabled"
+          },
+          "mode": "secure",
+          "network": {
+            "profile": "provider-only"
+          },
+          "protectedPaths": {
+            "enforcement": "enforced",
+            "globs": [
+              {
+                "glob": "phax.json",
+                "origin": "config"
+              }
+            ]
+          },
+          "provider": "claude-code",
+          "providerSkippedForSecurity": [],
+          "sandboxEnabled": true,
+          "skillEditGrants": [],
+          "stop": null
+        }
+      }
+    },
+    {
+      "name": "every agent-command source, both turn kinds of a closed stop and a beforeGate origin",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/security-posture/0.47.0.json",
+        "mode": "isolated",
+        "provider": "codex-cli",
+        "sandboxEnabled": true,
+        "filesystem": {
+          "allowRead": [
+            "/work/garden",
+            "/work/garden/.phax/runs/example.garden-sync"
+          ],
+          "allowWrite": [
+            "/work/garden/.phax/worktrees/garden-sync/phase-02"
+          ]
+        },
+        "network": {
+          "profile": "dev-allowlist"
+        },
+        "mcp": {
+          "mode": "allowlist",
+          "allow": [
+            "garden-docs"
+          ]
+        },
+        "downgraded": true,
+        "marks": [
+          "partial-filesystem",
+          "mcp-unenforced",
+          "mcp-narrowed",
+          "command-precision"
+        ],
+        "agentCommands": [
+          {
+            "command": "pnpm lint",
+            "source": "config",
+            "explicit": true,
+            "requiredByPlan": true,
+            "enforcement": "exact",
+            "degraded": false
+          },
+          {
+            "command": "pnpm test",
+            "source": "gate",
+            "explicit": true,
+            "requiredByPlan": false,
+            "enforcement": "prefix",
+            "degraded": false
+          },
+          {
+            "command": "pnpm test tests/unit",
+            "source": "partial",
+            "explicit": true,
+            "requiredByPlan": false,
+            "enforcement": "prefix",
+            "degraded": false
+          },
+          {
+            "command": "phax brief",
+            "source": "brief",
+            "explicit": true,
+            "requiredByPlan": false,
+            "enforcement": "executable",
+            "degraded": false
+          },
+          {
+            "command": "pnpm format",
+            "source": "before-gate",
+            "explicit": true,
+            "requiredByPlan": false,
+            "enforcement": "exact",
+            "degraded": false
+          },
+          {
+            "command": "phax handoff draft",
+            "source": "handoff",
+            "explicit": false,
+            "requiredByPlan": false,
+            "enforcement": "none",
+            "degraded": true
+          }
+        ],
+        "skillEditGrants": [
+          ".claude/skills/garden-sync/SKILL.md"
+        ],
+        "protectedPaths": {
+          "globs": [
+            {
+              "glob": "phax.json",
+              "origin": "global"
+            },
+            {
+              "glob": ".github/workflows/**",
+              "origin": "profile"
+            },
+            {
+              "glob": "garden.lock",
+              "origin": "config"
+            },
+            {
+              "glob": "lint-baseline.json",
+              "origin": "beforeGate:prune-lint"
+            }
+          ],
+          "enforcement": "partial"
+        },
+        "providerSkippedForSecurity": [
+          {
+            "provider": "mistral-vibe",
+            "reason": "mistral-vibe cannot enforce the MCP allowlist"
+          }
+        ],
+        "stop": {
+          "cause": "declared",
+          "personWork": "outside-phax-enforcement",
+          "turns": [
+            {
+              "turn": "turn-01",
+              "kind": "first-turn",
+              "narrowing": "read-only-tools",
+              "agentCommands": []
+            },
+            {
+              "turn": "turn-02",
+              "kind": "closing-turn",
+              "narrowing": "read-only-sandbox",
+              "agentCommands": []
+            }
+          ]
+        }
+      },
+      "expected": {
+        "ok": true,
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/security-posture/0.47.0.json",
+          "agentCommands": [
+            {
+              "command": "pnpm lint",
+              "degraded": false,
+              "enforcement": "exact",
+              "explicit": true,
+              "requiredByPlan": true,
+              "source": "config"
+            },
+            {
+              "command": "pnpm test",
+              "degraded": false,
+              "enforcement": "prefix",
+              "explicit": true,
+              "requiredByPlan": false,
+              "source": "gate"
+            },
+            {
+              "command": "pnpm test tests/unit",
+              "degraded": false,
+              "enforcement": "prefix",
+              "explicit": true,
+              "requiredByPlan": false,
+              "source": "partial"
+            },
+            {
+              "command": "phax brief",
+              "degraded": false,
+              "enforcement": "executable",
+              "explicit": true,
+              "requiredByPlan": false,
+              "source": "brief"
+            },
+            {
+              "command": "pnpm format",
+              "degraded": false,
+              "enforcement": "exact",
+              "explicit": true,
+              "requiredByPlan": false,
+              "source": "before-gate"
+            },
+            {
+              "command": "phax handoff draft",
+              "degraded": true,
+              "enforcement": "none",
+              "explicit": false,
+              "requiredByPlan": false,
+              "source": "handoff"
+            }
+          ],
+          "downgraded": true,
+          "filesystem": {
+            "allowRead": [
+              "/work/garden",
+              "/work/garden/.phax/runs/example.garden-sync"
+            ],
+            "allowWrite": [
+              "/work/garden/.phax/worktrees/garden-sync/phase-02"
+            ]
+          },
+          "marks": [
+            "partial-filesystem",
+            "mcp-unenforced",
+            "mcp-narrowed",
+            "command-precision"
+          ],
+          "mcp": {
+            "allow": [
+              "garden-docs"
+            ],
+            "mode": "allowlist"
+          },
+          "mode": "isolated",
+          "network": {
+            "profile": "dev-allowlist"
+          },
+          "protectedPaths": {
+            "enforcement": "partial",
+            "globs": [
+              {
+                "glob": "phax.json",
+                "origin": "global"
+              },
+              {
+                "glob": ".github/workflows/**",
+                "origin": "profile"
+              },
+              {
+                "glob": "garden.lock",
+                "origin": "config"
+              },
+              {
+                "glob": "lint-baseline.json",
+                "origin": "beforeGate:prune-lint"
+              }
+            ]
+          },
+          "provider": "codex-cli",
+          "providerSkippedForSecurity": [
+            {
+              "provider": "mistral-vibe",
+              "reason": "mistral-vibe cannot enforce the MCP allowlist"
+            }
+          ],
+          "sandboxEnabled": true,
+          "skillEditGrants": [
+            ".claude/skills/garden-sync/SKILL.md"
+          ],
+          "stop": {
+            "cause": "declared",
+            "personWork": "outside-phax-enforcement",
+            "turns": [
+              {
+                "agentCommands": [],
+                "kind": "first-turn",
+                "narrowing": "read-only-tools",
+                "turn": "turn-01"
+              },
+              {
+                "agentCommands": [],
+                "kind": "closing-turn",
+                "narrowing": "read-only-sandbox",
+                "turn": "turn-02"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "a held stop's closing turn, the unsafe mode and the open network",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/security-posture/0.47.0.json",
+        "mode": "unsafe",
+        "provider": "mistral-vibe",
+        "sandboxEnabled": false,
+        "filesystem": {
+          "allowRead": [
+            "/work/garden",
+            "/work/garden/.phax/runs/example.garden-sync"
+          ],
+          "allowWrite": [
+            "/work/garden/.phax/worktrees/garden-sync/phase-02"
+          ]
+        },
+        "network": {
+          "profile": "open"
+        },
+        "mcp": {
+          "mode": "provider-default",
+          "allow": []
+        },
+        "downgraded": true,
+        "marks": [
+          "partial-filesystem",
+          "mcp-unenforced",
+          "mcp-narrowed",
+          "command-precision"
+        ],
+        "agentCommands": [
+          {
+            "command": "pnpm lint",
+            "source": "config",
+            "explicit": true,
+            "requiredByPlan": true,
+            "enforcement": "exact",
+            "degraded": false
+          },
+          {
+            "command": "pnpm test",
+            "source": "gate",
+            "explicit": true,
+            "requiredByPlan": false,
+            "enforcement": "prefix",
+            "degraded": false
+          },
+          {
+            "command": "pnpm test tests/unit",
+            "source": "partial",
+            "explicit": true,
+            "requiredByPlan": false,
+            "enforcement": "prefix",
+            "degraded": false
+          },
+          {
+            "command": "phax brief",
+            "source": "brief",
+            "explicit": true,
+            "requiredByPlan": false,
+            "enforcement": "executable",
+            "degraded": false
+          },
+          {
+            "command": "pnpm format",
+            "source": "before-gate",
+            "explicit": true,
+            "requiredByPlan": false,
+            "enforcement": "exact",
+            "degraded": false
+          },
+          {
+            "command": "phax handoff draft",
+            "source": "handoff",
+            "explicit": false,
+            "requiredByPlan": false,
+            "enforcement": "none",
+            "degraded": true
+          }
+        ],
+        "skillEditGrants": [
+          ".claude/skills/garden-sync/SKILL.md"
+        ],
+        "protectedPaths": {
+          "globs": [
+            {
+              "glob": "phax.json",
+              "origin": "global"
+            },
+            {
+              "glob": ".github/workflows/**",
+              "origin": "profile"
+            },
+            {
+              "glob": "garden.lock",
+              "origin": "config"
+            },
+            {
+              "glob": "lint-baseline.json",
+              "origin": "beforeGate:prune-lint"
+            }
+          ],
+          "enforcement": "partial"
+        },
+        "providerSkippedForSecurity": [
+          {
+            "provider": "mistral-vibe",
+            "reason": "mistral-vibe cannot enforce the MCP allowlist"
+          }
+        ],
+        "stop": {
+          "cause": "held",
+          "personWork": "outside-phax-enforcement",
+          "turns": [
+            {
+              "turn": "turn-03",
+              "kind": "closing-turn",
+              "narrowing": "none",
+              "agentCommands": []
+            }
+          ]
+        }
+      },
+      "expected": {
+        "ok": true,
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/security-posture/0.47.0.json",
+          "agentCommands": [
+            {
+              "command": "pnpm lint",
+              "degraded": false,
+              "enforcement": "exact",
+              "explicit": true,
+              "requiredByPlan": true,
+              "source": "config"
+            },
+            {
+              "command": "pnpm test",
+              "degraded": false,
+              "enforcement": "prefix",
+              "explicit": true,
+              "requiredByPlan": false,
+              "source": "gate"
+            },
+            {
+              "command": "pnpm test tests/unit",
+              "degraded": false,
+              "enforcement": "prefix",
+              "explicit": true,
+              "requiredByPlan": false,
+              "source": "partial"
+            },
+            {
+              "command": "phax brief",
+              "degraded": false,
+              "enforcement": "executable",
+              "explicit": true,
+              "requiredByPlan": false,
+              "source": "brief"
+            },
+            {
+              "command": "pnpm format",
+              "degraded": false,
+              "enforcement": "exact",
+              "explicit": true,
+              "requiredByPlan": false,
+              "source": "before-gate"
+            },
+            {
+              "command": "phax handoff draft",
+              "degraded": true,
+              "enforcement": "none",
+              "explicit": false,
+              "requiredByPlan": false,
+              "source": "handoff"
+            }
+          ],
+          "downgraded": true,
+          "filesystem": {
+            "allowRead": [
+              "/work/garden",
+              "/work/garden/.phax/runs/example.garden-sync"
+            ],
+            "allowWrite": [
+              "/work/garden/.phax/worktrees/garden-sync/phase-02"
+            ]
+          },
+          "marks": [
+            "partial-filesystem",
+            "mcp-unenforced",
+            "mcp-narrowed",
+            "command-precision"
+          ],
+          "mcp": {
+            "allow": [],
+            "mode": "provider-default"
+          },
+          "mode": "unsafe",
+          "network": {
+            "profile": "open"
+          },
+          "protectedPaths": {
+            "enforcement": "partial",
+            "globs": [
+              {
+                "glob": "phax.json",
+                "origin": "global"
+              },
+              {
+                "glob": ".github/workflows/**",
+                "origin": "profile"
+              },
+              {
+                "glob": "garden.lock",
+                "origin": "config"
+              },
+              {
+                "glob": "lint-baseline.json",
+                "origin": "beforeGate:prune-lint"
+              }
+            ]
+          },
+          "provider": "mistral-vibe",
+          "providerSkippedForSecurity": [
+            {
+              "provider": "mistral-vibe",
+              "reason": "mistral-vibe cannot enforce the MCP allowlist"
+            }
+          ],
+          "sandboxEnabled": false,
+          "skillEditGrants": [
+            ".claude/skills/garden-sync/SKILL.md"
+          ],
+          "stop": {
+            "cause": "held",
+            "personWork": "outside-phax-enforcement",
+            "turns": [
+              {
+                "agentCommands": [],
+                "kind": "closing-turn",
+                "narrowing": "none",
+                "turn": "turn-03"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "no protected paths and no stop",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/security-posture/0.47.0.json",
+        "mode": "secure",
+        "provider": "claude-code",
+        "sandboxEnabled": true,
+        "filesystem": {
+          "allowRead": [
+            "/work/garden"
+          ],
+          "allowWrite": [
+            "/work/garden"
+          ]
+        },
+        "network": {
+          "profile": "provider-only"
+        },
+        "mcp": {
+          "mode": "local-only",
+          "allow": []
+        },
+        "downgraded": false,
+        "marks": [],
+        "agentCommands": [
+          {
+            "command": "pnpm test",
+            "source": "gate",
+            "explicit": true,
+            "requiredByPlan": false,
+            "enforcement": "exact",
+            "degraded": false
+          }
+        ],
+        "skillEditGrants": [],
+        "protectedPaths": null,
+        "providerSkippedForSecurity": [],
+        "stop": null
+      },
+      "expected": {
+        "ok": true,
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/security-posture/0.47.0.json",
+          "agentCommands": [
+            {
+              "command": "pnpm test",
+              "degraded": false,
+              "enforcement": "exact",
+              "explicit": true,
+              "requiredByPlan": false,
+              "source": "gate"
+            }
+          ],
+          "downgraded": false,
+          "filesystem": {
+            "allowRead": [
+              "/work/garden"
+            ],
+            "allowWrite": [
+              "/work/garden"
+            ]
+          },
+          "marks": [],
+          "mcp": {
+            "allow": [],
+            "mode": "local-only"
+          },
+          "mode": "secure",
+          "network": {
+            "profile": "provider-only"
+          },
+          "protectedPaths": null,
+          "provider": "claude-code",
+          "providerSkippedForSecurity": [],
+          "sandboxEnabled": true,
+          "skillEditGrants": [],
+          "stop": null
+        }
+      }
+    }
+  ]
+}

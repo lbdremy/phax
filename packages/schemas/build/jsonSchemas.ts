@@ -81,6 +81,7 @@ import {
   globalFileReconciliationFormat,
   modelResolutionFormat,
   publicationFormat,
+  securityPostureFormat,
 } from "../src/formats/runFiles.js";
 
 export type { Excess };
@@ -156,6 +157,7 @@ export const FORMAT_DEFINITIONS: { readonly [F in FormatId]: CurrentShape } = {
   "model-resolution": modelResolutionFormat,
   "global-file-reconciliation": globalFileReconciliationFormat,
   "config-snapshot": configSnapshotFormat,
+  "security-posture": securityPostureFormat,
   "cost-ledger": costLedgerFormat,
   "architecture-request": architectureRequestFormat,
   "architecture-report": architectureReportFormat,
@@ -216,6 +218,7 @@ const EXCESS: { readonly [F in JsonSchemaFormatId]: Excess } = {
   "model-resolution": "error",
   "global-file-reconciliation": "error",
   "config-snapshot": "error",
+  "security-posture": "error",
   "cost-ledger": "error",
   "architecture-request": "error",
   "architecture-report": "error",
@@ -262,6 +265,10 @@ const PRE_SCHEMA_EXCESS: { readonly [F in PreSchemaFormatId]: Excess } = {
   "global-file-reconciliation": "ignore",
   // config-snapshot.json's version 1 decoder refused any key it did not name.
   "config-snapshot": "error",
+  // security.json's decoders of versions 2 to 5 refused any key they did not name. Its version 1
+  // decoder ignored one, as the frozen decoder still does: one excess policy renders the whole
+  // union, so the snapshot shows version 1 as strict as the others.
+  "security-posture": "error",
 };
 
 function tableEntry(

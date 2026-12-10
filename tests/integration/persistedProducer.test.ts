@@ -1077,6 +1077,9 @@ const NEVER_WRITTEN: ReadonlyArray<FormatId> = [
   // phase-04's commands write the draft), which removes these two entries.
   "phase-handoff",
   "handoff-findings",
+  // phax writes security.json stamped from phase-09 of plan stamped-run-files, which removes
+  // this entry.
+  "security-posture",
 ];
 
 describe("every persisted file phax writes", () => {

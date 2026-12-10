@@ -31,6 +31,7 @@ import * as agentBinding from "../../../src/schemas/history/agent-binding/pre-sc
 import * as modelResolution from "../../../src/schemas/history/model-resolution/pre-schema.js";
 import * as globalFileReconciliation from "../../../src/schemas/history/global-file-reconciliation/pre-schema.js";
 import * as configSnapshot from "../../../src/schemas/history/config-snapshot/pre-schema.js";
+import * as securityPosture from "../../../src/schemas/history/security-posture/pre-schema.js";
 import * as complianceReview from "../../../src/schemas/history/compliance-review/pre-schema.js";
 import * as gateAttribution from "../../../src/schemas/history/gate-attribution/pre-schema.js";
 import * as phaseFileReconciliation from "../../../src/schemas/history/phase-file-reconciliation/pre-schema.js";
@@ -71,6 +72,7 @@ const FROZEN_MODULES: { readonly [F in PreSchemaFormatId]: object } = {
   "model-resolution": modelResolution,
   "global-file-reconciliation": globalFileReconciliation,
   "config-snapshot": configSnapshot,
+  "security-posture": securityPosture,
 };
 
 function pascal(id: FormatId): string {
@@ -225,6 +227,8 @@ describe("schemas package entry", () => {
       "RunStatusV0_17_0Schema",
       "RunStatusV0_26_0Schema",
       "RunStatusV0_33_0Schema",
+      "SecurityPosturePreSchemaSchema",
+      "SecurityPostureSchema",
       "SpecApprovalRecordSchema",
       "SpecApprovalRecordV0_19_0Schema",
       "SpecApprovalsPreSchemaSchema",
@@ -288,6 +292,7 @@ describe("schemas package entry", () => {
       "parseRevisionRecordManifest",
       "parseRunList",
       "parseRunStatus",
+      "parseSecurityPosture",
       "parseSpecApprovalRecord",
       "parseSpecApprovals",
       "parseSpecDocument",
@@ -341,6 +346,7 @@ describe("schemas package entry", () => {
       "toLatestRevisionRecordManifest",
       "toLatestRunList",
       "toLatestRunStatus",
+      "toLatestSecurityPosture",
       "toLatestSpecApprovalRecord",
       "toLatestSpecApprovals",
       "toLatestSpecDocument",
