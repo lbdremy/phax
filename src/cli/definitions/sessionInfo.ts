@@ -39,6 +39,10 @@ import {
 
 /** The run reference was refused: the resolver's sentence. */
 class RunRefError extends Data.TaggedError("RunRefError")<{ readonly message: string }> {}
+/** A run file stamped by a newer phax: refused, naming the file and saying to upgrade phax. */
+class NewerRunFileError extends Data.TaggedError("NewerRunFileError")<{
+  readonly message: string;
+}> {}
 
 const Stop = Schema.Struct({
   phaseId: Schema.String,
@@ -255,6 +259,11 @@ export const sessionInfoCommand = defineHomeCommand({
       const stop = Result.isSuccess(stopResult) ? stopResult.success : null;
 
       const bindingResult = yield* Effect.promise(() => readAgentBinding(phaseFolderPath));
+      if (Result.isFailure(bindingResult) && bindingResult.failure.reason === "newer-release") {
+        return yield* Effect.fail(
+          new NewerRunFileError({ message: bindingResult.failure.message }),
+        );
+      }
       const binding: PhaseAgentBinding | null = Result.isSuccess(bindingResult)
         ? bindingResult.success
         : null;
@@ -318,8 +327,8 @@ export const sessionInfoCommand = defineHomeCommand({
         debug,
       };
     }).pipe(Effect.mapError(exposeMessage)),
-  exits: { RunRefError: 1 },
-  errors: { RunRefError: MessageFields },
-  texts: { RunRefError: (error) => error.message },
+  exits: { RunRefError: 1, NewerRunFileError: 1 },
+  errors: { RunRefError: MessageFields, NewerRunFileError: MessageFields },
+  texts: { RunRefError: (error) => error.message, NewerRunFileError: (error) => error.message },
   render: renderSessionInfo,
 });

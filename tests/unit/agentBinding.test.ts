@@ -99,19 +99,24 @@ describe("writeAgentBinding + readAgentBinding", () => {
     expect(await readFile(join(phaseFolder, "agent-binding.json"), "utf8")).toBe(text);
     const result = await readAgentBinding(phaseFolder);
     expect(Result.isFailure(result)).toBe(true);
-    if (Result.isFailure(result)) expect(result.failure).toContain("upgrade phax");
+    if (Result.isFailure(result)) {
+      expect(result.failure.reason).toBe("newer-release");
+      expect(result.failure.message).toContain("upgrade phax");
+    }
   });
 
-  it("readAgentBinding returns Left when file is absent", async () => {
+  it("readAgentBinding returns Left, unreadable, when file is absent", async () => {
     const result = await readAgentBinding(phaseFolder);
     expect(Result.isFailure(result)).toBe(true);
+    if (Result.isFailure(result)) expect(result.failure.reason).toBe("unreadable");
   });
 
-  it("readAgentBinding returns Left when file contains malformed JSON", async () => {
+  it("readAgentBinding returns Left, unreadable, when file contains malformed JSON", async () => {
     const { writeFile } = await import("node:fs/promises");
     await writeFile(join(phaseFolder, "agent-binding.json"), "not-json", "utf8");
     const result = await readAgentBinding(phaseFolder);
     expect(Result.isFailure(result)).toBe(true);
+    if (Result.isFailure(result)) expect(result.failure.reason).toBe("unreadable");
   });
 
   it("readAgentBinding returns Left when binding fails schema validation", async () => {

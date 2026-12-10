@@ -4,7 +4,11 @@ import { join } from "node:path";
 import { randomBytes } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import { dirname } from "node:path";
-import { readAgentBindingFile, withSchemaUrl } from "../schemas/persisted.js";
+import {
+  readAgentBindingFile,
+  withSchemaUrl,
+  type PersistedReadError,
+} from "../schemas/persisted.js";
 import { encodeAgentBindingFile, type PhaseAgentBinding } from "../schemas/phaseAgentBinding.js";
 
 async function writeAtomic(filePath: string, content: string): Promise<void> {
@@ -79,13 +83,26 @@ export async function patchAgentBindingStatus(
 }
 
 /**
+ * Why a phase's binding could not be read. `newer-release`: the binding is
+ * stamped by a newer phax, and a caller refuses it with `message` (it names
+ * the file and says to upgrade phax), never answering it as absent.
+ * `unreadable`: every other failure (absent, not JSON, does not decode), which
+ * each caller answers as no binding.
+ */
+export interface AgentBindingReadFailure {
+  readonly reason: PersistedReadError["reason"];
+  readonly message: string;
+}
+
+/**
  * The phase's binding in any shape phax wrote, without `version` or
- * `$schema`. A failure is the bridge's message (it names the file; a binding
- * stamped by a newer phax says to upgrade phax), or the read error.
+ * `$schema`. A failure carries the bridge's message (it names the file; a
+ * binding stamped by a newer phax says to upgrade phax) or the read error,
+ * and its reason.
  */
 export async function readAgentBinding(
   phaseFolderPath: string,
-): Promise<Result.Result<PhaseAgentBinding, string>> {
+): Promise<Result.Result<PhaseAgentBinding, AgentBindingReadFailure>> {
   const filePath = join(phaseFolderPath, "agent-binding.json");
   try {
     const text = await readFile(filePath, "utf8");
@@ -93,10 +110,11 @@ export async function readAgentBinding(
     if (Result.isSuccess(read)) {
       return Result.succeed(read.success.value);
     }
-    return Result.fail(read.failure.message);
+    return Result.fail({ reason: read.failure.reason, message: read.failure.message });
   } catch (err) {
-    return Result.fail(
-      `Cannot read agent-binding.json: ${err instanceof Error ? err.message : String(err)}`,
-    );
+    return Result.fail({
+      reason: "unreadable",
+      message: `Cannot read agent-binding.json: ${err instanceof Error ? err.message : String(err)}`,
+    });
   }
 }

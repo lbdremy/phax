@@ -1165,7 +1165,7 @@ export function executePlan(
       if (Result.isFailure(binding)) {
         return yield* Effect.fail(
           new RegistryCorruptionError({
-            message: `Cannot resume phase "${phaseId}" of run "${shortName}": agent-binding.json is missing or unreadable (${binding.failure}).`,
+            message: `Cannot resume phase "${phaseId}" of run "${shortName}": agent-binding.json is missing or unreadable (${binding.failure.message}).`,
             registryPath: join(phaseFolderPath, "agent-binding.json"),
           }),
         );
@@ -1243,7 +1243,7 @@ export function executePlan(
         if (Result.isFailure(binding)) {
           return yield* Effect.fail(
             new RegistryCorruptionError({
-              message: `Cannot resume phase "${phaseId}" of run "${shortName}": agent-binding.json is missing or unreadable (${binding.failure}).`,
+              message: `Cannot resume phase "${phaseId}" of run "${shortName}": agent-binding.json is missing or unreadable (${binding.failure.message}).`,
               registryPath: join(phaseFolderPath, "agent-binding.json"),
             }),
           );
@@ -1602,7 +1602,7 @@ export function executePlan(
         }
         const binding = yield* Effect.promise(() => readAgentBinding(phaseFolderPath));
         if (Result.isFailure(binding)) {
-          return yield* Effect.fail(new FsError({ message: binding.failure }));
+          return yield* Effect.fail(new FsError({ message: binding.failure.message }));
         }
         const { provider, model, effort, sessionId } = binding.success;
         const posture = yield* readPhasePosture(phaseFolderPath);
@@ -2463,7 +2463,7 @@ export function executePlan(
         if (Result.isFailure(bindingEither)) {
           return yield* Effect.fail(
             new RegistryCorruptionError({
-              message: `Cannot resume phase "${phase.id}" of run "${shortName}": agent-binding.json is missing or unreadable (${bindingEither.failure}).`,
+              message: `Cannot resume phase "${phase.id}" of run "${shortName}": agent-binding.json is missing or unreadable (${bindingEither.failure.message}).`,
               registryPath: join(phaseFolderPath, "agent-binding.json"),
             }),
           );

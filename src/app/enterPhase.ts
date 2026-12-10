@@ -276,8 +276,11 @@ function planHeadless(
     const phaseFolder = join(input.info.runPath, input.phaseId);
     const bindingResult = yield* Effect.promise(() => readAgentBinding(phaseFolder));
     if (Result.isFailure(bindingResult)) {
+      // A binding stamped by a newer phax is there: refused by its own message.
       return refused(
-        `No agent binding found for phase "${input.phaseId}" of run "${qualifiedName(input)}": ${bindingResult.failure}`,
+        bindingResult.failure.reason === "newer-release"
+          ? bindingResult.failure.message
+          : `No agent binding found for phase "${input.phaseId}" of run "${qualifiedName(input)}": ${bindingResult.failure.message}`,
       );
     }
     const binding = bindingResult.success;

@@ -147,7 +147,10 @@ export function makeAdjustPlanCommand(deps: AdjustPlanDeps = {}) {
           return yield* Effect.fail(
             failedFor(
               target,
-              `No agent binding found for run "${qualifiedName}": ${binding.failure}`,
+              // A binding stamped by a newer phax is there: refused by its own message.
+              binding.failure.reason === "newer-release"
+                ? binding.failure.message
+                : `No agent binding found for run "${qualifiedName}": ${binding.failure.message}`,
             ),
           );
         }

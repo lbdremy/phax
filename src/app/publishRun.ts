@@ -199,28 +199,32 @@ function isLinkedPlan(
 }
 
 // The agent each passed phase ran with, in plan order, grouped. A phase
-// without a decodable agent-binding.json (an interactive one) is left out.
+// without a decodable agent-binding.json (an interactive one) is left out. A
+// binding stamped by a newer phax is refused: the failure is the reader's
+// message, naming the file and saying to upgrade phax.
 function loadAgentGroups(
   runPath: string,
   phaseIds: readonly string[],
-): Effect.Effect<PrAgentGroup[], never, FileSystem> {
+): Effect.Effect<Result.Result<PrAgentGroup[], string>, never, FileSystem> {
   return Effect.gen(function* () {
     const fs = yield* FileSystem;
     const bindings: Array<{ provider: string; model: string; effort: string }> = [];
     for (const phaseId of phaseIds) {
       const file = join(runPath, phaseId, AGENT_BINDING_FILENAME);
-      const binding = yield* fs.readText(file).pipe(
+      const read = yield* fs.readText(file).pipe(
         Effect.flatMap((raw) => Effect.try(() => JSON.parse(raw) as unknown)),
-        Effect.map((parsed) =>
-          Result.getOrNull(Result.map(readAgentBindingFile(file, parsed), (read) => read.value)),
-        ),
+        Effect.map((parsed) => readAgentBindingFile(file, parsed)),
         Effect.orElseSucceed(() => null),
       );
-      if (binding !== null) {
+      if (read === null) continue;
+      if (Result.isSuccess(read)) {
+        const binding = read.success.value;
         bindings.push({ provider: binding.provider, model: binding.model, effort: binding.effort });
+      } else if (read.failure.reason === "newer-release") {
+        return Result.fail(read.failure.message);
       }
     }
-    return groupAgents(bindings);
+    return Result.succeed(groupAgents(bindings));
   });
 }
 
@@ -396,6 +400,17 @@ export function publishRun(
         "not_attempted",
         "not_attempted",
       );
+    }
+
+    // The agents the pull request body names, read before anything is pushed:
+    // a binding stamped by a newer phax stops the publish here.
+    const orderedPhases = info.phaseStatuses.toSorted((a, b) => a.phaseIndex - b.phaseIndex);
+    const passedPhaseIds = orderedPhases
+      .filter((p) => p.state !== "skipped" && isPhaseTerminal(p.state))
+      .map((p) => p.phaseId);
+    const agentsRead = yield* loadAgentGroups(info.runPath, passedPhaseIds);
+    if (Result.isFailure(agentsRead)) {
+      return yield* fail(agentsRead.failure, "not_attempted", "not_attempted");
     }
 
     const branchExistsResult = yield* Effect.result(
@@ -628,7 +643,6 @@ export function publishRun(
     });
 
     const reviewedPhases = yield* loadReviewedPhases(info);
-    const orderedPhases = info.phaseStatuses.toSorted((a, b) => a.phaseIndex - b.phaseIndex);
     const phases = orderedPhases.map((p) => ({
       phaseId: p.phaseId,
       title: info.planPhases.find((pp) => pp.id === p.phaseId)?.title ?? p.phaseId,
@@ -656,10 +670,7 @@ export function publishRun(
       version: opts.phaxVersion,
       plan: withheld ? ({ kind: "withheld" } as const) : planRefAtHead(planResult.success, head),
       spec: withheld ? ({ kind: "none" } as const) : yield* loadSpecRef(info.runPath, head),
-      agents: yield* loadAgentGroups(
-        info.runPath,
-        phases.filter((p) => p.status === "passed").map((p) => p.phaseId),
-      ),
+      agents: agentsRead.success,
       qualifiedName,
     };
 
