@@ -163,6 +163,7 @@ import {
   readExecutedHandoffs,
   readInteractiveSession,
   readModelResolution,
+  writeModelResolution,
   readPhasePosture,
   writeSecurityFile,
 } from "./interactiveFiles.js";
@@ -952,7 +953,6 @@ export function executePlan(
   }) {
     return Effect.gen(function* () {
       const telemetry = yield* SystemTelemetry;
-      const fs = yield* FileSystem;
       const { phase, phaseFolderPath } = args;
       // The resolved policy is provider-independent (filesystem/network/mcp
       // come from config + worktree, not the provider), so compute it once
@@ -992,10 +992,7 @@ export function executePlan(
         }),
       );
 
-      yield* fs.writeAtomic(
-        join(phaseFolderPath, "model-resolution.json"),
-        JSON.stringify(resolution, null, 2),
-      );
+      yield* writeModelResolution(phaseFolderPath, resolution);
 
       // Build and write security posture artifact
       const evaluation = evaluateProviderSecurity(resolution.selected.provider, securityPolicy);

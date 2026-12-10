@@ -17,6 +17,8 @@ import { NodeGitLayer } from "../../src/infra/git.js";
 import { Lock } from "../../src/ports/lock.js";
 import { NoopSystemTelemetryLayer } from "../../src/ports/systemTelemetry.js";
 import { exitCodeForError } from "../../src/cli/commands/runLayers.js";
+import { PHAX_RELEASE } from "../../src/schemas/release.js";
+import { schemaUrl } from "../../src/schemas/schemaUrl.js";
 import { phaxCall } from "../helpers/runnerCall.js";
 import {
   FIRST_READING,
@@ -174,6 +176,50 @@ describe("phax enter-phase at a declared stop", () => {
       readInteractiveSession(run.phaseFolder).pipe(Effect.provide(NodeFileSystemLayer)),
     );
     expect(recorded?.current?.sessionId).toBe(SESSION_X1);
+  });
+
+  // model-resolution.json is read through the bridge from any shape phax wrote: only its
+  // selection is read.
+  it("continues the stopped session from a model-resolution.json written before route (before 0.45.0)", async () => {
+    const run = await stopRun(world, { provider: "codex-cli", model: "gpt-6-sol" });
+    const path = join(run.phaseFolder, "model-resolution.json");
+    const { $schema: _schema, route: _route, ...withoutRoute } = readJson(path);
+    writeFileSync(path, JSON.stringify(withoutRoute, null, 2));
+
+    const result = await enter(run, "phase-03");
+
+    expect(result.code, result.errors.join("\n")).toBe(0);
+    const spawned = only(fakeSession.impl.invocations);
+    expect(spawned.args.slice(0, 6)).toEqual([
+      "resume",
+      "X1",
+      "-m",
+      "gpt-6-sol",
+      "-c",
+      'model_reasoning_effort="medium"',
+    ]);
+  });
+
+  it("refuses a model-resolution.json stamped above the running phax, naming the file, and leaves it unchanged", async () => {
+    const run = await stopRun(world, { provider: "codex-cli", model: "gpt-6-sol" });
+    const path = join(run.phaseFolder, "model-resolution.json");
+    const [major = 0, minor = 0] = PHAX_RELEASE.split(".").map(Number);
+    const newerRelease = `${major}.${minor + 1}.0`;
+    const newer = JSON.stringify(
+      { ...readJson(path), $schema: schemaUrl("model-resolution", newerRelease) },
+      null,
+      2,
+    );
+    writeFileSync(path, newer);
+
+    const result = await enter(run, "phase-03");
+
+    expect(result.code).toBe(1);
+    expect(result.errors.join("\n")).toContain(
+      `${path}: model resolution ${newerRelease} is newer than this phax (${PHAX_RELEASE}) — upgrade phax to read it`,
+    );
+    expect(fakeSession.impl.invocations).toHaveLength(0);
+    expect(readFileSync(path, "utf8")).toBe(newer);
   });
 
   it("refuses a run whose close is in progress, naming the close and phax resume", async () => {

@@ -30,6 +30,7 @@
   "src/schemas/history/hand-decision-answer/0.25.0.ts": "0ec5ecc61ab75dd2e7439ace8302c3ba28ff5a7fa3862e614dce690833f7d8ea",
   "src/schemas/history/interactive-handoff/0.26.0.ts": "fa68fe654177a6c156c92f2feda8f29dcb4d11ede7d1296729383dc8939563df",
   "src/schemas/history/interactive-session/0.26.0.ts": "68589e04b11c42b7c0e189839ec03a966939ed7d4e66bf96053ee21436b98317",
+  "src/schemas/history/model-resolution/pre-schema.ts": "eb157257ef0e43490c12f41a7afcfdfb31f78d46c5981e7591e081ccfdeb7bd3",
   "src/schemas/history/oracle-request/0.26.0.ts": "3a62b2cfd301e7845637c8f04c9f1a74adf068db97585e40202b8ef6931fcd01",
   "src/schemas/history/phase-file-reconciliation/0.17.0.ts": "fe9758e86e88fb2642d7ebcf6c0980dc9bc2c12fd8fd0d6b52e88741894371aa",
   "src/schemas/history/phase-file-reconciliation/0.26.0.ts": "56d929d172f703c087658fe6971aaec15d09a05db570960c5980b78313a2765f",

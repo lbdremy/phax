@@ -1,0 +1,159 @@
+{
+  "subject": "encode/model-resolution",
+  "cases": [
+    {
+      "name": "encodes the spec's after example",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/model-resolution/0.47.0.json",
+        "requested": {
+          "model": "claude-sonnet-5-5",
+          "family": "claude-sonnet",
+          "effort": "high"
+        },
+        "selected": {
+          "provider": "claude-code",
+          "family": "claude-sonnet",
+          "thinking": "high",
+          "concreteModel": "claude-sonnet-5-5"
+        },
+        "relationship": "exact",
+        "route": {
+          "kind": "direct"
+        },
+        "reason": "claude-code serves claude-sonnet at high"
+      },
+      "expected": {
+        "ok": true,
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/model-resolution/0.47.0.json",
+          "reason": "claude-code serves claude-sonnet at high",
+          "relationship": "exact",
+          "requested": {
+            "effort": "high",
+            "family": "claude-sonnet",
+            "model": "claude-sonnet-5-5"
+          },
+          "route": {
+            "kind": "direct"
+          },
+          "selected": {
+            "concreteModel": "claude-sonnet-5-5",
+            "family": "claude-sonnet",
+            "provider": "claude-code",
+            "thinking": "high"
+          }
+        }
+      }
+    },
+    {
+      "name": "encodes an anchor route with a provider skipped for security",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/model-resolution/0.47.0.json",
+        "requested": {
+          "model": "mistral-large-3",
+          "family": "mistral-large",
+          "effort": "high"
+        },
+        "selected": {
+          "provider": "claude-code",
+          "family": "claude-opus",
+          "thinking": "medium",
+          "concreteModel": "claude-opus-5-5"
+        },
+        "relationship": "equivalent",
+        "route": {
+          "kind": "anchor",
+          "anchor": {
+            "model": "claude-opus-5-5",
+            "effort": "medium"
+          },
+          "toAnchor": "equivalent",
+          "fromAnchor": "exact"
+        },
+        "reason": "mistral-vibe is disabled; mistral-large/high goes through its Claude anchor claude-opus-5-5/medium.",
+        "skippedForSecurity": [
+          {
+            "provider": "mistral-vibe",
+            "reason": "network profile offline"
+          }
+        ]
+      },
+      "expected": {
+        "ok": true,
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/model-resolution/0.47.0.json",
+          "reason": "mistral-vibe is disabled; mistral-large/high goes through its Claude anchor claude-opus-5-5/medium.",
+          "relationship": "equivalent",
+          "requested": {
+            "effort": "high",
+            "family": "mistral-large",
+            "model": "mistral-large-3"
+          },
+          "route": {
+            "anchor": {
+              "effort": "medium",
+              "model": "claude-opus-5-5"
+            },
+            "fromAnchor": "exact",
+            "kind": "anchor",
+            "toAnchor": "equivalent"
+          },
+          "selected": {
+            "concreteModel": "claude-opus-5-5",
+            "family": "claude-opus",
+            "provider": "claude-code",
+            "thinking": "medium"
+          },
+          "skippedForSecurity": [
+            {
+              "provider": "mistral-vibe",
+              "reason": "network profile offline"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "encodes a selection without thinking",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/model-resolution/0.47.0.json",
+        "requested": {
+          "model": "claude-haiku-5-5",
+          "family": "claude-haiku",
+          "effort": "none"
+        },
+        "selected": {
+          "provider": "claude-code",
+          "family": "claude-haiku",
+          "concreteModel": "claude-haiku-5-5"
+        },
+        "relationship": "exact",
+        "route": {
+          "kind": "direct"
+        },
+        "reason": "claude-code serves claude-haiku at none"
+      },
+      "expected": {
+        "ok": true,
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/model-resolution/0.47.0.json",
+          "reason": "claude-code serves claude-haiku at none",
+          "relationship": "exact",
+          "requested": {
+            "effort": "none",
+            "family": "claude-haiku",
+            "model": "claude-haiku-5-5"
+          },
+          "route": {
+            "kind": "direct"
+          },
+          "selected": {
+            "concreteModel": "claude-haiku-5-5",
+            "family": "claude-haiku",
+            "provider": "claude-code"
+          }
+        }
+      }
+    }
+  ]
+}

@@ -57,6 +57,7 @@ import {
   parseCodeReviewSession,
   parsePublication,
   parseAgentBinding,
+  parseModelResolution,
   parseFindingList,
   parsePlanLint,
   parsePlanOverview,
@@ -229,6 +230,11 @@ import {
   encodeAgentBindingFile,
 } from "../../src/schemas/phaseAgentBinding.js";
 import { decodeAgentBindingPreSchema } from "../../src/schemas/history/agent-binding/pre-schema.js";
+import {
+  decodeModelResolutionFile,
+  encodeModelResolutionFile,
+} from "../../src/schemas/modelResolution.js";
+import { decodeModelResolutionPreSchema } from "../../src/schemas/history/model-resolution/pre-schema.js";
 import { decodeFindingListFile, encodeFindingListFile } from "../../src/schemas/findingList.js";
 import { decodePlanLintFile, encodePlanLintFile } from "../../src/schemas/planLint.js";
 import { decodePlanOverviewFile, encodePlanOverviewFile } from "../../src/schemas/planOverview.js";
@@ -493,6 +499,7 @@ const PACKAGE_PARSERS: { readonly [F in FormatId]: PackageParse } = {
   "code-review-session": parseCodeReviewSession,
   publication: parsePublication,
   "agent-binding": parseAgentBinding,
+  "model-resolution": parseModelResolution,
 };
 
 function isFormatId(id: string): id is FormatId {
@@ -547,6 +554,7 @@ const FROZEN_SUBJECTS = new Map<string, Subject>([
   frozen("code-review-session/pre-schema", decodeCodeReviewSessionPreSchema, "first"),
   frozen("publication/pre-schema", decodePublicationPreSchema, "first"),
   frozen("agent-binding/pre-schema", decodeAgentBindingPreSchema, "first"),
+  frozen("model-resolution/pre-schema", decodeModelResolutionPreSchema, "first"),
   frozen("compliance-review/0.17.0", decodeComplianceReviewV0_17_0, "first"),
   frozen("compliance-review/0.32.0", decodeComplianceReviewV0_32_0, "first"),
   frozen("compliance-review/pre-schema", decodeComplianceReviewPreSchema, "first"),
@@ -688,6 +696,7 @@ const WRITTEN_FORMAT_IDS = [
   "code-review-session",
   "publication",
   "agent-binding",
+  "model-resolution",
 ] as const satisfies ReadonlyArray<FormatId>;
 
 type WrittenFormatId = (typeof WRITTEN_FORMAT_IDS)[number];
@@ -804,6 +813,9 @@ const ENCODE_SUBJECTS: { readonly [F in WrittenFormatId]: Subject } = {
   // the agent binding: decodeAgentBindingFile (how readAgentBindingFile reads it),
   // encodeAgentBindingFile.
   "agent-binding": roundTrip(decodeAgentBindingFile, encodeAgentBindingFile),
+  // the model resolution: decodeModelResolutionFile (how readModelResolutionFile reads it),
+  // encodeModelResolutionFile.
+  "model-resolution": roundTrip(decodeModelResolutionFile, encodeModelResolutionFile),
 };
 
 function isWrittenFormatId(id: string): id is WrittenFormatId {

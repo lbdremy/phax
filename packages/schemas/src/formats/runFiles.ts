@@ -38,9 +38,20 @@ import {
   type AgentBindingFile,
   type PhaseAgentBinding,
 } from "../../../../src/schemas/phaseAgentBinding.js";
+import {
+  ModelResolutionPreSchemaSchema,
+  decodeModelResolutionPreSchema,
+  type ModelResolutionPreSchema,
+} from "../../../../src/schemas/history/model-resolution/pre-schema.js";
+import {
+  ModelResolutionFileSchema,
+  decodeModelResolutionFile,
+  type ModelResolution,
+  type ModelResolutionFile,
+} from "../../../../src/schemas/modelResolution.js";
 import { CURRENT_SHAPES } from "../generated/index.js";
 import type { ParsedShape } from "../parsed.js";
-import { defineFormat, type CurrentShapeName } from "../shapes.js";
+import { UNKNOWN, defineFormat, type CurrentShapeName, type Unknown } from "../shapes.js";
 
 // ── code review session
 
@@ -190,5 +201,65 @@ export function toLatestAgentBinding(
     cwd,
     launchedAt,
     status,
+  };
+}
+
+// ── model resolution
+
+export type ModelResolutionShapes = { "pre-schema": ModelResolutionPreSchema } & {
+  [K in CurrentShapeName<"model-resolution">]: ModelResolutionFile;
+};
+
+/** The id of every model resolution shape the package reads. */
+export type ModelResolutionShape = keyof ModelResolutionShapes;
+
+export const modelResolutionFormat = defineFormat<ModelResolutionShapes>({
+  id: "model-resolution",
+  label: "model resolution",
+  preSchema: { schema: ModelResolutionPreSchemaSchema, decode: decodeModelResolutionPreSchema },
+  releases: [],
+  current: {
+    name: CURRENT_SHAPES["model-resolution"],
+    shape: { schema: ModelResolutionFileSchema, decode: decodeModelResolutionFile },
+  },
+});
+
+/** Reads a phase's `model-resolution.json`. Never throws. */
+export const parseModelResolution: (input: unknown) => ParsedShape<ModelResolutionShapes> =
+  modelResolutionFormat.parse;
+
+/**
+ * The latest model resolution: phax's in-memory value, with no `$schema`. Its
+ * `route` is `Unknown` for a resolution phax wrote before 0.45.0, which
+ * recorded none.
+ */
+export type LatestModelResolution = Omit<ModelResolution, "route"> & {
+  readonly route: ModelResolution["route"] | Unknown;
+};
+
+/**
+ * Upgrades a parsed model resolution in memory: drops `$schema` and keeps every
+ * other fact. A resolution written before 0.45.0 has no route: its `route` is
+ * `Unknown`. Its `normalizedTier` (before 0.6.0), the retired tier scale's
+ * tier, has no place in the latest resolution and is left out.
+ */
+export function toLatestModelResolution(
+  value: ModelResolutionPreSchema | ModelResolutionFile,
+): LatestModelResolution {
+  const { requested, selected, relationship, reason } = value;
+  return {
+    requested: { model: requested.model, family: requested.family, effort: requested.effort },
+    selected: {
+      provider: selected.provider,
+      family: selected.family,
+      ...(selected.thinking === undefined ? {} : { thinking: selected.thinking }),
+      concreteModel: selected.concreteModel,
+    },
+    relationship,
+    route: "route" in value ? value.route : UNKNOWN,
+    reason,
+    ...(value.skippedForSecurity === undefined
+      ? {}
+      : { skippedForSecurity: value.skippedForSecurity }),
   };
 }

@@ -122,9 +122,11 @@ import {
   codeReviewSessionFormat,
   publicationFormat,
   agentBindingFormat,
+  modelResolutionFormat,
   type CodeReviewSessionShapes,
   type PublicationShapes,
   type AgentBindingShapes,
+  type ModelResolutionShapes,
 } from "./formats/runFiles.js";
 import type { FormatId } from "../../../src/schemas/schemaUrl.js";
 import { makeDocumentParser } from "./document.js";
@@ -557,6 +559,16 @@ export {
   type AgentBindingShape,
   type LatestAgentBinding,
 } from "./formats/runFiles.js";
+export {
+  ModelResolutionFileSchema as ModelResolutionSchema,
+  type ModelResolutionFile as ModelResolution,
+} from "../../../src/schemas/modelResolution.js";
+export {
+  parseModelResolution,
+  toLatestModelResolution,
+  type LatestModelResolution,
+  type ModelResolutionShape,
+} from "./formats/runFiles.js";
 
 // The answer a decide session returns for a hand-authored spec or plan: since
 // 0.32.0 one format per kind, whose schema and type are phax's own file schema
@@ -982,6 +994,10 @@ export {
   AgentBindingPreSchemaSchema,
   type AgentBindingPreSchema,
 } from "../../../src/schemas/history/agent-binding/pre-schema.js";
+export {
+  ModelResolutionPreSchemaSchema,
+  type ModelResolutionPreSchema,
+} from "../../../src/schemas/history/model-resolution/pre-schema.js";
 
 // Fails to compile when a format id has no entry: parseDocument reads every one.
 type EveryFormat<M extends { readonly [F in FormatId]: unknown }> = M;
@@ -1031,6 +1047,7 @@ type DocumentShapes = EveryFormat<{
   "code-review-session": CodeReviewSessionShapes;
   publication: PublicationShapes;
   "agent-binding": AgentBindingShapes;
+  "model-resolution": ModelResolutionShapes;
   "phax-plan-extraction": PhaxPlanExtractionShapes;
   "spec-hand-decision-answer": SpecHandDecisionAnswerShapes;
   "plan-hand-decision-answer": PlanHandDecisionAnswerShapes;
@@ -1097,6 +1114,7 @@ export const parseDocument: (input: unknown) => ParsedDocument<DocumentShapes> =
     "code-review-session": codeReviewSessionFormat,
     publication: publicationFormat,
     "agent-binding": agentBindingFormat,
+    "model-resolution": modelResolutionFormat,
     "phax-plan-extraction": phaxPlanExtractionFormat,
     "spec-hand-decision-answer": specHandDecisionAnswerFormat,
     "plan-hand-decision-answer": planHandDecisionAnswerFormat,

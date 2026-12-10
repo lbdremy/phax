@@ -77,6 +77,7 @@ import {
 import {
   agentBindingFormat,
   codeReviewSessionFormat,
+  modelResolutionFormat,
   publicationFormat,
 } from "../src/formats/runFiles.js";
 
@@ -150,6 +151,7 @@ export const FORMAT_DEFINITIONS: { readonly [F in FormatId]: CurrentShape } = {
   "code-review-session": codeReviewSessionFormat,
   publication: publicationFormat,
   "agent-binding": agentBindingFormat,
+  "model-resolution": modelResolutionFormat,
   "cost-ledger": costLedgerFormat,
   "architecture-request": architectureRequestFormat,
   "architecture-report": architectureReportFormat,
@@ -207,6 +209,7 @@ const EXCESS: { readonly [F in JsonSchemaFormatId]: Excess } = {
   "code-review-session": "error",
   publication: "error",
   "agent-binding": "error",
+  "model-resolution": "error",
   "cost-ledger": "error",
   "architecture-request": "error",
   "architecture-report": "error",
@@ -247,6 +250,9 @@ const PRE_SCHEMA_EXCESS: { readonly [F in PreSchemaFormatId]: Excess } = {
   "code-review-session": "error",
   publication: "ignore",
   "agent-binding": "ignore",
+  // model-resolution.json had no decoder of its own before `$schema` (phax read only its
+  // `selected` block): its frozen module names every key phax wrote and refuses any other.
+  "model-resolution": "error",
 };
 
 function tableEntry(

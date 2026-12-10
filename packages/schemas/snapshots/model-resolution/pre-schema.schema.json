@@ -1,0 +1,390 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "phax model resolution",
+  "anyOf": [
+    {
+      "type": "object",
+      "properties": {
+        "requested": {
+          "type": "object",
+          "properties": {
+            "model": {
+              "type": "string",
+              "minLength": 1
+            },
+            "family": {
+              "type": "string",
+              "enum": [
+                "claude-haiku",
+                "claude-sonnet",
+                "claude-opus",
+                "claude-fable",
+                "mistral-large",
+                "mistral-medium",
+                "openai-gpt"
+              ]
+            },
+            "effort": {
+              "type": "string",
+              "enum": [
+                "none",
+                "off",
+                "low",
+                "medium",
+                "high",
+                "xhigh",
+                "max",
+                "ultracode",
+                "ultra"
+              ]
+            }
+          },
+          "required": [
+            "model",
+            "family",
+            "effort"
+          ],
+          "additionalProperties": false
+        },
+        "selected": {
+          "type": "object",
+          "properties": {
+            "provider": {
+              "type": "string",
+              "enum": [
+                "claude-code",
+                "codex-cli",
+                "mistral-vibe"
+              ]
+            },
+            "family": {
+              "type": "string",
+              "enum": [
+                "claude-haiku",
+                "claude-sonnet",
+                "claude-opus",
+                "claude-fable",
+                "mistral-large",
+                "mistral-medium",
+                "openai-gpt"
+              ]
+            },
+            "thinking": {
+              "type": "string",
+              "enum": [
+                "none",
+                "off",
+                "low",
+                "medium",
+                "high",
+                "xhigh",
+                "max",
+                "ultracode",
+                "ultra"
+              ]
+            },
+            "concreteModel": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "provider",
+            "family",
+            "concreteModel"
+          ],
+          "additionalProperties": false
+        },
+        "relationship": {
+          "type": "string",
+          "enum": [
+            "exact",
+            "equivalent",
+            "upgrade",
+            "fallback",
+            "downgrade",
+            "no_equivalent"
+          ]
+        },
+        "route": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "direct"
+                  ]
+                }
+              },
+              "required": [
+                "kind"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "anchor"
+                  ]
+                },
+                "anchor": {
+                  "type": "object",
+                  "properties": {
+                    "model": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "effort": {
+                      "type": "string",
+                      "enum": [
+                        "none",
+                        "off",
+                        "low",
+                        "medium",
+                        "high",
+                        "xhigh",
+                        "max",
+                        "ultracode",
+                        "ultra"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "model",
+                    "effort"
+                  ],
+                  "additionalProperties": false
+                },
+                "toAnchor": {
+                  "type": "string",
+                  "enum": [
+                    "exact",
+                    "equivalent",
+                    "upgrade",
+                    "fallback",
+                    "downgrade",
+                    "no_equivalent"
+                  ]
+                },
+                "fromAnchor": {
+                  "type": "string",
+                  "enum": [
+                    "exact",
+                    "equivalent",
+                    "upgrade",
+                    "fallback",
+                    "downgrade",
+                    "no_equivalent"
+                  ]
+                }
+              },
+              "required": [
+                "kind",
+                "anchor",
+                "toAnchor",
+                "fromAnchor"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        },
+        "skippedForSecurity": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "provider": {
+                "type": "string",
+                "enum": [
+                  "claude-code",
+                  "codex-cli",
+                  "mistral-vibe"
+                ]
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "provider",
+              "reason"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "requested",
+        "selected",
+        "relationship",
+        "route",
+        "reason"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "requested": {
+          "type": "object",
+          "properties": {
+            "model": {
+              "type": "string",
+              "minLength": 1
+            },
+            "family": {
+              "type": "string",
+              "enum": [
+                "claude-haiku",
+                "claude-sonnet",
+                "claude-opus",
+                "claude-fable",
+                "mistral-medium",
+                "openai-gpt"
+              ]
+            },
+            "effort": {
+              "type": "string",
+              "enum": [
+                "none",
+                "off",
+                "low",
+                "medium",
+                "high",
+                "xhigh",
+                "max",
+                "ultracode",
+                "ultra"
+              ]
+            }
+          },
+          "required": [
+            "model",
+            "family",
+            "effort"
+          ],
+          "additionalProperties": false
+        },
+        "normalizedTier": {
+          "type": "string",
+          "enum": [
+            "cheap",
+            "fast",
+            "standard",
+            "strong",
+            "very_strong",
+            "frontier-low",
+            "frontier-medium",
+            "frontier-high",
+            "frontier-xhigh",
+            "frontier-max",
+            "frontier-ultra"
+          ]
+        },
+        "selected": {
+          "type": "object",
+          "properties": {
+            "provider": {
+              "type": "string",
+              "enum": [
+                "claude-code",
+                "codex-cli",
+                "mistral-vibe"
+              ]
+            },
+            "family": {
+              "type": "string",
+              "enum": [
+                "claude-haiku",
+                "claude-sonnet",
+                "claude-opus",
+                "claude-fable",
+                "mistral-medium",
+                "openai-gpt"
+              ]
+            },
+            "thinking": {
+              "type": "string",
+              "enum": [
+                "none",
+                "off",
+                "low",
+                "medium",
+                "high",
+                "xhigh",
+                "max",
+                "ultracode",
+                "ultra"
+              ]
+            },
+            "concreteModel": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "provider",
+            "family",
+            "concreteModel"
+          ],
+          "additionalProperties": false
+        },
+        "relationship": {
+          "type": "string",
+          "enum": [
+            "exact",
+            "equivalent",
+            "upgrade",
+            "fallback",
+            "downgrade",
+            "no_equivalent"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        },
+        "skippedForSecurity": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "provider": {
+                "type": "string",
+                "enum": [
+                  "claude-code",
+                  "codex-cli",
+                  "mistral-vibe"
+                ]
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "provider",
+              "reason"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "requested",
+        "selected",
+        "relationship",
+        "reason"
+      ],
+      "additionalProperties": false
+    }
+  ]
+}

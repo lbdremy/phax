@@ -11,6 +11,12 @@ import { tmpdir } from "node:os";
 import { join as nativeJoin } from "node:path";
 import { basename } from "node:path/posix";
 import { patchAgentBindingSession, writeAgentBinding } from "../../src/app/agentBinding.js";
+import { writeModelResolution } from "../../src/app/interactiveFiles.js";
+import {
+  DEFAULT_MODEL_ROUTING,
+  DEFAULT_PROVIDER_CONFIG,
+} from "../../src/domain/routing/defaults.js";
+import { resolveModel } from "../../src/domain/routing/resolve.js";
 import { Effect, Result, Layer } from "effect";
 import { beforeAll, describe, expect, it } from "vitest";
 import { CURRENT_SHAPES } from "../../packages/schemas/src/generated/index.js";
@@ -354,6 +360,7 @@ function formatAt(
   if (name === "code-review-session.json") return "code-review-session";
   if (name === "publication.json") return "publication";
   if (name === "agent-binding.json") return "agent-binding";
+  if (name === "model-resolution.json") return "model-resolution";
   if (name === "cost-ledger.json") return "cost-ledger";
   if (name === "gate-attribution.json") return "gate-attribution";
   // A gate attempt's step record holds the gate-attribution format.
@@ -897,6 +904,18 @@ async function driveWriters(): Promise<ReadonlyArray<Written>> {
     }),
   );
   if (Result.isFailure(fateEntry)) throw new Error("writeFateRecord wrote no fate record");
+
+  // The phase's model resolution, written by phase entry from the routing layer's answer.
+  const routed = resolveModel(
+    { model: phase.model, effort: phase.effort },
+    DEFAULT_MODEL_ROUTING,
+    DEFAULT_PROVIDER_CONFIG,
+  );
+  if (routed.kind !== "resolved") throw new Error("the routing layer refused the phase");
+  const resolutionWritten = await run(
+    writeModelResolution(`${RUN_PATH}/phase-01`, routed.resolution),
+  );
+  if (Result.isFailure(resolutionWritten)) throw new Error("writeModelResolution failed");
 
   // Every file phax wrote: on the file system, and in every records commit.
   const locations = new Map<string, string>();

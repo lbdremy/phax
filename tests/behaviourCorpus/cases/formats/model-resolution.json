@@ -1,0 +1,2781 @@
+{
+  "format": "model-resolution",
+  "current": [
+    {
+      "name": "accepts the spec's after example",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/model-resolution/0.47.0.json",
+        "requested": {
+          "model": "claude-sonnet-5-5",
+          "family": "claude-sonnet",
+          "effort": "high"
+        },
+        "selected": {
+          "provider": "claude-code",
+          "family": "claude-sonnet",
+          "thinking": "high",
+          "concreteModel": "claude-sonnet-5-5"
+        },
+        "relationship": "exact",
+        "route": {
+          "kind": "direct"
+        },
+        "reason": "claude-code serves claude-sonnet at high"
+      },
+      "expected": {
+        "ok": true,
+        "shape": "next",
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/model-resolution/0.47.0.json",
+          "reason": "claude-code serves claude-sonnet at high",
+          "relationship": "exact",
+          "requested": {
+            "effort": "high",
+            "family": "claude-sonnet",
+            "model": "claude-sonnet-5-5"
+          },
+          "route": {
+            "kind": "direct"
+          },
+          "selected": {
+            "concreteModel": "claude-sonnet-5-5",
+            "family": "claude-sonnet",
+            "provider": "claude-code",
+            "thinking": "high"
+          }
+        }
+      }
+    },
+    {
+      "name": "accepts an anchor route with a provider skipped for security",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/model-resolution/0.47.0.json",
+        "requested": {
+          "model": "mistral-large-3",
+          "family": "mistral-large",
+          "effort": "high"
+        },
+        "selected": {
+          "provider": "claude-code",
+          "family": "claude-opus",
+          "thinking": "medium",
+          "concreteModel": "claude-opus-5-5"
+        },
+        "relationship": "equivalent",
+        "route": {
+          "kind": "anchor",
+          "anchor": {
+            "model": "claude-opus-5-5",
+            "effort": "medium"
+          },
+          "toAnchor": "equivalent",
+          "fromAnchor": "exact"
+        },
+        "reason": "mistral-vibe is disabled; mistral-large/high goes through its Claude anchor claude-opus-5-5/medium.",
+        "skippedForSecurity": [
+          {
+            "provider": "mistral-vibe",
+            "reason": "network profile offline"
+          }
+        ]
+      },
+      "expected": {
+        "ok": true,
+        "shape": "next",
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/model-resolution/0.47.0.json",
+          "reason": "mistral-vibe is disabled; mistral-large/high goes through its Claude anchor claude-opus-5-5/medium.",
+          "relationship": "equivalent",
+          "requested": {
+            "effort": "high",
+            "family": "mistral-large",
+            "model": "mistral-large-3"
+          },
+          "route": {
+            "anchor": {
+              "effort": "medium",
+              "model": "claude-opus-5-5"
+            },
+            "fromAnchor": "exact",
+            "kind": "anchor",
+            "toAnchor": "equivalent"
+          },
+          "selected": {
+            "concreteModel": "claude-opus-5-5",
+            "family": "claude-opus",
+            "provider": "claude-code",
+            "thinking": "medium"
+          },
+          "skippedForSecurity": [
+            {
+              "provider": "mistral-vibe",
+              "reason": "network profile offline"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "accepts a selection without thinking",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/model-resolution/0.47.0.json",
+        "requested": {
+          "model": "claude-haiku-5-5",
+          "family": "claude-haiku",
+          "effort": "none"
+        },
+        "selected": {
+          "provider": "claude-code",
+          "family": "claude-haiku",
+          "concreteModel": "claude-haiku-5-5"
+        },
+        "relationship": "exact",
+        "route": {
+          "kind": "direct"
+        },
+        "reason": "claude-code serves claude-haiku at none"
+      },
+      "expected": {
+        "ok": true,
+        "shape": "next",
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/model-resolution/0.47.0.json",
+          "reason": "claude-code serves claude-haiku at none",
+          "relationship": "exact",
+          "requested": {
+            "effort": "none",
+            "family": "claude-haiku",
+            "model": "claude-haiku-5-5"
+          },
+          "route": {
+            "kind": "direct"
+          },
+          "selected": {
+            "concreteModel": "claude-haiku-5-5",
+            "family": "claude-haiku",
+            "provider": "claude-code"
+          }
+        }
+      }
+    },
+    {
+      "name": "constraint version additionalProperties",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/model-resolution/0.47.0.json",
+        "requested": {
+          "model": "claude-sonnet-5-5",
+          "family": "claude-sonnet",
+          "effort": "high"
+        },
+        "selected": {
+          "provider": "claude-code",
+          "family": "claude-sonnet",
+          "thinking": "high",
+          "concreteModel": "claude-sonnet-5-5"
+        },
+        "relationship": "exact",
+        "route": {
+          "kind": "direct"
+        },
+        "reason": "claude-code serves claude-sonnet at high",
+        "version": 1
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "version: is unexpected, expected: \"$schema\" | \"requested\" | \"selected\" | \"relationship\" | \"route\" | \"reason\" | \"skippedForSecurity\""
+      }
+    },
+    {
+      "name": "constraint $schema pattern",
+      "input": {
+        "$schema": "",
+        "requested": {
+          "model": "claude-sonnet-5-5",
+          "family": "claude-sonnet",
+          "effort": "high"
+        },
+        "selected": {
+          "provider": "claude-code",
+          "family": "claude-sonnet",
+          "thinking": "high",
+          "concreteModel": "claude-sonnet-5-5"
+        },
+        "relationship": "exact",
+        "route": {
+          "kind": "direct"
+        },
+        "reason": "claude-code serves claude-sonnet at high"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "$schema: expected https://docs.phax.run/schemas/<format-id>/<X.Y.Z>.json, got \"\""
+      }
+    },
+    {
+      "name": "constraint $schema required",
+      "input": {
+        "requested": {
+          "model": "claude-sonnet-5-5",
+          "family": "claude-sonnet",
+          "effort": "high"
+        },
+        "selected": {
+          "provider": "claude-code",
+          "family": "claude-sonnet",
+          "thinking": "high",
+          "concreteModel": "claude-sonnet-5-5"
+        },
+        "relationship": "exact",
+        "route": {
+          "kind": "direct"
+        },
+        "reason": "claude-code serves claude-sonnet at high"
+      },
+      "expected": {
+        "ok": true,
+        "shape": "pre-schema",
+        "value": {
+          "reason": "claude-code serves claude-sonnet at high",
+          "relationship": "exact",
+          "requested": {
+            "effort": "high",
+            "family": "claude-sonnet",
+            "model": "claude-sonnet-5-5"
+          },
+          "route": {
+            "kind": "direct"
+          },
+          "selected": {
+            "concreteModel": "claude-sonnet-5-5",
+            "family": "claude-sonnet",
+            "provider": "claude-code",
+            "thinking": "high"
+          }
+        }
+      }
+    },
+    {
+      "name": "constraint reason minLength",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/model-resolution/0.47.0.json",
+        "requested": {
+          "model": "claude-sonnet-5-5",
+          "family": "claude-sonnet",
+          "effort": "high"
+        },
+        "selected": {
+          "provider": "claude-code",
+          "family": "claude-sonnet",
+          "thinking": "high",
+          "concreteModel": "claude-sonnet-5-5"
+        },
+        "relationship": "exact",
+        "route": {
+          "kind": "direct"
+        },
+        "reason": ""
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "reason: Expected a non empty string, actual \"\""
+      }
+    },
+    {
+      "name": "constraint reason required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/model-resolution/0.47.0.json",
+        "requested": {
+          "model": "claude-sonnet-5-5",
+          "family": "claude-sonnet",
+          "effort": "high"
+        },
+        "selected": {
+          "provider": "claude-code",
+          "family": "claude-sonnet",
+          "thinking": "high",
+          "concreteModel": "claude-sonnet-5-5"
+        },
+        "relationship": "exact",
+        "route": {
+          "kind": "direct"
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "reason: is missing"
+      }
+    },
+    {
+      "name": "constraint relationship enum",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/model-resolution/0.47.0.json",
+        "requested": {
+          "model": "claude-sonnet-5-5",
+          "family": "claude-sonnet",
+          "effort": "high"
+        },
+        "selected": {
+          "provider": "claude-code",
+          "family": "claude-sonnet",
+          "thinking": "high",
+          "concreteModel": "claude-sonnet-5-5"
+        },
+        "relationship": "bogus-value",
+        "route": {
+          "kind": "direct"
+        },
+        "reason": "claude-code serves claude-sonnet at high"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "relationship: Expected \"exact\" | \"equivalent\" | \"upgrade\" | \"fallback\" | \"downgrade\" | \"no_equivalent\", actual \"bogus-value\""
+      }
+    },
+    {
+      "name": "constraint relationship required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/model-resolution/0.47.0.json",
+        "requested": {
+          "model": "claude-sonnet-5-5",
+          "family": "claude-sonnet",
+          "effort": "high"
+        },
+        "selected": {
+          "provider": "claude-code",
+          "family": "claude-sonnet",
+          "thinking": "high",
+          "concreteModel": "claude-sonnet-5-5"
+        },
+        "route": {
+          "kind": "direct"
+        },
+        "reason": "claude-code serves claude-sonnet at high"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "relationship: is missing"
+      }
+    },
+    {
+      "name": "constraint requested required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/model-resolution/0.47.0.json",
+        "selected": {
+          "provider": "claude-code",
+          "family": "claude-sonnet",
+          "thinking": "high",
+          "concreteModel": "claude-sonnet-5-5"
+        },
+        "relationship": "exact",
+        "route": {
+          "kind": "direct"
+        },
+        "reason": "claude-code serves claude-sonnet at high"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "requested: is missing"
+      }
+    },
+    {
+      "name": "constraint requested.effort enum",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/model-resolution/0.47.0.json",
+        "requested": {
+          "model": "claude-sonnet-5-5",
+          "family": "claude-sonnet",
+          "effort": "bogus-value"
+        },
+        "selected": {
+          "provider": "claude-code",
+          "family": "claude-sonnet",
+          "thinking": "high",
+          "concreteModel": "claude-sonnet-5-5"
+        },
+        "relationship": "exact",
+        "route": {
+          "kind": "direct"
+        },
+        "reason": "claude-code serves claude-sonnet at high"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "requested.effort: Expected \"none\" | \"off\" | \"low\" | \"medium\" | \"high\" | \"xhigh\" | \"max\" | \"ultracode\" | \"ultra\", actual \"bogus-value\""
+      }
+    },
+    {
+      "name": "constraint requested.effort required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/model-resolution/0.47.0.json",
+        "requested": {
+          "model": "claude-sonnet-5-5",
+          "family": "claude-sonnet"
+        },
+        "selected": {
+          "provider": "claude-code",
+          "family": "claude-sonnet",
+          "thinking": "high",
+          "concreteModel": "claude-sonnet-5-5"
+        },
+        "relationship": "exact",
+        "route": {
+          "kind": "direct"
+        },
+        "reason": "claude-code serves claude-sonnet at high"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "requested.effort: is missing"
+      }
+    },
+    {
+      "name": "constraint requested.family enum",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/model-resolution/0.47.0.json",
+        "requested": {
+          "model": "claude-sonnet-5-5",
+          "family": "bogus-value",
+          "effort": "high"
+        },
+        "selected": {
+          "provider": "claude-code",
+          "family": "claude-sonnet",
+          "thinking": "high",
+          "concreteModel": "claude-sonnet-5-5"
+        },
+        "relationship": "exact",
+        "route": {
+          "kind": "direct"
+        },
+        "reason": "claude-code serves claude-sonnet at high"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "requested.family: Expected \"claude-haiku\" | \"claude-sonnet\" | \"claude-opus\" | \"claude-fable\" | \"mistral-large\" | \"mistral-medium\" | \"openai-gpt\", actual \"bogus-value\""
+      }
+    },
+    {
+      "name": "constraint requested.family required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/model-resolution/0.47.0.json",
+        "requested": {
+          "model": "claude-sonnet-5-5",
+          "effort": "high"
+        },
+        "selected": {
+          "provider": "claude-code",
+          "family": "claude-sonnet",
+          "thinking": "high",
+          "concreteModel": "claude-sonnet-5-5"
+        },
+        "relationship": "exact",
+        "route": {
+          "kind": "direct"
+        },
+        "reason": "claude-code serves claude-sonnet at high"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "requested.family: is missing"
+      }
+    },
+    {
+      "name": "constraint requested.model minLength",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/model-resolution/0.47.0.json",
+        "requested": {
+          "model": "",
+          "family": "claude-sonnet",
+          "effort": "high"
+        },
+        "selected": {
+          "provider": "claude-code",
+          "family": "claude-sonnet",
+          "thinking": "high",
+          "concreteModel": "claude-sonnet-5-5"
+        },
+        "relationship": "exact",
+        "route": {
+          "kind": "direct"
+        },
+        "reason": "claude-code serves claude-sonnet at high"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "requested.model: Expected a non empty string, actual \"\""
+      }
+    },
+    {
+      "name": "constraint requested.model required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/model-resolution/0.47.0.json",
+        "requested": {
+          "family": "claude-sonnet",
+          "effort": "high"
+        },
+        "selected": {
+          "provider": "claude-code",
+          "family": "claude-sonnet",
+          "thinking": "high",
+          "concreteModel": "claude-sonnet-5-5"
+        },
+        "relationship": "exact",
+        "route": {
+          "kind": "direct"
+        },
+        "reason": "claude-code serves claude-sonnet at high"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "requested.model: is missing"
+      }
+    },
+    {
+      "name": "constraint route required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/model-resolution/0.47.0.json",
+        "requested": {
+          "model": "mistral-large-3",
+          "family": "mistral-large",
+          "effort": "high"
+        },
+        "selected": {
+          "provider": "claude-code",
+          "family": "claude-opus",
+          "thinking": "medium",
+          "concreteModel": "claude-opus-5-5"
+        },
+        "relationship": "equivalent",
+        "reason": "mistral-vibe is disabled; mistral-large/high goes through its Claude anchor claude-opus-5-5/medium.",
+        "skippedForSecurity": [
+          {
+            "provider": "mistral-vibe",
+            "reason": "network profile offline"
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "route: is missing"
+      }
+    },
+    {
+      "name": "constraint route.anchor required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/model-resolution/0.47.0.json",
+        "requested": {
+          "model": "mistral-large-3",
+          "family": "mistral-large",
+          "effort": "high"
+        },
+        "selected": {
+          "provider": "claude-code",
+          "family": "claude-opus",
+          "thinking": "medium",
+          "concreteModel": "claude-opus-5-5"
+        },
+        "relationship": "equivalent",
+        "route": {
+          "kind": "anchor",
+          "toAnchor": "equivalent",
+          "fromAnchor": "exact"
+        },
+        "reason": "mistral-vibe is disabled; mistral-large/high goes through its Claude anchor claude-opus-5-5/medium.",
+        "skippedForSecurity": [
+          {
+            "provider": "mistral-vibe",
+            "reason": "network profile offline"
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "route.anchor: is missing"
+      }
+    },
+    {
+      "name": "constraint route.anchor.effort enum",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/model-resolution/0.47.0.json",
+        "requested": {
+          "model": "mistral-large-3",
+          "family": "mistral-large",
+          "effort": "high"
+        },
+        "selected": {
+          "provider": "claude-code",
+          "family": "claude-opus",
+          "thinking": "medium",
+          "concreteModel": "claude-opus-5-5"
+        },
+        "relationship": "equivalent",
+        "route": {
+          "kind": "anchor",
+          "anchor": {
+            "model": "claude-opus-5-5",
+            "effort": "bogus-value"
+          },
+          "toAnchor": "equivalent",
+          "fromAnchor": "exact"
+        },
+        "reason": "mistral-vibe is disabled; mistral-large/high goes through its Claude anchor claude-opus-5-5/medium.",
+        "skippedForSecurity": [
+          {
+            "provider": "mistral-vibe",
+            "reason": "network profile offline"
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "route.anchor.effort: Expected \"none\" | \"off\" | \"low\" | \"medium\" | \"high\" | \"xhigh\" | \"max\" | \"ultracode\" | \"ultra\", actual \"bogus-value\""
+      }
+    },
+    {
+      "name": "constraint route.anchor.effort required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/model-resolution/0.47.0.json",
+        "requested": {
+          "model": "mistral-large-3",
+          "family": "mistral-large",
+          "effort": "high"
+        },
+        "selected": {
+          "provider": "claude-code",
+          "family": "claude-opus",
+          "thinking": "medium",
+          "concreteModel": "claude-opus-5-5"
+        },
+        "relationship": "equivalent",
+        "route": {
+          "kind": "anchor",
+          "anchor": {
+            "model": "claude-opus-5-5"
+          },
+          "toAnchor": "equivalent",
+          "fromAnchor": "exact"
+        },
+        "reason": "mistral-vibe is disabled; mistral-large/high goes through its Claude anchor claude-opus-5-5/medium.",
+        "skippedForSecurity": [
+          {
+            "provider": "mistral-vibe",
+            "reason": "network profile offline"
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "route.anchor.effort: is missing"
+      }
+    },
+    {
+      "name": "constraint route.anchor.model minLength",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/model-resolution/0.47.0.json",
+        "requested": {
+          "model": "mistral-large-3",
+          "family": "mistral-large",
+          "effort": "high"
+        },
+        "selected": {
+          "provider": "claude-code",
+          "family": "claude-opus",
+          "thinking": "medium",
+          "concreteModel": "claude-opus-5-5"
+        },
+        "relationship": "equivalent",
+        "route": {
+          "kind": "anchor",
+          "anchor": {
+            "model": "",
+            "effort": "medium"
+          },
+          "toAnchor": "equivalent",
+          "fromAnchor": "exact"
+        },
+        "reason": "mistral-vibe is disabled; mistral-large/high goes through its Claude anchor claude-opus-5-5/medium.",
+        "skippedForSecurity": [
+          {
+            "provider": "mistral-vibe",
+            "reason": "network profile offline"
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "route.anchor.model: Expected a non empty string, actual \"\""
+      }
+    },
+    {
+      "name": "constraint route.anchor.model required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/model-resolution/0.47.0.json",
+        "requested": {
+          "model": "mistral-large-3",
+          "family": "mistral-large",
+          "effort": "high"
+        },
+        "selected": {
+          "provider": "claude-code",
+          "family": "claude-opus",
+          "thinking": "medium",
+          "concreteModel": "claude-opus-5-5"
+        },
+        "relationship": "equivalent",
+        "route": {
+          "kind": "anchor",
+          "anchor": {
+            "effort": "medium"
+          },
+          "toAnchor": "equivalent",
+          "fromAnchor": "exact"
+        },
+        "reason": "mistral-vibe is disabled; mistral-large/high goes through its Claude anchor claude-opus-5-5/medium.",
+        "skippedForSecurity": [
+          {
+            "provider": "mistral-vibe",
+            "reason": "network profile offline"
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "route.anchor.model: is missing"
+      }
+    },
+    {
+      "name": "constraint route.fromAnchor enum",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/model-resolution/0.47.0.json",
+        "requested": {
+          "model": "mistral-large-3",
+          "family": "mistral-large",
+          "effort": "high"
+        },
+        "selected": {
+          "provider": "claude-code",
+          "family": "claude-opus",
+          "thinking": "medium",
+          "concreteModel": "claude-opus-5-5"
+        },
+        "relationship": "equivalent",
+        "route": {
+          "kind": "anchor",
+          "anchor": {
+            "model": "claude-opus-5-5",
+            "effort": "medium"
+          },
+          "toAnchor": "equivalent",
+          "fromAnchor": "bogus-value"
+        },
+        "reason": "mistral-vibe is disabled; mistral-large/high goes through its Claude anchor claude-opus-5-5/medium.",
+        "skippedForSecurity": [
+          {
+            "provider": "mistral-vibe",
+            "reason": "network profile offline"
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "route.fromAnchor: Expected \"exact\" | \"equivalent\" | \"upgrade\" | \"fallback\" | \"downgrade\" | \"no_equivalent\", actual \"bogus-value\""
+      }
+    },
+    {
+      "name": "constraint route.fromAnchor required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/model-resolution/0.47.0.json",
+        "requested": {
+          "model": "mistral-large-3",
+          "family": "mistral-large",
+          "effort": "high"
+        },
+        "selected": {
+          "provider": "claude-code",
+          "family": "claude-opus",
+          "thinking": "medium",
+          "concreteModel": "claude-opus-5-5"
+        },
+        "relationship": "equivalent",
+        "route": {
+          "kind": "anchor",
+          "anchor": {
+            "model": "claude-opus-5-5",
+            "effort": "medium"
+          },
+          "toAnchor": "equivalent"
+        },
+        "reason": "mistral-vibe is disabled; mistral-large/high goes through its Claude anchor claude-opus-5-5/medium.",
+        "skippedForSecurity": [
+          {
+            "provider": "mistral-vibe",
+            "reason": "network profile offline"
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "route.fromAnchor: is missing"
+      }
+    },
+    {
+      "name": "constraint route.kind enum",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/model-resolution/0.47.0.json",
+        "requested": {
+          "model": "mistral-large-3",
+          "family": "mistral-large",
+          "effort": "high"
+        },
+        "selected": {
+          "provider": "claude-code",
+          "family": "claude-opus",
+          "thinking": "medium",
+          "concreteModel": "claude-opus-5-5"
+        },
+        "relationship": "equivalent",
+        "route": {
+          "kind": "bogus-value",
+          "anchor": {
+            "model": "claude-opus-5-5",
+            "effort": "medium"
+          },
+          "toAnchor": "equivalent",
+          "fromAnchor": "exact"
+        },
+        "reason": "mistral-vibe is disabled; mistral-large/high goes through its Claude anchor claude-opus-5-5/medium.",
+        "skippedForSecurity": [
+          {
+            "provider": "mistral-vibe",
+            "reason": "network profile offline"
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "route.kind: Expected \"direct\" | \"anchor\", actual \"bogus-value\""
+      }
+    },
+    {
+      "name": "constraint route.kind required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/model-resolution/0.47.0.json",
+        "requested": {
+          "model": "mistral-large-3",
+          "family": "mistral-large",
+          "effort": "high"
+        },
+        "selected": {
+          "provider": "claude-code",
+          "family": "claude-opus",
+          "thinking": "medium",
+          "concreteModel": "claude-opus-5-5"
+        },
+        "relationship": "equivalent",
+        "route": {
+          "anchor": {
+            "model": "claude-opus-5-5",
+            "effort": "medium"
+          },
+          "toAnchor": "equivalent",
+          "fromAnchor": "exact"
+        },
+        "reason": "mistral-vibe is disabled; mistral-large/high goes through its Claude anchor claude-opus-5-5/medium.",
+        "skippedForSecurity": [
+          {
+            "provider": "mistral-vibe",
+            "reason": "network profile offline"
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "route.kind: is missing"
+      }
+    },
+    {
+      "name": "constraint route.toAnchor enum",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/model-resolution/0.47.0.json",
+        "requested": {
+          "model": "mistral-large-3",
+          "family": "mistral-large",
+          "effort": "high"
+        },
+        "selected": {
+          "provider": "claude-code",
+          "family": "claude-opus",
+          "thinking": "medium",
+          "concreteModel": "claude-opus-5-5"
+        },
+        "relationship": "equivalent",
+        "route": {
+          "kind": "anchor",
+          "anchor": {
+            "model": "claude-opus-5-5",
+            "effort": "medium"
+          },
+          "toAnchor": "bogus-value",
+          "fromAnchor": "exact"
+        },
+        "reason": "mistral-vibe is disabled; mistral-large/high goes through its Claude anchor claude-opus-5-5/medium.",
+        "skippedForSecurity": [
+          {
+            "provider": "mistral-vibe",
+            "reason": "network profile offline"
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "route.toAnchor: Expected \"exact\" | \"equivalent\" | \"upgrade\" | \"fallback\" | \"downgrade\" | \"no_equivalent\", actual \"bogus-value\""
+      }
+    },
+    {
+      "name": "constraint route.toAnchor required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/model-resolution/0.47.0.json",
+        "requested": {
+          "model": "mistral-large-3",
+          "family": "mistral-large",
+          "effort": "high"
+        },
+        "selected": {
+          "provider": "claude-code",
+          "family": "claude-opus",
+          "thinking": "medium",
+          "concreteModel": "claude-opus-5-5"
+        },
+        "relationship": "equivalent",
+        "route": {
+          "kind": "anchor",
+          "anchor": {
+            "model": "claude-opus-5-5",
+            "effort": "medium"
+          },
+          "fromAnchor": "exact"
+        },
+        "reason": "mistral-vibe is disabled; mistral-large/high goes through its Claude anchor claude-opus-5-5/medium.",
+        "skippedForSecurity": [
+          {
+            "provider": "mistral-vibe",
+            "reason": "network profile offline"
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "route.toAnchor: is missing"
+      }
+    },
+    {
+      "name": "constraint selected required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/model-resolution/0.47.0.json",
+        "requested": {
+          "model": "claude-sonnet-5-5",
+          "family": "claude-sonnet",
+          "effort": "high"
+        },
+        "relationship": "exact",
+        "route": {
+          "kind": "direct"
+        },
+        "reason": "claude-code serves claude-sonnet at high"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "selected: is missing"
+      }
+    },
+    {
+      "name": "constraint selected.concreteModel minLength",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/model-resolution/0.47.0.json",
+        "requested": {
+          "model": "claude-sonnet-5-5",
+          "family": "claude-sonnet",
+          "effort": "high"
+        },
+        "selected": {
+          "provider": "claude-code",
+          "family": "claude-sonnet",
+          "thinking": "high",
+          "concreteModel": ""
+        },
+        "relationship": "exact",
+        "route": {
+          "kind": "direct"
+        },
+        "reason": "claude-code serves claude-sonnet at high"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "selected.concreteModel: Expected a non empty string, actual \"\""
+      }
+    },
+    {
+      "name": "constraint selected.concreteModel required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/model-resolution/0.47.0.json",
+        "requested": {
+          "model": "claude-sonnet-5-5",
+          "family": "claude-sonnet",
+          "effort": "high"
+        },
+        "selected": {
+          "provider": "claude-code",
+          "family": "claude-sonnet",
+          "thinking": "high"
+        },
+        "relationship": "exact",
+        "route": {
+          "kind": "direct"
+        },
+        "reason": "claude-code serves claude-sonnet at high"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "selected.concreteModel: is missing"
+      }
+    },
+    {
+      "name": "constraint selected.family enum",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/model-resolution/0.47.0.json",
+        "requested": {
+          "model": "claude-sonnet-5-5",
+          "family": "claude-sonnet",
+          "effort": "high"
+        },
+        "selected": {
+          "provider": "claude-code",
+          "family": "bogus-value",
+          "thinking": "high",
+          "concreteModel": "claude-sonnet-5-5"
+        },
+        "relationship": "exact",
+        "route": {
+          "kind": "direct"
+        },
+        "reason": "claude-code serves claude-sonnet at high"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "selected.family: Expected \"claude-haiku\" | \"claude-sonnet\" | \"claude-opus\" | \"claude-fable\" | \"mistral-large\" | \"mistral-medium\" | \"openai-gpt\", actual \"bogus-value\""
+      }
+    },
+    {
+      "name": "constraint selected.family required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/model-resolution/0.47.0.json",
+        "requested": {
+          "model": "claude-sonnet-5-5",
+          "family": "claude-sonnet",
+          "effort": "high"
+        },
+        "selected": {
+          "provider": "claude-code",
+          "thinking": "high",
+          "concreteModel": "claude-sonnet-5-5"
+        },
+        "relationship": "exact",
+        "route": {
+          "kind": "direct"
+        },
+        "reason": "claude-code serves claude-sonnet at high"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "selected.family: is missing"
+      }
+    },
+    {
+      "name": "constraint selected.provider enum",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/model-resolution/0.47.0.json",
+        "requested": {
+          "model": "claude-sonnet-5-5",
+          "family": "claude-sonnet",
+          "effort": "high"
+        },
+        "selected": {
+          "provider": "bogus-value",
+          "family": "claude-sonnet",
+          "thinking": "high",
+          "concreteModel": "claude-sonnet-5-5"
+        },
+        "relationship": "exact",
+        "route": {
+          "kind": "direct"
+        },
+        "reason": "claude-code serves claude-sonnet at high"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "selected.provider: Expected \"claude-code\" | \"codex-cli\" | \"mistral-vibe\", actual \"bogus-value\""
+      }
+    },
+    {
+      "name": "constraint selected.provider required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/model-resolution/0.47.0.json",
+        "requested": {
+          "model": "claude-sonnet-5-5",
+          "family": "claude-sonnet",
+          "effort": "high"
+        },
+        "selected": {
+          "family": "claude-sonnet",
+          "thinking": "high",
+          "concreteModel": "claude-sonnet-5-5"
+        },
+        "relationship": "exact",
+        "route": {
+          "kind": "direct"
+        },
+        "reason": "claude-code serves claude-sonnet at high"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "selected.provider: is missing"
+      }
+    },
+    {
+      "name": "constraint selected.thinking enum",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/model-resolution/0.47.0.json",
+        "requested": {
+          "model": "claude-sonnet-5-5",
+          "family": "claude-sonnet",
+          "effort": "high"
+        },
+        "selected": {
+          "provider": "claude-code",
+          "family": "claude-sonnet",
+          "thinking": "bogus-value",
+          "concreteModel": "claude-sonnet-5-5"
+        },
+        "relationship": "exact",
+        "route": {
+          "kind": "direct"
+        },
+        "reason": "claude-code serves claude-sonnet at high"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "selected.thinking: Expected \"none\" | \"off\" | \"low\" | \"medium\" | \"high\" | \"xhigh\" | \"max\" | \"ultracode\" | \"ultra\", actual \"bogus-value\""
+      }
+    },
+    {
+      "name": "constraint skippedForSecurity[].provider enum",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/model-resolution/0.47.0.json",
+        "requested": {
+          "model": "mistral-large-3",
+          "family": "mistral-large",
+          "effort": "high"
+        },
+        "selected": {
+          "provider": "claude-code",
+          "family": "claude-opus",
+          "thinking": "medium",
+          "concreteModel": "claude-opus-5-5"
+        },
+        "relationship": "equivalent",
+        "route": {
+          "kind": "anchor",
+          "anchor": {
+            "model": "claude-opus-5-5",
+            "effort": "medium"
+          },
+          "toAnchor": "equivalent",
+          "fromAnchor": "exact"
+        },
+        "reason": "mistral-vibe is disabled; mistral-large/high goes through its Claude anchor claude-opus-5-5/medium.",
+        "skippedForSecurity": [
+          {
+            "provider": "bogus-value",
+            "reason": "network profile offline"
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "skippedForSecurity.0.provider: Expected \"claude-code\" | \"codex-cli\" | \"mistral-vibe\", actual \"bogus-value\""
+      }
+    },
+    {
+      "name": "constraint skippedForSecurity[].provider required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/model-resolution/0.47.0.json",
+        "requested": {
+          "model": "mistral-large-3",
+          "family": "mistral-large",
+          "effort": "high"
+        },
+        "selected": {
+          "provider": "claude-code",
+          "family": "claude-opus",
+          "thinking": "medium",
+          "concreteModel": "claude-opus-5-5"
+        },
+        "relationship": "equivalent",
+        "route": {
+          "kind": "anchor",
+          "anchor": {
+            "model": "claude-opus-5-5",
+            "effort": "medium"
+          },
+          "toAnchor": "equivalent",
+          "fromAnchor": "exact"
+        },
+        "reason": "mistral-vibe is disabled; mistral-large/high goes through its Claude anchor claude-opus-5-5/medium.",
+        "skippedForSecurity": [
+          {
+            "reason": "network profile offline"
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "skippedForSecurity.0.provider: is missing"
+      }
+    },
+    {
+      "name": "constraint skippedForSecurity[].reason required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/model-resolution/0.47.0.json",
+        "requested": {
+          "model": "mistral-large-3",
+          "family": "mistral-large",
+          "effort": "high"
+        },
+        "selected": {
+          "provider": "claude-code",
+          "family": "claude-opus",
+          "thinking": "medium",
+          "concreteModel": "claude-opus-5-5"
+        },
+        "relationship": "equivalent",
+        "route": {
+          "kind": "anchor",
+          "anchor": {
+            "model": "claude-opus-5-5",
+            "effort": "medium"
+          },
+          "toAnchor": "equivalent",
+          "fromAnchor": "exact"
+        },
+        "reason": "mistral-vibe is disabled; mistral-large/high goes through its Claude anchor claude-opus-5-5/medium.",
+        "skippedForSecurity": [
+          {
+            "provider": "mistral-vibe"
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "skippedForSecurity.0.reason: is missing"
+      }
+    },
+    {
+      "name": "refuses an unknown root key",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/model-resolution/0.47.0.json",
+        "requested": {
+          "model": "claude-sonnet-5-5",
+          "family": "claude-sonnet",
+          "effort": "high"
+        },
+        "selected": {
+          "provider": "claude-code",
+          "family": "claude-sonnet",
+          "thinking": "high",
+          "concreteModel": "claude-sonnet-5-5"
+        },
+        "relationship": "exact",
+        "route": {
+          "kind": "direct"
+        },
+        "reason": "claude-code serves claude-sonnet at high",
+        "note": "kept by hand"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "note: is unexpected, expected: \"$schema\" | \"requested\" | \"selected\" | \"relationship\" | \"route\" | \"reason\" | \"skippedForSecurity\""
+      }
+    },
+    {
+      "name": "refuses a route phax never wrote",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/model-resolution/0.47.0.json",
+        "requested": {
+          "model": "claude-sonnet-5-5",
+          "family": "claude-sonnet",
+          "effort": "high"
+        },
+        "selected": {
+          "provider": "claude-code",
+          "family": "claude-sonnet",
+          "thinking": "high",
+          "concreteModel": "claude-sonnet-5-5"
+        },
+        "relationship": "exact",
+        "route": {
+          "kind": "direct",
+          "anchor": {
+            "model": "claude-opus-5-5",
+            "effort": "high"
+          }
+        },
+        "reason": "claude-code serves claude-sonnet at high"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "route.anchor: is unexpected, expected: \"kind\""
+      }
+    },
+    {
+      "name": "reads a resolution written before route as pre-schema",
+      "input": {
+        "requested": {
+          "model": "gpt-5.6",
+          "family": "openai-gpt",
+          "effort": "xhigh"
+        },
+        "selected": {
+          "provider": "codex-cli",
+          "family": "openai-gpt",
+          "thinking": "xhigh",
+          "concreteModel": "gpt-5.6"
+        },
+        "relationship": "exact",
+        "reason": "Provider priority selected codex-cli; openai-gpt/xhigh maps to codex-cli gpt-5.6 (exact)."
+      },
+      "expected": {
+        "ok": true,
+        "shape": "pre-schema",
+        "value": {
+          "reason": "Provider priority selected codex-cli; openai-gpt/xhigh maps to codex-cli gpt-5.6 (exact).",
+          "relationship": "exact",
+          "requested": {
+            "effort": "xhigh",
+            "family": "openai-gpt",
+            "model": "gpt-5.6"
+          },
+          "selected": {
+            "concreteModel": "gpt-5.6",
+            "family": "openai-gpt",
+            "provider": "codex-cli",
+            "thinking": "xhigh"
+          }
+        }
+      }
+    },
+    {
+      "name": "refuses a document without $schema in neither pre-schema shape",
+      "input": {
+        "requested": {
+          "model": "gpt-5.6",
+          "family": "openai-gpt",
+          "effort": "xhigh"
+        },
+        "selected": {
+          "provider": "codex-cli",
+          "family": "openai-gpt",
+          "thinking": "xhigh",
+          "concreteModel": "gpt-5.6"
+        },
+        "relationship": "exact",
+        "reason": "Provider priority selected codex-cli; openai-gpt/xhigh maps to codex-cli gpt-5.6 (exact).",
+        "note": "kept by hand"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "note: model resolution {older-than-release:0.47.0} — not supported (is unexpected, expected: \"requested\" | \"selected\" | \"relationship\" | \"route\" | \"reason\" | \"skippedForSecurity\")"
+      }
+    },
+    {
+      "name": "refuses a resolution stamped as another format",
+      "input": {
+        "requested": {
+          "model": "claude-sonnet-5-5",
+          "family": "claude-sonnet",
+          "effort": "high"
+        },
+        "selected": {
+          "provider": "claude-code",
+          "family": "claude-sonnet",
+          "thinking": "high",
+          "concreteModel": "claude-sonnet-5-5"
+        },
+        "relationship": "exact",
+        "route": {
+          "kind": "direct"
+        },
+        "reason": "claude-code serves claude-sonnet at high",
+        "$schema": "https://docs.phax.run/schemas/agent-binding/0.47.0.json"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "$schema: https://docs.phax.run/schemas/agent-binding/0.47.0.json is a agent-binding document, not a model-resolution"
+      }
+    }
+  ],
+  "shapes": {
+    "pre-schema": [
+      {
+        "name": "accepts the spec's before example",
+        "input": {
+          "requested": {
+            "model": "claude-sonnet-5-5",
+            "family": "claude-sonnet",
+            "effort": "high"
+          },
+          "selected": {
+            "provider": "claude-code",
+            "family": "claude-sonnet",
+            "thinking": "high",
+            "concreteModel": "claude-sonnet-5-5"
+          },
+          "relationship": "exact",
+          "route": {
+            "kind": "direct"
+          },
+          "reason": "claude-code serves claude-sonnet at high"
+        },
+        "expected": {
+          "ok": true,
+          "value": {
+            "reason": "claude-code serves claude-sonnet at high",
+            "relationship": "exact",
+            "requested": {
+              "effort": "high",
+              "family": "claude-sonnet",
+              "model": "claude-sonnet-5-5"
+            },
+            "route": {
+              "kind": "direct"
+            },
+            "selected": {
+              "concreteModel": "claude-sonnet-5-5",
+              "family": "claude-sonnet",
+              "provider": "claude-code",
+              "thinking": "high"
+            }
+          }
+        }
+      },
+      {
+        "name": "accepts an anchor route with a provider skipped for security",
+        "input": {
+          "requested": {
+            "model": "mistral-large-3",
+            "family": "mistral-large",
+            "effort": "high"
+          },
+          "selected": {
+            "provider": "claude-code",
+            "family": "claude-opus",
+            "thinking": "medium",
+            "concreteModel": "claude-opus-5-5"
+          },
+          "relationship": "equivalent",
+          "route": {
+            "kind": "anchor",
+            "anchor": {
+              "model": "claude-opus-5-5",
+              "effort": "medium"
+            },
+            "toAnchor": "equivalent",
+            "fromAnchor": "exact"
+          },
+          "reason": "mistral-vibe is disabled; mistral-large/high goes through its Claude anchor claude-opus-5-5/medium.",
+          "skippedForSecurity": [
+            {
+              "provider": "mistral-vibe",
+              "reason": "network profile offline"
+            }
+          ]
+        },
+        "expected": {
+          "ok": true,
+          "value": {
+            "reason": "mistral-vibe is disabled; mistral-large/high goes through its Claude anchor claude-opus-5-5/medium.",
+            "relationship": "equivalent",
+            "requested": {
+              "effort": "high",
+              "family": "mistral-large",
+              "model": "mistral-large-3"
+            },
+            "route": {
+              "anchor": {
+                "effort": "medium",
+                "model": "claude-opus-5-5"
+              },
+              "fromAnchor": "exact",
+              "kind": "anchor",
+              "toAnchor": "equivalent"
+            },
+            "selected": {
+              "concreteModel": "claude-opus-5-5",
+              "family": "claude-opus",
+              "provider": "claude-code",
+              "thinking": "medium"
+            },
+            "skippedForSecurity": [
+              {
+                "provider": "mistral-vibe",
+                "reason": "network profile offline"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "name": "accepts a selection without thinking",
+        "input": {
+          "requested": {
+            "model": "claude-haiku-5-5",
+            "family": "claude-haiku",
+            "effort": "none"
+          },
+          "selected": {
+            "provider": "claude-code",
+            "family": "claude-haiku",
+            "concreteModel": "claude-haiku-5-5"
+          },
+          "relationship": "exact",
+          "route": {
+            "kind": "direct"
+          },
+          "reason": "claude-code serves claude-haiku at none"
+        },
+        "expected": {
+          "ok": true,
+          "value": {
+            "reason": "claude-code serves claude-haiku at none",
+            "relationship": "exact",
+            "requested": {
+              "effort": "none",
+              "family": "claude-haiku",
+              "model": "claude-haiku-5-5"
+            },
+            "route": {
+              "kind": "direct"
+            },
+            "selected": {
+              "concreteModel": "claude-haiku-5-5",
+              "family": "claude-haiku",
+              "provider": "claude-code"
+            }
+          }
+        }
+      },
+      {
+        "name": "accepts a resolution written before route (0.6.0 to 0.44)",
+        "input": {
+          "requested": {
+            "model": "gpt-5.6",
+            "family": "openai-gpt",
+            "effort": "xhigh"
+          },
+          "selected": {
+            "provider": "codex-cli",
+            "family": "openai-gpt",
+            "thinking": "xhigh",
+            "concreteModel": "gpt-5.6"
+          },
+          "relationship": "exact",
+          "reason": "Provider priority selected codex-cli; openai-gpt/xhigh maps to codex-cli gpt-5.6 (exact)."
+        },
+        "expected": {
+          "ok": true,
+          "value": {
+            "reason": "Provider priority selected codex-cli; openai-gpt/xhigh maps to codex-cli gpt-5.6 (exact).",
+            "relationship": "exact",
+            "requested": {
+              "effort": "xhigh",
+              "family": "openai-gpt",
+              "model": "gpt-5.6"
+            },
+            "selected": {
+              "concreteModel": "gpt-5.6",
+              "family": "openai-gpt",
+              "provider": "codex-cli",
+              "thinking": "xhigh"
+            }
+          }
+        }
+      },
+      {
+        "name": "accepts a resolution written before 0.6.0, with its tier",
+        "input": {
+          "requested": {
+            "model": "claude-opus-5",
+            "family": "claude-opus",
+            "effort": "max"
+          },
+          "normalizedTier": "frontier-max",
+          "selected": {
+            "provider": "claude-code",
+            "family": "claude-opus",
+            "concreteModel": "claude-opus-5"
+          },
+          "relationship": "fallback",
+          "reason": "terminal provider claude-code selected after exhausting providerPriority; claude-opus/max maps to tier frontier-max; claude-code provides claude-opus (fallback). Skipped for security: codex-cli (sandbox).",
+          "skippedForSecurity": [
+            {
+              "provider": "codex-cli",
+              "reason": "sandbox"
+            }
+          ]
+        },
+        "expected": {
+          "ok": true,
+          "value": {
+            "normalizedTier": "frontier-max",
+            "reason": "terminal provider claude-code selected after exhausting providerPriority; claude-opus/max maps to tier frontier-max; claude-code provides claude-opus (fallback). Skipped for security: codex-cli (sandbox).",
+            "relationship": "fallback",
+            "requested": {
+              "effort": "max",
+              "family": "claude-opus",
+              "model": "claude-opus-5"
+            },
+            "selected": {
+              "concreteModel": "claude-opus-5",
+              "family": "claude-opus",
+              "provider": "claude-code"
+            },
+            "skippedForSecurity": [
+              {
+                "provider": "codex-cli",
+                "reason": "sandbox"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "name": "refuses a resolution stamped with $schema",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/model-resolution/0.47.0.json",
+          "requested": {
+            "model": "claude-sonnet-5-5",
+            "family": "claude-sonnet",
+            "effort": "high"
+          },
+          "selected": {
+            "provider": "claude-code",
+            "family": "claude-sonnet",
+            "thinking": "high",
+            "concreteModel": "claude-sonnet-5-5"
+          },
+          "relationship": "exact",
+          "route": {
+            "kind": "direct"
+          },
+          "reason": "claude-code serves claude-sonnet at high"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "$schema: is unexpected, expected: \"requested\" | \"selected\" | \"relationship\" | \"route\" | \"reason\" | \"skippedForSecurity\""
+        }
+      },
+      {
+        "name": "refuses a key phax never wrote",
+        "input": {
+          "requested": {
+            "model": "claude-sonnet-5-5",
+            "family": "claude-sonnet",
+            "effort": "high"
+          },
+          "selected": {
+            "provider": "claude-code",
+            "family": "claude-sonnet",
+            "thinking": "high",
+            "concreteModel": "claude-sonnet-5-5"
+          },
+          "relationship": "exact",
+          "route": {
+            "kind": "direct"
+          },
+          "reason": "claude-code serves claude-sonnet at high",
+          "note": "kept by hand"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "note: is unexpected, expected: \"requested\" | \"selected\" | \"relationship\" | \"route\" | \"reason\" | \"skippedForSecurity\""
+        }
+      },
+      {
+        "name": "refuses a tier beside a route",
+        "input": {
+          "requested": {
+            "model": "claude-sonnet-5-5",
+            "family": "claude-sonnet",
+            "effort": "high"
+          },
+          "selected": {
+            "provider": "claude-code",
+            "family": "claude-sonnet",
+            "thinking": "high",
+            "concreteModel": "claude-sonnet-5-5"
+          },
+          "relationship": "exact",
+          "route": {
+            "kind": "direct"
+          },
+          "reason": "claude-code serves claude-sonnet at high",
+          "normalizedTier": "strong"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "normalizedTier: is unexpected, expected: \"requested\" | \"selected\" | \"relationship\" | \"route\" | \"reason\" | \"skippedForSecurity\""
+        }
+      },
+      {
+        "name": "refuses the mistral-large family without a route",
+        "input": {
+          "requested": {
+            "model": "mistral-large-3",
+            "family": "mistral-large",
+            "effort": "high"
+          },
+          "selected": {
+            "provider": "codex-cli",
+            "family": "openai-gpt",
+            "thinking": "xhigh",
+            "concreteModel": "gpt-5.6"
+          },
+          "relationship": "exact",
+          "reason": "Provider priority selected codex-cli; openai-gpt/xhigh maps to codex-cli gpt-5.6 (exact)."
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "route: is missing"
+        }
+      },
+      {
+        "name": "constraint normalizedTier enum",
+        "input": {
+          "requested": {
+            "model": "claude-opus-5",
+            "family": "claude-opus",
+            "effort": "max"
+          },
+          "normalizedTier": "bogus-value",
+          "selected": {
+            "provider": "claude-code",
+            "family": "claude-opus",
+            "concreteModel": "claude-opus-5"
+          },
+          "relationship": "fallback",
+          "reason": "terminal provider claude-code selected after exhausting providerPriority; claude-opus/max maps to tier frontier-max; claude-code provides claude-opus (fallback). Skipped for security: codex-cli (sandbox).",
+          "skippedForSecurity": [
+            {
+              "provider": "codex-cli",
+              "reason": "sandbox"
+            }
+          ]
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "normalizedTier: Expected \"cheap\" | \"fast\" | \"standard\" | \"strong\" | \"very_strong\" | \"frontier-low\" | \"frontier-medium\" | \"frontier-high\" | \"frontier-xhigh\" | \"frontier-max\" | \"frontier-ultra\", actual \"bogus-value\""
+        }
+      },
+      {
+        "name": "constraint reason minLength",
+        "input": {
+          "requested": {
+            "model": "claude-sonnet-5-5",
+            "family": "claude-sonnet",
+            "effort": "high"
+          },
+          "selected": {
+            "provider": "claude-code",
+            "family": "claude-sonnet",
+            "thinking": "high",
+            "concreteModel": "claude-sonnet-5-5"
+          },
+          "relationship": "exact",
+          "route": {
+            "kind": "direct"
+          },
+          "reason": ""
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "reason: Expected a non empty string, actual \"\""
+        }
+      },
+      {
+        "name": "constraint reason required",
+        "input": {
+          "requested": {
+            "model": "claude-sonnet-5-5",
+            "family": "claude-sonnet",
+            "effort": "high"
+          },
+          "selected": {
+            "provider": "claude-code",
+            "family": "claude-sonnet",
+            "thinking": "high",
+            "concreteModel": "claude-sonnet-5-5"
+          },
+          "relationship": "exact",
+          "route": {
+            "kind": "direct"
+          }
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "reason: is missing"
+        }
+      },
+      {
+        "name": "constraint relationship enum",
+        "input": {
+          "requested": {
+            "model": "claude-sonnet-5-5",
+            "family": "claude-sonnet",
+            "effort": "high"
+          },
+          "selected": {
+            "provider": "claude-code",
+            "family": "claude-sonnet",
+            "thinking": "high",
+            "concreteModel": "claude-sonnet-5-5"
+          },
+          "relationship": "bogus-value",
+          "route": {
+            "kind": "direct"
+          },
+          "reason": "claude-code serves claude-sonnet at high"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "relationship: Expected \"exact\" | \"equivalent\" | \"upgrade\" | \"fallback\" | \"downgrade\" | \"no_equivalent\", actual \"bogus-value\""
+        }
+      },
+      {
+        "name": "constraint relationship required",
+        "input": {
+          "requested": {
+            "model": "claude-sonnet-5-5",
+            "family": "claude-sonnet",
+            "effort": "high"
+          },
+          "selected": {
+            "provider": "claude-code",
+            "family": "claude-sonnet",
+            "thinking": "high",
+            "concreteModel": "claude-sonnet-5-5"
+          },
+          "route": {
+            "kind": "direct"
+          },
+          "reason": "claude-code serves claude-sonnet at high"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "relationship: is missing"
+        }
+      },
+      {
+        "name": "constraint requested required",
+        "input": {
+          "selected": {
+            "provider": "claude-code",
+            "family": "claude-sonnet",
+            "thinking": "high",
+            "concreteModel": "claude-sonnet-5-5"
+          },
+          "relationship": "exact",
+          "route": {
+            "kind": "direct"
+          },
+          "reason": "claude-code serves claude-sonnet at high"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "requested: is missing"
+        }
+      },
+      {
+        "name": "constraint requested.effort enum",
+        "input": {
+          "requested": {
+            "model": "claude-sonnet-5-5",
+            "family": "claude-sonnet",
+            "effort": "bogus-value"
+          },
+          "selected": {
+            "provider": "claude-code",
+            "family": "claude-sonnet",
+            "thinking": "high",
+            "concreteModel": "claude-sonnet-5-5"
+          },
+          "relationship": "exact",
+          "route": {
+            "kind": "direct"
+          },
+          "reason": "claude-code serves claude-sonnet at high"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "requested.effort: Expected \"none\" | \"off\" | \"low\" | \"medium\" | \"high\" | \"xhigh\" | \"max\" | \"ultracode\" | \"ultra\", actual \"bogus-value\""
+        }
+      },
+      {
+        "name": "constraint requested.effort required",
+        "input": {
+          "requested": {
+            "model": "claude-sonnet-5-5",
+            "family": "claude-sonnet"
+          },
+          "selected": {
+            "provider": "claude-code",
+            "family": "claude-sonnet",
+            "thinking": "high",
+            "concreteModel": "claude-sonnet-5-5"
+          },
+          "relationship": "exact",
+          "route": {
+            "kind": "direct"
+          },
+          "reason": "claude-code serves claude-sonnet at high"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "requested.effort: is missing"
+        }
+      },
+      {
+        "name": "constraint requested.family enum",
+        "input": {
+          "requested": {
+            "model": "claude-sonnet-5-5",
+            "family": "bogus-value",
+            "effort": "high"
+          },
+          "selected": {
+            "provider": "claude-code",
+            "family": "claude-sonnet",
+            "thinking": "high",
+            "concreteModel": "claude-sonnet-5-5"
+          },
+          "relationship": "exact",
+          "route": {
+            "kind": "direct"
+          },
+          "reason": "claude-code serves claude-sonnet at high"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "requested.family: Expected \"claude-haiku\" | \"claude-sonnet\" | \"claude-opus\" | \"claude-fable\" | \"mistral-large\" | \"mistral-medium\" | \"openai-gpt\", actual \"bogus-value\""
+        }
+      },
+      {
+        "name": "constraint requested.family required",
+        "input": {
+          "requested": {
+            "model": "claude-sonnet-5-5",
+            "effort": "high"
+          },
+          "selected": {
+            "provider": "claude-code",
+            "family": "claude-sonnet",
+            "thinking": "high",
+            "concreteModel": "claude-sonnet-5-5"
+          },
+          "relationship": "exact",
+          "route": {
+            "kind": "direct"
+          },
+          "reason": "claude-code serves claude-sonnet at high"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "requested.family: is missing"
+        }
+      },
+      {
+        "name": "constraint requested.model minLength",
+        "input": {
+          "requested": {
+            "model": "",
+            "family": "claude-sonnet",
+            "effort": "high"
+          },
+          "selected": {
+            "provider": "claude-code",
+            "family": "claude-sonnet",
+            "thinking": "high",
+            "concreteModel": "claude-sonnet-5-5"
+          },
+          "relationship": "exact",
+          "route": {
+            "kind": "direct"
+          },
+          "reason": "claude-code serves claude-sonnet at high"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "requested.model: Expected a non empty string, actual \"\""
+        }
+      },
+      {
+        "name": "constraint requested.model required",
+        "input": {
+          "requested": {
+            "family": "claude-sonnet",
+            "effort": "high"
+          },
+          "selected": {
+            "provider": "claude-code",
+            "family": "claude-sonnet",
+            "thinking": "high",
+            "concreteModel": "claude-sonnet-5-5"
+          },
+          "relationship": "exact",
+          "route": {
+            "kind": "direct"
+          },
+          "reason": "claude-code serves claude-sonnet at high"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "requested.model: is missing"
+        }
+      },
+      {
+        "name": "constraint route required",
+        "input": {
+          "requested": {
+            "model": "mistral-large-3",
+            "family": "mistral-large",
+            "effort": "high"
+          },
+          "selected": {
+            "provider": "claude-code",
+            "family": "claude-opus",
+            "thinking": "medium",
+            "concreteModel": "claude-opus-5-5"
+          },
+          "relationship": "equivalent",
+          "reason": "mistral-vibe is disabled; mistral-large/high goes through its Claude anchor claude-opus-5-5/medium.",
+          "skippedForSecurity": [
+            {
+              "provider": "mistral-vibe",
+              "reason": "network profile offline"
+            }
+          ]
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "route: is missing"
+        }
+      },
+      {
+        "name": "constraint route.anchor required",
+        "input": {
+          "requested": {
+            "model": "mistral-large-3",
+            "family": "mistral-large",
+            "effort": "high"
+          },
+          "selected": {
+            "provider": "claude-code",
+            "family": "claude-opus",
+            "thinking": "medium",
+            "concreteModel": "claude-opus-5-5"
+          },
+          "relationship": "equivalent",
+          "route": {
+            "kind": "anchor",
+            "toAnchor": "equivalent",
+            "fromAnchor": "exact"
+          },
+          "reason": "mistral-vibe is disabled; mistral-large/high goes through its Claude anchor claude-opus-5-5/medium.",
+          "skippedForSecurity": [
+            {
+              "provider": "mistral-vibe",
+              "reason": "network profile offline"
+            }
+          ]
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "route.anchor: is missing"
+        }
+      },
+      {
+        "name": "constraint route.anchor.effort enum",
+        "input": {
+          "requested": {
+            "model": "mistral-large-3",
+            "family": "mistral-large",
+            "effort": "high"
+          },
+          "selected": {
+            "provider": "claude-code",
+            "family": "claude-opus",
+            "thinking": "medium",
+            "concreteModel": "claude-opus-5-5"
+          },
+          "relationship": "equivalent",
+          "route": {
+            "kind": "anchor",
+            "anchor": {
+              "model": "claude-opus-5-5",
+              "effort": "bogus-value"
+            },
+            "toAnchor": "equivalent",
+            "fromAnchor": "exact"
+          },
+          "reason": "mistral-vibe is disabled; mistral-large/high goes through its Claude anchor claude-opus-5-5/medium.",
+          "skippedForSecurity": [
+            {
+              "provider": "mistral-vibe",
+              "reason": "network profile offline"
+            }
+          ]
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "route.anchor.effort: Expected \"none\" | \"off\" | \"low\" | \"medium\" | \"high\" | \"xhigh\" | \"max\" | \"ultracode\" | \"ultra\", actual \"bogus-value\""
+        }
+      },
+      {
+        "name": "constraint route.anchor.effort required",
+        "input": {
+          "requested": {
+            "model": "mistral-large-3",
+            "family": "mistral-large",
+            "effort": "high"
+          },
+          "selected": {
+            "provider": "claude-code",
+            "family": "claude-opus",
+            "thinking": "medium",
+            "concreteModel": "claude-opus-5-5"
+          },
+          "relationship": "equivalent",
+          "route": {
+            "kind": "anchor",
+            "anchor": {
+              "model": "claude-opus-5-5"
+            },
+            "toAnchor": "equivalent",
+            "fromAnchor": "exact"
+          },
+          "reason": "mistral-vibe is disabled; mistral-large/high goes through its Claude anchor claude-opus-5-5/medium.",
+          "skippedForSecurity": [
+            {
+              "provider": "mistral-vibe",
+              "reason": "network profile offline"
+            }
+          ]
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "route.anchor.effort: is missing"
+        }
+      },
+      {
+        "name": "constraint route.anchor.model minLength",
+        "input": {
+          "requested": {
+            "model": "mistral-large-3",
+            "family": "mistral-large",
+            "effort": "high"
+          },
+          "selected": {
+            "provider": "claude-code",
+            "family": "claude-opus",
+            "thinking": "medium",
+            "concreteModel": "claude-opus-5-5"
+          },
+          "relationship": "equivalent",
+          "route": {
+            "kind": "anchor",
+            "anchor": {
+              "model": "",
+              "effort": "medium"
+            },
+            "toAnchor": "equivalent",
+            "fromAnchor": "exact"
+          },
+          "reason": "mistral-vibe is disabled; mistral-large/high goes through its Claude anchor claude-opus-5-5/medium.",
+          "skippedForSecurity": [
+            {
+              "provider": "mistral-vibe",
+              "reason": "network profile offline"
+            }
+          ]
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "route.anchor.model: Expected a non empty string, actual \"\""
+        }
+      },
+      {
+        "name": "constraint route.anchor.model required",
+        "input": {
+          "requested": {
+            "model": "mistral-large-3",
+            "family": "mistral-large",
+            "effort": "high"
+          },
+          "selected": {
+            "provider": "claude-code",
+            "family": "claude-opus",
+            "thinking": "medium",
+            "concreteModel": "claude-opus-5-5"
+          },
+          "relationship": "equivalent",
+          "route": {
+            "kind": "anchor",
+            "anchor": {
+              "effort": "medium"
+            },
+            "toAnchor": "equivalent",
+            "fromAnchor": "exact"
+          },
+          "reason": "mistral-vibe is disabled; mistral-large/high goes through its Claude anchor claude-opus-5-5/medium.",
+          "skippedForSecurity": [
+            {
+              "provider": "mistral-vibe",
+              "reason": "network profile offline"
+            }
+          ]
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "route.anchor.model: is missing"
+        }
+      },
+      {
+        "name": "constraint route.fromAnchor enum",
+        "input": {
+          "requested": {
+            "model": "mistral-large-3",
+            "family": "mistral-large",
+            "effort": "high"
+          },
+          "selected": {
+            "provider": "claude-code",
+            "family": "claude-opus",
+            "thinking": "medium",
+            "concreteModel": "claude-opus-5-5"
+          },
+          "relationship": "equivalent",
+          "route": {
+            "kind": "anchor",
+            "anchor": {
+              "model": "claude-opus-5-5",
+              "effort": "medium"
+            },
+            "toAnchor": "equivalent",
+            "fromAnchor": "bogus-value"
+          },
+          "reason": "mistral-vibe is disabled; mistral-large/high goes through its Claude anchor claude-opus-5-5/medium.",
+          "skippedForSecurity": [
+            {
+              "provider": "mistral-vibe",
+              "reason": "network profile offline"
+            }
+          ]
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "route.fromAnchor: Expected \"exact\" | \"equivalent\" | \"upgrade\" | \"fallback\" | \"downgrade\" | \"no_equivalent\", actual \"bogus-value\""
+        }
+      },
+      {
+        "name": "constraint route.fromAnchor required",
+        "input": {
+          "requested": {
+            "model": "mistral-large-3",
+            "family": "mistral-large",
+            "effort": "high"
+          },
+          "selected": {
+            "provider": "claude-code",
+            "family": "claude-opus",
+            "thinking": "medium",
+            "concreteModel": "claude-opus-5-5"
+          },
+          "relationship": "equivalent",
+          "route": {
+            "kind": "anchor",
+            "anchor": {
+              "model": "claude-opus-5-5",
+              "effort": "medium"
+            },
+            "toAnchor": "equivalent"
+          },
+          "reason": "mistral-vibe is disabled; mistral-large/high goes through its Claude anchor claude-opus-5-5/medium.",
+          "skippedForSecurity": [
+            {
+              "provider": "mistral-vibe",
+              "reason": "network profile offline"
+            }
+          ]
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "route.fromAnchor: is missing"
+        }
+      },
+      {
+        "name": "constraint route.kind enum",
+        "input": {
+          "requested": {
+            "model": "mistral-large-3",
+            "family": "mistral-large",
+            "effort": "high"
+          },
+          "selected": {
+            "provider": "claude-code",
+            "family": "claude-opus",
+            "thinking": "medium",
+            "concreteModel": "claude-opus-5-5"
+          },
+          "relationship": "equivalent",
+          "route": {
+            "kind": "bogus-value",
+            "anchor": {
+              "model": "claude-opus-5-5",
+              "effort": "medium"
+            },
+            "toAnchor": "equivalent",
+            "fromAnchor": "exact"
+          },
+          "reason": "mistral-vibe is disabled; mistral-large/high goes through its Claude anchor claude-opus-5-5/medium.",
+          "skippedForSecurity": [
+            {
+              "provider": "mistral-vibe",
+              "reason": "network profile offline"
+            }
+          ]
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "route.kind: Expected \"direct\" | \"anchor\", actual \"bogus-value\""
+        }
+      },
+      {
+        "name": "constraint route.kind required",
+        "input": {
+          "requested": {
+            "model": "mistral-large-3",
+            "family": "mistral-large",
+            "effort": "high"
+          },
+          "selected": {
+            "provider": "claude-code",
+            "family": "claude-opus",
+            "thinking": "medium",
+            "concreteModel": "claude-opus-5-5"
+          },
+          "relationship": "equivalent",
+          "route": {
+            "anchor": {
+              "model": "claude-opus-5-5",
+              "effort": "medium"
+            },
+            "toAnchor": "equivalent",
+            "fromAnchor": "exact"
+          },
+          "reason": "mistral-vibe is disabled; mistral-large/high goes through its Claude anchor claude-opus-5-5/medium.",
+          "skippedForSecurity": [
+            {
+              "provider": "mistral-vibe",
+              "reason": "network profile offline"
+            }
+          ]
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "route.kind: is missing"
+        }
+      },
+      {
+        "name": "constraint route.toAnchor enum",
+        "input": {
+          "requested": {
+            "model": "mistral-large-3",
+            "family": "mistral-large",
+            "effort": "high"
+          },
+          "selected": {
+            "provider": "claude-code",
+            "family": "claude-opus",
+            "thinking": "medium",
+            "concreteModel": "claude-opus-5-5"
+          },
+          "relationship": "equivalent",
+          "route": {
+            "kind": "anchor",
+            "anchor": {
+              "model": "claude-opus-5-5",
+              "effort": "medium"
+            },
+            "toAnchor": "bogus-value",
+            "fromAnchor": "exact"
+          },
+          "reason": "mistral-vibe is disabled; mistral-large/high goes through its Claude anchor claude-opus-5-5/medium.",
+          "skippedForSecurity": [
+            {
+              "provider": "mistral-vibe",
+              "reason": "network profile offline"
+            }
+          ]
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "route.toAnchor: Expected \"exact\" | \"equivalent\" | \"upgrade\" | \"fallback\" | \"downgrade\" | \"no_equivalent\", actual \"bogus-value\""
+        }
+      },
+      {
+        "name": "constraint route.toAnchor required",
+        "input": {
+          "requested": {
+            "model": "mistral-large-3",
+            "family": "mistral-large",
+            "effort": "high"
+          },
+          "selected": {
+            "provider": "claude-code",
+            "family": "claude-opus",
+            "thinking": "medium",
+            "concreteModel": "claude-opus-5-5"
+          },
+          "relationship": "equivalent",
+          "route": {
+            "kind": "anchor",
+            "anchor": {
+              "model": "claude-opus-5-5",
+              "effort": "medium"
+            },
+            "fromAnchor": "exact"
+          },
+          "reason": "mistral-vibe is disabled; mistral-large/high goes through its Claude anchor claude-opus-5-5/medium.",
+          "skippedForSecurity": [
+            {
+              "provider": "mistral-vibe",
+              "reason": "network profile offline"
+            }
+          ]
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "route.toAnchor: is missing"
+        }
+      },
+      {
+        "name": "constraint selected required",
+        "input": {
+          "requested": {
+            "model": "claude-sonnet-5-5",
+            "family": "claude-sonnet",
+            "effort": "high"
+          },
+          "relationship": "exact",
+          "route": {
+            "kind": "direct"
+          },
+          "reason": "claude-code serves claude-sonnet at high"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "selected: is missing"
+        }
+      },
+      {
+        "name": "constraint selected.concreteModel minLength",
+        "input": {
+          "requested": {
+            "model": "claude-sonnet-5-5",
+            "family": "claude-sonnet",
+            "effort": "high"
+          },
+          "selected": {
+            "provider": "claude-code",
+            "family": "claude-sonnet",
+            "thinking": "high",
+            "concreteModel": ""
+          },
+          "relationship": "exact",
+          "route": {
+            "kind": "direct"
+          },
+          "reason": "claude-code serves claude-sonnet at high"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "selected.concreteModel: Expected a non empty string, actual \"\""
+        }
+      },
+      {
+        "name": "constraint selected.concreteModel required",
+        "input": {
+          "requested": {
+            "model": "claude-sonnet-5-5",
+            "family": "claude-sonnet",
+            "effort": "high"
+          },
+          "selected": {
+            "provider": "claude-code",
+            "family": "claude-sonnet",
+            "thinking": "high"
+          },
+          "relationship": "exact",
+          "route": {
+            "kind": "direct"
+          },
+          "reason": "claude-code serves claude-sonnet at high"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "selected.concreteModel: is missing"
+        }
+      },
+      {
+        "name": "constraint selected.family enum",
+        "input": {
+          "requested": {
+            "model": "claude-sonnet-5-5",
+            "family": "claude-sonnet",
+            "effort": "high"
+          },
+          "selected": {
+            "provider": "claude-code",
+            "family": "bogus-value",
+            "thinking": "high",
+            "concreteModel": "claude-sonnet-5-5"
+          },
+          "relationship": "exact",
+          "route": {
+            "kind": "direct"
+          },
+          "reason": "claude-code serves claude-sonnet at high"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "selected.family: Expected \"claude-haiku\" | \"claude-sonnet\" | \"claude-opus\" | \"claude-fable\" | \"mistral-large\" | \"mistral-medium\" | \"openai-gpt\", actual \"bogus-value\""
+        }
+      },
+      {
+        "name": "constraint selected.family required",
+        "input": {
+          "requested": {
+            "model": "claude-sonnet-5-5",
+            "family": "claude-sonnet",
+            "effort": "high"
+          },
+          "selected": {
+            "provider": "claude-code",
+            "thinking": "high",
+            "concreteModel": "claude-sonnet-5-5"
+          },
+          "relationship": "exact",
+          "route": {
+            "kind": "direct"
+          },
+          "reason": "claude-code serves claude-sonnet at high"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "selected.family: is missing"
+        }
+      },
+      {
+        "name": "constraint selected.provider enum",
+        "input": {
+          "requested": {
+            "model": "claude-sonnet-5-5",
+            "family": "claude-sonnet",
+            "effort": "high"
+          },
+          "selected": {
+            "provider": "bogus-value",
+            "family": "claude-sonnet",
+            "thinking": "high",
+            "concreteModel": "claude-sonnet-5-5"
+          },
+          "relationship": "exact",
+          "route": {
+            "kind": "direct"
+          },
+          "reason": "claude-code serves claude-sonnet at high"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "selected.provider: Expected \"claude-code\" | \"codex-cli\" | \"mistral-vibe\", actual \"bogus-value\""
+        }
+      },
+      {
+        "name": "constraint selected.provider required",
+        "input": {
+          "requested": {
+            "model": "claude-sonnet-5-5",
+            "family": "claude-sonnet",
+            "effort": "high"
+          },
+          "selected": {
+            "family": "claude-sonnet",
+            "thinking": "high",
+            "concreteModel": "claude-sonnet-5-5"
+          },
+          "relationship": "exact",
+          "route": {
+            "kind": "direct"
+          },
+          "reason": "claude-code serves claude-sonnet at high"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "selected.provider: is missing"
+        }
+      },
+      {
+        "name": "constraint selected.thinking enum",
+        "input": {
+          "requested": {
+            "model": "claude-sonnet-5-5",
+            "family": "claude-sonnet",
+            "effort": "high"
+          },
+          "selected": {
+            "provider": "claude-code",
+            "family": "claude-sonnet",
+            "thinking": "bogus-value",
+            "concreteModel": "claude-sonnet-5-5"
+          },
+          "relationship": "exact",
+          "route": {
+            "kind": "direct"
+          },
+          "reason": "claude-code serves claude-sonnet at high"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "selected.thinking: Expected \"none\" | \"off\" | \"low\" | \"medium\" | \"high\" | \"xhigh\" | \"max\" | \"ultracode\" | \"ultra\", actual \"bogus-value\""
+        }
+      },
+      {
+        "name": "constraint skippedForSecurity[].provider enum",
+        "input": {
+          "requested": {
+            "model": "mistral-large-3",
+            "family": "mistral-large",
+            "effort": "high"
+          },
+          "selected": {
+            "provider": "claude-code",
+            "family": "claude-opus",
+            "thinking": "medium",
+            "concreteModel": "claude-opus-5-5"
+          },
+          "relationship": "equivalent",
+          "route": {
+            "kind": "anchor",
+            "anchor": {
+              "model": "claude-opus-5-5",
+              "effort": "medium"
+            },
+            "toAnchor": "equivalent",
+            "fromAnchor": "exact"
+          },
+          "reason": "mistral-vibe is disabled; mistral-large/high goes through its Claude anchor claude-opus-5-5/medium.",
+          "skippedForSecurity": [
+            {
+              "provider": "bogus-value",
+              "reason": "network profile offline"
+            }
+          ]
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "skippedForSecurity[0].provider: Expected \"claude-code\" | \"codex-cli\" | \"mistral-vibe\", actual \"bogus-value\""
+        }
+      },
+      {
+        "name": "constraint skippedForSecurity[].provider required",
+        "input": {
+          "requested": {
+            "model": "mistral-large-3",
+            "family": "mistral-large",
+            "effort": "high"
+          },
+          "selected": {
+            "provider": "claude-code",
+            "family": "claude-opus",
+            "thinking": "medium",
+            "concreteModel": "claude-opus-5-5"
+          },
+          "relationship": "equivalent",
+          "route": {
+            "kind": "anchor",
+            "anchor": {
+              "model": "claude-opus-5-5",
+              "effort": "medium"
+            },
+            "toAnchor": "equivalent",
+            "fromAnchor": "exact"
+          },
+          "reason": "mistral-vibe is disabled; mistral-large/high goes through its Claude anchor claude-opus-5-5/medium.",
+          "skippedForSecurity": [
+            {
+              "reason": "network profile offline"
+            }
+          ]
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "skippedForSecurity[0].provider: is missing"
+        }
+      },
+      {
+        "name": "constraint skippedForSecurity[].reason required",
+        "input": {
+          "requested": {
+            "model": "mistral-large-3",
+            "family": "mistral-large",
+            "effort": "high"
+          },
+          "selected": {
+            "provider": "claude-code",
+            "family": "claude-opus",
+            "thinking": "medium",
+            "concreteModel": "claude-opus-5-5"
+          },
+          "relationship": "equivalent",
+          "route": {
+            "kind": "anchor",
+            "anchor": {
+              "model": "claude-opus-5-5",
+              "effort": "medium"
+            },
+            "toAnchor": "equivalent",
+            "fromAnchor": "exact"
+          },
+          "reason": "mistral-vibe is disabled; mistral-large/high goes through its Claude anchor claude-opus-5-5/medium.",
+          "skippedForSecurity": [
+            {
+              "provider": "mistral-vibe"
+            }
+          ]
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "skippedForSecurity[0].reason: is missing"
+        }
+      }
+    ]
+  }
+}
