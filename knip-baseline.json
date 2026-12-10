@@ -1959,12 +1959,6 @@
     },
     {
       "type": "exports",
-      "file": "src/schemas/securityPosture.ts",
-      "name": "decodeSecurityPosture",
-      "reason": "debt"
-    },
-    {
-      "type": "exports",
       "file": "src/schemas/specApprovalRecord.ts",
       "name": "encodeSpecApprovalRecordFile",
       "reason": "debt"
