@@ -16,6 +16,7 @@ import {
   BriefRequestSchema,
   CodeReviewAnswerSchema,
   CodeReviewSchema,
+  CodeReviewSessionSchema,
   ComplianceReviewAnswerSchema,
   ComplianceReviewSchema,
   CostLedgerSchema,
@@ -64,6 +65,7 @@ import {
   parseBriefRequest,
   parseCodeReview,
   parseCodeReviewAnswer,
+  parseCodeReviewSession,
   parseComplianceReviewAnswer,
   parseComplianceReview,
   parseCostLedger,
@@ -113,6 +115,7 @@ import { AuthoringRecordManifestPreSchemaSchema } from "../../../src/schemas/his
 import { BriefRecordV0_20_0Schema } from "../../../src/schemas/history/brief-record/0.20.0.js";
 import { CodeReviewV0_29_0Schema } from "../../../src/schemas/history/code-review/0.29.0.js";
 import { CodeReviewV0_32_0Schema } from "../../../src/schemas/history/code-review/0.32.0.js";
+import { CodeReviewSessionPreSchemaSchema } from "../../../src/schemas/history/code-review-session/pre-schema.js";
 import { ComplianceReviewV0_17_0Schema } from "../../../src/schemas/history/compliance-review/0.17.0.js";
 import { ComplianceReviewV0_32_0Schema } from "../../../src/schemas/history/compliance-review/0.32.0.js";
 import { ComplianceReviewPreSchemaSchema } from "../../../src/schemas/history/compliance-review/pre-schema.js";
@@ -194,6 +197,7 @@ import {
   readBriefReport,
   readBriefRequestFile,
   readCodeReviewFile,
+  readCodeReviewSessionFile,
   readComplianceReviewFile,
   readCostLedgerFile,
   readDocumentSidecar,
@@ -389,6 +393,21 @@ const readCodeReview: Reader = (input) => {
     ? ok(result.success.review, result.success.shape)
     : refused(result.failure.message);
 };
+
+/** A run-file reader of persisted.ts: its value and the shape it reports, `current` or `pre-schema`. */
+const runFile =
+  (
+    read: (
+      file: string,
+      input: unknown,
+    ) => Result.Result<{ readonly shape: string; readonly value: unknown }, PersistedReadError>,
+  ): Reader =>
+  (input) => {
+    const result = read(FILE, input);
+    return Result.isSuccess(result)
+      ? ok(result.success.value, result.success.shape)
+      : refused(result.failure.message);
+  };
 
 const readSpecSidecar: Reader = (input) => {
   const result = readDocumentSidecar("spec", FILE, input);
@@ -918,6 +937,7 @@ const FROZEN_SPECS: { readonly [F in FormatId]?: ReadonlyArray<FrozenSpec> } = {
     shape("0.32.0", ComplianceReviewV0_32_0Schema, { ownStampOnly: ANSWER_STAMP_IS_A_CONST }),
   ],
   "plan-approvals": [shape("pre-schema", PlanApprovalsPreSchemaSchema)],
+  "code-review-session": [shape("pre-schema", CodeReviewSessionPreSchemaSchema)],
   "spec-approvals": [shape("pre-schema", SpecApprovalsPreSchemaSchema)],
   "phase-record-manifest": [
     shape("pre-schema", PhaseRecordManifestPreSchemaSchema),
@@ -1278,6 +1298,11 @@ export const FORMAT_REGISTRY: { readonly [F in FormatId]: FormatEntry & { readon
     writeOnly:
       "no phax reader of handoff findings exists yet: the readers land in phases 07 to 09 of plan phase-handoff-answered",
     parse: fromPackage(parseHandoffFindings),
+  }),
+  "code-review-session": entry("code-review-session", {
+    schema: CodeReviewSessionSchema,
+    phax: read(runFile(readCodeReviewSessionFile)),
+    parse: fromPackage(parseCodeReviewSession),
   }),
 };
 

@@ -69,6 +69,7 @@ import {
   registryFormat,
   runStatusFormat,
 } from "../src/formats/runDirectory.js";
+import { codeReviewSessionFormat } from "../src/formats/runFiles.js";
 
 export type { Excess };
 
@@ -134,6 +135,7 @@ export const FORMAT_DEFINITIONS: { readonly [F in FormatId]: CurrentShape } = {
   "finding-fate-record-manifest": findingFateRecordManifestFormat,
   "phase-handoff": phaseHandoffFormat,
   "handoff-findings": handoffFindingsFormat,
+  "code-review-session": codeReviewSessionFormat,
   "cost-ledger": costLedgerFormat,
   "architecture-request": architectureRequestFormat,
   "architecture-report": architectureReportFormat,
@@ -188,6 +190,7 @@ const EXCESS: { readonly [F in JsonSchemaFormatId]: Excess } = {
   "finding-fate-record-manifest": "error",
   "phase-handoff": "error",
   "handoff-findings": "error",
+  "code-review-session": "error",
   "cost-ledger": "error",
   "architecture-request": "error",
   "architecture-report": "error",

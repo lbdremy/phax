@@ -55,6 +55,22 @@ export type CorpusFile = CaseFile | FormatCaseFile;
 const PACKAGE_VERSION_TOKEN = "{package-version}";
 
 /**
+ * What a captured pre-schema refusal writes where it names the format's first
+ * release that writes `$schema` (`{older-than-release:<X.Y.Z>}`): until that
+ * release is cut the schemas package reads `older than the first release that
+ * writes $schema`, and from the cut on `older than phax <X.Y.Z>, the first
+ * supported release`, so the case file names the release but not the wording.
+ */
+const OLDER_THAN_RELEASE_TOKEN = /\{older-than-release:(\d+\.\d+\.\d+)\}/g;
+
+/** The pre-schema refusal's words for a format whose first `$schema` release is `release`, on a tree whose ledger lists `releases`. */
+function olderThanRelease(release: string, releases: ReadonlyArray<string>): string {
+  return releases.includes(release)
+    ? `older than phax ${release}, the first supported release`
+    : "older than the first release that writes $schema";
+}
+
+/**
  * The shape a format's parse function names when its `next` snapshot reads the
  * document: one stamped with the opened release, not cut yet. The cut renames
  * that snapshot to the release, and from then on, on every later tree, the same
@@ -96,7 +112,8 @@ export function shapeAt(
 
 /**
  * `expected` for `document` as `tree` answers it: a refusal names the tree's
- * package version, and an accepted `next` shape the release that cut it (see
+ * package version and a format's first `$schema` release as the tree's ledger
+ * words it, and an accepted `next` shape the release that cut it (see
  * `shapeAt`).
  */
 export function expectedAt(expected: Expected, tree: ReplayTree, document: unknown): Expected {
@@ -106,7 +123,11 @@ export function expectedAt(expected: Expected, tree: ReplayTree, document: unkno
   }
   return {
     ok: false,
-    refusal: expected.refusal.replaceAll(PACKAGE_VERSION_TOKEN, tree.packageVersion),
+    refusal: expected.refusal
+      .replaceAll(PACKAGE_VERSION_TOKEN, tree.packageVersion)
+      .replaceAll(OLDER_THAN_RELEASE_TOKEN, (_token, release: string) =>
+        olderThanRelease(release, tree.releases),
+      ),
   };
 }
 

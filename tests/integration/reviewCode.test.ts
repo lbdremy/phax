@@ -11,11 +11,14 @@ import type { RunReviewInfo } from "../../src/domain/runReviewInfo.js";
 import type { BranchName } from "../../src/domain/branded.js";
 import type { ResolvedCodeReviewConfig } from "../../src/schemas/phaxConfig.js";
 import { encodePhaseAgentBinding } from "../../src/schemas/phaseAgentBinding.js";
-import { encodeCodeReviewSession } from "../../src/schemas/codeReviewSession.js";
+import {
+  encodeCodeReviewSessionFile,
+  type CodeReviewSession,
+} from "../../src/schemas/codeReviewSession.js";
 import { CODE_REVIEW_PROMPT_FILENAME } from "../../src/domain/review/codeReviewPrompt.js";
 import { resolveRun } from "../../src/app/resolveRunInfo.js";
 import { decodeShortName } from "../../src/domain/branded.js";
-import { currentSchemaUrl } from "../../src/schemas/persisted.js";
+import { currentSchemaUrl, withSchemaUrl } from "../../src/schemas/persisted.js";
 import { schemaUrl } from "../../src/schemas/schemaUrl.js";
 import { phaseStatus, phaseStatusFile } from "../helpers/phaseStatusFixture.js";
 
@@ -28,6 +31,11 @@ const finalPhaseId = "phase-02";
 const finalPhaseFolder = `${runPath}/${finalPhaseId}`;
 const bindingPath = `${finalPhaseFolder}/agent-binding.json`;
 const sessionRecordPath = `${runPath}/code-review-session.json`;
+
+/** A session record as phax writes it: stamped, with no version. */
+function stampedSession(session: CodeReviewSession) {
+  return encodeCodeReviewSessionFile(withSchemaUrl("code-review-session", session));
+}
 const promptFilePath = `${phaxContextPath}/${CODE_REVIEW_PROMPT_FILENAME}`;
 const nowIso = "2026-06-26T10:00:00.000Z";
 const bundledReviewSkill = "---\nname: phax-review\n---\n\n# Bundled review doctrine\n";
@@ -236,7 +244,9 @@ describe("prepareCodeReviewSession", () => {
     const recordRaw = fs.impl.getFile(sessionRecordPath);
     expect(recordRaw).toBeDefined();
     const record = JSON.parse(recordRaw!);
-    expect(record.version).toBe(1);
+    expect(Object.keys(record)[0]).toBe("$schema");
+    expect(record.$schema).toBe(currentSchemaUrl("code-review-session"));
+    expect(record).not.toHaveProperty("version");
     expect(record.shortName).toBe(shortName);
     expect(record.provider).toBe("claude-code");
     expect(record.createdAt).toBe(nowIso);
@@ -448,8 +458,7 @@ describe("prepareCodeReviewSession", () => {
     const fs = makeFakeFileSystem();
     fs.impl.setFile(bindingPath, JSON.stringify(claudeBinding));
 
-    const existingRecord = encodeCodeReviewSession({
-      version: 1,
+    const existingRecord = stampedSession({
       shortName,
       runId: "test-run-999",
       provider: "claude-code",
@@ -491,8 +500,7 @@ describe("prepareCodeReviewSession", () => {
     const fs = makeFakeFileSystem();
     fs.impl.setFile(bindingPath, JSON.stringify(claudeBinding));
 
-    const existingRecord = encodeCodeReviewSession({
-      version: 1,
+    const existingRecord = stampedSession({
       shortName,
       runId: "test-run-999",
       provider: "claude-code",
@@ -528,8 +536,7 @@ describe("prepareCodeReviewSession", () => {
     fs.impl.setFile(bindingPath, JSON.stringify(claudeBinding));
     fs.impl.setFile(reconciliationJsonPath, validReconciliationJson);
 
-    const existingRecord = encodeCodeReviewSession({
-      version: 1,
+    const existingRecord = stampedSession({
       shortName,
       runId: "test-run-999",
       provider: "claude-code",
@@ -566,8 +573,7 @@ describe("prepareCodeReviewSession", () => {
   describe("after a headless review", () => {
     const reviewJsonPath = `${runPath}/code-review.json`;
     const headlessRecord = JSON.stringify(
-      encodeCodeReviewSession({
-        version: 1,
+      stampedSession({
         shortName,
         runId: "test-run-999",
         provider: "claude-code",
@@ -577,6 +583,41 @@ describe("prepareCodeReviewSession", () => {
         updatedAt: "2026-06-25T10:00:00.000Z",
       }),
     );
+
+    // A record an earlier phax wrote before $schema (version 1) still resumes,
+    // and the refreshed record is written stamped, without a version.
+    it("resumes a session record written before $schema and rewrites it stamped", async () => {
+      const fs = makeFakeFileSystem();
+      const recorded = {
+        shortName,
+        runId: "test-run-999",
+        provider: "claude-code",
+        sessionId: "headless-session-1",
+        worktreePath,
+        createdAt: "2026-06-25T10:00:00.000Z",
+        updatedAt: "2026-06-25T10:00:00.000Z",
+      };
+      fs.impl.setFile(sessionRecordPath, JSON.stringify({ version: 1, ...recorded }));
+
+      const result = await Effect.runPromise(
+        prepareCodeReviewSession(makeInfo(), defaultConfig, {
+          newSession: false,
+          nowIso,
+          bundledReviewSkill,
+        }).pipe(Effect.provide(makeLayer(fs))),
+      );
+
+      expect(result.kind).toBe("ready");
+      if (result.kind !== "ready") return;
+      expect(result.mode).toBe("resume");
+      expect(result.invocation.args).toEqual(["--resume", "headless-session-1"]);
+      const rewritten: unknown = JSON.parse(fs.impl.getFile(sessionRecordPath) ?? "");
+      expect(rewritten).toEqual({
+        $schema: currentSchemaUrl("code-review-session"),
+        ...recorded,
+        updatedAt: nowIso,
+      });
+    });
 
     it("resumes the recorded session on the recorded provider, not the final phase's", async () => {
       const fs = makeFakeFileSystem();

@@ -54,4 +54,5 @@ export const CURRENT_STAMPS = {
   "finding-fate-record-manifest": "0.40.0",
   "phase-handoff": "0.47.0",
   "handoff-findings": "0.47.0",
+  "code-review-session": "0.47.0",
 } as const;

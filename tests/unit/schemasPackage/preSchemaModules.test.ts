@@ -10,6 +10,7 @@ import {
 } from "../../../packages/schemas/build/jsonSchemas.js";
 import {
   parseAuthoringRecordManifest,
+  parseCodeReviewSession,
   parseComplianceReview,
   parseGateAttribution,
   parsePhaseFileReconciliation,
@@ -26,6 +27,7 @@ import {
 import type { ParseFailure } from "../../../packages/schemas/src/parsed.js";
 import { readCorpusDocuments } from "../../../scripts/schemas-check.js";
 import * as authoringRecordManifest from "../../../src/schemas/history/authoring-record-manifest/pre-schema.js";
+import * as codeReviewSession from "../../../src/schemas/history/code-review-session/pre-schema.js";
 import * as complianceReview from "../../../src/schemas/history/compliance-review/pre-schema.js";
 import * as gateAttribution from "../../../src/schemas/history/gate-attribution/pre-schema.js";
 import * as phaseFileReconciliation from "../../../src/schemas/history/phase-file-reconciliation/pre-schema.js";
@@ -121,6 +123,11 @@ const FROZEN: { readonly [F in PreSchemaFormatId]: FrozenModule } = {
     decode: planDocument.decodePlanDocumentPreSchema,
     parse: parsePlanDocument,
   },
+  "code-review-session": {
+    schema: codeReviewSession.CodeReviewSessionPreSchemaSchema,
+    decode: codeReviewSession.decodeCodeReviewSessionPreSchema,
+    parse: parseCodeReviewSession,
+  },
 };
 
 const MODULES = {
@@ -137,6 +144,7 @@ const MODULES = {
   "phase-file-reconciliation": phaseFileReconciliation,
   "spec-document": specDocument,
   "plan-document": planDocument,
+  "code-review-session": codeReviewSession,
 } satisfies { readonly [F in PreSchemaFormatId]: object };
 
 const snapshotsDir = resolve(

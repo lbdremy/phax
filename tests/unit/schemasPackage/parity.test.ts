@@ -7,6 +7,7 @@ import {
   parseAcceptanceRequest,
   parseArtifactStatus,
   parseFindingFateRecordManifest,
+  parseCodeReviewSession,
   parseHandoffFindings,
   parsePhaseHandoff,
   parseFindingList,
@@ -75,6 +76,7 @@ import { decodeRunListFile } from "../../../src/schemas/runList.js";
 import { decodeArtifactStatusFile } from "../../../src/schemas/artifactStatusDocument.js";
 import { decodeFindingFateRecordManifestFile } from "../../../src/schemas/findingFateRecord.js";
 import { decodeHandoffFindingsFile } from "../../../src/schemas/handoffFindings.js";
+import { decodeCodeReviewSessionFile } from "../../../src/schemas/codeReviewSession.js";
 import { decodePhaseHandoffFile } from "../../../src/schemas/phaseHandoff.js";
 import { decodeFindingListFile } from "../../../src/schemas/findingList.js";
 import { decodePlanLintFile } from "../../../src/schemas/planLint.js";
@@ -448,6 +450,14 @@ const FORMATS: { readonly [F in FormatId]: FormatParity } = {
     phax: decodeHandoffFindingsFile,
     wrongType: ["findings", {}],
     required: "phaseId",
+    excess: "error",
+  },
+  "code-review-session": {
+    id: "code-review-session",
+    parse: parseCodeReviewSession,
+    phax: decodeCodeReviewSessionFile,
+    wrongType: ["provider", "openai"],
+    required: "sessionId",
     excess: "error",
   },
   "artifact-status": {

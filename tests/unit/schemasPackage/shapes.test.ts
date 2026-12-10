@@ -151,25 +151,94 @@ describe("preSchemaUnsupportedMessage", () => {
   });
 });
 
-describe("defineFormat, an injected first supported release", () => {
-  it("names it when the pre-schema decoder rejects a document", () => {
-    const known = defineFormat<{ "pre-schema": typeof CURRENT.Type }>(
+describe("defineFormat, a pre-schema refusal names the format's own first $schema release", () => {
+  // A made-up format with a frozen pre-schema module, read by a package whose
+  // first supported release is injected: the refusal never names it, only the
+  // format's own first release that writes $schema.
+  const R0_17 = Schema.Struct({ $schema: Schema.String, a: Schema.String, b: Schema.Number });
+  const PRE = Schema.Struct({ version: Schema.Literal(1), a: Schema.String });
+  const injected = { packageVersion: "0.21.0", firstSupportedRelease: "0.17.0" } as const;
+
+  it("names the first entry of its releases when it lists one", () => {
+    const format = defineFormat<{
+      "pre-schema": typeof PRE.Type;
+      "0.17.0": typeof R0_17.Type;
+      next: typeof R0_17.Type;
+    }>(
       {
         id: "gate-attribution",
         label: "toy document",
-        releases: [],
-        current: { name: "pre-schema", shape: shape(CURRENT) },
+        preSchema: shape(PRE),
+        releases: [["0.17.0", shape(R0_17)]],
+        current: { name: "next", shape: shape(R0_17) },
       },
-      { packageVersion: "0.18.0", firstSupportedRelease: "0.17.0" },
+      injected,
     );
-    const result = known.parse({ a: "x", b: "one" });
-    expectFailure(result, "b");
+    const result = format.parse({ version: 2, a: "x" });
+    expectFailure(result, "version");
     if (result.ok) return;
     expect(
       result.error.message.startsWith(
         "toy document older than phax 0.17.0, the first supported release — not supported",
       ),
     ).toBe(true);
+  });
+
+  it("names its current shape's release when it lists no release", () => {
+    const format = defineFormat<{ "pre-schema": typeof PRE.Type; "0.20.0": typeof R0_17.Type }>(
+      {
+        id: "gate-attribution",
+        label: "toy document",
+        preSchema: shape(PRE),
+        releases: [],
+        current: { name: "0.20.0", shape: shape(R0_17) },
+      },
+      injected,
+    );
+    const result = format.parse({ version: 2, a: "x" });
+    expectFailure(result, "version");
+    if (result.ok) return;
+    expect(
+      result.error.message.startsWith(
+        "toy document older than phax 0.20.0, the first supported release — not supported",
+      ),
+    ).toBe(true);
+  });
+
+  it("says older than the first release that writes $schema when its only shapes are pre-schema and next", () => {
+    const format = defineFormat<{ "pre-schema": typeof PRE.Type; next: typeof R0_17.Type }>(
+      {
+        id: "gate-attribution",
+        label: "toy document",
+        preSchema: shape(PRE),
+        releases: [],
+        current: { name: "next", shape: shape(R0_17) },
+      },
+      injected,
+    );
+    const result = format.parse({ version: 2, a: "x" });
+    expectFailure(result, "version");
+    if (result.ok) return;
+    expect(result.error.message.startsWith(UNSUPPORTED)).toBe(true);
+    expect(result.error.message).not.toContain("0.17.0");
+  });
+
+  it("keeps the development-build refusal on the package's first supported release", () => {
+    const format = defineFormat<{ "pre-schema": typeof PRE.Type; next: typeof R0_17.Type }>(
+      {
+        id: "gate-attribution",
+        label: "toy document",
+        preSchema: shape(PRE),
+        releases: [],
+        current: { name: "next", shape: shape(R0_17) },
+      },
+      injected,
+    );
+    expectFailure(
+      format.parse({ $schema: url("0.16.0"), a: "x", b: 1 }),
+      "$schema",
+      developmentBuildMessage(url("0.16.0"), "0.17.0"),
+    );
   });
 });
 
@@ -251,7 +320,14 @@ describe("defineFormat, pre-schema slot filled: a document without $schema", () 
     const { $schema: _schema, ...unmarked } = atNext("0.13.0");
     const result = format.parse(unmarked);
     expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.error.message.startsWith(UNSUPPORTED)).toBe(true);
+    // Its first release that writes $schema is 0.10.0, the first of its releases.
+    if (!result.ok) {
+      expect(
+        result.error.message.startsWith(
+          "toy document older than phax 0.10.0, the first supported release — not supported",
+        ),
+      ).toBe(true);
+    }
     expect(currentCalls()).toBe(0);
   });
 });

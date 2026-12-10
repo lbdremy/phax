@@ -1,0 +1,104 @@
+// The run files of spec stamped-run-files, read through the bridge
+// (src/schemas/persisted.ts): each reads its current document as `current` and
+// the document an earlier phax wrote before `$schema` as `pre-schema`, to the
+// same facts; refuses a stamped document carrying `version` and one stamped
+// above the running phax; and its writer's document, `$schema` aside, is the
+// pre-schema document without `version`. Stamps come from PHAX_RELEASE and
+// currentSchemaUrl, never named literally.
+import { Result } from "effect";
+import { describe, expect, it } from "vitest";
+import { encodeCodeReviewSessionFile } from "../../../src/schemas/codeReviewSession.js";
+import {
+  currentSchemaUrl,
+  readCodeReviewSessionFile,
+  withSchemaUrl,
+} from "../../../src/schemas/persisted.js";
+import { PHAX_RELEASE } from "../../../src/schemas/release.js";
+import { schemaUrl } from "../../../src/schemas/schemaUrl.js";
+
+const [major = 0, minor = 0] = PHAX_RELEASE.split(".").map(Number);
+/** One minor release above the running phax. */
+const NEWER_RELEASE = `${major}.${minor + 1}.0`;
+
+function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** A copy of `doc` without `key`. */
+function withoutKey(doc: Readonly<Record<string, unknown>>, key: string) {
+  const { [key]: _removed, ...rest } = doc;
+  return rest;
+}
+
+describe("code-review-session", () => {
+  const file = "/work/garden/.phax/runs/garden-sync/code-review-session.json";
+
+  // The facts of the spec's §6 before and after examples.
+  const session = {
+    shortName: "garden-sync",
+    runId: "20261210-0912-garden",
+    provider: "claude-code",
+    sessionId: "0b6f3c2e-5d41-4e7a-9c11-2f8a7d3e9b10",
+    worktreePath: "/work/garden/.phax/worktrees/garden-sync/review",
+    createdAt: "2026-12-10T11:20:00.000Z",
+    updatedAt: "2026-12-10T11:41:37.000Z",
+  } as const;
+  const before = { version: 1, ...session };
+  const after = { $schema: currentSchemaUrl("code-review-session"), ...session };
+
+  it("reads the spec's after document as current, without its $schema", () => {
+    expect(readCodeReviewSessionFile(file, after)).toEqual(
+      Result.succeed({ shape: "current", value: session }),
+    );
+  });
+
+  it("reads the spec's before document as pre-schema, to the after document's facts", () => {
+    const read = readCodeReviewSessionFile(file, before);
+    expect(read).toEqual(Result.succeed({ shape: "pre-schema", value: session }));
+    if (Result.isFailure(read)) return;
+    expect(read.success.value).toEqual(withoutKey(after, "$schema"));
+  });
+
+  it("refuses a document stamped at the current stamp that carries version, naming the file and version", () => {
+    const read = readCodeReviewSessionFile(file, { ...after, version: 1 });
+    expect(Result.isFailure(read)).toBe(true);
+    if (Result.isSuccess(read)) return;
+    expect(read.failure.format).toBe("code-review-session");
+    expect(read.failure.message.startsWith(`${file}: `)).toBe(true);
+    expect(read.failure.message).toContain("version");
+  });
+
+  it("refuses a document stamped above the running phax as newer, saying to upgrade", () => {
+    const read = readCodeReviewSessionFile(file, {
+      ...after,
+      $schema: schemaUrl("code-review-session", NEWER_RELEASE),
+    });
+    expect(read).toEqual(
+      Result.fail({
+        _tag: "PersistedReadError",
+        file,
+        format: "code-review-session",
+        message: `${file}: code review session ${NEWER_RELEASE} is newer than this phax (${PHAX_RELEASE}) — upgrade phax to read it`,
+      }),
+    );
+  });
+
+  it("refuses a document without $schema that is not in the pre-schema shape, naming the file", () => {
+    const read = readCodeReviewSessionFile(file, withoutKey(before, "version"));
+    expect(Result.isFailure(read)).toBe(true);
+    if (Result.isSuccess(read)) return;
+    expect(read.failure.message.startsWith(`${file}: code review session without $schema`)).toBe(
+      true,
+    );
+  });
+
+  it("writes the spec's in-memory value as the before example without version, $schema first", () => {
+    const written: unknown = JSON.parse(
+      JSON.stringify(encodeCodeReviewSessionFile(withSchemaUrl("code-review-session", session))),
+    );
+    if (!isRecord(written)) throw new Error("the writer wrote no JSON object");
+    expect(Object.keys(written)[0]).toBe("$schema");
+    expect(written["$schema"]).toBe(currentSchemaUrl("code-review-session"));
+    expect(withoutKey(written, "$schema")).toEqual(withoutKey(before, "version"));
+  });
+});

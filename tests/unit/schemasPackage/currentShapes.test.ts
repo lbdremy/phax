@@ -22,6 +22,7 @@ import {
   parseArchitectureRequest,
   parseAcceptanceRequest,
   parseArtifactStatus,
+  parseCodeReviewSession,
   parseFindingFateRecordManifest,
   parseHandoffFindings,
   parsePhaseHandoff,
@@ -89,6 +90,7 @@ import {
   toLatestDecisionRecordManifest,
   toLatestReviewRecordManifest,
   toLatestFindingFateRecordManifest,
+  toLatestCodeReviewSession,
   toLatestHandoffFindings,
   toLatestPhaseHandoff,
   toLatestRevisionRecordManifest,
@@ -119,6 +121,7 @@ import {
   readBriefRequestFile,
   readComplianceReviewFile,
   readCodeReviewFile,
+  readCodeReviewSessionFile,
   readCostLedgerFile,
   readGateAttributionFile,
   readInteractiveSessionFile,
@@ -329,6 +332,7 @@ const PACKAGE_LATEST: { readonly [F in FormatId]: PackageLatest } = {
   "run-list": latest(parseRunList, toLatestRunList),
   "phase-handoff": latest(parsePhaseHandoff, toLatestPhaseHandoff),
   "handoff-findings": latest(parseHandoffFindings, toLatestHandoffFindings),
+  "code-review-session": latest(parseCodeReviewSession, toLatestCodeReviewSession),
   "decide-verdicts": latest(parseDecideVerdicts, toLatestDecideVerdicts),
   "phax-plan-extraction": latest(parsePhaxPlanExtraction, toLatestPhaxPlanExtraction),
 };
@@ -403,6 +407,9 @@ const BRIDGE_READERS: { readonly [F in FormatId]: BridgeReader | undefined } = {
   // the readers land in later phases of plan phase-handoff-answered.
   "phase-handoff": undefined,
   "handoff-findings": undefined,
+  // The reader reports the shape it read beside the session; the session is the read.
+  "code-review-session": (file, input) =>
+    Result.map(readCodeReviewSessionFile(file, input), (read) => read.value),
   // phax reads the first reading and the interactive handoff only as a turn's
   // answer, through readFirstReadingAnswer and readInteractiveHandoffAnswer,
   // which name no file.

@@ -1,0 +1,714 @@
+{
+  "format": "code-review-session",
+  "current": [
+    {
+      "name": "accepts the spec's after example",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/code-review-session/0.47.0.json",
+        "shortName": "garden-sync",
+        "runId": "20261210-0912-garden",
+        "provider": "claude-code",
+        "sessionId": "0b6f3c2e-5d41-4e7a-9c11-2f8a7d3e9b10",
+        "worktreePath": "/work/garden/.phax/worktrees/garden-sync/review",
+        "createdAt": "2026-12-10T11:20:00.000Z",
+        "updatedAt": "2026-12-10T11:41:37.000Z"
+      },
+      "expected": {
+        "ok": true,
+        "shape": "next",
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/code-review-session/0.47.0.json",
+          "createdAt": "2026-12-10T11:20:00.000Z",
+          "provider": "claude-code",
+          "runId": "20261210-0912-garden",
+          "sessionId": "0b6f3c2e-5d41-4e7a-9c11-2f8a7d3e9b10",
+          "shortName": "garden-sync",
+          "updatedAt": "2026-12-10T11:41:37.000Z",
+          "worktreePath": "/work/garden/.phax/worktrees/garden-sync/review"
+        }
+      }
+    },
+    {
+      "name": "accepts a session on another provider",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/code-review-session/0.47.0.json",
+        "shortName": "garden-sync",
+        "runId": "20261210-0912-garden",
+        "provider": "codex-cli",
+        "sessionId": "rollout-garden-0002",
+        "worktreePath": "/work/garden/.phax/worktrees/garden-sync/review",
+        "createdAt": "2026-12-10T11:20:00.000Z",
+        "updatedAt": "2026-12-10T11:41:37.000Z"
+      },
+      "expected": {
+        "ok": true,
+        "shape": "next",
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/code-review-session/0.47.0.json",
+          "createdAt": "2026-12-10T11:20:00.000Z",
+          "provider": "codex-cli",
+          "runId": "20261210-0912-garden",
+          "sessionId": "rollout-garden-0002",
+          "shortName": "garden-sync",
+          "updatedAt": "2026-12-10T11:41:37.000Z",
+          "worktreePath": "/work/garden/.phax/worktrees/garden-sync/review"
+        }
+      }
+    },
+    {
+      "name": "constraint $schema pattern",
+      "input": {
+        "$schema": "https://example.com/not-a-phax-schema.json",
+        "shortName": "garden-sync",
+        "runId": "20261210-0912-garden",
+        "provider": "claude-code",
+        "sessionId": "0b6f3c2e-5d41-4e7a-9c11-2f8a7d3e9b10",
+        "worktreePath": "/work/garden/.phax/worktrees/garden-sync/review",
+        "createdAt": "2026-12-10T11:20:00.000Z",
+        "updatedAt": "2026-12-10T11:41:37.000Z"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "$schema: expected https://docs.phax.run/schemas/<format-id>/<X.Y.Z>.json, got \"https://example.com/not-a-phax-schema.json\""
+      }
+    },
+    {
+      "name": "constraint $schema required",
+      "input": {
+        "shortName": "garden-sync",
+        "runId": "20261210-0912-garden",
+        "provider": "claude-code",
+        "sessionId": "0b6f3c2e-5d41-4e7a-9c11-2f8a7d3e9b10",
+        "worktreePath": "/work/garden/.phax/worktrees/garden-sync/review",
+        "createdAt": "2026-12-10T11:20:00.000Z",
+        "updatedAt": "2026-12-10T11:41:37.000Z"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "version: code review session {older-than-release:0.47.0} — not supported (is missing)"
+      }
+    },
+    {
+      "name": "constraint version additionalProperties",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/code-review-session/0.47.0.json",
+        "shortName": "garden-sync",
+        "runId": "20261210-0912-garden",
+        "provider": "claude-code",
+        "sessionId": "0b6f3c2e-5d41-4e7a-9c11-2f8a7d3e9b10",
+        "worktreePath": "/work/garden/.phax/worktrees/garden-sync/review",
+        "createdAt": "2026-12-10T11:20:00.000Z",
+        "updatedAt": "2026-12-10T11:41:37.000Z",
+        "version": 1
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "version: is unexpected, expected: \"$schema\" | \"shortName\" | \"runId\" | \"provider\" | \"sessionId\" | \"worktreePath\" | \"createdAt\" | \"updatedAt\""
+      }
+    },
+    {
+      "name": "constraint shortName minLength",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/code-review-session/0.47.0.json",
+        "shortName": "",
+        "runId": "20261210-0912-garden",
+        "provider": "claude-code",
+        "sessionId": "0b6f3c2e-5d41-4e7a-9c11-2f8a7d3e9b10",
+        "worktreePath": "/work/garden/.phax/worktrees/garden-sync/review",
+        "createdAt": "2026-12-10T11:20:00.000Z",
+        "updatedAt": "2026-12-10T11:41:37.000Z"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "shortName: Expected a non empty string, actual \"\""
+      }
+    },
+    {
+      "name": "constraint shortName required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/code-review-session/0.47.0.json",
+        "runId": "20261210-0912-garden",
+        "provider": "claude-code",
+        "sessionId": "0b6f3c2e-5d41-4e7a-9c11-2f8a7d3e9b10",
+        "worktreePath": "/work/garden/.phax/worktrees/garden-sync/review",
+        "createdAt": "2026-12-10T11:20:00.000Z",
+        "updatedAt": "2026-12-10T11:41:37.000Z"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "shortName: is missing"
+      }
+    },
+    {
+      "name": "constraint runId minLength",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/code-review-session/0.47.0.json",
+        "shortName": "garden-sync",
+        "runId": "",
+        "provider": "claude-code",
+        "sessionId": "0b6f3c2e-5d41-4e7a-9c11-2f8a7d3e9b10",
+        "worktreePath": "/work/garden/.phax/worktrees/garden-sync/review",
+        "createdAt": "2026-12-10T11:20:00.000Z",
+        "updatedAt": "2026-12-10T11:41:37.000Z"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "runId: Expected a non empty string, actual \"\""
+      }
+    },
+    {
+      "name": "constraint runId required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/code-review-session/0.47.0.json",
+        "shortName": "garden-sync",
+        "provider": "claude-code",
+        "sessionId": "0b6f3c2e-5d41-4e7a-9c11-2f8a7d3e9b10",
+        "worktreePath": "/work/garden/.phax/worktrees/garden-sync/review",
+        "createdAt": "2026-12-10T11:20:00.000Z",
+        "updatedAt": "2026-12-10T11:41:37.000Z"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "runId: is missing"
+      }
+    },
+    {
+      "name": "constraint sessionId minLength",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/code-review-session/0.47.0.json",
+        "shortName": "garden-sync",
+        "runId": "20261210-0912-garden",
+        "provider": "claude-code",
+        "sessionId": "",
+        "worktreePath": "/work/garden/.phax/worktrees/garden-sync/review",
+        "createdAt": "2026-12-10T11:20:00.000Z",
+        "updatedAt": "2026-12-10T11:41:37.000Z"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "sessionId: Expected a non empty string, actual \"\""
+      }
+    },
+    {
+      "name": "constraint sessionId required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/code-review-session/0.47.0.json",
+        "shortName": "garden-sync",
+        "runId": "20261210-0912-garden",
+        "provider": "claude-code",
+        "worktreePath": "/work/garden/.phax/worktrees/garden-sync/review",
+        "createdAt": "2026-12-10T11:20:00.000Z",
+        "updatedAt": "2026-12-10T11:41:37.000Z"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "sessionId: is missing"
+      }
+    },
+    {
+      "name": "constraint worktreePath minLength",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/code-review-session/0.47.0.json",
+        "shortName": "garden-sync",
+        "runId": "20261210-0912-garden",
+        "provider": "claude-code",
+        "sessionId": "0b6f3c2e-5d41-4e7a-9c11-2f8a7d3e9b10",
+        "worktreePath": "",
+        "createdAt": "2026-12-10T11:20:00.000Z",
+        "updatedAt": "2026-12-10T11:41:37.000Z"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "worktreePath: Expected a non empty string, actual \"\""
+      }
+    },
+    {
+      "name": "constraint worktreePath required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/code-review-session/0.47.0.json",
+        "shortName": "garden-sync",
+        "runId": "20261210-0912-garden",
+        "provider": "claude-code",
+        "sessionId": "0b6f3c2e-5d41-4e7a-9c11-2f8a7d3e9b10",
+        "createdAt": "2026-12-10T11:20:00.000Z",
+        "updatedAt": "2026-12-10T11:41:37.000Z"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "worktreePath: is missing"
+      }
+    },
+    {
+      "name": "constraint createdAt minLength",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/code-review-session/0.47.0.json",
+        "shortName": "garden-sync",
+        "runId": "20261210-0912-garden",
+        "provider": "claude-code",
+        "sessionId": "0b6f3c2e-5d41-4e7a-9c11-2f8a7d3e9b10",
+        "worktreePath": "/work/garden/.phax/worktrees/garden-sync/review",
+        "createdAt": "",
+        "updatedAt": "2026-12-10T11:41:37.000Z"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "createdAt: Expected a non empty string, actual \"\""
+      }
+    },
+    {
+      "name": "constraint createdAt required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/code-review-session/0.47.0.json",
+        "shortName": "garden-sync",
+        "runId": "20261210-0912-garden",
+        "provider": "claude-code",
+        "sessionId": "0b6f3c2e-5d41-4e7a-9c11-2f8a7d3e9b10",
+        "worktreePath": "/work/garden/.phax/worktrees/garden-sync/review",
+        "updatedAt": "2026-12-10T11:41:37.000Z"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "createdAt: is missing"
+      }
+    },
+    {
+      "name": "constraint updatedAt minLength",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/code-review-session/0.47.0.json",
+        "shortName": "garden-sync",
+        "runId": "20261210-0912-garden",
+        "provider": "claude-code",
+        "sessionId": "0b6f3c2e-5d41-4e7a-9c11-2f8a7d3e9b10",
+        "worktreePath": "/work/garden/.phax/worktrees/garden-sync/review",
+        "createdAt": "2026-12-10T11:20:00.000Z",
+        "updatedAt": ""
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "updatedAt: Expected a non empty string, actual \"\""
+      }
+    },
+    {
+      "name": "constraint updatedAt required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/code-review-session/0.47.0.json",
+        "shortName": "garden-sync",
+        "runId": "20261210-0912-garden",
+        "provider": "claude-code",
+        "sessionId": "0b6f3c2e-5d41-4e7a-9c11-2f8a7d3e9b10",
+        "worktreePath": "/work/garden/.phax/worktrees/garden-sync/review",
+        "createdAt": "2026-12-10T11:20:00.000Z"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "updatedAt: is missing"
+      }
+    },
+    {
+      "name": "constraint provider enum",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/code-review-session/0.47.0.json",
+        "shortName": "garden-sync",
+        "runId": "20261210-0912-garden",
+        "provider": "openai",
+        "sessionId": "0b6f3c2e-5d41-4e7a-9c11-2f8a7d3e9b10",
+        "worktreePath": "/work/garden/.phax/worktrees/garden-sync/review",
+        "createdAt": "2026-12-10T11:20:00.000Z",
+        "updatedAt": "2026-12-10T11:41:37.000Z"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "provider: Expected \"claude-code\" | \"codex-cli\" | \"mistral-vibe\", actual \"openai\""
+      }
+    },
+    {
+      "name": "constraint provider required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/code-review-session/0.47.0.json",
+        "shortName": "garden-sync",
+        "runId": "20261210-0912-garden",
+        "sessionId": "0b6f3c2e-5d41-4e7a-9c11-2f8a7d3e9b10",
+        "worktreePath": "/work/garden/.phax/worktrees/garden-sync/review",
+        "createdAt": "2026-12-10T11:20:00.000Z",
+        "updatedAt": "2026-12-10T11:41:37.000Z"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "provider: is missing"
+      }
+    },
+    {
+      "name": "refuses an unknown root key",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/code-review-session/0.47.0.json",
+        "shortName": "garden-sync",
+        "runId": "20261210-0912-garden",
+        "provider": "claude-code",
+        "sessionId": "0b6f3c2e-5d41-4e7a-9c11-2f8a7d3e9b10",
+        "worktreePath": "/work/garden/.phax/worktrees/garden-sync/review",
+        "createdAt": "2026-12-10T11:20:00.000Z",
+        "updatedAt": "2026-12-10T11:41:37.000Z",
+        "model": "example-model"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "model: is unexpected, expected: \"$schema\" | \"shortName\" | \"runId\" | \"provider\" | \"sessionId\" | \"worktreePath\" | \"createdAt\" | \"updatedAt\""
+      }
+    },
+    {
+      "name": "refuses a session stamped as another format",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/code-review/0.40.0.json",
+        "shortName": "garden-sync",
+        "runId": "20261210-0912-garden",
+        "provider": "claude-code",
+        "sessionId": "0b6f3c2e-5d41-4e7a-9c11-2f8a7d3e9b10",
+        "worktreePath": "/work/garden/.phax/worktrees/garden-sync/review",
+        "createdAt": "2026-12-10T11:20:00.000Z",
+        "updatedAt": "2026-12-10T11:41:37.000Z"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "$schema: https://docs.phax.run/schemas/code-review/0.40.0.json is a code-review document, not a code-review-session"
+      }
+    }
+  ],
+  "shapes": {
+    "pre-schema": [
+      {
+        "name": "accepts the spec's before example",
+        "input": {
+          "version": 1,
+          "shortName": "garden-sync",
+          "runId": "20261210-0912-garden",
+          "provider": "claude-code",
+          "sessionId": "0b6f3c2e-5d41-4e7a-9c11-2f8a7d3e9b10",
+          "worktreePath": "/work/garden/.phax/worktrees/garden-sync/review",
+          "createdAt": "2026-12-10T11:20:00.000Z",
+          "updatedAt": "2026-12-10T11:41:37.000Z"
+        },
+        "expected": {
+          "ok": true,
+          "value": {
+            "createdAt": "2026-12-10T11:20:00.000Z",
+            "provider": "claude-code",
+            "runId": "20261210-0912-garden",
+            "sessionId": "0b6f3c2e-5d41-4e7a-9c11-2f8a7d3e9b10",
+            "shortName": "garden-sync",
+            "updatedAt": "2026-12-10T11:41:37.000Z",
+            "version": 1,
+            "worktreePath": "/work/garden/.phax/worktrees/garden-sync/review"
+          }
+        }
+      },
+      {
+        "name": "accepts a session on mistral-vibe",
+        "input": {
+          "version": 1,
+          "shortName": "garden-sync",
+          "runId": "20261210-0912-garden",
+          "provider": "mistral-vibe",
+          "sessionId": "vibe-garden-0003",
+          "worktreePath": "/work/garden/.phax/worktrees/garden-sync/review",
+          "createdAt": "2026-12-10T11:20:00.000Z",
+          "updatedAt": "2026-12-10T11:41:37.000Z"
+        },
+        "expected": {
+          "ok": true,
+          "value": {
+            "createdAt": "2026-12-10T11:20:00.000Z",
+            "provider": "mistral-vibe",
+            "runId": "20261210-0912-garden",
+            "sessionId": "vibe-garden-0003",
+            "shortName": "garden-sync",
+            "updatedAt": "2026-12-10T11:41:37.000Z",
+            "version": 1,
+            "worktreePath": "/work/garden/.phax/worktrees/garden-sync/review"
+          }
+        }
+      },
+      {
+        "name": "constraint version enum",
+        "input": {
+          "version": 2,
+          "shortName": "garden-sync",
+          "runId": "20261210-0912-garden",
+          "provider": "claude-code",
+          "sessionId": "0b6f3c2e-5d41-4e7a-9c11-2f8a7d3e9b10",
+          "worktreePath": "/work/garden/.phax/worktrees/garden-sync/review",
+          "createdAt": "2026-12-10T11:20:00.000Z",
+          "updatedAt": "2026-12-10T11:41:37.000Z"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "version: Expected 1, actual 2"
+        }
+      },
+      {
+        "name": "constraint version required",
+        "input": {
+          "shortName": "garden-sync",
+          "runId": "20261210-0912-garden",
+          "provider": "claude-code",
+          "sessionId": "0b6f3c2e-5d41-4e7a-9c11-2f8a7d3e9b10",
+          "worktreePath": "/work/garden/.phax/worktrees/garden-sync/review",
+          "createdAt": "2026-12-10T11:20:00.000Z",
+          "updatedAt": "2026-12-10T11:41:37.000Z"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "version: is missing"
+        }
+      },
+      {
+        "name": "constraint shortName minLength",
+        "input": {
+          "version": 1,
+          "shortName": "",
+          "runId": "20261210-0912-garden",
+          "provider": "claude-code",
+          "sessionId": "0b6f3c2e-5d41-4e7a-9c11-2f8a7d3e9b10",
+          "worktreePath": "/work/garden/.phax/worktrees/garden-sync/review",
+          "createdAt": "2026-12-10T11:20:00.000Z",
+          "updatedAt": "2026-12-10T11:41:37.000Z"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "shortName: Expected a non empty string, actual \"\""
+        }
+      },
+      {
+        "name": "constraint shortName required",
+        "input": {
+          "version": 1,
+          "runId": "20261210-0912-garden",
+          "provider": "claude-code",
+          "sessionId": "0b6f3c2e-5d41-4e7a-9c11-2f8a7d3e9b10",
+          "worktreePath": "/work/garden/.phax/worktrees/garden-sync/review",
+          "createdAt": "2026-12-10T11:20:00.000Z",
+          "updatedAt": "2026-12-10T11:41:37.000Z"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "shortName: is missing"
+        }
+      },
+      {
+        "name": "constraint runId minLength",
+        "input": {
+          "version": 1,
+          "shortName": "garden-sync",
+          "runId": "",
+          "provider": "claude-code",
+          "sessionId": "0b6f3c2e-5d41-4e7a-9c11-2f8a7d3e9b10",
+          "worktreePath": "/work/garden/.phax/worktrees/garden-sync/review",
+          "createdAt": "2026-12-10T11:20:00.000Z",
+          "updatedAt": "2026-12-10T11:41:37.000Z"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "runId: Expected a non empty string, actual \"\""
+        }
+      },
+      {
+        "name": "constraint runId required",
+        "input": {
+          "version": 1,
+          "shortName": "garden-sync",
+          "provider": "claude-code",
+          "sessionId": "0b6f3c2e-5d41-4e7a-9c11-2f8a7d3e9b10",
+          "worktreePath": "/work/garden/.phax/worktrees/garden-sync/review",
+          "createdAt": "2026-12-10T11:20:00.000Z",
+          "updatedAt": "2026-12-10T11:41:37.000Z"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "runId: is missing"
+        }
+      },
+      {
+        "name": "constraint sessionId minLength",
+        "input": {
+          "version": 1,
+          "shortName": "garden-sync",
+          "runId": "20261210-0912-garden",
+          "provider": "claude-code",
+          "sessionId": "",
+          "worktreePath": "/work/garden/.phax/worktrees/garden-sync/review",
+          "createdAt": "2026-12-10T11:20:00.000Z",
+          "updatedAt": "2026-12-10T11:41:37.000Z"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "sessionId: Expected a non empty string, actual \"\""
+        }
+      },
+      {
+        "name": "constraint sessionId required",
+        "input": {
+          "version": 1,
+          "shortName": "garden-sync",
+          "runId": "20261210-0912-garden",
+          "provider": "claude-code",
+          "worktreePath": "/work/garden/.phax/worktrees/garden-sync/review",
+          "createdAt": "2026-12-10T11:20:00.000Z",
+          "updatedAt": "2026-12-10T11:41:37.000Z"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "sessionId: is missing"
+        }
+      },
+      {
+        "name": "constraint worktreePath minLength",
+        "input": {
+          "version": 1,
+          "shortName": "garden-sync",
+          "runId": "20261210-0912-garden",
+          "provider": "claude-code",
+          "sessionId": "0b6f3c2e-5d41-4e7a-9c11-2f8a7d3e9b10",
+          "worktreePath": "",
+          "createdAt": "2026-12-10T11:20:00.000Z",
+          "updatedAt": "2026-12-10T11:41:37.000Z"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "worktreePath: Expected a non empty string, actual \"\""
+        }
+      },
+      {
+        "name": "constraint worktreePath required",
+        "input": {
+          "version": 1,
+          "shortName": "garden-sync",
+          "runId": "20261210-0912-garden",
+          "provider": "claude-code",
+          "sessionId": "0b6f3c2e-5d41-4e7a-9c11-2f8a7d3e9b10",
+          "createdAt": "2026-12-10T11:20:00.000Z",
+          "updatedAt": "2026-12-10T11:41:37.000Z"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "worktreePath: is missing"
+        }
+      },
+      {
+        "name": "constraint createdAt minLength",
+        "input": {
+          "version": 1,
+          "shortName": "garden-sync",
+          "runId": "20261210-0912-garden",
+          "provider": "claude-code",
+          "sessionId": "0b6f3c2e-5d41-4e7a-9c11-2f8a7d3e9b10",
+          "worktreePath": "/work/garden/.phax/worktrees/garden-sync/review",
+          "createdAt": "",
+          "updatedAt": "2026-12-10T11:41:37.000Z"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "createdAt: Expected a non empty string, actual \"\""
+        }
+      },
+      {
+        "name": "constraint createdAt required",
+        "input": {
+          "version": 1,
+          "shortName": "garden-sync",
+          "runId": "20261210-0912-garden",
+          "provider": "claude-code",
+          "sessionId": "0b6f3c2e-5d41-4e7a-9c11-2f8a7d3e9b10",
+          "worktreePath": "/work/garden/.phax/worktrees/garden-sync/review",
+          "updatedAt": "2026-12-10T11:41:37.000Z"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "createdAt: is missing"
+        }
+      },
+      {
+        "name": "constraint updatedAt minLength",
+        "input": {
+          "version": 1,
+          "shortName": "garden-sync",
+          "runId": "20261210-0912-garden",
+          "provider": "claude-code",
+          "sessionId": "0b6f3c2e-5d41-4e7a-9c11-2f8a7d3e9b10",
+          "worktreePath": "/work/garden/.phax/worktrees/garden-sync/review",
+          "createdAt": "2026-12-10T11:20:00.000Z",
+          "updatedAt": ""
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "updatedAt: Expected a non empty string, actual \"\""
+        }
+      },
+      {
+        "name": "constraint updatedAt required",
+        "input": {
+          "version": 1,
+          "shortName": "garden-sync",
+          "runId": "20261210-0912-garden",
+          "provider": "claude-code",
+          "sessionId": "0b6f3c2e-5d41-4e7a-9c11-2f8a7d3e9b10",
+          "worktreePath": "/work/garden/.phax/worktrees/garden-sync/review",
+          "createdAt": "2026-12-10T11:20:00.000Z"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "updatedAt: is missing"
+        }
+      },
+      {
+        "name": "constraint provider enum",
+        "input": {
+          "version": 1,
+          "shortName": "garden-sync",
+          "runId": "20261210-0912-garden",
+          "provider": "openai",
+          "sessionId": "0b6f3c2e-5d41-4e7a-9c11-2f8a7d3e9b10",
+          "worktreePath": "/work/garden/.phax/worktrees/garden-sync/review",
+          "createdAt": "2026-12-10T11:20:00.000Z",
+          "updatedAt": "2026-12-10T11:41:37.000Z"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "provider: Expected \"claude-code\" | \"codex-cli\" | \"mistral-vibe\", actual \"openai\""
+        }
+      },
+      {
+        "name": "constraint provider required",
+        "input": {
+          "version": 1,
+          "shortName": "garden-sync",
+          "runId": "20261210-0912-garden",
+          "sessionId": "0b6f3c2e-5d41-4e7a-9c11-2f8a7d3e9b10",
+          "worktreePath": "/work/garden/.phax/worktrees/garden-sync/review",
+          "createdAt": "2026-12-10T11:20:00.000Z",
+          "updatedAt": "2026-12-10T11:41:37.000Z"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "provider: is missing"
+        }
+      },
+      {
+        "name": "refuses an unknown root key",
+        "input": {
+          "version": 1,
+          "shortName": "garden-sync",
+          "runId": "20261210-0912-garden",
+          "provider": "claude-code",
+          "sessionId": "0b6f3c2e-5d41-4e7a-9c11-2f8a7d3e9b10",
+          "worktreePath": "/work/garden/.phax/worktrees/garden-sync/review",
+          "createdAt": "2026-12-10T11:20:00.000Z",
+          "updatedAt": "2026-12-10T11:41:37.000Z",
+          "model": "example-model"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "model: is unexpected, expected: \"version\" | \"shortName\" | \"runId\" | \"provider\" | \"sessionId\" | \"worktreePath\" | \"createdAt\" | \"updatedAt\""
+        }
+      }
+    ]
+  }
+}

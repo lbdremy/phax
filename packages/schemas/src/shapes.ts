@@ -139,7 +139,8 @@ export function developmentBuildMessage(url: string, firstSupportedRelease: stri
 
 /**
  * A document without `$schema` that the pre-schema decoder rejects. Names the
- * first supported release once one is known (`FIRST_SUPPORTED_RELEASE`).
+ * format's own first `$schema` release once it has one, else says the
+ * document is older than the first release that writes `$schema`.
  */
 export function preSchemaUnsupportedMessage(
   label: string,
@@ -205,13 +206,17 @@ function decodeAs(shape: string, entry: AnyShape, input: unknown): Decoded {
  * 3. a document without `$schema`, whatever its `version`, is read only by
  *    the pre-schema decoder: the frozen `preSchema` module when the slot is
  *    filled, else `current.shape`. It resolves to shape `pre-schema`, or fails
- *    at the decoder's first violation with `preSchemaUnsupportedMessage`. No
- *    other decoder is tried. For a format born with `$schema`
- *    (`preSchema: null`) it fails at `$schema` with `missingSchemaMessage`,
- *    and no decoder is tried.
+ *    at the decoder's first violation with `preSchemaUnsupportedMessage`,
+ *    which names the format's own first `$schema` release: the first entry of
+ *    `releases`, else the current shape's name when it is a release, else
+ *    none (a format whose only shapes are `pre-schema` and `next`). No other
+ *    decoder is tried. For a format born with `$schema` (`preSchema: null`)
+ *    it fails at `$schema` with `missingSchemaMessage`, and no decoder is
+ *    tried.
  *
- * `packageVersion` defaults to `PACKAGE_VERSION` and `firstSupportedRelease`
- * to `FIRST_SUPPORTED_RELEASE`; tests inject both.
+ * `packageVersion` defaults to `PACKAGE_VERSION` and `firstSupportedRelease`,
+ * which only the development-build refusal reads, to
+ * `FIRST_SUPPORTED_RELEASE`; tests inject both.
  */
 export function defineFormat<M>(
   spec: FormatSpec<M>,
@@ -233,6 +238,7 @@ export function defineFormat<M>(
   const releaseShapes = isRelease(current.name)
     ? [...releases, [current.name, current.shape] as const]
     : releases;
+  const firstSchemaRelease = releaseShapes[0]?.[0] ?? null;
 
   function bySchemaUrl(url: unknown, input: object): Decoded {
     const parsed = parseSchemaUrl(url);
@@ -267,7 +273,7 @@ export function defineFormat<M>(
     if (read.ok) return read;
     return failure(
       read.error.path,
-      preSchemaUnsupportedMessage(label, read.error.message, firstSupportedRelease),
+      preSchemaUnsupportedMessage(label, read.error.message, firstSchemaRelease),
     );
   }
 

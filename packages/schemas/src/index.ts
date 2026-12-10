@@ -118,6 +118,7 @@ import {
   type RegistryShapes,
   type RunStatusShapes,
 } from "./formats/runDirectory.js";
+import { codeReviewSessionFormat, type CodeReviewSessionShapes } from "./formats/runFiles.js";
 import type { FormatId } from "../../../src/schemas/schemaUrl.js";
 import { makeDocumentParser } from "./document.js";
 import type { IdentifiedDocument, Parsed, ParsedDocument, ParsedShape } from "./parsed.js";
@@ -515,6 +516,20 @@ export {
   type LatestPhaseHandoff,
   type PhaseHandoffShape,
 } from "./formats/phaseHandoff.js";
+
+// The run-folder files phax wrote before $schema and stamps since the
+// stamped-run-files spec. Each schema and type is phax's own file schema and
+// type; each pre-schema schema is exported with the others below.
+export {
+  CodeReviewSessionFileSchema as CodeReviewSessionSchema,
+  type CodeReviewSessionFile as CodeReviewSession,
+} from "../../../src/schemas/codeReviewSession.js";
+export {
+  parseCodeReviewSession,
+  toLatestCodeReviewSession,
+  type CodeReviewSessionShape,
+  type LatestCodeReviewSession,
+} from "./formats/runFiles.js";
 
 // The answer a decide session returns for a hand-authored spec or plan: since
 // 0.32.0 one format per kind, whose schema and type are phax's own file schema
@@ -928,6 +943,10 @@ export {
   PhaseFileReconciliationPreSchemaSchema,
   type PhaseFileReconciliationPreSchema,
 } from "../../../src/schemas/history/phase-file-reconciliation/pre-schema.js";
+export {
+  CodeReviewSessionPreSchemaSchema,
+  type CodeReviewSessionPreSchema,
+} from "../../../src/schemas/history/code-review-session/pre-schema.js";
 
 // Fails to compile when a format id has no entry: parseDocument reads every one.
 type EveryFormat<M extends { readonly [F in FormatId]: unknown }> = M;
@@ -974,6 +993,7 @@ type DocumentShapes = EveryFormat<{
   "finding-fate-record-manifest": FindingFateRecordManifestShapes;
   "phase-handoff": PhaseHandoffShapes;
   "handoff-findings": HandoffFindingsShapes;
+  "code-review-session": CodeReviewSessionShapes;
   "phax-plan-extraction": PhaxPlanExtractionShapes;
   "spec-hand-decision-answer": SpecHandDecisionAnswerShapes;
   "plan-hand-decision-answer": PlanHandDecisionAnswerShapes;
@@ -1037,6 +1057,7 @@ export const parseDocument: (input: unknown) => ParsedDocument<DocumentShapes> =
     "finding-fate-record-manifest": findingFateRecordManifestFormat,
     "phase-handoff": phaseHandoffFormat,
     "handoff-findings": handoffFindingsFormat,
+    "code-review-session": codeReviewSessionFormat,
     "phax-plan-extraction": phaxPlanExtractionFormat,
     "spec-hand-decision-answer": specHandDecisionAnswerFormat,
     "plan-hand-decision-answer": planHandDecisionAnswerFormat,

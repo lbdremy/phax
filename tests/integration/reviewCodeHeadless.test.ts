@@ -175,8 +175,10 @@ describe("reviewCodeHeadless", () => {
     expect(Object.keys(file)).toEqual(["$schema", "findings"]);
     expect(file.$schema).toMatch(/\/code-review\//);
     expect(file.findings.map((f) => f.severity)).toEqual(["bug", "info"]);
-    expect(JSON.parse(t.fs.impl.getFile(sessionPath) ?? "")).toEqual({
-      version: 1,
+    const sessionText = t.fs.impl.getFile(sessionPath) ?? "";
+    expect(Object.keys(JSON.parse(sessionText))[0]).toBe("$schema");
+    expect(JSON.parse(sessionText)).toEqual({
+      $schema: schemaUrl("code-review-session", CURRENT_STAMPS["code-review-session"]),
       shortName: "my-run",
       runId: "my-run-001",
       provider: "claude-code",

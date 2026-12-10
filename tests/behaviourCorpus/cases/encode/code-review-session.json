@@ -1,0 +1,57 @@
+{
+  "subject": "encode/code-review-session",
+  "cases": [
+    {
+      "name": "encodes the spec's after example",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/code-review-session/0.47.0.json",
+        "shortName": "garden-sync",
+        "runId": "20261210-0912-garden",
+        "provider": "claude-code",
+        "sessionId": "0b6f3c2e-5d41-4e7a-9c11-2f8a7d3e9b10",
+        "worktreePath": "/work/garden/.phax/worktrees/garden-sync/review",
+        "createdAt": "2026-12-10T11:20:00.000Z",
+        "updatedAt": "2026-12-10T11:41:37.000Z"
+      },
+      "expected": {
+        "ok": true,
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/code-review-session/0.47.0.json",
+          "createdAt": "2026-12-10T11:20:00.000Z",
+          "provider": "claude-code",
+          "runId": "20261210-0912-garden",
+          "sessionId": "0b6f3c2e-5d41-4e7a-9c11-2f8a7d3e9b10",
+          "shortName": "garden-sync",
+          "updatedAt": "2026-12-10T11:41:37.000Z",
+          "worktreePath": "/work/garden/.phax/worktrees/garden-sync/review"
+        }
+      }
+    },
+    {
+      "name": "encodes a session on codex-cli",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/code-review-session/0.47.0.json",
+        "shortName": "garden-sync",
+        "runId": "20261210-0912-garden",
+        "provider": "codex-cli",
+        "sessionId": "rollout-garden-0002",
+        "worktreePath": "/work/garden/.phax/worktrees/garden-sync/review",
+        "createdAt": "2026-12-10T11:20:00.000Z",
+        "updatedAt": "2026-12-10T11:41:37.000Z"
+      },
+      "expected": {
+        "ok": true,
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/code-review-session/0.47.0.json",
+          "createdAt": "2026-12-10T11:20:00.000Z",
+          "provider": "codex-cli",
+          "runId": "20261210-0912-garden",
+          "sessionId": "rollout-garden-0002",
+          "shortName": "garden-sync",
+          "updatedAt": "2026-12-10T11:41:37.000Z",
+          "worktreePath": "/work/garden/.phax/worktrees/garden-sync/review"
+        }
+      }
+    }
+  ]
+}

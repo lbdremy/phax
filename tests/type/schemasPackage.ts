@@ -142,6 +142,12 @@ import type {
   LatestHandoffFindings,
   parseHandoffFindings,
   toLatestHandoffFindings,
+  CodeReviewSession,
+  CodeReviewSessionPreSchema,
+  CodeReviewSessionShape,
+  LatestCodeReviewSession,
+  parseCodeReviewSession,
+  toLatestCodeReviewSession,
   DecisionRecordManifestV0_25_0,
   DecisionRecordManifestV0_28_0,
   DecisionRecordManifestV0_30_0,
@@ -460,6 +466,11 @@ import type {
   HandoffFindingsFile as PhaxHandoffFindingsFile,
 } from "../../src/schemas/handoffFindings.js";
 import type {
+  CodeReviewSession as PhaxCodeReviewSession,
+  CodeReviewSessionFile as PhaxCodeReviewSessionFile,
+} from "../../src/schemas/codeReviewSession.js";
+import type { CodeReviewSessionPreSchema as FrozenCodeReviewSession } from "../../src/schemas/history/code-review-session/pre-schema.js";
+import type {
   DecisionRecordManifest as PhaxDecisionRecordManifest,
   DecisionRecordManifestFile as PhaxDecisionRecordManifestFile,
 } from "../../src/schemas/decisionRecord.js";
@@ -776,6 +787,7 @@ const formats: Equals<
   | "finding-fate-record-manifest"
   | "phase-handoff"
   | "handoff-findings"
+  | "code-review-session"
   | "architecture-request"
   | "architecture-report"
   | "oracle-request"
@@ -1582,6 +1594,35 @@ if (document.ok && document.format === "phase-handoff") {
 }
 if (document.ok && document.format === "handoff-findings") {
   const exact: Equals<typeof document.value, PhaxHandoffFindingsFile> = true;
+  void exact;
+}
+// The code review session phax wrote before $schema: its frozen module's type
+// as the pre-schema shape, phax's own file type as the current one, and an
+// in-memory value with neither $schema nor version.
+const codeReviewSessionTypes: [
+  Equals<CodeReviewSession, PhaxCodeReviewSessionFile>,
+  Equals<CodeReviewSessionPreSchema, FrozenCodeReviewSession>,
+  Equals<CodeReviewSessionShape, "pre-schema" | Current<"code-review-session">>,
+  Equals<ShapeValue<typeof parseCodeReviewSession, "pre-schema">, FrozenCodeReviewSession>,
+  Equals<
+    ShapeValue<typeof parseCodeReviewSession, Current<"code-review-session">>,
+    PhaxCodeReviewSessionFile
+  >,
+  Equals<LatestCodeReviewSession, PhaxCodeReviewSession>,
+  Equals<
+    Parameters<typeof toLatestCodeReviewSession>,
+    [value: FrozenCodeReviewSession | PhaxCodeReviewSessionFile]
+  >,
+] = [true, true, true, true, true, true, true];
+void codeReviewSessionTypes;
+declare const latestCodeReviewSession: LatestCodeReviewSession;
+// @ts-expect-error: the in-memory code review session carries no $schema
+void latestCodeReviewSession.$schema;
+// @ts-expect-error: the in-memory code review session carries no version
+void latestCodeReviewSession.version;
+if (document.ok && document.format === "code-review-session") {
+  const exact: Equals<typeof document.value, FrozenCodeReviewSession | PhaxCodeReviewSessionFile> =
+    true;
   void exact;
 }
 // The decide verdicts file is born with $schema: phax's own types, both ways,
