@@ -688,7 +688,9 @@ const CLOSURE_SRC_ALLOWLIST = [
   "src/schemas/brief.ts",
   "src/schemas/briefReport.ts",
   "src/schemas/codeReview.ts",
+  "src/schemas/codeReviewSession.ts",
   "src/schemas/complianceReview.ts",
+  "src/schemas/configSnapshot.ts",
   "src/schemas/costLedger.ts",
   "src/schemas/decideVerdicts.ts",
   "src/schemas/decisionRecord.ts",
@@ -701,18 +703,22 @@ const CLOSURE_SRC_ALLOWLIST = [
   "src/schemas/gateReport.ts",
   "src/schemas/gateRequest.ts",
   "src/schemas/gateTimeLift.ts",
+  "src/schemas/globalReconciliation.ts",
   "src/schemas/handDecisionAnswer.ts",
   "src/schemas/handoffFindings.ts",
+  "src/schemas/history/agent-binding/pre-schema.ts",
   "src/schemas/history/authoring-record-manifest/0.17.0.ts",
   "src/schemas/history/authoring-record-manifest/0.23.0.ts",
   "src/schemas/history/authoring-record-manifest/0.30.0.ts",
   "src/schemas/history/authoring-record-manifest/pre-schema.ts",
   "src/schemas/history/brief-record/0.20.0.ts",
+  "src/schemas/history/code-review-session/pre-schema.ts",
   "src/schemas/history/code-review/0.29.0.ts",
   "src/schemas/history/code-review/0.32.0.ts",
   "src/schemas/history/compliance-review/0.17.0.ts",
   "src/schemas/history/compliance-review/0.32.0.ts",
   "src/schemas/history/compliance-review/pre-schema.ts",
+  "src/schemas/history/config-snapshot/pre-schema.ts",
   "src/schemas/history/cost-ledger/0.25.0.ts",
   "src/schemas/history/cost-ledger/0.26.0.ts",
   "src/schemas/history/decision-record-manifest/0.25.0.ts",
@@ -729,9 +735,11 @@ const CLOSURE_SRC_ALLOWLIST = [
   "src/schemas/history/gate-attribution/0.43.0.ts",
   "src/schemas/history/gate-attribution/0.45.0.ts",
   "src/schemas/history/gate-attribution/pre-schema.ts",
+  "src/schemas/history/global-file-reconciliation/pre-schema.ts",
   "src/schemas/history/hand-decision-answer/0.25.0.ts",
   "src/schemas/history/interactive-handoff/0.26.0.ts",
   "src/schemas/history/interactive-session/0.26.0.ts",
+  "src/schemas/history/model-resolution/pre-schema.ts",
   "src/schemas/history/oracle-request/0.26.0.ts",
   "src/schemas/history/phase-file-reconciliation/0.17.0.ts",
   "src/schemas/history/phase-file-reconciliation/0.26.0.ts",
@@ -768,6 +776,7 @@ const CLOSURE_SRC_ALLOWLIST = [
   "src/schemas/history/plan-document/0.38.0.ts",
   "src/schemas/history/plan-document/pre-schema.ts",
   "src/schemas/history/plan-lint/0.34.0.ts",
+  "src/schemas/history/publication/pre-schema.ts",
   "src/schemas/history/registry/0.17.0.ts",
   "src/schemas/history/registry/pre-schema.ts",
   "src/schemas/history/review-record-manifest/0.29.0.ts",
@@ -779,6 +788,7 @@ const CLOSURE_SRC_ALLOWLIST = [
   "src/schemas/history/run-status/0.26.0.ts",
   "src/schemas/history/run-status/0.33.0.ts",
   "src/schemas/history/run-status/pre-schema.ts",
+  "src/schemas/history/security-posture/pre-schema.ts",
   "src/schemas/history/spec-approval-record/0.19.0.ts",
   "src/schemas/history/spec-approvals/pre-schema.ts",
   "src/schemas/history/spec-document/0.17.0.ts",
@@ -787,7 +797,9 @@ const CLOSURE_SRC_ALLOWLIST = [
   "src/schemas/history/spec-document/pre-schema.ts",
   "src/schemas/interactiveHandoff.ts",
   "src/schemas/interactiveSession.ts",
+  "src/schemas/modelResolution.ts",
   "src/schemas/pathClass.ts",
+  "src/schemas/phaseAgentBinding.ts",
   "src/schemas/phaseHandoff.ts",
   "src/schemas/phaxPlan.ts",
   "src/schemas/planDocument.ts",
@@ -796,6 +808,7 @@ const CLOSURE_SRC_ALLOWLIST = [
   "src/schemas/planOverview.ts",
   "src/schemas/planPath.ts",
   "src/schemas/providerId.ts",
+  "src/schemas/publication.ts",
   "src/schemas/questions.ts",
   "src/schemas/reconciliation.ts",
   "src/schemas/refusal/adapter.ts",
@@ -811,6 +824,7 @@ const CLOSURE_SRC_ALLOWLIST = [
   "src/schemas/runList.ts",
   "src/schemas/runRecord.ts",
   "src/schemas/schemaUrl.ts",
+  "src/schemas/securityPosture.ts",
   "src/schemas/sessionId.ts",
   "src/schemas/specApprovalRecord.ts",
   "src/schemas/specDocument.ts",
@@ -818,25 +832,6 @@ const CLOSURE_SRC_ALLOWLIST = [
   "src/schemas/strictString.ts",
   "src/schemas/surface.ts",
   "src/schemas/testLine.ts",
-];
-// Lifted for the stamped-run-files run: it stamps the seven run-folder files, each with its
-// current-shape module and a frozen pre-schema module, which brings these modules into the
-// closure. The restore after the run moves them into CLOSURE_SRC_ALLOWLIST and removes this list.
-const CLOSURE_SRC_PENDING = [
-  "src/schemas/codeReviewSession.ts",
-  "src/schemas/configSnapshot.ts",
-  "src/schemas/globalReconciliation.ts",
-  "src/schemas/history/agent-binding/pre-schema.ts",
-  "src/schemas/history/code-review-session/pre-schema.ts",
-  "src/schemas/history/config-snapshot/pre-schema.ts",
-  "src/schemas/history/global-file-reconciliation/pre-schema.ts",
-  "src/schemas/history/model-resolution/pre-schema.ts",
-  "src/schemas/history/publication/pre-schema.ts",
-  "src/schemas/history/security-posture/pre-schema.ts",
-  "src/schemas/modelResolution.ts",
-  "src/schemas/phaseAgentBinding.ts",
-  "src/schemas/publication.ts",
-  "src/schemas/securityPosture.ts",
 ];
 const CLOSURE_FORBIDDEN_DIRS = ["src/app/", "src/ports/", "src/infra/", "src/cli/"];
 // The bridge reads phax's own files; it is phax's, never published.
@@ -896,9 +891,7 @@ describe("architectural guard: schemas package closure", () => {
   });
 
   it("reaches exactly the allowlisted src/ modules", () => {
-    expect(
-      files.filter((rel) => rel.startsWith("src/") && !CLOSURE_SRC_PENDING.includes(rel)),
-    ).toEqual(CLOSURE_SRC_ALLOWLIST);
+    expect(files.filter((rel) => rel.startsWith("src/"))).toEqual(CLOSURE_SRC_ALLOWLIST);
   });
 
   it("imports no Node or @effect/platform module and references no Deno global", () => {
@@ -1047,32 +1040,7 @@ describe("architectural guard: phax never imports packages/", () => {
 // Every persisted file phax reads goes through the bridge. Each format's file
 // decoder may be named only by the bridge and by the src/schemas module that
 // declares it; any other src/ module reads the file through a bridge reader.
-// Lifted for the stamped-run-files run: it registers these seven formats, whose decoders the
-// restore after the run adds below; until then they are not named here. The restore removes this
-// list, the type and the predicate.
-type BridgePendingFormat =
-  | "agent-binding"
-  | "code-review-session"
-  | "config-snapshot"
-  | "global-file-reconciliation"
-  | "model-resolution"
-  | "publication"
-  | "security-posture";
-const BRIDGE_ONLY_PENDING: ReadonlyArray<string> = [
-  "agent-binding",
-  "code-review-session",
-  "config-snapshot",
-  "global-file-reconciliation",
-  "model-resolution",
-  "publication",
-  "security-posture",
-];
-function bridgeGuarded(id: FormatId): id is Exclude<FormatId, BridgePendingFormat> {
-  return !BRIDGE_ONLY_PENDING.includes(id);
-}
-const BRIDGE_ONLY_DECODERS: {
-  readonly [F in Exclude<FormatId, BridgePendingFormat>]: ReadonlyArray<string>;
-} = {
+const BRIDGE_ONLY_DECODERS: { readonly [F in FormatId]: ReadonlyArray<string> } = {
   registry: ["decodeRegistryFile"],
   "run-status": ["decodeRunStatusFile"],
   "phase-status": ["decodePhaseStatusFile"],
@@ -1123,6 +1091,13 @@ const BRIDGE_ONLY_DECODERS: {
   "phax-plan-extraction": ["decodePlanExtractionAnswer"],
   "phase-handoff": ["decodePhaseHandoffFile"],
   "handoff-findings": ["decodeHandoffFindingsFile"],
+  "code-review-session": ["decodeCodeReviewSessionFile"],
+  publication: ["decodePublicationFile"],
+  "agent-binding": ["decodeAgentBindingFile"],
+  "model-resolution": ["decodeModelResolutionFile"],
+  "global-file-reconciliation": ["decodeGlobalFileReconciliationFile"],
+  "config-snapshot": ["decodeConfigSnapshotFile"],
+  "security-posture": ["decodeSecurityPostureFile"],
 };
 
 /** Whether `content` names `name` as a whole word. */
@@ -1140,7 +1115,6 @@ describe("architectural guard: only the bridge names a file decoder", () => {
 
   it("names at least one file decoder for every format", () => {
     for (const formatId of FORMAT_IDS) {
-      if (!bridgeGuarded(formatId)) continue;
       expect(BRIDGE_ONLY_DECODERS[formatId].length, formatId).toBeGreaterThan(0);
     }
   });
