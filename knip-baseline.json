@@ -1784,12 +1784,6 @@
       "reason": "debt"
     },
     {
-      "type": "types",
-      "file": "src/schemas/globalReconciliation.ts",
-      "name": "GlobalFileEntry",
-      "reason": "debt"
-    },
-    {
       "type": "exports",
       "file": "src/schemas/interactiveHandoff.ts",
       "name": "encodeInteractiveHandoffFile",
