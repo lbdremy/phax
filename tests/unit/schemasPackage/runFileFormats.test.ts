@@ -1,0 +1,84 @@
+// The run files of spec stamped-run-files in @lbdremy/phax-schemas: each
+// parse function reads the current document at its current shape and the
+// document phax wrote before `$schema` as `pre-schema`, its upgrade gives both
+// the same value, and parseDocument identifies a stamped document by its
+// `$schema` alone. Stamps and shape names come from currentSchemaUrl and
+// CURRENT_SHAPES, never named literally.
+import { describe, expect, it } from "vitest";
+import { CURRENT_SHAPES } from "../../../packages/schemas/src/generated/index.js";
+import {
+  parseCodeReviewSession,
+  parseDocument,
+  toLatestCodeReviewSession,
+} from "../../../packages/schemas/src/index.js";
+import { preSchemaUnsupportedMessage } from "../../../packages/schemas/src/shapes.js";
+import { currentSchemaUrl } from "../../../src/schemas/persisted.js";
+import { isRelease } from "../../../src/schemas/schemaUrl.js";
+
+describe("code-review-session", () => {
+  // The facts of the spec's §6 before and after examples.
+  const session = {
+    shortName: "garden-sync",
+    runId: "20261210-0912-garden",
+    provider: "claude-code",
+    sessionId: "0b6f3c2e-5d41-4e7a-9c11-2f8a7d3e9b10",
+    worktreePath: "/work/garden/.phax/worktrees/garden-sync/review",
+    createdAt: "2026-12-10T11:20:00.000Z",
+    updatedAt: "2026-12-10T11:41:37.000Z",
+  } as const;
+  const before = { version: 1, ...session } as const;
+  const after = { $schema: currentSchemaUrl("code-review-session"), ...session };
+
+  it("reads the after example at the current shape", () => {
+    expect(parseCodeReviewSession(after)).toEqual({
+      ok: true,
+      shape: CURRENT_SHAPES["code-review-session"],
+      value: after,
+    });
+  });
+
+  it("reads the before example as pre-schema", () => {
+    expect(parseCodeReviewSession(before)).toEqual({
+      ok: true,
+      shape: "pre-schema",
+      value: before,
+    });
+  });
+
+  it("upgrades both examples to the same value, with neither $schema nor version", () => {
+    expect(toLatestCodeReviewSession(after)).toEqual(session);
+    expect(toLatestCodeReviewSession(before)).toEqual(session);
+  });
+
+  it("refuses a stamped document carrying version at version", () => {
+    const result = parseCodeReviewSession({ ...after, version: 1 });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error.path).toBe("version");
+  });
+
+  // Until a release renames `next`, no release has written its $schema: the
+  // refusal names none. Once one has, it names that release.
+  it("refuses a document without $schema outside the pre-schema shape as older than its first $schema release", () => {
+    const current = CURRENT_SHAPES["code-review-session"];
+    const result = parseCodeReviewSession(session);
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.error.path).toBe("version");
+    expect(result.error.message).toBe(
+      preSchemaUnsupportedMessage(
+        "code review session",
+        "is missing",
+        isRelease(current) ? current : null,
+      ),
+    );
+  });
+
+  it("is identified by parseDocument from its $schema as code-review-session", () => {
+    expect(parseDocument(after)).toEqual({
+      ok: true,
+      format: "code-review-session",
+      shape: CURRENT_SHAPES["code-review-session"],
+      value: after,
+    });
+  });
+});

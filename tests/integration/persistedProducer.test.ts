@@ -344,6 +344,8 @@ function formatAt(
   // The session's answer under `.phax-context` holds the contract's `version`,
   // not a persisted file.
   if (name === "code-review.json" && !location.includes("/.phax-context/")) return "code-review";
+  // The headless review writes its session record beside code-review.json.
+  if (name === "code-review-session.json") return "code-review-session";
   if (name === "cost-ledger.json") return "cost-ledger";
   if (name === "gate-attribution.json") return "gate-attribution";
   // A gate attempt's step record holds the gate-attribution format.
@@ -817,7 +819,8 @@ async function driveWriters(): Promise<ReadonlyArray<Written>> {
 
   // A headless code review with a fake agent, whose final message phax
   // decodes. The answer is the file's own shape: the run folder's
-  // code-review.json is the persisted file.
+  // code-review.json is the persisted file, and code-review-session.json the
+  // session record written beside it.
   backend.impl.addRunResponse({
     sessionId: "session-code-review" as ClaudeSessionId,
     outputPath: `${RUN_PATH}/code-review.session.jsonl`,

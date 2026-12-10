@@ -112,6 +112,11 @@ import {
   type RegistryPreSchema,
 } from "../../../src/schemas/history/registry/pre-schema.js";
 import {
+  CodeReviewSessionPreSchemaSchema,
+  type CodeReviewSessionPreSchema,
+} from "../../../src/schemas/history/code-review-session/pre-schema.js";
+import { CodeReviewSessionFileSchema } from "../../../src/schemas/codeReviewSession.js";
+import {
   RunStatusPreSchemaSchema,
   type RunStatusPreSchema,
 } from "../../../src/schemas/history/run-status/pre-schema.js";
@@ -392,6 +397,17 @@ const gateAttribution = {
     { command: "pnpm test", surface: "local", result: "fail" },
   ],
 } satisfies GateAttributionPreSchema;
+
+const codeReviewSession: CodeReviewSessionPreSchema = {
+  version: 1,
+  shortName: "example-run",
+  runId: RUN_ID,
+  provider: "claude-code",
+  sessionId: "session-0001",
+  worktreePath: "/work/example/.phax/worktrees/example-run/review",
+  createdAt: CREATED_AT,
+  updatedAt: UPDATED_AT,
+};
 
 const phaseFileReconciliation: PhaseFileReconciliationPreSchema = {
   phaseId: "phase-01",
@@ -784,6 +800,7 @@ export const preSchemaDocuments: { readonly [F in PreSchemaFormatId]: Doc } = {
   ),
   "spec-document": encoded(SpecDocumentPreSchemaSchema, specDocument),
   "plan-document": encoded(PlanDocumentPreSchemaSchema, planDocument),
+  "code-review-session": encoded(CodeReviewSessionPreSchemaSchema, codeReviewSession),
 };
 
 /** A pre-schema value as phax holds it in memory: the same fields, without `version`. */
@@ -1490,6 +1507,10 @@ export const validDocuments: { readonly [F in FormatId]: Doc } = {
         { paths: ["src/app/csv.ts"], why: "moved from src/legacy/ so the export owns it" },
       ],
     }),
+  ),
+  "code-review-session": encoded(
+    CodeReviewSessionFileSchema,
+    withSchemaUrl("code-review-session", stepped(codeReviewSession)),
   ),
   "handoff-findings": encoded(
     HandoffFindingsFileSchema,

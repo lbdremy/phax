@@ -25,6 +25,7 @@ import * as phaxPlanV0_26_0 from "../../../src/schemas/history/phax-plan/0.26.0.
 import * as planApprovalRecordV0_19_0 from "../../../src/schemas/history/plan-approval-record/0.19.0.js";
 import * as specApprovalRecordV0_19_0 from "../../../src/schemas/history/spec-approval-record/0.19.0.js";
 import * as authoringRecordManifest from "../../../src/schemas/history/authoring-record-manifest/pre-schema.js";
+import * as codeReviewSession from "../../../src/schemas/history/code-review-session/pre-schema.js";
 import * as complianceReview from "../../../src/schemas/history/compliance-review/pre-schema.js";
 import * as gateAttribution from "../../../src/schemas/history/gate-attribution/pre-schema.js";
 import * as phaseFileReconciliation from "../../../src/schemas/history/phase-file-reconciliation/pre-schema.js";
@@ -59,6 +60,7 @@ const FROZEN_MODULES: { readonly [F in PreSchemaFormatId]: object } = {
   "phase-file-reconciliation": phaseFileReconciliation,
   "spec-document": specDocument,
   "plan-document": planDocument,
+  "code-review-session": codeReviewSession,
 };
 
 function pascal(id: FormatId): string {
@@ -95,6 +97,8 @@ describe("schemas package entry", () => {
       "BriefRequestSchema",
       "CodeReviewAnswerSchema",
       "CodeReviewSchema",
+      "CodeReviewSessionPreSchemaSchema",
+      "CodeReviewSessionSchema",
       "CodeReviewV0_29_0Schema",
       "CodeReviewV0_32_0Schema",
       "ComplianceReviewAnswerSchema",
@@ -223,6 +227,7 @@ describe("schemas package entry", () => {
       "parseBriefRequest",
       "parseCodeReview",
       "parseCodeReviewAnswer",
+      "parseCodeReviewSession",
       "parseComplianceReview",
       "parseComplianceReviewAnswer",
       "parseCostLedger",
@@ -272,6 +277,7 @@ describe("schemas package entry", () => {
       "toLatestBriefRequest",
       "toLatestCodeReview",
       "toLatestCodeReviewAnswer",
+      "toLatestCodeReviewSession",
       "toLatestComplianceReview",
       "toLatestComplianceReviewAnswer",
       "toLatestCostLedger",

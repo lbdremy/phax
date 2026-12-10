@@ -32,7 +32,9 @@ export const SCHEMA_URL_BASE = "https://docs.phax.run/schemas";
  * same spec, never saved; then the `record.json` of a finding's fate record on
  * phax/records/v1, of the same spec; then the phase handoff a headless phase
  * hands back and the handoff findings its accepted handoff leaves, of spec
- * phase-handoff-answered.
+ * phase-handoff-answered; then the run-folder files phax wrote before
+ * `$schema` and now stamps, of spec stamped-run-files, each with a pre-schema
+ * shape.
  */
 export const FORMAT_IDS = [
   "registry",
@@ -83,6 +85,7 @@ export const FORMAT_IDS = [
   "finding-fate-record-manifest",
   "phase-handoff",
   "handoff-findings",
+  "code-review-session",
 ] as const;
 
 export type FormatId = (typeof FORMAT_IDS)[number];

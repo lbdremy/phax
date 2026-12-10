@@ -69,6 +69,16 @@
 // prints (`readArchitectureReport`). Each reads only stamps from its format's current stamp
 // up to the running version, refuses an older shape and any other format by
 // name, and names the URL it reads.
+//
+// A run file — one of the files of a run folder phax wrote before `$schema`
+// and stamps since the stamped-run-files spec (code-review-session.json first)
+// — is read through `readRunFile`, on `readPersisted`, and its reader answers a
+// `RunFileRead`: the value tagged with the shape it was read in, `current` (a
+// stamped document, its `$schema` dropped) or `pre-schema` (an unstamped one,
+// read by the frozen module and given to the reader's `fromPreSchema`). A
+// caller that must refuse a pre-schema file tells it by that tag; a newer
+// stamp is refused as `readPersisted` refuses it, and a failure's message
+// starts with the file.
 import { Array as Arr, Result, type Schema, absurd } from "effect";
 import { describePlanPathProblem, readPlanPath } from "../domain/plan/planPath.js";
 import {
@@ -111,6 +121,8 @@ import {
 } from "./brief.js";
 import { decodeArchitectureReportFile, type ArchitectureReportFile } from "./architecture.js";
 import { decodeBriefReportFile, type BriefReportFile } from "./briefReport.js";
+import { decodeCodeReviewSessionFile, type CodeReviewSession } from "./codeReviewSession.js";
+import { decodeCodeReviewSessionPreSchema } from "./history/code-review-session/pre-schema.js";
 import {
   decodeCodeReviewFile,
   type CodeReview,
@@ -474,6 +486,66 @@ export function readSchemaBornPersisted<Current, InMemory>(
 }
 
 type Reader<T> = (file: string, input: unknown) => Result.Result<T, PersistedReadError>;
+
+/**
+ * A run file as read, tagged with the shape it was written in: `current` for a
+ * document with `$schema` (its value without `$schema`), `pre-schema` for one
+ * written before it (its value as the reader's `fromPreSchema` gives it).
+ */
+export type RunFileRead<Current, PreSchema = Current> =
+  | { readonly shape: "current"; readonly value: Current }
+  | { readonly shape: "pre-schema"; readonly value: PreSchema };
+
+/** How one run file is read: its two decoders, and the pre-schema value's step to what its reader answers. */
+interface RunFileSpec<CurrentFile extends { readonly $schema: string }, PreSchema, PreSchemaValue> {
+  readonly format: PreSchemaFormatId;
+  readonly label: string;
+  readonly file: string;
+  readonly decodeCurrent: Decode<CurrentFile>;
+  readonly decodePreSchema: Decode<PreSchema>;
+  readonly fromPreSchema: (value: PreSchema) => PreSchemaValue;
+}
+
+/**
+ * Reads one parsed JSON document as a run file, through `readPersisted`: a
+ * document with `$schema` is read by the current decoder and answered as
+ * `current` without its `$schema`; one without is read by the frozen
+ * pre-schema decoder and answered as `pre-schema`. Never throws.
+ */
+function readRunFile<CurrentFile extends { readonly $schema: string }, PreSchema, PreSchemaValue>(
+  input: unknown,
+  spec: RunFileSpec<CurrentFile, PreSchema, PreSchemaValue>,
+): Result.Result<RunFileRead<Omit<CurrentFile, "$schema">, PreSchemaValue>, PersistedReadError> {
+  return readPersisted<
+    CurrentFile,
+    PreSchema,
+    RunFileRead<Omit<CurrentFile, "$schema">, PreSchemaValue>
+  >(input, {
+    format: spec.format,
+    label: spec.label,
+    file: spec.file,
+    decodeCurrent: spec.decodeCurrent,
+    decodePreSchema: spec.decodePreSchema,
+    fromCurrent: ({ $schema: _schema, ...value }) => ({ shape: "current", value }),
+    fromPreSchema: (value) =>
+      Result.succeed({ shape: "pre-schema", value: spec.fromPreSchema(value) }),
+  });
+}
+
+/**
+ * Reads a run's `code-review-session.json`. One written before `$schema`
+ * (version 1) carries every fact the stamped one does, so its value is lifted
+ * by dropping `version`.
+ */
+export const readCodeReviewSessionFile: Reader<RunFileRead<CodeReviewSession>> = (file, input) =>
+  readRunFile(input, {
+    format: "code-review-session",
+    label: "code review session",
+    file,
+    decodeCurrent: decodeCodeReviewSessionFile,
+    decodePreSchema: decodeCodeReviewSessionPreSchema,
+    fromPreSchema: ({ version: _version, ...session }) => session,
+  });
 
 /**
  * The `$schema` phax writes for `formatId`: its current stamp, which names the

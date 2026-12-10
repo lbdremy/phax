@@ -29,7 +29,11 @@ import {
   type PersistedCodeReview,
 } from "../schemas/codeReview.js";
 import { assignCodeReviewIds, numberRunFindings } from "../domain/findings/runFindings.js";
-import { readComplianceReviewFile } from "../schemas/persisted.js";
+import {
+  readCodeReviewSessionFile,
+  readComplianceReviewFile,
+  withSchemaUrl,
+} from "../schemas/persisted.js";
 import {
   CODE_REVIEW_RETRY_STREAM_FILENAME,
   codeReviewRefusedTwiceMessage,
@@ -50,8 +54,7 @@ import {
 } from "./reviewEntry.js";
 import { PHAX_REVIEW_SKILL } from "../domain/skills/catalog.js";
 import {
-  decodeCodeReviewSession,
-  encodeCodeReviewSession,
+  encodeCodeReviewSessionFile,
   type CodeReviewSession,
 } from "../schemas/codeReviewSession.js";
 import { answerJsonSchema } from "../schemas/answerSchemas.js";
@@ -145,9 +148,9 @@ export function prepareCodeReviewSession(
       if (Result.isSuccess(sessionReadResult)) {
         try {
           const sessionJson = JSON.parse(sessionReadResult.success);
-          const sessionDecodeResult = decodeCodeReviewSession(sessionJson);
+          const sessionDecodeResult = readCodeReviewSessionFile(sessionRecordPath, sessionJson);
           if (Result.isSuccess(sessionDecodeResult)) {
-            existingSession = sessionDecodeResult.success;
+            existingSession = sessionDecodeResult.success.value;
           }
         } catch {
           // Malformed JSON — treat as no record, fall through to new session
@@ -184,7 +187,11 @@ export function prepareCodeReviewSession(
       const updated: CodeReviewSession = { ...existingSession, updatedAt: opts.nowIso };
       yield* fs.writeAtomic(
         sessionRecordPath,
-        JSON.stringify(encodeCodeReviewSession(updated), null, 2),
+        JSON.stringify(
+          encodeCodeReviewSessionFile(withSchemaUrl("code-review-session", updated)),
+          null,
+          2,
+        ),
       );
 
       yield* telemetry.recordEvent(
@@ -316,7 +323,6 @@ export function prepareCodeReviewSession(
     );
 
     const sessionRecord: CodeReviewSession = {
-      version: 1,
       shortName: info.shortName,
       runId: info.runId,
       provider,
@@ -327,7 +333,11 @@ export function prepareCodeReviewSession(
     };
     yield* fs.writeAtomic(
       sessionRecordPath,
-      JSON.stringify(encodeCodeReviewSession(sessionRecord), null, 2),
+      JSON.stringify(
+        encodeCodeReviewSessionFile(withSchemaUrl("code-review-session", sessionRecord)),
+        null,
+        2,
+      ),
     );
 
     yield* telemetry.recordEvent(
@@ -696,7 +706,6 @@ export function reviewCodeHeadless(
     const reviewPath = join(info.runPath, CODE_REVIEW_JSON_FILENAME);
     const sessionPath = join(info.runPath, CODE_REVIEW_SESSION_FILENAME);
     const session: CodeReviewSession = {
-      version: 1,
       shortName: info.shortName,
       runId: info.runId,
       provider,
@@ -713,7 +722,14 @@ export function reviewCodeHeadless(
       : undefined;
     yield* fs.writeAtomic(reviewPath, codeReviewFileText(review));
     const sessionWrite = yield* Effect.result(
-      fs.writeAtomic(sessionPath, JSON.stringify(encodeCodeReviewSession(session), null, 2)),
+      fs.writeAtomic(
+        sessionPath,
+        JSON.stringify(
+          encodeCodeReviewSessionFile(withSchemaUrl("code-review-session", session)),
+          null,
+          2,
+        ),
+      ),
     );
     if (Result.isFailure(sessionWrite)) {
       yield* previousReview === undefined

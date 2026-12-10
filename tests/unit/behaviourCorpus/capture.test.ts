@@ -342,6 +342,33 @@ describe("expectedAt", () => {
       refusal: "$schema: 0.99.0 is newer than @lbdremy/phax-schemas 0.39.0",
     });
   });
+
+  // A format whose first `$schema` release is 0.38.0: its pre-schema refusal names no
+  // release until the cut, and that release from the cut on.
+  const preSchemaRefused: Expected = {
+    ok: false,
+    refusal: "version: demo {older-than-release:0.38.0} — not supported (is missing)",
+  };
+
+  it("words a pre-schema refusal without a release while its first release is not cut", () => {
+    expect(expectedAt(preSchemaRefused, opened, { n: 1 })).toEqual({
+      ok: false,
+      refusal:
+        "version: demo older than the first release that writes $schema — not supported (is missing)",
+    });
+  });
+
+  it.each([
+    ["the cut", cut],
+    ["the next opening", reopened],
+    ["a later cycle", later],
+  ])("names a format's first release in a pre-schema refusal on %s", (_tree, tree) => {
+    expect(expectedAt(preSchemaRefused, tree, { n: 1 })).toEqual({
+      ok: false,
+      refusal:
+        "version: demo older than phax 0.38.0, the first supported release — not supported (is missing)",
+    });
+  });
 });
 
 describe("parseReleaseLedger", () => {

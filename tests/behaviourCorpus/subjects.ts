@@ -54,6 +54,7 @@ import {
   parseFindingFateRecordManifest,
   parseHandoffFindings,
   parsePhaseHandoff,
+  parseCodeReviewSession,
   parseFindingList,
   parsePlanLint,
   parsePlanOverview,
@@ -214,6 +215,11 @@ import {
   decodeHandoffFindingsFile,
 } from "../../src/schemas/handoffFindings.js";
 import { PhaseHandoffFileSchema, decodePhaseHandoffFile } from "../../src/schemas/phaseHandoff.js";
+import {
+  decodeCodeReviewSessionFile,
+  encodeCodeReviewSessionFile,
+} from "../../src/schemas/codeReviewSession.js";
+import { decodeCodeReviewSessionPreSchema } from "../../src/schemas/history/code-review-session/pre-schema.js";
 import { decodeFindingListFile, encodeFindingListFile } from "../../src/schemas/findingList.js";
 import { decodePlanLintFile, encodePlanLintFile } from "../../src/schemas/planLint.js";
 import { decodePlanOverviewFile, encodePlanOverviewFile } from "../../src/schemas/planOverview.js";
@@ -475,6 +481,7 @@ const PACKAGE_PARSERS: { readonly [F in FormatId]: PackageParse } = {
   "finding-fate-record-manifest": parseFindingFateRecordManifest,
   "phase-handoff": parsePhaseHandoff,
   "handoff-findings": parseHandoffFindings,
+  "code-review-session": parseCodeReviewSession,
 };
 
 function isFormatId(id: string): id is FormatId {
@@ -526,6 +533,7 @@ const FROZEN_SUBJECTS = new Map<string, Subject>([
   frozen("brief-record/0.20.0", decodeBriefRecordV0_20_0, "package"),
   frozen("code-review/0.29.0", decodeCodeReviewV0_29_0, "first"),
   frozen("code-review/0.32.0", decodeCodeReviewV0_32_0, "first"),
+  frozen("code-review-session/pre-schema", decodeCodeReviewSessionPreSchema, "first"),
   frozen("compliance-review/0.17.0", decodeComplianceReviewV0_17_0, "first"),
   frozen("compliance-review/0.32.0", decodeComplianceReviewV0_32_0, "first"),
   frozen("compliance-review/pre-schema", decodeComplianceReviewPreSchema, "first"),
@@ -664,6 +672,7 @@ const WRITTEN_FORMAT_IDS = [
   "finding-fate-record-manifest",
   "phase-handoff",
   "handoff-findings",
+  "code-review-session",
 ] as const satisfies ReadonlyArray<FormatId>;
 
 type WrittenFormatId = (typeof WRITTEN_FORMAT_IDS)[number];
@@ -771,6 +780,9 @@ const ENCODE_SUBJECTS: { readonly [F in WrittenFormatId]: Subject } = {
     decodeHandoffFindingsFile,
     Schema.encodeSync(HandoffFindingsFileSchema),
   ),
+  // the code review session: decodeCodeReviewSessionFile (how readCodeReviewSessionFile reads it),
+  // encodeCodeReviewSessionFile.
+  "code-review-session": roundTrip(decodeCodeReviewSessionFile, encodeCodeReviewSessionFile),
 };
 
 function isWrittenFormatId(id: string): id is WrittenFormatId {

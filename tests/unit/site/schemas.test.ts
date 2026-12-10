@@ -73,6 +73,16 @@ function servedFrom(id: string): string | undefined {
     .toSorted(compareReleases)[0];
 }
 
+/**
+ * Whether a format's only snapshots are `pre-schema` and `next`: a format
+ * phax wrote before `$schema` and stamps from the opened release, which no
+ * release has served yet.
+ */
+function stampedSinceOpened(id: string): boolean {
+  const names = [...(real.snapshots.get(id)?.keys() ?? [])].toSorted();
+  return names.length === 2 && names[0] === "next" && names[1] === "pre-schema";
+}
+
 function namesOf(
   snapshots: ReadonlyMap<string, ReadonlyMap<string, Uint8Array>>,
 ): Map<string, ReadonlyArray<string>> {
@@ -83,12 +93,15 @@ describe("servedSchemas on the real ledger and snapshots", () => {
   const ledger = parseLedger(real.ledger ?? "");
 
   // A format born with $schema is served from the release whose snapshot
-  // first names it; every format with a pre-schema shape from 0.17.0.
+  // first names it; every format with a pre-schema shape from 0.17.0, or from
+  // no release at all while its only snapshots are pre-schema and next.
   it("serves one /schemas/<id>/<release>.json per format and release from the format's first, 0.17.0 byte for byte", () => {
     expect(ledger?.releases[0]).toBe("0.17.0");
     if (ledger === undefined) return;
     expect(compareReleases(ledger.releases.at(-1) ?? "", realVersion)).toBeLessThanOrEqual(0);
-    for (const id of PRE_SCHEMA_FORMAT_IDS) expect(servedFrom(id), id).toBe("0.17.0");
+    for (const id of PRE_SCHEMA_FORMAT_IDS) {
+      expect(servedFrom(id), id).toBe(stampedSinceOpened(id) ? undefined : "0.17.0");
+    }
     const served = servedSchemas(ledger, real.snapshots);
     expect([...served.files.keys()].toSorted()).toEqual(
       ledger.releases
@@ -100,7 +113,7 @@ describe("servedSchemas on the real ledger and snapshots", () => {
         )
         .toSorted(),
     );
-    for (const id of PRE_SCHEMA_FORMAT_IDS) {
+    for (const id of PRE_SCHEMA_FORMAT_IDS.filter((format) => !stampedSinceOpened(format))) {
       expect(served.files.get(`/schemas/${id}/0.17.0.json`)).toEqual(
         readFileSync(join(repoRoot, snapshotPath(id, "0.17.0"))),
       );
@@ -132,7 +145,8 @@ describe("servedSchemas on a made-up ledger", () => {
   const served = servedSchemas({ releases: ["0.17.0", "0.18.0"] }, snapshots);
 
   it("serves each format's latest release-named snapshot at or before each release", () => {
-    expect(served.files.size).toBe(26);
+    // Each format with a pre-schema shape at both releases.
+    expect(served.files.size).toBe(PRE_SCHEMA_FORMAT_IDS.length * 2);
     expect(served.files.get("/schemas/registry/0.18.0.json")).toBe(
       snapshots.get("registry")?.get("0.18.0"),
     );
@@ -381,8 +395,9 @@ describe("the generator serves the schemas", () => {
       "persisted-formats",
       "served-json-schemas",
     ]);
+    const formats = PRE_SCHEMA_FORMAT_IDS.length;
     expect(schemasLine(result.summary)).toBe(
-      "site: schemas — 13 served (ledger: 1 × 13 formats), ledger ends at or below package.json",
+      `site: schemas — ${formats} served (ledger: 1 × ${formats} formats), ledger ends at or below package.json`,
     );
   });
 

@@ -16,12 +16,15 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { PACKAGE_VERSION } from "../../../packages/schemas/src/generated/index.js";
 import {
+  expectedAt,
   parseCorpusFile,
   parseReleaseLedger,
   shapeAt,
   type CorpusFile,
   type FormatCaseFile,
+  type ReplayTree,
 } from "../../behaviourCorpus/corpus.js";
 
 const repoRoot = fileURLToPath(new URL("../../../", import.meta.url));
@@ -228,10 +231,32 @@ function constraintPaths(schema: JsonObject): Constraint[] {
   );
 }
 
-/** Whether a refusal line names the path of the constraint case `name` (see the test). */
-function refusedAtItsPath(name: string, refusal: string): boolean {
+/** The lowest release a format has a snapshot for, or undefined when it has none. */
+function firstRelease(id: string): string | undefined {
+  return readdirSync(`${snapshotsRoot}${id}`)
+    .map((name) => name.replace(/\.schema\.json$/, ""))
+    .filter((name) => /^\d+\.\d+\.\d+$/.test(name))
+    .toSorted(compareReleases)
+    .at(0);
+}
+
+/**
+ * How the package words a document of format `id` without `$schema` that its
+ * pre-schema decoder refuses: older than its own first `$schema` release, its
+ * lowest release-named snapshot, or, with none yet, older than the first
+ * release that writes `$schema`.
+ */
+function olderThanFirstRelease(id: string): string {
+  const first = firstRelease(id);
+  return first === undefined
+    ? "older than the first release that writes $schema"
+    : `older than phax ${first}, the first supported release`;
+}
+
+/** Whether a refusal line of format `id` names the path of the constraint case `name` (see the test). */
+function refusedAtItsPath(id: string, name: string, refusal: string): boolean {
   const [, path = "", keyword = ""] = /^constraint (\S+) (\S+)$/.exec(name) ?? [];
-  if (path === "$schema" && keyword === "required" && refusal.includes("older than phax 0.17.0")) {
+  if (path === "$schema" && keyword === "required" && refusal.includes(olderThanFirstRelease(id))) {
     return true;
   }
   const field = /^phases\[\]\.testStrategy\[\]\.(\w+)$/.exec(path)?.[1];
@@ -311,6 +336,7 @@ const WRITTEN_FORMATS = [
   "finding-fate-record-manifest",
   "phase-handoff",
   "handoff-findings",
+  "code-review-session",
 ];
 
 const encodeRoot = `${repoRoot}tests/behaviourCorpus/cases/encode/`;
@@ -319,6 +345,8 @@ const ids = formatIds();
 const modules = frozenModules();
 // A case captured as `next` counts for the release that cut it, as the replay reads it.
 const releases = parseReleaseLedger(readFileSync(ledgerPath, "utf8"), ledgerPath);
+// A refusal is read as this tree words it, as the replay reads it (`expectedAt`).
+const tree: ReplayTree = { packageVersion: PACKAGE_VERSION, releases };
 
 describe("behaviour corpus coverage", () => {
   it("reads every format id and every frozen module", () => {
@@ -454,8 +482,9 @@ describe("behaviour corpus coverage", () => {
   // A constraint case guards its constraint only when that constraint is what refuses it: a
   // case refused at another path would replay the same line with the constraint loosened.
   // Two readings stand in for the path: a document with no `$schema` is refused by its
-  // version check before any shape decodes it, and a plan's test line is named by its
-  // phase and line (`phase-01 test line 1 loop: …`).
+  // pre-schema decoder, in the wording of its own format's first `$schema` release
+  // (`olderThanFirstRelease`), and a plan's test line is named by its phase and line
+  // (`phase-01 test line 1 loop: …`).
   for (const id of ids) {
     it(`${id} refuses each constraint case at the path it names`, () => {
       const file = readFormatFile(id);
@@ -463,7 +492,11 @@ describe("behaviour corpus coverage", () => {
       const elsewhere = [file.current, ...Object.values(file.shapes)]
         .flat()
         .filter((c) => c.name.startsWith("constraint ") && c.expected?.ok === false)
-        .filter((c) => c.expected?.ok === false && !refusedAtItsPath(c.name, c.expected.refusal))
+        .filter((c) => {
+          if (c.expected?.ok !== false) return false;
+          const expected = expectedAt(c.expected, tree, c.input);
+          return !expected.ok && !refusedAtItsPath(id, c.name, expected.refusal);
+        })
         .map((c) => c.name);
       expect(elsewhere, `${id}: constraint cases refused at another path`).toEqual([]);
     });

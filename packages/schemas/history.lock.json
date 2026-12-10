@@ -4,6 +4,7 @@
   "src/schemas/history/authoring-record-manifest/0.30.0.ts": "5c490f4dd82d650ab93caae120a40c110bb29b344c9d8991e0ba343b6a6f01dc",
   "src/schemas/history/authoring-record-manifest/pre-schema.ts": "1d8d08bc09cc4723935c54d4e34f595d32f5517166a6c2dcab6874cea089d405",
   "src/schemas/history/brief-record/0.20.0.ts": "13a66777b62fa9eae12f350ab25eb8a242acd7b1835ab8c2036dd8ead2d09562",
+  "src/schemas/history/code-review-session/pre-schema.ts": "48d210b89f2783006764137cb5c15d1c202e04856d2a5005fee001146dbfc85c",
   "src/schemas/history/code-review/0.29.0.ts": "ee57d57308c613823548d983cc936c2aacd8711c68fcf2ec9c810ed0db47d752",
   "src/schemas/history/code-review/0.32.0.ts": "446778e4891bb93d16be5253205a352ea6ad72b0134096f2e54a4a4a882a5c75",
   "src/schemas/history/compliance-review/0.17.0.ts": "d4afc33d2be4a77d3d771fffafbe0b3e584efb3a6775996ed44aebe3874e103a",

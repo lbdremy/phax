@@ -57,4 +57,5 @@ export const CURRENT_SHAPES = {
   "finding-fate-record-manifest": "0.40.0",
   "phase-handoff": "next",
   "handoff-findings": "next",
+  "code-review-session": "next",
 } as const;
