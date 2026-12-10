@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { join as nativeJoin } from "node:path";
 import { basename } from "node:path/posix";
 import { patchAgentBindingSession, writeAgentBinding } from "../../src/app/agentBinding.js";
-import { writeModelResolution } from "../../src/app/interactiveFiles.js";
+import { writeModelResolution, writeSecurityFile } from "../../src/app/interactiveFiles.js";
 import { generateGlobalReconciliation } from "../../src/app/generateGlobalReconciliation.js";
 import { takeConfigSnapshot, writeConfigSnapshot } from "../../src/app/configSnapshot.js";
 import {
@@ -365,6 +365,7 @@ function formatAt(
   if (name === "model-resolution.json") return "model-resolution";
   if (name === "global-file-reconciliation.json") return "global-file-reconciliation";
   if (name === "config-snapshot.json") return "config-snapshot";
+  if (name === "security.json") return "security-posture";
   if (name === "cost-ledger.json") return "cost-ledger";
   if (name === "gate-attribution.json") return "gate-attribution";
   // A gate attempt's step record holds the gate-attribution format.
@@ -921,6 +922,39 @@ async function driveWriters(): Promise<ReadonlyArray<Written>> {
   );
   if (Result.isFailure(resolutionWritten)) throw new Error("writeModelResolution failed");
 
+  // The phase's security posture, written at phase entry, on a resume, at the handoff turn and
+  // when a stop closes: every one writes through writeSecurityFile.
+  const postureWritten = await run(
+    writeSecurityFile(`${RUN_PATH}/phase-01`, {
+      mode: "secure",
+      provider: "claude-code",
+      sandboxEnabled: true,
+      filesystem: { allowRead: [REPO_ROOT], allowWrite: [REPO_ROOT] },
+      network: { profile: "provider-only" },
+      mcp: { mode: "disabled", allow: [] },
+      downgraded: false,
+      marks: [],
+      agentCommands: [
+        {
+          command: "pnpm test",
+          source: "gate",
+          explicit: true,
+          requiredByPlan: false,
+          enforcement: "exact",
+          degraded: false,
+        },
+      ],
+      skillEditGrants: [],
+      protectedPaths: {
+        globs: [{ glob: "phax.json", origin: "config" }],
+        enforcement: "enforced",
+      },
+      providerSkippedForSecurity: [],
+      stop: null,
+    }),
+  );
+  if (Result.isFailure(postureWritten)) throw new Error("writeSecurityFile failed");
+
   // The run's global file reconciliation, written by review-handoff and run completion from
   // each phase's reconciliation.
   const globalWritten = await run(
@@ -1077,9 +1111,6 @@ const NEVER_WRITTEN: ReadonlyArray<FormatId> = [
   // phase-04's commands write the draft), which removes these two entries.
   "phase-handoff",
   "handoff-findings",
-  // phax writes security.json stamped from phase-09 of plan stamped-run-files, which removes
-  // this entry.
-  "security-posture",
 ];
 
 describe("every persisted file phax writes", () => {

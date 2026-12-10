@@ -21,7 +21,7 @@ import {
 } from "../../src/schemas/phaxConfig.js";
 import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import type { PhaxPlan } from "../../src/schemas/phaxPlan.js";
-import { decodeSecurityPosture } from "../../src/schemas/securityPosture.js";
+import { decodeSecurityPostureFile } from "../../src/schemas/securityPosture.js";
 import { clearedPlan } from "../helpers/clearPlan.js";
 import { planMdFor } from "../helpers/planMarkdown.js";
 import { testHome } from "../helpers/testHome.js";
@@ -203,7 +203,7 @@ describe("executePlan — agent command grants in secure mode", () => {
       );
     const readPosture = async () =>
       Result.getOrThrow(
-        decodeSecurityPosture(
+        decodeSecurityPostureFile(
           JSON.parse(await readFile(join(runPath, "phase-01", "security.json"), "utf8")),
         ),
       );
@@ -330,7 +330,7 @@ describe("executePlan — agent command grants in secure mode", () => {
       expect(call.options.agentCommands).toEqual(granted);
     }
     const posture = Result.getOrThrow(
-      decodeSecurityPosture(
+      decodeSecurityPostureFile(
         JSON.parse(await readFile(join(runPath, "phase-01", "security.json"), "utf8")),
       ),
     );

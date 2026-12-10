@@ -8,6 +8,7 @@ import { findCurrentPhase } from "../../src/app/resolveRunInfo.js";
 import type { PhaseAgentBinding } from "../../src/schemas/phaseAgentBinding.js";
 import type { PhaseStatus } from "../../src/schemas/status.js";
 import type { ResolvedConfig } from "../../src/schemas/phaxConfig.js";
+import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import { phaseStatusFile } from "../helpers/phaseStatusFixture.js";
 import { phaxCall } from "../helpers/runnerCall.js";
 
@@ -331,7 +332,7 @@ describe("runSessionInfo", () => {
     await writeFile(
       join(phaseFolderPath, "security.json"),
       JSON.stringify({
-        version: 1,
+        $schema: currentSchemaUrl("security-posture"),
         mode: "secure",
         provider: "codex-cli",
         sandboxEnabled: true,
@@ -342,7 +343,9 @@ describe("runSessionInfo", () => {
         marks: [],
         agentCommands: [],
         skillEditGrants: [],
+        protectedPaths: null,
         providerSkippedForSecurity: [],
+        stop: null,
       }),
     );
 

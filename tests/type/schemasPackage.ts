@@ -533,7 +533,7 @@ import type {
 import type { ConfigSnapshotPreSchema as FrozenConfigSnapshot } from "../../src/schemas/history/config-snapshot/pre-schema.js";
 import type {
   SecurityPostureFile as PhaxSecurityPostureFile,
-  SecurityPostureValue as PhaxSecurityPostureValue,
+  SecurityPosture as PhaxSecurityPostureValue,
 } from "../../src/schemas/securityPosture.js";
 import type { SecurityPosturePreSchema as FrozenSecurityPosture } from "../../src/schemas/history/security-posture/pre-schema.js";
 import type {

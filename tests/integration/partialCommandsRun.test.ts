@@ -30,7 +30,7 @@ import {
   type GateStep,
   type ResolvedConfig,
 } from "../../src/schemas/phaxConfig.js";
-import { decodeSecurityPosture } from "../../src/schemas/securityPosture.js";
+import { decodeSecurityPostureFile } from "../../src/schemas/securityPosture.js";
 import { liftFixturePhaxPlanToCurrent } from "../helpers/liftFixturePhaxPlan.js";
 import { testHome } from "../helpers/testHome.js";
 import { clearedPlan } from "../helpers/clearPlan.js";
@@ -287,7 +287,7 @@ const readPrompt = (runPath: string, phaseId: string) =>
 
 async function readPosture(runPath: string, phaseId = "phase-01") {
   return Result.getOrThrow(
-    decodeSecurityPosture(
+    decodeSecurityPostureFile(
       JSON.parse(await readFile(join(runPath, phaseId, "security.json"), "utf8")),
     ),
   );

@@ -29,7 +29,8 @@ import { NodeShellLayer } from "../../src/infra/shell.js";
 import { Git } from "../../src/ports/git.js";
 import { NoopSystemTelemetryLayer } from "../../src/ports/systemTelemetry.js";
 import type { ResolvedConfig } from "../../src/schemas/phaxConfig.js";
-import { readSecurityPosture, type SecurityPosture } from "../../src/schemas/securityPosture.js";
+import { currentShapeOnly, readSecurityPostureFile } from "../../src/schemas/persisted.js";
+import type { SecurityPosture } from "../../src/schemas/securityPosture.js";
 import type { PhaxPlan, PhaxPlanPhase } from "../../src/schemas/phaxPlan.js";
 import type { ProviderConfig } from "../../src/schemas/providerConfig.js";
 import {
@@ -315,8 +316,13 @@ async function runPhase(): Promise<Observed> {
 
 /** The phase's security.json, as its one reader decodes it. */
 const readPosture = (phaseFolder: string): SecurityPosture => {
-  const raw: unknown = JSON.parse(readFileSync(join(phaseFolder, "security.json"), "utf8"));
-  return Result.getOrThrow(readSecurityPosture(raw));
+  const file = join(phaseFolder, "security.json");
+  const raw: unknown = JSON.parse(readFileSync(file, "utf8"));
+  return Result.getOrThrow(
+    Result.flatMap(readSecurityPostureFile(file, raw), (read) =>
+      currentShapeOnly(read, { file, format: "security-posture", label: "security posture" }),
+    ),
+  );
 };
 
 describe("the spec's §6 example, made visible", { timeout: 60_000 }, () => {
@@ -333,9 +339,9 @@ describe("the spec's §6 example, made visible", { timeout: 60_000 }, () => {
 
   it("ac-origin-recorded, ac-agent-commands, ac-native-rules: a secure claude-code phase records origins, grants the plain step only and denies every writer path", async () => {
     const observed = await runPhase();
+    // Read in its current, stamped shape (readPosture refuses any other).
     const posture = readPosture(observed.phaseFolder);
 
-    expect(posture.version).toBe(5);
     // tools/debt/** has no native form, so Claude Code enforces part of the list.
     expect(posture.protectedPaths).toEqual({
       globs: [

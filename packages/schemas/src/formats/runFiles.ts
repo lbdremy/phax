@@ -81,7 +81,7 @@ import {
   SecurityPostureFileSchema,
   decodeSecurityPostureFile,
   type SecurityPostureFile,
-  type SecurityPostureValue,
+  type SecurityPosture,
 } from "../../../../src/schemas/securityPosture.js";
 import { CURRENT_SHAPES } from "../generated/index.js";
 import type { ParsedShape } from "../parsed.js";
@@ -453,8 +453,8 @@ export const securityPostureFormat = defineFormat<SecurityPostureShapes>({
 export const parseSecurityPosture: (input: unknown) => ParsedShape<SecurityPostureShapes> =
   securityPostureFormat.parse;
 
-type CurrentAgentCommand = SecurityPostureValue["agentCommands"][number];
-type CurrentProtectedPaths = NonNullable<SecurityPostureValue["protectedPaths"]>;
+type CurrentAgentCommand = SecurityPosture["agentCommands"][number];
+type CurrentProtectedPaths = NonNullable<SecurityPosture["protectedPaths"]>;
 type CurrentProtectedGlob = CurrentProtectedPaths["globs"][number];
 
 /** A protected glob of the latest posture: its origin is `Unknown` where version 3 kept none. */
@@ -474,7 +474,7 @@ type LatestProtectedGlob = {
  * which version 1 recorded from 0.7.0 until 0.20.0 removed the command.
  */
 export type LatestSecurityPosture = Omit<
-  SecurityPostureValue,
+  SecurityPosture,
   "agentCommands" | "skillEditGrants" | "protectedPaths" | "stop"
 > & {
   readonly agentCommands: ReadonlyArray<
@@ -482,7 +482,7 @@ export type LatestSecurityPosture = Omit<
       readonly source: CurrentAgentCommand["source"] | "orient";
     }
   >;
-  readonly skillEditGrants: SecurityPostureValue["skillEditGrants"] | Unknown;
+  readonly skillEditGrants: SecurityPosture["skillEditGrants"] | Unknown;
   readonly protectedPaths:
     | {
         readonly globs: readonly [LatestProtectedGlob, ...LatestProtectedGlob[]];
@@ -490,7 +490,7 @@ export type LatestSecurityPosture = Omit<
       }
     | null
     | Unknown;
-  readonly stop: SecurityPostureValue["stop"] | Unknown;
+  readonly stop: SecurityPosture["stop"] | Unknown;
 };
 
 /** A glob as the latest posture holds it: version 3's bare glob gets an `Unknown` origin. */

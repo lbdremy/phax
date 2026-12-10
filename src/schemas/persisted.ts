@@ -71,7 +71,7 @@
 // name, and names the URL it reads.
 //
 // A run file — one of the files of a run folder phax wrote before `$schema`
-// and stamps since the stamped-run-files spec (code-review-session.json first, then publication.json, agent-binding.json, model-resolution.json, global-file-reconciliation.json and config-snapshot.json)
+// and stamps since the stamped-run-files spec (code-review-session.json first, then publication.json, agent-binding.json, model-resolution.json, global-file-reconciliation.json, config-snapshot.json and security.json)
 // — is read through `readRunFile`, on `readPersisted`, and its reader answers a
 // `RunFileRead`: the value tagged with the shape it was read in, `current` (a
 // stamped document, its `$schema` dropped) or `pre-schema` (an unstamped one,
@@ -86,7 +86,7 @@
 // that caller gave an unreadable file before `$schema`.
 //
 // The live-run pattern: a run file whose live readers take only the current
-// shape (config-snapshot.json, and security.json after it) is read by its
+// shape (config-snapshot.json and security.json) is read by its
 // `read<Format>File` reader, which still answers a pre-schema file in its
 // frozen type, never lifted (a record reader may show it), and is then passed
 // through `currentShapeOnly`. That turns a `pre-schema` read into a
@@ -137,6 +137,11 @@ import { decodeArchitectureReportFile, type ArchitectureReportFile } from "./arc
 import { decodeBriefReportFile, type BriefReportFile } from "./briefReport.js";
 import { decodeCodeReviewSessionFile, type CodeReviewSession } from "./codeReviewSession.js";
 import { decodeConfigSnapshotFile, type ConfigSnapshot } from "./configSnapshot.js";
+import {
+  decodeSecurityPosturePreSchema,
+  type SecurityPosturePreSchema,
+} from "./history/security-posture/pre-schema.js";
+import { decodeSecurityPostureFile, type SecurityPosture } from "./securityPosture.js";
 import {
   decodeConfigSnapshotPreSchema,
   type ConfigSnapshotPreSchema,
@@ -704,6 +709,24 @@ export const readConfigSnapshotFile: Reader<
     decodeCurrent: decodeConfigSnapshotFile,
     decodePreSchema: decodeConfigSnapshotPreSchema,
     fromPreSchema: (snapshot) => snapshot,
+  });
+
+/**
+ * Reads a phase's `security.json`. One written before `$schema` (versions 1
+ * to 5) is answered in its frozen shape, never lifted: every live reader takes
+ * only the current shape (`currentShapeOnly`). A stamped one that carries
+ * `version` is refused.
+ */
+export const readSecurityPostureFile: Reader<
+  RunFileRead<SecurityPosture, SecurityPosturePreSchema>
+> = (file, input) =>
+  readRunFile(input, {
+    format: "security-posture",
+    label: "security posture",
+    file,
+    decodeCurrent: decodeSecurityPostureFile,
+    decodePreSchema: decodeSecurityPosturePreSchema,
+    fromPreSchema: (posture) => posture,
   });
 
 /** The file a live-run reader read, as its refusal of a pre-schema read names it. */

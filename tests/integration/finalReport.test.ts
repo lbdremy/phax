@@ -6,7 +6,11 @@ import type { RunReviewInfo } from "../../src/domain/runReviewInfo.js";
 import type { BranchName } from "../../src/domain/branded.js";
 import type { PhaseStatus } from "../../src/schemas/status.js";
 import type { ClaudeSessionId } from "../../src/domain/branded.js";
-import { encodeSecurityPosture, type SecurityPosture } from "../../src/schemas/securityPosture.js";
+import { withSchemaUrl } from "../../src/schemas/persisted.js";
+import {
+  encodeSecurityPostureFile,
+  type SecurityPosture,
+} from "../../src/schemas/securityPosture.js";
 import { phaseStatus } from "../helpers/phaseStatusFixture.js";
 
 const stateRoot = "/fake-state";
@@ -63,7 +67,6 @@ function makeInfo(overrides: Partial<RunReviewInfo> = {}): RunReviewInfo {
 
 function posture(skillEditGrants: readonly string[]): SecurityPosture {
   return {
-    version: 5,
     mode: "secure",
     provider: "claude-code",
     sandboxEnabled: true,
@@ -78,6 +81,11 @@ function posture(skillEditGrants: readonly string[]): SecurityPosture {
     providerSkippedForSecurity: [],
     stop: null,
   };
+}
+
+/** A phase's security.json as phax writes it: stamped, without `version`. */
+function postureFile(p: SecurityPosture) {
+  return encodeSecurityPostureFile(withSchemaUrl("security-posture", p));
 }
 
 describe("writeFinalReport", () => {
@@ -136,16 +144,16 @@ describe("writeFinalReport", () => {
         Object.fromEntries(
           Object.entries(postures).map(([phaseId, p]) => [
             `${phaseId}/security.json`,
-            JSON.stringify(encodeSecurityPosture(p)),
+            JSON.stringify(postureFile(p)),
           ]),
         ),
       );
     }
 
     it("names a security.json that does not decode as unreadable, with its first violation", async () => {
-      const { stop: _stop, ...withoutStop } = encodeSecurityPosture(posture([]));
+      const { stop: _stop, ...withoutStop } = postureFile(posture([]));
       const report = await reportWithFiles({
-        "phase-01/security.json": JSON.stringify(encodeSecurityPosture(posture([]))),
+        "phase-01/security.json": JSON.stringify(postureFile(posture([]))),
         "phase-02/security.json": JSON.stringify(withoutStop),
       });
       const section = report?.split("### Unreadable Security Files")[1]?.split("##")[0];
@@ -161,13 +169,20 @@ describe("writeFinalReport", () => {
       expect(report).toContain("is unreadable: not valid JSON");
     });
 
-    it("reads a version-1 security.json as a phase that never stopped", async () => {
-      const { stop: _stop, ...rest } = encodeSecurityPosture(posture([]));
+    it("names a security.json written before $schema as unreadable, naming its shape, and never lifts it", async () => {
+      const { $schema: _schema, ...rest } = postureFile(posture([]));
       const report = await reportWithFiles({
-        "phase-01/security.json": JSON.stringify({ ...rest, version: 1 }),
+        "phase-01/security.json": JSON.stringify({ version: 4, ...rest }),
+        "phase-02/security.json": JSON.stringify(postureFile(posture([]))),
       });
-      expect(report).toMatch(/\| phase-01 \| secure \| claude-code \| /);
-      expect(report).not.toContain("Unreadable Security Files");
+      const section = report?.split("### Unreadable Security Files")[1]?.split("##")[0];
+      expect(section).toContain(
+        `- phase-01: \`${runPath}/phase-01/security.json\` is unreadable: a security posture written before $schema (pre-schema, version 4) is read only as a record — finish this run with the phax that started it`,
+      );
+      expect(section).not.toContain("phase-02");
+      // The pre-schema phase has no row; the stamped one does.
+      expect(report).not.toMatch(/\| phase-01 \| secure \| claude-code \| /);
+      expect(report).toMatch(/\| phase-02 \| secure \| claude-code \| /);
     });
 
     it("lists an interactive phase's turn streams from the phase folder, first turns first", async () => {

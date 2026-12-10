@@ -29,11 +29,16 @@ import { NodeGitLayer } from "../../src/infra/git.js";
 import { NodeShellLayer } from "../../src/infra/shell.js";
 import { NoopSystemTelemetryLayer } from "../../src/ports/systemTelemetry.js";
 import type { ConfigSnapshot } from "../../src/schemas/configSnapshot.js";
-import { currentSchemaUrl, readConfigSnapshotFile } from "../../src/schemas/persisted.js";
+import {
+  currentSchemaUrl,
+  currentShapeOnly,
+  readConfigSnapshotFile,
+  readSecurityPostureFile,
+} from "../../src/schemas/persisted.js";
 import type { ResolvedConfig } from "../../src/schemas/phaxConfig.js";
 import type { PhaxPlan, PhaxPlanPhase } from "../../src/schemas/phaxPlan.js";
 import type { ProviderConfig } from "../../src/schemas/providerConfig.js";
-import { readSecurityPosture, type SecurityPosture } from "../../src/schemas/securityPosture.js";
+import type { SecurityPosture } from "../../src/schemas/securityPosture.js";
 import { GIT_BOUND_MS, boundedOutput } from "../helpers/boundedSpawn.js";
 import { clearedPlan } from "../helpers/clearPlan.js";
 import { makeFakeProviderCli, type FakeProviderCli } from "../helpers/fakeProviderCli.js";
@@ -366,10 +371,15 @@ function expectWrittenStamped(runPath: string): void {
   expect(Object.hasOwn(written, "version")).toBe(false);
 }
 
-const readPosture = (runPath: string, phaseId: string): SecurityPosture =>
-  Result.getOrThrow(
-    readSecurityPosture(JSON.parse(readFileSync(join(runPath, phaseId, "security.json"), "utf8"))),
+const readPosture = (runPath: string, phaseId: string): SecurityPosture => {
+  const file = join(runPath, phaseId, "security.json");
+  const raw: unknown = JSON.parse(readFileSync(file, "utf8"));
+  return Result.getOrThrow(
+    Result.flatMap(readSecurityPostureFile(file, raw), (read) =>
+      currentShapeOnly(read, { file, format: "security-posture", label: "security posture" }),
+    ),
   );
+};
 
 const writerGlobs = (posture: SecurityPosture) =>
   (posture.protectedPaths?.globs ?? [])

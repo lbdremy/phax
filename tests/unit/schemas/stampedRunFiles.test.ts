@@ -27,8 +27,11 @@ import {
   readGlobalFileReconciliationFile,
   readModelResolutionFile,
   readPublicationFile,
+  readSecurityPostureFile,
   withSchemaUrl,
 } from "../../../src/schemas/persisted.js";
+import type { SecurityPosture } from "../../../src/schemas/securityPosture.js";
+import { writeSecurityFile } from "../../../src/app/interactiveFiles.js";
 import { encodeAgentBindingFile } from "../../../src/schemas/phaseAgentBinding.js";
 import { encodeModelResolutionFile } from "../../../src/schemas/modelResolution.js";
 import { encodeGlobalFileReconciliationFile } from "../../../src/schemas/globalReconciliation.js";
@@ -657,6 +660,135 @@ describe("config-snapshot", () => {
     if (!isRecord(written)) throw new Error("the writer wrote no JSON object");
     expect(Object.keys(written)[0]).toBe("$schema");
     expect(written["$schema"]).toBe(currentSchemaUrl("config-snapshot"));
+    expect(Object.hasOwn(written, "version")).toBe(false);
+    expect(withoutKey(written, "$schema")).toEqual(withoutKey(before, "version"));
+  });
+});
+
+describe("security-posture", () => {
+  const phaseFolder = "/work/garden/.phax/runs/example.garden-sync/phase-02";
+  const file = `${phaseFolder}/security.json`;
+  const target = { file, format: "security-posture", label: "security posture" } as const;
+
+  // The facts of the spec's §6 before and after examples.
+  const posture: SecurityPosture = {
+    mode: "secure",
+    provider: "claude-code",
+    sandboxEnabled: true,
+    filesystem: { allowRead: ["/work/garden"], allowWrite: ["/work/garden"] },
+    network: { profile: "provider-only" },
+    mcp: { mode: "disabled", allow: [] },
+    downgraded: false,
+    marks: [],
+    agentCommands: [
+      {
+        command: "pnpm test",
+        source: "gate",
+        explicit: true,
+        requiredByPlan: false,
+        enforcement: "exact",
+        degraded: false,
+      },
+    ],
+    skillEditGrants: [],
+    protectedPaths: { globs: [{ glob: "phax.json", origin: "config" }], enforcement: "enforced" },
+    providerSkippedForSecurity: [],
+    stop: null,
+  };
+  const before = { version: 5, ...posture };
+  const after = { $schema: currentSchemaUrl("security-posture"), ...posture };
+  const v4 = { ...before, version: 4 };
+
+  it("reads the spec's after document as current, without its $schema", () => {
+    expect(readSecurityPostureFile(file, after)).toEqual(
+      Result.succeed({ shape: "current", value: posture }),
+    );
+  });
+
+  it("refuses a document at the current stamp whose first glob has origin unrecorded, at protectedPaths.globs.0.origin", () => {
+    const read = readSecurityPostureFile(file, {
+      ...after,
+      protectedPaths: {
+        globs: [{ glob: "phax.json", origin: "unrecorded" }],
+        enforcement: "enforced",
+      },
+    });
+    expect(Result.isFailure(read)).toBe(true);
+    if (Result.isSuccess(read)) return;
+    expect(read.failure.reason).toBe("unreadable");
+    // The bridge names the path protectedPaths.globs.0.origin as its first violation renders paths.
+    expect(read.failure.message.startsWith(`${file}: protectedPaths.globs[0].origin: `)).toBe(true);
+  });
+
+  it("reads a version 4 document as pre-schema, in its frozen shape, never lifted", () => {
+    expect(readSecurityPostureFile(file, v4)).toEqual(
+      Result.succeed({ shape: "pre-schema", value: v4 }),
+    );
+  });
+
+  it("refuses the version 4 read in a live run with the live-run sentence naming the file, the shape and the version", () => {
+    const read = readSecurityPostureFile(file, v4);
+    if (Result.isFailure(read)) throw new Error(read.failure.message);
+    expect(currentShapeOnly(read.success, target)).toEqual(
+      Result.fail({
+        _tag: "PersistedReadError",
+        file,
+        format: "security-posture",
+        reason: "unreadable",
+        message: `${file}: a security posture written before $schema (pre-schema, version 4) is read only as a record — finish this run with the phax that started it`,
+      }),
+    );
+  });
+
+  it("answers the current read's value in a live run", () => {
+    const read = readSecurityPostureFile(file, after);
+    if (Result.isFailure(read)) throw new Error(read.failure.message);
+    expect(currentShapeOnly(read.success, target)).toEqual(Result.succeed(posture));
+  });
+
+  it("refuses a document stamped at the current stamp that carries version, naming the file and version", () => {
+    const read = readSecurityPostureFile(file, { ...after, version: 5 });
+    expect(Result.isFailure(read)).toBe(true);
+    if (Result.isSuccess(read)) return;
+    expect(read.failure.format).toBe("security-posture");
+    expect(read.failure.reason).toBe("unreadable");
+    expect(read.failure.message.startsWith(`${file}: `)).toBe(true);
+    expect(read.failure.message).toContain("version");
+  });
+
+  it("refuses a document stamped above the running phax as newer-release, saying to upgrade", () => {
+    const read = readSecurityPostureFile(file, {
+      ...after,
+      $schema: schemaUrl("security-posture", NEWER_RELEASE),
+    });
+    expect(read).toEqual(
+      Result.fail({
+        _tag: "PersistedReadError",
+        file,
+        format: "security-posture",
+        reason: "newer-release",
+        message: `${file}: security posture ${NEWER_RELEASE} is newer than this phax (${PHAX_RELEASE}) — upgrade phax to read it`,
+      }),
+    );
+  });
+
+  it("refuses a document without $schema that is not in the pre-schema shape, naming the file", () => {
+    const read = readSecurityPostureFile(file, withoutKey(before, "version"));
+    expect(Result.isFailure(read)).toBe(true);
+    if (Result.isSuccess(read)) return;
+    expect(read.failure.reason).toBe("unreadable");
+    expect(read.failure.message.startsWith(`${file}: security posture without $schema`)).toBe(true);
+  });
+
+  it("writes the posture as the spec's before example without version, $schema first", () => {
+    const fs = new FakeFileSystemImpl();
+    Effect.runSync(
+      writeSecurityFile(phaseFolder, posture).pipe(Effect.provide(Layer.succeed(FileSystem, fs))),
+    );
+    const written: unknown = JSON.parse(fs.getFile(file) ?? "null");
+    if (!isRecord(written)) throw new Error("the writer wrote no JSON object");
+    expect(Object.keys(written)[0]).toBe("$schema");
+    expect(written["$schema"]).toBe(currentSchemaUrl("security-posture"));
     expect(Object.hasOwn(written, "version")).toBe(false);
     expect(withoutKey(written, "$schema")).toEqual(withoutKey(before, "version"));
   });
