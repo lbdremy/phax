@@ -221,17 +221,21 @@ export async function stopRun(world: World, options: StopRunOptions = {}): Promi
     agentCommands: ["pnpm test"],
     failClosed: true,
   };
-  writeJson(join(phaseFolder, "model-resolution.json"), {
-    requested: { model: "claude-sonnet-5-5", family: "claude-sonnet", effort: "medium" },
-    selected: {
-      provider,
-      family: provider === "codex-cli" ? "openai-gpt" : "claude-sonnet",
-      thinking: "medium",
-      concreteModel: model,
-    },
-    relationship: "exact",
-    reason: "made-up",
-  });
+  writeJson(
+    join(phaseFolder, "model-resolution.json"),
+    withSchemaUrl("model-resolution", {
+      requested: { model: "claude-sonnet-5-5", family: "claude-sonnet", effort: "medium" },
+      selected: {
+        provider,
+        family: provider === "codex-cli" ? "openai-gpt" : "claude-sonnet",
+        thinking: "medium",
+        concreteModel: model,
+      },
+      relationship: "exact",
+      route: { kind: "direct" },
+      reason: "made-up",
+    }),
+  );
   writeJson(
     join(phaseFolder, "security.json"),
     encodeSecurityPosture({

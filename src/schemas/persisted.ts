@@ -71,7 +71,7 @@
 // name, and names the URL it reads.
 //
 // A run file — one of the files of a run folder phax wrote before `$schema`
-// and stamps since the stamped-run-files spec (code-review-session.json first, then publication.json and agent-binding.json)
+// and stamps since the stamped-run-files spec (code-review-session.json first, then publication.json, agent-binding.json and model-resolution.json)
 // — is read through `readRunFile`, on `readPersisted`, and its reader answers a
 // `RunFileRead`: the value tagged with the shape it was read in, `current` (a
 // stamped document, its `$schema` dropped) or `pre-schema` (an unstamped one,
@@ -132,6 +132,11 @@ import { decodePublicationPreSchema } from "./history/publication/pre-schema.js"
 import { decodePublicationFile, type Publication } from "./publication.js";
 import { decodeAgentBindingPreSchema } from "./history/agent-binding/pre-schema.js";
 import { decodeAgentBindingFile, type PhaseAgentBinding } from "./phaseAgentBinding.js";
+import {
+  decodeModelResolutionPreSchema,
+  type ModelResolutionPreSchema,
+} from "./history/model-resolution/pre-schema.js";
+import { decodeModelResolutionFile, type ModelResolution } from "./modelResolution.js";
 import {
   decodeCodeReviewFile,
   type CodeReview,
@@ -599,6 +604,34 @@ export const readAgentBindingFile: Reader<RunFileRead<PhaseAgentBinding>> = (fil
     decodePreSchema: decodeAgentBindingPreSchema,
     fromPreSchema: ({ version: _version, ...binding }) => binding,
   });
+
+/**
+ * Reads a phase's `model-resolution.json`. One written before `$schema` is
+ * answered in its frozen shape, never lifted: one written before 0.45.0 has no
+ * route, which the current shape requires. A caller that needs only the
+ * selection reads it from either shape through `modelResolutionSelection`.
+ */
+export const readModelResolutionFile: Reader<
+  RunFileRead<ModelResolution, ModelResolutionPreSchema>
+> = (file, input) =>
+  readRunFile(input, {
+    format: "model-resolution",
+    label: "model resolution",
+    file,
+    decodeCurrent: decodeModelResolutionFile,
+    decodePreSchema: decodeModelResolutionPreSchema,
+    fromPreSchema: (resolution) => resolution,
+  });
+
+/** What a phase resolved to, as every shape of `model-resolution.json` records it. */
+type ModelResolutionSelection = ModelResolution["selected"] | ModelResolutionPreSchema["selected"];
+
+/** The provider, model and thinking level a read model resolution selected, from any shape. */
+export function modelResolutionSelection(
+  read: RunFileRead<ModelResolution, ModelResolutionPreSchema>,
+): ModelResolutionSelection {
+  return read.value.selected;
+}
 
 /**
  * The `$schema` phax writes for `formatId`: its current stamp, which names the

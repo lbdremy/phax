@@ -10,6 +10,7 @@ import {
   parseCodeReviewSession,
   parsePublication,
   parseAgentBinding,
+  parseModelResolution,
   parseHandoffFindings,
   parsePhaseHandoff,
   parseFindingList,
@@ -81,6 +82,7 @@ import { decodeHandoffFindingsFile } from "../../../src/schemas/handoffFindings.
 import { decodeCodeReviewSessionFile } from "../../../src/schemas/codeReviewSession.js";
 import { decodePublicationFile } from "../../../src/schemas/publication.js";
 import { decodeAgentBindingFile } from "../../../src/schemas/phaseAgentBinding.js";
+import { decodeModelResolutionFile } from "../../../src/schemas/modelResolution.js";
 import { decodePhaseHandoffFile } from "../../../src/schemas/phaseHandoff.js";
 import { decodeFindingListFile } from "../../../src/schemas/findingList.js";
 import { decodePlanLintFile } from "../../../src/schemas/planLint.js";
@@ -470,6 +472,14 @@ const FORMATS: { readonly [F in FormatId]: FormatParity } = {
     phax: decodeAgentBindingFile,
     wrongType: ["status", "paused"],
     required: "model",
+    excess: "error",
+  },
+  "model-resolution": {
+    id: "model-resolution",
+    parse: parseModelResolution,
+    phax: decodeModelResolutionFile,
+    wrongType: ["relationship", "unrelated"],
+    required: "reason",
     excess: "error",
   },
   "code-review-session": {

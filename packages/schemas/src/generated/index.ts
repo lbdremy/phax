@@ -60,4 +60,5 @@ export const CURRENT_SHAPES = {
   "code-review-session": "next",
   publication: "next",
   "agent-binding": "next",
+  "model-resolution": "next",
 } as const;

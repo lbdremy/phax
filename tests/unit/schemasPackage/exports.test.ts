@@ -28,6 +28,7 @@ import * as authoringRecordManifest from "../../../src/schemas/history/authoring
 import * as codeReviewSession from "../../../src/schemas/history/code-review-session/pre-schema.js";
 import * as publication from "../../../src/schemas/history/publication/pre-schema.js";
 import * as agentBinding from "../../../src/schemas/history/agent-binding/pre-schema.js";
+import * as modelResolution from "../../../src/schemas/history/model-resolution/pre-schema.js";
 import * as complianceReview from "../../../src/schemas/history/compliance-review/pre-schema.js";
 import * as gateAttribution from "../../../src/schemas/history/gate-attribution/pre-schema.js";
 import * as phaseFileReconciliation from "../../../src/schemas/history/phase-file-reconciliation/pre-schema.js";
@@ -65,6 +66,7 @@ const FROZEN_MODULES: { readonly [F in PreSchemaFormatId]: object } = {
   "code-review-session": codeReviewSession,
   publication,
   "agent-binding": agentBinding,
+  "model-resolution": modelResolution,
 };
 
 function pascal(id: FormatId): string {
@@ -145,6 +147,8 @@ describe("schemas package entry", () => {
       "InteractiveHandoffV0_26_0Schema",
       "InteractiveSessionSchema",
       "InteractiveSessionV0_26_0Schema",
+      "ModelResolutionPreSchemaSchema",
+      "ModelResolutionSchema",
       "OracleRequestV0_26_0Schema",
       "PhaseFileReconciliationPreSchemaSchema",
       "PhaseFileReconciliationSchema",
@@ -253,6 +257,7 @@ describe("schemas package entry", () => {
       "parseHandoffFindings",
       "parseInteractiveHandoff",
       "parseInteractiveSession",
+      "parseModelResolution",
       "parsePhaseFileReconciliation",
       "parsePhaseHandoff",
       "parsePhaseRecordManifest",
@@ -304,6 +309,7 @@ describe("schemas package entry", () => {
       "toLatestHandoffFindings",
       "toLatestInteractiveHandoff",
       "toLatestInteractiveSession",
+      "toLatestModelResolution",
       "toLatestPhaseFileReconciliation",
       "toLatestPhaseHandoff",
       "toLatestPhaseRecordManifest",

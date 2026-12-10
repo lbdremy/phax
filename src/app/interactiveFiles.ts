@@ -4,7 +4,7 @@
 // versions, and review-stop.json (live or parked). Every document read here is
 // decoded at the schema boundary; a document phax cannot read is an FsError
 // naming it.
-import { Effect, Result, Schema } from "effect";
+import { Effect, Result } from "effect";
 import { createHash } from "node:crypto";
 import { dirname, join } from "node:path";
 import type { PhaxContextRefusedError } from "../domain/errors.js";
@@ -13,18 +13,21 @@ import { policyFromPosture } from "../domain/security/postureToPolicy.js";
 import type { SecurityPolicy } from "../domain/security/types.js";
 import { FileSystem, FsError } from "../ports/fs.js";
 import { formatParseError } from "../schemas/formatError.js";
-import { ProviderIdSchema, type ProviderId } from "../schemas/providerId.js";
+import type { ProviderId } from "../schemas/providerId.js";
 import {
   encodeSecurityPosture,
   readSecurityPosture,
   type SecurityPosture,
 } from "../schemas/securityPosture.js";
+import { encodeModelResolutionFile, type ModelResolution } from "../schemas/modelResolution.js";
 import {
   encodeInteractiveSessionFile,
   type InteractiveSession,
 } from "../schemas/interactiveSession.js";
 import {
+  modelResolutionSelection,
   readInteractiveSessionFile,
+  readModelResolutionFile,
   readReviewStopFile,
   withSchemaUrl,
 } from "../schemas/persisted.js";
@@ -367,14 +370,25 @@ export function rewriteReviewStopAt(
   });
 }
 
-// Only the part of model-resolution.json the later turns read.
-const ModelResolutionSelectionSchema = Schema.Struct({
-  selected: Schema.Struct({
-    provider: ProviderIdSchema,
-    concreteModel: Schema.NonEmptyString,
-    thinking: Schema.optional(Schema.NonEmptyString),
-  }),
-});
+const MODEL_RESOLUTION_FILE = "model-resolution.json";
+
+/** Write the phase's `model-resolution.json` the way a phase entered fresh writes it, `$schema` first. */
+export function writeModelResolution(
+  phaseFolder: string,
+  resolution: ModelResolution,
+): Effect.Effect<void, FsError, FileSystem> {
+  return Effect.gen(function* () {
+    const fs = yield* FileSystem;
+    yield* fs.writeAtomic(
+      join(phaseFolder, MODEL_RESOLUTION_FILE),
+      JSON.stringify(
+        encodeModelResolutionFile(withSchemaUrl("model-resolution", resolution)),
+        null,
+        2,
+      ),
+    );
+  });
+}
 
 /** The provider, model and effort a phase resolved to, from its `model-resolution.json`. */
 export interface PhaseModel {
@@ -389,20 +403,17 @@ export function readModelResolution(
 ): Effect.Effect<PhaseModel, FsError, FileSystem> {
   return Effect.gen(function* () {
     const fs = yield* FileSystem;
-    const path = join(phaseFolder, "model-resolution.json");
+    const path = join(phaseFolder, MODEL_RESOLUTION_FILE);
     if (!(yield* fs.exists(path))) {
       return yield* Effect.fail(new FsError({ message: `${path}: not found` }));
     }
     const parsed = yield* parseJson(path, yield* fs.readText(path));
-    const decoded = Schema.decodeUnknownResult(ModelResolutionSelectionSchema, {
-      reportInput: true,
-    })(parsed);
-    if (Result.isFailure(decoded)) {
-      return yield* Effect.fail(
-        new FsError({ message: `${path}: ${formatParseError(decoded.failure)}` }),
-      );
+    // Any shape phax wrote: only the selection is read, which every shape records.
+    const read = readModelResolutionFile(path, parsed);
+    if (Result.isFailure(read)) {
+      return yield* Effect.fail(new FsError({ message: read.failure.message }));
     }
-    const { provider, concreteModel, thinking } = decoded.success.selected;
+    const { provider, concreteModel, thinking } = modelResolutionSelection(read.success);
     return { provider, model: concreteModel, effort: thinking };
   });
 }

@@ -160,6 +160,12 @@ import type {
   LatestAgentBinding,
   parseAgentBinding,
   toLatestAgentBinding,
+  ModelResolution,
+  ModelResolutionPreSchema,
+  ModelResolutionShape,
+  LatestModelResolution,
+  parseModelResolution,
+  toLatestModelResolution,
   DecisionRecordManifestV0_25_0,
   DecisionRecordManifestV0_28_0,
   DecisionRecordManifestV0_30_0,
@@ -493,6 +499,11 @@ import type {
 } from "../../src/schemas/phaseAgentBinding.js";
 import type { AgentBindingPreSchema as FrozenAgentBinding } from "../../src/schemas/history/agent-binding/pre-schema.js";
 import type {
+  ModelResolution as PhaxModelResolution,
+  ModelResolutionFile as PhaxModelResolutionFile,
+} from "../../src/schemas/modelResolution.js";
+import type { ModelResolutionPreSchema as FrozenModelResolution } from "../../src/schemas/history/model-resolution/pre-schema.js";
+import type {
   DecisionRecordManifest as PhaxDecisionRecordManifest,
   DecisionRecordManifestFile as PhaxDecisionRecordManifestFile,
 } from "../../src/schemas/decisionRecord.js";
@@ -812,6 +823,7 @@ const formats: Equals<
   | "code-review-session"
   | "publication"
   | "agent-binding"
+  | "model-resolution"
   | "architecture-request"
   | "architecture-report"
   | "oracle-request"
@@ -1694,6 +1706,36 @@ void latestAgentBinding.$schema;
 void latestAgentBinding.version;
 if (document.ok && document.format === "agent-binding") {
   const exact: Equals<typeof document.value, FrozenAgentBinding | PhaxAgentBindingFile> = true;
+  void exact;
+}
+// The model resolution phax wrote with no schema: its frozen module's type (with and
+// without route) as the pre-schema shape, phax's own file type as the current one, and an
+// in-memory value without $schema whose route is Unknown where none was recorded.
+const modelResolutionTypes: [
+  Equals<ModelResolution, PhaxModelResolutionFile>,
+  Equals<ModelResolutionPreSchema, FrozenModelResolution>,
+  Equals<ModelResolutionShape, "pre-schema" | Current<"model-resolution">>,
+  Equals<ShapeValue<typeof parseModelResolution, "pre-schema">, FrozenModelResolution>,
+  Equals<
+    ShapeValue<typeof parseModelResolution, Current<"model-resolution">>,
+    PhaxModelResolutionFile
+  >,
+  Equals<LatestModelResolution["route"], PhaxModelResolution["route"] | Unknown>,
+  Equals<Omit<LatestModelResolution, "route">, Omit<PhaxModelResolution, "route">>,
+  Equals<
+    Parameters<typeof toLatestModelResolution>,
+    [value: FrozenModelResolution | PhaxModelResolutionFile]
+  >,
+] = [true, true, true, true, true, true, true, true];
+void modelResolutionTypes;
+declare const latestModelResolution: LatestModelResolution;
+// @ts-expect-error: the in-memory model resolution carries no $schema
+void latestModelResolution.$schema;
+// @ts-expect-error: the latest model resolution keeps no tier of the retired tier scale
+void latestModelResolution.normalizedTier;
+if (document.ok && document.format === "model-resolution") {
+  const exact: Equals<typeof document.value, FrozenModelResolution | PhaxModelResolutionFile> =
+    true;
   void exact;
 }
 // The decide verdicts file is born with $schema: phax's own types, both ways,

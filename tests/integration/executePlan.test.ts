@@ -348,6 +348,17 @@ describe("executePlan — happy-path 2-phase run", () => {
     ]);
     expect(phase01BindingFile).not.toHaveProperty("version");
 
+    // Phase entry writes each phase's model-resolution.json stamped: $schema first, at
+    // model-resolution's current stamp, and no version.
+    const phase01ResolutionFile: unknown = JSON.parse(
+      await readFile(join(runPath, "phase-01", "model-resolution.json"), "utf8"),
+    );
+    expect(Object.entries(phase01ResolutionFile ?? {})[0]).toEqual([
+      "$schema",
+      currentSchemaUrl("model-resolution"),
+    ]);
+    expect(phase01ResolutionFile).not.toHaveProperty("version");
+
     // agent-binding.json must exist in each phase folder with correct locked provider/model.
     const phase01Binding = await readAgentBinding(join(runPath, "phase-01"));
     expect(Result.isSuccess(phase01Binding)).toBe(true);

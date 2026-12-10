@@ -10,10 +10,13 @@ import {
   parseAgentBinding,
   parseCodeReviewSession,
   parseDocument,
+  parseModelResolution,
   parsePublication,
   toLatestAgentBinding,
   toLatestCodeReviewSession,
+  toLatestModelResolution,
   toLatestPublication,
+  UNKNOWN,
 } from "../../../packages/schemas/src/index.js";
 import { preSchemaUnsupportedMessage } from "../../../packages/schemas/src/shapes.js";
 import { currentSchemaUrl } from "../../../src/schemas/persisted.js";
@@ -236,6 +239,88 @@ describe("agent-binding", () => {
       ok: true,
       format: "agent-binding",
       shape: CURRENT_SHAPES["agent-binding"],
+      value: after,
+    });
+  });
+});
+
+describe("model-resolution", () => {
+  // The spec's §6 before example: phax wrote it with no schema and no version.
+  const before = {
+    requested: { model: "claude-sonnet-5-5", family: "claude-sonnet", effort: "high" },
+    selected: {
+      provider: "claude-code",
+      family: "claude-sonnet",
+      thinking: "high",
+      concreteModel: "claude-sonnet-5-5",
+    },
+    relationship: "exact",
+    route: { kind: "direct" },
+    reason: "claude-code serves claude-sonnet at high",
+  } as const;
+  const after = { $schema: currentSchemaUrl("model-resolution"), ...before };
+  // A resolution phax wrote before 0.45.0: no route, and a provider skipped for security.
+  const { route: _route, ...facts } = before;
+  const withoutRoute = {
+    ...facts,
+    skippedForSecurity: [{ provider: "codex-cli", reason: "sandbox" }],
+  } as const;
+
+  it("reads the after example at the current shape", () => {
+    expect(parseModelResolution(after)).toEqual({
+      ok: true,
+      shape: CURRENT_SHAPES["model-resolution"],
+      value: after,
+    });
+  });
+
+  it("reads the before example, and one written before route, as pre-schema", () => {
+    expect(parseModelResolution(before)).toEqual({ ok: true, shape: "pre-schema", value: before });
+    expect(parseModelResolution(withoutRoute)).toEqual({
+      ok: true,
+      shape: "pre-schema",
+      value: withoutRoute,
+    });
+  });
+
+  it("upgrades both examples to the same value, without $schema", () => {
+    expect(toLatestModelResolution(after)).toStrictEqual(before);
+    expect(toLatestModelResolution(before)).toStrictEqual(before);
+  });
+
+  it("upgrades a resolution written before route with route Unknown, keeping every other fact", () => {
+    expect(toLatestModelResolution(withoutRoute)).toStrictEqual({
+      ...withoutRoute,
+      route: UNKNOWN,
+    });
+  });
+
+  it("upgrades a resolution written before 0.6.0 without its retired tier", () => {
+    const read = parseModelResolution({ ...withoutRoute, normalizedTier: "frontier-high" });
+    if (!read.ok) throw new Error(read.error.message);
+    expect(toLatestModelResolution(read.value)).toStrictEqual({
+      ...withoutRoute,
+      route: UNKNOWN,
+    });
+  });
+
+  it("refuses a stamped document carrying version at version", () => {
+    const result = parseModelResolution({ ...after, version: 1 });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error.path).toBe("version");
+  });
+
+  it("refuses a document without $schema with a key phax never wrote", () => {
+    const result = parseModelResolution({ ...before, note: "kept by hand" });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error.path).toBe("note");
+  });
+
+  it("is identified by parseDocument from its $schema as model-resolution", () => {
+    expect(parseDocument(after)).toEqual({
+      ok: true,
+      format: "model-resolution",
+      shape: CURRENT_SHAPES["model-resolution"],
       value: after,
     });
   });

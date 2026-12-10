@@ -12,12 +12,15 @@ import { describe, expect, it } from "vitest";
 import { encodeCodeReviewSessionFile } from "../../../src/schemas/codeReviewSession.js";
 import {
   currentSchemaUrl,
+  modelResolutionSelection,
   readAgentBindingFile,
   readCodeReviewSessionFile,
+  readModelResolutionFile,
   readPublicationFile,
   withSchemaUrl,
 } from "../../../src/schemas/persisted.js";
 import { encodeAgentBindingFile } from "../../../src/schemas/phaseAgentBinding.js";
+import { encodeModelResolutionFile } from "../../../src/schemas/modelResolution.js";
 import { encodePublicationFile } from "../../../src/schemas/publication.js";
 import { PHAX_RELEASE } from "../../../src/schemas/release.js";
 import { schemaUrl } from "../../../src/schemas/schemaUrl.js";
@@ -281,5 +284,106 @@ describe("agent-binding", () => {
     expect(Object.keys(written)[0]).toBe("$schema");
     expect(written["$schema"]).toBe(currentSchemaUrl("agent-binding"));
     expect(withoutKey(written, "$schema")).toEqual(withoutKey(before, "version"));
+  });
+});
+
+describe("model-resolution", () => {
+  const file = "/work/garden/.phax/runs/garden-sync/phase-02/model-resolution.json";
+
+  // The spec's §6 before example: phax wrote it with no schema and no version.
+  const before = {
+    requested: { model: "claude-sonnet-5-5", family: "claude-sonnet", effort: "high" },
+    selected: {
+      provider: "claude-code",
+      family: "claude-sonnet",
+      thinking: "high",
+      concreteModel: "claude-sonnet-5-5",
+    },
+    relationship: "exact",
+    route: { kind: "direct" },
+    reason: "claude-code serves claude-sonnet at high",
+  } as const;
+  const after = { $schema: currentSchemaUrl("model-resolution"), ...before };
+  // A resolution phax wrote before 0.45.0: no route.
+  const { route: _route, ...withoutRoute } = before;
+  // One phax wrote before 0.6.0: no route, and the retired tier scale's tier.
+  const withTier = { ...withoutRoute, normalizedTier: "strong" } as const;
+
+  it("reads the spec's after document as current, without its $schema", () => {
+    expect(readModelResolutionFile(file, after)).toEqual(
+      Result.succeed({ shape: "current", value: before }),
+    );
+  });
+
+  it("reads the spec's before document as pre-schema, to the after document's facts", () => {
+    const read = readModelResolutionFile(file, before);
+    expect(read).toEqual(Result.succeed({ shape: "pre-schema", value: before }));
+    if (Result.isFailure(read)) return;
+    expect(read.success.value).toEqual(withoutKey(after, "$schema"));
+  });
+
+  it.each([
+    ["without route (0.6.0 to 0.44)", withoutRoute],
+    ["without route, with its tier (before 0.6.0)", withTier],
+  ])("reads a document written %s as pre-schema, never lifted", (_name, document) => {
+    expect(readModelResolutionFile(file, document)).toEqual(
+      Result.succeed({ shape: "pre-schema", value: document }),
+    );
+  });
+
+  it.each([
+    ["the current document", after],
+    ["the spec's before document, with route", before],
+    ["a document without route", withoutRoute],
+    ["a document without route, with its tier", withTier],
+  ])("gives the same provider, model and thinking for %s", (_name, document) => {
+    const read = readModelResolutionFile(file, document);
+    if (Result.isFailure(read)) throw new Error(read.failure.message);
+    expect(modelResolutionSelection(read.success)).toEqual(before.selected);
+  });
+
+  it("refuses a pre-schema document with a key phax never wrote, naming the file", () => {
+    const read = readModelResolutionFile(file, { ...before, note: "kept by hand" });
+    expect(Result.isFailure(read)).toBe(true);
+    if (Result.isSuccess(read)) return;
+    expect(read.failure.reason).toBe("unreadable");
+    expect(read.failure.message.startsWith(`${file}: model resolution without $schema`)).toBe(true);
+  });
+
+  it("refuses a document stamped at the current stamp that carries version, naming the file and version", () => {
+    const read = readModelResolutionFile(file, { ...after, version: 1 });
+    expect(Result.isFailure(read)).toBe(true);
+    if (Result.isSuccess(read)) return;
+    expect(read.failure.format).toBe("model-resolution");
+    expect(read.failure.reason).toBe("unreadable");
+    expect(read.failure.message.startsWith(`${file}: `)).toBe(true);
+    expect(read.failure.message).toContain("version");
+  });
+
+  it("refuses a document stamped above the running phax as newer-release, saying to upgrade", () => {
+    const read = readModelResolutionFile(file, {
+      ...after,
+      $schema: schemaUrl("model-resolution", NEWER_RELEASE),
+    });
+    expect(read).toEqual(
+      Result.fail({
+        _tag: "PersistedReadError",
+        file,
+        format: "model-resolution",
+        reason: "newer-release",
+        message: `${file}: model resolution ${NEWER_RELEASE} is newer than this phax (${PHAX_RELEASE}) — upgrade phax to read it`,
+      }),
+    );
+  });
+
+  it("writes the spec's in-memory value as the before example, $schema first", () => {
+    const written: unknown = JSON.parse(
+      JSON.stringify(encodeModelResolutionFile(withSchemaUrl("model-resolution", before))),
+    );
+    if (!isRecord(written)) throw new Error("the writer wrote no JSON object");
+    expect(Object.keys(written)[0]).toBe("$schema");
+    expect(written["$schema"]).toBe(currentSchemaUrl("model-resolution"));
+    expect(withoutKey(written, "$schema")).toEqual(before);
+    expect(Object.keys(withoutKey(written, "$schema"))).toEqual(Object.keys(before));
   });
 });

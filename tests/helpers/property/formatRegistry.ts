@@ -19,6 +19,7 @@ import {
   CodeReviewSessionSchema,
   PublicationSchema,
   AgentBindingSchema,
+  ModelResolutionSchema,
   ComplianceReviewAnswerSchema,
   ComplianceReviewSchema,
   CostLedgerSchema,
@@ -70,6 +71,7 @@ import {
   parseCodeReviewSession,
   parsePublication,
   parseAgentBinding,
+  parseModelResolution,
   parseComplianceReviewAnswer,
   parseComplianceReview,
   parseCostLedger,
@@ -122,6 +124,7 @@ import { CodeReviewV0_32_0Schema } from "../../../src/schemas/history/code-revie
 import { CodeReviewSessionPreSchemaSchema } from "../../../src/schemas/history/code-review-session/pre-schema.js";
 import { PublicationPreSchemaSchema } from "../../../src/schemas/history/publication/pre-schema.js";
 import { AgentBindingPreSchemaSchema } from "../../../src/schemas/history/agent-binding/pre-schema.js";
+import { ModelResolutionPreSchemaSchema } from "../../../src/schemas/history/model-resolution/pre-schema.js";
 import { ComplianceReviewV0_17_0Schema } from "../../../src/schemas/history/compliance-review/0.17.0.js";
 import { ComplianceReviewV0_32_0Schema } from "../../../src/schemas/history/compliance-review/0.32.0.js";
 import { ComplianceReviewPreSchemaSchema } from "../../../src/schemas/history/compliance-review/pre-schema.js";
@@ -206,6 +209,7 @@ import {
   readCodeReviewSessionFile,
   readPublicationFile,
   readAgentBindingFile,
+  readModelResolutionFile,
   readComplianceReviewFile,
   readCostLedgerFile,
   readDocumentSidecar,
@@ -948,6 +952,7 @@ const FROZEN_SPECS: { readonly [F in FormatId]?: ReadonlyArray<FrozenSpec> } = {
   "code-review-session": [shape("pre-schema", CodeReviewSessionPreSchemaSchema)],
   publication: [shape("pre-schema", PublicationPreSchemaSchema)],
   "agent-binding": [shape("pre-schema", AgentBindingPreSchemaSchema)],
+  "model-resolution": [shape("pre-schema", ModelResolutionPreSchemaSchema)],
   "spec-approvals": [shape("pre-schema", SpecApprovalsPreSchemaSchema)],
   "phase-record-manifest": [
     shape("pre-schema", PhaseRecordManifestPreSchemaSchema),
@@ -1323,6 +1328,13 @@ export const FORMAT_REGISTRY: { readonly [F in FormatId]: FormatEntry & { readon
     schema: AgentBindingSchema,
     phax: read(runFile(readAgentBindingFile)),
     parse: fromPackage(parseAgentBinding),
+  }),
+  // A pre-schema resolution is answered in its frozen shape, never lifted: its value is the
+  // package's, with or without a route.
+  "model-resolution": entry("model-resolution", {
+    schema: ModelResolutionSchema,
+    phax: read(runFile(readModelResolutionFile)),
+    parse: fromPackage(parseModelResolution),
   }),
 };
 

@@ -126,6 +126,11 @@ import {
   type AgentBindingPreSchema,
 } from "../../../src/schemas/history/agent-binding/pre-schema.js";
 import { AgentBindingFileSchema } from "../../../src/schemas/phaseAgentBinding.js";
+import { ModelResolutionPreSchemaSchema } from "../../../src/schemas/history/model-resolution/pre-schema.js";
+import {
+  ModelResolutionFileSchema,
+  type ModelResolution,
+} from "../../../src/schemas/modelResolution.js";
 import {
   RunStatusPreSchemaSchema,
   type RunStatusPreSchema,
@@ -438,6 +443,27 @@ const agentBinding: AgentBindingPreSchema = {
   cwd: "/work/example/.phax/worktrees/example-run/phase-01",
   launchedAt: CREATED_AT,
   status: "completed",
+};
+
+// A resolution as phax wrote it from 0.45.0, with its route: the latest pre-schema shape,
+// with every key phax writes. model-resolution.json never held `version`.
+const modelResolution: ModelResolution = {
+  requested: { model: "mistral-large-3", family: "mistral-large", effort: "high" },
+  selected: {
+    provider: "claude-code",
+    family: "claude-opus",
+    thinking: "medium",
+    concreteModel: "claude-opus-5-5",
+  },
+  relationship: "equivalent",
+  route: {
+    kind: "anchor",
+    anchor: { model: "claude-opus-5-5", effort: "medium" },
+    toAnchor: "equivalent",
+    fromAnchor: "exact",
+  },
+  reason: "mistral-vibe is disabled; routed through the Claude anchor claude-opus-5-5/medium.",
+  skippedForSecurity: [{ provider: "mistral-vibe", reason: "network profile offline" }],
 };
 
 const codeReviewSession: CodeReviewSessionPreSchema = {
@@ -845,6 +871,7 @@ export const preSchemaDocuments: { readonly [F in PreSchemaFormatId]: Doc } = {
   "code-review-session": encoded(CodeReviewSessionPreSchemaSchema, codeReviewSession),
   publication: encoded(PublicationPreSchemaSchema, publication),
   "agent-binding": encoded(AgentBindingPreSchemaSchema, agentBinding),
+  "model-resolution": encoded(ModelResolutionPreSchemaSchema, modelResolution),
 };
 
 /** A pre-schema value as phax holds it in memory: the same fields, without `version`. */
@@ -1560,6 +1587,10 @@ export const validDocuments: { readonly [F in FormatId]: Doc } = {
   "agent-binding": encoded(
     AgentBindingFileSchema,
     withSchemaUrl("agent-binding", stepped(agentBinding)),
+  ),
+  "model-resolution": encoded(
+    ModelResolutionFileSchema,
+    withSchemaUrl("model-resolution", modelResolution),
   ),
   "handoff-findings": encoded(
     HandoffFindingsFileSchema,

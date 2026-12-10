@@ -57,4 +57,5 @@ export const CURRENT_STAMPS = {
   "code-review-session": "0.47.0",
   publication: "0.47.0",
   "agent-binding": "0.47.0",
+  "model-resolution": "0.47.0",
 } as const;

@@ -25,6 +25,7 @@ import {
   parseCodeReviewSession,
   parsePublication,
   parseAgentBinding,
+  parseModelResolution,
   parseFindingFateRecordManifest,
   parseHandoffFindings,
   parsePhaseHandoff,
@@ -95,6 +96,7 @@ import {
   toLatestCodeReviewSession,
   toLatestPublication,
   toLatestAgentBinding,
+  toLatestModelResolution,
   toLatestHandoffFindings,
   toLatestPhaseHandoff,
   toLatestRevisionRecordManifest,
@@ -128,6 +130,7 @@ import {
   readCodeReviewSessionFile,
   readPublicationFile,
   readAgentBindingFile,
+  readModelResolutionFile,
   readCostLedgerFile,
   readGateAttributionFile,
   readInteractiveSessionFile,
@@ -341,6 +344,7 @@ const PACKAGE_LATEST: { readonly [F in FormatId]: PackageLatest } = {
   "code-review-session": latest(parseCodeReviewSession, toLatestCodeReviewSession),
   publication: latest(parsePublication, toLatestPublication),
   "agent-binding": latest(parseAgentBinding, toLatestAgentBinding),
+  "model-resolution": latest(parseModelResolution, toLatestModelResolution),
   "decide-verdicts": latest(parseDecideVerdicts, toLatestDecideVerdicts),
   "phax-plan-extraction": latest(parsePhaxPlanExtraction, toLatestPhaxPlanExtraction),
 };
@@ -423,6 +427,11 @@ const BRIDGE_READERS: { readonly [F in FormatId]: BridgeReader | undefined } = {
   // The reader reports the shape it read beside the binding; the binding is the read.
   "agent-binding": (file, input) =>
     Result.map(readAgentBindingFile(file, input), (read) => read.value),
+  // The reader reports the shape it read beside the resolution; the resolution is the read.
+  // A pre-schema one is never lifted: one with a route reads as toLatest keeps it (one
+  // without, which toLatest gives route Unknown, is covered in runFileFormats.test.ts).
+  "model-resolution": (file, input) =>
+    Result.map(readModelResolutionFile(file, input), (read) => read.value),
   // phax reads the first reading and the interactive handoff only as a turn's
   // answer, through readFirstReadingAnswer and readInteractiveHandoffAnswer,
   // which name no file.
