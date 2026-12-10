@@ -63,4 +63,5 @@ export const CURRENT_SHAPES = {
   "model-resolution": "next",
   "global-file-reconciliation": "next",
   "config-snapshot": "next",
+  "security-posture": "next",
 } as const;

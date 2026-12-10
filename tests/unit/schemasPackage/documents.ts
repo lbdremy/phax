@@ -142,6 +142,11 @@ import {
 } from "../../../src/schemas/history/config-snapshot/pre-schema.js";
 import { ConfigSnapshotFileSchema } from "../../../src/schemas/configSnapshot.js";
 import {
+  SecurityPosturePreSchemaSchema,
+  type SecurityPosturePreSchema,
+} from "../../../src/schemas/history/security-posture/pre-schema.js";
+import { SecurityPostureFileSchema } from "../../../src/schemas/securityPosture.js";
+import {
   RunStatusPreSchemaSchema,
   type RunStatusPreSchema,
 } from "../../../src/schemas/history/run-status/pre-schema.js";
@@ -516,6 +521,46 @@ const configSnapshot: ConfigSnapshotPreSchema = {
     globalOverlay: { telemetry: { enabled: false } },
   },
   reloads: [{ at: UPDATED_AT, changed: true }],
+};
+
+// A version 5 security posture, the last phax wrote before `$schema`: a closed stop, a
+// beforeGate origin and the handoff source, so every key phax writes is set.
+const securityPosture: Extract<SecurityPosturePreSchema, { readonly version: 5 }> = {
+  version: 5,
+  mode: "secure",
+  provider: "claude-code",
+  sandboxEnabled: true,
+  filesystem: { allowRead: ["/work/example"], allowWrite: ["/work/example/worktree"] },
+  network: { profile: "provider-only" },
+  mcp: { mode: "allowlist", allow: ["example-docs"] },
+  downgraded: false,
+  marks: ["mcp-narrowed"],
+  agentCommands: [
+    {
+      command: "phax handoff draft",
+      source: "handoff",
+      explicit: true,
+      requiredByPlan: false,
+      enforcement: "prefix",
+      degraded: false,
+    },
+  ],
+  skillEditGrants: [".claude/skills/example/SKILL.md"],
+  protectedPaths: {
+    globs: [
+      { glob: "phax.json", origin: "config" },
+      { glob: "lint-baseline.json", origin: "beforeGate:prune-lint" },
+    ],
+    enforcement: "enforced",
+  },
+  providerSkippedForSecurity: [{ provider: "codex-cli", reason: "no MCP allowlist" }],
+  stop: {
+    cause: "declared",
+    personWork: "outside-phax-enforcement",
+    turns: [
+      { turn: "turn-01", kind: "first-turn", narrowing: "read-only-tools", agentCommands: [] },
+    ],
+  },
 };
 
 const codeReviewSession: CodeReviewSessionPreSchema = {
@@ -929,6 +974,7 @@ export const preSchemaDocuments: { readonly [F in PreSchemaFormatId]: Doc } = {
     globalFileReconciliation,
   ),
   "config-snapshot": encoded(ConfigSnapshotPreSchemaSchema, configSnapshot),
+  "security-posture": encoded(SecurityPosturePreSchemaSchema, securityPosture),
 };
 
 /** A pre-schema value as phax holds it in memory: the same fields, without `version`. */
@@ -1656,6 +1702,10 @@ export const validDocuments: { readonly [F in FormatId]: Doc } = {
   "config-snapshot": encoded(
     ConfigSnapshotFileSchema,
     withSchemaUrl("config-snapshot", stepped(configSnapshot)),
+  ),
+  "security-posture": encoded(
+    SecurityPostureFileSchema,
+    withSchemaUrl("security-posture", stepped(securityPosture)),
   ),
   "handoff-findings": encoded(
     HandoffFindingsFileSchema,

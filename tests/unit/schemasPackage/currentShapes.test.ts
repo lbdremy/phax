@@ -28,6 +28,7 @@ import {
   parseModelResolution,
   parseGlobalFileReconciliation,
   parseConfigSnapshot,
+  parseSecurityPosture,
   parseFindingFateRecordManifest,
   parseHandoffFindings,
   parsePhaseHandoff,
@@ -101,6 +102,7 @@ import {
   toLatestModelResolution,
   toLatestGlobalFileReconciliation,
   toLatestConfigSnapshot,
+  toLatestSecurityPosture,
   toLatestHandoffFindings,
   toLatestPhaseHandoff,
   toLatestRevisionRecordManifest,
@@ -356,6 +358,7 @@ const PACKAGE_LATEST: { readonly [F in FormatId]: PackageLatest } = {
     toLatestGlobalFileReconciliation,
   ),
   "config-snapshot": latest(parseConfigSnapshot, toLatestConfigSnapshot),
+  "security-posture": latest(parseSecurityPosture, toLatestSecurityPosture),
   "decide-verdicts": latest(parseDecideVerdicts, toLatestDecideVerdicts),
   "phax-plan-extraction": latest(parsePhaxPlanExtraction, toLatestPhaxPlanExtraction),
 };
@@ -451,6 +454,9 @@ const BRIDGE_READERS: { readonly [F in FormatId]: BridgeReader | undefined } = {
   // pre-schema one stays in its frozen shape, never lifted (covered below).
   "config-snapshot": (file, input) =>
     Result.map(readConfigSnapshotFile(file, input), (read) => read.value),
+  // phax's bridge reader of a stamped security.json lands in phase-09 of plan
+  // stamped-run-files; until then phax reads only its version-5 file, outside the bridge.
+  "security-posture": undefined,
   // phax reads the first reading and the interactive handoff only as a turn's
   // answer, through readFirstReadingAnswer and readInteractiveHandoffAnswer,
   // which name no file.

@@ -13,6 +13,7 @@ import {
   parseModelResolution,
   parseGlobalFileReconciliation,
   parseConfigSnapshot,
+  parseSecurityPosture,
   parseHandoffFindings,
   parsePhaseHandoff,
   parseFindingList,
@@ -87,6 +88,7 @@ import { decodeAgentBindingFile } from "../../../src/schemas/phaseAgentBinding.j
 import { decodeModelResolutionFile } from "../../../src/schemas/modelResolution.js";
 import { decodeGlobalFileReconciliationFile } from "../../../src/schemas/globalReconciliation.js";
 import { decodeConfigSnapshotFile } from "../../../src/schemas/configSnapshot.js";
+import { decodeSecurityPostureFile } from "../../../src/schemas/securityPosture.js";
 import { decodePhaseHandoffFile } from "../../../src/schemas/phaseHandoff.js";
 import { decodeFindingListFile } from "../../../src/schemas/findingList.js";
 import { decodePlanLintFile } from "../../../src/schemas/planLint.js";
@@ -500,6 +502,14 @@ const FORMATS: { readonly [F in FormatId]: FormatParity } = {
     phax: decodeConfigSnapshotFile,
     wrongType: ["reloads", "none"],
     required: "takenAt",
+    excess: "error",
+  },
+  "security-posture": {
+    id: "security-posture",
+    parse: parseSecurityPosture,
+    phax: decodeSecurityPostureFile,
+    wrongType: ["mode", "relaxed"],
+    required: "stop",
     excess: "error",
   },
   "code-review-session": {

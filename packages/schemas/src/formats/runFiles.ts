@@ -1,5 +1,5 @@
 // The run-folder files phax wrote before `$schema` and stamps since the
-// stamped-run-files spec: of its seven files, those registered so far. Each
+// stamped-run-files spec: all seven of its files. Each
 // pre-schema shape is phax's frozen module under src/schemas/history/, read by
 // every file written without `$schema`; each current shape, named by
 // `CURRENT_SHAPES` (`next` until a release renames it), is phax's own file
@@ -72,6 +72,17 @@ import {
   type ConfigSnapshot,
   type ConfigSnapshotFile,
 } from "../../../../src/schemas/configSnapshot.js";
+import {
+  SecurityPosturePreSchemaSchema,
+  decodeSecurityPosturePreSchema,
+  type SecurityPosturePreSchema,
+} from "../../../../src/schemas/history/security-posture/pre-schema.js";
+import {
+  SecurityPostureFileSchema,
+  decodeSecurityPostureFile,
+  type SecurityPostureFile,
+  type SecurityPostureValue,
+} from "../../../../src/schemas/securityPosture.js";
 import { CURRENT_SHAPES } from "../generated/index.js";
 import type { ParsedShape } from "../parsed.js";
 import { UNKNOWN, defineFormat, type CurrentShapeName, type Unknown } from "../shapes.js";
@@ -416,4 +427,125 @@ export function toLatestConfigSnapshot(
 ): LatestConfigSnapshot {
   const { takenAt, sources, layers, reloads } = value;
   return { takenAt, sources, layers, reloads };
+}
+
+// ── security posture
+
+export type SecurityPostureShapes = { "pre-schema": SecurityPosturePreSchema } & {
+  [K in CurrentShapeName<"security-posture">]: SecurityPostureFile;
+};
+
+/** The id of every security posture shape the package reads. */
+export type SecurityPostureShape = keyof SecurityPostureShapes;
+
+export const securityPostureFormat = defineFormat<SecurityPostureShapes>({
+  id: "security-posture",
+  label: "security posture",
+  preSchema: { schema: SecurityPosturePreSchemaSchema, decode: decodeSecurityPosturePreSchema },
+  releases: [],
+  current: {
+    name: CURRENT_SHAPES["security-posture"],
+    shape: { schema: SecurityPostureFileSchema, decode: decodeSecurityPostureFile },
+  },
+});
+
+/** Reads a phase's `security.json`. Never throws. */
+export const parseSecurityPosture: (input: unknown) => ParsedShape<SecurityPostureShapes> =
+  securityPostureFormat.parse;
+
+type CurrentAgentCommand = SecurityPostureValue["agentCommands"][number];
+type CurrentProtectedPaths = NonNullable<SecurityPostureValue["protectedPaths"]>;
+type CurrentProtectedGlob = CurrentProtectedPaths["globs"][number];
+
+/** A protected glob of the latest posture: its origin is `Unknown` where version 3 kept none. */
+type LatestProtectedGlob = {
+  readonly glob: CurrentProtectedGlob["glob"];
+  readonly origin: CurrentProtectedGlob["origin"] | Unknown;
+};
+
+/**
+ * The latest security posture: the posture with no `version` and no `$schema`.
+ * Each fact an older version did not record is `Unknown`:
+ * - `stop` in version 1, before a stop could close;
+ * - `protectedPaths` in versions 1 and 2, before protected paths;
+ * - each protected glob's `origin` in version 3, which kept the glob alone;
+ * - `skillEditGrants` in a version 1 file written before 0.16.0.
+ * An agent command's `source` may be `orient`, the grant of `phax orient pull`,
+ * which version 1 recorded from 0.7.0 until 0.20.0 removed the command.
+ */
+export type LatestSecurityPosture = Omit<
+  SecurityPostureValue,
+  "agentCommands" | "skillEditGrants" | "protectedPaths" | "stop"
+> & {
+  readonly agentCommands: ReadonlyArray<
+    Omit<CurrentAgentCommand, "source"> & {
+      readonly source: CurrentAgentCommand["source"] | "orient";
+    }
+  >;
+  readonly skillEditGrants: SecurityPostureValue["skillEditGrants"] | Unknown;
+  readonly protectedPaths:
+    | {
+        readonly globs: readonly [LatestProtectedGlob, ...LatestProtectedGlob[]];
+        readonly enforcement: CurrentProtectedPaths["enforcement"];
+      }
+    | null
+    | Unknown;
+  readonly stop: SecurityPostureValue["stop"] | Unknown;
+};
+
+/** A glob as the latest posture holds it: version 3's bare glob gets an `Unknown` origin. */
+function latestProtectedGlob(glob: string | LatestProtectedGlob): LatestProtectedGlob {
+  return typeof glob === "string"
+    ? { glob, origin: UNKNOWN }
+    : { glob: glob.glob, origin: glob.origin };
+}
+
+/**
+ * Upgrades a parsed security posture in memory: drops `$schema` or `version`,
+ * keeps every recorded fact, and gives `Unknown` for each fact an older
+ * version did not record (see `LatestSecurityPosture`). It never invents a value.
+ */
+export function toLatestSecurityPosture(
+  value: SecurityPosturePreSchema | SecurityPostureFile,
+): LatestSecurityPosture {
+  const {
+    mode,
+    provider,
+    sandboxEnabled,
+    filesystem,
+    network,
+    mcp,
+    downgraded,
+    marks,
+    agentCommands,
+    providerSkippedForSecurity,
+  } = value;
+  let protectedPaths: LatestSecurityPosture["protectedPaths"] = UNKNOWN;
+  if ("protectedPaths" in value) {
+    const recorded = value.protectedPaths;
+    if (recorded === null) {
+      protectedPaths = null;
+    } else {
+      const [first, ...rest] = recorded.globs;
+      protectedPaths = {
+        globs: [latestProtectedGlob(first), ...rest.map(latestProtectedGlob)],
+        enforcement: recorded.enforcement,
+      };
+    }
+  }
+  return {
+    mode,
+    provider,
+    sandboxEnabled,
+    filesystem,
+    network,
+    mcp,
+    downgraded,
+    marks,
+    agentCommands,
+    skillEditGrants: value.skillEditGrants ?? UNKNOWN,
+    protectedPaths,
+    providerSkippedForSecurity,
+    stop: "stop" in value ? value.stop : UNKNOWN,
+  };
 }

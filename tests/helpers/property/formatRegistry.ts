@@ -22,6 +22,7 @@ import {
   ModelResolutionSchema,
   GlobalFileReconciliationSchema,
   ConfigSnapshotSchema,
+  SecurityPostureSchema,
   ComplianceReviewAnswerSchema,
   ComplianceReviewSchema,
   CostLedgerSchema,
@@ -76,6 +77,7 @@ import {
   parseModelResolution,
   parseGlobalFileReconciliation,
   parseConfigSnapshot,
+  parseSecurityPosture,
   parseComplianceReviewAnswer,
   parseComplianceReview,
   parseCostLedger,
@@ -131,6 +133,7 @@ import { AgentBindingPreSchemaSchema } from "../../../src/schemas/history/agent-
 import { ModelResolutionPreSchemaSchema } from "../../../src/schemas/history/model-resolution/pre-schema.js";
 import { GlobalFileReconciliationPreSchemaSchema } from "../../../src/schemas/history/global-file-reconciliation/pre-schema.js";
 import { ConfigSnapshotPreSchemaSchema } from "../../../src/schemas/history/config-snapshot/pre-schema.js";
+import { SecurityPosturePreSchemaSchema } from "../../../src/schemas/history/security-posture/pre-schema.js";
 import { ComplianceReviewV0_17_0Schema } from "../../../src/schemas/history/compliance-review/0.17.0.js";
 import { ComplianceReviewV0_32_0Schema } from "../../../src/schemas/history/compliance-review/0.32.0.js";
 import { ComplianceReviewPreSchemaSchema } from "../../../src/schemas/history/compliance-review/pre-schema.js";
@@ -963,6 +966,7 @@ const FROZEN_SPECS: { readonly [F in FormatId]?: ReadonlyArray<FrozenSpec> } = {
   "model-resolution": [shape("pre-schema", ModelResolutionPreSchemaSchema)],
   "global-file-reconciliation": [shape("pre-schema", GlobalFileReconciliationPreSchemaSchema)],
   "config-snapshot": [shape("pre-schema", ConfigSnapshotPreSchemaSchema)],
+  "security-posture": [shape("pre-schema", SecurityPosturePreSchemaSchema)],
   "spec-approvals": [shape("pre-schema", SpecApprovalsPreSchemaSchema)],
   "phase-record-manifest": [
     shape("pre-schema", PhaseRecordManifestPreSchemaSchema),
@@ -1360,6 +1364,13 @@ export const FORMAT_REGISTRY: { readonly [F in FormatId]: FormatEntry & { readon
     schema: ConfigSnapshotSchema,
     phax: read(runFile(readConfigSnapshotFile)),
     parse: fromPackage(parseConfigSnapshot),
+  }),
+  // write: the format's Schema encoder (`entry` encodes through `schema`).
+  "security-posture": entry("security-posture", {
+    schema: SecurityPostureSchema,
+    phax: null,
+    writeOnly: "phax's bridge reader lands in phase-09 of plan stamped-run-files",
+    parse: fromPackage(parseSecurityPosture),
   }),
 };
 

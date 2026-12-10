@@ -1,0 +1,1492 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "phax security posture",
+  "anyOf": [
+    {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "number",
+          "enum": [
+            1
+          ]
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "secure",
+            "unsafe",
+            "isolated"
+          ]
+        },
+        "provider": {
+          "type": "string",
+          "enum": [
+            "claude-code",
+            "codex-cli",
+            "mistral-vibe"
+          ]
+        },
+        "sandboxEnabled": {
+          "type": "boolean"
+        },
+        "filesystem": {
+          "type": "object",
+          "properties": {
+            "allowRead": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "allowWrite": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "required": [
+            "allowRead",
+            "allowWrite"
+          ],
+          "additionalProperties": false
+        },
+        "network": {
+          "type": "object",
+          "properties": {
+            "profile": {
+              "type": "string",
+              "enum": [
+                "provider-only",
+                "dev-allowlist",
+                "open"
+              ]
+            }
+          },
+          "required": [
+            "profile"
+          ],
+          "additionalProperties": false
+        },
+        "mcp": {
+          "type": "object",
+          "properties": {
+            "mode": {
+              "type": "string",
+              "enum": [
+                "disabled",
+                "local-only",
+                "allowlist",
+                "provider-default"
+              ]
+            },
+            "allow": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "required": [
+            "mode",
+            "allow"
+          ],
+          "additionalProperties": false
+        },
+        "downgraded": {
+          "type": "boolean"
+        },
+        "marks": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "partial-filesystem",
+              "mcp-unenforced",
+              "command-precision"
+            ]
+          }
+        },
+        "agentCommands": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "command": {
+                "type": "string",
+                "minLength": 1
+              },
+              "source": {
+                "type": "string",
+                "enum": [
+                  "config",
+                  "gate",
+                  "orient",
+                  "brief"
+                ]
+              },
+              "explicit": {
+                "type": "boolean"
+              },
+              "requiredByPlan": {
+                "type": "boolean"
+              },
+              "enforcement": {
+                "type": "string",
+                "enum": [
+                  "exact",
+                  "prefix",
+                  "executable",
+                  "none"
+                ]
+              },
+              "degraded": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "command",
+              "source",
+              "explicit",
+              "requiredByPlan",
+              "enforcement",
+              "degraded"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "skillEditGrants": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "providerSkippedForSecurity": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "provider": {
+                "type": "string",
+                "enum": [
+                  "claude-code",
+                  "codex-cli",
+                  "mistral-vibe"
+                ]
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "provider",
+              "reason"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "version",
+        "mode",
+        "provider",
+        "sandboxEnabled",
+        "filesystem",
+        "network",
+        "mcp",
+        "downgraded",
+        "marks",
+        "agentCommands",
+        "providerSkippedForSecurity"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "number",
+          "enum": [
+            2
+          ]
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "secure",
+            "unsafe",
+            "isolated"
+          ]
+        },
+        "provider": {
+          "type": "string",
+          "enum": [
+            "claude-code",
+            "codex-cli",
+            "mistral-vibe"
+          ]
+        },
+        "sandboxEnabled": {
+          "type": "boolean"
+        },
+        "filesystem": {
+          "type": "object",
+          "properties": {
+            "allowRead": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "allowWrite": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "required": [
+            "allowRead",
+            "allowWrite"
+          ],
+          "additionalProperties": false
+        },
+        "network": {
+          "type": "object",
+          "properties": {
+            "profile": {
+              "type": "string",
+              "enum": [
+                "provider-only",
+                "dev-allowlist",
+                "open"
+              ]
+            }
+          },
+          "required": [
+            "profile"
+          ],
+          "additionalProperties": false
+        },
+        "mcp": {
+          "type": "object",
+          "properties": {
+            "mode": {
+              "type": "string",
+              "enum": [
+                "disabled",
+                "local-only",
+                "allowlist",
+                "provider-default"
+              ]
+            },
+            "allow": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "required": [
+            "mode",
+            "allow"
+          ],
+          "additionalProperties": false
+        },
+        "downgraded": {
+          "type": "boolean"
+        },
+        "marks": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "partial-filesystem",
+              "mcp-unenforced",
+              "command-precision"
+            ]
+          }
+        },
+        "agentCommands": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "command": {
+                "type": "string",
+                "minLength": 1
+              },
+              "source": {
+                "type": "string",
+                "enum": [
+                  "config",
+                  "gate",
+                  "brief"
+                ]
+              },
+              "explicit": {
+                "type": "boolean"
+              },
+              "requiredByPlan": {
+                "type": "boolean"
+              },
+              "enforcement": {
+                "type": "string",
+                "enum": [
+                  "exact",
+                  "prefix",
+                  "executable",
+                  "none"
+                ]
+              },
+              "degraded": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "command",
+              "source",
+              "explicit",
+              "requiredByPlan",
+              "enforcement",
+              "degraded"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "skillEditGrants": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "providerSkippedForSecurity": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "provider": {
+                "type": "string",
+                "enum": [
+                  "claude-code",
+                  "codex-cli",
+                  "mistral-vibe"
+                ]
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "provider",
+              "reason"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "stop": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "cause": {
+                  "type": "string",
+                  "enum": [
+                    "declared",
+                    "held"
+                  ]
+                },
+                "personWork": {
+                  "type": "string",
+                  "enum": [
+                    "outside-phax-enforcement"
+                  ]
+                },
+                "turns": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "turn": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "first-turn",
+                          "closing-turn"
+                        ]
+                      },
+                      "narrowing": {
+                        "type": "string",
+                        "enum": [
+                          "read-only-tools",
+                          "read-only-sandbox",
+                          "none"
+                        ]
+                      },
+                      "agentCommands": {
+                        "type": "array",
+                        "items": false
+                      }
+                    },
+                    "required": [
+                      "turn",
+                      "kind",
+                      "narrowing",
+                      "agentCommands"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "cause",
+                "personWork",
+                "turns"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "version",
+        "mode",
+        "provider",
+        "sandboxEnabled",
+        "filesystem",
+        "network",
+        "mcp",
+        "downgraded",
+        "marks",
+        "agentCommands",
+        "skillEditGrants",
+        "providerSkippedForSecurity",
+        "stop"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "number",
+          "enum": [
+            3
+          ]
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "secure",
+            "unsafe",
+            "isolated"
+          ]
+        },
+        "provider": {
+          "type": "string",
+          "enum": [
+            "claude-code",
+            "codex-cli",
+            "mistral-vibe"
+          ]
+        },
+        "sandboxEnabled": {
+          "type": "boolean"
+        },
+        "filesystem": {
+          "type": "object",
+          "properties": {
+            "allowRead": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "allowWrite": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "required": [
+            "allowRead",
+            "allowWrite"
+          ],
+          "additionalProperties": false
+        },
+        "network": {
+          "type": "object",
+          "properties": {
+            "profile": {
+              "type": "string",
+              "enum": [
+                "provider-only",
+                "dev-allowlist",
+                "open"
+              ]
+            }
+          },
+          "required": [
+            "profile"
+          ],
+          "additionalProperties": false
+        },
+        "mcp": {
+          "type": "object",
+          "properties": {
+            "mode": {
+              "type": "string",
+              "enum": [
+                "disabled",
+                "local-only",
+                "allowlist",
+                "provider-default"
+              ]
+            },
+            "allow": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "required": [
+            "mode",
+            "allow"
+          ],
+          "additionalProperties": false
+        },
+        "downgraded": {
+          "type": "boolean"
+        },
+        "marks": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "partial-filesystem",
+              "mcp-unenforced",
+              "command-precision"
+            ]
+          }
+        },
+        "agentCommands": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "command": {
+                "type": "string",
+                "minLength": 1
+              },
+              "source": {
+                "type": "string",
+                "enum": [
+                  "config",
+                  "gate",
+                  "partial",
+                  "brief"
+                ]
+              },
+              "explicit": {
+                "type": "boolean"
+              },
+              "requiredByPlan": {
+                "type": "boolean"
+              },
+              "enforcement": {
+                "type": "string",
+                "enum": [
+                  "exact",
+                  "prefix",
+                  "executable",
+                  "none"
+                ]
+              },
+              "degraded": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "command",
+              "source",
+              "explicit",
+              "requiredByPlan",
+              "enforcement",
+              "degraded"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "skillEditGrants": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "protectedPaths": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "globs": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "enforcement": {
+                  "type": "string",
+                  "enum": [
+                    "enforced",
+                    "partial",
+                    "commit-check-only"
+                  ]
+                }
+              },
+              "required": [
+                "globs",
+                "enforcement"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "providerSkippedForSecurity": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "provider": {
+                "type": "string",
+                "enum": [
+                  "claude-code",
+                  "codex-cli",
+                  "mistral-vibe"
+                ]
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "provider",
+              "reason"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "stop": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "cause": {
+                  "type": "string",
+                  "enum": [
+                    "declared",
+                    "held"
+                  ]
+                },
+                "personWork": {
+                  "type": "string",
+                  "enum": [
+                    "outside-phax-enforcement"
+                  ]
+                },
+                "turns": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "turn": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "first-turn",
+                          "closing-turn"
+                        ]
+                      },
+                      "narrowing": {
+                        "type": "string",
+                        "enum": [
+                          "read-only-tools",
+                          "read-only-sandbox",
+                          "none"
+                        ]
+                      },
+                      "agentCommands": {
+                        "type": "array",
+                        "items": false
+                      }
+                    },
+                    "required": [
+                      "turn",
+                      "kind",
+                      "narrowing",
+                      "agentCommands"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "cause",
+                "personWork",
+                "turns"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "version",
+        "mode",
+        "provider",
+        "sandboxEnabled",
+        "filesystem",
+        "network",
+        "mcp",
+        "downgraded",
+        "marks",
+        "agentCommands",
+        "skillEditGrants",
+        "protectedPaths",
+        "providerSkippedForSecurity",
+        "stop"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "number",
+          "enum": [
+            4
+          ]
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "secure",
+            "unsafe",
+            "isolated"
+          ]
+        },
+        "provider": {
+          "type": "string",
+          "enum": [
+            "claude-code",
+            "codex-cli",
+            "mistral-vibe"
+          ]
+        },
+        "sandboxEnabled": {
+          "type": "boolean"
+        },
+        "filesystem": {
+          "type": "object",
+          "properties": {
+            "allowRead": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "allowWrite": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "required": [
+            "allowRead",
+            "allowWrite"
+          ],
+          "additionalProperties": false
+        },
+        "network": {
+          "type": "object",
+          "properties": {
+            "profile": {
+              "type": "string",
+              "enum": [
+                "provider-only",
+                "dev-allowlist",
+                "open"
+              ]
+            }
+          },
+          "required": [
+            "profile"
+          ],
+          "additionalProperties": false
+        },
+        "mcp": {
+          "type": "object",
+          "properties": {
+            "mode": {
+              "type": "string",
+              "enum": [
+                "disabled",
+                "local-only",
+                "allowlist",
+                "provider-default"
+              ]
+            },
+            "allow": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "required": [
+            "mode",
+            "allow"
+          ],
+          "additionalProperties": false
+        },
+        "downgraded": {
+          "type": "boolean"
+        },
+        "marks": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "partial-filesystem",
+              "mcp-unenforced",
+              "command-precision"
+            ]
+          }
+        },
+        "agentCommands": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "command": {
+                "type": "string",
+                "minLength": 1
+              },
+              "source": {
+                "type": "string",
+                "enum": [
+                  "config",
+                  "gate",
+                  "partial",
+                  "brief",
+                  "before-gate"
+                ]
+              },
+              "explicit": {
+                "type": "boolean"
+              },
+              "requiredByPlan": {
+                "type": "boolean"
+              },
+              "enforcement": {
+                "type": "string",
+                "enum": [
+                  "exact",
+                  "prefix",
+                  "executable",
+                  "none"
+                ]
+              },
+              "degraded": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "command",
+              "source",
+              "explicit",
+              "requiredByPlan",
+              "enforcement",
+              "degraded"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "skillEditGrants": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "protectedPaths": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "globs": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "glob": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "origin": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "global"
+                            ]
+                          },
+                          {
+                            "type": "string",
+                            "enum": [
+                              "profile"
+                            ]
+                          },
+                          {
+                            "type": "string",
+                            "enum": [
+                              "config"
+                            ]
+                          },
+                          {
+                            "type": "string",
+                            "pattern": "^beforeGate:[\\s\\S]*?$"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "glob",
+                      "origin"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "enforcement": {
+                  "type": "string",
+                  "enum": [
+                    "enforced",
+                    "partial",
+                    "commit-check-only"
+                  ]
+                }
+              },
+              "required": [
+                "globs",
+                "enforcement"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "providerSkippedForSecurity": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "provider": {
+                "type": "string",
+                "enum": [
+                  "claude-code",
+                  "codex-cli",
+                  "mistral-vibe"
+                ]
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "provider",
+              "reason"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "stop": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "cause": {
+                  "type": "string",
+                  "enum": [
+                    "declared",
+                    "held"
+                  ]
+                },
+                "personWork": {
+                  "type": "string",
+                  "enum": [
+                    "outside-phax-enforcement"
+                  ]
+                },
+                "turns": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "turn": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "first-turn",
+                          "closing-turn"
+                        ]
+                      },
+                      "narrowing": {
+                        "type": "string",
+                        "enum": [
+                          "read-only-tools",
+                          "read-only-sandbox",
+                          "none"
+                        ]
+                      },
+                      "agentCommands": {
+                        "type": "array",
+                        "items": false
+                      }
+                    },
+                    "required": [
+                      "turn",
+                      "kind",
+                      "narrowing",
+                      "agentCommands"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "cause",
+                "personWork",
+                "turns"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "version",
+        "mode",
+        "provider",
+        "sandboxEnabled",
+        "filesystem",
+        "network",
+        "mcp",
+        "downgraded",
+        "marks",
+        "agentCommands",
+        "skillEditGrants",
+        "protectedPaths",
+        "providerSkippedForSecurity",
+        "stop"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "number",
+          "enum": [
+            5
+          ]
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "secure",
+            "unsafe",
+            "isolated"
+          ]
+        },
+        "provider": {
+          "type": "string",
+          "enum": [
+            "claude-code",
+            "codex-cli",
+            "mistral-vibe"
+          ]
+        },
+        "sandboxEnabled": {
+          "type": "boolean"
+        },
+        "filesystem": {
+          "type": "object",
+          "properties": {
+            "allowRead": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "allowWrite": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "required": [
+            "allowRead",
+            "allowWrite"
+          ],
+          "additionalProperties": false
+        },
+        "network": {
+          "type": "object",
+          "properties": {
+            "profile": {
+              "type": "string",
+              "enum": [
+                "provider-only",
+                "dev-allowlist",
+                "open"
+              ]
+            }
+          },
+          "required": [
+            "profile"
+          ],
+          "additionalProperties": false
+        },
+        "mcp": {
+          "type": "object",
+          "properties": {
+            "mode": {
+              "type": "string",
+              "enum": [
+                "disabled",
+                "local-only",
+                "allowlist",
+                "provider-default"
+              ]
+            },
+            "allow": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "required": [
+            "mode",
+            "allow"
+          ],
+          "additionalProperties": false
+        },
+        "downgraded": {
+          "type": "boolean"
+        },
+        "marks": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "partial-filesystem",
+              "mcp-unenforced",
+              "mcp-narrowed",
+              "command-precision"
+            ]
+          }
+        },
+        "agentCommands": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "command": {
+                "type": "string",
+                "minLength": 1
+              },
+              "source": {
+                "type": "string",
+                "enum": [
+                  "config",
+                  "gate",
+                  "partial",
+                  "brief",
+                  "before-gate",
+                  "handoff"
+                ]
+              },
+              "explicit": {
+                "type": "boolean"
+              },
+              "requiredByPlan": {
+                "type": "boolean"
+              },
+              "enforcement": {
+                "type": "string",
+                "enum": [
+                  "exact",
+                  "prefix",
+                  "executable",
+                  "none"
+                ]
+              },
+              "degraded": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "command",
+              "source",
+              "explicit",
+              "requiredByPlan",
+              "enforcement",
+              "degraded"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "skillEditGrants": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "protectedPaths": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "globs": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "glob": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "origin": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "global"
+                            ]
+                          },
+                          {
+                            "type": "string",
+                            "enum": [
+                              "profile"
+                            ]
+                          },
+                          {
+                            "type": "string",
+                            "enum": [
+                              "config"
+                            ]
+                          },
+                          {
+                            "type": "string",
+                            "pattern": "^beforeGate:[\\s\\S]*?$"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "glob",
+                      "origin"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "enforcement": {
+                  "type": "string",
+                  "enum": [
+                    "enforced",
+                    "partial",
+                    "commit-check-only"
+                  ]
+                }
+              },
+              "required": [
+                "globs",
+                "enforcement"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "providerSkippedForSecurity": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "provider": {
+                "type": "string",
+                "enum": [
+                  "claude-code",
+                  "codex-cli",
+                  "mistral-vibe"
+                ]
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "provider",
+              "reason"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "stop": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "cause": {
+                  "type": "string",
+                  "enum": [
+                    "declared",
+                    "held"
+                  ]
+                },
+                "personWork": {
+                  "type": "string",
+                  "enum": [
+                    "outside-phax-enforcement"
+                  ]
+                },
+                "turns": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "turn": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "first-turn",
+                          "closing-turn"
+                        ]
+                      },
+                      "narrowing": {
+                        "type": "string",
+                        "enum": [
+                          "read-only-tools",
+                          "read-only-sandbox",
+                          "none"
+                        ]
+                      },
+                      "agentCommands": {
+                        "type": "array",
+                        "items": false
+                      }
+                    },
+                    "required": [
+                      "turn",
+                      "kind",
+                      "narrowing",
+                      "agentCommands"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "cause",
+                "personWork",
+                "turns"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "version",
+        "mode",
+        "provider",
+        "sandboxEnabled",
+        "filesystem",
+        "network",
+        "mcp",
+        "downgraded",
+        "marks",
+        "agentCommands",
+        "skillEditGrants",
+        "protectedPaths",
+        "providerSkippedForSecurity",
+        "stop"
+      ],
+      "additionalProperties": false
+    }
+  ]
+}

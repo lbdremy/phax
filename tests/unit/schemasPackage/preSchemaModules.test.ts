@@ -16,6 +16,7 @@ import {
   parseModelResolution,
   parseGlobalFileReconciliation,
   parseConfigSnapshot,
+  parseSecurityPosture,
   parseComplianceReview,
   parseGateAttribution,
   parsePhaseFileReconciliation,
@@ -38,6 +39,7 @@ import * as agentBinding from "../../../src/schemas/history/agent-binding/pre-sc
 import * as modelResolution from "../../../src/schemas/history/model-resolution/pre-schema.js";
 import * as globalFileReconciliation from "../../../src/schemas/history/global-file-reconciliation/pre-schema.js";
 import * as configSnapshot from "../../../src/schemas/history/config-snapshot/pre-schema.js";
+import * as securityPosture from "../../../src/schemas/history/security-posture/pre-schema.js";
 import * as complianceReview from "../../../src/schemas/history/compliance-review/pre-schema.js";
 import * as gateAttribution from "../../../src/schemas/history/gate-attribution/pre-schema.js";
 import * as phaseFileReconciliation from "../../../src/schemas/history/phase-file-reconciliation/pre-schema.js";
@@ -163,6 +165,11 @@ const FROZEN: { readonly [F in PreSchemaFormatId]: FrozenModule } = {
     decode: configSnapshot.decodeConfigSnapshotPreSchema,
     parse: parseConfigSnapshot,
   },
+  "security-posture": {
+    schema: securityPosture.SecurityPosturePreSchemaSchema,
+    decode: securityPosture.decodeSecurityPosturePreSchema,
+    parse: parseSecurityPosture,
+  },
 };
 
 const MODULES = {
@@ -185,6 +192,7 @@ const MODULES = {
   "model-resolution": modelResolution,
   "global-file-reconciliation": globalFileReconciliation,
   "config-snapshot": configSnapshot,
+  "security-posture": securityPosture,
 } satisfies { readonly [F in PreSchemaFormatId]: object };
 
 const snapshotsDir = resolve(

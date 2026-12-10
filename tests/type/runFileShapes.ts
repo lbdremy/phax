@@ -3,6 +3,7 @@
 // src/schemas/ imports only `effect` and the modules the schemas package may
 // carry, so it cannot name a domain type itself; `pnpm test:type` compiles
 // these checks instead, and a drift on either side fails it.
+import type { Schema } from "effect";
 import type { PublicationRecord } from "../../src/domain/publish/types.js";
 import type {
   ModelFamily,
@@ -12,7 +13,10 @@ import type {
   ThinkingLevel,
 } from "../../src/domain/routing/types.js";
 import type { ModelResolution } from "../../src/schemas/modelResolution.js";
+import type { ProviderIdSchema as RoutingProviderIdSchema } from "../../src/schemas/modelRouting.js";
 import type { Publication } from "../../src/schemas/publication.js";
+import type { SecurityConfig } from "../../src/schemas/securityConfig.js";
+import type { SecurityPostureValue } from "../../src/schemas/securityPosture.js";
 
 // Each assignable to the other: for two unions of literals, the same set.
 type Equals<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
@@ -51,3 +55,18 @@ const modelResolutionSets: [
   Equals<NonNullable<ModelResolution["skippedForSecurity"]>[number]["provider"], ProviderId>,
 ] = [true, true, true, true, true, true, true, true, true, true, true];
 void modelResolutionSets;
+
+// ── security-posture: the network-profile and MCP-mode sets securityPosture.ts declares are
+// those securityConfig.ts decodes, and its provider ids are modelRouting.ts's.
+
+type ConfigNetworkProfile = NonNullable<NonNullable<SecurityConfig["network"]>["profile"]>;
+type ConfigMcpMode = NonNullable<NonNullable<SecurityConfig["mcp"]>["mode"]>;
+type RoutingProviderId = Schema.Schema.Type<typeof RoutingProviderIdSchema>;
+
+const securityPostureSets: [
+  Equals<SecurityPostureValue["network"]["profile"], ConfigNetworkProfile>,
+  Equals<SecurityPostureValue["mcp"]["mode"], ConfigMcpMode>,
+  Equals<SecurityPostureValue["provider"], RoutingProviderId>,
+  Equals<SecurityPostureValue["providerSkippedForSecurity"][number]["provider"], RoutingProviderId>,
+] = [true, true, true, true];
+void securityPostureSets;

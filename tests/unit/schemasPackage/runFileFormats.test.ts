@@ -4,6 +4,7 @@
 // the same value, and parseDocument identifies a stamped document by its
 // `$schema` alone. Stamps and shape names come from currentSchemaUrl and
 // CURRENT_SHAPES, never named literally.
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { CURRENT_SHAPES } from "../../../packages/schemas/src/generated/index.js";
 import {
@@ -14,17 +15,20 @@ import {
   parseGlobalFileReconciliation,
   parseModelResolution,
   parsePublication,
+  parseSecurityPosture,
   toLatestAgentBinding,
   toLatestCodeReviewSession,
   toLatestConfigSnapshot,
   toLatestGlobalFileReconciliation,
   toLatestModelResolution,
   toLatestPublication,
+  toLatestSecurityPosture,
   UNKNOWN,
 } from "../../../packages/schemas/src/index.js";
 import { preSchemaUnsupportedMessage } from "../../../packages/schemas/src/shapes.js";
 import { currentSchemaUrl } from "../../../src/schemas/persisted.js";
 import { isRelease } from "../../../src/schemas/schemaUrl.js";
+import { validDocuments } from "./documents.js";
 
 describe("code-review-session", () => {
   // The facts of the spec's §6 before and after examples.
@@ -493,5 +497,236 @@ describe("config-snapshot", () => {
       shape: CURRENT_SHAPES["config-snapshot"],
       value: after,
     });
+  });
+});
+
+describe("security-posture", () => {
+  // The facts of the spec's §6 before and after examples.
+  const command = {
+    command: "pnpm test",
+    source: "gate",
+    explicit: true,
+    requiredByPlan: false,
+    enforcement: "exact",
+    degraded: false,
+  } as const;
+  const base = {
+    mode: "secure",
+    provider: "claude-code",
+    sandboxEnabled: true,
+    filesystem: { allowRead: ["/work/garden"], allowWrite: ["/work/garden"] },
+    network: { profile: "provider-only" },
+    mcp: { mode: "disabled", allow: [] },
+    downgraded: false,
+    marks: [],
+    agentCommands: [command],
+    skillEditGrants: [],
+  } as const;
+  const posture = {
+    ...base,
+    protectedPaths: { globs: [{ glob: "phax.json", origin: "config" }], enforcement: "enforced" },
+    providerSkippedForSecurity: [],
+    stop: null,
+  } as const;
+  const after = { $schema: currentSchemaUrl("security-posture"), ...posture };
+  const closedStop = {
+    cause: "declared",
+    personWork: "outside-phax-enforcement",
+    turns: [
+      { turn: "turn-01", kind: "first-turn", narrowing: "read-only-tools", agentCommands: [] },
+    ],
+  } as const;
+  const skipped = [{ provider: "codex-cli", reason: "codex-cli has no sandbox here" }] as const;
+
+  // A file of each version, as that version wrote it.
+  const v1 = { version: 1, ...base, providerSkippedForSecurity: skipped } as const;
+  const v2 = {
+    version: 2,
+    ...base,
+    providerSkippedForSecurity: skipped,
+    stop: closedStop,
+  } as const;
+  const v3 = {
+    version: 3,
+    ...base,
+    protectedPaths: { globs: ["phax.json", ".github/workflows/**"], enforcement: "partial" },
+    providerSkippedForSecurity: skipped,
+    stop: closedStop,
+  } as const;
+  const v4 = { version: 4, ...posture, stop: closedStop } as const;
+  const v5 = {
+    version: 5,
+    ...posture,
+    marks: ["mcp-narrowed"],
+    agentCommands: [{ ...command, source: "handoff" }],
+  } as const;
+  const v3Globs = [
+    { glob: "phax.json", origin: UNKNOWN },
+    { glob: ".github/workflows/**", origin: UNKNOWN },
+  ];
+
+  it("reads a security.json stamped at the current stamp as the current shape", () => {
+    expect(parseSecurityPosture(after)).toEqual({
+      ok: true,
+      shape: CURRENT_SHAPES["security-posture"],
+      value: after,
+    });
+  });
+
+  it("reads a version 3 file without $schema as pre-schema, and its upgrade gives each protected glob an Unknown origin", () => {
+    const parsed = parseSecurityPosture(v3);
+    expect(parsed).toEqual({ ok: true, shape: "pre-schema", value: v3 });
+    if (!parsed.ok) return;
+    expect(toLatestSecurityPosture(parsed.value).protectedPaths).toEqual({
+      globs: v3Globs,
+      enforcement: "partial",
+    });
+  });
+
+  it("upgrades the after example and the spec's version 5 before example to the same value", () => {
+    expect(toLatestSecurityPosture(after)).toEqual(posture);
+    const before = parseSecurityPosture({ version: 5, ...posture });
+    expect(before).toMatchObject({ ok: true, shape: "pre-schema" });
+    if (before.ok) expect(toLatestSecurityPosture(before.value)).toEqual(posture);
+  });
+
+  // Each version's upgrade: Unknown exactly where the version recorded nothing,
+  // and every recorded fact kept.
+  it.each([
+    {
+      version: 1,
+      file: v1,
+      latest: {
+        ...base,
+        protectedPaths: UNKNOWN,
+        providerSkippedForSecurity: skipped,
+        stop: UNKNOWN,
+      },
+    },
+    {
+      version: 2,
+      file: v2,
+      latest: {
+        ...base,
+        protectedPaths: UNKNOWN,
+        providerSkippedForSecurity: skipped,
+        stop: closedStop,
+      },
+    },
+    {
+      version: 3,
+      file: v3,
+      latest: {
+        ...base,
+        protectedPaths: { globs: v3Globs, enforcement: "partial" },
+        providerSkippedForSecurity: skipped,
+        stop: closedStop,
+      },
+    },
+    { version: 4, file: v4, latest: { ...posture, stop: closedStop } },
+    {
+      version: 5,
+      file: v5,
+      latest: {
+        ...posture,
+        marks: ["mcp-narrowed"],
+        agentCommands: [{ ...command, source: "handoff" }],
+      },
+    },
+  ])(
+    "upgrades version $version with Unknown only for the facts it did not record",
+    ({ file, latest }) => {
+      const parsed = parseSecurityPosture(file);
+      expect(parsed).toMatchObject({ ok: true, shape: "pre-schema" });
+      if (parsed.ok) expect(toLatestSecurityPosture(parsed.value)).toEqual(latest);
+    },
+  );
+
+  it("upgrades a version 1 file written before 0.16.0 with skillEditGrants Unknown, and keeps its orient command", () => {
+    const { skillEditGrants: _grants, ...early } = v1;
+    const orient = { ...command, command: "phax orient pull", source: "orient" } as const;
+    const parsed = parseSecurityPosture({ ...early, agentCommands: [orient] });
+    expect(parsed).toMatchObject({ ok: true, shape: "pre-schema" });
+    if (!parsed.ok) return;
+    expect(toLatestSecurityPosture(parsed.value)).toMatchObject({
+      agentCommands: [orient],
+      skillEditGrants: UNKNOWN,
+      protectedPaths: UNKNOWN,
+      stop: UNKNOWN,
+    });
+  });
+
+  it("refuses a glob origin unrecorded in the current shape, at its path", () => {
+    const result = parseSecurityPosture({
+      ...after,
+      protectedPaths: {
+        globs: [{ glob: "phax.json", origin: "unrecorded" }],
+        enforcement: "enforced",
+      },
+    });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error.path).toBe("protectedPaths.globs.0.origin");
+  });
+
+  it("refuses a stamped document carrying version at version", () => {
+    const result = parseSecurityPosture({ ...after, version: 5 });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error.path).toBe("version");
+  });
+
+  // Until a release renames `next`, no release has written its $schema: the
+  // refusal names none. Once one has, it names that release.
+  it("refuses a document without $schema outside the pre-schema shape as older than its first $schema release", () => {
+    const current = CURRENT_SHAPES["security-posture"];
+    const result = parseSecurityPosture(posture);
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.error.path).toBe("version");
+    expect(result.error.message).toBe(
+      preSchemaUnsupportedMessage(
+        "security posture",
+        "is missing",
+        isRelease(current) ? current : null,
+      ),
+    );
+  });
+});
+
+// The seven run files of spec stamped-run-files, together.
+const RUN_FILE_FORMATS = [
+  "security-posture",
+  "config-snapshot",
+  "publication",
+  "code-review-session",
+  "agent-binding",
+  "global-file-reconciliation",
+  "model-resolution",
+] as const;
+
+describe("the seven run-file formats", () => {
+  it.each(RUN_FILE_FORMATS)(
+    "parseDocument identifies a stamped %s document as its format",
+    (id) => {
+      const document = validDocuments[id];
+      expect(parseDocument(document)).toEqual({
+        ok: true,
+        format: id,
+        shape: CURRENT_SHAPES[id],
+        value: document,
+      });
+    },
+  );
+
+  it("the package ships json/<id>.schema.json for each of the seven", () => {
+    const shipped: unknown = JSON.parse(
+      readFileSync(new URL("../../../packages/schemas/shipped-json.json", import.meta.url), "utf8"),
+    );
+    const files =
+      typeof shipped === "object" && shipped !== null
+        ? Object.keys(shipped).map((name) => `json/${name}`)
+        : [];
+    expect(files).toEqual(
+      expect.arrayContaining(RUN_FILE_FORMATS.map((id) => `json/${id}.schema.json`)),
+    );
   });
 });

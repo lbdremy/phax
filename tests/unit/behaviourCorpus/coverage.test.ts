@@ -377,6 +377,7 @@ const WRITTEN_FORMATS = [
   "model-resolution",
   "global-file-reconciliation",
   "config-snapshot",
+  "security-posture",
 ];
 
 const encodeRoot = `${repoRoot}tests/behaviourCorpus/cases/encode/`;

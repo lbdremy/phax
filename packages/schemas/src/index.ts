@@ -125,12 +125,14 @@ import {
   modelResolutionFormat,
   globalFileReconciliationFormat,
   configSnapshotFormat,
+  securityPostureFormat,
   type CodeReviewSessionShapes,
   type PublicationShapes,
   type AgentBindingShapes,
   type ModelResolutionShapes,
   type GlobalFileReconciliationShapes,
   type ConfigSnapshotShapes,
+  type SecurityPostureShapes,
 } from "./formats/runFiles.js";
 import type { FormatId } from "../../../src/schemas/schemaUrl.js";
 import { makeDocumentParser } from "./document.js";
@@ -593,6 +595,16 @@ export {
   type ConfigSnapshotShape,
   type LatestConfigSnapshot,
 } from "./formats/runFiles.js";
+export {
+  SecurityPostureFileSchema as SecurityPostureSchema,
+  type SecurityPostureFile as SecurityPosture,
+} from "../../../src/schemas/securityPosture.js";
+export {
+  parseSecurityPosture,
+  toLatestSecurityPosture,
+  type SecurityPostureShape,
+  type LatestSecurityPosture,
+} from "./formats/runFiles.js";
 
 // The answer a decide session returns for a hand-authored spec or plan: since
 // 0.32.0 one format per kind, whose schema and type are phax's own file schema
@@ -1030,6 +1042,10 @@ export {
   ConfigSnapshotPreSchemaSchema,
   type ConfigSnapshotPreSchema,
 } from "../../../src/schemas/history/config-snapshot/pre-schema.js";
+export {
+  SecurityPosturePreSchemaSchema,
+  type SecurityPosturePreSchema,
+} from "../../../src/schemas/history/security-posture/pre-schema.js";
 
 // Fails to compile when a format id has no entry: parseDocument reads every one.
 type EveryFormat<M extends { readonly [F in FormatId]: unknown }> = M;
@@ -1082,6 +1098,7 @@ type DocumentShapes = EveryFormat<{
   "model-resolution": ModelResolutionShapes;
   "global-file-reconciliation": GlobalFileReconciliationShapes;
   "config-snapshot": ConfigSnapshotShapes;
+  "security-posture": SecurityPostureShapes;
   "phax-plan-extraction": PhaxPlanExtractionShapes;
   "spec-hand-decision-answer": SpecHandDecisionAnswerShapes;
   "plan-hand-decision-answer": PlanHandDecisionAnswerShapes;
@@ -1151,6 +1168,7 @@ export const parseDocument: (input: unknown) => ParsedDocument<DocumentShapes> =
     "model-resolution": modelResolutionFormat,
     "global-file-reconciliation": globalFileReconciliationFormat,
     "config-snapshot": configSnapshotFormat,
+    "security-posture": securityPostureFormat,
     "phax-plan-extraction": phaxPlanExtractionFormat,
     "spec-hand-decision-answer": specHandDecisionAnswerFormat,
     "plan-hand-decision-answer": planHandDecisionAnswerFormat,

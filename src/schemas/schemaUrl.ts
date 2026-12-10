@@ -91,6 +91,7 @@ export const FORMAT_IDS = [
   "model-resolution",
   "global-file-reconciliation",
   "config-snapshot",
+  "security-posture",
 ] as const;
 
 export type FormatId = (typeof FORMAT_IDS)[number];
