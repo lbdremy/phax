@@ -33,7 +33,7 @@ Before writing the lift, search the file for **every** structure keyed by `Forma
 (`grep -n "FormatId\|FORMAT_IDS" tests/unit/architecturalGuards*.test.ts`): each one a new format meets needs its own
 lift. The closure list alone is not enough.
 
-Other protected files a plan can need: `lint-baseline.json` (a new disable directive), `knip-baseline.json` (pruned
+Other protected files a plan can need: `oxlint-baseline.json` (a new disable directive), `knip-baseline.json` (pruned
 by the before-gate step, so rarely), `phax.json` (a required command missing from `security.agentCommands`, which
 `phax plans lint` reports), `tsconfig*.json`, the vitest configs, `.github/**`. Settle each before approval.
 
