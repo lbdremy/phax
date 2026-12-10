@@ -27,6 +27,7 @@ import * as specApprovalRecordV0_19_0 from "../../../src/schemas/history/spec-ap
 import * as authoringRecordManifest from "../../../src/schemas/history/authoring-record-manifest/pre-schema.js";
 import * as codeReviewSession from "../../../src/schemas/history/code-review-session/pre-schema.js";
 import * as publication from "../../../src/schemas/history/publication/pre-schema.js";
+import * as agentBinding from "../../../src/schemas/history/agent-binding/pre-schema.js";
 import * as complianceReview from "../../../src/schemas/history/compliance-review/pre-schema.js";
 import * as gateAttribution from "../../../src/schemas/history/gate-attribution/pre-schema.js";
 import * as phaseFileReconciliation from "../../../src/schemas/history/phase-file-reconciliation/pre-schema.js";
@@ -63,6 +64,7 @@ const FROZEN_MODULES: { readonly [F in PreSchemaFormatId]: object } = {
   "plan-document": planDocument,
   "code-review-session": codeReviewSession,
   publication,
+  "agent-binding": agentBinding,
 };
 
 function pascal(id: FormatId): string {
@@ -85,6 +87,8 @@ describe("schemas package entry", () => {
   it("exports exactly parseDocument, each format's schema, pre-schema schema, parse and upgrade, and the unknown marker at runtime", () => {
     expect(Object.keys(entry).toSorted()).toEqual([
       "AcceptanceRequestSchema",
+      "AgentBindingPreSchemaSchema",
+      "AgentBindingSchema",
       "ArchitectureReportSchema",
       "ArchitectureRequestSchema",
       "ArtifactStatusSchema",
@@ -222,6 +226,7 @@ describe("schemas package entry", () => {
       "UNKNOWN",
       "isUnknown",
       "parseAcceptanceRequest",
+      "parseAgentBinding",
       "parseArchitectureReport",
       "parseArchitectureRequest",
       "parseArtifactStatus",
@@ -273,6 +278,7 @@ describe("schemas package entry", () => {
       "parseSpecDocument",
       "parseSpecHandDecisionAnswer",
       "toLatestAcceptanceRequest",
+      "toLatestAgentBinding",
       "toLatestArchitectureReport",
       "toLatestArchitectureRequest",
       "toLatestArtifactStatus",

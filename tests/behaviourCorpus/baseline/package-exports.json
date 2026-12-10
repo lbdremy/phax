@@ -1,5 +1,7 @@
 [
   "AcceptanceRequestSchema",
+  "AgentBindingPreSchemaSchema",
+  "AgentBindingSchema",
   "ArchitectureReportSchema",
   "ArchitectureRequestSchema",
   "ArtifactStatusSchema",
@@ -120,6 +122,7 @@
   "UNKNOWN",
   "isUnknown",
   "parseAcceptanceRequest",
+  "parseAgentBinding",
   "parseArchitectureReport",
   "parseArchitectureRequest",
   "parseArtifactStatus",
@@ -171,6 +174,7 @@
   "parseSpecDocument",
   "parseSpecHandDecisionAnswer",
   "toLatestAcceptanceRequest",
+  "toLatestAgentBinding",
   "toLatestArchitectureReport",
   "toLatestArchitectureRequest",
   "toLatestArtifactStatus",

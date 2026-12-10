@@ -56,4 +56,5 @@ export const CURRENT_STAMPS = {
   "handoff-findings": "0.47.0",
   "code-review-session": "0.47.0",
   publication: "0.47.0",
+  "agent-binding": "0.47.0",
 } as const;

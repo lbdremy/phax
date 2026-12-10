@@ -56,6 +56,7 @@ import {
   parsePhaseHandoff,
   parseCodeReviewSession,
   parsePublication,
+  parseAgentBinding,
   parseFindingList,
   parsePlanLint,
   parsePlanOverview,
@@ -223,6 +224,11 @@ import {
 import { decodeCodeReviewSessionPreSchema } from "../../src/schemas/history/code-review-session/pre-schema.js";
 import { decodePublicationFile, encodePublicationFile } from "../../src/schemas/publication.js";
 import { decodePublicationPreSchema } from "../../src/schemas/history/publication/pre-schema.js";
+import {
+  decodeAgentBindingFile,
+  encodeAgentBindingFile,
+} from "../../src/schemas/phaseAgentBinding.js";
+import { decodeAgentBindingPreSchema } from "../../src/schemas/history/agent-binding/pre-schema.js";
 import { decodeFindingListFile, encodeFindingListFile } from "../../src/schemas/findingList.js";
 import { decodePlanLintFile, encodePlanLintFile } from "../../src/schemas/planLint.js";
 import { decodePlanOverviewFile, encodePlanOverviewFile } from "../../src/schemas/planOverview.js";
@@ -486,6 +492,7 @@ const PACKAGE_PARSERS: { readonly [F in FormatId]: PackageParse } = {
   "handoff-findings": parseHandoffFindings,
   "code-review-session": parseCodeReviewSession,
   publication: parsePublication,
+  "agent-binding": parseAgentBinding,
 };
 
 function isFormatId(id: string): id is FormatId {
@@ -539,6 +546,7 @@ const FROZEN_SUBJECTS = new Map<string, Subject>([
   frozen("code-review/0.32.0", decodeCodeReviewV0_32_0, "first"),
   frozen("code-review-session/pre-schema", decodeCodeReviewSessionPreSchema, "first"),
   frozen("publication/pre-schema", decodePublicationPreSchema, "first"),
+  frozen("agent-binding/pre-schema", decodeAgentBindingPreSchema, "first"),
   frozen("compliance-review/0.17.0", decodeComplianceReviewV0_17_0, "first"),
   frozen("compliance-review/0.32.0", decodeComplianceReviewV0_32_0, "first"),
   frozen("compliance-review/pre-schema", decodeComplianceReviewPreSchema, "first"),
@@ -679,6 +687,7 @@ const WRITTEN_FORMAT_IDS = [
   "handoff-findings",
   "code-review-session",
   "publication",
+  "agent-binding",
 ] as const satisfies ReadonlyArray<FormatId>;
 
 type WrittenFormatId = (typeof WRITTEN_FORMAT_IDS)[number];
@@ -792,6 +801,9 @@ const ENCODE_SUBJECTS: { readonly [F in WrittenFormatId]: Subject } = {
   // the publication record: decodePublicationFile (how readPublicationFile reads it),
   // encodePublicationFile.
   publication: roundTrip(decodePublicationFile, encodePublicationFile),
+  // the agent binding: decodeAgentBindingFile (how readAgentBindingFile reads it),
+  // encodeAgentBindingFile.
+  "agent-binding": roundTrip(decodeAgentBindingFile, encodeAgentBindingFile),
 };
 
 function isWrittenFormatId(id: string): id is WrittenFormatId {

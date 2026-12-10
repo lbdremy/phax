@@ -9,7 +9,6 @@ import { getSessionAdapter } from "../../src/domain/session/index.js";
 import type { PhaseAgentBinding } from "../../src/schemas/phaseAgentBinding.js";
 
 const baseBinding: PhaseAgentBinding = {
-  version: 1,
   shortName: "test-run",
   runId: "run-abc",
   phaseId: "phase-01",

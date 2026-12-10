@@ -26,6 +26,8 @@ import { decodeCodeReviewSessionFile } from "../../../src/schemas/codeReviewSess
 import { decodeCodeReviewSessionPreSchema } from "../../../src/schemas/history/code-review-session/pre-schema.js";
 import { decodePublicationFile } from "../../../src/schemas/publication.js";
 import { decodePublicationPreSchema } from "../../../src/schemas/history/publication/pre-schema.js";
+import { decodeAgentBindingFile } from "../../../src/schemas/phaseAgentBinding.js";
+import { decodeAgentBindingPreSchema } from "../../../src/schemas/history/agent-binding/pre-schema.js";
 import { decodePhaseHandoffFile } from "../../../src/schemas/phaseHandoff.js";
 import { decodeFindingListFile } from "../../../src/schemas/findingList.js";
 import { decodePlanLintFile } from "../../../src/schemas/planLint.js";
@@ -142,6 +144,7 @@ const PHAX_DECODERS: { readonly [F in FormatId]: Decode } = {
   "handoff-findings": decodeHandoffFindingsFile,
   "code-review-session": decodeCodeReviewSessionFile,
   publication: decodePublicationFile,
+  "agent-binding": decodeAgentBindingFile,
   "first-reading": decodeFirstReadingFile,
   "interactive-handoff": decodeInteractiveHandoffFile,
   "interactive-session": decodeInteractiveSessionFile,
@@ -168,6 +171,7 @@ const FROZEN_DECODERS: { readonly [F in PreSchemaFormatId]: Decode } = {
   "plan-document": decodePlanDocumentPreSchema,
   "code-review-session": decodeCodeReviewSessionPreSchema,
   publication: decodePublicationPreSchema,
+  "agent-binding": decodeAgentBindingPreSchema,
 };
 
 const here = dirname(fileURLToPath(import.meta.url));

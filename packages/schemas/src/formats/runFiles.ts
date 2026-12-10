@@ -27,6 +27,17 @@ import {
   type Publication,
   type PublicationFile,
 } from "../../../../src/schemas/publication.js";
+import {
+  AgentBindingPreSchemaSchema,
+  decodeAgentBindingPreSchema,
+  type AgentBindingPreSchema,
+} from "../../../../src/schemas/history/agent-binding/pre-schema.js";
+import {
+  AgentBindingFileSchema,
+  decodeAgentBindingFile,
+  type AgentBindingFile,
+  type PhaseAgentBinding,
+} from "../../../../src/schemas/phaseAgentBinding.js";
 import { CURRENT_SHAPES } from "../generated/index.js";
 import type { ParsedShape } from "../parsed.js";
 import { defineFormat, type CurrentShapeName } from "../shapes.js";
@@ -112,5 +123,72 @@ export function toLatestPublication(
     ...(value.pullRequestUrl === undefined ? {} : { pullRequestUrl: value.pullRequestUrl }),
     createdAt,
     ...(value.failureReason === undefined ? {} : { failureReason: value.failureReason }),
+  };
+}
+
+// ── agent binding
+
+export type AgentBindingShapes = { "pre-schema": AgentBindingPreSchema } & {
+  [K in CurrentShapeName<"agent-binding">]: AgentBindingFile;
+};
+
+/** The id of every agent binding shape the package reads. */
+export type AgentBindingShape = keyof AgentBindingShapes;
+
+export const agentBindingFormat = defineFormat<AgentBindingShapes>({
+  id: "agent-binding",
+  label: "agent binding",
+  preSchema: { schema: AgentBindingPreSchemaSchema, decode: decodeAgentBindingPreSchema },
+  releases: [],
+  current: {
+    name: CURRENT_SHAPES["agent-binding"],
+    shape: { schema: AgentBindingFileSchema, decode: decodeAgentBindingFile },
+  },
+});
+
+/** Reads a phase's `agent-binding.json`. Never throws. */
+export const parseAgentBinding: (input: unknown) => ParsedShape<AgentBindingShapes> =
+  agentBindingFormat.parse;
+
+/** The latest agent binding: phax's in-memory value, with no `version` and no `$schema`. */
+export type LatestAgentBinding = PhaseAgentBinding;
+
+/** Upgrades a parsed agent binding in memory: drops `$schema` or `version`, keeps every other fact. */
+export function toLatestAgentBinding(
+  value: AgentBindingPreSchema | AgentBindingFile,
+): LatestAgentBinding {
+  const {
+    shortName,
+    runId,
+    phaseId,
+    phaseIndex,
+    phaseName,
+    provider,
+    adapter,
+    model,
+    effort,
+    sessionId,
+    sessionHandle,
+    worktreePath,
+    cwd,
+    launchedAt,
+    status,
+  } = value;
+  return {
+    shortName,
+    runId,
+    phaseId,
+    phaseIndex,
+    phaseName,
+    provider,
+    adapter,
+    model,
+    effort,
+    sessionId,
+    sessionHandle,
+    worktreePath,
+    cwd,
+    launchedAt,
+    status,
   };
 }

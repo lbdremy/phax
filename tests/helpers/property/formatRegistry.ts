@@ -18,6 +18,7 @@ import {
   CodeReviewSchema,
   CodeReviewSessionSchema,
   PublicationSchema,
+  AgentBindingSchema,
   ComplianceReviewAnswerSchema,
   ComplianceReviewSchema,
   CostLedgerSchema,
@@ -68,6 +69,7 @@ import {
   parseCodeReviewAnswer,
   parseCodeReviewSession,
   parsePublication,
+  parseAgentBinding,
   parseComplianceReviewAnswer,
   parseComplianceReview,
   parseCostLedger,
@@ -119,6 +121,7 @@ import { CodeReviewV0_29_0Schema } from "../../../src/schemas/history/code-revie
 import { CodeReviewV0_32_0Schema } from "../../../src/schemas/history/code-review/0.32.0.js";
 import { CodeReviewSessionPreSchemaSchema } from "../../../src/schemas/history/code-review-session/pre-schema.js";
 import { PublicationPreSchemaSchema } from "../../../src/schemas/history/publication/pre-schema.js";
+import { AgentBindingPreSchemaSchema } from "../../../src/schemas/history/agent-binding/pre-schema.js";
 import { ComplianceReviewV0_17_0Schema } from "../../../src/schemas/history/compliance-review/0.17.0.js";
 import { ComplianceReviewV0_32_0Schema } from "../../../src/schemas/history/compliance-review/0.32.0.js";
 import { ComplianceReviewPreSchemaSchema } from "../../../src/schemas/history/compliance-review/pre-schema.js";
@@ -202,6 +205,7 @@ import {
   readCodeReviewFile,
   readCodeReviewSessionFile,
   readPublicationFile,
+  readAgentBindingFile,
   readComplianceReviewFile,
   readCostLedgerFile,
   readDocumentSidecar,
@@ -943,6 +947,7 @@ const FROZEN_SPECS: { readonly [F in FormatId]?: ReadonlyArray<FrozenSpec> } = {
   "plan-approvals": [shape("pre-schema", PlanApprovalsPreSchemaSchema)],
   "code-review-session": [shape("pre-schema", CodeReviewSessionPreSchemaSchema)],
   publication: [shape("pre-schema", PublicationPreSchemaSchema)],
+  "agent-binding": [shape("pre-schema", AgentBindingPreSchemaSchema)],
   "spec-approvals": [shape("pre-schema", SpecApprovalsPreSchemaSchema)],
   "phase-record-manifest": [
     shape("pre-schema", PhaseRecordManifestPreSchemaSchema),
@@ -1313,6 +1318,11 @@ export const FORMAT_REGISTRY: { readonly [F in FormatId]: FormatEntry & { readon
     schema: PublicationSchema,
     phax: read(runFile(readPublicationFile)),
     parse: fromPackage(parsePublication),
+  }),
+  "agent-binding": entry("agent-binding", {
+    schema: AgentBindingSchema,
+    phax: read(runFile(readAgentBindingFile)),
+    parse: fromPackage(parseAgentBinding),
   }),
 };
 

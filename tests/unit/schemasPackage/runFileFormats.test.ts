@@ -7,9 +7,11 @@
 import { describe, expect, it } from "vitest";
 import { CURRENT_SHAPES } from "../../../packages/schemas/src/generated/index.js";
 import {
+  parseAgentBinding,
   parseCodeReviewSession,
   parseDocument,
   parsePublication,
+  toLatestAgentBinding,
   toLatestCodeReviewSession,
   toLatestPublication,
 } from "../../../packages/schemas/src/index.js";
@@ -162,6 +164,78 @@ describe("publication", () => {
       ok: true,
       format: "publication",
       shape: CURRENT_SHAPES.publication,
+      value: after,
+    });
+  });
+});
+
+describe("agent-binding", () => {
+  // The facts of the spec's §6 before and after examples.
+  const binding = {
+    shortName: "garden-sync",
+    runId: "20261210-0912-garden",
+    phaseId: "phase-02",
+    phaseIndex: 1,
+    phaseName: "Water the beds",
+    provider: "claude-code",
+    adapter: "claude",
+    model: "claude-sonnet-5-5",
+    effort: "high",
+    sessionId: "7d2e9a40-1c3b-4f6e-8a5d-0e4b2c9f1a77",
+    sessionHandle: null,
+    worktreePath: "/work/garden/.phax/worktrees/garden-sync/phase-02",
+    cwd: "/work/garden/.phax/worktrees/garden-sync/phase-02",
+    launchedAt: "2026-12-10T09:30:12.000Z",
+    status: "running",
+  } as const;
+  const before = { version: 1, ...binding } as const;
+  const after = { $schema: currentSchemaUrl("agent-binding"), ...binding };
+
+  it("reads the after example at the current shape", () => {
+    expect(parseAgentBinding(after)).toEqual({
+      ok: true,
+      shape: CURRENT_SHAPES["agent-binding"],
+      value: after,
+    });
+  });
+
+  it("reads the before example as pre-schema", () => {
+    expect(parseAgentBinding(before)).toEqual({ ok: true, shape: "pre-schema", value: before });
+  });
+
+  it("upgrades both examples to the same value, with neither $schema nor version", () => {
+    expect(toLatestAgentBinding(after)).toStrictEqual(binding);
+    expect(toLatestAgentBinding(before)).toStrictEqual(binding);
+  });
+
+  it("refuses a stamped document carrying version at version", () => {
+    const result = parseAgentBinding({ ...after, version: 1 });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error.path).toBe("version");
+  });
+
+  // Until a release renames `next`, no release has written its $schema: the
+  // refusal names none. Once one has, it names that release.
+  it("refuses a document without $schema outside the pre-schema shape as older than its first $schema release", () => {
+    const current = CURRENT_SHAPES["agent-binding"];
+    const result = parseAgentBinding(binding);
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.error.path).toBe("version");
+    expect(result.error.message).toBe(
+      preSchemaUnsupportedMessage(
+        "agent binding",
+        "is missing",
+        isRelease(current) ? current : null,
+      ),
+    );
+  });
+
+  it("is identified by parseDocument from its $schema as agent-binding", () => {
+    expect(parseDocument(after)).toEqual({
+      ok: true,
+      format: "agent-binding",
+      shape: CURRENT_SHAPES["agent-binding"],
       value: after,
     });
   });

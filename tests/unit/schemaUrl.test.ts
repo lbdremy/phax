@@ -28,9 +28,9 @@ describe("schemaUrl", () => {
   });
 
   it("lists the thirteen formats of spec §4 phax still writes, the two approval record formats, the gate request, the brief request and record, the two reports, the hand decision answer, the decision record manifest, the cost ledger, the architecture request and report, the oracle request and the four documents of a declared stop, the run list, the decide verdicts, the review record manifest, the code review, the plan extraction, the two hand decision answers, the acceptance request, the three answers of the commands behind the Claude Code mod, the two review session answers, the finding list, the finding fate record manifest, the phase handoff and the handoff findings, then the run files of spec stamped-run-files", () => {
-    expect(FORMAT_IDS).toHaveLength(50);
-    expect(new Set(FORMAT_IDS).size).toBe(50);
-    expect(FORMAT_IDS.slice(-37)).toEqual([
+    expect(FORMAT_IDS).toHaveLength(51);
+    expect(new Set(FORMAT_IDS).size).toBe(51);
+    expect(FORMAT_IDS.slice(-38)).toEqual([
       "plan-approval-record",
       "spec-approval-record",
       "gate-request",
@@ -68,6 +68,7 @@ describe("schemaUrl", () => {
       "handoff-findings",
       "code-review-session",
       "publication",
+      "agent-binding",
     ]);
     expect(isFormatId("code-review")).toBe(true);
     expect(isFormatId("phase-record-manifest")).toBe(true);
@@ -114,9 +115,13 @@ describe("schemaUrl", () => {
     expect(PRE_SCHEMA_FORMAT_IDS).toEqual(
       FORMAT_IDS.filter((id) => !SCHEMA_BORN_FORMAT_IDS.some((born) => born === id)),
     );
-    expect(PRE_SCHEMA_FORMAT_IDS).toHaveLength(15);
+    expect(PRE_SCHEMA_FORMAT_IDS).toHaveLength(16);
     // The run files of spec stamped-run-files had a pre-schema shape: never born with $schema.
-    expect(PRE_SCHEMA_FORMAT_IDS.slice(-2)).toEqual(["code-review-session", "publication"]);
+    expect(PRE_SCHEMA_FORMAT_IDS.slice(-3)).toEqual([
+      "code-review-session",
+      "publication",
+      "agent-binding",
+    ]);
   });
 });
 

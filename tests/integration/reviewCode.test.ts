@@ -10,7 +10,7 @@ import { NoopSystemTelemetryLayer } from "../../src/ports/systemTelemetry.js";
 import type { RunReviewInfo } from "../../src/domain/runReviewInfo.js";
 import type { BranchName } from "../../src/domain/branded.js";
 import type { ResolvedCodeReviewConfig } from "../../src/schemas/phaxConfig.js";
-import { encodePhaseAgentBinding } from "../../src/schemas/phaseAgentBinding.js";
+import { encodeAgentBindingFile } from "../../src/schemas/phaseAgentBinding.js";
 import {
   encodeCodeReviewSessionFile,
   type CodeReviewSession,
@@ -74,43 +74,45 @@ const defaultConfig: ResolvedCodeReviewConfig = {
   effort: "high",
 };
 
-const claudeBinding = encodePhaseAgentBinding({
-  version: 1,
-  shortName,
-  runId: "test-run-999",
-  phaseId: finalPhaseId,
-  phaseIndex: 1,
-  phaseName: "Final Phase",
-  provider: "claude-code",
-  adapter: "claude",
-  model: "claude-sonnet-4-6",
-  effort: "medium",
-  sessionId: "existing-session-111",
-  sessionHandle: null,
-  worktreePath,
-  cwd: worktreePath,
-  launchedAt: "2026-06-26T08:00:00.000Z",
-  status: "completed",
-});
+const claudeBinding = encodeAgentBindingFile(
+  withSchemaUrl("agent-binding", {
+    shortName,
+    runId: "test-run-999",
+    phaseId: finalPhaseId,
+    phaseIndex: 1,
+    phaseName: "Final Phase",
+    provider: "claude-code",
+    adapter: "claude",
+    model: "claude-sonnet-4-6",
+    effort: "medium",
+    sessionId: "existing-session-111",
+    sessionHandle: null,
+    worktreePath,
+    cwd: worktreePath,
+    launchedAt: "2026-06-26T08:00:00.000Z",
+    status: "completed",
+  }),
+);
 
-const codexBinding = encodePhaseAgentBinding({
-  version: 1,
-  shortName,
-  runId: "test-run-999",
-  phaseId: finalPhaseId,
-  phaseIndex: 1,
-  phaseName: "Final Phase",
-  provider: "codex-cli",
-  adapter: "codex",
-  model: "codex-mini",
-  effort: "medium",
-  sessionId: null,
-  sessionHandle: null,
-  worktreePath,
-  cwd: worktreePath,
-  launchedAt: "2026-06-26T08:00:00.000Z",
-  status: "completed",
-});
+const codexBinding = encodeAgentBindingFile(
+  withSchemaUrl("agent-binding", {
+    shortName,
+    runId: "test-run-999",
+    phaseId: finalPhaseId,
+    phaseIndex: 1,
+    phaseName: "Final Phase",
+    provider: "codex-cli",
+    adapter: "codex",
+    model: "codex-mini",
+    effort: "medium",
+    sessionId: null,
+    sessionHandle: null,
+    worktreePath,
+    cwd: worktreePath,
+    launchedAt: "2026-06-26T08:00:00.000Z",
+    status: "completed",
+  }),
+);
 
 function reconciliationEntry(overrides: Record<string, unknown>): Record<string, unknown> {
   return {

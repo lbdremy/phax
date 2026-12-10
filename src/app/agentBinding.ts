@@ -4,11 +4,8 @@ import { join } from "node:path";
 import { randomBytes } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import { dirname } from "node:path";
-import {
-  decodePhaseAgentBinding,
-  encodePhaseAgentBinding,
-  type PhaseAgentBinding,
-} from "../schemas/phaseAgentBinding.js";
+import { readAgentBindingFile, withSchemaUrl } from "../schemas/persisted.js";
+import { encodeAgentBindingFile, type PhaseAgentBinding } from "../schemas/phaseAgentBinding.js";
 
 async function writeAtomic(filePath: string, content: string): Promise<void> {
   await mkdir(dirname(filePath), { recursive: true });
@@ -24,12 +21,30 @@ async function writeAtomic(filePath: string, content: string): Promise<void> {
   await rename(tmpPath, filePath);
 }
 
+// The binding as phax writes it: `$schema` first, at agent-binding's current stamp.
+function bindingText(binding: PhaseAgentBinding): string {
+  return JSON.stringify(encodeAgentBindingFile(withSchemaUrl("agent-binding", binding)), null, 2);
+}
+
+// The binding at `filePath` in any shape phax wrote, or null when it is
+// absent, is not JSON, or does not read (a binding stamped by a newer phax
+// included): a patch never rewrites a binding it cannot read.
+async function readPatchable(filePath: string): Promise<PhaseAgentBinding | null> {
+  try {
+    const text = await readFile(filePath, "utf8");
+    const read = readAgentBindingFile(filePath, JSON.parse(text) as unknown);
+    return Result.isSuccess(read) ? read.success.value : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function writeAgentBinding(
   phaseFolderPath: string,
   binding: PhaseAgentBinding,
 ): Promise<void> {
   const filePath = join(phaseFolderPath, "agent-binding.json");
-  await writeAtomic(filePath, JSON.stringify(encodePhaseAgentBinding(binding), null, 2));
+  await writeAtomic(filePath, bindingText(binding));
 }
 
 export async function patchAgentBindingSession(
@@ -38,15 +53,12 @@ export async function patchAgentBindingSession(
 ): Promise<void> {
   const filePath = join(phaseFolderPath, "agent-binding.json");
   try {
-    const text = await readFile(filePath, "utf8");
-    const decoded = decodePhaseAgentBinding(JSON.parse(text) as unknown);
-    if (Result.isSuccess(decoded)) {
-      const updated: PhaseAgentBinding = {
-        ...decoded.success,
-        sessionId: patch.sessionId,
-        status: patch.status,
-      };
-      await writeAtomic(filePath, JSON.stringify(encodePhaseAgentBinding(updated), null, 2));
+    const binding = await readPatchable(filePath);
+    if (binding !== null) {
+      await writeAtomic(
+        filePath,
+        bindingText({ ...binding, sessionId: patch.sessionId, status: patch.status }),
+      );
     }
   } catch {
     // Absent or malformed binding — no-op, mirrors persistSessionId's try/catch
@@ -59,28 +71,29 @@ export async function patchAgentBindingStatus(
 ): Promise<void> {
   const filePath = join(phaseFolderPath, "agent-binding.json");
   try {
-    const text = await readFile(filePath, "utf8");
-    const decoded = decodePhaseAgentBinding(JSON.parse(text) as unknown);
-    if (Result.isSuccess(decoded)) {
-      const updated: PhaseAgentBinding = { ...decoded.success, status };
-      await writeAtomic(filePath, JSON.stringify(encodePhaseAgentBinding(updated), null, 2));
-    }
+    const binding = await readPatchable(filePath);
+    if (binding !== null) await writeAtomic(filePath, bindingText({ ...binding, status }));
   } catch {
     // Absent or malformed binding — no-op
   }
 }
 
+/**
+ * The phase's binding in any shape phax wrote, without `version` or
+ * `$schema`. A failure is the bridge's message (it names the file; a binding
+ * stamped by a newer phax says to upgrade phax), or the read error.
+ */
 export async function readAgentBinding(
   phaseFolderPath: string,
 ): Promise<Result.Result<PhaseAgentBinding, string>> {
   const filePath = join(phaseFolderPath, "agent-binding.json");
   try {
     const text = await readFile(filePath, "utf8");
-    const decoded = decodePhaseAgentBinding(JSON.parse(text) as unknown);
-    if (Result.isSuccess(decoded)) {
-      return Result.succeed(decoded.success);
+    const read = readAgentBindingFile(filePath, JSON.parse(text) as unknown);
+    if (Result.isSuccess(read)) {
+      return Result.succeed(read.success.value);
     }
-    return Result.fail(`Failed to decode agent-binding.json: ${String(decoded.failure)}`);
+    return Result.fail(read.failure.message);
   } catch (err) {
     return Result.fail(
       `Cannot read agent-binding.json: ${err instanceof Error ? err.message : String(err)}`,

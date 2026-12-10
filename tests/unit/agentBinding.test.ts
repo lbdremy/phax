@@ -1,5 +1,5 @@
 import { Result } from "effect";
-import { mkdir, readFile, rm } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile as writeText } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -10,9 +10,15 @@ import {
   readAgentBinding,
 } from "../../src/app/agentBinding.js";
 import type { PhaseAgentBinding } from "../../src/schemas/phaseAgentBinding.js";
+import { currentSchemaUrl } from "../../src/schemas/persisted.js";
+import { PHAX_RELEASE } from "../../src/schemas/release.js";
+import { schemaUrl } from "../../src/schemas/schemaUrl.js";
+
+// One minor release above the running phax.
+const [major = 0, minor = 0] = PHAX_RELEASE.split(".").map(Number);
+const NEWER_STAMP = schemaUrl("agent-binding", `${String(major)}.${String(minor + 1)}.0`);
 
 const validBinding: PhaseAgentBinding = {
-  version: 1,
   shortName: "agent-binding",
   runId: "run-abc123",
   phaseId: "phase-01",
@@ -54,9 +60,46 @@ describe("writeAgentBinding + readAgentBinding", () => {
   it("writeAgentBinding persists as valid JSON in agent-binding.json", async () => {
     await writeAgentBinding(phaseFolder, validBinding);
     const raw = await readFile(join(phaseFolder, "agent-binding.json"), "utf8");
-    const parsed = JSON.parse(raw) as unknown;
-    expect(typeof parsed).toBe("object");
-    expect((parsed as Record<string, unknown>)["version"]).toBe(1);
+    const parsed: unknown = JSON.parse(raw);
+    expect(parsed).toEqual({ $schema: currentSchemaUrl("agent-binding"), ...validBinding });
+    expect(Object.keys(parsed ?? {})[0]).toBe("$schema");
+    expect(parsed).not.toHaveProperty("version");
+  });
+
+  it("reads a binding written before $schema, without its version", async () => {
+    await writeText(
+      join(phaseFolder, "agent-binding.json"),
+      JSON.stringify({ version: 1, ...validBinding }),
+    );
+    const result = await readAgentBinding(phaseFolder);
+    expect(result).toEqual(Result.succeed(validBinding));
+  });
+
+  it("patches a binding written before $schema and writes it back stamped", async () => {
+    await writeText(
+      join(phaseFolder, "agent-binding.json"),
+      JSON.stringify({ version: 1, ...validBinding }),
+    );
+    await patchAgentBindingStatus(phaseFolder, "archived");
+    const parsed: unknown = JSON.parse(
+      await readFile(join(phaseFolder, "agent-binding.json"), "utf8"),
+    );
+    expect(parsed).toEqual({
+      $schema: currentSchemaUrl("agent-binding"),
+      ...validBinding,
+      status: "archived",
+    });
+  });
+
+  it("never patches a binding stamped by a newer phax", async () => {
+    const text = JSON.stringify({ $schema: NEWER_STAMP, ...validBinding });
+    await writeText(join(phaseFolder, "agent-binding.json"), text);
+    await patchAgentBindingSession(phaseFolder, { sessionId: "sess-1", status: "running" });
+    await patchAgentBindingStatus(phaseFolder, "archived");
+    expect(await readFile(join(phaseFolder, "agent-binding.json"), "utf8")).toBe(text);
+    const result = await readAgentBinding(phaseFolder);
+    expect(Result.isFailure(result)).toBe(true);
+    if (Result.isFailure(result)) expect(result.failure).toContain("upgrade phax");
   });
 
   it("readAgentBinding returns Left when file is absent", async () => {

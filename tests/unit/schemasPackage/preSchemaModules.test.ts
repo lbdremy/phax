@@ -12,6 +12,7 @@ import {
   parseAuthoringRecordManifest,
   parseCodeReviewSession,
   parsePublication,
+  parseAgentBinding,
   parseComplianceReview,
   parseGateAttribution,
   parsePhaseFileReconciliation,
@@ -30,6 +31,7 @@ import { readCorpusDocuments } from "../../../scripts/schemas-check.js";
 import * as authoringRecordManifest from "../../../src/schemas/history/authoring-record-manifest/pre-schema.js";
 import * as codeReviewSession from "../../../src/schemas/history/code-review-session/pre-schema.js";
 import * as publication from "../../../src/schemas/history/publication/pre-schema.js";
+import * as agentBinding from "../../../src/schemas/history/agent-binding/pre-schema.js";
 import * as complianceReview from "../../../src/schemas/history/compliance-review/pre-schema.js";
 import * as gateAttribution from "../../../src/schemas/history/gate-attribution/pre-schema.js";
 import * as phaseFileReconciliation from "../../../src/schemas/history/phase-file-reconciliation/pre-schema.js";
@@ -135,6 +137,11 @@ const FROZEN: { readonly [F in PreSchemaFormatId]: FrozenModule } = {
     decode: publication.decodePublicationPreSchema,
     parse: parsePublication,
   },
+  "agent-binding": {
+    schema: agentBinding.AgentBindingPreSchemaSchema,
+    decode: agentBinding.decodeAgentBindingPreSchema,
+    parse: parseAgentBinding,
+  },
 };
 
 const MODULES = {
@@ -153,6 +160,7 @@ const MODULES = {
   "plan-document": planDocument,
   "code-review-session": codeReviewSession,
   publication,
+  "agent-binding": agentBinding,
 } satisfies { readonly [F in PreSchemaFormatId]: object };
 
 const snapshotsDir = resolve(

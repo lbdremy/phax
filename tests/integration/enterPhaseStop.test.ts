@@ -205,7 +205,6 @@ describe("phax enter-phase at a headless phase", () => {
     const worktree = join(world.stateRoot, "worktrees", run.runKey, "phase-01");
     mkdirSync(worktree, { recursive: true });
     await writeAgentBinding(folder, {
-      version: 1,
       shortName: run.shortName,
       runId: run.runId,
       phaseId: "phase-01",

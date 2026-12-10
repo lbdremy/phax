@@ -1,6 +1,13 @@
+// The `agent-binding` document: `<run folder>/<phase-id>/agent-binding.json`,
+// the record of the agent session a phase runs in (provider, adapter, model,
+// session id and status), written when the phase launches and patched as the
+// session moves. Written with `$schema` and no `version`; any key it does not
+// name is refused. A file written before `$schema` is read by the frozen
+// pre-schema module, through the bridge (src/schemas/persisted.ts) only.
 import { Schema } from "effect";
 import { ProviderIdSchema } from "./providerId.js";
 import { refusalLabel } from "./refusal/adapter.js";
+import { schemaUrlField } from "./schemaUrl.js";
 import { isExportedPattern } from "./strictString.js";
 
 const AdapterSchema = Schema.Union([
@@ -18,8 +25,8 @@ const BindingStatusSchema = Schema.Union([
   Schema.Literal("archived"),
 ]);
 
+/** The binding in memory, with neither `$schema` nor `version`: also `phax session-info --json`'s `binding`. */
 export const PhaseAgentBindingSchema = Schema.Struct({
-  version: Schema.Literal(1),
   shortName: Schema.NonEmptyString,
   runId: Schema.NonEmptyString,
   phaseId: Schema.NonEmptyString.check(isExportedPattern(/^phase-\d{2}$/, refusalLabel("PhaseId"))),
@@ -39,7 +46,16 @@ export const PhaseAgentBindingSchema = Schema.Struct({
 
 export type PhaseAgentBinding = Schema.Schema.Type<typeof PhaseAgentBindingSchema>;
 
-export const decodePhaseAgentBinding = Schema.decodeUnknownResult(PhaseAgentBindingSchema, {
+export const AgentBindingFileSchema = Schema.Struct({
+  $schema: schemaUrlField("agent-binding"),
+  ...PhaseAgentBindingSchema.fields,
+});
+
+export type AgentBindingFile = Schema.Schema.Type<typeof AgentBindingFileSchema>;
+
+export const decodeAgentBindingFile = Schema.decodeUnknownResult(AgentBindingFileSchema, {
+  onExcessProperty: "error",
   reportInput: true,
 });
-export const encodePhaseAgentBinding = Schema.encodeSync(PhaseAgentBindingSchema);
+
+export const encodeAgentBindingFile = Schema.encodeSync(AgentBindingFileSchema);

@@ -1,0 +1,1952 @@
+{
+  "format": "agent-binding",
+  "current": [
+    {
+      "name": "accepts the spec's after example",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/agent-binding/0.47.0.json",
+        "shortName": "garden-sync",
+        "runId": "20261210-0912-garden",
+        "phaseId": "phase-02",
+        "phaseIndex": 1,
+        "phaseName": "Water the beds",
+        "provider": "claude-code",
+        "adapter": "claude",
+        "model": "claude-sonnet-5-5",
+        "effort": "high",
+        "sessionId": "7d2e9a40-1c3b-4f6e-8a5d-0e4b2c9f1a77",
+        "sessionHandle": null,
+        "worktreePath": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+        "cwd": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+        "launchedAt": "2026-12-10T09:30:12.000Z",
+        "status": "running"
+      },
+      "expected": {
+        "ok": true,
+        "shape": "next",
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/agent-binding/0.47.0.json",
+          "adapter": "claude",
+          "cwd": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+          "effort": "high",
+          "launchedAt": "2026-12-10T09:30:12.000Z",
+          "model": "claude-sonnet-5-5",
+          "phaseId": "phase-02",
+          "phaseIndex": 1,
+          "phaseName": "Water the beds",
+          "provider": "claude-code",
+          "runId": "20261210-0912-garden",
+          "sessionHandle": null,
+          "sessionId": "7d2e9a40-1c3b-4f6e-8a5d-0e4b2c9f1a77",
+          "shortName": "garden-sync",
+          "status": "running",
+          "worktreePath": "/work/garden/.phax/worktrees/garden-sync/phase-02"
+        }
+      }
+    },
+    {
+      "name": "accepts a launching binding with neither session id nor handle",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/agent-binding/0.47.0.json",
+        "shortName": "garden-sync",
+        "runId": "20261210-0912-garden",
+        "phaseId": "phase-01",
+        "phaseIndex": 0,
+        "phaseName": "Dig the beds",
+        "provider": "codex-cli",
+        "adapter": "codex",
+        "model": "gpt-6-sol",
+        "effort": "medium",
+        "sessionId": null,
+        "sessionHandle": null,
+        "worktreePath": "/work/garden/.phax/worktrees/garden-sync/phase-01",
+        "cwd": "/work/garden/.phax/worktrees/garden-sync/phase-01",
+        "launchedAt": "2026-12-10T09:30:12.000Z",
+        "status": "launching"
+      },
+      "expected": {
+        "ok": true,
+        "shape": "next",
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/agent-binding/0.47.0.json",
+          "adapter": "codex",
+          "cwd": "/work/garden/.phax/worktrees/garden-sync/phase-01",
+          "effort": "medium",
+          "launchedAt": "2026-12-10T09:30:12.000Z",
+          "model": "gpt-6-sol",
+          "phaseId": "phase-01",
+          "phaseIndex": 0,
+          "phaseName": "Dig the beds",
+          "provider": "codex-cli",
+          "runId": "20261210-0912-garden",
+          "sessionHandle": null,
+          "sessionId": null,
+          "shortName": "garden-sync",
+          "status": "launching",
+          "worktreePath": "/work/garden/.phax/worktrees/garden-sync/phase-01"
+        }
+      }
+    },
+    {
+      "name": "accepts a binding with both session id and handle",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/agent-binding/0.47.0.json",
+        "shortName": "garden-sync",
+        "runId": "20261210-0912-garden",
+        "phaseId": "phase-03",
+        "phaseIndex": 2,
+        "phaseName": "Harvest",
+        "provider": "mistral-vibe",
+        "adapter": "mistral",
+        "model": "devstral-3",
+        "effort": "low",
+        "sessionId": "vibe-session-0003",
+        "sessionHandle": "vibe-handle-0003",
+        "worktreePath": "/work/garden/.phax/worktrees/garden-sync/phase-03",
+        "cwd": "/work/garden/.phax/worktrees/garden-sync/phase-03",
+        "launchedAt": "2026-12-10T09:30:12.000Z",
+        "status": "awaiting_manual_review"
+      },
+      "expected": {
+        "ok": true,
+        "shape": "next",
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/agent-binding/0.47.0.json",
+          "adapter": "mistral",
+          "cwd": "/work/garden/.phax/worktrees/garden-sync/phase-03",
+          "effort": "low",
+          "launchedAt": "2026-12-10T09:30:12.000Z",
+          "model": "devstral-3",
+          "phaseId": "phase-03",
+          "phaseIndex": 2,
+          "phaseName": "Harvest",
+          "provider": "mistral-vibe",
+          "runId": "20261210-0912-garden",
+          "sessionHandle": "vibe-handle-0003",
+          "sessionId": "vibe-session-0003",
+          "shortName": "garden-sync",
+          "status": "awaiting_manual_review",
+          "worktreePath": "/work/garden/.phax/worktrees/garden-sync/phase-03"
+        }
+      }
+    },
+    {
+      "name": "constraint $schema pattern",
+      "input": {
+        "$schema": "https://example.com/not-a-phax-schema.json",
+        "shortName": "garden-sync",
+        "runId": "20261210-0912-garden",
+        "phaseId": "phase-02",
+        "phaseIndex": 1,
+        "phaseName": "Water the beds",
+        "provider": "claude-code",
+        "adapter": "claude",
+        "model": "claude-sonnet-5-5",
+        "effort": "high",
+        "sessionId": "7d2e9a40-1c3b-4f6e-8a5d-0e4b2c9f1a77",
+        "sessionHandle": null,
+        "worktreePath": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+        "cwd": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+        "launchedAt": "2026-12-10T09:30:12.000Z",
+        "status": "running"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "$schema: expected https://docs.phax.run/schemas/<format-id>/<X.Y.Z>.json, got \"https://example.com/not-a-phax-schema.json\""
+      }
+    },
+    {
+      "name": "constraint $schema required",
+      "input": {
+        "shortName": "garden-sync",
+        "runId": "20261210-0912-garden",
+        "phaseId": "phase-02",
+        "phaseIndex": 1,
+        "phaseName": "Water the beds",
+        "provider": "claude-code",
+        "adapter": "claude",
+        "model": "claude-sonnet-5-5",
+        "effort": "high",
+        "sessionId": "7d2e9a40-1c3b-4f6e-8a5d-0e4b2c9f1a77",
+        "sessionHandle": null,
+        "worktreePath": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+        "cwd": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+        "launchedAt": "2026-12-10T09:30:12.000Z",
+        "status": "running"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "version: agent binding {older-than-release:0.47.0} — not supported (is missing)"
+      }
+    },
+    {
+      "name": "constraint version additionalProperties",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/agent-binding/0.47.0.json",
+        "shortName": "garden-sync",
+        "runId": "20261210-0912-garden",
+        "phaseId": "phase-02",
+        "phaseIndex": 1,
+        "phaseName": "Water the beds",
+        "provider": "claude-code",
+        "adapter": "claude",
+        "model": "claude-sonnet-5-5",
+        "effort": "high",
+        "sessionId": "7d2e9a40-1c3b-4f6e-8a5d-0e4b2c9f1a77",
+        "sessionHandle": null,
+        "worktreePath": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+        "cwd": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+        "launchedAt": "2026-12-10T09:30:12.000Z",
+        "status": "running",
+        "version": 1
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "version: is unexpected, expected: \"$schema\" | \"shortName\" | \"runId\" | \"phaseId\" | \"phaseIndex\" | \"phaseName\" | \"provider\" | \"adapter\" | \"model\" | \"effort\" | \"sessionId\" | \"sessionHandle\" | \"worktreePath\" | \"cwd\" | \"launchedAt\" | \"status\""
+      }
+    },
+    {
+      "name": "constraint shortName minLength",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/agent-binding/0.47.0.json",
+        "shortName": "",
+        "runId": "20261210-0912-garden",
+        "phaseId": "phase-02",
+        "phaseIndex": 1,
+        "phaseName": "Water the beds",
+        "provider": "claude-code",
+        "adapter": "claude",
+        "model": "claude-sonnet-5-5",
+        "effort": "high",
+        "sessionId": "7d2e9a40-1c3b-4f6e-8a5d-0e4b2c9f1a77",
+        "sessionHandle": null,
+        "worktreePath": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+        "cwd": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+        "launchedAt": "2026-12-10T09:30:12.000Z",
+        "status": "running"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "shortName: Expected a non empty string, actual \"\""
+      }
+    },
+    {
+      "name": "constraint runId minLength",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/agent-binding/0.47.0.json",
+        "shortName": "garden-sync",
+        "runId": "",
+        "phaseId": "phase-02",
+        "phaseIndex": 1,
+        "phaseName": "Water the beds",
+        "provider": "claude-code",
+        "adapter": "claude",
+        "model": "claude-sonnet-5-5",
+        "effort": "high",
+        "sessionId": "7d2e9a40-1c3b-4f6e-8a5d-0e4b2c9f1a77",
+        "sessionHandle": null,
+        "worktreePath": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+        "cwd": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+        "launchedAt": "2026-12-10T09:30:12.000Z",
+        "status": "running"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "runId: Expected a non empty string, actual \"\""
+      }
+    },
+    {
+      "name": "constraint phaseName minLength",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/agent-binding/0.47.0.json",
+        "shortName": "garden-sync",
+        "runId": "20261210-0912-garden",
+        "phaseId": "phase-02",
+        "phaseIndex": 1,
+        "phaseName": "",
+        "provider": "claude-code",
+        "adapter": "claude",
+        "model": "claude-sonnet-5-5",
+        "effort": "high",
+        "sessionId": "7d2e9a40-1c3b-4f6e-8a5d-0e4b2c9f1a77",
+        "sessionHandle": null,
+        "worktreePath": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+        "cwd": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+        "launchedAt": "2026-12-10T09:30:12.000Z",
+        "status": "running"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "phaseName: Expected a non empty string, actual \"\""
+      }
+    },
+    {
+      "name": "constraint model minLength",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/agent-binding/0.47.0.json",
+        "shortName": "garden-sync",
+        "runId": "20261210-0912-garden",
+        "phaseId": "phase-02",
+        "phaseIndex": 1,
+        "phaseName": "Water the beds",
+        "provider": "claude-code",
+        "adapter": "claude",
+        "model": "",
+        "effort": "high",
+        "sessionId": "7d2e9a40-1c3b-4f6e-8a5d-0e4b2c9f1a77",
+        "sessionHandle": null,
+        "worktreePath": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+        "cwd": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+        "launchedAt": "2026-12-10T09:30:12.000Z",
+        "status": "running"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "model: Expected a non empty string, actual \"\""
+      }
+    },
+    {
+      "name": "constraint effort minLength",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/agent-binding/0.47.0.json",
+        "shortName": "garden-sync",
+        "runId": "20261210-0912-garden",
+        "phaseId": "phase-02",
+        "phaseIndex": 1,
+        "phaseName": "Water the beds",
+        "provider": "claude-code",
+        "adapter": "claude",
+        "model": "claude-sonnet-5-5",
+        "effort": "",
+        "sessionId": "7d2e9a40-1c3b-4f6e-8a5d-0e4b2c9f1a77",
+        "sessionHandle": null,
+        "worktreePath": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+        "cwd": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+        "launchedAt": "2026-12-10T09:30:12.000Z",
+        "status": "running"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "effort: Expected a non empty string, actual \"\""
+      }
+    },
+    {
+      "name": "constraint sessionId minLength",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/agent-binding/0.47.0.json",
+        "shortName": "garden-sync",
+        "runId": "20261210-0912-garden",
+        "phaseId": "phase-02",
+        "phaseIndex": 1,
+        "phaseName": "Water the beds",
+        "provider": "claude-code",
+        "adapter": "claude",
+        "model": "claude-sonnet-5-5",
+        "effort": "high",
+        "sessionId": "",
+        "sessionHandle": null,
+        "worktreePath": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+        "cwd": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+        "launchedAt": "2026-12-10T09:30:12.000Z",
+        "status": "running"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "sessionId: Expected a non empty string, actual \"\""
+      }
+    },
+    {
+      "name": "constraint sessionHandle minLength",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/agent-binding/0.47.0.json",
+        "shortName": "garden-sync",
+        "runId": "20261210-0912-garden",
+        "phaseId": "phase-02",
+        "phaseIndex": 1,
+        "phaseName": "Water the beds",
+        "provider": "claude-code",
+        "adapter": "claude",
+        "model": "claude-sonnet-5-5",
+        "effort": "high",
+        "sessionId": "7d2e9a40-1c3b-4f6e-8a5d-0e4b2c9f1a77",
+        "sessionHandle": "",
+        "worktreePath": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+        "cwd": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+        "launchedAt": "2026-12-10T09:30:12.000Z",
+        "status": "running"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "sessionHandle: Expected a non empty string, actual \"\""
+      }
+    },
+    {
+      "name": "constraint worktreePath minLength",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/agent-binding/0.47.0.json",
+        "shortName": "garden-sync",
+        "runId": "20261210-0912-garden",
+        "phaseId": "phase-02",
+        "phaseIndex": 1,
+        "phaseName": "Water the beds",
+        "provider": "claude-code",
+        "adapter": "claude",
+        "model": "claude-sonnet-5-5",
+        "effort": "high",
+        "sessionId": "7d2e9a40-1c3b-4f6e-8a5d-0e4b2c9f1a77",
+        "sessionHandle": null,
+        "worktreePath": "",
+        "cwd": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+        "launchedAt": "2026-12-10T09:30:12.000Z",
+        "status": "running"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "worktreePath: Expected a non empty string, actual \"\""
+      }
+    },
+    {
+      "name": "constraint cwd minLength",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/agent-binding/0.47.0.json",
+        "shortName": "garden-sync",
+        "runId": "20261210-0912-garden",
+        "phaseId": "phase-02",
+        "phaseIndex": 1,
+        "phaseName": "Water the beds",
+        "provider": "claude-code",
+        "adapter": "claude",
+        "model": "claude-sonnet-5-5",
+        "effort": "high",
+        "sessionId": "7d2e9a40-1c3b-4f6e-8a5d-0e4b2c9f1a77",
+        "sessionHandle": null,
+        "worktreePath": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+        "cwd": "",
+        "launchedAt": "2026-12-10T09:30:12.000Z",
+        "status": "running"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "cwd: Expected a non empty string, actual \"\""
+      }
+    },
+    {
+      "name": "constraint launchedAt minLength",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/agent-binding/0.47.0.json",
+        "shortName": "garden-sync",
+        "runId": "20261210-0912-garden",
+        "phaseId": "phase-02",
+        "phaseIndex": 1,
+        "phaseName": "Water the beds",
+        "provider": "claude-code",
+        "adapter": "claude",
+        "model": "claude-sonnet-5-5",
+        "effort": "high",
+        "sessionId": "7d2e9a40-1c3b-4f6e-8a5d-0e4b2c9f1a77",
+        "sessionHandle": null,
+        "worktreePath": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+        "cwd": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+        "launchedAt": "",
+        "status": "running"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "launchedAt: Expected a non empty string, actual \"\""
+      }
+    },
+    {
+      "name": "constraint phaseId minLength",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/agent-binding/0.47.0.json",
+        "shortName": "garden-sync",
+        "runId": "20261210-0912-garden",
+        "phaseId": "",
+        "phaseIndex": 1,
+        "phaseName": "Water the beds",
+        "provider": "claude-code",
+        "adapter": "claude",
+        "model": "claude-sonnet-5-5",
+        "effort": "high",
+        "sessionId": "7d2e9a40-1c3b-4f6e-8a5d-0e4b2c9f1a77",
+        "sessionHandle": null,
+        "worktreePath": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+        "cwd": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+        "launchedAt": "2026-12-10T09:30:12.000Z",
+        "status": "running"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "phaseId: Expected a non empty string, actual \"\""
+      }
+    },
+    {
+      "name": "constraint phaseId pattern",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/agent-binding/0.47.0.json",
+        "shortName": "garden-sync",
+        "runId": "20261210-0912-garden",
+        "phaseId": "phase-2",
+        "phaseIndex": 1,
+        "phaseName": "Water the beds",
+        "provider": "claude-code",
+        "adapter": "claude",
+        "model": "claude-sonnet-5-5",
+        "effort": "high",
+        "sessionId": "7d2e9a40-1c3b-4f6e-8a5d-0e4b2c9f1a77",
+        "sessionHandle": null,
+        "worktreePath": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+        "cwd": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+        "launchedAt": "2026-12-10T09:30:12.000Z",
+        "status": "running"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "phaseId: Expected PhaseId, actual \"phase-2\""
+      }
+    },
+    {
+      "name": "constraint provider enum",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/agent-binding/0.47.0.json",
+        "shortName": "garden-sync",
+        "runId": "20261210-0912-garden",
+        "phaseId": "phase-02",
+        "phaseIndex": 1,
+        "phaseName": "Water the beds",
+        "provider": "openai",
+        "adapter": "claude",
+        "model": "claude-sonnet-5-5",
+        "effort": "high",
+        "sessionId": "7d2e9a40-1c3b-4f6e-8a5d-0e4b2c9f1a77",
+        "sessionHandle": null,
+        "worktreePath": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+        "cwd": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+        "launchedAt": "2026-12-10T09:30:12.000Z",
+        "status": "running"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "provider: Expected \"claude-code\" | \"codex-cli\" | \"mistral-vibe\", actual \"openai\""
+      }
+    },
+    {
+      "name": "constraint adapter enum",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/agent-binding/0.47.0.json",
+        "shortName": "garden-sync",
+        "runId": "20261210-0912-garden",
+        "phaseId": "phase-02",
+        "phaseIndex": 1,
+        "phaseName": "Water the beds",
+        "provider": "claude-code",
+        "adapter": "openai",
+        "model": "claude-sonnet-5-5",
+        "effort": "high",
+        "sessionId": "7d2e9a40-1c3b-4f6e-8a5d-0e4b2c9f1a77",
+        "sessionHandle": null,
+        "worktreePath": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+        "cwd": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+        "launchedAt": "2026-12-10T09:30:12.000Z",
+        "status": "running"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "adapter: Expected \"claude\" | \"codex\" | \"mistral\", actual \"openai\""
+      }
+    },
+    {
+      "name": "constraint status enum",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/agent-binding/0.47.0.json",
+        "shortName": "garden-sync",
+        "runId": "20261210-0912-garden",
+        "phaseId": "phase-02",
+        "phaseIndex": 1,
+        "phaseName": "Water the beds",
+        "provider": "claude-code",
+        "adapter": "claude",
+        "model": "claude-sonnet-5-5",
+        "effort": "high",
+        "sessionId": "7d2e9a40-1c3b-4f6e-8a5d-0e4b2c9f1a77",
+        "sessionHandle": null,
+        "worktreePath": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+        "cwd": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+        "launchedAt": "2026-12-10T09:30:12.000Z",
+        "status": "paused"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "status: Expected \"launching\" | \"running\" | \"awaiting_manual_review\" | \"failed\" | \"completed\" | \"archived\", actual \"paused\""
+      }
+    },
+    {
+      "name": "constraint shortName required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/agent-binding/0.47.0.json",
+        "runId": "20261210-0912-garden",
+        "phaseId": "phase-02",
+        "phaseIndex": 1,
+        "phaseName": "Water the beds",
+        "provider": "claude-code",
+        "adapter": "claude",
+        "model": "claude-sonnet-5-5",
+        "effort": "high",
+        "sessionId": "7d2e9a40-1c3b-4f6e-8a5d-0e4b2c9f1a77",
+        "sessionHandle": null,
+        "worktreePath": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+        "cwd": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+        "launchedAt": "2026-12-10T09:30:12.000Z",
+        "status": "running"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "shortName: is missing"
+      }
+    },
+    {
+      "name": "constraint runId required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/agent-binding/0.47.0.json",
+        "shortName": "garden-sync",
+        "phaseId": "phase-02",
+        "phaseIndex": 1,
+        "phaseName": "Water the beds",
+        "provider": "claude-code",
+        "adapter": "claude",
+        "model": "claude-sonnet-5-5",
+        "effort": "high",
+        "sessionId": "7d2e9a40-1c3b-4f6e-8a5d-0e4b2c9f1a77",
+        "sessionHandle": null,
+        "worktreePath": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+        "cwd": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+        "launchedAt": "2026-12-10T09:30:12.000Z",
+        "status": "running"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "runId: is missing"
+      }
+    },
+    {
+      "name": "constraint phaseId required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/agent-binding/0.47.0.json",
+        "shortName": "garden-sync",
+        "runId": "20261210-0912-garden",
+        "phaseIndex": 1,
+        "phaseName": "Water the beds",
+        "provider": "claude-code",
+        "adapter": "claude",
+        "model": "claude-sonnet-5-5",
+        "effort": "high",
+        "sessionId": "7d2e9a40-1c3b-4f6e-8a5d-0e4b2c9f1a77",
+        "sessionHandle": null,
+        "worktreePath": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+        "cwd": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+        "launchedAt": "2026-12-10T09:30:12.000Z",
+        "status": "running"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "phaseId: is missing"
+      }
+    },
+    {
+      "name": "constraint phaseIndex required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/agent-binding/0.47.0.json",
+        "shortName": "garden-sync",
+        "runId": "20261210-0912-garden",
+        "phaseId": "phase-02",
+        "phaseName": "Water the beds",
+        "provider": "claude-code",
+        "adapter": "claude",
+        "model": "claude-sonnet-5-5",
+        "effort": "high",
+        "sessionId": "7d2e9a40-1c3b-4f6e-8a5d-0e4b2c9f1a77",
+        "sessionHandle": null,
+        "worktreePath": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+        "cwd": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+        "launchedAt": "2026-12-10T09:30:12.000Z",
+        "status": "running"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "phaseIndex: is missing"
+      }
+    },
+    {
+      "name": "constraint phaseName required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/agent-binding/0.47.0.json",
+        "shortName": "garden-sync",
+        "runId": "20261210-0912-garden",
+        "phaseId": "phase-02",
+        "phaseIndex": 1,
+        "provider": "claude-code",
+        "adapter": "claude",
+        "model": "claude-sonnet-5-5",
+        "effort": "high",
+        "sessionId": "7d2e9a40-1c3b-4f6e-8a5d-0e4b2c9f1a77",
+        "sessionHandle": null,
+        "worktreePath": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+        "cwd": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+        "launchedAt": "2026-12-10T09:30:12.000Z",
+        "status": "running"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "phaseName: is missing"
+      }
+    },
+    {
+      "name": "constraint provider required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/agent-binding/0.47.0.json",
+        "shortName": "garden-sync",
+        "runId": "20261210-0912-garden",
+        "phaseId": "phase-02",
+        "phaseIndex": 1,
+        "phaseName": "Water the beds",
+        "adapter": "claude",
+        "model": "claude-sonnet-5-5",
+        "effort": "high",
+        "sessionId": "7d2e9a40-1c3b-4f6e-8a5d-0e4b2c9f1a77",
+        "sessionHandle": null,
+        "worktreePath": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+        "cwd": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+        "launchedAt": "2026-12-10T09:30:12.000Z",
+        "status": "running"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "provider: is missing"
+      }
+    },
+    {
+      "name": "constraint adapter required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/agent-binding/0.47.0.json",
+        "shortName": "garden-sync",
+        "runId": "20261210-0912-garden",
+        "phaseId": "phase-02",
+        "phaseIndex": 1,
+        "phaseName": "Water the beds",
+        "provider": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "effort": "high",
+        "sessionId": "7d2e9a40-1c3b-4f6e-8a5d-0e4b2c9f1a77",
+        "sessionHandle": null,
+        "worktreePath": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+        "cwd": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+        "launchedAt": "2026-12-10T09:30:12.000Z",
+        "status": "running"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "adapter: is missing"
+      }
+    },
+    {
+      "name": "constraint model required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/agent-binding/0.47.0.json",
+        "shortName": "garden-sync",
+        "runId": "20261210-0912-garden",
+        "phaseId": "phase-02",
+        "phaseIndex": 1,
+        "phaseName": "Water the beds",
+        "provider": "claude-code",
+        "adapter": "claude",
+        "effort": "high",
+        "sessionId": "7d2e9a40-1c3b-4f6e-8a5d-0e4b2c9f1a77",
+        "sessionHandle": null,
+        "worktreePath": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+        "cwd": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+        "launchedAt": "2026-12-10T09:30:12.000Z",
+        "status": "running"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "model: is missing"
+      }
+    },
+    {
+      "name": "constraint effort required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/agent-binding/0.47.0.json",
+        "shortName": "garden-sync",
+        "runId": "20261210-0912-garden",
+        "phaseId": "phase-02",
+        "phaseIndex": 1,
+        "phaseName": "Water the beds",
+        "provider": "claude-code",
+        "adapter": "claude",
+        "model": "claude-sonnet-5-5",
+        "sessionId": "7d2e9a40-1c3b-4f6e-8a5d-0e4b2c9f1a77",
+        "sessionHandle": null,
+        "worktreePath": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+        "cwd": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+        "launchedAt": "2026-12-10T09:30:12.000Z",
+        "status": "running"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "effort: is missing"
+      }
+    },
+    {
+      "name": "constraint sessionId required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/agent-binding/0.47.0.json",
+        "shortName": "garden-sync",
+        "runId": "20261210-0912-garden",
+        "phaseId": "phase-02",
+        "phaseIndex": 1,
+        "phaseName": "Water the beds",
+        "provider": "claude-code",
+        "adapter": "claude",
+        "model": "claude-sonnet-5-5",
+        "effort": "high",
+        "sessionHandle": null,
+        "worktreePath": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+        "cwd": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+        "launchedAt": "2026-12-10T09:30:12.000Z",
+        "status": "running"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "sessionId: is missing"
+      }
+    },
+    {
+      "name": "constraint sessionHandle required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/agent-binding/0.47.0.json",
+        "shortName": "garden-sync",
+        "runId": "20261210-0912-garden",
+        "phaseId": "phase-02",
+        "phaseIndex": 1,
+        "phaseName": "Water the beds",
+        "provider": "claude-code",
+        "adapter": "claude",
+        "model": "claude-sonnet-5-5",
+        "effort": "high",
+        "sessionId": "7d2e9a40-1c3b-4f6e-8a5d-0e4b2c9f1a77",
+        "worktreePath": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+        "cwd": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+        "launchedAt": "2026-12-10T09:30:12.000Z",
+        "status": "running"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "sessionHandle: is missing"
+      }
+    },
+    {
+      "name": "constraint worktreePath required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/agent-binding/0.47.0.json",
+        "shortName": "garden-sync",
+        "runId": "20261210-0912-garden",
+        "phaseId": "phase-02",
+        "phaseIndex": 1,
+        "phaseName": "Water the beds",
+        "provider": "claude-code",
+        "adapter": "claude",
+        "model": "claude-sonnet-5-5",
+        "effort": "high",
+        "sessionId": "7d2e9a40-1c3b-4f6e-8a5d-0e4b2c9f1a77",
+        "sessionHandle": null,
+        "cwd": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+        "launchedAt": "2026-12-10T09:30:12.000Z",
+        "status": "running"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "worktreePath: is missing"
+      }
+    },
+    {
+      "name": "constraint cwd required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/agent-binding/0.47.0.json",
+        "shortName": "garden-sync",
+        "runId": "20261210-0912-garden",
+        "phaseId": "phase-02",
+        "phaseIndex": 1,
+        "phaseName": "Water the beds",
+        "provider": "claude-code",
+        "adapter": "claude",
+        "model": "claude-sonnet-5-5",
+        "effort": "high",
+        "sessionId": "7d2e9a40-1c3b-4f6e-8a5d-0e4b2c9f1a77",
+        "sessionHandle": null,
+        "worktreePath": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+        "launchedAt": "2026-12-10T09:30:12.000Z",
+        "status": "running"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "cwd: is missing"
+      }
+    },
+    {
+      "name": "constraint launchedAt required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/agent-binding/0.47.0.json",
+        "shortName": "garden-sync",
+        "runId": "20261210-0912-garden",
+        "phaseId": "phase-02",
+        "phaseIndex": 1,
+        "phaseName": "Water the beds",
+        "provider": "claude-code",
+        "adapter": "claude",
+        "model": "claude-sonnet-5-5",
+        "effort": "high",
+        "sessionId": "7d2e9a40-1c3b-4f6e-8a5d-0e4b2c9f1a77",
+        "sessionHandle": null,
+        "worktreePath": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+        "cwd": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+        "status": "running"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "launchedAt: is missing"
+      }
+    },
+    {
+      "name": "constraint status required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/agent-binding/0.47.0.json",
+        "shortName": "garden-sync",
+        "runId": "20261210-0912-garden",
+        "phaseId": "phase-02",
+        "phaseIndex": 1,
+        "phaseName": "Water the beds",
+        "provider": "claude-code",
+        "adapter": "claude",
+        "model": "claude-sonnet-5-5",
+        "effort": "high",
+        "sessionId": "7d2e9a40-1c3b-4f6e-8a5d-0e4b2c9f1a77",
+        "sessionHandle": null,
+        "worktreePath": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+        "cwd": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+        "launchedAt": "2026-12-10T09:30:12.000Z"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "status: is missing"
+      }
+    },
+    {
+      "name": "refuses an unknown root key",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/agent-binding/0.47.0.json",
+        "shortName": "garden-sync",
+        "runId": "20261210-0912-garden",
+        "phaseId": "phase-02",
+        "phaseIndex": 1,
+        "phaseName": "Water the beds",
+        "provider": "claude-code",
+        "adapter": "claude",
+        "model": "claude-sonnet-5-5",
+        "effort": "high",
+        "sessionId": "7d2e9a40-1c3b-4f6e-8a5d-0e4b2c9f1a77",
+        "sessionHandle": null,
+        "worktreePath": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+        "cwd": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+        "launchedAt": "2026-12-10T09:30:12.000Z",
+        "status": "running",
+        "comment": "launched by hand"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "comment: is unexpected, expected: \"$schema\" | \"shortName\" | \"runId\" | \"phaseId\" | \"phaseIndex\" | \"phaseName\" | \"provider\" | \"adapter\" | \"model\" | \"effort\" | \"sessionId\" | \"sessionHandle\" | \"worktreePath\" | \"cwd\" | \"launchedAt\" | \"status\""
+      }
+    },
+    {
+      "name": "refuses a binding stamped as another format",
+      "input": {
+        "shortName": "garden-sync",
+        "runId": "20261210-0912-garden",
+        "phaseId": "phase-02",
+        "phaseIndex": 1,
+        "phaseName": "Water the beds",
+        "provider": "claude-code",
+        "adapter": "claude",
+        "model": "claude-sonnet-5-5",
+        "effort": "high",
+        "sessionId": "7d2e9a40-1c3b-4f6e-8a5d-0e4b2c9f1a77",
+        "sessionHandle": null,
+        "worktreePath": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+        "cwd": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+        "launchedAt": "2026-12-10T09:30:12.000Z",
+        "status": "running",
+        "$schema": "https://docs.phax.run/schemas/code-review/0.40.0.json"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "$schema: https://docs.phax.run/schemas/code-review/0.40.0.json is a code-review document, not a agent-binding"
+      }
+    }
+  ],
+  "shapes": {
+    "pre-schema": [
+      {
+        "name": "accepts the spec's before example",
+        "input": {
+          "version": 1,
+          "shortName": "garden-sync",
+          "runId": "20261210-0912-garden",
+          "phaseId": "phase-02",
+          "phaseIndex": 1,
+          "phaseName": "Water the beds",
+          "provider": "claude-code",
+          "adapter": "claude",
+          "model": "claude-sonnet-5-5",
+          "effort": "high",
+          "sessionId": "7d2e9a40-1c3b-4f6e-8a5d-0e4b2c9f1a77",
+          "sessionHandle": null,
+          "worktreePath": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+          "cwd": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+          "launchedAt": "2026-12-10T09:30:12.000Z",
+          "status": "running"
+        },
+        "expected": {
+          "ok": true,
+          "value": {
+            "adapter": "claude",
+            "cwd": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+            "effort": "high",
+            "launchedAt": "2026-12-10T09:30:12.000Z",
+            "model": "claude-sonnet-5-5",
+            "phaseId": "phase-02",
+            "phaseIndex": 1,
+            "phaseName": "Water the beds",
+            "provider": "claude-code",
+            "runId": "20261210-0912-garden",
+            "sessionHandle": null,
+            "sessionId": "7d2e9a40-1c3b-4f6e-8a5d-0e4b2c9f1a77",
+            "shortName": "garden-sync",
+            "status": "running",
+            "version": 1,
+            "worktreePath": "/work/garden/.phax/worktrees/garden-sync/phase-02"
+          }
+        }
+      },
+      {
+        "name": "accepts a launching binding with neither session id nor handle",
+        "input": {
+          "version": 1,
+          "shortName": "garden-sync",
+          "runId": "20261210-0912-garden",
+          "phaseId": "phase-01",
+          "phaseIndex": 0,
+          "phaseName": "Dig the beds",
+          "provider": "codex-cli",
+          "adapter": "codex",
+          "model": "gpt-6-sol",
+          "effort": "medium",
+          "sessionId": null,
+          "sessionHandle": null,
+          "worktreePath": "/work/garden/.phax/worktrees/garden-sync/phase-01",
+          "cwd": "/work/garden/.phax/worktrees/garden-sync/phase-01",
+          "launchedAt": "2026-12-10T09:30:12.000Z",
+          "status": "launching"
+        },
+        "expected": {
+          "ok": true,
+          "value": {
+            "adapter": "codex",
+            "cwd": "/work/garden/.phax/worktrees/garden-sync/phase-01",
+            "effort": "medium",
+            "launchedAt": "2026-12-10T09:30:12.000Z",
+            "model": "gpt-6-sol",
+            "phaseId": "phase-01",
+            "phaseIndex": 0,
+            "phaseName": "Dig the beds",
+            "provider": "codex-cli",
+            "runId": "20261210-0912-garden",
+            "sessionHandle": null,
+            "sessionId": null,
+            "shortName": "garden-sync",
+            "status": "launching",
+            "version": 1,
+            "worktreePath": "/work/garden/.phax/worktrees/garden-sync/phase-01"
+          }
+        }
+      },
+      {
+        "name": "accepts a binding with both session id and handle",
+        "input": {
+          "version": 1,
+          "shortName": "garden-sync",
+          "runId": "20261210-0912-garden",
+          "phaseId": "phase-03",
+          "phaseIndex": 2,
+          "phaseName": "Harvest",
+          "provider": "mistral-vibe",
+          "adapter": "mistral",
+          "model": "devstral-3",
+          "effort": "low",
+          "sessionId": "vibe-session-0003",
+          "sessionHandle": "vibe-handle-0003",
+          "worktreePath": "/work/garden/.phax/worktrees/garden-sync/phase-03",
+          "cwd": "/work/garden/.phax/worktrees/garden-sync/phase-03",
+          "launchedAt": "2026-12-10T09:30:12.000Z",
+          "status": "awaiting_manual_review"
+        },
+        "expected": {
+          "ok": true,
+          "value": {
+            "adapter": "mistral",
+            "cwd": "/work/garden/.phax/worktrees/garden-sync/phase-03",
+            "effort": "low",
+            "launchedAt": "2026-12-10T09:30:12.000Z",
+            "model": "devstral-3",
+            "phaseId": "phase-03",
+            "phaseIndex": 2,
+            "phaseName": "Harvest",
+            "provider": "mistral-vibe",
+            "runId": "20261210-0912-garden",
+            "sessionHandle": "vibe-handle-0003",
+            "sessionId": "vibe-session-0003",
+            "shortName": "garden-sync",
+            "status": "awaiting_manual_review",
+            "version": 1,
+            "worktreePath": "/work/garden/.phax/worktrees/garden-sync/phase-03"
+          }
+        }
+      },
+      {
+        "name": "ignores an unknown root key, as phax did",
+        "input": {
+          "version": 1,
+          "shortName": "garden-sync",
+          "runId": "20261210-0912-garden",
+          "phaseId": "phase-02",
+          "phaseIndex": 1,
+          "phaseName": "Water the beds",
+          "provider": "claude-code",
+          "adapter": "claude",
+          "model": "claude-sonnet-5-5",
+          "effort": "high",
+          "sessionId": "7d2e9a40-1c3b-4f6e-8a5d-0e4b2c9f1a77",
+          "sessionHandle": null,
+          "worktreePath": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+          "cwd": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+          "launchedAt": "2026-12-10T09:30:12.000Z",
+          "status": "running",
+          "comment": "launched by hand"
+        },
+        "expected": {
+          "ok": true,
+          "value": {
+            "adapter": "claude",
+            "cwd": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+            "effort": "high",
+            "launchedAt": "2026-12-10T09:30:12.000Z",
+            "model": "claude-sonnet-5-5",
+            "phaseId": "phase-02",
+            "phaseIndex": 1,
+            "phaseName": "Water the beds",
+            "provider": "claude-code",
+            "runId": "20261210-0912-garden",
+            "sessionHandle": null,
+            "sessionId": "7d2e9a40-1c3b-4f6e-8a5d-0e4b2c9f1a77",
+            "shortName": "garden-sync",
+            "status": "running",
+            "version": 1,
+            "worktreePath": "/work/garden/.phax/worktrees/garden-sync/phase-02"
+          }
+        }
+      },
+      {
+        "name": "refuses a binding stamped with $schema",
+        "input": {
+          "$schema": "https://docs.phax.run/schemas/agent-binding/0.47.0.json",
+          "shortName": "garden-sync",
+          "runId": "20261210-0912-garden",
+          "phaseId": "phase-02",
+          "phaseIndex": 1,
+          "phaseName": "Water the beds",
+          "provider": "claude-code",
+          "adapter": "claude",
+          "model": "claude-sonnet-5-5",
+          "effort": "high",
+          "sessionId": "7d2e9a40-1c3b-4f6e-8a5d-0e4b2c9f1a77",
+          "sessionHandle": null,
+          "worktreePath": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+          "cwd": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+          "launchedAt": "2026-12-10T09:30:12.000Z",
+          "status": "running"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "version: is missing"
+        }
+      },
+      {
+        "name": "constraint version enum",
+        "input": {
+          "version": 2,
+          "shortName": "garden-sync",
+          "runId": "20261210-0912-garden",
+          "phaseId": "phase-02",
+          "phaseIndex": 1,
+          "phaseName": "Water the beds",
+          "provider": "claude-code",
+          "adapter": "claude",
+          "model": "claude-sonnet-5-5",
+          "effort": "high",
+          "sessionId": "7d2e9a40-1c3b-4f6e-8a5d-0e4b2c9f1a77",
+          "sessionHandle": null,
+          "worktreePath": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+          "cwd": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+          "launchedAt": "2026-12-10T09:30:12.000Z",
+          "status": "running"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "version: Expected 1, actual 2"
+        }
+      },
+      {
+        "name": "constraint version required",
+        "input": {
+          "shortName": "garden-sync",
+          "runId": "20261210-0912-garden",
+          "phaseId": "phase-02",
+          "phaseIndex": 1,
+          "phaseName": "Water the beds",
+          "provider": "claude-code",
+          "adapter": "claude",
+          "model": "claude-sonnet-5-5",
+          "effort": "high",
+          "sessionId": "7d2e9a40-1c3b-4f6e-8a5d-0e4b2c9f1a77",
+          "sessionHandle": null,
+          "worktreePath": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+          "cwd": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+          "launchedAt": "2026-12-10T09:30:12.000Z",
+          "status": "running"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "version: is missing"
+        }
+      },
+      {
+        "name": "constraint shortName minLength",
+        "input": {
+          "version": 1,
+          "shortName": "",
+          "runId": "20261210-0912-garden",
+          "phaseId": "phase-02",
+          "phaseIndex": 1,
+          "phaseName": "Water the beds",
+          "provider": "claude-code",
+          "adapter": "claude",
+          "model": "claude-sonnet-5-5",
+          "effort": "high",
+          "sessionId": "7d2e9a40-1c3b-4f6e-8a5d-0e4b2c9f1a77",
+          "sessionHandle": null,
+          "worktreePath": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+          "cwd": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+          "launchedAt": "2026-12-10T09:30:12.000Z",
+          "status": "running"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "shortName: Expected a non empty string, actual \"\""
+        }
+      },
+      {
+        "name": "constraint runId minLength",
+        "input": {
+          "version": 1,
+          "shortName": "garden-sync",
+          "runId": "",
+          "phaseId": "phase-02",
+          "phaseIndex": 1,
+          "phaseName": "Water the beds",
+          "provider": "claude-code",
+          "adapter": "claude",
+          "model": "claude-sonnet-5-5",
+          "effort": "high",
+          "sessionId": "7d2e9a40-1c3b-4f6e-8a5d-0e4b2c9f1a77",
+          "sessionHandle": null,
+          "worktreePath": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+          "cwd": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+          "launchedAt": "2026-12-10T09:30:12.000Z",
+          "status": "running"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "runId: Expected a non empty string, actual \"\""
+        }
+      },
+      {
+        "name": "constraint phaseName minLength",
+        "input": {
+          "version": 1,
+          "shortName": "garden-sync",
+          "runId": "20261210-0912-garden",
+          "phaseId": "phase-02",
+          "phaseIndex": 1,
+          "phaseName": "",
+          "provider": "claude-code",
+          "adapter": "claude",
+          "model": "claude-sonnet-5-5",
+          "effort": "high",
+          "sessionId": "7d2e9a40-1c3b-4f6e-8a5d-0e4b2c9f1a77",
+          "sessionHandle": null,
+          "worktreePath": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+          "cwd": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+          "launchedAt": "2026-12-10T09:30:12.000Z",
+          "status": "running"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "phaseName: Expected a non empty string, actual \"\""
+        }
+      },
+      {
+        "name": "constraint model minLength",
+        "input": {
+          "version": 1,
+          "shortName": "garden-sync",
+          "runId": "20261210-0912-garden",
+          "phaseId": "phase-02",
+          "phaseIndex": 1,
+          "phaseName": "Water the beds",
+          "provider": "claude-code",
+          "adapter": "claude",
+          "model": "",
+          "effort": "high",
+          "sessionId": "7d2e9a40-1c3b-4f6e-8a5d-0e4b2c9f1a77",
+          "sessionHandle": null,
+          "worktreePath": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+          "cwd": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+          "launchedAt": "2026-12-10T09:30:12.000Z",
+          "status": "running"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "model: Expected a non empty string, actual \"\""
+        }
+      },
+      {
+        "name": "constraint effort minLength",
+        "input": {
+          "version": 1,
+          "shortName": "garden-sync",
+          "runId": "20261210-0912-garden",
+          "phaseId": "phase-02",
+          "phaseIndex": 1,
+          "phaseName": "Water the beds",
+          "provider": "claude-code",
+          "adapter": "claude",
+          "model": "claude-sonnet-5-5",
+          "effort": "",
+          "sessionId": "7d2e9a40-1c3b-4f6e-8a5d-0e4b2c9f1a77",
+          "sessionHandle": null,
+          "worktreePath": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+          "cwd": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+          "launchedAt": "2026-12-10T09:30:12.000Z",
+          "status": "running"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "effort: Expected a non empty string, actual \"\""
+        }
+      },
+      {
+        "name": "constraint sessionId minLength",
+        "input": {
+          "version": 1,
+          "shortName": "garden-sync",
+          "runId": "20261210-0912-garden",
+          "phaseId": "phase-02",
+          "phaseIndex": 1,
+          "phaseName": "Water the beds",
+          "provider": "claude-code",
+          "adapter": "claude",
+          "model": "claude-sonnet-5-5",
+          "effort": "high",
+          "sessionId": "",
+          "sessionHandle": null,
+          "worktreePath": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+          "cwd": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+          "launchedAt": "2026-12-10T09:30:12.000Z",
+          "status": "running"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "sessionId: Expected a non empty string, actual \"\""
+        }
+      },
+      {
+        "name": "constraint sessionHandle minLength",
+        "input": {
+          "version": 1,
+          "shortName": "garden-sync",
+          "runId": "20261210-0912-garden",
+          "phaseId": "phase-02",
+          "phaseIndex": 1,
+          "phaseName": "Water the beds",
+          "provider": "claude-code",
+          "adapter": "claude",
+          "model": "claude-sonnet-5-5",
+          "effort": "high",
+          "sessionId": "7d2e9a40-1c3b-4f6e-8a5d-0e4b2c9f1a77",
+          "sessionHandle": "",
+          "worktreePath": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+          "cwd": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+          "launchedAt": "2026-12-10T09:30:12.000Z",
+          "status": "running"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "sessionHandle: Expected a non empty string, actual \"\""
+        }
+      },
+      {
+        "name": "constraint worktreePath minLength",
+        "input": {
+          "version": 1,
+          "shortName": "garden-sync",
+          "runId": "20261210-0912-garden",
+          "phaseId": "phase-02",
+          "phaseIndex": 1,
+          "phaseName": "Water the beds",
+          "provider": "claude-code",
+          "adapter": "claude",
+          "model": "claude-sonnet-5-5",
+          "effort": "high",
+          "sessionId": "7d2e9a40-1c3b-4f6e-8a5d-0e4b2c9f1a77",
+          "sessionHandle": null,
+          "worktreePath": "",
+          "cwd": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+          "launchedAt": "2026-12-10T09:30:12.000Z",
+          "status": "running"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "worktreePath: Expected a non empty string, actual \"\""
+        }
+      },
+      {
+        "name": "constraint cwd minLength",
+        "input": {
+          "version": 1,
+          "shortName": "garden-sync",
+          "runId": "20261210-0912-garden",
+          "phaseId": "phase-02",
+          "phaseIndex": 1,
+          "phaseName": "Water the beds",
+          "provider": "claude-code",
+          "adapter": "claude",
+          "model": "claude-sonnet-5-5",
+          "effort": "high",
+          "sessionId": "7d2e9a40-1c3b-4f6e-8a5d-0e4b2c9f1a77",
+          "sessionHandle": null,
+          "worktreePath": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+          "cwd": "",
+          "launchedAt": "2026-12-10T09:30:12.000Z",
+          "status": "running"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "cwd: Expected a non empty string, actual \"\""
+        }
+      },
+      {
+        "name": "constraint launchedAt minLength",
+        "input": {
+          "version": 1,
+          "shortName": "garden-sync",
+          "runId": "20261210-0912-garden",
+          "phaseId": "phase-02",
+          "phaseIndex": 1,
+          "phaseName": "Water the beds",
+          "provider": "claude-code",
+          "adapter": "claude",
+          "model": "claude-sonnet-5-5",
+          "effort": "high",
+          "sessionId": "7d2e9a40-1c3b-4f6e-8a5d-0e4b2c9f1a77",
+          "sessionHandle": null,
+          "worktreePath": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+          "cwd": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+          "launchedAt": "",
+          "status": "running"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "launchedAt: Expected a non empty string, actual \"\""
+        }
+      },
+      {
+        "name": "constraint phaseId pattern",
+        "input": {
+          "version": 1,
+          "shortName": "garden-sync",
+          "runId": "20261210-0912-garden",
+          "phaseId": "phase-2",
+          "phaseIndex": 1,
+          "phaseName": "Water the beds",
+          "provider": "claude-code",
+          "adapter": "claude",
+          "model": "claude-sonnet-5-5",
+          "effort": "high",
+          "sessionId": "7d2e9a40-1c3b-4f6e-8a5d-0e4b2c9f1a77",
+          "sessionHandle": null,
+          "worktreePath": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+          "cwd": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+          "launchedAt": "2026-12-10T09:30:12.000Z",
+          "status": "running"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "phaseId: Expected a string matching the pattern ^phase-\\d{2}$, actual \"phase-2\""
+        }
+      },
+      {
+        "name": "constraint provider enum",
+        "input": {
+          "version": 1,
+          "shortName": "garden-sync",
+          "runId": "20261210-0912-garden",
+          "phaseId": "phase-02",
+          "phaseIndex": 1,
+          "phaseName": "Water the beds",
+          "provider": "openai",
+          "adapter": "claude",
+          "model": "claude-sonnet-5-5",
+          "effort": "high",
+          "sessionId": "7d2e9a40-1c3b-4f6e-8a5d-0e4b2c9f1a77",
+          "sessionHandle": null,
+          "worktreePath": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+          "cwd": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+          "launchedAt": "2026-12-10T09:30:12.000Z",
+          "status": "running"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "provider: Expected \"claude-code\" | \"codex-cli\" | \"mistral-vibe\", actual \"openai\""
+        }
+      },
+      {
+        "name": "constraint adapter enum",
+        "input": {
+          "version": 1,
+          "shortName": "garden-sync",
+          "runId": "20261210-0912-garden",
+          "phaseId": "phase-02",
+          "phaseIndex": 1,
+          "phaseName": "Water the beds",
+          "provider": "claude-code",
+          "adapter": "openai",
+          "model": "claude-sonnet-5-5",
+          "effort": "high",
+          "sessionId": "7d2e9a40-1c3b-4f6e-8a5d-0e4b2c9f1a77",
+          "sessionHandle": null,
+          "worktreePath": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+          "cwd": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+          "launchedAt": "2026-12-10T09:30:12.000Z",
+          "status": "running"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "adapter: Expected \"claude\" | \"codex\" | \"mistral\", actual \"openai\""
+        }
+      },
+      {
+        "name": "constraint status enum",
+        "input": {
+          "version": 1,
+          "shortName": "garden-sync",
+          "runId": "20261210-0912-garden",
+          "phaseId": "phase-02",
+          "phaseIndex": 1,
+          "phaseName": "Water the beds",
+          "provider": "claude-code",
+          "adapter": "claude",
+          "model": "claude-sonnet-5-5",
+          "effort": "high",
+          "sessionId": "7d2e9a40-1c3b-4f6e-8a5d-0e4b2c9f1a77",
+          "sessionHandle": null,
+          "worktreePath": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+          "cwd": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+          "launchedAt": "2026-12-10T09:30:12.000Z",
+          "status": "paused"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "status: Expected \"launching\" | \"running\" | \"awaiting_manual_review\" | \"failed\" | \"completed\" | \"archived\", actual \"paused\""
+        }
+      },
+      {
+        "name": "constraint shortName required",
+        "input": {
+          "version": 1,
+          "runId": "20261210-0912-garden",
+          "phaseId": "phase-02",
+          "phaseIndex": 1,
+          "phaseName": "Water the beds",
+          "provider": "claude-code",
+          "adapter": "claude",
+          "model": "claude-sonnet-5-5",
+          "effort": "high",
+          "sessionId": "7d2e9a40-1c3b-4f6e-8a5d-0e4b2c9f1a77",
+          "sessionHandle": null,
+          "worktreePath": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+          "cwd": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+          "launchedAt": "2026-12-10T09:30:12.000Z",
+          "status": "running"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "shortName: is missing"
+        }
+      },
+      {
+        "name": "constraint runId required",
+        "input": {
+          "version": 1,
+          "shortName": "garden-sync",
+          "phaseId": "phase-02",
+          "phaseIndex": 1,
+          "phaseName": "Water the beds",
+          "provider": "claude-code",
+          "adapter": "claude",
+          "model": "claude-sonnet-5-5",
+          "effort": "high",
+          "sessionId": "7d2e9a40-1c3b-4f6e-8a5d-0e4b2c9f1a77",
+          "sessionHandle": null,
+          "worktreePath": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+          "cwd": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+          "launchedAt": "2026-12-10T09:30:12.000Z",
+          "status": "running"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "runId: is missing"
+        }
+      },
+      {
+        "name": "constraint phaseId required",
+        "input": {
+          "version": 1,
+          "shortName": "garden-sync",
+          "runId": "20261210-0912-garden",
+          "phaseIndex": 1,
+          "phaseName": "Water the beds",
+          "provider": "claude-code",
+          "adapter": "claude",
+          "model": "claude-sonnet-5-5",
+          "effort": "high",
+          "sessionId": "7d2e9a40-1c3b-4f6e-8a5d-0e4b2c9f1a77",
+          "sessionHandle": null,
+          "worktreePath": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+          "cwd": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+          "launchedAt": "2026-12-10T09:30:12.000Z",
+          "status": "running"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "phaseId: is missing"
+        }
+      },
+      {
+        "name": "constraint phaseIndex required",
+        "input": {
+          "version": 1,
+          "shortName": "garden-sync",
+          "runId": "20261210-0912-garden",
+          "phaseId": "phase-02",
+          "phaseName": "Water the beds",
+          "provider": "claude-code",
+          "adapter": "claude",
+          "model": "claude-sonnet-5-5",
+          "effort": "high",
+          "sessionId": "7d2e9a40-1c3b-4f6e-8a5d-0e4b2c9f1a77",
+          "sessionHandle": null,
+          "worktreePath": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+          "cwd": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+          "launchedAt": "2026-12-10T09:30:12.000Z",
+          "status": "running"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "phaseIndex: is missing"
+        }
+      },
+      {
+        "name": "constraint phaseName required",
+        "input": {
+          "version": 1,
+          "shortName": "garden-sync",
+          "runId": "20261210-0912-garden",
+          "phaseId": "phase-02",
+          "phaseIndex": 1,
+          "provider": "claude-code",
+          "adapter": "claude",
+          "model": "claude-sonnet-5-5",
+          "effort": "high",
+          "sessionId": "7d2e9a40-1c3b-4f6e-8a5d-0e4b2c9f1a77",
+          "sessionHandle": null,
+          "worktreePath": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+          "cwd": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+          "launchedAt": "2026-12-10T09:30:12.000Z",
+          "status": "running"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "phaseName: is missing"
+        }
+      },
+      {
+        "name": "constraint provider required",
+        "input": {
+          "version": 1,
+          "shortName": "garden-sync",
+          "runId": "20261210-0912-garden",
+          "phaseId": "phase-02",
+          "phaseIndex": 1,
+          "phaseName": "Water the beds",
+          "adapter": "claude",
+          "model": "claude-sonnet-5-5",
+          "effort": "high",
+          "sessionId": "7d2e9a40-1c3b-4f6e-8a5d-0e4b2c9f1a77",
+          "sessionHandle": null,
+          "worktreePath": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+          "cwd": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+          "launchedAt": "2026-12-10T09:30:12.000Z",
+          "status": "running"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "provider: is missing"
+        }
+      },
+      {
+        "name": "constraint adapter required",
+        "input": {
+          "version": 1,
+          "shortName": "garden-sync",
+          "runId": "20261210-0912-garden",
+          "phaseId": "phase-02",
+          "phaseIndex": 1,
+          "phaseName": "Water the beds",
+          "provider": "claude-code",
+          "model": "claude-sonnet-5-5",
+          "effort": "high",
+          "sessionId": "7d2e9a40-1c3b-4f6e-8a5d-0e4b2c9f1a77",
+          "sessionHandle": null,
+          "worktreePath": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+          "cwd": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+          "launchedAt": "2026-12-10T09:30:12.000Z",
+          "status": "running"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "adapter: is missing"
+        }
+      },
+      {
+        "name": "constraint model required",
+        "input": {
+          "version": 1,
+          "shortName": "garden-sync",
+          "runId": "20261210-0912-garden",
+          "phaseId": "phase-02",
+          "phaseIndex": 1,
+          "phaseName": "Water the beds",
+          "provider": "claude-code",
+          "adapter": "claude",
+          "effort": "high",
+          "sessionId": "7d2e9a40-1c3b-4f6e-8a5d-0e4b2c9f1a77",
+          "sessionHandle": null,
+          "worktreePath": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+          "cwd": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+          "launchedAt": "2026-12-10T09:30:12.000Z",
+          "status": "running"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "model: is missing"
+        }
+      },
+      {
+        "name": "constraint effort required",
+        "input": {
+          "version": 1,
+          "shortName": "garden-sync",
+          "runId": "20261210-0912-garden",
+          "phaseId": "phase-02",
+          "phaseIndex": 1,
+          "phaseName": "Water the beds",
+          "provider": "claude-code",
+          "adapter": "claude",
+          "model": "claude-sonnet-5-5",
+          "sessionId": "7d2e9a40-1c3b-4f6e-8a5d-0e4b2c9f1a77",
+          "sessionHandle": null,
+          "worktreePath": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+          "cwd": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+          "launchedAt": "2026-12-10T09:30:12.000Z",
+          "status": "running"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "effort: is missing"
+        }
+      },
+      {
+        "name": "constraint sessionId required",
+        "input": {
+          "version": 1,
+          "shortName": "garden-sync",
+          "runId": "20261210-0912-garden",
+          "phaseId": "phase-02",
+          "phaseIndex": 1,
+          "phaseName": "Water the beds",
+          "provider": "claude-code",
+          "adapter": "claude",
+          "model": "claude-sonnet-5-5",
+          "effort": "high",
+          "sessionHandle": null,
+          "worktreePath": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+          "cwd": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+          "launchedAt": "2026-12-10T09:30:12.000Z",
+          "status": "running"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "sessionId: is missing"
+        }
+      },
+      {
+        "name": "constraint sessionHandle required",
+        "input": {
+          "version": 1,
+          "shortName": "garden-sync",
+          "runId": "20261210-0912-garden",
+          "phaseId": "phase-02",
+          "phaseIndex": 1,
+          "phaseName": "Water the beds",
+          "provider": "claude-code",
+          "adapter": "claude",
+          "model": "claude-sonnet-5-5",
+          "effort": "high",
+          "sessionId": "7d2e9a40-1c3b-4f6e-8a5d-0e4b2c9f1a77",
+          "worktreePath": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+          "cwd": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+          "launchedAt": "2026-12-10T09:30:12.000Z",
+          "status": "running"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "sessionHandle: is missing"
+        }
+      },
+      {
+        "name": "constraint worktreePath required",
+        "input": {
+          "version": 1,
+          "shortName": "garden-sync",
+          "runId": "20261210-0912-garden",
+          "phaseId": "phase-02",
+          "phaseIndex": 1,
+          "phaseName": "Water the beds",
+          "provider": "claude-code",
+          "adapter": "claude",
+          "model": "claude-sonnet-5-5",
+          "effort": "high",
+          "sessionId": "7d2e9a40-1c3b-4f6e-8a5d-0e4b2c9f1a77",
+          "sessionHandle": null,
+          "cwd": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+          "launchedAt": "2026-12-10T09:30:12.000Z",
+          "status": "running"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "worktreePath: is missing"
+        }
+      },
+      {
+        "name": "constraint cwd required",
+        "input": {
+          "version": 1,
+          "shortName": "garden-sync",
+          "runId": "20261210-0912-garden",
+          "phaseId": "phase-02",
+          "phaseIndex": 1,
+          "phaseName": "Water the beds",
+          "provider": "claude-code",
+          "adapter": "claude",
+          "model": "claude-sonnet-5-5",
+          "effort": "high",
+          "sessionId": "7d2e9a40-1c3b-4f6e-8a5d-0e4b2c9f1a77",
+          "sessionHandle": null,
+          "worktreePath": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+          "launchedAt": "2026-12-10T09:30:12.000Z",
+          "status": "running"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "cwd: is missing"
+        }
+      },
+      {
+        "name": "constraint launchedAt required",
+        "input": {
+          "version": 1,
+          "shortName": "garden-sync",
+          "runId": "20261210-0912-garden",
+          "phaseId": "phase-02",
+          "phaseIndex": 1,
+          "phaseName": "Water the beds",
+          "provider": "claude-code",
+          "adapter": "claude",
+          "model": "claude-sonnet-5-5",
+          "effort": "high",
+          "sessionId": "7d2e9a40-1c3b-4f6e-8a5d-0e4b2c9f1a77",
+          "sessionHandle": null,
+          "worktreePath": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+          "cwd": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+          "status": "running"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "launchedAt: is missing"
+        }
+      },
+      {
+        "name": "constraint status required",
+        "input": {
+          "version": 1,
+          "shortName": "garden-sync",
+          "runId": "20261210-0912-garden",
+          "phaseId": "phase-02",
+          "phaseIndex": 1,
+          "phaseName": "Water the beds",
+          "provider": "claude-code",
+          "adapter": "claude",
+          "model": "claude-sonnet-5-5",
+          "effort": "high",
+          "sessionId": "7d2e9a40-1c3b-4f6e-8a5d-0e4b2c9f1a77",
+          "sessionHandle": null,
+          "worktreePath": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+          "cwd": "/work/garden/.phax/worktrees/garden-sync/phase-02",
+          "launchedAt": "2026-12-10T09:30:12.000Z"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "status: is missing"
+        }
+      }
+    ]
+  }
+}

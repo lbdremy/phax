@@ -121,8 +121,10 @@ import {
 import {
   codeReviewSessionFormat,
   publicationFormat,
+  agentBindingFormat,
   type CodeReviewSessionShapes,
   type PublicationShapes,
+  type AgentBindingShapes,
 } from "./formats/runFiles.js";
 import type { FormatId } from "../../../src/schemas/schemaUrl.js";
 import { makeDocumentParser } from "./document.js";
@@ -545,6 +547,16 @@ export {
   type LatestPublication,
   type PublicationShape,
 } from "./formats/runFiles.js";
+export {
+  AgentBindingFileSchema as AgentBindingSchema,
+  type AgentBindingFile as AgentBinding,
+} from "../../../src/schemas/phaseAgentBinding.js";
+export {
+  parseAgentBinding,
+  toLatestAgentBinding,
+  type AgentBindingShape,
+  type LatestAgentBinding,
+} from "./formats/runFiles.js";
 
 // The answer a decide session returns for a hand-authored spec or plan: since
 // 0.32.0 one format per kind, whose schema and type are phax's own file schema
@@ -966,6 +978,10 @@ export {
   PublicationPreSchemaSchema,
   type PublicationPreSchema,
 } from "../../../src/schemas/history/publication/pre-schema.js";
+export {
+  AgentBindingPreSchemaSchema,
+  type AgentBindingPreSchema,
+} from "../../../src/schemas/history/agent-binding/pre-schema.js";
 
 // Fails to compile when a format id has no entry: parseDocument reads every one.
 type EveryFormat<M extends { readonly [F in FormatId]: unknown }> = M;
@@ -1014,6 +1030,7 @@ type DocumentShapes = EveryFormat<{
   "handoff-findings": HandoffFindingsShapes;
   "code-review-session": CodeReviewSessionShapes;
   publication: PublicationShapes;
+  "agent-binding": AgentBindingShapes;
   "phax-plan-extraction": PhaxPlanExtractionShapes;
   "spec-hand-decision-answer": SpecHandDecisionAnswerShapes;
   "plan-hand-decision-answer": PlanHandDecisionAnswerShapes;
@@ -1079,6 +1096,7 @@ export const parseDocument: (input: unknown) => ParsedDocument<DocumentShapes> =
     "handoff-findings": handoffFindingsFormat,
     "code-review-session": codeReviewSessionFormat,
     publication: publicationFormat,
+    "agent-binding": agentBindingFormat,
     "phax-plan-extraction": phaxPlanExtractionFormat,
     "spec-hand-decision-answer": specHandDecisionAnswerFormat,
     "plan-hand-decision-answer": planHandDecisionAnswerFormat,

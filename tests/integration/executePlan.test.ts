@@ -337,6 +337,17 @@ describe("executePlan — happy-path 2-phase run", () => {
     const entry = registry.runs.find((r) => r.shortName === "my-run");
     expect(entry?.state).toBe("review_open");
 
+    // The run writes and patches each phase's agent-binding.json stamped: $schema first, at
+    // agent-binding's current stamp, and no version.
+    const phase01BindingFile: unknown = JSON.parse(
+      await readFile(join(runPath, "phase-01", "agent-binding.json"), "utf8"),
+    );
+    expect(Object.entries(phase01BindingFile ?? {})[0]).toEqual([
+      "$schema",
+      currentSchemaUrl("agent-binding"),
+    ]);
+    expect(phase01BindingFile).not.toHaveProperty("version");
+
     // agent-binding.json must exist in each phase folder with correct locked provider/model.
     const phase01Binding = await readAgentBinding(join(runPath, "phase-01"));
     expect(Result.isSuccess(phase01Binding)).toBe(true);

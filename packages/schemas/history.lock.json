@@ -1,4 +1,5 @@
 {
+  "src/schemas/history/agent-binding/pre-schema.ts": "13caf80b392916b30d0a20f25c62c4dee5b35b34b8867c4b5a756ee525675ea6",
   "src/schemas/history/authoring-record-manifest/0.17.0.ts": "c7059d817873c5c49be8aa8389048c6243fa4a223ad904e25796803be53ee53f",
   "src/schemas/history/authoring-record-manifest/0.23.0.ts": "940d2bc8916dc335f4eeaef810fbe0cf62d6503b1e66de0717e230cf17469069",
   "src/schemas/history/authoring-record-manifest/0.30.0.ts": "5c490f4dd82d650ab93caae120a40c110bb29b344c9d8991e0ba343b6a6f01dc",

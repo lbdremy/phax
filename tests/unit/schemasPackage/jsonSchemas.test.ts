@@ -64,6 +64,7 @@ import {
 import {
   codeReviewSessionFormat,
   publicationFormat,
+  agentBindingFormat,
 } from "../../../packages/schemas/src/formats/runFiles.js";
 import {
   acceptanceRequestFormat,
@@ -180,6 +181,7 @@ const DECODERS: { readonly [F in JsonSchemaFormatId]: Decode } = {
   "handoff-findings": handoffFindingsFormat.current.shape.decode,
   "code-review-session": codeReviewSessionFormat.current.shape.decode,
   publication: publicationFormat.current.shape.decode,
+  "agent-binding": agentBindingFormat.current.shape.decode,
   "first-reading": firstReadingFormat.current.shape.decode,
   "interactive-handoff": interactiveHandoffFormat.current.shape.decode,
   "interactive-session": interactiveSessionFormat.current.shape.decode,
@@ -267,6 +269,7 @@ describe("the JSON Schema table", () => {
       handoffFindingsFormat,
       codeReviewSessionFormat,
       publicationFormat,
+      agentBindingFormat,
       firstReadingFormat,
       interactiveHandoffFormat,
       interactiveSessionFormat,
@@ -295,10 +298,10 @@ describe("the JSON Schema table", () => {
 });
 
 describe("renderJsonSchemas over the real table", () => {
-  it("renders 51 files and no failure", () => {
+  it("renders 52 files and no failure", () => {
     expect(rendered.failures).toEqual([]);
     expect([...rendered.files.keys()]).toEqual(JSON_SCHEMA_FORMATS.map(({ fileName }) => fileName));
-    expect(rendered.files.size).toBe(51);
+    expect(rendered.files.size).toBe(52);
   });
 
   it.each(JSON_SCHEMA_FORMATS)(
