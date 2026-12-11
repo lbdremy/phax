@@ -16,11 +16,27 @@ export type Expected =
   | { readonly ok: true; readonly value: unknown; readonly shape?: string }
   | { readonly ok: false; readonly refusal: string };
 
-/** One input of a subject. `expected` is null until a capture fills it. */
-interface Case {
+/**
+ * A refused case's mark that JSON Schema cannot say why the document is
+ * refused (a refinement, a cross-field rule, a comparison with the package's
+ * own version): its snapshot validates the document, and `rule` names in words
+ * what the decoder holds it to.
+ */
+export interface BeyondJsonSchema {
+  readonly kind: "beyond";
+  readonly rule: string;
+}
+
+/**
+ * One input of a subject. `expected` is null until a capture fills it. A
+ * refused case may carry `jsonSchema`, the mark that its rule is beyond JSON
+ * Schema.
+ */
+export interface Case {
   readonly name: string;
   readonly input: unknown;
   readonly expected: Expected | null;
+  readonly jsonSchema?: BeyondJsonSchema;
 }
 
 /**
@@ -177,19 +193,41 @@ function isExpected(value: unknown): value is Expected {
   return false;
 }
 
-function isCase(value: unknown): value is Case {
+/** A beyond mark: `{ kind: "beyond", rule }`, `rule` non-empty, no other key. */
+function isBeyondJsonSchema(value: unknown): value is BeyondJsonSchema {
   return (
     isRecord(value) &&
-    hasOnlyKeys(value, ["name", "input", "expected"]) &&
-    typeof value["name"] === "string" &&
-    value["name"].length > 0 &&
-    Object.hasOwn(value, "input") &&
-    Object.hasOwn(value, "expected") &&
-    (value["expected"] === null || isExpected(value["expected"]))
+    hasOnlyKeys(value, ["kind", "rule"]) &&
+    value["kind"] === "beyond" &&
+    typeof value["rule"] === "string" &&
+    value["rule"].trim().length > 0
   );
 }
 
-/** A case file: `{ subject, cases }`, each case `{ name, input, expected }`, no other key. */
+function isCase(value: unknown): value is Case {
+  if (
+    !isRecord(value) ||
+    !hasOnlyKeys(value, ["name", "input", "expected", "jsonSchema"]) ||
+    typeof value["name"] !== "string" ||
+    value["name"].length === 0 ||
+    !Object.hasOwn(value, "input") ||
+    !Object.hasOwn(value, "expected")
+  ) {
+    return false;
+  }
+  const expected = value["expected"];
+  if (expected !== null && !isExpected(expected)) return false;
+  // A beyond mark only on a refusal: an accepted or uncaptured case has no rule to name.
+  return (
+    !Object.hasOwn(value, "jsonSchema") ||
+    (expected !== null && !expected.ok && isBeyondJsonSchema(value["jsonSchema"]))
+  );
+}
+
+/**
+ * A case file: `{ subject, cases }`, each case `{ name, input, expected }` and,
+ * on a refusal only, `jsonSchema`; no other key.
+ */
 export function isCaseFile(value: unknown): value is CaseFile {
   if (!isRecord(value) || !hasOnlyKeys(value, ["subject", "cases"])) return false;
   const cases = value["cases"];
@@ -201,7 +239,10 @@ export function isCaseFile(value: unknown): value is CaseFile {
   );
 }
 
-/** A format case file: `{ format, current, shapes }`, every case `{ name, input, expected }`. */
+/**
+ * A format case file: `{ format, current, shapes }`, every case
+ * `{ name, input, expected }` and, on a refusal only, `jsonSchema`.
+ */
 function isFormatCaseFile(value: unknown): value is FormatCaseFile {
   if (!isRecord(value) || !hasOnlyKeys(value, ["format", "current", "shapes"])) return false;
   const { format, current, shapes } = value;
@@ -253,6 +294,7 @@ function targeted(target: string, label: string, list: ReadonlyArray<Case>): Cas
     name: `${label} ${c.name}`,
     input: { target, document: c.input },
     expected: c.expected,
+    ...(c.jsonSchema === undefined ? {} : { jsonSchema: c.jsonSchema }),
   }));
 }
 
@@ -378,6 +420,7 @@ function fillCases(
   const cases = list.map((c): Case => {
     if (c.expected !== null) return c;
     filled += 1;
+    // An uncaptured case carries no beyond mark (the guard holds a mark to a refusal).
     return { name: c.name, input: c.input, expected: storedExpectation(decode(c.input)) };
   });
   return { cases, filled };

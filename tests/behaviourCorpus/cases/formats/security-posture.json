@@ -1336,6 +1336,10 @@
       "expected": {
         "ok": false,
         "refusal": "$schema: security-posture 99.0.0 is newer than @lbdremy/phax-schemas {package-version} — upgrade the package"
+      },
+      "jsonSchema": {
+        "kind": "beyond",
+        "rule": "the package refuses a stamp newer than its own version"
       }
     },
     {
