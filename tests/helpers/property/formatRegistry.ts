@@ -23,6 +23,7 @@ import {
   GlobalFileReconciliationSchema,
   ConfigSnapshotSchema,
   SecurityPostureSchema,
+  AdjustPlanSessionSchema,
   ComplianceReviewAnswerSchema,
   ComplianceReviewSchema,
   CostLedgerSchema,
@@ -78,6 +79,7 @@ import {
   parseGlobalFileReconciliation,
   parseConfigSnapshot,
   parseSecurityPosture,
+  parseAdjustPlanSession,
   parseComplianceReviewAnswer,
   parseComplianceReview,
   parseCostLedger,
@@ -134,6 +136,7 @@ import { ModelResolutionPreSchemaSchema } from "../../../src/schemas/history/mod
 import { GlobalFileReconciliationPreSchemaSchema } from "../../../src/schemas/history/global-file-reconciliation/pre-schema.js";
 import { ConfigSnapshotPreSchemaSchema } from "../../../src/schemas/history/config-snapshot/pre-schema.js";
 import { SecurityPosturePreSchemaSchema } from "../../../src/schemas/history/security-posture/pre-schema.js";
+import { AdjustPlanSessionPreSchemaSchema } from "../../../src/schemas/history/adjust-plan-session/pre-schema.js";
 import { ComplianceReviewV0_17_0Schema } from "../../../src/schemas/history/compliance-review/0.17.0.js";
 import { ComplianceReviewV0_32_0Schema } from "../../../src/schemas/history/compliance-review/0.32.0.js";
 import { ComplianceReviewPreSchemaSchema } from "../../../src/schemas/history/compliance-review/pre-schema.js";
@@ -222,6 +225,7 @@ import {
   readGlobalFileReconciliationFile,
   readConfigSnapshotFile,
   readSecurityPostureFile,
+  readAdjustPlanSessionFile,
   readComplianceReviewFile,
   readCostLedgerFile,
   readDocumentSidecar,
@@ -968,6 +972,7 @@ const FROZEN_SPECS: { readonly [F in FormatId]?: ReadonlyArray<FrozenSpec> } = {
   "global-file-reconciliation": [shape("pre-schema", GlobalFileReconciliationPreSchemaSchema)],
   "config-snapshot": [shape("pre-schema", ConfigSnapshotPreSchemaSchema)],
   "security-posture": [shape("pre-schema", SecurityPosturePreSchemaSchema)],
+  "adjust-plan-session": [shape("pre-schema", AdjustPlanSessionPreSchemaSchema)],
   "spec-approvals": [shape("pre-schema", SpecApprovalsPreSchemaSchema)],
   "phase-record-manifest": [
     shape("pre-schema", PhaseRecordManifestPreSchemaSchema),
@@ -1374,6 +1379,11 @@ export const FORMAT_REGISTRY: { readonly [F in FormatId]: FormatEntry & { readon
     schema: SecurityPostureSchema,
     phax: read(runFile(readSecurityPostureFile)),
     parse: fromPackage(parseSecurityPosture),
+  }),
+  "adjust-plan-session": entry("adjust-plan-session", {
+    schema: AdjustPlanSessionSchema,
+    phax: read(runFile(readAdjustPlanSessionFile)),
+    parse: fromPackage(parseAdjustPlanSession),
   }),
 };
 

@@ -13,6 +13,7 @@ import { basename } from "node:path/posix";
 import { patchAgentBindingSession, writeAgentBinding } from "../../src/app/agentBinding.js";
 import { writeModelResolution, writeSecurityFile } from "../../src/app/interactiveFiles.js";
 import { generateGlobalReconciliation } from "../../src/app/generateGlobalReconciliation.js";
+import { prepareAdjustPlanSession } from "../../src/app/adjustPlan.js";
 import { takeConfigSnapshot, writeConfigSnapshot } from "../../src/app/configSnapshot.js";
 import {
   DEFAULT_MODEL_ROUTING,
@@ -366,6 +367,10 @@ function formatAt(
   if (name === "global-file-reconciliation.json") return "global-file-reconciliation";
   if (name === "config-snapshot.json") return "config-snapshot";
   if (name === "security.json") return "security-posture";
+  // `phax adjust-plan` writes its session record under the landed run's adjust-plan-sessions/.
+  if (name === "session.json" && location.includes("/adjust-plan-sessions/")) {
+    return "adjust-plan-session";
+  }
   if (name === "cost-ledger.json") return "cost-ledger";
   if (name === "gate-attribution.json") return "gate-attribution";
   // A gate attempt's step record holds the gate-attribution format.
@@ -967,6 +972,28 @@ async function driveWriters(): Promise<ReadonlyArray<Written>> {
     }),
   );
   if (Result.isFailure(globalWritten)) throw new Error("generateGlobalReconciliation failed");
+
+  // `phax adjust-plan` against the landed run: a new session writes its session record
+  // (adjust-plan-sessions/<plan slug>/session.json) beside the prompt, from the run's global
+  // file reconciliation. The target plan is not on the fake file system, so no extraction runs.
+  const adjusted = await run(
+    prepareAdjustPlanSession({
+      planPath: `${REPO_ROOT}/docs/plans/example-next-plan.md`,
+      planMarkdown: "# Example next plan\n",
+      runPath: RUN_PATH,
+      runKey: `${NAMESPACE}.${SHORT_NAME}`,
+      provider: "claude-code",
+      cwd: REPO_ROOT,
+      extract: { model: "claude-sonnet-5-5", effort: "medium", stateRoot: STATE_ROOT },
+      newSession: true,
+      nowIso: "2026-01-01T12:30:00.000Z",
+      model: "claude-opus-5-5",
+      effort: "high",
+    }),
+  );
+  if (Result.isFailure(adjusted) || adjusted.success.kind !== "ready") {
+    throw new Error("prepareAdjustPlanSession wrote no session record");
+  }
 
   // The run's configuration snapshot, written when the run folder is created and replaced by
   // `phax resume --reload-config`: both write through writeConfigSnapshot.

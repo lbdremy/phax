@@ -75,6 +75,7 @@ import {
   runStatusFormat,
 } from "../src/formats/runDirectory.js";
 import {
+  adjustPlanSessionFormat,
   agentBindingFormat,
   codeReviewSessionFormat,
   configSnapshotFormat,
@@ -168,6 +169,7 @@ export const FORMAT_DEFINITIONS: { readonly [F in FormatId]: CurrentShape } = {
   "global-file-reconciliation": globalFileReconciliationFormat,
   "config-snapshot": configSnapshotFormat,
   "security-posture": securityPostureFormat,
+  "adjust-plan-session": adjustPlanSessionFormat,
   "cost-ledger": costLedgerFormat,
   "architecture-request": architectureRequestFormat,
   "architecture-report": architectureReportFormat,
@@ -229,6 +231,7 @@ const EXCESS: { readonly [F in JsonSchemaFormatId]: Excess } = {
   "global-file-reconciliation": "error",
   "config-snapshot": "error",
   "security-posture": "error",
+  "adjust-plan-session": "error",
   "cost-ledger": "error",
   "architecture-request": "error",
   "architecture-report": "error",
@@ -282,6 +285,8 @@ const PRE_SCHEMA_EXCESS: { readonly [F in PreSchemaFormatId]: Excess | PerMember
     kind: "per-member",
     members: ["ignore", "error", "error", "error", "error"],
   },
+  // session.json's version 1 decoder refused any key it did not name.
+  "adjust-plan-session": "error",
 };
 
 function tableEntry(

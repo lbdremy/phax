@@ -2,7 +2,7 @@ import { Effect, Result } from "effect";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import type { AdjustPlanSession } from "../schemas/adjustPlanSession.js";
-import { decodeAdjustPlanSession, encodeAdjustPlanSession } from "../schemas/adjustPlanSession.js";
+import { encodeAdjustPlanSessionFile } from "../schemas/adjustPlanSession.js";
 import {
   buildAdjustPlanPrompt,
   buildAdjustPlanPositionalPrompt,
@@ -15,7 +15,11 @@ import {
 } from "../domain/planOverlap/compute.js";
 import { planInputFromPhaxPlan } from "../domain/planOverlap/fromPhaxPlan.js";
 import type { LandedInput } from "../domain/planOverlap/types.js";
-import { readGlobalFileReconciliationFile } from "../schemas/persisted.js";
+import {
+  readAdjustPlanSessionFile,
+  readGlobalFileReconciliationFile,
+  withSchemaUrl,
+} from "../schemas/persisted.js";
 import { getSessionAdapter } from "../domain/session/index.js";
 import { FileSystem, type FsError } from "../ports/fs.js";
 import { SystemTelemetry } from "../ports/systemTelemetry.js";
@@ -28,10 +32,20 @@ import {
 import type { RunId } from "../domain/branded.js";
 import { loadOrExtractPlan } from "./loadOrExtractPlan.js";
 import type { ProviderId } from "../schemas/providerId.js";
+import { newerRunFileMessage } from "./newerRunFile.js";
 
 const GLOBAL_RECONCILIATION_FILENAME = "global-file-reconciliation.json";
 const ADJUST_PLAN_SESSION_FILENAME = "session.json";
 const ADJUST_PLAN_SESSIONS_DIR = "adjust-plan-sessions";
+
+/** The text of session.json: the record stamped with adjust-plan-session's current `$schema`, first. */
+function sessionRecordText(session: AdjustPlanSession): string {
+  return JSON.stringify(
+    encodeAdjustPlanSessionFile(withSchemaUrl("adjust-plan-session", session)),
+    null,
+    2,
+  );
+}
 
 function slugify(path: string): string {
   return path
@@ -114,16 +128,27 @@ export function prepareAdjustPlanSession(
     const sessionRecordPath = join(sessionDir, ADJUST_PLAN_SESSION_FILENAME);
     const promptPath = join(sessionDir, ADJUST_PLAN_PROMPT_FILENAME);
 
-    // Attempt to resume if a valid session record exists and newSession is false
+    // A session record stamped by a newer phax is refused on every path, with
+    // or without --new-session, before any other read and before any write.
+    const newer = yield* newerRunFileMessage(sessionRecordPath, readAdjustPlanSessionFile);
+    if (newer !== null) {
+      yield* telemetry.recordEvent(
+        makeStepCompletedTelemetryEvent({ runId, operationId, step, result: "failure" }),
+      );
+      return { kind: "refused", message: newer } satisfies PrepareAdjustResult;
+    }
+
+    // Attempt to resume if a readable session record (of either shape) exists
+    // and newSession is false
     let existingSession: AdjustPlanSession | undefined;
     if (!opts.newSession) {
       const sessionReadResult = yield* Effect.result(fs.readText(sessionRecordPath));
       if (Result.isSuccess(sessionReadResult)) {
         try {
           const sessionJson = JSON.parse(sessionReadResult.success) as unknown;
-          const decoded = decodeAdjustPlanSession(sessionJson);
-          if (Result.isSuccess(decoded)) {
-            existingSession = decoded.success;
+          const read = readAdjustPlanSessionFile(sessionRecordPath, sessionJson);
+          if (Result.isSuccess(read)) {
+            existingSession = read.success.value;
           }
         } catch {
           // Malformed JSON — treat as no record, fall through to new session
@@ -153,10 +178,7 @@ export function prepareAdjustPlanSession(
       }
 
       const updated: AdjustPlanSession = { ...existingSession, updatedAt: opts.nowIso };
-      yield* fs.writeAtomic(
-        sessionRecordPath,
-        JSON.stringify(encodeAdjustPlanSession(updated), null, 2),
-      );
+      yield* fs.writeAtomic(sessionRecordPath, sessionRecordText(updated));
 
       yield* telemetry.recordEvent(
         makeStepCompletedTelemetryEvent({ runId, operationId, step, result: "success" }),
@@ -304,7 +326,6 @@ export function prepareAdjustPlanSession(
     );
 
     const sessionRecord: AdjustPlanSession = {
-      version: 1,
       planPath: opts.planPath,
       landedRunKey: opts.runKey,
       provider: opts.provider,
@@ -313,10 +334,7 @@ export function prepareAdjustPlanSession(
       createdAt: opts.nowIso,
       updatedAt: opts.nowIso,
     };
-    yield* fs.writeAtomic(
-      sessionRecordPath,
-      JSON.stringify(encodeAdjustPlanSession(sessionRecord), null, 2),
-    );
+    yield* fs.writeAtomic(sessionRecordPath, sessionRecordText(sessionRecord));
 
     yield* telemetry.recordEvent(
       makeStepCompletedTelemetryEvent({ runId, operationId, step, result: "success" }),

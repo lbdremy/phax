@@ -66,6 +66,11 @@ describe("README persisted formats", () => {
       "parseGlobalFileReconciliation",
     ],
     ["model-resolution", "<run folder>/<phase-id>/model-resolution.json", "parseModelResolution"],
+    [
+      "adjust-plan-session",
+      "<run folder>/adjust-plan-sessions/<plan>/session.json",
+      "parseAdjustPlanSession",
+    ],
   ])("gives the run file %s its location and parse function", (id, location, parse) => {
     const row = rows.find((cells) => cellCode(cells[1] ?? "") === id);
     expect([cellCode(row?.[2] ?? ""), cellCode(row?.[3] ?? "")]).toEqual([location, parse]);

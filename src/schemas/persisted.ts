@@ -71,7 +71,8 @@
 // name, and names the URL it reads.
 //
 // A run file — one of the files of a run folder phax wrote before `$schema`
-// and stamps since the stamped-run-files spec (code-review-session.json first, then publication.json, agent-binding.json, model-resolution.json, global-file-reconciliation.json, config-snapshot.json and security.json)
+// and stamps since the stamped-run-files spec (code-review-session.json first, then publication.json, agent-binding.json, model-resolution.json, global-file-reconciliation.json, config-snapshot.json and security.json, then
+// adjust-plan-sessions/<plan>/session.json of spec stamped-run-files-follow-up)
 // — is read through `readRunFile`, on `readPersisted`, and its reader answers a
 // `RunFileRead`: the value tagged with the shape it was read in, `current` (a
 // stamped document, its `$schema` dropped) or `pre-schema` (an unstamped one,
@@ -136,6 +137,8 @@ import {
 import { decodeArchitectureReportFile, type ArchitectureReportFile } from "./architecture.js";
 import { decodeBriefReportFile, type BriefReportFile } from "./briefReport.js";
 import { decodeCodeReviewSessionFile, type CodeReviewSession } from "./codeReviewSession.js";
+import { decodeAdjustPlanSessionFile, type AdjustPlanSession } from "./adjustPlanSession.js";
+import { decodeAdjustPlanSessionPreSchema } from "./history/adjust-plan-session/pre-schema.js";
 import { decodeConfigSnapshotFile, type ConfigSnapshot } from "./configSnapshot.js";
 import {
   decodeSecurityPosturePreSchema,
@@ -600,6 +603,22 @@ export const readCodeReviewSessionFile: Reader<RunFileRead<CodeReviewSession>> =
     file,
     decodeCurrent: decodeCodeReviewSessionFile,
     decodePreSchema: decodeCodeReviewSessionPreSchema,
+    fromPreSchema: ({ version: _version, ...session }) => session,
+  });
+
+/**
+ * Reads a run's `adjust-plan-sessions/<plan slug>/session.json`. One written
+ * before `$schema` (version 1) carries every fact the stamped one does, so its
+ * value is lifted by dropping `version`. A stamped one that still carries
+ * `version` is refused.
+ */
+export const readAdjustPlanSessionFile: Reader<RunFileRead<AdjustPlanSession>> = (file, input) =>
+  readRunFile(input, {
+    format: "adjust-plan-session",
+    label: "adjust-plan session",
+    file,
+    decodeCurrent: decodeAdjustPlanSessionFile,
+    decodePreSchema: decodeAdjustPlanSessionPreSchema,
     fromPreSchema: ({ version: _version, ...session }) => session,
   });
 

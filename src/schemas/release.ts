@@ -61,4 +61,5 @@ export const CURRENT_STAMPS = {
   "global-file-reconciliation": "0.47.0",
   "config-snapshot": "0.47.0",
   "security-posture": "0.47.0",
+  "adjust-plan-session": "0.47.0",
 } as const;

@@ -1,5 +1,7 @@
 [
   "AcceptanceRequestSchema",
+  "AdjustPlanSessionPreSchemaSchema",
+  "AdjustPlanSessionSchema",
   "AgentBindingPreSchemaSchema",
   "AgentBindingSchema",
   "ArchitectureReportSchema",
@@ -130,6 +132,7 @@
   "UNKNOWN",
   "isUnknown",
   "parseAcceptanceRequest",
+  "parseAdjustPlanSession",
   "parseAgentBinding",
   "parseArchitectureReport",
   "parseArchitectureRequest",
@@ -186,6 +189,7 @@
   "parseSpecDocument",
   "parseSpecHandDecisionAnswer",
   "toLatestAcceptanceRequest",
+  "toLatestAdjustPlanSession",
   "toLatestAgentBinding",
   "toLatestArchitectureReport",
   "toLatestArchitectureRequest",

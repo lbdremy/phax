@@ -1,0 +1,714 @@
+{
+  "format": "adjust-plan-session",
+  "current": [
+    {
+      "name": "accepts the spec's after example",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/adjust-plan-session/0.47.0.json",
+        "planPath": "/work/garden/docs/plans/2612110930-garden-beds-plan.md",
+        "landedRunKey": "example.garden-sync",
+        "provider": "claude-code",
+        "sessionId": "5c8e1d72-0a4b-4f39-b6e2-9d17c3a0f845",
+        "cwd": "/work/garden",
+        "createdAt": "2026-12-11T10:05:00.000Z",
+        "updatedAt": "2026-12-11T10:05:00.000Z"
+      },
+      "expected": {
+        "ok": true,
+        "shape": "next",
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/adjust-plan-session/0.47.0.json",
+          "createdAt": "2026-12-11T10:05:00.000Z",
+          "cwd": "/work/garden",
+          "landedRunKey": "example.garden-sync",
+          "planPath": "/work/garden/docs/plans/2612110930-garden-beds-plan.md",
+          "provider": "claude-code",
+          "sessionId": "5c8e1d72-0a4b-4f39-b6e2-9d17c3a0f845",
+          "updatedAt": "2026-12-11T10:05:00.000Z"
+        }
+      }
+    },
+    {
+      "name": "accepts a resumed session on another provider",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/adjust-plan-session/0.47.0.json",
+        "planPath": "/work/garden/docs/plans/2612110930-garden-beds-plan.md",
+        "landedRunKey": "example.garden-sync",
+        "provider": "codex-cli",
+        "sessionId": "rollout-garden-0002",
+        "cwd": "/work/garden",
+        "createdAt": "2026-12-11T10:05:00.000Z",
+        "updatedAt": "2026-12-11T10:42:18.000Z"
+      },
+      "expected": {
+        "ok": true,
+        "shape": "next",
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/adjust-plan-session/0.47.0.json",
+          "createdAt": "2026-12-11T10:05:00.000Z",
+          "cwd": "/work/garden",
+          "landedRunKey": "example.garden-sync",
+          "planPath": "/work/garden/docs/plans/2612110930-garden-beds-plan.md",
+          "provider": "codex-cli",
+          "sessionId": "rollout-garden-0002",
+          "updatedAt": "2026-12-11T10:42:18.000Z"
+        }
+      }
+    },
+    {
+      "name": "constraint $schema pattern",
+      "input": {
+        "$schema": "https://example.com/not-a-phax-schema.json",
+        "planPath": "/work/garden/docs/plans/2612110930-garden-beds-plan.md",
+        "landedRunKey": "example.garden-sync",
+        "provider": "claude-code",
+        "sessionId": "5c8e1d72-0a4b-4f39-b6e2-9d17c3a0f845",
+        "cwd": "/work/garden",
+        "createdAt": "2026-12-11T10:05:00.000Z",
+        "updatedAt": "2026-12-11T10:05:00.000Z"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "$schema: expected https://docs.phax.run/schemas/<format-id>/<X.Y.Z>.json, got \"https://example.com/not-a-phax-schema.json\""
+      }
+    },
+    {
+      "name": "constraint $schema required",
+      "input": {
+        "planPath": "/work/garden/docs/plans/2612110930-garden-beds-plan.md",
+        "landedRunKey": "example.garden-sync",
+        "provider": "claude-code",
+        "sessionId": "5c8e1d72-0a4b-4f39-b6e2-9d17c3a0f845",
+        "cwd": "/work/garden",
+        "createdAt": "2026-12-11T10:05:00.000Z",
+        "updatedAt": "2026-12-11T10:05:00.000Z"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "version: adjust-plan session {older-than-release:0.47.0} — not supported (is missing)"
+      }
+    },
+    {
+      "name": "constraint version additionalProperties",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/adjust-plan-session/0.47.0.json",
+        "planPath": "/work/garden/docs/plans/2612110930-garden-beds-plan.md",
+        "landedRunKey": "example.garden-sync",
+        "provider": "claude-code",
+        "sessionId": "5c8e1d72-0a4b-4f39-b6e2-9d17c3a0f845",
+        "cwd": "/work/garden",
+        "createdAt": "2026-12-11T10:05:00.000Z",
+        "updatedAt": "2026-12-11T10:05:00.000Z",
+        "version": 1
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "version: is unexpected, expected: \"$schema\" | \"planPath\" | \"landedRunKey\" | \"provider\" | \"sessionId\" | \"cwd\" | \"createdAt\" | \"updatedAt\""
+      }
+    },
+    {
+      "name": "constraint planPath minLength",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/adjust-plan-session/0.47.0.json",
+        "planPath": "",
+        "landedRunKey": "example.garden-sync",
+        "provider": "claude-code",
+        "sessionId": "5c8e1d72-0a4b-4f39-b6e2-9d17c3a0f845",
+        "cwd": "/work/garden",
+        "createdAt": "2026-12-11T10:05:00.000Z",
+        "updatedAt": "2026-12-11T10:05:00.000Z"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "planPath: Expected a non empty string, actual \"\""
+      }
+    },
+    {
+      "name": "constraint planPath required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/adjust-plan-session/0.47.0.json",
+        "landedRunKey": "example.garden-sync",
+        "provider": "claude-code",
+        "sessionId": "5c8e1d72-0a4b-4f39-b6e2-9d17c3a0f845",
+        "cwd": "/work/garden",
+        "createdAt": "2026-12-11T10:05:00.000Z",
+        "updatedAt": "2026-12-11T10:05:00.000Z"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "planPath: is missing"
+      }
+    },
+    {
+      "name": "constraint landedRunKey minLength",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/adjust-plan-session/0.47.0.json",
+        "planPath": "/work/garden/docs/plans/2612110930-garden-beds-plan.md",
+        "landedRunKey": "",
+        "provider": "claude-code",
+        "sessionId": "5c8e1d72-0a4b-4f39-b6e2-9d17c3a0f845",
+        "cwd": "/work/garden",
+        "createdAt": "2026-12-11T10:05:00.000Z",
+        "updatedAt": "2026-12-11T10:05:00.000Z"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "landedRunKey: Expected a non empty string, actual \"\""
+      }
+    },
+    {
+      "name": "constraint landedRunKey required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/adjust-plan-session/0.47.0.json",
+        "planPath": "/work/garden/docs/plans/2612110930-garden-beds-plan.md",
+        "provider": "claude-code",
+        "sessionId": "5c8e1d72-0a4b-4f39-b6e2-9d17c3a0f845",
+        "cwd": "/work/garden",
+        "createdAt": "2026-12-11T10:05:00.000Z",
+        "updatedAt": "2026-12-11T10:05:00.000Z"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "landedRunKey: is missing"
+      }
+    },
+    {
+      "name": "constraint sessionId minLength",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/adjust-plan-session/0.47.0.json",
+        "planPath": "/work/garden/docs/plans/2612110930-garden-beds-plan.md",
+        "landedRunKey": "example.garden-sync",
+        "provider": "claude-code",
+        "sessionId": "",
+        "cwd": "/work/garden",
+        "createdAt": "2026-12-11T10:05:00.000Z",
+        "updatedAt": "2026-12-11T10:05:00.000Z"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "sessionId: Expected a non empty string, actual \"\""
+      }
+    },
+    {
+      "name": "constraint sessionId required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/adjust-plan-session/0.47.0.json",
+        "planPath": "/work/garden/docs/plans/2612110930-garden-beds-plan.md",
+        "landedRunKey": "example.garden-sync",
+        "provider": "claude-code",
+        "cwd": "/work/garden",
+        "createdAt": "2026-12-11T10:05:00.000Z",
+        "updatedAt": "2026-12-11T10:05:00.000Z"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "sessionId: is missing"
+      }
+    },
+    {
+      "name": "constraint cwd minLength",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/adjust-plan-session/0.47.0.json",
+        "planPath": "/work/garden/docs/plans/2612110930-garden-beds-plan.md",
+        "landedRunKey": "example.garden-sync",
+        "provider": "claude-code",
+        "sessionId": "5c8e1d72-0a4b-4f39-b6e2-9d17c3a0f845",
+        "cwd": "",
+        "createdAt": "2026-12-11T10:05:00.000Z",
+        "updatedAt": "2026-12-11T10:05:00.000Z"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "cwd: Expected a non empty string, actual \"\""
+      }
+    },
+    {
+      "name": "constraint cwd required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/adjust-plan-session/0.47.0.json",
+        "planPath": "/work/garden/docs/plans/2612110930-garden-beds-plan.md",
+        "landedRunKey": "example.garden-sync",
+        "provider": "claude-code",
+        "sessionId": "5c8e1d72-0a4b-4f39-b6e2-9d17c3a0f845",
+        "createdAt": "2026-12-11T10:05:00.000Z",
+        "updatedAt": "2026-12-11T10:05:00.000Z"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "cwd: is missing"
+      }
+    },
+    {
+      "name": "constraint createdAt minLength",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/adjust-plan-session/0.47.0.json",
+        "planPath": "/work/garden/docs/plans/2612110930-garden-beds-plan.md",
+        "landedRunKey": "example.garden-sync",
+        "provider": "claude-code",
+        "sessionId": "5c8e1d72-0a4b-4f39-b6e2-9d17c3a0f845",
+        "cwd": "/work/garden",
+        "createdAt": "",
+        "updatedAt": "2026-12-11T10:05:00.000Z"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "createdAt: Expected a non empty string, actual \"\""
+      }
+    },
+    {
+      "name": "constraint createdAt required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/adjust-plan-session/0.47.0.json",
+        "planPath": "/work/garden/docs/plans/2612110930-garden-beds-plan.md",
+        "landedRunKey": "example.garden-sync",
+        "provider": "claude-code",
+        "sessionId": "5c8e1d72-0a4b-4f39-b6e2-9d17c3a0f845",
+        "cwd": "/work/garden",
+        "updatedAt": "2026-12-11T10:05:00.000Z"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "createdAt: is missing"
+      }
+    },
+    {
+      "name": "constraint updatedAt minLength",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/adjust-plan-session/0.47.0.json",
+        "planPath": "/work/garden/docs/plans/2612110930-garden-beds-plan.md",
+        "landedRunKey": "example.garden-sync",
+        "provider": "claude-code",
+        "sessionId": "5c8e1d72-0a4b-4f39-b6e2-9d17c3a0f845",
+        "cwd": "/work/garden",
+        "createdAt": "2026-12-11T10:05:00.000Z",
+        "updatedAt": ""
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "updatedAt: Expected a non empty string, actual \"\""
+      }
+    },
+    {
+      "name": "constraint updatedAt required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/adjust-plan-session/0.47.0.json",
+        "planPath": "/work/garden/docs/plans/2612110930-garden-beds-plan.md",
+        "landedRunKey": "example.garden-sync",
+        "provider": "claude-code",
+        "sessionId": "5c8e1d72-0a4b-4f39-b6e2-9d17c3a0f845",
+        "cwd": "/work/garden",
+        "createdAt": "2026-12-11T10:05:00.000Z"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "updatedAt: is missing"
+      }
+    },
+    {
+      "name": "constraint provider enum",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/adjust-plan-session/0.47.0.json",
+        "planPath": "/work/garden/docs/plans/2612110930-garden-beds-plan.md",
+        "landedRunKey": "example.garden-sync",
+        "provider": "openai",
+        "sessionId": "5c8e1d72-0a4b-4f39-b6e2-9d17c3a0f845",
+        "cwd": "/work/garden",
+        "createdAt": "2026-12-11T10:05:00.000Z",
+        "updatedAt": "2026-12-11T10:05:00.000Z"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "provider: Expected \"claude-code\" | \"codex-cli\" | \"mistral-vibe\", actual \"openai\""
+      }
+    },
+    {
+      "name": "constraint provider required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/adjust-plan-session/0.47.0.json",
+        "planPath": "/work/garden/docs/plans/2612110930-garden-beds-plan.md",
+        "landedRunKey": "example.garden-sync",
+        "sessionId": "5c8e1d72-0a4b-4f39-b6e2-9d17c3a0f845",
+        "cwd": "/work/garden",
+        "createdAt": "2026-12-11T10:05:00.000Z",
+        "updatedAt": "2026-12-11T10:05:00.000Z"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "provider: is missing"
+      }
+    },
+    {
+      "name": "refuses an unknown root key",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/adjust-plan-session/0.47.0.json",
+        "planPath": "/work/garden/docs/plans/2612110930-garden-beds-plan.md",
+        "landedRunKey": "example.garden-sync",
+        "provider": "claude-code",
+        "sessionId": "5c8e1d72-0a4b-4f39-b6e2-9d17c3a0f845",
+        "cwd": "/work/garden",
+        "createdAt": "2026-12-11T10:05:00.000Z",
+        "updatedAt": "2026-12-11T10:05:00.000Z",
+        "model": "example-model"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "model: is unexpected, expected: \"$schema\" | \"planPath\" | \"landedRunKey\" | \"provider\" | \"sessionId\" | \"cwd\" | \"createdAt\" | \"updatedAt\""
+      }
+    },
+    {
+      "name": "refuses a session stamped as another format",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/code-review/0.40.0.json",
+        "planPath": "/work/garden/docs/plans/2612110930-garden-beds-plan.md",
+        "landedRunKey": "example.garden-sync",
+        "provider": "claude-code",
+        "sessionId": "5c8e1d72-0a4b-4f39-b6e2-9d17c3a0f845",
+        "cwd": "/work/garden",
+        "createdAt": "2026-12-11T10:05:00.000Z",
+        "updatedAt": "2026-12-11T10:05:00.000Z"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "$schema: https://docs.phax.run/schemas/code-review/0.40.0.json is a code-review document, not a adjust-plan-session"
+      }
+    }
+  ],
+  "shapes": {
+    "pre-schema": [
+      {
+        "name": "accepts the spec's before example",
+        "input": {
+          "version": 1,
+          "planPath": "/work/garden/docs/plans/2612110930-garden-beds-plan.md",
+          "landedRunKey": "example.garden-sync",
+          "provider": "claude-code",
+          "sessionId": "5c8e1d72-0a4b-4f39-b6e2-9d17c3a0f845",
+          "cwd": "/work/garden",
+          "createdAt": "2026-12-11T10:05:00.000Z",
+          "updatedAt": "2026-12-11T10:05:00.000Z"
+        },
+        "expected": {
+          "ok": true,
+          "value": {
+            "createdAt": "2026-12-11T10:05:00.000Z",
+            "cwd": "/work/garden",
+            "landedRunKey": "example.garden-sync",
+            "planPath": "/work/garden/docs/plans/2612110930-garden-beds-plan.md",
+            "provider": "claude-code",
+            "sessionId": "5c8e1d72-0a4b-4f39-b6e2-9d17c3a0f845",
+            "updatedAt": "2026-12-11T10:05:00.000Z",
+            "version": 1
+          }
+        }
+      },
+      {
+        "name": "accepts a session on mistral-vibe",
+        "input": {
+          "version": 1,
+          "planPath": "/work/garden/docs/plans/2612110930-garden-beds-plan.md",
+          "landedRunKey": "example.garden-sync",
+          "provider": "mistral-vibe",
+          "sessionId": "vibe-garden-0003",
+          "cwd": "/work/garden",
+          "createdAt": "2026-12-11T10:05:00.000Z",
+          "updatedAt": "2026-12-11T10:42:18.000Z"
+        },
+        "expected": {
+          "ok": true,
+          "value": {
+            "createdAt": "2026-12-11T10:05:00.000Z",
+            "cwd": "/work/garden",
+            "landedRunKey": "example.garden-sync",
+            "planPath": "/work/garden/docs/plans/2612110930-garden-beds-plan.md",
+            "provider": "mistral-vibe",
+            "sessionId": "vibe-garden-0003",
+            "updatedAt": "2026-12-11T10:42:18.000Z",
+            "version": 1
+          }
+        }
+      },
+      {
+        "name": "constraint version enum",
+        "input": {
+          "version": 2,
+          "planPath": "/work/garden/docs/plans/2612110930-garden-beds-plan.md",
+          "landedRunKey": "example.garden-sync",
+          "provider": "claude-code",
+          "sessionId": "5c8e1d72-0a4b-4f39-b6e2-9d17c3a0f845",
+          "cwd": "/work/garden",
+          "createdAt": "2026-12-11T10:05:00.000Z",
+          "updatedAt": "2026-12-11T10:05:00.000Z"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "version: Expected 1, actual 2"
+        }
+      },
+      {
+        "name": "constraint version required",
+        "input": {
+          "planPath": "/work/garden/docs/plans/2612110930-garden-beds-plan.md",
+          "landedRunKey": "example.garden-sync",
+          "provider": "claude-code",
+          "sessionId": "5c8e1d72-0a4b-4f39-b6e2-9d17c3a0f845",
+          "cwd": "/work/garden",
+          "createdAt": "2026-12-11T10:05:00.000Z",
+          "updatedAt": "2026-12-11T10:05:00.000Z"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "version: is missing"
+        }
+      },
+      {
+        "name": "constraint planPath minLength",
+        "input": {
+          "version": 1,
+          "planPath": "",
+          "landedRunKey": "example.garden-sync",
+          "provider": "claude-code",
+          "sessionId": "5c8e1d72-0a4b-4f39-b6e2-9d17c3a0f845",
+          "cwd": "/work/garden",
+          "createdAt": "2026-12-11T10:05:00.000Z",
+          "updatedAt": "2026-12-11T10:05:00.000Z"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "planPath: Expected a non empty string, actual \"\""
+        }
+      },
+      {
+        "name": "constraint planPath required",
+        "input": {
+          "version": 1,
+          "landedRunKey": "example.garden-sync",
+          "provider": "claude-code",
+          "sessionId": "5c8e1d72-0a4b-4f39-b6e2-9d17c3a0f845",
+          "cwd": "/work/garden",
+          "createdAt": "2026-12-11T10:05:00.000Z",
+          "updatedAt": "2026-12-11T10:05:00.000Z"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "planPath: is missing"
+        }
+      },
+      {
+        "name": "constraint landedRunKey minLength",
+        "input": {
+          "version": 1,
+          "planPath": "/work/garden/docs/plans/2612110930-garden-beds-plan.md",
+          "landedRunKey": "",
+          "provider": "claude-code",
+          "sessionId": "5c8e1d72-0a4b-4f39-b6e2-9d17c3a0f845",
+          "cwd": "/work/garden",
+          "createdAt": "2026-12-11T10:05:00.000Z",
+          "updatedAt": "2026-12-11T10:05:00.000Z"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "landedRunKey: Expected a non empty string, actual \"\""
+        }
+      },
+      {
+        "name": "constraint landedRunKey required",
+        "input": {
+          "version": 1,
+          "planPath": "/work/garden/docs/plans/2612110930-garden-beds-plan.md",
+          "provider": "claude-code",
+          "sessionId": "5c8e1d72-0a4b-4f39-b6e2-9d17c3a0f845",
+          "cwd": "/work/garden",
+          "createdAt": "2026-12-11T10:05:00.000Z",
+          "updatedAt": "2026-12-11T10:05:00.000Z"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "landedRunKey: is missing"
+        }
+      },
+      {
+        "name": "constraint sessionId minLength",
+        "input": {
+          "version": 1,
+          "planPath": "/work/garden/docs/plans/2612110930-garden-beds-plan.md",
+          "landedRunKey": "example.garden-sync",
+          "provider": "claude-code",
+          "sessionId": "",
+          "cwd": "/work/garden",
+          "createdAt": "2026-12-11T10:05:00.000Z",
+          "updatedAt": "2026-12-11T10:05:00.000Z"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "sessionId: Expected a non empty string, actual \"\""
+        }
+      },
+      {
+        "name": "constraint sessionId required",
+        "input": {
+          "version": 1,
+          "planPath": "/work/garden/docs/plans/2612110930-garden-beds-plan.md",
+          "landedRunKey": "example.garden-sync",
+          "provider": "claude-code",
+          "cwd": "/work/garden",
+          "createdAt": "2026-12-11T10:05:00.000Z",
+          "updatedAt": "2026-12-11T10:05:00.000Z"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "sessionId: is missing"
+        }
+      },
+      {
+        "name": "constraint cwd minLength",
+        "input": {
+          "version": 1,
+          "planPath": "/work/garden/docs/plans/2612110930-garden-beds-plan.md",
+          "landedRunKey": "example.garden-sync",
+          "provider": "claude-code",
+          "sessionId": "5c8e1d72-0a4b-4f39-b6e2-9d17c3a0f845",
+          "cwd": "",
+          "createdAt": "2026-12-11T10:05:00.000Z",
+          "updatedAt": "2026-12-11T10:05:00.000Z"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "cwd: Expected a non empty string, actual \"\""
+        }
+      },
+      {
+        "name": "constraint cwd required",
+        "input": {
+          "version": 1,
+          "planPath": "/work/garden/docs/plans/2612110930-garden-beds-plan.md",
+          "landedRunKey": "example.garden-sync",
+          "provider": "claude-code",
+          "sessionId": "5c8e1d72-0a4b-4f39-b6e2-9d17c3a0f845",
+          "createdAt": "2026-12-11T10:05:00.000Z",
+          "updatedAt": "2026-12-11T10:05:00.000Z"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "cwd: is missing"
+        }
+      },
+      {
+        "name": "constraint createdAt minLength",
+        "input": {
+          "version": 1,
+          "planPath": "/work/garden/docs/plans/2612110930-garden-beds-plan.md",
+          "landedRunKey": "example.garden-sync",
+          "provider": "claude-code",
+          "sessionId": "5c8e1d72-0a4b-4f39-b6e2-9d17c3a0f845",
+          "cwd": "/work/garden",
+          "createdAt": "",
+          "updatedAt": "2026-12-11T10:05:00.000Z"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "createdAt: Expected a non empty string, actual \"\""
+        }
+      },
+      {
+        "name": "constraint createdAt required",
+        "input": {
+          "version": 1,
+          "planPath": "/work/garden/docs/plans/2612110930-garden-beds-plan.md",
+          "landedRunKey": "example.garden-sync",
+          "provider": "claude-code",
+          "sessionId": "5c8e1d72-0a4b-4f39-b6e2-9d17c3a0f845",
+          "cwd": "/work/garden",
+          "updatedAt": "2026-12-11T10:05:00.000Z"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "createdAt: is missing"
+        }
+      },
+      {
+        "name": "constraint updatedAt minLength",
+        "input": {
+          "version": 1,
+          "planPath": "/work/garden/docs/plans/2612110930-garden-beds-plan.md",
+          "landedRunKey": "example.garden-sync",
+          "provider": "claude-code",
+          "sessionId": "5c8e1d72-0a4b-4f39-b6e2-9d17c3a0f845",
+          "cwd": "/work/garden",
+          "createdAt": "2026-12-11T10:05:00.000Z",
+          "updatedAt": ""
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "updatedAt: Expected a non empty string, actual \"\""
+        }
+      },
+      {
+        "name": "constraint updatedAt required",
+        "input": {
+          "version": 1,
+          "planPath": "/work/garden/docs/plans/2612110930-garden-beds-plan.md",
+          "landedRunKey": "example.garden-sync",
+          "provider": "claude-code",
+          "sessionId": "5c8e1d72-0a4b-4f39-b6e2-9d17c3a0f845",
+          "cwd": "/work/garden",
+          "createdAt": "2026-12-11T10:05:00.000Z"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "updatedAt: is missing"
+        }
+      },
+      {
+        "name": "constraint provider enum",
+        "input": {
+          "version": 1,
+          "planPath": "/work/garden/docs/plans/2612110930-garden-beds-plan.md",
+          "landedRunKey": "example.garden-sync",
+          "provider": "openai",
+          "sessionId": "5c8e1d72-0a4b-4f39-b6e2-9d17c3a0f845",
+          "cwd": "/work/garden",
+          "createdAt": "2026-12-11T10:05:00.000Z",
+          "updatedAt": "2026-12-11T10:05:00.000Z"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "provider: Expected \"claude-code\" | \"codex-cli\" | \"mistral-vibe\", actual \"openai\""
+        }
+      },
+      {
+        "name": "constraint provider required",
+        "input": {
+          "version": 1,
+          "planPath": "/work/garden/docs/plans/2612110930-garden-beds-plan.md",
+          "landedRunKey": "example.garden-sync",
+          "sessionId": "5c8e1d72-0a4b-4f39-b6e2-9d17c3a0f845",
+          "cwd": "/work/garden",
+          "createdAt": "2026-12-11T10:05:00.000Z",
+          "updatedAt": "2026-12-11T10:05:00.000Z"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "provider: is missing"
+        }
+      },
+      {
+        "name": "refuses an unknown root key",
+        "input": {
+          "version": 1,
+          "planPath": "/work/garden/docs/plans/2612110930-garden-beds-plan.md",
+          "landedRunKey": "example.garden-sync",
+          "provider": "claude-code",
+          "sessionId": "5c8e1d72-0a4b-4f39-b6e2-9d17c3a0f845",
+          "cwd": "/work/garden",
+          "createdAt": "2026-12-11T10:05:00.000Z",
+          "updatedAt": "2026-12-11T10:05:00.000Z",
+          "model": "example-model"
+        },
+        "expected": {
+          "ok": false,
+          "refusal": "model: is unexpected, expected: \"version\" | \"planPath\" | \"landedRunKey\" | \"provider\" | \"sessionId\" | \"cwd\" | \"createdAt\" | \"updatedAt\""
+        }
+      }
+    ]
+  }
+}

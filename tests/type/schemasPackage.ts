@@ -184,6 +184,12 @@ import type {
   LatestSecurityPosture,
   parseSecurityPosture,
   toLatestSecurityPosture,
+  AdjustPlanSession,
+  AdjustPlanSessionPreSchema,
+  AdjustPlanSessionShape,
+  LatestAdjustPlanSession,
+  parseAdjustPlanSession,
+  toLatestAdjustPlanSession,
   DecisionRecordManifestV0_25_0,
   DecisionRecordManifestV0_28_0,
   DecisionRecordManifestV0_30_0,
@@ -537,6 +543,11 @@ import type {
 } from "../../src/schemas/securityPosture.js";
 import type { SecurityPosturePreSchema as FrozenSecurityPosture } from "../../src/schemas/history/security-posture/pre-schema.js";
 import type {
+  AdjustPlanSession as PhaxAdjustPlanSession,
+  AdjustPlanSessionFile as PhaxAdjustPlanSessionFile,
+} from "../../src/schemas/adjustPlanSession.js";
+import type { AdjustPlanSessionPreSchema as FrozenAdjustPlanSession } from "../../src/schemas/history/adjust-plan-session/pre-schema.js";
+import type {
   DecisionRecordManifest as PhaxDecisionRecordManifest,
   DecisionRecordManifestFile as PhaxDecisionRecordManifestFile,
 } from "../../src/schemas/decisionRecord.js";
@@ -860,6 +871,7 @@ const formats: Equals<
   | "global-file-reconciliation"
   | "config-snapshot"
   | "security-posture"
+  | "adjust-plan-session"
   | "architecture-request"
   | "architecture-report"
   | "oracle-request"
@@ -1871,6 +1883,35 @@ void latestSecurityPosture.$schema;
 void latestSecurityPosture.version;
 if (document.ok && document.format === "security-posture") {
   const exact: Equals<typeof document.value, FrozenSecurityPosture | PhaxSecurityPostureFile> =
+    true;
+  void exact;
+}
+// The adjust-plan session phax wrote before $schema: its frozen module's type
+// as the pre-schema shape, phax's own file type as the current one, and an
+// in-memory value with neither $schema nor version.
+const adjustPlanSessionTypes: [
+  Equals<AdjustPlanSession, PhaxAdjustPlanSessionFile>,
+  Equals<AdjustPlanSessionPreSchema, FrozenAdjustPlanSession>,
+  Equals<AdjustPlanSessionShape, "pre-schema" | Current<"adjust-plan-session">>,
+  Equals<ShapeValue<typeof parseAdjustPlanSession, "pre-schema">, FrozenAdjustPlanSession>,
+  Equals<
+    ShapeValue<typeof parseAdjustPlanSession, Current<"adjust-plan-session">>,
+    PhaxAdjustPlanSessionFile
+  >,
+  Equals<LatestAdjustPlanSession, PhaxAdjustPlanSession>,
+  Equals<
+    Parameters<typeof toLatestAdjustPlanSession>,
+    [value: FrozenAdjustPlanSession | PhaxAdjustPlanSessionFile]
+  >,
+] = [true, true, true, true, true, true, true];
+void adjustPlanSessionTypes;
+declare const latestAdjustPlanSession: LatestAdjustPlanSession;
+// @ts-expect-error: the in-memory adjust-plan session carries no $schema
+void latestAdjustPlanSession.$schema;
+// @ts-expect-error: the in-memory adjust-plan session carries no version
+void latestAdjustPlanSession.version;
+if (document.ok && document.format === "adjust-plan-session") {
+  const exact: Equals<typeof document.value, FrozenAdjustPlanSession | PhaxAdjustPlanSessionFile> =
     true;
   void exact;
 }
