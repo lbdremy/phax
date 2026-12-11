@@ -580,6 +580,16 @@ export class RoutingRefusedError extends Data.TaggedError("RoutingRefusedError")
   refusal: RoutingRefusal;
 }> {}
 
+/**
+ * A run file a writer would replace was stamped by a newer phax: the writer refuses, writing
+ * nothing and starting nothing. `message` is the bridge reader's message, naming the file and
+ * telling the operator to upgrade phax; `file` is the file's path.
+ */
+export class RunFileNewerError extends Data.TaggedError("RunFileNewerError")<{
+  readonly message: string;
+  readonly file: string;
+}> {}
+
 /** The RoutingRefusedError of `refusal`, its message naming `providersPath`. */
 export function routingRefusedError(
   refusal: RoutingRefusal,

@@ -24,7 +24,11 @@ import {
   reviewRecordTargetFor,
 } from "../../app/reviewEntry.js";
 import { generateReviewHandoff } from "../../app/reviewHandoff.js";
-import { ReviewHandoffArtifactMissingError, routingRefusedError } from "../../domain/errors.js";
+import {
+  ReviewHandoffArtifactMissingError,
+  RunFileNewerError,
+  routingRefusedError,
+} from "../../domain/errors.js";
 import { phaxHomeFile } from "../../domain/phaxHome.js";
 import type { RoutingRefusal } from "../../domain/routing/types.js";
 import type { UsableHome } from "../../app/phaxHome.js";
@@ -292,10 +296,12 @@ export function makeReviewHandoffCommand() {
             (error) =>
               new ReviewFailedError({
                 message:
-                  error instanceof ReviewHandoffArtifactMissingError
-                    ? `Missing artifacts for phases: ${error.missingPhases.join(", ")}. ` +
-                      `Use --allow-partial to generate a partial document.`
-                    : `Review handoff generation failed: ${error.message}`,
+                  error instanceof RunFileNewerError
+                    ? error.message
+                    : error instanceof ReviewHandoffArtifactMissingError
+                      ? `Missing artifacts for phases: ${error.missingPhases.join(", ")}. ` +
+                        `Use --allow-partial to generate a partial document.`
+                      : `Review handoff generation failed: ${error.message}`,
                 qualifiedName,
                 crossProject,
               }),

@@ -105,6 +105,16 @@ export function makePublishPrCommand(deps: PublishPrDeps = {}) {
           );
         }
         const publication = published.success;
+        // A publication.json stamped by a newer phax: the bridge's message alone, nothing written.
+        if (publication.kind === "refused") {
+          return yield* Effect.fail(
+            new ReviewFailedError({
+              message: publication.failureReason ?? "publication.json was written by a newer phax",
+              qualifiedName,
+              crossProject,
+            }),
+          );
+        }
         if (publication.kind === "failed") {
           return yield* Effect.fail(
             new ReviewFailedError({

@@ -360,7 +360,7 @@ export function run(
       });
     case "OpenRunReview":
       return generateReviewHandoff(cmd.info, { allowPartial: false }).pipe(
-        Effect.catchTag("ReviewHandoffArtifactMissingError", (e) =>
+        Effect.catchTag(["ReviewHandoffArtifactMissingError", "RunFileNewerError"], (e) =>
           Effect.fail(new FsError({ message: e.message })),
         ),
         Effect.andThen(() =>

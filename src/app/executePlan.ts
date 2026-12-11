@@ -33,6 +33,7 @@ import {
   ModelPreflightError,
   type RoutingRefusedError,
   routingRefusedError,
+  RunFileNewerError,
   PhaseHadNoChangesError,
   type PhaxContextRefusedError,
   type AssignmentPreflightError,
@@ -186,7 +187,13 @@ import type { PhaseStatus, RunHold } from "../schemas/status.js";
 import { closeStop, type CloseReport } from "./closeStop.js";
 import { listRecords } from "./recordsList.js";
 import type { ReconciliationResult } from "../domain/reconciliation/types.js";
-import { readPhaseFileReconciliationFile } from "../schemas/persisted.js";
+import {
+  readAgentBindingFile,
+  readModelResolutionFile,
+  readPhaseFileReconciliationFile,
+  readSecurityPostureFile,
+} from "../schemas/persisted.js";
+import { newerRunFileMessage } from "./newerRunFile.js";
 import { createPhaseFolder } from "./phaseFolder.js";
 import {
   readPhaseBase,
@@ -468,6 +475,7 @@ export type ExecutePlanError =
   | SkillEditProtectedError
   | ModelPreflightError
   | RoutingRefusedError
+  | RunFileNewerError
   | PlanSectionsPreflightError
   | GateProfileUndefinedError
   | AssignmentPreflightError
@@ -944,7 +952,10 @@ export function executePlan(
 
   // The model resolution and the security posture of a phase entered fresh,
   // headless or interactive: writes model-resolution.json and security.json,
-  // which an interactive phase's later turns read.
+  // which an interactive phase's later turns read. It reads first: when the
+  // phase folder's model-resolution.json, security.json or agent-binding.json
+  // was stamped by a newer phax, it fails with RunFileNewerError before
+  // routing, before any write and before any session.
   function resolvePhaseAgent(args: {
     readonly phase: PhaxPlanPhase;
     readonly worktreePath: string;
@@ -954,6 +965,17 @@ export function executePlan(
     return Effect.gen(function* () {
       const telemetry = yield* SystemTelemetry;
       const { phase, phaseFolderPath } = args;
+      for (const [name, read] of [
+        ["model-resolution.json", readModelResolutionFile],
+        ["security.json", readSecurityPostureFile],
+        ["agent-binding.json", readAgentBindingFile],
+      ] as const) {
+        const file = join(phaseFolderPath, name);
+        const newer = yield* newerRunFileMessage(file, read);
+        if (newer !== null) {
+          return yield* Effect.fail(new RunFileNewerError({ message: newer, file }));
+        }
+      }
       // The resolved policy is provider-independent (filesystem/network/mcp
       // come from config + worktree, not the provider), so compute it once
       // and reuse it for both the routing security filter and the selected
@@ -3418,6 +3440,11 @@ export function executePlan(
             ...(opts.verbose !== undefined ? { verbose: opts.verbose } : {}),
             output,
           }).pipe(Effect.catch(() => Effect.succeed(undefined)));
+          // A publication.json stamped by a newer phax: nothing was written or pushed, and the
+          // run stays in review_open like any other publication failure.
+          if (publicationResult?.kind === "refused") {
+            output.warn(`[phax] Warning: ${publicationResult.failureReason ?? "publish refused"}`);
+          }
           if (publicationResult?.kind === "published" && publicationResult.prUrl !== undefined) {
             publishedPrUrl = publicationResult.prUrl;
           }

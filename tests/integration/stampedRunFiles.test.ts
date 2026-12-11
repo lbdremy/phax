@@ -390,6 +390,50 @@ describe("stamped run files", () => {
       expect(await listedPullRequest()).toBe(PR_URL);
     });
 
+    it("written before $schema (version 1): publish-pr replaces it with publication.json at its current stamp", async () => {
+      seedRun();
+      writeFileSync(join(runPath, "review-handoff.md"), "# Review Handoff\n");
+      writeFileSync(
+        join(runPath, "phase-01", "file-reconciliation.json"),
+        JSON.stringify(phaseReconciliationFile("phase-01")),
+      );
+      writeFileSync(join(runPath, "phase-01", "file-reconciliation.md"), "No deviation.\n");
+      writeFileSync(join(runPath, "phase-01", "phase-handoff.md"), "Garden handoff.\n");
+      const publicationPath = join(runPath, "publication.json");
+      writeFileSync(
+        publicationPath,
+        JSON.stringify({
+          version: 1,
+          enabled: true,
+          provider: "github",
+          remote: "origin",
+          branch: FINAL_BRANCH,
+          baseBranch: "main",
+          pushStatus: "failed",
+          prStatus: "not_attempted",
+          failureReason: "the remote refused the push",
+          createdAt: NOW,
+        }),
+      );
+      const git = makeFakeGit();
+      git.impl.addExistingBranch(FINAL_BRANCH);
+      git.impl.addExistingRemote("origin");
+      const github = makeFakeGitHub();
+      github.impl.setCreatedPrUrl(PR_URL);
+
+      const published = await runnerCall(
+        [makePublishPrCommand({ gitLayer: git.layer, githubLayer: github.layer })],
+        ["publish-pr", SHORT_NAME],
+      );
+
+      expect(published.code, published.err).toBe(0);
+      const written: unknown = JSON.parse(readFileSync(publicationPath, "utf8"));
+      if (!isRecord(written)) throw new Error("publication.json holds no JSON object");
+      expect(Object.keys(written)[0]).toBe("$schema");
+      expect(written["$schema"]).toBe(currentSchemaUrl("publication"));
+      expect("version" in written).toBe(false);
+    });
+
     it("stamped above the running phax: resume refuses it, naming the file, and leaves it unchanged", async () => {
       seedRun();
       const publicationPath = join(runPath, "publication.json");
@@ -652,6 +696,26 @@ describe("stamped run files", () => {
       if (!isRecord(written)) throw new Error("global-file-reconciliation.json holds no object");
       expect(Object.keys(written)[0]).toBe("$schema");
       expect("version" in written).toBe(false);
+    });
+
+    it("not JSON: review-handoff replaces it with global-file-reconciliation.json at its current stamp", async () => {
+      seedRun();
+      writeFileSync(
+        join(runPath, "phase-01", "file-reconciliation.json"),
+        JSON.stringify(phaseReconciliationFile("phase-01")),
+      );
+      writeFileSync(join(runPath, "phase-01", "file-reconciliation.md"), "No deviation.\n");
+      writeFileSync(join(runPath, "phase-01", "phase-handoff.md"), "Garden handoff.\n");
+      const reconciliationPath = join(runPath, "global-file-reconciliation.json");
+      writeFileSync(reconciliationPath, "garden beds, half written {");
+
+      const result = await runnerCall([makeReviewHandoffCommand()], ["review-handoff", SHORT_NAME]);
+
+      expect(result.code, result.err).toBe(0);
+      const written: unknown = JSON.parse(readFileSync(reconciliationPath, "utf8"));
+      if (!isRecord(written)) throw new Error("global-file-reconciliation.json holds no object");
+      expect(Object.keys(written)[0]).toBe("$schema");
+      expect(written["$schema"]).toBe(currentSchemaUrl("global-file-reconciliation"));
     });
 
     it("stamped above the running phax: plans overlap --landed refuses it, naming the file, and leaves it unchanged", async () => {

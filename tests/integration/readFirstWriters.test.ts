@@ -277,7 +277,7 @@ describe("read-first writers over a run in review", () => {
   }
 
   describe("publishing a run whose publication.json is newer", () => {
-    it.fails("publish-pr fails naming publication.json, pushes nothing, opens or updates no pull request, and leaves publication.json and final-report.md byte for byte", async () => {
+    it("publish-pr fails naming publication.json, pushes nothing, opens or updates no pull request, and leaves publication.json and final-report.md byte for byte", async () => {
       seedRun();
       writeFileSync(join(runPath, "review-handoff.md"), "# Review Handoff\n");
       const publicationPath = join(runPath, "publication.json");
@@ -312,7 +312,7 @@ describe("read-first writers over a run in review", () => {
   });
 
   describe("regenerating the review handoff over a newer reconciliation", () => {
-    it.fails("review-handoff fails naming global-file-reconciliation.json and leaves its .json, its .md, review-handoff.md and final-report.md byte for byte", async () => {
+    it("review-handoff fails naming global-file-reconciliation.json and leaves its .json, its .md, review-handoff.md and final-report.md byte for byte", async () => {
       seedRun();
       const paths = {
         json: join(runPath, "global-file-reconciliation.json"),
@@ -384,7 +384,7 @@ describe("entering phase-02 fresh over a newer agent-binding.json", { timeout: 1
     restoreGit();
   });
 
-  it.fails("phax run starts no phase-02 session, writes no model-resolution.json or security.json, leaves the binding byte for byte and fails naming phase-02/agent-binding.json", async () => {
+  it("phax run starts no phase-02 session, writes no model-resolution.json or security.json, leaves the binding byte for byte and fails naming phase-02/agent-binding.json", async () => {
     if (repo === undefined) throw new Error("no repository");
     const newer = newerDocument("agent-binding");
     provider.seedPhase02Binding = newer;
