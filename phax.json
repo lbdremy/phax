@@ -108,7 +108,7 @@
           "command": {
             "pipe": [
               "pnpm exec oxlint --type-aware --report-unused-disable-directives-severity=error -f json .",
-              "pnpm exec holdline oxlint check --base HEAD"
+              "pnpm exec holdline oxlint check --base origin/main"
             ],
             "exit": "last"
           },
@@ -126,7 +126,7 @@
           "command": {
             "pipe": [
               "pnpm exec knip --production --strict --no-exit-code --reporter @lbdremy/holdline/knip-reporter",
-              "pnpm exec holdline knip check --report reports/knip-default.json --report - --base HEAD"
+              "pnpm exec holdline knip check --report reports/knip-default.json --report - --base origin/main"
             ],
             "exit": "first-failure"
           },
