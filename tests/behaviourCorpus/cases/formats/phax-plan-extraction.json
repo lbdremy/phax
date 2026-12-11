@@ -2863,10 +2863,6 @@
       "expected": {
         "ok": false,
         "refusal": "plan.phases.0.plannedFilesToEdit.0: is empty"
-      },
-      "jsonSchema": {
-        "kind": "beyond",
-        "rule": "a planned path is not empty once normalized"
       }
     },
     {
@@ -2910,7 +2906,7 @@
       },
       "jsonSchema": {
         "kind": "beyond",
-        "rule": "a planned path is not empty once normalized"
+        "rule": "a planned path is not empty once its `.` and `..` segments are resolved (`a/..` is empty), which takes counting `..` against the segments before it"
       }
     },
     {
@@ -2951,10 +2947,6 @@
       "expected": {
         "ok": false,
         "refusal": "plan.phases.0.plannedFilesToEdit.0: is absolute"
-      },
-      "jsonSchema": {
-        "kind": "beyond",
-        "rule": "a planned path is relative"
       }
     },
     {
@@ -2998,7 +2990,7 @@
       },
       "jsonSchema": {
         "kind": "beyond",
-        "rule": "a planned path stays inside the repository once normalized"
+        "rule": "a planned path stays inside the repository once its `..` segments are resolved, which takes counting `..` against the segments before it"
       }
     },
     {
@@ -3042,7 +3034,7 @@
       },
       "jsonSchema": {
         "kind": "beyond",
-        "rule": "a planned path stays inside the repository once normalized"
+        "rule": "a planned path stays inside the repository once its `..` segments are resolved, which takes counting `..` against the segments before it"
       }
     },
     {
@@ -3083,10 +3075,6 @@
       "expected": {
         "ok": false,
         "refusal": "plan.phases.0.plannedFilesToEdit.0: names a directory"
-      },
-      "jsonSchema": {
-        "kind": "beyond",
-        "rule": "a planned path names a file, not a directory"
       }
     },
     {
@@ -3127,10 +3115,6 @@
       "expected": {
         "ok": false,
         "refusal": "plan.phases.0.plannedFilesToEdit.0: contains a backslash"
-      },
-      "jsonSchema": {
-        "kind": "beyond",
-        "rule": "a planned path uses forward slashes only"
       }
     }
   ],
