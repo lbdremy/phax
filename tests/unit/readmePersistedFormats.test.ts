@@ -91,6 +91,30 @@ describe("README persisted formats", () => {
       expect(jsonSchemaCell).toContain(byFormat.get(id));
     }
   });
+
+  it("names the release of every listed released gap in the agreement sentence", () => {
+    const sentence = readme.match(
+      /Each format's JSON Schema refuses what the package refuses[^\n]*/,
+    )?.[0];
+    const parsed: unknown = JSON.parse(
+      readFileSync(join(import.meta.dirname, "../behaviourCorpus/releasedGaps.json"), "utf8"),
+    );
+    const gaps =
+      typeof parsed === "object" &&
+      parsed !== null &&
+      "gaps" in parsed &&
+      Array.isArray(parsed.gaps)
+        ? parsed.gaps
+        : [];
+    const named = new Set<string>();
+    for (const gap of gaps) {
+      if (typeof gap === "object" && gap !== null && "format" in gap && "snapshot" in gap) {
+        named.add(`\`${String(gap.format)}\` ${String(gap.snapshot)}`);
+      }
+    }
+    expect(named.size).toBeGreaterThan(0);
+    for (const name of named) expect(sentence).toContain(name);
+  });
 });
 
 describe("Read phax files from code", () => {

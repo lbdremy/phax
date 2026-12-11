@@ -1,3 +1,34 @@
 {
-  "gaps": []
+  "gaps": [
+    {
+      "format": "finding-fate-record-manifest",
+      "snapshot": "0.40.0",
+      "case": "refuses path classes out of order",
+      "rule": "pathClasses lists its classes in the order code, docs, gate-config, tests"
+    },
+    {
+      "format": "phax-plan-extraction",
+      "snapshot": "0.38.0",
+      "case": "refuses \"\" under plannedFilesToEdit: it is empty",
+      "rule": "a planned path is not the empty string"
+    },
+    {
+      "format": "phax-plan-extraction",
+      "snapshot": "0.38.0",
+      "case": "refuses \"/src/x.ts\" under plannedFilesToEdit: it is absolute",
+      "rule": "a planned path does not start with /"
+    },
+    {
+      "format": "phax-plan-extraction",
+      "snapshot": "0.38.0",
+      "case": "refuses \"src/\" under plannedFilesToEdit: it names a directory",
+      "rule": "a planned path does not end with /"
+    },
+    {
+      "format": "phax-plan-extraction",
+      "snapshot": "0.38.0",
+      "case": "refuses \"src\\\\x.ts\" under plannedFilesToEdit: it contains a backslash",
+      "rule": "a planned path holds no backslash"
+    }
+  ]
 }
