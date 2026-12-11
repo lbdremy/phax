@@ -104,6 +104,7 @@ import { draft07JsonSchema, FORMAT_IDS, type FormatId } from "../../../src/schem
 import { answerJsonSchema } from "../../../src/schemas/answerSchemas.js";
 import { renderPublishedJsonSchema } from "../../../src/schemas/publishedJsonSchema.js";
 import { SpecDocumentFileSchema } from "../../../src/schemas/specDocument.js";
+import { isExportedPattern } from "../../../src/schemas/strictString.js";
 import { parseCorpusFile } from "../../behaviourCorpus/corpus.js";
 import { phaseStatusStopDocuments, validDocuments, withoutKey } from "./documents.js";
 
@@ -586,6 +587,61 @@ describe("a template literal part with a non-empty check", () => {
 
   it("leaves a plain string part as [\\s\\S]*?", () => {
     expect(patternOf(Schema.String)).toBe(String.raw`^prefix:[\s\S]*?$`);
+  });
+
+  // The rendered tree does not say which node a pattern came from, so a schema where another
+  // node renders the corrected template's pattern is refused rather than tightened by mistake.
+  const render = (fields: Schema.Struct.Fields) => () =>
+    renderPublishedJsonSchema({
+      schema: Schema.Struct(fields),
+      title: "garden-sync origins",
+      excess: "error",
+    });
+
+  it("refuses to render a plain-string template beside a non-empty one of the same pattern", () => {
+    expect(
+      render({
+        planted: Schema.TemplateLiteral(["bed:", Schema.NonEmptyString]),
+        sown: Schema.TemplateLiteral(["bed:", Schema.String]),
+      }),
+    ).toThrow(String.raw`^bed:[\s\S]*?$`);
+  });
+
+  it("refuses to render a hand-written pattern equal to a corrected template's", () => {
+    expect(
+      render({
+        planted: Schema.TemplateLiteral(["bed:", Schema.NonEmptyString]),
+        label: Schema.String.check(isExportedPattern(/^bed:[\s\S]*?$/)),
+      }),
+    ).toThrow(String.raw`^bed:[\s\S]*?$`);
+  });
+
+  it("refuses two templates of one rendered pattern corrected differently", () => {
+    expect(
+      render({
+        first: Schema.TemplateLiteral(["bed:", Schema.NonEmptyString, Schema.String]),
+        last: Schema.TemplateLiteral(["bed:", Schema.String, Schema.NonEmptyString]),
+      }),
+    ).toThrow("cannot tell them apart");
+  });
+
+  it("corrects a template whose pattern no other node renders", () => {
+    const document = render({
+      planted: Schema.TemplateLiteral(["bed:", Schema.NonEmptyString]),
+      sown: Schema.TemplateLiteral(["row:", Schema.String]),
+    })();
+    const properties = document["properties"];
+    if (
+      !isRecord(properties) ||
+      !isRecord(properties["planted"]) ||
+      !isRecord(properties["sown"])
+    ) {
+      throw new Error("no planted or sown property");
+    }
+    expect([properties["planted"]["pattern"], properties["sown"]["pattern"]]).toEqual([
+      String.raw`^bed:[\s\S]+$`,
+      String.raw`^row:[\s\S]*?$`,
+    ]);
   });
 });
 

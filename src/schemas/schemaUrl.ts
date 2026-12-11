@@ -431,17 +431,65 @@ function* astNodes(root: SchemaAST.AST): Generator<SchemaAST.AST> {
   }
 }
 
+/** Every `pattern` keyword's string value in a rendered JSON Schema node, at any depth. */
+function* patternsIn(node: unknown): Generator<string> {
+  if (Array.isArray(node)) {
+    for (const member of node) yield* patternsIn(member);
+    return;
+  }
+  if (!isJsonObject(node)) return;
+  for (const [key, value] of Object.entries(node)) {
+    if (key === "pattern" && typeof value === "string") yield value;
+    else yield* patternsIn(value);
+  }
+}
+
+/** The patterns one AST node renders on its own. */
+function renderedPatterns(ast: SchemaAST.AST): ReadonlyArray<string> {
+  const document = Schema.toJsonSchemaDocument(Schema.make<Schema.Top>(ast));
+  return [...patternsIn(document.schema), ...patternsIn(document.definitions)];
+}
+
 /**
  * The pattern Effect renders for each template literal of the schema that has
  * a non-empty string part, mapped to the pattern that refuses an empty part.
  * Effect renders every string part as `[\s\S]*?`, whatever its checks.
+ *
+ * The correction replaces a pattern string wherever the rendered document holds
+ * it, since the rendered tree does not say which AST node each pattern came
+ * from. So it throws when another node of the schema renders the same pattern
+ * and would be corrected with it: a template literal corrected otherwise or not
+ * at all (`prefix:${string}` beside `prefix:${NonEmptyString}`), or a string
+ * node whose own pattern equals the rendered one.
  */
 function templateCorrections(schema: Schema.Top): ReadonlyMap<string, string> {
   const corrections = new Map<string, string>();
+  const corrected = new Set<SchemaAST.AST>();
   for (const ast of astNodes(schema.ast)) {
     if (!SchemaAST.isTemplateLiteral(ast)) continue;
     const correction = templateCorrection(ast);
-    if (correction !== undefined) corrections.set(correction.rendered, correction.corrected);
+    if (correction === undefined) continue;
+    const earlier = corrections.get(correction.rendered);
+    if (earlier !== undefined && earlier !== correction.corrected) {
+      throw new Error(
+        `Two template literals render the pattern ${correction.rendered} and are corrected to ${earlier} and ${correction.corrected}: the JSON Schema cannot tell them apart`,
+      );
+    }
+    corrections.set(correction.rendered, correction.corrected);
+    corrected.add(ast);
+  }
+  if (corrections.size === 0) return corrections;
+  for (const ast of astNodes(schema.ast)) {
+    if (corrected.has(ast)) continue;
+    if (!SchemaAST.isTemplateLiteral(ast) && !SchemaAST.isString(ast)) continue;
+    for (const pattern of renderedPatterns(ast)) {
+      const correction = corrections.get(pattern);
+      if (correction !== undefined) {
+        throw new Error(
+          `The pattern ${pattern} is rendered both by a template literal corrected to ${correction} and by another node the correction would tighten: give one of them a distinct pattern`,
+        );
+      }
+    }
   }
   return corrections;
 }
@@ -471,7 +519,8 @@ function withTemplateCorrections(node: unknown, corrections: ReadonlyMap<string,
  * template literal's string part with a non-empty check (as
  * `Schema.NonEmptyString`) renders `[\s\S]+` where Effect renders `[\s\S]*?`:
  * the template literals are found on the schema's AST, and only the patterns
- * they render are replaced.
+ * they render are replaced. It throws when another node of the schema renders
+ * one of those patterns too (see `templateCorrections`).
  */
 export function draft07Document(schema: Schema.Top, excess: Excess): Draft07Document {
   const document = JsonSchema.toDocumentDraft07(
