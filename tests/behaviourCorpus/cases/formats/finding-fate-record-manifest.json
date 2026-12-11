@@ -335,6 +335,10 @@
       "expected": {
         "ok": false,
         "refusal": "pathClasses: must list each class once, in the order code, docs, gate-config, tests"
+      },
+      "jsonSchema": {
+        "kind": "beyond",
+        "rule": "pathClasses lists each class at most once, in the order code, docs, gate-config, tests"
       }
     },
     {

@@ -2863,6 +2863,10 @@
       "expected": {
         "ok": false,
         "refusal": "plan.phases.0.plannedFilesToEdit.0: is empty"
+      },
+      "jsonSchema": {
+        "kind": "beyond",
+        "rule": "a planned path is not empty once normalized"
       }
     },
     {
@@ -2903,6 +2907,10 @@
       "expected": {
         "ok": false,
         "refusal": "plan.phases.0.plannedFilesToEdit.0: is empty"
+      },
+      "jsonSchema": {
+        "kind": "beyond",
+        "rule": "a planned path is not empty once normalized"
       }
     },
     {
@@ -2943,6 +2951,10 @@
       "expected": {
         "ok": false,
         "refusal": "plan.phases.0.plannedFilesToEdit.0: is absolute"
+      },
+      "jsonSchema": {
+        "kind": "beyond",
+        "rule": "a planned path is relative"
       }
     },
     {
@@ -2983,6 +2995,10 @@
       "expected": {
         "ok": false,
         "refusal": "plan.phases.0.plannedFilesToEdit.0: leaves the repository"
+      },
+      "jsonSchema": {
+        "kind": "beyond",
+        "rule": "a planned path stays inside the repository once normalized"
       }
     },
     {
@@ -3023,6 +3039,10 @@
       "expected": {
         "ok": false,
         "refusal": "plan.phases.0.plannedFilesToEdit.0: leaves the repository"
+      },
+      "jsonSchema": {
+        "kind": "beyond",
+        "rule": "a planned path stays inside the repository once normalized"
       }
     },
     {
@@ -3063,6 +3083,10 @@
       "expected": {
         "ok": false,
         "refusal": "plan.phases.0.plannedFilesToEdit.0: names a directory"
+      },
+      "jsonSchema": {
+        "kind": "beyond",
+        "rule": "a planned path names a file, not a directory"
       }
     },
     {
@@ -3103,6 +3127,10 @@
       "expected": {
         "ok": false,
         "refusal": "plan.phases.0.plannedFilesToEdit.0: contains a backslash"
+      },
+      "jsonSchema": {
+        "kind": "beyond",
+        "rule": "a planned path uses forward slashes only"
       }
     }
   ],

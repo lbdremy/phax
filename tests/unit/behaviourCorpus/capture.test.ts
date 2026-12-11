@@ -103,6 +103,34 @@ describe("format case files", () => {
     });
     expect(() => parseCorpusFile(bad, "demo.json")).toThrow(/not a corpus case file/);
   });
+
+  describe("a beyond-JSON-Schema mark", () => {
+    const refused: Expected = { ok: false, refusal: "n: must be even" };
+    const beyond = { kind: "beyond", rule: "n is even" };
+    const fileWith = (c: Record<string, unknown>): string =>
+      JSON.stringify({ format: "demo", current: [{ name: "n", input: 1, ...c }], shapes: {} });
+
+    it("is kept on a refused case with a rule, through a capture and a flattening", () => {
+      const text = fileWith({ expected: refused, jsonSchema: beyond });
+      const file = parseCorpusFile(text, "demo.json");
+      expect(file).toEqual(JSON.parse(text));
+      const result = captureCorpusFile(file, recordingReplay().replay, 3);
+      if (result.kind !== "captured") throw new Error("refused");
+      expect(parseCorpusFile(caseFileText(result.file), "demo.json")).toEqual(file);
+      expect(parseCaseFile(text, "formats/demo.json").cases[0]?.jsonSchema).toEqual(beyond);
+    });
+
+    it.each([
+      ["an accepted case", { expected: { ok: true, value: 1 }, jsonSchema: beyond }],
+      ["an uncaptured case", { expected: null, jsonSchema: beyond }],
+      ["an empty rule", { expected: refused, jsonSchema: { kind: "beyond", rule: " " } }],
+      ["no rule", { expected: refused, jsonSchema: { kind: "beyond" } }],
+      ["another kind", { expected: refused, jsonSchema: { kind: "within", rule: "n is even" } }],
+      ["another key", { expected: refused, jsonSchema: { ...beyond, extra: 1 } }],
+    ])("is refused on %s", (_label, c) => {
+      expect(() => parseCorpusFile(fileWith(c), "demo.json")).toThrow(/not a corpus case file/);
+    });
+  });
 });
 
 describe("captureFile", () => {

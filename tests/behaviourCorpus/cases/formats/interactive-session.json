@@ -692,6 +692,10 @@
       "expected": {
         "ok": false,
         "refusal": "$schema: interactive-session 9.0.0 is newer than @lbdremy/phax-schemas {package-version} — upgrade the package"
+      },
+      "jsonSchema": {
+        "kind": "beyond",
+        "rule": "the package refuses a stamp newer than its own version"
       }
     },
     {
@@ -732,6 +736,10 @@
       "expected": {
         "ok": false,
         "refusal": "$schema: https://docs.phax.run/schemas/interactive-session/0.1.0.json was written by a development build of phax before 0.17.0, the first supported release — not supported"
+      },
+      "jsonSchema": {
+        "kind": "beyond",
+        "rule": "the package refuses a stamp older than its first supported release"
       }
     },
     {
