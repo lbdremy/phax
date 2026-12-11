@@ -994,7 +994,7 @@
                           },
                           {
                             "type": "string",
-                            "pattern": "^beforeGate:[\\s\\S]*?$"
+                            "pattern": "^beforeGate:[\\s\\S]+$"
                           }
                         ]
                       }
@@ -1343,7 +1343,7 @@
                           },
                           {
                             "type": "string",
-                            "pattern": "^beforeGate:[\\s\\S]*?$"
+                            "pattern": "^beforeGate:[\\s\\S]+$"
                           }
                         ]
                       }

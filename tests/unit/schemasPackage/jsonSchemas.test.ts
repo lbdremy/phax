@@ -101,7 +101,9 @@ import { BranchNameSchema } from "../../../src/domain/branded.js";
 import { decodeRecordManifestFile } from "../../../src/schemas/authoringRecord.js";
 import { draft07JsonSchema, FORMAT_IDS, type FormatId } from "../../../src/schemas/schemaUrl.js";
 import { answerJsonSchema } from "../../../src/schemas/answerSchemas.js";
+import { renderPublishedJsonSchema } from "../../../src/schemas/publishedJsonSchema.js";
 import { SpecDocumentFileSchema } from "../../../src/schemas/specDocument.js";
+import { parseCorpusFile } from "../../behaviourCorpus/corpus.js";
 import { phaseStatusStopDocuments, validDocuments, withoutKey } from "./documents.js";
 
 type Decode = (input: unknown) => Result.Result<unknown, Schema.SchemaError>;
@@ -555,4 +557,93 @@ describe("a phase status's stop", () => {
       expect(Result.isSuccess(DECODERS["phase-status"](withUnknownStopKey))).toBe(false);
     },
   );
+});
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+describe("a template literal part with a non-empty check", () => {
+  const patternOf = (part: Schema.String | Schema.NonEmptyString): unknown => {
+    const document = renderPublishedJsonSchema({
+      schema: Schema.Struct({ origin: Schema.TemplateLiteral(["prefix:", part]) }),
+      title: "garden-sync origin",
+      excess: "error",
+    });
+    const properties = document["properties"];
+    if (!isRecord(properties) || !isRecord(properties["origin"])) {
+      throw new Error("no origin property");
+    }
+    return properties["origin"]["pattern"];
+  };
+
+  it("renders [\\s\\S]+, refusing an empty part", () => {
+    expect(patternOf(Schema.NonEmptyString)).toBe(String.raw`^prefix:[\s\S]+$`);
+  });
+
+  it("leaves a plain string part as [\\s\\S]*?", () => {
+    expect(patternOf(Schema.String)).toBe(String.raw`^prefix:[\s\S]*?$`);
+  });
+});
+
+describe("the security-posture snapshots' beforeGate origin", () => {
+  const corpus = parseCorpusFile(
+    readFileSync(
+      join(import.meta.dirname, "../../behaviourCorpus/cases/formats/security-posture.json"),
+      "utf8",
+    ),
+    "security-posture.json",
+  );
+  if (!("format" in corpus)) throw new Error("security-posture.json is not a format case file");
+
+  const inputOf = (
+    cases: ReadonlyArray<{ name: string; input: unknown }> | undefined,
+    name: string,
+  ) => {
+    const found = cases?.find((each) => each.name === name);
+    if (found === undefined) throw new Error(`no corpus case ${name}`);
+    return found.input;
+  };
+
+  /** The document with its first protected glob's origin set to `origin`. */
+  const withFirstOrigin = (document: unknown, origin: string): Record<string, unknown> => {
+    const copy: unknown = JSON.parse(JSON.stringify(document));
+    if (!isRecord(copy)) throw new Error("not an object");
+    const protectedPaths = copy["protectedPaths"];
+    if (!isRecord(protectedPaths)) throw new Error("no protected paths");
+    const globs: unknown = protectedPaths["globs"];
+    if (!Array.isArray(globs)) throw new Error("no protected globs");
+    const first: unknown = globs[0];
+    if (!isRecord(first)) throw new Error("no protected glob");
+    first["origin"] = origin;
+    return copy;
+  };
+
+  const snapshots = [
+    {
+      snapshot: CURRENT_SHAPES["security-posture"],
+      document: inputOf(corpus.current, "accepts the spec's after example"),
+    },
+    {
+      snapshot: "pre-schema",
+      document: inputOf(
+        corpus.shapes["pre-schema"],
+        "accepts version 5 with every agent-command source, the mcp-narrowed mark and a closed stop",
+      ),
+    },
+  ];
+
+  it.each(snapshots)("$snapshot refuses beforeGate: at the origin", ({ snapshot, document }) => {
+    const validate = new Ajv({ strict: false }).compile(readSnapshot("security-posture", snapshot));
+    expect(validate(withFirstOrigin(document, "beforeGate:"))).toBe(false);
+    expect(validate.errors?.map((error) => error.instancePath)).toContain(
+      "/protectedPaths/globs/0/origin",
+    );
+  });
+
+  it.each(snapshots)("$snapshot accepts beforeGate:lint", ({ snapshot, document }) => {
+    const validate = new Ajv({ strict: false }).compile(readSnapshot("security-posture", snapshot));
+    const valid = validate(withFirstOrigin(document, "beforeGate:lint"));
+    expect(valid, JSON.stringify(validate.errors)).toBe(true);
+  });
 });

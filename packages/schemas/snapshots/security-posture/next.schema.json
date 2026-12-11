@@ -193,7 +193,7 @@
                       },
                       {
                         "type": "string",
-                        "pattern": "^beforeGate:[\\s\\S]*?$"
+                        "pattern": "^beforeGate:[\\s\\S]+$"
                       }
                     ]
                   }

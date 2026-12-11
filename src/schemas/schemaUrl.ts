@@ -4,7 +4,7 @@
  * release that wrote the document): `<base>/<format-id>/<X.Y.Z>.json`. Pure, and
  * imports only `effect`, so the schemas package can carry it.
  */
-import { JsonSchema, Schema } from "effect";
+import { JsonSchema, RegExp as EffectRegExp, Schema, SchemaAST } from "effect";
 import { isExportedPattern } from "./strictString.js";
 
 export const SCHEMA_URL_BASE = "https://docs.phax.run/schemas";
@@ -360,9 +360,116 @@ export interface Draft07Document {
  */
 const NODE_KEYWORDS: ReadonlySet<string> = new Set(["const", "anyOf"]);
 
+/** What Effect renders a template literal's string part as: any string, empty included. */
+const ANY_STRING = String.raw`[\s\S]*?`;
+/** What a string part with a non-empty check renders as here: at least one character. */
+const NON_EMPTY_STRING = String.raw`[\s\S]+`;
+
+/** Whether a string node carries a min-length check of at least 1 (as `Schema.NonEmptyString`). */
+function isNonEmptyString(ast: SchemaAST.AST): boolean {
+  if (!SchemaAST.isString(ast) || ast.checks === undefined) return false;
+  return ast.checks.some((check) => {
+    const representation: unknown = check.annotations?.["representation"];
+    if (!isJsonObject(representation) || representation["id"] !== "effect/schema/isMinLength") {
+      return false;
+    }
+    const payload = representation["payload"];
+    return (
+      isJsonObject(payload) && typeof payload["minLength"] === "number" && payload["minLength"] >= 1
+    );
+  });
+}
+
+/**
+ * The pattern Effect renders for a template literal and the pattern that
+ * refuses an empty non-empty-string part, when the template has one. Only
+ * templates of literal and string parts are corrected: any other part leaves
+ * the template as Effect renders it.
+ */
+function templateCorrection(
+  ast: SchemaAST.TemplateLiteral,
+): { readonly rendered: string; readonly corrected: string } | undefined {
+  let rendered = "";
+  let corrected = "";
+  let nonEmpty = false;
+  for (const part of ast.parts) {
+    if (SchemaAST.isLiteral(part) && part.checks === undefined) {
+      const literal = EffectRegExp.escape(String(part.literal));
+      rendered += literal;
+      corrected += literal;
+    } else if (SchemaAST.isString(part)) {
+      const strict = isNonEmptyString(part);
+      nonEmpty ||= strict;
+      rendered += ANY_STRING;
+      corrected += strict ? NON_EMPTY_STRING : ANY_STRING;
+    } else {
+      return undefined;
+    }
+  }
+  return nonEmpty ? { rendered: `^${rendered}$`, corrected: `^${corrected}$` } : undefined;
+}
+
+/** Every node of a schema's AST, through its encodings, each visited once. */
+function* astNodes(root: SchemaAST.AST): Generator<SchemaAST.AST> {
+  const seen = new Set<SchemaAST.AST>();
+  const pending: Array<SchemaAST.AST> = [root];
+  for (let ast = pending.pop(); ast !== undefined; ast = pending.pop()) {
+    if (seen.has(ast)) continue;
+    seen.add(ast);
+    yield ast;
+    for (const link of ast.encoding ?? []) pending.push(link.to);
+    if (SchemaAST.isDeclaration(ast)) pending.push(...ast.typeParameters);
+    else if (SchemaAST.isTemplateLiteral(ast)) pending.push(...ast.parts);
+    else if (SchemaAST.isArrays(ast)) pending.push(...ast.elements, ...ast.rest);
+    else if (SchemaAST.isObjects(ast)) {
+      for (const property of ast.propertySignatures) pending.push(property.type);
+      for (const index of ast.indexSignatures) pending.push(index.parameter, index.type);
+    } else if (SchemaAST.isUnion(ast)) pending.push(...ast.types);
+    else if (SchemaAST.isSuspend(ast)) pending.push(ast.thunk());
+  }
+}
+
+/**
+ * The pattern Effect renders for each template literal of the schema that has
+ * a non-empty string part, mapped to the pattern that refuses an empty part.
+ * Effect renders every string part as `[\s\S]*?`, whatever its checks.
+ */
+function templateCorrections(schema: Schema.Top): ReadonlyMap<string, string> {
+  const corrections = new Map<string, string>();
+  for (const ast of astNodes(schema.ast)) {
+    if (!SchemaAST.isTemplateLiteral(ast)) continue;
+    const correction = templateCorrection(ast);
+    if (correction !== undefined) corrections.set(correction.rendered, correction.corrected);
+  }
+  return corrections;
+}
+
+/** The rendered node with each corrected template literal's string `pattern` replaced. */
+function withTemplateCorrections(node: unknown, corrections: ReadonlyMap<string, string>): unknown {
+  if (corrections.size === 0) return node;
+  if (Array.isArray(node)) {
+    return node.map((member) => withTemplateCorrections(member, corrections));
+  }
+  if (!isJsonObject(node)) return node;
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(node)) {
+    out[key] = withTemplateCorrections(value, corrections);
+  }
+  const pattern = out["pattern"];
+  if (out["type"] === "string" && typeof pattern === "string") {
+    const replacement = corrections.get(pattern);
+    if (replacement !== undefined) out["pattern"] = replacement;
+  }
+  return out;
+}
+
 /**
  * `Schema.toJsonSchemaDocument` with the excess strategy, converted to
- * draft-07 (`JsonSchema.toDocumentDraft07`), in phax's published form.
+ * draft-07 (`JsonSchema.toDocumentDraft07`), in phax's published form. A
+ * template literal's string part with a non-empty check (as
+ * `Schema.NonEmptyString`) renders `[\s\S]+` where Effect renders `[\s\S]*?`:
+ * the template literals are found on the schema's AST, and only the patterns
+ * they render are replaced.
  */
 export function draft07Document(schema: Schema.Top, excess: Excess): Draft07Document {
   const document = JsonSchema.toDocumentDraft07(
@@ -371,8 +478,9 @@ export function draft07Document(schema: Schema.Top, excess: Excess): Draft07Docu
       includeAnnotationKey: (key) => NODE_KEYWORDS.has(key),
     }),
   );
-  const root = decoderShaped(published(document.schema));
-  const defs = decoderShaped(published(document.definitions));
+  const corrections = templateCorrections(schema);
+  const root = withTemplateCorrections(decoderShaped(published(document.schema)), corrections);
+  const defs = withTemplateCorrections(decoderShaped(published(document.definitions)), corrections);
   return {
     schema: isJsonObject(root) ? root : {},
     defs: isJsonObject(defs) ? defs : {},
