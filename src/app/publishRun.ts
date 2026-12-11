@@ -11,6 +11,7 @@ import type { ResolvedRecordsConfig } from "../schemas/recordsConfig.js";
 import {
   readAgentBindingFile,
   readComplianceReviewFile,
+  readPublicationFile,
   readRunStatusFile,
   runStatusView,
   withSchemaUrl,
@@ -47,12 +48,17 @@ import {
   makeArtifactGeneratedTelemetryEvent,
 } from "../domain/telemetry/events.js";
 import { resolvePlanLink } from "./planLink.js";
+import { newerRunFileMessage } from "./newerRunFile.js";
 import { writeFinalReport } from "./finalReport.js";
 import { aggregateVerifiedSurfaces } from "./gateAttribution.js";
 import { listRunFindings } from "./findingList.js";
 import { loadReviewedPhases, loadReviewHandoffInputs } from "./loadReviewHandoffInputs.js";
 
-export type PublicationResultKind = "published" | "failed";
+/**
+ * `refused`: publication.json was stamped by a newer phax; nothing was written, pushed or opened,
+ * and `failureReason` is the bridge's message.
+ */
+export type PublicationResultKind = "published" | "failed" | "refused";
 
 export interface PublicationResult {
   readonly kind: PublicationResultKind;
@@ -297,6 +303,24 @@ export function publishRun(
     yield* telemetry.recordEvent(
       makeStepStartedTelemetryEvent({ runId, operationId: info.shortName, step: "publish.run" }),
     );
+
+    // Read first: a publication.json stamped by a newer phax is refused before anything is
+    // written, pushed or opened.
+    const newer = yield* newerRunFileMessage(
+      join(info.runPath, PUBLICATION_FILENAME),
+      readPublicationFile,
+    );
+    if (newer !== null) {
+      yield* telemetry.recordEvent(
+        makeStepCompletedTelemetryEvent({
+          runId,
+          operationId: info.shortName,
+          step: "publish.run",
+          result: "failure",
+        }),
+      );
+      return { kind: "refused", failureReason: newer } satisfies PublicationResult;
+    }
 
     yield* logVerbose(opts.output, verbose, `Publishing branch to ${publish.remote}…`);
 

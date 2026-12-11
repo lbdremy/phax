@@ -1,6 +1,6 @@
 import { Effect } from "effect";
 import { join } from "node:path";
-import { ReviewHandoffArtifactMissingError } from "../domain/errors.js";
+import { ReviewHandoffArtifactMissingError, RunFileNewerError } from "../domain/errors.js";
 import type { GlobalFileReconciliation } from "../domain/reconciliation/global.js";
 import { renderHandoffGap } from "../domain/publish/prBody.js";
 import type { RunReviewInfo } from "../domain/runReviewInfo.js";
@@ -8,9 +8,11 @@ import { renderReviewedPhases } from "../domain/interactive/reviewedPhases.js";
 import { runKey } from "../domain/runRef.js";
 import { isPhaseTerminal } from "../domain/state.js";
 import { FileSystem, type FsError } from "../ports/fs.js";
+import { readGlobalFileReconciliationFile } from "../schemas/persisted.js";
 import { SystemTelemetry } from "../ports/systemTelemetry.js";
 import { writeFinalReport } from "./finalReport.js";
 import { generateGlobalReconciliation } from "./generateGlobalReconciliation.js";
+import { newerRunFileMessage } from "./newerRunFile.js";
 import {
   loadAcceptancePairsSection,
   loadPhaseContents,
@@ -153,11 +155,21 @@ export function generateReviewHandoff(
   opts: GenerateReviewHandoffOpts,
 ): Effect.Effect<
   GeneratedReviewHandoff,
-  ReviewHandoffArtifactMissingError | FsError,
+  ReviewHandoffArtifactMissingError | RunFileNewerError | FsError,
   FileSystem | SystemTelemetry
 > {
   return Effect.gen(function* () {
     const fs = yield* FileSystem;
+
+    // Read first: a global-file-reconciliation.json stamped by a newer phax is refused before
+    // the reconciliation, the handoff or the final report is written.
+    const reconciliationPath = join(info.runPath, "global-file-reconciliation.json");
+    const newer = yield* newerRunFileMessage(reconciliationPath, readGlobalFileReconciliationFile);
+    if (newer !== null) {
+      return yield* Effect.fail(
+        new RunFileNewerError({ message: newer, file: reconciliationPath }),
+      );
+    }
 
     const phases = info.phaseStatuses.toSorted((a, b) => a.phaseIndex - b.phaseIndex);
 
