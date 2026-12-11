@@ -189,6 +189,7 @@ import { listRecords } from "./recordsList.js";
 import type { ReconciliationResult } from "../domain/reconciliation/types.js";
 import {
   readAgentBindingFile,
+  readGlobalFileReconciliationFile,
   readModelResolutionFile,
   readPhaseFileReconciliationFile,
   readSecurityPostureFile,
@@ -3275,6 +3276,15 @@ export function executePlan(
           }
         }
 
+        // A global-file-reconciliation.json stamped by a newer phax: the runner
+        // writes no handoff file, the run still reaches review_open (like a
+        // refused auto-publish), and nothing is published from a handoff this
+        // phax did not write.
+        const handoffRefusal = yield* newerRunFileMessage(
+          join(infoResult.success.runPath, "global-file-reconciliation.json"),
+          readGlobalFileReconciliationFile,
+        );
+
         // running/{committed} → review_open. The reducer emits OpenRunReview
         // and WriteFinalReport effects; the runner writes review-handoff.md,
         // updates the registry, and writes final-report.md.
@@ -3289,6 +3299,9 @@ export function executePlan(
         yield* Effect.promise(() =>
           patchAgentBindingStatus(phaseFolderPath, "awaiting_manual_review"),
         );
+        if (handoffRefusal !== null) {
+          output.warn(`[phax] Warning: ${handoffRefusal}`);
+        }
 
         // Auto-compliance review: runs before publish so the verdict can land in
         // the PR body. Review failure is non-fatal — the run stays in review_open.
@@ -3427,7 +3440,7 @@ export function executePlan(
         // Auto-publish: push the final branch and create a PR when configured.
         // Publication failure is non-fatal — the run stays in review_open and
         // failure details are recorded in publication.json / final-report.md.
-        if (config.publish?.auto) {
+        if (config.publish?.auto && handoffRefusal === null) {
           const publicationResult = yield* publishRun(infoResult.success, config.publish, {
             repoRoot: config.repoRoot,
             config,
