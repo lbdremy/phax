@@ -47,6 +47,8 @@ interface FixtureConfig {
   readonly acceptance?: Record<string, unknown>;
   /** Verbatim `protectedPaths` list of phax.json. */
   readonly protectedPaths?: readonly string[];
+  /** Verbatim `commands` block of phax.json. */
+  readonly commands?: Record<string, unknown>;
 }
 
 interface FixturePhase {
@@ -147,6 +149,7 @@ function fixturePhaxJson(roots: PreflightRepo, config: FixtureConfig = {}): stri
         ...(config.acceptance !== undefined ? { acceptance: config.acceptance } : {}),
         ...(config.assignments !== undefined ? { assignments: config.assignments } : {}),
         ...(config.protectedPaths !== undefined ? { protectedPaths: config.protectedPaths } : {}),
+        ...(config.commands !== undefined ? { commands: config.commands } : {}),
       },
       null,
       2,
