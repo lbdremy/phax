@@ -11,7 +11,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { executePlan } from "../../src/app/executePlan.js";
 import { createRunFolder } from "../../src/app/runFolder.js";
-import { decodeShortName, type ClaudeSessionId } from "../../src/domain/branded.js";
+import { decodeClaudeSessionId, decodeShortName } from "../../src/domain/branded.js";
 import { makeFakeBackend } from "../../src/infra/fakes/backend.js";
 import { makeFakeGit } from "../../src/infra/fakes/git.js";
 import { makeFakeGitHub } from "../../src/infra/fakes/github.js";
@@ -40,6 +40,7 @@ const NAMESPACE = "garden-sync";
 const SHORT_NAME = "garden-beds";
 const GATE = "node scripts/garden-check.mjs";
 const shortName = Result.getOrThrow(decodeShortName(SHORT_NAME));
+const SESSION_ID = Result.getOrThrow(decodeClaudeSessionId("session-phase-01"));
 
 const HANDOFF_CONTENT = [
   "## What was delivered",
@@ -187,12 +188,12 @@ describe("run completion over a run file stamped by a newer phax", () => {
       for (const [name, text] of Object.entries(seed)) writeFileSync(join(runPath, name), text);
     });
     backend.impl.addRunResponse({
-      sessionId: "session-phase-01" as ClaudeSessionId,
+      sessionId: SESSION_ID,
       outputPath: "",
       finalText: "",
     });
     backend.impl.addResumeResponse({
-      sessionId: "session-phase-01" as ClaudeSessionId,
+      sessionId: SESSION_ID,
       outputPath: "",
       finalText: "",
     });
@@ -246,15 +247,16 @@ describe("run completion over a run file stamped by a newer phax", () => {
         }).pipe(Effect.provide(layers)),
       ),
     );
-    const runStatus = JSON.parse(await readFile(join(runPath, "run-status.json"), "utf8")) as {
-      readonly state?: string;
-    };
+    const runStatus: unknown = JSON.parse(await readFile(join(runPath, "run-status.json"), "utf8"));
     return {
       outcome,
       runPath,
       writes,
       warnings: lines.filter((line) => line.stream === "warn").map((line) => line.text),
-      runState: runStatus.state,
+      runState:
+        typeof runStatus === "object" && runStatus !== null && "state" in runStatus
+          ? runStatus.state
+          : undefined,
       pushes: git.impl.calls.filter((call) => call.method === "pushBranch"),
       pullRequests: github.impl.calls.filter(
         (call) => call.method === "createPullRequest" || call.method === "commentOnPullRequest",
