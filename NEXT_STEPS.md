@@ -142,8 +142,16 @@ order; each line names the spec authored beside it, which touches no code.
       `stamped-run-files-follow-up`. The five left-overs above, before the 0.47.0 cut (held until
       this run merges): every run-file writer reads first, published snapshots agree with their
       decoders, `session.json` is the stamped `adjust-plan-session` format, `phax ls` help, and the
-      pull request URL stays with `phax ls --json`. Brief:
-      `docs/briefs/stamped-run-files-follow-up.md`.
+      pull request URL stays with `phax ls --json`. Landed (#323); ships in 0.47.0. Brief archived
+      (`docs/briefs/archive/stamped-run-files-follow-up.md`). Left over:
+  - [ ] **Five released gaps to fix in the next shapes** (`tests/behaviourCorpus/releasedGaps.json`):
+        `phax-plan-extraction` 0.38.0 accepts a planned path that is empty, absolute, a directory
+        or holds a backslash; `finding-fate-record-manifest` 0.40.0 accepts `pathClasses` out of
+        order. The package refuses all five; the published JSON Schemas do not. Fix each in the
+        format's next shape (a pattern, an ordered enum) and drop it from the list.
+  - [ ] **Stamps older than 0.17.0 are marked beyond JSON Schema** (24 cases): kept as a version
+        comparison against the package's first supported release; a pattern could spell
+        "≥ 0.17.0". Revisit if a records reader asks for it.
 - [ ] **`stamped-phax-json`** — `docs/briefs/stamped-phax-json.md` (2026-12-10), spec to author.
       phax.json and its overlays carry a published release stamp, the integer `version` goes;
       each layer of a run's `config-snapshot.json` then names its own shape. After
