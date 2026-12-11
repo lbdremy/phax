@@ -5,6 +5,8 @@ import { ConfigValidationError } from "../../../src/domain/errors.js";
 import { makeFakeLock } from "../../../src/infra/fakes/lock.js";
 import type { ResolvedConfig } from "../../../src/schemas/phaxConfig.js";
 import type { RegistryEntry } from "../../../src/schemas/registry.js";
+import { fullName } from "../../../src/cli/commandLibrary/contract/index.js";
+import { phaxProgram } from "../../../src/cli/definitions/program.js";
 
 vi.mock("../../../src/app/loadConfig.js", () => ({
   loadConfig: vi.fn(),
@@ -277,5 +279,19 @@ describe("runLs — qualified names", () => {
     expect(code).toBe(1);
     expect(outLines).toEqual([]);
     expect(errLines.join("")).toBe("✗ ls refused: phax.json links no code repository");
+  });
+});
+
+describe("phax ls help", () => {
+  it("names both null cases of pullRequest", () => {
+    const command = phaxProgram.commands.find((each) => fullName(each).join(" ") === "ls");
+    const places = [
+      command?.summary ?? "",
+      command?.help ?? "",
+      ...(command?.topics ?? []).map((topic) => topic.text),
+    ];
+    expect(places.join("\n")).toContain(
+      "pullRequest is the URL of the pull request phax opened for the run, or null when it opened none or its publication record cannot be read.",
+    );
   });
 });
