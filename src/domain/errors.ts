@@ -1013,14 +1013,24 @@ export class RunStatusUnreadableError extends Data.TaggedError("RunStatusUnreada
 }> {}
 
 /**
- * The release before `release`, as the legacy sentence names it: its previous
- * minor (`0.46` for `0.47.0`), since phax releases every minor; the previous
- * major's `.x` for a `.0` minor.
+ * The run-status shape a legacy run-status.json was read in: the frozen
+ * 0.33.0, 0.26.0 or 0.17.0 shape, or `pre-schema` for one without `$schema`.
+ * The bridge's `LegacyRunStatusStamp` must be assignable to it.
  */
-function previousMinor(release: string): string {
-  const [major = 0, minor = 0] = release.split(".").map(Number);
-  return minor > 0 ? `${major}.${minor - 1}` : `${major - 1}.x`;
-}
+export type LegacyRunStamp = "0.33.0" | "0.26.0" | "0.17.0" | "pre-schema";
+
+/**
+ * The last release that writes a run of each legacy run-status shape, as the
+ * legacy sentence names it: phax 0.46 read and lifted every shape before 0.47.0's
+ * run-status, which was the first release to refuse older runs. A new run-status
+ * shape adds its stamp here with the release before the one that replaces it.
+ */
+const LAST_WRITING_RELEASE: { readonly [S in LegacyRunStamp]: string } = {
+  "0.33.0": "0.46",
+  "0.26.0": "0.46",
+  "0.17.0": "0.46",
+  "pre-schema": "0.46",
+};
 
 /**
  * A command would write the run-status.json of a run an earlier phax started:
@@ -1030,11 +1040,11 @@ function previousMinor(release: string): string {
  */
 export class LegacyRunRefusedError extends Data.TaggedError("LegacyRunRefusedError")<{
   run: string;
-  stamp: string;
+  stamp: LegacyRunStamp;
   release: string;
 }> {
   override get message(): string {
-    return `Run "${this.run}" was started by an earlier phax (run-status ${this.stamp}), whose run state phax ${this.release} does not write. Finish or archive it with phax ${previousMinor(this.release)}, the last release before this one, or start the plan again.`;
+    return `Run "${this.run}" was started by an earlier phax (run-status ${this.stamp}), whose run state phax ${this.release} does not write. Finish or archive it with phax ${LAST_WRITING_RELEASE[this.stamp]}, the last release that writes it, or start the plan again.`;
   }
 }
 
