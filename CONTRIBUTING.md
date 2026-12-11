@@ -35,7 +35,7 @@ A knip finding is fixed in the code. `knip-baseline.json` holds the findings acc
 
 A lint error is fixed in the code. A new disable directive (`// oxlint-disable-next-line <rule> -- <why>`) also needs the operator's entry in `oxlint-baseline.json`, a protected path; `pnpm lint:prune` (lower what the code no longer has) is the operator's.
 
-Both baselines are held by [holdline](https://www.npmjs.com/package/@lbdremy/holdline) (`@lbdremy/holdline`, a devDependency): `pnpm lint` and `pnpm knip` pipe Oxlint's and Knip's JSON reports into `holdline oxlint check` and `holdline knip check`, which fail on a finding past the baseline, an entry above what the code has, and an entry grown since the base.
+Both baselines are held by [holdline](https://www.npmjs.com/package/@lbdremy/holdline) (`@lbdremy/holdline`, a devDependency): `pnpm lint` and `pnpm knip` pipe Oxlint's and Knip's JSON reports into `holdline oxlint check` and `holdline knip check`, which fail on a finding past the baseline, an entry above what the code has, and an entry grown since `origin/main` (the prunes compare with `HEAD`).
 
 ## Branch rules
 
