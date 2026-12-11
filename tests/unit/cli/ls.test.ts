@@ -5,8 +5,6 @@ import { ConfigValidationError } from "../../../src/domain/errors.js";
 import { makeFakeLock } from "../../../src/infra/fakes/lock.js";
 import type { ResolvedConfig } from "../../../src/schemas/phaxConfig.js";
 import type { RegistryEntry } from "../../../src/schemas/registry.js";
-import { fullName } from "../../../src/cli/commandLibrary/contract/index.js";
-import { phaxProgram } from "../../../src/cli/definitions/program.js";
 
 vi.mock("../../../src/app/loadConfig.js", () => ({
   loadConfig: vi.fn(),
@@ -283,14 +281,11 @@ describe("runLs — qualified names", () => {
 });
 
 describe("phax ls help", () => {
-  it("names both null cases of pullRequest", () => {
-    const command = phaxProgram.commands.find((each) => fullName(each).join(" ") === "ls");
-    const places = [
-      command?.summary ?? "",
-      command?.help ?? "",
-      ...(command?.topics ?? []).map((topic) => topic.text),
-    ];
-    expect(places.join("\n")).toContain(
+  it("names both null cases of pullRequest in `phax help ls json`", async () => {
+    const { code, out } = await phaxCall(["help", "ls", "json"]);
+    expect(code).toBe(0);
+    // The rendered topic may wrap its lines: compare the words, not the line breaks.
+    expect(out.replace(/\s+/g, " ")).toContain(
       "pullRequest is the URL of the pull request phax opened for the run, or null when it opened none or its publication record cannot be read.",
     );
   });
