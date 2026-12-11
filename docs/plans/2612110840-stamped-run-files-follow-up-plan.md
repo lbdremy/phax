@@ -1,7 +1,10 @@
 ---
-status: Draft
+status: Approved
 source-spec: docs/specs/2612110752-stamped-run-files-follow-up.md
 completes-spec: true
+approved:
+  date: 2026-12-11
+  baseline: 6a4f672
 ---
 # Stamped run files follow-up
 
