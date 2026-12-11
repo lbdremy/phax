@@ -138,6 +138,10 @@ order; each line names the spec authored beside it, which touches no code.
   - [ ] **The spec's session-info pull request URL** (compliance C9, C22): the spec expected
         `phax session-info` to answer the run's pull request URL; it has no such field, so the tests
         read it from `phax ls --json`. Add the field or leave it to `ls`.
+- [ ] **`stamped-run-files-follow-up`** — `docs/briefs/stamped-run-files-follow-up.md` (2026-12-11), spec
+      to author. The five left-overs above, in one run before the 0.47.0 cut (0.47.0 stays held): every
+      run-file writer reads first, published snapshots agree with their decoders, `session.json`
+      stamped (§9), `phax ls` help, the `session-info` pull request URL (§9).
 - [ ] **`stamped-phax-json`** — `docs/briefs/stamped-phax-json.md` (2026-12-10), spec to author.
       phax.json and its overlays carry a published release stamp, the integer `version` goes;
       each layer of a run's `config-snapshot.json` then names its own shape. After
