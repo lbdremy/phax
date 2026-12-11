@@ -31,6 +31,7 @@ import {
   createPreflightRepo,
   type PreflightRepo,
   removePreflightRepo,
+  snapshotRepo,
 } from "./helpers/preflightRepo.js";
 
 // Acceptance tests (spec stamped-run-files follow-up): a writer of a stamped run file that does
@@ -367,6 +368,8 @@ describe("entering phase-02 fresh over a newer agent-binding.json", { timeout: 1
     for (const dir of Object.values(env)) mkdirSync(dir, { recursive: true });
     repo = createPreflightRepo({
       plan: { phases: [{}, {}] },
+      // A setup command, so each phase entry that runs setup leaves its setup.log.
+      config: { commands: { setup: ["true"] } },
       files: { ".gitignore": ".phax-context/\n" },
     });
     process.chdir(repo.repo);
@@ -398,6 +401,14 @@ describe("entering phase-02 fresh over a newer agent-binding.json", { timeout: 1
     expect(readFileSync(join(phase02, "agent-binding.json"), "utf8")).toBe(newer);
     expect(existsSync(join(phase02, "model-resolution.json"))).toBe(false);
     expect(existsSync(join(phase02, "security.json"))).toBe(false);
+    // Refused before the entry's branch, status, worktree, setup and prompt: phase-01's setup ran.
+    expect(existsSync(join(phase02, "..", "phase-01", "setup.log"))).toBe(true);
+    expect(existsSync(join(phase02, "setup.log"))).toBe(false);
+    expect(existsSync(join(phase02, "status.json"))).toBe(false);
+    expect(existsSync(join(phase02, "prompt.md"))).toBe(false);
+    const after = snapshotRepo(repo);
+    expect(after.worktrees).not.toContain("phase-02");
+    expect(after.phaxBranches).not.toContain("phase-02");
     expect(result.code).not.toBe(0);
     expect(result.err).toContain("phase-02/agent-binding.json");
     expect(result.err).toContain("upgrade phax");

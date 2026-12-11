@@ -951,21 +951,17 @@ export function executePlan(
     return acceptanceCommitOf({ runPath, shortName, phases: plan.phases, pair });
   }
 
-  // The model resolution and the security posture of a phase entered fresh,
-  // headless or interactive: writes model-resolution.json and security.json,
-  // which an interactive phase's later turns read. It reads first: when the
-  // phase folder's model-resolution.json, security.json or agent-binding.json
-  // was stamped by a newer phax, it fails with RunFileNewerError before
-  // routing, before any write and before any session.
-  function resolvePhaseAgent(args: {
-    readonly phase: PhaxPlanPhase;
-    readonly worktreePath: string;
-    readonly phaseFolderPath: string;
-    readonly skillEditGrants: readonly string[];
-  }) {
+  // The read-first check of a phase entered fresh, headless or interactive,
+  // run first at both fresh entries: when the phase folder's
+  // model-resolution.json, security.json or agent-binding.json was stamped by
+  // a newer phax, it fails with RunFileNewerError before the phase's branch,
+  // folder status and worktree are created, before its setup commands run,
+  // and so before any brief, prompt, routing, write of the three files or
+  // session.
+  function refuseNewerPhaseFiles(
+    phaseFolderPath: string,
+  ): Effect.Effect<void, RunFileNewerError, FileSystem> {
     return Effect.gen(function* () {
-      const telemetry = yield* SystemTelemetry;
-      const { phase, phaseFolderPath } = args;
       for (const [name, read] of [
         ["model-resolution.json", readModelResolutionFile],
         ["security.json", readSecurityPostureFile],
@@ -977,6 +973,22 @@ export function executePlan(
           return yield* Effect.fail(new RunFileNewerError({ message: newer, file }));
         }
       }
+    });
+  }
+
+  // The model resolution and the security posture of a phase entered fresh,
+  // headless or interactive: writes model-resolution.json and security.json,
+  // which an interactive phase's later turns read. Its entry has already
+  // refused a newer phase file (refuseNewerPhaseFiles).
+  function resolvePhaseAgent(args: {
+    readonly phase: PhaxPlanPhase;
+    readonly worktreePath: string;
+    readonly phaseFolderPath: string;
+    readonly skillEditGrants: readonly string[];
+  }) {
+    return Effect.gen(function* () {
+      const telemetry = yield* SystemTelemetry;
+      const { phase, phaseFolderPath } = args;
       // The resolved policy is provider-independent (filesystem/network/mcp
       // come from config + worktree, not the provider), so compute it once
       // and reuse it for both the routing security filter and the selected
@@ -2060,6 +2072,7 @@ export function executePlan(
           continue;
         }
 
+        yield* refuseNewerPhaseFiles(join(runPath, phase.id));
         const preparedStopBranch = yield* preparePhaseBranch(
           branch,
           phaseIdResult.success,
@@ -2527,7 +2540,8 @@ export function executePlan(
       } else {
         // Each phase gets its own branch (<run.branch>--<phaseId>) so multiple
         // worktrees can coexist — git refuses to check out one branch in two
-        // worktrees simultaneously.
+        // worktrees simultaneously. A newer phase file is refused first.
+        yield* refuseNewerPhaseFiles(join(runPath, phase.id));
         const preparedBranch = yield* preparePhaseBranch(
           branch,
           phaseIdResult.success,
