@@ -9,7 +9,9 @@ export type { Excess };
 
 /**
  * A format's generated JSON Schema: the draft-07 `$schema`, the root `title`,
- * then the schema's own keys and its `$defs` when there are any.
+ * then the schema's own keys and its `$defs` when there are any. A template
+ * literal's string part with a non-empty check renders `[\s\S]+`
+ * (`draft07Document`), so the schema refuses the empty part its decoder refuses.
  */
 export function renderPublishedJsonSchema({
   schema,
