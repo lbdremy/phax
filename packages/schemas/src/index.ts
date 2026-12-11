@@ -126,6 +126,8 @@ import {
   globalFileReconciliationFormat,
   configSnapshotFormat,
   securityPostureFormat,
+  adjustPlanSessionFormat,
+  type AdjustPlanSessionShapes,
   type CodeReviewSessionShapes,
   type PublicationShapes,
   type AgentBindingShapes,
@@ -605,6 +607,16 @@ export {
   type SecurityPostureShape,
   type LatestSecurityPosture,
 } from "./formats/runFiles.js";
+export {
+  AdjustPlanSessionFileSchema as AdjustPlanSessionSchema,
+  type AdjustPlanSessionFile as AdjustPlanSession,
+} from "../../../src/schemas/adjustPlanSession.js";
+export {
+  parseAdjustPlanSession,
+  toLatestAdjustPlanSession,
+  type AdjustPlanSessionShape,
+  type LatestAdjustPlanSession,
+} from "./formats/runFiles.js";
 
 // The answer a decide session returns for a hand-authored spec or plan: since
 // 0.32.0 one format per kind, whose schema and type are phax's own file schema
@@ -1046,6 +1058,10 @@ export {
   SecurityPosturePreSchemaSchema,
   type SecurityPosturePreSchema,
 } from "../../../src/schemas/history/security-posture/pre-schema.js";
+export {
+  AdjustPlanSessionPreSchemaSchema,
+  type AdjustPlanSessionPreSchema,
+} from "../../../src/schemas/history/adjust-plan-session/pre-schema.js";
 
 // Fails to compile when a format id has no entry: parseDocument reads every one.
 type EveryFormat<M extends { readonly [F in FormatId]: unknown }> = M;
@@ -1099,6 +1115,7 @@ type DocumentShapes = EveryFormat<{
   "global-file-reconciliation": GlobalFileReconciliationShapes;
   "config-snapshot": ConfigSnapshotShapes;
   "security-posture": SecurityPostureShapes;
+  "adjust-plan-session": AdjustPlanSessionShapes;
   "phax-plan-extraction": PhaxPlanExtractionShapes;
   "spec-hand-decision-answer": SpecHandDecisionAnswerShapes;
   "plan-hand-decision-answer": PlanHandDecisionAnswerShapes;
@@ -1169,6 +1186,7 @@ export const parseDocument: (input: unknown) => ParsedDocument<DocumentShapes> =
     "global-file-reconciliation": globalFileReconciliationFormat,
     "config-snapshot": configSnapshotFormat,
     "security-posture": securityPostureFormat,
+    "adjust-plan-session": adjustPlanSessionFormat,
     "phax-plan-extraction": phaxPlanExtractionFormat,
     "spec-hand-decision-answer": specHandDecisionAnswerFormat,
     "plan-hand-decision-answer": planHandDecisionAnswerFormat,

@@ -17,10 +17,12 @@ import {
 import { FakeFileSystemImpl } from "../../../src/infra/fakes/fs.js";
 import { FileSystem } from "../../../src/ports/fs.js";
 import { encodeCodeReviewSessionFile } from "../../../src/schemas/codeReviewSession.js";
+import { encodeAdjustPlanSessionFile } from "../../../src/schemas/adjustPlanSession.js";
 import {
   currentSchemaUrl,
   currentShapeOnly,
   modelResolutionSelection,
+  readAdjustPlanSessionFile,
   readAgentBindingFile,
   readCodeReviewSessionFile,
   readConfigSnapshotFile,
@@ -125,6 +127,83 @@ describe("code-review-session", () => {
     if (!isRecord(written)) throw new Error("the writer wrote no JSON object");
     expect(Object.keys(written)[0]).toBe("$schema");
     expect(written["$schema"]).toBe(currentSchemaUrl("code-review-session"));
+    expect(withoutKey(written, "$schema")).toEqual(withoutKey(before, "version"));
+  });
+});
+
+describe("adjust-plan-session", () => {
+  const file =
+    "/work/garden/.phax/runs/example.garden-sync/adjust-plan-sessions/work-garden-docs-plans-2612110930-garden-beds-plan-md/session.json";
+
+  // The facts of the spec's §6 before and after examples.
+  const session = {
+    planPath: "/work/garden/docs/plans/2612110930-garden-beds-plan.md",
+    landedRunKey: "example.garden-sync",
+    provider: "claude-code",
+    sessionId: "5c8e1d72-0a4b-4f39-b6e2-9d17c3a0f845",
+    cwd: "/work/garden",
+    createdAt: "2026-12-11T10:05:00.000Z",
+    updatedAt: "2026-12-11T10:05:00.000Z",
+  } as const;
+  const before = { version: 1, ...session };
+  const after = { $schema: currentSchemaUrl("adjust-plan-session"), ...session };
+
+  it("reads the spec's after document as current, without its $schema", () => {
+    expect(readAdjustPlanSessionFile(file, after)).toEqual(
+      Result.succeed({ shape: "current", value: session }),
+    );
+  });
+
+  it("reads the spec's before document as pre-schema, to the after document's facts", () => {
+    const read = readAdjustPlanSessionFile(file, before);
+    expect(read).toEqual(Result.succeed({ shape: "pre-schema", value: session }));
+    if (Result.isFailure(read)) return;
+    expect(read.success.value).toEqual(withoutKey(after, "$schema"));
+  });
+
+  it("refuses a document stamped at the current stamp that carries version, naming the file and version", () => {
+    const read = readAdjustPlanSessionFile(file, { ...after, version: 1 });
+    expect(Result.isFailure(read)).toBe(true);
+    if (Result.isSuccess(read)) return;
+    expect(read.failure.format).toBe("adjust-plan-session");
+    expect(read.failure.reason).toBe("unreadable");
+    expect(read.failure.message.startsWith(`${file}: `)).toBe(true);
+    expect(read.failure.message).toContain("version");
+  });
+
+  it("refuses a document stamped above the running phax as newer-release, saying to upgrade", () => {
+    const read = readAdjustPlanSessionFile(file, {
+      ...after,
+      $schema: schemaUrl("adjust-plan-session", NEWER_RELEASE),
+    });
+    expect(read).toEqual(
+      Result.fail({
+        _tag: "PersistedReadError",
+        file,
+        format: "adjust-plan-session",
+        reason: "newer-release",
+        message: `${file}: adjust-plan session ${NEWER_RELEASE} is newer than this phax (${PHAX_RELEASE}) — upgrade phax to read it`,
+      }),
+    );
+  });
+
+  it("refuses a document without $schema that is not in the pre-schema shape, naming the file", () => {
+    const read = readAdjustPlanSessionFile(file, withoutKey(before, "version"));
+    expect(Result.isFailure(read)).toBe(true);
+    if (Result.isSuccess(read)) return;
+    expect(read.failure.reason).toBe("unreadable");
+    expect(read.failure.message.startsWith(`${file}: adjust-plan session without $schema`)).toBe(
+      true,
+    );
+  });
+
+  it("writes the spec's in-memory value as the before example without version, $schema first", () => {
+    const written: unknown = JSON.parse(
+      JSON.stringify(encodeAdjustPlanSessionFile(withSchemaUrl("adjust-plan-session", session))),
+    );
+    if (!isRecord(written)) throw new Error("the writer wrote no JSON object");
+    expect(Object.keys(written)[0]).toBe("$schema");
+    expect(written["$schema"]).toBe(currentSchemaUrl("adjust-plan-session"));
     expect(withoutKey(written, "$schema")).toEqual(withoutKey(before, "version"));
   });
 });

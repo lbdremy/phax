@@ -34,7 +34,8 @@ export const SCHEMA_URL_BASE = "https://docs.phax.run/schemas";
  * hands back and the handoff findings its accepted handoff leaves, of spec
  * phase-handoff-answered; then the run-folder files phax wrote before
  * `$schema` and now stamps, of spec stamped-run-files, each with a pre-schema
- * shape.
+ * shape; then the adjust-plan session record, of spec
+ * stamped-run-files-follow-up, with a pre-schema shape too.
  */
 export const FORMAT_IDS = [
   "registry",
@@ -92,6 +93,7 @@ export const FORMAT_IDS = [
   "global-file-reconciliation",
   "config-snapshot",
   "security-posture",
+  "adjust-plan-session",
 ] as const;
 
 export type FormatId = (typeof FORMAT_IDS)[number];

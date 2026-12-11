@@ -29,6 +29,7 @@ import {
   parseGlobalFileReconciliation,
   parseConfigSnapshot,
   parseSecurityPosture,
+  parseAdjustPlanSession,
   parseFindingFateRecordManifest,
   parseHandoffFindings,
   parsePhaseHandoff,
@@ -103,6 +104,7 @@ import {
   toLatestGlobalFileReconciliation,
   toLatestConfigSnapshot,
   toLatestSecurityPosture,
+  toLatestAdjustPlanSession,
   toLatestHandoffFindings,
   toLatestPhaseHandoff,
   toLatestRevisionRecordManifest,
@@ -140,6 +142,7 @@ import {
   readGlobalFileReconciliationFile,
   readConfigSnapshotFile,
   readSecurityPostureFile,
+  readAdjustPlanSessionFile,
   readCostLedgerFile,
   readGateAttributionFile,
   readInteractiveSessionFile,
@@ -360,6 +363,7 @@ const PACKAGE_LATEST: { readonly [F in FormatId]: PackageLatest } = {
   ),
   "config-snapshot": latest(parseConfigSnapshot, toLatestConfigSnapshot),
   "security-posture": latest(parseSecurityPosture, toLatestSecurityPosture),
+  "adjust-plan-session": latest(parseAdjustPlanSession, toLatestAdjustPlanSession),
   "decide-verdicts": latest(parseDecideVerdicts, toLatestDecideVerdicts),
   "phax-plan-extraction": latest(parsePhaxPlanExtraction, toLatestPhaxPlanExtraction),
 };
@@ -459,6 +463,9 @@ const BRIDGE_READERS: { readonly [F in FormatId]: BridgeReader | undefined } = {
   // pre-schema one stays in its frozen shape, never lifted (covered below).
   "security-posture": (file, input) =>
     Result.map(readSecurityPostureFile(file, input), (read) => read.value),
+  // The reader reports the shape it read beside the session; the session is the read.
+  "adjust-plan-session": (file, input) =>
+    Result.map(readAdjustPlanSessionFile(file, input), (read) => read.value),
   // phax reads the first reading and the interactive handoff only as a turn's
   // answer, through readFirstReadingAnswer and readInteractiveHandoffAnswer,
   // which name no file.

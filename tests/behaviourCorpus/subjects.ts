@@ -61,6 +61,7 @@ import {
   parseGlobalFileReconciliation,
   parseConfigSnapshot,
   parseSecurityPosture,
+  parseAdjustPlanSession,
   parseFindingList,
   parsePlanLint,
   parsePlanOverview,
@@ -253,6 +254,11 @@ import {
   decodeSecurityPostureFile,
 } from "../../src/schemas/securityPosture.js";
 import { decodeSecurityPosturePreSchema } from "../../src/schemas/history/security-posture/pre-schema.js";
+import {
+  decodeAdjustPlanSessionFile,
+  encodeAdjustPlanSessionFile,
+} from "../../src/schemas/adjustPlanSession.js";
+import { decodeAdjustPlanSessionPreSchema } from "../../src/schemas/history/adjust-plan-session/pre-schema.js";
 import { decodeFindingListFile, encodeFindingListFile } from "../../src/schemas/findingList.js";
 import { decodePlanLintFile, encodePlanLintFile } from "../../src/schemas/planLint.js";
 import { decodePlanOverviewFile, encodePlanOverviewFile } from "../../src/schemas/planOverview.js";
@@ -521,6 +527,7 @@ const PACKAGE_PARSERS: { readonly [F in FormatId]: PackageParse } = {
   "global-file-reconciliation": parseGlobalFileReconciliation,
   "config-snapshot": parseConfigSnapshot,
   "security-posture": parseSecurityPosture,
+  "adjust-plan-session": parseAdjustPlanSession,
 };
 
 function isFormatId(id: string): id is FormatId {
@@ -579,6 +586,7 @@ const FROZEN_SUBJECTS = new Map<string, Subject>([
   frozen("global-file-reconciliation/pre-schema", decodeGlobalFileReconciliationPreSchema, "first"),
   frozen("config-snapshot/pre-schema", decodeConfigSnapshotPreSchema, "first"),
   frozen("security-posture/pre-schema", decodeSecurityPosturePreSchema, "first"),
+  frozen("adjust-plan-session/pre-schema", decodeAdjustPlanSessionPreSchema, "first"),
   frozen("compliance-review/0.17.0", decodeComplianceReviewV0_17_0, "first"),
   frozen("compliance-review/0.32.0", decodeComplianceReviewV0_32_0, "first"),
   frozen("compliance-review/pre-schema", decodeComplianceReviewPreSchema, "first"),
@@ -724,6 +732,7 @@ const WRITTEN_FORMAT_IDS = [
   "global-file-reconciliation",
   "config-snapshot",
   "security-posture",
+  "adjust-plan-session",
 ] as const satisfies ReadonlyArray<FormatId>;
 
 type WrittenFormatId = (typeof WRITTEN_FORMAT_IDS)[number];
@@ -858,6 +867,9 @@ const ENCODE_SUBJECTS: { readonly [F in WrittenFormatId]: Subject } = {
     decodeSecurityPostureFile,
     Schema.encodeSync(SecurityPostureFileSchema),
   ),
+  // the adjust-plan session: decodeAdjustPlanSessionFile (how readAdjustPlanSessionFile reads
+  // it), encodeAdjustPlanSessionFile.
+  "adjust-plan-session": roundTrip(decodeAdjustPlanSessionFile, encodeAdjustPlanSessionFile),
 };
 
 function isWrittenFormatId(id: string): id is WrittenFormatId {

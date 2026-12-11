@@ -14,6 +14,7 @@ import {
   parseGlobalFileReconciliation,
   parseConfigSnapshot,
   parseSecurityPosture,
+  parseAdjustPlanSession,
   parseHandoffFindings,
   parsePhaseHandoff,
   parseFindingList,
@@ -89,6 +90,7 @@ import { decodeModelResolutionFile } from "../../../src/schemas/modelResolution.
 import { decodeGlobalFileReconciliationFile } from "../../../src/schemas/globalReconciliation.js";
 import { decodeConfigSnapshotFile } from "../../../src/schemas/configSnapshot.js";
 import { decodeSecurityPostureFile } from "../../../src/schemas/securityPosture.js";
+import { decodeAdjustPlanSessionFile } from "../../../src/schemas/adjustPlanSession.js";
 import { decodePhaseHandoffFile } from "../../../src/schemas/phaseHandoff.js";
 import { decodeFindingListFile } from "../../../src/schemas/findingList.js";
 import { decodePlanLintFile } from "../../../src/schemas/planLint.js";
@@ -510,6 +512,14 @@ const FORMATS: { readonly [F in FormatId]: FormatParity } = {
     phax: decodeSecurityPostureFile,
     wrongType: ["mode", "relaxed"],
     required: "stop",
+    excess: "error",
+  },
+  "adjust-plan-session": {
+    id: "adjust-plan-session",
+    parse: parseAdjustPlanSession,
+    phax: decodeAdjustPlanSessionFile,
+    wrongType: ["provider", "openai"],
+    required: "sessionId",
     excess: "error",
   },
   "code-review-session": {

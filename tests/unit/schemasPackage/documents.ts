@@ -147,6 +147,11 @@ import {
 } from "../../../src/schemas/history/security-posture/pre-schema.js";
 import { SecurityPostureFileSchema } from "../../../src/schemas/securityPosture.js";
 import {
+  AdjustPlanSessionPreSchemaSchema,
+  type AdjustPlanSessionPreSchema,
+} from "../../../src/schemas/history/adjust-plan-session/pre-schema.js";
+import { AdjustPlanSessionFileSchema } from "../../../src/schemas/adjustPlanSession.js";
+import {
   RunStatusPreSchemaSchema,
   type RunStatusPreSchema,
 } from "../../../src/schemas/history/run-status/pre-schema.js";
@@ -574,6 +579,17 @@ const codeReviewSession: CodeReviewSessionPreSchema = {
   updatedAt: UPDATED_AT,
 };
 
+const adjustPlanSession: AdjustPlanSessionPreSchema = {
+  version: 1,
+  planPath: "/work/example/docs/plans/example-plan.md",
+  landedRunKey: "example.example-run",
+  provider: "claude-code",
+  sessionId: "session-0002",
+  cwd: "/work/example",
+  createdAt: CREATED_AT,
+  updatedAt: UPDATED_AT,
+};
+
 const phaseFileReconciliation: PhaseFileReconciliationPreSchema = {
   phaseId: "phase-01",
   createdAsPlanned: ["src/example.ts"],
@@ -975,6 +991,7 @@ export const preSchemaDocuments: { readonly [F in PreSchemaFormatId]: Doc } = {
   ),
   "config-snapshot": encoded(ConfigSnapshotPreSchemaSchema, configSnapshot),
   "security-posture": encoded(SecurityPosturePreSchemaSchema, securityPosture),
+  "adjust-plan-session": encoded(AdjustPlanSessionPreSchemaSchema, adjustPlanSession),
 };
 
 /** A pre-schema value as phax holds it in memory: the same fields, without `version`. */
@@ -1706,6 +1723,10 @@ export const validDocuments: { readonly [F in FormatId]: Doc } = {
   "security-posture": encoded(
     SecurityPostureFileSchema,
     withSchemaUrl("security-posture", stepped(securityPosture)),
+  ),
+  "adjust-plan-session": encoded(
+    AdjustPlanSessionFileSchema,
+    withSchemaUrl("adjust-plan-session", stepped(adjustPlanSession)),
   ),
   "handoff-findings": encoded(
     HandoffFindingsFileSchema,

@@ -7,7 +7,10 @@ import { planCacheKey, EXTRACTOR_VERSION } from "../../src/domain/planCache/key.
 import { makeFakeFileSystem } from "../../src/infra/fakes/fs.js";
 import { makeFakeBackend } from "../../src/infra/fakes/backend.js";
 import { NoopSystemTelemetryLayer } from "../../src/ports/systemTelemetry.js";
-import { encodeAdjustPlanSession } from "../../src/schemas/adjustPlanSession.js";
+import { encodeAdjustPlanSessionFile } from "../../src/schemas/adjustPlanSession.js";
+import { currentSchemaUrl } from "../../src/schemas/persisted.js";
+import { PHAX_RELEASE } from "../../src/schemas/release.js";
+import { schemaUrl } from "../../src/schemas/schemaUrl.js";
 import type { PrepareAdjustPlanSessionOpts } from "../../src/app/adjustPlan.js";
 
 // Paths
@@ -202,11 +205,12 @@ describe("prepareAdjustPlanSession", () => {
     // Impact block present since the target plan shares src/app/bar.ts with the landed run
     expect(promptContent).toContain("Deterministic impact");
 
-    // Session record persisted
+    // Session record persisted, stamped and without version
     const recordRaw = fs.impl.getFile(sessionRecordPath);
     expect(recordRaw).toBeDefined();
     const record = JSON.parse(recordRaw!);
-    expect(record.version).toBe(1);
+    expect(record.$schema).toBe(currentSchemaUrl("adjust-plan-session"));
+    expect(record).not.toHaveProperty("version");
     expect(record.planPath).toBe(planPath);
     expect(record.landedRunKey).toBe(runKey);
     expect(record.provider).toBe("claude-code");
@@ -248,8 +252,8 @@ describe("prepareAdjustPlanSession", () => {
     const fs = makeFakeFileSystem();
     const backend = makeFakeBackend();
 
-    const existingRecord = encodeAdjustPlanSession({
-      version: 1,
+    const existingRecord = encodeAdjustPlanSessionFile({
+      $schema: currentSchemaUrl("adjust-plan-session"),
       planPath,
       landedRunKey: runKey,
       provider: "claude-code",
@@ -329,6 +333,167 @@ describe("prepareAdjustPlanSession", () => {
     expect(fs.impl.getFile(sessionRecordPath)).toBeUndefined();
     expect(fs.impl.getFile(promptPath)).toBeUndefined();
   });
+});
+
+// session.json as the adjust-plan-session format, on a landed garden-sync run
+// (spec stamped-run-files-follow-up §5.13 to §5.16). Stamps come from
+// currentSchemaUrl and PHAX_RELEASE, never named literally.
+describe("prepareAdjustPlanSession and the stamped session.json", () => {
+  const [major = 0, minor = 0] = PHAX_RELEASE.split(".").map(Number);
+  /** One minor release above the running phax. */
+  const NEWER_RELEASE = `${major}.${minor + 1}.0`;
+
+  const gardenRunKey = "example.garden-sync";
+  const gardenRunPath = `/work/garden/.phax/runs/${gardenRunKey}`;
+  const gardenCwd = "/work/garden";
+  const gardenPlanPath = "/work/garden/docs/plans/2612110930-garden-beds-plan.md";
+  const gardenSessionDir = `${gardenRunPath}/adjust-plan-sessions/work-garden-docs-plans-2612110930-garden-beds-plan-md`;
+  const gardenSessionPath = `${gardenSessionDir}/session.json`;
+  const gardenPromptPath = `${gardenSessionDir}/${ADJUST_PLAN_PROMPT_FILENAME}`;
+
+  function gardenOpts(newSession: boolean): PrepareAdjustPlanSessionOpts {
+    return makeBaseOpts({
+      planPath: gardenPlanPath,
+      runPath: gardenRunPath,
+      runKey: gardenRunKey,
+      cwd: gardenCwd,
+      newSession,
+    });
+  }
+
+  /** A landed garden-sync run holding its global-file-reconciliation.json. */
+  function landedRun() {
+    const fs = makeFakeFileSystem();
+    const backend = makeFakeBackend();
+    fs.impl.setFile(`${gardenRunPath}/global-file-reconciliation.json`, validReconciliation);
+    return { fs, backend };
+  }
+
+  function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
+    return typeof value === "object" && value !== null && !Array.isArray(value);
+  }
+
+  function writtenSession(fs: ReturnType<typeof makeFakeFileSystem>) {
+    const raw = fs.impl.getFile(gardenSessionPath);
+    if (raw === undefined) throw new Error("session.json was not written");
+    const parsed: unknown = JSON.parse(raw);
+    if (!isRecord(parsed)) throw new Error("session.json is not a JSON object");
+    return parsed;
+  }
+
+  function withoutKey(doc: Readonly<Record<string, unknown>>, key: string) {
+    const { [key]: _removed, ...rest } = doc;
+    return rest;
+  }
+
+  it("a new session writes session.json with $schema first, no version, and the old record's keys and values", async () => {
+    const { fs, backend } = landedRun();
+
+    const result = await Effect.runPromise(
+      prepareAdjustPlanSession(gardenOpts(false)).pipe(Effect.provide(makeLayer(fs, backend))),
+    );
+    expect(result.kind).toBe("ready");
+    if (result.kind !== "ready") return;
+    expect(result.mode).toBe("new");
+    const sessionId = result.invocation.args[1];
+
+    const written = writtenSession(fs);
+    expect(Object.keys(written)[0]).toBe("$schema");
+    expect(written["$schema"]).toBe(currentSchemaUrl("adjust-plan-session"));
+    expect(written).not.toHaveProperty("version");
+    // The record this event wrote before session.json was stamped, without its version.
+    const oldRecord = {
+      version: 1,
+      planPath: gardenPlanPath,
+      landedRunKey: gardenRunKey,
+      provider: "claude-code",
+      sessionId,
+      cwd: gardenCwd,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    };
+    expect(withoutKey(written, "$schema")).toEqual(withoutKey(oldRecord, "version"));
+  });
+
+  it("resumes a version 1 session.json with its session id and rewrites it stamped, without version, with a new updatedAt", async () => {
+    const { fs, backend } = landedRun();
+    const versionOne = {
+      version: 1,
+      planPath: gardenPlanPath,
+      landedRunKey: gardenRunKey,
+      provider: "claude-code",
+      sessionId: "5c8e1d72-0a4b-4f39-b6e2-9d17c3a0f845",
+      cwd: gardenCwd,
+      createdAt: "2026-12-11T10:05:00.000Z",
+      updatedAt: "2026-12-11T10:05:00.000Z",
+    };
+    fs.impl.setFile(gardenSessionPath, JSON.stringify(versionOne, null, 2));
+
+    const result = await Effect.runPromise(
+      prepareAdjustPlanSession(gardenOpts(false)).pipe(Effect.provide(makeLayer(fs, backend))),
+    );
+    expect(result.kind).toBe("ready");
+    if (result.kind !== "ready") return;
+    expect(result.mode).toBe("resume");
+    expect(result.invocation.args).toEqual(["--resume", "5c8e1d72-0a4b-4f39-b6e2-9d17c3a0f845"]);
+
+    const written = writtenSession(fs);
+    expect(Object.keys(written)[0]).toBe("$schema");
+    expect(written["$schema"]).toBe(currentSchemaUrl("adjust-plan-session"));
+    expect(written).not.toHaveProperty("version");
+    expect(written["updatedAt"]).toBe(nowIso);
+    expect(withoutKey(withoutKey(written, "$schema"), "updatedAt")).toEqual(
+      withoutKey(withoutKey(versionOne, "version"), "updatedAt"),
+    );
+    // No prompt is written on resume.
+    expect(fs.impl.getFile(gardenPromptPath)).toBeUndefined();
+  });
+
+  const newerCases = [
+    { newSession: false, prompt: undefined },
+    { newSession: true, prompt: undefined },
+    { newSession: true, prompt: "the adjust-plan prompt an earlier session wrote\n" },
+  ] as const;
+
+  it.each(newerCases)(
+    "refuses a newer session.json (new session: $newSession, prompt seeded: $prompt), starting no session and writing nothing",
+    async ({ newSession, prompt }) => {
+      const { fs, backend } = landedRun();
+      const newer = `${JSON.stringify(
+        {
+          $schema: schemaUrl("adjust-plan-session", NEWER_RELEASE),
+          planPath: gardenPlanPath,
+          landedRunKey: gardenRunKey,
+          provider: "claude-code",
+          sessionId: "5c8e1d72-0a4b-4f39-b6e2-9d17c3a0f845",
+          cwd: gardenCwd,
+          createdAt: "2026-12-11T10:05:00.000Z",
+          updatedAt: "2026-12-11T10:05:00.000Z",
+        },
+        null,
+        2,
+      )}\n`;
+      fs.impl.setFile(gardenSessionPath, newer);
+      if (prompt !== undefined) fs.impl.setFile(gardenPromptPath, prompt);
+
+      const result = await Effect.runPromise(
+        prepareAdjustPlanSession(gardenOpts(newSession)).pipe(
+          Effect.provide(makeLayer(fs, backend)),
+        ),
+      );
+
+      expect(result).toEqual({
+        kind: "refused",
+        message: `${gardenSessionPath}: adjust-plan session ${NEWER_RELEASE} is newer than this phax (${PHAX_RELEASE}) — upgrade phax to read it`,
+      });
+      // No provider session is started or prepared.
+      expect(backend.impl.runCalls.length).toBe(0);
+      expect(backend.impl.completeCalls.length).toBe(0);
+      // session.json and the prompt are byte for byte as before (the prompt still absent if it was).
+      expect(fs.impl.getFile(gardenSessionPath)).toBe(newer);
+      expect(fs.impl.getFile(gardenPromptPath)).toBe(prompt);
+    },
+  );
 });
 
 describe("landedRunRefusal", () => {

@@ -1,13 +1,15 @@
-// The run files of spec stamped-run-files in @lbdremy/phax-schemas: each
+// The run files of spec stamped-run-files (and the adjust-plan session of spec
+// stamped-run-files-follow-up) in @lbdremy/phax-schemas: each
 // parse function reads the current document at its current shape and the
 // document phax wrote before `$schema` as `pre-schema`, its upgrade gives both
 // the same value, and parseDocument identifies a stamped document by its
 // `$schema` alone. Stamps and shape names come from currentSchemaUrl and
 // CURRENT_SHAPES, never named literally.
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { CURRENT_SHAPES } from "../../../packages/schemas/src/generated/index.js";
 import {
+  parseAdjustPlanSession,
   parseAgentBinding,
   parseCodeReviewSession,
   parseConfigSnapshot,
@@ -16,6 +18,7 @@ import {
   parseModelResolution,
   parsePublication,
   parseSecurityPosture,
+  toLatestAdjustPlanSession,
   toLatestAgentBinding,
   toLatestCodeReviewSession,
   toLatestConfigSnapshot,
@@ -95,6 +98,90 @@ describe("code-review-session", () => {
       shape: CURRENT_SHAPES["code-review-session"],
       value: after,
     });
+  });
+});
+
+describe("adjust-plan-session", () => {
+  // The facts of the spec's §6 before and after examples.
+  const session = {
+    planPath: "/work/garden/docs/plans/2612110930-garden-beds-plan.md",
+    landedRunKey: "example.garden-sync",
+    provider: "claude-code",
+    sessionId: "5c8e1d72-0a4b-4f39-b6e2-9d17c3a0f845",
+    cwd: "/work/garden",
+    createdAt: "2026-12-11T10:05:00.000Z",
+    updatedAt: "2026-12-11T10:05:00.000Z",
+  } as const;
+  const before = { version: 1, ...session } as const;
+  const after = { $schema: currentSchemaUrl("adjust-plan-session"), ...session };
+
+  it("reads the after example at the current shape", () => {
+    expect(parseAdjustPlanSession(after)).toEqual({
+      ok: true,
+      shape: CURRENT_SHAPES["adjust-plan-session"],
+      value: after,
+    });
+  });
+
+  it("reads the before example as pre-schema", () => {
+    expect(parseAdjustPlanSession(before)).toEqual({
+      ok: true,
+      shape: "pre-schema",
+      value: before,
+    });
+  });
+
+  it("upgrades both examples to the same value, with neither $schema nor version", () => {
+    expect(toLatestAdjustPlanSession(after)).toEqual(session);
+    expect(toLatestAdjustPlanSession(before)).toEqual(session);
+  });
+
+  it("refuses a stamped document carrying version at version", () => {
+    const result = parseAdjustPlanSession({ ...after, version: 1 });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error.path).toBe("version");
+  });
+
+  // Until a release renames `next`, no release has written its $schema: the
+  // refusal names none. Once one has, it names that release.
+  it("refuses a document without $schema outside the pre-schema shape as older than its first $schema release", () => {
+    const current = CURRENT_SHAPES["adjust-plan-session"];
+    const result = parseAdjustPlanSession(session);
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.error.path).toBe("version");
+    expect(result.error.message).toBe(
+      preSchemaUnsupportedMessage(
+        "adjust-plan session",
+        "is missing",
+        isRelease(current) ? current : null,
+      ),
+    );
+  });
+
+  it("is identified by parseDocument from its $schema as adjust-plan-session", () => {
+    expect(parseDocument(after)).toEqual({
+      ok: true,
+      format: "adjust-plan-session",
+      shape: CURRENT_SHAPES["adjust-plan-session"],
+      value: after,
+    });
+  });
+
+  it("ships json/adjust-plan-session.schema.json and a snapshot of each shape", () => {
+    const shipped: unknown = JSON.parse(
+      readFileSync(new URL("../../../packages/schemas/shipped-json.json", import.meta.url), "utf8"),
+    );
+    expect(typeof shipped === "object" && shipped !== null ? Object.keys(shipped) : []).toContain(
+      "adjust-plan-session.schema.json",
+    );
+    for (const shape of ["pre-schema", CURRENT_SHAPES["adjust-plan-session"]]) {
+      const snapshot = new URL(
+        `../../../packages/schemas/snapshots/adjust-plan-session/${shape}.schema.json`,
+        import.meta.url,
+      );
+      expect(existsSync(snapshot), shape).toBe(true);
+    }
   });
 });
 

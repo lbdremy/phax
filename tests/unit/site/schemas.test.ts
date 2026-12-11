@@ -88,6 +88,7 @@ function stampedSinceOpened(id: string): boolean {
  * release is cut they are served from 0.47.0, never from 0.17.0.
  */
 const STAMPED_AT_0_47_0: ReadonlyArray<string> = [
+  "adjust-plan-session",
   "agent-binding",
   "code-review-session",
   "config-snapshot",

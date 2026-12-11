@@ -1,0 +1,57 @@
+{
+  "subject": "encode/adjust-plan-session",
+  "cases": [
+    {
+      "name": "encodes the spec's after example",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/adjust-plan-session/0.47.0.json",
+        "planPath": "/work/garden/docs/plans/2612110930-garden-beds-plan.md",
+        "landedRunKey": "example.garden-sync",
+        "provider": "claude-code",
+        "sessionId": "5c8e1d72-0a4b-4f39-b6e2-9d17c3a0f845",
+        "cwd": "/work/garden",
+        "createdAt": "2026-12-11T10:05:00.000Z",
+        "updatedAt": "2026-12-11T10:05:00.000Z"
+      },
+      "expected": {
+        "ok": true,
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/adjust-plan-session/0.47.0.json",
+          "createdAt": "2026-12-11T10:05:00.000Z",
+          "cwd": "/work/garden",
+          "landedRunKey": "example.garden-sync",
+          "planPath": "/work/garden/docs/plans/2612110930-garden-beds-plan.md",
+          "provider": "claude-code",
+          "sessionId": "5c8e1d72-0a4b-4f39-b6e2-9d17c3a0f845",
+          "updatedAt": "2026-12-11T10:05:00.000Z"
+        }
+      }
+    },
+    {
+      "name": "encodes a resumed session on codex-cli",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/adjust-plan-session/0.47.0.json",
+        "planPath": "/work/garden/docs/plans/2612110930-garden-beds-plan.md",
+        "landedRunKey": "example.garden-sync",
+        "provider": "codex-cli",
+        "sessionId": "rollout-garden-0002",
+        "cwd": "/work/garden",
+        "createdAt": "2026-12-11T10:05:00.000Z",
+        "updatedAt": "2026-12-11T10:42:18.000Z"
+      },
+      "expected": {
+        "ok": true,
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/adjust-plan-session/0.47.0.json",
+          "createdAt": "2026-12-11T10:05:00.000Z",
+          "cwd": "/work/garden",
+          "landedRunKey": "example.garden-sync",
+          "planPath": "/work/garden/docs/plans/2612110930-garden-beds-plan.md",
+          "provider": "codex-cli",
+          "sessionId": "rollout-garden-0002",
+          "updatedAt": "2026-12-11T10:42:18.000Z"
+        }
+      }
+    }
+  ]
+}

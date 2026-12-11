@@ -36,6 +36,8 @@ import { decodeConfigSnapshotFile } from "../../../src/schemas/configSnapshot.js
 import { decodeConfigSnapshotPreSchema } from "../../../src/schemas/history/config-snapshot/pre-schema.js";
 import { decodeSecurityPostureFile } from "../../../src/schemas/securityPosture.js";
 import { decodeSecurityPosturePreSchema } from "../../../src/schemas/history/security-posture/pre-schema.js";
+import { decodeAdjustPlanSessionFile } from "../../../src/schemas/adjustPlanSession.js";
+import { decodeAdjustPlanSessionPreSchema } from "../../../src/schemas/history/adjust-plan-session/pre-schema.js";
 import { decodePhaseHandoffFile } from "../../../src/schemas/phaseHandoff.js";
 import { decodeFindingListFile } from "../../../src/schemas/findingList.js";
 import { decodePlanLintFile } from "../../../src/schemas/planLint.js";
@@ -157,6 +159,7 @@ const PHAX_DECODERS: { readonly [F in FormatId]: Decode } = {
   "global-file-reconciliation": decodeGlobalFileReconciliationFile,
   "config-snapshot": decodeConfigSnapshotFile,
   "security-posture": decodeSecurityPostureFile,
+  "adjust-plan-session": decodeAdjustPlanSessionFile,
   "first-reading": decodeFirstReadingFile,
   "interactive-handoff": decodeInteractiveHandoffFile,
   "interactive-session": decodeInteractiveSessionFile,
@@ -188,6 +191,7 @@ const FROZEN_DECODERS: { readonly [F in PreSchemaFormatId]: Decode } = {
   "global-file-reconciliation": decodeGlobalFileReconciliationPreSchema,
   "config-snapshot": decodeConfigSnapshotPreSchema,
   "security-posture": decodeSecurityPosturePreSchema,
+  "adjust-plan-session": decodeAdjustPlanSessionPreSchema,
 };
 
 const here = dirname(fileURLToPath(import.meta.url));

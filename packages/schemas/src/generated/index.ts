@@ -64,4 +64,5 @@ export const CURRENT_SHAPES = {
   "global-file-reconciliation": "next",
   "config-snapshot": "next",
   "security-posture": "next",
+  "adjust-plan-session": "next",
 } as const;

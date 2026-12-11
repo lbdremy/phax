@@ -5,6 +5,19 @@
 // `CURRENT_SHAPES` (`next` until a release renames it), is phax's own file
 // schema and decoder, and refuses a key it does not name, `version` included.
 // No release has written `$schema` for them yet, so each has no released shape.
+// The adjust-plan session record `phax adjust-plan` keeps follows the same
+// pattern, since the stamped-run-files-follow-up spec.
+import {
+  AdjustPlanSessionFileSchema,
+  decodeAdjustPlanSessionFile,
+  type AdjustPlanSession,
+  type AdjustPlanSessionFile,
+} from "../../../../src/schemas/adjustPlanSession.js";
+import {
+  AdjustPlanSessionPreSchemaSchema,
+  decodeAdjustPlanSessionPreSchema,
+  type AdjustPlanSessionPreSchema,
+} from "../../../../src/schemas/history/adjust-plan-session/pre-schema.js";
 import {
   CodeReviewSessionFileSchema,
   decodeCodeReviewSessionFile,
@@ -548,4 +561,42 @@ export function toLatestSecurityPosture(
     providerSkippedForSecurity,
     stop: "stop" in value ? value.stop : UNKNOWN,
   };
+}
+
+// ── adjust-plan session
+
+export type AdjustPlanSessionShapes = { "pre-schema": AdjustPlanSessionPreSchema } & {
+  [K in CurrentShapeName<"adjust-plan-session">]: AdjustPlanSessionFile;
+};
+
+/** The id of every adjust-plan session shape the package reads. */
+export type AdjustPlanSessionShape = keyof AdjustPlanSessionShapes;
+
+export const adjustPlanSessionFormat = defineFormat<AdjustPlanSessionShapes>({
+  id: "adjust-plan-session",
+  label: "adjust-plan session",
+  preSchema: {
+    schema: AdjustPlanSessionPreSchemaSchema,
+    decode: decodeAdjustPlanSessionPreSchema,
+  },
+  releases: [],
+  current: {
+    name: CURRENT_SHAPES["adjust-plan-session"],
+    shape: { schema: AdjustPlanSessionFileSchema, decode: decodeAdjustPlanSessionFile },
+  },
+});
+
+/** Reads a run's `adjust-plan-sessions/<plan slug>/session.json`. Never throws. */
+export const parseAdjustPlanSession: (input: unknown) => ParsedShape<AdjustPlanSessionShapes> =
+  adjustPlanSessionFormat.parse;
+
+/** The latest adjust-plan session: phax's in-memory value, with no `version` and no `$schema`. */
+export type LatestAdjustPlanSession = AdjustPlanSession;
+
+/** Upgrades a parsed adjust-plan session in memory: drops `$schema` or `version`, keeps every other fact. */
+export function toLatestAdjustPlanSession(
+  value: AdjustPlanSessionPreSchema | AdjustPlanSessionFile,
+): LatestAdjustPlanSession {
+  const { planPath, landedRunKey, provider, sessionId, cwd, createdAt, updatedAt } = value;
+  return { planPath, landedRunKey, provider, sessionId, cwd, createdAt, updatedAt };
 }

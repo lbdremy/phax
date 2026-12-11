@@ -18,6 +18,7 @@ import {
   parseGlobalFileReconciliation,
   parseConfigSnapshot,
   parseSecurityPosture,
+  parseAdjustPlanSession,
   parseComplianceReview,
   parseGateAttribution,
   parsePhaseFileReconciliation,
@@ -41,6 +42,7 @@ import * as modelResolution from "../../../src/schemas/history/model-resolution/
 import * as globalFileReconciliation from "../../../src/schemas/history/global-file-reconciliation/pre-schema.js";
 import * as configSnapshot from "../../../src/schemas/history/config-snapshot/pre-schema.js";
 import * as securityPosture from "../../../src/schemas/history/security-posture/pre-schema.js";
+import * as adjustPlanSession from "../../../src/schemas/history/adjust-plan-session/pre-schema.js";
 import * as complianceReview from "../../../src/schemas/history/compliance-review/pre-schema.js";
 import * as gateAttribution from "../../../src/schemas/history/gate-attribution/pre-schema.js";
 import * as phaseFileReconciliation from "../../../src/schemas/history/phase-file-reconciliation/pre-schema.js";
@@ -172,6 +174,11 @@ const FROZEN: { readonly [F in PreSchemaFormatId]: FrozenModule } = {
     decode: securityPosture.decodeSecurityPosturePreSchema,
     parse: parseSecurityPosture,
   },
+  "adjust-plan-session": {
+    schema: adjustPlanSession.AdjustPlanSessionPreSchemaSchema,
+    decode: adjustPlanSession.decodeAdjustPlanSessionPreSchema,
+    parse: parseAdjustPlanSession,
+  },
 };
 
 const MODULES = {
@@ -195,6 +202,7 @@ const MODULES = {
   "global-file-reconciliation": globalFileReconciliation,
   "config-snapshot": configSnapshot,
   "security-posture": securityPosture,
+  "adjust-plan-session": adjustPlanSession,
 } satisfies { readonly [F in PreSchemaFormatId]: object };
 
 const snapshotsDir = resolve(
