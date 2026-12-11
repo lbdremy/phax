@@ -38,6 +38,13 @@ describe("README persisted formats", () => {
 
   const rows = tableRows("## Persisted formats");
 
+  it("names the run's phax.json copy as the only unstamped run-folder JSON file", () => {
+    const sentence = readme.match(/In a run folder, every JSON file phax writes[^\n]*?\. /)?.[0];
+    expect(sentence?.trim()).toBe(
+      "In a run folder, every JSON file phax writes starts with `$schema` except the run's copy of `phax.json`, which carries an integer `version`.",
+    );
+  });
+
   it("lists every format id plus record-manifest, each once", () => {
     const ids = rows.map((row) => cellCode(row[1]!));
     expect(new Set(ids).size).toBe(ids.length);
