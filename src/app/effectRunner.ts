@@ -359,8 +359,13 @@ export function run(
         yield* fs.rename(cmd.from, cmd.to);
       });
     case "OpenRunReview":
+      // A global-file-reconciliation.json stamped by a newer phax: no handoff file is written
+      // and the run still reaches review_open. Run completion reads the file first and prints
+      // the refusal as a warning (executePlan).
       return generateReviewHandoff(cmd.info, { allowPartial: false }).pipe(
-        Effect.catchTag(["ReviewHandoffArtifactMissingError", "RunFileNewerError"], (e) =>
+        Effect.asVoid,
+        Effect.catchTag("RunFileNewerError", () => Effect.void),
+        Effect.catchTag("ReviewHandoffArtifactMissingError", (e) =>
           Effect.fail(new FsError({ message: e.message })),
         ),
         Effect.andThen(() =>
