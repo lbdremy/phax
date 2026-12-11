@@ -64,7 +64,12 @@ jobs:
           pnpm exec tsx scripts/release-notes.ts --github-body "docs/releases/${RELEASE_TAG#v}.md" > "$RUNNER_TEMP/release-body.md"
           echo "path=$RUNNER_TEMP/release-body.md" >> "$GITHUB_OUTPUT"
 
+      # pnpm lint and pnpm knip compare the baselines with origin/main, which a
+      # tag checkout does not fetch. The tagged commit already passed that check
+      # on main, so the release holds the baselines against the commit itself.
       - name: Gate
+        env:
+          HOLDLINE_BASE: HEAD
         run: |
           pnpm typecheck
           pnpm test
