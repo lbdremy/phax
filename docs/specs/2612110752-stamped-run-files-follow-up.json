@@ -526,7 +526,8 @@
       ]
     }
   ],
-  "openQuestions": [
+  "openQuestions": [],
+  "arbitratedQuestions": [
     {
       "id": "q-session-json",
       "question": "Is session.json stamped in this run, or later with `stamped-phax-json`?",
@@ -543,7 +544,29 @@
         }
       ],
       "recommendation": "in-this-run",
-      "rationale": "Recommended: in this run. 0.47.0 is already the release that changes the run-folder contract, so stamping session.json now costs one lift and one format. It also fixes a real defect: `--new-session` replaces the file unread. The §5 requirements on session.json, the guard lift in §6 and the session.json criteria assume this option. Choosing the other drops them, and the docs keep session.json as an exception."
+      "rationale": "Recommended: in this run. 0.47.0 is already the release that changes the run-folder contract, so stamping session.json now costs one lift and one format. It also fixes a real defect: `--new-session` replaces the file unread. The §5 requirements on session.json, the guard lift in §6 and the session.json criteria assume this option. Choosing the other drops them, and the docs keep session.json as an exception.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "in-this-run",
+        "abandoned": [
+          "with-stamped-phax-json"
+        ],
+        "why": "Decided by the operator on 2026-12-11.",
+        "advocate": "The strongest case for with-stamped-phax-json: it keeps this run to closing known gaps, with no new format, frozen module or guard lift, so the held 0.47.0 can be cut sooner.",
+        "principles": [
+          "S1",
+          "C1",
+          "C3"
+        ],
+        "reversibility": "irreversible",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-11T08:36:30.207Z",
+        "revised": []
+      },
+      "history": []
     },
     {
       "id": "q-parity-reach",
@@ -561,7 +584,29 @@
         }
       ],
       "recommendation": "every-format",
-      "rationale": "Recommended: every format. The direction asks the spec to name the check that keeps each snapshot in agreement with its decoder. A check limited to one construct keeps nothing, because the next refinement or cross-field rule in another format repeats the defect. The upfront listing is bounded by the corpus, which already exists. A released gap cannot be fixed, but listing it is honest and costs nothing more."
+      "rationale": "Recommended: every format. The direction asks the spec to name the check that keeps each snapshot in agreement with its decoder. A check limited to one construct keeps nothing, because the next refinement or cross-field rule in another format repeats the defect. The upfront listing is bounded by the corpus, which already exists. A released gap cannot be fixed, but listing it is honest and costs nothing more.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "every-format",
+        "abandoned": [
+          "security-posture-only"
+        ],
+        "why": "Decided by the operator on 2026-12-11.",
+        "advocate": "The strongest case for security-posture-only: it fixes the one known gap before the cut without holding the release on markings and released gaps in formats this follow-up does not otherwise touch.",
+        "principles": [
+          "S1",
+          "C3",
+          "C4"
+        ],
+        "reversibility": "cheap",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-11T08:36:30.207Z",
+        "revised": []
+      },
+      "history": []
     },
     {
       "id": "q-session-info-pr",
@@ -579,10 +624,31 @@
         }
       ],
       "recommendation": "leave-to-ls",
-      "rationale": "Recommended: leave it to `phax ls --json`. `phax ls --json` already answers the URL, documents its null cases, and the tests read it there. The criterion that expected it from session-info was a slip in the spec, not a need a reader has raised. Adding a field to a published answer the week of the cut widens the contract for no reported use."
+      "rationale": "Recommended: leave it to `phax ls --json`. `phax ls --json` already answers the URL, documents its null cases, and the tests read it there. The criterion that expected it from session-info was a slip in the spec, not a need a reader has raised. Adding a field to a published answer the week of the cut widens the contract for no reported use.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "leave-to-ls",
+        "abandoned": [
+          "add-field"
+        ],
+        "why": "Decided by the operator on 2026-12-11.",
+        "advocate": "The strongest case for add-field: someone inspecting one run with `phax session-info --json` would get its pull request URL there, without a second command and a search through the run list.",
+        "principles": [
+          "S1",
+          "S4",
+          "S5"
+        ],
+        "reversibility": "cheap",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-11T08:36:30.207Z",
+        "revised": []
+      },
+      "history": []
     }
   ],
-  "arbitratedQuestions": [],
   "planningNote": {
     "settled": [
       "Read-first scope is exactly the writers that do not read today: publishing (`phax publish-pr` and run completion's auto-publish), review-handoff generation (`phax review-handoff` and run completion), the fresh phase entry's three files, and `phax adjust-plan` (every path). The other writers named in §1 already read first and are not changed.",

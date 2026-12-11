@@ -410,12 +410,19 @@ Given the change merged, when the README's 'Persisted formats' section, docs/jso
 
 ## 9. Open questions
 
+None.
+
+## 9b. Arbitrated questions
+
 ### q-session-json — Is session.json stamped in this run, or later with `stamped-phax-json`?
 
 - in-this-run — In this run: `adjust-plan-session` is a new format with a pre-schema shape, read through the bridge — abandons: a smaller run. It needs a guard lift, a frozen pre-schema module and corpus cases, and holds 0.47.0 a little longer
 - with-stamped-phax-json — Later, with `stamped-phax-json` — abandons: one release for the run-folder contract: a later release changes a run-folder file's contract again, and refuses or lifts an older session.json
 
 Recommendation: in-this-run — Recommended: in this run. 0.47.0 is already the release that changes the run-folder contract, so stamping session.json now costs one lift and one format. It also fixes a real defect: `--new-session` replaces the file unread. The §5 requirements on session.json, the guard lift in §6 and the session.json criteria assume this option. Choosing the other drops them, and the docs keep session.json as an exception.
+
+Decision: in-this-run — by operator (Rémy Loubradou), 2026-12-11
+Why: Decided by the operator on 2026-12-11. Advocate: The strongest case for with-stamped-phax-json: it keeps this run to closing known gaps, with no new format, frozen module or guard lift, so the held 0.47.0 can be cut sooner. Principles: S1, C1, C3. Reversibility: irreversible. Revised: none.
 
 ### q-parity-reach — How far does the schema-decoder parity check reach?
 
@@ -424,6 +431,9 @@ Recommendation: in-this-run — Recommended: in this run. 0.47.0 is already the 
 
 Recommendation: every-format — Recommended: every format. The direction asks the spec to name the check that keeps each snapshot in agreement with its decoder. A check limited to one construct keeps nothing, because the next refinement or cross-field rule in another format repeats the defect. The upfront listing is bounded by the corpus, which already exists. A released gap cannot be fixed, but listing it is honest and costs nothing more.
 
+Decision: every-format — by operator (Rémy Loubradou), 2026-12-11
+Why: Decided by the operator on 2026-12-11. Advocate: The strongest case for security-posture-only: it fixes the one known gap before the cut without holding the release on markings and released gaps in formats this follow-up does not otherwise touch. Principles: S1, C3, C4. Reversibility: cheap. Revised: none.
+
 ### q-session-info-pr — Does `phax session-info --json` answer the run's pull request URL, as the stamped-run-files criteria expected?
 
 - leave-to-ls — No: `phax ls --json` answers it, as today — abandons: one command that answers everything about a run
@@ -431,9 +441,8 @@ Recommendation: every-format — Recommended: every format. The direction asks t
 
 Recommendation: leave-to-ls — Recommended: leave it to `phax ls --json`. `phax ls --json` already answers the URL, documents its null cases, and the tests read it there. The criterion that expected it from session-info was a slip in the spec, not a need a reader has raised. Adding a field to a published answer the week of the cut widens the contract for no reported use.
 
-## 9b. Arbitrated questions
-
-None.
+Decision: leave-to-ls — by operator (Rémy Loubradou), 2026-12-11
+Why: Decided by the operator on 2026-12-11. Advocate: The strongest case for add-field: someone inspecting one run with `phax session-info --json` would get its pull request URL there, without a second command and a search through the run list. Principles: S1, S4, S5. Reversibility: cheap. Revised: none.
 
 ## 10. Implementation-planning note
 
@@ -467,3 +476,9 @@ Constraints:
 ## 11. Docs page
 
 None — No new page: the README's 'Persisted formats' section (the formats page; docs/format-stability.md does not exist) and the existing 0.47.0 entry of docs/upgrading.md carry every reader-facing change.
+
+## 12. Decision log
+
+- 2026-12-11 q-session-json decided in-this-run — operator (Rémy Loubradou)
+- 2026-12-11 q-parity-reach decided every-format — operator (Rémy Loubradou)
+- 2026-12-11 q-session-info-pr decided leave-to-ls — operator (Rémy Loubradou)
