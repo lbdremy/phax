@@ -5,8 +5,13 @@ import { existsSync, readdirSync } from "node:fs";
 import { isDeepStrictEqual } from "node:util";
 import { describe, expect, it } from "vitest";
 import * as fc from "fast-check";
+import { Result } from "effect";
 import { PACKAGE_VERSION } from "../../../packages/schemas/src/generated/index.js";
-import { withSchemaUrl } from "../../../src/schemas/persisted.js";
+import {
+  parseAdjustPlanSession,
+  toLatestAdjustPlanSession,
+} from "../../../packages/schemas/src/index.js";
+import { readAdjustPlanSessionFile, withSchemaUrl } from "../../../src/schemas/persisted.js";
 import { PHAX_RELEASE } from "../../../src/schemas/release.js";
 import { FORMAT_IDS, compareReleases, type FormatId } from "../../../src/schemas/schemaUrl.js";
 import { CURRENT_STAMPS } from "../../../src/schemas/release.js";
@@ -505,6 +510,68 @@ describe("frozen stamp ranges", () => {
       ),
     );
   });
+});
+
+// ── adjust-plan-session ─────────────────────────────────────────────────────
+// A session record phax writes, of either shape, reads back through the bridge
+// (readAdjustPlanSessionFile) and through the package (parseAdjustPlanSession, then
+// toLatestAdjustPlanSession) to the same session: the record without `$schema` or `version`.
+
+const withoutVersion = (value: unknown): Record<string, unknown> => {
+  if (!isDocument(value)) throw new Error("a pre-schema session is not an object");
+  const { version: _version, ...rest } = value;
+  return rest;
+};
+
+describe("adjust-plan-session", () => {
+  it(
+    "reads either shape back to the same session through the bridge and the package",
+    () => {
+      const entry = FORMAT_REGISTRY["adjust-plan-session"];
+      const preSchema = entry.frozen.find((frozen) => frozen.shape === "pre-schema");
+      if (preSchema === undefined) throw new Error("adjust-plan-session has no pre-schema shape");
+      const written = fc.oneof(
+        entry.valid().map((value) => ({
+          shape: "current" as const,
+          document: entry.write(value),
+          session: withoutSchema(value),
+        })),
+        preSchema.stamped().map(({ document }) => ({
+          shape: "pre-schema" as const,
+          document,
+          session: withoutVersion(document),
+        })),
+      );
+      checkProperty(written, ({ shape, document, session }) => {
+        const bridged = readAdjustPlanSessionFile("session.json", document);
+        if (Result.isFailure(bridged)) {
+          throw new Error(`the bridge refused a ${shape} session: ${bridged.failure.message}`);
+        }
+        if (bridged.success.shape !== shape) {
+          throw new Error(`the bridge read a ${shape} session as ${bridged.success.shape}`);
+        }
+        const parsed = parseAdjustPlanSession(document);
+        if (!parsed.ok)
+          throw new Error(
+            `the package refused a ${shape} session: ${parsed.error.path}: ${parsed.error.message}`,
+          );
+        if ((parsed.shape === "pre-schema") !== (shape === "pre-schema")) {
+          throw new Error(`the package read a ${shape} session as ${parsed.shape}`);
+        }
+        for (const [reader, read] of [
+          ["the bridge", bridged.success.value],
+          ["the package", toLatestAdjustPlanSession(parsed.value)],
+        ] as const) {
+          const difference = firstDifference(session, read);
+          if (difference !== undefined) {
+            throw new Error(`${reader} read a ${shape} session back differing at ${difference}`);
+          }
+        }
+        return true;
+      });
+    },
+    propertyTimeout(),
+  );
 });
 
 describe("missingGenerators", () => {
