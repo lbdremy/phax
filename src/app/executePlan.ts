@@ -530,6 +530,31 @@ function readDeclaredRecord(
   });
 }
 
+// The read-first check of a phase entered fresh, headless or interactive,
+// run first at both fresh entries: when the phase folder's
+// model-resolution.json, security.json or agent-binding.json was stamped by
+// a newer phax, it fails with RunFileNewerError before the phase's branch,
+// folder status and worktree are created, before its setup commands run,
+// and so before any brief, prompt, routing, write of the three files or
+// session.
+function refuseNewerPhaseFiles(
+  phaseFolderPath: string,
+): Effect.Effect<void, RunFileNewerError, FileSystem> {
+  return Effect.gen(function* () {
+    for (const [name, read] of [
+      ["model-resolution.json", readModelResolutionFile],
+      ["security.json", readSecurityPostureFile],
+      ["agent-binding.json", readAgentBindingFile],
+    ] as const) {
+      const file = join(phaseFolderPath, name);
+      const newer = yield* newerRunFileMessage(file, read);
+      if (newer !== null) {
+        yield* Effect.fail(new RunFileNewerError({ message: newer, file }));
+      }
+    }
+  });
+}
+
 export function executePlan(
   opts: ExecutePlanOptions,
 ): Effect.Effect<
@@ -949,31 +974,6 @@ export function executePlan(
     pair: AcceptancePair,
   ): Effect.Effect<string, FsError | AcceptanceCommitMissingError, FileSystem> {
     return acceptanceCommitOf({ runPath, shortName, phases: plan.phases, pair });
-  }
-
-  // The read-first check of a phase entered fresh, headless or interactive,
-  // run first at both fresh entries: when the phase folder's
-  // model-resolution.json, security.json or agent-binding.json was stamped by
-  // a newer phax, it fails with RunFileNewerError before the phase's branch,
-  // folder status and worktree are created, before its setup commands run,
-  // and so before any brief, prompt, routing, write of the three files or
-  // session.
-  function refuseNewerPhaseFiles(
-    phaseFolderPath: string,
-  ): Effect.Effect<void, RunFileNewerError, FileSystem> {
-    return Effect.gen(function* () {
-      for (const [name, read] of [
-        ["model-resolution.json", readModelResolutionFile],
-        ["security.json", readSecurityPostureFile],
-        ["agent-binding.json", readAgentBindingFile],
-      ] as const) {
-        const file = join(phaseFolderPath, name);
-        const newer = yield* newerRunFileMessage(file, read);
-        if (newer !== null) {
-          return yield* Effect.fail(new RunFileNewerError({ message: newer, file }));
-        }
-      }
-    });
   }
 
   // The model resolution and the security posture of a phase entered fresh,
