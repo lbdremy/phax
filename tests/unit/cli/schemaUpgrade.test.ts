@@ -3,6 +3,7 @@
 // (ac-upgrade-unreadable, ac-upgrade-outside-project).
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
+  chmodSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -15,7 +16,7 @@ import { join } from "node:path";
 import { Effect, Layer } from "effect";
 import { upgradeConfigLayers } from "../../../src/app/upgradeConfigLayers.js";
 import { FakeFileSystemImpl } from "../../../src/infra/fakes/fs.js";
-import { FileSystem, type FsError } from "../../../src/ports/fs.js";
+import { FileSystem, FsError } from "../../../src/ports/fs.js";
 import { currentSchemaUrl } from "../../../src/schemas/persisted.js";
 import { PHAX_RELEASE } from "../../../src/schemas/release.js";
 import { schemaUrl } from "../../../src/schemas/schemaUrl.js";
@@ -89,25 +90,30 @@ function gardenRepo(phaxJson: string): string {
   return repo;
 }
 
-/** A fake FileSystem that logs the path of every atomic write. */
+/** A fake FileSystem that logs the layer each write replaces: the target of every rename. One
+ *  path in `failRenameTo` fails the rename onto it. */
 class LoggingFileSystem extends FakeFileSystemImpl {
-  readonly atomicWrites: string[] = [];
+  readonly replaced: string[] = [];
+  readonly failRenameTo = new Set<string>();
 
-  override writeAtomic(path: string, content: string): Effect.Effect<void, FsError> {
-    this.atomicWrites.push(path);
-    return super.writeAtomic(path, content);
+  override rename(from: string, to: string): Effect.Effect<void, FsError> {
+    if (this.failRenameTo.has(to)) {
+      return Effect.fail(new FsError({ message: `EACCES: cannot replace ${to}` }));
+    }
+    this.replaced.push(to);
+    return super.rename(from, to);
   }
 }
 
-/** A fake FileSystem holding `files`, and the log of the paths written through it. */
+/** A fake FileSystem holding `files`, and the log of the layers replaced through it. */
 function fakeFiles(files: Readonly<Record<string, string>>): {
-  readonly fs: FakeFileSystemImpl;
+  readonly fs: LoggingFileSystem;
   readonly writes: readonly string[];
   readonly layer: Layer.Layer<FileSystem>;
 } {
   const fs = new LoggingFileSystem();
   for (const [path, text] of Object.entries(files)) fs.setFile(path, text);
-  return { fs, writes: fs.atomicWrites, layer: Layer.succeed(FileSystem, fs) };
+  return { fs, writes: fs.replaced, layer: Layer.succeed(FileSystem, fs) };
 }
 
 /** The error upgradeConfigLayers fails with from `cwd` and the home at `homePath`; a success
@@ -185,6 +191,72 @@ describe("upgradeConfigLayers", () => {
     expect(error.message.startsWith(join(homePath, "config.json"))).toBe(true);
     expect(error.message).toContain("no phax-user-overlay shape is known");
     expect(fake.writes).toEqual([]);
+  });
+
+  // F6: every stamped text is staged before any layer is replaced, and a failure names the layers
+  // rewritten and those not.
+  describe("a failed write", () => {
+    function threeOlderLayers() {
+      const repo = gardenRepo(OLDER_PHAX_JSON);
+      const homePath = join(base, "phax-home");
+      const paths = [
+        join(repo, "phax.json"),
+        join(repo, "phax.local.json"),
+        join(homePath, "config.json"),
+      ];
+      const fake = fakeFiles({
+        [paths[0] ?? ""]: OLDER_PHAX_JSON,
+        [paths[1] ?? ""]: OLDER_OVERLAY,
+        [paths[2] ?? ""]: OLDER_OVERLAY,
+      });
+      return { repo, homePath, paths, fake };
+    }
+
+    function stagedLeft(fake: ReturnType<typeof fakeFiles>, paths: readonly string[]) {
+      return paths.filter((path) => fake.fs.getFile(`${path}.phax-upgrade.tmp`) !== undefined);
+    }
+
+    it("leaves every layer as it was when the second layer cannot be written", async () => {
+      const { repo, homePath, paths, fake } = threeOlderLayers();
+      fake.fs.failWriteAtomic(`${paths[1] ?? ""}.phax-upgrade.tmp`, "ENOSPC: no space left");
+
+      const error = await refusalOf(repo, homePath, fake.layer);
+
+      expect(error).toMatchObject({
+        _tag: "ConfigLayerWriteFailedError",
+        file: paths[1],
+        rewritten: [],
+        notRewritten: paths,
+      });
+      expect(error.message.startsWith(`${paths[1] ?? ""}: cannot be written (ENOSPC`)).toBe(true);
+      expect(error.message).toContain("Rewritten: none");
+      expect(error.message).toContain(`Not rewritten: ${paths.join(", ")}`);
+      expect(fake.writes).toEqual([]);
+      expect(fake.fs.getFile(paths[0] ?? "")).toBe(OLDER_PHAX_JSON);
+      expect(fake.fs.getFile(paths[1] ?? "")).toBe(OLDER_OVERLAY);
+      expect(fake.fs.getFile(paths[2] ?? "")).toBe(OLDER_OVERLAY);
+      expect(stagedLeft(fake, paths)).toEqual([]);
+    });
+
+    it("names the layers rewritten and those not when the second layer cannot be replaced", async () => {
+      const { repo, homePath, paths, fake } = threeOlderLayers();
+      fake.fs.failRenameTo.add(paths[1] ?? "");
+
+      const error = await refusalOf(repo, homePath, fake.layer);
+
+      expect(error).toMatchObject({
+        _tag: "ConfigLayerWriteFailedError",
+        file: paths[1],
+        rewritten: [paths[0]],
+        notRewritten: [paths[1], paths[2]],
+      });
+      expect(error.message).toContain(`Rewritten: ${paths[0] ?? ""}`);
+      expect(error.message).toContain(`Not rewritten: ${paths[1] ?? ""}, ${paths[2] ?? ""}`);
+      expect(fake.writes).toEqual([paths[0]]);
+      expect(fake.fs.getFile(paths[1] ?? "")).toBe(OLDER_OVERLAY);
+      expect(fake.fs.getFile(paths[2] ?? "")).toBe(OLDER_OVERLAY);
+      expect(stagedLeft(fake, paths)).toEqual([]);
+    });
   });
 
   it("outside a project reads and stamps the home's config.json alone", async () => {
@@ -338,6 +410,34 @@ describe("phax schema upgrade", () => {
       expect(fixed.code, fixed.err).toBe(0);
     },
   );
+
+  it("exits 1 when a layer cannot be written, naming the layers rewritten and not under --json", async () => {
+    const repo = gardenRepo(OLDER_PHAX_JSON);
+    writeFileSync(join(phaxHome, "config.json"), OLDER_OVERLAY);
+    process.chdir(repo);
+    // The home folder takes no new file, so the home layer's stamped text cannot be staged.
+    chmodSync(phaxHome, 0o555);
+    try {
+      const result = await upgrade(["--json"]);
+      expect(result.code).toBe(1);
+      const errorLine = result.err.trim().split("\n").at(-1) ?? "";
+      expect(JSON.parse(errorLine)).toMatchObject({
+        kind: "error",
+        error: "ConfigLayerWriteFailedError",
+        exit: 1,
+        fields: {
+          file: join(phaxHome, "config.json"),
+          rewritten: [],
+          notRewritten: [join(repo, "phax.json"), join(phaxHome, "config.json")],
+        },
+      });
+    } finally {
+      chmodSync(phaxHome, 0o755);
+    }
+    expect(readFileSync(join(repo, "phax.json"), "utf8")).toBe(OLDER_PHAX_JSON);
+    expect(readFileSync(join(phaxHome, "config.json"), "utf8")).toBe(OLDER_OVERLAY);
+    expect(readdirSync(repo).toSorted()).toEqual([".git", "phax.json"]);
+  });
 
   it("exits 2 naming the file when a layer is refused, leaving every layer as it was", async () => {
     const repo = gardenRepo(UNREADABLE_PHAX_JSON);

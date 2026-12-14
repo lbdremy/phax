@@ -3,27 +3,15 @@
 // (only config.json outside a project). Its answer says whether it upgraded layers or found them
 // current, lists each rewritten layer with its format, and the files it wrote as written-file
 // records (none when current). A layer it cannot stamp is refused with exit 2, and nothing is
-// written.
-import { Data, Effect } from "effect";
+// written. A failed write exits 1 naming the layers rewritten and those not.
+import { Effect } from "effect";
 import * as Schema from "effect/Schema";
 import { upgradeConfigLayers } from "../../app/upgradeConfigLayers.js";
 import { NodeFileSystemLayer } from "../../infra/fs.js";
 import { FileSystem } from "../../ports/fs.js";
 import { currentSchemaUrl } from "../../schemas/persisted.js";
 import { defineGroup, reject, Written, written } from "../commandLibrary/contract/index.js";
-import {
-  defineHomeCommand,
-  exposeMessage,
-  gitRoot,
-  MessageFields,
-  recordedPath,
-  usableHomeOf,
-} from "./shared.js";
-
-/** A layer was found refusable, but writing a stamped one failed. */
-class ConfigLayerWriteFailedError extends Data.TaggedError("ConfigLayerWriteFailedError")<{
-  readonly message: string;
-}> {}
+import { defineHomeCommand, exposeMessage, gitRoot, recordedPath, usableHomeOf } from "./shared.js";
 
 const SchemaUpgradeOutput = Schema.Struct({
   kind: Schema.Literals(["upgraded", "current"]),
@@ -46,11 +34,7 @@ const schemaUpgradeCommand = defineHomeCommand({
     Effect.gen(function* () {
       const cwd = process.cwd();
       const home = yield* usableHomeOf(preflight, "schema upgrade");
-      const result = yield* upgradeConfigLayers({ cwd, home }).pipe(
-        Effect.catchTag("FsError", (error) =>
-          Effect.fail(new ConfigLayerWriteFailedError({ message: error.message })),
-        ),
-      );
+      const result = yield* upgradeConfigLayers({ cwd, home });
       const root = gitRoot(cwd);
       // Each rewritten layer as the disk holds it now: its record's format is its `$schema`.
       const records = yield* Effect.forEach(result.files, (file) =>
@@ -67,7 +51,12 @@ const schemaUpgradeCommand = defineHomeCommand({
       message: Schema.String,
       file: Schema.String,
     }),
-    ConfigLayerWriteFailedError: MessageFields,
+    ConfigLayerWriteFailedError: Schema.Struct({
+      message: Schema.String,
+      file: Schema.String,
+      rewritten: Schema.Array(Schema.String),
+      notRewritten: Schema.Array(Schema.String),
+    }),
   },
   texts: {
     ConfigLayerUpgradeRefusedError: (error) => error.message,
