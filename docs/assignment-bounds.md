@@ -10,6 +10,7 @@ A bound is a floor and a ceiling for one area, not a ranking of models. phax nev
 
 ```json
 {
+  "$schema": "https://docs.phax.run/schemas/phax-config/0.48.0.json",
   "assignments": [
     {
       "kind": "part",

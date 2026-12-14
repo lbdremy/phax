@@ -177,7 +177,7 @@ export default definePageMap({
       title: "Upgrading phax",
       source: "docs/upgrading.md",
       description:
-        "Upgrade phax, refresh the skills and phax.schema.json it copied into your repository, and the one-time steps each release asks for.",
+        "Upgrade phax, refresh the skills it copied into your repository, stamp phax.json and its overlays, and the one-time steps each release asks for.",
     },
     {
       route: "/guide/agent-session-failures",

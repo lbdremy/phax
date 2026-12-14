@@ -10,6 +10,7 @@ Add an `acceptance` key to `phax.json`, `phax.local.json` or `~/.phax/config.jso
 
 ```json
 {
+  "$schema": "https://docs.phax.run/schemas/phax-config/0.48.0.json",
   "acceptance": { "command": "node scripts/acceptance-verdicts.mjs" }
 }
 ```

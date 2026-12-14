@@ -8,6 +8,7 @@ Add an `architecture` key to `phax.json`, `phax.local.json` or `~/.phax/config.j
 
 ```json
 {
+  "$schema": "https://docs.phax.run/schemas/phax-config/0.48.0.json",
   "architecture": { "command": "acme-guard architecture" }
 }
 ```
