@@ -1,11 +1,12 @@
 import { Result, Schema } from "effect";
 import { describe, expect, it } from "vitest";
 import { formatConfigParseError } from "../../../src/schemas/formatError.js";
+import { BriefConfigSchema } from "../../../src/schemas/phaxConfig.js";
 import {
-  BriefConfigSchema,
-  decodePhaxConfig,
+  decodePhaxConfigFile,
   decodePhaxUserOverlay,
-} from "../../../src/schemas/phaxConfig.js";
+} from "../../../src/schemas/phaxConfigFormat.js";
+import { currentSchemaUrl } from "../../../src/schemas/persisted.js";
 
 const decodeBriefConfig = Schema.decodeUnknownResult(BriefConfigSchema, {
   onExcessProperty: "error",
@@ -13,7 +14,7 @@ const decodeBriefConfig = Schema.decodeUnknownResult(BriefConfigSchema, {
 });
 
 const minimalValidPhaxConfig = {
-  version: 1,
+  $schema: currentSchemaUrl("phax-config"),
   name: "test",
   beforeGate: [],
   gateProfiles: {
@@ -29,7 +30,7 @@ const PUSH_REFUSAL = '  brief.push must be "findings" or "findings-and-rules"';
 
 // The refusal lines a config layer gives for `raw`, or [] when it decodes.
 function refusalOf(
-  decode: typeof decodePhaxConfig | typeof decodePhaxUserOverlay,
+  decode: typeof decodePhaxConfigFile | typeof decodePhaxUserOverlay,
   raw: unknown,
 ): readonly string[] {
   const decoded = decode(raw);
@@ -61,7 +62,7 @@ describe("BriefConfigSchema", () => {
 
 describe("brief in phax.json", () => {
   it("decodes a config with a brief block", () => {
-    const result = decodePhaxConfig({
+    const result = decodePhaxConfigFile({
       ...minimalValidPhaxConfig,
       brief: { command: "node ./brief.mjs", push: "findings" },
     });
@@ -72,19 +73,22 @@ describe("brief in phax.json", () => {
   });
 
   it("leaves brief undefined when absent", () => {
-    const result = decodePhaxConfig(minimalValidPhaxConfig);
+    const result = decodePhaxConfigFile(minimalValidPhaxConfig);
     expect(Result.isSuccess(result) && result.success.brief).toBeUndefined();
   });
 
   it("refuses an empty command and an extra key", () => {
     expect(
       Result.isFailure(
-        decodePhaxConfig({ ...minimalValidPhaxConfig, brief: { command: "", push: "findings" } }),
+        decodePhaxConfigFile({
+          ...minimalValidPhaxConfig,
+          brief: { command: "", push: "findings" },
+        }),
       ),
     ).toBe(true);
     expect(
       Result.isFailure(
-        decodePhaxConfig({
+        decodePhaxConfigFile({
           ...minimalValidPhaxConfig,
           brief: { command: "b", push: "findings", extra: true },
         }),
@@ -96,20 +100,20 @@ describe("brief in phax.json", () => {
     ["no push", { command: "node ./brief.mjs" }],
     ["push rules", { command: "node ./brief.mjs", push: "rules" }],
   ])("refuses a brief with %s, naming brief.push and both values", (_name, brief) => {
-    expect(refusalOf(decodePhaxConfig, { ...minimalValidPhaxConfig, brief })).toEqual([
+    expect(refusalOf(decodePhaxConfigFile, { ...minimalValidPhaxConfig, brief })).toEqual([
       PUSH_REFUSAL,
     ]);
   });
 
   it("names brief.push when command is missing too", () => {
-    expect(refusalOf(decodePhaxConfig, { ...minimalValidPhaxConfig, brief: {} })).toEqual([
+    expect(refusalOf(decodePhaxConfigFile, { ...minimalValidPhaxConfig, brief: {} })).toEqual([
       "  brief.command: is missing",
       PUSH_REFUSAL,
     ]);
   });
 
   it("keeps the block's description out of a type refusal", () => {
-    const lines = refusalOf(decodePhaxConfig, {
+    const lines = refusalOf(decodePhaxConfigFile, {
       ...minimalValidPhaxConfig,
       brief: "node ./brief.mjs",
     });

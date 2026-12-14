@@ -6,6 +6,10 @@ import {
   getPhaxUserOverlayJsonSchema,
 } from "../../src/schemas/phaxConfig.js";
 import { withoutAnnotations } from "../../packages/schemas/build/equivalence.js";
+import { PhaxConfigPreSchemaSchema } from "../../src/schemas/history/phax-config/pre-schema.js";
+import { editorJsonSchema } from "../../src/schemas/schemaUrl.js";
+
+const SAFE_RECORDS_REMOTE = String.raw`^(?:https://|ssh://|git@[^\s:/]+:\S+$)`;
 
 function findGateStepSchema(node: unknown): Record<string, unknown> | undefined {
   if (node === null || typeof node !== "object") return undefined;
@@ -30,7 +34,8 @@ describe("getPhaxConfigJsonSchema", () => {
   it("has properties for all required top-level fields", () => {
     const schema = getPhaxConfigJsonSchema() as Record<string, unknown>;
     const properties = schema["properties"] as Record<string, unknown>;
-    expect(properties["version"]).toBeDefined();
+    expect(properties["$schema"]).toBeDefined();
+    expect(properties["version"]).toBeUndefined();
     expect(properties["name"]).toBeDefined();
     expect(properties["state"]).toBeDefined();
     expect(properties["gateProfiles"]).toBeDefined();
@@ -40,10 +45,11 @@ describe("getPhaxConfigJsonSchema", () => {
     const schema = getPhaxConfigJsonSchema() as Record<string, unknown>;
     const required = schema["required"] as string[];
     expect(Array.isArray(required)).toBe(true);
-    for (const field of ["version", "name", "gateProfiles"]) {
+    for (const field of ["$schema", "name", "gateProfiles"]) {
       expect(required).toContain(field);
     }
     expect(required).not.toContain("state");
+    expect(required).not.toContain("version");
   });
 
   it("lists output on a gate step with the closed enum and does not require it", () => {
@@ -61,7 +67,6 @@ describe("getPhaxConfigJsonSchema", () => {
     expect(Object.keys(schema["properties"] as object).toSorted()).toEqual(
       [
         "$schema",
-        "version",
         "name",
         "state",
         "agent",
@@ -188,11 +193,16 @@ describe("getPhaxConfigJsonSchema", () => {
     },
   );
 
-  it("commits root schema files equal to the generated ones", () => {
+  // The committed phax.schema.json is the 0.47 shape's, which the frozen module keeps; the
+  // stamped shape is published as the phax-config format instead. 0.47 stated no rule for a
+  // records remote; the frozen module states its decoder's pattern, set aside here.
+  it("commits root schema files equal to the ones the 0.47 shape and the overlay generate", () => {
     const root = new URL("../../", import.meta.url).pathname;
     const committed = JSON.parse(readFileSync(join(root, "phax.schema.json"), "utf8"));
     const committedUser = JSON.parse(readFileSync(join(root, "phax.user.schema.json"), "utf8"));
-    expect(committed).toEqual(JSON.parse(JSON.stringify(getPhaxConfigJsonSchema())));
+    expect(committed).toEqual(
+      withoutRemotePattern(JSON.parse(JSON.stringify(editorJsonSchema(PhaxConfigPreSchemaSchema)))),
+    );
     expect(committedUser).toEqual(JSON.parse(JSON.stringify(getPhaxUserOverlayJsonSchema())));
   });
 
@@ -370,6 +380,36 @@ describe("a pipe in the editor schemas", () => {
   );
 });
 
+// The schema without the records remote's pattern, which phax states since 0.48.0.
+function withoutRemotePattern(node: unknown): unknown {
+  if (Array.isArray(node)) return node.map(withoutRemotePattern);
+  if (node === null || typeof node !== "object") return node;
+  return Object.fromEntries(
+    entriesOf(node)
+      .filter(([key, value]) => !(key === "pattern" && value === SAFE_RECORDS_REMOTE))
+      .map(([key, value]) => [key, withoutRemotePattern(value)]),
+  );
+}
+
+// phax.schema.json without its `$schema` and `version` properties or their `required` entries;
+// any other file as it is.
+function withoutStampKeys(file: string, schema: unknown): unknown {
+  if (file !== "phax.schema.json") return schema;
+  const properties = Object.fromEntries(
+    entriesOf(jsonKey(schema, "properties")).filter(
+      ([key]) => key !== "$schema" && key !== "version",
+    ),
+  );
+  const required = jsonKey(schema, "required");
+  return {
+    ...Object.fromEntries(entriesOf(schema)),
+    properties,
+    ...(Array.isArray(required)
+      ? { required: required.filter((key) => key !== "$schema" && key !== "version") }
+      : {}),
+  };
+}
+
 describe("the editor schemas against 0.35.0's", () => {
   const fixtures = join(import.meta.dirname, "../fixtures/editorSchemas/0.35.0");
 
@@ -381,11 +421,16 @@ describe("the editor schemas against 0.35.0's", () => {
     const generated = JSON.parse(JSON.stringify(generate()));
     // 0.35.0 predates `code` (spec code-repository): leave it out of the generated schema.
     delete generated.properties?.code;
+    // 0.35.0 predates the stamp (spec stamped-phax-json): phax.json's `$schema` and `version`
+    // are set aside on both sides.
+    // 0.35.0 stated no rule for a records remote: the decoder's pattern is set aside.
+    const unstamped = (schema: unknown): unknown =>
+      withoutStampKeys(file, withoutRemotePattern(schema));
     // 0.35.0 predates profile objects and before-gate steps (spec gate-tolerances): the
     // generated schema is compared with each profile read as its `steps` list, and
     // without the top-level `beforeGate`.
     // 0.35.0 predates pipes (spec piped-writers): a step command is compared as its string variant.
-    const compared = asArrayProfiles(withoutPipes(contract(generated)));
-    expect(compared).toEqual(contract(released));
+    const compared = asArrayProfiles(withoutPipes(contract(unstamped(generated))));
+    expect(compared).toEqual(contract(unstamped(released)));
   });
 });

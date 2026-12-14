@@ -107,7 +107,6 @@ describe("executePlan — the Gate-Log trailer", () => {
 
   const makeConfig = (maxFixAttempts: number): ResolvedConfig => ({
     raw: {
-      version: 1,
       name: "test-project",
       state: { root: stateRoot },
       beforeGate: [],

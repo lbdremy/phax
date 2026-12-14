@@ -35,7 +35,9 @@ export const SCHEMA_URL_BASE = "https://docs.phax.run/schemas";
  * phase-handoff-answered; then the run-folder files phax wrote before
  * `$schema` and now stamps, of spec stamped-run-files, each with a pre-schema
  * shape; then the adjust-plan session record, of spec
- * stamped-run-files-follow-up, with a pre-schema shape too.
+ * stamped-run-files-follow-up, with a pre-schema shape too; then phax.json,
+ * of spec stamped-phax-json, whose pre-schema shape is the 0.47 one
+ * (`version: 1`, any `$schema`).
  */
 export const FORMAT_IDS = [
   "registry",
@@ -94,6 +96,7 @@ export const FORMAT_IDS = [
   "config-snapshot",
   "security-posture",
   "adjust-plan-session",
+  "phax-config",
 ] as const;
 
 export type FormatId = (typeof FORMAT_IDS)[number];

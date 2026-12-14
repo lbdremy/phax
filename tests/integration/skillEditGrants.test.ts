@@ -79,7 +79,6 @@ function makePlan(plannedFilesToEdit: readonly string[]): PhaxPlan {
 function makeConfig(stateRoot: string, gateCommand: string): ResolvedConfig {
   return {
     raw: {
-      version: 1,
       name: "test-project",
       state: { root: stateRoot },
       beforeGate: [],

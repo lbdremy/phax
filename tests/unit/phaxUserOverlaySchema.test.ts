@@ -1,9 +1,7 @@
 import { Result } from "effect";
 import { describe, expect, it } from "vitest";
-import {
-  decodePhaxUserOverlay,
-  getPhaxUserOverlayJsonSchema,
-} from "../../src/schemas/phaxConfig.js";
+import { getPhaxUserOverlayJsonSchema } from "../../src/schemas/phaxConfig.js";
+import { decodePhaxUserOverlay } from "../../src/schemas/phaxConfigFormat.js";
 
 describe("decodePhaxUserOverlay", () => {
   it("accepts an empty object", () => {

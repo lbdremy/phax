@@ -190,6 +190,12 @@ import type {
   LatestAdjustPlanSession,
   parseAdjustPlanSession,
   toLatestAdjustPlanSession,
+  PhaxConfig,
+  PhaxConfigPreSchema,
+  PhaxConfigShape,
+  LatestPhaxConfig,
+  parsePhaxConfig,
+  toLatestPhaxConfig,
   DecisionRecordManifestV0_25_0,
   DecisionRecordManifestV0_28_0,
   DecisionRecordManifestV0_30_0,
@@ -548,6 +554,11 @@ import type {
 } from "../../src/schemas/adjustPlanSession.js";
 import type { AdjustPlanSessionPreSchema as FrozenAdjustPlanSession } from "../../src/schemas/history/adjust-plan-session/pre-schema.js";
 import type {
+  PhaxConfig as PhaxConfigValue,
+  PhaxConfigFile as PhaxConfigFileValue,
+} from "../../src/schemas/phaxConfigFormat.js";
+import type { PhaxConfigPreSchema as FrozenPhaxConfig } from "../../src/schemas/history/phax-config/pre-schema.js";
+import type {
   DecisionRecordManifest as PhaxDecisionRecordManifest,
   DecisionRecordManifestFile as PhaxDecisionRecordManifestFile,
 } from "../../src/schemas/decisionRecord.js";
@@ -872,6 +883,7 @@ const formats: Equals<
   | "config-snapshot"
   | "security-posture"
   | "adjust-plan-session"
+  | "phax-config"
   | "architecture-request"
   | "architecture-report"
   | "oracle-request"
@@ -995,7 +1007,8 @@ const shapeIds: Equals<
   | ReviewStopShape
   | RunListShape
   | DecideVerdictsShape
-  | PhaxPlanExtractionShape,
+  | PhaxPlanExtractionShape
+  | PhaxConfigShape,
   "pre-schema" | "0.19.0" | "0.23.0" | "0.27.0" | "0.31.0" | Current<FormatId>
 > = true;
 void shapeIds;
@@ -1913,6 +1926,26 @@ void latestAdjustPlanSession.version;
 if (document.ok && document.format === "adjust-plan-session") {
   const exact: Equals<typeof document.value, FrozenAdjustPlanSession | PhaxAdjustPlanSessionFile> =
     true;
+  void exact;
+}
+// The phax.json phax 0.47 read before $schema: its frozen module's type as the
+// pre-schema shape, phax's own file type as the current one, and the
+// configuration value with neither $schema nor version.
+const phaxConfigTypes: [
+  Equals<PhaxConfig, PhaxConfigFileValue>,
+  Equals<PhaxConfigPreSchema, FrozenPhaxConfig>,
+  Equals<PhaxConfigShape, "pre-schema" | Current<"phax-config">>,
+  Equals<ShapeValue<typeof parsePhaxConfig, "pre-schema">, FrozenPhaxConfig>,
+  Equals<ShapeValue<typeof parsePhaxConfig, Current<"phax-config">>, PhaxConfigFileValue>,
+  Equals<LatestPhaxConfig, PhaxConfigValue>,
+  Equals<Parameters<typeof toLatestPhaxConfig>, [value: FrozenPhaxConfig | PhaxConfigFileValue]>,
+  // The configuration value carries neither $schema nor version
+  Equals<"$schema" extends keyof LatestPhaxConfig ? true : false, false>,
+  Equals<"version" extends keyof LatestPhaxConfig ? true : false, false>,
+] = [true, true, true, true, true, true, true, true, true];
+void phaxConfigTypes;
+if (document.ok && document.format === "phax-config") {
+  const exact: Equals<typeof document.value, FrozenPhaxConfig | PhaxConfigFileValue> = true;
   void exact;
 }
 // The decide verdicts file is born with $schema: phax's own types, both ways,

@@ -187,7 +187,6 @@ const SPELLINGS = ["./src/x.ts", "src//y.ts", "src/a/../z.ts"];
 function configAt(stateRoot: string): ResolvedConfig {
   return {
     raw: {
-      version: 1,
       name: "test-project",
       state: { root: stateRoot },
       beforeGate: [],

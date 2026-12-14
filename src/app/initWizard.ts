@@ -5,7 +5,7 @@ import { Git, type GitError } from "../ports/git.js";
 import { GitHub, type GitHubError } from "../ports/github.js";
 import { Prompt, type PromptCancelled, type PromptError } from "../ports/prompt.js";
 import { decodePackageJson, type PackageJson } from "../schemas/packageJson.js";
-import { decodePhaxConfig } from "../schemas/phaxConfig.js";
+import { readPhaxConfigFile } from "../schemas/persisted.js";
 import { resolveRecordsConfig } from "../schemas/recordsConfig.js";
 import { decodeNamespace } from "../domain/branded.js";
 import { detectName, detectPackageManager, suggestGateCommands } from "../domain/init/detect.js";
@@ -58,8 +58,11 @@ export function runInitWizard(input: {
         return { kind: "already_initialized" as const, configPath };
       }
       const existingText = yield* Effect.catch(fs.readText(configPath), () => Effect.succeed("{}"));
-      const parsedConfig = Result.getOrNull(decodePhaxConfig(safeParseJson(existingText)));
-      existingName = parsedConfig?.name;
+      // Either shape gives its name; a phax.json the bridge refuses gives none.
+      const parsedConfig = Result.getOrNull(
+        readPhaxConfigFile(configPath, safeParseJson(existingText)),
+      );
+      existingName = parsedConfig?.value.name;
 
       const reconfigure = yield* prompt.confirm({
         message: "phax.json already exists. Reconfigure it?",

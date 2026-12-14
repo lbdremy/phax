@@ -96,7 +96,6 @@ describe.skipIf(!shouldRun)("E2E semantic trace — happy-path snapshot", () => 
 
     const config: ResolvedConfig = {
       raw: {
-        version: 1,
         name: "test-project",
         state: { root: stateRoot },
         beforeGate: [],

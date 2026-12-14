@@ -19,8 +19,8 @@ import {
 import { ConfigValidationError } from "../domain/errors.js";
 import { FileSystem, type FsError } from "../ports/fs.js";
 import { Git, type GitError } from "../ports/git.js";
-import { formatConfigParseError } from "../schemas/formatError.js";
-import { decodeCodeLinkDeclaration, type ResolvedConfig } from "../schemas/phaxConfig.js";
+import { readPhaxConfigCode } from "../schemas/persisted.js";
+import type { ResolvedConfig } from "../schemas/phaxConfig.js";
 
 export interface CodeLink {
   readonly root: string;
@@ -116,24 +116,23 @@ export function readPhaxJsonObject(
 }
 
 /**
- * The root a phax.json's `code` key declares, decoded alone: the rest of the file is not read.
- * A key that does not decode, or a root that is not canonical, refuses naming `configPath`.
+ * The root a phax.json's `code` key declares, read alone through the bridge in either shape (the
+ * rest of the file is not read), or null when it declares none. A stamp newer than this phax (or
+ * one naming another format), a key that does not decode, or a root that is not canonical,
+ * refuses naming `configPath`.
  */
-export function declaredCodeRoot(
+function codeRootDeclaration(
   raw: Readonly<Record<string, unknown>>,
   configPath: string,
-): Effect.Effect<string, ConfigValidationError> {
-  const input = { code: raw["code"] };
-  const decoded = decodeCodeLinkDeclaration(input);
-  if (Result.isFailure(decoded)) {
+): Effect.Effect<string | null, ConfigValidationError> {
+  const read = readPhaxConfigCode(configPath, raw);
+  if (Result.isFailure(read)) {
     return Effect.fail(
-      new ConfigValidationError({
-        message: `Invalid code link in "${configPath}":\n${formatConfigParseError(input, decoded.failure)}`,
-        path: configPath,
-      }),
+      new ConfigValidationError({ message: read.failure.message, path: configPath }),
     );
   }
-  const root = decoded.success.code.root;
+  if (read.success === null) return Effect.succeed(null);
+  const root = read.success.root;
   const problem = codeRootProblem(root);
   if (problem !== null) {
     return Effect.fail(
@@ -144,13 +143,33 @@ export function declaredCodeRoot(
 }
 
 /**
+ * The root a phax.json that holds a `code` key declares (`codeRootDeclaration`), refusing as
+ * it refuses, and naming `configPath` when the key is absent after all.
+ */
+export function declaredCodeRoot(
+  raw: Readonly<Record<string, unknown>>,
+  configPath: string,
+): Effect.Effect<string, ConfigValidationError> {
+  return Effect.flatMap(codeRootDeclaration(raw, configPath), (root) =>
+    root === null
+      ? Effect.fail(
+          new ConfigValidationError({
+            message: `${configPath}: declares no "code"`,
+            path: configPath,
+          }),
+        )
+      : Effect.succeed(root),
+  );
+}
+
+/**
  * The code link a transition records: only a plan's approval reads one, and it reads nothing
  * of the configuration but the `code` key of the project's phax.json (found from `cwd`, as
  * every command finds it), so no other config problem, in phax.json or an overlay, blocks an
  * approval. Null for every other transition, and when phax.json is absent or declares no
- * `code`. A phax.json phax cannot read as an object, a `code` key that does not decode, and a
- * declared root that fails its checks refuse: a project that may declare a link never gets a
- * plan approval recorded without its code baseline.
+ * `code`. A phax.json phax cannot read as an object, one stamped newer than this phax, a `code`
+ * key that does not decode, and a declared root that fails its checks refuse: a project that may
+ * declare a link never gets a plan approval recorded without its code baseline.
  */
 export function resolveApprovalCodeLink(input: {
   readonly repoRoot: string;
@@ -174,8 +193,8 @@ export function resolveApprovalCodeLink(input: {
         }),
       );
     }
-    if (!Object.hasOwn(read.raw, "code")) return null;
-    const root = yield* declaredCodeRoot(read.raw, configPath);
+    const root = yield* codeRootDeclaration(read.raw, configPath);
+    if (root === null) return null;
     return yield* checkCodeRoot({ repoRoot, root, configPath });
   });
 }

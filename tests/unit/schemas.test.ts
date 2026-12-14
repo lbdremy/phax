@@ -1,6 +1,7 @@
 import { Result } from "effect";
 import { describe, expect, it } from "vitest";
-import { decodePhaxConfig } from "../../src/schemas/phaxConfig.js";
+import { decodePhaxConfigFile } from "../../src/schemas/phaxConfigFormat.js";
+import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import { decodePhaxPlanFile, PhaxPlanFileSchema } from "../../src/schemas/phaxPlan.js";
 import { CURRENT_STAMPS } from "../../src/schemas/release.js";
 import { decodeRegistryFile } from "../../src/schemas/registry.js";
@@ -8,7 +9,7 @@ import { draft07JsonSchema, schemaUrl } from "../../src/schemas/schemaUrl.js";
 import { decodePhaseStatusFile, decodeRunStatusFile } from "../../src/schemas/status.js";
 
 const validConfig = {
-  version: 1,
+  $schema: currentSchemaUrl("phax-config"),
   name: "my-project",
   state: { root: "~/.phax" },
   beforeGate: [],
@@ -21,9 +22,9 @@ const validConfig = {
   },
 } as const;
 
-describe("decodePhaxConfig", () => {
+describe("decodePhaxConfigFile", () => {
   it("accepts a minimal valid config", () => {
-    expect(Result.isSuccess(decodePhaxConfig(validConfig))).toBe(true);
+    expect(Result.isSuccess(decodePhaxConfigFile(validConfig))).toBe(true);
   });
 
   it("accepts a full config with all optional fields", () => {
@@ -49,11 +50,16 @@ describe("decodePhaxConfig", () => {
       },
       workspaces: [{ id: "frontend", name: "Frontend", path: "./packages/ui" }],
     };
-    expect(Result.isSuccess(decodePhaxConfig(full))).toBe(true);
+    expect(Result.isSuccess(decodePhaxConfigFile(full))).toBe(true);
   });
 
-  it("rejects a config with version != 1", () => {
-    expect(Result.isFailure(decodePhaxConfig({ ...validConfig, version: 2 }))).toBe(true);
+  it("rejects a stamped config that carries version, the pre-schema key", () => {
+    expect(Result.isFailure(decodePhaxConfigFile({ ...validConfig, version: 1 }))).toBe(true);
+  });
+
+  it("rejects a config without $schema", () => {
+    const { $schema: _, ...unstamped } = validConfig;
+    expect(Result.isFailure(decodePhaxConfigFile(unstamped))).toBe(true);
   });
 
   it("rejects a config with an empty gate profile command array", () => {
@@ -62,21 +68,21 @@ describe("decodePhaxConfig", () => {
       beforeGate: [],
       gateProfiles: { fast: { protectedPaths: [], beforeGate: [], steps: [] } },
     };
-    expect(Result.isFailure(decodePhaxConfig(bad))).toBe(true);
+    expect(Result.isFailure(decodePhaxConfigFile(bad))).toBe(true);
   });
 
   it("rejects a config with excess properties", () => {
-    expect(Result.isFailure(decodePhaxConfig({ ...validConfig, unknown: "field" }))).toBe(true);
+    expect(Result.isFailure(decodePhaxConfigFile({ ...validConfig, unknown: "field" }))).toBe(true);
   });
 
   it("rejects a config missing the required name field", () => {
     const { name: _, ...noName } = validConfig;
-    expect(Result.isFailure(decodePhaxConfig(noName))).toBe(true);
+    expect(Result.isFailure(decodePhaxConfigFile(noName))).toBe(true);
   });
 
   it("rejects a config with a leftover project struct as an excess property", () => {
     const bad = { ...validConfig, project: { name: "x", type: "single-package" } };
-    expect(Result.isFailure(decodePhaxConfig(bad))).toBe(true);
+    expect(Result.isFailure(decodePhaxConfigFile(bad))).toBe(true);
   });
 
   it("rejects a config with maxFixAttempts out of range", () => {
@@ -84,7 +90,7 @@ describe("decodePhaxConfig", () => {
       ...validConfig,
       agent: { maxFixAttempts: 11 },
     };
-    expect(Result.isFailure(decodePhaxConfig(bad))).toBe(true);
+    expect(Result.isFailure(decodePhaxConfigFile(bad))).toBe(true);
   });
 
   it("accepts agent.extractPlan with model and effort", () => {
@@ -94,7 +100,7 @@ describe("decodePhaxConfig", () => {
         extractPlan: { model: "claude-haiku-4-5-20251001", effort: "low" },
       },
     };
-    expect(Result.isSuccess(decodePhaxConfig(cfg))).toBe(true);
+    expect(Result.isSuccess(decodePhaxConfigFile(cfg))).toBe(true);
   });
 
   it("accepts agent.extractPlan with only model", () => {
@@ -102,7 +108,7 @@ describe("decodePhaxConfig", () => {
       ...validConfig,
       agent: { extractPlan: { model: "claude-sonnet-4-6" } },
     };
-    expect(Result.isSuccess(decodePhaxConfig(cfg))).toBe(true);
+    expect(Result.isSuccess(decodePhaxConfigFile(cfg))).toBe(true);
   });
 
   it("accepts agent.extractPlan with only effort", () => {
@@ -110,7 +116,7 @@ describe("decodePhaxConfig", () => {
       ...validConfig,
       agent: { extractPlan: { effort: "medium" } },
     };
-    expect(Result.isSuccess(decodePhaxConfig(cfg))).toBe(true);
+    expect(Result.isSuccess(decodePhaxConfigFile(cfg))).toBe(true);
   });
 
   it("accepts agent.extractPlan as an empty object", () => {
@@ -118,7 +124,7 @@ describe("decodePhaxConfig", () => {
       ...validConfig,
       agent: { extractPlan: {} },
     };
-    expect(Result.isSuccess(decodePhaxConfig(cfg))).toBe(true);
+    expect(Result.isSuccess(decodePhaxConfigFile(cfg))).toBe(true);
   });
 
   it("rejects agent.extractPlan with invalid effort", () => {
@@ -126,7 +132,7 @@ describe("decodePhaxConfig", () => {
       ...validConfig,
       agent: { extractPlan: { effort: "extreme" } },
     };
-    expect(Result.isFailure(decodePhaxConfig(cfg))).toBe(true);
+    expect(Result.isFailure(decodePhaxConfigFile(cfg))).toBe(true);
   });
 
   it("rejects agent.extractPlan with excess properties", () => {
@@ -134,37 +140,37 @@ describe("decodePhaxConfig", () => {
       ...validConfig,
       agent: { extractPlan: { unknown: "field" } },
     };
-    expect(Result.isFailure(decodePhaxConfig(cfg))).toBe(true);
+    expect(Result.isFailure(decodePhaxConfigFile(cfg))).toBe(true);
   });
 
   it("accepts fileReconciliation with mode report_only", () => {
     const cfg = { ...validConfig, fileReconciliation: { mode: "report_only" } };
-    expect(Result.isSuccess(decodePhaxConfig(cfg))).toBe(true);
+    expect(Result.isSuccess(decodePhaxConfigFile(cfg))).toBe(true);
   });
 
   it("accepts fileReconciliation with mode warn", () => {
     const cfg = { ...validConfig, fileReconciliation: { mode: "warn" } };
-    expect(Result.isSuccess(decodePhaxConfig(cfg))).toBe(true);
+    expect(Result.isSuccess(decodePhaxConfigFile(cfg))).toBe(true);
   });
 
   it("rejects fileReconciliation with an unknown mode", () => {
     const cfg = { ...validConfig, fileReconciliation: { mode: "fail_on_missing" } };
-    expect(Result.isFailure(decodePhaxConfig(cfg))).toBe(true);
+    expect(Result.isFailure(decodePhaxConfigFile(cfg))).toBe(true);
   });
 
   it("rejects fileReconciliation with excess properties", () => {
     const cfg = { ...validConfig, fileReconciliation: { mode: "warn", extra: true } };
-    expect(Result.isFailure(decodePhaxConfig(cfg))).toBe(true);
+    expect(Result.isFailure(decodePhaxConfigFile(cfg))).toBe(true);
   });
 
   it("accepts a config with no fileReconciliation field", () => {
-    expect(Result.isSuccess(decodePhaxConfig(validConfig))).toBe(true);
+    expect(Result.isSuccess(decodePhaxConfigFile(validConfig))).toBe(true);
   });
 
   it("rejects non-object input", () => {
-    expect(Result.isFailure(decodePhaxConfig("not-an-object"))).toBe(true);
-    expect(Result.isFailure(decodePhaxConfig(null))).toBe(true);
-    expect(Result.isFailure(decodePhaxConfig(42))).toBe(true);
+    expect(Result.isFailure(decodePhaxConfigFile("not-an-object"))).toBe(true);
+    expect(Result.isFailure(decodePhaxConfigFile(null))).toBe(true);
+    expect(Result.isFailure(decodePhaxConfigFile(42))).toBe(true);
   });
 });
 

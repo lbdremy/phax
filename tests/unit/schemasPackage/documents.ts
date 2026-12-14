@@ -152,6 +152,11 @@ import {
 } from "../../../src/schemas/history/adjust-plan-session/pre-schema.js";
 import { AdjustPlanSessionFileSchema } from "../../../src/schemas/adjustPlanSession.js";
 import {
+  PhaxConfigPreSchemaSchema,
+  type PhaxConfigPreSchema,
+} from "../../../src/schemas/history/phax-config/pre-schema.js";
+import { PhaxConfigFileSchema } from "../../../src/schemas/phaxConfigFormat.js";
+import {
   RunStatusPreSchemaSchema,
   type RunStatusPreSchema,
 } from "../../../src/schemas/history/run-status/pre-schema.js";
@@ -590,6 +595,20 @@ const adjustPlanSession: AdjustPlanSessionPreSchema = {
   updatedAt: UPDATED_AT,
 };
 
+// The phax.json of a made-up garden repository, as phax 0.47 read it.
+const phaxConfig: PhaxConfigPreSchema = {
+  version: 1,
+  name: "garden",
+  beforeGate: [],
+  gateProfiles: {
+    standard: {
+      protectedPaths: [],
+      beforeGate: [],
+      steps: [{ command: "pnpm test", surface: "local", firing: "every-phase", output: "log" }],
+    },
+  },
+};
+
 const phaseFileReconciliation: PhaseFileReconciliationPreSchema = {
   phaseId: "phase-01",
   createdAsPlanned: ["src/example.ts"],
@@ -992,6 +1011,7 @@ export const preSchemaDocuments: { readonly [F in PreSchemaFormatId]: Doc } = {
   "config-snapshot": encoded(ConfigSnapshotPreSchemaSchema, configSnapshot),
   "security-posture": encoded(SecurityPosturePreSchemaSchema, securityPosture),
   "adjust-plan-session": encoded(AdjustPlanSessionPreSchemaSchema, adjustPlanSession),
+  "phax-config": encoded(PhaxConfigPreSchemaSchema, phaxConfig),
 };
 
 /** A pre-schema value as phax holds it in memory: the same fields, without `version`. */
@@ -1728,6 +1748,7 @@ export const validDocuments: { readonly [F in FormatId]: Doc } = {
     AdjustPlanSessionFileSchema,
     withSchemaUrl("adjust-plan-session", stepped(adjustPlanSession)),
   ),
+  "phax-config": encoded(PhaxConfigFileSchema, withSchemaUrl("phax-config", stepped(phaxConfig))),
   "handoff-findings": encoded(
     HandoffFindingsFileSchema,
     withSchemaUrl("handoff-findings", {

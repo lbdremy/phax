@@ -1,7 +1,7 @@
 import { Result } from "effect";
 import { describe, expect, it } from "vitest";
 import { buildPhaxConfig, type WizardAnswers } from "../../src/domain/init/buildConfig.js";
-import { decodePhaxConfig } from "../../src/schemas/phaxConfig.js";
+import { readPhaxConfigFile } from "../../src/schemas/persisted.js";
 
 const baseAnswers: WizardAnswers = {
   name: "my-project",
@@ -83,10 +83,10 @@ describe("buildPhaxConfig", () => {
     expect(config.publish?.createPullRequest).toBe(false);
   });
 
-  it("output decodes cleanly through decodePhaxConfig", () => {
+  it("output reads through the bridge as the pre-schema shape", () => {
     const config = buildPhaxConfig(baseAnswers);
-    const decoded = decodePhaxConfig(config);
-    expect(Result.isSuccess(decoded)).toBe(true);
+    const decoded = readPhaxConfigFile("phax.json", config);
+    expect(Result.getOrThrow(decoded).shape).toBe("pre-schema");
   });
 
   it("output with all toggles on also decodes cleanly", () => {
@@ -97,13 +97,13 @@ describe("buildPhaxConfig", () => {
       publishPushBranch: true,
       publishCreatePr: true,
     });
-    const decoded = decodePhaxConfig(config);
-    expect(Result.isSuccess(decoded)).toBe(true);
+    const decoded = readPhaxConfigFile("phax.json", config);
+    expect(Result.getOrThrow(decoded).shape).toBe("pre-schema");
   });
 
   it("output with empty commands also decodes cleanly", () => {
     const config = buildPhaxConfig({ ...baseAnswers, gateCommands: [] });
-    const decoded = decodePhaxConfig(config);
-    expect(Result.isSuccess(decoded)).toBe(true);
+    const decoded = readPhaxConfigFile("phax.json", config);
+    expect(Result.getOrThrow(decoded).shape).toBe("pre-schema");
   });
 });

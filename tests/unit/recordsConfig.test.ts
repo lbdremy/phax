@@ -6,7 +6,8 @@ import {
   RecordsRemoteSchema,
   resolveRecordsConfig,
 } from "../../src/schemas/recordsConfig.js";
-import { decodePhaxConfig } from "../../src/schemas/phaxConfig.js";
+import { decodePhaxConfigFile } from "../../src/schemas/phaxConfigFormat.js";
+import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 
 const decodeRecordsConfig = Schema.decodeUnknownResult(RecordsConfigSchema, {
   onExcessProperty: "error",
@@ -19,7 +20,7 @@ const decodeRecordsDestination = Schema.decodeUnknownResult(RecordsDestinationSc
 const decodeRecordsRemote = Schema.decodeUnknownResult(RecordsRemoteSchema, { reportInput: true });
 
 const minimalValidPhaxConfig = {
-  version: 1,
+  $schema: currentSchemaUrl("phax-config"),
   name: "test",
   beforeGate: [],
   gateProfiles: {
@@ -176,7 +177,7 @@ describe("resolveRecordsConfig", () => {
 
 describe("PhaxConfigSchema with records block", () => {
   it("decodes phax.json with a records block present", () => {
-    const result = decodePhaxConfig({
+    const result = decodePhaxConfigFile({
       ...minimalValidPhaxConfig,
       records: { transcript: true, destination: { kind: "in-repo" }, autoPush: true },
     });
@@ -187,7 +188,7 @@ describe("PhaxConfigSchema with records block", () => {
   });
 
   it("decodes phax.json without a records block", () => {
-    const result = decodePhaxConfig(minimalValidPhaxConfig);
+    const result = decodePhaxConfigFile(minimalValidPhaxConfig);
     expect(Result.isSuccess(result)).toBe(true);
     if (Result.isSuccess(result)) {
       expect(result.success.records).toBeUndefined();
@@ -195,7 +196,7 @@ describe("PhaxConfigSchema with records block", () => {
   });
 
   it("rejects a records block with an unsafe remote", () => {
-    const result = decodePhaxConfig({
+    const result = decodePhaxConfigFile({
       ...minimalValidPhaxConfig,
       records: {
         transcript: true,

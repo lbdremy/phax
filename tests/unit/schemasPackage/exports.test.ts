@@ -33,6 +33,7 @@ import * as globalFileReconciliation from "../../../src/schemas/history/global-f
 import * as configSnapshot from "../../../src/schemas/history/config-snapshot/pre-schema.js";
 import * as securityPosture from "../../../src/schemas/history/security-posture/pre-schema.js";
 import * as adjustPlanSession from "../../../src/schemas/history/adjust-plan-session/pre-schema.js";
+import * as phaxConfig from "../../../src/schemas/history/phax-config/pre-schema.js";
 import * as complianceReview from "../../../src/schemas/history/compliance-review/pre-schema.js";
 import * as gateAttribution from "../../../src/schemas/history/gate-attribution/pre-schema.js";
 import * as phaseFileReconciliation from "../../../src/schemas/history/phase-file-reconciliation/pre-schema.js";
@@ -75,6 +76,7 @@ const FROZEN_MODULES: { readonly [F in PreSchemaFormatId]: object } = {
   "config-snapshot": configSnapshot,
   "security-posture": securityPosture,
   "adjust-plan-session": adjustPlanSession,
+  "phax-config": phaxConfig,
 };
 
 function pascal(id: FormatId): string {
@@ -181,6 +183,8 @@ describe("schemas package entry", () => {
       "PhaseStatusV0_17_0Schema",
       "PhaseStatusV0_20_0Schema",
       "PhaseStatusV0_26_0Schema",
+      "PhaxConfigPreSchemaSchema",
+      "PhaxConfigSchema",
       "PhaxPlanExtractionSchema",
       "PhaxPlanExtractionV0_32_0Schema",
       "PhaxPlanExtractionV0_33_0Schema",
@@ -281,6 +285,7 @@ describe("schemas package entry", () => {
       "parsePhaseHandoff",
       "parsePhaseRecordManifest",
       "parsePhaseStatus",
+      "parsePhaxConfig",
       "parsePhaxPlan",
       "parsePhaxPlanExtraction",
       "parsePlanApprovalRecord",
@@ -337,6 +342,7 @@ describe("schemas package entry", () => {
       "toLatestPhaseHandoff",
       "toLatestPhaseRecordManifest",
       "toLatestPhaseStatus",
+      "toLatestPhaxConfig",
       "toLatestPhaxPlan",
       "toLatestPhaxPlanExtraction",
       "toLatestPlanApprovalRecord",

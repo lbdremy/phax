@@ -105,7 +105,6 @@ function makeCapturingTelemetryLayer(): {
 function configAt(stateRoot: string): ResolvedConfig {
   return {
     raw: {
-      version: 1,
       name: "routing-test",
       state: { root: stateRoot },
       beforeGate: [],

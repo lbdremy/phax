@@ -126,7 +126,6 @@ function configAt(
 ): ResolvedConfig {
   return {
     raw: {
-      version: 1,
       name: "disabled-test",
       state: { root: stateRoot },
       beforeGate: [],

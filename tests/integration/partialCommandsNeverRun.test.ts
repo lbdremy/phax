@@ -115,7 +115,6 @@ describe("partial commands are never run", () => {
 
     const config: ResolvedConfig = {
       raw: {
-        version: 1,
         name: "test-project",
         state: { root },
         beforeGate: [],

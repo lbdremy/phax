@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { decodeCodeReviewV0_29_0 } from "../../../../src/schemas/history/code-review/0.29.0.js";
 import { decodeRunStatusV0_26_0 } from "../../../../src/schemas/history/run-status/0.26.0.js";
 import { currentSchemaUrl } from "../../../../src/schemas/persisted.js";
-import { decodePhaxConfig } from "../../../../src/schemas/phaxConfig.js";
+import { decodePhaxConfigFile } from "../../../../src/schemas/phaxConfigFormat.js";
 import { PlanDocumentFileSchema } from "../../../../src/schemas/planDocument.js";
 import { refusalsOf } from "../../../../src/schemas/refusal/adapter.js";
 import type { Refusal, RefusalPath } from "../../../../src/schemas/refusal/model.js";
@@ -131,7 +131,8 @@ describe("refusalsOf on phax's real decoders", () => {
 
   it("keeps the config decoder's order, collapsing literal unions and dropping `undefined` alternatives", () => {
     const error = refused(
-      decodePhaxConfig({
+      decodePhaxConfigFile({
+        $schema: currentSchemaUrl("phax-config"),
         version: 2,
         name: "",
         colour: 1,

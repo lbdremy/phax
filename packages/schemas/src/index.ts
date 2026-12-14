@@ -136,6 +136,7 @@ import {
   type ConfigSnapshotShapes,
   type SecurityPostureShapes,
 } from "./formats/runFiles.js";
+import { phaxConfigFormat, type PhaxConfigShapes } from "./formats/configLayers.js";
 import type { FormatId } from "../../../src/schemas/schemaUrl.js";
 import { makeDocumentParser } from "./document.js";
 import type { IdentifiedDocument, Parsed, ParsedDocument, ParsedShape } from "./parsed.js";
@@ -617,6 +618,17 @@ export {
   type AdjustPlanSessionShape,
   type LatestAdjustPlanSession,
 } from "./formats/runFiles.js";
+export {
+  PhaxConfigFileSchema as PhaxConfigSchema,
+  type PhaxConfigFile as PhaxConfig,
+} from "../../../src/schemas/phaxConfigFormat.js";
+export {
+  parsePhaxConfig,
+  toLatestPhaxConfig,
+  type LatestPhaxConfig,
+  type PhaxConfigShape,
+  type PhaxConfigShapes,
+} from "./formats/configLayers.js";
 
 // The answer a decide session returns for a hand-authored spec or plan: since
 // 0.32.0 one format per kind, whose schema and type are phax's own file schema
@@ -1062,6 +1074,10 @@ export {
   AdjustPlanSessionPreSchemaSchema,
   type AdjustPlanSessionPreSchema,
 } from "../../../src/schemas/history/adjust-plan-session/pre-schema.js";
+export {
+  PhaxConfigPreSchemaSchema,
+  type PhaxConfigPreSchema,
+} from "../../../src/schemas/history/phax-config/pre-schema.js";
 
 // Fails to compile when a format id has no entry: parseDocument reads every one.
 type EveryFormat<M extends { readonly [F in FormatId]: unknown }> = M;
@@ -1116,6 +1132,7 @@ type DocumentShapes = EveryFormat<{
   "config-snapshot": ConfigSnapshotShapes;
   "security-posture": SecurityPostureShapes;
   "adjust-plan-session": AdjustPlanSessionShapes;
+  "phax-config": PhaxConfigShapes;
   "phax-plan-extraction": PhaxPlanExtractionShapes;
   "spec-hand-decision-answer": SpecHandDecisionAnswerShapes;
   "plan-hand-decision-answer": PlanHandDecisionAnswerShapes;
@@ -1187,6 +1204,7 @@ export const parseDocument: (input: unknown) => ParsedDocument<DocumentShapes> =
     "config-snapshot": configSnapshotFormat,
     "security-posture": securityPostureFormat,
     "adjust-plan-session": adjustPlanSessionFormat,
+    "phax-config": phaxConfigFormat,
     "phax-plan-extraction": phaxPlanExtractionFormat,
     "spec-hand-decision-answer": specHandDecisionAnswerFormat,
     "plan-hand-decision-answer": planHandDecisionAnswerFormat,

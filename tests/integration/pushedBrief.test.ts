@@ -175,7 +175,6 @@ function requestFileOf(phaseId: string): string {
 function makeConfig(brief: BriefConfig | undefined): ResolvedConfig {
   return {
     raw: {
-      version: 1,
       name: "test-project",
       state: { root: stateRoot },
       beforeGate: [],

@@ -2,7 +2,8 @@ import { Result, Schema } from "effect";
 import { describe, expect, it } from "vitest";
 import { AssignmentsSchema } from "../../../src/schemas/assignments.js";
 import { formatConfigParseError } from "../../../src/schemas/formatError.js";
-import { decodePhaxConfig } from "../../../src/schemas/phaxConfig.js";
+import { decodePhaxConfigFile } from "../../../src/schemas/phaxConfigFormat.js";
+import { currentSchemaUrl } from "../../../src/schemas/persisted.js";
 
 const decodeAssignments = Schema.decodeUnknownResult(AssignmentsSchema, {
   onExcessProperty: "error",
@@ -31,7 +32,7 @@ const [PART, GLOBS] = EXAMPLE as unknown as [Record<string, unknown>, Record<str
 /** The config decode refusal for a phax.json carrying these assignments, or "OK". */
 function configRefusal(assignments: unknown): string {
   const raw = {
-    version: 1,
+    $schema: currentSchemaUrl("phax-config"),
     name: "acme-billing",
     beforeGate: [],
     gateProfiles: {
@@ -43,7 +44,7 @@ function configRefusal(assignments: unknown): string {
     },
     assignments,
   };
-  const decoded = decodePhaxConfig(raw);
+  const decoded = decodePhaxConfigFile(raw);
   return Result.isFailure(decoded) ? formatConfigParseError(raw, decoded.failure) : "OK";
 }
 
@@ -121,7 +122,7 @@ describe("phax.json assignments decode messages", () => {
 
   it("leaves every other path dotted", () => {
     const raw = {
-      version: 1,
+      $schema: currentSchemaUrl("phax-config"),
       name: "acme-billing",
       beforeGate: [],
       gateProfiles: {
@@ -132,7 +133,7 @@ describe("phax.json assignments decode messages", () => {
         },
       },
     };
-    const decoded = decodePhaxConfig(raw);
+    const decoded = decodePhaxConfigFile(raw);
     expect(Result.isFailure(decoded) && formatConfigParseError(raw, decoded.failure)).toMatch(
       /^ {2}gateProfiles\.fast\.steps\.0\.surface: /,
     );

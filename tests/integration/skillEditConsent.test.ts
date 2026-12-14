@@ -83,7 +83,6 @@ function makeConfig(stateRoot: string, protectedGlobs?: readonly string[]): Reso
       profiles: {},
     },
     raw: {
-      version: 1,
       name: "test-project",
       state: { root: stateRoot },
       beforeGate: [],

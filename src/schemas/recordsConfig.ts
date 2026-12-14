@@ -7,9 +7,13 @@ function isSafeRecordsRemote(remote: string): boolean {
   return /^git@[^\s:/]+:\S+$/.test(remote);
 }
 
+// The same rule as `isSafeRecordsRemote`, for the published JSON Schema.
+const SAFE_RECORDS_REMOTE_PATTERN = String.raw`^(?:https://|ssh://|git@[^\s:/]+:\S+$)`;
+
 export const RecordsRemoteSchema = Schema.NonEmptyString.check(
   Schema.makeFilter(isSafeRecordsRemote, {
     message: `records.destination.remote must be an https://, ssh://, or git@host:path URL`,
+    toJsonSchema: () => ({ pattern: SAFE_RECORDS_REMOTE_PATTERN }),
   }),
 );
 

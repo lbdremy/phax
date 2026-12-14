@@ -41,7 +41,6 @@ const minimalConfig: ResolvedConfig = {
   extractPlanModel: "claude-sonnet-4-6",
   extractPlanEffort: "medium",
   raw: {
-    version: 1,
     name: "test-project",
     state: { root: "/home/user/.phax" },
     agent: { extractPlan: { model: "claude-sonnet-4-6", effort: "medium" } },

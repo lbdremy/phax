@@ -169,7 +169,6 @@ function configOf(repoRoot: string, stateRoot: string): ResolvedConfig {
   return {
     protection: { configPath: "phax.json", global: null, beforeGate: [], profiles: {} },
     raw: {
-      version: 1,
       name: NAMESPACE,
       state: { root: stateRoot },
       beforeGate: [],

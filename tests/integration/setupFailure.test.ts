@@ -70,7 +70,6 @@ describe("executePlan — setup command failure", () => {
 
     const config: ResolvedConfig = {
       raw: {
-        version: 1,
         name: "test-project",
         state: { root: stateRoot },
         beforeGate: [],
@@ -161,7 +160,6 @@ describe("executePlan — setup command failure", () => {
 
     const config: ResolvedConfig = {
       raw: {
-        version: 1,
         name: "test-project",
         state: { root: stateRoot },
         beforeGate: [],
@@ -252,7 +250,6 @@ describe("executePlan — setup command failure", () => {
 
     const config: ResolvedConfig = {
       raw: {
-        version: 1,
         name: "test-project",
         state: { root: stateRoot },
         beforeGate: [],

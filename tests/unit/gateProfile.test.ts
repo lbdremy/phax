@@ -6,7 +6,6 @@ import {
   undefinedGateProfileMessage,
 } from "../../src/domain/gate/gateProfile.js";
 import {
-  decodePhaxConfig,
   resolveAuthoringConfig,
   resolveCodeReviewConfig,
   resolveComplianceReviewConfig,
@@ -14,6 +13,8 @@ import {
   type GateStep,
   type ResolvedConfig,
 } from "../../src/schemas/phaxConfig.js";
+import { decodePhaxConfigFile } from "../../src/schemas/phaxConfigFormat.js";
+import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import { resolveRecordsConfig } from "../../src/schemas/recordsConfig.js";
 
 function step(command: string, surface: GateStep["surface"] = "local"): GateStep {
@@ -22,7 +23,6 @@ function step(command: string, surface: GateStep["surface"] = "local"): GateStep
 
 function makeConfig(overrides?: Partial<ResolvedConfig["raw"]>): ResolvedConfig {
   const raw: ResolvedConfig["raw"] = {
-    version: 1,
     name: "test-project",
     state: { root: "~/.phax" },
     beforeGate: [],
@@ -286,13 +286,13 @@ describe("undefinedGateProfileMessage", () => {
 
 describe("gate profile decode (attributed steps)", () => {
   const baseConfig = {
-    version: 1,
+    $schema: currentSchemaUrl("phax-config"),
     name: "test-project",
     security: { agentCommands: [] },
   };
 
   it("accepts a profile of attributed steps", () => {
-    const decoded = decodePhaxConfig({
+    const decoded = decodePhaxConfigFile({
       ...baseConfig,
       beforeGate: [],
       gateProfiles: {
@@ -307,7 +307,7 @@ describe("gate profile decode (attributed steps)", () => {
   });
 
   it("rejects the old flat-array (command-string) profile form, naming the profile", () => {
-    const decoded = decodePhaxConfig({
+    const decoded = decodePhaxConfigFile({
       ...baseConfig,
       beforeGate: [],
       gateProfiles: {
@@ -325,7 +325,7 @@ describe("gate profile decode (attributed steps)", () => {
   });
 
   it("rejects a profile written as a list of steps", () => {
-    const decoded = decodePhaxConfig({
+    const decoded = decodePhaxConfigFile({
       ...baseConfig,
       beforeGate: [],
       gateProfiles: { full: [{ command: "pnpm test", surface: "local", firing: "every-phase" }] },
@@ -340,7 +340,7 @@ describe("gate profile decode (attributed steps)", () => {
       steps: [{ command: "pnpm test", surface: "local", firing: "every-phase" }],
     };
     delete profile[key];
-    const decoded = decodePhaxConfig({
+    const decoded = decodePhaxConfigFile({
       ...baseConfig,
       beforeGate: [],
       gateProfiles: { full: profile },
@@ -349,7 +349,7 @@ describe("gate profile decode (attributed steps)", () => {
   });
 
   it("rejects a config without top-level beforeGate", () => {
-    const decoded = decodePhaxConfig({
+    const decoded = decodePhaxConfigFile({
       ...baseConfig,
       gateProfiles: {
         full: {
@@ -364,7 +364,7 @@ describe("gate profile decode (attributed steps)", () => {
 
   it("decodes before-gate steps with a string or a word-list command, and refuses an empty list", () => {
     const withCommand = (command: unknown) =>
-      decodePhaxConfig({
+      decodePhaxConfigFile({
         ...baseConfig,
         beforeGate: [{ id: "fmt", command }],
         gateProfiles: {
@@ -389,7 +389,7 @@ describe("gate profile decode (attributed steps)", () => {
   });
 
   it("rejects a step whose surface is outside the closed enum", () => {
-    const decoded = decodePhaxConfig({
+    const decoded = decodePhaxConfigFile({
       ...baseConfig,
       beforeGate: [],
       gateProfiles: {
@@ -404,7 +404,7 @@ describe("gate profile decode (attributed steps)", () => {
   });
 
   it("rejects a step whose firing is outside the closed enum", () => {
-    const decoded = decodePhaxConfig({
+    const decoded = decodePhaxConfigFile({
       ...baseConfig,
       beforeGate: [],
       gateProfiles: {
@@ -419,7 +419,7 @@ describe("gate profile decode (attributed steps)", () => {
   });
 
   it("rejects an unknown step key (onExcessProperty: error)", () => {
-    const decoded = decodePhaxConfig({
+    const decoded = decodePhaxConfigFile({
       ...baseConfig,
       beforeGate: [],
       gateProfiles: {
@@ -434,7 +434,7 @@ describe("gate profile decode (attributed steps)", () => {
   });
 
   it("decodes a step without output to output: log", () => {
-    const decoded = decodePhaxConfig({
+    const decoded = decodePhaxConfigFile({
       ...baseConfig,
       beforeGate: [],
       gateProfiles: {
@@ -452,7 +452,7 @@ describe("gate profile decode (attributed steps)", () => {
   });
 
   it("decodes a step with output: gate-report and no input", () => {
-    const decoded = decodePhaxConfig({
+    const decoded = decodePhaxConfigFile({
       ...baseConfig,
       beforeGate: [],
       gateProfiles: {
@@ -478,7 +478,7 @@ describe("gate profile decode (attributed steps)", () => {
   });
 
   it("rejects a step with output: diagnostics", () => {
-    const decoded = decodePhaxConfig({
+    const decoded = decodePhaxConfigFile({
       ...baseConfig,
       beforeGate: [],
       gateProfiles: {
@@ -500,7 +500,7 @@ describe("gate profile decode (attributed steps)", () => {
   });
 
   it("rejects a step whose output is outside the closed enum", () => {
-    const decoded = decodePhaxConfig({
+    const decoded = decodePhaxConfigFile({
       ...baseConfig,
       beforeGate: [],
       gateProfiles: {

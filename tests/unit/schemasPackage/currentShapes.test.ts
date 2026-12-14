@@ -30,6 +30,7 @@ import {
   parseConfigSnapshot,
   parseSecurityPosture,
   parseAdjustPlanSession,
+  parsePhaxConfig,
   parseFindingFateRecordManifest,
   parseHandoffFindings,
   parsePhaseHandoff,
@@ -105,6 +106,7 @@ import {
   toLatestConfigSnapshot,
   toLatestSecurityPosture,
   toLatestAdjustPlanSession,
+  toLatestPhaxConfig,
   toLatestHandoffFindings,
   toLatestPhaseHandoff,
   toLatestRevisionRecordManifest,
@@ -143,6 +145,7 @@ import {
   readConfigSnapshotFile,
   readSecurityPostureFile,
   readAdjustPlanSessionFile,
+  readPhaxConfigFile,
   readCostLedgerFile,
   readGateAttributionFile,
   readInteractiveSessionFile,
@@ -364,6 +367,7 @@ const PACKAGE_LATEST: { readonly [F in FormatId]: PackageLatest } = {
   "config-snapshot": latest(parseConfigSnapshot, toLatestConfigSnapshot),
   "security-posture": latest(parseSecurityPosture, toLatestSecurityPosture),
   "adjust-plan-session": latest(parseAdjustPlanSession, toLatestAdjustPlanSession),
+  "phax-config": latest(parsePhaxConfig, toLatestPhaxConfig),
   "decide-verdicts": latest(parseDecideVerdicts, toLatestDecideVerdicts),
   "phax-plan-extraction": latest(parsePhaxPlanExtraction, toLatestPhaxPlanExtraction),
 };
@@ -466,6 +470,9 @@ const BRIDGE_READERS: { readonly [F in FormatId]: BridgeReader | undefined } = {
   // The reader reports the shape it read beside the session; the session is the read.
   "adjust-plan-session": (file, input) =>
     Result.map(readAdjustPlanSessionFile(file, input), (read) => read.value),
+  // The reader reports the shape it read beside the configuration; the configuration is the
+  // read. A pre-schema one stays in its frozen shape, never lifted (covered below).
+  "phax-config": (file, input) => Result.map(readPhaxConfigFile(file, input), (read) => read.value),
   // phax reads the first reading and the interactive handoff only as a turn's
   // answer, through readFirstReadingAnswer and readInteractiveHandoffAnswer,
   // which name no file.
@@ -497,14 +504,16 @@ const READ_BY_PHAX = FORMAT_IDS.filter((id) => BRIDGE_READERS[id] !== undefined)
 // and its sidecar lift agrees with the package (covered below). A pre-schema
 // run status recorded no mode or priority: phax reads it in its own shape,
 // never lifted, the package with both `Unknown` (covered below). A pre-schema
-// config snapshot or security posture stays in its frozen shape in phax,
-// `version` kept, never lifted; the package drops `version` (covered below).
+// config snapshot, security posture or phax.json stays in its frozen shape in
+// phax, `version` kept, never lifted; the package drops `version` (covered
+// below).
 const PRE_SCHEMA_READ_BY_PHAX = PRE_SCHEMA_FORMAT_IDS.filter(
   (id) =>
     BRIDGE_READERS[id] !== undefined &&
     id !== "run-status" &&
     id !== "config-snapshot" &&
     id !== "security-posture" &&
+    id !== "phax-config" &&
     id !== "plan-document" &&
     id !== "phase-status" &&
     id !== "spec-document" &&
@@ -613,6 +622,17 @@ describe("phax's bridge and the package agree", () => {
     expect(read).toEqual(Result.succeed({ shape: "pre-schema", value: document }));
     const { version: _version, ...facts } = document;
     expect(PACKAGE_LATEST["security-posture"](document)).toEqual(facts);
+  });
+
+  // Where they part: phax reads a pre-schema phax.json in its frozen shape, `version` kept
+  // (loadConfig's project layer then drops it), and the package upgrades it without
+  // `version`, to the same facts.
+  it("phax-config: a pre-schema phax.json stays in its frozen shape in phax, and the package drops version", () => {
+    const document = preSchemaDocuments["phax-config"];
+    const read = readPhaxConfigFile("/work/garden/phax.json", document);
+    expect(read).toEqual(Result.succeed({ shape: "pre-schema", value: document }));
+    const { version: _version, ...facts } = document;
+    expect(PACKAGE_LATEST["phax-config"](document)).toEqual(facts);
   });
 
   // Where they part: a pre-schema run status recorded no mode or priority. The

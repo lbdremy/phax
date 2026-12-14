@@ -79,7 +79,6 @@ describe("executePlan — semantic telemetry end-to-end", () => {
 
     const config: ResolvedConfig = {
       raw: {
-        version: 1,
         name: "test-project",
         state: { root: stateRoot },
         beforeGate: [],

@@ -88,7 +88,6 @@ describe.skipIf(!shouldRun)("E2E gate-exhaustion resume", () => {
 
     const config: ResolvedConfig = {
       raw: {
-        version: 1,
         name: "test-project",
         state: { root: stateRoot },
         beforeGate: [],

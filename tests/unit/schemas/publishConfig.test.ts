@@ -1,10 +1,8 @@
 import { Result } from "effect";
 import { describe, expect, it } from "vitest";
-import {
-  PublishConfigSchema,
-  resolvePublishConfig,
-  decodePhaxConfig,
-} from "../../../src/schemas/phaxConfig.js";
+import { PublishConfigSchema, resolvePublishConfig } from "../../../src/schemas/phaxConfig.js";
+import { decodePhaxConfigFile } from "../../../src/schemas/phaxConfigFormat.js";
+import { currentSchemaUrl } from "../../../src/schemas/persisted.js";
 import { Schema } from "effect";
 
 const decodePublishConfig = Schema.decodeUnknownResult(PublishConfigSchema, {
@@ -13,7 +11,7 @@ const decodePublishConfig = Schema.decodeUnknownResult(PublishConfigSchema, {
 });
 
 const minimalValidPhaxConfig = {
-  version: 1,
+  $schema: currentSchemaUrl("phax-config"),
   name: "test",
   state: { root: ".phax" },
   beforeGate: [],
@@ -108,7 +106,7 @@ describe("resolvePublishConfig", () => {
 
 describe("PhaxConfigSchema with publish block", () => {
   it("decodes phax.json with publish block present", () => {
-    const result = decodePhaxConfig({
+    const result = decodePhaxConfigFile({
       ...minimalValidPhaxConfig,
       publish: { auto: true, remote: "origin" },
     });
@@ -119,7 +117,7 @@ describe("PhaxConfigSchema with publish block", () => {
   });
 
   it("decodes phax.json without publish block", () => {
-    const result = decodePhaxConfig(minimalValidPhaxConfig);
+    const result = decodePhaxConfigFile(minimalValidPhaxConfig);
     expect(Result.isSuccess(result)).toBe(true);
     if (Result.isSuccess(result)) {
       expect(result.success.publish).toBeUndefined();
@@ -127,7 +125,7 @@ describe("PhaxConfigSchema with publish block", () => {
   });
 
   it("rejects publish block with non-github provider", () => {
-    const result = decodePhaxConfig({
+    const result = decodePhaxConfigFile({
       ...minimalValidPhaxConfig,
       publish: { auto: true, provider: "bitbucket" },
     });
@@ -135,7 +133,7 @@ describe("PhaxConfigSchema with publish block", () => {
   });
 
   it("rejects publish block with unknown key", () => {
-    const result = decodePhaxConfig({
+    const result = decodePhaxConfigFile({
       ...minimalValidPhaxConfig,
       publish: { auto: true, bogus: "value" },
     });
@@ -143,7 +141,7 @@ describe("PhaxConfigSchema with publish block", () => {
   });
 
   it("rejects publish block using legacy enabled key", () => {
-    const result = decodePhaxConfig({
+    const result = decodePhaxConfigFile({
       ...minimalValidPhaxConfig,
       publish: { enabled: true },
     });

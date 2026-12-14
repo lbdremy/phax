@@ -99,7 +99,6 @@ const plan: PhaxPlan = Result.getOrThrow(
 function makeConfig(stateRoot: string): ResolvedConfig {
   return {
     raw: {
-      version: 1,
       name: "hello-world",
       state: { root: stateRoot },
       beforeGate: [],

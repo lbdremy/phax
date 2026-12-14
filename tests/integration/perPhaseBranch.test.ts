@@ -345,7 +345,6 @@ describe("executePlan — per-phase branch regression", () => {
 
     const config: ResolvedConfig = {
       raw: {
-        version: 1,
         name: "test-project",
         state: { root: stateRoot },
         beforeGate: [],
@@ -509,7 +508,6 @@ describe("executePlan — per-phase branch regression", () => {
 
     const config: ResolvedConfig = {
       raw: {
-        version: 1,
         name: "test-project",
         state: { root: stateRoot },
         beforeGate: [],

@@ -121,7 +121,6 @@ describe("compliance review entry at run end", () => {
   function makeConfig(): ResolvedConfig {
     return {
       raw: {
-        version: 1,
         name: NAMESPACE,
         state: { root: stateRoot },
         beforeGate: [],

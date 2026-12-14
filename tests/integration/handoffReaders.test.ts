@@ -156,7 +156,6 @@ function planOf() {
 function configOf(): ResolvedConfig {
   return {
     raw: {
-      version: 1,
       name: NAMESPACE,
       state: { root: stateRoot },
       beforeGate: [],

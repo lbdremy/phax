@@ -27,6 +27,7 @@ import {
   compareReleases,
   isRelease,
 } from "../../../src/schemas/schemaUrl.js";
+import { PHAX_RELEASE } from "../../../src/schemas/release.js";
 
 const repoRoot = resolve(import.meta.dirname, "../../..");
 const real = readSchemaSources(repoRoot);
@@ -98,8 +99,15 @@ const STAMPED_AT_0_47_0: ReadonlyArray<string> = [
   "security-posture",
 ];
 
+/**
+ * Formats phax wrote before `$schema` and first stamped at the opened release (phax.json, of
+ * spec stamped-phax-json): once it is cut they are served from it, never from 0.17.0.
+ */
+const STAMPED_AT_PHAX_RELEASE: ReadonlyArray<string> = ["phax-config"];
+
 /** The release a pre-schema format is first served at, once released. */
 function firstServedRelease(id: string): string {
+  if (STAMPED_AT_PHAX_RELEASE.includes(id)) return PHAX_RELEASE;
   return STAMPED_AT_0_47_0.includes(id) ? "0.47.0" : "0.17.0";
 }
 
