@@ -19,13 +19,13 @@ Commander surface as of phase-01. Used as authoritative source for authoring `ph
 | `run` | `[short-name]` | `--plan <path>` (required), `--allow-dirty`, `--provider-priority <list>`, `--dry-run`, `--security <mode>` | Extract a plan from plan.md and run all phases, or preview with --dry-run |
 | `review-handoff` | `<short-name>` | `--allow-partial` | Regenerate review-handoff.md and global file reconciliation for a review_open run |
 | `publish-pr` | `<short-name>` | — | Push the final branch and create (or reuse) a GitHub PR for a review_open run |
-| `init` | — | `--force` | Create phax.json and phax.schema.json in the current directory |
+| `init` | — | `--force` | Create a stamped phax.json in the current directory |
 | `resume` | `<short-name>` | `--dry-run`, `-y, --yes`, `--verbose`, `--trace`, `--provider-priority <list>` | Resume a run from its next pending phase |
 | `reset-phase` | `<short-name> [phase-id]` | `--dry-run`, `-y, --yes`, `--verbose`, `--trace` | Reset a stuck or failed phase so phax resume re-runs it from scratch |
 | `agent` | — | — | Inspect and manage model routing and provider configuration (has subcommands) |
 | `security` | — | — | Manage security configuration (has subcommands) |
 | `skills` | — | — | Manage PHAX skills (has subcommands) |
-| `schema` | — | — | Manage the local phax.schema.json (has subcommands) |
+| `schema` | — | — | Upgrade the configuration layers to the running phax (has subcommands) |
 | `records` | — | — | Manage phax run records (has subcommands) |
 
 Global options (on all commands): `--verbose`, `--trace`
@@ -58,7 +58,7 @@ Global options (on all commands): `--verbose`, `--trace`
 
 | Subcommand | Args | Flags | Description |
 |---|---|---|---|
-| `schema upgrade` | — | — | Upgrade the local phax.schema.json to the current bundled version |
+| `schema upgrade` | — | `--json` | Stamp phax.json, phax.local.json and the phax home's config.json with their published format when they are still in the 0.47 shape; changes only `$schema` and `version` |
 
 ### `plans`
 

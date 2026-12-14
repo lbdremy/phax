@@ -32,6 +32,7 @@ Declare the link in the process repository's `phax.json`:
 
 ```json
 {
+  "$schema": "https://docs.phax.run/schemas/phax-config/0.48.0.json",
   "code": { "root": "code" }
 }
 ```
@@ -179,6 +180,7 @@ So to keep the process private, send the records to the process repository: in t
 
 ```json
 {
+  "$schema": "https://docs.phax.run/schemas/phax-config/0.48.0.json",
   "records": {
     "transcript": false,
     "destination": { "kind": "repo", "remote": "git@github.com:acme/billing-process.git" },

@@ -8,6 +8,7 @@ A gate profile is an object in `phax.json`, named by its id. A project can defin
 
 ```json
 {
+  "$schema": "https://docs.phax.run/schemas/phax-config/0.48.0.json",
   "gateProfiles": {
     "standard": {
       "protectedPaths": [],
@@ -80,6 +81,7 @@ A gate profile is an object: `{ "protectedPaths": [], "beforeGate": [], "steps":
 
 ```json
 {
+  "$schema": "https://docs.phax.run/schemas/phax-config/0.48.0.json",
   "beforeGate": [{ "id": "fmt", "command": "npm run fmt" }],
   "gateProfiles": {
     "standard": {
