@@ -71,7 +71,10 @@ import {
   securityPostureFormat,
   adjustPlanSessionFormat,
 } from "../../../packages/schemas/src/formats/runFiles.js";
-import { phaxConfigFormat } from "../../../packages/schemas/src/formats/configLayers.js";
+import {
+  phaxConfigFormat,
+  phaxUserOverlayFormat,
+} from "../../../packages/schemas/src/formats/configLayers.js";
 import {
   acceptanceRequestFormat,
   oracleRequestFormat,
@@ -197,6 +200,7 @@ const DECODERS: { readonly [F in JsonSchemaFormatId]: Decode } = {
   "security-posture": securityPostureFormat.current.shape.decode,
   "adjust-plan-session": adjustPlanSessionFormat.current.shape.decode,
   "phax-config": phaxConfigFormat.current.shape.decode,
+  "phax-user-overlay": phaxUserOverlayFormat.current.shape.decode,
   "first-reading": firstReadingFormat.current.shape.decode,
   "interactive-handoff": interactiveHandoffFormat.current.shape.decode,
   "interactive-session": interactiveSessionFormat.current.shape.decode,
@@ -291,6 +295,7 @@ describe("the JSON Schema table", () => {
       securityPostureFormat,
       adjustPlanSessionFormat,
       phaxConfigFormat,
+      phaxUserOverlayFormat,
       firstReadingFormat,
       interactiveHandoffFormat,
       interactiveSessionFormat,
@@ -319,10 +324,10 @@ describe("the JSON Schema table", () => {
 });
 
 describe("renderJsonSchemas over the real table", () => {
-  it("renders 58 files and no failure", () => {
+  it("renders 59 files and no failure", () => {
     expect(rendered.failures).toEqual([]);
     expect([...rendered.files.keys()]).toEqual(JSON_SCHEMA_FORMATS.map(({ fileName }) => fileName));
-    expect(rendered.files.size).toBe(58);
+    expect(rendered.files.size).toBe(59);
   });
 
   it.each(JSON_SCHEMA_FORMATS)(

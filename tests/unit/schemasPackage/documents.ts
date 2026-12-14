@@ -155,7 +155,14 @@ import {
   PhaxConfigPreSchemaSchema,
   type PhaxConfigPreSchema,
 } from "../../../src/schemas/history/phax-config/pre-schema.js";
-import { PhaxConfigFileSchema } from "../../../src/schemas/phaxConfigFormat.js";
+import {
+  PhaxConfigFileSchema,
+  PhaxUserOverlayFileSchema,
+} from "../../../src/schemas/phaxConfigFormat.js";
+import {
+  PhaxUserOverlayPreSchemaSchema,
+  type PhaxUserOverlayPreSchema,
+} from "../../../src/schemas/history/phax-user-overlay/pre-schema.js";
 import {
   RunStatusPreSchemaSchema,
   type RunStatusPreSchema,
@@ -609,6 +616,12 @@ const phaxConfig: PhaxConfigPreSchema = {
   },
 };
 
+// The phax.local.json of a gardener, as phax 0.47 read it: the spec's §6 overlay.
+const phaxUserOverlay: PhaxUserOverlayPreSchema = {
+  publish: { auto: true },
+  security: { agentCommands: ["pnpm vitest run"] },
+};
+
 const phaseFileReconciliation: PhaseFileReconciliationPreSchema = {
   phaseId: "phase-01",
   createdAsPlanned: ["src/example.ts"],
@@ -1012,6 +1025,7 @@ export const preSchemaDocuments: { readonly [F in PreSchemaFormatId]: Doc } = {
   "security-posture": encoded(SecurityPosturePreSchemaSchema, securityPosture),
   "adjust-plan-session": encoded(AdjustPlanSessionPreSchemaSchema, adjustPlanSession),
   "phax-config": encoded(PhaxConfigPreSchemaSchema, phaxConfig),
+  "phax-user-overlay": encoded(PhaxUserOverlayPreSchemaSchema, phaxUserOverlay),
 };
 
 /** A pre-schema value as phax holds it in memory: the same fields, without `version`. */
@@ -1749,6 +1763,10 @@ export const validDocuments: { readonly [F in FormatId]: Doc } = {
     withSchemaUrl("adjust-plan-session", stepped(adjustPlanSession)),
   ),
   "phax-config": encoded(PhaxConfigFileSchema, withSchemaUrl("phax-config", stepped(phaxConfig))),
+  "phax-user-overlay": encoded(
+    PhaxUserOverlayFileSchema,
+    withSchemaUrl("phax-user-overlay", phaxUserOverlay),
+  ),
   "handoff-findings": encoded(
     HandoffFindingsFileSchema,
     withSchemaUrl("handoff-findings", {

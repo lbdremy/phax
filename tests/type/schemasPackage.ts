@@ -196,6 +196,12 @@ import type {
   LatestPhaxConfig,
   parsePhaxConfig,
   toLatestPhaxConfig,
+  PhaxUserOverlay,
+  PhaxUserOverlayPreSchema,
+  PhaxUserOverlayShape,
+  LatestPhaxUserOverlay,
+  parsePhaxUserOverlay,
+  toLatestPhaxUserOverlay,
   DecisionRecordManifestV0_25_0,
   DecisionRecordManifestV0_28_0,
   DecisionRecordManifestV0_30_0,
@@ -559,6 +565,11 @@ import type {
 } from "../../src/schemas/phaxConfigFormat.js";
 import type { PhaxConfigPreSchema as FrozenPhaxConfig } from "../../src/schemas/history/phax-config/pre-schema.js";
 import type {
+  PhaxUserOverlay as PhaxUserOverlayValue,
+  PhaxUserOverlayFile as PhaxUserOverlayFileValue,
+} from "../../src/schemas/phaxConfigFormat.js";
+import type { PhaxUserOverlayPreSchema as FrozenPhaxUserOverlay } from "../../src/schemas/history/phax-user-overlay/pre-schema.js";
+import type {
   DecisionRecordManifest as PhaxDecisionRecordManifest,
   DecisionRecordManifestFile as PhaxDecisionRecordManifestFile,
 } from "../../src/schemas/decisionRecord.js";
@@ -884,6 +895,7 @@ const formats: Equals<
   | "security-posture"
   | "adjust-plan-session"
   | "phax-config"
+  | "phax-user-overlay"
   | "architecture-request"
   | "architecture-report"
   | "oracle-request"
@@ -1946,6 +1958,33 @@ const phaxConfigTypes: [
 void phaxConfigTypes;
 if (document.ok && document.format === "phax-config") {
   const exact: Equals<typeof document.value, FrozenPhaxConfig | PhaxConfigFileValue> = true;
+  void exact;
+}
+// The user overlay phax 0.47 read before $schema: its frozen module's type as the
+// pre-schema shape, phax's own file type as the current one, and the overlay value
+// with neither $schema nor version.
+const phaxUserOverlayTypes: [
+  Equals<PhaxUserOverlay, PhaxUserOverlayFileValue>,
+  Equals<PhaxUserOverlayPreSchema, FrozenPhaxUserOverlay>,
+  Equals<PhaxUserOverlayShape, "pre-schema" | Current<"phax-user-overlay">>,
+  Equals<ShapeValue<typeof parsePhaxUserOverlay, "pre-schema">, FrozenPhaxUserOverlay>,
+  Equals<
+    ShapeValue<typeof parsePhaxUserOverlay, Current<"phax-user-overlay">>,
+    PhaxUserOverlayFileValue
+  >,
+  Equals<LatestPhaxUserOverlay, PhaxUserOverlayValue>,
+  Equals<
+    Parameters<typeof toLatestPhaxUserOverlay>,
+    [value: FrozenPhaxUserOverlay | PhaxUserOverlayFileValue]
+  >,
+  // The overlay value carries neither $schema nor version
+  Equals<"$schema" extends keyof LatestPhaxUserOverlay ? true : false, false>,
+  Equals<"version" extends keyof LatestPhaxUserOverlay ? true : false, false>,
+] = [true, true, true, true, true, true, true, true, true];
+void phaxUserOverlayTypes;
+if (document.ok && document.format === "phax-user-overlay") {
+  const exact: Equals<typeof document.value, FrozenPhaxUserOverlay | PhaxUserOverlayFileValue> =
+    true;
   void exact;
 }
 // The decide verdicts file is born with $schema: phax's own types, both ways,

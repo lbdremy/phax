@@ -288,12 +288,14 @@ const SCHEMA_REQUIRED_CASE = "constraint $schema required";
  * `$schema` only by its pre-schema decoder. Where the pre-schema shape requires a key the
  * current document lacks (`version`), the document is refused at `$schema`, in the wording
  * of `olderThanFirstRelease` (`refused`). Where the pre-schema shape requires no such key
- * and reads today's keys (global-file-reconciliation, model-resolution), the document is
- * accepted with shape `pre-schema` (`pre-schema`). A format is `refused` unless listed here.
+ * and reads today's keys (global-file-reconciliation, model-resolution, and the user overlay,
+ * whose 0.47 shape holds every key it holds today), the document is accepted with shape
+ * `pre-schema` (`pre-schema`). A format is `refused` unless listed here.
  */
 const UNSTAMPED_CURRENT_READS_AS_PRE_SCHEMA: ReadonlyArray<string> = [
   "model-resolution",
   "global-file-reconciliation",
+  "phax-user-overlay",
 ];
 
 type UnstampedReading = "refused" | "pre-schema";

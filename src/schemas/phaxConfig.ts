@@ -1,6 +1,7 @@
 // phax's resolution of its configuration layers: the defaults, the resolved
 // configuration a command runs with, and the editor schemas. The layers'
-// shapes are the phax-config format, in phaxConfigFormat.ts; their types keep
+// shapes are the phax-config and phax-user-overlay formats, in
+// phaxConfigFormat.ts; their types keep
 // their names here, so an importer reads them from either module.
 import { Schema } from "effect";
 import { editorJsonSchema } from "./schemaUrl.js";
@@ -14,7 +15,7 @@ import {
   PhaxConfigFileSchema,
   PlanAuditorConfigSchema as PlanAuditorConfigShape,
   PublishConfigSchema as PublishConfigShape,
-  PhaxUserOverlaySchema,
+  PhaxUserOverlayFileSchema,
   type AcceptanceConfig,
   type ArchitectureConfig,
   type AuthoringConfig,
@@ -214,6 +215,7 @@ export function getPhaxConfigJsonSchema(): object {
   return editorJsonSchema(PhaxConfigFileSchema);
 }
 
+/** The editor schema of a user overlay: its current file shape, `$schema` first. */
 export function getPhaxUserOverlayJsonSchema(): object {
-  return editorJsonSchema(PhaxUserOverlaySchema);
+  return editorJsonSchema(PhaxUserOverlayFileSchema);
 }

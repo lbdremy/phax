@@ -100,10 +100,11 @@ const STAMPED_AT_0_47_0: ReadonlyArray<string> = [
 ];
 
 /**
- * Formats phax wrote before `$schema` and first stamped at the opened release (phax.json, of
- * spec stamped-phax-json): once it is cut they are served from it, never from 0.17.0.
+ * Formats phax read before `$schema` and first stamped at the opened release (phax.json and its
+ * user overlays, of spec stamped-phax-json): once it is cut they are served from it, never from
+ * 0.17.0.
  */
-const STAMPED_AT_PHAX_RELEASE: ReadonlyArray<string> = ["phax-config"];
+const STAMPED_AT_PHAX_RELEASE: ReadonlyArray<string> = ["phax-config", "phax-user-overlay"];
 
 /** The release a pre-schema format is first served at, once released. */
 function firstServedRelease(id: string): string {

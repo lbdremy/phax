@@ -4,9 +4,16 @@ import { formatConfigParseError } from "../../../src/schemas/formatError.js";
 import { BriefConfigSchema } from "../../../src/schemas/phaxConfig.js";
 import {
   decodePhaxConfigFile,
-  decodePhaxUserOverlay,
+  decodePhaxUserOverlayFile,
 } from "../../../src/schemas/phaxConfigFormat.js";
 import { currentSchemaUrl } from "../../../src/schemas/persisted.js";
+
+// A user overlay as phax reads it today: stamped, then the keys under test.
+function decodePhaxUserOverlay(raw: unknown) {
+  return decodePhaxUserOverlayFile(
+    Object.assign({ $schema: currentSchemaUrl("phax-user-overlay") }, raw),
+  );
+}
 
 const decodeBriefConfig = Schema.decodeUnknownResult(BriefConfigSchema, {
   onExcessProperty: "error",

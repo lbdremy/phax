@@ -31,6 +31,7 @@ import {
   parseSecurityPosture,
   parseAdjustPlanSession,
   parsePhaxConfig,
+  parsePhaxUserOverlay,
   parseFindingFateRecordManifest,
   parseHandoffFindings,
   parsePhaseHandoff,
@@ -107,6 +108,7 @@ import {
   toLatestSecurityPosture,
   toLatestAdjustPlanSession,
   toLatestPhaxConfig,
+  toLatestPhaxUserOverlay,
   toLatestHandoffFindings,
   toLatestPhaseHandoff,
   toLatestRevisionRecordManifest,
@@ -146,6 +148,7 @@ import {
   readSecurityPostureFile,
   readAdjustPlanSessionFile,
   readPhaxConfigFile,
+  readPhaxUserOverlayFile,
   readCostLedgerFile,
   readGateAttributionFile,
   readInteractiveSessionFile,
@@ -368,6 +371,7 @@ const PACKAGE_LATEST: { readonly [F in FormatId]: PackageLatest } = {
   "security-posture": latest(parseSecurityPosture, toLatestSecurityPosture),
   "adjust-plan-session": latest(parseAdjustPlanSession, toLatestAdjustPlanSession),
   "phax-config": latest(parsePhaxConfig, toLatestPhaxConfig),
+  "phax-user-overlay": latest(parsePhaxUserOverlay, toLatestPhaxUserOverlay),
   "decide-verdicts": latest(parseDecideVerdicts, toLatestDecideVerdicts),
   "phax-plan-extraction": latest(parsePhaxPlanExtraction, toLatestPhaxPlanExtraction),
 };
@@ -473,6 +477,10 @@ const BRIDGE_READERS: { readonly [F in FormatId]: BridgeReader | undefined } = {
   // The reader reports the shape it read beside the configuration; the configuration is the
   // read. A pre-schema one stays in its frozen shape, never lifted (covered below).
   "phax-config": (file, input) => Result.map(readPhaxConfigFile(file, input), (read) => read.value),
+  // The reader reports the shape it read beside the overlay; the overlay is the read. A
+  // pre-schema overlay held no `$schema` and no `version`, so phax and the package read it alike.
+  "phax-user-overlay": (file, input) =>
+    Result.map(readPhaxUserOverlayFile(file, input), (read) => read.value),
   // phax reads the first reading and the interactive handoff only as a turn's
   // answer, through readFirstReadingAnswer and readInteractiveHandoffAnswer,
   // which name no file.

@@ -39,7 +39,11 @@ import { decodeSecurityPosturePreSchema } from "../../../src/schemas/history/sec
 import { decodeAdjustPlanSessionFile } from "../../../src/schemas/adjustPlanSession.js";
 import { decodeAdjustPlanSessionPreSchema } from "../../../src/schemas/history/adjust-plan-session/pre-schema.js";
 import { decodePhaxConfigPreSchema } from "../../../src/schemas/history/phax-config/pre-schema.js";
-import { decodePhaxConfigFile } from "../../../src/schemas/phaxConfigFormat.js";
+import { decodePhaxUserOverlayPreSchema } from "../../../src/schemas/history/phax-user-overlay/pre-schema.js";
+import {
+  decodePhaxConfigFile,
+  decodePhaxUserOverlayFile,
+} from "../../../src/schemas/phaxConfigFormat.js";
 import { decodePhaseHandoffFile } from "../../../src/schemas/phaseHandoff.js";
 import { decodeFindingListFile } from "../../../src/schemas/findingList.js";
 import { decodePlanLintFile } from "../../../src/schemas/planLint.js";
@@ -163,6 +167,7 @@ const PHAX_DECODERS: { readonly [F in FormatId]: Decode } = {
   "security-posture": decodeSecurityPostureFile,
   "adjust-plan-session": decodeAdjustPlanSessionFile,
   "phax-config": decodePhaxConfigFile,
+  "phax-user-overlay": decodePhaxUserOverlayFile,
   "first-reading": decodeFirstReadingFile,
   "interactive-handoff": decodeInteractiveHandoffFile,
   "interactive-session": decodeInteractiveSessionFile,
@@ -196,6 +201,7 @@ const FROZEN_DECODERS: { readonly [F in PreSchemaFormatId]: Decode } = {
   "security-posture": decodeSecurityPosturePreSchema,
   "adjust-plan-session": decodeAdjustPlanSessionPreSchema,
   "phax-config": decodePhaxConfigPreSchema,
+  "phax-user-overlay": decodePhaxUserOverlayPreSchema,
 };
 
 const here = dirname(fileURLToPath(import.meta.url));

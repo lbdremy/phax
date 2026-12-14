@@ -107,7 +107,10 @@
 // decoder). Either decoder's refusal lists every issue, as phax prints a
 // configuration refusal (`formatConfigParseError`). `readPhaxConfigCode` reads
 // the `code` key alone after the same classification, so no other
-// configuration problem blocks a plan's approval.
+// configuration problem blocks a plan's approval. A user overlay
+// (phax.local.json, the phax home's config.json), the `phax-user-overlay`
+// format, is read the same way, except that only an overlay without `$schema`
+// is pre-schema: phax 0.47 refused an overlay carrying any `$schema`.
 import { Array as Arr, Result, type Schema, absurd } from "effect";
 import { describePlanPathProblem, readPlanPath } from "../domain/plan/planPath.js";
 import {
@@ -370,11 +373,20 @@ import {
   type RunRecordManifest,
   type TokenUsage,
 } from "./runRecord.js";
-import { decodePhaxConfigFile, type PhaxConfig } from "./phaxConfigFormat.js";
+import {
+  decodePhaxConfigFile,
+  decodePhaxUserOverlayFile,
+  type PhaxConfig,
+  type PhaxUserOverlay,
+} from "./phaxConfigFormat.js";
 import {
   decodePhaxConfigPreSchema,
   type PhaxConfigPreSchema,
 } from "./history/phax-config/pre-schema.js";
+import {
+  decodePhaxUserOverlayPreSchema,
+  type PhaxUserOverlayPreSchema,
+} from "./history/phax-user-overlay/pre-schema.js";
 import { decodeCodeLinkDeclaration } from "./phaxConfig.js";
 import {
   SCHEMA_URL_BASE,
@@ -852,6 +864,33 @@ export const readPhaxConfigFile: Reader<PhaxConfigRead> = (file, input) =>
     fromPreSchema: (config) => config,
     formatViolation: invalidPhaxConfig,
     readsAsPreSchema: phaxConfigNamesNoPublishedShape,
+  });
+
+/** A user overlay as read: its current value, or its 0.47 value in the frozen type. */
+export type PhaxUserOverlayRead = RunFileRead<PhaxUserOverlay, PhaxUserOverlayPreSchema>;
+
+/** How phax prints a user overlay's refusal: every issue, one per line. */
+const invalidPhaxUserOverlay: ViolationFormatter = (input, err) =>
+  `invalid configuration overlay:\n${formatConfigParseError(input, err)}`;
+
+/**
+ * Reads a user overlay, phax.local.json beside phax.json or config.json in the
+ * phax home. A stamped one is read in its current shape, `$schema` dropped, and
+ * refused when it carries `version` or a key it does not name. One without
+ * `$schema` is in the 0.47 shape: read by the frozen pre-schema module and
+ * answered in that frozen type, never lifted. Any `$schema` is a stamp: one
+ * outside the published URLs is refused by the current decoder, and one newer
+ * than this phax is refused naming the file and saying to upgrade phax.
+ */
+export const readPhaxUserOverlayFile: Reader<PhaxUserOverlayRead> = (file, input) =>
+  readRunFile(input, {
+    format: "phax-user-overlay",
+    label: "configuration overlay",
+    file,
+    decodeCurrent: decodePhaxUserOverlayFile,
+    decodePreSchema: decodePhaxUserOverlayPreSchema,
+    fromPreSchema: (overlay) => overlay,
+    formatViolation: invalidPhaxUserOverlay,
   });
 
 /**
