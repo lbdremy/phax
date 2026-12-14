@@ -4,7 +4,9 @@
  * `phax validate` and `phax artifact approve` refuse one stamped newer than this phax and leave
  * it byte for byte, a process repository whose phax.json has the 0.47 shape still records its
  * code link on a plan approval, `phax init` writes a stamped phax.json (ac-init-stamped), and a
- * run's config snapshot holds layers that each name their format (ac-snapshot-names). Each test builds its own temporary repository, with HOME and
+ * run's config snapshot holds layers that each name their format (ac-snapshot-names), and
+ * `phax ls --all` outside any repository refuses a phax home config.json in the 0.47 shape with
+ * exit 2 (ac-upgrade-outside-project). Each test builds its own temporary repository, with HOME and
  * PHAX_HOME temporary directories and git isolated, so no real ~/.phax, credential store or global
  * git config is read.
  */
@@ -347,6 +349,24 @@ describe("ac-snapshot-names: a run's config snapshot holds layers that name thei
       ok: true,
       format: "phax-user-overlay",
     });
+  });
+});
+
+describe("ac-upgrade-outside-project: phax ls outside any repository", { timeout: 30_000 }, () => {
+  it("exits 2 on a phax home config.json without $schema, naming config.json and phax schema upgrade", async () => {
+    const outside = join(base, "outside");
+    mkdirSync(outside);
+    process.chdir(outside);
+    const config = join(phaxHome, "config.json");
+    writeFileSync(config, `${JSON.stringify({ state: { root: join(base, "state") } }, null, 2)}\n`);
+    const before = readFileSync(config);
+
+    const result = await phax(["ls", "--all"]);
+    const text = result.err + result.out;
+    expect(result.code, text).toBe(2);
+    expect(text).toContain(config);
+    expect(text).toContain("phax schema upgrade");
+    expect(readFileSync(config).equals(before)).toBe(true);
   });
 });
 

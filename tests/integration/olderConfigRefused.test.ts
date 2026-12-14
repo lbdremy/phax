@@ -274,15 +274,15 @@ describe("a 0.47 project is refused before any other check (ac-older-refused)", 
     expect(after.status).toBe(before.status);
   }
 
-  it.fails("phax validate exits 2 naming the older layers and phax schema upgrade, writing nothing", () => {
+  it("phax validate exits 2 naming the older layers and phax schema upgrade, writing nothing", () => {
     expectOlderRefused(["validate"]);
   });
 
-  it.fails("phax plans lint exits 2 naming the older layers and phax schema upgrade, writing nothing", () => {
+  it("phax plans lint exits 2 naming the older layers and phax schema upgrade, writing nothing", () => {
     expectOlderRefused(["plans", "lint", "plan.md"]);
   });
 
-  it.fails("phax run exits 2 naming the older layers and phax schema upgrade, with no run folder, branch or worktree", () => {
+  it("phax run exits 2 naming the older layers and phax schema upgrade, with no run folder, branch or worktree", () => {
     expectOlderRefused(["run", "--plan", "plan.md"]);
   });
 });
@@ -298,7 +298,7 @@ describe(
       run = undefined;
     });
 
-    it.fails("refuses the 0.47 project layer and leaves the run folder as it was, then --reload-config resumes with a stamped layer", async () => {
+    it("refuses the 0.47 project layer and leaves the run folder as it was, then --reload-config resumes with a stamped layer", async () => {
       run = await createRecordedRun({ profile: "secure", homePriority: ["claude-code"] });
       const snapshotPath = join(run.runPath, "config-snapshot.json");
       const snapshot = parseJsonObject(readFileSync(snapshotPath, "utf8"));

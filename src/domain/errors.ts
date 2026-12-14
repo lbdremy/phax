@@ -31,6 +31,42 @@ export class ConfigValidationError extends Data.TaggedError("ConfigValidationErr
   path?: string | undefined;
 }> {}
 
+/** A configuration layer in the 0.47 shape: its absolute path, and what marks that shape. */
+export interface OlderConfigLayer {
+  readonly path: string;
+  readonly reason: string;
+}
+
+/** The older-shape refusal's text: one line per layer, then the command that upgrades them. */
+function olderConfigLayersMessage(layers: readonly OlderConfigLayer[]): string {
+  return [
+    "Configuration written for phax 0.47 or earlier is not read:",
+    ...layers.map(({ path, reason }) => `  ${path}: ${reason}`),
+    "Run `phax schema upgrade`, review the change and commit phax.json (see docs/upgrading.md).",
+  ].join("\n");
+}
+
+/**
+ * The refusal of a configuration that holds layers in the 0.47 shape, before any other check:
+ * every such layer by its absolute path and reason, and `phax schema upgrade`. It is a
+ * `ConfigValidationError`, so every command reports it as a configuration it refuses, under
+ * `--json` in the same shape; its `path` is the first older layer's. Exit 2 in every
+ * configuration-loading command.
+ */
+export class OlderConfigLayersError extends ConfigValidationError {
+  readonly #layers: readonly OlderConfigLayer[];
+
+  constructor(layers: readonly [OlderConfigLayer, ...OlderConfigLayer[]]) {
+    super({ message: olderConfigLayersMessage(layers), path: layers[0].path });
+    this.#layers = layers;
+  }
+
+  /** Each older layer: phax.json, then phax.local.json, then the phax home's config.json. */
+  get layers(): readonly OlderConfigLayer[] {
+    return this.#layers;
+  }
+}
+
 export class UnsafeGitStateError extends Data.TaggedError("UnsafeGitStateError")<{
   message: string;
   repoPath: string;

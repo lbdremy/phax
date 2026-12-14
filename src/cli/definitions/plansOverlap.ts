@@ -14,7 +14,10 @@ import { reject, strip } from "../commandLibrary/contract/index.js";
 import { makeProviderBackendLayer, makeRepoRootedFileSystemLayer } from "../commands/runLayers.js";
 import {
   configured,
-  exposeMessage,
+  exposeOlderConfig,
+  olderConfigErrors,
+  olderConfigExits,
+  olderConfigTexts,
   MessageFields,
   usableHomeOf,
   defineHomeCommand,
@@ -148,10 +151,15 @@ export const plansOverlapCommand = defineHomeCommand({
             loaderOpts,
           ).pipe(Effect.provide(layer))
         : yield* analyzePlanOverlap(planPaths, loaderOpts).pipe(Effect.provide(layer));
-    }).pipe(Effect.mapError(exposeMessage)),
-  exits: { ConfigValidationError: 1, AnalyzePlanOverlapError: 1 },
-  errors: { ConfigValidationError: MessageFields, AnalyzePlanOverlapError: MessageFields },
+    }).pipe(Effect.mapError(exposeOlderConfig)),
+  exits: { ConfigValidationError: 1, AnalyzePlanOverlapError: 1, ...olderConfigExits },
+  errors: {
+    ConfigValidationError: MessageFields,
+    AnalyzePlanOverlapError: MessageFields,
+    ...olderConfigErrors,
+  },
   texts: {
+    ...olderConfigTexts,
     ConfigValidationError: (error) => `Config error: ${error.message}`,
     AnalyzePlanOverlapError: (error) => error.message,
   },

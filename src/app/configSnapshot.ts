@@ -7,17 +7,20 @@
  * Reads and writes through the FileSystem port only.
  */
 import { join, relative, sep } from "node:path";
-import { Effect, Result, type Schema } from "effect";
+import { Data, Effect, Result, type Schema } from "effect";
 import { ConfigSnapshotUnreadableError } from "../domain/errors.js";
 import { FileSystem, type FsError } from "../ports/fs.js";
 import { type ConfigSnapshot, encodeConfigSnapshotFile } from "../schemas/configSnapshot.js";
 import { currentShapeOnly, readConfigSnapshotFile, withSchemaUrl } from "../schemas/persisted.js";
 import type { ResolvedConfig } from "../schemas/phaxConfig.js";
 import {
+  type ConfigLayerKind,
   type ConfigLayers,
   type ConfigRoots,
   type LoadConfigError,
   type LoadedConfig,
+  layersAt,
+  olderConfigLayers,
   resolveConfigLayers,
 } from "./loadConfig.js";
 import type { UsableHome } from "./phaxHome.js";
@@ -150,21 +153,70 @@ export function readConfigSnapshot(
   });
 }
 
+/** A snapshot layer read in the 0.47 shape: which layer, the source it was read from, and why. */
+interface OlderSnapshotLayer {
+  readonly kind: ConfigLayerKind;
+  readonly source: string;
+  readonly reason: string;
+}
+
+/**
+ * A snapshot holding layers in the 0.47 shape, which `phax resume` does not resolve: the run
+ * goes on only from layers reloaded from the main checkout once they are upgraded.
+ */
+export class ConfigSnapshotOlderLayersError extends Data.TaggedError(
+  "ConfigSnapshotOlderLayersError",
+)<{
+  readonly layers: readonly [OlderSnapshotLayer, ...OlderSnapshotLayer[]];
+}> {}
+
+const LAYER_NAMES: Readonly<Record<ConfigLayerKind, string>> = {
+  project: "project",
+  localOverlay: "local overlay",
+  globalOverlay: "global overlay",
+};
+
+/**
+ * The snapshot refusal's text, for the snapshot at `snapshotPath` of the run `runRef` names: one
+ * line per older layer, then the commands that upgrade the layers and reload them.
+ */
+export function olderSnapshotMessage(
+  error: ConfigSnapshotOlderLayersError,
+  snapshotPath: string,
+  runRef: string,
+): string {
+  const lines = error.layers.map(
+    ({ kind, source, reason }) =>
+      `${snapshotPath}: its ${LAYER_NAMES[kind]} layer (${source}) was read in the 0.47 shape (${reason}).`,
+  );
+  // A printed resume carries --yes, as every confirming command phax prints does.
+  return `${lines.join("\n")} Run \`phax schema upgrade\`, commit, then \`phax resume ${runRef} --yes --reload-config\`.`;
+}
+
 /**
  * The configuration a snapshot resolves to, through every refusal and resolution loadConfig
  * runs, reading no configuration file: phax.json is placed at its recorded path under
- * `roots.configRoot` (the main checkout), and the configuration acts on `roots.repoRoot`. A
- * snapshot whose layers this phax refuses is refused as a phax.json would be.
+ * `roots.configRoot` (the main checkout), and the configuration acts on `roots.repoRoot`. Each
+ * layer is first classified as loadConfig classifies it (`olderConfigLayers`): a layer in the
+ * 0.47 shape refuses the snapshot (`ConfigSnapshotOlderLayersError`, naming each such layer and
+ * its source), and a stamp the bridge refuses is refused as a phax.json would be. Then a snapshot
+ * whose layers this phax refuses is refused as a phax.json would be.
  */
 export function resolveConfigSnapshot(
   snapshot: ConfigSnapshot,
   roots: ConfigRoots,
   home: UsableHome,
-): Result.Result<ResolvedConfig, LoadConfigError> {
-  return resolveConfigLayers(
-    snapshot.layers,
-    join(roots.configRoot, snapshot.sources.project),
-    roots,
-    home,
-  );
+): Result.Result<ResolvedConfig, LoadConfigError | ConfigSnapshotOlderLayersError> {
+  const configPath = join(roots.configRoot, snapshot.sources.project);
+  const older = olderConfigLayers(layersAt(snapshot.layers, configPath, home));
+  if (Result.isFailure(older)) return Result.fail(older.failure);
+  const [first, ...rest] = older.success.map(({ kind, reason }) => ({
+    kind,
+    source: snapshot.sources[kind] ?? "",
+    reason,
+  }));
+  if (first !== undefined) {
+    return Result.fail(new ConfigSnapshotOlderLayersError({ layers: [first, ...rest] }));
+  }
+  return resolveConfigLayers(snapshot.layers, configPath, roots, home);
 }

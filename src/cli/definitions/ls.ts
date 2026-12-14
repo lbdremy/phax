@@ -30,8 +30,11 @@ import { document, reject } from "../commandLibrary/contract/index.js";
 import { makeRepoRootedFileSystemLayer } from "../commands/runLayers.js";
 import type { UsableHome } from "../../app/phaxHome.js";
 import {
-  exposeMessage,
+  exposeOlderConfig,
   MessageFields,
+  olderConfigErrors,
+  olderConfigExits,
+  olderConfigTexts,
   usableHomeOf,
   publishedFormat,
   defineHomeCommand,
@@ -382,21 +385,24 @@ export const lsCommand = defineHomeCommand({
   run: ({ input, preflight }) =>
     usableHomeOf(preflight, "ls").pipe(
       Effect.flatMap((home) => listRuns(input.flags, home)),
-      Effect.mapError(exposeMessage),
+      Effect.mapError(exposeOlderConfig),
     ),
   exits: {
     ConfigValidationError: 1,
     FsError: 1,
     LsLinkRefusedError: 1,
     RegistryCorruptionError: 1,
+    ...olderConfigExits,
   },
   errors: {
     ConfigValidationError: MessageFields,
     FsError: MessageFields,
     LsLinkRefusedError: MessageFields,
     RegistryCorruptionError: MessageFields,
+    ...olderConfigErrors,
   },
   texts: {
+    ...olderConfigTexts,
     ConfigValidationError: (error) => `Config error: ${error.message}`,
     LsLinkRefusedError: (error: LsLinkRefusedError) => `✗ ${error.message}`,
     FsError: (error) => `Registry error: ${error.message}`,

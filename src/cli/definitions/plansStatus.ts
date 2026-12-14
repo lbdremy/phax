@@ -19,7 +19,10 @@ import { reject, strip, Written, written } from "../commandLibrary/contract/inde
 import { makeProviderBackendLayer, makeRepoRootedFileSystemLayer } from "../commands/runLayers.js";
 import {
   configured,
-  exposeMessage,
+  exposeOlderConfig,
+  olderConfigErrors,
+  olderConfigExits,
+  olderConfigTexts,
   MessageFields,
   usableHomeOf,
   defineHomeCommand,
@@ -124,8 +127,9 @@ export const plansStatusCommand = defineHomeCommand({
         }),
       ).pipe(Effect.provide(makeRepoRootedFileSystemLayer(config)));
       return { report, orphanRecords, applied, written: writtenFiles };
-    }).pipe(Effect.mapError(exposeMessage)),
+    }).pipe(Effect.mapError(exposeOlderConfig)),
   exits: {
+    ...olderConfigExits,
     ConfigValidationError: 1,
     FsError: 1,
     GitError: 1,
@@ -143,6 +147,7 @@ export const plansStatusCommand = defineHomeCommand({
     ArtifactDirtyWriteSetError: 12,
   },
   errors: {
+    ...olderConfigErrors,
     ConfigValidationError: MessageFields,
     FsError: MessageFields,
     GitError: MessageFields,
@@ -160,6 +165,7 @@ export const plansStatusCommand = defineHomeCommand({
     ArtifactDirtyWriteSetError: MessageFields,
   },
   texts: {
+    ...olderConfigTexts,
     ConfigValidationError: (error) => `Config error: ${error.message}`,
     FsError: message,
     GitError: message,

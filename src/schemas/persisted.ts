@@ -893,13 +893,55 @@ export const readPhaxUserOverlayFile: Reader<PhaxUserOverlayRead> = (file, input
     formatViolation: invalidPhaxUserOverlay,
   });
 
+/** The two configuration layer formats: phax.json, and a user overlay. */
+type ConfigLayerFormat = "phax-config" | "phax-user-overlay";
+
+const CONFIG_LAYER_LABELS: Readonly<Record<ConfigLayerFormat, string>> = {
+  "phax-config": "phax.json",
+  "phax-user-overlay": "configuration overlay",
+};
+
+/**
+ * A configuration layer's shape as its bridge reader (`readPhaxConfigFile`,
+ * `readPhaxUserOverlayFile`) tells it, from its stamp alone, before any
+ * decode: `pre-schema` for a layer in the 0.47 shape (no `$schema`, or, for
+ * phax.json, a `$schema` that names no published format), else `current`. A
+ * stamp that names another format, or no shape at all, is refused, and a stamp
+ * newer than this phax is refused (`newer-release`) naming the file and saying
+ * to upgrade phax. A `current` layer may still be refused by its current
+ * decoder, which this does not run.
+ */
+export function classifyConfigLayerStamp(
+  format: ConfigLayerFormat,
+  file: string,
+  input: Readonly<Record<string, unknown>>,
+): Result.Result<"current" | "pre-schema", PersistedReadError> {
+  if (!Object.hasOwn(input, "$schema")) return Result.succeed("pre-schema");
+  if (format === "phax-config" && phaxConfigNamesNoPublishedShape(input)) {
+    return Result.succeed("pre-schema");
+  }
+  const named = parseSchemaUrl(input["$schema"]);
+  if (named === undefined || named.formatId !== format) {
+    return Result.fail(
+      readError(
+        file,
+        format,
+        `$schema ${JSON.stringify(input["$schema"])} names no ${format} shape`,
+      ),
+    );
+  }
+  const newer = newerStampError(input, { file, format, label: CONFIG_LAYER_LABELS[format] });
+  return newer === undefined ? Result.succeed("current") : Result.fail(newer);
+}
+
 /**
  * Reads the `code` key of phax.json alone, in either shape, so no other
  * configuration problem blocks what needs only the link (a plan's approval):
  * the checkout's root, relative to the repository. The stamp is classified as
- * `readPhaxConfigFile` classifies it: a stamp newer than this phax is refused
- * (`newer-release`), and a published URL that names another format, or no
- * shape at all, is refused. Null when phax.json declares no `code`.
+ * `readPhaxConfigFile` classifies it (`classifyConfigLayerStamp`): a stamp
+ * newer than this phax is refused (`newer-release`), and a published URL that
+ * names another format, or no shape at all, is refused. Null when phax.json
+ * declares no `code`.
  */
 export function readPhaxConfigCode(
   file: string,
@@ -909,20 +951,8 @@ export function readPhaxConfigCode(
   if (!isDocumentObject(input)) {
     return Result.fail(readError(file, spec.format, `a ${spec.label} is a JSON object`));
   }
-  if (Object.hasOwn(input, "$schema") && !phaxConfigNamesNoPublishedShape(input)) {
-    const named = parseSchemaUrl(input["$schema"]);
-    if (named === undefined || named.formatId !== spec.format) {
-      return Result.fail(
-        readError(
-          file,
-          spec.format,
-          `$schema ${JSON.stringify(input["$schema"])} names no ${spec.format} shape`,
-        ),
-      );
-    }
-    const newer = newerStampError(input, spec);
-    if (newer !== undefined) return Result.fail(newer);
-  }
+  const stamp = classifyConfigLayerStamp(spec.format, file, input);
+  if (Result.isFailure(stamp)) return Result.fail(stamp.failure);
   if (!Object.hasOwn(input, "code")) return Result.succeed(null);
   const declaration = { code: input["code"] };
   const decoded = decodeCodeLinkDeclaration(declaration);

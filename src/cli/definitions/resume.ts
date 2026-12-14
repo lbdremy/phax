@@ -41,6 +41,7 @@ import {
   ConfigValidationError,
   InvalidRunIdError,
   LegacyRunRefusedError,
+  OlderConfigLayersError,
   RunsFromMissingError,
   PlanMdUnreadableError,
   StopCloseRefusedError,
@@ -254,7 +255,12 @@ function runResumeCommand(
     // The main checkout's configuration only locates the run (its state root and namespace),
     // and is what --reload-config takes; the run's configuration is its snapshot's.
     const mainResult = loadConfigFromMainCheckout(process.cwd(), home);
-    if (Result.isFailure(mainResult)) return yield* refuse(1, configErrorText(mainResult.failure));
+    if (Result.isFailure(mainResult)) {
+      // A main checkout in the 0.47 shape exits 2, as every configuration-loading command does.
+      const refusedConfig = mainResult.failure;
+      const exit = refusedConfig instanceof OlderConfigLayersError ? 2 : 1;
+      return yield* refuse(exit, configErrorText(refusedConfig));
+    }
     const main = mainResult.success;
     const { stateRoot } = main.config;
 

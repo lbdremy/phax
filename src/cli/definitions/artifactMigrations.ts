@@ -27,8 +27,12 @@ import {
   CommitFailedFields,
   configured,
   exposeMessage,
+  exposeOlderConfig,
   findGitRoot,
   MessageFields,
+  olderConfigErrors,
+  olderConfigExits,
+  olderConfigTexts,
   usableHomeOf,
   writtenRecords,
   defineHomeCommand,
@@ -240,8 +244,9 @@ export const artifactMigrateDocumentsCommand = defineHomeCommand({
             )
           : [];
       return { ...report, written: yield* writtenRecords(paths, config.repoRoot) };
-    }).pipe(Effect.mapError(exposeMessage)),
+    }).pipe(Effect.mapError(exposeOlderConfig)),
   exits: {
+    ...olderConfigExits,
     ConfigValidationError: 1,
     GateProfileUndefinedError: 2,
     FsError: 1,
@@ -253,6 +258,7 @@ export const artifactMigrateDocumentsCommand = defineHomeCommand({
     ArtifactCommitFailedError: 12,
   },
   errors: {
+    ...olderConfigErrors,
     ConfigValidationError: MessageFields,
     GateProfileUndefinedError: Schema.Struct({
       id: Schema.String,
@@ -268,6 +274,7 @@ export const artifactMigrateDocumentsCommand = defineHomeCommand({
     ArtifactCommitFailedError: CommitFailedFields,
   },
   texts: {
+    ...olderConfigTexts,
     ConfigValidationError: (error) => `Config error: ${error.message}`,
     GateProfileUndefinedError: sentence,
     FsError: sentence,
