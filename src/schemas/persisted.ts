@@ -839,6 +839,30 @@ function phaxConfigNamesNoPublishedShape(document: Readonly<Record<string, unkno
   return typeof url === "string" && !url.startsWith(PUBLISHED_SCHEMA_PREFIX);
 }
 
+/**
+ * The refusal of a phax.json that names no published shape (no `$schema`, or
+ * one outside the published URLs) and carries no `version` either: the 0.47
+ * shape requires `version`, so it is not in that shape, and `phax schema
+ * upgrade` cannot stamp it. The refusal names the `$schema` to add by hand.
+ * Undefined for any other phax.json.
+ */
+function unstampedPhaxConfigError(
+  file: string,
+  input: Readonly<Record<string, unknown>>,
+): PersistedReadError | undefined {
+  const named = Object.hasOwn(input, "$schema");
+  if (named && !phaxConfigNamesNoPublishedShape(input)) return undefined;
+  if (Object.hasOwn(input, "version")) return undefined;
+  const missing = named
+    ? `its "$schema" ${JSON.stringify(input["$schema"])} names no published shape`
+    : `it has no "$schema"`;
+  return readError(
+    file,
+    "phax-config",
+    `phax.json names no published shape: ${missing}, and no "version" of the 0.47 shape — add "$schema": "${currentSchemaUrl("phax-config")}" as its first key`,
+  );
+}
+
 /** phax.json as read: its current value, or its 0.47 value in the frozen type. */
 export type PhaxConfigRead = RunFileRead<PhaxConfig, PhaxConfigPreSchema>;
 
@@ -850,17 +874,20 @@ const invalidPhaxConfig: ViolationFormatter = (input, err) =>
  * Reads phax.json, the project's configuration layer. A stamped one is read in
  * its current shape, `$schema` dropped, and refused when it carries `version`
  * or a key it does not name. One in the 0.47 shape (no `$schema`, or a
- * `$schema` that names no published format) is read by the frozen pre-schema
- * module and answered in that frozen type, never lifted. A stamp newer than
+ * `$schema` that names no published format, beside `version`) is read by the
+ * frozen pre-schema module and answered in that frozen type, never lifted. One
+ * with neither a published `$schema` nor `version` is refused naming the
+ * `$schema` to add. A stamp newer than
  * this phax is refused naming the file and saying to upgrade phax, and one
  * below the format's current stamp, where no shape is known, is refused naming
  * the `$schema` to write instead, as the schemas package refuses it.
  */
 export const readPhaxConfigFile: Reader<PhaxConfigRead> = (file, input) => {
-  const older = isDocumentObject(input)
-    ? shapelessConfigStampError("phax-config", file, input)
+  const refused = isDocumentObject(input)
+    ? (unstampedPhaxConfigError(file, input) ??
+      shapelessConfigStampError("phax-config", file, input))
     : undefined;
-  if (older !== undefined) return Result.fail(older);
+  if (refused !== undefined) return Result.fail(refused);
   return readRunFile(input, {
     format: "phax-config",
     label: "phax.json",
@@ -946,7 +973,9 @@ function shapelessConfigStampError(
  * A configuration layer's shape as its bridge reader (`readPhaxConfigFile`,
  * `readPhaxUserOverlayFile`) tells it, from its stamp alone, before any
  * decode: `pre-schema` for a layer in the 0.47 shape (no `$schema`, or, for
- * phax.json, a `$schema` that names no published format), else `current`. A
+ * phax.json, a `$schema` that names no published format; a phax.json also
+ * carries `version`, and one without it is refused naming the `$schema` to
+ * add), else `current`. A
  * stamp that names another format, or no shape at all, is refused, a stamp of
  * the format below its current stamp (no shape is known there) is refused, and
  * a stamp newer than this phax is refused (`newer-release`) naming the file and
@@ -958,10 +987,12 @@ export function classifyConfigLayerStamp(
   file: string,
   input: Readonly<Record<string, unknown>>,
 ): Result.Result<"current" | "pre-schema", PersistedReadError> {
-  if (!Object.hasOwn(input, "$schema")) return Result.succeed("pre-schema");
-  if (format === "phax-config" && phaxConfigNamesNoPublishedShape(input)) {
-    return Result.succeed("pre-schema");
+  if (format === "phax-config") {
+    const unstamped = unstampedPhaxConfigError(file, input);
+    if (unstamped !== undefined) return Result.fail(unstamped);
+    if (phaxConfigNamesNoPublishedShape(input)) return Result.succeed("pre-schema");
   }
+  if (!Object.hasOwn(input, "$schema")) return Result.succeed("pre-schema");
   const named = parseSchemaUrl(input["$schema"]);
   if (named === undefined || named.formatId !== format) {
     return Result.fail(

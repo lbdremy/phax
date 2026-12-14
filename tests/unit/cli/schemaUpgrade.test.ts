@@ -294,6 +294,51 @@ describe("phax schema upgrade", () => {
     });
   });
 
+  // A phax.json with no `version` is not in the 0.47 shape, so neither command sends the user to
+  // the other: both name the `$schema` to add, and once it is added the configuration loads.
+  it.each([
+    { name: "no $schema", stamp: {} },
+    { name: "a local $schema", stamp: { $schema: "./phax.schema.json" } },
+  ])(
+    "a phax.json with $name and no version: validate and upgrade both name the stamp to add, never a loop",
+    async ({ stamp }) => {
+      const rest = {
+        name: "garden",
+        beforeGate: [],
+        gateProfiles: {
+          standard: {
+            protectedPaths: [],
+            beforeGate: [],
+            steps: [{ command: "true", surface: "local", firing: "every-phase" }],
+          },
+        },
+      };
+      const text = `${JSON.stringify({ ...stamp, ...rest }, null, 2)}\n`;
+      const repo = gardenRepo(text);
+      process.chdir(repo);
+      const add = `add "$schema": "${currentSchemaUrl("phax-config")}"`;
+
+      const validate = await phaxCall(["validate"], { env: { PHAX_HOME: phaxHome } });
+      expect(validate.code).toBe(2);
+      expect(validate.err).toContain(join(repo, "phax.json"));
+      expect(validate.err).toContain(add);
+      expect(validate.err).not.toContain("phax schema upgrade");
+
+      const upgraded = await upgrade();
+      expect(upgraded.code).toBe(2);
+      expect(upgraded.err).toContain(add);
+      expect(upgraded.err).not.toContain("phax schema upgrade");
+      expect(readFileSync(join(repo, "phax.json"), "utf8")).toBe(text);
+
+      writeFileSync(
+        join(repo, "phax.json"),
+        JSON.stringify({ $schema: currentSchemaUrl("phax-config"), ...rest }),
+      );
+      const fixed = await phaxCall(["validate"], { env: { PHAX_HOME: phaxHome } });
+      expect(fixed.code, fixed.err).toBe(0);
+    },
+  );
+
   it("exits 2 naming the file when a layer is refused, leaving every layer as it was", async () => {
     const repo = gardenRepo(UNREADABLE_PHAX_JSON);
     writeFileSync(join(phaxHome, "config.json"), OLDER_OVERLAY);
