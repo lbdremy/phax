@@ -50,10 +50,16 @@ describe("reportConfigError", () => {
     );
   });
 
-  it("includes phax schema upgrade hint", () => {
+  // No local editor schema exists since 0.48.0: the hint names the published one the layer's
+  // `$schema` points at, and sends nobody to phax schema upgrade, which only stamps 0.47 layers.
+  it("names the published schema the editor reads, not phax schema upgrade", () => {
     const { out, errors } = makeFakeOut();
     const err = new ConfigValidationError({ message: "some error" });
     reportConfigError(err, out);
-    expect(errors.some((e) => e.includes("phax schema upgrade"))).toBe(true);
+    expect(errors.at(-1)).toContain(
+      "Your editor validates each layer against the published schema its `$schema` names.",
+    );
+    expect(errors.some((e) => e.includes("phax schema upgrade"))).toBe(false);
+    expect(errors.some((e) => e.includes("local schema"))).toBe(false);
   });
 });
