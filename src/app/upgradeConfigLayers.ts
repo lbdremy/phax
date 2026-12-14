@@ -3,12 +3,14 @@
 // outside a project) without loading the configuration, classifies each through its bridge reader,
 // and refuses before writing anything when one is unreadable, newer or another format. Each layer
 // in the 0.47 shape is then rewritten through stampLayerText: `$schema` names its format's current
-// stamp, `version` is gone, and every other byte is kept.
+// stamp, `version` is gone, and every other byte is kept. Every new text is staged beside its layer
+// before any layer is replaced, so a failed write leaves every layer as it was; a failed
+// replacement names the layers already rewritten and those not.
 import { dirname, join } from "node:path";
 import { Data, Effect, Result } from "effect";
 import { stampLayerText } from "../domain/config/stampLayerText.js";
 import { phaxHomeFile } from "../domain/phaxHome.js";
-import { FileSystem, type FsError } from "../ports/fs.js";
+import { FileSystem } from "../ports/fs.js";
 import {
   currentSchemaUrl,
   readPhaxConfigFile,
@@ -38,6 +40,44 @@ class ConfigLayerUpgradeRefusedError extends Data.TaggedError("ConfigLayerUpgrad
   readonly message: string;
   readonly file: string;
 }> {}
+
+/** Writing the stamped layers failed: `file` is the layer whose write failed, `rewritten` the
+ *  layers already replaced by their stamped text and `notRewritten` those left as they were.
+ *  `message` starts with the file and lists both. */
+class ConfigLayerWriteFailedError extends Data.TaggedError("ConfigLayerWriteFailedError")<{
+  readonly message: string;
+  readonly file: string;
+  readonly rewritten: readonly string[];
+  readonly notRewritten: readonly string[];
+}> {}
+
+/** Layer paths as a write failure lists them: comma-separated, or `none`. */
+function listed(paths: readonly string[]): string {
+  return paths.length === 0 ? "none" : paths.join(", ");
+}
+
+function writeFailed(
+  file: string,
+  cause: string,
+  rewritten: readonly string[],
+  notRewritten: readonly string[],
+): ConfigLayerWriteFailedError {
+  return new ConfigLayerWriteFailedError({
+    file,
+    rewritten,
+    notRewritten,
+    message: [
+      `${file}: cannot be written (${cause})`,
+      `  Rewritten: ${listed(rewritten)}`,
+      `  Not rewritten: ${listed(notRewritten)}`,
+    ].join("\n"),
+  });
+}
+
+/** The sibling a layer's stamped text is staged in before it replaces the layer. */
+function stagedPath(path: string): string {
+  return `${path}.phax-upgrade.tmp`;
+}
 
 /** One layer to stamp: its path, its format and its new text. */
 interface PendingStamp extends UpgradedLayer {
@@ -99,19 +139,32 @@ function stampOf(
  * Stamps the configuration layers of `cwd`'s project and of `home` still in the 0.47 shape. Every
  * present layer is read and classified before any is written: one unreadable, stamped newer than
  * this phax or naming another format fails with a `ConfigLayerUpgradeRefusedError` naming it, and
- * nothing is written. Each layer in the 0.47 shape is then rewritten atomically. Loads no
- * configuration and needs no phax.json: outside a project the home's config.json is the only
- * layer.
+ * nothing is written. Each layer in the 0.47 shape then has its stamped text staged beside it, and
+ * only once every one is staged are they renamed over their layers. A failure to stage or replace
+ * fails with a `ConfigLayerWriteFailedError` naming the layers rewritten and not rewritten (none
+ * rewritten when staging failed), and removes the staged files left. Loads no configuration and
+ * needs no phax.json: outside a project the home's config.json is the only layer.
  */
 export function upgradeConfigLayers(input: {
   readonly cwd: string;
   readonly home: UsableHome;
-}): Effect.Effect<UpgradeConfigLayersResult, ConfigLayerUpgradeRefusedError | FsError, FileSystem> {
+}): Effect.Effect<
+  UpgradeConfigLayersResult,
+  ConfigLayerUpgradeRefusedError | ConfigLayerWriteFailedError,
+  FileSystem
+> {
   return Effect.gen(function* () {
     const fs = yield* FileSystem;
     const pending: PendingStamp[] = [];
     for (const layer of layerPaths(input.cwd, input.home)) {
-      if (!(yield* fs.exists(layer.path))) continue;
+      const present = yield* fs
+        .exists(layer.path)
+        .pipe(
+          Effect.mapError((error) =>
+            refused(layer.path, `${layer.path}: cannot be read (${error.message})`),
+          ),
+        );
+      if (!present) continue;
       const text = yield* fs
         .readText(layer.path)
         .pipe(
@@ -123,7 +176,31 @@ export function upgradeConfigLayers(input: {
       if (Result.isFailure(stamp)) return yield* Effect.fail(stamp.failure);
       if (stamp.success !== null) pending.push(stamp.success);
     }
-    for (const stamp of pending) yield* fs.writeAtomic(stamp.path, stamp.text);
+    const paths = pending.map(({ path }) => path);
+    // Best effort: a staged file left behind is only a stray sibling, never a layer.
+    const removeStaged = (from: number) =>
+      Effect.forEach(paths.slice(from), (path) => fs.remove(stagedPath(path)).pipe(Effect.ignore));
+    for (const stamp of pending) {
+      const staged = yield* Effect.result(fs.writeAtomic(stagedPath(stamp.path), stamp.text));
+      if (Result.isFailure(staged)) {
+        yield* removeStaged(0);
+        return yield* Effect.fail(writeFailed(stamp.path, staged.failure.message, [], paths));
+      }
+    }
+    for (const [index, stamp] of pending.entries()) {
+      const replaced = yield* Effect.result(fs.rename(stagedPath(stamp.path), stamp.path));
+      if (Result.isFailure(replaced)) {
+        yield* removeStaged(index);
+        return yield* Effect.fail(
+          writeFailed(
+            stamp.path,
+            replaced.failure.message,
+            paths.slice(0, index),
+            paths.slice(index),
+          ),
+        );
+      }
+    }
     return {
       kind: pending.length > 0 ? "upgraded" : "current",
       files: pending.map(({ path, format }) => ({ path, format })),
