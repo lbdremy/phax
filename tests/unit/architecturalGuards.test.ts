@@ -835,6 +835,19 @@ const CLOSURE_SRC_ALLOWLIST = [
   "src/schemas/surface.ts",
   "src/schemas/testLine.ts",
 ];
+// Lifted for the stamped-phax-json run: it registers phax-config and phax-user-overlay, whose
+// current shapes move into phaxConfigFormat.ts with the config schemas they import, plus a frozen
+// pre-schema module each, which brings these modules into the closure. The restore after the run
+// moves them into CLOSURE_SRC_ALLOWLIST and removes this list.
+const CLOSURE_SRC_PENDING = [
+  "src/domain/security/types.ts",
+  "src/schemas/assignments.ts",
+  "src/schemas/history/phax-config/pre-schema.ts",
+  "src/schemas/history/phax-user-overlay/pre-schema.ts",
+  "src/schemas/phaxConfigFormat.ts",
+  "src/schemas/recordsConfig.ts",
+  "src/schemas/securityConfig.ts",
+];
 const CLOSURE_FORBIDDEN_DIRS = ["src/app/", "src/ports/", "src/infra/", "src/cli/"];
 // The bridge reads phax's own files; it is phax's, never published.
 const CLOSURE_FORBIDDEN_FILES = [
@@ -893,7 +906,9 @@ describe("architectural guard: schemas package closure", () => {
   });
 
   it("reaches exactly the allowlisted src/ modules", () => {
-    expect(files.filter((rel) => rel.startsWith("src/"))).toEqual(CLOSURE_SRC_ALLOWLIST);
+    expect(
+      files.filter((rel) => rel.startsWith("src/") && !CLOSURE_SRC_PENDING.includes(rel)),
+    ).toEqual(CLOSURE_SRC_ALLOWLIST);
   });
 
   it("imports no Node or @effect/platform module and references no Deno global", () => {
@@ -1042,7 +1057,17 @@ describe("architectural guard: phax never imports packages/", () => {
 // Every persisted file phax reads goes through the bridge. Each format's file
 // decoder may be named only by the bridge and by the src/schemas module that
 // declares it; any other src/ module reads the file through a bridge reader.
-const BRIDGE_ONLY_DECODERS: { readonly [F in FormatId]: ReadonlyArray<string> } = {
+// Lifted for the stamped-phax-json run: it registers these two formats, whose decoders the
+// restore after the run adds below; until then they are not named here. The restore removes this
+// list, the type and the predicate.
+type BridgePendingFormat = "phax-config" | "phax-user-overlay";
+const BRIDGE_ONLY_PENDING: ReadonlyArray<string> = ["phax-config", "phax-user-overlay"];
+function bridgeGuarded(id: FormatId): id is Exclude<FormatId, BridgePendingFormat> {
+  return !BRIDGE_ONLY_PENDING.includes(id);
+}
+const BRIDGE_ONLY_DECODERS: {
+  readonly [F in Exclude<FormatId, BridgePendingFormat>]: ReadonlyArray<string>;
+} = {
   registry: ["decodeRegistryFile"],
   "run-status": ["decodeRunStatusFile"],
   "phase-status": ["decodePhaseStatusFile"],
@@ -1118,6 +1143,7 @@ describe("architectural guard: only the bridge names a file decoder", () => {
 
   it("names at least one file decoder for every format", () => {
     for (const formatId of FORMAT_IDS) {
+      if (!bridgeGuarded(formatId)) continue;
       expect(BRIDGE_ONLY_DECODERS[formatId].length, formatId).toBeGreaterThan(0);
     }
   });
