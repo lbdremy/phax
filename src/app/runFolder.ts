@@ -78,8 +78,6 @@ export function createRunFolder(
       JSON.stringify(encodePhaxPlanFile(withSchemaUrl("phax-plan", plan)), null, 2),
     );
 
-    yield* fs.writeAtomic(join(runPath, "phax.json"), JSON.stringify(config.raw, null, 2));
-
     const now = nowIso();
     const runStatus: RunStatus = {
       namespace,

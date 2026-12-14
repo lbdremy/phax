@@ -6,15 +6,24 @@
  * code link on a plan approval, `phax init` writes a stamped phax.json (ac-init-stamped), and a
  * run's config snapshot holds layers that each name their format (ac-snapshot-names), and
  * `phax ls --all` outside any repository refuses a phax home config.json in the 0.47 shape with
- * exit 2 (ac-upgrade-outside-project). Each test builds its own temporary repository, with HOME and
+ * exit 2 (ac-upgrade-outside-project), and a completed run's folder holds no phax.json and only
+ * JSON files that start with `$schema` (ac-no-run-copy). Each test builds its own temporary repository, with HOME and
  * PHAX_HOME temporary directories and git isolated, so no real ~/.phax, credential store or global
  * git config is read.
  */
 import { GIT_BOUND_MS, boundedOutput } from "../helpers/boundedSpawn.js";
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Effect, Result, Schema } from "effect";
 import { parseDocument } from "../../packages/schemas/src/index.js";
 import { configSnapshotPath } from "../../src/app/configSnapshot.js";
@@ -34,6 +43,25 @@ import { phaxCall } from "../helpers/runnerCall.js";
 import { RECORDED_RUN } from "../helpers/runStatusFixture.js";
 import { removeTempDir } from "../helpers/tempGit.js";
 import { testHome } from "../helpers/testHome.js";
+import { createPreflightRepo, removePreflightRepo } from "./helpers/preflightRepo.js";
+
+// ac-no-run-copy's `phax run`: telemetry off and the recorded run's fake provider, which
+// writes each phase's planned file and handoff. The other tests start no agent session.
+vi.mock("../../src/app/loadTelemetryConfig.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../src/app/loadTelemetryConfig.js")>();
+  const effect = await import("effect");
+  return { ...actual, loadTelemetryConfig: vi.fn(() => effect.Result.succeed({ enabled: false })) };
+});
+vi.mock("../../src/infra/providers/dispatcher.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../src/infra/providers/dispatcher.js")>();
+  const effect = await import("effect");
+  const { Backend } = await import("../../src/ports/backend.js");
+  const { recordedRunBackend } = await import("../helpers/recordedRunFixture.js");
+  return {
+    ...actual,
+    makeNodeBackendLayer: vi.fn(() => effect.Layer.succeed(Backend, recordedRunBackend())),
+  };
+});
 
 const SPEC = "docs/specs/2611181000-garden-sync.md";
 const PLAN = "docs/plans/2611181001-garden-sync-plan.md";
@@ -413,4 +441,41 @@ describe("a 0.47 phax.json with code", () => {
     const record: unknown = JSON.parse(read(recordPath));
     expect(record).toMatchObject({ code: { root: "code", baseline: codeHead } });
   });
+});
+
+/** Every `*.json` file under `dir`, at any depth. */
+function jsonFilesUnder(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true, recursive: true })
+    .filter((entry) => entry.isFile() && entry.name.endsWith(".json"))
+    .map((entry) => join(entry.parentPath, entry.name));
+}
+
+describe("ac-no-run-copy: a run folder holds no copy of phax.json", () => {
+  it(
+    "completes a run on a stamped phax.json, and every JSON file in its folder starts with $schema",
+    { timeout: 60_000 },
+    async () => {
+      const roots = createPreflightRepo({ files: { ".gitignore": ".phax-context/\n" } });
+      try {
+        process.chdir(roots.repo);
+        const run = await phax(["run", "--plan", "plan.md"]);
+        expect(run.code, run.err).toBe(0);
+
+        // `phax run` ends with every phase done and the last one kept open for review.
+        const runPath = join(roots.stateRoot, "runs", `${roots.namespace}.foo`);
+        expect(JSON.parse(readFileSync(join(runPath, "run-status.json"), "utf8"))).toMatchObject({
+          state: "review_open",
+        });
+        expect(existsSync(join(runPath, "phax.json"))).toBe(false);
+        const files = jsonFilesUnder(runPath);
+        expect(files).toContain(join(runPath, "config-snapshot.json"));
+        for (const file of files) {
+          expect(readFileSync(file, "utf8").trimStart(), file).toMatch(/^\{\s*"\$schema":/);
+        }
+      } finally {
+        process.chdir(repo);
+        removePreflightRepo(roots);
+      }
+    },
+  );
 });
