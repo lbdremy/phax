@@ -1,7 +1,10 @@
 ---
-status: Draft
+status: Approved
 source-spec: docs/specs/2612140829-stamped-phax-json.md
 completes-spec: true
+approved:
+  date: 2026-12-14
+  baseline: 7942e5a
 ---
 # Stamped phax.json and its overlays
 
