@@ -152,7 +152,7 @@ order; each line names the spec authored beside it, which touches no code.
   - [ ] **Stamps older than 0.17.0 are marked beyond JSON Schema** (24 cases): kept as a version
         comparison against the package's first supported release; a pattern could spell
         "≥ 0.17.0". Revisit if a records reader asks for it.
-- [ ] **`stamped-phax-json`** — `docs/briefs/stamped-phax-json.md` (2026-12-10), spec to author.
+- [x] **`stamped-phax-json`** — `docs/briefs/stamped-phax-json.md` (2026-12-10), spec to author.
       phax.json and its overlays carry a published release stamp, the integer `version` goes;
       each layer of a run's `config-snapshot.json` then names its own shape. After
       `stamped-run-files`.

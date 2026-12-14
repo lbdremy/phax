@@ -18,7 +18,7 @@ Add a `security` block to your `phax.json`:
 
 ```json
 {
-  "version": 1,
+  "$schema": "https://docs.phax.run/schemas/phax-config/0.48.0.json",
   "security": {
     "profile": "secure",
     "filesystem": {
@@ -236,6 +236,7 @@ Some files of a project record a human decision, and a gate reads them. A linter
 
 ```json
 {
+  "$schema": "https://docs.phax.run/schemas/phax-config/0.48.0.json",
   "protectedPaths": [".oxlintrc.json", ".oxfmtrc.json", "tsconfig.json"]
 }
 ```
