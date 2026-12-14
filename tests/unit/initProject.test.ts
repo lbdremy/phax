@@ -1,10 +1,10 @@
-import { mkdtempSync, writeFileSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, writeFileSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, basename } from "node:path";
 import { boundedOutput, GIT_BOUND_MS } from "../helpers/boundedSpawn.js";
 import { Result } from "effect";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { initProject, writeConfigSchemaFile } from "../../src/app/initProject.js";
+import { initProject } from "../../src/app/initProject.js";
 import { currentSchemaUrl, readPhaxConfigFile } from "../../src/schemas/persisted.js";
 
 let tmpDir: string;
@@ -19,15 +19,15 @@ afterEach(() => {
 });
 
 describe("initProject", () => {
-  it("returns kind: created, writes both files, and config decodes as Right", () => {
+  it("returns kind: created, writes phax.json alone, and config decodes as Right", () => {
     const result = initProject({ cwd: tmpDir });
-    expect(result.kind).toBe("created");
+    expect(result).toEqual({
+      kind: "created",
+      configPath: join(tmpDir, "phax.json"),
+      schemaReference: currentSchemaUrl("phax-config"),
+    });
     if (result.kind !== "created") return;
-
-    expect(result.configPath).toBe(join(tmpDir, "phax.json"));
-    expect(result.schemaPath).toBe(join(tmpDir, "phax.schema.json"));
-    expect(result.userSchemaPath).toBe(join(tmpDir, "phax.user.schema.json"));
-    expect(result.schemaReference).toBe(currentSchemaUrl("phax-config"));
+    expect(readdirSync(tmpDir).toSorted()).toEqual([".git", "phax.json"]);
 
     const raw = JSON.parse(readFileSync(result.configPath, "utf8"));
     const decoded = readPhaxConfigFile("phax.json", raw);
@@ -62,20 +62,6 @@ describe("initProject", () => {
 
     const raw = JSON.parse(readFileSync(result.configPath, "utf8"));
     expect(raw.agent).toBeUndefined();
-  });
-
-  it("writes phax.user.schema.json alongside phax.schema.json", () => {
-    const result = initProject({ cwd: tmpDir });
-    expect(result.kind).toBe("created");
-    if (result.kind !== "created") return;
-
-    const userSchema = JSON.parse(readFileSync(result.userSchemaPath, "utf8"));
-    expect(userSchema).toBeDefined();
-    // User schema must not require version or name (identity fields excluded)
-    const required: string[] =
-      ((userSchema as Record<string, unknown>)["required"] as string[]) ?? [];
-    expect(required).not.toContain("version");
-    expect(required).not.toContain("name");
   });
 
   it("returns already_initialized on second call without force", () => {
@@ -116,28 +102,5 @@ describe("initProject", () => {
     if (result.kind !== "created") return;
     const raw = JSON.parse(readFileSync(result.configPath, "utf8"));
     expect(raw.name).toBeTruthy();
-  });
-});
-
-describe("writeConfigSchemaFile", () => {
-  it("returns changed: true on first write", () => {
-    const targetPath = join(tmpDir, "phax.schema.json");
-    const result = writeConfigSchemaFile(targetPath);
-    expect(result.changed).toBe(true);
-  });
-
-  it("returns changed: false on a no-op second write", () => {
-    const targetPath = join(tmpDir, "phax.schema.json");
-    writeConfigSchemaFile(targetPath);
-    const result = writeConfigSchemaFile(targetPath);
-    expect(result.changed).toBe(false);
-  });
-
-  it("returns changed: true after the file is mutated", () => {
-    const targetPath = join(tmpDir, "phax.schema.json");
-    writeConfigSchemaFile(targetPath);
-    writeFileSync(targetPath, "corrupted");
-    const result = writeConfigSchemaFile(targetPath);
-    expect(result.changed).toBe(true);
   });
 });

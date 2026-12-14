@@ -1,9 +1,8 @@
-// `phax init` as the runner reads it: create phax.json, phax.schema.json and phax.user.schema.json in the invocation
-// directory, through the init wizard on a terminal or with detected defaults with `--yes`. Under
-// `--json` it answers the files it created as written-file records, or that the wizard was
+// `phax init` as the runner reads it: create phax.json, stamped with its published format, in the
+// invocation directory, through the init wizard on a terminal or with detected defaults with
+// `--yes`. Under `--json` it answers phax.json as a written-file record, or that the wizard was
 // cancelled. Without `--yes` the wizard may ask a person something, whether or not stdin is a
 // terminal (the predicate reads only the call), so `--json` is refused without `--yes`.
-import { join } from "node:path";
 import { Data, Effect, Layer } from "effect";
 import * as Schema from "effect/Schema";
 import { runInitWizard } from "../../app/initWizard.js";
@@ -51,7 +50,6 @@ const InitOutput = Schema.Union([
   Schema.Struct({
     kind: Schema.Literal("created"),
     configPath: Schema.String,
-    schemaPath: Schema.String,
     schemaReference: Schema.String,
     interactive: Schema.Boolean,
     written: Schema.Array(Written),
@@ -65,8 +63,8 @@ const stdinIsTerminal = (stream: { readonly isTTY?: boolean }): boolean => strea
 function makeInitCommand(layers: InitLayers) {
   return defineHomeCommand({
     name: "init",
-    summary: "Create phax.json and phax.schema.json in the current directory",
-    help: "Creates phax.json and phax.schema.json in the current directory. Use --force to overwrite an existing phax.json. Does not connect to any network or external service.",
+    summary: "Create phax.json in the current directory",
+    help: "Creates phax.json in the current directory, its $schema naming the published phax-config format. Use --force to overwrite an existing phax.json. Does not connect to any network or external service.",
     examples: ["phax init", "phax init --force"],
     input: {
       flags: reject(
@@ -120,17 +118,9 @@ function makeInitCommand(layers: InitLayers) {
         return {
           kind: "created" as const,
           configPath: result.configPath,
-          schemaPath: result.schemaPath,
           schemaReference: result.schemaReference,
           interactive,
-          written: yield* writtenRecords(
-            [
-              recordedPath(join(cwd, "phax.json"), root),
-              recordedPath(join(cwd, "phax.schema.json"), root),
-              recordedPath(result.userSchemaPath, root),
-            ],
-            root,
-          ),
+          written: yield* writtenRecords([recordedPath(result.configPath, root)], root),
         };
       }).pipe(Effect.mapError(exposeMessage)),
     exits: { AlreadyInitializedError: 1, InitFailedError: 1 },
@@ -146,7 +136,6 @@ function makeInitCommand(layers: InitLayers) {
       if (value.kind === "aborted") return "phax init aborted — no changes written.";
       const lines = [
         `Created PHAX config: ${value.configPath}`,
-        `Created JSON Schema: ${value.schemaPath}`,
         `Schema: ${value.schemaReference}`,
       ];
       if (!value.interactive) {

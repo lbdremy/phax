@@ -1,71 +1,88 @@
-// `phax schema upgrade` as the runner reads it: regenerates phax.schema.json and the user schema
-// from the installed binary's config contract. Its answer says whether it updated the files or
-// found them current, and lists the files it wrote as written-file records (none when current).
+// `phax schema upgrade` as the runner reads it: stamps phax.json, phax.local.json and the phax
+// home's config.json when they are still in the 0.47 shape, changing only `$schema` and `version`
+// (only config.json outside a project). Its answer says whether it upgraded layers or found them
+// current, lists each rewritten layer with its format, and the files it wrote as written-file
+// records (none when current). A layer it cannot stamp is refused with exit 2, and nothing is
+// written.
 import { Data, Effect } from "effect";
 import * as Schema from "effect/Schema";
-import { upgradeConfigSchema } from "../../app/initProject.js";
+import { upgradeConfigLayers } from "../../app/upgradeConfigLayers.js";
 import { NodeFileSystemLayer } from "../../infra/fs.js";
 import { FileSystem } from "../../ports/fs.js";
+import { currentSchemaUrl } from "../../schemas/persisted.js";
+import { defineGroup, reject, Written, written } from "../commandLibrary/contract/index.js";
 import {
-  defineCommand,
-  defineGroup,
-  reject,
-  Written,
-  written,
-} from "../commandLibrary/contract/index.js";
-import { exposeMessage, gitRoot, MessageFields, recordedPath } from "./shared.js";
+  defineHomeCommand,
+  exposeMessage,
+  gitRoot,
+  MessageFields,
+  recordedPath,
+  usableHomeOf,
+} from "./shared.js";
 
-/** No phax.json holds the invocation directory. */
-class NoPhaxConfigError extends Data.TaggedError("NoPhaxConfigError")<{
+/** A layer was found refusable, but writing a stamped one failed. */
+class ConfigLayerWriteFailedError extends Data.TaggedError("ConfigLayerWriteFailedError")<{
   readonly message: string;
 }> {}
 
 const SchemaUpgradeOutput = Schema.Struct({
-  kind: Schema.Literals(["updated", "current"]),
-  schemaPath: Schema.String,
-  userSchemaPath: Schema.String,
+  kind: Schema.Literals(["upgraded", "current"]),
+  files: Schema.Array(
+    Schema.Struct({
+      path: Schema.String,
+      format: Schema.Literals(["phax-config", "phax-user-overlay"]),
+    }),
+  ),
   written: Schema.Array(Written),
 });
 
-const schemaUpgradeCommand = defineCommand({
+const schemaUpgradeCommand = defineHomeCommand({
   name: "upgrade",
   summary:
-    "Regenerate phax.schema.json from the installed binary's config contract; never modifies phax.json",
+    "Stamp phax.json and its overlays with their published format when a release asks; changes only $schema and version",
   input: {},
   output: reject(SchemaUpgradeOutput),
-  run: () =>
+  run: ({ preflight }) =>
     Effect.gen(function* () {
-      const result = upgradeConfigSchema(process.cwd());
-      if (result.kind === "no_config") {
-        return yield* Effect.fail(
-          new NoPhaxConfigError({ message: "No phax.json found. Run `phax init` first." }),
-        );
-      }
-      const { kind, schemaPath, userSchemaPath } = result;
-      if (kind === "current") {
-        return { kind, schemaPath, userSchemaPath, written: [] };
-      }
-      const root = gitRoot(process.cwd());
-      // Each file as the disk holds it now.
-      const files = yield* Effect.forEach([schemaPath, userSchemaPath], (path) =>
+      const cwd = process.cwd();
+      const home = yield* usableHomeOf(preflight, "schema upgrade");
+      const result = yield* upgradeConfigLayers({ cwd, home }).pipe(
+        Effect.catchTag("FsError", (error) =>
+          Effect.fail(new ConfigLayerWriteFailedError({ message: error.message })),
+        ),
+      );
+      const root = gitRoot(cwd);
+      // Each rewritten layer as the disk holds it now: its record's format is its `$schema`.
+      const records = yield* Effect.forEach(result.files, (file) =>
         Effect.gen(function* () {
           const fs = yield* FileSystem;
-          return yield* written(recordedPath(path, root), yield* fs.readBytes(path));
+          return yield* written(recordedPath(file.path, root), yield* fs.readBytes(file.path));
         }),
-      ).pipe(Effect.provide(NodeFileSystemLayer), Effect.orDie);
-      return { kind, schemaPath, userSchemaPath, written: files };
-    }).pipe(Effect.mapError(exposeMessage)),
-  exits: { NoPhaxConfigError: 1 },
-  errors: { NoPhaxConfigError: MessageFields },
-  texts: { NoPhaxConfigError: (error) => error.message },
+      ).pipe(Effect.orDie);
+      return { kind: result.kind, files: result.files, written: records };
+    }).pipe(Effect.provide(NodeFileSystemLayer), Effect.mapError(exposeMessage)),
+  exits: { ConfigLayerUpgradeRefusedError: 2, ConfigLayerWriteFailedError: 1 },
+  errors: {
+    ConfigLayerUpgradeRefusedError: Schema.Struct({
+      message: Schema.String,
+      file: Schema.String,
+    }),
+    ConfigLayerWriteFailedError: MessageFields,
+  },
+  texts: {
+    ConfigLayerUpgradeRefusedError: (error) => error.message,
+    ConfigLayerWriteFailedError: (error) => error.message,
+  },
   render: (value) =>
-    value.kind === "updated"
-      ? `Updated ${value.schemaPath}\nUpdated ${value.userSchemaPath}`
-      : `${value.schemaPath} is already up to date\n${value.userSchemaPath} is already up to date`,
+    value.kind === "upgraded"
+      ? value.files
+          .map((file) => `Upgraded ${file.path} to ${currentSchemaUrl(file.format)}`)
+          .join("\n")
+      : "Every configuration layer is current",
 });
 
 export const schemaGroup = defineGroup({
   name: "schema",
-  summary: "Manage the local phax.schema.json",
+  summary: "Upgrade the configuration layers to the running phax",
   commands: [schemaUpgradeCommand],
 });

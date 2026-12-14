@@ -155,7 +155,7 @@ beforeEach(() => {
 });
 
 describe("phax init --json", { timeout: 120_000 }, () => {
-  it("--yes answers phax.json, phax.schema.json and phax.user.schema.json as written-file records", () => {
+  it("--yes answers phax.json alone as a written-file record, at phax-config's current stamp", () => {
     const result = runCli(["init", "--yes", "--json"], scratch);
 
     expect(result.status, result.stderr).toBe(0);
@@ -166,16 +166,13 @@ describe("phax init --json", { timeout: 120_000 }, () => {
       kind: string;
       interactive: boolean;
       schemaReference: string;
-      written: Array<{ path: string; digest: string }>;
+      written: Array<{ path: string; format: string | null; digest: string }>;
     };
     expect(value.kind).toBe("created");
     expect(value.interactive).toBe(false);
     expect(value.schemaReference).toBe(currentSchemaUrl("phax-config"));
-    expect(value.written.map((each) => each.path)).toEqual([
-      "phax.json",
-      "phax.schema.json",
-      "phax.user.schema.json",
-    ]);
+    expect(value.written.map((each) => each.path)).toEqual(["phax.json"]);
+    expect(value.written[0]?.format).toBe(currentSchemaUrl("phax-config"));
     for (const each of value.written) {
       expect(each.digest).toMatch(DIGEST);
       expect(each.digest).toBe(sha256(readFileSync(join(scratch, each.path))));

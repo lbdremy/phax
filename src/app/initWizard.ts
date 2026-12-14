@@ -14,12 +14,7 @@ import { askRecordsAnswers } from "./configureRecords.js";
 import { reconcileRecordsSync } from "./recordsSync.js";
 import { effectiveStateRoot } from "./projectContext.js";
 import type { UsableHome } from "./phaxHome.js";
-import {
-  serializePhaxConfig,
-  serializePhaxConfigSchema,
-  serializePhaxUserOverlaySchema,
-  type InitResult,
-} from "./initProject.js";
+import { serializePhaxConfig, type InitResult } from "./initProject.js";
 
 function safeParseJson(text: string): unknown {
   try {
@@ -42,8 +37,6 @@ export function runInitWizard(input: {
 > {
   const { cwd, force = false, interactive, home } = input;
   const configPath = join(cwd, "phax.json");
-  const schemaPath = join(cwd, "phax.schema.json");
-  const userSchemaPath = join(cwd, "phax.user.schema.json");
   const schemaReference = currentSchemaUrl("phax-config");
 
   return Effect.gen(function* () {
@@ -180,8 +173,6 @@ export function runInitWizard(input: {
 
     const config = buildPhaxConfig(answers);
     yield* fs.writeAtomic(configPath, serializePhaxConfig(config));
-    yield* fs.writeAtomic(schemaPath, serializePhaxConfigSchema());
-    yield* fs.writeAtomic(userSchemaPath, serializePhaxUserOverlaySchema());
 
     if (answers.records !== undefined) {
       yield* reconcileRecordsSync({
@@ -192,12 +183,6 @@ export function runInitWizard(input: {
       });
     }
 
-    return {
-      kind: "created" as const,
-      configPath,
-      schemaPath,
-      userSchemaPath,
-      schemaReference,
-    };
+    return { kind: "created" as const, configPath, schemaReference };
   });
 }

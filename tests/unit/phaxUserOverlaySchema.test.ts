@@ -1,6 +1,5 @@
 import { Result } from "effect";
 import { describe, expect, it } from "vitest";
-import { getPhaxUserOverlayJsonSchema } from "../../src/schemas/phaxConfig.js";
 import { decodePhaxUserOverlayFile } from "../../src/schemas/phaxConfigFormat.js";
 import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 
@@ -126,50 +125,5 @@ describe("decodePhaxUserOverlayFile", () => {
   it("rejects an invalid security profile value", () => {
     const result = decodeStamped({ security: { profile: "super-safe" } });
     expect(Result.isFailure(result)).toBe(true);
-  });
-});
-
-describe("getPhaxUserOverlayJsonSchema", () => {
-  it("returns a JSON-serializable object", () => {
-    const schema = getPhaxUserOverlayJsonSchema();
-    expect(() => JSON.stringify(schema)).not.toThrow();
-  });
-
-  it("includes $schema in properties, and neither version nor name", () => {
-    const schema = getPhaxUserOverlayJsonSchema() as Record<string, unknown>;
-    const properties = schema["properties"] as Record<string, unknown>;
-    expect(properties["version"]).toBeUndefined();
-    expect(properties["name"]).toBeUndefined();
-    expect(properties["$schema"]).toBeDefined();
-  });
-
-  it("includes overridable fields in properties", () => {
-    const schema = getPhaxUserOverlayJsonSchema() as Record<string, unknown>;
-    const properties = schema["properties"] as Record<string, unknown>;
-    expect(properties["state"]).toBeDefined();
-    expect(properties["agent"]).toBeDefined();
-    expect(properties["security"]).toBeDefined();
-    expect(properties["gateProfiles"]).toBeDefined();
-  });
-
-  it("lists planAuditor.command as present, not required, with a description naming findings", () => {
-    const schema = getPhaxUserOverlayJsonSchema() as Record<string, unknown>;
-    const properties = schema["properties"] as Record<string, unknown>;
-    const planAuditor = properties["planAuditor"] as Record<string, unknown>;
-    expect(planAuditor).toBeDefined();
-    const required = (schema["required"] as string[] | undefined) ?? [];
-    expect(required).not.toContain("planAuditor");
-    const planAuditorDefs = planAuditor["properties"] as Record<string, unknown> | undefined;
-    const command = (planAuditorDefs?.["command"] ?? planAuditor) as Record<string, unknown>;
-    const planAuditorRequired = (planAuditor["required"] as string[] | undefined) ?? [];
-    expect(planAuditorRequired).toContain("command");
-    const desc = command["description"] as string | undefined;
-    expect(typeof desc).toBe("string");
-    expect(desc).toContain("findings");
-  });
-
-  it("requires $schema alone at the top level", () => {
-    const schema = getPhaxUserOverlayJsonSchema() as Record<string, unknown>;
-    expect(schema["required"]).toEqual(["$schema"]);
   });
 });

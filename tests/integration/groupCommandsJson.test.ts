@@ -102,6 +102,24 @@ function initRepo(root: string, config: Record<string, unknown>): void {
   boundedOutput("git", ["commit", "-q", "-m", "initial"], { boundMs: GIT_BOUND_MS, cwd: root });
 }
 
+/** Replaces `root`'s phax.json with one in the 0.47 shape, which `phax schema upgrade` stamps. */
+function writeOlderPhaxJson(root: string): void {
+  writeFileSync(
+    join(root, "phax.json"),
+    `${JSON.stringify(
+      {
+        $schema: "./phax.schema.json",
+        version: 1,
+        name: NAMESPACE,
+        beforeGate: [],
+        gateProfiles: {},
+      },
+      null,
+      2,
+    )}\n`,
+  );
+}
+
 /** A made-up Claude stream with one result. */
 function writeStream(path: string): void {
   mkdirSync(dirname(path), { recursive: true });
@@ -190,7 +208,7 @@ describe("the four small-group commands under --json", () => {
     {
       args: ["schema", "upgrade"],
       cwd: () => repo,
-      keys: ["kind", "schemaPath", "userSchemaPath", "written"],
+      keys: ["kind", "files", "written"],
     },
     { args: ["security", "status"], cwd: () => repo, keys: ["providers"] },
     {
@@ -218,20 +236,18 @@ describe("the four small-group commands under --json", () => {
   }, 120_000);
 
   // ac-written
-  it("schema upgrade lists both schema files as written-file records, and none the second time", () => {
-    // The repository was upgraded above; start from a clean one.
+  it("schema upgrade lists the stamped phax.json as a written-file record, and none the second time", () => {
     const fresh = join(base, "schema-repo");
     initRepo(fresh, { name: NAMESPACE });
+    writeOlderPhaxJson(fresh);
     const first = JSON.parse(runCli(["schema", "upgrade", "--json"], fresh).stdout) as {
       kind: string;
       written: WrittenFile[];
     };
-    expect(first.kind).toBe("updated");
-    expect(first.written.map((file) => file.path)).toEqual([
-      "phax.schema.json",
-      "phax.user.schema.json",
-    ]);
+    expect(first.kind).toBe("upgraded");
+    expect(first.written.map((file) => file.path)).toEqual(["phax.json"]);
     for (const file of first.written) {
+      expect(file.format).toBe(currentSchemaUrl("phax-config"));
       expect(file.digest).toMatch(DIGEST);
       expect(file.digest).toBe(sha256(join(fresh, file.path)));
     }
@@ -246,13 +262,14 @@ describe("the four small-group commands under --json", () => {
   it("schema upgrade prints today's text", () => {
     const fresh = join(base, "schema-text-repo");
     initRepo(fresh, { name: NAMESPACE });
+    writeOlderPhaxJson(fresh);
     const first = runCli(["schema", "upgrade"], fresh);
     expect(first.status).toBe(0);
     expect(first.stdout).toBe(
-      `Updated ${join(fresh, "phax.schema.json")}\nUpdated ${join(fresh, "phax.user.schema.json")}\n`,
+      `Upgraded ${join(fresh, "phax.json")} to ${currentSchemaUrl("phax-config")}\n`,
     );
     const second = runCli(["schema", "upgrade"], fresh);
-    expect(second.stdout).toContain("already up to date");
+    expect(second.stdout).toBe("Every configuration layer is current\n");
   });
 
   it("skills install lists the installed files, and none the second time", () => {
@@ -300,19 +317,29 @@ describe("the four small-group commands under --json", () => {
   });
 
   // ac-error-sentence
-  it("schema upgrade without phax.json exits 1 with today's sentence, and one error line under --json", () => {
-    const plain = runCli(["schema", "upgrade"], bare);
-    expect(plain.status).toBe(1);
-    expect(plain.stderr).toBe("No phax.json found. Run `phax init` first.\n");
+  it("schema upgrade on a phax.json it cannot read exits 2 naming the file, and one error line under --json", () => {
+    const unreadable = join(base, "schema-unreadable-repo");
+    initRepo(unreadable, { name: NAMESPACE });
+    writeFileSync(join(unreadable, "phax.json"), "{ not json\n");
+
+    const plain = runCli(["schema", "upgrade"], unreadable);
+    expect(plain.status).toBe(2);
+    expect(plain.stderr.startsWith(join(unreadable, "phax.json"))).toBe(true);
     expect(plain.stdout).toBe("");
 
-    const json = runCli(["schema", "upgrade", "--json"], bare);
-    expect(json.status).toBe(1);
+    const json = runCli(["schema", "upgrade", "--json"], unreadable);
+    expect(json.status).toBe(2);
     expect(json.stdout).toBe("");
     const lines = messageLines(json.stderr) as { kind: string; exit?: number; message?: string }[];
     expect(lines).toHaveLength(1);
     expect(lines[0]?.kind).toBe("error");
-    expect(lines[0]?.exit).toBe(1);
+    expect(lines[0]?.exit).toBe(2);
+  });
+
+  it("schema upgrade with no layer at all answers that every layer is current", () => {
+    const plain = runCli(["schema", "upgrade"], bare);
+    expect(plain.status, plain.stderr).toBe(0);
+    expect(plain.stdout).toBe("Every configuration layer is current\n");
   });
 
   it("skills install with an invalid target exits 2 with today's sentence", () => {

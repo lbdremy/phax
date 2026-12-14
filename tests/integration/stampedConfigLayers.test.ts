@@ -275,6 +275,28 @@ describe("phax artifact approve on a phax.json stamped newer than this phax", ()
   });
 });
 
+describe("ac-newer: phax schema upgrade on a phax.json stamped newer than this phax", () => {
+  it(
+    "exits 2 naming phax.json, says to upgrade phax, and leaves it byte for byte",
+    { timeout: 30_000 },
+    async () => {
+      writeConfig({ $schema: schemaUrl("phax-config", NEWER), ...KEYS });
+      // A 0.47 overlay beside it, which the refusal leaves unwritten too.
+      write("phax.local.json", '{\n  "agent": {\n    "maxFixAttempts": 3\n  }\n}\n');
+      const before = read("phax.json");
+      const localBefore = read("phax.local.json");
+
+      const result = await phax(["schema", "upgrade"]);
+      expect(result.code).toBe(2);
+      const text = result.err + result.out;
+      expect(text).toContain(join(repo, "phax.json"));
+      expect(text).toContain("upgrade phax");
+      expect(read("phax.json")).toBe(before);
+      expect(read("phax.local.json")).toBe(localBefore);
+    },
+  );
+});
+
 describe("ac-init-stamped: phax init writes a stamped phax.json", { timeout: 30_000 }, () => {
   it("--yes --json writes $schema first at phax-config's current stamp and no version, records that format, and validates", async () => {
     const result = await phax(["init", "--yes", "--json"]);

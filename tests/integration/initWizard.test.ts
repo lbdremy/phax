@@ -113,15 +113,15 @@ describe("runInitWizard — non-interactive path", () => {
     expect(config.publish).toBeUndefined();
   });
 
-  it("writes both phax.schema.json and phax.user.schema.json", async () => {
+  it("writes neither phax.schema.json nor phax.user.schema.json", async () => {
     const fakeFs = makeFakeFileSystem();
     fakeFs.impl.setFile(PKG_PATH, PKG_WITH_SCRIPTS);
     const fakePrompt = makeFakePrompt([]);
 
     await runWizard(fakeFs, fakePrompt, { interactive: false });
 
-    expect(fakeFs.impl.getFile(SCHEMA_PATH)).toBeDefined();
-    expect(fakeFs.impl.getFile(USER_SCHEMA_PATH)).toBeDefined();
+    expect(fakeFs.impl.getFile(SCHEMA_PATH)).toBeUndefined();
+    expect(fakeFs.impl.getFile(USER_SCHEMA_PATH)).toBeUndefined();
   });
 
   it("written phax.json is stamped, $schema first and no version, and reads as the current shape", async () => {
@@ -299,15 +299,15 @@ describe("runInitWizard — interactive path", () => {
     expect(config.state).toBeUndefined();
   });
 
-  it("writes both schema files in interactive mode", async () => {
+  it("writes no schema file in interactive mode", async () => {
     const fakeFs = makeFakeFileSystem();
     fakeFs.impl.setFile(PKG_PATH, PKG_WITH_SCRIPTS);
     const fakePrompt = makeFakePrompt(["my-lib", ["pnpm typecheck"], false, false, false]);
 
     await runWizard(fakeFs, fakePrompt, { interactive: true });
 
-    expect(fakeFs.impl.getFile(SCHEMA_PATH)).toBeDefined();
-    expect(fakeFs.impl.getFile(USER_SCHEMA_PATH)).toBeDefined();
+    expect(fakeFs.impl.getFile(SCHEMA_PATH)).toBeUndefined();
+    expect(fakeFs.impl.getFile(USER_SCHEMA_PATH)).toBeUndefined();
   });
 
   it("enables records with an in-repo destination when the user opts in", async () => {

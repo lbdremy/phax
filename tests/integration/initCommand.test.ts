@@ -1,4 +1,4 @@
-import { mkdtemp, rm, writeFile, readFile } from "node:fs/promises";
+import { mkdtemp, readdir, rm, writeFile, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Result } from "effect";
@@ -32,7 +32,7 @@ afterEach(async () => {
 });
 
 describe("phax init --yes (non-interactive)", () => {
-  it("creates phax.json, phax.schema.json, and phax.user.schema.json from package.json", async () => {
+  it("creates phax.json alone from package.json", async () => {
     await writeFile(join(tmpDir, "package.json"), PKG_WITH_SCRIPTS, "utf8");
 
     const originalCwd = process.cwd();
@@ -68,8 +68,8 @@ describe("phax init --yes (non-interactive)", () => {
       expect(fastCommands.some((s) => s.command.includes("lint"))).toBe(true);
       expect(fastCommands.some((s) => s.command.includes("test:unit"))).toBe(true);
 
-      await readFile(join(tmpDir, "phax.schema.json"), "utf8");
-      await readFile(join(tmpDir, "phax.user.schema.json"), "utf8");
+      // No local editor schema: phax.json names its published format.
+      expect((await readdir(tmpDir)).toSorted()).toEqual(["package.json", "phax.json"]);
 
       // The written config loads back.
       boundedOutput("git", ["init"], { boundMs: GIT_BOUND_MS, cwd: tmpDir });
