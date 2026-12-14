@@ -94,6 +94,20 @@
 // `PersistedReadError` naming the file, the pre-schema shape and the version it
 // records, and tells the operator to finish the run with the phax that started
 // it: a live run never goes on from a file lifted out of an older shape.
+//
+// A configuration layer — phax.json, the `phax-config` format of spec
+// stamped-phax-json — is read as a run file is, through `readRunFile`, and its
+// reader answers the layer in the shape it was read: `current`, or
+// `pre-schema` in its frozen type, never lifted. Its stamp is classified
+// before any decode: a layer without `$schema`, or whose `$schema` is a string
+// outside https://docs.phax.run/schemas/ (the local editor schema phax 0.47
+// wrote, `./phax.schema.json`), is pre-schema; any other `$schema` goes
+// through `readPersisted`'s checks (a newer stamp is refused naming the file
+// and saying to upgrade phax, another format is refused by the current
+// decoder). Either decoder's refusal lists every issue, as phax prints a
+// configuration refusal (`formatConfigParseError`). `readPhaxConfigCode` reads
+// the `code` key alone after the same classification, so no other
+// configuration problem blocks a plan's approval.
 import { Array as Arr, Result, type Schema, absurd } from "effect";
 import { describePlanPathProblem, readPlanPath } from "../domain/plan/planPath.js";
 import {
@@ -195,7 +209,11 @@ import {
   withUnrecordedRevisionRouting,
 } from "./revisionRecord.js";
 import { decodeFirstReadingFile, type FirstReadingFile } from "./firstReading.js";
-import { formatFirstViolation, formatPlanDocumentViolation } from "./formatError.js";
+import {
+  formatConfigParseError,
+  formatFirstViolation,
+  formatPlanDocumentViolation,
+} from "./formatError.js";
 import { decodeGateAttributionFile, type GateAttribution } from "./gateAttribution.js";
 import { decodeGateReportFile, type GateReportFile } from "./gateReport.js";
 import { decodeDecideVerdictsFile, type DecideVerdicts } from "./decideVerdicts.js";
@@ -352,7 +370,14 @@ import {
   type RunRecordManifest,
   type TokenUsage,
 } from "./runRecord.js";
+import { decodePhaxConfigFile, type PhaxConfig } from "./phaxConfigFormat.js";
 import {
+  decodePhaxConfigPreSchema,
+  type PhaxConfigPreSchema,
+} from "./history/phax-config/pre-schema.js";
+import { decodeCodeLinkDeclaration } from "./phaxConfig.js";
+import {
+  SCHEMA_URL_BASE,
   compareReleases,
   parseSchemaUrl,
   schemaUrl,
@@ -414,6 +439,17 @@ export interface PersistedSpec<Current, PreSchema, InMemory> {
   readonly fromPreSchema: (value: PreSchema) => Result.Result<InMemory, MissingFact>;
   /** How the current decoder's first violation reads; `formatFirstViolation` when absent. */
   readonly formatViolation?: ViolationFormatter;
+  /**
+   * How the pre-schema decoder's refusal reads, after the file; when absent, the
+   * pre-schema refusal names the shape and the decoder's first violation.
+   */
+  readonly formatPreSchemaViolation?: ViolationFormatter;
+  /**
+   * Whether a document with its own `$schema` key is still read as pre-schema:
+   * a format whose older shape allowed a `$schema` of its own. Absent, only a
+   * document without `$schema` is.
+   */
+  readonly readsAsPreSchema?: (document: Readonly<Record<string, unknown>>) => boolean;
 }
 
 type ViolationFormatter = (input: unknown, err: Schema.SchemaError) => string;
@@ -439,7 +475,7 @@ function readError(file: string, format: FormatId, message: string): PersistedRe
  *    `PHAX_RELEASE` is refused with reason `newer-release`, so it is never
  *    rewritten without the fields that release added;
  * 3. any other document with its own `$schema` key is read only by
- *    `decodeCurrent`;
+ *    `decodeCurrent`, unless the spec's `readsAsPreSchema` claims it;
  * 4. a document without `$schema` is read only by `decodePreSchema`, then
  *    `fromPreSchema`, which refuses when a fact phax needs is missing.
  */
@@ -451,14 +487,18 @@ export function readPersisted<Current, PreSchema, InMemory>(
   if (!isDocumentObject(input)) {
     return Result.fail(readError(file, format, `a ${label} is a JSON object`));
   }
-  if (Object.hasOwn(input, "$schema")) return readCurrent(input, spec);
+  if (Object.hasOwn(input, "$schema") && spec.readsAsPreSchema?.(input) !== true) {
+    return readCurrent(input, spec);
+  }
   const preSchema = spec.decodePreSchema(input);
   if (Result.isFailure(preSchema)) {
     return Result.fail(
       readError(
         file,
         format,
-        `${label} without $schema is not in the pre-schema shape — older than the first release that writes $schema, or damaged (${formatFirstViolation(preSchema.failure)})`,
+        spec.formatPreSchemaViolation === undefined
+          ? `${label} without $schema is not in the pre-schema shape — older than the first release that writes $schema, or damaged (${formatFirstViolation(preSchema.failure)})`
+          : spec.formatPreSchemaViolation(input, preSchema.failure),
       ),
     );
   }
@@ -475,6 +515,36 @@ export function readPersisted<Current, PreSchema, InMemory>(
   return Result.succeed(stepped.success);
 }
 
+/**
+ * Step 2 of `readPersisted`: the `newer-release` refusal of a document whose
+ * `$schema` names `format` at a release newer than `PHAX_RELEASE`, or undefined.
+ */
+function newerStampError(
+  input: Readonly<Record<string, unknown>>,
+  {
+    file,
+    format,
+    label,
+  }: { readonly file: string; readonly format: FormatId; readonly label: string },
+): PersistedReadError | undefined {
+  const named = parseSchemaUrl(input["$schema"]);
+  if (
+    named === undefined ||
+    named.formatId !== format ||
+    compareReleases(named.release, PHAX_RELEASE) <= 0
+  ) {
+    return undefined;
+  }
+  return {
+    ...readError(
+      file,
+      format,
+      `${label} ${named.release} is newer than this phax (${PHAX_RELEASE}) — upgrade phax to read it`,
+    ),
+    reason: "newer-release",
+  };
+}
+
 /** Steps 2 and 3 of `readPersisted`, shared by both readers: a document with its own `$schema` key. */
 function readCurrent<Current, InMemory>(
   input: Readonly<Record<string, unknown>>,
@@ -487,22 +557,9 @@ function readCurrent<Current, InMemory>(
     readonly formatViolation?: ViolationFormatter;
   },
 ): Result.Result<InMemory, PersistedReadError> {
-  const { file, format, label } = spec;
-  const named = parseSchemaUrl(input["$schema"]);
-  if (
-    named !== undefined &&
-    named.formatId === format &&
-    compareReleases(named.release, PHAX_RELEASE) > 0
-  ) {
-    return Result.fail({
-      ...readError(
-        file,
-        format,
-        `${label} ${named.release} is newer than this phax (${PHAX_RELEASE}) — upgrade phax to read it`,
-      ),
-      reason: "newer-release",
-    });
-  }
+  const { file, format } = spec;
+  const newer = newerStampError(input, spec);
+  if (newer !== undefined) return Result.fail(newer);
   const current = spec.decodeCurrent(input);
   if (Result.isFailure(current)) {
     const message =
@@ -563,13 +620,18 @@ interface RunFileSpec<CurrentFile extends { readonly $schema: string }, PreSchem
   readonly decodeCurrent: Decode<CurrentFile>;
   readonly decodePreSchema: Decode<PreSchema>;
   readonly fromPreSchema: (value: PreSchema) => PreSchemaValue;
+  /** How either decoder's refusal reads, after the file; `readPersisted`'s wording when absent. */
+  readonly formatViolation?: ViolationFormatter;
+  /** A document with `$schema` the format still reads as pre-schema (`PersistedSpec`). */
+  readonly readsAsPreSchema?: (document: Readonly<Record<string, unknown>>) => boolean;
 }
 
 /**
  * Reads one parsed JSON document as a run file, through `readPersisted`: a
  * document with `$schema` is read by the current decoder and answered as
- * `current` without its `$schema`; one without is read by the frozen
- * pre-schema decoder and answered as `pre-schema`. Never throws.
+ * `current` without its `$schema`; one without (or one the spec's
+ * `readsAsPreSchema` claims) is read by the frozen pre-schema decoder and
+ * answered as `pre-schema`. Never throws.
  */
 function readRunFile<CurrentFile extends { readonly $schema: string }, PreSchema, PreSchemaValue>(
   input: unknown,
@@ -588,6 +650,10 @@ function readRunFile<CurrentFile extends { readonly $schema: string }, PreSchema
     fromCurrent: ({ $schema: _schema, ...value }) => ({ shape: "current", value }),
     fromPreSchema: (value) =>
       Result.succeed({ shape: "pre-schema", value: spec.fromPreSchema(value) }),
+    ...(spec.formatViolation === undefined
+      ? {}
+      : { formatViolation: spec.formatViolation, formatPreSchemaViolation: spec.formatViolation }),
+    ...(spec.readsAsPreSchema === undefined ? {} : { readsAsPreSchema: spec.readsAsPreSchema }),
   });
 }
 
@@ -747,6 +813,91 @@ export const readSecurityPostureFile: Reader<
     decodePreSchema: decodeSecurityPosturePreSchema,
     fromPreSchema: (posture) => posture,
   });
+
+/** The URLs that name a published format's shape: any other `$schema` names none. */
+const PUBLISHED_SCHEMA_PREFIX = `${SCHEMA_URL_BASE}/`;
+
+/**
+ * Whether a phax.json with its own `$schema` key is still in the 0.47 shape: its
+ * `$schema` is a string outside the published schema URLs, as the local editor
+ * schema (`./phax.schema.json`) phax 0.47 wrote is.
+ */
+function phaxConfigNamesNoPublishedShape(document: Readonly<Record<string, unknown>>): boolean {
+  const url = document["$schema"];
+  return typeof url === "string" && !url.startsWith(PUBLISHED_SCHEMA_PREFIX);
+}
+
+/** phax.json as read: its current value, or its 0.47 value in the frozen type. */
+export type PhaxConfigRead = RunFileRead<PhaxConfig, PhaxConfigPreSchema>;
+
+/** How phax prints a phax.json refusal: every issue, one per line. */
+const invalidPhaxConfig: ViolationFormatter = (input, err) =>
+  `invalid phax.json:\n${formatConfigParseError(input, err)}`;
+
+/**
+ * Reads phax.json, the project's configuration layer. A stamped one is read in
+ * its current shape, `$schema` dropped, and refused when it carries `version`
+ * or a key it does not name. One in the 0.47 shape (no `$schema`, or a
+ * `$schema` that names no published format) is read by the frozen pre-schema
+ * module and answered in that frozen type, never lifted. A stamp newer than
+ * this phax is refused naming the file and saying to upgrade phax.
+ */
+export const readPhaxConfigFile: Reader<PhaxConfigRead> = (file, input) =>
+  readRunFile(input, {
+    format: "phax-config",
+    label: "phax.json",
+    file,
+    decodeCurrent: decodePhaxConfigFile,
+    decodePreSchema: decodePhaxConfigPreSchema,
+    fromPreSchema: (config) => config,
+    formatViolation: invalidPhaxConfig,
+    readsAsPreSchema: phaxConfigNamesNoPublishedShape,
+  });
+
+/**
+ * Reads the `code` key of phax.json alone, in either shape, so no other
+ * configuration problem blocks what needs only the link (a plan's approval):
+ * the checkout's root, relative to the repository. The stamp is classified as
+ * `readPhaxConfigFile` classifies it: a stamp newer than this phax is refused
+ * (`newer-release`), and a published URL that names another format, or no
+ * shape at all, is refused. Null when phax.json declares no `code`.
+ */
+export function readPhaxConfigCode(
+  file: string,
+  input: unknown,
+): Result.Result<{ readonly root: string } | null, PersistedReadError> {
+  const spec = { file, format: "phax-config", label: "phax.json" } as const;
+  if (!isDocumentObject(input)) {
+    return Result.fail(readError(file, spec.format, `a ${spec.label} is a JSON object`));
+  }
+  if (Object.hasOwn(input, "$schema") && !phaxConfigNamesNoPublishedShape(input)) {
+    const named = parseSchemaUrl(input["$schema"]);
+    if (named === undefined || named.formatId !== spec.format) {
+      return Result.fail(
+        readError(
+          file,
+          spec.format,
+          `$schema ${JSON.stringify(input["$schema"])} names no ${spec.format} shape`,
+        ),
+      );
+    }
+    const newer = newerStampError(input, spec);
+    if (newer !== undefined) return Result.fail(newer);
+  }
+  if (!Object.hasOwn(input, "code")) return Result.succeed(null);
+  const declaration = { code: input["code"] };
+  const decoded = decodeCodeLinkDeclaration(declaration);
+  if (Result.isFailure(decoded)) {
+    return Result.fail(
+      readError(
+        file,
+        spec.format,
+        `invalid code link:\n${formatConfigParseError(declaration, decoded.failure)}`,
+      ),
+    );
+  }
+  return Result.succeed(decoded.success.code);
+}
 
 /** The file a live-run reader read, as its refusal of a pre-schema read names it. */
 interface LiveRunFile {

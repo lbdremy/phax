@@ -86,7 +86,6 @@ describe("reconcilePhaseFiles — lifecycle wiring", () => {
 
     const config: ResolvedConfig = {
       raw: {
-        version: 1,
         name: "test-project",
         state: { root: stateRoot },
         beforeGate: [],
@@ -229,7 +228,6 @@ describe("reconcilePhaseFiles — lifecycle wiring", () => {
 
     const config: ResolvedConfig = {
       raw: {
-        version: 1,
         name: "test-project",
         state: { root: stateRoot },
         beforeGate: [],

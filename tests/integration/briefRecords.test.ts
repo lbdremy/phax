@@ -135,7 +135,6 @@ function makeConfig(opts: {
 }): ResolvedConfig {
   return {
     raw: {
-      version: 1,
       name: "test-project",
       state: { root: stateRoot },
       beforeGate: [],

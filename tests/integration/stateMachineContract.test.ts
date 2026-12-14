@@ -73,7 +73,6 @@ describe("State Machine Contract", () => {
 
     const config: ResolvedConfig = {
       raw: {
-        version: 1,
         name: "test-project",
         state: { root: stateRoot },
         beforeGate: [],
@@ -197,7 +196,6 @@ describe("State Machine Contract", () => {
 
     const config: ResolvedConfig = {
       raw: {
-        version: 1,
         name: "test-project",
         state: { root: stateRoot },
         beforeGate: [],
@@ -323,7 +321,6 @@ describe("State Machine Contract", () => {
 
     const config: ResolvedConfig = {
       raw: {
-        version: 1,
         name: "test-project",
         state: { root: stateRoot },
         beforeGate: [],

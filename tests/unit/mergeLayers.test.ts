@@ -14,7 +14,6 @@ function step(command: string): GateStep {
 
 function makeProject(overrides: Partial<PhaxConfig> = {}): PhaxConfig {
   return {
-    version: 1,
     name: "test",
     beforeGate: [],
     gateProfiles: { fast: profile(step("pnpm test")) },
@@ -521,12 +520,13 @@ describe("mergeConfigLayers", () => {
   });
 
   describe("identity fields always from project", () => {
-    it("version and name always come from the project config", () => {
+    it("name always comes from the project config, and neither $schema nor version is merged", () => {
       const project = makeProject({ name: "my-project" });
       const localUser = makeOverlay({ state: { root: "~/.local" } });
       const result = mergeConfigLayers({ project, localUser });
-      expect(result.version).toBe(1);
       expect(result.name).toBe("my-project");
+      expect(Object.hasOwn(result, "$schema")).toBe(false);
+      expect(Object.hasOwn(result, "version")).toBe(false);
     });
   });
 

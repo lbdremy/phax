@@ -23,7 +23,6 @@ import {
 import type { ProviderConfig } from "../../src/schemas/providerConfig.js";
 import { NoopSystemTelemetryLayer } from "../../src/ports/systemTelemetry.js";
 import {
-  decodePhaxConfig,
   resolveAuthoringConfig,
   resolveCodeReviewConfig,
   resolveComplianceReviewConfig,
@@ -31,6 +30,7 @@ import {
   type GateStep,
   type ResolvedConfig,
 } from "../../src/schemas/phaxConfig.js";
+import { readPhaxConfigFile } from "../../src/schemas/persisted.js";
 import { liftFixturePhaxPlanToCurrent } from "../helpers/liftFixturePhaxPlan.js";
 import { testHome } from "../helpers/testHome.js";
 import { clearedPlan } from "../helpers/clearPlan.js";
@@ -117,8 +117,10 @@ function expectedLines(steps: readonly GateStep[]): string[] {
 }
 
 async function standardProfile(): Promise<readonly GateStep[]> {
-  const raw: unknown = JSON.parse(await readFile(join(process.cwd(), "phax.json"), "utf8"));
-  const config = Result.getOrThrow(decodePhaxConfig(raw));
+  const path = join(process.cwd(), "phax.json");
+  const raw: unknown = JSON.parse(await readFile(path, "utf8"));
+  // Read through the bridge: either shape carries the gate profiles.
+  const config = Result.getOrThrow(readPhaxConfigFile(path, raw)).value;
   const profile = config.gateProfiles["standard"];
   if (profile === undefined) throw new Error("phax.json has no standard gate profile");
   return profile.steps;
@@ -137,7 +139,6 @@ function makeConfig(
   );
   return {
     raw: {
-      version: 1,
       name: "test-project",
       state: { root },
       beforeGate: [],

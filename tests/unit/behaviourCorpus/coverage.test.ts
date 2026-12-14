@@ -264,8 +264,14 @@ function refusedAtItsPath(id: string, name: string, refusal: string): boolean {
   if (field !== undefined && new RegExp(`^phase-\\d+ test line \\d+ ${field}:`).test(refusal)) {
     return true;
   }
+  // phax.json's loader words a brief push of its own, with no colon.
+  if (path === "brief.push" && /(?:^|\n)\s*brief\.push must be /.test(refusal)) return true;
+  // A partial declares files, diff or both: its case for either key drops both, and the
+  // at-least-one rule refuses the partial itself.
+  const partial =
+    keyword === "required" ? /^(.*\.partial)\.(?:files|diff)$/.exec(path)?.[1] : undefined;
   let pattern = "";
-  for (const segment of path.match(/[^.[\]]+|\[\]/g) ?? []) {
+  for (const segment of (partial ?? path).match(/[^.[\]]+|\[\]/g) ?? []) {
     if (segment === "[]") pattern += String.raw`(?:\.\d+|\[\d+\])`;
     else if (segment === "*") pattern += String.raw`\.[^:\s[]+`;
     else pattern += (pattern === "" ? "" : String.raw`\.`) + segment.replace(/[$]/g, "\\$&");
@@ -559,10 +565,12 @@ describe("behaviour corpus coverage", () => {
 
   // A constraint case guards its constraint only when that constraint is what refuses it: a
   // case refused at another path would replay the same line with the constraint loosened.
-  // Two readings stand in for the path: a document with no `$schema` is refused by its
+  // Four readings stand in for the path: a document with no `$schema` is refused by its
   // pre-schema decoder, in the wording of its own format's first `$schema` release
-  // (`olderThanFirstRelease`), and a plan's test line is named by its phase and line
-  // (`phase-01 test line 1 loop: …`).
+  // (`olderThanFirstRelease`); a plan's test line is named by its phase and line
+  // (`phase-01 test line 1 loop: …`); phax.json's brief push by its own line
+  // (`brief.push must be …`); and a partial's `files` or `diff` at the partial, whose
+  // at-least-one rule refuses both keys dropped.
   for (const id of ids) {
     it(`${id} refuses each constraint case at the path it names`, () => {
       const file = readFormatFile(id);

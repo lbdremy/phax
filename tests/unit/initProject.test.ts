@@ -5,7 +5,7 @@ import { boundedOutput, GIT_BOUND_MS } from "../helpers/boundedSpawn.js";
 import { Result } from "effect";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { initProject, writeConfigSchemaFile } from "../../src/app/initProject.js";
-import { decodePhaxConfig } from "../../src/schemas/phaxConfig.js";
+import { readPhaxConfigFile } from "../../src/schemas/persisted.js";
 
 let tmpDir: string;
 
@@ -30,8 +30,8 @@ describe("initProject", () => {
     expect(result.schemaReference).toBe("./phax.schema.json");
 
     const raw = JSON.parse(readFileSync(result.configPath, "utf8"));
-    const decoded = decodePhaxConfig(raw);
-    expect(Result.isSuccess(decoded)).toBe(true);
+    const decoded = readPhaxConfigFile("phax.json", raw);
+    expect(Result.getOrThrow(decoded).shape).toBe("pre-schema");
   });
 
   it("writes $schema and name as basename(cwd)", () => {

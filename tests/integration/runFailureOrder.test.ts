@@ -102,7 +102,6 @@ describe("a failed phase session and its refused record", { timeout: 30_000 }, (
 
     const config: ResolvedConfig = {
       raw: {
-        version: 1,
         name: "test-project",
         state: { root: stateRoot },
         beforeGate: [],

@@ -1,13 +1,14 @@
 import { Result } from "effect";
 import { describe, expect, it } from "vitest";
+import { resolveCodeReviewConfig } from "../../../src/schemas/phaxConfig.js";
 import {
-  decodePhaxConfig,
+  decodePhaxConfigFile,
   decodePhaxUserOverlay,
-  resolveCodeReviewConfig,
-} from "../../../src/schemas/phaxConfig.js";
+} from "../../../src/schemas/phaxConfigFormat.js";
+import { currentSchemaUrl } from "../../../src/schemas/persisted.js";
 
 const minimalValidPhaxConfig = {
-  version: 1,
+  $schema: currentSchemaUrl("phax-config"),
   name: "test",
   state: { root: ".phax" },
   beforeGate: [],
@@ -36,7 +37,7 @@ describe("review.code.enabled", () => {
   });
 
   it("decodes in phax.json", () => {
-    const result = decodePhaxConfig({
+    const result = decodePhaxConfigFile({
       ...minimalValidPhaxConfig,
       review: { code: { enabled: true } },
     });
@@ -45,7 +46,7 @@ describe("review.code.enabled", () => {
   });
 
   it.each(["true", 1, null])("refuses %j in phax.json", (value) => {
-    const result = decodePhaxConfig({
+    const result = decodePhaxConfigFile({
       ...minimalValidPhaxConfig,
       review: { code: { enabled: value } },
     });

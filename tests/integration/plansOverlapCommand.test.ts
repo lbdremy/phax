@@ -59,7 +59,6 @@ function makeBaseConfig(stateRoot: string): ResolvedConfig {
       autoPush: false,
     },
     raw: {
-      version: 1,
       name: "test",
       state: { root: stateRoot },
       beforeGate: [],

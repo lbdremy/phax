@@ -19,13 +19,14 @@ import { makeFakeFileSystem } from "../../src/infra/fakes/fs.js";
 import { makeFakeGit } from "../../src/infra/fakes/git.js";
 import { makeFakeShell } from "../../src/infra/fakes/shell.js";
 import {
-  decodePhaxConfig,
   resolveAuthoringConfig,
   resolveCodeReviewConfig,
   resolveComplianceReviewConfig,
   resolvePublishConfig,
   type ResolvedConfig,
 } from "../../src/schemas/phaxConfig.js";
+import { decodePhaxConfigFile } from "../../src/schemas/phaxConfigFormat.js";
+import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import type { PhaxPlan } from "../../src/schemas/phaxPlan.js";
 import { planMdFor } from "../helpers/planMarkdown.js";
 import { testHome } from "../helpers/testHome.js";
@@ -65,8 +66,8 @@ function makePlan(run: { shortName?: string; gateProfile?: string } = {}): PhaxP
 function makeConfig(): ResolvedConfig {
   return {
     raw: Result.getOrThrow(
-      decodePhaxConfig({
-        version: 1,
+      decodePhaxConfigFile({
+        $schema: currentSchemaUrl("phax-config"),
         name: NAMESPACE,
         state: { root: "/state" },
         beforeGate: [],

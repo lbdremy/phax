@@ -48,6 +48,7 @@ interface CurrentPreSchemaSpec<M> {
   readonly id: PreSchemaFormatId;
   readonly label: string;
   readonly preSchema?: never;
+  readonly foreignSchemaIsPreSchema?: never;
   readonly releases: readonly [];
   readonly current: { readonly name: "pre-schema"; readonly shape: Shape<PreSchemaValue<M>> };
 }
@@ -56,12 +57,16 @@ interface CurrentPreSchemaSpec<M> {
  * A format whose pre-schema shape is frozen: `preSchema` reads every document
  * without `$schema`, `releases` maps a release to the frozen module of the
  * shape it introduced, and `current` is phax's own decoder, named `next` or a
- * release.
+ * release. With `foreignSchemaIsPreSchema`, `preSchema` also reads a document
+ * whose `$schema` is a string outside `SCHEMA_URL_BASE`: a format whose
+ * pre-schema documents carried a `$schema` of their own (phax.json's local
+ * editor schema, `./phax.schema.json`).
  */
 interface FrozenPreSchemaSpec<M> {
   readonly id: PreSchemaFormatId;
   readonly label: string;
   readonly preSchema: Shape<PreSchemaValue<M>>;
+  readonly foreignSchemaIsPreSchema?: boolean;
   readonly releases: ReadonlyArray<ReleaseEntry<M>>;
   readonly current: NamedShape<M, Extract<ShapeId<M>, "next"> | ReleaseName<ShapeId<M>>>;
 }
@@ -75,6 +80,7 @@ interface SchemaBornSpec<M> {
   readonly id: SchemaBornFormatId;
   readonly label: string;
   readonly preSchema: null;
+  readonly foreignSchemaIsPreSchema?: never;
   readonly releases: ReadonlyArray<ReleaseEntry<M>>;
   readonly current: NamedShape<M, Extract<ShapeId<M>, "next"> | ReleaseName<ShapeId<M>>>;
 }
@@ -203,7 +209,9 @@ function decodeAs(shape: string, entry: AnyShape, input: unknown): Decoded {
  *    with no released shape tried; else the latest release-named shape at or
  *    below the release decodes it; else it fails at `$schema` (`no <id> shape
  *    is known at release <X>`);
- * 3. a document without `$schema`, whatever its `version`, is read only by
+ * 3. a document without `$schema` (or, for a format with
+ *    `foreignSchemaIsPreSchema`, whose `$schema` is a string outside
+ *    `SCHEMA_URL_BASE`), whatever its `version`, is read only by
  *    the pre-schema decoder: the frozen `preSchema` module when the slot is
  *    filled, else `current.shape`. It resolves to shape `pre-schema`, or fails
  *    at the decoder's first violation with `preSchemaUnsupportedMessage`,
@@ -277,9 +285,20 @@ export function defineFormat<M>(
     );
   }
 
+  const foreignSchemaIsPreSchema = spec.foreignSchemaIsPreSchema === true;
+
+  // Whether a `$schema` the format reads as pre-schema still names its document's shape.
+  function namesAShape(url: unknown): boolean {
+    return (
+      !foreignSchemaIsPreSchema || typeof url !== "string" || url.startsWith(`${SCHEMA_URL_BASE}/`)
+    );
+  }
+
   function parse(input: unknown): Decoded {
     if (!isDocumentObject(input)) return failure("", notAnObjectMessage(label, input));
-    if (Object.hasOwn(input, "$schema")) return bySchemaUrl(input["$schema"], input);
+    if (Object.hasOwn(input, "$schema") && namesAShape(input["$schema"])) {
+      return bySchemaUrl(input["$schema"], input);
+    }
     return byPreSchema(input);
   }
 

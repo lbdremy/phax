@@ -3,10 +3,11 @@ import { describe, expect, it } from "vitest";
 import {
   ComplianceReviewConfigSchema,
   resolveComplianceReviewConfig,
-  decodePhaxConfig,
   getPhaxConfigJsonSchema,
   DEFAULT_COMPLIANCE_REVIEW_MODEL,
 } from "../../../src/schemas/phaxConfig.js";
+import { decodePhaxConfigFile } from "../../../src/schemas/phaxConfigFormat.js";
+import { currentSchemaUrl } from "../../../src/schemas/persisted.js";
 import { entryFor } from "../../../src/domain/routing/catalog.js";
 import { DEFAULT_PROVIDER_CONFIG } from "../../../src/domain/routing/defaults.js";
 
@@ -16,7 +17,7 @@ const decodeComplianceReviewConfig = Schema.decodeUnknownResult(ComplianceReview
 });
 
 const minimalValidPhaxConfig = {
-  version: 1,
+  $schema: currentSchemaUrl("phax-config"),
   name: "test",
   state: { root: ".phax" },
   beforeGate: [],
@@ -99,7 +100,7 @@ describe("resolveComplianceReviewConfig", () => {
 
 describe("PhaxConfigSchema with review.compliance block", () => {
   it("decodes phax.json with review.compliance block", () => {
-    const result = decodePhaxConfig({
+    const result = decodePhaxConfigFile({
       ...minimalValidPhaxConfig,
       review: { compliance: { enabled: true, model: "claude-opus-4-8" } },
     });
@@ -110,7 +111,7 @@ describe("PhaxConfigSchema with review.compliance block", () => {
   });
 
   it("decodes phax.json without review block", () => {
-    const result = decodePhaxConfig(minimalValidPhaxConfig);
+    const result = decodePhaxConfigFile(minimalValidPhaxConfig);
     expect(Result.isSuccess(result)).toBe(true);
     if (Result.isSuccess(result)) {
       expect(result.success.review).toBeUndefined();
@@ -118,7 +119,7 @@ describe("PhaxConfigSchema with review.compliance block", () => {
   });
 
   it("rejects unknown key under review.compliance", () => {
-    const result = decodePhaxConfig({
+    const result = decodePhaxConfigFile({
       ...minimalValidPhaxConfig,
       review: { compliance: { enabled: true, bogus: "value" } },
     });
@@ -126,7 +127,7 @@ describe("PhaxConfigSchema with review.compliance block", () => {
   });
 
   it("rejects invalid effort under review.compliance", () => {
-    const result = decodePhaxConfig({
+    const result = decodePhaxConfigFile({
       ...minimalValidPhaxConfig,
       review: { compliance: { enabled: true, effort: "xhigh" } },
     });

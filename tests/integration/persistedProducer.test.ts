@@ -113,7 +113,6 @@ const security: ResolvedSecurityConfig = {
 
 const config: ResolvedConfig = {
   raw: {
-    version: 1,
     name: NAMESPACE,
     state: { root: STATE_ROOT },
     beforeGate: [],
@@ -1138,6 +1137,9 @@ const NEVER_WRITTEN: ReadonlyArray<FormatId> = [
   // phase-04's commands write the draft), which removes these two entries.
   "phase-handoff",
   "handoff-findings",
+  // No writer of a stamped phax.json exists yet: phax init writes one in phase-03
+  // of plan stamped-phax-json, which removes this entry.
+  "phax-config",
 ];
 
 describe("every persisted file phax writes", () => {

@@ -41,7 +41,7 @@ function codexOnly(): ProviderConfig {
 
 function makeConfig(stateRoot: string): ResolvedConfig {
   return {
-    raw: { version: 1, name: "test", state: { root: stateRoot }, beforeGate: [], gateProfiles: {} },
+    raw: { name: "test", state: { root: stateRoot }, beforeGate: [], gateProfiles: {} },
     namespace: "test",
     stateRoot,
     repoRoot: stateRoot,

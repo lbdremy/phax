@@ -91,7 +91,6 @@ describe("run completion over a run file stamped by a newer phax", () => {
   function makeConfig(): ResolvedConfig {
     return {
       raw: {
-        version: 1,
         name: NAMESPACE,
         state: { root: stateRoot },
         beforeGate: [],

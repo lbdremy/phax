@@ -189,7 +189,6 @@ describe("executePlan — happy-path 2-phase run", () => {
 
     const config: ResolvedConfig = {
       raw: {
-        version: 1,
         name: "test-project",
         state: { root: stateRoot },
         beforeGate: [],
@@ -391,7 +390,6 @@ describe("executePlan — happy-path 2-phase run", () => {
 
     const config: ResolvedConfig = {
       raw: {
-        version: 1,
         name: "test-project",
         state: { root: stateRoot },
         beforeGate: [],
@@ -517,7 +515,6 @@ describe("executePlan — happy-path 2-phase run", () => {
 
     const config: ResolvedConfig = {
       raw: {
-        version: 1,
         name: "test-project",
         state: { root: stateRoot },
         beforeGate: [],
@@ -646,7 +643,6 @@ describe("executePlan — happy-path 2-phase run", () => {
 
     const config: ResolvedConfig = {
       raw: {
-        version: 1,
         name: "test-project",
         state: { root: stateRoot },
         beforeGate: [],
@@ -744,7 +740,6 @@ describe("executePlan — happy-path 2-phase run", () => {
 function makeStatusTestConfig(root: string): ResolvedConfig {
   return {
     raw: {
-      version: 1,
       name: "test-project",
       state: { root },
       beforeGate: [],
@@ -810,7 +805,6 @@ describe("executePlan — a run renamed after its plan was cleared", () => {
 
     const config: ResolvedConfig = {
       raw: {
-        version: 1,
         name: "test-project",
         state: { root: stateRoot },
         beforeGate: [],
@@ -947,7 +941,6 @@ describe("executePlan — firing scheduling", () => {
 
     const config: ResolvedConfig = {
       raw: {
-        version: 1,
         name: "test-project",
         state: { root: stateRoot },
         beforeGate: [],
@@ -1472,7 +1465,6 @@ describe("executePlan — resume from gates_exhausted", () => {
 
   const baseConfig = (): ResolvedConfig => ({
     raw: {
-      version: 1,
       name: "test-project",
       state: { root: stateRoot },
       beforeGate: [],
@@ -1959,7 +1951,6 @@ function makePublishBaseConfig(
 ): ResolvedConfig {
   return {
     raw: {
-      version: 1,
       name: "test-project",
       state: { root: stateRootPath },
       beforeGate: [],
@@ -2264,7 +2255,6 @@ describe("executePlan — security preflight", () => {
 
     const config: ResolvedConfig = {
       raw: {
-        version: 1,
         name: "test-project",
         state: { root: stateRoot },
         beforeGate: [],
@@ -2365,7 +2355,6 @@ describe("executePlan — security preflight", () => {
 
     const config: ResolvedConfig = {
       raw: {
-        version: 1,
         name: "test-project",
         state: { root: stateRoot },
         beforeGate: [],
@@ -2525,7 +2514,6 @@ describe("executePlan — records destination refusal", () => {
 
     const config: ResolvedConfig = {
       raw: {
-        version: 1,
         name: "test-project",
         state: { root: stateRoot },
         beforeGate: [],

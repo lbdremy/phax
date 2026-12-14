@@ -9,7 +9,7 @@ import { makeFakeGit } from "../../src/infra/fakes/git.js";
 import { makeFakeGitHub } from "../../src/infra/fakes/github.js";
 import { FAKE_PROMPT_CANCEL, makeFakePrompt } from "../../src/infra/fakes/prompt.js";
 import { PromptCancelled } from "../../src/ports/prompt.js";
-import { decodePhaxConfig } from "../../src/schemas/phaxConfig.js";
+import { readPhaxConfigFile } from "../../src/schemas/persisted.js";
 import type { UsableHome } from "../../src/app/phaxHome.js";
 import { testHome } from "../helpers/testHome.js";
 
@@ -124,7 +124,7 @@ describe("runInitWizard — non-interactive path", () => {
     expect(fakeFs.impl.getFile(USER_SCHEMA_PATH)).toBeDefined();
   });
 
-  it("written phax.json decodes cleanly through decodePhaxConfig", async () => {
+  it("written phax.json reads through the bridge as the pre-schema shape", async () => {
     const fakeFs = makeFakeFileSystem();
     fakeFs.impl.setFile(PKG_PATH, PKG_WITH_SCRIPTS);
     const fakePrompt = makeFakePrompt([]);
@@ -132,8 +132,8 @@ describe("runInitWizard — non-interactive path", () => {
     await runWizard(fakeFs, fakePrompt, { interactive: false });
 
     const config = JSON.parse(fakeFs.impl.getFile(CONFIG_PATH)!);
-    const decoded = decodePhaxConfig(config);
-    expect(Result.isSuccess(decoded)).toBe(true);
+    const decoded = readPhaxConfigFile(CONFIG_PATH, config);
+    expect(Result.getOrThrow(decoded).shape).toBe("pre-schema");
   });
 
   it("uses cwd basename as name when package.json is absent", async () => {

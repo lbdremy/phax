@@ -100,7 +100,6 @@ describe.skipIf(!shouldRun)("E2E reset-phase → resume fresh re-execution", () 
 
     const config: ResolvedConfig = {
       raw: {
-        version: 1,
         name: "test-project",
         state: { root: stateRoot },
         beforeGate: [],

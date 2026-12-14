@@ -19,6 +19,7 @@ import {
   parseConfigSnapshot,
   parseSecurityPosture,
   parseAdjustPlanSession,
+  parsePhaxConfig,
   parseComplianceReview,
   parseGateAttribution,
   parsePhaseFileReconciliation,
@@ -43,6 +44,7 @@ import * as globalFileReconciliation from "../../../src/schemas/history/global-f
 import * as configSnapshot from "../../../src/schemas/history/config-snapshot/pre-schema.js";
 import * as securityPosture from "../../../src/schemas/history/security-posture/pre-schema.js";
 import * as adjustPlanSession from "../../../src/schemas/history/adjust-plan-session/pre-schema.js";
+import * as phaxConfig from "../../../src/schemas/history/phax-config/pre-schema.js";
 import * as complianceReview from "../../../src/schemas/history/compliance-review/pre-schema.js";
 import * as gateAttribution from "../../../src/schemas/history/gate-attribution/pre-schema.js";
 import * as phaseFileReconciliation from "../../../src/schemas/history/phase-file-reconciliation/pre-schema.js";
@@ -179,6 +181,11 @@ const FROZEN: { readonly [F in PreSchemaFormatId]: FrozenModule } = {
     decode: adjustPlanSession.decodeAdjustPlanSessionPreSchema,
     parse: parseAdjustPlanSession,
   },
+  "phax-config": {
+    schema: phaxConfig.PhaxConfigPreSchemaSchema,
+    decode: phaxConfig.decodePhaxConfigPreSchema,
+    parse: parsePhaxConfig,
+  },
 };
 
 const MODULES = {
@@ -203,6 +210,7 @@ const MODULES = {
   "config-snapshot": configSnapshot,
   "security-posture": securityPosture,
   "adjust-plan-session": adjustPlanSession,
+  "phax-config": phaxConfig,
 } satisfies { readonly [F in PreSchemaFormatId]: object };
 
 const snapshotsDir = resolve(

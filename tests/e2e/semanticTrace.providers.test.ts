@@ -174,7 +174,6 @@ describe.skipIf(!shouldRun)("E2E semantic trace — per-provider snapshots", () 
 
       const config: ResolvedConfig = {
         raw: {
-          version: 1,
           name: "test-project",
           state: { root: stateRoot },
           beforeGate: [],

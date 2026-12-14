@@ -32,8 +32,6 @@ import {
   type ResolvedConfig,
   type PhaxConfig,
   type PhaxUserOverlay,
-  decodePhaxConfig,
-  decodePhaxUserOverlay,
   DEFAULT_EXTRACT_MODEL,
   resolvePublishConfig,
   resolveComplianceReviewConfig,
@@ -42,6 +40,8 @@ import {
 } from "../schemas/phaxConfig.js";
 import { resolveSecurityConfig, DEFAULT_SECURITY_PROFILE } from "../schemas/securityConfig.js";
 import { resolveRecordsConfig } from "../schemas/recordsConfig.js";
+import { decodePhaxUserOverlay } from "../schemas/phaxConfigFormat.js";
+import { readPhaxConfigFile, type PhaxConfigRead } from "../schemas/persisted.js";
 import { formatConfigParseError } from "../schemas/formatError.js";
 import { architectureGlobProblem } from "../schemas/architecture.js";
 
@@ -97,7 +97,7 @@ function expandTilde(p: string): string {
 }
 
 function validateWorkspacePaths(
-  config: ReturnType<typeof decodePhaxConfig> extends Result.Result<infer A, infer _> ? A : never,
+  config: PhaxConfig,
   gitRoot: string,
 ): ConfigValidationError | undefined {
   if (!config.workspaces) return undefined;
@@ -113,9 +113,7 @@ function validateWorkspacePaths(
   return undefined;
 }
 
-function validateUniqueWorkspaceIds(
-  config: ReturnType<typeof decodePhaxConfig> extends Result.Result<infer A, infer _> ? A : never,
-): ConfigValidationError | undefined {
+function validateUniqueWorkspaceIds(config: PhaxConfig): ConfigValidationError | undefined {
   if (!config.workspaces || config.workspaces.length === 0) return undefined;
   const ids = config.workspaces.map((ws) => ws.id);
   const seen = new Set<string>();
@@ -133,9 +131,7 @@ function validateUniqueWorkspaceIds(
 
 // `still failing` matches a step by its command in the previous attempt, so
 // a profile may list each command once (top-level and workspace profiles).
-function validateUniqueGateCommands(
-  config: ReturnType<typeof decodePhaxConfig> extends Result.Result<infer A, infer _> ? A : never,
-): ConfigValidationError | undefined {
+function validateUniqueGateCommands(config: PhaxConfig): ConfigValidationError | undefined {
   const profileSets: { readonly prefix: string; readonly profiles: typeof config.gateProfiles }[] =
     [
       { prefix: "gateProfiles", profiles: config.gateProfiles },
@@ -962,6 +958,17 @@ function loadFrom(
 }
 
 /**
+ * phax.json's value as the bridge read it. A stamped layer is its current value. A layer in
+ * the 0.47 shape is used without its `version` and `$schema`: a transitional read, until
+ * phase-05 of the stamped-phax-json plan refuses such a layer before any other check.
+ */
+function projectLayerValue(read: PhaxConfigRead): PhaxConfig {
+  if (read.shape === "current") return read.value;
+  const { version: _version, $schema: _schema, ...value } = read.value;
+  return value;
+}
+
+/**
  * Every refusal and resolution of a configuration, from its three layers as read: phax.json's
  * JSON (`layers.project`, at `configPath`), and the overlays' (null when absent; the local one is
  * named beside `configPath`, the global one in `home`). Reads no configuration file: a snapshot's
@@ -1009,17 +1016,14 @@ export function resolveConfigLayers(
   const partialRefusal = partialCommandsError(raw, configPath);
   if (partialRefusal) return Result.fail(partialRefusal);
 
-  const decoded = decodePhaxConfig(raw);
-  if (Result.isFailure(decoded)) {
+  const read = readPhaxConfigFile(configPath, raw);
+  if (Result.isFailure(read)) {
     return Result.fail(
-      new ConfigValidationError({
-        message: `Invalid phax.json at "${configPath}":\n${formatConfigParseError(raw, decoded.failure)}`,
-        path: configPath,
-      }),
+      new ConfigValidationError({ message: read.failure.message, path: configPath }),
     );
   }
 
-  const projectConfig = decoded.success;
+  const projectConfig = projectLayerValue(read.success);
 
   const globalUserPath = phaxHomeFile(home, "config.json");
   const globalUserResult = overlayOfLayer(layers.globalOverlay, globalUserPath);

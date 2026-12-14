@@ -120,7 +120,6 @@ describe("headless code review at run end", () => {
   function makeConfig(codeReview: CodeReviewConfig): ResolvedConfig {
     return {
       raw: {
-        version: 1,
         name: NAMESPACE,
         state: { root: stateRoot },
         beforeGate: [],

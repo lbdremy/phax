@@ -24,7 +24,7 @@ import {
   readBriefReport,
   readGateReport,
 } from "../../src/schemas/persisted.js";
-import { decodePhaxConfig } from "../../src/schemas/phaxConfig.js";
+import { readPhaxConfigFile } from "../../src/schemas/persisted.js";
 import { decodePlanAuditResponse } from "../../src/schemas/planAudit.js";
 import { extractPlanDeterministic } from "../../src/domain/plan/parsePlanMarkdown.js";
 import { finalizeExtractedPlan } from "../../src/domain/plan/finalize.js";
@@ -340,12 +340,12 @@ describe("examples/hello-world phax.json", () => {
     expect(scripts).toEqual(["audit-plan.mjs", "audit.mjs", "brief.mjs", "rules.mjs"]);
   });
 
-  it("decodes with decodePhaxConfig and has brief, planAuditor and a report step", () => {
-    const raw = JSON.parse(readFileSync(join(exampleDir, "phax.json"), "utf8"));
-    const result = decodePhaxConfig(raw);
+  it("reads through the bridge and has brief, planAuditor and a report step", () => {
+    const path = join(exampleDir, "phax.json");
+    const result = readPhaxConfigFile(path, JSON.parse(readFileSync(path, "utf8")));
     expect(Result.isSuccess(result)).toBe(true);
     if (Result.isSuccess(result)) {
-      const config = result.success;
+      const config = result.success.value;
       expect(config.brief).toEqual({ command: "node ./brief.mjs", push: "findings-and-rules" });
       expect(config.planAuditor?.command).toBe("node ./audit-plan.mjs");
       const steps = config.gateProfiles?.["standard"]?.steps ?? [];

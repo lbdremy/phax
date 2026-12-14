@@ -24,6 +24,7 @@ import {
   ConfigSnapshotSchema,
   SecurityPostureSchema,
   AdjustPlanSessionSchema,
+  PhaxConfigSchema,
   ComplianceReviewAnswerSchema,
   ComplianceReviewSchema,
   CostLedgerSchema,
@@ -80,6 +81,7 @@ import {
   parseConfigSnapshot,
   parseSecurityPosture,
   parseAdjustPlanSession,
+  parsePhaxConfig,
   parseComplianceReviewAnswer,
   parseComplianceReview,
   parseCostLedger,
@@ -137,6 +139,7 @@ import { GlobalFileReconciliationPreSchemaSchema } from "../../../src/schemas/hi
 import { ConfigSnapshotPreSchemaSchema } from "../../../src/schemas/history/config-snapshot/pre-schema.js";
 import { SecurityPosturePreSchemaSchema } from "../../../src/schemas/history/security-posture/pre-schema.js";
 import { AdjustPlanSessionPreSchemaSchema } from "../../../src/schemas/history/adjust-plan-session/pre-schema.js";
+import { PhaxConfigPreSchemaSchema } from "../../../src/schemas/history/phax-config/pre-schema.js";
 import { ComplianceReviewV0_17_0Schema } from "../../../src/schemas/history/compliance-review/0.17.0.js";
 import { ComplianceReviewV0_32_0Schema } from "../../../src/schemas/history/compliance-review/0.32.0.js";
 import { ComplianceReviewPreSchemaSchema } from "../../../src/schemas/history/compliance-review/pre-schema.js";
@@ -226,6 +229,7 @@ import {
   readConfigSnapshotFile,
   readSecurityPostureFile,
   readAdjustPlanSessionFile,
+  readPhaxConfigFile,
   readComplianceReviewFile,
   readCostLedgerFile,
   readDocumentSidecar,
@@ -556,6 +560,26 @@ const numbersAreJsonNumbers: Repair = {
 };
 
 // ── repairs and derivations ───────────────────────────────────────────────
+
+const definedOnly = (value: unknown): unknown => {
+  if (Array.isArray(value)) return value.map(definedOnly);
+  return isPlainRecord(value) ? definedEntries(value) : value;
+};
+
+const definedEntries = (record: Readonly<Record<string, unknown>>): Document =>
+  Object.fromEntries(
+    Object.entries(record)
+      .filter(([, inner]) => inner !== undefined)
+      .map(([key, inner]) => [key, definedOnly(inner)]),
+  );
+
+/** phax.json's optional keys admit `undefined`, which a JSON file cannot hold: the key is left out. */
+const unsetKeysAreAbsent: Repair = {
+  name: "unset-keys-are-absent",
+  reason:
+    "a phax.json is JSON, which holds no undefined: an optional key the file does not set is absent, and readPhaxConfigFile reads it absent",
+  repair: definedEntries,
+};
 
 /** `id`, or `id` suffixed `~n` until it is not in `taken`; added to `taken`. */
 const uniqueId = (id: string, taken: Set<string>): string => {
@@ -973,6 +997,9 @@ const FROZEN_SPECS: { readonly [F in FormatId]?: ReadonlyArray<FrozenSpec> } = {
   "config-snapshot": [shape("pre-schema", ConfigSnapshotPreSchemaSchema)],
   "security-posture": [shape("pre-schema", SecurityPosturePreSchemaSchema)],
   "adjust-plan-session": [shape("pre-schema", AdjustPlanSessionPreSchemaSchema)],
+  "phax-config": [
+    shape("pre-schema", PhaxConfigPreSchemaSchema, { repairs: [unsetKeysAreAbsent] }),
+  ],
   "spec-approvals": [shape("pre-schema", SpecApprovalsPreSchemaSchema)],
   "phase-record-manifest": [
     shape("pre-schema", PhaseRecordManifestPreSchemaSchema),
@@ -1384,6 +1411,14 @@ export const FORMAT_REGISTRY: { readonly [F in FormatId]: FormatEntry & { readon
     schema: AdjustPlanSessionSchema,
     phax: read(runFile(readAdjustPlanSessionFile)),
     parse: fromPackage(parseAdjustPlanSession),
+  }),
+  // phax writes no stamped phax.json yet. write: the format's Schema encoder (`entry` encodes
+  // through `schema`).
+  "phax-config": entry("phax-config", {
+    schema: PhaxConfigSchema,
+    repairs: [unsetKeysAreAbsent],
+    phax: read(runFile(readPhaxConfigFile)),
+    parse: fromPackage(parsePhaxConfig),
   }),
 };
 

@@ -256,9 +256,8 @@ export function mergeConfigLayers(input: {
   // beforeGate: project-only, never overlaid (not part of PhaxUserOverlaySchema)
   const beforeGate: readonly BeforeGateStep[] = project.beforeGate;
 
+  // Neither `$schema` nor `version`: the merged layers are phax's value, not a file.
   return {
-    ...(project.$schema !== undefined ? { $schema: project.$schema } : {}),
-    version: project.version,
     name: project.name,
     ...(stateRoot !== undefined ? { state: { root: stateRoot } } : {}),
     ...(hasAgent

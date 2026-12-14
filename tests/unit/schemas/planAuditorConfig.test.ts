@@ -1,10 +1,11 @@
 import { Result, Schema } from "effect";
 import { describe, expect, it } from "vitest";
+import { PlanAuditorConfigSchema } from "../../../src/schemas/phaxConfig.js";
 import {
-  PlanAuditorConfigSchema,
-  decodePhaxConfig,
+  decodePhaxConfigFile,
   decodePhaxUserOverlay,
-} from "../../../src/schemas/phaxConfig.js";
+} from "../../../src/schemas/phaxConfigFormat.js";
+import { currentSchemaUrl } from "../../../src/schemas/persisted.js";
 
 const decodePlanAuditorConfig = Schema.decodeUnknownResult(PlanAuditorConfigSchema, {
   onExcessProperty: "error",
@@ -12,7 +13,7 @@ const decodePlanAuditorConfig = Schema.decodeUnknownResult(PlanAuditorConfigSche
 });
 
 const minimalValidPhaxConfig = {
-  version: 1,
+  $schema: currentSchemaUrl("phax-config"),
   name: "test",
   beforeGate: [],
   gateProfiles: {
@@ -51,7 +52,7 @@ describe("PlanAuditorConfigSchema", () => {
 
 describe("PhaxConfigSchema planAuditor block", () => {
   it("decodes a config with a planAuditor block", () => {
-    const result = decodePhaxConfig({
+    const result = decodePhaxConfigFile({
       ...minimalValidPhaxConfig,
       planAuditor: { command: "audit-plan" },
     });
@@ -62,7 +63,7 @@ describe("PhaxConfigSchema planAuditor block", () => {
   });
 
   it("resolves to undefined when the planAuditor block is absent", () => {
-    const result = decodePhaxConfig(minimalValidPhaxConfig);
+    const result = decodePhaxConfigFile(minimalValidPhaxConfig);
     expect(Result.isSuccess(result)).toBe(true);
     if (Result.isSuccess(result)) {
       expect(result.success.planAuditor).toBeUndefined();
@@ -70,7 +71,7 @@ describe("PhaxConfigSchema planAuditor block", () => {
   });
 
   it("rejects an empty command in the planAuditor block", () => {
-    const result = decodePhaxConfig({
+    const result = decodePhaxConfigFile({
       ...minimalValidPhaxConfig,
       planAuditor: { command: "" },
     });
@@ -78,7 +79,7 @@ describe("PhaxConfigSchema planAuditor block", () => {
   });
 
   it("rejects a planAuditor block without a command", () => {
-    const result = decodePhaxConfig({
+    const result = decodePhaxConfigFile({
       ...minimalValidPhaxConfig,
       planAuditor: {},
     });
@@ -86,7 +87,7 @@ describe("PhaxConfigSchema planAuditor block", () => {
   });
 
   it("rejects an excess property inside the planAuditor block", () => {
-    const result = decodePhaxConfig({
+    const result = decodePhaxConfigFile({
       ...minimalValidPhaxConfig,
       planAuditor: { command: "audit-plan", extra: "value" },
     });

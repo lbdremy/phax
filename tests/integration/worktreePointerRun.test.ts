@@ -145,7 +145,6 @@ const SESSION = Result.getOrThrow(decodeClaudeSessionId("session-phase-01"));
 function configOf(): ResolvedConfig {
   return {
     raw: {
-      version: 1,
       name: NAMESPACE,
       state: { root: stateRoot },
       beforeGate: [],

@@ -22,7 +22,6 @@ const stateRoot = "/fake-state";
 
 const resolvedConfig: ResolvedConfig = {
   raw: {
-    version: 1,
     name: "test-project",
     state: { root: stateRoot },
     beforeGate: [],

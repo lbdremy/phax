@@ -226,7 +226,6 @@ function planOf(phases: 1 | 2): { plan: PhaxPlan; planMd: string } {
 function configOf(): ResolvedConfig {
   return {
     raw: {
-      version: 1,
       name: NAMESPACE,
       state: { root: stateRoot },
       beforeGate: [],

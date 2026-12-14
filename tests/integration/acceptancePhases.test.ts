@@ -184,7 +184,6 @@ function planMdOf(plan: PhaxPlan): string {
 function makeConfig(stateRoot: string, provider: boolean, publish: boolean): ResolvedConfig {
   return {
     raw: {
-      version: 1,
       name: NAMESPACE,
       state: { root: stateRoot },
       beforeGate: [],

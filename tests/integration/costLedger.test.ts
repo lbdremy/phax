@@ -107,7 +107,6 @@ function rawPlan(phase02Model: string, phase01Model = "claude-opus-5-5") {
 function makeConfig(stateRoot: string, complianceReview: boolean): ResolvedConfig {
   return {
     raw: {
-      version: 1,
       name: NAMESPACE,
       state: { root: stateRoot },
       beforeGate: [],
