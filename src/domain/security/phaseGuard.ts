@@ -11,9 +11,10 @@ export type PhaseGuardClass = "allowed" | "refused";
 /**
  * Every command of phaxProgram (src/cli/definitions/program.ts), by its full name. Allowed are
  * `phax brief`, `phax architecture`, `phax handoff` (its four commands write nothing but the
- * handoff draft under `.phax-context/`, as `schema upgrade` writes only the working tree's local
- * schemas), `schema upgrade` and the commands that only read. A unit test fails on a registered
- * command missing here, so a new command is refused until it is classified.
+ * handoff draft under `.phax-context/`) and the commands that only read. `schema upgrade` is
+ * refused: it rewrites phax.json, phax.local.json and the operator's `<phax home>/config.json`,
+ * which only the operator changes. A unit test fails on a registered command missing here, so a
+ * new command is refused until it is classified.
  */
 export const PHASE_GUARD_CLASSIFICATION: Readonly<Record<string, PhaseGuardClass>> = {
   brief: "allowed",
@@ -22,7 +23,6 @@ export const PHASE_GUARD_CLASSIFICATION: Readonly<Record<string, PhaseGuardClass
   "handoff add": "allowed",
   "handoff check": "allowed",
   "handoff deviations": "allowed",
-  "schema upgrade": "allowed",
   validate: "allowed",
   ls: "allowed",
   path: "allowed",
@@ -40,6 +40,7 @@ export const PHASE_GUARD_CLASSIFICATION: Readonly<Record<string, PhaseGuardClass
   "security status": "allowed",
 
   unlock: "refused",
+  "schema upgrade": "refused",
   enter: "refused",
   "enter-phase": "refused",
   shell: "refused",
