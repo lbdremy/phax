@@ -235,7 +235,12 @@ describe("resolvePlanLink", () => {
   );
 
   it("refuses a link to this repository whose code key does not decode, naming the phax.json", async () => {
-    const layout = build({ config: JSON.stringify({ code: { root: "code", extra: 1 } }) });
+    const layout = build({
+      config: JSON.stringify({
+        $schema: currentSchemaUrl("phax-config"),
+        code: { root: "code", extra: 1 },
+      }),
+    });
     const text = await refusal(layout.codeRepo, join(layout.processRepo, PLAN_REL));
     expect(text).toContain(join(layout.processRepo, "phax.json"));
     expect(text).toContain("extra");
