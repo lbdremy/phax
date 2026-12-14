@@ -1845,23 +1845,9 @@
     },
     {
       "file": "tests/e2e/semanticTrace.declaredStop.test.ts",
-      "rule": "typescript/no-unnecessary-type-assertion",
-      "kind": "diagnostic",
-      "count": 1,
-      "reason": "debt"
-    },
-    {
-      "file": "tests/e2e/semanticTrace.declaredStop.test.ts",
       "rule": "typescript/no-unsafe-type-assertion",
       "kind": "diagnostic",
       "count": 3,
-      "reason": "debt"
-    },
-    {
-      "file": "tests/e2e/semanticTrace.heldStop.test.ts",
-      "rule": "typescript/no-unnecessary-type-assertion",
-      "kind": "diagnostic",
-      "count": 1,
       "reason": "debt"
     },
     {
@@ -2022,7 +2008,7 @@
       "file": "tests/helpers/heldRunFixture.ts",
       "rule": "typescript/no-unnecessary-type-assertion",
       "kind": "diagnostic",
-      "count": 2,
+      "count": 1,
       "reason": "debt"
     },
     {
@@ -2057,7 +2043,7 @@
       "file": "tests/helpers/projectOnlyHarness.ts",
       "rule": "typescript/no-unnecessary-type-assertion",
       "kind": "diagnostic",
-      "count": 5,
+      "count": 4,
       "reason": "debt"
     },
     {
@@ -2883,7 +2869,7 @@
       "file": "tests/integration/declaredStopRun.test.ts",
       "rule": "typescript/no-unnecessary-type-assertion",
       "kind": "diagnostic",
-      "count": 3,
+      "count": 2,
       "reason": "debt"
     },
     {
@@ -3560,13 +3546,6 @@
     },
     {
       "file": "tests/integration/networkPause.test.ts",
-      "rule": "typescript/no-unnecessary-type-assertion",
-      "kind": "diagnostic",
-      "count": 1,
-      "reason": "debt"
-    },
-    {
-      "file": "tests/integration/networkPause.test.ts",
       "rule": "typescript/no-unsafe-type-assertion",
       "kind": "diagnostic",
       "count": 9,
@@ -3842,7 +3821,7 @@
       "file": "tests/integration/protectedPathsAdditive.test.ts",
       "rule": "typescript/no-unnecessary-type-assertion",
       "kind": "diagnostic",
-      "count": 5,
+      "count": 4,
       "reason": "debt"
     },
     {
@@ -3863,7 +3842,7 @@
       "file": "tests/integration/protectedPathsGate.test.ts",
       "rule": "typescript/no-unnecessary-type-assertion",
       "kind": "diagnostic",
-      "count": 5,
+      "count": 4,
       "reason": "debt"
     },
     {
@@ -3884,7 +3863,7 @@
       "file": "tests/integration/protectedPathsNativeRules.test.ts",
       "rule": "typescript/no-unnecessary-type-assertion",
       "kind": "diagnostic",
-      "count": 5,
+      "count": 4,
       "reason": "debt"
     },
     {
@@ -6355,7 +6334,7 @@
       "file": "tests/unit/runPreflight.test.ts",
       "rule": "typescript/no-unnecessary-type-assertion",
       "kind": "diagnostic",
-      "count": 8,
+      "count": 7,
       "reason": "debt"
     },
     {
