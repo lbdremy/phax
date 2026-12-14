@@ -237,7 +237,7 @@ describe(
     timeout: 120_000,
   },
   () => {
-    it.fails("stamps all three layers keeping every other line, validate passes, and a second upgrade writes nothing", () => {
+    it("stamps all three layers keeping every other line, validate passes, and a second upgrade writes nothing", () => {
       const p = olderLayers();
       const files = [
         { path: p.phaxJson, format: "phax-config" },
@@ -274,7 +274,7 @@ describe(
       });
     });
 
-    it.fails("--json answers upgraded with each file and its format, then current with no files", () => {
+    it("--json answers upgraded with each file and its format, then current with no files", () => {
       const p = olderLayers();
 
       const first = phax(p.repo, p.phaxHome, ["schema", "upgrade", "--json"]);
@@ -310,7 +310,7 @@ describe(
     timeout: 120_000,
   },
   () => {
-    it.fails("phax ls --all exits 2, the upgrade stamps config.json, and phax ls --all then exits 0", () => {
+    it("phax ls --all exits 2, the upgrade stamps config.json, and phax ls --all then exits 0", () => {
       const outside = tempDir("phax-schema-upgrade-outside-");
       const phaxHome = tempDir("phax-schema-upgrade-home-");
       const stateRoot = tempDir("phax-schema-upgrade-state-");
@@ -346,7 +346,7 @@ describe(
     timeout: 120_000,
   },
   () => {
-    it.fails("exits non-zero naming phax.json and gateProfiles.standard, and writes no layer", () => {
+    it("exits non-zero naming phax.json and gateProfiles.standard, and writes no layer", () => {
       const repo = gardenRepo();
       const phaxHome = tempDir("phax-schema-upgrade-home-");
       const stateRoot = tempDir("phax-schema-upgrade-state-");
@@ -378,7 +378,7 @@ describe(
     timeout: 120_000,
   },
   () => {
-    it.fails("init --yes --json writes $schema first and no version, no editor schemas, and validates", () => {
+    it("init --yes --json writes $schema first and no version, no editor schemas, and validates", () => {
       const repo = gardenRepo();
       const phaxHome = tempDir("phax-schema-upgrade-home-");
 

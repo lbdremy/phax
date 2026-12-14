@@ -268,7 +268,7 @@ cmd handoff help="Fill and check a phase's handoff draft (.phax-context/handoff.
         flag --json help="Answer in JSON: the output on stdout, messages as JSON lines on stderr"
     }
 }
-cmd init help="Create phax.json and phax.schema.json in the current directory" long_help="Creates phax.json and phax.schema.json in the current directory. Use --force to overwrite an existing phax.json. Does not connect to any network or external service.\n\nExit codes:\n\n- `0` success\n- `1` generic failure" {
+cmd init help="Create phax.json in the current directory" long_help="Creates phax.json in the current directory, its $schema naming the published phax-config format. Use --force to overwrite an existing phax.json. Does not connect to any network or external service.\n\nExit codes:\n\n- `0` success\n- `1` generic failure" {
     example "phax init"
     example "phax init --force"
     flag --force help="Overwrite and reconfigure an existing phax.json"
@@ -346,8 +346,8 @@ cmd skills help="Manage PHAX skills" {
         arg "[skill]" help="Skill to install (phax-planning|phax-cli|phax-spec|phax-review|phax-decide-spec|phax-decide-plan|phax-decide-review); installs all skills when omitted"
     }
 }
-cmd schema help="Manage the local phax.schema.json" {
-    cmd upgrade help="Regenerate phax.schema.json from the installed binary's config contract; never modifies phax.json" long_help="Regenerate phax.schema.json from the installed binary's config contract; never modifies phax.json\n\nExit codes:\n\n- `0` success\n- `1` generic failure" {
+cmd schema help="Upgrade the configuration layers to the running phax" {
+    cmd upgrade help="Stamp phax.json and its overlays with their published format when a release asks; changes only $schema and version" long_help="Stamp phax.json and its overlays with their published format when a release asks; changes only $schema and version\n\nExit codes:\n\n- `0` success\n- `1` generic failure\n- `2` plan or config validation" {
         flag --json help="Answer in JSON: the output on stdout, messages as JSON lines on stderr"
     }
 }

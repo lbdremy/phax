@@ -1197,7 +1197,7 @@ phax handoff deviations
 
 - **Usage:** `phax init [FLAGS]`
 
-Creates phax.json and phax.schema.json in the current directory. Use --force to overwrite an existing phax.json. Does not connect to any network or external service.
+Creates phax.json in the current directory, its $schema naming the published phax-config format. Use --force to overwrite an existing phax.json. Does not connect to any network or external service.
 
 Exit codes:
 
@@ -1526,18 +1526,19 @@ Exit codes:
 
 - **Usage:** `phax schema [SUBCOMMAND]`
 
-Manage the local phax.schema.json
+Upgrade the configuration layers to the running phax
 
 ## `phax schema upgrade`
 
 - **Usage:** `phax schema upgrade [--json]`
 
-Regenerate phax.schema.json from the installed binary's config contract; never modifies phax.json
+Stamp phax.json and its overlays with their published format when a release asks; changes only $schema and version
 
 Exit codes:
 
 - `0` success
 - `1` generic failure
+- `2` plan or config validation
 
 ### Flags
 - **`--json`** — Answer in JSON: the output on stdout, messages as JSON lines on stderr

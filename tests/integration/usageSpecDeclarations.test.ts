@@ -200,9 +200,20 @@ const CONFIRMATION_ADDITIONS: ReadonlyArray<readonly [string, string]> = [
   ["agent setup providers", "flag --yes "],
 ];
 
+/** stamped-phax-json: `phax init` writes phax.json alone, stamped with its published format, and
+ *  `phax schema upgrade` stamps the configuration layers instead of writing local editor schemas;
+ *  their summaries (and init's long help) say so. */
+const STAMPED_CONFIG_REWORDINGS: ReadonlyArray<readonly [string, string]> = [
+  ["init", 'help "'],
+  ["init", "long_help "],
+  ["schema", 'help "'],
+  ["schema upgrade", 'help "'],
+];
+
 /** What the committed file may declare beyond the frozen one: a path and a declaration's head
  *  (its kind and key). */
 const ALLOWED_ADDITIONS: ReadonlyArray<readonly [string, string]> = [
+  ...STAMPED_CONFIG_REWORDINGS,
   // The program's version follows package.json from release to release.
   ["", 'version "'],
   // positioning: the root `about` is now the agent pitch from the positioning store.
@@ -288,6 +299,7 @@ const ALLOWED_REWORDINGS: ReadonlyArray<readonly [string, string]> = [
   // e2e-phax-home: the flag names the phax home, not ~/.phax.
   ["agent setup providers", "flag --with-routing "],
   ...CONFIRMATION_REWORDINGS,
+  ...STAMPED_CONFIG_REWORDINGS,
 ];
 
 /** agent-cli-ergonomics §5.15: every command's long help now holds its short help, so it carries

@@ -100,8 +100,8 @@
 // reader answers the layer in the shape it was read: `current`, or
 // `pre-schema` in its frozen type, never lifted. Its stamp is classified
 // before any decode: a layer without `$schema`, or whose `$schema` is a string
-// outside https://docs.phax.run/schemas/ (the local editor schema phax 0.47
-// wrote, `./phax.schema.json`), is pre-schema; any other `$schema` goes
+// outside https://docs.phax.run/schemas/ (the relative path of the local editor
+// schema phax 0.47 wrote beside phax.json), is pre-schema; any other `$schema` goes
 // through `readPersisted`'s checks (a newer stamp is refused naming the file
 // and saying to upgrade phax, another format is refused by the current
 // decoder). Either decoder's refusal lists every issue, as phax prints a
@@ -831,8 +831,8 @@ const PUBLISHED_SCHEMA_PREFIX = `${SCHEMA_URL_BASE}/`;
 
 /**
  * Whether a phax.json with its own `$schema` key is still in the 0.47 shape: its
- * `$schema` is a string outside the published schema URLs, as the local editor
- * schema (`./phax.schema.json`) phax 0.47 wrote is.
+ * `$schema` is a string outside the published schema URLs, as the relative path
+ * of the local editor schema phax 0.47 wrote is.
  */
 function phaxConfigNamesNoPublishedShape(document: Readonly<Record<string, unknown>>): boolean {
   const url = document["$schema"];

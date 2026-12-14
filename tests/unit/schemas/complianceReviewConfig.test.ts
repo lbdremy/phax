@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import {
   ComplianceReviewConfigSchema,
   resolveComplianceReviewConfig,
-  getPhaxConfigJsonSchema,
   DEFAULT_COMPLIANCE_REVIEW_MODEL,
 } from "../../../src/schemas/phaxConfig.js";
 import { decodePhaxConfigFile } from "../../../src/schemas/phaxConfigFormat.js";
@@ -132,13 +131,5 @@ describe("PhaxConfigSchema with review.compliance block", () => {
       review: { compliance: { enabled: true, effort: "xhigh" } },
     });
     expect(Result.isFailure(result)).toBe(true);
-  });
-});
-
-describe("getPhaxConfigJsonSchema with review.compliance", () => {
-  it("includes review.compliance properties in the JSON schema", () => {
-    const schema = getPhaxConfigJsonSchema() as Record<string, unknown>;
-    const schemaStr = JSON.stringify(schema);
-    expect(schemaStr).toContain("compliance");
   });
 });
