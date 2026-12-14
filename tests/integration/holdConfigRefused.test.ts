@@ -8,7 +8,9 @@ import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import { GIT_BOUND_MS, boundedOutput } from "../helpers/boundedSpawn.js";
+import { stampedPhaxJson } from "../helpers/configLayers.js";
 import { phaxCall } from "../helpers/runnerCall.js";
 import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
 
@@ -19,8 +21,7 @@ vi.mock("node:os", async (importOriginal) => ({
   homedir: () => home.dir,
 }));
 
-const PHAX_JSON = {
-  version: 1,
+const PHAX_JSON = stampedPhaxJson({
   name: "invoice-export",
   beforeGate: [],
   gateProfiles: {
@@ -30,7 +31,7 @@ const PHAX_JSON = {
       steps: [{ command: "true", surface: "local", firing: "every-phase", output: "log" }],
     },
   },
-};
+});
 
 let repo: string;
 let root: string;
@@ -73,7 +74,10 @@ describe("a hold in configuration", () => {
 
   it("is refused in the home config with exit 2, naming the unknown key", async () => {
     writeFileSync(join(repo, "phax.json"), JSON.stringify(PHAX_JSON));
-    writeFileSync(join(home.dir, ".phax", "config.json"), JSON.stringify({ hold: true }));
+    writeFileSync(
+      join(home.dir, ".phax", "config.json"),
+      JSON.stringify({ $schema: currentSchemaUrl("phax-user-overlay"), hold: true }),
+    );
     const { code, errors } = await validate();
     expect(code).toBe(2);
     expect(errors.join("\n")).toContain("hold");

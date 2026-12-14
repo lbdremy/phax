@@ -25,6 +25,7 @@ import { Backend, type AgentRunOptions, type BackendOps } from "../../src/ports/
 import { Git, GitError } from "../../src/ports/git.js";
 import type { OutputPort } from "../../src/ports/output.js";
 import { NoopSystemTelemetryLayer } from "../../src/ports/systemTelemetry.js";
+import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import type { ResolvedConfig } from "../../src/schemas/phaxConfig.js";
 import type { PhaxPlan, PhaxPlanPhase } from "../../src/schemas/phaxPlan.js";
 import {
@@ -302,7 +303,7 @@ function createHeldWorld(): HeldWorld {
   const home = join(root, "home");
   for (const dir of [repo, stateRoot, join(home, ".phax")]) mkdirSync(dir, { recursive: true });
   const phaxJson = {
-    version: 1,
+    $schema: currentSchemaUrl("phax-config"),
     name: NAMESPACE,
     state: { root: stateRoot },
     agent: { maxFixAttempts: 1 },

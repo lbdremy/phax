@@ -7,6 +7,7 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } fro
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import { isolateGit } from "../helpers/isolateGit.js";
 import { phaxHomeEnv } from "../helpers/isolatePhaxHome.js";
 import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
@@ -44,7 +45,7 @@ beforeAll(() => {
   writeFileSync(
     join(repo, "phax.json"),
     JSON.stringify({
-      version: 1,
+      $schema: currentSchemaUrl("phax-config"),
       name: "made-up",
       state: { root: join(base, "state") },
       beforeGate: [],

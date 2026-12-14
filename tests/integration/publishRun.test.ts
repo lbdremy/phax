@@ -1083,7 +1083,8 @@ describe("publishRun — the phax footer", () => {
     // The process repository as the resolver reads it.
     function linkedSetup(link: string | null, ignored = true) {
       return ({ fs, git }: ReturnType<typeof setupLayers>) => {
-        const body = link === null ? { version: 1 } : { version: 1, code: { root: link } };
+        const $schema = currentSchemaUrl("phax-config");
+        const body = link === null ? { $schema } : { $schema, code: { root: link } };
         fs.impl.setFile(`${PROCESS}/phax.json`, JSON.stringify(body));
         git.impl.setRepoTopLevel(`${PROCESS}/docs/plans`, PROCESS);
         git.impl.setRepoTopLevel(`${PROCESS}/code`, link === null ? "/elsewhere" : CODE);

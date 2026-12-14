@@ -12,6 +12,7 @@ import { NodeFileSystemLayer } from "../../src/infra/fs.js";
 import { FileSystem } from "../../src/ports/fs.js";
 import { makeFakeGit } from "../../src/infra/fakes/git.js";
 import { makeFakeBackend } from "../../src/infra/fakes/backend.js";
+import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import type { ResolvedConfig } from "../../src/schemas/phaxConfig.js";
 import { checkedHome } from "../helpers/testHome.js";
 
@@ -46,7 +47,7 @@ beforeEach(() => {
   writeFileSync(
     join(repoDir, "phax.json"),
     JSON.stringify({
-      version: 1,
+      $schema: currentSchemaUrl("phax-config"),
       name: "test",
       beforeGate: [],
       gateProfiles: {

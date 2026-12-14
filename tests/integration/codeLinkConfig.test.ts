@@ -9,6 +9,7 @@ import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import { isolateGit } from "../helpers/isolateGit.js";
 import { phaxCall } from "../helpers/runnerCall.js";
 import { removeTempDir } from "../helpers/tempGit.js";
@@ -18,7 +19,7 @@ function sh(args: readonly string[], cwd: string): void {
 }
 
 const BASE_CONFIG = {
-  version: 1,
+  $schema: currentSchemaUrl("phax-config"),
   name: "process-repo",
   beforeGate: [],
   gateProfiles: {
@@ -37,7 +38,10 @@ let savedCwd: string;
 let savedHome: string | undefined;
 
 function writeConfig(extra: Record<string, unknown>, file = "phax.json"): void {
-  const body = file === "phax.json" ? { ...BASE_CONFIG, ...extra } : extra;
+  const body =
+    file === "phax.json"
+      ? { ...BASE_CONFIG, ...extra }
+      : { $schema: currentSchemaUrl("phax-user-overlay"), ...extra };
   writeFileSync(join(processRepo, file), JSON.stringify(body, null, 2));
 }
 

@@ -148,7 +148,6 @@ describe("runEnter", () => {
         authoring: resolveAuthoringConfig(undefined),
         records: resolveRecordsConfig(undefined),
         raw: {
-          version: 1 as const,
           name: "test",
           state: { root: stateRoot },
           beforeGate: [],

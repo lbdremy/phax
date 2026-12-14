@@ -13,6 +13,7 @@ import {
   stepRefusals,
   type StepList,
 } from "../../src/domain/gate/beforeGate.js";
+import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import { GIT_BOUND_MS, boundedOutput } from "../helpers/boundedSpawn.js";
 import { isolateGit } from "../helpers/isolateGit.js";
 import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
@@ -186,7 +187,7 @@ describe("loadConfig over the before-gate rules", () => {
 
   // The spec's §6 phax.json, after.
   const specExample = (standard: readonly unknown[]) => ({
-    version: 1,
+    $schema: currentSchemaUrl("phax-config"),
     name: "shop",
     protectedPaths: [".ruleset.json"],
     beforeGate: [fmt],
@@ -256,6 +257,7 @@ describe("loadConfig over the before-gate rules", () => {
     writeFileSync(
       join(repoDir, "phax.local.json"),
       JSON.stringify({
+        $schema: currentSchemaUrl("phax-user-overlay"),
         gateProfiles: {
           standard: {
             protectedPaths: [],

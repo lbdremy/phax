@@ -44,6 +44,8 @@ import { publishRun } from "../../src/app/publishRun.js";
 import { reviewCodeHeadless } from "../../src/app/reviewCode.js";
 import { reviewCompliance } from "../../src/app/reviewCompliance.js";
 import { createRunFolder } from "../../src/app/runFolder.js";
+import { runInitWizard } from "../../src/app/initWizard.js";
+import { makeFakePrompt } from "../../src/infra/fakes/prompt.js";
 import { writeDecisionRecord } from "../../src/app/writeDecisionRecord.js";
 import { writeFateRecord } from "../../src/app/findingFateRecords.js";
 import { writeReviewRecord } from "../../src/app/writeReviewRecord.js";
@@ -86,6 +88,8 @@ import { testHome } from "../helpers/testHome.js";
 
 const STATE_ROOT = "/state";
 const REPO_ROOT = "/work/example-repo";
+// The new project `phax init` configures.
+const INIT_ROOT = "/work/garden";
 const NAMESPACE = "example";
 const SHORT_NAME = "example-run";
 const RUN_PATH = `${STATE_ROOT}/runs/${NAMESPACE}.${SHORT_NAME}`;
@@ -350,6 +354,8 @@ function formatAt(
   authoringKinds: ReadonlyMap<string, FormatId>,
 ): FormatId | undefined {
   const name = basename(location);
+  // The phax.json phax init writes; the run folder's copy of the configuration is not a format.
+  if (location === `${INIT_ROOT}/phax.json`) return "phax-config";
   if (name === "registry.json") return "registry";
   if (name === "run-status.json") return "run-status";
   if (name === "status.json") return "phase-status";
@@ -1002,8 +1008,11 @@ async function driveWriters(): Promise<ReadonlyArray<Written>> {
       takeConfigSnapshot(
         {
           layers: {
-            project: { version: 1, protectedPaths: ["phax.json"] },
-            localOverlay: { agent: { maxFixAttempts: 2 } },
+            project: { $schema: currentSchemaUrl("phax-config"), protectedPaths: ["phax.json"] },
+            localOverlay: {
+              $schema: currentSchemaUrl("phax-user-overlay"),
+              agent: { maxFixAttempts: 2 },
+            },
             globalOverlay: null,
           },
           files: {
@@ -1050,6 +1059,16 @@ async function driveWriters(): Promise<ReadonlyArray<Written>> {
     locations.set(`${RUN_PATH}/phase-01/agent-binding.json`, bindingText);
   } finally {
     rmSync(bindingRoot, { recursive: true, force: true });
+  }
+
+  // `phax init --yes` in a new project: phax.json, stamped at phax-config's current stamp.
+  const initialized = await run(
+    runInitWizard({ cwd: INIT_ROOT, interactive: false, home: testHome(STATE_ROOT) }).pipe(
+      Effect.provide(makeFakePrompt([]).layer),
+    ),
+  );
+  if (Result.isFailure(initialized) || initialized.success.kind !== "created") {
+    throw new Error("phax init wrote no phax.json");
   }
 
   for (const [path, content] of fs.impl.files) {
@@ -1137,9 +1156,6 @@ const NEVER_WRITTEN: ReadonlyArray<FormatId> = [
   // phase-04's commands write the draft), which removes these two entries.
   "phase-handoff",
   "handoff-findings",
-  // No writer of a stamped phax.json exists yet: phax init writes one in phase-03
-  // of plan stamped-phax-json, which removes this entry.
-  "phax-config",
   // phax never encodes a user overlay: phax.local.json and the phax home's config.json are
   // the operator's, and phax only edits their text (`phax schema upgrade` stamps them in place).
   "phax-user-overlay",

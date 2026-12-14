@@ -81,7 +81,6 @@ function makeBaseConfig(stateRootOverride: string) {
       effort: "high" as const,
     },
     raw: {
-      version: 1 as const,
       project: { name: "test", type: "single-package" as const },
       state: { root: stateRootOverride },
       beforeGate: [],

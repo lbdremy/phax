@@ -2,6 +2,7 @@ import { describe, expect, it, afterEach } from "vitest";
 import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import { phaxHomeEnv } from "../helpers/isolatePhaxHome.js";
 import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
 import {
@@ -85,7 +86,7 @@ describe("CLI error messages", { timeout: 30_000 }, () => {
       writeFileSync(
         join(repo, "phax.json"),
         JSON.stringify({
-          version: 1,
+          $schema: currentSchemaUrl("phax-config"),
           name: "test",
           state: { root: join(repo, ".phax-state") },
           beforeGate: [],
@@ -138,7 +139,7 @@ describe("CLI error messages", { timeout: 30_000 }, () => {
       writeFileSync(
         join(tmpRepoRoot, "phax.json"),
         JSON.stringify({
-          version: 1,
+          $schema: currentSchemaUrl("phax-config"),
           name: "test",
           state: { root: join(tmpRepoRoot, ".phax-state") },
           beforeGate: [],

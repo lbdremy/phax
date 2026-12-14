@@ -12,6 +12,7 @@ import type { GitError } from "../../src/ports/git.js";
 import type { FsError } from "../../src/ports/fs.js";
 import type { GitHubError } from "../../src/ports/github.js";
 import { PromptCancelled, type PromptError } from "../../src/ports/prompt.js";
+import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import { configureRecords, type ConfigureRecordsResult } from "../../src/app/configureRecords.js";
 
 describe("configureRecords", () => {
@@ -35,7 +36,7 @@ describe("configureRecords", () => {
       configPath,
       JSON.stringify(
         {
-          version: 1,
+          $schema: currentSchemaUrl("phax-config"),
           name: "acme",
           beforeGate: [],
           gateProfiles: {

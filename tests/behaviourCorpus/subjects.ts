@@ -263,6 +263,7 @@ import {
 import { decodeAdjustPlanSessionPreSchema } from "../../src/schemas/history/adjust-plan-session/pre-schema.js";
 import { decodePhaxConfigPreSchema } from "../../src/schemas/history/phax-config/pre-schema.js";
 import { decodePhaxUserOverlayPreSchema } from "../../src/schemas/history/phax-user-overlay/pre-schema.js";
+import { decodePhaxConfigFile, encodePhaxConfigFile } from "../../src/schemas/phaxConfigFormat.js";
 import { decodeFindingListFile, encodeFindingListFile } from "../../src/schemas/findingList.js";
 import { decodePlanLintFile, encodePlanLintFile } from "../../src/schemas/planLint.js";
 import { decodePlanOverviewFile, encodePlanOverviewFile } from "../../src/schemas/planOverview.js";
@@ -733,6 +734,7 @@ const WRITTEN_FORMAT_IDS = [
   "config-snapshot",
   "security-posture",
   "adjust-plan-session",
+  "phax-config",
 ] as const satisfies ReadonlyArray<FormatId>;
 
 type WrittenFormatId = (typeof WRITTEN_FORMAT_IDS)[number];
@@ -870,6 +872,9 @@ const ENCODE_SUBJECTS: { readonly [F in WrittenFormatId]: Subject } = {
   // the adjust-plan session: decodeAdjustPlanSessionFile (how readAdjustPlanSessionFile reads
   // it), encodeAdjustPlanSessionFile.
   "adjust-plan-session": roundTrip(decodeAdjustPlanSessionFile, encodeAdjustPlanSessionFile),
+  // phax.json: decodePhaxConfigFile (how readPhaxConfigFile reads a stamped one),
+  // encodePhaxConfigFile (how phax init writes it).
+  "phax-config": roundTrip(decodePhaxConfigFile, encodePhaxConfigFile),
 };
 
 function isWrittenFormatId(id: string): id is WrittenFormatId {

@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import { isolateGit } from "../helpers/isolateGit.js";
 import { isolatePhaxHome, phaxHomeEnv } from "../helpers/isolatePhaxHome.js";
 import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
@@ -53,7 +54,7 @@ function writePhaxJson(extra: Record<string, unknown>): void {
   writeFileSync(
     join(repo, "phax.json"),
     JSON.stringify({
-      version: 1,
+      $schema: currentSchemaUrl("phax-config"),
       name: "acme-billing",
       state: { root: join(base, "state") },
       beforeGate: [],
@@ -92,7 +93,7 @@ describe("phax validate with a declared protectedPaths", { timeout: 60_000 }, ()
     writeFileSync(
       join(repo, "pkg", "phax.json"),
       JSON.stringify({
-        version: 1,
+        $schema: currentSchemaUrl("phax-config"),
         name: "acme-billing",
         state: { root: join(base, "state") },
         beforeGate: [],
@@ -186,7 +187,10 @@ describe.each(COMMANDS)(
         writePhaxJson({});
         writeFileSync(
           join(repo, "phax.local.json"),
-          JSON.stringify({ protectedPaths: ["a.json"] }),
+          JSON.stringify({
+            $schema: currentSchemaUrl("phax-user-overlay"),
+            protectedPaths: ["a.json"],
+          }),
         );
         const result = runCli(args);
         expect(result.status).toBe(2);
@@ -201,7 +205,13 @@ describe.each(COMMANDS)(
       () => {
         writePhaxJson({});
         const overlay = join(home.home, ".phax", "config.json");
-        writeFileSync(overlay, JSON.stringify({ protectedPaths: ["a.json"] }));
+        writeFileSync(
+          overlay,
+          JSON.stringify({
+            $schema: currentSchemaUrl("phax-user-overlay"),
+            protectedPaths: ["a.json"],
+          }),
+        );
         const result = runCli(args);
         expect(result.status).toBe(2);
         expect(output(result)).toContain('"protectedPaths" is accepted only in phax.json');

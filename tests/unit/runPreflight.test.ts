@@ -92,7 +92,6 @@ function makePlan(
 function makeConfig(overrides: Partial<ResolvedConfig> = {}): ResolvedConfig {
   return {
     raw: {
-      version: 1,
       name: NAMESPACE,
       state: { root: STATE_ROOT },
       beforeGate: [],
@@ -129,7 +128,7 @@ function makeConfig(overrides: Partial<ResolvedConfig> = {}): ResolvedConfig {
       autoPush: false,
     },
     ...overrides,
-  } as ResolvedConfig;
+  };
 }
 
 const PLAN_PATH = "docs/plans/foo.md";

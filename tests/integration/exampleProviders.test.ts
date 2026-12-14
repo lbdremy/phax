@@ -340,11 +340,14 @@ describe("examples/hello-world phax.json", () => {
     expect(scripts).toEqual(["audit-plan.mjs", "audit.mjs", "brief.mjs", "rules.mjs"]);
   });
 
-  it("reads through the bridge and has brief, planAuditor and a report step", () => {
+  it("reads through the bridge as current and has brief, planAuditor and a report step", () => {
     const path = join(exampleDir, "phax.json");
-    const result = readPhaxConfigFile(path, JSON.parse(readFileSync(path, "utf8")));
+    const document: unknown = JSON.parse(readFileSync(path, "utf8"));
+    expect(document).toMatchObject({ $schema: currentSchemaUrl("phax-config") });
+    const result = readPhaxConfigFile(path, document);
     expect(Result.isSuccess(result)).toBe(true);
     if (Result.isSuccess(result)) {
+      expect(result.success.shape).toBe("current");
       const config = result.success.value;
       expect(config.brief).toEqual({ command: "node ./brief.mjs", push: "findings-and-rules" });
       expect(config.planAuditor?.command).toBe("node ./audit-plan.mjs");

@@ -13,11 +13,12 @@ import type { ExitCode } from "../../src/cli/commandLibrary/contract/index.js";
 import { makePhaxProgram } from "../../src/cli/definitions/program.js";
 import { NodeFileSystemLayer } from "../../src/infra/fs.js";
 import { FileSystem } from "../../src/ports/fs.js";
+import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import { GIT_BOUND_MS, boundedOutput } from "../helpers/boundedSpawn.js";
 import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
 
 const CONFIG = {
-  version: 1,
+  $schema: currentSchemaUrl("phax-config"),
   name: "home-checked-once",
   beforeGate: [],
   gateProfiles: {

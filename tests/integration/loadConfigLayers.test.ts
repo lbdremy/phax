@@ -6,6 +6,7 @@ import { Result } from "effect";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { loadConfig } from "../../src/app/loadConfig.js";
 import { phaxHomeOf } from "../../src/app/phaxHome.js";
+import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import { checkedHome } from "../helpers/testHome.js";
 
 let repoDir: string;
@@ -13,7 +14,6 @@ let tempHome: string;
 let originalHome: string | undefined;
 
 const baseConfig = {
-  version: 1,
   name: "test",
   beforeGate: [],
   gateProfiles: {
@@ -43,17 +43,27 @@ afterEach(() => {
   rmSync(tempHome, { recursive: true, force: true });
 });
 
+// Each layer is written stamped: `$schema` first, at its format's current stamp.
 function writeProjectConfig(config: object): void {
-  writeFileSync(join(repoDir, "phax.json"), JSON.stringify(config));
+  writeFileSync(
+    join(repoDir, "phax.json"),
+    JSON.stringify({ $schema: currentSchemaUrl("phax-config"), ...config }),
+  );
 }
 
 function writeGlobalUserConfig(config: object): void {
   mkdirSync(join(tempHome, ".phax"), { recursive: true });
-  writeFileSync(join(tempHome, ".phax", "config.json"), JSON.stringify(config));
+  writeFileSync(
+    join(tempHome, ".phax", "config.json"),
+    JSON.stringify({ $schema: currentSchemaUrl("phax-user-overlay"), ...config }),
+  );
 }
 
 function writeLocalUserConfig(config: object): void {
-  writeFileSync(join(repoDir, "phax.local.json"), JSON.stringify(config));
+  writeFileSync(
+    join(repoDir, "phax.local.json"),
+    JSON.stringify({ $schema: currentSchemaUrl("phax-user-overlay"), ...config }),
+  );
 }
 
 describe("loadConfig with no user config files", () => {

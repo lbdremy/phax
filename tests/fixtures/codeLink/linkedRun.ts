@@ -20,6 +20,7 @@ import type { ClaudeSessionId } from "../../../src/domain/branded.js";
 import { AgentInvocationError } from "../../../src/domain/errors.js";
 import { fillHandoffDraftIn } from "../../../src/infra/fakes/backend.js";
 import type { AgentRunOptions, BackendOps } from "../../../src/ports/backend.js";
+import { currentSchemaUrl } from "../../../src/schemas/persisted.js";
 import { phaxCall } from "../../helpers/runnerCall.js";
 import { disableGitAutoMaintenance } from "../../helpers/tempGit.js";
 import type { LinkedProject } from "./linkedProject.js";
@@ -130,7 +131,7 @@ export function createControlRepo(): ControlRepo {
     "phax.json",
     JSON.stringify(
       {
-        version: 1,
+        $schema: currentSchemaUrl("phax-config"),
         name: "control-repo",
         state: { root: stateRoot },
         beforeGate: [],

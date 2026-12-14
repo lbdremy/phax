@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { answerJsonSchema } from "../../src/schemas/answerSchemas.js";
 import { getDecideVerdictsFileJsonSchema } from "../../src/schemas/decideVerdicts.js";
+import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import { isolateGit } from "../helpers/isolateGit.js";
 import { phaxHomeEnv } from "../helpers/isolatePhaxHome.js";
 import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
@@ -120,7 +121,7 @@ beforeAll(() => {
   write(
     "phax.json",
     JSON.stringify({
-      version: 1,
+      $schema: currentSchemaUrl("phax-config"),
       name: "made-up",
       state: { root: join(base, "state") },
       beforeGate: [],

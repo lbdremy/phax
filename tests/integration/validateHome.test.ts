@@ -3,6 +3,8 @@ import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { currentSchemaUrl } from "../../src/schemas/persisted.js";
+import { stampedOverlay } from "../helpers/configLayers.js";
 import { isolateGit } from "../helpers/isolateGit.js";
 import { isolatePhaxHome, phaxHomeEnv } from "../helpers/isolatePhaxHome.js";
 import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
@@ -20,7 +22,7 @@ import {
 // repository with a temporary HOME and git configuration.
 
 const CONFIG = {
-  version: 1,
+  $schema: currentSchemaUrl("phax-config"),
   name: "validate-home",
   beforeGate: [],
   gateProfiles: {
@@ -81,7 +83,7 @@ afterEach(() => {
 describe("phax validate names the phax home", () => {
   it("marks a home PHAX_HOME chose, in text and JSON (ac-validate-home)", () => {
     const phaxHome = tempDir("phax-validate-home-moved-");
-    writeFileSync(join(phaxHome, "config.json"), "{}\n");
+    writeFileSync(join(phaxHome, "config.json"), `${JSON.stringify(stampedOverlay({}))}\n`);
 
     const text = boundedSpawn(CLI_LAUNCHER, cliArgs("validate"), {
       boundMs: CLI_BOUND_MS,

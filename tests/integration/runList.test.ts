@@ -293,7 +293,7 @@ describe("phax ls --json is today's output apart from pullRequest and the stamp"
     writeFileSync(
       join(repo, "phax.json"),
       JSON.stringify({
-        version: 1,
+        $schema: currentSchemaUrl("phax-config"),
         name: "made-up",
         state: { root: state },
         beforeGate: [],

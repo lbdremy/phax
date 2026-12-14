@@ -3,7 +3,11 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { boundedOutput, GIT_BOUND_MS } from "../../helpers/boundedSpawn.js";
+import { currentSchemaUrl } from "../../../src/schemas/persisted.js";
 import { phaxCall } from "../../helpers/runnerCall.js";
+
+// Only phax.json's presence matters to `phax schema upgrade`.
+const PHAX_JSON = JSON.stringify({ $schema: currentSchemaUrl("phax-config") });
 
 describe("schema upgrade", () => {
   let tmpDir: string;
@@ -28,14 +32,14 @@ describe("schema upgrade", () => {
   });
 
   it("returns 0 and prints Updated when schema is written for the first time", async () => {
-    writeFileSync(join(tmpDir, "phax.json"), JSON.stringify({ version: 1 }));
+    writeFileSync(join(tmpDir, "phax.json"), PHAX_JSON);
     const { code, outLines: lines } = await phaxCall(["schema", "upgrade"]);
     expect(code).toBe(0);
     expect(lines.some((l) => l.startsWith("Updated "))).toBe(true);
   });
 
   it("returns 0 and prints already up to date on second call", async () => {
-    writeFileSync(join(tmpDir, "phax.json"), JSON.stringify({ version: 1 }));
+    writeFileSync(join(tmpDir, "phax.json"), PHAX_JSON);
     await phaxCall(["schema", "upgrade"]);
     const { code, outLines: lines } = await phaxCall(["schema", "upgrade"]);
     expect(code).toBe(0);

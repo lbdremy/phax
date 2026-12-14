@@ -10,6 +10,7 @@
 import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { currentSchemaUrl } from "../../../src/schemas/persisted.js";
 import { isolateGit } from "../../helpers/isolateGit.js";
 import { phaxCall } from "../../helpers/runnerCall.js";
 import { disableGitAutoMaintenance, removeTempDir } from "../../helpers/tempGit.js";
@@ -108,7 +109,7 @@ function configFor(name: string, stateRoot: string, link: string | null): string
   return (
     JSON.stringify(
       {
-        version: 1,
+        $schema: currentSchemaUrl("phax-config"),
         name,
         state: { root: stateRoot },
         beforeGate: [],

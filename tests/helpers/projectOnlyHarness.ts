@@ -246,7 +246,6 @@ function planOf(phases: readonly PlannedPhase[]): { plan: PhaxPlan; planMd: stri
 function configOf(repoRoot: string, stateRoot: string, options: PlanRunOptions): ResolvedConfig {
   return {
     raw: {
-      version: 1,
       name: NAMESPACE,
       state: { root: stateRoot },
       beforeGate: [],
@@ -289,7 +288,7 @@ function configOf(repoRoot: string, stateRoot: string, options: PlanRunOptions):
     complianceReview: resolveComplianceReviewConfig(undefined),
     codeReview: resolveCodeReviewConfig(undefined),
     authoring: resolveAuthoringConfig(undefined),
-  } as ResolvedConfig;
+  };
 }
 
 /** Claude Code and Codex enabled, both run by the recording stub. */

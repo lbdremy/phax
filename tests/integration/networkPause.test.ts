@@ -175,7 +175,6 @@ function planOf(): { plan: PhaxPlan; planMd: string } {
 function configOf(): ResolvedConfig {
   return {
     raw: {
-      version: 1,
       name: NAMESPACE,
       state: { root: world.stateRoot },
       beforeGate: [],
@@ -214,7 +213,7 @@ function configOf(): ResolvedConfig {
     complianceReview: resolveComplianceReviewConfig(undefined),
     codeReview: resolveCodeReviewConfig(undefined),
     authoring: resolveAuthoringConfig(undefined),
-  } as ResolvedConfig;
+  };
 }
 
 // ── The provider and the shell ─────────────────────────────────────────────

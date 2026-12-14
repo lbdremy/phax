@@ -14,6 +14,7 @@ import { type PlanLink, resolvePlanLink } from "../../src/app/planLink.js";
 import { ConfigValidationError } from "../../src/domain/errors.js";
 import { NodeFileSystemLayer } from "../../src/infra/fs.js";
 import { NodeGitLayer } from "../../src/infra/git.js";
+import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import { GIT_BOUND_MS, boundedOutput } from "../helpers/boundedSpawn.js";
 import { isolateGit } from "../helpers/isolateGit.js";
 import { removeTempDir } from "../helpers/tempGit.js";
@@ -31,7 +32,7 @@ function put(path: string, text: string): void {
 
 function phaxJson(code: string | null): string {
   return JSON.stringify({
-    version: 1,
+    $schema: currentSchemaUrl("phax-config"),
     name: "process-repo",
     beforeGate: [],
     gateProfiles: {

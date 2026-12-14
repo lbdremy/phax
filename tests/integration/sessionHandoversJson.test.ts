@@ -13,6 +13,7 @@ import {
 import { makeFakeBackend } from "../../src/infra/fakes/backend.js";
 import { makeFakeEditor } from "../../src/infra/fakes/editor.js";
 import { makeFakeSession } from "../../src/infra/fakes/session.js";
+import { stampedPhaxJson } from "../helpers/configLayers.js";
 import { isolateGit } from "../helpers/isolateGit.js";
 import { isolatePhaxHome } from "../helpers/isolatePhaxHome.js";
 import { phaseStatusFile } from "../helpers/phaseStatusFixture.js";
@@ -66,21 +67,22 @@ describe("commands that hand over the terminal", () => {
     });
     writeFileSync(
       join(repoRoot, "phax.json"),
-      JSON.stringify({
-        version: 1,
-        name: "test",
-        state: { root: stateRoot },
-        beforeGate: [],
-        gateProfiles: {
-          fast: {
-            protectedPaths: [],
-            beforeGate: [],
-            steps: [
-              { command: "pnpm test", surface: "local", firing: "every-phase", output: "log" },
-            ],
+      JSON.stringify(
+        stampedPhaxJson({
+          name: "test",
+          state: { root: stateRoot },
+          beforeGate: [],
+          gateProfiles: {
+            fast: {
+              protectedPaths: [],
+              beforeGate: [],
+              steps: [
+                { command: "pnpm test", surface: "local", firing: "every-phase", output: "log" },
+              ],
+            },
           },
-        },
-      }),
+        }),
+      ),
     );
     origCwd = process.cwd();
     process.chdir(repoRoot);

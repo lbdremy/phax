@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { boundedOutput, GIT_BOUND_MS } from "../helpers/boundedSpawn.js";
 import { upgradeConfigSchema } from "../../src/app/initProject.js";
+import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 
 let repoDir: string;
 
@@ -23,7 +24,10 @@ describe("upgradeConfigSchema", () => {
   });
 
   it("returns updated and writes both schema files when phax.json exists but no schemas", () => {
-    writeFileSync(join(repoDir, "phax.json"), JSON.stringify({ version: 1 }));
+    writeFileSync(
+      join(repoDir, "phax.json"),
+      JSON.stringify({ $schema: currentSchemaUrl("phax-config") }),
+    );
     const result = upgradeConfigSchema(repoDir);
     expect(result.kind).toBe("updated");
     if (result.kind === "updated") {
@@ -37,7 +41,10 @@ describe("upgradeConfigSchema", () => {
   });
 
   it("returns current on a second call when both schemas are already up to date", () => {
-    writeFileSync(join(repoDir, "phax.json"), JSON.stringify({ version: 1 }));
+    writeFileSync(
+      join(repoDir, "phax.json"),
+      JSON.stringify({ $schema: currentSchemaUrl("phax-config") }),
+    );
     upgradeConfigSchema(repoDir);
     const result = upgradeConfigSchema(repoDir);
     expect(result.kind).toBe("current");
@@ -48,7 +55,10 @@ describe("upgradeConfigSchema", () => {
   });
 
   it("returns updated after the project schema file is mutated", () => {
-    writeFileSync(join(repoDir, "phax.json"), JSON.stringify({ version: 1 }));
+    writeFileSync(
+      join(repoDir, "phax.json"),
+      JSON.stringify({ $schema: currentSchemaUrl("phax-config") }),
+    );
     upgradeConfigSchema(repoDir);
     writeFileSync(join(repoDir, "phax.schema.json"), "stale content");
     const result = upgradeConfigSchema(repoDir);
@@ -56,7 +66,10 @@ describe("upgradeConfigSchema", () => {
   });
 
   it("returns updated after the user schema file is mutated", () => {
-    writeFileSync(join(repoDir, "phax.json"), JSON.stringify({ version: 1 }));
+    writeFileSync(
+      join(repoDir, "phax.json"),
+      JSON.stringify({ $schema: currentSchemaUrl("phax-config") }),
+    );
     upgradeConfigSchema(repoDir);
     writeFileSync(join(repoDir, "phax.user.schema.json"), "stale content");
     const result = upgradeConfigSchema(repoDir);
@@ -65,7 +78,7 @@ describe("upgradeConfigSchema", () => {
 
   it("declares the gate step input key as gate-request only, with no default, leaving phax.json alone", () => {
     const phaxJson = JSON.stringify({
-      version: 1,
+      $schema: currentSchemaUrl("phax-config"),
       name: "example",
       beforeGate: [],
       gateProfiles: {
@@ -112,7 +125,7 @@ describe("upgradeConfigSchema", () => {
 
   it("describes the brief key with a required command and push in both schemas, leaving phax.json alone", () => {
     const phaxJson = JSON.stringify({
-      version: 1,
+      $schema: currentSchemaUrl("phax-config"),
       name: "example",
       beforeGate: [],
       gateProfiles: {

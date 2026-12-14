@@ -12,6 +12,7 @@ import {
   type ExitCode,
 } from "../../src/cli/commandLibrary/contract/index.js";
 import { phaxProgram } from "../../src/cli/definitions/program.js";
+import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import { existsSync, mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -64,7 +65,7 @@ beforeAll(() => {
   writeFileSync(
     join(mainRoot, "phax.json"),
     JSON.stringify({
-      version: 1,
+      $schema: currentSchemaUrl("phax-config"),
       name: "made-up",
       beforeGate: [],
       gateProfiles: {

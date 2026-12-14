@@ -68,7 +68,6 @@ function makePlan(): PhaxPlan {
 function makeConfig(): ResolvedConfig {
   return {
     raw: {
-      version: 1,
       name: NAMESPACE,
       state: { root: "/state" },
       beforeGate: [],

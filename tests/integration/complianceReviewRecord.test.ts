@@ -341,7 +341,7 @@ describe("compliance review entry at run end", () => {
 /** A project's phax.json with in-repo records that push. */
 function phaxJson(name: string): string {
   return JSON.stringify({
-    version: 1,
+    $schema: currentSchemaUrl("phax-config"),
     name,
     beforeGate: [],
     gateProfiles: {

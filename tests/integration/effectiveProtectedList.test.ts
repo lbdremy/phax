@@ -21,6 +21,7 @@ import { NodeFileSystemLayer } from "../../src/infra/fs.js";
 import { NodeGitLayer } from "../../src/infra/git.js";
 import { NodeShellLayer } from "../../src/infra/shell.js";
 import { NoopSystemTelemetryLayer } from "../../src/ports/systemTelemetry.js";
+import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import type { ResolvedConfig } from "../../src/schemas/phaxConfig.js";
 import type { PhaxPlan, PhaxPlanPhase } from "../../src/schemas/phaxPlan.js";
 import type { ProviderConfig } from "../../src/schemas/providerConfig.js";
@@ -70,7 +71,7 @@ function repoFiles(): Readonly<Record<string, string>> {
     [WRITER_CODE]: "export {};\n",
     "debt-baseline.json": "{}\n",
     "phax.json": JSON.stringify({
-      version: 1,
+      $schema: currentSchemaUrl("phax-config"),
       name: NAMESPACE,
       state: { root: stateRoot },
       beforeGate: [],
@@ -106,6 +107,7 @@ beforeEach(() => {
   writeFileSync(
     join(repoRoot, "phax.local.json"),
     JSON.stringify({
+      $schema: currentSchemaUrl("phax-user-overlay"),
       gateProfiles: { standard: { protectedPaths: [], beforeGate: [], steps: [PASS] } },
     }),
   );

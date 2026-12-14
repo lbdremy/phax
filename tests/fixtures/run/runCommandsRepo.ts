@@ -29,6 +29,7 @@ import { makeFakeGitHub } from "../../../src/infra/fakes/github.js";
 import { makeFakeShell } from "../../../src/infra/fakes/shell.js";
 import { NodeFileSystemLayer } from "../../../src/infra/fs.js";
 import { NoopSystemTelemetryLayer } from "../../../src/ports/systemTelemetry.js";
+import { currentSchemaUrl } from "../../../src/schemas/persisted.js";
 import type { PlanExtractionAnswer } from "../../../src/schemas/planExtraction.js";
 import { CURRENT_STAMPS } from "../../../src/schemas/release.js";
 import { schemaUrl } from "../../../src/schemas/schemaUrl.js";
@@ -209,7 +210,7 @@ export async function makeRunCommandsRepo(): Promise<RunCommandsRepo> {
   write(
     "phax.json",
     JSON.stringify({
-      version: 1,
+      $schema: currentSchemaUrl("phax-config"),
       name: NAMESPACE,
       state: { root: stateRoot },
       beforeGate: [],

@@ -1,5 +1,4 @@
 {
-  "version": 1,
   "name": "e2e-fixture",
   "state": { "root": "~/.phax" },
   "agent": {

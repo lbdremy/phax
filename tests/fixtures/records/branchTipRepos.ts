@@ -15,6 +15,7 @@ import { RECORDS_BRANCH_NAME, writeRecord } from "../../../src/app/writeRecord.j
 import { NodeFileSystemLayer } from "../../../src/infra/fs.js";
 import { NodeGitLayer } from "../../../src/infra/git.js";
 import { makeFakeGitHub } from "../../../src/infra/fakes/github.js";
+import { currentSchemaUrl } from "../../../src/schemas/persisted.js";
 import type { ResolvedRecordsConfig } from "../../../src/schemas/recordsConfig.js";
 import { isolateGit } from "../../helpers/isolateGit.js";
 import { disableGitAutoMaintenance, removeTempDir } from "../../helpers/tempGit.js";
@@ -237,7 +238,7 @@ function buildPathBoundPart(base: string): void {
     join(paths.sourceRepo, "phax.json"),
     JSON.stringify(
       {
-        version: 1,
+        $schema: currentSchemaUrl("phax-config"),
         name: NAMESPACE,
         state: { root: paths.stateRoot },
         beforeGate: [],

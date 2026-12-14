@@ -20,6 +20,7 @@ import { decodeClaudeSessionId } from "../../src/domain/branded.js";
 import { AgentInvocationError } from "../../src/domain/errors.js";
 import { fillHandoffDraftIn } from "../../src/infra/fakes/backend.js";
 import type { AgentRunOptions, BackendOps } from "../../src/ports/backend.js";
+import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import { isolatePhaxHome } from "../helpers/isolatePhaxHome.js";
 import { phaxCall } from "../helpers/runnerCall.js";
 import {
@@ -129,7 +130,7 @@ function phaxJson(r: PreflightRepo, marker: string, profiles: readonly Profile[]
   return (
     JSON.stringify(
       {
-        version: 1,
+        $schema: currentSchemaUrl("phax-config"),
         name: r.namespace,
         state: { root: r.stateRoot },
         beforeGate: [],

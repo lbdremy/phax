@@ -238,7 +238,6 @@ function configOf(
   return {
     ...(acceptance === undefined ? {} : { acceptance }),
     raw: {
-      version: 1,
       name: NAMESPACE,
       state: { root: world.stateRoot },
       beforeGate: [],
@@ -277,7 +276,7 @@ function configOf(
     complianceReview: resolveComplianceReviewConfig(undefined),
     codeReview: resolveCodeReviewConfig(undefined),
     authoring: resolveAuthoringConfig(undefined),
-  } as ResolvedConfig;
+  };
 }
 
 /**

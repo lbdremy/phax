@@ -6,7 +6,7 @@ import { NodeGitLayer } from "../../../src/infra/git.js";
 import { Git } from "../../../src/ports/git.js";
 import { decodeBranchName } from "../../../src/domain/branded.js";
 import { encodeRunRecordManifest, type RunRecordManifest } from "../../../src/schemas/runRecord.js";
-import { withSchemaUrl } from "../../../src/schemas/persisted.js";
+import { currentSchemaUrl, withSchemaUrl } from "../../../src/schemas/persisted.js";
 import { disableGitAutoMaintenance, removeTempDir } from "../../helpers/tempGit.js";
 import { boundedOutput, GIT_BOUND_MS } from "../../helpers/boundedSpawn.js";
 
@@ -61,7 +61,7 @@ export async function buildJsonContractsRepo(): Promise<JsonContractsRepo> {
 
   const configPath = join(repo, "phax.json");
   const config = {
-    version: 1,
+    $schema: currentSchemaUrl("phax-config"),
     name: "made-up",
     state: { root: stateRoot },
     beforeGate: [],

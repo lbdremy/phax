@@ -11,6 +11,7 @@ import {
   type ProtectedList,
   type Protection,
 } from "../../../src/domain/security/protectedPaths.js";
+import { currentSchemaUrl } from "../../../src/schemas/persisted.js";
 import { GIT_BOUND_MS, boundedOutput } from "../../helpers/boundedSpawn.js";
 import { isolateGit } from "../../helpers/isolateGit.js";
 import { checkProperty, propertyTimeout } from "../../helpers/property/harness.js";
@@ -160,7 +161,7 @@ describe("an overlay replacing a profile", () => {
     writeFileSync(
       join(repoDir, "phax.json"),
       JSON.stringify({
-        version: 1,
+        $schema: currentSchemaUrl("phax-config"),
         name: "demo",
         protectedPaths: [".ruleset.json"],
         beforeGate: [{ id: "fmt", command: "pnpm format" }],
@@ -218,7 +219,10 @@ describe("an overlay replacing a profile", () => {
       checkProperty(
         overlay,
         (gateProfiles) => {
-          writeFileSync(join(repoDir, "phax.local.json"), JSON.stringify({ gateProfiles }));
+          writeFileSync(
+            join(repoDir, "phax.local.json"),
+            JSON.stringify({ $schema: currentSchemaUrl("phax-user-overlay"), gateProfiles }),
+          );
           const withOverlay = lists();
           return (
             withOverlay !== undefined && JSON.stringify(withOverlay) === JSON.stringify(without)

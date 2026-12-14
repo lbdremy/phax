@@ -5,7 +5,7 @@ import { Git, type GitError } from "../ports/git.js";
 import { GitHub, type GitHubError } from "../ports/github.js";
 import { Prompt, type PromptCancelled, type PromptError } from "../ports/prompt.js";
 import { decodePackageJson, type PackageJson } from "../schemas/packageJson.js";
-import { readPhaxConfigFile } from "../schemas/persisted.js";
+import { currentSchemaUrl, readPhaxConfigFile } from "../schemas/persisted.js";
 import { resolveRecordsConfig } from "../schemas/recordsConfig.js";
 import { decodeNamespace } from "../domain/branded.js";
 import { detectName, detectPackageManager, suggestGateCommands } from "../domain/init/detect.js";
@@ -15,6 +15,7 @@ import { reconcileRecordsSync } from "./recordsSync.js";
 import { effectiveStateRoot } from "./projectContext.js";
 import type { UsableHome } from "./phaxHome.js";
 import {
+  serializePhaxConfig,
   serializePhaxConfigSchema,
   serializePhaxUserOverlaySchema,
   type InitResult,
@@ -43,7 +44,7 @@ export function runInitWizard(input: {
   const configPath = join(cwd, "phax.json");
   const schemaPath = join(cwd, "phax.schema.json");
   const userSchemaPath = join(cwd, "phax.user.schema.json");
-  const schemaReference = "./phax.schema.json";
+  const schemaReference = currentSchemaUrl("phax-config");
 
   return Effect.gen(function* () {
     const fs = yield* FileSystem;
@@ -178,7 +179,7 @@ export function runInitWizard(input: {
     }
 
     const config = buildPhaxConfig(answers);
-    yield* fs.writeAtomic(configPath, JSON.stringify(config, null, 2) + "\n");
+    yield* fs.writeAtomic(configPath, serializePhaxConfig(config));
     yield* fs.writeAtomic(schemaPath, serializePhaxConfigSchema());
     yield* fs.writeAtomic(userSchemaPath, serializePhaxUserOverlaySchema());
 

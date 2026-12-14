@@ -112,7 +112,7 @@ const git = (...args: string[]) => gitIn(repo, ...args);
 
 function phaxJson(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return {
-    version: 1,
+    $schema: currentSchemaUrl("phax-config"),
     name: NAMESPACE,
     state: { root: stateRoot },
     beforeGate: [],

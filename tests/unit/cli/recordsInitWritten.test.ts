@@ -10,6 +10,7 @@ import { phaxHomeOf } from "../../../src/app/phaxHome.js";
 import { makeRecordsInitCommand } from "../../../src/cli/definitions/records.js";
 import { FAKE_PROMPT_CANCEL, makeFakePrompt } from "../../../src/infra/fakes/prompt.js";
 import { makeFakeGitHub } from "../../../src/infra/fakes/github.js";
+import { currentSchemaUrl } from "../../../src/schemas/persisted.js";
 import { isolateGit } from "../../helpers/isolateGit.js";
 import { isolatePhaxHome } from "../../helpers/isolatePhaxHome.js";
 import { runnerCall } from "../../helpers/runnerCall.js";
@@ -47,7 +48,7 @@ describe("phax records init answers the file it configured", () => {
       join(repo, "phax.json"),
       JSON.stringify(
         {
-          version: 1,
+          $schema: currentSchemaUrl("phax-config"),
           name: "acme",
           state: { root: join(base, "state") },
           beforeGate: [],

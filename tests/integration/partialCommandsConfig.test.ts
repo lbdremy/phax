@@ -6,6 +6,7 @@ import { Result } from "effect";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { loadConfig } from "../../src/app/loadConfig.js";
 import { phaxHomeOf } from "../../src/app/phaxHome.js";
+import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import { isolateGit } from "../helpers/isolateGit.js";
 import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
 import { checkedHome } from "../helpers/testHome.js";
@@ -63,7 +64,7 @@ function writeProject(steps: Step[]): void {
   writeFileSync(
     join(repoDir, "phax.json"),
     JSON.stringify({
-      version: 1,
+      $schema: currentSchemaUrl("phax-config"),
       name: "test",
       beforeGate: [],
       gateProfiles: { standard: { protectedPaths: [], beforeGate: [], steps } },
@@ -72,7 +73,10 @@ function writeProject(steps: Step[]): void {
 }
 
 function writeOverlay(overlay: object): void {
-  writeFileSync(join(repoDir, "phax.local.json"), JSON.stringify(overlay));
+  writeFileSync(
+    join(repoDir, "phax.local.json"),
+    JSON.stringify({ $schema: currentSchemaUrl("phax-user-overlay"), ...overlay }),
+  );
 }
 
 function message(result: ReturnType<typeof loadConfig>): string {

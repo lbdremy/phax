@@ -1,0 +1,767 @@
+{
+  "subject": "encode/phax-config",
+  "cases": [
+    {
+      "name": "encodes: the minimal config, a step's output defaulting to log",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/phax-config/0.48.0.json",
+        "name": "garden",
+        "beforeGate": [],
+        "gateProfiles": {
+          "standard": {
+            "protectedPaths": [],
+            "beforeGate": [],
+            "steps": [
+              {
+                "command": "pnpm test",
+                "surface": "local",
+                "firing": "every-phase"
+              }
+            ]
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/phax-config/0.48.0.json",
+          "name": "garden",
+          "beforeGate": [],
+          "gateProfiles": {
+            "standard": {
+              "protectedPaths": [],
+              "beforeGate": [],
+              "steps": [
+                {
+                  "command": "pnpm test",
+                  "surface": "local",
+                  "firing": "every-phase",
+                  "output": "log"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "encodes: a config with every key and every command form",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/phax-config/0.48.0.json",
+        "name": "garden",
+        "state": {
+          "root": "~/.phax"
+        },
+        "agent": {
+          "maxFixAttempts": 3,
+          "extractPlan": {
+            "model": "claude-haiku-5-5",
+            "effort": "low"
+          }
+        },
+        "commands": {
+          "setup": [
+            "pnpm install"
+          ],
+          "cleanup": [
+            "git clean -fdX"
+          ]
+        },
+        "fileReconciliation": {
+          "mode": "warn"
+        },
+        "security": {
+          "profile": "secure",
+          "filesystem": {
+            "allowRead": [
+              "~/.cache"
+            ],
+            "allowWrite": [
+              "/work/garden/tmp"
+            ]
+          },
+          "network": {
+            "profile": "dev-allowlist"
+          },
+          "mcp": {
+            "mode": "allowlist",
+            "allow": [
+              "context7"
+            ]
+          },
+          "agentCommands": [
+            "pnpm add"
+          ]
+        },
+        "publish": {
+          "auto": false,
+          "remote": "origin",
+          "provider": "github",
+          "pushBranch": true,
+          "createPullRequest": true,
+          "baseBranch": "main",
+          "title": "garden run"
+        },
+        "brief": {
+          "command": "./brief.sh",
+          "push": "findings-and-rules"
+        },
+        "planAuditor": {
+          "command": "./audit.sh"
+        },
+        "architecture": {
+          "command": "./architecture.sh"
+        },
+        "acceptance": {
+          "command": "./acceptance.sh"
+        },
+        "review": {
+          "compliance": {
+            "enabled": true,
+            "model": "claude-sonnet-5-5",
+            "effort": "medium"
+          },
+          "code": {
+            "enabled": true,
+            "model": "claude-opus-5-5",
+            "effort": "high"
+          }
+        },
+        "authoring": {
+          "spec": {
+            "model": "claude-opus-5-5",
+            "effort": "high"
+          },
+          "plan": {
+            "model": "claude-sonnet-5-5",
+            "effort": "medium"
+          }
+        },
+        "beforeGate": [
+          {
+            "id": "format",
+            "command": "pnpm format"
+          },
+          {
+            "id": "lint-baseline",
+            "command": [
+              "pnpm lint:prune",
+              {
+                "pipe": [
+                  "git diff --name-only",
+                  "xargs pnpm exec oxlint"
+                ],
+                "exit": "last"
+              }
+            ],
+            "protectedWrites": [
+              "lint-baseline.json"
+            ],
+            "runsFrom": [
+              "scripts/lint/**"
+            ]
+          },
+          {
+            "id": "knip",
+            "command": {
+              "pipe": [
+                "git diff --name-only",
+                "xargs pnpm exec oxlint"
+              ],
+              "exit": "last"
+            }
+          }
+        ],
+        "gateProfiles": {
+          "standard": {
+            "protectedPaths": [
+              "tests/corpus/**"
+            ],
+            "beforeGate": [
+              {
+                "id": "format",
+                "command": "pnpm format"
+              },
+              {
+                "id": "lint-baseline",
+                "command": [
+                  "pnpm lint:prune",
+                  {
+                    "pipe": [
+                      "git diff --name-only",
+                      "xargs pnpm exec oxlint"
+                    ],
+                    "exit": "last"
+                  }
+                ],
+                "protectedWrites": [
+                  "lint-baseline.json"
+                ],
+                "runsFrom": [
+                  "scripts/lint/**"
+                ]
+              },
+              {
+                "id": "knip",
+                "command": {
+                  "pipe": [
+                    "git diff --name-only",
+                    "xargs pnpm exec oxlint"
+                  ],
+                  "exit": "last"
+                }
+              }
+            ],
+            "steps": [
+              {
+                "command": "pnpm test",
+                "surface": "local",
+                "firing": "every-phase"
+              },
+              {
+                "command": {
+                  "pipe": [
+                    "git diff --name-only",
+                    "xargs pnpm exec oxlint"
+                  ],
+                  "exit": "last"
+                },
+                "surface": "local",
+                "firing": "every-phase",
+                "output": "log",
+                "partial": {
+                  "files": "pnpm exec oxlint <files>",
+                  "diff": "git diff --name-only"
+                }
+              },
+              {
+                "command": "./review.sh",
+                "surface": "structural",
+                "firing": "terminal",
+                "output": "gate-report",
+                "input": "gate-request"
+              },
+              {
+                "command": "pnpm build",
+                "surface": "product",
+                "firing": "terminal"
+              }
+            ]
+          }
+        },
+        "workspaces": [
+          {
+            "id": "site",
+            "name": "Site",
+            "path": "site",
+            "gateProfiles": {
+              "standard": {
+                "protectedPaths": [
+                  "tests/corpus/**"
+                ],
+                "beforeGate": [
+                  {
+                    "id": "format",
+                    "command": "pnpm format"
+                  },
+                  {
+                    "id": "lint-baseline",
+                    "command": [
+                      "pnpm lint:prune",
+                      {
+                        "pipe": [
+                          "git diff --name-only",
+                          "xargs pnpm exec oxlint"
+                        ],
+                        "exit": "last"
+                      }
+                    ],
+                    "protectedWrites": [
+                      "lint-baseline.json"
+                    ],
+                    "runsFrom": [
+                      "scripts/lint/**"
+                    ]
+                  },
+                  {
+                    "id": "knip",
+                    "command": {
+                      "pipe": [
+                        "git diff --name-only",
+                        "xargs pnpm exec oxlint"
+                      ],
+                      "exit": "last"
+                    }
+                  }
+                ],
+                "steps": [
+                  {
+                    "command": "pnpm test",
+                    "surface": "local",
+                    "firing": "every-phase"
+                  },
+                  {
+                    "command": {
+                      "pipe": [
+                        "git diff --name-only",
+                        "xargs pnpm exec oxlint"
+                      ],
+                      "exit": "last"
+                    },
+                    "surface": "local",
+                    "firing": "every-phase",
+                    "output": "log",
+                    "partial": {
+                      "files": "pnpm exec oxlint <files>",
+                      "diff": "git diff --name-only"
+                    }
+                  },
+                  {
+                    "command": "./review.sh",
+                    "surface": "structural",
+                    "firing": "terminal",
+                    "output": "gate-report",
+                    "input": "gate-request"
+                  },
+                  {
+                    "command": "pnpm build",
+                    "surface": "product",
+                    "firing": "terminal"
+                  }
+                ]
+              }
+            }
+          }
+        ],
+        "records": {
+          "transcript": false,
+          "destination": {
+            "kind": "repo",
+            "remote": "git@github.com:example/garden-records.git"
+          },
+          "autoPush": true
+        },
+        "assignments": [
+          {
+            "kind": "part",
+            "part": "domain-core",
+            "model": "claude-opus-5-5",
+            "effort": {
+              "min": "high",
+              "max": "xhigh"
+            }
+          },
+          {
+            "kind": "globs",
+            "globs": [
+              "docs/**"
+            ],
+            "model": "claude-sonnet-5-5",
+            "effort": {
+              "min": "low",
+              "max": "medium"
+            }
+          }
+        ],
+        "code": {
+          "root": "../garden-app"
+        },
+        "protectedPaths": [
+          "tests/corpus/**",
+          "scripts/ratchet.ts"
+        ]
+      },
+      "expected": {
+        "ok": true,
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/phax-config/0.48.0.json",
+          "name": "garden",
+          "state": {
+            "root": "~/.phax"
+          },
+          "agent": {
+            "maxFixAttempts": 3,
+            "extractPlan": {
+              "model": "claude-haiku-5-5",
+              "effort": "low"
+            }
+          },
+          "commands": {
+            "setup": [
+              "pnpm install"
+            ],
+            "cleanup": [
+              "git clean -fdX"
+            ]
+          },
+          "fileReconciliation": {
+            "mode": "warn"
+          },
+          "security": {
+            "profile": "secure",
+            "filesystem": {
+              "allowRead": [
+                "~/.cache"
+              ],
+              "allowWrite": [
+                "/work/garden/tmp"
+              ]
+            },
+            "network": {
+              "profile": "dev-allowlist"
+            },
+            "mcp": {
+              "mode": "allowlist",
+              "allow": [
+                "context7"
+              ]
+            },
+            "agentCommands": [
+              "pnpm add"
+            ]
+          },
+          "publish": {
+            "auto": false,
+            "remote": "origin",
+            "provider": "github",
+            "pushBranch": true,
+            "createPullRequest": true,
+            "baseBranch": "main",
+            "title": "garden run"
+          },
+          "brief": {
+            "command": "./brief.sh",
+            "push": "findings-and-rules"
+          },
+          "planAuditor": {
+            "command": "./audit.sh"
+          },
+          "architecture": {
+            "command": "./architecture.sh"
+          },
+          "acceptance": {
+            "command": "./acceptance.sh"
+          },
+          "review": {
+            "compliance": {
+              "enabled": true,
+              "model": "claude-sonnet-5-5",
+              "effort": "medium"
+            },
+            "code": {
+              "enabled": true,
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            }
+          },
+          "authoring": {
+            "spec": {
+              "model": "claude-opus-5-5",
+              "effort": "high"
+            },
+            "plan": {
+              "model": "claude-sonnet-5-5",
+              "effort": "medium"
+            }
+          },
+          "beforeGate": [
+            {
+              "id": "format",
+              "command": "pnpm format"
+            },
+            {
+              "id": "lint-baseline",
+              "command": [
+                "pnpm lint:prune",
+                {
+                  "pipe": [
+                    "git diff --name-only",
+                    "xargs pnpm exec oxlint"
+                  ],
+                  "exit": "last"
+                }
+              ],
+              "protectedWrites": [
+                "lint-baseline.json"
+              ],
+              "runsFrom": [
+                "scripts/lint/**"
+              ]
+            },
+            {
+              "id": "knip",
+              "command": {
+                "pipe": [
+                  "git diff --name-only",
+                  "xargs pnpm exec oxlint"
+                ],
+                "exit": "last"
+              }
+            }
+          ],
+          "gateProfiles": {
+            "standard": {
+              "protectedPaths": [
+                "tests/corpus/**"
+              ],
+              "beforeGate": [
+                {
+                  "id": "format",
+                  "command": "pnpm format"
+                },
+                {
+                  "id": "lint-baseline",
+                  "command": [
+                    "pnpm lint:prune",
+                    {
+                      "pipe": [
+                        "git diff --name-only",
+                        "xargs pnpm exec oxlint"
+                      ],
+                      "exit": "last"
+                    }
+                  ],
+                  "protectedWrites": [
+                    "lint-baseline.json"
+                  ],
+                  "runsFrom": [
+                    "scripts/lint/**"
+                  ]
+                },
+                {
+                  "id": "knip",
+                  "command": {
+                    "pipe": [
+                      "git diff --name-only",
+                      "xargs pnpm exec oxlint"
+                    ],
+                    "exit": "last"
+                  }
+                }
+              ],
+              "steps": [
+                {
+                  "command": "pnpm test",
+                  "surface": "local",
+                  "firing": "every-phase",
+                  "output": "log"
+                },
+                {
+                  "command": {
+                    "pipe": [
+                      "git diff --name-only",
+                      "xargs pnpm exec oxlint"
+                    ],
+                    "exit": "last"
+                  },
+                  "surface": "local",
+                  "firing": "every-phase",
+                  "output": "log",
+                  "partial": {
+                    "files": "pnpm exec oxlint <files>",
+                    "diff": "git diff --name-only"
+                  }
+                },
+                {
+                  "command": "./review.sh",
+                  "surface": "structural",
+                  "firing": "terminal",
+                  "output": "gate-report",
+                  "input": "gate-request"
+                },
+                {
+                  "command": "pnpm build",
+                  "surface": "product",
+                  "firing": "terminal",
+                  "output": "log"
+                }
+              ]
+            }
+          },
+          "workspaces": [
+            {
+              "id": "site",
+              "name": "Site",
+              "path": "site",
+              "gateProfiles": {
+                "standard": {
+                  "protectedPaths": [
+                    "tests/corpus/**"
+                  ],
+                  "beforeGate": [
+                    {
+                      "id": "format",
+                      "command": "pnpm format"
+                    },
+                    {
+                      "id": "lint-baseline",
+                      "command": [
+                        "pnpm lint:prune",
+                        {
+                          "pipe": [
+                            "git diff --name-only",
+                            "xargs pnpm exec oxlint"
+                          ],
+                          "exit": "last"
+                        }
+                      ],
+                      "protectedWrites": [
+                        "lint-baseline.json"
+                      ],
+                      "runsFrom": [
+                        "scripts/lint/**"
+                      ]
+                    },
+                    {
+                      "id": "knip",
+                      "command": {
+                        "pipe": [
+                          "git diff --name-only",
+                          "xargs pnpm exec oxlint"
+                        ],
+                        "exit": "last"
+                      }
+                    }
+                  ],
+                  "steps": [
+                    {
+                      "command": "pnpm test",
+                      "surface": "local",
+                      "firing": "every-phase",
+                      "output": "log"
+                    },
+                    {
+                      "command": {
+                        "pipe": [
+                          "git diff --name-only",
+                          "xargs pnpm exec oxlint"
+                        ],
+                        "exit": "last"
+                      },
+                      "surface": "local",
+                      "firing": "every-phase",
+                      "output": "log",
+                      "partial": {
+                        "files": "pnpm exec oxlint <files>",
+                        "diff": "git diff --name-only"
+                      }
+                    },
+                    {
+                      "command": "./review.sh",
+                      "surface": "structural",
+                      "firing": "terminal",
+                      "output": "gate-report",
+                      "input": "gate-request"
+                    },
+                    {
+                      "command": "pnpm build",
+                      "surface": "product",
+                      "firing": "terminal",
+                      "output": "log"
+                    }
+                  ]
+                }
+              }
+            }
+          ],
+          "records": {
+            "transcript": false,
+            "destination": {
+              "kind": "repo",
+              "remote": "git@github.com:example/garden-records.git"
+            },
+            "autoPush": true
+          },
+          "assignments": [
+            {
+              "kind": "part",
+              "part": "domain-core",
+              "model": "claude-opus-5-5",
+              "effort": {
+                "min": "high",
+                "max": "xhigh"
+              }
+            },
+            {
+              "kind": "globs",
+              "globs": [
+                "docs/**"
+              ],
+              "model": "claude-sonnet-5-5",
+              "effort": {
+                "min": "low",
+                "max": "medium"
+              }
+            }
+          ],
+          "code": {
+            "root": "../garden-app"
+          },
+          "protectedPaths": [
+            "tests/corpus/**",
+            "scripts/ratchet.ts"
+          ]
+        }
+      }
+    },
+    {
+      "name": "encodes: an in-repo records destination",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/phax-config/0.48.0.json",
+        "name": "garden",
+        "beforeGate": [],
+        "gateProfiles": {
+          "standard": {
+            "protectedPaths": [],
+            "beforeGate": [],
+            "steps": [
+              {
+                "command": "pnpm test",
+                "surface": "local",
+                "firing": "every-phase"
+              }
+            ]
+          }
+        },
+        "records": {
+          "transcript": true,
+          "destination": {
+            "kind": "in-repo",
+            "acknowledgedUnknownVisibility": true
+          },
+          "autoPush": false
+        }
+      },
+      "expected": {
+        "ok": true,
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/phax-config/0.48.0.json",
+          "name": "garden",
+          "beforeGate": [],
+          "gateProfiles": {
+            "standard": {
+              "protectedPaths": [],
+              "beforeGate": [],
+              "steps": [
+                {
+                  "command": "pnpm test",
+                  "surface": "local",
+                  "firing": "every-phase",
+                  "output": "log"
+                }
+              ]
+            }
+          },
+          "records": {
+            "transcript": true,
+            "destination": {
+              "kind": "in-repo",
+              "acknowledgedUnknownVisibility": true
+            },
+            "autoPush": false
+          }
+        }
+      }
+    }
+  ]
+}

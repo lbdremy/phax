@@ -2,8 +2,9 @@
  * phax.json as the stamped phax-config format, through the real commands (spec stamped-phax-json
  * §5.3, §5.15 and §5.17): `phax validate` refuses a stamped phax.json that still holds `version`,
  * `phax validate` and `phax artifact approve` refuse one stamped newer than this phax and leave
- * it byte for byte, and a process repository whose phax.json has the 0.47 shape still records its
- * code link on a plan approval. Each test builds its own temporary repository, with HOME and
+ * it byte for byte, a process repository whose phax.json has the 0.47 shape still records its
+ * code link on a plan approval, `phax init` writes a stamped phax.json (ac-init-stamped), and a
+ * run's config snapshot holds layers that each name their format (ac-snapshot-names). Each test builds its own temporary repository, with HOME and
  * PHAX_HOME temporary directories and git isolated, so no real ~/.phax, credential store or global
  * git config is read.
  */
@@ -12,13 +13,25 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } fro
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { Effect, Result, Schema } from "effect";
+import { parseDocument } from "../../packages/schemas/src/index.js";
+import { configSnapshotPath } from "../../src/app/configSnapshot.js";
+import { loadConfigFromMainCheckout } from "../../src/app/loadConfig.js";
+import { createRunFolder } from "../../src/app/runFolder.js";
+import { decodeShortName } from "../../src/domain/branded.js";
 import { approvalRecordPathFor } from "../../src/domain/artifact/approvalRecordFile.js";
+import { NodeFileSystemLayer } from "../../src/infra/fs.js";
 import { currentSchemaUrl } from "../../src/schemas/persisted.js";
+import type { PhaxConfig } from "../../src/schemas/phaxConfig.js";
+import type { PhaxPlan } from "../../src/schemas/phaxPlan.js";
 import { PHAX_RELEASE } from "../../src/schemas/release.js";
 import { schemaUrl } from "../../src/schemas/schemaUrl.js";
+import { stampedOverlay, stampedPhaxJson } from "../helpers/configLayers.js";
 import { isolateGit } from "../helpers/isolateGit.js";
 import { phaxCall } from "../helpers/runnerCall.js";
+import { RECORDED_RUN } from "../helpers/runStatusFixture.js";
 import { removeTempDir } from "../helpers/tempGit.js";
+import { testHome } from "../helpers/testHome.js";
 
 const SPEC = "docs/specs/2611181000-garden-sync.md";
 const PLAN = "docs/plans/2611181001-garden-sync-plan.md";
@@ -93,6 +106,50 @@ const KEYS = {
     },
   },
 };
+
+/** KEYS as phax-config's current shape types them: the step names its output. */
+const STEP_KEYS: PhaxConfig = {
+  name: "garden",
+  beforeGate: [],
+  gateProfiles: {
+    standard: {
+      protectedPaths: [],
+      beforeGate: [],
+      steps: [{ command: "pnpm test", surface: "local", firing: "every-phase", output: "log" }],
+    },
+  },
+};
+
+/** A one-phase plan, as `phax run --plan` hands it to the run folder. */
+function snapshotPlan(): PhaxPlan {
+  return {
+    run: {
+      shortName: "garden-sync",
+      title: "Garden sync",
+      branch: "phax/garden-sync",
+      requiredCommands: [],
+      gateProfile: "standard",
+    },
+    phases: [
+      {
+        id: "phase-01",
+        title: "Sync",
+        model: "claude-sonnet-5-5",
+        effort: "medium",
+        planMarkdownAnchor: "#phase-01",
+        plannedFilesToCreate: ["src/sync.ts"],
+        plannedFilesToEdit: [],
+        optionalFilesToEdit: [],
+        mode: "headless",
+        acceptance: null,
+        testLines: [],
+        commit: { subject: "feat: sync the garden", body: "Sync it." },
+      },
+    ],
+  };
+}
+
+const isRecord = Schema.is(Schema.Record(Schema.String, Schema.Unknown));
 
 /** The release one minor above this phax's. */
 function nextMinor(release: string): string {
@@ -213,6 +270,83 @@ describe("phax artifact approve on a phax.json stamped newer than this phax", ()
     expect(text).toContain("upgrade phax");
     expect(read("phax.json")).toBe(before);
     expect(read(PLAN)).toBe(planBefore);
+  });
+});
+
+describe("ac-init-stamped: phax init writes a stamped phax.json", { timeout: 30_000 }, () => {
+  it("--yes --json writes $schema first at phax-config's current stamp and no version, records that format, and validates", async () => {
+    const result = await phax(["init", "--yes", "--json"]);
+    expect(result.code, result.err).toBe(0);
+
+    const text = read("phax.json");
+    const written: unknown = JSON.parse(text);
+    if (typeof written !== "object" || written === null || Array.isArray(written)) {
+      throw new Error("phax.json holds no JSON object");
+    }
+    expect(Object.keys(written)[0]).toBe("$schema");
+    expect(Object.entries(written)[0]?.[1]).toBe(currentSchemaUrl("phax-config"));
+    expect(Object.hasOwn(written, "version")).toBe(false);
+
+    const answer: unknown = JSON.parse(result.out);
+    expect(answer).toMatchObject({
+      kind: "created",
+      schemaReference: currentSchemaUrl("phax-config"),
+      written: expect.arrayContaining([
+        expect.objectContaining({ path: "phax.json", format: currentSchemaUrl("phax-config") }),
+      ]),
+    });
+
+    const validated = await phax(["validate"]);
+    expect(validated.code, validated.err + validated.out).toBe(0);
+  });
+});
+
+describe("ac-snapshot-names: a run's config snapshot holds layers that name their formats", () => {
+  it("keeps its own config-snapshot stamp while each non-null layer names its format", async () => {
+    const stateRoot = join(base, "state");
+    writeConfig(stampedPhaxJson({ ...STEP_KEYS, state: { root: stateRoot } }));
+    write(
+      "phax.local.json",
+      `${JSON.stringify(stampedOverlay({ agent: { maxFixAttempts: 2 } }), null, 2)}\n`,
+    );
+    sh(repo, ["add", "phax.json"]);
+    sh(repo, ["commit", "-q", "-m", "chore: configure"]);
+
+    // `phax run --plan`'s own steps: the main checkout's layers loaded, then the run folder,
+    // whose config-snapshot.json is written before any phase starts.
+    const loaded = Result.getOrThrow(
+      loadConfigFromMainCheckout(repo, testHome(join(base, "no-home"))),
+    );
+    const plan = snapshotPlan();
+    const { runPath } = await Effect.runPromise(
+      createRunFolder(
+        Result.getOrThrow(decodeShortName(plan.run.shortName)),
+        "# Garden sync\n",
+        plan,
+        loaded.config,
+        RECORDED_RUN,
+        undefined,
+        true,
+        { selection: "none" },
+        loaded,
+      ).pipe(Effect.provide(NodeFileSystemLayer)),
+    );
+
+    const snapshot: unknown = JSON.parse(readFileSync(configSnapshotPath(runPath), "utf8"));
+    expect(snapshot).toMatchObject({
+      $schema: currentSchemaUrl("config-snapshot"),
+      layers: {
+        project: { $schema: currentSchemaUrl("phax-config") },
+        localOverlay: { $schema: currentSchemaUrl("phax-user-overlay") },
+        globalOverlay: null,
+      },
+    });
+    const layers = isRecord(snapshot) && isRecord(snapshot["layers"]) ? snapshot["layers"] : {};
+    expect(parseDocument(layers["project"])).toMatchObject({ ok: true, format: "phax-config" });
+    expect(parseDocument(layers["localOverlay"])).toMatchObject({
+      ok: true,
+      format: "phax-user-overlay",
+    });
   });
 });
 

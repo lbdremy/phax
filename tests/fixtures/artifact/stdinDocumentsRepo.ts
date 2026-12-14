@@ -184,7 +184,7 @@ export function makeStdinDocumentsRepo(): StdinDocumentsRepo {
   write(
     "phax.json",
     JSON.stringify({
-      version: 1,
+      $schema: currentSchemaUrl("phax-config"),
       name: "made-up",
       beforeGate: [],
       gateProfiles: {

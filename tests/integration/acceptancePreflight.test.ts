@@ -120,7 +120,6 @@ function makePlan(): PhaxPlan {
 function makeConfig(): ResolvedConfig {
   return {
     raw: {
-      version: 1,
       name: "test-project",
       state: { root: STATE_ROOT },
       beforeGate: [],

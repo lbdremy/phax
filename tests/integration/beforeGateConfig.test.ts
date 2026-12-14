@@ -15,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { loadConfig } from "../../src/app/loadConfig.js";
 import { phaxHomeOf } from "../../src/app/phaxHome.js";
 import { ConfigValidationError } from "../../src/domain/errors.js";
+import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import { GIT_BOUND_MS, boundedOutput } from "../helpers/boundedSpawn.js";
 import { isolateGit } from "../helpers/isolateGit.js";
 import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
@@ -51,7 +52,7 @@ interface Layers {
 /** A phax.json in the object shape: a global `beforeGate` and a `standard` profile. */
 function project({ beforeGate = [], standard = {} }: Layers = {}) {
   return {
-    version: 1,
+    $schema: currentSchemaUrl("phax-config"),
     name: "demo",
     beforeGate,
     gateProfiles: {
@@ -110,19 +111,23 @@ afterEach(() => {
 });
 
 interface Overlays {
-  readonly local?: unknown;
-  readonly global?: unknown;
+  readonly local?: Readonly<Record<string, unknown>>;
+  readonly global?: Readonly<Record<string, unknown>>;
 }
+
+/** An overlay's text, stamped at phax-user-overlay's current stamp. */
+const overlayText = (overlay: Readonly<Record<string, unknown>>): string =>
+  JSON.stringify({ $schema: currentSchemaUrl("phax-user-overlay"), ...overlay });
 
 /** Loads `config` (with its overlays) and answers the refusal's message; a load that
  *  succeeds, or fails with another error, fails the test here. */
 function refusal(config: unknown, overlays: Overlays = {}): string {
   writeFileSync(join(repoDir, "phax.json"), JSON.stringify(config));
   if (overlays.local !== undefined) {
-    writeFileSync(join(repoDir, "phax.local.json"), JSON.stringify(overlays.local));
+    writeFileSync(join(repoDir, "phax.local.json"), overlayText(overlays.local));
   }
   if (overlays.global !== undefined) {
-    writeFileSync(join(homeDir, ".phax", "config.json"), JSON.stringify(overlays.global));
+    writeFileSync(join(homeDir, ".phax", "config.json"), overlayText(overlays.global));
   }
   const result = loadConfig(repoDir, checkedHome(phaxHomeOf({}, homeDir)));
   expect(Result.isFailure(result)).toBe(true);

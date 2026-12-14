@@ -19,6 +19,7 @@ import { NodeGitLayer } from "../../src/infra/git.js";
 import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import { decodeRunListFile } from "../../src/schemas/runList.js";
 import { boundedOutput, GIT_BOUND_MS } from "../helpers/boundedSpawn.js";
+import { stampedOverlay } from "../helpers/configLayers.js";
 import { isolateGit } from "../helpers/isolateGit.js";
 import { phaxCall } from "../helpers/runnerCall.js";
 import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
@@ -67,7 +68,7 @@ function put(path: string, text: string): void {
 
 function config(name: string, opts: { stateRoot?: string; codeRoot?: string } = {}): string {
   return JSON.stringify({
-    version: 1,
+    $schema: currentSchemaUrl("phax-config"),
     name,
     ...(opts.stateRoot === undefined ? {} : { state: { root: opts.stateRoot } }),
     beforeGate: [],
@@ -283,7 +284,10 @@ describe("resolveLsScope", () => {
   it("reads the registry under the state.root the home's config.json sets, outside a project", async () => {
     const configuredHome = join(root, "configured-home");
     const elsewhere = join(root, "elsewhere-state");
-    put(join(configuredHome, "config.json"), JSON.stringify({ state: { root: elsewhere } }));
+    put(
+      join(configuredHome, "config.json"),
+      JSON.stringify(stampedOverlay({ state: { root: elsewhere } })),
+    );
 
     const answer = await resolve(outside, {}, configuredHome);
 
