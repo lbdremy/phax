@@ -135,7 +135,7 @@ beforeEach(() => {
   writeFileSync(
     join(repoDir, "phax.json"),
     JSON.stringify({
-      version: 1,
+      $schema: currentSchemaUrl("phax-config"),
       name: "test",
       beforeGate: [],
       gateProfiles: {
@@ -238,7 +238,7 @@ describe("artifact new spec --headless (command)", () => {
     writeFileSync(
       join(repoDir, "phax.json"),
       JSON.stringify({
-        version: 1,
+        $schema: currentSchemaUrl("phax-config"),
         name: "test",
         beforeGate: [],
         gateProfiles: {
@@ -349,7 +349,7 @@ describe("artifact new plan --headless (command)", () => {
     writeFileSync(
       join(repoDir, "phax.json"),
       JSON.stringify({
-        version: 1,
+        $schema: currentSchemaUrl("phax-config"),
         name: "test",
         beforeGate: [],
         gateProfiles: {

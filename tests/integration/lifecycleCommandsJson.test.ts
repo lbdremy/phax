@@ -11,6 +11,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import { isolateGit } from "../helpers/isolateGit.js";
 import { phaxHomeEnv } from "../helpers/isolatePhaxHome.js";
 import { phaseStatusFile } from "../helpers/phaseStatusFixture.js";
@@ -169,7 +170,7 @@ describe("phax init --json", { timeout: 120_000 }, () => {
     };
     expect(value.kind).toBe("created");
     expect(value.interactive).toBe(false);
-    expect(value.schemaReference).toBe("./phax.schema.json");
+    expect(value.schemaReference).toBe(currentSchemaUrl("phax-config"));
     expect(value.written.map((each) => each.path)).toEqual([
       "phax.json",
       "phax.schema.json",

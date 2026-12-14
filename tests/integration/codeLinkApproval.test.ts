@@ -88,7 +88,7 @@ Sync it.
 `;
 
 const CONFIG = {
-  version: 1,
+  $schema: currentSchemaUrl("phax-config"),
   name: "process-repo",
   code: { root: "code" },
   beforeGate: [],

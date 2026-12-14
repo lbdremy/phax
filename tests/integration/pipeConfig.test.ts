@@ -25,6 +25,7 @@ import { ConfigValidationError } from "../../src/domain/errors.js";
 import { NodeFileSystemLayer } from "../../src/infra/fs.js";
 import { NodeGitLayer } from "../../src/infra/git.js";
 import { NodeShellLayer } from "../../src/infra/shell.js";
+import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import type { ResolvedConfig } from "../../src/schemas/phaxConfig.js";
 import { HANDOFF, fieldAt, runBeforeGateCase, type PipeEntry } from "../helpers/beforeGateRun.js";
 import { GIT_BOUND_MS, boundedOutput } from "../helpers/boundedSpawn.js";
@@ -52,7 +53,7 @@ function project(
   } = {},
 ) {
   return {
-    version: 1,
+    $schema: currentSchemaUrl("phax-config"),
     name: "demo",
     beforeGate: layers.beforeGate ?? [],
     gateProfiles: {
@@ -71,6 +72,7 @@ const withStep = (command: unknown) => project({ beforeGate: [{ id: "prune-lint"
 /** A phax.local.json replacing the `standard` profile. */
 function localProfile(profile: { beforeGate?: readonly unknown[]; steps?: readonly unknown[] }) {
   return {
+    $schema: currentSchemaUrl("phax-user-overlay"),
     gateProfiles: {
       standard: {
         protectedPaths: [],

@@ -8,6 +8,7 @@ import { makeFakeBackend } from "../../src/infra/fakes/backend.js";
 import { makeFakeGitHub } from "../../src/infra/fakes/github.js";
 import { makeFakeTerminal } from "../../src/infra/fakes/terminal.js";
 import type { ClaudeSessionId } from "../../src/domain/branded.js";
+import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import type { SpecDocument } from "../../src/schemas/specDocument.js";
 import {
   OPERATOR,
@@ -35,7 +36,7 @@ function seed(verdictsText: string): void {
   world.writeRepoFile(
     "phax.json",
     JSON.stringify({
-      version: 1,
+      $schema: currentSchemaUrl("phax-config"),
       name: "made-up",
       beforeGate: [],
       gateProfiles: {
@@ -197,7 +198,7 @@ describe("phax artifact decide --verdicts", { timeout: 30_000 }, () => {
     world.writeRepoFile(
       "phax.json",
       JSON.stringify({
-        version: 1,
+        $schema: currentSchemaUrl("phax-config"),
         name: "made-up",
         beforeGate: [],
         gateProfiles: {

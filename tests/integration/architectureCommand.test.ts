@@ -13,6 +13,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { NO_ARCHITECTURE_PROVIDER } from "../../src/domain/architecture/request.js";
 import { phaseGuardRefusal } from "../../src/domain/security/phaseGuard.js";
+import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import { CURRENT_STAMPS } from "../../src/schemas/release.js";
 import { schemaUrl } from "../../src/schemas/schemaUrl.js";
 import { GIT_BOUND_MS, boundedOutput } from "../helpers/boundedSpawn.js";
@@ -71,12 +72,16 @@ afterEach(() => {
   rmSync(base, { recursive: true, force: true });
 });
 
+/** Writes `config` as the layer `file`, stamped at its format's current stamp. */
 function writeConfig(file: "phax.json" | "phax.local.json", config: object): void {
-  writeFileSync(join(mainRoot, file), JSON.stringify(config));
+  const format = file === "phax.json" ? "phax-config" : "phax-user-overlay";
+  writeFileSync(
+    join(mainRoot, file),
+    JSON.stringify({ $schema: currentSchemaUrl(format), ...config }),
+  );
 }
 
 const projectConfig = (extra: object = {}) => ({
-  version: 1,
   name: "made-up",
   beforeGate: [],
   gateProfiles: {

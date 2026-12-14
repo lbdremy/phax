@@ -340,6 +340,12 @@ export const decodePhaxConfigFile = Schema.decodeUnknownResult(PhaxConfigFileSch
 });
 
 /**
+ * Writes phax.json in its current shape: `$schema` first, as the value carries it
+ * (`withSchemaUrl`), and no `version`.
+ */
+export const encodePhaxConfigFile = Schema.encodeSync(PhaxConfigFileSchema);
+
+/**
  * A user overlay as written: phax.local.json beside phax.json, or config.json in
  * the phax home. `$schema` first, naming the phax-user-overlay shape; every other
  * key optional. Any key it does not name is refused, `version` included.

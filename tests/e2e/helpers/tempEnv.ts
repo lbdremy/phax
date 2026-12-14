@@ -8,6 +8,7 @@ import {
   DEFAULT_PROVIDER_CONFIG,
 } from "../../../src/domain/routing/defaults.js";
 import { formatParseError } from "../../../src/schemas/formatError.js";
+import { currentSchemaUrl } from "../../../src/schemas/persisted.js";
 import { decodeModelRouting, type ModelRouting } from "../../../src/schemas/modelRouting.js";
 import { decodeProviderConfig, type ProviderConfig } from "../../../src/schemas/providerConfig.js";
 import { boundedOutput, GIT_BOUND_MS } from "../../helpers/boundedSpawn.js";
@@ -114,12 +115,16 @@ export function createTempEnv(options: TempEnvOptions = {}): TempEnv {
   cpSync(FIXTURE_DIR, repoDir, { recursive: true });
 
   // The fixture's explicit state.root wins over PHAX_HOME: pin it to the temporary home too.
+  // The fixture names no release: its $schema, first, is phax-config's current stamp.
   const phaxConfigPath = join(repoDir, "phax.json");
   const config = JSON.parse(readFileSync(phaxConfigPath, "utf8")) as {
     state: { root: string };
   };
   config.state.root = phaxHome;
-  writeFileSync(phaxConfigPath, JSON.stringify(config, null, 2));
+  writeFileSync(
+    phaxConfigPath,
+    JSON.stringify({ $schema: currentSchemaUrl("phax-config"), ...config }, null, 2),
+  );
 
   // The provider under test is forced per suite with `phax run --provider-priority`; a
   // phase whose model and effort that provider does not serve falls back to Claude Code,

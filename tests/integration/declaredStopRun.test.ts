@@ -218,7 +218,6 @@ function configOf(
 ): ResolvedConfig {
   return {
     raw: {
-      version: 1,
       name: NAMESPACE,
       state: { root: world.stateRoot },
       beforeGate: [],
@@ -258,7 +257,7 @@ function configOf(
     codeReview: resolveCodeReviewConfig(undefined),
     authoring: resolveAuthoringConfig(undefined),
     ...(opts.assignments !== undefined ? { assignments: opts.assignments } : {}),
-  } as ResolvedConfig;
+  };
 }
 
 // ── The provider and the shell ─────────────────────────────────────────────

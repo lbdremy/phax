@@ -18,6 +18,8 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import type { OutputPort } from "../../../src/ports/output.js";
+import { currentSchemaUrl } from "../../../src/schemas/persisted.js";
+import { stampedOverlay } from "../../helpers/configLayers.js";
 import { disableGitAutoMaintenance, removeTempDir } from "../../helpers/tempGit.js";
 import { boundedOutput, GIT_BOUND_MS } from "../../helpers/boundedSpawn.js";
 
@@ -96,7 +98,10 @@ export function createPreflightRepo(fixture: Fixture = {}): PreflightRepo {
   // A machine-wide ~/.phax/config.json may set state.root; the local overlay
   // outranks it, so every write stays under the temporary state root. It is
   // excluded rather than committed so it never shows up in the tree.
-  writeFileSync(join(repo, "phax.local.json"), JSON.stringify({ state: { root: stateRoot } }));
+  writeFileSync(
+    join(repo, "phax.local.json"),
+    JSON.stringify(stampedOverlay({ state: { root: stateRoot } })),
+  );
   writeFileSync(join(repo, ".git", "info", "exclude"), "phax.local.json\n");
 
   writeFixtureFile(repo, "README.md", "# fixture\n");
@@ -130,7 +135,7 @@ function fixturePhaxJson(roots: PreflightRepo, config: FixtureConfig = {}): stri
   return (
     JSON.stringify(
       {
-        version: 1,
+        $schema: currentSchemaUrl("phax-config"),
         name: roots.namespace,
         state: { root: roots.stateRoot },
         beforeGate: [],

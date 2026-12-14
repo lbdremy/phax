@@ -18,6 +18,8 @@ import { phaxCall } from "../../helpers/runnerCall.js";
 // The run folders hold no snapshot, so the resume runs with it and takes a snapshot of it.
 vi.mock("../../../src/app/loadConfig.js", async () => {
   const effect = await import("effect");
+  const persisted = await import("../../../src/schemas/persisted.js");
+  const project = { $schema: persisted.currentSchemaUrl("phax-config") };
   const loadConfig = vi.fn<(cwd: string, home: unknown) => Result.Result<ResolvedConfig, Error>>();
   return {
     loadConfig,
@@ -25,7 +27,7 @@ vi.mock("../../../src/app/loadConfig.js", async () => {
       effect.Result.map(loadConfig(cwd, home), (config) => ({
         config,
         configRoot: config.repoRoot,
-        layers: { project: {}, localOverlay: null, globalOverlay: null },
+        layers: { project, localOverlay: null, globalOverlay: null },
         files: { project: `${config.repoRoot}/phax.json`, localOverlay: null, globalOverlay: null },
       })),
     ),

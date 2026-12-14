@@ -6,7 +6,7 @@ import { Result } from "effect";
 import { artifactFingerprint } from "../../src/app/approvalRecordStore.js";
 import { renderSpecBody } from "../../src/domain/authoring/renderSpec.js";
 import { decodeArtifactStatusFile } from "../../src/schemas/artifactStatusDocument.js";
-import { withSchemaUrl } from "../../src/schemas/persisted.js";
+import { currentSchemaUrl, withSchemaUrl } from "../../src/schemas/persisted.js";
 import { schemaUrl } from "../../src/schemas/schemaUrl.js";
 import { decodeSpecDocumentFile } from "../../src/schemas/specDocument.js";
 import { isolateGit } from "../helpers/isolateGit.js";
@@ -155,7 +155,7 @@ beforeAll(() => {
   write(
     "phax.json",
     JSON.stringify({
-      version: 1,
+      $schema: currentSchemaUrl("phax-config"),
       name: "made-up",
       state: { root: join(base, "state") },
       beforeGate: [],

@@ -29,7 +29,11 @@ import { NodeShellLayer } from "../../src/infra/shell.js";
 import { Git } from "../../src/ports/git.js";
 import { NoopSystemTelemetryLayer } from "../../src/ports/systemTelemetry.js";
 import type { ResolvedConfig } from "../../src/schemas/phaxConfig.js";
-import { currentShapeOnly, readSecurityPostureFile } from "../../src/schemas/persisted.js";
+import {
+  currentSchemaUrl,
+  currentShapeOnly,
+  readSecurityPostureFile,
+} from "../../src/schemas/persisted.js";
 import type { SecurityPosture } from "../../src/schemas/securityPosture.js";
 import type { PhaxPlan, PhaxPlanPhase } from "../../src/schemas/phaxPlan.js";
 import type { ProviderConfig } from "../../src/schemas/providerConfig.js";
@@ -130,7 +134,7 @@ beforeEach(() => {
     "phax.json",
     JSON.stringify(
       {
-        version: 1,
+        $schema: currentSchemaUrl("phax-config"),
         name: NAMESPACE,
         state: { root: join(root, "state") },
         protectedPaths: [".ruleset.json"],

@@ -5,7 +5,7 @@ import { boundedOutput, GIT_BOUND_MS } from "../helpers/boundedSpawn.js";
 import { Result } from "effect";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { initProject, writeConfigSchemaFile } from "../../src/app/initProject.js";
-import { readPhaxConfigFile } from "../../src/schemas/persisted.js";
+import { currentSchemaUrl, readPhaxConfigFile } from "../../src/schemas/persisted.js";
 
 let tmpDir: string;
 
@@ -27,20 +27,22 @@ describe("initProject", () => {
     expect(result.configPath).toBe(join(tmpDir, "phax.json"));
     expect(result.schemaPath).toBe(join(tmpDir, "phax.schema.json"));
     expect(result.userSchemaPath).toBe(join(tmpDir, "phax.user.schema.json"));
-    expect(result.schemaReference).toBe("./phax.schema.json");
+    expect(result.schemaReference).toBe(currentSchemaUrl("phax-config"));
 
     const raw = JSON.parse(readFileSync(result.configPath, "utf8"));
     const decoded = readPhaxConfigFile("phax.json", raw);
-    expect(Result.getOrThrow(decoded).shape).toBe("pre-schema");
+    expect(Result.getOrThrow(decoded).shape).toBe("current");
   });
 
-  it("writes $schema and name as basename(cwd)", () => {
+  it("writes $schema first, at phax-config's current stamp, no version, and name as basename(cwd)", () => {
     const result = initProject({ cwd: tmpDir });
     expect(result.kind).toBe("created");
     if (result.kind !== "created") return;
 
     const raw = JSON.parse(readFileSync(result.configPath, "utf8"));
-    expect(raw.$schema).toBe("./phax.schema.json");
+    expect(Object.keys(raw)[0]).toBe("$schema");
+    expect(raw.$schema).toBe(currentSchemaUrl("phax-config"));
+    expect(raw).not.toHaveProperty("version");
     expect(raw.name).toBe(basename(tmpDir));
   });
 
@@ -100,7 +102,8 @@ describe("initProject", () => {
     expect(result.kind).toBe("created");
 
     const raw = JSON.parse(readFileSync(join(tmpDir, "phax.json"), "utf8"));
-    expect(raw.version).toBe(1);
+    expect(raw.$schema).toBe(currentSchemaUrl("phax-config"));
+    expect(raw).not.toHaveProperty("sentinel");
   });
 
   it("uses 'project' as name when basename is empty", () => {

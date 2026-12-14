@@ -120,7 +120,7 @@ beforeAll(() => {
   mkdirSync(worktree, { recursive: true });
 
   const common = {
-    version: 1,
+    $schema: currentSchemaUrl("phax-config"),
     name: NAMESPACE,
     state: { root: state },
     beforeGate: [],

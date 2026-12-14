@@ -7,9 +7,11 @@ import { Result } from "effect";
 import { phaxHomeOf } from "../../../src/app/phaxHome.js";
 import { exitCodeForError } from "../../../src/cli/commands/runLayers.js";
 import { ConfigValidationError, PlanValidationError } from "../../../src/domain/errors.js";
+import { currentSchemaUrl } from "../../../src/schemas/persisted.js";
 import type { ResolvedConfig } from "../../../src/schemas/phaxConfig.js";
 import type { PhaxPlan, PhaxPlanPhase } from "../../../src/schemas/phaxPlan.js";
 import { schemaUrl } from "../../../src/schemas/schemaUrl.js";
+import { stampedOverlay } from "../../helpers/configLayers.js";
 import { phaxCall } from "../../helpers/runnerCall.js";
 import { checkedHome } from "../../helpers/testHome.js";
 
@@ -574,7 +576,7 @@ describe("runValidate", () => {
 
     it("refuses an unknown input value, naming the step path and gate-request (exit 2)", async () => {
       writeConfig({
-        version: 1,
+        $schema: currentSchemaUrl("phax-config"),
         name: "example",
         beforeGate: [],
         gateProfiles: {
@@ -606,7 +608,7 @@ describe("runValidate", () => {
 
     it("refuses a profile that lists one command twice (exit 2)", async () => {
       writeConfig({
-        version: 1,
+        $schema: currentSchemaUrl("phax-config"),
         name: "example",
         beforeGate: [],
         gateProfiles: {
@@ -639,7 +641,7 @@ describe("runValidate", () => {
 
     it("refuses a profile written as a list of steps (exit 2), naming it and the upgrading guide", async () => {
       writeConfig({
-        version: 1,
+        $schema: currentSchemaUrl("phax-config"),
         name: "example",
         beforeGate: [],
         gateProfiles: { standard: [logStep] },
@@ -656,7 +658,7 @@ describe("runValidate", () => {
     it("accepts a workspace profile with a declaring log step", async () => {
       mkdirSync(join(repoDir, "packages", "app"), { recursive: true });
       writeConfig({
-        version: 1,
+        $schema: currentSchemaUrl("phax-config"),
         name: "example",
         beforeGate: [],
         gateProfiles: { standard: { protectedPaths: [], beforeGate: [], steps: [logStep] } },
@@ -735,7 +737,7 @@ describe("runValidate", () => {
       writeFileSync(
         join(repoDir, "phax.json"),
         JSON.stringify({
-          version: 1,
+          $schema: currentSchemaUrl("phax-config"),
           name: "acme-billing",
           beforeGate: [],
           gateProfiles: {
@@ -802,7 +804,10 @@ describe("runValidate", () => {
 
     it("exits 2 for bounds declared in phax.local.json, naming it", async () => {
       writeConfig([PART]);
-      writeFileSync(join(repoDir, "phax.local.json"), JSON.stringify({ assignments: [GLOBS] }));
+      writeFileSync(
+        join(repoDir, "phax.local.json"),
+        JSON.stringify({ $schema: currentSchemaUrl("phax-user-overlay"), assignments: [GLOBS] }),
+      );
       const { code, errLines: errors } = await phaxCall(["validate"]);
 
       expect(code).toBe(2);
@@ -844,7 +849,7 @@ describe("runValidate", () => {
       writeFileSync(
         join(repoDir, "phax.json"),
         JSON.stringify({
-          version: 1,
+          $schema: currentSchemaUrl("phax-config"),
           name: "acme-billing",
           beforeGate: [],
           gateProfiles: { standard: { protectedPaths: [], beforeGate: [], steps: [step] } },
@@ -864,7 +869,7 @@ describe("runValidate", () => {
       writeConfig({});
       writeFileSync(
         join(repoDir, "phax.local.json"),
-        JSON.stringify({ acceptance: { command: "./fake-oracles" } }),
+        JSON.stringify(stampedOverlay({ acceptance: { command: "./fake-oracles" } })),
       );
       const { code, errLines: errors } = await phaxCall(["validate"]);
       expect(code).toBe(0);
@@ -891,7 +896,10 @@ describe("runValidate", () => {
       writeConfig({});
       writeFileSync(
         join(repoDir, "phax.local.json"),
-        JSON.stringify({ oracles: { command: "node scripts/acceptance-verdicts.mjs" } }),
+        JSON.stringify({
+          $schema: currentSchemaUrl("phax-user-overlay"),
+          oracles: { command: "node scripts/acceptance-verdicts.mjs" },
+        }),
       );
       const { code, errLines: errors } = await phaxCall(["validate"]);
       expect(code).toBe(2);

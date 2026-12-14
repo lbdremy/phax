@@ -18,6 +18,7 @@ import type { BackendOps } from "../../src/ports/backend.js";
 import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import { PHAX_RELEASE } from "../../src/schemas/release.js";
 import { schemaUrl } from "../../src/schemas/schemaUrl.js";
+import { stampedPhaxJson } from "../helpers/configLayers.js";
 import { isolateGit } from "../helpers/isolateGit.js";
 import { isolatePhaxHome } from "../helpers/isolatePhaxHome.js";
 import { phaxPlanJson } from "../helpers/costHistory.js";
@@ -180,21 +181,22 @@ describe("read-first writers over a run in review", () => {
     });
     writeFileSync(
       join(repoRoot, "phax.json"),
-      JSON.stringify({
-        version: 1,
-        name: NAMESPACE,
-        state: { root: stateRoot },
-        beforeGate: [],
-        gateProfiles: {
-          fast: {
-            protectedPaths: [],
-            beforeGate: [],
-            steps: [
-              { command: "pnpm test", surface: "local", firing: "every-phase", output: "log" },
-            ],
+      JSON.stringify(
+        stampedPhaxJson({
+          name: NAMESPACE,
+          state: { root: stateRoot },
+          beforeGate: [],
+          gateProfiles: {
+            fast: {
+              protectedPaths: [],
+              beforeGate: [],
+              steps: [
+                { command: "pnpm test", surface: "local", firing: "every-phase", output: "log" },
+              ],
+            },
           },
-        },
-      }),
+        }),
+      ),
     );
     origCwd = process.cwd();
     process.chdir(repoRoot);

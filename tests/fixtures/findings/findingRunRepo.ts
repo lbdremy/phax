@@ -19,6 +19,7 @@ import {
   complianceReviewFileText,
   type PersistedComplianceReview,
 } from "../../../src/schemas/complianceReview.js";
+import { currentSchemaUrl } from "../../../src/schemas/persisted.js";
 import { CURRENT_STAMPS } from "../../../src/schemas/release.js";
 import { schemaUrl } from "../../../src/schemas/schemaUrl.js";
 import type { ResolvedSecurityConfig } from "../../../src/schemas/securityConfig.js";
@@ -72,7 +73,7 @@ export function buildFindingRunRepo(): FindingRunRepo {
     join(repoDir, "phax.json"),
     JSON.stringify(
       {
-        version: 1,
+        $schema: currentSchemaUrl("phax-config"),
         name: NAMESPACE,
         state: { root: stateRoot },
         review: { code: { enabled: true } },

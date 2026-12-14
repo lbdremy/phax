@@ -31,7 +31,6 @@ const config = {
   extractPlanModel: "claude-sonnet-4-6",
   extractPlanEffort: "medium",
   raw: {
-    version: 1,
     name: "test-project",
     state: { root: "/home/user/.phax" },
     beforeGate: [],

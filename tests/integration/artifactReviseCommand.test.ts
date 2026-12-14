@@ -4,6 +4,7 @@ import type { ClaudeSessionId } from "../../src/domain/branded.js";
 import { makeFakeBackend } from "../../src/infra/fakes/backend.js";
 import { makeFakeGitHub } from "../../src/infra/fakes/github.js";
 import { makeFakeTerminal } from "../../src/infra/fakes/terminal.js";
+import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import { AMENDMENT, useReviseRepo } from "../helpers/reviseHarness.js";
 import { inArtifact, runnerCall, type RunnerCallOptions } from "../helpers/runnerCall.js";
 import {
@@ -26,7 +27,7 @@ function seedPlan(status: "Draft" | "Approved" = "Draft"): void {
   world.writeRepoFile(
     "phax.json",
     JSON.stringify({
-      version: 1,
+      $schema: currentSchemaUrl("phax-config"),
       name: "made-up",
       beforeGate: [],
       gateProfiles: {

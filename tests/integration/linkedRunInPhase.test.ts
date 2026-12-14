@@ -22,6 +22,7 @@ import { removeTempDir } from "../helpers/tempGit.js";
 import { createLinkedProject, type LinkedProject } from "../fixtures/codeLink/linkedProject.js";
 import { exportPlanMd, PLAN_REL, runInCode } from "../fixtures/codeLink/linkedRun.js";
 import { renderOutcome, type RunAnswer } from "../../src/cli/definitions/runOutcome.js";
+import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 
 vi.mock("../../src/app/loadTelemetryConfig.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../src/app/loadTelemetryConfig.js")>();
@@ -110,7 +111,7 @@ describe("a run of a plan of a process repository", { timeout: 120_000 }, () => 
       writeFileSync(
         join(otherProcess, "phax.json"),
         JSON.stringify({
-          version: 1,
+          $schema: currentSchemaUrl("phax-config"),
           name: "other-process",
           beforeGate: [],
           gateProfiles: {

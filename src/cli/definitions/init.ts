@@ -147,7 +147,7 @@ function makeInitCommand(layers: InitLayers) {
       const lines = [
         `Created PHAX config: ${value.configPath}`,
         `Created JSON Schema: ${value.schemaPath}`,
-        `Schema: local generated schema (${value.schemaReference})`,
+        `Schema: ${value.schemaReference}`,
       ];
       if (!value.interactive) {
         lines.push("Next: review phax.json, then run `phax validate` or `phax run`.");

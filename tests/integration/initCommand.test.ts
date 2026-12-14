@@ -5,6 +5,7 @@ import { Result } from "effect";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { loadConfig } from "../../src/app/loadConfig.js";
 import { phaxHomeOf } from "../../src/app/phaxHome.js";
+import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import { GIT_BOUND_MS, boundedOutput } from "../helpers/boundedSpawn.js";
 import { phaxCall } from "../helpers/runnerCall.js";
 import { disableGitAutoMaintenance } from "../helpers/tempGit.js";
@@ -49,8 +50,9 @@ describe("phax init --yes (non-interactive)", () => {
       expect(config["name"]).toBe("my-app");
       expect(config).not.toHaveProperty("state");
       expect(config).not.toHaveProperty("project");
-      expect(config["version"]).toBe(1);
-      expect(config["$schema"]).toBe("./phax.schema.json");
+      expect(config).not.toHaveProperty("version");
+      expect(Object.keys(config)[0]).toBe("$schema");
+      expect(config["$schema"]).toBe(currentSchemaUrl("phax-config"));
 
       expect(config["beforeGate"]).toEqual([]);
       const gateProfiles = config["gateProfiles"] as Record<string, unknown>;
@@ -99,7 +101,7 @@ describe("phax init --yes (non-interactive)", () => {
     await writeFile(
       join(tmpDir, "phax.json"),
       JSON.stringify({
-        version: 1,
+        $schema: currentSchemaUrl("phax-config"),
         name: "existing",
         beforeGate: [],
         gateProfiles: {
@@ -129,7 +131,7 @@ describe("phax init --yes (non-interactive)", () => {
     await writeFile(
       join(tmpDir, "phax.json"),
       JSON.stringify({
-        version: 1,
+        $schema: currentSchemaUrl("phax-config"),
         name: "old",
         beforeGate: [],
         gateProfiles: {

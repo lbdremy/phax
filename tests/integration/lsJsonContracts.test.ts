@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import { schemaUrl } from "../../src/schemas/schemaUrl.js";
 import { LS_REGISTRY } from "../fixtures/commandAnswers/before.js";
 import { isolateGit } from "../helpers/isolateGit.js";
@@ -48,7 +49,7 @@ beforeAll(() => {
   writeFileSync(
     join(repo, "phax.json"),
     JSON.stringify({
-      version: 1,
+      $schema: currentSchemaUrl("phax-config"),
       name: "made-up",
       state: { root: state },
       beforeGate: [],

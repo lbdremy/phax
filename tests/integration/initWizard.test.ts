@@ -9,7 +9,7 @@ import { makeFakeGit } from "../../src/infra/fakes/git.js";
 import { makeFakeGitHub } from "../../src/infra/fakes/github.js";
 import { FAKE_PROMPT_CANCEL, makeFakePrompt } from "../../src/infra/fakes/prompt.js";
 import { PromptCancelled } from "../../src/ports/prompt.js";
-import { readPhaxConfigFile } from "../../src/schemas/persisted.js";
+import { currentSchemaUrl, readPhaxConfigFile } from "../../src/schemas/persisted.js";
 import type { UsableHome } from "../../src/app/phaxHome.js";
 import { testHome } from "../helpers/testHome.js";
 
@@ -124,16 +124,23 @@ describe("runInitWizard — non-interactive path", () => {
     expect(fakeFs.impl.getFile(USER_SCHEMA_PATH)).toBeDefined();
   });
 
-  it("written phax.json reads through the bridge as the pre-schema shape", async () => {
+  it("written phax.json is stamped, $schema first and no version, and reads as the current shape", async () => {
     const fakeFs = makeFakeFileSystem();
     fakeFs.impl.setFile(PKG_PATH, PKG_WITH_SCRIPTS);
     const fakePrompt = makeFakePrompt([]);
 
-    await runWizard(fakeFs, fakePrompt, { interactive: false });
+    const result = await runWizard(fakeFs, fakePrompt, { interactive: false });
 
     const config = JSON.parse(fakeFs.impl.getFile(CONFIG_PATH)!);
+    expect(Object.keys(config)[0]).toBe("$schema");
+    expect(config.$schema).toBe(currentSchemaUrl("phax-config"));
+    expect(config).not.toHaveProperty("version");
     const decoded = readPhaxConfigFile(CONFIG_PATH, config);
-    expect(Result.getOrThrow(decoded).shape).toBe("pre-schema");
+    expect(Result.getOrThrow(decoded).shape).toBe("current");
+    expect(Result.getOrThrow(result)).toMatchObject({
+      kind: "created",
+      schemaReference: currentSchemaUrl("phax-config"),
+    });
   });
 
   it("uses cwd basename as name when package.json is absent", async () => {
@@ -190,7 +197,8 @@ describe("runInitWizard — non-interactive path", () => {
     if (!Result.isSuccess(result)) return;
     expect(result.success.kind).toBe("created");
     const config = JSON.parse(fakeFs.impl.getFile(CONFIG_PATH)!);
-    expect(config.version).toBe(1);
+    expect(config.$schema).toBe(currentSchemaUrl("phax-config"));
+    expect(config).not.toHaveProperty("sentinel");
   });
 });
 
@@ -358,7 +366,7 @@ describe("runInitWizard — existing config, interactive reconfigure", () => {
     fakeFs.impl.setFile(
       CONFIG_PATH,
       JSON.stringify({
-        version: 1,
+        $schema: currentSchemaUrl("phax-config"),
         name: "old-name",
         beforeGate: [],
         gateProfiles: {
@@ -381,6 +389,8 @@ describe("runInitWizard — existing config, interactive reconfigure", () => {
 
   it("uses existing name as default when user confirms reconfiguration", async () => {
     const fakeFs = makeFakeFileSystem();
+    // Deliberately the 0.47 shape: the wizard reads an existing name from phax.json in
+    // either shape.
     fakeFs.impl.setFile(
       CONFIG_PATH,
       JSON.stringify({

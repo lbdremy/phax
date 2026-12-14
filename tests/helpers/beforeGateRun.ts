@@ -28,6 +28,7 @@ import { NodeShellLayer } from "../../src/infra/shell.js";
 import { Backend, type AgentRunOptions } from "../../src/ports/backend.js";
 import type { OutputPort } from "../../src/ports/output.js";
 import { NoopSystemTelemetryLayer } from "../../src/ports/systemTelemetry.js";
+import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import type { PhaxPlan, PhaxPlanPhase } from "../../src/schemas/phaxPlan.js";
 import type { ProviderConfig } from "../../src/schemas/providerConfig.js";
 import { GIT_BOUND_MS, boundedOutput } from "./boundedSpawn.js";
@@ -124,10 +125,10 @@ export interface BeforeGateCase {
   /** The `standard` profile's gate step commands, local and every-phase. */
   readonly gate: readonly StepCommandEntry[];
   /**
-   * phax.local.json's content, written beside phax.json (and ignored by git)
-   * when given; no phax.local.json otherwise.
+   * phax.local.json's content, written beside phax.json (and ignored by git),
+   * stamped at phax-user-overlay's current stamp, when given; no phax.local.json otherwise.
    */
-  readonly local?: unknown;
+  readonly local?: Readonly<Record<string, unknown>>;
   /** Whether phax.json configures in-repo records (`IN_REPO_RECORDS`); false by default. */
   readonly records?: boolean;
   /** The step scripts, tracked at the base, by repository path. */
@@ -358,7 +359,7 @@ export async function runBeforeGateCase(input: BeforeGateCase): Promise<BeforeGa
   }
 
   const phaxJson = {
-    version: 1,
+    $schema: currentSchemaUrl("phax-config"),
     name: NAMESPACE,
     state: { root: stateRoot },
     agent: { maxFixAttempts: input.maxFixAttempts ?? 1 },
@@ -397,7 +398,8 @@ export async function runBeforeGateCase(input: BeforeGateCase): Promise<BeforeGa
   git("add", "-A");
   git("commit", "-m", "chore: start");
   if (input.local !== undefined) {
-    writeFileSync(join(repoRoot, "phax.local.json"), `${JSON.stringify(input.local, null, 2)}\n`);
+    const local = { $schema: currentSchemaUrl("phax-user-overlay"), ...input.local };
+    writeFileSync(join(repoRoot, "phax.local.json"), `${JSON.stringify(local, null, 2)}\n`);
   }
 
   const cli = makeFakeProviderCli(root);

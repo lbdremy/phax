@@ -1308,7 +1308,7 @@ describe("phax artifact migrate-documents — the command", { timeout: 30_000 },
     writeRepoFile(
       "phax.json",
       JSON.stringify({
-        version: 1,
+        $schema: currentSchemaUrl("phax-config"),
         name: "test",
         beforeGate: [],
         gateProfiles: {

@@ -118,7 +118,7 @@ function phaxJson(r: PreflightRepo): string {
   return (
     JSON.stringify(
       {
-        version: 1,
+        $schema: currentSchemaUrl("phax-config"),
         name: r.namespace,
         state: { root: r.stateRoot },
         beforeGate: [],

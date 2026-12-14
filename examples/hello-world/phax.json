@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "$schema": "https://docs.phax.run/schemas/phax-config/0.48.0.json",
   "name": "hello-world",
   "state": { "root": "~/.phax" },
   "agent": { "maxFixAttempts": 1 },

@@ -16,6 +16,7 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { stampedOverlay } from "../helpers/configLayers.js";
 import {
   createRecordedRun,
   providerSessions,
@@ -117,7 +118,7 @@ describe("phax resume runs with the recorded security mode", { timeout: 120_000 
     run = await createRecordedRun({ profile: "secure", homePriority: ["claude-code"] });
     writeFileSync(
       join(run.repo, "phax.local.json"),
-      `${JSON.stringify({ security: { profile: "unsafe" } }, null, 2)}\n`,
+      `${JSON.stringify(stampedOverlay({ security: { profile: "unsafe" } }), null, 2)}\n`,
     );
 
     const preview = await run.call(["resume", run.runRef, "--dry-run", "--reload-config"]);

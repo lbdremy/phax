@@ -20,11 +20,9 @@ const toGateStep = (command: string): GateStep => ({
   output: "log",
 });
 
-// The phax.json phax init writes: still the 0.47 shape (the local editor schema and
-// `version: 1`), read through the bridge as pre-schema, until init writes a stamped one.
-export function buildPhaxConfig(
-  answers: WizardAnswers,
-): PhaxConfig & { readonly $schema: string; readonly version: 1 } {
+// The phax.json phax init writes, without its `$schema`: the writer stamps it
+// (`withSchemaUrl`) and encodes it in the current phax-config shape.
+export function buildPhaxConfig(answers: WizardAnswers): PhaxConfig {
   const rawCommands = answers.gateCommands.length > 0 ? answers.gateCommands : [GATE_PLACEHOLDER];
   const stepList: [GateStep, ...GateStep[]] = [
     toGateStep(rawCommands[0]!),
@@ -32,8 +30,6 @@ export function buildPhaxConfig(
   ];
 
   return {
-    $schema: "./phax.schema.json",
-    version: 1,
     name: answers.name,
     beforeGate: [],
     gateProfiles: { fast: { protectedPaths: [], beforeGate: [], steps: stepList } },

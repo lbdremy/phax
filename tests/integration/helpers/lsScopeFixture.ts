@@ -25,7 +25,9 @@
 import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { currentSchemaUrl } from "../../../src/schemas/persisted.js";
 import { boundedOutput, GIT_BOUND_MS } from "../../helpers/boundedSpawn.js";
+import { stampedOverlay } from "../../helpers/configLayers.js";
 import { isolateGit } from "../../helpers/isolateGit.js";
 import { isolatePhaxHome } from "../../helpers/isolatePhaxHome.js";
 import { disableGitAutoMaintenance, removeTempDir } from "../../helpers/tempGit.js";
@@ -104,7 +106,7 @@ function configFor(name: string, codeRoot: string | null): string {
   return (
     JSON.stringify(
       {
-        version: 1,
+        $schema: currentSchemaUrl("phax-config"),
         name,
         beforeGate: [],
         gateProfiles: {
@@ -172,7 +174,7 @@ export function createLsScopeWorld(opts: LsScopeOptions = {}): LsScopeWorld {
   if (opts.stateRootInHomeConfig === true) {
     put(
       join(home, ".phax", "config.json"),
-      JSON.stringify({ state: { root: stateRoot } }, null, 2) + "\n",
+      JSON.stringify(stampedOverlay({ state: { root: stateRoot } }), null, 2) + "\n",
     );
   }
   put(
@@ -214,7 +216,7 @@ export function createLsScopeWorld(opts: LsScopeOptions = {}): LsScopeWorld {
   });
   const brokenCode = join(orchardProcess, "broken-code");
   initRepo(brokenCode, {
-    "phax.json": '{ "version": 1, "name": "orchard",\n',
+    "phax.json": `{ "$schema": "${currentSchemaUrl("phax-config")}", "name": "orchard",\n`,
     "README.md": readme("orchard"),
   });
 

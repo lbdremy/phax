@@ -14,7 +14,7 @@ import { join } from "node:path";
 import { Result } from "effect";
 import { serializeBriefRequest, stampBriefRequest } from "../../src/app/briefProvider.js";
 import { phaseBriefRequest } from "../../src/domain/brief/request.js";
-import { readBriefRecordFile } from "../../src/schemas/persisted.js";
+import { currentSchemaUrl, readBriefRecordFile } from "../../src/schemas/persisted.js";
 import { CURRENT_STAMPS } from "../../src/schemas/release.js";
 import { schemaUrl } from "../../src/schemas/schemaUrl.js";
 import { GIT_BOUND_MS, boundedOutput } from "../helpers/boundedSpawn.js";
@@ -92,12 +92,16 @@ afterEach(() => {
   rmSync(base, { recursive: true, force: true });
 });
 
+/** Writes `config` as the layer `file`, stamped at its format's current stamp. */
 function writeConfig(file: "phax.json" | "phax.local.json", config: object): void {
-  writeFileSync(join(mainRoot, file), JSON.stringify(config));
+  const format = file === "phax.json" ? "phax-config" : "phax-user-overlay";
+  writeFileSync(
+    join(mainRoot, file),
+    JSON.stringify({ $schema: currentSchemaUrl(format), ...config }),
+  );
 }
 
 const projectConfig = (briefConfig?: { command: string; push: string }) => ({
-  version: 1,
   name: "made-up",
   beforeGate: [],
   gateProfiles: {

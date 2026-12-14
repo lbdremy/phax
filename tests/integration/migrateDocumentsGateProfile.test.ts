@@ -108,7 +108,7 @@ beforeEach(() => {
   writeRepoFile(
     "phax.json",
     JSON.stringify({
-      version: 1,
+      $schema: currentSchemaUrl("phax-config"),
       name: "test",
       beforeGate: [],
       gateProfiles: {

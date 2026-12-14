@@ -21,7 +21,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { withSchemaUrl } from "../../../src/schemas/persisted.js";
+import { currentSchemaUrl, withSchemaUrl } from "../../../src/schemas/persisted.js";
 import type { PhaxPlan, PhaxPlanPhase } from "../../../src/schemas/phaxPlan.js";
 import type { PhaseStatus, RunStatus } from "../../../src/schemas/status.js";
 import { boundedOutput, boundedSpawn, GIT_BOUND_MS } from "../../helpers/boundedSpawn.js";
@@ -119,7 +119,7 @@ export function createConfirmRepo(): ConfirmRepo {
     join(repo, "phax.json"),
     JSON.stringify(
       {
-        version: 1,
+        $schema: currentSchemaUrl("phax-config"),
         name: CONFIRM_NAMESPACE,
         state: { root: stateRoot },
         beforeGate: [],

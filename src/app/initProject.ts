@@ -1,6 +1,12 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
-import { getPhaxConfigJsonSchema, getPhaxUserOverlayJsonSchema } from "../schemas/phaxConfig.js";
+import {
+  getPhaxConfigJsonSchema,
+  getPhaxUserOverlayJsonSchema,
+  type PhaxConfig,
+} from "../schemas/phaxConfig.js";
+import { encodePhaxConfigFile } from "../schemas/phaxConfigFormat.js";
+import { currentSchemaUrl, withSchemaUrl } from "../schemas/persisted.js";
 import { locatePhaxConfig } from "./loadConfig.js";
 
 export type InitResult =
@@ -31,6 +37,11 @@ export function writeConfigSchemaFile(targetPath: string): { changed: boolean } 
   return writeSchemaFile(targetPath, getPhaxConfigJsonSchema);
 }
 
+/** phax.json's text as phax writes it: `$schema` first, at phax-config's current stamp. */
+export function serializePhaxConfig(config: PhaxConfig): string {
+  return JSON.stringify(encodePhaxConfigFile(withSchemaUrl("phax-config", config)), null, 2) + "\n";
+}
+
 export function serializePhaxConfigSchema(): string {
   return JSON.stringify(getPhaxConfigJsonSchema(), null, 2) + "\n";
 }
@@ -57,16 +68,14 @@ export function initProject(input: { cwd: string; force?: boolean }): InitResult
   const configPath = join(cwd, "phax.json");
   const schemaPath = join(cwd, "phax.schema.json");
   const userSchemaPath = join(cwd, "phax.user.schema.json");
-  const schemaReference = "./phax.schema.json";
+  const schemaReference = currentSchemaUrl("phax-config");
 
   if (existsSync(configPath) && !force) {
     return { kind: "already_initialized", configPath };
   }
 
   const name = basename(cwd) || "project";
-  const config = {
-    $schema: schemaReference,
-    version: 1,
+  const config: PhaxConfig = {
     name,
     beforeGate: [],
     gateProfiles: {
@@ -78,13 +87,14 @@ export function initProject(input: { cwd: string; force?: boolean }): InitResult
             command: "echo 'replace with your gate commands in phax.json'",
             surface: "local",
             firing: "every-phase",
+            output: "log",
           },
         ],
       },
     },
   };
 
-  writeFileSync(configPath, JSON.stringify(config, null, 2) + "\n", "utf8");
+  writeFileSync(configPath, serializePhaxConfig(config), "utf8");
   writeConfigSchemaFile(schemaPath);
   writeSchemaFile(userSchemaPath, getPhaxUserOverlayJsonSchema);
 

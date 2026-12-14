@@ -23,6 +23,7 @@ import { makeFakeShell } from "../../src/infra/fakes/shell.js";
 import { NodeFileSystemLayer } from "../../src/infra/fs.js";
 import { NoopSystemTelemetryLayer } from "../../src/ports/systemTelemetry.js";
 import { decodeGateAttributionFile } from "../../src/schemas/gateAttribution.js";
+import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import {
   resolveAuthoringConfig,
   resolveCodeReviewConfig,
@@ -256,7 +257,7 @@ describe("the old profile shape and a missing key are refused at load", () => {
   const STEP = { command: "pnpm test", surface: "local", firing: "every-phase" };
   const PROFILE = { protectedPaths: [], beforeGate: [], steps: [STEP] };
   const project = (extra: Record<string, unknown>) => ({
-    version: 1,
+    $schema: currentSchemaUrl("phax-config"),
     name: "demo",
     beforeGate: [],
     gateProfiles: { standard: PROFILE },
@@ -294,7 +295,7 @@ describe("the old profile shape and a missing key are refused at load", () => {
     [
       "a user overlay",
       project({}),
-      { gateProfiles: { quick: [STEP] } },
+      { $schema: currentSchemaUrl("phax-user-overlay"), gateProfiles: { quick: [STEP] } },
       `phax.local.json: gateProfiles.quick ${ARRAY_SHAPE}`,
     ],
   ])("refuses an array profile in %s, naming its path", (_layer, config, overlay, message) => {

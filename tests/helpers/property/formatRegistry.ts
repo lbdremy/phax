@@ -1422,8 +1422,8 @@ export const FORMAT_REGISTRY: { readonly [F in FormatId]: FormatEntry & { readon
     phax: read(runFile(readAdjustPlanSessionFile)),
     parse: fromPackage(parseAdjustPlanSession),
   }),
-  // phax writes no stamped phax.json yet. write: the format's Schema encoder (`entry` encodes
-  // through `schema`).
+  // phax init writes phax.json stamped. write: the format's Schema encoder, the one
+  // encodePhaxConfigFile is (`entry` encodes through `schema`, PhaxConfigFileSchema).
   "phax-config": entry("phax-config", {
     schema: PhaxConfigSchema,
     repairs: [unsetKeysAreAbsent],

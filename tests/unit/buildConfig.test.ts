@@ -2,6 +2,7 @@ import { Result } from "effect";
 import { describe, expect, it } from "vitest";
 import { buildPhaxConfig, type WizardAnswers } from "../../src/domain/init/buildConfig.js";
 import { readPhaxConfigFile } from "../../src/schemas/persisted.js";
+import { stampedPhaxJson } from "../helpers/configLayers.js";
 
 const baseAnswers: WizardAnswers = {
   name: "my-project",
@@ -13,10 +14,10 @@ const baseAnswers: WizardAnswers = {
 };
 
 describe("buildPhaxConfig", () => {
-  it("writes version 1, $schema ref, and name at top level", () => {
+  it("builds the name at top level, with neither $schema nor version: the writer stamps it", () => {
     const config = buildPhaxConfig(baseAnswers);
-    expect(config.version).toBe(1);
-    expect(config.$schema).toBe("./phax.schema.json");
+    expect(config).not.toHaveProperty("version");
+    expect(config).not.toHaveProperty("$schema");
     expect(config.name).toBe("my-project");
   });
 
@@ -83,10 +84,10 @@ describe("buildPhaxConfig", () => {
     expect(config.publish?.createPullRequest).toBe(false);
   });
 
-  it("output reads through the bridge as the pre-schema shape", () => {
+  it("output, stamped, reads through the bridge as the current shape", () => {
     const config = buildPhaxConfig(baseAnswers);
-    const decoded = readPhaxConfigFile("phax.json", config);
-    expect(Result.getOrThrow(decoded).shape).toBe("pre-schema");
+    const decoded = readPhaxConfigFile("phax.json", stampedPhaxJson(config));
+    expect(Result.getOrThrow(decoded).shape).toBe("current");
   });
 
   it("output with all toggles on also decodes cleanly", () => {
@@ -97,13 +98,13 @@ describe("buildPhaxConfig", () => {
       publishPushBranch: true,
       publishCreatePr: true,
     });
-    const decoded = readPhaxConfigFile("phax.json", config);
-    expect(Result.getOrThrow(decoded).shape).toBe("pre-schema");
+    const decoded = readPhaxConfigFile("phax.json", stampedPhaxJson(config));
+    expect(Result.getOrThrow(decoded).shape).toBe("current");
   });
 
   it("output with empty commands also decodes cleanly", () => {
     const config = buildPhaxConfig({ ...baseAnswers, gateCommands: [] });
-    const decoded = readPhaxConfigFile("phax.json", config);
-    expect(Result.getOrThrow(decoded).shape).toBe("pre-schema");
+    const decoded = readPhaxConfigFile("phax.json", stampedPhaxJson(config));
+    expect(Result.getOrThrow(decoded).shape).toBe("current");
   });
 });

@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { phaxCall } from "../../helpers/runnerCall.js";
+import { currentSchemaUrl } from "../../../src/schemas/persisted.js";
 
 describe("phax init", () => {
   let tmpDir: string;
@@ -24,7 +25,7 @@ describe("phax init", () => {
     expect(code).toBe(0);
     expect(lines.some((l) => l.includes("Created PHAX config:"))).toBe(true);
     expect(lines.some((l) => l.includes("Created JSON Schema:"))).toBe(true);
-    expect(lines.some((l) => l.includes("Schema: local generated schema"))).toBe(true);
+    expect(lines).toContain(`Schema: ${currentSchemaUrl("phax-config")}`);
   });
 
   it("returns 1 with already-initialized message on second call (no force)", async () => {

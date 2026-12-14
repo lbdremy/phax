@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { Result } from "effect";
+import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import { decodePlanLintFile } from "../../src/schemas/planLint.js";
 import { decodePlanOverviewFile } from "../../src/schemas/planOverview.js";
 import { schemaUrl } from "../../src/schemas/schemaUrl.js";
@@ -88,7 +89,7 @@ beforeAll(() => {
   write(
     "phax.json",
     JSON.stringify({
-      version: 1,
+      $schema: currentSchemaUrl("phax-config"),
       name: "made-up",
       state: { root: state },
       // The profile the widget plan declares, so its lint finds no gate-profile error.

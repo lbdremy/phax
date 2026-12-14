@@ -199,7 +199,6 @@ function configOf(protectedPaths?: readonly string[]): ResolvedConfig {
       profiles: {},
     },
     raw: {
-      version: 1,
       name: NAMESPACE,
       state: { root: world.stateRoot },
       beforeGate: [],
@@ -242,7 +241,7 @@ function configOf(protectedPaths?: readonly string[]): ResolvedConfig {
     complianceReview: resolveComplianceReviewConfig(undefined),
     codeReview: resolveCodeReviewConfig(undefined),
     authoring: resolveAuthoringConfig(undefined),
-  } as ResolvedConfig;
+  };
 }
 
 type ProviderName = "claude-code" | "codex-cli" | "mistral-vibe";

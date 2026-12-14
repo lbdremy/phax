@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OutputPort } from "../../src/ports/output.js";
 import { phaxCall } from "../helpers/runnerCall.js";
 import { encodePhaseFileReconciliation } from "../../src/schemas/reconciliation.js";
+import { stampedPhaxJson } from "../helpers/configLayers.js";
 import { isolatePhaxHome } from "../helpers/isolatePhaxHome.js";
 import { reconciliationResult } from "../helpers/reconciliationFixture.js";
 import { phaseStatusFile } from "../helpers/phaseStatusFixture.js";
@@ -106,21 +107,22 @@ describe("runReviewHandoff command", () => {
     // Write phax.json pointing stateRoot to our temp dir
     await writeFile(
       join(repoRoot, "phax.json"),
-      JSON.stringify({
-        version: 1,
-        name: "test",
-        state: { root: stateRoot },
-        beforeGate: [],
-        gateProfiles: {
-          fast: {
-            protectedPaths: [],
-            beforeGate: [],
-            steps: [
-              { command: "pnpm test", surface: "local", firing: "every-phase", output: "log" },
-            ],
+      JSON.stringify(
+        stampedPhaxJson({
+          name: "test",
+          state: { root: stateRoot },
+          beforeGate: [],
+          gateProfiles: {
+            fast: {
+              protectedPaths: [],
+              beforeGate: [],
+              steps: [
+                { command: "pnpm test", surface: "local", firing: "every-phase", output: "log" },
+              ],
+            },
           },
-        },
-      }),
+        }),
+      ),
     );
 
     origCwd = process.cwd();

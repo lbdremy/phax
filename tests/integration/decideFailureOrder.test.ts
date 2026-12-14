@@ -7,6 +7,7 @@ import type { SessionFailure } from "../../src/domain/session/outcome.js";
 import { makeFakeBackend } from "../../src/infra/fakes/backend.js";
 import { makeFakeGitHub } from "../../src/infra/fakes/github.js";
 import { makeFakeTerminal } from "../../src/infra/fakes/terminal.js";
+import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import type { SpecDocument } from "../../src/schemas/specDocument.js";
 import { SPEC_FRONTMATTER, useDecideRepo } from "../helpers/decideVerdictsHarness.js";
 import { inArtifact, runnerCall } from "../helpers/runnerCall.js";
@@ -43,7 +44,7 @@ function seed(): void {
   world.writeRepoFile(
     "phax.json",
     JSON.stringify({
-      version: 1,
+      $schema: currentSchemaUrl("phax-config"),
       name: "made-up",
       beforeGate: [],
       gateProfiles: {

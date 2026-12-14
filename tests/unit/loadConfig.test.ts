@@ -23,9 +23,12 @@ import { runKey } from "../../src/domain/runRef.js";
 import { effortsFor, entryFor } from "../../src/domain/routing/catalog.js";
 import { DEFAULT_PROVIDER_CONFIG } from "../../src/domain/routing/defaults.js";
 import { checkedHome } from "../helpers/testHome.js";
+import { stampedOverlay } from "../helpers/configLayers.js";
+import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 
+// Spread into deliberately invalid configs too, so `$schema` is written inline.
 const baseConfig = {
-  version: 1,
+  $schema: currentSchemaUrl("phax-config"),
   name: "test",
   state: { root: "~/.phax" },
   beforeGate: [],
@@ -428,7 +431,7 @@ describe("describeConfigSources", () => {
   it("sets localOverlay when phax.local.json exists", () => {
     writePhaxJson(baseConfig);
     const localPath = join(repoDir, "phax.local.json");
-    writeFileSync(localPath, JSON.stringify({ version: 1 }));
+    writeFileSync(localPath, JSON.stringify(stampedOverlay({})));
     const result = describeConfigSources(repoDir, userHome());
     expect(result).toBeDefined();
     if (result) {
@@ -551,7 +554,10 @@ describe("loadConfig codeReview defaults", () => {
 
   it("keeps review.code.enabled from phax.json when phax.local.json exists", () => {
     writePhaxJson({ ...baseConfig, review: { code: { enabled: true } } });
-    writeFileSync(join(repoDir, "phax.local.json"), JSON.stringify({ publish: { auto: false } }));
+    writeFileSync(
+      join(repoDir, "phax.local.json"),
+      JSON.stringify(stampedOverlay({ publish: { auto: false } })),
+    );
     const result = loadConfig(repoDir, userHome());
     expect(Result.isSuccess(result) && result.success.codeReview.enabled).toBe(true);
   });
@@ -560,7 +566,7 @@ describe("loadConfig codeReview defaults", () => {
     writePhaxJson(baseConfig);
     writeFileSync(
       join(repoDir, "phax.local.json"),
-      JSON.stringify({ review: { code: { enabled: true } } }),
+      JSON.stringify(stampedOverlay({ review: { code: { enabled: true } } })),
     );
     const result = loadConfig(repoDir, userHome());
     expect(Result.isSuccess(result) && result.success.codeReview.enabled).toBe(true);
@@ -668,7 +674,10 @@ describe("loadConfig protectedPaths", () => {
     });
     writeFileSync(
       join(repoDir, "phax.local.json"),
-      JSON.stringify({ gateProfiles: { fast: baseConfig.gateProfiles.fast } }),
+      JSON.stringify({
+        $schema: currentSchemaUrl("phax-user-overlay"),
+        gateProfiles: { fast: baseConfig.gateProfiles.fast },
+      }),
     );
     const result = loadConfig(repoDir, userHome());
     if (Result.isFailure(result)) throw new Error(result.failure.message);
@@ -767,7 +776,13 @@ describe("loadConfig protectedPaths", () => {
 
   it("refuses protectedPaths in phax.local.json, naming the overlay file", () => {
     writePhaxJson(baseConfig);
-    writeFileSync(join(repoDir, "phax.local.json"), JSON.stringify({ protectedPaths: ["a.json"] }));
+    writeFileSync(
+      join(repoDir, "phax.local.json"),
+      JSON.stringify({
+        $schema: currentSchemaUrl("phax-user-overlay"),
+        protectedPaths: ["a.json"],
+      }),
+    );
     const error = loadFailure(repoDir);
     expect(error.message).toBe('"protectedPaths" is accepted only in phax.json');
     expect(error.path).toBe(join(repoDir, "phax.local.json"));
@@ -776,7 +791,13 @@ describe("loadConfig protectedPaths", () => {
   it("refuses protectedPaths in ~/.phax/config.json, naming the overlay file", () => {
     writePhaxJson(baseConfig);
     const overlay = join(home.home, ".phax", "config.json");
-    writeFileSync(overlay, JSON.stringify({ protectedPaths: ["a.json"] }));
+    writeFileSync(
+      overlay,
+      JSON.stringify({
+        $schema: currentSchemaUrl("phax-user-overlay"),
+        protectedPaths: ["a.json"],
+      }),
+    );
     const error = loadFailure(repoDir);
     expect(error.message).toBe('"protectedPaths" is accepted only in phax.json');
     expect(error.path).toBe(overlay);
@@ -812,9 +833,14 @@ describe("loadConfig phax home: state root and global layer", () => {
   function writeStateRoot(layer: Layer, root: string, phaxHome: boolean): void {
     const state = { state: { root } };
     if (layer === "project") writePhaxJson({ ...noStateConfig, ...state });
-    if (layer === "local") writeFileSync(join(repoDir, "phax.local.json"), JSON.stringify(state));
+    if (layer === "local") {
+      writeFileSync(join(repoDir, "phax.local.json"), JSON.stringify(stampedOverlay(state)));
+    }
     if (layer === "global") {
-      writeFileSync(join(homeOf(phaxHome).path, "config.json"), JSON.stringify(state));
+      writeFileSync(
+        join(homeOf(phaxHome).path, "config.json"),
+        JSON.stringify(stampedOverlay(state)),
+      );
     }
   }
 
@@ -849,10 +875,10 @@ describe("loadConfig phax home: state root and global layer", () => {
   it("applies PHAX_HOME/config.json and not ~/.phax/config.json, and reports it as the global source", () => {
     writePhaxJson(noStateConfig);
     const movedGlobal = join(movedHome, "config.json");
-    writeFileSync(movedGlobal, JSON.stringify({ agent: { maxFixAttempts: 3 } }));
+    writeFileSync(movedGlobal, JSON.stringify(stampedOverlay({ agent: { maxFixAttempts: 3 } })));
     writeFileSync(
       join(home.home, ".phax", "config.json"),
-      JSON.stringify({ agent: { maxFixAttempts: 5 } }),
+      JSON.stringify(stampedOverlay({ agent: { maxFixAttempts: 5 } })),
     );
 
     expect(loaded(true).maxFixAttempts).toBe(3);
@@ -862,7 +888,7 @@ describe("loadConfig phax home: state root and global layer", () => {
   it("reports ~/.phax/config.json as the global source when PHAX_HOME is unset", () => {
     writePhaxJson(noStateConfig);
     const defaultGlobal = join(home.home, ".phax", "config.json");
-    writeFileSync(defaultGlobal, JSON.stringify({ agent: { maxFixAttempts: 5 } }));
+    writeFileSync(defaultGlobal, JSON.stringify(stampedOverlay({ agent: { maxFixAttempts: 5 } })));
 
     expect(loaded().maxFixAttempts).toBe(5);
     expect(describeConfigSources(repoDir, userHome())?.globalOverlay).toBe(defaultGlobal);

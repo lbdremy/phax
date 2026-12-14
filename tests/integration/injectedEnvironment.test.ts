@@ -11,6 +11,7 @@ import {
 } from "../../src/cli/commandLibrary/contract/conformance/memoryIo.js";
 import type { ExitCode } from "../../src/cli/commandLibrary/contract/index.js";
 import { makePhaxProgram } from "../../src/cli/definitions/program.js";
+import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import { GIT_BOUND_MS, boundedOutput } from "../helpers/boundedSpawn.js";
 import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
 
@@ -22,7 +23,7 @@ import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js"
 // of the real ~/.phax.
 
 const CONFIG = {
-  version: 1,
+  $schema: currentSchemaUrl("phax-config"),
   name: "injected-env",
   beforeGate: [],
   gateProfiles: {
@@ -75,7 +76,10 @@ beforeEach(() => {
   writeFileSync(join(repo, "phax.json"), JSON.stringify(CONFIG, null, 2));
   homeA = tempDir("phax-injected-env-a-");
   // An overlay that does not decode: reading A refuses validate with exit 2.
-  writeFileSync(join(homeA, "config.json"), '{ "name": 42, "unknownKey": true }\n');
+  writeFileSync(
+    join(homeA, "config.json"),
+    `${JSON.stringify({ $schema: currentSchemaUrl("phax-user-overlay"), name: 42, unknownKey: true })}\n`,
+  );
   homeB = tempDir("phax-injected-env-b-");
   vi.stubEnv("PHAX_HOME", homeA);
   process.chdir(repo);

@@ -62,7 +62,11 @@ const BASELINE_RUST = "packages/rust/steme-formats/steme.baseline.json";
 const SNAPSHOT = "snapshots/api.snap";
 const ORIGINAL = "{}\n";
 const EDITED = '{"debt":["x"]}\n';
-const PHAX_JSON = '{"name":"example","protectedPaths":["**/steme.baseline.json"]}\n';
+const PHAX_JSON = `${JSON.stringify({
+  $schema: currentSchemaUrl("phax-config"),
+  name: "example",
+  protectedPaths: ["**/steme.baseline.json"],
+})}\n`;
 
 const HANDOFF = [
   "## What was delivered",
@@ -254,7 +258,6 @@ function configOf(input: {
   return {
     protection: { configPath: "phax.json", global: input.globs, beforeGate: [], profiles: {} },
     raw: {
-      version: 1,
       name: NAMESPACE,
       state: { root: world.stateRoot },
       beforeGate: [],
@@ -284,7 +287,7 @@ function configOf(input: {
     complianceReview: resolveComplianceReviewConfig(undefined),
     codeReview: resolveCodeReviewConfig(undefined),
     authoring: resolveAuthoringConfig(undefined),
-  } as ResolvedConfig;
+  };
 }
 
 type ProviderName = "claude-code" | "codex-cli";
@@ -627,7 +630,14 @@ describe("the phax.json the run was loaded from", () => {
         provider: "codex-cli",
         globs: [GLOB],
         steps: [PASS],
-        turns: [{ file: { path: "phax.json", content: '{"name":"example"}\n' } }],
+        turns: [
+          {
+            file: {
+              path: "phax.json",
+              content: `${JSON.stringify({ $schema: currentSchemaUrl("phax-config"), name: "example" })}\n`,
+            },
+          },
+        ],
       });
 
       const error = exhaustedOf(observed);

@@ -30,6 +30,7 @@ import { makeFakeSession } from "../../src/infra/fakes/session.js";
 import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import { CURRENT_STAMPS, PHAX_RELEASE } from "../../src/schemas/release.js";
 import { schemaUrl } from "../../src/schemas/schemaUrl.js";
+import { stampedPhaxJson } from "../helpers/configLayers.js";
 import { isolateGit } from "../helpers/isolateGit.js";
 import { isolatePhaxHome } from "../helpers/isolatePhaxHome.js";
 import { phaxPlanJson } from "../helpers/costHistory.js";
@@ -134,21 +135,22 @@ describe("stamped run files", () => {
     });
     writeFileSync(
       join(repoRoot, "phax.json"),
-      JSON.stringify({
-        version: 1,
-        name: "test",
-        state: { root: stateRoot },
-        beforeGate: [],
-        gateProfiles: {
-          fast: {
-            protectedPaths: [],
-            beforeGate: [],
-            steps: [
-              { command: "pnpm test", surface: "local", firing: "every-phase", output: "log" },
-            ],
+      JSON.stringify(
+        stampedPhaxJson({
+          name: "test",
+          state: { root: stateRoot },
+          beforeGate: [],
+          gateProfiles: {
+            fast: {
+              protectedPaths: [],
+              beforeGate: [],
+              steps: [
+                { command: "pnpm test", surface: "local", firing: "every-phase", output: "log" },
+              ],
+            },
           },
-        },
-      }),
+        }),
+      ),
     );
     origCwd = process.cwd();
     process.chdir(repoRoot);
@@ -753,6 +755,8 @@ describe("stamped run files", () => {
       takenAt: "2026-12-10T09:14:03.000Z",
       sources: { project: "phax.json", localOverlay: null, globalOverlay: null },
       layers: {
+        // Deliberately the 0.47 shape: the spec's §6 before example, recorded before $schema;
+        // both tests refuse on the snapshot's own stamp before any layer is read.
         project: { version: 1, protectedPaths: ["phax.json"] },
         localOverlay: null,
         globalOverlay: null,

@@ -77,7 +77,6 @@ function makeBaseConfig(stateRoot: string) {
       effort: "high" as const,
     },
     raw: {
-      version: 1 as const,
       project: { name: NAMESPACE, type: "single-package" as const },
       state: { root: stateRoot },
       beforeGate: [],

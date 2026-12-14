@@ -22,7 +22,7 @@ import {
 } from "../../src/cli/commandLibrary/contract/index.js";
 import { makeSkillsInstallCommand } from "../../src/cli/definitions/skills.js";
 import { EXPOSED_SKILLS } from "../../src/domain/skills/catalog.js";
-import { withSchemaUrl } from "../../src/schemas/persisted.js";
+import { currentSchemaUrl, withSchemaUrl } from "../../src/schemas/persisted.js";
 import { encodeRegistryFile, type RegistryEntry } from "../../src/schemas/registry.js";
 import { isolateGit } from "../helpers/isolateGit.js";
 import { phaxHomeEnv } from "../helpers/isolatePhaxHome.js";
@@ -94,7 +94,10 @@ function initRepo(root: string, config: Record<string, unknown>): void {
     boundMs: GIT_BOUND_MS,
     cwd: root,
   });
-  writeFileSync(join(root, "phax.json"), JSON.stringify(config));
+  writeFileSync(
+    join(root, "phax.json"),
+    JSON.stringify({ $schema: currentSchemaUrl("phax-config"), ...config }),
+  );
   boundedOutput("git", ["add", "-A"], { boundMs: GIT_BOUND_MS, cwd: root });
   boundedOutput("git", ["commit", "-q", "-m", "initial"], { boundMs: GIT_BOUND_MS, cwd: root });
 }
@@ -130,7 +133,6 @@ beforeAll(() => {
   mkdirSync(state);
   repo = join(base, "repo");
   initRepo(repo, {
-    version: 1,
     name: NAMESPACE,
     state: { root: state },
     beforeGate: [],
@@ -219,7 +221,7 @@ describe("the four small-group commands under --json", () => {
   it("schema upgrade lists both schema files as written-file records, and none the second time", () => {
     // The repository was upgraded above; start from a clean one.
     const fresh = join(base, "schema-repo");
-    initRepo(fresh, { version: 1, name: NAMESPACE });
+    initRepo(fresh, { name: NAMESPACE });
     const first = JSON.parse(runCli(["schema", "upgrade", "--json"], fresh).stdout) as {
       kind: string;
       written: WrittenFile[];
@@ -243,7 +245,7 @@ describe("the four small-group commands under --json", () => {
 
   it("schema upgrade prints today's text", () => {
     const fresh = join(base, "schema-text-repo");
-    initRepo(fresh, { version: 1, name: NAMESPACE });
+    initRepo(fresh, { name: NAMESPACE });
     const first = runCli(["schema", "upgrade"], fresh);
     expect(first.status).toBe(0);
     expect(first.stdout).toBe(
@@ -255,7 +257,7 @@ describe("the four small-group commands under --json", () => {
 
   it("skills install lists the installed files, and none the second time", () => {
     const fresh = join(base, "skills-repo");
-    initRepo(fresh, { version: 1, name: NAMESPACE });
+    initRepo(fresh, { name: NAMESPACE });
     const first = JSON.parse(
       runCli(["skills", "install", "--target", "claude", "--json"], fresh).stdout,
     ) as { skills: { name: string; status: string }[]; written: WrittenFile[] };
