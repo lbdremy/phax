@@ -346,7 +346,7 @@ interface Written {
 
 /**
  * The format a written file's location maps to, or undefined for a file that
- * is not a persisted format (logs, markdown, the config copy, the cache).
+ * is not a persisted format (logs, markdown, the cache).
  * `document.json` in an authoring session holds the document of its kind.
  */
 function formatAt(
@@ -354,8 +354,8 @@ function formatAt(
   authoringKinds: ReadonlyMap<string, FormatId>,
 ): FormatId | undefined {
   const name = basename(location);
-  // The phax.json phax init writes; the run folder's copy of the configuration is not a format.
-  if (location === `${INIT_ROOT}/phax.json`) return "phax-config";
+  // Every phax.json phax writes is phax-config: phax init's, and no copy in a run folder.
+  if (name === "phax.json") return "phax-config";
   if (name === "registry.json") return "registry";
   if (name === "run-status.json") return "run-status";
   if (name === "status.json") return "phase-status";

@@ -100,7 +100,7 @@ const plan: PhaxPlan = {
 };
 
 describe("createRunFolder", () => {
-  it("creates plan.md, phax-plan.json, phax.json, and run-status.json", async () => {
+  it("creates plan.md, phax-plan.json and run-status.json, and no phax.json", async () => {
     const { impl, layer } = makeFakeFileSystem();
     const shortName = Result.getOrThrow(decodeShortName("my-run"));
 
@@ -113,7 +113,7 @@ describe("createRunFolder", () => {
     const runPath = `${stateRoot}/runs/test-project.my-run`;
     expect(impl.getFile(`${runPath}/plan.md`)).toBe("# My Plan");
     expect(impl.getFile(`${runPath}/phax-plan.json`)).toBeDefined();
-    expect(impl.getFile(`${runPath}/phax.json`)).toBeDefined();
+    expect(impl.getFile(`${runPath}/phax.json`)).toBeUndefined();
     expect(impl.getFile(`${runPath}/run-status.json`)).toBeDefined();
   });
 
