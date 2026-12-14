@@ -5582,13 +5582,6 @@
       "reason": "debt"
     },
     {
-      "file": "tests/unit/initProject.test.ts",
-      "rule": "typescript/no-unsafe-type-assertion",
-      "kind": "diagnostic",
-      "count": 2,
-      "reason": "debt"
-    },
-    {
       "file": "tests/unit/interactiveCheck.test.ts",
       "rule": "typescript/no-unnecessary-type-assertion",
       "kind": "diagnostic",
@@ -5687,27 +5680,6 @@
       "reason": "debt"
     },
     {
-      "file": "tests/unit/phaxConfigJsonSchema.test.ts",
-      "rule": "typescript/no-unnecessary-type-assertion",
-      "kind": "diagnostic",
-      "count": 8,
-      "reason": "debt"
-    },
-    {
-      "file": "tests/unit/phaxConfigJsonSchema.test.ts",
-      "rule": "typescript/no-unsafe-type-assertion",
-      "kind": "diagnostic",
-      "count": 42,
-      "reason": "debt"
-    },
-    {
-      "file": "tests/unit/phaxConfigJsonSchema.test.ts",
-      "rule": "typescript/require-array-sort-compare",
-      "kind": "diagnostic",
-      "count": 1,
-      "reason": "debt"
-    },
-    {
       "file": "tests/unit/phaxHomeGuard.test.ts",
       "rule": "typescript/no-unnecessary-type-assertion",
       "kind": "diagnostic",
@@ -5726,13 +5698,6 @@
       "rule": "typescript/no-unsafe-type-assertion",
       "kind": "diagnostic",
       "count": 3,
-      "reason": "debt"
-    },
-    {
-      "file": "tests/unit/phaxUserOverlaySchema.test.ts",
-      "rule": "typescript/no-unsafe-type-assertion",
-      "kind": "diagnostic",
-      "count": 13,
       "reason": "debt"
     },
     {
@@ -6457,13 +6422,6 @@
       "reason": "debt"
     },
     {
-      "file": "tests/unit/schemas/complianceReviewConfig.test.ts",
-      "rule": "typescript/no-unsafe-type-assertion",
-      "kind": "diagnostic",
-      "count": 1,
-      "reason": "debt"
-    },
-    {
       "file": "tests/unit/schemas/decideVerdicts.test.ts",
       "rule": "typescript/no-base-to-string",
       "kind": "diagnostic",
@@ -7021,20 +6979,6 @@
       "rule": "typescript/no-unnecessary-type-assertion",
       "kind": "diagnostic",
       "count": 5,
-      "reason": "debt"
-    },
-    {
-      "file": "tests/unit/upgradeConfigSchema.test.ts",
-      "rule": "typescript/no-unnecessary-type-assertion",
-      "kind": "diagnostic",
-      "count": 2,
-      "reason": "debt"
-    },
-    {
-      "file": "tests/unit/upgradeConfigSchema.test.ts",
-      "rule": "typescript/no-unsafe-type-assertion",
-      "kind": "diagnostic",
-      "count": 2,
       "reason": "debt"
     },
     {
