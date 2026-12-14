@@ -564,7 +564,8 @@
       ]
     }
   ],
-  "openQuestions": [
+  "openQuestions": [],
+  "arbitratedQuestions": [
     {
       "id": "q-upgrade-path",
       "question": "What does phax 0.48.0 do with a layer in the 0.47 shape (`\"version\": 1`, `$schema` absent or a local path)?",
@@ -586,7 +587,30 @@
         }
       ],
       "recommendation": "refuse-and-upgrade",
-      "rationale": "It is the only option where 0.48.0 is the last release to touch the older shape: one command, already in the 'After every upgrade' routine, which the operator runs and reviews as a two-line diff. That honours both 'never rewritten silently' and 'one versioning scheme'. Phax has always refused an older config shape by name (`oracles`, array profiles, `beforeGate`), so the refusal is familiar. The resume cost is limited to runs 0.47.0 started, and `--reload-config` already exists for it. The mixed-version cost on one machine is real but temporary, and a separate PHAX_HOME solves it. §5 (r-older-refused, r-upgrade-*, r-snapshot-older) and §6 assume this option. read-frozen drops those requirements and adds a lift. read-and-warn adds a warning and defers the refusal."
+      "rationale": "It is the only option where 0.48.0 is the last release to touch the older shape: one command, already in the 'After every upgrade' routine, which the operator runs and reviews as a two-line diff. That honours both 'never rewritten silently' and 'one versioning scheme'. Phax has always refused an older config shape by name (`oracles`, array profiles, `beforeGate`), so the refusal is familiar. The resume cost is limited to runs 0.47.0 started, and `--reload-config` already exists for it. The mixed-version cost on one machine is real but temporary, and a separate PHAX_HOME solves it. §5 (r-older-refused, r-upgrade-*, r-snapshot-older) and §6 assume this option. read-frozen drops those requirements and adds a lift. read-and-warn adds a warning and defers the refusal.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "refuse-and-upgrade",
+        "abandoned": [
+          "read-frozen",
+          "read-and-warn"
+        ],
+        "why": "Decided by the operator on 2026-12-14.",
+        "advocate": "The strongest case for read-frozen: a team upgrades phax and every command and paused run keeps working, with no refusal, no commit and no mixed-version hazard on a shared machine.",
+        "principles": [
+          "S1",
+          "S3",
+          "C1"
+        ],
+        "reversibility": "costly",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-14T09:20:37.022Z",
+        "revised": []
+      },
+      "history": []
     },
     {
       "id": "q-local-schema",
@@ -604,7 +628,28 @@
         }
       ],
       "recommendation": "published-url",
-      "rationale": "The published snapshot is frozen and served at a URL that stays up for good. It is exactly the shape that phax and the parity check hold the file to, so the local copy only adds a second source that can drift. Editors cache fetched schemas, and the offline loss touches typing hints only: `phax validate` is unaffected. r-no-local-schema and the `phax init` and `phax schema upgrade` surfaces assume this option. Choosing both keeps the editor-schema functions and the two written-file records."
+      "rationale": "The published snapshot is frozen and served at a URL that stays up for good. It is exactly the shape that phax and the parity check hold the file to, so the local copy only adds a second source that can drift. Editors cache fetched schemas, and the offline loss touches typing hints only: `phax validate` is unaffected. r-no-local-schema and the `phax init` and `phax schema upgrade` surfaces assume this option. Choosing both keeps the editor-schema functions and the two written-file records.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "published-url",
+        "abandoned": [
+          "both"
+        ],
+        "why": "Decided by the operator on 2026-12-14.",
+        "advocate": "The strongest case for both: someone working offline, or behind a proxy that blocks the URL, still gets editor checking from a file in the repository.",
+        "principles": [
+          "S1",
+          "S4"
+        ],
+        "reversibility": "cheap",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-14T09:20:37.022Z",
+        "revised": []
+      },
+      "history": []
     },
     {
       "id": "q-overlays",
@@ -622,7 +667,28 @@
         }
       ],
       "recommendation": "own-format",
-      "rationale": "phax already decodes the overlays with their own schema and already has a corpus subject for them. Two exact shapes keep the parity check meaningful. The cost of a shared key moving two stamps is mechanical, and the snapshot and corpus tooling absorbs it. r-overlay-format, the phax-user-overlay surface, and the second pending format id in the guard lift assume this option."
+      "rationale": "phax already decodes the overlays with their own schema and already has a corpus subject for them. Two exact shapes keep the parity check meaningful. The cost of a shared key moving two stamps is mechanical, and the snapshot and corpus tooling absorbs it. r-overlay-format, the phax-user-overlay surface, and the second pending format id in the guard lift assume this option.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "own-format",
+        "abandoned": [
+          "same-format-optional"
+        ],
+        "why": "Decided by the operator on 2026-12-14.",
+        "advocate": "The strongest case for same-format-optional: one format means a new configuration key is declared, snapshotted and covered once, and a reader learns a single URL for every layer.",
+        "principles": [
+          "S1",
+          "C2"
+        ],
+        "reversibility": "irreversible",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-14T09:20:37.022Z",
+        "revised": []
+      },
+      "history": []
     },
     {
       "id": "q-run-copy",
@@ -640,10 +706,30 @@
         }
       ],
       "recommendation": "drop-copy",
-      "rationale": "No module reads the copy, and config-snapshot.json has recorded the layers exactly since 0.45.0, reloads included. Stamping the copy would publish a second, staler record under a format that claims to be a phax.json. Dropping it makes 'every run-folder JSON file is stamped' true without an exception. r-no-run-copy and its surface assume this option."
+      "rationale": "No module reads the copy, and config-snapshot.json has recorded the layers exactly since 0.45.0, reloads included. Stamping the copy would publish a second, staler record under a format that claims to be a phax.json. Dropping it makes 'every run-folder JSON file is stamped' true without an exception. r-no-run-copy and its surface assume this option.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "drop-copy",
+        "abandoned": [
+          "stamp-copy"
+        ],
+        "why": "Decided by the operator on 2026-12-14.",
+        "advocate": "The strongest case for stamp-copy: someone debugging a run reads the effective merged configuration in one file, without redoing the merge of three layers by hand.",
+        "principles": [
+          "S1",
+          "S4"
+        ],
+        "reversibility": "cheap",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-14T09:20:37.022Z",
+        "revised": []
+      },
+      "history": []
     }
   ],
-  "arbitratedQuestions": [],
   "planningNote": {
     "settled": [
       "Format ids `phax-config` (phax.json) and `phax-user-overlay` (phax.local.json and the phax home's config.json). Each is a format with a pre-schema shape, not schema-born, and its current shape is stamped 0.48.0 through a `next` snapshot.",

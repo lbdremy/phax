@@ -503,6 +503,10 @@ Given the change merged, when docs/upgrading.md, the README and docs/json-output
 
 ## 9. Open questions
 
+None.
+
+## 9b. Arbitrated questions
+
 ### q-upgrade-path — What does phax 0.48.0 do with a layer in the 0.47 shape (`"version": 1`, `$schema` absent or a local path)?
 
 - refuse-and-upgrade — Refuse it with exit 2, naming `phax schema upgrade`, which the operator runs to change only `$schema` and `version`. phax.json goes from {"$schema": "./phax.schema.json", "version": 1, "name": "garden", …} to {"$schema": "https://docs.phax.run/schemas/phax-config/0.48.0.json", "name": "garden", …} after `phax schema upgrade` — abandons: Running 0.48.0 before the upgrade. Every config-loading command, and the resume of a run 0.47.0 started (until `--reload-config`), stops until the operator runs one command and commits. A stamped global overlay is then refused by any phax 0.47 still installed on the machine.
@@ -511,12 +515,18 @@ Given the change merged, when docs/upgrading.md, the README and docs/json-output
 
 Recommendation: refuse-and-upgrade — It is the only option where 0.48.0 is the last release to touch the older shape: one command, already in the 'After every upgrade' routine, which the operator runs and reviews as a two-line diff. That honours both 'never rewritten silently' and 'one versioning scheme'. Phax has always refused an older config shape by name (`oracles`, array profiles, `beforeGate`), so the refusal is familiar. The resume cost is limited to runs 0.47.0 started, and `--reload-config` already exists for it. The mixed-version cost on one machine is real but temporary, and a separate PHAX_HOME solves it. §5 (r-older-refused, r-upgrade-*, r-snapshot-older) and §6 assume this option. read-frozen drops those requirements and adds a lift. read-and-warn adds a warning and defers the refusal.
 
+Decision: refuse-and-upgrade — by operator (Rémy Loubradou), 2026-12-14
+Why: Decided by the operator on 2026-12-14. Advocate: The strongest case for read-frozen: a team upgrades phax and every command and paused run keeps working, with no refusal, no commit and no mixed-version hazard on a shared machine. Principles: S1, S3, C1. Reversibility: costly. Revised: none.
+
 ### q-local-schema — What happens to the local phax.schema.json and phax.user.schema.json once `$schema` names the published URL? (Keeping the local file as the `$schema` target is not an option: the direction requires `$schema` to name the published release.)
 
 - published-url — The published URL only: `phax init` and `phax schema upgrade` stop writing the two local files. phax.json goes from {"$schema": "./phax.schema.json", "version": 1, …} plus phax.schema.json and phax.user.schema.json to {"$schema": "https://docs.phax.run/schemas/phax-config/0.48.0.json", …} and no local schema file — abandons: Offline validation while typing. An editor fetches the URL, so with no network and no cached copy phax.json is not checked in the editor. `phax validate` still checks it.
 - both — `$schema` names the URL, and phax keeps writing phax.schema.json and phax.user.schema.json for an editor mapped to them by its own settings. phax.json goes from {"$schema": "./phax.schema.json", "version": 1, …} to {"$schema": "https://docs.phax.run/schemas/phax-config/0.48.0.json", …}, and phax.schema.json is still regenerated — abandons: One schema for phax.json. The local file comes from the installed binary and the URL from the published release, so two schemas can disagree, and every repository keeps two generated files in step for an editor setting few people make.
 
 Recommendation: published-url — The published snapshot is frozen and served at a URL that stays up for good. It is exactly the shape that phax and the parity check hold the file to, so the local copy only adds a second source that can drift. Editors cache fetched schemas, and the offline loss touches typing hints only: `phax validate` is unaffected. r-no-local-schema and the `phax init` and `phax schema upgrade` surfaces assume this option. Choosing both keeps the editor-schema functions and the two written-file records.
+
+Decision: published-url — by operator (Rémy Loubradou), 2026-12-14
+Why: Decided by the operator on 2026-12-14. Advocate: The strongest case for both: someone working offline, or behind a proxy that blocks the URL, still gets editor checking from a file in the repository. Principles: S1, S4. Reversibility: cheap. Revised: none.
 
 ### q-overlays — Are phax.local.json and the phax home's config.json their own format, or phax.json's format with every key optional?
 
@@ -525,6 +535,9 @@ Recommendation: published-url — The published snapshot is frozen and served at
 
 Recommendation: own-format — phax already decodes the overlays with their own schema and already has a corpus subject for them. Two exact shapes keep the parity check meaningful. The cost of a shared key moving two stamps is mechanical, and the snapshot and corpus tooling absorbs it. r-overlay-format, the phax-user-overlay surface, and the second pending format id in the guard lift assume this option.
 
+Decision: own-format — by operator (Rémy Loubradou), 2026-12-14
+Why: Decided by the operator on 2026-12-14. Advocate: The strongest case for same-format-optional: one format means a new configuration key is declared, snapshotted and covered once, and a reader learns a single URL for every layer. Principles: S1, C2. Reversibility: irreversible. Revised: none.
+
 ### q-run-copy — What becomes of `<run folder>/phax.json`, the merged configuration run start writes and nothing reads? It was deferred to this spec by stamped-run-files-follow-up.
 
 - drop-copy — Stop writing it: config-snapshot.json is the run's record of its configuration. The run folder goes from holding phax.json {"$schema": "./phax.schema.json", "version": 1, "name": "garden", …merged…} to having no phax.json — abandons: The effective configuration in one file. A reader who opened it now merges the snapshot's layers or runs `phax validate` on the run's base.
@@ -532,9 +545,8 @@ Recommendation: own-format — phax already decodes the overlays with their own 
 
 Recommendation: drop-copy — No module reads the copy, and config-snapshot.json has recorded the layers exactly since 0.45.0, reloads included. Stamping the copy would publish a second, staler record under a format that claims to be a phax.json. Dropping it makes 'every run-folder JSON file is stamped' true without an exception. r-no-run-copy and its surface assume this option.
 
-## 9b. Arbitrated questions
-
-None.
+Decision: drop-copy — by operator (Rémy Loubradou), 2026-12-14
+Why: Decided by the operator on 2026-12-14. Advocate: The strongest case for stamp-copy: someone debugging a run reads the effective merged configuration in one file, without redoing the merge of three layers by hand. Principles: S1, S4. Reversibility: cheap. Revised: none.
 
 ## 10. Implementation-planning note
 
@@ -577,3 +589,10 @@ Page: docs/upgrading.md (the 0.48.0 entry and 'After every upgrade')
 Reader: An operator whose project, overlays and maybe paused runs were configured for phax 0.47, upgrading to 0.48.0. They want to know why every command now stops, the one command that fixes it, what it changes in their files, and what happens to a run already in flight.
 
 Example: `phax validate` refused with exit 2, naming phax.json and phax.local.json. Then `phax schema upgrade`, whose `git diff phax.json` shows only `$schema` (now `https://docs.phax.run/schemas/phax-config/0.48.0.json`) and `version` removed. Then deleting phax.schema.json and phax.user.schema.json, and `phax resume garden-sync --reload-config` for a run 0.47.0 started.
+
+## 12. Decision log
+
+- 2026-12-14 q-upgrade-path decided refuse-and-upgrade — operator (Rémy Loubradou)
+- 2026-12-14 q-local-schema decided published-url — operator (Rémy Loubradou)
+- 2026-12-14 q-overlays decided own-format — operator (Rémy Loubradou)
+- 2026-12-14 q-run-copy decided drop-copy — operator (Rémy Loubradou)
