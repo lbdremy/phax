@@ -144,7 +144,7 @@ A command reports each file it wrote on this call as a written-file record: `{ p
 - `format` is the document's `$schema`, or `null` when the file names none.
 - `digest` is `sha256:` followed by 64 lowercase hex digits, taken from the file read back after the write.
 
-Every JSON file a run writes names its format except one, which carries an integer `version` instead: the run's copy of `phax.json`. So a record's `format` is that document's `$schema`, `code-review-session.json` and `global-file-reconciliation.json` included, and `null` for that one. A Markdown file names none.
+Every JSON file a run writes names its format, so its record's `format` is that document's `$schema`, `code-review-session.json` and `global-file-reconciliation.json` included. A Markdown file names none.
 
 ```
 $ phax review-code garden-sync --headless --json | jq '.written[] | select(.path | endswith("code-review-session.json")) | .format'

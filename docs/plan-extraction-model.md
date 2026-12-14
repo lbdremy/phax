@@ -13,6 +13,7 @@ Example `phax.json` override:
 
 ```json
 {
+  "$schema": "https://docs.phax.run/schemas/phax-config/0.48.0.json",
   "agent": {
     "backend": "claude-code-cli",
     "extractPlan": {

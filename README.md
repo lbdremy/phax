@@ -147,7 +147,7 @@ exec zsh
 
 ## Set up a project
 
-`phax init` writes `phax.json` at the root of your repository, with the JSON Schemas your editor uses to check it (`phax.schema.json`, `phax.user.schema.json`). In a terminal it asks a few questions, pre-filled from your `package.json`: the project's name, its gate commands, whether to review and publish runs automatically, and whether to keep records. Elsewhere it takes the detected defaults.
+`phax init` writes `phax.json` at the root of your repository. Its `$schema` names the published `phax-config` format, which your editor reads to check the file. In a terminal it asks a few questions, pre-filled from your `package.json`: the project's name, its gate commands, whether to review and publish runs automatically, and whether to keep records. Elsewhere it takes the detected defaults.
 
 ```bash
 phax init            # asks, or takes the defaults when there is no terminal
@@ -159,17 +159,21 @@ A `phax.json` looks like this:
 
 ```json
 {
-  "$schema": "./phax.schema.json",
-  "version": 1,
+  "$schema": "https://docs.phax.run/schemas/phax-config/0.48.0.json",
   "name": "my-project",
   "commands": { "setup": ["pnpm install"] },
+  "beforeGate": [],
   "gateProfiles": {
-    "standard": [
-      { "command": "pnpm typecheck", "surface": "local", "firing": "every-phase" },
-      { "command": "pnpm test", "surface": "local", "firing": "every-phase" },
-      { "command": "pnpm lint", "surface": "structural", "firing": "every-phase" },
-      { "command": "pnpm build", "surface": "product", "firing": "terminal" }
-    ]
+    "standard": {
+      "protectedPaths": [],
+      "beforeGate": [],
+      "steps": [
+        { "command": "pnpm typecheck", "surface": "local", "firing": "every-phase" },
+        { "command": "pnpm test", "surface": "local", "firing": "every-phase" },
+        { "command": "pnpm lint", "surface": "structural", "firing": "every-phase" },
+        { "command": "pnpm build", "surface": "product", "firing": "terminal" }
+      ]
+    }
   },
   "protectedPaths": [".oxlintrc.json", "tsconfig.json"],
   "review": { "compliance": { "enabled": true } },
@@ -187,14 +191,14 @@ A `phax.json` looks like this:
 - **`records`** is written by `phax init` or `phax records init` — see [Records](#records).
 - **`protectedPaths`** lists the files whose change is the operator's decision: no phase may create, change, delete or rename them. The `phax.json` phax loads is protected too. It is accepted in `phax.json` only, and `phax validate` lists the protected paths.
 
-**Layers.** `phax.json` is the team's baseline. Two more files can add to it: `config.json` in the [phax home](docs/phax-home.md) (`~/.phax/config.json` unless `PHAX_HOME` is set) for your machine, and `phax.local.json` (gitignored) for you in this repository. A scalar takes the most personal value. An allowlist (`security.filesystem.allowRead|allowWrite`, `security.agentCommands`, `security.mcp.allow`) is the union of all layers, so a personal layer can add to the project's security baseline but never remove from it. Gate profiles merge by name.
+**Layers.** `phax.json` is the team's baseline. Two more files can add to it: `config.json` in the [phax home](docs/phax-home.md) (`~/.phax/config.json` unless `PHAX_HOME` is set) for your machine, and `phax.local.json` (gitignored) for you in this repository. Each of the two starts with `"$schema": "https://docs.phax.run/schemas/phax-user-overlay/0.48.0.json"`. A scalar takes the most personal value. An allowlist (`security.filesystem.allowRead|allowWrite`, `security.agentCommands`, `security.mcp.allow`) is the union of all layers, so a personal layer can add to the project's security baseline but never remove from it. Gate profiles merge by name.
 
 **Check and upgrade.**
 
 ```bash
 phax validate                          # check phax.json and its layers, no side effects
 phax validate --plan phax-plan.json    # and an extracted plan
-phax schema upgrade                    # after upgrading phax: regenerate the editor schemas
+phax schema upgrade                    # after upgrading phax: stamp older layers, changing only $schema and version
 ```
 
 ## Specs and plans
@@ -870,7 +874,10 @@ It still skips the files the phase created. A partial command cannot join two li
 ### Brief provider
 
 ```json
-{ "brief": { "command": "node ./brief.mjs", "push": "findings" } }
+{
+  "$schema": "https://docs.phax.run/schemas/phax-config/0.48.0.json",
+  "brief": { "command": "node ./brief.mjs", "push": "findings" }
+}
 ```
 
 A brief tells the agent which rules cover some paths, what fails there and how to fix it. Declare `brief` in `phax.json`, `phax.local.json` or `~/.phax/config.json`; the nearest layer that declares it wins whole, `command` and `push` together. Both keys are required: a `brief` without `push`, or with any other value, fails config loading with exit 2. phax ties the brief to no gate step: a brief informs and never blocks, and the gate still decides. phax judges nothing in the report; it only reads it by its `$schema`.
@@ -979,7 +986,10 @@ In `secure` mode the in-phase agent is granted `phax brief` (source `brief` in `
 An architecture provider tells a planner how the repository is built:
 
 ```json
-{ "architecture": { "command": "acme-guard architecture" } }
+{
+  "$schema": "https://docs.phax.run/schemas/phax-config/0.48.0.json",
+  "architecture": { "command": "acme-guard architecture" }
+}
 ```
 
 `phax architecture [path]…` prints the report the provider answers, the Markdown body then each part (id, name, description, globs), for the whole repository or the parts that hold the paths. When `phax.json` declares `assignments`, it then lists the bounds. With no provider configured it prints one line telling the agent to read the code and its documentation, followed by the bounds when declared, and exits 1; it writes nothing either way. A headless plan authoring session is told whether a provider is configured or bounds are declared, and is granted this command when either is. See [Architecture provider](docs/architecture-provider.md) for the request, the report and the limits a provider runs under.
@@ -989,7 +999,10 @@ An architecture provider tells a planner how the repository is built:
 An acceptance provider judges the two phases of an acceptance pair: the phase that writes the acceptance tests and the phase that passes them.
 
 ```json
-{ "acceptance": { "command": "node scripts/acceptance-verdicts.mjs" } }
+{
+  "$schema": "https://docs.phax.run/schemas/phax-config/0.48.0.json",
+  "acceptance": { "command": "node scripts/acceptance-verdicts.mjs" }
+}
 ```
 
 At the gate of each of the two phases, after every configured step passed, phax runs the command (split on spaces, no shell, in the phase worktree, 120-second limit) and sends it an `acceptance-request` on stdin. The verdict is `authored` at the acceptance phase, where every test must carry the runner's expected-failure marker, and `passed` at the passing phase, which may only remove those markers; the request then also names the acceptance phase's commit. The provider answers a `gate-report` on stdout, judged like any report step: findings go to the fix loop, a refusal pauses the phase with exit 4, and a fix loop that runs out on a failing acceptance test exits 4 too. The request is saved as `checks-attempt-NN.acceptance-request.json`. When no provider is configured, `phax plans lint` reports an `acceptance` error on every acceptance phase and exits 1, and `phax run` and `phax resume` refuse the plan with exit 11; none of them spawns the provider. A committed acceptance phase is not reset, so when the passing phase shows that the acceptance test itself is wrong, correct it in the stopped phase (`phax enter-phase <run> <phase>`) and run `phax resume <run> --yes --skip-acceptance`: that phase's configured gate still runs, with the usual fix loop, its acceptance step is recorded `skipped`, and `acceptance` is then not among its verified surfaces or the run's. To review the acceptance tests before they are passed, hold the acceptance phases with `phax run --hold acceptance`: a correction to an acceptance test file is judged again with the `authored` verdict at the close (see [Reviews inside an acceptance pair](#reviews-inside-an-acceptance-pair)). phax knows no test framework: the provider does. See [Acceptance phases](docs/acceptance-phases.md) for the formats, a worked example and how to write the plan. The phax repository carries a Vitest acceptance provider that compares syntax trees in [`examples/vitest-acceptance/`](examples/vitest-acceptance/), declared in its own `phax.json` as `node examples/vitest-acceptance/main.mjs` and shipped in no package: copy it and adapt it to your runner.
@@ -1000,6 +1013,7 @@ The repository's owner can bound which model, at which efforts, a phase takes wh
 
 ```json
 {
+  "$schema": "https://docs.phax.run/schemas/phax-config/0.48.0.json",
   "assignments": [
     {
       "kind": "part",
@@ -1022,7 +1036,10 @@ A `part` bound names an architecture-report part by its id; a `globs` bound list
 ### Plan auditor
 
 ```json
-{ "planAuditor": { "command": "node ./audit-plan.mjs" } }
+{
+  "$schema": "https://docs.phax.run/schemas/phax-config/0.48.0.json",
+  "planAuditor": { "command": "node ./audit-plan.mjs" }
+}
 ```
 
 Reviews a plan's shape for `phax plans lint` (never during a run). It receives every phase's planned files, `{"phases": [{"id", "files"}]}` — nothing else leaves phax — and answers `{"findings": [{"message", "phases": [...]}]}`. Its findings are warnings; a provider that fails or takes more than 30 seconds becomes one warning saying why.
@@ -1031,7 +1048,7 @@ Reviews a plan's shape for `phax plans lint` (never during a run). It receives e
 
 ## Persisted formats
 
-Every file of a format below that phax saves as JSON starts with `$schema`, naming its format and that format's shape — the release that last changed the format, not the release that wrote the file — for example `https://docs.phax.run/schemas/run-status/0.17.0.json`. Each URL serves that format's JSON Schema, and stays up for good. In a run folder, every JSON file phax writes starts with `$schema` except the run's copy of `phax.json`, which carries an integer `version`. Each format's JSON Schema refuses what the package refuses, with two exceptions. First, the rules JSON Schema cannot express: a stamp newer than the package or older than its first supported release, and a planned path whose `..` segments leave the repository or leave nothing. Second, a published JSON Schema never changes, so a few rules missing from one stay missing: `phax-plan-extraction` 0.38.0 accepts a planned path that is empty, starts or ends with `/`, or holds a backslash, and `finding-fate-record-manifest` 0.40.0 accepts `pathClasses` out of order. The package refuses all of them.
+Every file of a format below that phax saves as JSON starts with `$schema`, naming its format and that format's shape — the release that last changed the format, not the release that wrote the file — for example `https://docs.phax.run/schemas/run-status/0.17.0.json`. Each URL serves that format's JSON Schema, and stays up for good. In a run folder, every JSON file phax writes starts with `$schema`. Each format's JSON Schema refuses what the package refuses, with two exceptions. First, the rules JSON Schema cannot express: a stamp newer than the package or older than its first supported release, and a planned path whose `..` segments leave the repository or leave nothing. Second, a published JSON Schema never changes, so a few rules missing from one stay missing: `phax-plan-extraction` 0.38.0 accepts a planned path that is empty, starts or ends with `/`, or holds a backslash, and `finding-fate-record-manifest` 0.40.0 accepts `pathClasses` out of order. The package refuses all of them.
 
 Files written before 0.17.0 have no `$schema`. Nor do `security.json`, `config-snapshot.json`, `publication.json`, `code-review-session.json`, `agent-binding.json`, `global-file-reconciliation.json`, `model-resolution.json` and `adjust-plan-sessions/<plan>/session.json` written before 0.47.0; each reads as its format's `pre-schema` shape. A `security.json` or `config-snapshot.json` without `$schema` is read only as a record: the package parses it, and phax refuses it in a run it would continue.
 
