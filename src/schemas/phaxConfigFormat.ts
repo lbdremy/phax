@@ -5,8 +5,10 @@
 // read by the frozen pre-schema module, through the bridge
 // (src/schemas/persisted.ts) only. Every schema value the layer shapes are
 // built from lives here with its description, so the editor schema and the
-// published JSON Schema carry the same hover help. The user overlay's shape
-// (phax.local.json and the phax home's config.json) lives here too.
+// published JSON Schema carry the same hover help. The `phax-user-overlay`
+// format (phax.local.json and the phax home's config.json) lives here too:
+// `$schema` required and every other key optional. Its 0.47 shape (no
+// `$schema`) is read by its own frozen pre-schema module, through the bridge.
 //
 // In the schemas package closure: it imports only effect and src/schemas/
 // modules, never phaxConfig.ts (phax's resolution of the layers) nor a domain
@@ -337,8 +339,13 @@ export const decodePhaxConfigFile = Schema.decodeUnknownResult(PhaxConfigFileSch
   reportInput: true,
 });
 
-/** A user overlay: phax.local.json beside phax.json, or config.json in the phax home. */
-export const PhaxUserOverlaySchema = Schema.Struct({
+/**
+ * A user overlay as written: phax.local.json beside phax.json, or config.json in
+ * the phax home. `$schema` first, naming the phax-user-overlay shape; every other
+ * key optional. Any key it does not name is refused, `version` included.
+ */
+export const PhaxUserOverlayFileSchema = Schema.Struct({
+  $schema: schemaUrlField("phax-user-overlay"),
   state: Schema.optional(
     Schema.Struct({
       root: Schema.NonEmptyString,
@@ -385,9 +392,16 @@ export const PhaxUserOverlaySchema = Schema.Struct({
   workspaces: Schema.optional(Schema.Array(WorkspaceSchema)),
 });
 
-export type PhaxUserOverlay = Schema.Schema.Type<typeof PhaxUserOverlaySchema>;
+export type PhaxUserOverlayFile = Schema.Schema.Type<typeof PhaxUserOverlayFileSchema>;
 
-export const decodePhaxUserOverlay = Schema.decodeUnknownResult(PhaxUserOverlaySchema, {
+/** A user overlay in memory: the file without its `$schema`. */
+export type PhaxUserOverlay = Omit<PhaxUserOverlayFile, "$schema">;
+
+/**
+ * Reads a user overlay in its current shape. Every issue is reported, so a
+ * refusal lists them all; a key it does not name, `version` included, is refused.
+ */
+export const decodePhaxUserOverlayFile = Schema.decodeUnknownResult(PhaxUserOverlayFileSchema, {
   onExcessProperty: "error",
   errors: "all",
   reportInput: true,

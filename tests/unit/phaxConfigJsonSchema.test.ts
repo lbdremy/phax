@@ -7,6 +7,7 @@ import {
 } from "../../src/schemas/phaxConfig.js";
 import { withoutAnnotations } from "../../packages/schemas/build/equivalence.js";
 import { PhaxConfigPreSchemaSchema } from "../../src/schemas/history/phax-config/pre-schema.js";
+import { PhaxUserOverlayPreSchemaSchema } from "../../src/schemas/history/phax-user-overlay/pre-schema.js";
 import { editorJsonSchema } from "../../src/schemas/schemaUrl.js";
 
 const SAFE_RECORDS_REMOTE = String.raw`^(?:https://|ssh://|git@[^\s:/]+:\S+$)`;
@@ -117,6 +118,7 @@ describe("getPhaxConfigJsonSchema", () => {
     const schema = getPhaxUserOverlayJsonSchema() as Record<string, unknown>;
     expect(Object.keys(schema["properties"] as object).toSorted()).toEqual(
       [
+        "$schema",
         "state",
         "agent",
         "commands",
@@ -193,17 +195,20 @@ describe("getPhaxConfigJsonSchema", () => {
     },
   );
 
-  // The committed phax.schema.json is the 0.47 shape's, which the frozen module keeps; the
-  // stamped shape is published as the phax-config format instead. 0.47 stated no rule for a
-  // records remote; the frozen module states its decoder's pattern, set aside here.
-  it("commits root schema files equal to the ones the 0.47 shape and the overlay generate", () => {
+  // The committed phax.schema.json and phax.user.schema.json are the 0.47 shapes', which the
+  // frozen modules keep; the stamped shapes are published as the phax-config and
+  // phax-user-overlay formats instead. 0.47 stated no rule for a records remote; the frozen
+  // module states its decoder's pattern, set aside here.
+  it("commits root schema files equal to the ones the 0.47 shapes generate", () => {
     const root = new URL("../../", import.meta.url).pathname;
     const committed = JSON.parse(readFileSync(join(root, "phax.schema.json"), "utf8"));
     const committedUser = JSON.parse(readFileSync(join(root, "phax.user.schema.json"), "utf8"));
     expect(committed).toEqual(
       withoutRemotePattern(JSON.parse(JSON.stringify(editorJsonSchema(PhaxConfigPreSchemaSchema)))),
     );
-    expect(committedUser).toEqual(JSON.parse(JSON.stringify(getPhaxUserOverlayJsonSchema())));
+    expect(committedUser).toEqual(
+      JSON.parse(JSON.stringify(editorJsonSchema(PhaxUserOverlayPreSchemaSchema))),
+    );
   });
 
   it("lists planAuditor.command as present, not required, with a description naming findings", () => {
@@ -391,10 +396,9 @@ function withoutRemotePattern(node: unknown): unknown {
   );
 }
 
-// phax.schema.json without its `$schema` and `version` properties or their `required` entries;
-// any other file as it is.
-function withoutStampKeys(file: string, schema: unknown): unknown {
-  if (file !== "phax.schema.json") return schema;
+// An editor schema without its `$schema` and `version` properties or their `required` entries
+// (`contract` then drops a `required` list left empty, as the overlay's is).
+function withoutStampKeys(schema: unknown): unknown {
   const properties = Object.fromEntries(
     entriesOf(jsonKey(schema, "properties")).filter(
       ([key]) => key !== "$schema" && key !== "version",
@@ -421,11 +425,10 @@ describe("the editor schemas against 0.35.0's", () => {
     const generated = JSON.parse(JSON.stringify(generate()));
     // 0.35.0 predates `code` (spec code-repository): leave it out of the generated schema.
     delete generated.properties?.code;
-    // 0.35.0 predates the stamp (spec stamped-phax-json): phax.json's `$schema` and `version`
-    // are set aside on both sides.
+    // 0.35.0 predates the stamp (spec stamped-phax-json): phax.json's `$schema` and `version`,
+    // and the overlay's `$schema`, are set aside on both sides.
     // 0.35.0 stated no rule for a records remote: the decoder's pattern is set aside.
-    const unstamped = (schema: unknown): unknown =>
-      withoutStampKeys(file, withoutRemotePattern(schema));
+    const unstamped = (schema: unknown): unknown => withoutStampKeys(withoutRemotePattern(schema));
     // 0.35.0 predates profile objects and before-gate steps (spec gate-tolerances): the
     // generated schema is compared with each profile read as its `steps` list, and
     // without the top-level `beforeGate`.

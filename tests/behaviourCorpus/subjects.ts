@@ -63,6 +63,7 @@ import {
   parseSecurityPosture,
   parseAdjustPlanSession,
   parsePhaxConfig,
+  parsePhaxUserOverlay,
   parseFindingList,
   parsePlanLint,
   parsePlanOverview,
@@ -261,6 +262,7 @@ import {
 } from "../../src/schemas/adjustPlanSession.js";
 import { decodeAdjustPlanSessionPreSchema } from "../../src/schemas/history/adjust-plan-session/pre-schema.js";
 import { decodePhaxConfigPreSchema } from "../../src/schemas/history/phax-config/pre-schema.js";
+import { decodePhaxUserOverlayPreSchema } from "../../src/schemas/history/phax-user-overlay/pre-schema.js";
 import { decodeFindingListFile, encodeFindingListFile } from "../../src/schemas/findingList.js";
 import { decodePlanLintFile, encodePlanLintFile } from "../../src/schemas/planLint.js";
 import { decodePlanOverviewFile, encodePlanOverviewFile } from "../../src/schemas/planOverview.js";
@@ -296,7 +298,6 @@ import {
   encodePhaseStatus,
   encodeRunStatus,
 } from "../../src/schemas/status.js";
-import { decodePhaxUserOverlay } from "../../src/schemas/phaxConfigFormat.js";
 import { decodeProviderConfig } from "../../src/schemas/providerConfig.js";
 import { decodeModelRouting } from "../../src/schemas/modelRouting.js";
 import { decodeTelemetryConfig } from "../../src/schemas/telemetryConfig.js";
@@ -386,11 +387,6 @@ function byDecoder(decoders: Readonly<Record<string, (raw: unknown) => Expected>
 
 // Each subject, with the phax call site it mirrors.
 const SUBJECTS = new Map<string, Subject>([
-  // src/app/loadConfig.ts readUserOverlay: decodePhaxUserOverlay(raw), formatConfigParseError(raw, …).
-  [
-    "config/phax-user-overlay",
-    (raw) => fromParse(decodePhaxUserOverlay(raw), (e) => formatConfigParseError(raw, e)),
-  ],
   // src/app/loadRouting.ts readProviderConfigFile: decodeProviderConfig, formatParseError.
   ["config/provider-config", (raw) => fromParse(decodeProviderConfig(raw), formatParseError)],
   // src/app/loadRouting.ts loadModelRouting: decodeModelRouting, formatParseError.
@@ -526,6 +522,7 @@ const PACKAGE_PARSERS: { readonly [F in FormatId]: PackageParse } = {
   "security-posture": parseSecurityPosture,
   "adjust-plan-session": parseAdjustPlanSession,
   "phax-config": parsePhaxConfig,
+  "phax-user-overlay": parsePhaxUserOverlay,
 };
 
 function isFormatId(id: string): id is FormatId {
@@ -545,8 +542,9 @@ function formatSubject(id: FormatId): Subject {
 // How a frozen decoder's refusal reads: as persisted.ts prints it
 // (`formatFirstViolation`; `formatPlanDocumentViolation` for the plan documents
 // phax reads with test-line context), or, where phax has no such path, as the
-// package's first issue, `<path>: <message>`; phax.json's every issue, as
-// readPhaxConfigFile lists them (`formatConfigParseError`).
+// package's first issue, `<path>: <message>`; a configuration layer's every
+// issue, as readPhaxConfigFile and readPhaxUserOverlayFile list them
+// (`formatConfigParseError`).
 type Render = "first" | "plan-document" | "package" | "config";
 
 function renderFrozen(render: Render, raw: unknown, error: Schema.SchemaError): string {
@@ -588,6 +586,7 @@ const FROZEN_SUBJECTS = new Map<string, Subject>([
   frozen("security-posture/pre-schema", decodeSecurityPosturePreSchema, "first"),
   frozen("adjust-plan-session/pre-schema", decodeAdjustPlanSessionPreSchema, "first"),
   frozen("phax-config/pre-schema", decodePhaxConfigPreSchema, "config"),
+  frozen("phax-user-overlay/pre-schema", decodePhaxUserOverlayPreSchema, "config"),
   frozen("compliance-review/0.17.0", decodeComplianceReviewV0_17_0, "first"),
   frozen("compliance-review/0.32.0", decodeComplianceReviewV0_32_0, "first"),
   frozen("compliance-review/pre-schema", decodeComplianceReviewPreSchema, "first"),

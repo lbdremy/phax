@@ -37,7 +37,9 @@ export const SCHEMA_URL_BASE = "https://docs.phax.run/schemas";
  * shape; then the adjust-plan session record, of spec
  * stamped-run-files-follow-up, with a pre-schema shape too; then phax.json,
  * of spec stamped-phax-json, whose pre-schema shape is the 0.47 one
- * (`version: 1`, any `$schema`).
+ * (`version: 1`, any `$schema`); then its user overlays (phax.local.json and
+ * the phax home's config.json), of the same spec, whose pre-schema shape is
+ * the 0.47 overlay, without `$schema`.
  */
 export const FORMAT_IDS = [
   "registry",
@@ -97,6 +99,7 @@ export const FORMAT_IDS = [
   "security-posture",
   "adjust-plan-session",
   "phax-config",
+  "phax-user-overlay",
 ] as const;
 
 export type FormatId = (typeof FORMAT_IDS)[number];

@@ -84,7 +84,7 @@ import {
   publicationFormat,
   securityPostureFormat,
 } from "../src/formats/runFiles.js";
-import { phaxConfigFormat } from "../src/formats/configLayers.js";
+import { phaxConfigFormat, phaxUserOverlayFormat } from "../src/formats/configLayers.js";
 
 export type { Excess };
 
@@ -172,6 +172,7 @@ export const FORMAT_DEFINITIONS: { readonly [F in FormatId]: CurrentShape } = {
   "security-posture": securityPostureFormat,
   "adjust-plan-session": adjustPlanSessionFormat,
   "phax-config": phaxConfigFormat,
+  "phax-user-overlay": phaxUserOverlayFormat,
   "cost-ledger": costLedgerFormat,
   "architecture-request": architectureRequestFormat,
   "architecture-report": architectureReportFormat,
@@ -235,6 +236,7 @@ const EXCESS: { readonly [F in JsonSchemaFormatId]: Excess } = {
   "security-posture": "error",
   "adjust-plan-session": "error",
   "phax-config": "error",
+  "phax-user-overlay": "error",
   "cost-ledger": "error",
   "architecture-request": "error",
   "architecture-report": "error",
@@ -292,6 +294,8 @@ const PRE_SCHEMA_EXCESS: { readonly [F in PreSchemaFormatId]: Excess | PerMember
   "adjust-plan-session": "error",
   // phax 0.47's phax.json decoder refused any key it did not name.
   "phax-config": "error",
+  // phax 0.47's user overlay decoder refused any key it did not name, `$schema` included.
+  "phax-user-overlay": "error",
 };
 
 function tableEntry(

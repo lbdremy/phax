@@ -2,7 +2,11 @@
 // stamped-phax-json §5.1, §5.3, §5.7, §5.15, §5.16, §5.17 and the §6 phax.json
 // surface): a stamped document reads as current, a 0.47 one as pre-schema, a
 // stamped one carrying `version` or stamped newer than this phax is refused, and
-// the code link reads `code` in either shape.
+// the code link reads `code` in either shape. phax.local.json and the phax
+// home's config.json as the stamped phax-user-overlay format (§5.2 and the §6
+// overlay surface): a stamped overlay reads as current, one without `$schema`
+// as pre-schema, and a local `$schema`, a stamped `version` and a newer stamp
+// are refused.
 import { readFileSync } from "node:fs";
 import { Result, Schema } from "effect";
 import { describe, expect, it } from "vitest";
@@ -11,7 +15,9 @@ import {
   currentSchemaUrl,
   readPhaxConfigCode,
   readPhaxConfigFile,
+  readPhaxUserOverlayFile,
   type PhaxConfigRead,
+  type PhaxUserOverlayRead,
 } from "../../../src/schemas/persisted.js";
 import {
   resolveAuthoringConfig,
@@ -19,6 +25,7 @@ import {
   resolveComplianceReviewConfig,
   resolvePublishConfig,
   type PhaxConfig,
+  type PhaxUserOverlay,
 } from "../../../src/schemas/phaxConfig.js";
 import { resolveRecordsConfig } from "../../../src/schemas/recordsConfig.js";
 import { PHAX_RELEASE } from "../../../src/schemas/release.js";
@@ -179,5 +186,113 @@ describe("ac-same-keys: a 0.47 phax.json stamped and stripped of version resolve
     expect(fromOriginal.shape).toBe("pre-schema");
 
     expect(resolved(projectLayer(fromStamped))).toEqual(resolved(projectLayer(fromOriginal)));
+  });
+});
+
+// ── phax-user-overlay ─────────────────────────────────────────────────────
+
+const LOCAL = "/work/garden/phax.local.json";
+
+// The spec's §6 overlay, before and after.
+const OVERLAY_BEFORE = {
+  publish: { auto: true },
+  security: { agentCommands: ["pnpm vitest run"] },
+};
+
+const OVERLAY_AFTER = { $schema: currentSchemaUrl("phax-user-overlay"), ...OVERLAY_BEFORE };
+
+describe("readPhaxUserOverlayFile", () => {
+  it("reads the §6 after example as the current shape, without its $schema", () => {
+    expect(readPhaxUserOverlayFile(LOCAL, OVERLAY_AFTER)).toEqual(
+      Result.succeed({ shape: "current", value: OVERLAY_BEFORE }),
+    );
+  });
+
+  it("reads the §6 before example, without $schema, as the pre-schema shape", () => {
+    expect(readPhaxUserOverlayFile(LOCAL, OVERLAY_BEFORE)).toEqual(
+      Result.succeed({ shape: "pre-schema", value: OVERLAY_BEFORE }),
+    );
+  });
+
+  it("refuses an overlay whose $schema names a local file, naming the file and $schema", () => {
+    const message = refusalOf(
+      readPhaxUserOverlayFile(LOCAL, { ...OVERLAY_BEFORE, $schema: "./x.json" }),
+    );
+    expect(message.startsWith(LOCAL)).toBe(true);
+    expect(message).toContain("$schema");
+  });
+
+  it("refuses a current stamp carrying version, naming the file and version", () => {
+    const message = refusalOf(readPhaxUserOverlayFile(LOCAL, { ...OVERLAY_AFTER, version: 1 }));
+    expect(message.startsWith(LOCAL)).toBe(true);
+    expect(message).toContain("version");
+  });
+
+  it("refuses a stamp one minor above this phax as newer, saying to upgrade", () => {
+    const newer = {
+      ...OVERLAY_BEFORE,
+      $schema: schemaUrl("phax-user-overlay", nextMinor(PHAX_RELEASE)),
+    };
+    const result = readPhaxUserOverlayFile(LOCAL, newer);
+    expect(Result.isFailure(result) && result.failure.reason).toBe("newer-release");
+    const message = refusalOf(result);
+    expect(message.startsWith(LOCAL)).toBe(true);
+    expect(message).toContain(
+      `configuration overlay ${nextMinor(PHAX_RELEASE)} is newer than this phax`,
+    );
+    expect(message).toContain("upgrade phax");
+  });
+});
+
+/** The overlay loadConfig takes from a read: a 0.47 one as read, holding neither key. */
+function overlayLayer(read: PhaxUserOverlayRead): PhaxUserOverlay {
+  return read.value;
+}
+
+/** The pure merge and resolutions loadConfig applies to a project layer and a local overlay. */
+function resolvedWithOverlay(project: PhaxConfig, localUser: PhaxUserOverlay): unknown {
+  const config = mergeConfigLayers({ project, localUser });
+  return {
+    raw: config,
+    security: resolveSecurityConfig(config.security, DEFAULT_SECURITY_PROFILE),
+    publish: resolvePublishConfig(config.publish),
+    complianceReview: resolveComplianceReviewConfig(config.review?.compliance),
+    codeReview: resolveCodeReviewConfig(config.review?.code),
+    authoring: resolveAuthoringConfig(config.authoring),
+    records: resolveRecordsConfig(config.records),
+  };
+}
+
+const overlayCorpusPath = new URL(
+  "../../behaviourCorpus/cases/formats/phax-user-overlay.json",
+  import.meta.url,
+);
+const overlayCorpus = parseCorpusFile(
+  readFileSync(overlayCorpusPath, "utf8"),
+  overlayCorpusPath.pathname,
+);
+const overlayPreSchemaAccepted =
+  "format" in overlayCorpus
+    ? (overlayCorpus.shapes["pre-schema"] ?? []).filter((c) => c.expected?.ok === true)
+    : [];
+
+describe("ac-same-keys: a 0.47 overlay, stamped, resolves the same over the same project layer", () => {
+  const project = projectLayer(Result.getOrThrow(readPhaxConfigFile(FILE, AFTER)));
+
+  it("has pre-schema accepted cases to check", () => {
+    expect(overlayPreSchemaAccepted.length).toBeGreaterThan(0);
+  });
+
+  it.each(overlayPreSchemaAccepted.map((c) => [c.name, c.input] as const))("%s", (_name, input) => {
+    const stamped = { $schema: currentSchemaUrl("phax-user-overlay"), ...decodeJsonObject(input) };
+
+    const fromStamped = Result.getOrThrow(readPhaxUserOverlayFile(LOCAL, stamped));
+    expect(fromStamped.shape).toBe("current");
+    const fromOriginal = Result.getOrThrow(readPhaxUserOverlayFile(LOCAL, input));
+    expect(fromOriginal.shape).toBe("pre-schema");
+
+    expect(resolvedWithOverlay(project, overlayLayer(fromStamped))).toEqual(
+      resolvedWithOverlay(project, overlayLayer(fromOriginal)),
+    );
   });
 });

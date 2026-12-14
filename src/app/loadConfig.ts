@@ -40,9 +40,12 @@ import {
 } from "../schemas/phaxConfig.js";
 import { resolveSecurityConfig, DEFAULT_SECURITY_PROFILE } from "../schemas/securityConfig.js";
 import { resolveRecordsConfig } from "../schemas/recordsConfig.js";
-import { decodePhaxUserOverlay } from "../schemas/phaxConfigFormat.js";
-import { readPhaxConfigFile, type PhaxConfigRead } from "../schemas/persisted.js";
-import { formatConfigParseError } from "../schemas/formatError.js";
+import {
+  readPhaxConfigFile,
+  readPhaxUserOverlayFile,
+  type PhaxConfigRead,
+  type PhaxUserOverlayRead,
+} from "../schemas/persisted.js";
 import { architectureGlobProblem } from "../schemas/architecture.js";
 
 const MISSING_NAME_MESSAGE = `PHAX project name is missing in phax.json. Add a name field, for example: name: "louloupapers".`;
@@ -715,16 +718,22 @@ function validateUserOverlay(
   if (protectionRefusal) return Result.fail(protectionRefusal);
   const partialRefusal = partialCommandsError(raw, filePath);
   if (partialRefusal) return Result.fail(partialRefusal);
-  const decoded = decodePhaxUserOverlay(raw);
-  if (Result.isFailure(decoded)) {
+  const read = readPhaxUserOverlayFile(filePath, raw);
+  if (Result.isFailure(read)) {
     return Result.fail(
-      new ConfigValidationError({
-        message: `Invalid user config at "${filePath}":\n${formatConfigParseError(raw, decoded.failure)}`,
-        path: filePath,
-      }),
+      new ConfigValidationError({ message: read.failure.message, path: filePath }),
     );
   }
-  return Result.succeed(decoded.success);
+  return Result.succeed(overlayLayerValue(read.success));
+}
+
+/**
+ * A user overlay's value as the bridge read it. A stamped overlay is its current value. One in
+ * the 0.47 shape (no `$schema`) is used as read, a transitional read, until phase-05 of the
+ * stamped-phax-json plan refuses such a layer before any other check.
+ */
+function overlayLayerValue(read: PhaxUserOverlayRead): PhaxUserOverlay {
+  return read.value;
 }
 
 export interface ConfigSources {
@@ -816,7 +825,9 @@ export type LoadConfigError = ConfigValidationError;
 /**
  * The state root of `home` outside any project: the `state.root` its own config.json declares,
  * read and checked as loadConfig reads that layer (`~` as the user's home), else `home.path`. A
- * config.json that does not load is refused as it is in a project.
+ * config.json that does not load is refused as it is in a project. The layer is read through the
+ * bridge (`readPhaxUserOverlayFile`, in `validateUserOverlay`), so a config.json in the 0.47
+ * shape is the same transitional read as in a project (`overlayLayerValue`).
  */
 export function homeStateRoot(home: UsableHome): Result.Result<string, LoadConfigError> {
   const path = phaxHomeFile(home, "config.json");

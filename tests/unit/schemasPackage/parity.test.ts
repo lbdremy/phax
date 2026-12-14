@@ -16,6 +16,7 @@ import {
   parseSecurityPosture,
   parseAdjustPlanSession,
   parsePhaxConfig,
+  parsePhaxUserOverlay,
   parseHandoffFindings,
   parsePhaseHandoff,
   parseFindingList,
@@ -92,7 +93,10 @@ import { decodeGlobalFileReconciliationFile } from "../../../src/schemas/globalR
 import { decodeConfigSnapshotFile } from "../../../src/schemas/configSnapshot.js";
 import { decodeSecurityPostureFile } from "../../../src/schemas/securityPosture.js";
 import { decodeAdjustPlanSessionFile } from "../../../src/schemas/adjustPlanSession.js";
-import { decodePhaxConfigFile } from "../../../src/schemas/phaxConfigFormat.js";
+import {
+  decodePhaxConfigFile,
+  decodePhaxUserOverlayFile,
+} from "../../../src/schemas/phaxConfigFormat.js";
 import { decodePhaseHandoffFile } from "../../../src/schemas/phaseHandoff.js";
 import { decodeFindingListFile } from "../../../src/schemas/findingList.js";
 import { decodePlanLintFile } from "../../../src/schemas/planLint.js";
@@ -169,8 +173,11 @@ interface FormatParity {
   readonly phax: Decode;
   /** A key and a value of the wrong type for it. */
   readonly wrongType: readonly [string, unknown];
-  /** A key the format requires. */
-  readonly required: string;
+  /**
+   * A key the format requires beside `$schema`; null for a format whose current shape requires
+   * no other key (a user overlay), where a document without `$schema` is its pre-schema shape.
+   */
+  readonly required: string | null;
   /** How phax's decoder treats a key its schema does not name. */
   readonly excess: "error" | "ignore";
 }
@@ -532,6 +539,14 @@ const FORMATS: { readonly [F in FormatId]: FormatParity } = {
     required: "gateProfiles",
     excess: "error",
   },
+  "phax-user-overlay": {
+    id: "phax-user-overlay",
+    parse: parsePhaxUserOverlay,
+    phax: decodePhaxUserOverlayFile,
+    wrongType: ["publish", true],
+    required: null,
+    excess: "error",
+  },
   "code-review-session": {
     id: "code-review-session",
     parse: parseCodeReviewSession,
@@ -646,7 +661,15 @@ describe.each(FORMAT_IDS.map((id) => FORMATS[id]))(
     const cases: ReadonlyArray<Case> = [
       ["the valid document", valid, "accepted"],
       [`a wrong type at ${key}`, withKey(valid, key, wrong), "rejected"],
-      [`a missing ${format.required}`, withoutKey(valid, format.required), "rejected"],
+      ...(format.required === null
+        ? []
+        : [
+            [
+              `a missing ${format.required}`,
+              withoutKey(valid, format.required),
+              "rejected",
+            ] as const,
+          ]),
       [
         "one unknown key",
         withKey(valid, "owner", "example"),

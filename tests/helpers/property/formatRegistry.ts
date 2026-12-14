@@ -25,6 +25,7 @@ import {
   SecurityPostureSchema,
   AdjustPlanSessionSchema,
   PhaxConfigSchema,
+  PhaxUserOverlaySchema,
   ComplianceReviewAnswerSchema,
   ComplianceReviewSchema,
   CostLedgerSchema,
@@ -82,6 +83,7 @@ import {
   parseSecurityPosture,
   parseAdjustPlanSession,
   parsePhaxConfig,
+  parsePhaxUserOverlay,
   parseComplianceReviewAnswer,
   parseComplianceReview,
   parseCostLedger,
@@ -140,6 +142,7 @@ import { ConfigSnapshotPreSchemaSchema } from "../../../src/schemas/history/conf
 import { SecurityPosturePreSchemaSchema } from "../../../src/schemas/history/security-posture/pre-schema.js";
 import { AdjustPlanSessionPreSchemaSchema } from "../../../src/schemas/history/adjust-plan-session/pre-schema.js";
 import { PhaxConfigPreSchemaSchema } from "../../../src/schemas/history/phax-config/pre-schema.js";
+import { PhaxUserOverlayPreSchemaSchema } from "../../../src/schemas/history/phax-user-overlay/pre-schema.js";
 import { ComplianceReviewV0_17_0Schema } from "../../../src/schemas/history/compliance-review/0.17.0.js";
 import { ComplianceReviewV0_32_0Schema } from "../../../src/schemas/history/compliance-review/0.32.0.js";
 import { ComplianceReviewPreSchemaSchema } from "../../../src/schemas/history/compliance-review/pre-schema.js";
@@ -230,6 +233,7 @@ import {
   readSecurityPostureFile,
   readAdjustPlanSessionFile,
   readPhaxConfigFile,
+  readPhaxUserOverlayFile,
   readComplianceReviewFile,
   readCostLedgerFile,
   readDocumentSidecar,
@@ -573,11 +577,14 @@ const definedEntries = (record: Readonly<Record<string, unknown>>): Document =>
       .map(([key, inner]) => [key, definedOnly(inner)]),
   );
 
-/** phax.json's optional keys admit `undefined`, which a JSON file cannot hold: the key is left out. */
+/**
+ * A configuration layer's optional keys (phax.json's, a user overlay's) admit `undefined`, which
+ * a JSON file cannot hold: the key is left out.
+ */
 const unsetKeysAreAbsent: Repair = {
   name: "unset-keys-are-absent",
   reason:
-    "a phax.json is JSON, which holds no undefined: an optional key the file does not set is absent, and readPhaxConfigFile reads it absent",
+    "a configuration layer (phax.json, a user overlay) is JSON, which holds no undefined: an optional key the file does not set is absent, and readPhaxConfigFile and readPhaxUserOverlayFile read it absent",
   repair: definedEntries,
 };
 
@@ -1000,6 +1007,9 @@ const FROZEN_SPECS: { readonly [F in FormatId]?: ReadonlyArray<FrozenSpec> } = {
   "phax-config": [
     shape("pre-schema", PhaxConfigPreSchemaSchema, { repairs: [unsetKeysAreAbsent] }),
   ],
+  "phax-user-overlay": [
+    shape("pre-schema", PhaxUserOverlayPreSchemaSchema, { repairs: [unsetKeysAreAbsent] }),
+  ],
   "spec-approvals": [shape("pre-schema", SpecApprovalsPreSchemaSchema)],
   "phase-record-manifest": [
     shape("pre-schema", PhaseRecordManifestPreSchemaSchema),
@@ -1419,6 +1429,14 @@ export const FORMAT_REGISTRY: { readonly [F in FormatId]: FormatEntry & { readon
     repairs: [unsetKeysAreAbsent],
     phax: read(runFile(readPhaxConfigFile)),
     parse: fromPackage(parsePhaxConfig),
+  }),
+  // phax never writes a user overlay: it is the operator's file. write: the format's Schema
+  // encoder (`entry` encodes through `schema`).
+  "phax-user-overlay": entry("phax-user-overlay", {
+    schema: PhaxUserOverlaySchema,
+    repairs: [unsetKeysAreAbsent],
+    phax: read(runFile(readPhaxUserOverlayFile)),
+    parse: fromPackage(parsePhaxUserOverlay),
   }),
 };
 

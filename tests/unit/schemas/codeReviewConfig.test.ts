@@ -3,9 +3,14 @@ import { describe, expect, it } from "vitest";
 import { resolveCodeReviewConfig } from "../../../src/schemas/phaxConfig.js";
 import {
   decodePhaxConfigFile,
-  decodePhaxUserOverlay,
+  decodePhaxUserOverlayFile,
 } from "../../../src/schemas/phaxConfigFormat.js";
 import { currentSchemaUrl } from "../../../src/schemas/persisted.js";
+
+// A user overlay as phax reads it today: stamped, then the keys under test.
+function decodePhaxUserOverlay(raw: Readonly<Record<string, unknown>>) {
+  return decodePhaxUserOverlayFile({ $schema: currentSchemaUrl("phax-user-overlay"), ...raw });
+}
 
 const minimalValidPhaxConfig = {
   $schema: currentSchemaUrl("phax-config"),

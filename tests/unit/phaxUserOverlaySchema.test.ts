@@ -1,16 +1,24 @@
 import { Result } from "effect";
 import { describe, expect, it } from "vitest";
 import { getPhaxUserOverlayJsonSchema } from "../../src/schemas/phaxConfig.js";
-import { decodePhaxUserOverlay } from "../../src/schemas/phaxConfigFormat.js";
+import { decodePhaxUserOverlayFile } from "../../src/schemas/phaxConfigFormat.js";
+import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 
-describe("decodePhaxUserOverlay", () => {
-  it("accepts an empty object", () => {
-    const result = decodePhaxUserOverlay({});
-    expect(Result.isSuccess(result)).toBe(true);
+const STAMP = currentSchemaUrl("phax-user-overlay");
+
+// An overlay as phax reads it today: stamped, then the keys under test.
+function decodeStamped(keys: Readonly<Record<string, unknown>>) {
+  return decodePhaxUserOverlayFile({ $schema: STAMP, ...keys });
+}
+
+describe("decodePhaxUserOverlayFile", () => {
+  it("accepts an overlay holding only its $schema", () => {
+    const result = decodeStamped({});
+    expect(result).toEqual(Result.succeed({ $schema: STAMP }));
   });
 
   it("accepts only state.root", () => {
-    const result = decodePhaxUserOverlay({ state: { root: "~/.mystate" } });
+    const result = decodeStamped({ state: { root: "~/.mystate" } });
     expect(Result.isSuccess(result)).toBe(true);
     if (Result.isSuccess(result)) {
       expect(result.success.state?.root).toBe("~/.mystate");
@@ -18,7 +26,7 @@ describe("decodePhaxUserOverlay", () => {
   });
 
   it("accepts only security.profile", () => {
-    const result = decodePhaxUserOverlay({ security: { profile: "unsafe" } });
+    const result = decodeStamped({ security: { profile: "unsafe" } });
     expect(Result.isSuccess(result)).toBe(true);
     if (Result.isSuccess(result)) {
       expect(result.success.security?.profile).toBe("unsafe");
@@ -26,7 +34,7 @@ describe("decodePhaxUserOverlay", () => {
   });
 
   it("accepts a partial agent block", () => {
-    const result = decodePhaxUserOverlay({ agent: { maxFixAttempts: 3 } });
+    const result = decodeStamped({ agent: { maxFixAttempts: 3 } });
     expect(Result.isSuccess(result)).toBe(true);
     if (Result.isSuccess(result)) {
       expect(result.success.agent?.maxFixAttempts).toBe(3);
@@ -34,7 +42,7 @@ describe("decodePhaxUserOverlay", () => {
   });
 
   it("accepts agent.extractPlan with model and effort", () => {
-    const result = decodePhaxUserOverlay({
+    const result = decodeStamped({
       agent: { extractPlan: { model: "claude-sonnet-4-6", effort: "high" } },
     });
     expect(Result.isSuccess(result)).toBe(true);
@@ -45,7 +53,7 @@ describe("decodePhaxUserOverlay", () => {
   });
 
   it("accepts an authoring block with spec and plan model/effort", () => {
-    const result = decodePhaxUserOverlay({
+    const result = decodeStamped({
       authoring: {
         spec: { model: "claude-sonnet-5", effort: "high" },
         plan: { effort: "medium" },
@@ -60,11 +68,11 @@ describe("decodePhaxUserOverlay", () => {
   });
 
   it("refuses a top-level beforeGate: it is phax.json's alone", () => {
-    expect(Result.isFailure(decodePhaxUserOverlay({ beforeGate: [] }))).toBe(true);
+    expect(Result.isFailure(decodeStamped({ beforeGate: [] }))).toBe(true);
   });
 
   it("accepts gateProfiles", () => {
-    const result = decodePhaxUserOverlay({
+    const result = decodeStamped({
       gateProfiles: {
         fast: {
           protectedPaths: [],
@@ -77,7 +85,7 @@ describe("decodePhaxUserOverlay", () => {
   });
 
   it("accepts a full overlay with multiple fields", () => {
-    const result = decodePhaxUserOverlay({
+    const result = decodeStamped({
       state: { root: "~/.mystate" },
       agent: { maxFixAttempts: 2, extractPlan: { effort: "medium" } },
       security: { profile: "secure", filesystem: { allowWrite: ["dist/"] } },
@@ -86,33 +94,37 @@ describe("decodePhaxUserOverlay", () => {
     expect(Result.isSuccess(result)).toBe(true);
   });
 
-  it("rejects an overlay carrying version", () => {
-    const result = decodePhaxUserOverlay({ version: 1 });
+  it("rejects an overlay without $schema: that is the 0.47 shape, read only by its frozen module", () => {
+    expect(Result.isFailure(decodePhaxUserOverlayFile({}))).toBe(true);
+  });
+
+  it("rejects an overlay carrying version beside its stamp", () => {
+    const result = decodeStamped({ version: 1 });
     expect(Result.isFailure(result)).toBe(true);
   });
 
   it("rejects an overlay carrying name", () => {
-    const result = decodePhaxUserOverlay({ name: "myproject" });
+    const result = decodeStamped({ name: "garden" });
     expect(Result.isFailure(result)).toBe(true);
   });
 
-  it("rejects an overlay carrying $schema", () => {
-    const result = decodePhaxUserOverlay({ $schema: "./phax.schema.json" });
+  it("rejects an overlay whose $schema names a local file", () => {
+    const result = decodePhaxUserOverlayFile({ $schema: "./phax.schema.json" });
     expect(Result.isFailure(result)).toBe(true);
   });
 
   it("rejects an overlay with an unknown excess property", () => {
-    const result = decodePhaxUserOverlay({ unknownField: "value" });
+    const result = decodeStamped({ unknownField: "value" });
     expect(Result.isFailure(result)).toBe(true);
   });
 
   it("rejects an invalid agent.maxFixAttempts value (out of range)", () => {
-    const result = decodePhaxUserOverlay({ agent: { maxFixAttempts: 0 } });
+    const result = decodeStamped({ agent: { maxFixAttempts: 0 } });
     expect(Result.isFailure(result)).toBe(true);
   });
 
   it("rejects an invalid security profile value", () => {
-    const result = decodePhaxUserOverlay({ security: { profile: "super-safe" } });
+    const result = decodeStamped({ security: { profile: "super-safe" } });
     expect(Result.isFailure(result)).toBe(true);
   });
 });
@@ -123,12 +135,12 @@ describe("getPhaxUserOverlayJsonSchema", () => {
     expect(() => JSON.stringify(schema)).not.toThrow();
   });
 
-  it("does not include version, name, or $schema in properties", () => {
+  it("includes $schema in properties, and neither version nor name", () => {
     const schema = getPhaxUserOverlayJsonSchema() as Record<string, unknown>;
     const properties = schema["properties"] as Record<string, unknown>;
     expect(properties["version"]).toBeUndefined();
     expect(properties["name"]).toBeUndefined();
-    expect(properties["$schema"]).toBeUndefined();
+    expect(properties["$schema"]).toBeDefined();
   });
 
   it("includes overridable fields in properties", () => {
@@ -156,9 +168,8 @@ describe("getPhaxUserOverlayJsonSchema", () => {
     expect(desc).toContain("findings");
   });
 
-  it("has no required fields at the top level", () => {
+  it("requires $schema alone at the top level", () => {
     const schema = getPhaxUserOverlayJsonSchema() as Record<string, unknown>;
-    const required = schema["required"] as string[] | undefined;
-    expect(!required || required.length === 0).toBe(true);
+    expect(schema["required"]).toEqual(["$schema"]);
   });
 });

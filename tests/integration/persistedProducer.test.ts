@@ -1140,6 +1140,9 @@ const NEVER_WRITTEN: ReadonlyArray<FormatId> = [
   // No writer of a stamped phax.json exists yet: phax init writes one in phase-03
   // of plan stamped-phax-json, which removes this entry.
   "phax-config",
+  // phax never encodes a user overlay: phax.local.json and the phax home's config.json are
+  // the operator's, and phax only edits their text (`phax schema upgrade` stamps them in place).
+  "phax-user-overlay",
 ];
 
 describe("every persisted file phax writes", () => {

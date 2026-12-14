@@ -34,6 +34,7 @@ import * as configSnapshot from "../../../src/schemas/history/config-snapshot/pr
 import * as securityPosture from "../../../src/schemas/history/security-posture/pre-schema.js";
 import * as adjustPlanSession from "../../../src/schemas/history/adjust-plan-session/pre-schema.js";
 import * as phaxConfig from "../../../src/schemas/history/phax-config/pre-schema.js";
+import * as phaxUserOverlay from "../../../src/schemas/history/phax-user-overlay/pre-schema.js";
 import * as complianceReview from "../../../src/schemas/history/compliance-review/pre-schema.js";
 import * as gateAttribution from "../../../src/schemas/history/gate-attribution/pre-schema.js";
 import * as phaseFileReconciliation from "../../../src/schemas/history/phase-file-reconciliation/pre-schema.js";
@@ -77,6 +78,7 @@ const FROZEN_MODULES: { readonly [F in PreSchemaFormatId]: object } = {
   "security-posture": securityPosture,
   "adjust-plan-session": adjustPlanSession,
   "phax-config": phaxConfig,
+  "phax-user-overlay": phaxUserOverlay,
 };
 
 function pascal(id: FormatId): string {
@@ -196,6 +198,8 @@ describe("schemas package entry", () => {
       "PhaxPlanV0_32_0Schema",
       "PhaxPlanV0_33_0Schema",
       "PhaxPlanV0_38_0Schema",
+      "PhaxUserOverlayPreSchemaSchema",
+      "PhaxUserOverlaySchema",
       "PlanApprovalRecordSchema",
       "PlanApprovalRecordV0_19_0Schema",
       "PlanApprovalRecordV0_25_0Schema",
@@ -288,6 +292,7 @@ describe("schemas package entry", () => {
       "parsePhaxConfig",
       "parsePhaxPlan",
       "parsePhaxPlanExtraction",
+      "parsePhaxUserOverlay",
       "parsePlanApprovalRecord",
       "parsePlanApprovals",
       "parsePlanDocument",
@@ -345,6 +350,7 @@ describe("schemas package entry", () => {
       "toLatestPhaxConfig",
       "toLatestPhaxPlan",
       "toLatestPhaxPlanExtraction",
+      "toLatestPhaxUserOverlay",
       "toLatestPlanApprovalRecord",
       "toLatestPlanApprovals",
       "toLatestPlanDocument",

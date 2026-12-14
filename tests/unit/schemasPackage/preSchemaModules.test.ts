@@ -20,6 +20,7 @@ import {
   parseSecurityPosture,
   parseAdjustPlanSession,
   parsePhaxConfig,
+  parsePhaxUserOverlay,
   parseComplianceReview,
   parseGateAttribution,
   parsePhaseFileReconciliation,
@@ -45,6 +46,7 @@ import * as configSnapshot from "../../../src/schemas/history/config-snapshot/pr
 import * as securityPosture from "../../../src/schemas/history/security-posture/pre-schema.js";
 import * as adjustPlanSession from "../../../src/schemas/history/adjust-plan-session/pre-schema.js";
 import * as phaxConfig from "../../../src/schemas/history/phax-config/pre-schema.js";
+import * as phaxUserOverlay from "../../../src/schemas/history/phax-user-overlay/pre-schema.js";
 import * as complianceReview from "../../../src/schemas/history/compliance-review/pre-schema.js";
 import * as gateAttribution from "../../../src/schemas/history/gate-attribution/pre-schema.js";
 import * as phaseFileReconciliation from "../../../src/schemas/history/phase-file-reconciliation/pre-schema.js";
@@ -186,6 +188,11 @@ const FROZEN: { readonly [F in PreSchemaFormatId]: FrozenModule } = {
     decode: phaxConfig.decodePhaxConfigPreSchema,
     parse: parsePhaxConfig,
   },
+  "phax-user-overlay": {
+    schema: phaxUserOverlay.PhaxUserOverlayPreSchemaSchema,
+    decode: phaxUserOverlay.decodePhaxUserOverlayPreSchema,
+    parse: parsePhaxUserOverlay,
+  },
 };
 
 const MODULES = {
@@ -211,6 +218,7 @@ const MODULES = {
   "security-posture": securityPosture,
   "adjust-plan-session": adjustPlanSession,
   "phax-config": phaxConfig,
+  "phax-user-overlay": phaxUserOverlay,
 } satisfies { readonly [F in PreSchemaFormatId]: object };
 
 const snapshotsDir = resolve(
@@ -251,6 +259,12 @@ function pascal(id: FormatId): string {
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
     .join("");
 }
+
+/**
+ * The frozen shapes that require no key: phax 0.47's user overlay, every key optional. Its
+ * document without its first key still decodes.
+ */
+const EVERY_KEY_OPTIONAL: ReadonlyArray<PreSchemaFormatId> = ["phax-user-overlay"];
 
 /** The path of a decoder's first violation, joined with `.`. */
 function firstViolationPath(result: Result.Result<unknown, Schema.SchemaError>): string {
@@ -314,7 +328,12 @@ describe("the frozen pre-schema modules", () => {
     const document = preSchemaDocuments[id];
     const [key] = Object.keys(document);
     if (key === undefined) throw new Error(`${id}: empty test document`);
-    expect(firstViolationPath(FROZEN[id].decode(withoutKey(document, key)))).toBe(key);
+    const decoded = FROZEN[id].decode(withoutKey(document, key));
+    if (EVERY_KEY_OPTIONAL.includes(id)) {
+      expect(Result.isSuccess(decoded)).toBe(true);
+      return;
+    }
+    expect(firstViolationPath(decoded)).toBe(key);
   });
 
   it.each(PRE_SCHEMA_FORMAT_IDS)(

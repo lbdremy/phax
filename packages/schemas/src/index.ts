@@ -136,7 +136,12 @@ import {
   type ConfigSnapshotShapes,
   type SecurityPostureShapes,
 } from "./formats/runFiles.js";
-import { phaxConfigFormat, type PhaxConfigShapes } from "./formats/configLayers.js";
+import {
+  phaxConfigFormat,
+  phaxUserOverlayFormat,
+  type PhaxConfigShapes,
+  type PhaxUserOverlayShapes,
+} from "./formats/configLayers.js";
 import type { FormatId } from "../../../src/schemas/schemaUrl.js";
 import { makeDocumentParser } from "./document.js";
 import type { IdentifiedDocument, Parsed, ParsedDocument, ParsedShape } from "./parsed.js";
@@ -621,6 +626,8 @@ export {
 export {
   PhaxConfigFileSchema as PhaxConfigSchema,
   type PhaxConfigFile as PhaxConfig,
+  PhaxUserOverlayFileSchema as PhaxUserOverlaySchema,
+  type PhaxUserOverlayFile as PhaxUserOverlay,
 } from "../../../src/schemas/phaxConfigFormat.js";
 export {
   parsePhaxConfig,
@@ -628,6 +635,11 @@ export {
   type LatestPhaxConfig,
   type PhaxConfigShape,
   type PhaxConfigShapes,
+  parsePhaxUserOverlay,
+  toLatestPhaxUserOverlay,
+  type LatestPhaxUserOverlay,
+  type PhaxUserOverlayShape,
+  type PhaxUserOverlayShapes,
 } from "./formats/configLayers.js";
 
 // The answer a decide session returns for a hand-authored spec or plan: since
@@ -1078,6 +1090,10 @@ export {
   PhaxConfigPreSchemaSchema,
   type PhaxConfigPreSchema,
 } from "../../../src/schemas/history/phax-config/pre-schema.js";
+export {
+  PhaxUserOverlayPreSchemaSchema,
+  type PhaxUserOverlayPreSchema,
+} from "../../../src/schemas/history/phax-user-overlay/pre-schema.js";
 
 // Fails to compile when a format id has no entry: parseDocument reads every one.
 type EveryFormat<M extends { readonly [F in FormatId]: unknown }> = M;
@@ -1133,6 +1149,7 @@ type DocumentShapes = EveryFormat<{
   "security-posture": SecurityPostureShapes;
   "adjust-plan-session": AdjustPlanSessionShapes;
   "phax-config": PhaxConfigShapes;
+  "phax-user-overlay": PhaxUserOverlayShapes;
   "phax-plan-extraction": PhaxPlanExtractionShapes;
   "spec-hand-decision-answer": SpecHandDecisionAnswerShapes;
   "plan-hand-decision-answer": PlanHandDecisionAnswerShapes;
@@ -1205,6 +1222,7 @@ export const parseDocument: (input: unknown) => ParsedDocument<DocumentShapes> =
     "security-posture": securityPostureFormat,
     "adjust-plan-session": adjustPlanSessionFormat,
     "phax-config": phaxConfigFormat,
+    "phax-user-overlay": phaxUserOverlayFormat,
     "phax-plan-extraction": phaxPlanExtractionFormat,
     "spec-hand-decision-answer": specHandDecisionAnswerFormat,
     "plan-hand-decision-answer": planHandDecisionAnswerFormat,
