@@ -13,10 +13,9 @@ describe("phase guard — classification", () => {
     expect(Object.keys(PHASE_GUARD_CLASSIFICATION).toSorted()).toEqual(registered.toSorted());
   });
 
-  it("allows phax brief, schema upgrade and the read-only commands", () => {
+  it("allows phax brief and the read-only commands", () => {
     for (const path of [
       "brief",
-      "schema upgrade",
       "plans lint",
       "plans overview",
       "plans status",
@@ -50,6 +49,13 @@ describe("phase guard — classification", () => {
         `✗ phax ${path} is not available inside a phase worktree; run it from the main checkout (inside, only phax brief, phax architecture, phax handoff and read-only commands run)`,
       );
     }
+  });
+
+  it("refuses schema upgrade, which rewrites phax.json, phax.local.json and the operator's home config", () => {
+    expect(PHASE_GUARD_CLASSIFICATION["schema upgrade"]).toBe("refused");
+    expect(phaseGuardRefusal("schema upgrade")).toBe(
+      "✗ phax schema upgrade is not available inside a phase worktree; run it from the main checkout (inside, only phax brief, phax architecture, phax handoff and read-only commands run)",
+    );
   });
 
   it("refuses artifact migrate-documents, which rewrites and commits live sidecars", () => {

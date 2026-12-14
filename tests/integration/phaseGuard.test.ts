@@ -13,7 +13,14 @@ import {
 } from "../../src/cli/commandLibrary/contract/index.js";
 import { phaxProgram } from "../../src/cli/definitions/program.js";
 import { currentSchemaUrl } from "../../src/schemas/persisted.js";
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
@@ -159,9 +166,12 @@ describe("phase guard — inside a phase worktree", () => {
     }
   });
 
-  it("lets phax schema upgrade reach its own code", () => {
+  it("refuses phax schema upgrade with the guard's message and exit 1, leaving phax.json as it was", () => {
+    const before = readFileSync(join(phaseWorktree, "phax.json"), "utf8");
     const result = runCli(phaseWorktree, ["schema", "upgrade"]);
-    expect(result.stderr).not.toContain("not available inside a phase worktree");
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(guardMessage("schema upgrade"));
+    expect(readFileSync(join(phaseWorktree, "phax.json"), "utf8")).toBe(before);
   });
 
   it("lets phax brief reach its own refusal when no provider is configured", () => {
