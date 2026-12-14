@@ -1,5 +1,5 @@
 ---
-status: Approved
+status: Completed
 source-spec: docs/specs/2612140829-stamped-phax-json.md
 completes-spec: true
 approved:
