@@ -5732,7 +5732,7 @@
       "file": "tests/unit/phaxUserOverlaySchema.test.ts",
       "rule": "typescript/no-unsafe-type-assertion",
       "kind": "diagnostic",
-      "count": 14,
+      "count": 13,
       "reason": "debt"
     },
     {
