@@ -153,12 +153,6 @@
       "reason": "debt"
     },
     {
-      "file": "src/app/initProject.ts",
-      "type": "exports",
-      "name": "writeConfigSchemaFile",
-      "reason": "debt"
-    },
-    {
       "file": "src/app/interactiveStop.ts",
       "type": "exports",
       "name": "detailedInstructionsOf",
