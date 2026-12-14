@@ -20,7 +20,7 @@ phax schema upgrade                   # stamps phax.json and its overlays when a
 
 ## Release by release
 
-Only the releases that ask for something are listed. phax never asks for a step silently: a command that needs one refuses with exit 12 and names it.
+Only the releases that ask for something are listed. phax never asks for a step silently: a command that needs one refuses and names it, with exit 2 when the step is in the configuration (phax.json or an overlay) and exit 12 when it is in a spec, a plan or their approvals.
 
 A run is finished with the phax release that started it. When a release changes what a run's state must hold, it does not write the state of a run started by an earlier release: every command that would (`phax resume`, `phax reset-phase`, `phax archive`, …) refuses with exit 2 and names the run, while `phax ls` and the other reading commands still show it and `phax prune` still deletes it. Finish or archive such a run with the last release before the upgrade, or start its plan again. The release's section says when this applies.
 
@@ -35,6 +35,8 @@ A run is finished with the phax release that started it. When a release changes 
   ```
 
 - **Only `$schema` and `version` change.** `git diff phax.json` shows `$schema` set to `https://docs.phax.run/schemas/phax-config/0.48.0.json` and `version` removed, and nothing else. phax.local.json and `~/.phax/config.json` get `https://docs.phax.run/schemas/phax-user-overlay/0.48.0.json`.
+- **A phax.json with neither `version` nor a published `$schema`** (one written by hand) is not in the 0.47 shape, and `phax schema upgrade` cannot stamp it. phax refuses it with exit 2 and names the line to add: `"$schema": "https://docs.phax.run/schemas/phax-config/0.48.0.json"`.
+- **Run `phax schema upgrade` from the main checkout.** It rewrites phax.json, phax.local.json and `~/.phax/config.json`, so inside a phase worktree it is refused, as the other commands that change the operator's files are.
 - **Delete phax.schema.json and phax.user.schema.json.** phax no longer writes them: your editor reads the published URL in `$schema`.
 - **A run 0.47.0 started** resumes with `phax resume <run> --yes --reload-config` once phax.json is upgraded. Its configuration snapshot holds the older shape, so a resume without `--reload-config` is refused with exit 2.
 - **Upgrade the team together.** phax 0.47 refuses a stamped phax.json and a stamped overlay. Give a machine that keeps 0.47 its own `PHAX_HOME` (see [The phax home](phax-home.md)).
