@@ -11,7 +11,21 @@
     },
     {
       "file": "packages/schemas/build/equivalence.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
+      "count": 1,
+      "reason": "debt"
+    },
+    {
+      "file": "packages/schemas/build/equivalence.ts",
       "rule": "typescript/no-unnecessary-boolean-literal-compare",
+      "kind": "diagnostic",
+      "count": 1,
+      "reason": "debt"
+    },
+    {
+      "file": "packages/schemas/build/strictCheck.ts",
+      "rule": "type-escapes/no-type-predicate",
       "kind": "diagnostic",
       "count": 1,
       "reason": "debt"
@@ -31,8 +45,50 @@
       "reason": "debt"
     },
     {
+      "file": "packages/schemas/src/formats/commandAnswers.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
+      "count": 1,
+      "reason": "debt"
+    },
+    {
+      "file": "packages/schemas/src/formats/recordManifests.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
+      "count": 1,
+      "reason": "debt"
+    },
+    {
       "file": "packages/schemas/src/formats/recordManifests.ts",
       "rule": "typescript/no-unsafe-type-assertion",
+      "kind": "diagnostic",
+      "count": 2,
+      "reason": "debt"
+    },
+    {
+      "file": "packages/schemas/src/formats/recordTimeline.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
+      "count": 1,
+      "reason": "debt"
+    },
+    {
+      "file": "packages/schemas/src/formats/repository.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
+      "count": 4,
+      "reason": "debt"
+    },
+    {
+      "file": "packages/schemas/src/formats/runDirectory.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
+      "count": 3,
+      "reason": "debt"
+    },
+    {
+      "file": "packages/schemas/src/shapes.ts",
+      "rule": "type-escapes/no-type-predicate",
       "kind": "diagnostic",
       "count": 2,
       "reason": "debt"
@@ -115,8 +171,29 @@
       "reason": "debt"
     },
     {
+      "file": "site/build/pageMap.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
+      "count": 2,
+      "reason": "debt"
+    },
+    {
+      "file": "site/build/preview-check.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
+      "count": 1,
+      "reason": "debt"
+    },
+    {
       "file": "site/build/preview-check.ts",
       "rule": "typescript/no-unsafe-type-assertion",
+      "kind": "diagnostic",
+      "count": 1,
+      "reason": "debt"
+    },
+    {
+      "file": "site/build/schemas.ts",
+      "rule": "type-escapes/no-type-predicate",
       "kind": "diagnostic",
       "count": 1,
       "reason": "debt"
@@ -143,8 +220,29 @@
       "reason": "debt"
     },
     {
+      "file": "site/theme/InstallCommand.tsx",
+      "rule": "type-escapes/no-ambient-value",
+      "kind": "diagnostic",
+      "count": 1,
+      "reason": "The test typecheck has no DOM library, so the site's theme declares the one browser global it reads."
+    },
+    {
+      "file": "site/theme/LiveRun.tsx",
+      "rule": "type-escapes/no-ambient-value",
+      "kind": "diagnostic",
+      "count": 1,
+      "reason": "The test typecheck has no DOM library, so the site's theme declares the one browser global it reads."
+    },
+    {
       "file": "site/theme/LiveRun.tsx",
       "rule": "typescript/consistent-return",
+      "kind": "diagnostic",
+      "count": 1,
+      "reason": "debt"
+    },
+    {
+      "file": "site/theme/WatchVideo.tsx",
+      "rule": "type-escapes/no-type-predicate",
       "kind": "diagnostic",
       "count": 1,
       "reason": "debt"
@@ -162,6 +260,13 @@
       "kind": "diagnostic",
       "count": 2,
       "reason": "debt"
+    },
+    {
+      "file": "site/theme/playback.tsx",
+      "rule": "type-escapes/no-ambient-value",
+      "kind": "diagnostic",
+      "count": 1,
+      "reason": "The test typecheck has no DOM library, so the site's theme declares the one browser global it reads."
     },
     {
       "file": "site/theme/playback.tsx",
@@ -189,6 +294,13 @@
       "rule": "typescript/no-unsafe-type-assertion",
       "kind": "diagnostic",
       "count": 2,
+      "reason": "debt"
+    },
+    {
+      "file": "src/app/artifactStatus.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
+      "count": 1,
       "reason": "debt"
     },
     {
@@ -227,6 +339,13 @@
       "reason": "debt"
     },
     {
+      "file": "src/app/beforeGate.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
+      "count": 1,
+      "reason": "debt"
+    },
+    {
       "file": "src/app/briefProvider.ts",
       "rule": "typescript/no-unsafe-type-assertion",
       "kind": "diagnostic",
@@ -238,6 +357,13 @@
       "rule": "typescript/no-unsafe-type-assertion",
       "kind": "diagnostic",
       "count": 2,
+      "reason": "debt"
+    },
+    {
+      "file": "src/app/closeStop.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
+      "count": 3,
       "reason": "debt"
     },
     {
@@ -259,6 +385,13 @@
       "rule": "typescript/no-unsafe-type-assertion",
       "kind": "diagnostic",
       "count": 6,
+      "reason": "debt"
+    },
+    {
+      "file": "src/app/commit.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
+      "count": 1,
       "reason": "debt"
     },
     {
@@ -333,6 +466,13 @@
     },
     {
       "file": "src/app/executePlan.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
+      "count": 14,
+      "reason": "debt"
+    },
+    {
+      "file": "src/app/executePlan.ts",
       "rule": "typescript/no-unsafe-type-assertion",
       "kind": "diagnostic",
       "count": 11,
@@ -388,6 +528,13 @@
       "reason": "debt"
     },
     {
+      "file": "src/app/loadConfig.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
+      "count": 1,
+      "reason": "debt"
+    },
+    {
       "file": "src/app/phaxState.ts",
       "rule": "typescript/consistent-return",
       "kind": "diagnostic",
@@ -400,6 +547,13 @@
       "kind": "diagnostic",
       "count": 1,
       "reason": "debt"
+    },
+    {
+      "file": "src/app/proof.ts",
+      "rule": "type-escapes/no-ambient-value",
+      "kind": "diagnostic",
+      "count": 1,
+      "reason": "The proof's mark exists only as a type: no value of it exists at run time, so a spread of a proof is not a proof."
     },
     {
       "file": "src/app/proof.ts",
@@ -430,6 +584,13 @@
       "reason": "debt"
     },
     {
+      "file": "src/app/pullBrief.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
+      "count": 1,
+      "reason": "debt"
+    },
+    {
       "file": "src/app/reconcilePhaseFiles.ts",
       "rule": "typescript/no-unsafe-type-assertion",
       "kind": "diagnostic",
@@ -448,6 +609,13 @@
       "rule": "typescript/consistent-return",
       "kind": "diagnostic",
       "count": 2,
+      "reason": "debt"
+    },
+    {
+      "file": "src/app/recordsExplain.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
+      "count": 1,
       "reason": "debt"
     },
     {
@@ -486,6 +654,13 @@
       "reason": "debt"
     },
     {
+      "file": "src/app/resumeCheck.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
+      "count": 1,
+      "reason": "debt"
+    },
+    {
       "file": "src/app/resumeInstructions.ts",
       "rule": "typescript/consistent-return",
       "kind": "diagnostic",
@@ -515,6 +690,13 @@
     },
     {
       "file": "src/app/reviseArtifact.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
+      "count": 1,
+      "reason": "debt"
+    },
+    {
+      "file": "src/app/reviseArtifact.ts",
       "rule": "typescript/no-unnecessary-type-assertion",
       "kind": "diagnostic",
       "count": 1,
@@ -535,10 +717,31 @@
       "reason": "debt"
     },
     {
+      "file": "src/app/telemetry/reportBuilders.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
+      "count": 1,
+      "reason": "debt"
+    },
+    {
       "file": "src/app/telemetry/stopTelemetry.ts",
       "rule": "typescript/no-unsafe-type-assertion",
       "kind": "diagnostic",
       "count": 6,
+      "reason": "debt"
+    },
+    {
+      "file": "src/app/writeAuthoringRecord.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
+      "count": 1,
+      "reason": "debt"
+    },
+    {
+      "file": "src/cli/commandLibrary/commander/json.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
+      "count": 1,
       "reason": "debt"
     },
     {
@@ -550,9 +753,23 @@
     },
     {
       "file": "src/cli/commandLibrary/commander/run.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
+      "count": 5,
+      "reason": "debt"
+    },
+    {
+      "file": "src/cli/commandLibrary/commander/run.ts",
       "rule": "typescript/no-unsafe-type-assertion",
       "kind": "diagnostic",
       "count": 5,
+      "reason": "debt"
+    },
+    {
+      "file": "src/cli/commandLibrary/contract/catalogue.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
+      "count": 1,
       "reason": "debt"
     },
     {
@@ -564,9 +781,23 @@
     },
     {
       "file": "src/cli/commandLibrary/contract/conformance/cases.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
+      "count": 1,
+      "reason": "debt"
+    },
+    {
+      "file": "src/cli/commandLibrary/contract/conformance/cases.ts",
       "rule": "typescript/no-unsafe-type-assertion",
       "kind": "diagnostic",
       "count": 4,
+      "reason": "debt"
+    },
+    {
+      "file": "src/cli/commandLibrary/contract/define.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
+      "count": 1,
       "reason": "debt"
     },
     {
@@ -584,6 +815,13 @@
       "reason": "debt"
     },
     {
+      "file": "src/cli/commandLibrary/contract/usage.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
+      "count": 1,
+      "reason": "debt"
+    },
+    {
       "file": "src/cli/commandLibrary/contract/written.ts",
       "rule": "typescript/no-unsafe-type-assertion",
       "kind": "diagnostic",
@@ -598,10 +836,24 @@
       "reason": "debt"
     },
     {
+      "file": "src/cli/commands/sessionFailureOutput.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
+      "count": 2,
+      "reason": "debt"
+    },
+    {
       "file": "src/cli/commands/stopOutput.ts",
       "rule": "typescript/consistent-return",
       "kind": "diagnostic",
       "count": 4,
+      "reason": "debt"
+    },
+    {
+      "file": "src/cli/definitions/adjustPlan.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
+      "count": 1,
       "reason": "debt"
     },
     {
@@ -642,6 +894,13 @@
     {
       "file": "src/cli/definitions/artifactMigrations.ts",
       "rule": "typescript/no-unsafe-type-assertion",
+      "kind": "diagnostic",
+      "count": 1,
+      "reason": "debt"
+    },
+    {
+      "file": "src/cli/definitions/artifactNew.ts",
+      "rule": "type-escapes/no-type-predicate",
       "kind": "diagnostic",
       "count": 1,
       "reason": "debt"
@@ -697,7 +956,21 @@
     },
     {
       "file": "src/cli/definitions/review.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
+      "count": 1,
+      "reason": "debt"
+    },
+    {
+      "file": "src/cli/definitions/review.ts",
       "rule": "typescript/no-unnecessary-type-conversion",
+      "kind": "diagnostic",
+      "count": 1,
+      "reason": "debt"
+    },
+    {
+      "file": "src/cli/definitions/run.ts",
+      "rule": "type-escapes/no-type-predicate",
       "kind": "diagnostic",
       "count": 1,
       "reason": "debt"
@@ -745,6 +1018,13 @@
       "reason": "debt"
     },
     {
+      "file": "src/domain/artifact/questions.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
+      "count": 1,
+      "reason": "debt"
+    },
+    {
       "file": "src/domain/artifact/status.ts",
       "rule": "typescript/no-unnecessary-type-assertion",
       "kind": "diagnostic",
@@ -759,8 +1039,78 @@
       "reason": "debt"
     },
     {
+      "file": "src/domain/config/profileOrigin.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
+      "count": 1,
+      "reason": "debt"
+    },
+    {
+      "file": "src/domain/decide/handAuthored.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
+      "count": 1,
+      "reason": "debt"
+    },
+    {
+      "file": "src/domain/decide/model.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
+      "count": 1,
+      "reason": "debt"
+    },
+    {
+      "file": "src/domain/decide/revision.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
+      "count": 1,
+      "reason": "debt"
+    },
+    {
       "file": "src/domain/decide/verdicts.ts",
       "rule": "typescript/consistent-return",
+      "kind": "diagnostic",
+      "count": 1,
+      "reason": "debt"
+    },
+    {
+      "file": "src/domain/errors.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
+      "count": 1,
+      "reason": "debt"
+    },
+    {
+      "file": "src/domain/gate/beforeGate.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
+      "count": 2,
+      "reason": "debt"
+    },
+    {
+      "file": "src/domain/gate/gateProfile.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
+      "count": 1,
+      "reason": "debt"
+    },
+    {
+      "file": "src/domain/gate/pipeRefusals.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
+      "count": 1,
+      "reason": "debt"
+    },
+    {
+      "file": "src/domain/gate/stepCommand.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
+      "count": 2,
+      "reason": "debt"
+    },
+    {
+      "file": "src/domain/interactive/handoff.ts",
+      "rule": "type-escapes/no-type-predicate",
       "kind": "diagnostic",
       "count": 1,
       "reason": "debt"
@@ -780,6 +1130,20 @@
       "reason": "debt"
     },
     {
+      "file": "src/domain/plan/parsePlanMarkdown.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
+      "count": 6,
+      "reason": "debt"
+    },
+    {
+      "file": "src/domain/plan/phaseHeader.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
+      "count": 4,
+      "reason": "debt"
+    },
+    {
       "file": "src/domain/plan/phaseHeader.ts",
       "rule": "typescript/no-unsafe-type-assertion",
       "kind": "diagnostic",
@@ -794,8 +1158,22 @@
       "reason": "debt"
     },
     {
+      "file": "src/domain/plan/sections.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
+      "count": 1,
+      "reason": "debt"
+    },
+    {
       "file": "src/domain/prune.ts",
       "rule": "typescript/consistent-return",
+      "kind": "diagnostic",
+      "count": 1,
+      "reason": "debt"
+    },
+    {
+      "file": "src/domain/publish/prFindings.ts",
+      "rule": "type-escapes/no-type-predicate",
       "kind": "diagnostic",
       "count": 1,
       "reason": "debt"
@@ -812,6 +1190,13 @@
       "rule": "typescript/no-unnecessary-type-assertion",
       "kind": "diagnostic",
       "count": 2,
+      "reason": "debt"
+    },
+    {
+      "file": "src/domain/records/usage.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
+      "count": 1,
       "reason": "debt"
     },
     {
@@ -843,6 +1228,13 @@
       "reason": "debt"
     },
     {
+      "file": "src/domain/routing/providerSetup.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
+      "count": 1,
+      "reason": "debt"
+    },
+    {
       "file": "src/domain/routing/resolve.ts",
       "rule": "typescript/no-unsafe-type-assertion",
       "kind": "diagnostic",
@@ -861,6 +1253,13 @@
       "rule": "typescript/consistent-return",
       "kind": "diagnostic",
       "count": 1,
+      "reason": "debt"
+    },
+    {
+      "file": "src/domain/session/vibeFlags.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
+      "count": 2,
       "reason": "debt"
     },
     {
@@ -1011,8 +1410,22 @@
       "reason": "debt"
     },
     {
+      "file": "src/schemas/authoringRecord.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
+      "count": 1,
+      "reason": "debt"
+    },
+    {
       "file": "src/schemas/codexOutput.ts",
       "rule": "typescript/no-redundant-type-constituents",
+      "kind": "diagnostic",
+      "count": 1,
+      "reason": "debt"
+    },
+    {
+      "file": "src/schemas/decisionRecord.ts",
+      "rule": "type-escapes/no-type-predicate",
       "kind": "diagnostic",
       "count": 1,
       "reason": "debt"
@@ -1088,6 +1501,27 @@
       "reason": "frozen: packages/schemas/history.lock.json pins this module's bytes, so its directives stay as they are and their reason is written here"
     },
     {
+      "file": "src/schemas/history/plan-document/0.20.0.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
+      "count": 1,
+      "reason": "debt"
+    },
+    {
+      "file": "src/schemas/history/plan-document/0.25.0.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
+      "count": 1,
+      "reason": "debt"
+    },
+    {
+      "file": "src/schemas/history/plan-document/0.26.0.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
+      "count": 1,
+      "reason": "debt"
+    },
+    {
       "file": "src/schemas/history/plan-document/0.28.0.ts",
       "rule": "no-control-regex",
       "kind": "line",
@@ -1095,11 +1529,25 @@
       "reason": "frozen: packages/schemas/history.lock.json pins this module's bytes, so its directives stay as they are and their reason is written here"
     },
     {
+      "file": "src/schemas/history/plan-document/0.28.0.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
+      "count": 1,
+      "reason": "debt"
+    },
+    {
       "file": "src/schemas/history/plan-document/0.32.0.ts",
       "rule": "no-control-regex",
       "kind": "line",
       "count": 2,
       "reason": "frozen: packages/schemas/history.lock.json pins this module's bytes, so its directives stay as they are and their reason is written here"
+    },
+    {
+      "file": "src/schemas/history/plan-document/0.32.0.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
+      "count": 1,
+      "reason": "debt"
     },
     {
       "file": "src/schemas/history/plan-document/0.32.0.ts",
@@ -1117,10 +1565,24 @@
     },
     {
       "file": "src/schemas/history/plan-document/0.33.0.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
+      "count": 1,
+      "reason": "debt"
+    },
+    {
+      "file": "src/schemas/history/plan-document/0.33.0.ts",
       "rule": "unused-disable-directive",
       "kind": "diagnostic",
       "count": 1,
       "reason": "frozen: packages/schemas/history.lock.json pins this module's bytes, so its directives stay as they are and their reason is written here"
+    },
+    {
+      "file": "src/schemas/history/plan-document/0.38.0.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
+      "count": 1,
+      "reason": "debt"
     },
     {
       "file": "src/schemas/history/spec-document/0.17.0.ts",
@@ -1151,6 +1613,20 @@
       "reason": "frozen: packages/schemas/history.lock.json pins this module's bytes, so its directives stay as they are and their reason is written here"
     },
     {
+      "file": "src/schemas/persisted.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
+      "count": 2,
+      "reason": "debt"
+    },
+    {
+      "file": "src/schemas/planDocument.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
+      "count": 1,
+      "reason": "debt"
+    },
+    {
       "file": "src/schemas/refusal/render.ts",
       "rule": "typescript/consistent-return",
       "kind": "diagnostic",
@@ -1165,10 +1641,31 @@
       "reason": "debt"
     },
     {
+      "file": "src/schemas/reviewRecord.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
+      "count": 1,
+      "reason": "debt"
+    },
+    {
+      "file": "src/schemas/revisionRecord.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
+      "count": 1,
+      "reason": "debt"
+    },
+    {
       "file": "src/schemas/runRecord.ts",
       "rule": "typescript/no-unsafe-type-assertion",
       "kind": "diagnostic",
       "count": 1,
+      "reason": "debt"
+    },
+    {
+      "file": "src/schemas/schemaUrl.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
+      "count": 4,
       "reason": "debt"
     },
     {
@@ -1188,6 +1685,27 @@
     {
       "file": "src/schemas/testLine.ts",
       "rule": "unused-disable-directive",
+      "kind": "diagnostic",
+      "count": 1,
+      "reason": "debt"
+    },
+    {
+      "file": "tests/behaviourCorpus/corpus.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
+      "count": 6,
+      "reason": "debt"
+    },
+    {
+      "file": "tests/behaviourCorpus/subjects.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
+      "count": 2,
+      "reason": "debt"
+    },
+    {
+      "file": "tests/e2e/claudeHandoffCommands.test.ts",
+      "rule": "type-escapes/no-type-predicate",
       "kind": "diagnostic",
       "count": 1,
       "reason": "debt"
@@ -1286,6 +1804,13 @@
     {
       "file": "tests/e2e/helpers/tempEnv.ts",
       "rule": "typescript/no-unsafe-type-assertion",
+      "kind": "diagnostic",
+      "count": 1,
+      "reason": "debt"
+    },
+    {
+      "file": "tests/e2e/helpers/userLayer.ts",
+      "rule": "type-escapes/no-type-predicate",
       "kind": "diagnostic",
       "count": 1,
       "reason": "debt"
@@ -1459,6 +1984,13 @@
       "reason": "debt"
     },
     {
+      "file": "tests/helpers/boundedSpawn.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
+      "count": 2,
+      "reason": "debt"
+    },
+    {
       "file": "tests/helpers/costHistory.ts",
       "rule": "typescript/no-unnecessary-type-assertion",
       "kind": "diagnostic",
@@ -1508,6 +2040,13 @@
       "reason": "debt"
     },
     {
+      "file": "tests/helpers/legacyRunFixture.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
+      "count": 1,
+      "reason": "debt"
+    },
+    {
       "file": "tests/helpers/phaseStatusFixture.ts",
       "rule": "typescript/no-unsafe-type-assertion",
       "kind": "diagnostic",
@@ -1544,9 +2083,23 @@
     },
     {
       "file": "tests/helpers/property/formatRegistry.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
+      "count": 1,
+      "reason": "debt"
+    },
+    {
+      "file": "tests/helpers/property/formatRegistry.ts",
       "rule": "typescript/no-unsafe-type-assertion",
       "kind": "diagnostic",
       "count": 16,
+      "reason": "debt"
+    },
+    {
+      "file": "tests/helpers/property/fromEffect.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
+      "count": 1,
       "reason": "debt"
     },
     {
@@ -1559,6 +2112,13 @@
     {
       "file": "tests/helpers/property/harness.ts",
       "rule": "typescript/no-unsafe-type-assertion",
+      "kind": "diagnostic",
+      "count": 1,
+      "reason": "debt"
+    },
+    {
+      "file": "tests/helpers/property/jsonInputs.ts",
+      "rule": "type-escapes/no-type-predicate",
       "kind": "diagnostic",
       "count": 1,
       "reason": "debt"
@@ -1593,6 +2153,13 @@
     },
     {
       "file": "tests/helpers/property/reducerInputs.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
+      "count": 1,
+      "reason": "debt"
+    },
+    {
+      "file": "tests/helpers/property/reducerInputs.ts",
       "rule": "typescript/consistent-return",
       "kind": "diagnostic",
       "count": 1,
@@ -1610,6 +2177,13 @@
       "rule": "typescript/no-unsafe-type-assertion",
       "kind": "diagnostic",
       "count": 11,
+      "reason": "debt"
+    },
+    {
+      "file": "tests/helpers/recordingProviders.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
+      "count": 2,
       "reason": "debt"
     },
     {
@@ -1729,6 +2303,13 @@
       "rule": "typescript/no-unsafe-type-assertion",
       "kind": "diagnostic",
       "count": 3,
+      "reason": "debt"
+    },
+    {
+      "file": "tests/integration/adjustPlan.test.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
+      "count": 1,
       "reason": "debt"
     },
     {
@@ -2719,6 +3300,13 @@
       "reason": "debt"
     },
     {
+      "file": "tests/integration/handoffGrants.test.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
+      "count": 1,
+      "reason": "debt"
+    },
+    {
       "file": "tests/integration/headlessCodeReviewRunEnd.test.ts",
       "rule": "typescript/no-unsafe-type-assertion",
       "kind": "diagnostic",
@@ -3350,6 +3938,13 @@
     },
     {
       "file": "tests/integration/publishRun.test.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
+      "count": 3,
+      "reason": "debt"
+    },
+    {
+      "file": "tests/integration/publishRun.test.ts",
       "rule": "typescript/no-unnecessary-type-assertion",
       "kind": "diagnostic",
       "count": 2,
@@ -3804,6 +4399,13 @@
       "reason": "given/when/then data, never awaited"
     },
     {
+      "file": "tests/integration/stampedRunFiles.test.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
+      "count": 1,
+      "reason": "debt"
+    },
+    {
       "file": "tests/integration/stateMachineContract.test.ts",
       "rule": "typescript/no-unsafe-type-assertion",
       "kind": "diagnostic",
@@ -4105,11 +4707,46 @@
       "reason": "debt"
     },
     {
+      "file": "tests/type/brands.ts",
+      "rule": "type-escapes/no-ambient-value",
+      "kind": "diagnostic",
+      "count": 3,
+      "reason": "A type test of the checker: it declares values only to check their types, and runs nothing."
+    },
+    {
+      "file": "tests/type/clearedPlan.ts",
+      "rule": "type-escapes/no-ambient-value",
+      "kind": "diagnostic",
+      "count": 7,
+      "reason": "A type test of the checker: it declares values only to check their types, and runs nothing."
+    },
+    {
+      "file": "tests/type/commandLibraryRefused.ts",
+      "rule": "type-escapes/no-ambient-value",
+      "kind": "diagnostic",
+      "count": 2,
+      "reason": "A type test of the checker: it declares values only to check their types, and runs nothing."
+    },
+    {
       "file": "tests/type/commandLibraryRefused.ts",
       "rule": "typescript/no-unnecessary-type-arguments",
       "kind": "diagnostic",
       "count": 1,
       "reason": "debt"
+    },
+    {
+      "file": "tests/type/commandLibraryRunnerRefused.ts",
+      "rule": "type-escapes/no-ambient-value",
+      "kind": "diagnostic",
+      "count": 1,
+      "reason": "A type test of the checker: it declares values only to check their types, and runs nothing."
+    },
+    {
+      "file": "tests/type/commandLibrarySamples.ts",
+      "rule": "type-escapes/no-ambient-value",
+      "kind": "diagnostic",
+      "count": 3,
+      "reason": "A type test of the checker: it declares values only to check their types, and runs nothing."
     },
     {
       "file": "tests/type/decisionFailure.ts",
@@ -4124,6 +4761,34 @@
       "kind": "diagnostic",
       "count": 2,
       "reason": "debt"
+    },
+    {
+      "file": "tests/type/prompt.ts",
+      "rule": "type-escapes/no-ambient-value",
+      "kind": "diagnostic",
+      "count": 2,
+      "reason": "A type test of the checker: it declares values only to check their types, and runs nothing."
+    },
+    {
+      "file": "tests/type/routing.ts",
+      "rule": "type-escapes/no-ambient-value",
+      "kind": "diagnostic",
+      "count": 8,
+      "reason": "A type test of the checker: it declares values only to check their types, and runs nothing."
+    },
+    {
+      "file": "tests/type/runFileShapes.ts",
+      "rule": "type-escapes/no-ambient-value",
+      "kind": "diagnostic",
+      "count": 3,
+      "reason": "A type test of the checker: it declares values only to check their types, and runs nothing."
+    },
+    {
+      "file": "tests/type/schemasPackage.ts",
+      "rule": "type-escapes/no-ambient-value",
+      "kind": "diagnostic",
+      "count": 93,
+      "reason": "A type test of the checker: it declares values only to check their types, and runs nothing."
     },
     {
       "file": "tests/type/schemasPackage.ts",
@@ -4141,10 +4806,31 @@
     },
     {
       "file": "tests/type/systemTelemetry.ts",
+      "rule": "type-escapes/no-ambient-value",
+      "kind": "diagnostic",
+      "count": 2,
+      "reason": "A type test of the checker: it declares values only to check their types, and runs nothing."
+    },
+    {
+      "file": "tests/type/systemTelemetry.ts",
       "rule": "typescript/no-unnecessary-type-arguments",
       "kind": "diagnostic",
       "count": 6,
       "reason": "debt"
+    },
+    {
+      "file": "tests/type/telemetryEvents.ts",
+      "rule": "type-escapes/no-ambient-value",
+      "kind": "diagnostic",
+      "count": 1,
+      "reason": "A type test of the checker: it declares values only to check their types, and runs nothing."
+    },
+    {
+      "file": "tests/type/terminal.ts",
+      "rule": "type-escapes/no-ambient-value",
+      "kind": "diagnostic",
+      "count": 2,
+      "reason": "A type test of the checker: it declares values only to check their types, and runs nothing."
     },
     {
       "file": "tests/type/terminal.ts",
@@ -4159,6 +4845,13 @@
       "kind": "diagnostic",
       "count": 2,
       "reason": "debt"
+    },
+    {
+      "file": "tests/type/usableHome.ts",
+      "rule": "type-escapes/no-ambient-value",
+      "kind": "diagnostic",
+      "count": 1,
+      "reason": "A type test of the checker: it declares values only to check their types, and runs nothing."
     },
     {
       "file": "tests/type/usableHome.ts",
@@ -4179,6 +4872,13 @@
       "rule": "typescript/no-unnecessary-type-assertion",
       "kind": "diagnostic",
       "count": 6,
+      "reason": "debt"
+    },
+    {
+      "file": "tests/unit/architecturalGuards.test.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
+      "count": 1,
       "reason": "debt"
     },
     {
@@ -4207,6 +4907,13 @@
       "rule": "typescript/no-unsafe-type-assertion",
       "kind": "diagnostic",
       "count": 2,
+      "reason": "debt"
+    },
+    {
+      "file": "tests/unit/artifact/document.test.ts",
+      "rule": "type-escapes/no-assertion-function",
+      "kind": "diagnostic",
+      "count": 1,
       "reason": "debt"
     },
     {
@@ -4277,6 +4984,20 @@
       "rule": "typescript/no-unsafe-type-assertion",
       "kind": "diagnostic",
       "count": 1,
+      "reason": "debt"
+    },
+    {
+      "file": "tests/unit/behaviourCorpus/coverage.test.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
+      "count": 1,
+      "reason": "debt"
+    },
+    {
+      "file": "tests/unit/behaviourCorpus/package.test.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
+      "count": 2,
       "reason": "debt"
     },
     {
@@ -4630,6 +5351,13 @@
       "reason": "debt"
     },
     {
+      "file": "tests/unit/commandLibrary/support/renameTodo.ts",
+      "rule": "type-escapes/no-ambient-value",
+      "kind": "diagnostic",
+      "count": 1,
+      "reason": "The command library's sample command declares rename, so that each test provides its own."
+    },
+    {
       "file": "tests/unit/commitTrailers.test.ts",
       "rule": "typescript/no-unsafe-type-assertion",
       "kind": "diagnostic",
@@ -4796,6 +5524,13 @@
       "kind": "line",
       "count": 4,
       "reason": "given/when/then data, never awaited"
+    },
+    {
+      "file": "tests/unit/denoConfig.test.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
+      "count": 2,
+      "reason": "debt"
     },
     {
       "file": "tests/unit/dryRun.test.ts",
@@ -5128,6 +5863,13 @@
     },
     {
       "file": "tests/unit/property/fromEffect.property.test.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
+      "count": 1,
+      "reason": "debt"
+    },
+    {
+      "file": "tests/unit/property/fromEffect.property.test.ts",
       "rule": "typescript/no-unnecessary-type-parameters",
       "kind": "diagnostic",
       "count": 1,
@@ -5156,9 +5898,23 @@
     },
     {
       "file": "tests/unit/property/jsonInputs.test.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
+      "count": 1,
+      "reason": "debt"
+    },
+    {
+      "file": "tests/unit/property/jsonInputs.test.ts",
       "rule": "typescript/no-unsafe-type-assertion",
       "kind": "diagnostic",
       "count": 3,
+      "reason": "debt"
+    },
+    {
+      "file": "tests/unit/property/persistedFormats.property.test.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
+      "count": 2,
       "reason": "debt"
     },
     {
@@ -5172,6 +5928,13 @@
       "file": "tests/unit/property/persistedFormats.property.test.ts",
       "rule": "unicorn/no-thenable",
       "kind": "line",
+      "count": 1,
+      "reason": "debt"
+    },
+    {
+      "file": "tests/unit/property/planParser.property.test.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
       "count": 1,
       "reason": "debt"
     },
@@ -5764,6 +6527,20 @@
       "reason": "debt"
     },
     {
+      "file": "tests/unit/schemas/identifierLabels.test.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
+      "count": 1,
+      "reason": "debt"
+    },
+    {
+      "file": "tests/unit/schemas/mcpAllowFile.test.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
+      "count": 3,
+      "reason": "debt"
+    },
+    {
       "file": "tests/unit/schemas/questions.test.ts",
       "rule": "typescript/no-unnecessary-type-assertion",
       "kind": "diagnostic",
@@ -5780,6 +6557,13 @@
     {
       "file": "tests/unit/schemas/refusal/formatters.test.ts",
       "rule": "typescript/no-unsafe-type-assertion",
+      "kind": "diagnostic",
+      "count": 1,
+      "reason": "debt"
+    },
+    {
+      "file": "tests/unit/schemas/stampedRunFiles.test.ts",
+      "rule": "type-escapes/no-type-predicate",
       "kind": "diagnostic",
       "count": 1,
       "reason": "debt"
@@ -5876,6 +6660,13 @@
       "reason": "debt"
     },
     {
+      "file": "tests/unit/schemasPackage/effect4Exports.test.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
+      "count": 1,
+      "reason": "debt"
+    },
+    {
       "file": "tests/unit/schemasPackage/exports.test.ts",
       "rule": "typescript/no-unsafe-type-assertion",
       "kind": "diagnostic",
@@ -5887,6 +6678,13 @@
       "rule": "typescript/no-unsafe-type-assertion",
       "kind": "diagnostic",
       "count": 4,
+      "reason": "debt"
+    },
+    {
+      "file": "tests/unit/schemasPackage/jsonSchemas.test.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
+      "count": 1,
       "reason": "debt"
     },
     {
@@ -5946,6 +6744,13 @@
       "reason": "debt"
     },
     {
+      "file": "tests/unit/schemasPackage/preSchemaModules.test.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
+      "count": 1,
+      "reason": "debt"
+    },
+    {
       "file": "tests/unit/schemasPackage/recordTimeline.test.ts",
       "rule": "typescript/no-unsafe-type-assertion",
       "kind": "diagnostic",
@@ -5974,6 +6779,20 @@
       "reason": "debt"
     },
     {
+      "file": "tests/unit/schemasPackage/shippedJson.test.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
+      "count": 1,
+      "reason": "debt"
+    },
+    {
+      "file": "tests/unit/schemasPackage/snapshotParity.test.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
+      "count": 2,
+      "reason": "debt"
+    },
+    {
       "file": "tests/unit/schemasPackage/snapshots.test.ts",
       "rule": "typescript/no-unsafe-type-assertion",
       "kind": "diagnostic",
@@ -5985,6 +6804,13 @@
       "rule": "typescript/no-unsafe-type-assertion",
       "kind": "diagnostic",
       "count": 5,
+      "reason": "debt"
+    },
+    {
+      "file": "tests/unit/session/codexMcp.test.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
+      "count": 3,
       "reason": "debt"
     },
     {
@@ -6027,6 +6853,13 @@
       "rule": "typescript/no-unsafe-type-assertion",
       "kind": "diagnostic",
       "count": 2,
+      "reason": "debt"
+    },
+    {
+      "file": "tests/unit/site/generate.test.ts",
+      "rule": "type-escapes/no-type-predicate",
+      "kind": "diagnostic",
+      "count": 1,
       "reason": "debt"
     },
     {
