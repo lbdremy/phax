@@ -27,7 +27,6 @@ import {
   compareReleases,
   isRelease,
 } from "../../../src/schemas/schemaUrl.js";
-import { PHAX_RELEASE } from "../../../src/schemas/release.js";
 
 const repoRoot = resolve(import.meta.dirname, "../../..");
 const real = readSchemaSources(repoRoot);
@@ -100,15 +99,15 @@ const STAMPED_AT_0_47_0: ReadonlyArray<string> = [
 ];
 
 /**
- * Formats phax read before `$schema` and first stamped at the opened release (phax.json and its
- * user overlays, of spec stamped-phax-json): once it is cut they are served from it, never from
- * 0.17.0.
+ * Formats phax read before `$schema` and first stamped at 0.48.0 (phax.json and its user
+ * overlays, of spec stamped-phax-json): once that release is cut they are served from 0.48.0,
+ * never from 0.17.0. A literal release, not the opened one: the test must survive the next opening.
  */
-const STAMPED_AT_PHAX_RELEASE: ReadonlyArray<string> = ["phax-config", "phax-user-overlay"];
+const STAMPED_AT_0_48_0: ReadonlyArray<string> = ["phax-config", "phax-user-overlay"];
 
 /** The release a pre-schema format is first served at, once released. */
 function firstServedRelease(id: string): string {
-  if (STAMPED_AT_PHAX_RELEASE.includes(id)) return PHAX_RELEASE;
+  if (STAMPED_AT_0_48_0.includes(id)) return "0.48.0";
   return STAMPED_AT_0_47_0.includes(id) ? "0.47.0" : "0.17.0";
 }
 
