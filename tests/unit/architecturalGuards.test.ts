@@ -1062,9 +1062,6 @@ describe("architectural guard: phax never imports packages/", () => {
 // list, the type and the predicate.
 type BridgePendingFormat = "phax-config" | "phax-user-overlay";
 const BRIDGE_ONLY_PENDING: ReadonlyArray<string> = ["phax-config", "phax-user-overlay"];
-function bridgeGuarded(id: FormatId): id is Exclude<FormatId, BridgePendingFormat> {
-  return !BRIDGE_ONLY_PENDING.includes(id);
-}
 const BRIDGE_ONLY_DECODERS: {
   readonly [F in Exclude<FormatId, BridgePendingFormat>]: ReadonlyArray<string>;
 } = {
@@ -1127,6 +1124,10 @@ const BRIDGE_ONLY_DECODERS: {
   "security-posture": ["decodeSecurityPostureFile"],
   "adjust-plan-session": ["decodeAdjustPlanSessionFile"],
 };
+// Read by id while the pending formats have no entry (no type predicate: the lint refuses one).
+const BRIDGE_ONLY_DECODER_LISTS: ReadonlyMap<string, ReadonlyArray<string>> = new Map(
+  Object.entries(BRIDGE_ONLY_DECODERS),
+);
 
 /** Whether `content` names `name` as a whole word. */
 function namesWord(content: string, name: string): boolean {
@@ -1143,8 +1144,8 @@ describe("architectural guard: only the bridge names a file decoder", () => {
 
   it("names at least one file decoder for every format", () => {
     for (const formatId of FORMAT_IDS) {
-      if (!bridgeGuarded(formatId)) continue;
-      expect(BRIDGE_ONLY_DECODERS[formatId].length, formatId).toBeGreaterThan(0);
+      if (BRIDGE_ONLY_PENDING.includes(formatId)) continue;
+      expect(BRIDGE_ONLY_DECODER_LISTS.get(formatId)?.length ?? 0, formatId).toBeGreaterThan(0);
     }
   });
 

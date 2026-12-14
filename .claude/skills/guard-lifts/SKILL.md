@@ -54,19 +54,21 @@ expect(
 ).toEqual(CLOSURE_SRC_ALLOWLIST);
 ```
 
-A map keyed by format id (no `as`: test files are linted against the baseline):
+A map keyed by format id (no `as` and no type predicate: test files are linted against the baseline, and
+`type-escapes/no-type-predicate` refuses a new `id is …`):
 
 ```ts
 type BridgePendingFormat = "<new-format-a>" | "<new-format-b>";
 const BRIDGE_ONLY_PENDING: ReadonlyArray<string> = ["<new-format-a>", "<new-format-b>"];
-function bridgeGuarded(id: FormatId): id is Exclude<FormatId, BridgePendingFormat> {
-  return !BRIDGE_ONLY_PENDING.includes(id);
-}
 const BRIDGE_ONLY_DECODERS: {
   readonly [F in Exclude<FormatId, BridgePendingFormat>]: ReadonlyArray<string>;
 } = { /* unchanged */ };
+const BRIDGE_ONLY_DECODER_LISTS: ReadonlyMap<string, ReadonlyArray<string>> = new Map(
+  Object.entries(BRIDGE_ONLY_DECODERS),
+);
 // in the per-format loop:
-if (!bridgeGuarded(formatId)) continue;
+if (BRIDGE_ONLY_PENDING.includes(formatId)) continue;
+expect(BRIDGE_ONLY_DECODER_LISTS.get(formatId)?.length ?? 0, formatId).toBeGreaterThan(0);
 ```
 
 On `main` the exclusions are no-ops (the ids do not exist yet), so the lift passes there. Check it: `pnpm vitest run
