@@ -3,7 +3,11 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "nod
 import { homedir } from "node:os";
 import { execFileSync } from "node:child_process";
 import { Result, Schema } from "effect";
-import { ConfigValidationError } from "../domain/errors.js";
+import {
+  ConfigValidationError,
+  type OlderConfigLayer,
+  OlderConfigLayersError,
+} from "../domain/errors.js";
 import { decodeNamespace } from "../domain/branded.js";
 import { mergeConfigLayers } from "../domain/config/mergeLayers.js";
 import { parseGitmodulesPaths } from "../domain/config/gitmodules.js";
@@ -41,10 +45,9 @@ import {
 import { resolveSecurityConfig, DEFAULT_SECURITY_PROFILE } from "../schemas/securityConfig.js";
 import { resolveRecordsConfig } from "../schemas/recordsConfig.js";
 import {
+  classifyConfigLayerStamp,
   readPhaxConfigFile,
   readPhaxUserOverlayFile,
-  type PhaxConfigRead,
-  type PhaxUserOverlayRead,
 } from "../schemas/persisted.js";
 import { architectureGlobProblem } from "../schemas/architecture.js";
 
@@ -724,16 +727,12 @@ function validateUserOverlay(
       new ConfigValidationError({ message: read.failure.message, path: filePath }),
     );
   }
-  return Result.succeed(overlayLayerValue(read.success));
-}
-
-/**
- * A user overlay's value as the bridge read it. A stamped overlay is its current value. One in
- * the 0.47 shape (no `$schema`) is used as read, a transitional read, until phase-05 of the
- * stamped-phax-json plan refuses such a layer before any other check.
- */
-function overlayLayerValue(read: PhaxUserOverlayRead): PhaxUserOverlay {
-  return read.value;
+  // Every caller has refused an overlay in the 0.47 shape before (`olderLayersRefusal`); one
+  // read here is refused the same way, never used.
+  if (read.success.shape !== "current") {
+    return Result.fail(new OlderConfigLayersError([olderLayerOf(filePath, raw)]));
+  }
+  return Result.succeed(read.success.value);
 }
 
 export interface ConfigSources {
@@ -825,17 +824,93 @@ export type LoadConfigError = ConfigValidationError;
 /**
  * The state root of `home` outside any project: the `state.root` its own config.json declares,
  * read and checked as loadConfig reads that layer (`~` as the user's home), else `home.path`. A
- * config.json that does not load is refused as it is in a project. The layer is read through the
- * bridge (`readPhaxUserOverlayFile`, in `validateUserOverlay`), so a config.json in the 0.47
- * shape is the same transitional read as in a project (`overlayLayerValue`).
+ * config.json that does not load is refused as it is in a project: one in the 0.47 shape first,
+ * before any other check, with an `OlderConfigLayersError` naming it and `phax schema upgrade`.
  */
 export function homeStateRoot(home: UsableHome): Result.Result<string, LoadConfigError> {
   const path = phaxHomeFile(home, "config.json");
-  return Result.flatMap(readOverlayLayer(path), (layer) =>
-    Result.map(overlayOfLayer(layer, path), (overlay) =>
+  return Result.flatMap(readOverlayLayer(path), (layer) => {
+    const older = olderLayersRefusal([{ kind: "globalOverlay", path, raw: layer }]);
+    if (older !== undefined) return Result.fail(older);
+    return Result.map(overlayOfLayer(layer, path), (overlay) =>
       overlay?.state?.root !== undefined ? expandTilde(overlay.state.root) : home.path,
-    ),
-  );
+    );
+  });
+}
+
+/** Which of a configuration's three layers: phax.json, phax.local.json, or the home's config.json. */
+export type ConfigLayerKind = keyof ConfigLayers;
+
+/** A configuration layer as read, at its absolute path: its JSON, null for an absent overlay. */
+interface LayerAt {
+  readonly kind: ConfigLayerKind;
+  readonly path: string;
+  readonly raw: Schema.Json;
+}
+
+/** Why a layer is in the 0.47 shape, from its own `version` and `$schema` as written. */
+function olderShapeReason(raw: unknown): string {
+  const layer = isRecord(raw) ? raw : {};
+  const version = Object.hasOwn(layer, "version")
+    ? [`"version": ${JSON.stringify(layer["version"])}`]
+    : [];
+  const stamp = Object.hasOwn(layer, "$schema")
+    ? `$schema ${JSON.stringify(layer["$schema"])} names no published format`
+    : "no $schema";
+  return [...version, stamp].join(", and ");
+}
+
+function olderLayerOf(path: string, raw: unknown): OlderConfigLayer {
+  return { path, reason: olderShapeReason(raw) };
+}
+
+/** A layer in the 0.47 shape, with which layer it is. */
+interface OlderLayerOfKind extends OlderConfigLayer {
+  readonly kind: ConfigLayerKind;
+}
+
+/**
+ * The layers in the 0.47 shape, in the order given, each classified by its stamp through the
+ * bridge (`classifyConfigLayerStamp`) before any decode or any other check; an absent overlay
+ * (null) and a layer that is not a JSON object are left to the checks after. A stamp the bridge
+ * refuses (a newer phax's, another format's) fails with that layer's error, naming its file.
+ */
+export function olderConfigLayers(
+  layers: readonly LayerAt[],
+): Result.Result<readonly OlderLayerOfKind[], ConfigValidationError> {
+  const older: OlderLayerOfKind[] = [];
+  for (const { kind, path, raw } of layers) {
+    if (!isRecord(raw)) continue;
+    const format = kind === "project" ? "phax-config" : "phax-user-overlay";
+    const stamp = classifyConfigLayerStamp(format, path, raw);
+    if (Result.isFailure(stamp)) {
+      return Result.fail(new ConfigValidationError({ message: stamp.failure.message, path }));
+    }
+    if (stamp.success === "pre-schema") older.push({ kind, ...olderLayerOf(path, raw) });
+  }
+  return Result.succeed(older);
+}
+
+// `olderConfigLayers` as one refusal: a layer the bridge refuses, else every older layer gathered
+// into one `OlderConfigLayersError`; undefined when every layer is current.
+function olderLayersRefusal(layers: readonly LayerAt[]): ConfigValidationError | undefined {
+  const older = olderConfigLayers(layers);
+  if (Result.isFailure(older)) return older.failure;
+  const [first, ...rest] = older.success.map(({ path, reason }) => ({ path, reason }));
+  return first === undefined ? undefined : new OlderConfigLayersError([first, ...rest]);
+}
+
+/** The three layers of a configuration whose phax.json is at `configPath`, each at its file. */
+export function layersAt(
+  layers: ConfigLayers,
+  configPath: string,
+  home: UsableHome,
+): readonly LayerAt[] {
+  return [
+    { kind: "project", path: configPath, raw: layers.project },
+    { kind: "localOverlay", path: localUserConfigPath(configPath), raw: layers.localOverlay },
+    { kind: "globalOverlay", path: phaxHomeFile(home, "config.json"), raw: layers.globalOverlay },
+  ];
 }
 
 /**
@@ -969,23 +1044,18 @@ function loadFrom(
 }
 
 /**
- * phax.json's value as the bridge read it. A stamped layer is its current value. A layer in
- * the 0.47 shape is used without its `version` and `$schema`: a transitional read, until
- * phase-05 of the stamped-phax-json plan refuses such a layer before any other check.
- */
-function projectLayerValue(read: PhaxConfigRead): PhaxConfig {
-  if (read.shape === "current") return read.value;
-  const { version: _version, $schema: _schema, ...value } = read.value;
-  return value;
-}
-
-/**
  * Every refusal and resolution of a configuration, from its three layers as read: phax.json's
  * JSON (`layers.project`, at `configPath`), and the overlays' (null when absent; the local one is
  * named beside `configPath`, the global one in `home`). Reads no configuration file: a snapshot's
  * layers resolve as the files they were read from did. The checks of the declared globs still
  * read the repository at `roots.repoRoot` (its .gitmodules and HEAD's tree); phax.json's
  * repository path is `configPath` taken against `roots.configRoot`.
+ *
+ * The order of checks: first each layer's stamp, through the bridge (`olderConfigLayers`): a
+ * stamp it refuses fails with that layer's error, and every layer in the 0.47 shape is gathered
+ * into one `OlderConfigLayersError`. Only then phax.json's checks of its JSON as written, its
+ * decode, each overlay's checks and decode, and the checks of the merged configuration. A
+ * stamped layer its current decoder refuses is refused at its decode, after those checks.
  */
 export function resolveConfigLayers(
   layers: ConfigLayers,
@@ -996,6 +1066,9 @@ export function resolveConfigLayers(
   const raw: unknown = layers.project;
   const gitRoot = roots.repoRoot;
   const relativeConfigPath = repoRelativeConfigPath(configPath, roots.configRoot);
+
+  const older = olderLayersRefusal(layersAt(layers, configPath, home));
+  if (older) return Result.fail(older);
 
   const retiredKey = retiredOraclesKeyError(raw, configPath);
   if (retiredKey) return Result.fail(retiredKey);
@@ -1034,7 +1107,12 @@ export function resolveConfigLayers(
     );
   }
 
-  const projectConfig = projectLayerValue(read.success);
+  // The stamps were classified first, so phax.json reads in its current shape; one read in the
+  // 0.47 shape is refused as such, never used.
+  if (read.success.shape !== "current") {
+    return Result.fail(new OlderConfigLayersError([olderLayerOf(configPath, raw)]));
+  }
+  const projectConfig = read.success.value;
 
   const globalUserPath = phaxHomeFile(home, "config.json");
   const globalUserResult = overlayOfLayer(layers.globalOverlay, globalUserPath);

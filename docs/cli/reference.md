@@ -264,6 +264,7 @@ Exit codes:
 
 - `0` success
 - `1` generic failure
+- `2` plan or config validation
 
 ### filters
 
@@ -428,6 +429,7 @@ Exit codes:
 
 - `0` success
 - `1` generic failure
+- `2` plan or config validation
 
 ### Flags
 - **`--json`** — Answer in JSON: the output on stdout, messages as JSON lines on stderr
@@ -2189,6 +2191,7 @@ Exit codes:
 
 - `0` success
 - `1` generic failure
+- `2` plan or config validation
 - `12` artifact lifecycle refusal
 
 ### Flags
@@ -2227,6 +2230,7 @@ Exit codes:
 
 - `0` success
 - `1` generic failure
+- `2` plan or config validation
 
 ### predicted
 

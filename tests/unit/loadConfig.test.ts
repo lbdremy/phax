@@ -9,7 +9,7 @@ import { phaxHomeOf } from "../../src/app/phaxHome.js";
 import type { UsableHome } from "../../src/app/phaxHome.js";
 import { isolateGit } from "../helpers/isolateGit.js";
 import { isolatePhaxHome } from "../helpers/isolatePhaxHome.js";
-import { ConfigValidationError } from "../../src/domain/errors.js";
+import { ConfigValidationError, OlderConfigLayersError } from "../../src/domain/errors.js";
 import { effectiveProtectedList } from "../../src/domain/security/protectedPaths.js";
 import {
   DEFAULT_EXTRACT_MODEL,
@@ -25,6 +25,8 @@ import { DEFAULT_PROVIDER_CONFIG } from "../../src/domain/routing/defaults.js";
 import { checkedHome } from "../helpers/testHome.js";
 import { stampedOverlay } from "../helpers/configLayers.js";
 import { currentSchemaUrl } from "../../src/schemas/persisted.js";
+import { PHAX_RELEASE } from "../../src/schemas/release.js";
+import { schemaUrl } from "../../src/schemas/schemaUrl.js";
 
 // Spread into deliberately invalid configs too, so `$schema` is written inline.
 const baseConfig = {
@@ -801,6 +803,85 @@ describe("loadConfig protectedPaths", () => {
     const error = loadFailure(repoDir);
     expect(error.message).toBe('"protectedPaths" is accepted only in phax.json');
     expect(error.path).toBe(overlay);
+  });
+});
+
+// ac-older-refused: each layer's stamp is classified through the bridge before any other check;
+// every layer in the 0.47 shape is gathered into one refusal naming `phax schema upgrade`.
+describe("loadConfig refuses layers in the 0.47 shape before any other check", () => {
+  const { $schema: _stamp, ...unstamped } = baseConfig;
+  const olderPhaxJson = { $schema: "./phax.schema.json", version: 1, ...unstamped };
+  const [major = 0, minor = 0] = PHAX_RELEASE.split(".").map(Number);
+  const newer = `${String(major)}.${String(minor + 1)}.0`;
+
+  function globalOverlayPath(): string {
+    return join(home.home, ".phax", "config.json");
+  }
+
+  it("names all three layers in one refusal", () => {
+    writePhaxJson(olderPhaxJson);
+    writeFileSync(
+      join(repoDir, "phax.local.json"),
+      JSON.stringify({ agent: { maxFixAttempts: 2 } }),
+    );
+    writeFileSync(globalOverlayPath(), JSON.stringify({ agent: { maxFixAttempts: 3 } }));
+
+    const error = loadFailure(repoDir);
+    expect(error).toBeInstanceOf(OlderConfigLayersError);
+    const paths = [
+      join(repoDir, "phax.json"),
+      join(repoDir, "phax.local.json"),
+      globalOverlayPath(),
+    ];
+    expect(error instanceof OlderConfigLayersError ? error.layers : []).toEqual([
+      {
+        path: paths[0],
+        reason: '"version": 1, and $schema "./phax.schema.json" names no published format',
+      },
+      { path: paths[1], reason: "no $schema" },
+      { path: paths[2], reason: "no $schema" },
+    ]);
+    for (const path of paths) expect(error.message).toContain(path);
+    expect(error.message).toContain("phax schema upgrade");
+  });
+
+  it("names only the layers in the 0.47 shape", () => {
+    const { $schema: _local, ...withoutSchema } = olderPhaxJson;
+    writePhaxJson(withoutSchema);
+    writeFileSync(globalOverlayPath(), JSON.stringify(stampedOverlay({})));
+
+    const error = loadFailure(repoDir);
+    expect(error instanceof OlderConfigLayersError ? error.layers : []).toEqual([
+      { path: join(repoDir, "phax.json"), reason: '"version": 1, and no $schema' },
+    ]);
+    expect(error.message).not.toContain(globalOverlayPath());
+  });
+
+  it("refuses a layer stamped newer than this phax, naming that file and saying to upgrade phax", () => {
+    writePhaxJson(olderPhaxJson);
+    const local = join(repoDir, "phax.local.json");
+    writeFileSync(local, JSON.stringify({ $schema: schemaUrl("phax-user-overlay", newer) }));
+
+    const error = loadFailure(repoDir);
+    expect(error).not.toBeInstanceOf(OlderConfigLayersError);
+    expect(error.path).toBe(local);
+    expect(error.message).toContain("phax.local.json");
+    expect(error.message).toContain(`${newer} is newer than this phax`);
+    expect(error.message).toContain("upgrade phax");
+  });
+
+  it("refuses a 0.47 phax.json carrying oracles for its shape, not for oracles", () => {
+    const oracles = { oracles: { command: "./acceptance.sh" } };
+    writePhaxJson({ ...olderPhaxJson, ...oracles });
+    const older = loadFailure(repoDir);
+    expect(older).toBeInstanceOf(OlderConfigLayersError);
+    expect(older.message).not.toContain("oracles");
+
+    // The same layer stamped: the oracles refusal, which the older-shape one ran ahead of.
+    writePhaxJson({ ...baseConfig, ...oracles });
+    const stamped = loadFailure(repoDir);
+    expect(stamped).not.toBeInstanceOf(OlderConfigLayersError);
+    expect(stamped.message).toContain('"oracles" is no longer read');
   });
 });
 

@@ -16,6 +16,7 @@ import {
   ArtifactCommitFailedError,
   type ConfigValidationError,
   type LegacyRunRefusedError,
+  OlderConfigLayersError,
 } from "../../domain/errors.js";
 import { makeRootedNodeFileSystemLayer } from "../../infra/fs.js";
 import { FileSystem } from "../../ports/fs.js";
@@ -71,6 +72,37 @@ export const confirmationErrors = { ConfirmationRequiredError: MessageFields } a
 export const confirmationTexts = {
   ConfirmationRequiredError: (error: ConfirmationRequiredError): string => `✗ ${error.message}`,
 } as const;
+
+// ── A configuration in the 0.47 shape ───────────────────────────────────────────
+
+/** The older-shape refusal (`OlderConfigLayersError`) in a command whose other configuration
+ *  refusals exit 1: its own tag, so it exits 2 as in every other configuration-loading command,
+ *  with the configuration error's fields. */
+class OlderConfigRefusedError extends Data.TaggedError("OlderConfigRefusedError")<{
+  readonly message: string;
+  readonly path?: string | undefined;
+}> {}
+
+/** What such a command spreads into its contract's `exits`, `errors` and `texts`: exit 2, the
+ *  message as its field, and the configuration error's line on stderr. */
+export const olderConfigExits = { OlderConfigRefusedError: 2 } as const;
+
+export const olderConfigErrors = { OlderConfigRefusedError: MessageFields } as const;
+
+export const olderConfigTexts = {
+  OlderConfigRefusedError: (error: OlderConfigRefusedError): string =>
+    `Config error: ${error.message}`,
+} as const;
+
+/** `exposeMessage` for such a command: an `OlderConfigLayersError` becomes its
+ *  `OlderConfigRefusedError`, every other error is kept. */
+export function exposeOlderConfig<E extends { readonly _tag: string; readonly message: string }>(
+  error: E,
+): E | OlderConfigRefusedError {
+  return error instanceof OlderConfigLayersError
+    ? exposeMessage(new OlderConfigRefusedError({ message: error.message, path: error.path }))
+    : exposeMessage(error);
+}
 
 // ── A run an earlier phax started ───────────────────────────────────────────────
 

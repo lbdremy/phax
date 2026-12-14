@@ -1,9 +1,11 @@
 import type { OutputPort } from "../../ports/output.js";
-import type { ConfigValidationError } from "../../domain/errors.js";
+import { type ConfigValidationError, OlderConfigLayersError } from "../../domain/errors.js";
 
 /** The lines an invalid configuration is reported with: the error, the file it names (when it
- *  names one), and how to fix it. */
+ *  names one), and how to fix it. A configuration with layers in the 0.47 shape is reported by its
+ *  message alone, which names each such layer and the command that upgrades them. */
 function configErrorLines(err: ConfigValidationError): ReadonlyArray<string> {
+  if (err instanceof OlderConfigLayersError) return [`Config error: ${err.message}`];
   return [
     `Config error: ${err.message}`,
     ...(err.path ? [`  at: ${err.path}`] : []),

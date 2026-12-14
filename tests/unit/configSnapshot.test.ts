@@ -6,14 +6,17 @@ import { Effect, Layer, Result, type Schema } from "effect";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
+  ConfigSnapshotOlderLayersError,
   configSnapshotPath,
+  olderSnapshotMessage,
   readConfigSnapshot,
   reloadConfigSnapshot,
+  resolveConfigSnapshot,
   takeConfigSnapshot,
   writeConfigSnapshot,
 } from "../../src/app/configSnapshot.js";
 import type { LoadedConfig } from "../../src/app/loadConfig.js";
-import { ConfigSnapshotUnreadableError } from "../../src/domain/errors.js";
+import { ConfigSnapshotUnreadableError, OlderConfigLayersError } from "../../src/domain/errors.js";
 import { FakeFileSystemImpl } from "../../src/infra/fakes/fs.js";
 import { FileSystem } from "../../src/ports/fs.js";
 import { type ConfigSnapshot, encodeConfigSnapshotFile } from "../../src/schemas/configSnapshot.js";
@@ -22,7 +25,11 @@ import {
   readConfigSnapshotFile,
   withSchemaUrl,
 } from "../../src/schemas/persisted.js";
+import { PHAX_RELEASE } from "../../src/schemas/release.js";
+import { schemaUrl } from "../../src/schemas/schemaUrl.js";
+import { stampedOverlay } from "../helpers/configLayers.js";
 import { checkProperty, propertyTimeout } from "../helpers/property/harness.js";
+import { testHome } from "../helpers/testHome.js";
 
 const repoRoot = "/repo";
 const runPath = "/state/runs/acme.my-run";
@@ -236,5 +243,101 @@ describe("reloadConfigSnapshot", () => {
     );
     expect(next.reloads.at(-1)?.changed).toBe(true);
     expect(next.sources.localOverlay).toBe("phax.local.json");
+  });
+});
+
+// ac-snapshot-older: a snapshot holding a layer in the 0.47 shape is not resolved; the resume
+// names the snapshot, each such layer with its source, and `phax resume <run> --reload-config`.
+describe("resolveConfigSnapshot on a layer in the 0.47 shape", () => {
+  const home = testHome("/home/gardener/.phax");
+  const roots = { repoRoot, configRoot: repoRoot };
+  const snapshotFile = configSnapshotPath(runPath);
+  const stampedProject = {
+    $schema: currentSchemaUrl("phax-config"),
+    name: "garden",
+    beforeGate: [],
+    gateProfiles: {},
+  };
+  const olderProject = { $schema: "./phax.schema.json", version: 1, name: "garden" };
+
+  function snapshotOf(layers: ConfigSnapshot["layers"]): ConfigSnapshot {
+    return {
+      takenAt: "2026-12-03T10:00:00.000Z",
+      sources: {
+        project: "phax.json",
+        localOverlay: layers.localOverlay === null ? null : "phax.local.json",
+        globalOverlay: layers.globalOverlay === null ? null : "/home/gardener/.phax/config.json",
+      },
+      layers,
+      reloads: [],
+    };
+  }
+
+  function refusal(layers: ConfigSnapshot["layers"]): ConfigSnapshotOlderLayersError {
+    const resolved = resolveConfigSnapshot(snapshotOf(layers), roots, home);
+    if (
+      Result.isSuccess(resolved) ||
+      !(resolved.failure instanceof ConfigSnapshotOlderLayersError)
+    ) {
+      throw new Error("expected the snapshot's older-shape refusal");
+    }
+    return resolved.failure;
+  }
+
+  it("refuses an older project layer, naming the snapshot, the layer, its source and --reload-config", () => {
+    const refused = refusal({
+      project: olderProject,
+      localOverlay: stampedOverlay({}),
+      globalOverlay: null,
+    });
+    expect(refused.layers).toEqual([
+      {
+        kind: "project",
+        source: "phax.json",
+        reason: '"version": 1, and $schema "./phax.schema.json" names no published format',
+      },
+    ]);
+    const message = olderSnapshotMessage(refused, snapshotFile, "garden-sync");
+    expect(message).toContain(`${snapshotFile}: its project layer (phax.json)`);
+    expect(message).toContain("phax schema upgrade");
+    expect(message).toContain("phax resume garden-sync --yes --reload-config");
+  });
+
+  it("names every older layer, overlays without $schema included", () => {
+    const refused = refusal({
+      project: stampedProject,
+      localOverlay: { agent: { maxFixAttempts: 2 } },
+      globalOverlay: { agent: { maxFixAttempts: 3 } },
+    });
+    expect(refused.layers).toEqual([
+      { kind: "localOverlay", source: "phax.local.json", reason: "no $schema" },
+      {
+        kind: "globalOverlay",
+        source: "/home/gardener/.phax/config.json",
+        reason: "no $schema",
+      },
+    ]);
+    const message = olderSnapshotMessage(refused, snapshotFile, "garden-sync");
+    expect(message).toContain("its local overlay layer (phax.local.json)");
+    expect(message).toContain("its global overlay layer (/home/gardener/.phax/config.json)");
+  });
+
+  it("refuses a layer stamped newer than this phax with the bridge's error, before the older ones", () => {
+    const [major = 0, minor = 0] = PHAX_RELEASE.split(".").map(Number);
+    const newer = `${String(major)}.${String(minor + 1)}.0`;
+    const resolved = resolveConfigSnapshot(
+      snapshotOf({
+        project: olderProject,
+        localOverlay: { $schema: schemaUrl("phax-user-overlay", newer) },
+        globalOverlay: null,
+      }),
+      roots,
+      home,
+    );
+    if (Result.isSuccess(resolved)) throw new Error("expected a refusal");
+    expect(resolved.failure).not.toBeInstanceOf(ConfigSnapshotOlderLayersError);
+    expect(resolved.failure).not.toBeInstanceOf(OlderConfigLayersError);
+    expect(resolved.failure.message).toContain(join(repoRoot, "phax.local.json"));
+    expect(resolved.failure.message).toContain("upgrade phax");
   });
 });

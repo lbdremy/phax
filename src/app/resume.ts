@@ -15,7 +15,7 @@ import type { RunReviewInfo } from "../domain/runReviewInfo.js";
 import { committedHandoffIsValid } from "./handoffInjection.js";
 import { currentSchemaUrl } from "../schemas/persisted.js";
 import {
-  type ConfigSnapshotUnreadableError,
+  ConfigSnapshotUnreadableError,
   type ConfigValidationError,
   type LegacyRunRefusedError,
   RunRefUnresolvedError,
@@ -28,6 +28,9 @@ import type { ConfigSnapshot } from "../schemas/configSnapshot.js";
 import { DEFAULT_SECURITY_PROFILE } from "../schemas/securityConfig.js";
 import type { ResolvedConfig } from "../schemas/phaxConfig.js";
 import {
+  ConfigSnapshotOlderLayersError,
+  configSnapshotPath,
+  olderSnapshotMessage,
   readConfigSnapshot,
   reloadConfigSnapshot,
   resolveConfigSnapshot,
@@ -518,7 +521,9 @@ export interface ResumeConfigurationInput {
  * The configuration a resume runs with. The main checkout's configuration only locates the run
  * (its state root and namespace). Then: with `reload`, the main checkout's configuration
  * replaces the run's snapshot, its reload recorded with whether the layers changed; otherwise the
- * run's snapshot is resolved through the rules loadConfig runs, reading no config file; and a run
+ * run's snapshot is resolved through the rules loadConfig runs, reading no config file (a snapshot
+ * holding a layer in the 0.47 shape is refused as an unreadable one, naming that layer and
+ * `phax resume <run> --reload-config`); and a run
  * with no snapshot takes one from the main checkout. Writes nothing: the snapshot to save is
  * answered, for the caller to write once the resume is cleared, so a refused resume keeps the
  * run's snapshot as it was. The state root stays the one the run was located in.
@@ -578,7 +583,21 @@ export function resumeConfiguration(
       return reloaded;
     }
     const resolved = resolveConfigSnapshot(snapshot, { repoRoot, configRoot }, input.home);
-    if (Result.isFailure(resolved)) return yield* Effect.fail(resolved.failure);
+    if (Result.isFailure(resolved)) {
+      const refused = resolved.failure;
+      if (refused instanceof ConfigSnapshotOlderLayersError) {
+        // A layer in the 0.47 shape: refused as an unreadable snapshot is (exit 2), naming the
+        // snapshot, each such layer and `phax resume <run> --reload-config`. Nothing is written.
+        const path = configSnapshotPath(runPath);
+        return yield* Effect.fail(
+          new ConfigSnapshotUnreadableError({
+            path,
+            message: olderSnapshotMessage(refused, path, input.runRef),
+          }),
+        );
+      }
+      return yield* Effect.fail(refused);
+    }
     const fromSnapshot: ResumeConfiguration = {
       config: { ...resolved.success, stateRoot },
       source: { kind: "snapshot", takenAt: snapshot.takenAt },

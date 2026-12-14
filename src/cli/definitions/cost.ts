@@ -15,8 +15,11 @@ import { defineGroup, reject, Written, written } from "../commandLibrary/contrac
 import { makeRepoRootedFileSystemLayer } from "../commands/runLayers.js";
 import {
   configured,
-  exposeMessage,
+  exposeOlderConfig,
   MessageFields,
+  olderConfigErrors,
+  olderConfigExits,
+  olderConfigTexts,
   usableHomeOf,
   defineHomeCommand,
 } from "./shared.js";
@@ -86,14 +89,16 @@ const costBackfillCommand = defineHomeCommand({
           written: files,
         };
       }).pipe(Effect.provide(layer));
-    }).pipe(Effect.mapError(exposeMessage)),
-  exits: { ConfigValidationError: 1, FsError: 1, RegistryCorruptionError: 1 },
+    }).pipe(Effect.mapError(exposeOlderConfig)),
+  exits: { ConfigValidationError: 1, FsError: 1, RegistryCorruptionError: 1, ...olderConfigExits },
   errors: {
     ConfigValidationError: MessageFields,
     FsError: MessageFields,
     RegistryCorruptionError: MessageFields,
+    ...olderConfigErrors,
   },
   texts: {
+    ...olderConfigTexts,
     ConfigValidationError: (error) => `Config error: ${error.message}`,
     FsError: (error) => `phax cost backfill failed: ${error.message}`,
     RegistryCorruptionError: (error) => `phax cost backfill failed: ${error.message}`,
