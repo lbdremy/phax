@@ -852,10 +852,16 @@ const invalidPhaxConfig: ViolationFormatter = (input, err) =>
  * or a key it does not name. One in the 0.47 shape (no `$schema`, or a
  * `$schema` that names no published format) is read by the frozen pre-schema
  * module and answered in that frozen type, never lifted. A stamp newer than
- * this phax is refused naming the file and saying to upgrade phax.
+ * this phax is refused naming the file and saying to upgrade phax, and one
+ * below the format's current stamp, where no shape is known, is refused naming
+ * the `$schema` to write instead, as the schemas package refuses it.
  */
-export const readPhaxConfigFile: Reader<PhaxConfigRead> = (file, input) =>
-  readRunFile(input, {
+export const readPhaxConfigFile: Reader<PhaxConfigRead> = (file, input) => {
+  const older = isDocumentObject(input)
+    ? shapelessConfigStampError("phax-config", file, input)
+    : undefined;
+  if (older !== undefined) return Result.fail(older);
+  return readRunFile(input, {
     format: "phax-config",
     label: "phax.json",
     file,
@@ -865,6 +871,7 @@ export const readPhaxConfigFile: Reader<PhaxConfigRead> = (file, input) =>
     formatViolation: invalidPhaxConfig,
     readsAsPreSchema: phaxConfigNamesNoPublishedShape,
   });
+};
 
 /** A user overlay as read: its current value, or its 0.47 value in the frozen type. */
 export type PhaxUserOverlayRead = RunFileRead<PhaxUserOverlay, PhaxUserOverlayPreSchema>;
@@ -879,11 +886,17 @@ const invalidPhaxUserOverlay: ViolationFormatter = (input, err) =>
  * refused when it carries `version` or a key it does not name. One without
  * `$schema` is in the 0.47 shape: read by the frozen pre-schema module and
  * answered in that frozen type, never lifted. Any `$schema` is a stamp: one
- * outside the published URLs is refused by the current decoder, and one newer
- * than this phax is refused naming the file and saying to upgrade phax.
+ * outside the published URLs is refused by the current decoder, one newer
+ * than this phax is refused naming the file and saying to upgrade phax, and
+ * one below the format's current stamp, where no shape is known, is refused
+ * naming the `$schema` to write instead, as the schemas package refuses it.
  */
-export const readPhaxUserOverlayFile: Reader<PhaxUserOverlayRead> = (file, input) =>
-  readRunFile(input, {
+export const readPhaxUserOverlayFile: Reader<PhaxUserOverlayRead> = (file, input) => {
+  const older = isDocumentObject(input)
+    ? shapelessConfigStampError("phax-user-overlay", file, input)
+    : undefined;
+  if (older !== undefined) return Result.fail(older);
+  return readRunFile(input, {
     format: "phax-user-overlay",
     label: "configuration overlay",
     file,
@@ -892,6 +905,7 @@ export const readPhaxUserOverlayFile: Reader<PhaxUserOverlayRead> = (file, input
     fromPreSchema: (overlay) => overlay,
     formatViolation: invalidPhaxUserOverlay,
   });
+};
 
 /** The two configuration layer formats: phax.json, and a user overlay. */
 type ConfigLayerFormat = "phax-config" | "phax-user-overlay";
@@ -902,13 +916,41 @@ const CONFIG_LAYER_LABELS: Readonly<Record<ConfigLayerFormat, string>> = {
 };
 
 /**
+ * The refusal of a configuration layer whose `$schema` names its own format at
+ * a release below the format's current stamp, or undefined. Neither format has
+ * a stamped shape older than its current one, so no shape is known at such a
+ * release (or a development build wrote it): the schemas package refuses it
+ * too. The refusal names the `$schema` to write instead.
+ */
+function shapelessConfigStampError(
+  format: ConfigLayerFormat,
+  file: string,
+  input: Readonly<Record<string, unknown>>,
+): PersistedReadError | undefined {
+  const named = parseSchemaUrl(input["$schema"]);
+  if (
+    named === undefined ||
+    named.formatId !== format ||
+    compareReleases(named.release, CURRENT_STAMPS[format]) >= 0
+  ) {
+    return undefined;
+  }
+  return readError(
+    file,
+    format,
+    `${CONFIG_LAYER_LABELS[format]} stamped ${named.release}: no ${format} shape is known at that release — set its "$schema" to "${currentSchemaUrl(format)}"`,
+  );
+}
+
+/**
  * A configuration layer's shape as its bridge reader (`readPhaxConfigFile`,
  * `readPhaxUserOverlayFile`) tells it, from its stamp alone, before any
  * decode: `pre-schema` for a layer in the 0.47 shape (no `$schema`, or, for
  * phax.json, a `$schema` that names no published format), else `current`. A
- * stamp that names another format, or no shape at all, is refused, and a stamp
- * newer than this phax is refused (`newer-release`) naming the file and saying
- * to upgrade phax. A `current` layer may still be refused by its current
+ * stamp that names another format, or no shape at all, is refused, a stamp of
+ * the format below its current stamp (no shape is known there) is refused, and
+ * a stamp newer than this phax is refused (`newer-release`) naming the file and
+ * saying to upgrade phax. A `current` layer may still be refused by its current
  * decoder, which this does not run.
  */
 export function classifyConfigLayerStamp(
@@ -930,6 +972,8 @@ export function classifyConfigLayerStamp(
       ),
     );
   }
+  const shapeless = shapelessConfigStampError(format, file, input);
+  if (shapeless !== undefined) return Result.fail(shapeless);
   const newer = newerStampError(input, { file, format, label: CONFIG_LAYER_LABELS[format] });
   return newer === undefined ? Result.succeed("current") : Result.fail(newer);
 }

@@ -34,6 +34,7 @@ import {
   DEFAULT_SECURITY_PROFILE,
   resolveSecurityConfig,
 } from "../../../src/schemas/securityConfig.js";
+import { parsePhaxConfig, parsePhaxUserOverlay } from "../../../packages/schemas/src/index.js";
 import { parseCorpusFile } from "../../behaviourCorpus/corpus.js";
 
 const FILE = "/work/garden/phax.json";
@@ -114,6 +115,19 @@ describe("readPhaxConfigFile", () => {
     expect(message).toContain(`phax.json ${nextMinor(PHAX_RELEASE)} is newer than this phax`);
     expect(message).toContain("upgrade phax");
   });
+
+  it.each(["0.0.0", "0.20.0", "0.47.0"])(
+    "refuses a stamp of its own format at %s, where no shape is known, as the package does",
+    (release) => {
+      const input = { ...AFTER, $schema: schemaUrl("phax-config", release) };
+      const message = refusalOf(readPhaxConfigFile(FILE, input));
+      expect(message.startsWith(FILE)).toBe(true);
+      expect(message).toContain(`no phax-config shape is known at that release`);
+      expect(message).toContain(`"$schema" to "${currentSchemaUrl("phax-config")}"`);
+      expect(parsePhaxConfig(input).ok).toBe(false);
+      expect(refusalOf(readPhaxConfigCode(FILE, input))).toContain("no phax-config shape");
+    },
+  );
 });
 
 describe("readPhaxConfigCode", () => {
@@ -242,6 +256,24 @@ describe("readPhaxUserOverlayFile", () => {
     );
     expect(message).toContain("upgrade phax");
   });
+
+  // The phase-03 deep property's counter-example (seed -655348792, path 1699:0:0) is the
+  // 0.0.0 stamp with an empty body, which every overlay key being optional let phax read.
+  it.each([
+    { release: "0.0.0", body: {} },
+    { release: "0.20.0", body: OVERLAY_AFTER },
+    { release: "0.47.0", body: OVERLAY_AFTER },
+  ])(
+    "refuses a stamp of its own format at $release, where no shape is known, as the package does",
+    ({ release, body }) => {
+      const input = { ...body, $schema: schemaUrl("phax-user-overlay", release) };
+      const message = refusalOf(readPhaxUserOverlayFile(LOCAL, input));
+      expect(message.startsWith(LOCAL)).toBe(true);
+      expect(message).toContain(`no phax-user-overlay shape is known at that release`);
+      expect(message).toContain(`"$schema" to "${currentSchemaUrl("phax-user-overlay")}"`);
+      expect(parsePhaxUserOverlay(input).ok).toBe(false);
+    },
+  );
 });
 
 /** The overlay loadConfig takes from a read: a 0.47 one as read, holding neither key. */

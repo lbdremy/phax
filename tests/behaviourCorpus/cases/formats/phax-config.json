@@ -61761,6 +61761,35 @@
       }
     },
     {
+      "name": "refuses a stamp of its own format at a release where no shape is known",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/phax-config/0.47.0.json",
+        "name": "garden",
+        "beforeGate": [],
+        "gateProfiles": {
+          "standard": {
+            "protectedPaths": [],
+            "beforeGate": [],
+            "steps": [
+              {
+                "command": "pnpm test",
+                "surface": "local",
+                "firing": "every-phase"
+              }
+            ]
+          }
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "$schema: no phax-config shape is known at release 0.47.0"
+      },
+      "jsonSchema": {
+        "kind": "beyond",
+        "rule": "the package refuses a stamp of a release where its format has no shape"
+      }
+    },
+    {
       "name": "refuses another format's stamp",
       "input": {
         "$schema": "https://docs.phax.run/schemas/phax-plan/0.38.0.json",

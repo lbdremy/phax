@@ -172,6 +172,21 @@ describe("upgradeConfigLayers", () => {
     expect(fake.writes).toEqual([]);
   });
 
+  it("refuses an overlay stamped with its own format where no shape is known, never calling it current", async () => {
+    const homePath = join(base, "phax-home");
+    const fake = fakeFiles({
+      [join(homePath, "config.json")]:
+        `{ "$schema": ${JSON.stringify(schemaUrl("phax-user-overlay", "0.47.0"))} }`,
+    });
+
+    const error = await refusalOf(base, homePath, fake.layer);
+
+    expect(error).toMatchObject({ _tag: "ConfigLayerUpgradeRefusedError" });
+    expect(error.message.startsWith(join(homePath, "config.json"))).toBe(true);
+    expect(error.message).toContain("no phax-user-overlay shape is known");
+    expect(fake.writes).toEqual([]);
+  });
+
   it("outside a project reads and stamps the home's config.json alone", async () => {
     const outside = join(base, "outside");
     mkdirSync(outside);
