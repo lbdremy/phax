@@ -152,10 +152,22 @@ order; each line names the spec authored beside it, which touches no code.
   - [ ] **Stamps older than 0.17.0 are marked beyond JSON Schema** (24 cases): kept as a version
         comparison against the package's first supported release; a pattern could spell
         "≥ 0.17.0". Revisit if a records reader asks for it.
-- [x] **`stamped-phax-json`** — `docs/briefs/stamped-phax-json.md` (2026-12-10), spec to author.
-      phax.json and its overlays carry a published release stamp, the integer `version` goes;
-      each layer of a run's `config-snapshot.json` then names its own shape. After
-      `stamped-run-files`.
+- [x] **`stamped-phax-json`** — spec `2612140829-stamped-phax-json`, plan
+      `stamped-phax-json`. phax.json and its overlays are the stamped formats `phax-config` and
+      `phax-user-overlay` (0.48.0), the integer `version` and the local editor schemas
+      (`phax.schema.json`, `phax.user.schema.json`) are gone, a 0.47-shaped layer is refused
+      with exit 2 and `phax schema upgrade` stamps it, and the run folder no longer copies
+      phax.json. Landed (#331); ships in 0.48.0. Guards restored (#332). Brief archived
+      (`docs/briefs/archive/stamped-phax-json.md`). Left over:
+  - [ ] **At the 0.48.0 cut, the operator upgrades the repositories**: `phax schema upgrade` in
+        this repository (then delete `phax.schema.json` and `phax.user.schema.json`), and in the
+        other repositories that use phax, when the operator chooses.
+  - [ ] **`schema upgrade --json` names a format two ways** (review F8, left open): `files[].format`
+        holds the format id, the `written` records the stamped URL. The frozen acceptance test
+        asserts the ids. Settle on one when the answer next changes.
+  - [ ] **Older stamps of phax.json need frozen readers**: phax refuses any `phax-config` or
+        `phax-user-overlay` stamp below 0.48.0 (none has a shape). When a later release freezes
+        the 0.48.0 shape, the readers must decode it through a frozen module, as the registry does.
 - [ ] **`fewer-git-processes`** — `docs/briefs/fewer-git-processes.md` (2026-11-23), spec to author.
       Same records in fewer git processes (one phase is about 15 to start and commit and 23 to
       write its record), and a test that counts one phase's. It meets `run-start-and-base` at the
