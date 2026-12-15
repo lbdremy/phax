@@ -67,7 +67,7 @@ Every rewritten page and every rewritten command-line text SHALL state each clai
 
 ### 5.3 Headings, links, code and tables kept
 
-Every rewritten page SHALL keep its headings, its links, its code blocks and its tables, so that every link into or out of the site still resolves.
+Every rewritten page SHALL keep its headings, its links, its code blocks and its tables, and every page whose split the operator has not approved SHALL stay one file at its 0.48.0 path, so that every link into or out of the site still resolves.
 
 ### 5.4 Help strings follow the help type
 
@@ -89,11 +89,15 @@ The rewrite SHALL leave phax's behaviour unchanged: the same exit codes, the sam
 
 WHILE the operator has not approved the pilot texts THE rewrite SHALL change no page or command-line text outside the pilot.
 
-### 5.9 Mixed pages listed, kept whole
+### 5.9 Mixed pages listed in the pilot with a proposed split
 
-WHEN a rewritten page mixes two page types THE rewrite SHALL keep it whole as one page and SHALL name it, with its two types, in the review handoff of the change that rewrites it.
+The pilot pull request SHALL list every mixed page with its two page types and the split proposed for it, naming the new files and where each section goes.
 
-### 5.10 Later edits are told to follow the skill
+### 5.10 Approved splits applied with claims traced
+
+WHEN the operator approves the split proposed for a mixed page THE rewrite SHALL replace that page with the proposed files, update site/pages.ts and every link to the moved sections, and record in its handoff where each claim of the old page now lives.
+
+### 5.11 Later edits are told to follow the skill
 
 AGENTS.md SHALL name write-docs as the skill to use for any edit to a page, the README, a help string or a refusal, and SHALL state the skill's rule that a change to a paragraph rewrites the whole paragraph.
 
@@ -169,10 +173,10 @@ after:
 - Specs, plans, briefs, ideas and the release notes of past releases are not rewritten.
 - No claim is added or dropped, and no behaviour changes: exit codes, --json shapes, flags and the conditions of each refusal stay as they are.
 - The marketing site, postponed on 2026-12-09, is not part of this change.
-- No mixed page is split in this change. The rewrite lists the mixed pages, and splitting them is a later decision for the operator.
+- No mixed page is split unless the operator approved its split in the pilot pull request, and no approved split goes beyond the files proposed there.
 - Running the steme-corpus readability sandbox from phax, or copying its measures into phax, is not part of this change. Measurement happens in steme-corpus.
 - The write-docs skill itself is not edited in phax. Its copy changes only when it is synced from steme-corpus.
-- No new pages, tutorials or manuals are written. Pages keep the type corpus.toml gives them.
+- No new pages, tutorials or manuals are written. Pages keep the type corpus.toml gives them, and a split page's new files take the type of the section they hold.
 
 ## 8. Acceptance criteria
 
@@ -186,7 +190,7 @@ Given a page or a command-line text and its 0.48.0 version, when the reviewer li
 
 ### Site still builds with every link
 
-Given the rewritten pages, when the docs site is built and its link check runs, then the build succeeds, every internal link and anchor resolves, and each page keeps the headings, code blocks and tables of its 0.48.0 version. (refs §5.3)
+Given the rewritten pages, when the docs site is built and its link check runs, then the build succeeds, every internal link and anchor resolves, each page that is not split keeps the headings, code blocks and tables of its 0.48.0 version and stays one file at its 0.48.0 path, and each split page keeps them across its new files. (refs §5.3)
 
 ### Help lines start with a verb
 
@@ -208,15 +212,23 @@ Given the rewritten command-line words, when `pnpm check:full` runs, then it pas
 
 Given the history of this change, when the operator reads its commits in order, then the README's opening, docs/upgrading.md, one explanation page, one reference page, `phax run --help` and the older-configuration refusal are rewritten first, and no other page or text changes before the operator's recorded approval of the pilot. (refs §5.8)
 
-### Mixed pages named in the handoff
+### Mixed pages and their proposed splits are listed in the pilot
 
-Given a rewritten page that holds two page types, when the operator reads the review handoff of the change that rewrote it, then the page is named there with its two types, and it is still one file at its 0.48.0 path. (refs §5.9)
+Given the pilot pull request, when the operator reads it, then it lists every mixed page with its two page types and the split proposed for it, with the new files and where each section goes. (refs §5.9)
+
+### Approved splits are applied and traced
+
+Given a mixed page whose split the operator approved in the pilot pull request, when the run rewrites it, then the page is replaced by the proposed files, site/pages.ts lists them, every link to the moved sections resolves, and the handoff records, per claim of the old page, where it now lives. (refs §5.10)
 
 ### AGENTS.md tells later edits to follow the skill
 
-Given AGENTS.md in 0.49.0, when an agent reads it before editing a page, a help string or a refusal, then it names `write-docs` for that edit and states that a change to a paragraph rewrites the whole paragraph. (refs §5.10)
+Given AGENTS.md in 0.49.0, when an agent reads it before editing a page, a help string or a refusal, then it names `write-docs` for that edit and states that a change to a paragraph rewrites the whole paragraph. (refs §5.11)
 
 ## 9. Open questions
+
+None.
+
+## 9b. Arbitrated questions
 
 ### q-vehicle — What carries the rewrite: a phax run, or pull requests written by hand from an interactive session?
 
@@ -225,12 +237,18 @@ Given AGENTS.md in 0.49.0, when an agent reads it before editing a page, a help 
 
 Recommendation: run — The claim-by-claim review that r-claims needs is what a phase handoff records, and the code part needs gates anyway. Because the pilot settles the tone first, the loss of turn-by-turn steering costs little.
 
+Decision: run — by operator (Rémy Loubradou), 2026-12-15
+Why: Decided by the operator on 2026-12-15, with one change: the pilot is not a phase. It is written by hand from an interactive session with the write-docs skill and lands as its own pull request, which the operator reads paragraph by paragraph and approves before the plan is written. The run then sweeps every other page, help string and refusal, type by type, taking the merged pilot texts as the reference for tone. Advocate: The strongest case for hand: tone is the whole point of this rewrite, and the operator can steer it paragraph by paragraph in a session, which a phase review that sees only the finished result cannot do. Principles: S1, S4. Reversibility: cheap. Revised: none.
+
 ### q-split-spec — Are the command-line words part of this spec, or a second spec?
 
 - one — One spec for pages, help and refusals — abandons: The pages shipping independently. The docs phases wait on the same plan, and so on the same approval, as the code phases.
 - two — One spec for the pages, and a second for the help and refusals — abandons: One voice settled once. Two pilots and two approvals risk the help and the pages drifting apart, and the generated reference sits between them.
 
 Recommendation: one — The generated reference and the README's generated blocks come from the help strings, so the two parts touch the same files. Both ship together in 0.49.0, so the docs part loses nothing by waiting.
+
+Decision: one — by operator (Rémy Loubradou), 2026-12-15
+Why: Decided by the operator on 2026-12-15. Advocate: The strongest case for two: the pages are text and the help and refusals are code with tests asserting them, so a second spec lets the docs part ship without waiting on the code part. Principles: S1, S4. Reversibility: cheap. Revised: none.
 
 ### q-mixed-split — Is any mixed page split in this change?
 
@@ -239,12 +257,18 @@ Recommendation: one — The generated reference and the README's generated block
 
 Recommendation: none — Keeping each file whole is what lets a reviewer compare old and new claim by claim. A split is a structural change that is better decided on the list this run produces.
 
+Decision: split — by operator (Rémy Loubradou), 2026-12-15
+Why: Decided by the operator on 2026-12-15. The pilot pull request also lists every mixed page with its two types and the split proposed for it (the new files and where each section goes); the operator approves that list there. The run splits only the approved pages, updates site/pages.ts and every link to the moved sections, and its handoff records, per split, where each claim of the old page now lives. Advocate: The strongest case for none: a split moves content and links, so the reviewer can no longer compare old and new claim by claim in one file, and a wording-only rewrite is the easiest change to verify. Principles: S2, C3. Reversibility: costly. Revised: requirements, acceptanceCriteria, nonGoals, planningNote.
+
 ### q-guard — What keeps the rewrite from decaying after 0.49.0?
 
 - agents — Only the skill, named in AGENTS.md with the whole-paragraph rule — abandons: Any mechanical check. A later edit that packs sentences again passes every gate, and only review catches it.
 - measure — A CI check of packed sentences per page, with a baseline — abandons: phax's independence from steme-corpus's measures. The measure lives in a Python sandbox this repository does not drive, so porting it adds a tool and a baseline to maintain, and it would flag correct colons and parentheses.
 
 Recommendation: agents — The measure cannot tell a list colon from a packing colon without the sandbox's parser, so a gate would be noisy. The cheaper loss is to rely on the skill, and to revisit a check once steme-corpus ships one.
+
+Decision: agents — by operator (Rémy Loubradou), 2026-12-15
+Why: Decided by the operator on 2026-12-15. Advocate: The strongest case for measure: only a mechanical check catches a later edit that packs sentences again, and review alone will miss it. Principles: S1. Reversibility: cheap. Revised: none.
 
 ### q-skill-sync — How does phax's copy of write-docs follow steme-corpus's draft?
 
@@ -253,22 +277,24 @@ Recommendation: agents — The measure cannot tell a list colon from a packing c
 
 Recommendation: pinned — The pilot settles the tone against one version of the rules, and a moving skill would undo that approval. A recorded commit keeps later syncs explicit.
 
-## 9b. Arbitrated questions
-
-None.
+Decision: pinned — by operator (Rémy Loubradou), 2026-12-15
+Why: Decided by the operator on 2026-12-15. The copy stays at steme-corpus 6c71875 for the whole rewrite; a later sync records the commit it takes. Advocate: The strongest case for track: steme-corpus keeps improving the skill, and pinning means pages rewritten in 0.49.0 follow rules that its authors already know to be weaker. Principles: S1, E0. Reversibility: cheap. Revised: none.
 
 ## 10. Implementation-planning note
 
 Settled:
 
 - Every page site/pages.ts lists, and the README, is rewritten under the type corpus.toml gives it, with docs/cli/** regenerated from the help strings and never edited by hand.
-- The pilot comes first: the README's opening, docs/upgrading.md, one explanation page, one reference page, phax run --help and the older-configuration refusal. The sweep waits for the operator's approval of it.
+- The pilot comes first and is written by hand from an interactive session with the write-docs skill, as its own pull request: the README's opening, docs/upgrading.md, one explanation page, one reference page, phax run --help and the older-configuration refusal. The operator reads it paragraph by paragraph and approves it before the plan is written, and the run then takes the merged pilot texts as its reference for tone.
 - No claim changes and no behaviour changes. Exit codes, --json shapes and the conditions of each refusal stay as they are.
-- Mixed pages stay whole and are listed in the review handoff.
+- The pilot pull request lists every mixed page with its two types and the proposed split. The run splits only the pages whose split the operator approved there, and every other mixed page stays whole.
+- The run covers every other page, help string and refusal, type by type.
+- The copy of write-docs stays pinned at steme-corpus 6c71875 for the whole rewrite.
 
 Left open:
 
 - Which explanation page and which reference page make up the pilot.
+- Which pages are mixed, and the split proposed for each, which the pilot pull request settles.
 - The order of the page types in the sweep, and how many phases the work takes.
 - The exact final wording of each help line and refusal, which the pilot settles and the §6 examples only sketch.
 
@@ -276,10 +302,19 @@ Constraints:
 
 - Tests and the behaviour corpus that assert command-line sentences word for word change only in their expected text, in the same commit as the wording.
 - The --json output of a refusal keeps its fields. Only the human-readable message text changes.
-- Each phase's handoff records the claim comparison for every file it rewrote, so the review can check r-claims.
-- pnpm check:full and the site build with its link check pass at the end of every phase.
+- Each phase's handoff records the claim comparison for every file it rewrote, and for each split page it records where each claim of the old page now lives, so the review can check r-claims.
+- A split updates site/pages.ts and every link to the moved sections, and the site build with its link check passes at the end of every phase.
+- pnpm check:full passes at the end of every phase.
 - The rewrite reaches readers through the 0.49.0 release tag. Nothing is published before it.
 
 ## 11. Docs page
 
 None — The change rewrites the existing pages rather than adding a feature that needs a page of its own. The only lasting rule for contributors goes into AGENTS.md.
+
+## 12. Decision log
+
+- 2026-12-15 q-vehicle decided run — operator (Rémy Loubradou)
+- 2026-12-15 q-split-spec decided one — operator (Rémy Loubradou)
+- 2026-12-15 q-mixed-split decided split — operator (Rémy Loubradou) — revised 4 sections
+- 2026-12-15 q-guard decided agents — operator (Rémy Loubradou)
+- 2026-12-15 q-skill-sync decided pinned — operator (Rémy Loubradou)

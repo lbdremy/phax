@@ -97,7 +97,7 @@
       "id": "r-structure",
       "title": "Headings, links, code and tables kept",
       "pattern": "ubiquitous",
-      "statement": "Every rewritten page SHALL keep its headings, its links, its code blocks and its tables, so that every link into or out of the site still resolves."
+      "statement": "Every rewritten page SHALL keep its headings, its links, its code blocks and its tables, and every page whose split the operator has not approved SHALL stay one file at its 0.48.0 path, so that every link into or out of the site still resolves."
     },
     {
       "id": "r-help",
@@ -131,9 +131,15 @@
     },
     {
       "id": "r-mixed",
-      "title": "Mixed pages listed, kept whole",
+      "title": "Mixed pages listed in the pilot with a proposed split",
+      "pattern": "ubiquitous",
+      "statement": "The pilot pull request SHALL list every mixed page with its two page types and the split proposed for it, naming the new files and where each section goes."
+    },
+    {
+      "id": "r-split",
+      "title": "Approved splits applied with claims traced",
       "pattern": "event",
-      "statement": "WHEN a rewritten page mixes two page types THE rewrite SHALL keep it whole as one page and SHALL name it, with its two types, in the review handoff of the change that rewrites it."
+      "statement": "WHEN the operator approves the split proposed for a mixed page THE rewrite SHALL replace that page with the proposed files, update site/pages.ts and every link to the moved sections, and record in its handoff where each claim of the old page now lives."
     },
     {
       "id": "r-keep",
@@ -176,10 +182,10 @@
     "Specs, plans, briefs, ideas and the release notes of past releases are not rewritten.",
     "No claim is added or dropped, and no behaviour changes: exit codes, --json shapes, flags and the conditions of each refusal stay as they are.",
     "The marketing site, postponed on 2026-12-09, is not part of this change.",
-    "No mixed page is split in this change. The rewrite lists the mixed pages, and splitting them is a later decision for the operator.",
+    "No mixed page is split unless the operator approved its split in the pilot pull request, and no approved split goes beyond the files proposed there.",
     "Running the steme-corpus readability sandbox from phax, or copying its measures into phax, is not part of this change. Measurement happens in steme-corpus.",
     "The write-docs skill itself is not edited in phax. Its copy changes only when it is synced from steme-corpus.",
-    "No new pages, tutorials or manuals are written. Pages keep the type corpus.toml gives them."
+    "No new pages, tutorials or manuals are written. Pages keep the type corpus.toml gives them, and a split page's new files take the type of the section they hold."
   ],
   "acceptanceCriteria": [
     {
@@ -207,7 +213,7 @@
       "name": "Site still builds with every link",
       "given": "the rewritten pages",
       "when": "the docs site is built and its link check runs",
-      "then": "the build succeeds, every internal link and anchor resolves, and each page keeps the headings, code blocks and tables of its 0.48.0 version",
+      "then": "the build succeeds, every internal link and anchor resolves, each page that is not split keeps the headings, code blocks and tables of its 0.48.0 version and stays one file at its 0.48.0 path, and each split page keeps them across its new files",
       "refs": [
         "r-structure"
       ]
@@ -265,12 +271,22 @@
     },
     {
       "id": "ac-mixed-listed",
-      "name": "Mixed pages named in the handoff",
-      "given": "a rewritten page that holds two page types",
-      "when": "the operator reads the review handoff of the change that rewrote it",
-      "then": "the page is named there with its two types, and it is still one file at its 0.48.0 path",
+      "name": "Mixed pages and their proposed splits are listed in the pilot",
+      "given": "the pilot pull request",
+      "when": "the operator reads it",
+      "then": "it lists every mixed page with its two page types and the split proposed for it, with the new files and where each section goes",
       "refs": [
         "r-mixed"
+      ]
+    },
+    {
+      "id": "ac-split-applied",
+      "name": "Approved splits are applied and traced",
+      "given": "a mixed page whose split the operator approved in the pilot pull request",
+      "when": "the run rewrites it",
+      "then": "the page is replaced by the proposed files, site/pages.ts lists them, every link to the moved sections resolves, and the handoff records, per claim of the old page, where it now lives",
+      "refs": [
+        "r-split"
       ]
     },
     {
@@ -284,7 +300,8 @@
       ]
     }
   ],
-  "openQuestions": [
+  "openQuestions": [],
+  "arbitratedQuestions": [
     {
       "id": "q-vehicle",
       "question": "What carries the rewrite: a phax run, or pull requests written by hand from an interactive session?",
@@ -301,7 +318,28 @@
         }
       ],
       "recommendation": "run",
-      "rationale": "The claim-by-claim review that r-claims needs is what a phase handoff records, and the code part needs gates anyway. Because the pilot settles the tone first, the loss of turn-by-turn steering costs little."
+      "rationale": "The claim-by-claim review that r-claims needs is what a phase handoff records, and the code part needs gates anyway. Because the pilot settles the tone first, the loss of turn-by-turn steering costs little.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "run",
+        "abandoned": [
+          "hand"
+        ],
+        "why": "Decided by the operator on 2026-12-15, with one change: the pilot is not a phase. It is written by hand from an interactive session with the write-docs skill and lands as its own pull request, which the operator reads paragraph by paragraph and approves before the plan is written. The run then sweeps every other page, help string and refusal, type by type, taking the merged pilot texts as the reference for tone.",
+        "advocate": "The strongest case for hand: tone is the whole point of this rewrite, and the operator can steer it paragraph by paragraph in a session, which a phase review that sees only the finished result cannot do.",
+        "principles": [
+          "S1",
+          "S4"
+        ],
+        "reversibility": "cheap",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-15T11:34:52.960Z",
+        "revised": []
+      },
+      "history": []
     },
     {
       "id": "q-split-spec",
@@ -319,7 +357,28 @@
         }
       ],
       "recommendation": "one",
-      "rationale": "The generated reference and the README's generated blocks come from the help strings, so the two parts touch the same files. Both ship together in 0.49.0, so the docs part loses nothing by waiting."
+      "rationale": "The generated reference and the README's generated blocks come from the help strings, so the two parts touch the same files. Both ship together in 0.49.0, so the docs part loses nothing by waiting.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "one",
+        "abandoned": [
+          "two"
+        ],
+        "why": "Decided by the operator on 2026-12-15.",
+        "advocate": "The strongest case for two: the pages are text and the help and refusals are code with tests asserting them, so a second spec lets the docs part ship without waiting on the code part.",
+        "principles": [
+          "S1",
+          "S4"
+        ],
+        "reversibility": "cheap",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-15T11:34:52.960Z",
+        "revised": []
+      },
+      "history": []
     },
     {
       "id": "q-mixed-split",
@@ -337,7 +396,33 @@
         }
       ],
       "recommendation": "none",
-      "rationale": "Keeping each file whole is what lets a reviewer compare old and new claim by claim. A split is a structural change that is better decided on the list this run produces."
+      "rationale": "Keeping each file whole is what lets a reviewer compare old and new claim by claim. A split is a structural change that is better decided on the list this run produces.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "split",
+        "abandoned": [
+          "none"
+        ],
+        "why": "Decided by the operator on 2026-12-15. The pilot pull request also lists every mixed page with its two types and the split proposed for it (the new files and where each section goes); the operator approves that list there. The run splits only the approved pages, updates site/pages.ts and every link to the moved sections, and its handoff records, per split, where each claim of the old page now lives.",
+        "advocate": "The strongest case for none: a split moves content and links, so the reviewer can no longer compare old and new claim by claim in one file, and a wording-only rewrite is the easiest change to verify.",
+        "principles": [
+          "S2",
+          "C3"
+        ],
+        "reversibility": "costly",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-15T11:34:52.960Z",
+        "revised": [
+          "requirements",
+          "acceptanceCriteria",
+          "nonGoals",
+          "planningNote"
+        ]
+      },
+      "history": []
     },
     {
       "id": "q-guard",
@@ -355,7 +440,27 @@
         }
       ],
       "recommendation": "agents",
-      "rationale": "The measure cannot tell a list colon from a packing colon without the sandbox's parser, so a gate would be noisy. The cheaper loss is to rely on the skill, and to revisit a check once steme-corpus ships one."
+      "rationale": "The measure cannot tell a list colon from a packing colon without the sandbox's parser, so a gate would be noisy. The cheaper loss is to rely on the skill, and to revisit a check once steme-corpus ships one.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "agents",
+        "abandoned": [
+          "measure"
+        ],
+        "why": "Decided by the operator on 2026-12-15.",
+        "advocate": "The strongest case for measure: only a mechanical check catches a later edit that packs sentences again, and review alone will miss it.",
+        "principles": [
+          "S1"
+        ],
+        "reversibility": "cheap",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-15T11:34:52.960Z",
+        "revised": []
+      },
+      "history": []
     },
     {
       "id": "q-skill-sync",
@@ -373,27 +478,51 @@
         }
       ],
       "recommendation": "pinned",
-      "rationale": "The pilot settles the tone against one version of the rules, and a moving skill would undo that approval. A recorded commit keeps later syncs explicit."
+      "rationale": "The pilot settles the tone against one version of the rules, and a moving skill would undo that approval. A recorded commit keeps later syncs explicit.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "pinned",
+        "abandoned": [
+          "track"
+        ],
+        "why": "Decided by the operator on 2026-12-15. The copy stays at steme-corpus 6c71875 for the whole rewrite; a later sync records the commit it takes.",
+        "advocate": "The strongest case for track: steme-corpus keeps improving the skill, and pinning means pages rewritten in 0.49.0 follow rules that its authors already know to be weaker.",
+        "principles": [
+          "S1",
+          "E0"
+        ],
+        "reversibility": "cheap",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-15T11:34:52.960Z",
+        "revised": []
+      },
+      "history": []
     }
   ],
-  "arbitratedQuestions": [],
   "planningNote": {
     "settled": [
       "Every page site/pages.ts lists, and the README, is rewritten under the type corpus.toml gives it, with docs/cli/** regenerated from the help strings and never edited by hand.",
-      "The pilot comes first: the README's opening, docs/upgrading.md, one explanation page, one reference page, phax run --help and the older-configuration refusal. The sweep waits for the operator's approval of it.",
+      "The pilot comes first and is written by hand from an interactive session with the write-docs skill, as its own pull request: the README's opening, docs/upgrading.md, one explanation page, one reference page, phax run --help and the older-configuration refusal. The operator reads it paragraph by paragraph and approves it before the plan is written, and the run then takes the merged pilot texts as its reference for tone.",
       "No claim changes and no behaviour changes. Exit codes, --json shapes and the conditions of each refusal stay as they are.",
-      "Mixed pages stay whole and are listed in the review handoff."
+      "The pilot pull request lists every mixed page with its two types and the proposed split. The run splits only the pages whose split the operator approved there, and every other mixed page stays whole.",
+      "The run covers every other page, help string and refusal, type by type.",
+      "The copy of write-docs stays pinned at steme-corpus 6c71875 for the whole rewrite."
     ],
     "open": [
       "Which explanation page and which reference page make up the pilot.",
+      "Which pages are mixed, and the split proposed for each, which the pilot pull request settles.",
       "The order of the page types in the sweep, and how many phases the work takes.",
       "The exact final wording of each help line and refusal, which the pilot settles and the §6 examples only sketch."
     ],
     "constraints": [
       "Tests and the behaviour corpus that assert command-line sentences word for word change only in their expected text, in the same commit as the wording.",
       "The --json output of a refusal keeps its fields. Only the human-readable message text changes.",
-      "Each phase's handoff records the claim comparison for every file it rewrote, so the review can check r-claims.",
-      "pnpm check:full and the site build with its link check pass at the end of every phase.",
+      "Each phase's handoff records the claim comparison for every file it rewrote, and for each split page it records where each claim of the old page now lives, so the review can check r-claims.",
+      "A split updates site/pages.ts and every link to the moved sections, and the site build with its link check passes at the end of every phase.",
+      "pnpm check:full passes at the end of every phase.",
       "The rewrite reaches readers through the 0.49.0 release tag. Nothing is published before it."
     ]
   },
