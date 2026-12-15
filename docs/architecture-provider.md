@@ -1,10 +1,10 @@
 # Architecture provider
 
-A planner needs to know how a repository is built before it cuts phases: its parts, the direction of their dependencies, and the boundaries its own checks enforce. An architecture provider is a command you write that answers that question, and `phax architecture` prints its answer. This page is for the repository owner who declares one, and for the author of the provider.
+Before a planner cuts phases, it needs to know how the repository is built. That means the repository's parts, the direction of their dependencies, and the boundaries that its own checks enforce. An architecture provider is a command that you write to answer that question, and `phax architecture` prints its answer. This page is for the repository owner who declares a provider, and for the author of the provider.
 
 ## Declare a provider
 
-Add an `architecture` key to `phax.json`, `phax.local.json` or `~/.phax/config.json`; the highest of the three layers that declares it wins:
+Add an `architecture` key to `phax.json`, `phax.local.json` or `~/.phax/config.json`. When more than one of these layers declares it, the highest layer wins:
 
 ```json
 {
@@ -13,14 +13,14 @@ Add an `architecture` key to `phax.json`, `phax.local.json` or `~/.phax/config.j
 }
 ```
 
-`command` is split on spaces and run without a shell. Then ask:
+phax splits `command` on spaces and runs it without a shell. Then ask:
 
 ```bash
 phax architecture
 phax architecture src/core
 ```
 
-The first asks about the whole repository, the second about the parts that hold `src/core`. Each prints the provider's report as Markdown: its body as is, then, when the report lists parts, a `## Parts` section with each part's name, id, description and globs (every name here is made up):
+The first command asks about the whole repository, and the second asks about the parts that hold `src/core`. Each prints the provider's report as Markdown. It prints the report's body as it is. When the report lists parts, a `## Parts` section follows, with each part's name, id, description and globs. Every name in this example is made up:
 
 ```markdown
 # Architecture — acme-billing
@@ -37,7 +37,7 @@ Invoice totals and their rules.
 - `src/core/billing/**`
 ```
 
-Paths resolve against the current directory, may not exist yet, and must lie inside the working tree. `phax architecture .` is refused as the tree itself: asking with no path is the one way to ask about the whole repository. The provider runs from the working tree's root, with no shell and a fixed 60-second limit.
+Paths resolve against the current directory. A path need not exist yet, but it must lie inside the working tree. `phax architecture .` is refused, because it names the tree itself, and asking with no path is the one way to ask about the whole repository. The provider runs from the root of the working tree, with no shell and a fixed limit of 60 seconds.
 
 ## The request
 
@@ -47,7 +47,7 @@ phax writes one request on the provider's stdin. For the whole repository, `file
 { "$schema": "https://docs.phax.run/schemas/architecture-request/0.26.0.json", "files": null }
 ```
 
-With paths, `files` holds them relative to the working tree's root, deduplicated, in the order given:
+When you give paths, `files` holds them relative to the root of the working tree. They are deduplicated and kept in the order you gave them:
 
 ```json
 {
@@ -56,7 +56,7 @@ With paths, `files` holds them relative to the working tree's root, deduplicated
 }
 ```
 
-Replay a request against your provider:
+To replay a request against your provider, pipe it in:
 
 ```bash
 echo '{"$schema":"https://docs.phax.run/schemas/architecture-request/0.26.0.json","files":null}' | acme-guard architecture
@@ -64,7 +64,7 @@ echo '{"$schema":"https://docs.phax.run/schemas/architecture-request/0.26.0.json
 
 ## The report
 
-The provider answers JSON on stdout: a `$schema`, a Markdown `body` and the `parts` of the code the report describes. All three are required and every other key is refused:
+The provider answers with JSON on stdout. The report holds a `$schema`, a Markdown `body`, and the `parts` of the code that the report describes. All three keys are required, and every other key is refused:
 
 ```json
 {
@@ -93,13 +93,20 @@ The provider answers JSON on stdout: a `$schema`, a Markdown `body` and the `par
 }
 ```
 
-`parts` may be empty. Each part carries exactly `id`, `name`, `description` and `globs`; no model or effort appears anywhere in the report.
+`parts` may be empty. Each part carries exactly `id`, `name`, `description` and `globs`. No model or effort appears anywhere in the report.
 
-- `id` is a kebab-case slug (`core-decide`), unique within the report. It is the stable name a bound in `phax.json` will give the part.
-- `name` is shown to the agent and never interpreted by phax. `description` is one sentence on what the part holds.
-- `globs` is a non-empty list. Globs are working-tree-root-relative POSIX paths, matched case-sensitively and the same on every host. `**` as a whole segment matches zero or more segments, `*` matches zero or more characters within a segment, and `?` matches one character other than `/`. A leading dot is not special, so `docs/**` covers `docs/.vitepress/config.ts`. Every other character is literal, `[`, `]` and `!` included. A glob covers files: write `src/core/**` to cover a directory, and `docs/**` and `*.md` as two globs, since braces are refused. A glob that is empty, starts with `/`, contains a backslash, has an empty, `.` or `..` segment (a trailing `/` included) or uses `**` inside a segment (`src/**.ts`) is refused.
+- `id` is a kebab-case slug, such as `core-decide`, and it is unique within the report. It is the stable name that a bound in `phax.json` will give the part.
+- `name` is shown to the agent, and phax never interprets it. `description` is one sentence on what the part holds.
+- `globs` is a non-empty list. Each glob is a POSIX path relative to the root of the working tree. Globs are matched case-sensitively, and they match the same way on every host.
+  - `**` as a whole segment matches zero or more segments.
+  - `*` matches zero or more characters within a segment.
+  - `?` matches one character other than `/`.
+  - A leading dot is not special, so `docs/**` covers `docs/.vitepress/config.ts`.
+  - Every other character is literal, and that includes `[`, `]` and `!`.
 
-`phax architecture` prints the body as is, then each part in the report's order:
+  A glob covers files, so write `src/core/**` to cover a directory. Braces are refused, so write `docs/**` and `*.md` as two globs. A glob is also refused when it is empty, starts with `/` or contains a backslash. It is refused when it has an empty, `.` or `..` segment, and a trailing `/` counts as an empty segment. Finally, it is refused when it uses `**` inside a segment, as in `src/**.ts`.
+
+`phax architecture` prints the body as it is, then each part in the report's order:
 
 ```markdown
 # Architecture — acme-billing
@@ -123,33 +130,35 @@ The documentation.
 - `*.md`
 ```
 
-With paths, the provider answers for those paths and phax renders whatever parts it returns.
+When you give paths, the provider answers for those paths, and phax renders whatever parts the provider returns.
 
-`$schema` names the `architecture-report` shape the report is written in: the release that last changed the format. A report without `$schema`, naming another format, stamped newer than the running phax or in an older shape is refused by name, and the refusal names the URL phax reads. Restamp the report whenever a release changes the shape.
+`$schema` names the `architecture-report` shape that the report is written in, which is the release that last changed the format. phax refuses a report by name when it has no `$schema`, when it names another format, when it is stamped newer than the running phax, or when it is in an older shape. The refusal names the URL that phax reads. So restamp the report whenever a release changes the shape.
 
 A provider that declines to answer exits non-zero, with its reason on stderr.
 
 ## No provider
 
-Remove the key and `phax architecture` prints one line on stdout and exits 1:
+When you remove the key, `phax architecture` prints one line on stdout and exits 1:
 
 ```text
 No architecture provider is configured ("architecture" in phax.json): read the architecture from the code and its documentation (README, CLAUDE.md or equivalent) instead and carry on — this is not a failure of the repository.
 ```
 
-The line is meant for the agent: it reads the code and its documentation, and carries on.
+The line is meant for the agent, which then reads the code and its documentation and carries on.
 
-When `phax.json` declares [assignment bounds](assignment-bounds.md), the line is followed by a blank line and the bounds, a part bound marked `(unresolved: no architecture provider)`, and the exit is still 1.
+When `phax.json` declares [assignment bounds](assignment-bounds.md), a blank line and the bounds follow the line. Each part bound is marked `(unresolved: no architecture provider)`, and the exit is still 1.
 
 ## Assignment bounds
 
-When `phax.json` declares `assignments`, `phax architecture` prints a `## Bounds` section after the parts, one `assignments[N]` line per bound in list order. A part bound shows the name and globs of the part whose `id` it names, so **a part's `id` is the name a bound uses**: renaming an id in your report breaks the bounds that name it, and `phax plans lint` reports each one as unresolved. A path-scoped call that does not carry a bound's part marks it ``(not in this report: run `phax architecture` with no path for its globs)``; a whole-repository report that lacks the part marks it `(unresolved: the report has no part <id>)`. A provider that fails prints its one stderr line and no bounds. See [Assignment bounds](assignment-bounds.md).
+When `phax.json` declares `assignments`, `phax architecture` prints a `## Bounds` section after the parts. The section has one `assignments[N]` line per bound, in the order of the list. A part bound shows the name and the globs of the part whose `id` it names. So **a part's `id` is the name a bound uses**. When you rename an id in your report, the bounds that name it break, and `phax plans lint` reports each one as unresolved.
 
-`phax plans lint` and the start of `phax run` and `phax resume` also run the provider, once per call, to resolve part bounds; they do so only when at least one bound names a part.
+A part bound can also be marked in two other ways. A call scoped to paths may leave out a bound's part, and then the bound is marked ``(not in this report: run `phax architecture` with no path for its globs)``. A report on the whole repository may lack the part, and then the bound is marked `(unresolved: the report has no part <id>)`. When the provider fails, phax prints its one stderr line and no bounds. See [Assignment bounds](assignment-bounds.md).
+
+`phax plans lint` also runs the provider to resolve part bounds, and so does the start of `phax run` and of `phax resume`. Each runs it once per call, and only when at least one bound names a part.
 
 ## When it fails
 
-A provider that exits non-zero, runs past the limit, prints something that is not JSON or prints a refused report fails with one line on stderr and exit 1. The provider's stderr is folded onto one line.
+The provider fails when it exits non-zero, runs past the limit, prints something that is not JSON or prints a report that is refused. phax then prints one line on stderr and exits 1. The provider's own stderr is folded onto that one line.
 
 ```text
 ✗ architecture provider exited with code 3: acme-guard: no ledger found
@@ -160,16 +169,24 @@ A provider that exits non-zero, runs past the limit, prints something that is no
 
 ## In a phase worktree
 
-`phax architecture` is allowed inside a phase worktree, where phax refuses every other command except `phax brief` and the read-only ones. The config comes from the repository's main checkout. The command writes no file and no record, inside a worktree or outside one.
+`phax architecture` is allowed inside a phase worktree. There, phax refuses every other command except `phax brief` and the read-only ones. The config comes from the repository's main checkout. The command writes no file and no record, whether it runs inside a worktree or outside one.
 
 ## In headless plan authoring
 
-`phax artifact new plan --headless` tells the planner whether a provider is configured. With one, the prompt asks it to run `phax architecture`, or `phax architecture <path>...` for the parts the plan touches, before cutting phases, and the session may run that command. On Claude Code the session is read-only: it keeps its reading tools, cannot write a file, and runs no other command. Mistral Vibe is read-only too: it keeps `read_file` and `grep`, and runs `phax architecture` through a bash allowlist. Codex does not restrict a session's commands, so there the grant changes nothing. When bounds are declared, the prompt adds that the command lists them after the parts, and asks the planner to assign each phase against them. With bounds and no provider, the prompt still sends the planner to the command, which exits 1 with its no-provider line and then lists the bounds, and the session is granted it all the same. With neither, the prompt tells it not to run the command and to read the code and its documentation. The prompt lists no bound. Spec authoring is unchanged.
+`phax artifact new plan --headless` tells the planner whether a provider is configured. When one is, the prompt asks the planner to run `phax architecture` before it cuts phases. It may instead run `phax architecture <path>...` for the parts that the plan touches, and the session may run that command.
 
-The session runs under limits your provider must live with:
+What else the session may do depends on the agent:
 
-- It must not count on writing a cache. On Claude Code the session writes nothing, and on Codex it writes only `.phax-context/`.
-- The network is provider-only. A provider must not count on reaching the network.
-- On Codex, a provider that writes outside its writable roots or reaches the network fails, as one line, and the planner falls back to the code. On Claude Code the command itself is not sandboxed. The planner cannot change which provider it runs, because it cannot edit `phax.json` or `phax.local.json`, so nothing beyond the provider's own code holds its process.
+- On Claude Code, the session is read-only. It keeps its reading tools, but it cannot write a file and runs no other command.
+- Mistral Vibe is read-only too. It keeps `read_file` and `grep`, and it runs `phax architecture` through a bash allowlist.
+- Codex does not restrict a session's commands, so there the grant changes nothing.
 
-A provider that needs more than this should answer from files it can read, and decline with a non-zero exit when it cannot.
+When bounds are declared, the prompt adds that the command lists them after the parts. It then asks the planner to assign each phase against them. When there are bounds but no provider, the prompt still sends the planner to the command, and the session is granted it all the same. The command then exits 1 with its no-provider line and lists the bounds. When there are neither bounds nor a provider, the prompt tells the planner not to run the command, and to read the code and its documentation instead. The prompt itself lists no bound. Spec authoring is unchanged.
+
+The session runs under limits that your provider must live with:
+
+- The provider must not count on writing a cache. On Claude Code the session writes nothing, and on Codex it writes only `.phax-context/`.
+- The network is provider-only, so a provider must not count on reaching the network.
+- On Codex, a provider that writes outside its writable roots or reaches the network fails, as one line, and the planner falls back to the code. On Claude Code, the command itself is not sandboxed. The planner cannot change which provider it runs, because it cannot edit `phax.json` or `phax.local.json`. So nothing beyond the provider's own code holds its process.
+
+A provider that needs more than this should answer from files that it can read, and it should decline with a non-zero exit when it cannot.
