@@ -1,7 +1,10 @@
 ---
-status: Draft
+status: Approved
 source-spec: docs/specs/2612151014-docs-rewrite.md
 completes-spec: true
+approved:
+  date: 2026-12-15
+  baseline: ff8fa1e
 ---
 # Docs rewrite
 
