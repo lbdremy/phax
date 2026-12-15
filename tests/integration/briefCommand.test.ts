@@ -459,6 +459,6 @@ describe("phax brief — answers and config", () => {
     writeFileSync(join(mainRoot, "phax.json"), "{ not json");
     const result = await brief(worktree, "src/x.ts");
     expect(result.code).toBe(2);
-    expect(result.stderr).toContain("Config error");
+    expect(result.stderr).toMatch(/^error: /);
   });
 });

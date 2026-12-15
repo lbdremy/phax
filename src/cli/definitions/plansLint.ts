@@ -1,6 +1,7 @@
 // `phax plans lint <plan>` as the runner reads it: the plan-lint document, today's report as its
 // text, and verdict 1 when a finding is an error. Its run reads the filesystem and the shell
 // only, no Backend, so the lint cannot reach a model.
+import { configErrorText } from "../commands/reportConfigError.js";
 import { Effect, Layer } from "effect";
 import * as Schema from "effect/Schema";
 import { lintPlan } from "../../app/lintPlan.js";
@@ -81,7 +82,7 @@ export const plansLintCommand = defineHomeCommand({
     ArtifactValidationError: MessageFields,
   },
   texts: {
-    ConfigValidationError: (error) => `Config error: ${error.message}`,
+    ConfigValidationError: configErrorText,
     FsError: (error) => error.message,
     GitError: (error) => error.message,
     ArtifactValidationError: (error) => error.message,

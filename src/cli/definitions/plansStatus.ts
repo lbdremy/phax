@@ -2,6 +2,7 @@
 // object as its output contract (with `applied` and `written` under `--apply`), today's report as
 // its text, and the orphan-record warnings as notes. The flipped plans are the command's written
 // files: each has its path from the repository root and the digest of the bytes read back.
+import { configErrorText } from "../commands/reportConfigError.js";
 import { Effect, Layer } from "effect";
 import * as Schema from "effect/Schema";
 import { applyStalenessReport, plansStalenessReport } from "../../app/planStaleness.js";
@@ -168,7 +169,7 @@ export const plansStatusCommand = defineHomeCommand({
   },
   texts: {
     ...olderConfigTexts,
-    ConfigValidationError: (error) => `Config error: ${error.message}`,
+    ConfigValidationError: configErrorText,
     FsError: message,
     GitError: message,
     ArtifactCommitFailedError: message,

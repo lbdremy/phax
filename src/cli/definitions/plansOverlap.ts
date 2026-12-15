@@ -2,6 +2,7 @@
 // with `--landed`, the readjustment impact) as its output contract and today's report as its
 // text. A footprint's sets are arrays in the answer. The extraction on a cache miss writes no
 // progress line, as it does not today.
+import { configErrorText } from "../commands/reportConfigError.js";
 import { resolve } from "node:path";
 import { Effect, Layer } from "effect";
 import * as Schema from "effect/Schema";
@@ -160,7 +161,7 @@ export const plansOverlapCommand = defineHomeCommand({
   },
   texts: {
     ...olderConfigTexts,
-    ConfigValidationError: (error) => `Config error: ${error.message}`,
+    ConfigValidationError: configErrorText,
     AnalyzePlanOverlapError: (error) => error.message,
   },
   render: (value) =>

@@ -419,7 +419,7 @@ describe("skills install failing part way", () => {
       );
     const error = lines.find((line) => line.kind === "error");
     expect(error?.exit).toBe(2);
-    expect(error?.fields?.message).toContain("Bundled skill file missing");
+    expect(error?.fields?.message).toContain("the bundled skill file");
     expect(error?.fields?.reached?.[0]).toBe("Target: claude");
     expect(error?.written?.map((file) => file.path)).toEqual(
       first.files.map((file) => `.claude/skills/${first.name}/${file}`),
@@ -438,9 +438,9 @@ describe("skills install failing part way", () => {
     const reached = text.out.join("");
     expect(reached.startsWith("Target: claude\nScope: project\n\n")).toBe(true);
     expect(reached).toContain(`${first.name}: already present`);
-    expect(reached).not.toContain("Bundled skill file missing");
+    expect(reached).not.toContain("the bundled skill file");
     const sentence = text.err.join("");
-    expect(sentence).toContain("Bundled skill file missing");
+    expect(sentence).toContain("the bundled skill file");
     expect(sentence).not.toContain("Target:");
   });
 

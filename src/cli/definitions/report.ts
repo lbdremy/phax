@@ -8,6 +8,7 @@ import { report } from "../../app/report.js";
 import { NodeFileSystemLayer } from "../../infra/fs.js";
 import { makeNodeGitHubLayer } from "../../infra/github.js";
 import { reject } from "../commandLibrary/contract/index.js";
+import { configErrorText } from "../commands/reportConfigError.js";
 import { readPackageVersion } from "../commands/usage.js";
 import {
   exposeMessage,
@@ -56,7 +57,7 @@ export const reportCommand = defineHomeCommand({
         const configResult = loadConfig(process.cwd(), home);
         if (Result.isFailure(configResult)) {
           return yield* Effect.fail(
-            new ReportConfigError({ message: configResult.failure.message }),
+            new ReportConfigError({ message: configErrorText(configResult.failure) }),
           );
         }
         stateRoot = configResult.success.stateRoot;
@@ -79,7 +80,7 @@ export const reportCommand = defineHomeCommand({
   exits: { ReportConfigError: 1, ReportFailedError: 1 },
   errors: { ReportConfigError: MessageFields, ReportFailedError: MessageFields },
   texts: {
-    ReportConfigError: (error) => `Config error: ${error.message}`,
+    ReportConfigError: (error) => error.message,
     ReportFailedError: (error) => `phax report failed: ${error.message}`,
   },
   render: (value) => `Issue created: ${value.issueUrl}`,

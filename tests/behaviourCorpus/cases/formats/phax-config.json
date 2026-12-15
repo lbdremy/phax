@@ -40602,7 +40602,7 @@
       },
       "expected": {
         "ok": false,
-        "refusal": "records.destination.remote: records.destination.remote must be an https://, ssh://, or git@host:path URL"
+        "refusal": "records.destination.remote: `records.destination.remote` is not an `https://`, `ssh://` or `git@host:path` URL"
       }
     },
     {

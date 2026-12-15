@@ -13,6 +13,9 @@ import { withoutGuard } from "../../helpers/runnerCall.js";
 
 // The phase guard reads the process's cwd, which may be a phase worktree: proved on its own.
 const phaxProgram = withoutGuard(guardedProgram);
+
+const CONFIG_HELP =
+  "help: fix the reported field in `phax.json`, or in the overlay that the error names (`phax.local.json` or the phax home's `config.json`), then run `phax validate` to check it again. Your editor checks each layer against the published schema that its `$schema` names.";
 import { ConfigValidationError } from "../../../src/domain/errors.js";
 import type { PlanOverview } from "../../../src/domain/plan/overview.js";
 import type { ArtifactStatusFile } from "../../../src/schemas/artifactStatusDocument.js";
@@ -299,7 +302,7 @@ describe("a declared failure", () => {
       [["ls"], 1],
     ] as const) {
       const text = await call(argv);
-      expect(text).toEqual({ code, out: "", err: "Config error: bad phax.json\n" });
+      expect(text).toEqual({ code, out: "", err: `error: bad phax.json\n${CONFIG_HELP}\n` });
       const json = await call([...argv, "--json"]);
       expect(json.code).toBe(code);
       expect(json.out).toBe("");

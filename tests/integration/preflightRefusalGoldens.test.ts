@@ -498,7 +498,7 @@ const FRESH_RUN: Record<string, RefusalCase> = {
     golden: golden(
       2,
       "RunInvalidError",
-      'Failed to load routing config: Invalid model-routing.json at "<home>/model-routing.json":',
+      "Failed to load routing config: `<home>/model-routing.json` does not match the model-routing.json format:",
       "  (root): Expected an object, actual []",
     ),
   },

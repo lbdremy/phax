@@ -129,7 +129,7 @@ export function readConfigSnapshot(
   const unreadable = (cause: unknown) =>
     new ConfigSnapshotUnreadableError({
       path,
-      message: `Cannot read ${CONFIG_SNAPSHOT_FILE}: ${cause instanceof Error ? cause.message : String(cause)}`,
+      message: `\`${CONFIG_SNAPSHOT_FILE}\` cannot be read: ${cause instanceof Error ? cause.message : String(cause)}`,
     });
   return Effect.gen(function* () {
     const fs = yield* FileSystem;
@@ -187,10 +187,14 @@ export function olderSnapshotMessage(
 ): string {
   const lines = error.layers.map(
     ({ kind, source, reason }) =>
-      `${snapshotPath}: its ${LAYER_NAMES[kind]} layer (${source}) was read in the 0.47 shape (${reason}).`,
+      `  ${snapshotPath}: its ${LAYER_NAMES[kind]} layer, read from ${source}, is in the 0.47 shape (${reason})`,
   );
   // A printed resume carries --yes, as every confirming command phax prints does.
-  return `${lines.join("\n")} Run \`phax schema upgrade\`, commit, then \`phax resume ${runRef} --yes --reload-config\`.`;
+  return [
+    "the run's config snapshot holds configuration written for phax 0.47 or earlier",
+    ...lines,
+    `help: run \`phax schema upgrade\`, commit, then \`phax resume ${runRef} --yes --reload-config\``,
+  ].join("\n");
 }
 
 /**

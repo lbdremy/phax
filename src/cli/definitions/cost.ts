@@ -2,6 +2,7 @@
 // none, derived from its kept streams. Its answer is today's result (the runs it wrote a ledger
 // for, the runs it skipped, the totals) and the cost-ledger.json files it wrote as written-file
 // records, each with its absolute path (the ledgers live under ~/.phax, outside any repository).
+import { configErrorText } from "../commands/reportConfigError.js";
 import { join } from "node:path";
 import { Effect, Layer } from "effect";
 import * as Schema from "effect/Schema";
@@ -99,7 +100,7 @@ const costBackfillCommand = defineHomeCommand({
   },
   texts: {
     ...olderConfigTexts,
-    ConfigValidationError: (error) => `Config error: ${error.message}`,
+    ConfigValidationError: configErrorText,
     FsError: (error) => `phax cost backfill failed: ${error.message}`,
     RegistryCorruptionError: (error) => `phax cost backfill failed: ${error.message}`,
   },

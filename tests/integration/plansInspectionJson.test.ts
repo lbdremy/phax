@@ -188,11 +188,11 @@ describe("a broken phax.json", () => {
   });
 
   // ac-error-sentence
-  it("exits 1 with `Config error: …` on stderr, and nothing on stdout", () => {
+  it("exits 1 with `error: …` on stderr, and nothing on stdout", () => {
     for (const args of CALLS) {
       const result = runCli(args, broken);
       expect(result.status, args.join(" ")).toBe(1);
-      expect(result.stderr, args.join(" ")).toMatch(/^Config error: /);
+      expect(result.stderr, args.join(" ")).toMatch(/^error: /);
       expect(result.stdout).toBe("");
     }
   });

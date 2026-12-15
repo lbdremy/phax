@@ -265,7 +265,7 @@ export const ALLOWLIST: readonly AllowEntry[] = [
     id: "config-oracles-key",
     reason: "old-name refusal",
     file: "src/app/loadConfig.ts",
-    lines: [/retiredOraclesKeyError/, /"oracles"/],
+    lines: [/retiredOraclesKeyError/, /"oracles"/, /\\`oracles\\`/],
   },
   {
     id: "hold-oracle-selection",

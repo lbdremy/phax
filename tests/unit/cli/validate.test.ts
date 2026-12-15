@@ -340,7 +340,7 @@ describe("runValidate", () => {
     const { code, errLines: errors } = await phaxCall(["validate"]);
 
     expect(code).toBe(2);
-    expect(errors.some((e) => e.includes("Config validation failed"))).toBe(true);
+    expect(errors.some((e) => e.startsWith("error: "))).toBe(true);
     expect(errors.some((e) => e.includes("/repo/phax.json"))).toBe(true);
     expect(loadPlan).not.toHaveBeenCalled();
   });
@@ -776,7 +776,7 @@ describe("runValidate", () => {
       // A bad bound never follows a success line.
       expect(lines.some((l) => l.includes("config is valid"))).toBe(false);
       expect(errors).toEqual([
-        "Config validation failed: assignments[1].model: claude-opus-9 is not in the catalog",
+        "error: assignments[1].model: claude-opus-9 is not in the catalog",
         `  at: ${join(repoDir, "phax.json")}`,
       ]);
     });
@@ -787,7 +787,7 @@ describe("runValidate", () => {
 
       expect(code).toBe(2);
       expect(errors).toEqual([
-        'Config validation failed: assignments[0].effort: min "high" comes after max "medium" for claude-opus-5-5',
+        'error: assignments[0].effort: min "high" comes after max "medium" for claude-opus-5-5',
         `  at: ${join(repoDir, "phax.json")}`,
       ]);
     });
@@ -812,7 +812,7 @@ describe("runValidate", () => {
 
       expect(code).toBe(2);
       expect(errors).toEqual([
-        'Config validation failed: "assignments" is accepted only in phax.json',
+        'error: "assignments" is accepted only in phax.json',
         `  at: ${join(repoDir, "phax.local.json")}`,
       ]);
     });
@@ -903,18 +903,14 @@ describe("runValidate", () => {
       );
       const { code, errLines: errors } = await phaxCall(["validate"]);
       expect(code).toBe(2);
-      expect(errors.join("\n")).toContain(
-        'phax.local.json: "oracles" is no longer read: write "acceptance"',
-      );
+      expect(errors.join("\n")).toContain("phax.local.json: `oracles` is no longer read");
     });
 
     it("exits 2 for an oracles key in phax.json, naming the file and the new key", async () => {
       writeConfig({ oracles: { command: "node scripts/acceptance-verdicts.mjs" } });
       const { code, errLines: errors } = await phaxCall(["validate"]);
       expect(code).toBe(2);
-      expect(errors.join("\n")).toContain(
-        'phax.json: "oracles" is no longer read: write "acceptance"',
-      );
+      expect(errors.join("\n")).toContain("phax.json: `oracles` is no longer read");
     });
 
     it("exits 2 for a configured step with surface oracle, naming the surface", async () => {

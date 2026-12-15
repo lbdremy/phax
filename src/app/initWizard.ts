@@ -90,7 +90,7 @@ export function runInitWizard(input: {
         validate: (value) => {
           const result = decodeNamespace(value);
           return Result.isFailure(result)
-            ? "Name must match ^[a-z][a-z0-9-]*$ (e.g. my-project)"
+            ? "the name does not match `^[a-z][a-z0-9-]*$`, as `my-project` does"
             : undefined;
         },
       });

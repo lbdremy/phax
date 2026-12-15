@@ -51,7 +51,8 @@ import {
 } from "../schemas/persisted.js";
 import { architectureGlobProblem } from "../schemas/architecture.js";
 
-const MISSING_NAME_MESSAGE = `PHAX project name is missing in phax.json. Add a name field, for example: name: "louloupapers".`;
+const MISSING_NAME_MESSAGE =
+  'the project name is missing in `phax.json`\nhelp: add a `name` field, for example `"name": "louloupapers"`';
 
 function validateNameField(raw: unknown): ConfigValidationError | undefined {
   const name = isRecord(raw) ? raw["name"] : undefined;
@@ -73,7 +74,7 @@ function retiredOraclesKeyError(raw: unknown, filePath: string): ConfigValidatio
     return undefined;
   }
   return new ConfigValidationError({
-    message: `${filePath}: "oracles" is no longer read: write "acceptance"`,
+    message: `${filePath}: \`oracles\` is no longer read\nhelp: write \`acceptance\` in its place`,
     path: filePath,
   });
 }
@@ -111,7 +112,7 @@ function validateWorkspacePaths(
     const absPath = resolve(gitRoot, ws.path);
     if (!absPath.startsWith(gitRoot + "/") && absPath !== gitRoot) {
       return new ConfigValidationError({
-        message: `Workspace path "${ws.path}" for workspace "${ws.id}" must be inside the repository root "${gitRoot}"`,
+        message: `the path \`${ws.path}\` of the workspace \`${ws.id}\` is outside the repository root \`${gitRoot}\``,
         path: `workspaces[${ws.id}].path`,
       });
     }
@@ -126,7 +127,7 @@ function validateUniqueWorkspaceIds(config: PhaxConfig): ConfigValidationError |
   for (const id of ids) {
     if (seen.has(id)) {
       return new ConfigValidationError({
-        message: `Duplicate workspace id "${id}"`,
+        message: `the workspace id \`${id}\` is declared more than once`,
         path: "workspaces[].id",
       });
     }
@@ -177,7 +178,7 @@ function readSubmodulePaths(
   } catch (err) {
     return Result.fail(
       new ConfigValidationError({
-        message: `Failed to read "${file}": ${String(err)}`,
+        message: `\`${file}\` cannot be read: ${String(err)}`,
         path: configPath,
       }),
     );
@@ -296,14 +297,14 @@ function gateProfileShapeError(raw: unknown, refuse: (message: string) => Config
       const path = `${prefix}.${id}`;
       if (Array.isArray(profile)) {
         return refuse(
-          `${path} is a list of steps; a profile is now ${PROFILE_SHAPE} (see ${UPGRADING_GUIDE})`,
+          `${path} is a list of steps, but a profile is now ${PROFILE_SHAPE}\nmore: ${UPGRADING_GUIDE}`,
         );
       }
       if (!isRecord(profile)) continue;
       const missing = PROFILE_KEYS.find((key) => !Object.hasOwn(profile, key));
       if (missing !== undefined) {
         return refuse(
-          `${path} is missing "${missing}"; a profile is ${PROFILE_SHAPE} (see ${UPGRADING_GUIDE})`,
+          `${path} is missing \`${missing}\`, because a profile is ${PROFILE_SHAPE}\nmore: ${UPGRADING_GUIDE}`,
         );
       }
     }
@@ -331,7 +332,7 @@ function missingBeforeGateError(
 ): ConfigValidationError | undefined {
   if (!isRecord(raw) || Object.hasOwn(raw, "beforeGate")) return undefined;
   return new ConfigValidationError({
-    message: `phax.json is missing "beforeGate"; write "beforeGate": [] to run no before-gate step (see ${UPGRADING_GUIDE})`,
+    message: `\`phax.json\` is missing \`beforeGate\`\nhelp: write \`"beforeGate": []\` to run no before-gate step\nmore: ${UPGRADING_GUIDE}`,
     path: configPath,
   });
 }
@@ -456,7 +457,7 @@ function beforeGateError(
   }
   if (refusals.length === 0) return undefined;
   return new ConfigValidationError({
-    message: `Invalid phax.json at "${configPath}":\n${refusals.map((r) => `  ${r}`).join("\n")}`,
+    message: `\`${configPath}\` has entries that phax does not accept:\n${refusals.map((r) => `  ${r}`).join("\n")}`,
     path: configPath,
   });
 }
@@ -500,7 +501,7 @@ function workspaceProfileError(
   const refusals = workspaceProfileRefusals(raw);
   if (refusals.length === 0) return undefined;
   return new ConfigValidationError({
-    message: `Invalid phax.json at "${configPath}":\n${refusals.map((r) => `  ${r}`).join("\n")}`,
+    message: `\`${configPath}\` has entries that phax does not accept:\n${refusals.map((r) => `  ${r}`).join("\n")}`,
     path: configPath,
   });
 }
@@ -576,7 +577,7 @@ function mergedRunOrderError(
   ];
   if (refusals.length === 0) return undefined;
   return new ConfigValidationError({
-    message: `Invalid configuration:\n${refusals.map((r) => `  ${r}`).join("\n")}`,
+    message: `the overlays put the before-gate steps in a run order that phax does not accept:\n${refusals.map((r) => `  ${r}`).join("\n")}`,
     path: lists.find((list) => list.file !== undefined)?.file ?? configPath,
   });
 }
@@ -657,14 +658,14 @@ function readJsonFile(filePath: string): Result.Result<Schema.Json, ConfigValida
       decodeJson(parsed),
       (err) =>
         new ConfigValidationError({
-          message: `Failed to read or parse "${filePath}": ${err.message}`,
+          message: `\`${filePath}\` cannot be read or parsed: ${err.message}`,
           path: filePath,
         }),
     );
   } catch (err) {
     return Result.fail(
       new ConfigValidationError({
-        message: `Failed to read or parse "${filePath}": ${String(err)}`,
+        message: `\`${filePath}\` cannot be read or parsed: ${String(err)}`,
         path: filePath,
       }),
     );
@@ -968,7 +969,7 @@ export function loadConfig(
   if (!gitRoot) {
     return Result.fail(
       new ConfigValidationError({
-        message: "Not inside a git repository",
+        message: "the current directory is not inside a git repository",
       }),
     );
   }
@@ -993,7 +994,11 @@ export function loadConfigFromMainCheckout(
 ): Result.Result<LoadedConfig, LoadConfigError> {
   const tree = locateWorkingTree(cwd);
   if (tree === undefined) {
-    return Result.fail(new ConfigValidationError({ message: "Not inside a git repository" }));
+    return Result.fail(
+      new ConfigValidationError({
+        message: "the current directory is not inside a git repository",
+      }),
+    );
   }
   const inTree = relative(realPathOrSelf(tree.root), realPathOrSelf(cwd));
   const startDir =
@@ -1014,7 +1019,7 @@ function loadFrom(
   if (!configPath) {
     return Result.fail(
       new ConfigValidationError({
-        message: `Could not find phax.json starting from "${startDir}" up to git root "${roots.configRoot}"`,
+        message: `no \`phax.json\` is found from \`${startDir}\` up to the git root \`${roots.configRoot}\``,
       }),
     );
   }

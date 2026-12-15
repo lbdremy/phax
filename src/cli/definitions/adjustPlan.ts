@@ -3,6 +3,7 @@
 // is read; without `--json` it writes today's lines before the session and exits the session's
 // code. The plan is read through the FileSystem port, its path resolved against the invocation
 // directory.
+import { configErrorText } from "../commands/reportConfigError.js";
 import { join, resolve } from "node:path";
 import { Effect, Result, Layer } from "effect";
 import * as Schema from "effect/Schema";
@@ -105,7 +106,7 @@ export function makeAdjustPlanCommand(deps: AdjustPlanDeps = {}) {
         const loaded = loadConfig(process.cwd(), home);
         if (Result.isFailure(loaded)) {
           return yield* Effect.fail(
-            new HandoverRefusedError({ message: `Config error: ${loaded.failure.message}` }),
+            new HandoverRefusedError({ message: configErrorText(loaded.failure) }),
           );
         }
         const config = loaded.success;

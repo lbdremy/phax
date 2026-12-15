@@ -264,7 +264,7 @@ describe("the old profile shape and a missing key are refused at load", () => {
     ...extra,
   });
   const ARRAY_SHAPE =
-    'is a list of steps; a profile is now { "protectedPaths", "beforeGate", "steps" } (see docs/upgrading.md)';
+    'is a list of steps, but a profile is now { "protectedPaths", "beforeGate", "steps" }\nmore: docs/upgrading.md';
 
   function refusal(config: unknown, overlay?: unknown): string {
     writeFileSync(join(repoDir, "phax.json"), JSON.stringify(config));
@@ -309,7 +309,7 @@ describe("the old profile shape and a missing key are refused at load", () => {
       const profile: Record<string, unknown> = { ...PROFILE };
       delete profile[key];
       expect(refusal(project({ gateProfiles: { standard: profile } }))).toBe(
-        `gateProfiles.standard is missing "${key}"; a profile is { "protectedPaths", "beforeGate", "steps" } (see docs/upgrading.md)`,
+        `gateProfiles.standard is missing \`${key}\`, because a profile is { "protectedPaths", "beforeGate", "steps" }\nmore: docs/upgrading.md`,
       );
     },
   );
@@ -318,7 +318,7 @@ describe("the old profile shape and a missing key are refused at load", () => {
   it("refuses a phax.json without a top-level beforeGate", () => {
     const { beforeGate: _beforeGate, ...withoutBeforeGate } = project({});
     expect(refusal(withoutBeforeGate)).toBe(
-      'phax.json is missing "beforeGate"; write "beforeGate": [] to run no before-gate step (see docs/upgrading.md)',
+      '`phax.json` is missing `beforeGate`\nhelp: write `"beforeGate": []` to run no before-gate step\nmore: docs/upgrading.md',
     );
   });
 

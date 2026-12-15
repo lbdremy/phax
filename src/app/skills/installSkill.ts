@@ -2,7 +2,7 @@ import { join } from "node:path";
 import { Effect } from "effect";
 import { FileSystem, FsError } from "../../ports/fs.js";
 import { SkillInstallError } from "../../domain/errors.js";
-import { findExposedSkill } from "../../domain/skills/catalog.js";
+import { EXPOSED_SKILL_NAMES, findExposedSkill } from "../../domain/skills/catalog.js";
 import { resolveSkillDestination } from "../../domain/skills/destination.js";
 import type { SkillTarget, SkillScope } from "../../domain/skills/types.js";
 
@@ -38,7 +38,7 @@ export function installSkill(
     if (skill === null) {
       return yield* Effect.fail(
         new SkillInstallError({
-          message: `Unknown skill: "${skillName}". No exposed skill with that name.`,
+          message: `the skill \`${skillName}\` is not one that phax exposes\nhelp: name one of ${EXPOSED_SKILL_NAMES.map((name) => `\`${name}\``).join(", ")}`,
         }),
       );
     }
@@ -59,7 +59,7 @@ export function installSkill(
         fs.readText(bundlePath),
         (e: FsError) =>
           new SkillInstallError({
-            message: `Bundled skill file missing at "${bundlePath}": ${e.message}`,
+            message: `the bundled skill file \`${bundlePath}\` is missing: ${e.message}`,
           }),
       );
       bundled.push({ file, content });
@@ -68,7 +68,7 @@ export function installSkill(
     // Compute status by comparing destination to bundle
     const skillDirExists = yield* Effect.mapError(
       fs.exists(skillDir),
-      mapFsError(`Failed to check skill directory "${skillDir}"`),
+      mapFsError(`the skill directory \`${skillDir}\` cannot be checked`),
     );
 
     let status: "created" | "updated" | "already-present";
@@ -80,7 +80,7 @@ export function installSkill(
         const destPath = join(skillDir, file);
         const destExists = yield* Effect.mapError(
           fs.exists(destPath),
-          mapFsError(`Failed to check "${destPath}"`),
+          mapFsError(`\`${destPath}\` cannot be checked`),
         );
         if (!destExists) {
           allIdentical = false;
@@ -88,7 +88,7 @@ export function installSkill(
         }
         const destContent = yield* Effect.mapError(
           fs.readText(destPath),
-          mapFsError(`Failed to read "${destPath}"`),
+          mapFsError(`\`${destPath}\` cannot be read`),
         );
         if (destContent !== content) {
           allIdentical = false;
@@ -104,7 +104,7 @@ export function installSkill(
         const destPath = join(skillDir, file);
         yield* Effect.mapError(
           fs.writeAtomic(destPath, content),
-          mapFsError(`Failed to write "${destPath}"`),
+          mapFsError(`\`${destPath}\` cannot be written`),
         );
       }
     }
@@ -113,12 +113,12 @@ export function installSkill(
     const requiredPath = join(skillDir, skill.requiredFile);
     const requiredExists = yield* Effect.mapError(
       fs.exists(requiredPath),
-      mapFsError(`Failed to verify required file "${requiredPath}"`),
+      mapFsError(`the required file \`${requiredPath}\` cannot be checked`),
     );
     if (!requiredExists) {
       return yield* Effect.fail(
         new SkillInstallError({
-          message: `Post-install validation failed: required file "${requiredPath}" not found after write`,
+          message: `the required file \`${requiredPath}\` is missing after the install wrote the skill`,
         }),
       );
     }

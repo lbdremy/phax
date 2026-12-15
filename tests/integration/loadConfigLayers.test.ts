@@ -463,7 +463,7 @@ describe("the acceptance provider key across the three layers (ac-provider-old)"
       const path = expectedPath();
       expect(result.failure.path).toBe(path);
       expect(result.failure.message).toBe(
-        `${path}: "oracles" is no longer read: write "acceptance"`,
+        `${path}: \`oracles\` is no longer read\nhelp: write \`acceptance\` in its place`,
       );
     }
   });
@@ -474,7 +474,7 @@ describe("the acceptance provider key across the three layers (ac-provider-old)"
     expect(Result.isFailure(result)).toBe(true);
     if (Result.isFailure(result)) {
       expect(result.failure.message).toBe(
-        `${join(repoDir, "phax.json")}: "oracles" is no longer read: write "acceptance"`,
+        `${join(repoDir, "phax.json")}: \`oracles\` is no longer read\nhelp: write \`acceptance\` in its place`,
       );
     }
   });

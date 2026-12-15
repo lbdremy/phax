@@ -117,7 +117,7 @@ describe("runPublishPr", () => {
     const { out, errors } = makeOutput();
     const code = await runPublishPr(FAKE_SHORT_NAME, {}, out);
     expect(code).toBe(1);
-    expect(errors.join("")).toContain("Config error");
+    expect(errors.join("")).toMatch(/^error: /);
   });
 
   it("proceeds to publishRun even when publish.auto is false", async () => {

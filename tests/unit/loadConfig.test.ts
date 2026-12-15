@@ -133,7 +133,7 @@ describe("loadConfig namespace resolution", () => {
     const result = loadConfig(repoDir, userHome());
     expect(Result.isFailure(result)).toBe(true);
     if (Result.isFailure(result)) {
-      expect(result.failure.message).toContain("PHAX project name is missing");
+      expect(result.failure.message).toContain("the project name is missing in `phax.json`");
     }
   });
 });
@@ -881,7 +881,7 @@ describe("loadConfig refuses layers in the 0.47 shape before any other check", (
     writePhaxJson({ ...baseConfig, ...oracles });
     const stamped = loadFailure(repoDir);
     expect(stamped).not.toBeInstanceOf(OlderConfigLayersError);
-    expect(stamped.message).toContain('"oracles" is no longer read');
+    expect(stamped.message).toContain("`oracles` is no longer read");
   });
 });
 

@@ -1,6 +1,7 @@
 // `phax ls` as the runner reads it: the run-list document, and today's table as its text,
 // rendered from the document alone. `--complete` answers `short-name:state` lines through the
 // `document` hook, a text document with no format, so completion never reaches the render.
+import { configErrorText } from "../commands/reportConfigError.js";
 import { Effect, Result, Layer, Schema as EffectSchema } from "effect";
 import * as Schema from "effect/Schema";
 import { LsLinkRefusedError, resolveLsScope } from "../../app/lsScope.js";
@@ -403,7 +404,7 @@ export const lsCommand = defineHomeCommand({
   },
   texts: {
     ...olderConfigTexts,
-    ConfigValidationError: (error) => `Config error: ${error.message}`,
+    ConfigValidationError: configErrorText,
     LsLinkRefusedError: (error: LsLinkRefusedError) => `✗ ${error.message}`,
     FsError: (error) => `Registry error: ${error.message}`,
     RegistryCorruptionError: (error) => `Registry error: ${error.message}`,

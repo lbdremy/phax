@@ -9,7 +9,7 @@ function parseCommandTokens(raw: string): readonly [string, ...string[]] {
   const parts = raw.trim().split(/\s+/).filter(Boolean);
   const first = parts[0];
   if (parts.length === 0 || first === undefined) {
-    throw new Error(`Empty setup command: "${raw}"`);
+    throw new Error(`the setup command \`${raw}\` is empty`);
   }
   return [first, ...parts.slice(1)];
 }
@@ -56,7 +56,7 @@ export function setupPhase(
         yield* fs.writeAtomic(logPath, logLines.join("\n"));
         return yield* Effect.fail(
           new SetupCommandFailedError({
-            message: `Setup command failed: ${rawCommand} (exit ${result.exitCode})`,
+            message: `the setup command \`${rawCommand}\` failed with exit ${result.exitCode}`,
             command: rawCommand,
             exitCode: result.exitCode,
             stderr: result.stderr,

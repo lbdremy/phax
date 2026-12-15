@@ -37,7 +37,7 @@ Declare the bounds as `assignments`, an ordered list in `phax.json`. Each bound 
 phax accepts `assignments` in `phax.json` only. When a `phax.local.json` or a `~/.phax/config.json` carries the key, phax refuses that file before it reads any further, with exit 2:
 
 ```text
-Config validation failed: "assignments" is accepted only in phax.json
+error: "assignments" is accepted only in phax.json
   at: /home/ada/.phax/config.json
 ```
 

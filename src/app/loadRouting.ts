@@ -43,7 +43,10 @@ function readJsonFile(path: string): Effect.Effect<unknown, ConfigValidationErro
       return JSON.parse(text) as unknown;
     } catch (err) {
       return yield* Effect.fail(
-        new ConfigValidationError({ message: `Failed to parse "${path}": ${String(err)}`, path }),
+        new ConfigValidationError({
+          message: `\`${path}\` cannot be parsed: ${String(err)}`,
+          path,
+        }),
       );
     }
   });
@@ -88,7 +91,7 @@ export function loadModelRouting(
     if (Result.isFailure(decoded)) {
       return yield* Effect.fail(
         new ConfigValidationError({
-          message: `Invalid model-routing.json at "${routingPath}":\n${formatParseError(decoded.failure)}`,
+          message: `\`${routingPath}\` does not match the model-routing.json format:\n${formatParseError(decoded.failure)}`,
           path: routingPath,
         }),
       );
@@ -104,15 +107,15 @@ export function loadModelRouting(
       ];
       const closing =
         successors.length === 0
-          ? "Delete them, or delete the file to use phax's built-in table."
-          : `Merge the moved edges into ${successors.map((id) => `one "${id}" key`).join(" and ")}, ` +
-            "not one key per retired key: JSON keeps only the last of two keys with the same name " +
-            "and drops the other's edges. Then delete the retired keys, or delete the file to use " +
+          ? "help: delete them, or delete the file to use phax's built-in table"
+          : `help: merge the moved edges into ${successors.map((id) => `one \`${id}\` key`).join(" and ")}, ` +
+            "not one key per retired key, because JSON keeps only the last of two keys with the same " +
+            "name and drops the other's edges. Then delete the retired keys, or delete the file to use " +
             "phax's built-in table.";
       return yield* Effect.fail(
         new ConfigValidationError({
           message:
-            `"${routingPath}" keys equivalence edges on models phax no longer routes to:\n${lines}\n` +
+            `\`${routingPath}\` keys equivalence edges on models that phax no longer routes to:\n${lines}\n` +
             closing,
           path: routingPath,
         }),
@@ -131,7 +134,7 @@ function decodeProviderFile(
   if (Result.isFailure(decoded)) {
     return Effect.fail(
       new ConfigValidationError({
-        message: `Invalid providers.json at "${providersPath}":\n${formatParseError(decoded.failure)}`,
+        message: `\`${providersPath}\` does not match the providers.json format:\n${formatParseError(decoded.failure)}`,
         path: providersPath,
       }),
     );
@@ -160,8 +163,8 @@ export function loadProviderConfig(
       return yield* Effect.fail(
         new ConfigValidationError({
           message:
-            `"${providersPath}" carries fields phax no longer reads:\n${lines}\n` +
-            "Run `phax agent setup providers --yes` to drop them, or delete them from the file.",
+            `\`${providersPath}\` carries fields that phax no longer reads:\n${lines}\n` +
+            "help: run `phax agent setup providers --yes` to drop them, or delete them from the file",
           path: providersPath,
         }),
       );
@@ -174,8 +177,8 @@ export function loadProviderConfig(
       return yield* Effect.fail(
         new ConfigValidationError({
           message:
-            `"${providersPath}" lists models phax no longer routes to:\n${lines}\n` +
-            "Run `phax agent setup providers --yes` to drop them, or delete them from the file.",
+            `\`${providersPath}\` lists models that phax no longer routes to:\n${lines}\n` +
+            "help: run `phax agent setup providers --yes` to drop them, or delete them from the file",
           path: providersPath,
         }),
       );
