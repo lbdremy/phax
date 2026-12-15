@@ -370,7 +370,7 @@ These artifacts are:
 
 ### A stop's security record
 
-`stop` is `null` for a phase that never stopped. When a person closes a declared or held stop (see [Interactive phases](../README.md#interactive-phases)), the close sets it and changes no other field:
+`stop` is `null` for a phase that never stopped. When a person closes a declared or held stop (see [Interactive phases](interactive-phases.md)), the close sets it and changes no other field:
 
 ```json
 "stop": {

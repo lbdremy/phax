@@ -5,11 +5,16 @@ import { commitPlace } from "../../../scripts/releaseNotes.js";
 
 const releaseDocs = readFileSync(join(import.meta.dirname, "../../../docs/release.md"), "utf-8");
 
-const sectionOf = (heading: string): string => {
-  const start = releaseDocs.indexOf(`\n${heading}\n`);
+const releaseNotesDocs = readFileSync(
+  join(import.meta.dirname, "../../../docs/release-notes.md"),
+  "utf-8",
+);
+
+const sectionOf = (heading: string, doc: string = releaseDocs): string => {
+  const start = doc.indexOf(`\n${heading}\n`);
   expect(start, `missing heading: ${heading}`).toBeGreaterThanOrEqual(0);
   const level = heading.match(/^#+/)?.[0].length ?? 1;
-  const rest = releaseDocs.slice(start + heading.length + 2);
+  const rest = doc.slice(start + heading.length + 2);
   const next = rest.search(new RegExp(`\\n#{1,${level}} `));
   return next === -1 ? rest : rest.slice(0, next);
 };
@@ -67,7 +72,7 @@ describe("docs/release.md documents the docs site", () => {
   });
 
   it("documents the release notes, their sources, their preview and the GitHub body", () => {
-    const notes = sectionOf("## Release notes");
+    const notes = releaseNotesDocs;
     for (const text of [
       "pnpm release:notes",
       "docs/releases/",
@@ -82,7 +87,7 @@ describe("docs/release.md documents the docs site", () => {
   });
 
   it("lists a review fix with a forgotten trailer by its type, as the notes script does", () => {
-    const where = sectionOf("### Where the notes come from");
+    const where = sectionOf("### Where the notes come from", releaseNotesDocs);
     const sentence = /A review fix whose trailer was forgotten [^\n]*?\./.exec(where)?.[0] ?? "";
     expect(sentence).toContain("`fix` under Fixes");
     expect(sentence).toContain("any other under Other");
@@ -106,7 +111,7 @@ describe("docs/release.md documents the docs site", () => {
   });
 
   it("says a completes-spec: false plan is not announced", () => {
-    const where = sectionOf("### Where the notes come from");
+    const where = sectionOf("### Where the notes come from", releaseNotesDocs);
     expect(where).toContain(
       "A plan with `completes-spec: false` is not announced: the notes announce a spec only once a plan completes it. Its run's commits still belong to its run, so they are listed neither under Fixes nor under Other, and its spec is announced in full by the release that ships the plan with `completes-spec: true`.",
     );
@@ -114,7 +119,7 @@ describe("docs/release.md documents the docs site", () => {
   });
 
   it("names the layout's sections and the examples", () => {
-    const notes = sectionOf("## Release notes");
+    const notes = releaseNotesDocs;
     for (const part of [
       "## Highlights",
       "## What's new",

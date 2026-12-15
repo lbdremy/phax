@@ -38,6 +38,35 @@ A refused call (exit 64) and a refusal outside a phase worktree (exit 1) are `re
 
 The other commands that run or review a run (`review-handoff`, `publish-pr`, `review-compliance`, `review-code --headless`) answer an object that starts with `qualifiedName` and `crossProject`.
 
+### The `phax ls` answer
+
+`phax ls --json` prints one versioned `run-list` document, and each run embeds its `review-stop` document as `stop` (`null` for a run not waiting at a stop) and the URL of the pull request phax opened for it as `pullRequest` (`null` when it opened none). Together with `review-stop.json`, it is what a review UI reads:
+
+```json
+{
+  "$schema": "https://…/run-list/…",
+  "runs": [
+    {
+      "qualifiedName": "example.invoice-export",
+      "namespace": "example",
+      "shortName": "invoice-export",
+      "state": "awaiting_review",
+      "branch": "phax/invoice-export",
+      "currentPhase": "2/6",
+      "gateProfile": "standard",
+      "updatedAt": "2026-10-24 09:30",
+      "lockState": "none",
+      "recordsPending": null,
+      "archivePath": null,
+      "stop": { "$schema": "https://…/review-stop/…", "…": "…" },
+      "pullRequest": "https://github.com/example/invoices/pull/12"
+    }
+  ]
+}
+```
+
+A script that read the old bare array now reads `.runs[]`; see [upgrading](upgrading.md). A run being closed lists `running` with `stop: null`.
+
 ## Message lines on stderr
 
 Under `--json`, stderr carries only message lines. Each is one compact JSON object on one line, tagged by `kind`, and none has a `$schema`.
