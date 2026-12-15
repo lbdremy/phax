@@ -1,23 +1,29 @@
 # The phase handoff
 
-A headless phase ends by handing back what it did: what it delivered, what it decided and why, where its work lives, what a reader must know, and why it deviated from its planned files. This page is for an operator who reads a pull request's justified deviations and handoff gaps, or a run paused on `handoff-refused`, and for an agent author who wants to know what a phase must hand back.
+A headless phase ends by handing back what it did. The handoff says what the phase delivered, what it decided and why, and where its work lives. It also says what a reader must know, and why the phase deviated from its planned files. This page is for an operator who reads a pull request's justified deviations and handoff gaps, or who has a run paused on `handoff-refused`. It is also for an agent author who wants to know what a phase must hand back.
 
-The handoff is a structured document, `phase-handoff.json`, not free Markdown. phax prepares a draft, the agent fills it through four `phax handoff` commands, and phax judges the file with one decoder and one exact coverage check. Gaps are recorded; they never stop a run.
+The handoff is a structured document, `phase-handoff.json`, and not free Markdown. phax prepares a draft, and the agent fills it through four `phax handoff` commands. phax then judges the file with one decoder and one exact coverage check. Gaps are recorded, but they never stop a run.
 
 ## The draft phax prepares
 
-Before the handoff turn, phax writes two files into the phase worktree's `.phax-context/`:
+Before the handoff turn, phax writes two files into the `.phax-context/` folder of the phase worktree:
 
-- `handoff.json`, the draft. It has the document's keys, `$schema` first: `delivered`, `decisions`, `locations`, `mustKnow`, `deviations` and `deviationJustifications`. Every deviation of the phase's file reconciliation is already listed in `deviations`; the other lists are empty.
-- `file-reconciliation.json`, a copy of the phase's reconciliation. The commands read only this copy and the draft, never `plan.md` or another phase.
+- `handoff.json` is the draft. It has the document's keys, with `$schema` first, then `delivered`, `decisions`, `locations`, `mustKnow`, `deviations` and `deviationJustifications`. Every deviation of the phase's file reconciliation is already listed in `deviations`, and the other lists are empty.
+- `file-reconciliation.json` is a copy of the phase's reconciliation. The commands read only this copy and the draft, and never `plan.md` or another phase.
 
-The draft as written is refused: `delivered` needs at least one entry, and each deviation needs a justification. The agent edits the draft only through the commands below. phax judges coverage against the run folder's reconciliation, never against the draft's own list. A hand-edited `deviations` list is still a finding: an entry left out is `dropped`, one whose kind or old path differs is `changed`, and one that is no deviation, or names a path again, is `added`. `phax handoff check` then exits 1, and phax's judgment after the turn sends these findings to the corrective resumes. After the last resume they are not recorded as gaps: the recorded document carries the reconciliation's `deviations`, whatever the draft listed.
+phax refuses the draft as it is written, because `delivered` needs at least one entry and each deviation needs a justification. The agent edits the draft only through the commands below. phax judges coverage against the reconciliation in the run folder, never against the draft's own list. So a hand-edited `deviations` list is still a finding:
 
-On `phax resume` into a handoff turn, phax keeps an existing draft when it decodes and its `deviations` equal the reconciliation's, and writes a fresh one otherwise.
+- An entry that was left out is `dropped`.
+- An entry whose kind or old path differs is `changed`.
+- An entry that is not a deviation, or that names a path again, is `added`.
+
+`phax handoff check` then exits 1, and phax's judgment after the turn sends these findings to the corrective resumes. After the last resume, they are not recorded as gaps, because the recorded document carries the reconciliation's `deviations`, whatever the draft listed.
+
+When `phax resume` goes into a handoff turn, phax keeps an existing draft if it decodes and its `deviations` equal those of the reconciliation. Otherwise phax writes a fresh draft.
 
 ## The four commands
 
-All four run inside a phase worktree and read only the draft and the reconciliation copy. Outside one, or with no reconciliation, each exits 1. Each takes `--json` (see [Machine answers](json-output.md#the-phax-handoff-commands)).
+All four commands run inside a phase worktree, and they read only the draft and the copy of the reconciliation. Outside a phase worktree, or when there is no reconciliation, each one exits 1. Each takes `--json` (see [Machine answers](json-output.md#the-phax-handoff-commands)).
 
 | Command                                           | What it does                                                                                                      |
 | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
@@ -28,39 +34,41 @@ All four run inside a phase worktree and read only the draft and the reconciliat
 
 Exit codes:
 
-- **0**: done, or the document is accepted.
-- **1**: refused. A path that is not a deviation, a path another justification already covers, findings from `check`, or not a phase worktree. `justify` and `add` write the draft only when they exit 0.
-- **64**: a refused call. No path, an empty `--why`, an unknown field, a decision without `--why`, a location without `--names`, or a terminal read as stdin.
+- **0**: the command is done, or the document is accepted.
+- **1**: the command is refused. That happens when a path is not a deviation, when another justification already covers a path, when `check` has findings, or when the command does not run in a phase worktree. `justify` and `add` write the draft only when they exit 0.
+- **64**: the call is refused. That happens when no path is given, when `--why` is empty, when the field is unknown, when a decision has no `--why`, when a location has no `--names`, or when stdin is a terminal.
 
-One reason may cover several paths, and each path is covered once. A renamed file is named by its **new** path; its old path is not a deviation of its own.
+One reason may cover several paths, and each path is covered once. A renamed file is named by its **new** path, and its old path is not a deviation of its own.
 
 ## Exact coverage by path
 
-The justifications' `paths` must name every deviation's path exactly once. A path written only in a text field (a decision, a reason) covers nothing. The judge reports, in this order:
+The `paths` of the justifications must name the path of every deviation exactly once. A path written only in a text field, such as a decision or a reason, covers nothing. The judge reports its findings in this order:
 
-1. decoder findings alone, when the draft does not decode;
-2. otherwise, findings on the `deviations` list (`dropped`, `changed`, `added`), then `uncovered` (a deviation no justification names), then `unknown` (a justified path that is no deviation) and `twice` (a path named again after its first occurrence).
+1. When the draft does not decode, it reports the decoder's findings alone.
+2. Otherwise, it reports the findings on the `deviations` list (`dropped`, `changed`, `added`). Then it reports `uncovered`, which is a deviation that no justification names. Last come `unknown`, which is a justified path that is not a deviation, and `twice`, which is a path named again after its first occurrence.
 
 `phax handoff check` and phax's judgment after the turn print the same lines in the same order, so a draft that passes `check` passes the turn.
 
 ## The two corrective resumes, then gaps
 
-After the handoff turn, phax judges the draft. A refused draft goes back to the **same session**, at most twice, with the findings. Each resume streams to `handoff-correction-01.jsonl` or `handoff-correction-02.jsonl` and is costed under the role `handoff`.
+After the handoff turn, phax judges the draft. When it refuses the draft, it sends the findings back to the **same session**, at most twice. Each resume streams to `handoff-correction-01.jsonl` or `handoff-correction-02.jsonl`, and its cost is counted under the role `handoff`.
 
-- A draft that decodes but still has gaps is **accepted with gaps**. phax records the document with the reconciliation's `deviations`, writes the remaining gaps (`uncovered`, `unknown`, `twice`) to `phase-handoff-findings.json`, and the run goes on. A gap never stops a run.
-- A draft that still does not decode after the second resume leaves the phase in `handoff_failed` and pauses the run.
+- A draft that decodes but still has gaps is **accepted with gaps**. phax records the document with the reconciliation's `deviations`, and writes the gaps that remain (`uncovered`, `unknown`, `twice`) to `phase-handoff-findings.json`. The run then goes on, because a gap never stops a run.
+- When a draft still does not decode after the second resume, phax leaves the phase in `handoff_failed` and pauses the run.
 
 ## `handoff-refused` and `phax resume`
 
-An undecodable draft pauses the run with reason `handoff-refused` and exit 1. The output prints the draft's findings. The phase's commit stays; only its handoff is owed.
+A draft that does not decode pauses the run with the reason `handoff-refused` and exit 1. The output prints the draft's findings. The phase's commit stays, and only its handoff is still owed.
 
 ```bash
 phax resume garden-sync --yes
 ```
 
-Resume runs the phase's handoff turn again in its session, with two corrective resumes again, and keeps the draft when it still decodes. It judges the draft against the phase's `file-reconciliation.json` in the run folder: when that file is missing, not JSON or does not decode, resume refuses with exit 10, naming the file, and leaves the run paused as it was. When the worktree or session id is gone, resume refuses with exit 1 and names the remedy; you can also write `<run folder>/<phase>/phase-handoff.json` by hand as a `phase-handoff` document, then resume. The resume judges that file against the run folder's reconciliation as it judges a draft, with no agent turn: it renders `phase-handoff.md`, records the gaps in `phase-handoff-findings.json`, and a file that does not decode pauses the run on `handoff-refused`. See [`phax resume`](../README.md#when-a-run-stops).
+Resume runs the phase's handoff turn again in its session, again with up to two corrective resumes. It keeps the draft when the draft still decodes. Resume judges the draft against the phase's `file-reconciliation.json` in the run folder. When that file is missing, is not JSON or does not decode, resume refuses with exit 10 and names the file, and it leaves the run paused as it was.
 
-A run started by 0.46 or earlier does not resume: 0.47.0 refuses it with exit 2, and you finish it with 0.46. A Markdown handoff is read as written only in the records earlier releases wrote and in a run a 0.47.0 pre-release build started: there a committed phase whose `phase-handoff.md` holds the four sections that build asked for, and no `phase-handoff.json`, owes nothing, and the next prompt carries that Markdown as written. See [Upgrading](upgrading.md).
+When the worktree or the session id is gone, resume refuses with exit 1 and names the remedy. You can also write `<run folder>/<phase>/phase-handoff.json` by hand as a `phase-handoff` document, then resume. Resume then judges that file against the run folder's reconciliation as it judges a draft, with no agent turn. It renders `phase-handoff.md` and records the gaps in `phase-handoff-findings.json`. When the file does not decode, the run pauses on `handoff-refused`. See [`phax resume`](../README.md#when-a-run-stops).
+
+A run that 0.46 or earlier started does not resume, because 0.47.0 refuses it with exit 2. You finish such a run with 0.46. phax reads a Markdown handoff as written in only two places, which are the records that earlier releases wrote and a run that a 0.47.0 pre-release build started. In such a run, a committed phase whose `phase-handoff.md` holds the four sections that the build asked for, and which has no `phase-handoff.json`, owes nothing. The next prompt then carries that Markdown as written. See [Upgrading](upgrading.md).
 
 ## Files in the phase folder and the record
 
@@ -72,26 +80,31 @@ A run started by 0.46 or earlier does not resume: 0.47.0 refuses it with exit 2,
 | `handoff-generation.jsonl`     | The handoff turn's transcript.                                                               |
 | `handoff-correction-0N.jsonl`  | A corrective resume's transcript.                                                            |
 
-The record carries the same files. `phax records explain` shows the phase's handoff as `structured` (it carries `phase-handoff.json`), `interactive` (a declared stop's files, no `phase-handoff.json`), `legacy` (Markdown only) or `unreadable` (a `phase-handoff.json` that is not JSON or does not decode, whatever Markdown sits beside it).
+The record carries the same files. `phax records explain` shows the phase's handoff in one of four states:
 
-The rendering has five sections: `## What was delivered`, `## Key decisions and why`, `## Exact locations (file paths and exported names)`, `## What a reader needs to know` and `## Deviations and their justifications`. An empty section reads `- (none)`.
+- `structured` when the phase carries `phase-handoff.json`.
+- `interactive` when it carries a declared stop's files and no `phase-handoff.json`.
+- `legacy` when it carries Markdown only.
+- `unreadable` when its `phase-handoff.json` is not JSON or does not decode, whatever Markdown sits beside it.
 
-The readers read the document or this rendering: the next phase's prompt, a stop's seeds, the review handoff, the compliance review, the PR body and `phax records explain`. The PR body's phase lines read `N deviations, J justifications, G gaps`, and its **Needs your review** section lists `### Handoff gaps` and `### Justified deviations`. A phase with a Markdown handoff alone reads `N deviations, not checked`. A phase whose `phase-handoff.json` does not read reads `handoff unreadable`, and **Handoff gaps** lists it as not checked.
+The rendering has five sections, which are `## What was delivered`, `## Key decisions and why`, `## Exact locations (file paths and exported names)`, `## What a reader needs to know` and `## Deviations and their justifications`. An empty section reads `- (none)`.
+
+The readers read either the document or this rendering. They are the next phase's prompt, a stop's seeds, the review handoff, the compliance review, the PR body and `phax records explain`. In the PR body, the phase lines read `N deviations, J justifications, G gaps`, and the **Needs your review** section lists `### Handoff gaps` and `### Justified deviations`. A phase that has a Markdown handoff alone reads `N deviations, not checked`. A phase whose `phase-handoff.json` cannot be read reads `handoff unreadable`, and **Handoff gaps** lists it as not checked.
 
 ## Renamed and deleted deviations
 
-The reconciliation reports two kinds beside the unplanned and missing ones:
+The reconciliation reports two kinds of deviation beside the unplanned and the missing ones:
 
-- **`renamed`**: git reports a rename. It is named by its new path and carries the old one in `from`.
-- **`deleted`**: a file the phase removed.
+- **`renamed`** is a file that git reports as renamed. It is named by its new path, and it carries the old path in `from`.
+- **`deleted`** is a file that the phase removed.
 
-A planned file that was moved away or deleted no longer counts as missing: it leaves the missing lists and shows as `renamed` or `deleted`. When a rename lands on a planned path, the new path counts as planned (created as planned, `createdButPlannedEdit`, or optional touched), and the old path becomes a `deleted` deviation.
+A planned file that was moved away or deleted no longer counts as missing. It leaves the missing lists and shows as `renamed` or `deleted` instead. When a rename lands on a planned path, the new path counts as planned, whether created as planned, as `createdButPlannedEdit`, or as an optional file touched. The old path then becomes a `deleted` deviation.
 
-Deviations list `renamed`, `deleted`, `unplanned-created`, `unplanned-edited`, `missing-create` and `missing-edit`, in that kind order, one entry per path.
+The deviations list `renamed`, `deleted`, `unplanned-created`, `unplanned-edited`, `missing-create` and `missing-edit`, in that order of kind, with one entry per path.
 
 ## A worked example
 
-A phase planned to edit `src/export/index.ts`. The agent moved `src/export/writer.ts` to `src/export/csv.ts` and added two fixtures that the plan did not name.
+A phase planned to edit `src/export/index.ts`. The agent moved `src/export/writer.ts` to `src/export/csv.ts`, and it added two fixtures that the plan did not name.
 
 ```
 $ phax handoff deviations
@@ -118,7 +131,7 @@ phax handoff check
 ✓ handoff accepted: 3 deviations, 2 justifications
 ```
 
-`check` exits 0. Had the second `justify` named only `empty.csv`, `check` would exit 1 and print the `quoted.csv` deviation as `uncovered`. After two refused corrective resumes with only that gap left, phax would accept the document, record the gap in `phase-handoff-findings.json`, and list it in the PR body:
+`check` exits 0. If the second `justify` had named only `empty.csv`, `check` would exit 1 and print the `quoted.csv` deviation as `uncovered`. Suppose two corrective resumes were then refused with only that gap left. phax would accept the document, record the gap in `phase-handoff-findings.json`, and list it in the PR body:
 
 ```
 ### Handoff gaps
@@ -127,4 +140,4 @@ phax handoff check
 - … one line per justification, with its paths
 ```
 
-A reviewer reads the gaps first: each is a deviation nobody explained.
+A reviewer reads the gaps first, because each one is a deviation that nobody explained.

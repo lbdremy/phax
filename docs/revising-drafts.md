@@ -1,17 +1,17 @@
 # Revising a Draft
 
-A Draft spec or plan sometimes needs a change that no open question asks for: a requirement the review found missing, a phase to split, a constraint that arrived after authoring. `phax artifact revise` takes that change as an amendment, in prose, and one headless writer session returns the whole revised document. phax checks it and commits it. The artifact stays Draft.
+Use `phax artifact revise` when a Draft spec or plan needs a change that no open question asks for. It may be a requirement that the review found missing, a phase to split, or a constraint that arrived after the artifact was written. The command takes that change as an amendment written in prose. One headless writer session then returns the whole revised document, which phax checks and commits. The artifact stays Draft.
 
 ## When to revise
 
-- **Revise** when the artifact was authored headlessly (its JSON sidecar sits beside the `.md`), it is Draft, and the change is a change request: something to carry into the document wherever it applies.
-- **[Decide](arbitration.md)** when the artifact already holds an open question for the change. A verdict answers a question; an amendment does not.
-- **Re-author** (`phax artifact new … --headless`) when the change rethinks the artifact's decomposition. Revise makes a minimal edit and leaves the structure as it is.
-- **Edit by hand** when the artifact was hand-authored. It has no sidecar, and revise refuses it.
+- **Revise** when the artifact was authored headlessly, so that its JSON sidecar sits beside the `.md`, and when it is Draft. The change must be a change request, which is something to carry into the document wherever it applies.
+- **[Decide](arbitration.md)** when the artifact already holds an open question for the change. A verdict answers a question, and an amendment does not.
+- **Re-author** (`phax artifact new … --headless`) when the change rethinks how the artifact is broken down. Revise makes a minimal edit and leaves the structure as it is.
+- **Edit by hand** when the artifact was hand-authored. Such an artifact has no sidecar, so revise refuses it.
 
 ## The flow
 
-A sample amendment, `amendment.md`:
+Here is a sample amendment, `amendment.md`:
 
 ```
 The identity store must also expose a purge operation for a user's records,
@@ -19,7 +19,7 @@ for the right-to-erasure requirement. Cover it in the store's phase and in
 its acceptance tests; leave the other phases as they are.
 ```
 
-Revise, then read the report:
+Revise the plan, then read the report:
 
 ```bash
 phax artifact revise docs/plans/2610271402-identity-store-plan.md --amendment amendment.md --by machine:plan-loop
@@ -36,53 +36,60 @@ status     Draft — read the diff above, then `phax artifact decide docs/plans/
 record     revision/2610271402-identity-store/01
 ```
 
-Read the diff, decide every question still open with `phax artifact decide` (the status line names them, new ones first), then approve:
+Read the diff first. Then decide every question that is still open with `phax artifact decide`. The status line names those questions, with the new ones first. Then approve the artifact:
 
 ```bash
 phax artifact approve docs/plans/2610271402-identity-store-plan.md --by operator
 ```
 
-`--amendment <file|->` reads the amendment from a file or from stdin (`-`). An empty amendment, an unreadable file, or a terminal on stdin for `-` is refused with exit 64 before anything runs.
+`--amendment <file|->` reads the amendment from a file, or from stdin when you pass `-`. phax refuses an empty amendment or an unreadable file with exit 64 before anything runs. It also refuses `-` with exit 64 when stdin is a terminal.
 
 ## The writer session
 
-One headless writer session returns the whole revised document, with the amendment carried wherever it applies and everything else left as it is.
+One headless writer session returns the whole revised document. The session carries the amendment wherever it applies and leaves everything else as it is.
 
-- It **resumes the kept authoring session** when that session ran on the writer's provider in this checkout. Otherwise it starts a **new session**. The report says which (`resumed-authoring` or `new`).
-- A new session also gets the kind's authoring skill (`phax-spec` or `phax-planning`) and the kept brief as background.
-- The model is `--model` and `--effort`, else phax.json's `authoring.<kind>`, which carries the catalog default when phax.json sets none. It is routed to a provider like headless authoring. A model with no equivalent on the selected provider runs as the concrete model routing chose, and the report names it beside the requested one. The effort is `low`, `medium` or `high`.
-- The writer runs **read-only** on whatever provider routing selects, Mistral Vibe included. No model is refused for its provider.
+- It **resumes the kept authoring session** when that session ran on the writer's provider in this checkout. Otherwise it starts a **new session**. The report says which one it used, as `resumed-authoring` or `new`.
+- A new session also gets the kind's authoring skill as background, which is `phax-spec` or `phax-planning`, together with the kept brief.
+- The model comes from `--model` and `--effort`. Without them, it comes from phax.json's `authoring.<kind>`, which carries the catalog default when phax.json sets none. phax routes the model to a provider the same way as for headless authoring. When the model has no equivalent on the selected provider, the session runs on the concrete model that routing chose, and the report names that model beside the one you asked for. The effort is `low`, `medium` or `high`.
+- The writer runs **read-only** on whatever provider routing selects, Mistral Vibe included. No model is refused because of its provider.
 
 ## What phax checks
 
 phax checks the answer before it writes anything:
 
-- the document carries its kind's current `$schema` and decodes;
-- every existing question is unchanged and in place: an arbitrated question with its verdict and history, and every open question as it was;
-- new open questions are only appended after the existing ones, with ids new to the artifact.
+- The document carries its kind's current `$schema`, and it decodes.
+- Every existing question is unchanged and in its place. An arbitrated question keeps its verdict and its history, and every open question stays as it was.
+- New open questions only come after the existing ones, and each one has an id that is new to the artifact.
 
-When a check fails, phax asks once more, resuming the same session. If the second answer fails too, the exit is 5 and nothing is written.
+When a check fails, phax asks once more and resumes the same session to do so. If the second answer fails too, the command exits 5 and nothing is written.
 
-Existing questions are frozen. A new open question is decided later with `phax artifact decide`. A writer that inserts a new question between existing ones is refused and corrected once, even though no existing question changed.
+Existing questions are frozen. You decide a new open question later with `phax artifact decide`. When a writer inserts a new question between existing ones, phax refuses the answer and asks for a correction once, even though no existing question changed.
 
 ## What it writes
 
 - The **frontmatter is kept byte for byte**.
-- **No change, no commit.** When the revised body renders the same as the current one, phax writes nothing and exits 0; the report says the amendment changed nothing.
-- Otherwise phax writes the `.md` and its sidecar, re-seeds a plan's extraction cache, and commits both in **one commit, without asking**.
-- The commit body carries the amendment verbatim, followed by the trailers `Artifact`, `Revised-By` and `Revision-Id`. The `Revision-Id` is `<authoringId>/<NN>`.
+- **No change, no commit.** When the revised body renders the same as the current one, phax writes nothing and exits 0. The report then says that the amendment changed nothing.
+- Otherwise phax writes the `.md` and its sidecar, and for a plan it re-seeds the extraction cache. It then commits both files in **one commit, without asking**.
+- The commit body holds the amendment word for word, followed by the trailers `Artifact`, `Revised-By` and `Revision-Id`. The `Revision-Id` is `<authoringId>/<NN>`.
 
 ## Who asked: `--by`
 
-`--by operator` or `--by machine:<grant>` names who asked for the revision. Without it, the operator is assumed when stdin is a terminal; a call without a terminal needs `--by`. A committing git identity (`user.name`) is required in every case, since the revision commits.
+`--by operator` or `--by machine:<grant>` names who asked for the revision. Without the flag, phax assumes the operator when stdin is a terminal, so a call without a terminal needs `--by`. The revision makes a commit, so a committing git identity (`user.name`) is required in every case.
 
 ## `--json`
 
-`--json` prints the report as one indented JSON object on stdout: `artifact`, `status`, `session`, `provider`, `model`, `requestedModel`, `effort`, `newQuestions`, `openQuestions` (the ids of every question open after the revision), `diff`, `commit`, `revisionId`, `written` (the files its commit holds) and `record` (the revision record's outcome). `commit` is `null` when nothing changed. Progress and warnings are note lines on stderr.
+`--json` prints the report on stdout as one indented JSON object. Its fields are `artifact`, `status`, `session`, `provider`, `model`, `requestedModel`, `effort`, `newQuestions`, `openQuestions`, `diff`, `commit`, `revisionId`, `written` and `record`:
+
+- `openQuestions` holds the ids of every question that is open after the revision.
+- `commit` is `null` when nothing changed.
+- `written` lists the files that the commit holds.
+- `record` is the outcome of the revision record.
+
+Progress and warnings go to stderr as note lines.
 
 ## Refusals before any session
 
-These exit 12 and write nothing:
+These refusals exit 12 and write nothing:
 
 | Refusal                                                | Remedy                                                                                                                                                                                       |
 | ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -95,7 +102,7 @@ These exit 12 and write nothing:
 | No committing git identity                             | Set `user.name`                                                                                                                                                                              |
 | A model or effort it cannot use                        | Pass a catalog model, and `low`, `medium` or `high`                                                                                                                                          |
 
-A bad amendment (unreadable, empty, or a terminal on stdin for `-`) is exit 64, before anything runs.
+A bad amendment exits 64 instead, before anything runs. An amendment is bad when it cannot be read, when it is empty, or when you pass `-` and stdin is a terminal.
 
 ## Exit codes
 
@@ -111,10 +118,10 @@ A bad amendment (unreadable, empty, or a terminal on stdin for `-`) is exit 64, 
 
 ## The session folder
 
-phax keeps the amendment, the prompts, the answer, the body diff and the transcripts under the state root's `revise/<authoringId>/<NN>/`.
+phax keeps the amendment, the prompts, the answer, the body diff and the transcripts under `revise/<authoringId>/<NN>/` in the state root.
 
 ## The revision record
 
-When records are enabled, every writer session that ran leaves one revision record on `phax/records/v1`, keyed `revision/<authoringId>/<NN>`, whether it committed, changed nothing or failed. It holds the amendment, the prompts, the accepted document, the body diff, the transcripts per your `records.transcript` setting, and the model, effort and usage. It never holds a session id.
+When records are enabled, every writer session that ran leaves one revision record on `phax/records/v1`, whether it committed, changed nothing or failed. The record's key is `revision/<authoringId>/<NN>`. It holds the amendment, the prompts, the accepted document and the body diff. It also holds the transcripts, as your `records.transcript` setting asks, and the model, the effort and the usage. It never holds a session id.
 
-`phax records explain <commit>` resolves a revise commit to its record through the `Revision-Id` trailer in the commit message's last paragraph. A line of the amendment shaped like a trailer never addresses another record.
+`phax records explain <commit>` finds the record of a revise commit through the `Revision-Id` trailer, which sits in the last paragraph of the commit message. A line of the amendment that looks like a trailer never points to another record.
