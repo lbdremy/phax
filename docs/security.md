@@ -1,6 +1,6 @@
 # Security
 
-PHAX applies provider-native execution boundaries to keep agents safe by default. This document describes the security modes, configuration, and how to verify your setup.
+PHAX keeps agents safe by default, because it applies the execution boundaries that each provider offers natively. This page describes the security modes and their configuration, and how to verify your setup.
 
 ## Overview
 
@@ -51,26 +51,22 @@ Add a `security` block to your `phax.json`:
 
 ### Network Profiles
 
-The profile expresses *intent*; enforcement depends on the provider (see
-[Provider Capabilities](#provider-capabilities)). No provider applies per-domain filtering;
-Codex is the only one that enforces a hard on/off egress boundary.
+A network profile states what you intend, and whether it is enforced depends on the provider (see [Provider Capabilities](#provider-capabilities)). No provider filters by domain. Codex is the only provider that enforces a hard boundary, which turns egress on or off.
 
-- **`provider-only`**: Most conservative. Under Codex this disables subprocess network
-  entirely; under Claude/Mistral it is recorded but not enforced as a domain filter.
-- **`dev-allowlist`**: Provider API domain plus any configured `allowDomains`, recorded in
-  the policy. Under Codex this enables egress; no provider filters to the listed domains.
-- **`open`**: No network restrictions (not recommended).
+- **`provider-only`** is the most conservative profile. Under Codex it turns off the network of every subprocess. Under Claude Code and Mistral Vibe it is recorded, but it is not enforced as a domain filter.
+- **`dev-allowlist`** allows the provider's API domain and any domain listed in `allowDomains`, and the policy records them. Under Codex it turns egress on. No provider limits egress to the listed domains.
+- **`open`** applies no network restriction. It is not recommended.
 
 ### MCP Modes
 
-- **`disabled`**: MCP is disabled entirely
-- **`local-only`**: No server loads, on any provider. phax has no way to tell a local server from a remote one, so it loads none and marks the session `mcp-narrowed`
-- **`allowlist`**: Only the servers in the files listed in `mcp.allow` can be used. Claude Code and Codex load exactly those; Mistral Vibe loads none (`mcp-narrowed`)
-- **`provider-default`**: Use the provider's default MCP behavior, including the user's own configuration on Codex. A headless Claude Code session no longer loads user-scope servers (see [What a Claude Code session loads](#what-a-claude-code-session-loads))
+- **`disabled`** turns MCP off entirely.
+- **`local-only`** loads no server, on any provider. phax cannot tell a local server from a remote one, so it loads none and marks the session `mcp-narrowed`.
+- **`allowlist`** allows only the servers in the files that `mcp.allow` lists. Claude Code and Codex load exactly those servers. Mistral Vibe loads none, and the session is marked `mcp-narrowed`.
+- **`provider-default`** keeps the provider's default MCP behavior, which on Codex includes your own configuration. A headless Claude Code session no longer loads user-scope servers, however (see [What a Claude Code session loads](#what-a-claude-code-session-loads)).
 
 ## CLI Override
 
-Override the security mode from the command line:
+You can override the security mode from the command line:
 
 ```bash
 phax run --security secure    # default, explicit
@@ -78,11 +74,11 @@ phax run --security unsafe    # legacy host-unrestricted behavior
 phax run --security isolated  # stubbed: exits with error (not yet available)
 ```
 
-The CLI flag takes precedence over the configuration file.
+The flag takes precedence over the configuration file.
 
 ## Provider Capabilities
 
-PHAX applies the strongest available provider-native controls for each provider:
+For each provider, PHAX applies the strongest controls that the provider offers natively:
 
 | Provider       | Filesystem Jail                         | Network control                  |
 | -------------- | --------------------------------------- | -------------------------------- |
@@ -90,7 +86,7 @@ PHAX applies the strongest available provider-native controls for each provider:
 | `codex-cli`    | Strong, OS sandbox                      | On/off (sandbox egress toggle)   |
 | `mistral-vibe` | Strong, file-editing tools only (no OS sandbox) | None                     |
 
-What each provider is told, per MCP mode, for a secure session:
+This table shows what each provider is told in a secure session, for each MCP mode:
 
 | Provider       | MCP `disabled` | MCP `local-only`   | MCP `allowlist`      |
 | -------------- | -------------- | ------------------ | -------------------- |
@@ -98,92 +94,82 @@ What each provider is told, per MCP mode, for a secure session:
 | `codex-cli`    | enforced       | narrowed (none)    | enforced             |
 | `mistral-vibe` | enforced       | narrowed (none)    | narrowed (none)      |
 
-`enforced` means the session loads exactly what the mode allows. `narrowed (none)` means it loads no server where the mode allows some, and the session is marked `mcp-narrowed`. `unsupported` means the session is told nothing that holds the mode, and it is marked `mcp-unenforced`. Unsafe sessions read `unsupported` wherever their flags carry no MCP restriction. `codex-cli` is enforced with `--ignore-user-config`, which also leaves out the rest of your `$CODEX_HOME/config.toml`: profiles, model providers and every other setting; sign-in still uses `CODEX_HOME`. `phax security status` reports the same table per MCP mode.
+`enforced` means that the session loads exactly what the mode allows. `narrowed (none)` means that the session loads no server where the mode allows some, and the session is marked `mcp-narrowed`. `unsupported` means that nothing the session is told holds it to the mode, and the session is marked `mcp-unenforced`. Unsafe sessions read `unsupported` wherever their flags carry no MCP restriction. `codex-cli` is enforced with `--ignore-user-config`. That flag also leaves out the rest of your `$CODEX_HOME/config.toml`, which means its profiles, its model providers and every other setting, while sign-in still uses `CODEX_HOME`. `phax security status` reports the same table, for each MCP mode.
 
-**On Claude Code and Vibe the filesystem jail is not an OS sandbox.** There, `strong` (the
-value `security.json` records) means the file-editing tools are held to the worktree and the
-writable roots. A shell command phax allows runs as an ordinary process with your user's
-rights: it reads and writes wherever you can. Only Codex runs the agent's commands in an OS
-sandbox.
+**On Claude Code and Vibe the filesystem jail is not an OS sandbox.** On those providers, `strong` is the value that `security.json` records, and it means that the file-editing tools are held to the worktree and the writable roots. A shell command that phax allows runs as an ordinary process with your user's rights, so it reads and writes wherever you can. Only Codex runs the agent's commands in an OS sandbox.
 
-**No provider enforces a domain allowlist.** `network.allowDomains` and the
-`dev-allowlist` profile are carried into the policy and recorded in `security.json`, but no
-provider applies per-domain filtering today. The only enforced network control is Codex's
-sandbox egress toggle: under `provider-only`, Codex sets `network_access=false`, blocking
-subprocess network entirely; `dev-allowlist`/`open` set it to `true`. Claude Code has no
-native domain-allowlist flag — only `network.profile` is carried — and Mistral Vibe has no
-network control at all.
+**No provider enforces a domain allowlist.** `network.allowDomains` and the `dev-allowlist` profile are carried into the policy and recorded in `security.json`. However, no provider filters by domain today. The only network control that is enforced is Codex's sandbox egress toggle. Under `provider-only`, Codex sets `network_access=false`, which blocks the network of every subprocess, and under `dev-allowlist` or `open` it sets it to `true`. Claude Code has no native flag for a domain allowlist, so only `network.profile` is carried. Mistral Vibe has no network control at all.
 
 ### Provider-Specific Behavior
 
 **Claude Code** (`claude-code`):
 
-- Secure mode runs headless with `--permission-mode acceptEdits` (edits auto-approved within the working dirs, denied outside)
-- Headless sessions load the repository's harness and Claude Code's bundled skills only, not your user settings, skills, plugins, hooks, rules, `CLAUDE.md` or auto-memory (see [What a Claude Code session loads](#what-a-claude-code-session-loads))
-- File-editing tools restricted to the worktree cwd + `--add-dir` paths; an allowed shell command runs with the user's rights, outside any OS sandbox
-- No native domain-allowlist flag; `network.profile` is recorded but not enforced as a per-domain filter
-- MCP disabled or allowlisted via `--strict-mcp-config`; under `provider-default`, a headless session loads no user-scope server
-- Shell is denied by default; only the phase's gate and partial commands are allowlisted (see [Shell command execution](#shell-command-execution))
+- Secure mode runs headless with `--permission-mode acceptEdits`. Edits are approved automatically within the working directories, and denied outside them.
+- A headless session loads the repository's harness and Claude Code's bundled skills only. It does not load your user settings, skills, plugins, hooks, rules, `CLAUDE.md` or auto-memory (see [What a Claude Code session loads](#what-a-claude-code-session-loads)).
+- The file-editing tools are restricted to the worktree, which is the working directory, and to the `--add-dir` paths. A shell command that is allowed runs with the user's rights, outside any OS sandbox.
+- Claude Code has no native flag for a domain allowlist. `network.profile` is recorded, but it is not enforced as a filter by domain.
+- MCP is turned off or allowlisted through `--strict-mcp-config`. Under `provider-default`, a headless session loads no user-scope server.
+- The shell is denied by default, and only the phase's gate commands and partial commands are allowlisted (see [Shell command execution](#shell-command-execution)).
 
 **Codex CLI** (`codex-cli`):
 
-- Secure mode uses workspace-write sandbox
-- Writable roots limited to worktree + state root + configured paths
-- Network egress toggled on/off by `network.profile` (`provider-only` → off); no domain allowlist
-- Under `disabled`, `local-only` and `allowlist`, every agent session starts with `--ignore-user-config`: phase sessions, their fix and handoff turns (`codex exec resume` turns included) and review sessions. That leaves out every other key of `$CODEX_HOME/config.toml` (profiles, model providers, any other setting) while sign-in still uses `CODEX_HOME`. `provider-default` is the mode that keeps them
-- Sealed Codex completions do not get it yet. Plan extraction, the structured call that turns a plan.md into phax-plan.json, runs Codex read-only with no MCP setting and without `--ignore-user-config`, so it still loads your `$CODEX_HOME/config.toml` and its MCP servers whatever the MCP mode. This is a known residual
-- Under `allowlist`, each allowlisted server is passed to Codex on its own, as a `-c mcp_servers.<name>=…` override. An entry that is not a local command (a `url`, a name outside letters, digits, `_` and `-`, or any key phax cannot translate) is refused with exit 11, naming the file and the server. So is a server name two `mcp.allow` files both declare, naming the server and both files: Codex is given exactly one server per name
-- Non-escaping approval mode
-- Shell runs inside the OS sandbox — any command is permitted but confined (see [Shell command execution](#shell-command-execution))
+- Secure mode uses the workspace-write sandbox.
+- The writable roots are limited to the worktree, the state root and the configured paths.
+- `network.profile` turns network egress on or off, and `provider-only` turns it off. There is no domain allowlist.
+- Under `disabled`, `local-only` and `allowlist`, every agent session starts with `--ignore-user-config`. That covers phase sessions, their fix turns and handoff turns, including `codex exec resume` turns, and review sessions. So the session leaves out every other key of `$CODEX_HOME/config.toml`, such as profiles, model providers and any other setting, while sign-in still uses `CODEX_HOME`. `provider-default` is the mode that keeps them.
+- Sealed Codex completions do not get it yet. Plan extraction is the structured call that turns a plan.md into phax-plan.json. It runs Codex read-only, with no MCP setting and without `--ignore-user-config`, so it still loads your `$CODEX_HOME/config.toml` and its MCP servers, whatever the MCP mode. This is a known residual.
+- Under `allowlist`, each allowlisted server is passed to Codex on its own, as a `-c mcp_servers.<name>=…` override. An entry that is not a local command is refused with exit 11, and the refusal names the file and the server. Such an entry is a `url`, a name with characters other than letters, digits, `_` and `-`, or any key that phax cannot translate. A server name that two `mcp.allow` files both declare is refused too, and the refusal names the server and both files, because Codex is given exactly one server per name.
+- The approval mode is non-escaping.
+- The shell runs inside the OS sandbox, so any command is permitted, but it is confined (see [Shell command execution](#shell-command-execution)).
 
 **Mistral Vibe** (`mistral-vibe`):
 
-- Secure mode confines every Vibe invocation through `VIBE_*` environment variables under `--agent accept-edits`: `VIBE_OUTSIDE_WORKDIR=deny`, `VIBE_BYPASS_TOOL_PERMISSIONS=false` and a `VIBE_TOOLS` JSON naming the permitted tools. phax writes no Vibe config file
-- Secure mode never auto-approves and never passes `--trust`, whatever the provider entry's default agent says
-- A user's own `config.toml` cannot widen a secure or read-only session: its bypass flag, its `outside_workdir`, bash allowlist entries and file-tool allowlists are overridden per invocation, per tool included
-- A Vibe agent profile sits above those variables, so phax checks both sides of a turn. Before it, a secure or read-only session is refused when `$VIBE_HOME/agents/accept-edits.toml` (by default `~/.vibe/agents/accept-edits.toml`) exists: it would replace the built-in agent phax runs. Rename it, for example to `my-accept-edits.toml`, and pick it with `--agent my-accept-edits` in your own sessions. After it, phax reads the config the turn ran with from its `export.json` and refuses the turn's result when the bypass flag, `outside_workdir`, a tool setting phax made, MCP or a read-only turn's enabled tools differ, naming the field in `agent-error.log`. This also catches a resumed session that brought back the agent it last ran with
-- The worktree is `--workdir`; each writable root beyond it is one `--add-dir`. Vibe trusts an `--add-dir` root as a project and loads the hooks, agents and tools under its `.vibe/` and `.agents/`, so phax refuses a secure session whose extra writable root already holds either, naming it, and `write_file` and `edit` deny `<root>/.vibe/**` and `<root>/.agents/**` in every root, the worktree included. A repository that tracks its own `.vibe/` config cannot have a phase edit it on Vibe
-- A read-only session (a stop's first and closing turns, decide, authoring) runs in the worktree alone, with no `--add-dir`
-- MCP servers and connectors are off (`VIBE_ENABLE_MCP=false`, `VIBE_ENABLE_CONNECTORS=false`) when `mcp.mode` is `disabled`, and under `local-only` and `allowlist` too: Vibe cannot load only some servers, so it loads none and the session is marked `mcp-narrowed`
-- Its `grep` tool stays inside the working directories, like the file tools
-- Network controls are unsupported
-- Shell tool calls are checked against a prefix allowlist of the phase's agent commands through `VIBE_TOOLS` (see [Shell command execution](#shell-command-execution))
-- Vibe 3.1.3 or later is required (`uv tool upgrade mistral-vibe`)
-- Recorded as filesystem jail `strong` with command enforcement `prefix`, so secure mode forced to `mistral-vibe` runs the phase on Vibe, not on a Claude Code fallback
+- Secure mode confines every Vibe invocation under `--agent accept-edits`, through `VIBE_*` environment variables. These are `VIBE_OUTSIDE_WORKDIR=deny`, `VIBE_BYPASS_TOOL_PERMISSIONS=false` and a `VIBE_TOOLS` JSON that names the permitted tools. phax writes no Vibe config file.
+- Secure mode never approves automatically, and it never passes `--trust`, whatever the default agent of the provider entry says.
+- Your own `config.toml` cannot widen a secure or read-only session. Its bypass flag, its `outside_workdir`, its bash allowlist entries and its file-tool allowlists are overridden for each invocation, including the settings of each tool.
+- A Vibe agent profile takes precedence over those variables, so phax checks both before and after a turn. Before the turn, a secure or read-only session is refused when `$VIBE_HOME/agents/accept-edits.toml` exists, because that file would replace the built-in agent that phax runs. By default the file is `~/.vibe/agents/accept-edits.toml`. Rename it, for example to `my-accept-edits.toml`, and pick it with `--agent my-accept-edits` in your own sessions. After the turn, phax reads the config that the turn ran with from its `export.json`. phax refuses the turn's result when any of these differ: the bypass flag, `outside_workdir`, a tool setting that phax made, MCP, or the enabled tools of a read-only turn. It names the field in `agent-error.log`. This check also catches a resumed session that brought back the agent it last ran with.
+- The worktree is `--workdir`, and each writable root beyond it is one `--add-dir`. Vibe trusts an `--add-dir` root as a project, and loads the hooks, agents and tools under its `.vibe/` and `.agents/`. So phax refuses a secure session whose extra writable root already holds either folder, and names that root. Also, `write_file` and `edit` deny `<root>/.vibe/**` and `<root>/.agents/**` in every root, including the worktree. As a result, a phase on Vibe cannot edit the `.vibe/` config of a repository that tracks its own.
+- A read-only session runs in the worktree alone, with no `--add-dir`. The read-only sessions are a stop's first and closing turns, decide and authoring.
+- MCP servers and connectors are turned off with `VIBE_ENABLE_MCP=false` and `VIBE_ENABLE_CONNECTORS=false` when `mcp.mode` is `disabled`. They are also turned off under `local-only` and `allowlist`, because Vibe cannot load only some servers. So it loads none, and the session is marked `mcp-narrowed`.
+- Its `grep` tool stays inside the working directories, like the file tools.
+- Network controls are not supported.
+- Shell tool calls are checked through `VIBE_TOOLS` against a prefix allowlist of the phase's agent commands (see [Shell command execution](#shell-command-execution)).
+- Vibe 3.1.3 or later is required (`uv tool upgrade mistral-vibe`).
+- Vibe is recorded with filesystem jail `strong` and command enforcement `prefix`. So when secure mode is forced to `mistral-vibe`, the phase runs on Vibe and does not fall back to Claude Code.
 
-Example: with `providerPriority` `[mistral-vibe, claude-code]` in secure mode, the phase runs on Vibe, and its `security.json` shows `"provider": "mistral-vibe"`, `"downgraded": false` and `"marks": []`.
+For example, with `providerPriority` set to `[mistral-vibe, claude-code]` in secure mode, the phase runs on Vibe. Its `security.json` then shows `"provider": "mistral-vibe"`, `"downgraded": false` and `"marks": []`.
 
-**Accepted loss.** Vibe's enforcement is tool-level: code that an allowed agent command runs can still read and write outside the roots, with the user's rights, as under Claude Code's allowlist.
+**Accepted loss.** Vibe enforces at the level of its tools. So code that an allowed agent command runs can still read and write outside the roots with the user's rights, as it can under Claude Code's allowlist.
 
 ### What a Claude Code session loads
 
-Claude Code reads a lot besides the repository: your skills, plugins, hooks, rules, `CLAUDE.md` and auto-memory. phax keeps that layer out of the sessions nobody watches, so a run reads the same on your machine as on a colleague's, and compares in the records.
+Claude Code reads much more than the repository, because it also reads your skills, plugins, hooks, rules, `CLAUDE.md` and auto-memory. phax keeps that layer out of the sessions that nobody watches. So a run reads the same on your machine as on a colleague's, and the two compare in the records.
 
 | Session     | Repository harness (`CLAUDE.md`, `.claude/skills`, `.claude/rules`, `.claude/settings.json`) | User skills and plugins | User hooks | User rules and `CLAUDE.md` | Auto-memory | Bundled skills |
 | ----------- | -------------------------------------------------------------------------------------------- | ----------------------- | ---------- | -------------------------- | ----------- | -------------- |
 | Headless    | loaded                                                                                       | not loaded              | not loaded | not loaded                 | not loaded  | loaded         |
 | Interactive | loaded                                                                                       | loaded                  | loaded     | loaded                     | loaded      | loaded         |
 
-- **Headless sessions** are phase sessions and their fix attempts, handoff generation, headless authoring, decide's headless handback and its corrective retry, headless and compliance review, an interactive phase's first turn, and structured completions.
+- **Headless sessions** are these: phase sessions and their fix attempts, handoff generation, headless authoring, decide's headless handback and its corrective retry, headless review and compliance review, an interactive phase's first turn, and structured completions.
 - **Interactive sessions** are `phax enter`, a stop's continue and fresh-start commands, decide's interactive session and interactive review. They are your own sessions, so they keep your setup.
-- **The usage probe** keeps your settings, because the authentication it checks may live there.
+- **The usage probe** keeps your settings, because the authentication that it checks may live there.
 
-A headless session is launched with `--setting-sources project` right after the stream flags, and with `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` added to the environment phax runs in. Every other variable is passed unchanged.
+A headless session is launched with `--setting-sources project`, right after the stream flags. phax also adds `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` to the environment it runs in, and passes every other variable unchanged.
 
 ```text
 claude --print --output-format stream-json --verbose --setting-sources project --permission-mode acceptEdits ...
 CLAUDE_CODE_DISABLE_AUTO_MEMORY=1
 ```
 
-Still loaded in a headless session:
+A headless session still loads these:
 
 - Claude Code's bundled skills and the builtin `cc-plugin-*` plugins.
-- Managed (organisation) settings.
-- MCP servers, as the security policy's `mcp` settings decide. Under `provider-default`, user-scope servers no longer load.
+- Managed settings, which belong to your organisation.
+- MCP servers, as the `mcp` settings of the security policy decide. Under `provider-default`, user-scope servers no longer load.
 
-Not loaded either: the repository's local layer, `CLAUDE.local.md` and `.claude/settings.local.json`. Claude Code counts them as the `local` source, which `--setting-sources project` leaves out with the user's. Personal instructions or settings kept there reach your interactive sessions only.
+The repository's local layer is not loaded either, which is `CLAUDE.local.md` and `.claude/settings.local.json`. Claude Code counts that layer as the `local` source, and `--setting-sources project` leaves it out along with the user's. So personal instructions or settings that you keep there reach only your interactive sessions.
 
-**Your own guardrails stop applying.** The `permissions.deny` rules and the hooks (a PreToolUse hook that blocks `rm -rf`, a secret scanner) in your `~/.claude/settings.json` or `.claude/settings.local.json` do not run in a headless session. phax's own deny rules and grants still apply, through `--settings`. In secure mode, writes outside the working directories stay denied. In unsafe mode (`bypassPermissions`), nothing else blocks what your rules blocked before. A guardrail every session must keep belongs in the repository's committed `.claude/settings.json`, or in managed settings.
+**Your own guardrails stop applying.** Your `permissions.deny` rules and your hooks do not run in a headless session when they are in `~/.claude/settings.json` or `.claude/settings.local.json`. Such a hook may be a PreToolUse hook that blocks `rm -rf`, or a secret scanner. phax's own deny rules and grants still apply, through `--settings`. In secure mode, writes outside the working directories stay denied. In unsafe mode, which is `bypassPermissions`, nothing else blocks what your rules blocked before. A guardrail that every session must keep belongs in the repository's committed `.claude/settings.json`, or in managed settings.
 
 A claude-code phase's `record.json` says so:
 
@@ -191,9 +177,9 @@ A claude-code phase's `record.json` says so:
 "userConfig": "excluded"
 ```
 
-Records of `codex-cli` and `mistral-vibe` phases say `loaded`, as do records written before 0.34.0. `excluded` describes the phase's headless sessions only. Turns you drive in the same session (`phax enter`, a stop's continue command) load your setup. So do the turns of a session that began before you upgraded and that a 0.34.0 fix attempt resumes.
+The records of `codex-cli` and `mistral-vibe` phases say `loaded`, and so do records written before 0.34.0. `excluded` describes only the phase's headless sessions. The turns that you drive in the same session load your setup, such as `phax enter` or a stop's continue command. So do the turns of a session that began before you upgraded, when a 0.34.0 fix attempt resumes it.
 
-**Authentication in user settings.** Because a headless session does not read `~/.claude/settings.json`, an `apiKeyHelper` or an `env` block set there (including Bedrock or Vertex settings) is not used. When no other credential is available, Claude Code reports it is not authenticated, and phax fails the phase with its own kind. It is never retried as a network or limit failure:
+**Authentication in user settings.** A headless session does not read `~/.claude/settings.json`, so it does not use an `apiKeyHelper` or an `env` block set there, including Bedrock or Vertex settings. When no other credential is available, Claude Code reports that it is not authenticated. phax then fails the phase with a kind of its own, which is never retried as a network failure or a limit failure:
 
 ```text
 ✗ claude-code session failed (not-authenticated): Invalid API key · Please run /login
@@ -203,58 +189,42 @@ Records of `codex-cli` and `mistral-vibe` phases say `loaded`, as do records wri
   See ~/.phax/runs/phax.refunds/phase-01/agent-error.log and output.jsonl
 ```
 
-Pick the remedy that matches where your sessions should run. With a first-party account, run `claude /login` or set `ANTHROPIC_API_KEY` in the environment phax runs in. With Bedrock, Vertex or a company gateway, export the variables your settings' `env` block sets (`CLAUDE_CODE_USE_BEDROCK`, `CLAUDE_CODE_USE_VERTEX`, `ANTHROPIC_BASE_URL`, and their credentials) in the environment phax runs in: a headless session inherits it unchanged. There is no opt-out.
+Pick the remedy that matches where your sessions should run. With a first-party account, run `claude /login`, or set `ANTHROPIC_API_KEY` in the environment that phax runs in. With Bedrock, Vertex or a company gateway, export in that environment the variables that the `env` block of your settings sets. These variables are `CLAUDE_CODE_USE_BEDROCK`, `CLAUDE_CODE_USE_VERTEX`, `ANTHROPIC_BASE_URL` and their credentials. A headless session inherits that environment unchanged. There is no opt-out.
 
-**A silent switch of account.** The failure above appears only when Claude Code finds no other credential. If your settings route Claude Code to Bedrock, Vertex or a gateway and you are also logged in with `claude /login`, or `ANTHROPIC_API_KEY` is set, a headless session authenticates with that other credential and runs. It fails nothing and warns of nothing: its traffic and its cost go to that account, not to the backend your settings name. The usage probe still loads your settings, so its verdict can describe the other account. Export the backend's variables as above to keep headless sessions on it.
+**A silent switch of account.** The failure above appears only when Claude Code finds no other credential. Your settings may route Claude Code to Bedrock, Vertex or a gateway while you are also logged in with `claude /login`, or while `ANTHROPIC_API_KEY` is set. A headless session then authenticates with that other credential and runs. It fails nothing and warns of nothing, but its traffic and its cost go to that account, not to the backend that your settings name. The usage probe still loads your settings, so its verdict can describe the other account. To keep headless sessions on the backend, export its variables as above.
 
-**Decide after the interactive part.** `phax artifact decide`'s interactive session loads your setup and its headless handback does not. If your authentication lives in your settings, you can decide every question and then see the handback fail as `not-authenticated`, with nothing transcribed. Fix the authentication before you start a decide session.
+**Decide after the interactive part.** The interactive session of `phax artifact decide` loads your setup, but its headless handback does not. So if your authentication lives in your settings, you can decide every question and then see the handback fail as `not-authenticated`, with nothing transcribed. Fix the authentication before you start a decide session.
 
 ### Skill edit grants (Claude Code)
 
-Claude Code treats `.claude/` as a protected path and never auto-approves writes there. In a headless secure-mode session nobody can approve the prompt, so edits to `.claude/skills/**` are denied by default.
+Claude Code treats `.claude/` as a protected path, and it never approves writes there automatically. In a headless secure-mode session nobody can approve the prompt, so edits to `.claude/skills/**` are denied by default.
 
 To let a phase edit skill files:
 
-- List each `.claude/skills/...` file in the phase's planned-file sections (create, edit, or optional).
+- List each `.claude/skills/...` file in one of the phase's planned-file sections, which are create, edit and optional.
 - Start the run with `phax run --allow-skill-edits`.
 
-The phase, including its fix loop and handoff generation, may then edit or create exactly the declared files. Without the flag, a plan that declares skill files is refused before the run is created (exit code 11), with a message naming the phases and files, so re-running with the flag keeps the plan's run name. `phax resume` has no flag of its own: it inherits the consent recorded in the run's `run-status.json`, and a run without recorded consent is refused again.
+The phase may then edit or create exactly the declared files, and so may its fix loop and its handoff generation. Without the flag, a plan that declares skill files is refused before the run is created, with exit code 11 and a message that names the phases and files. So when you run it again with the flag, the plan keeps its run name. `phax resume` has no flag of its own, because it inherits the consent recorded in the run's `run-status.json`. A run without recorded consent is refused again.
 
-**Mechanism.** The Claude adapter passes an inline `--settings` JSON with a `PermissionRequest` hook. There is one handler per declared file and per edit tool (`Edit`, `Write`, `MultiEdit`). Each handler is scoped by an absolute `if` permission rule and echoes an allow decision. The grants are recorded in `security.json` as `skillEditGrants` for every provider. Only the Claude adapter acts on them, because Codex and Vibe do not block `.claude/`. With no grants, the argv is unchanged.
+**Mechanism.** The Claude adapter passes an inline `--settings` JSON with a `PermissionRequest` hook. The hook has one handler for each declared file and each edit tool, which are `Edit`, `Write` and `MultiEdit`. Each handler is scoped by an absolute `if` permission rule, and it echoes an allow decision. The grants are recorded in `security.json` as `skillEditGrants` for every provider. Only the Claude adapter acts on them, because Codex and Vibe do not block `.claude/`. When there are no grants, the argv is unchanged.
 
 **Not covered:**
 
-- Other `.claude/` paths (`.claude/settings.json`, …) and other protected paths such as `.git` keep today's behavior.
-- Undeclared sibling files: a grant covers the exact file, not its directory. Declare every file, including `references/*.md`.
-- Glob paths: a declared path containing `*`, `?`, `[`, `]`, `(`, `)`, `{` or `}` is dropped, as are absolute paths and paths with `..`.
+- Other `.claude/` paths, such as `.claude/settings.json`, keep today's behavior, and so do other protected paths such as `.git`.
+- Undeclared sibling files are not covered, because a grant covers the exact file and not its directory. Declare every file, including `references/*.md`.
+- Glob paths are dropped. A declared path that contains `*`, `?`, `[`, `]`, `(`, `)`, `{` or `}` is dropped, and so are absolute paths and paths with `..`.
 
-**Why not something simpler.** A `permissions.allow` rule such as `Edit(.claude/**)` has no effect, because Claude checks protected paths before it reads allow rules. A `PreToolUse` hook that returns `allow` runs, but the write is still denied. Only a `PermissionRequest` allow unblocks it. Note that `if` matches by tool name, so `Edit(...)` does not match a `Write` call, which is why each file gets one handler per tool.
+**Why not something simpler.** A `permissions.allow` rule such as `Edit(.claude/**)` has no effect, because Claude checks protected paths before it reads allow rules. A `PreToolUse` hook that returns `allow` runs, but the write is still denied. Only a `PermissionRequest` allow unblocks the write. Also, `if` matches by tool name, so `Edit(...)` does not match a `Write` call, and that is why each file gets one handler for each tool.
 
 ### Shell command execution
 
-The phase prompt and the gate fix-loop both instruct the agent to run the
-phase's **gate commands** (the resolved gate profile, e.g. `pnpm typecheck`,
-`pnpm test`) to verify — and fix — its own work. How that shell access is
-constrained differs by provider, because each provider exposes a different
-native control surface. On Codex the commands run in the OS sandbox; on Claude
-Code and Vibe phax controls which commands may start, and a started command runs
-with the user's rights. The allowlisted set is every
-step's command in the profile, regardless of its `firing` — terminal steps
-still execute at the last phase, so their commands must be allowlisted from
-the start. A step's [partial commands](../README.md#partial-commands) are
-allowlisted with it: the set also holds the segment prefix of every pipe segment
-of every partial command in the profile, whatever the step's `firing`, recorded
-in `security.json` with `source` `"partial"`. phax never runs a partial command;
-it only lets the agent start it. The set also holds every global and profile
-`beforeGate` step's command that has no `protectedWrites` — a plain
-before-gate step is allowed to the agent exactly as a gate step is, recorded
-with `source` `"before-gate"`. A protected writer's command is never added:
-phax runs it itself, outside any agent session (see
-[Protected paths](protected-paths.md)). A [pipe](gate-profiles.md#pipes) in a gate
-step or a plain before-gate step grants each of its two command strings; one in a
-protected writer grants neither.
+The phase prompt and the gate fix loop both tell the agent to run the phase's **gate commands**, so that it can verify its own work and fix it. The gate commands come from the resolved gate profile, for example `pnpm typecheck` and `pnpm test`. How that shell access is constrained differs from one provider to the next, because each provider exposes a different native control. On Codex the commands run in the OS sandbox. On Claude Code and Vibe, phax controls which commands may start, and a command that starts runs with the user's rights.
 
-The handoff turn, and its corrective resumes, are also granted the four narrow commands `phax handoff justify`, `phax handoff add`, `phax handoff check` and `phax handoff deviations`, recorded in `security.json` with `source` `"handoff"` while the turn runs. The phase turn and a fix session do not get them, and nor does any later session: once the turn ends, accepted, refused or paused, `security.json` says the phase's posture again, so `phax enter-phase`, a held stop's sessions and the final report's agent commands show the phase's grants. The [phase guard](protected-paths.md) lets these four through inside a phase worktree: they write nothing but the handoff draft, `.phax-context/handoff.json`, and read only it and the reconciliation copy. See [The phase handoff](phase-handoff.md).
+The allowlisted set holds the command of every step in the profile, whatever its `firing`. Terminal steps still run at the last phase, so their commands must be allowlisted from the start. A step's [partial commands](../README.md#partial-commands) are allowlisted with it. So the set also holds the segment prefix of every pipe segment of every partial command in the profile, whatever the step's `firing`, and `security.json` records each with `source` `"partial"`. phax never runs a partial command, and it only lets the agent start one.
+
+The set also holds the command of every global and profile `beforeGate` step that has no `protectedWrites`. Such a plain before-gate step is allowed to the agent exactly as a gate step is, and it is recorded with `source` `"before-gate"`. The command of a protected writer is never added, because phax runs it itself, outside any agent session (see [Protected paths](protected-paths.md)). A [pipe](gate-profiles.md#pipes) in a gate step or in a plain before-gate step grants each of its two command strings. A pipe in a protected writer grants neither.
+
+The handoff turn and its corrective resumes are also granted four narrow commands. These are `phax handoff justify`, `phax handoff add`, `phax handoff check` and `phax handoff deviations`, and `security.json` records them with `source` `"handoff"` while the turn runs. The phase turn and a fix session do not get them, and neither does any later session. Once the turn ends, whether accepted, refused or paused, `security.json` states the phase's posture again. So `phax enter-phase`, a held stop's sessions and the agent commands of the final report show the phase's grants. The [phase guard](protected-paths.md) lets these four commands through inside a phase worktree, because they write nothing but the handoff draft, `.phax-context/handoff.json`, and read only that draft and the copy of the reconciliation. See [The phase handoff](phase-handoff.md).
 
 | Provider       | Shell model in secure mode                                                                                                                                                                                      |
 | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -264,40 +234,16 @@ The handoff turn, and its corrective resumes, are also granted the four narrow c
 
 Notes:
 
-- Claude's allowlist is **exact**: a `pnpm format:check` gate permits
-  `pnpm format:check`, not `pnpm format`. If a phase needs a sibling command
-  (such as a formatter's write variant), add it as its own gate entry.
-- Codex permits broader command execution than Claude, but this is **not** a
-  filesystem-isolation downgrade — codex keeps a strong OS sandbox. For that reason
-  the broader shell surface is documented here rather than emitted as a separate mark.
-- Vibe's allowlist is a prefix match, recorded as `prefix` enforcement. It checks the
-  call, not what an allowed command goes on to do.
-- Partial commands on Claude Code: each pipe segment is its own `Bash(<prefix>:*)`
-  rule. A pipe whose every segment is allowed runs; a pipe into a command no rule
-  allows is denied though its first segment is allowed; and a `$(…)` form is denied
-  though its outer and inner commands both start with an allowed prefix (guarded by
-  `tests/e2e/claudePartialCommands.test.ts`). phax refuses a `*` in a partial command,
-  because Claude Code reads `*` in a rule as a wildcard.
-- Partial commands on Vibe: Vibe checks each pipe segment against the allowlist. A
-  pipe whose every segment is allowed runs, and a pipe into a command off the allowlist
-  is refused though its first segment is allowed (observed on Vibe 3.0.3, 2026-11-06,
-  by `tests/e2e/vibeSecure.test.ts`).
-- Known residual: an allowed segment prefix accepts any further options and arguments,
-  as gate commands already do. A prefix that stops before a placeholder allows the tool
-  on any files. Unlike a gate command, which is usually a project script, a partial
-  prefix is often a general tool, so the further arguments reach more: `git diff
-  --name-only` also allows `git diff --output=<path>`, which writes a file, and a prefix
-  that ends at a launcher (`sh -c`, `xargs`, `env FOO=1`, `node`, `pnpm exec`) allows any
-  command started through it. phax refuses none of these; `phax validate` and
-  `phax run --dry-run` list every prefix so the maintainer sees what a partial grants.
-  Once a test runner is allowed and the agent can write files, the allowlist is already
-  not a boundary against running code.
+- Claude's allowlist is **exact**. A `pnpm format:check` gate permits `pnpm format:check`, but not `pnpm format`. If a phase needs a sibling command, such as the write variant of a formatter, add it as a gate entry of its own.
+- Codex permits a broader execution of commands than Claude, but this is **not** a downgrade of filesystem isolation, because Codex keeps a strong OS sandbox. For that reason the broader shell access is documented here, and not emitted as a separate mark.
+- Vibe's allowlist matches a prefix, and it is recorded as `prefix` enforcement. It checks the call, but not what an allowed command goes on to do.
+- On Claude Code, each pipe segment of a partial command is a `Bash(<prefix>:*)` rule of its own. A pipe runs when every one of its segments is allowed. A pipe into a command that no rule allows is denied, even though its first segment is allowed. A `$(…)` form is denied too, even though its outer and inner commands both start with an allowed prefix. `tests/e2e/claudePartialCommands.test.ts` guards these cases. phax refuses a `*` in a partial command, because Claude Code reads `*` in a rule as a wildcard.
+- On Vibe, Vibe checks each pipe segment of a partial command against the allowlist. A pipe runs when every one of its segments is allowed. A pipe into a command that is not on the allowlist is refused, even though its first segment is allowed. `tests/e2e/vibeSecure.test.ts` observed this on Vibe 3.0.3, on 2026-11-06.
+- Known residual: an allowed segment prefix accepts any further options and arguments, as gate commands already do. So a prefix that stops before a placeholder allows the tool on any files. A gate command is usually a project script, but a partial prefix is often a general tool, so the further arguments reach more. For example, `git diff --name-only` also allows `git diff --output=<path>`, which writes a file. A prefix that ends at a launcher allows any command started through it, such as `sh -c`, `xargs`, `env FOO=1`, `node` or `pnpm exec`. phax refuses none of these. Instead, `phax validate` and `phax run --dry-run` list every prefix, so that the maintainer sees what a partial command grants. Once a test runner is allowed and the agent can write files, the allowlist is already not a boundary against running code.
 
 ### Read-only review sessions
 
-The headless code review and the compliance review run read-only, granted the read-only
-git commands `git log`, `git diff`, `git show`, `git status`, `git ls-files` and
-`git blame`:
+The headless code review and the compliance review run read-only. They are granted the read-only git commands `git log`, `git diff`, `git show`, `git status`, `git ls-files` and `git blame`:
 
 | Provider       | What bounds the session                                                                                                                  |
 | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
@@ -305,16 +251,11 @@ git commands `git log`, `git diff`, `git show`, `git status`, `git ls-files` and
 | `mistral-vibe` | `bash` is prefix-allowlisted to those commands. No OS sandbox.                                                                           |
 | `codex-cli`    | The read-only OS sandbox: no writes and no network, but any reading command may run. The git list is not applied.                       |
 
-**Known residual.** A prefix allowlist checks how a command starts, not its options.
-`git diff`, `git log` and `git show` take `--output=<path>`, which writes a file anywhere the
-user can write. Reproduced on 2026-10-30 on Claude Code with phax's read-only flags:
-`Bash(git diff:*)` let `git diff --output=leak.txt` write the file, with no denial. It
-applies to both reviews on Claude Code and, by the same prefixes, on Vibe. Codex's sandbox
-blocks the write.
+**Known residual.** A prefix allowlist checks how a command starts, but not its options. `git diff`, `git log` and `git show` take `--output=<path>`, which writes a file anywhere that the user can write. This was reproduced on 2026-10-30 on Claude Code with phax's read-only flags, where `Bash(git diff:*)` let `git diff --output=leak.txt` write the file with no denial. The residual applies to both reviews on Claude Code, and on Vibe too, because Vibe uses the same prefixes. Codex's sandbox blocks the write.
 
 ## Security Artifacts
 
-Each phase writes a `security.json` artifact containing:
+Each phase writes a `security.json` artifact that contains:
 
 ```json
 {
@@ -335,11 +276,17 @@ Each phase writes a `security.json` artifact containing:
 }
 ```
 
-`security.json` is the `security-posture` format: `$schema` names it and the release that last changed its shape, and it has no `version` key. Its `marks` name what a session was not held to: `partial-filesystem` (the provider's jail is not strong), `mcp-unenforced` (the session was told nothing that holds the MCP mode) and `mcp-narrowed` (the session loads no server where the mode allows some). MCP marks come from what the session was told (its arguments and the environment phax adds), not from the configured mode alone.
+`security.json` is in the `security-posture` format. Its `$schema` names the format and the release that last changed its shape, and it has no `version` key. Its `marks` name what a session was not held to:
+
+- `partial-filesystem` means that the provider's jail is not strong.
+- `mcp-unenforced` means that nothing the session was told holds it to the MCP mode.
+- `mcp-narrowed` means that the session loads no server where the mode allows some.
+
+The MCP marks come from what the session was told, which is its arguments and the environment that phax adds, and not from the configured mode alone.
 
 ### Validating a security.json
 
-`parseSecurityPosture` from `@lbdremy/phax-schemas` reads a `security.json` from a run folder or a record, stamped or not. The package also ships the JSON Schema, `json/security-posture.schema.json`.
+`parseSecurityPosture` from `@lbdremy/phax-schemas` reads a `security.json` from a run folder or from a record, whether or not it is stamped. The package also ships the JSON Schema, as `json/security-posture.schema.json`.
 
 ```js
 import { readFileSync } from "node:fs";
@@ -352,9 +299,9 @@ console.log(parsed.shape); // "pre-schema" for a file without $schema
 console.log(toLatestSecurityPosture(parsed.value));
 ```
 
-A version 4 file from an older record parses as `pre-schema`, and `toLatestSecurityPosture` upgrades it without inventing a fact: where a version recorded nothing, the answer is `Unknown` (`{ "kind": "unknown" }`). That is `stop` before version 2, `protectedPaths` before version 3, and each protected glob's origin before version 4.
+A version 4 file from an older record parses as `pre-schema`. `toLatestSecurityPosture` upgrades it without inventing a fact, so where a version recorded nothing, the answer is `Unknown` (`{ "kind": "unknown" }`). That applies to `stop` before version 2, to `protectedPaths` before version 3, and to the origin of each protected glob before version 4.
 
-phax itself does not upgrade one: in a live run, a `security.json` without `$schema` is refused. `phax enter-phase` says:
+phax itself does not upgrade such a file, because in a live run it refuses a `security.json` without `$schema`. `phax enter-phase` says:
 
 ```
 Cannot rebuild the posture of phase "phase-02": /work/garden/.phax/runs/example.garden-sync/phase-02/security.json: a security posture written before $schema (pre-schema, version 4) is read only as a record — finish this run with the phax that started it. phax will not open its session unconfined.
@@ -364,13 +311,13 @@ The final report lists such a file under **Unreadable Security Files**.
 
 These artifacts are:
 
-- Written to `<run-path>/<phase-id>/security.json`, and rewritten by every session a resume starts, so it shows the posture that session ran under
-- Emitted as `security.policy.applied` semantic telemetry events
-- Included in the `final-report.md` under the **Security** section
+- Written to `<run-path>/<phase-id>/security.json`. Every session that a resume starts rewrites the file, so it shows the posture that the session ran under.
+- Emitted as `security.policy.applied` semantic telemetry events.
+- Included in `final-report.md`, under the **Security** section.
 
 ### A stop's security record
 
-`stop` is `null` for a phase that never stopped. When a person closes a declared or held stop (see [Interactive phases](interactive-phases.md)), the close sets it and changes no other field:
+`stop` is `null` for a phase that never stopped. When a person closes a declared or held stop (see [Interactive phases](interactive-phases.md)), the close sets `stop` and changes no other field:
 
 ```json
 "stop": {
@@ -382,64 +329,64 @@ These artifacts are:
 }
 ```
 
-- `personWork` says that what the person did in the worktree, by hand, with any editor or with any agent, ran outside phax's enforcement. The rest of the file is the posture the builder ran under, which the person's work did not have.
-- `turns` names each first and closing turn phax ran, retries included, with the posture it actually ran under: `read-only-tools` on Claude Code, `read-only-sandbox` on codex, and `read-only-tools` on mistral-vibe too (`read_file` and `grep` only, in the worktree alone). Every such turn runs with no agent commands. A Vibe closing turn resumes the builder's session; phax refuses its result if the session ran under another agent than the one phax set.
+- `personWork` says that what the person did in the worktree ran outside phax's enforcement, whether by hand, with any editor or with any agent. The rest of the file is the posture that the builder ran under, which the person's work did not have.
+- `turns` names each first turn and closing turn that phax ran, retries included, with the posture that the turn actually ran under. That is `read-only-tools` on Claude Code and `read-only-sandbox` on codex. On mistral-vibe it is `read-only-tools` too, which allows only `read_file` and `grep`, in the worktree alone. Every such turn runs with no agent commands. A Vibe closing turn resumes the builder's session, and phax refuses its result if the session ran under an agent other than the one phax set.
 - A version-1 file from an older record recorded no `stop`, and the package's upgrade gives `Unknown` for it.
 - The phase's record carries the file.
 
 ### What phax reads from a provider's session store
 
-A close copies the transcript of each session it recorded into the run folder, `<run>/<phase>/interactive-transcripts/<session id>.jsonl`, with mode 0600 in a folder with mode 0700. The copies stay there: they never enter a commit or a record, whatever `records.transcript` says, because a session the person continued ran outside phax's enforcement and may hold secrets they typed. The record carries each transcript's sha256 only.
+A close copies the transcript of each session that it recorded into the run folder, as `<run>/<phase>/interactive-transcripts/<session id>.jsonl`. Each copy has mode 0600, in a folder with mode 0700. The copies stay there, and they never enter a commit or a record, whatever `records.transcript` says. That is because a session that the person continued ran outside phax's enforcement, and it may hold secrets they typed. The record carries only the sha256 of each transcript.
 
-- **Roots.** `~/.claude` and `~/.codex`, moved by `CLAUDE_CONFIG_DIR` and `CODEX_HOME`. An empty variable counts as unset. phax reads no session from `~/.vibe` or `VIBE_HOME`; it only checks whether `agents/accept-edits.toml` exists there before a confined Vibe session.
-- **At closing, phax reads only the transcript file of each recorded session.** Claude Code: `projects/<slug>/<session id>.jsonl`, the slug being the worktree path with every character outside `A-Z a-z 0-9` replaced by `-`. When it misses, phax tries the slug of the worktree's real path (`/var/…` is `/private/var/…` on macOS). When both miss, it lists the names under `projects/` and tries `<name>/<session id>.jsonl` in each. Codex: `sessions/YYYY/MM/DD/rollout-*-<session id>.jsonl`, listing the date directories' names.
-- **Mistral Vibe: nothing.** The answer, the session id, the usage and the transcript come from the turn's own stream and from the `export.json` Vibe writes into the turn's `--output-dir`, `<turn>.vibe-export/` beside the stream. A close builds a Vibe session's transcript from the turn streams kept in the phase folder whose first entry carries the session id, so a session the person ran in Vibe's TUI has no transcript.
-- **Never read:** a provider's credentials or configuration. phax reads session transcripts only; a headless Claude Code session leaves your user settings out through Claude Code's own launch option, not by phax reading them.
-- **Session ids** outside letters, digits, `.`, `_` and `-` are refused before any path is built.
+- **Roots.** phax reads from `~/.claude` and `~/.codex`, which `CLAUDE_CONFIG_DIR` and `CODEX_HOME` move. An empty variable counts as unset. phax reads no session from `~/.vibe` or `VIBE_HOME`. Before a confined Vibe session, it only checks whether `agents/accept-edits.toml` exists there.
+- **At closing, phax reads only the transcript file of each recorded session.** On Claude Code, that file is `projects/<slug>/<session id>.jsonl`. The slug is the worktree path with every character outside `A-Z a-z 0-9` replaced by `-`. When that file is missing, phax tries the slug of the worktree's real path, because `/var/…` is `/private/var/…` on macOS. When both are missing, phax lists the names under `projects/` and tries `<name>/<session id>.jsonl` in each. On Codex, the file is `sessions/YYYY/MM/DD/rollout-*-<session id>.jsonl`, and phax lists the names of the date directories to find it.
+- **Mistral Vibe: nothing.** The answer, the session id, the usage and the transcript come from the turn's own stream. They also come from the `export.json` that Vibe writes into the turn's `--output-dir`, which is `<turn>.vibe-export/` beside the stream. A close builds the transcript of a Vibe session from the turn streams kept in the phase folder whose first entry carries the session id. So a session that the person ran in Vibe's TUI has no transcript.
+- **Never read:** a provider's credentials or configuration. phax reads only session transcripts. A headless Claude Code session leaves your user settings out through Claude Code's own launch option, and not because phax reads them.
+- **Session ids** that hold characters other than letters, digits, `.`, `_` and `-` are refused before any path is built.
 
 ## Final Report Security Section
 
-The `final-report.md` includes a **Security** section with:
+`final-report.md` includes a **Security** section with:
 
-- Run-level security mode
-- Per-phase security posture table showing:
+- The run's security mode.
+- A table of each phase's security posture, which shows:
   - Mode, provider, sandbox status
   - Network profile and allowed domains
   - MCP mode and allowed servers
   - Downgrade status and marks
   - Providers skipped for security reasons
-- A **Skill Edit Grants** table listing, per phase, the `.claude/skills/**` files granted by `--allow-skill-edits` (omitted when nothing was granted)
+- A **Skill Edit Grants** table, which lists for each phase the `.claude/skills/**` files that `--allow-skill-edits` granted. The table is left out when nothing was granted.
 
 ## Verification
 
-Check which providers are installed and their security capabilities:
+To check which providers are installed and what security they support, run:
 
 ```bash
 phax security status
 ```
 
-This reports per-provider jail, network, and MCP capabilities from live probes.
+It reports each provider's jail, network and MCP capabilities, from live probes.
 
 ## What phax does not take from the worktree
 
 The agent can write the phase worktree, so phax does not trust what it finds there.
 
-- **Hooks.** phax's git calls in a phase worktree (creating it, the phase commit, a stop's commit) run with hooks off (`core.hooksPath=/dev/null`) and `core.fsmonitor=false`.
-- **The `.git` file.** Before each git call in a phase worktree, phax checks that `.git` still names the gitdir phax created, as registered in the main checkout. On a mismatch the phase fails, phax runs no git command there, and the error says what `.git` holds and what was expected. `phax reset-phase` recovers the phase; `phax resume` refuses again. Secure Vibe sessions cannot write the worktree's `.git`.
-- **`.phax-context`.** phax uses it only as a real directory. A symbolic link, or any other entry, is refused and the phase fails. Remove the entry from the branch it came from, then run `phax reset-phase <run> <phase> --yes` and `phax resume <run> --yes`: `phax resume` alone reuses the worktree, which still holds it. Pulled brief records are decoded before they are recorded. It is ignored through `.git/info/exclude` in the main checkout, not your `.gitignore`, so a phase's diff no longer shows phax's ignore line. phax leaves one `/.phax-context` line in that file.
-- **The review skill.** `phax review-code` follows `.claude/skills/phax-review/SKILL.md` as it was at the run's base, never the worktree copy, and warns when the run changed that file. A symlink or a missing file means the bundled skill.
+- **Hooks.** phax's git calls in a phase worktree run with hooks off (`core.hooksPath=/dev/null`) and with `core.fsmonitor=false`. Those calls create the worktree and make the phase commit and a stop's commit.
+- **The `.git` file.** Before each git call in a phase worktree, phax checks that `.git` still names the gitdir that phax created, as registered in the main checkout. When they do not match, the phase fails, and phax runs no git command there. The error says what `.git` holds and what was expected. `phax reset-phase` recovers the phase, while `phax resume` refuses again. Secure Vibe sessions cannot write the worktree's `.git`.
+- **`.phax-context`.** phax uses it only as a real directory. A symbolic link, or any other kind of entry, is refused, and the phase fails. Remove the entry from the branch it came from. Then run `phax reset-phase <run> <phase> --yes` and `phax resume <run> --yes`, because `phax resume` alone reuses the worktree, which still holds the entry. Pulled brief records are decoded before they are recorded. `.phax-context` is ignored through `.git/info/exclude` in the main checkout, not through your `.gitignore`, so a phase's diff no longer shows phax's ignore line. phax leaves one `/.phax-context` line in that file.
+- **The review skill.** `phax review-code` follows `.claude/skills/phax-review/SKILL.md` as it was at the run's base, and never the worktree's copy. It warns when the run changed that file. A symbolic link or a missing file means that the bundled skill is used.
 
-**What a record written with `records.transcript: false` carries.** It holds no session stream, no gate or setup log, and no agent error log. It keeps `prompt.md`, the diff, the handoff, the gate reports and attribution, and the brief records. The toggle decides this, not the record's shape: with `records.transcript: true` a record carries every log as before, even a `skeleton` record whose session wrote no transcript. A phase record is built from an allowlist of phase-folder files, so a file the allowlist does not name is carried by neither shape. `security.json` and `status.json` keep their absolute paths.
+**What a record written with `records.transcript: false` carries.** Such a record holds no session stream, no gate or setup log, and no agent error log. It keeps `prompt.md`, the diff, the handoff, the gate reports and attribution, and the brief records. The toggle decides this, not the shape of the record. With `records.transcript: true`, a record carries every log as before, even a `skeleton` record whose session wrote no transcript. A phase record is built from an allowlist of phase-folder files, so a file that the allowlist does not name is carried by neither shape. `security.json` and `status.json` keep their absolute paths.
 
 Three residuals remain:
 
-- Config planted in `.git/config` by gate code, described under "What the check does not resist".
-- `phax enter-phase` on another project's run does not know that project's main checkout, so its git calls in that phase worktree run without the `.git` check, with hooks and with fsmonitor.
-- phax takes the main checkout from the directory you run it in. A phax command run from inside a phase worktree takes that worktree for the main checkout, and its git calls there run unchecked. Run phax from the main checkout.
+- Gate code can plant config in `.git/config`, as described under "What the check does not resist".
+- `phax enter-phase` on another project's run does not know that project's main checkout. So its git calls in that phase worktree run without the `.git` check, and with hooks and fsmonitor.
+- phax takes the main checkout from the directory that you run it in. A phax command run from inside a phase worktree takes that worktree for the main checkout, and its git calls there run unchecked. Run phax from the main checkout.
 
 ## Resuming a run
 
-A run records its security mode and its provider priority when it starts, each with where it came from (`flag`, `config` or `model-routing`). A resume runs with the recorded values, and says so:
+When a run starts, it records its security mode and its provider priority, each with where it came from, which is `flag`, `config` or `model-routing`. A resume runs with the recorded values, and says so:
 
 ```
 $ phax resume garden-sync --dry-run
@@ -449,17 +396,17 @@ security: secure (recorded at start, from --security)
 provider priority: claude-code → codex-cli (recorded for this run, from --provider-priority)
 ```
 
-- **Drift is warned, the recorded value kept.** When the configuration a resume reloads with `--reload-config` gives a `security.profile` other than the run's snapshot gave, and other than the recorded mode, the resume prints `Warning: phax.local.json now says security.profile "unsafe"; this run keeps "secure", the mode it started with. Start a new run to change it.`, naming the file that sets the profile (`phax.json`, `phax.local.json` or the global overlay; `the configuration` when none does and the default applies), and resumes with the recorded mode. Nothing that has not changed is drift: a run started with `--security secure` over an `unsafe` phax.json resumes without a warning. A configuration now saying `isolated` is drift too: a run records only `secure` or `unsafe`, so a resume never runs isolated. A changed `model-routing.json` is warned the same way for a priority taken from it.
+- **A drift is warned, and the recorded value is kept.** A resume may reload the configuration with `--reload-config`. When that configuration gives a `security.profile` other than the one the run's snapshot gave, and other than the recorded mode, the resume prints `Warning: phax.local.json now says security.profile "unsafe"; this run keeps "secure", the mode it started with. Start a new run to change it.` The warning names the file that sets the profile, which is `phax.json`, `phax.local.json` or the global overlay. It says `the configuration` when no file sets it and the default applies. The resume then runs with the recorded mode. A value that has not changed is not a drift, so a run started with `--security secure` over an `unsafe` phax.json resumes without a warning. A configuration that now says `isolated` is a drift too, because a run records only `secure` or `unsafe`, so a resume never runs isolated. A changed `model-routing.json` is warned the same way, for a priority taken from it.
 - **`phax resume` has no `--security` option.** The mode of a run does not change.
-- **The banner on resume.** Resuming an `unsafe` run prints the unsafe banner below before anything else.
+- **The banner on resume.** When you resume an `unsafe` run, the unsafe banner below is printed before anything else.
 - **`--provider-priority` is recorded.** A priority given to a resume replaces the run's recorded priority, and every later resume keeps it without the flag. The resume prints `provider priority: codex-cli → claude-code (from --provider-priority, replaces claude-code → mistral-vibe recorded for this run)`. Pause hints are the plain `phax resume <run> --yes`.
-- **A refused resume changes nothing.** The checks of the restarted phase (routing, provider confinement, the acceptance commit, the legacy check) run before the run leaves its state, so a refusal leaves the run, its lock and its files as they were.
-- **`security.json` is rewritten.** Every session a resume starts rewrites its phase's `security.json` with the posture it ran under.
+- **A refused resume changes nothing.** The checks of the restarted phase run before the run leaves its state. They are routing, provider confinement, the acceptance commit and the legacy check. So a refusal leaves the run, its lock and its files as they were.
+- **`security.json` is rewritten.** Every session that a resume starts rewrites its phase's `security.json`, with the posture that it ran under.
 - **A run started by an earlier release is not resumed.** `phax resume`, `phax reset-phase` and `phax archive` refuse it with exit 2 (see [Upgrading](upgrading.md#release-by-release)).
 
 ## Unsafe Mode Warning
 
-When running in `unsafe` mode, `phax run` prints a warning, and so does `phax resume` of an unsafe run:
+When it runs in `unsafe` mode, `phax run` prints a warning, and so does `phax resume` of an unsafe run:
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
@@ -481,49 +428,29 @@ When running in `unsafe` mode, `phax run` prints a warning, and so does `phax re
 
 ## Routing and Security
 
-When `secure` mode is active, providers that cannot satisfy strict security requirements are skipped during routing:
+When `secure` mode is active, routing skips the providers that cannot meet strict security requirements:
 
-- Claude Code is the guaranteed strong baseline (never filtered)
-- Codex CLI is strong and supported
-- Mistral Vibe is strong (per-invocation confinement) and runs under strict secure mode
+- Claude Code is the strong baseline that is guaranteed, and it is never filtered out.
+- Codex CLI is strong and supported.
+- Mistral Vibe is strong, because it confines each invocation, and it runs under strict secure mode.
 
-Skipped providers are recorded in `RoutingResolution.skippedForSecurity` and appear in the security artifact and final report.
+Skipped providers are recorded in `RoutingResolution.skippedForSecurity`, and they appear in the security artifact and in the final report.
 
 ## Supply-chain and distribution security
 
-The controls above govern the *agent* PHAX runs. PHAX also hardens its own
-distribution and dependency surface:
+The controls above govern the *agent* that PHAX runs. PHAX also hardens how it is distributed and what it depends on:
 
-- **Verified binary installs.** The npm wrapper (`@lbdremy/phax`) downloads a
-  prebuilt binary from the matching GitHub release on first run, into a private
-  directory of its own under `~/.phax/bin/<version>/`. Before the binary is made
-  executable or run, the installer fetches the published `<name>.sha256`
-  sidecar, recomputes the download's SHA-256, and refuses to run — removing the
-  private directory — on a fetch failure, malformed checksum, or mismatch. Only
-  a verified binary reaches the cache path, by a single rename. Redirects are
-  bounded to 5 and kept on https and GitHub hosts, and every request has a
-  connect and an idle timeout. A tampered, corrupted, or misdirected release
-  asset can never be executed silently (`npm/bin/phax`).
-- **Reproducible release checksums.** `scripts/build-binaries.ts` writes a
-  `sha256sum`-compatible `<name>.sha256` next to every release binary, and the
-  release workflow publishes both. `scripts/security/release-audit.sh`
-  re-verifies each binary against its sidecar.
-- **npm provenance.** The release job publishes with `npm publish --provenance`,
-  producing a signed build-provenance attestation that links the package to the
-  workflow run and source commit.
-- **No install-time code execution.** The npm wrapper defines no
-  `install`/`postinstall` lifecycle scripts; nothing runs on `npm install`
-  beyond fetching the verified binary on first invocation.
-- **Argument-safe subprocess calls.** Every subprocess PHAX spawns (git, gh, the
-  provider CLIs) uses `spawn`/`execFile` with an argv array — never a shell
-  string — so there is no shell-interpolation surface. External input is decoded
-  through an Effect Schema before it reaches the domain.
+- **Verified binary installs.** The npm wrapper, `@lbdremy/phax`, downloads a prebuilt binary from the matching GitHub release on its first run. It puts the binary into a private directory of its own, under `~/.phax/bin/<version>/`. Before the binary is made executable or run, the installer fetches the published `<name>.sha256` sidecar and recomputes the SHA-256 of the download. It refuses to run, and removes the private directory, when the fetch fails, when the checksum is malformed or when they do not match. Only a verified binary reaches the cache path, through a single rename. Redirects are limited to 5 and kept on https and GitHub hosts, and every request has a connect timeout and an idle timeout. So a release asset that is tampered with, corrupted or misdirected can never be executed silently (`npm/bin/phax`).
+- **Reproducible release checksums.** `scripts/build-binaries.ts` writes a `<name>.sha256` next to every release binary, in a format that `sha256sum` reads, and the release workflow publishes both. `scripts/security/release-audit.sh` verifies each binary again against its sidecar.
+- **npm provenance.** The release job publishes with `npm publish --provenance`. That produces a signed build-provenance attestation, which links the package to the workflow run and to the source commit.
+- **No install-time code execution.** The npm wrapper defines no `install` or `postinstall` lifecycle script. Nothing runs on `npm install`, and the verified binary is fetched only on the first invocation.
+- **Argument-safe subprocess calls.** Every subprocess that PHAX spawns uses `spawn` or `execFile` with an argv array, and never a shell string, so there is no shell interpolation to exploit. Those subprocesses are git, gh and the provider CLIs. External input is decoded through an Effect Schema before it reaches the domain.
 
 ## Best Practices
 
-1. **Default to secure**: The default `secure` mode provides the best available protection
-2. **Review security artifacts**: Check `security.json` and the Security section in `final-report.md`
-3. **Limit additional paths**: Only add necessary paths to `filesystem.allowRead`/`allowWrite`
-4. **Use dev-allowlist sparingly**: Prefer `provider-only` network profile
-5. **Verify provider capabilities**: Use `phax security status` to confirm your providers support the required controls
-6. **Avoid unsafe mode**: Only use `unsafe` for debugging or trusted local development
+1. **Default to secure.** The default `secure` mode gives the best protection available.
+2. **Review security artifacts.** Check `security.json` and the Security section of `final-report.md`.
+3. **Limit additional paths.** Add only the paths you need to `filesystem.allowRead` and `allowWrite`.
+4. **Use dev-allowlist sparingly.** Prefer the `provider-only` network profile.
+5. **Verify provider capabilities.** Use `phax security status` to confirm that your providers support the controls you need.
+6. **Avoid unsafe mode.** Use `unsafe` only for debugging or for trusted local development.
