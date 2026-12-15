@@ -1,10 +1,10 @@
 # Acceptance provider
 
-An acceptance provider is the program that judges the tests of an acceptance phase and of the phase that passes it. This page is the protocol it follows. To write the plan that uses it, see [Acceptance phases](acceptance-phases.md).
+An acceptance provider is the program that judges the tests of an acceptance phase, and the tests of the phase that passes it. This page describes the protocol that the provider follows. To write the plan that uses it, see [Acceptance phases](acceptance-phases.md).
 
 ## Configure a provider
 
-Add an `acceptance` key to `phax.json`, `phax.local.json` or `~/.phax/config.json`; the highest of the three layers that declares it wins:
+Add an `acceptance` key to `phax.json`, `phax.local.json` or `~/.phax/config.json`. When more than one of these layers declares it, the highest layer wins:
 
 ```json
 {
@@ -13,13 +13,15 @@ Add an `acceptance` key to `phax.json`, `phax.local.json` or `~/.phax/config.jso
 }
 ```
 
-`command` is split on spaces and run without a shell, in the phase worktree, with a fixed 120-second limit. The block holds `command` and nothing else. Without it, `phax plans lint` reports an error on the `acceptance` check for every acceptance phase, and `phax run` and `phax resume` refuse the plan with exit 11 ("Acceptance preflight failed"). Neither spawns the provider.
+phax splits `command` on spaces and runs it without a shell, in the phase worktree. The run has a fixed limit of 120 seconds. The block holds `command` and nothing else.
 
-The agent is never granted the provider. It runs only from phax, at the gate, so the agent learns a verdict from the fix prompt.
+When the block is missing, `phax plans lint` reports an error on the `acceptance` check for every acceptance phase. `phax run` and `phax resume` also refuse the plan with exit 11, which they report as "Acceptance preflight failed". Neither command spawns the provider.
+
+The agent is never granted the provider. The provider runs only from phax, at the gate, so the agent learns a verdict from the fix prompt.
 
 ## The request
 
-At the gate of an acceptance phase and of the phase that passes it, after every configured step passed, phax writes one JSON document to the provider's stdin and saves it as `checks-attempt-NN.acceptance-request.json` beside the attempt's log. For the acceptance phase, phase-03 of the `publish` plan [in the plan guide](acceptance-phases.md#write-an-acceptance-first-plan) (`authored`):
+phax sends the request at the gate of an acceptance phase and at the gate of the phase that passes it, once every configured step has passed. It writes one JSON document to the provider's stdin, and it saves the same document as `checks-attempt-NN.acceptance-request.json`, beside the attempt's log. The first example is the request for an acceptance phase, whose verdict is `authored`. The phase is phase-03 of the `publish` plan [in the plan guide](acceptance-phases.md#write-an-acceptance-first-plan):
 
 ```json
 {
@@ -32,7 +34,7 @@ At the gate of an acceptance phase and of the phase that passes it, after every 
 }
 ```
 
-For the passing phase (`passed`) the document adds `acceptanceCommit`, the commit the acceptance phase recorded:
+The request for the passing phase has the verdict `passed`. It adds `acceptanceCommit`, which is the commit that the acceptance phase recorded:
 
 ```json
 {
@@ -46,14 +48,14 @@ For the passing phase (`passed`) the document adds `acceptanceCommit`, the commi
 }
 ```
 
-`base` is the acceptance phase's base commit on both variants. Commits are full object names, and `files` holds the acceptance test files in declaration order. The provider reads the working tree, which is the phase's own, before the commit.
+On both variants, `base` is the base commit of the acceptance phase. Commits are given as full object names. `files` holds the acceptance test files, in the order the plan declares them. The provider reads the phase's own working tree, before the commit.
 
 ## The answer
 
-The provider prints a `gate-report` on stdout, and phax judges it like any report step. The report is saved as `checks-attempt-NN.report-SS.json`, SS being the acceptance step's position: the number of configured steps the attempt fires, plus one.
+The provider prints a `gate-report` on stdout, and phax judges it like the report of any report step. phax saves the report as `checks-attempt-NN.report-SS.json`. SS is the position of the acceptance step, which is the number of configured steps that the attempt fires, plus one.
 
-- **Pass.** Exit 0 with `"outcome": "checked"` and no finding.
-- **Findings.** Any finding fails the step and goes to the fix prompt:
+- **Pass.** The provider exits 0 with `"outcome": "checked"` and no finding.
+- **Findings.** Any finding fails the step, and the finding goes to the fix prompt:
 
   ```json
   {
@@ -73,16 +75,16 @@ The provider prints a `gate-report` on stdout, and phax judges it like any repor
   }
   ```
 
-- **Refusal.** `"outcome": "refused"` with a `reason` and a `remedy` stops the phase with no fix attempt and exits 4. `phax resume` runs the gate again. The next steps of a refused acceptance step also name the `--skip-acceptance` correction in [When an acceptance test cannot pass](acceptance-phases.md#when-an-acceptance-test-cannot-pass).
-- **Provider error.** A provider that cannot be spawned, runs past 120 seconds, or prints something that is not a `gate-report` with a `$schema` fails the step as a broken step.
+- **Refusal.** The report has `"outcome": "refused"` with a `reason` and a `remedy`. The refusal stops the phase with no fix attempt, and phax exits 4. `phax resume` runs the gate again. When an acceptance step is refused, its next steps also name the `--skip-acceptance` correction, which [When an acceptance test cannot pass](acceptance-phases.md#when-an-acceptance-test-cannot-pass) describes.
+- **Provider error.** The step fails as a broken step when the provider cannot be spawned or runs past 120 seconds. It fails the same way when the provider prints something that is not a `gate-report` with a `$schema`.
 
-phax records the step under the `acceptance` surface in the phase's `gate-attribution.json`. A `phax.json` gate step cannot claim that surface.
+phax records the step under the `acceptance` surface, in the phase's `gate-attribution.json`. A gate step in `phax.json` cannot claim that surface.
 
 ## An example provider
 
-[`examples/vitest-acceptance/`](../examples/vitest-acceptance/) is a Vitest provider that phax's own repository declares as `node examples/vitest-acceptance/main.mjs`. It lives in the repository only: no package ships it, so copy it and adapt it to your runner.
+[`examples/vitest-acceptance/`](../examples/vitest-acceptance/) is a provider for Vitest. phax's own repository declares it as `node examples/vitest-acceptance/main.mjs`. It lives in the repository only, because no package ships it, so copy it and adapt it to your test runner. It checks each verdict as follows.
 
-- **`authored`.** Every test the acceptance test files add or modify since `base` must carry `.fails` and must run: a `skip`, `todo`, `only`, `skipIf` or `runIf` on the test or an enclosing `describe`, or a test with no function, is a finding, since such a test passes both verdicts and never judges the code. A deleted test and an unchanged test are never findings, and an acceptance test file that does not parse is one finding.
-- **`passed`.** No `.fails` is left in the acceptance test files, and each file's syntax tree, with its markers removed, equals its tree at `acceptanceCommit`. Removing the markers is the only change allowed; the finding for any other change names the first test that differs.
+- **`authored`.** Every test that the acceptance test files add or modify since `base` must carry `.fails`, and it must run. So a test with no function is a finding. A test is also a finding when a `skip`, `todo`, `only`, `skipIf` or `runIf` sits on it or on a `describe` that encloses it. Such a test passes under both verdicts, so it never judges the code. A deleted test or an unchanged test is never a finding. When an acceptance test file does not parse, that file is one finding.
+- **`passed`.** No `.fails` may be left in the acceptance test files. Each file's syntax tree, once its markers are removed, must also equal its tree at `acceptanceCommit`. Removing the markers is the only change allowed. When a file has any other change, the finding names the first test that differs.
 
-It compares syntax trees, not text, so reformatting, re-indenting, trailing commas, quote style and comments never change its answer. A request it cannot read is refused with a reason and a remedy.
+The provider compares syntax trees, not text. So reformatting, re-indenting, trailing commas, quote style and comments never change its answer. When it cannot read a request, it refuses the request with a reason and a remedy.

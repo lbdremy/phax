@@ -1,6 +1,6 @@
 # Machine answers: --json, message lines and --json-schema
 
-This page is for an agent author or script writer who drives phax and needs to read its answers and act on its failures without parsing text. Every phax command takes `--json`. With it, stdout carries the command's answer as one JSON value and stderr carries only message lines, one JSON object each. Without it, a command prints the text a person reads, with the same arguments, options, codes and error sentences.
+This page is for an agent author or a script writer who drives phax. They need to read its answers and act on its failures without parsing text. Every phax command takes `--json`. With it, stdout carries the command's answer as one JSON value, and stderr carries only message lines, which are one JSON object each. Without it, a command prints the text that a person reads. Its arguments, options, codes and error sentences are the same in both modes.
 
 ```bash
 phax artifact status docs/specs/2611011200-garden-sync.md --json | jq '.questions.open'
@@ -10,37 +10,48 @@ phax plans lint --json-schema
 
 ## Answers on stdout
 
-A successful command writes its answer on stdout: one JSON value, indented by two spaces, with one trailing newline. It carries the facts, not the text a person reads, with two exceptions where the text is the fact: a `paused` outcome's `lines` (the lines phax prints on stderr at that pause) and an `already-in-review` outcome's `message`.
+A successful command writes its answer on stdout as one JSON value. The value is indented by two spaces and ends with one trailing newline. The answer carries the facts, not the text that a person reads. There are two exceptions, where the text is the fact. The first is a `paused` outcome's `lines`, which are the lines that phax prints on stderr at that pause. The second is an `already-in-review` outcome's `message`.
 
-- When the answer is a published document (`artifact-status`, `plan-overview`, `plan-lint`, `run-list`, `finding-list`), `$schema` is its first key and names the format and the release that shapes it. `@lbdremy/phax-schemas` reads these. See [Read phax files from code](../README.md#read-phax-files-from-code).
-- Any other answer is an object described by the command's contract (see [Contracts](#contracts)). It has no `$schema`, every key is required, and an absent value is `null`.
+- Some answers are published documents: `artifact-status`, `plan-overview`, `plan-lint`, `run-list` and `finding-list`. In such an answer, `$schema` is the first key, and it names the format and the release that shapes it. `@lbdremy/phax-schemas` reads these documents. See [Read phax files from code](../README.md#read-phax-files-from-code).
+- Any other answer is an object that the command's contract describes. See [Contracts](#contracts). The object has no `$schema`, and every key is required, so an absent value is `null`.
 
-`phax run` and `phax resume` answer `{ qualifiedName, crossProject, outcome }`. The outcome is tagged by `kind`: `dry-run`, `preview`, `already-in-review`, `review_open`, `stopped`, or `paused` with its reason, phase, resume command, resume-instructions path and, when known, the time the limit resets. `phax reset-phase` answers `preview` or `reset` the same way. `resume` and `reset-phase` answer `preview` only with `--dry-run`; `run`'s `--dry-run` answers `dry-run`. The `preview` outcome carries `security` (`{ mode, source }`: the mode the run resumes with and where it was recorded from, `flag` or `config`) and `providerPriority` (`{ providers, source }`, source `flag` or `model-routing`):
+`phax run` and `phax resume` answer `{ qualifiedName, crossProject, outcome }`. The outcome is tagged by `kind`, which is one of `dry-run`, `preview`, `already-in-review`, `review_open`, `stopped` or `paused`. A `paused` outcome carries its reason, its phase, the resume command and the path of the resume instructions. When the time that the limit resets is known, it carries that time too.
+
+`phax reset-phase` answers `preview` or `reset` in the same way. `resume` and `reset-phase` answer `preview` only with `--dry-run`, while `run` answers `dry-run` to its own `--dry-run`. The `preview` outcome carries two more fields:
+
+- `security` is `{ mode, source }`. `mode` is the mode that the run resumes with, and `source` says where it was recorded from, either `flag` or `config`.
+- `providerPriority` is `{ providers, source }`, where `source` is `flag` or `model-routing`.
 
 ```
 {"kind":"preview","fromState":"rate_limited","nextPhaseId":"phase-03","nextPhaseIndex":2,"skippedPhaseIds":[],"owedStep":"none","skipAcceptance":false,"security":{"mode":"secure","source":"flag"},"providerPriority":{"providers":["claude-code","codex-cli"],"source":"flag"}}
 ```
 
-A `paused` outcome's `reason` includes `handoff-refused`: a phase's handoff draft still did not decode after its two corrective resumes (exit 1; see [The phase handoff](phase-handoff.md#handoff-refused-and-phax-resume)).
+The `reason` of a `paused` outcome can be `handoff-refused`. It means that a phase's handoff draft still did not decode after its two corrective resumes, and the command exits 1. See [The phase handoff](phase-handoff.md#handoff-refused-and-phax-resume).
 
-`phax records explain <commit> --json` answers a `handoff` field in place of the earlier `handoffPresent` boolean: `{"kind":"structured","deviations":3,"justifications":2,"gaps":0}` for a phase that carries `phase-handoff.json`, `{"kind":"interactive"}` for a declared stop's handoff, `{"kind":"legacy"}` for a Markdown-only one, `{"kind":"unreadable"}` for a `phase-handoff.json` that is not JSON or does not decode (whatever Markdown sits beside it), or `null` when the record has none.
+`phax records explain <commit> --json` answers a `handoff` field, which replaces the earlier `handoffPresent` boolean. The field takes one of these values:
+
+- `{"kind":"structured","deviations":3,"justifications":2,"gaps":0}` for a phase that carries `phase-handoff.json`.
+- `{"kind":"interactive"}` for the handoff of a declared stop.
+- `{"kind":"legacy"}` for a handoff in Markdown only.
+- `{"kind":"unreadable"}` for a `phase-handoff.json` that is not JSON or does not decode, whatever Markdown sits beside it.
+- `null` when the record has no handoff.
 
 ### The `phax handoff` commands
 
 Inside a phase worktree, `phax handoff justify`, `add`, `check` and `deviations` answer with `--json` as follows:
 
-- `justify`: `{ justifications, covered, remaining }`: the draft's justification count, the paths just covered and the deviation paths still uncovered.
-- `add`: `{ field, draft }`: the section appended to and the draft after the call, without `$schema`.
-- `check`: `{ accepted, deviations, justifications, findings }`, where each finding is `{ kind, field, path, message }` (`kind` is `file`, `field`, `dropped`, `changed`, `added`, `uncovered`, `unknown` or `twice`; `field` and `path` are `null` when the finding names none). It exits 0 when `accepted` and 1 otherwise; the answer is written either way.
-- `deviations`: `{ deviations, paths }`: each deviation as `{ kind, path, from }` (`from` is a rename's old path, `null` for every other kind), and the paths as an array.
+- `justify` answers `{ justifications, covered, remaining }`. They are the draft's count of justifications, the paths that the call just covered, and the deviation paths that are still uncovered.
+- `add` answers `{ field, draft }`. They are the section that the call appended to, and the draft after the call, without `$schema`.
+- `check` answers `{ accepted, deviations, justifications, findings }`. Each finding is `{ kind, field, path, message }`. Its `kind` is `file`, `field`, `dropped`, `changed`, `added`, `uncovered`, `unknown` or `twice`. Its `field` and `path` are `null` when the finding names none. `check` exits 0 when the draft is `accepted` and 1 otherwise, and it writes the answer either way.
+- `deviations` answers `{ deviations, paths }`. Each deviation is `{ kind, path, from }`, where `from` is the old path of a rename and `null` for every other kind. `paths` is an array of the paths.
 
-A refused call (exit 64) and a refusal outside a phase worktree (exit 1) are `refused` or `error` lines as described below.
+A refused call exits 64, and a refusal outside a phase worktree exits 1. Both are `refused` or `error` lines, as described below.
 
-The other commands that run or review a run (`review-handoff`, `publish-pr`, `review-compliance`, `review-code --headless`) answer an object that starts with `qualifiedName` and `crossProject`.
+The other commands that run or review a run are `review-handoff`, `publish-pr`, `review-compliance` and `review-code --headless`. Each answers an object that starts with `qualifiedName` and `crossProject`.
 
 ### The `phax ls` answer
 
-`phax ls --json` prints one versioned `run-list` document, and each run embeds its `review-stop` document as `stop` (`null` for a run not waiting at a stop) and the URL of the pull request phax opened for it as `pullRequest` (`null` when it opened none). Together with `review-stop.json`, it is what a review UI reads:
+`phax ls --json` prints one versioned `run-list` document. Each run in it embeds its `review-stop` document as `stop`, which is `null` for a run that is not waiting at a stop. Each run also carries the URL of the pull request that phax opened for it as `pullRequest`, which is `null` when phax opened none. A review UI reads this document together with `review-stop.json`:
 
 ```json
 {
@@ -65,11 +76,11 @@ The other commands that run or review a run (`review-handoff`, `publish-pr`, `re
 }
 ```
 
-A script that read the old bare array now reads `.runs[]`; see [upgrading](upgrading.md). A run being closed lists `running` with `stop: null`.
+A script that read the old bare array now reads `.runs[]`. See [upgrading](upgrading.md). A run that is being closed is listed as `running`, with `stop: null`.
 
 ## Message lines on stderr
 
-Under `--json`, stderr carries only message lines. Each is one compact JSON object on one line, tagged by `kind`, and none has a `$schema`.
+Under `--json`, stderr carries only message lines. Each line is one compact JSON object, tagged by `kind`, and no line has a `$schema`.
 
 | Kind      | Fields                                      | Written when                                                       |
 | --------- | ------------------------------------------- | ------------------------------------------------------------------ |
@@ -79,7 +90,7 @@ Under `--json`, stderr carries only message lines. Each is one compact JSON obje
 | `refused` | `source`, `path`, `expected`, `text`, `exit` | The call was refused before any command ran.                       |
 | `defect`  | `text`, `exit`                              | Something no command declared failed: a bug in phax.               |
 
-For example, the first note of a resume, a held lock and an unknown option:
+Here are the first note of a resume, a held lock and an unknown option:
 
 ```
 {"kind":"note","text":"Run \"example.garden-sync\" (state: interrupted) — would resume from phase 3: phase-03"}
@@ -87,30 +98,39 @@ For example, the first note of a resume, a held lock and an unknown option:
 {"kind":"refused","source":"flags","path":["colour"],"expected":"no such option","text":"error: unknown option '--colour'","exit":64}
 ```
 
-- `error` names a failure by its tag. `fields` holds the data the failure carries, and `written` lists the files the command left behind before failing. Most failures carry the sentence a person reads as `fields.message`; `LockConflictError` carries only the run and the holder's pid. The command's `--json-schema` entry lists each failure's fields.
-- `refused` names the `source` of the field that failed (`args`, `flags`, `env`, `stdin` or `command`) and its `path`. A `source` of `env` names the environment variable that failed to decode as `path`, for example `["PHAX_HOME"]`.
-- A refused call is `refused`, never `error`: it ran nothing.
+- An `error` line names a failure by its tag. Its `fields` hold the data that the failure carries, and its `written` lists the files that the command left behind before it failed. Most failures carry the sentence that a person reads as `fields.message`. `LockConflictError` is an exception, because it carries only the run and the pid of the holder. The `--json-schema` entry of a command lists the fields of each of its failures.
+- A `refused` line names the `source` of the field that failed, which is `args`, `flags`, `env`, `stdin` or `command`. It also names the field's `path`. When the `source` is `env`, the `path` names the environment variable that failed to decode, for example `["PHAX_HOME"]`.
+- A refused call is always `refused` and never `error`, because it ran nothing.
 
-Without `--json`, the same failure is the sentence phax has always written, on stderr, with the same code.
+Without `--json`, the same failure is the sentence that phax has always written. It goes to stderr, with the same code.
 
 ## Exit codes
 
-A command's documented codes stay, in both modes. See [Exit codes](../README.md#exit-codes) for the full table.
+A command's documented codes stay the same in both modes. See [Exit codes](../README.md#exit-codes) for the full table.
 
-- A verdict code is written with its answer. `phax plans lint` exits 1 when a finding is an error and still prints its document. `phax run` and `phax resume` exit 13 at a stop, with the `stopped` outcome on stdout.
-- A run that pauses answers with its `paused` outcome on stdout and exits with the pause's code: 8 for a rate or usage limit, 14 for a network failure, 5 for a failed handoff turn, 1 for a handoff draft still undecodable after its two corrective resumes (`handoff-refused`), 4 for gates exhausted or a gate step refused, 9 for a phase with no changes, and on `resume` a refused close with 1, 4, 5, 8 or 14. These codes are also the codes of declared failures of the same commands (an agent invocation failure is 5), so read stdout to tell a pause from a failure: a pause writes an answer, a failure writes an `error` line and nothing on stdout. Both exit-4 stops leave the phase `gates_exhausted`; `phax session-info --json`'s `stoppedReason` is `gate_refused` for a refused gate stop and `gates_exhausted` for exhaustion.
-- **15** is 'confirmation required': the command would act; pass `--yes` to proceed or `--dry-run` to preview. `phax resume`, `phax reset-phase`, `phax prune` and `phax agent setup providers` exit 15 only for a call that would act; their own refusals come first and keep their codes. Under `--json` it is one `error` line (`ConfirmationRequiredError`, its sentence in `fields.message`) and nothing on stdout.
-- **2** is also the refusal of a run started by an earlier phax release. `phax resume`, `phax reset-phase` and `phax archive` each write one `error` line (`LegacyRunRefusedError`, its sentence naming the run and the release to finish it with in `fields.message`) and nothing on stdout, before any lock or write and ahead of exit 15. `phax ls` and the other reading commands still answer for that run, and `phax prune` still deletes it. See [Upgrading](upgrading.md#release-by-release).
-- **64** is `refused`: an unknown command, an undeclared argument or option, a source or document that does not decode, or a terminal read as stdin. It exits before any command runs.
-- **70** is `defect`: a command died with something it did not declare, or its output did not encode.
-- The phase guard is the exception: a call made inside a phase worktree is refused with exit 1, as one `refused` line under `--json`.
-- **130**: `phax run` or `phax resume` was interrupted (SIGINT or SIGTERM). The run's state is saved, and under `--json` its `note` lines (a blank one, then the sentence) name the `phax resume` command that continues it; nothing is written on stdout.
+- A verdict code is written together with its answer. `phax plans lint` exits 1 when a finding is an error, and it still prints its document. `phax run` and `phax resume` exit 13 at a stop, with the `stopped` outcome on stdout.
+- A run that pauses answers with its `paused` outcome on stdout, and it exits with the pause's code:
+  - 8 for a rate or usage limit.
+  - 14 for a network failure.
+  - 5 for a failed handoff turn.
+  - 1 for a handoff draft that still does not decode after its two corrective resumes, which is `handoff-refused`.
+  - 4 for gates that are exhausted or a gate step that was refused.
+  - 9 for a phase with no changes.
+  - On `resume`, 1, 4, 5, 8 or 14 for a refused close.
+
+  These codes are also the codes of declared failures of the same commands. For example, an agent invocation failure is 5. So read stdout to tell a pause from a failure, because a pause writes an answer, while a failure writes an `error` line and nothing on stdout. Both stops with exit 4 leave the phase `gates_exhausted`. The `stoppedReason` of `phax session-info --json` tells them apart, since it is `gate_refused` for a refused gate stop and `gates_exhausted` for exhaustion.
+- **15** means that a confirmation is required, because the command would act. Pass `--yes` to proceed, or `--dry-run` to preview. `phax resume`, `phax reset-phase`, `phax prune` and `phax agent setup providers` exit 15 only for a call that would act. Their own refusals come first and keep their own codes. Under `--json`, exit 15 is one `error` line and nothing on stdout. The line's error is `ConfirmationRequiredError`, and its sentence is in `fields.message`.
+- **2** is also the refusal of a run that an earlier phax release started. `phax resume`, `phax reset-phase` and `phax archive` each write one `error` line and nothing on stdout. The line's error is `LegacyRunRefusedError`, and its sentence in `fields.message` names the run and the release to finish it with. The refusal comes before any lock or write, and ahead of exit 15. `phax ls` and the other reading commands still answer for that run, and `phax prune` still deletes it. See [Upgrading](upgrading.md#release-by-release).
+- **64** means `refused`. phax refuses an unknown command, an undeclared argument or option, a source or a document that does not decode, and a terminal read as stdin. phax exits with 64 before any command runs.
+- **70** means `defect`. A command died with something that it did not declare, or its output did not encode.
+- The phase guard is the exception. A call made inside a phase worktree is refused with exit 1, and under `--json` it is one `refused` line.
+- **130** means that `phax run` or `phax resume` was interrupted by SIGINT or SIGTERM. The run's state is saved. Under `--json`, its `note` lines name the `phax resume` command that continues the run, first with a blank line and then with the sentence. Nothing is written on stdout.
 
 ## Contracts
 
-`phax --json-schema` prints the contracts catalogue, and `phax <command> --json-schema` prints one command's entry. Nothing runs. Both are JSON Schema 2020-12. This is where an agent or tool author learns a command's full contract, including which environment variables it reads, without reading phax's source or its help text.
+`phax --json-schema` prints the contracts catalogue, and `phax <command> --json-schema` prints one command's entry. Nothing runs. Both are JSON Schema 2020-12. An agent or tool author learns a command's full contract here, including the environment variables that it reads, without reading phax's source or its help text.
 
-The catalogue holds `program`, `version`, `exits` (the `refused` and `defect` codes), `commands` and `messages` (the shapes of the five lines above). A command's entry holds its name words, `input`, `stdin`, `env`, `output` and `errors`, and equals the entry in the catalogue:
+The catalogue holds `program`, `version`, `exits`, `commands` and `messages`. `exits` holds the `refused` and `defect` codes, and `messages` holds the shapes of the five lines above. A command's entry holds its name words, `input`, `stdin`, `env`, `output` and `errors`. It is equal to the command's entry in the catalogue:
 
 ```
 $ phax plans lint --json-schema
@@ -133,16 +153,16 @@ $ phax --json-schema
 }
 ```
 
-`env` is the JSON Schema of every variable the command reads — the program's own variables (`PHAX_HOME`) and the command's own — or `null` when it reads none. It never lists the program's options (`--verbose`, `--trace`): those are not environment input. A command that builds a provider backend also reads `CLAUDE_CONFIG_DIR`, `CODEX_HOME` and `VIBE_HOME`:
+`env` is the JSON Schema of every variable that the command reads, or `null` when it reads none. Those are the program's own variables, such as `PHAX_HOME`, and the command's own. `env` never lists the program's options, such as `--verbose` and `--trace`, because they are not environment input. A command that builds a provider backend also reads `CLAUDE_CONFIG_DIR`, `CODEX_HOME` and `VIBE_HOME`:
 
 ```
 $ phax run --json-schema | jq '.env.properties | keys'
 ["CLAUDE_CONFIG_DIR", "CODEX_HOME", "PHAX_HOME", "VIBE_HOME"]
 ```
 
-An output that is a published document references its schema by URL. Every other output is described in place: those answers carry no `$schema`, so the catalogue is the only contract to validate them against.
+An output that is a published document references its schema by URL. Every other output is described in place. Those answers carry no `$schema`, so the catalogue is the only contract to validate them against.
 
-An invalid environment variable is refused the same way any other input is, as a `refused` message line naming the variable:
+An invalid environment variable is refused the same way as any other input. The refusal is a `refused` message line that names the variable:
 
 ```
 $ PHAX_HOME=relative phax validate --json
@@ -151,10 +171,10 @@ $ PHAX_HOME=relative phax validate --json
 
 ## Documents read from a file or stdin
 
-Two options hand a command a document: `--verdicts <file|->` on `phax artifact decide` (JSON) and `--brief <file|->` on `phax artifact new spec|plan` (Markdown text). The value is a path, or `-` for stdin. Stdin is not opened when the option is absent.
+Two options hand a command a document. `--verdicts <file|->` on `phax artifact decide` takes JSON, and `--brief <file|->` on `phax artifact new spec|plan` takes Markdown text. The value is a path, or `-` for stdin. When the option is absent, stdin is not opened.
 
-- A terminal on stdin is refused at once, naming the option, without waiting for input.
-- A file that cannot be read, a document that does not decode, or one that does not fit the artifact (another artifact's path, an unknown question or option) is refused before anything runs. Under `--json` the `refused` line names the file or stdin and the field.
+- A terminal on stdin is refused at once, without waiting for input, and the refusal names the option.
+- Some documents are refused before anything runs: a file that cannot be read, a document that does not decode, and one that does not fit the artifact. A document that does not fit names another artifact's path, or an unknown question or option. Under `--json`, the `refused` line names the file or stdin, and the field.
 
 ```
 $ phax artifact decide docs/specs/2611011200-garden-sync.md --verdicts - --by operator
@@ -167,13 +187,13 @@ $ phax artifact decide docs/specs/2611011200-garden-sync.md --verdicts verdicts.
 
 ## Written files
 
-A command reports each file it wrote on this call as a written-file record: `{ path, format, digest }`.
+A command reports each file that it wrote on this call as a written-file record, `{ path, format, digest }`.
 
-- `path` is from the repository root. A file under `~/.phax` is an absolute path.
+- `path` is relative to the repository root. A file under `~/.phax` gets an absolute path.
 - `format` is the document's `$schema`, or `null` when the file names none.
-- `digest` is `sha256:` followed by 64 lowercase hex digits, taken from the file read back after the write.
+- `digest` is `sha256:` followed by 64 lowercase hex digits. phax computes it from the file that it reads back after the write.
 
-Every JSON file a run writes names its format, so its record's `format` is that document's `$schema`, `code-review-session.json` and `global-file-reconciliation.json` included. A Markdown file names none.
+Every JSON file that a run writes names its format, so the `format` of its record is that document's `$schema`. That includes `code-review-session.json` and `global-file-reconciliation.json`. A Markdown file names no format.
 
 ```
 $ phax review-code garden-sync --headless --json | jq '.written[] | select(.path | endswith("code-review-session.json")) | .format'
@@ -182,11 +202,11 @@ $ phax review-handoff garden-sync --json | jq '.written[] | select(.path | endsw
 "https://docs.phax.run/schemas/global-file-reconciliation/0.47.0.json"
 ```
 
-The records are in the answer on success, and in the `written` field of the `error` line when the command fails part way. Under `--json`, a document answer also gets one `written` line per file. `run`, `resume`, `publish-pr` and `reset-phase` report none: their work is commits and phax's own state, and their answers name the paths that matter (`finalReport`, `pullRequest`, `archivedPath`).
+On success, the records are in the answer. When the command fails part way, they are in the `written` field of the `error` line. Under `--json`, a document answer also gets one `written` line per file. `run`, `resume`, `publish-pr` and `reset-phase` report no records, because their work is commits and phax's own state. Their answers name the paths that matter instead: `finalReport`, `pullRequest` and `archivedPath`.
 
 ## Commands that never answer --json
 
-A command that hands the terminal to a session or prompts a person cannot answer `--json`. Each is refused with exit 64 before anything is read or started, and its `refused` line names what lifts the refusal.
+A command that hands the terminal to a session, or that prompts a person, cannot answer `--json`. Each such command is refused with exit 64 before anything is read or started. Its `refused` line names what lifts the refusal.
 
 | Command                                  | Instead                                         |
 | ---------------------------------------- | ----------------------------------------------- |
@@ -195,21 +215,28 @@ A command that hands the terminal to a session or prompts a person cannot answer
 | `phax review-code` (without `--headless`) | `phax review-code --headless --json`            |
 | `phax adjust-plan`                       | Run it from a terminal, without `--json`        |
 
-A few commands refuse `--json` only in the mode that prompts, and name the flag that avoids it: `phax artifact decide` without `--verdicts` and `--by`, `phax artifact approve` and `reopen` without `--by`, `phax init` without `--yes`, and `phax records init`. `phax resume`, `phax reset-phase`, `phax prune` and `phax agent setup providers` never wait on a person, and answer their preview only with `--dry-run`. Without `--yes` or `--dry-run`, a call that would act exits 15; under `--json` it writes one `error` line and nothing on stdout. `phax open --json` is refused even though the system opener it starts returns at once.
+A few commands refuse `--json` only in the mode that prompts, and they name the flag that avoids it:
 
-These commands exit with the code of the process they handed the terminal to, whatever it is, 64 and 70 included. That is only seen without `--json`.
+- `phax artifact decide` without `--verdicts` and `--by`.
+- `phax artifact approve` and `reopen` without `--by`.
+- `phax init` without `--yes`.
+- `phax records init`.
+
+`phax resume`, `phax reset-phase`, `phax prune` and `phax agent setup providers` never wait on a person. They answer their preview only with `--dry-run`. Without `--yes` or `--dry-run`, a call that would act exits 15, and under `--json` it writes one `error` line and nothing on stdout. `phax open --json` is refused, even though the system opener that it starts returns at once.
+
+The commands that hand over the terminal exit with the code of the process that they handed it to, whatever that code is, 64 and 70 included. That is seen only without `--json`.
 
 ## Progress on long commands
 
-`phax run` and `phax resume` take a long time, and write their lines as they go. Without `--json`, each stays on the stream it always used. Under `--json`, each becomes a `note` line at the moment it happens, so an agent follows the run on stderr while stdout stays empty until the answer.
+`phax run` and `phax resume` take a long time, and they write their lines as they go. Without `--json`, each line stays on the stream that it always used. Under `--json`, each line becomes a `note` line at the moment that it happens. So an agent follows the run on stderr, while stdout stays empty until the answer.
 
-- The lines `phax run` and `phax resume` print before their outcome (`Run: <name>`, `using cached extraction`, the `Skipping …` and `would resume …` lines) are notes. The `Run: <name>` note is not part of the answer, which carries `qualifiedName`.
-- A resume of an `unsafe` run writes the unsafe banner as one `note` line per banner line. Its drift warning (`Warning: phax.json now says security.profile "unsafe"; this run keeps "secure", …`) and its priority override line (`provider priority: codex-cli → claude-code (from --provider-priority, replaces …)`) are `note` lines too, as are the `security:` and `provider priority:` lines of a resume.
-- `--verbose` event lines, `phax·error` lines and warnings (the unsafe-mode box, `already exists; using …`) are notes.
-- The what's-next lines after a run reaches review are notes. The answer holds the phase count, the pull request, the completions and the final report's path.
-- Under `--json`, the order of stdout against stderr is not a contract. Within stderr, the order is the order they happened.
+- The lines that `phax run` and `phax resume` print before their outcome are notes. They are `Run: <name>`, `using cached extraction`, and the `Skipping …` and `would resume …` lines. The `Run: <name>` note is not part of the answer, which carries `qualifiedName` instead.
+- A resume of an `unsafe` run writes the unsafe banner as one `note` line per line of the banner. Its drift warning is a `note` line too, such as `Warning: phax.json now says security.profile "unsafe"; this run keeps "secure", …`. So is its priority override line, such as `provider priority: codex-cli → claude-code (from --provider-priority, replaces …)`. The `security:` and `provider priority:` lines of a resume are also notes.
+- `--verbose` event lines, `phax·error` lines and warnings are notes. The warnings include the unsafe-mode box and `already exists; using …`.
+- The what's-next lines after a run reaches review are notes. The answer holds the phase count, the pull request, the completions and the path of the final report.
+- Under `--json`, the order of stdout against stderr is not a contract. Within stderr, the lines come in the order that they happened.
 
-`phax security status --json` answers each provider's `mcp` as an object keyed by MCP mode, `{ "disabled", "local-only", "allowlist" }`, each `enforced`, `narrowed` or `unsupported`. It replaces the `mcpAllowlist` key (`"supported"` or `"unsupported"`) releases before 0.47.0 answered:
+`phax security status --json` answers each provider's `mcp` as an object keyed by MCP mode, `{ "disabled", "local-only", "allowlist" }`. The value of each mode is `enforced`, `narrowed` or `unsupported`. The object replaces the `mcpAllowlist` key, which releases before 0.47.0 answered as `"supported"` or `"unsupported"`:
 
 ```
 {"provider":"codex-cli","available":true,"filesystemJail":"strong","mcp":{"disabled":"enforced","local-only":"narrowed","allowlist":"enforced"},"defaultSecureSupported":true}
@@ -231,7 +258,7 @@ Follow only the failure of a resume:
 phax resume garden-sync --yes --json 2> >(jq -c 'select(.kind == "error")')
 ```
 
-On a held lock this prints the `LockConflictError` line, with the run and the pid in `fields`, and the call exits 7.
+On a held lock, this prints the `LockConflictError` line, with the run and the pid in `fields`, and the call exits 7.
 
 Print one command's contracts:
 
