@@ -210,10 +210,22 @@ const STAMPED_CONFIG_REWORDINGS: ReadonlyArray<readonly [string, string]> = [
   ["schema upgrade", 'help "'],
 ];
 
+/** docs-rewrite (pilot): the option lines of `run` are rewritten with the write-docs skill, each
+ *  starting with an imperative verb. Only their help text changes. */
+const DOCS_REWRITE_RUN_FLAGS: ReadonlyArray<readonly [string, string]> = [
+  ["run", "flag --plan "],
+  ["run", "flag --allow-dirty "],
+  ["run", "flag --provider-priority "],
+  ["run", "flag --dry-run "],
+  ["run", "flag --security "],
+  ["run", "flag --allow-skill-edits "],
+];
+
 /** What the committed file may declare beyond the frozen one: a path and a declaration's head
  *  (its kind and key). */
 const ALLOWED_ADDITIONS: ReadonlyArray<readonly [string, string]> = [
   ...STAMPED_CONFIG_REWORDINGS,
+  ...DOCS_REWRITE_RUN_FLAGS,
   // The program's version follows package.json from release to release.
   ["", 'version "'],
   // positioning: the root `about` is now the agent pitch from the positioning store.
@@ -300,6 +312,7 @@ const ALLOWED_REWORDINGS: ReadonlyArray<readonly [string, string]> = [
   ["agent setup providers", "flag --with-routing "],
   ...CONFIRMATION_REWORDINGS,
   ...STAMPED_CONFIG_REWORDINGS,
+  ...DOCS_REWRITE_RUN_FLAGS,
 ];
 
 /** agent-cli-ergonomics §5.15: every command's long help now holds its short help, so it carries

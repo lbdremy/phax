@@ -116,26 +116,27 @@ const RunFlags = reject(
   Schema.Struct({
     plan: Schema.String.annotate({
       identifier: "path",
-      description: "Path to the plan.md file to extract from",
+      description: "Extract the plan from this plan.md",
     }),
     allowDirty: optional(
-      Schema.Boolean.annotate({ description: "Allow starting when the working tree is dirty" }),
+      Schema.Boolean.annotate({ description: "Start even with a dirty working tree" }),
     ),
     providerPriority: optional(
       Schema.String.annotate({
         identifier: "list",
-        description: "Comma-separated provider priority override (e.g. mistral-vibe,claude-code)",
+        description:
+          "Override the comma-separated provider priority, such as mistral-vibe,claude-code",
       }),
     ),
     dryRun: optional(
       Schema.Boolean.annotate({
-        description: "Preview only — extracts the plan but performs no run actions",
+        description: "Extract the plan and preview the run, taking no run action",
       }),
     ),
     security: optional(
       Schema.String.annotate({
         identifier: "mode",
-        description: "Security mode override (secure|unsafe|isolated, overrides config default)",
+        description: "Override the configured security mode: secure, unsafe or isolated",
       }),
     ),
     refresh: optional(
@@ -644,7 +645,7 @@ function runRunCommand(call: RunCall, deps: RunDeps): Effect.Effect<RunAnswer, R
 }
 
 const RUN_HELP =
-  "Extracts a plan from the plan.md given by --plan, creates a run entry in the registry, and executes each phase sequentially in its own Git worktree using the configured AI agent.\n\nSide effects: creates worktrees, commits files, writes to ~/.phax/runs/.";
+  "phax run extracts the plan from the plan.md that --plan names and registers the run. It runs each phase in turn in its own Git worktree, with the configured AI agent.\n\nIt creates worktrees, commits files and writes to ~/.phax/runs/.";
 
 const RUN_TOPICS = [
   {
