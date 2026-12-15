@@ -676,6 +676,7 @@ const CLOSURE_SRC_ALLOWLIST = [
   "src/domain/branded.ts",
   "src/domain/plan/planPath.ts",
   "src/domain/plan/testLineGrammar.ts",
+  "src/domain/security/types.ts",
   "src/domain/sessionId.ts",
   "src/schemas/acceptanceLift.ts",
   "src/schemas/acceptanceRequest.ts",
@@ -685,6 +686,7 @@ const CLOSURE_SRC_ALLOWLIST = [
   "src/schemas/approvedBy.ts",
   "src/schemas/architecture.ts",
   "src/schemas/artifactStatusDocument.ts",
+  "src/schemas/assignments.ts",
   "src/schemas/authoringRecord.ts",
   "src/schemas/brief.ts",
   "src/schemas/briefReport.ts",
@@ -756,6 +758,7 @@ const CLOSURE_SRC_ALLOWLIST = [
   "src/schemas/history/phase-status/0.20.0.ts",
   "src/schemas/history/phase-status/0.26.0.ts",
   "src/schemas/history/phase-status/pre-schema.ts",
+  "src/schemas/history/phax-config/pre-schema.ts",
   "src/schemas/history/phax-plan-extraction/0.32.0.ts",
   "src/schemas/history/phax-plan-extraction/0.33.0.ts",
   "src/schemas/history/phax-plan/0.17.0.ts",
@@ -765,6 +768,7 @@ const CLOSURE_SRC_ALLOWLIST = [
   "src/schemas/history/phax-plan/0.33.0.ts",
   "src/schemas/history/phax-plan/0.38.0.ts",
   "src/schemas/history/phax-plan/pre-schema.ts",
+  "src/schemas/history/phax-user-overlay/pre-schema.ts",
   "src/schemas/history/plan-approval-record/0.19.0.ts",
   "src/schemas/history/plan-approval-record/0.25.0.ts",
   "src/schemas/history/plan-approvals/pre-schema.ts",
@@ -803,6 +807,7 @@ const CLOSURE_SRC_ALLOWLIST = [
   "src/schemas/pathClass.ts",
   "src/schemas/phaseAgentBinding.ts",
   "src/schemas/phaseHandoff.ts",
+  "src/schemas/phaxConfigFormat.ts",
   "src/schemas/phaxPlan.ts",
   "src/schemas/planDocument.ts",
   "src/schemas/planExtraction.ts",
@@ -813,6 +818,7 @@ const CLOSURE_SRC_ALLOWLIST = [
   "src/schemas/publication.ts",
   "src/schemas/questions.ts",
   "src/schemas/reconciliation.ts",
+  "src/schemas/recordsConfig.ts",
   "src/schemas/refusal/adapter.ts",
   "src/schemas/refusal/model.ts",
   "src/schemas/refusal/render.ts",
@@ -826,6 +832,7 @@ const CLOSURE_SRC_ALLOWLIST = [
   "src/schemas/runList.ts",
   "src/schemas/runRecord.ts",
   "src/schemas/schemaUrl.ts",
+  "src/schemas/securityConfig.ts",
   "src/schemas/securityPosture.ts",
   "src/schemas/sessionId.ts",
   "src/schemas/specApprovalRecord.ts",
@@ -834,19 +841,6 @@ const CLOSURE_SRC_ALLOWLIST = [
   "src/schemas/strictString.ts",
   "src/schemas/surface.ts",
   "src/schemas/testLine.ts",
-];
-// Lifted for the stamped-phax-json run: it registers phax-config and phax-user-overlay, whose
-// current shapes move into phaxConfigFormat.ts with the config schemas they import, plus a frozen
-// pre-schema module each, which brings these modules into the closure. The restore after the run
-// moves them into CLOSURE_SRC_ALLOWLIST and removes this list.
-const CLOSURE_SRC_PENDING = [
-  "src/domain/security/types.ts",
-  "src/schemas/assignments.ts",
-  "src/schemas/history/phax-config/pre-schema.ts",
-  "src/schemas/history/phax-user-overlay/pre-schema.ts",
-  "src/schemas/phaxConfigFormat.ts",
-  "src/schemas/recordsConfig.ts",
-  "src/schemas/securityConfig.ts",
 ];
 const CLOSURE_FORBIDDEN_DIRS = ["src/app/", "src/ports/", "src/infra/", "src/cli/"];
 // The bridge reads phax's own files; it is phax's, never published.
@@ -906,9 +900,7 @@ describe("architectural guard: schemas package closure", () => {
   });
 
   it("reaches exactly the allowlisted src/ modules", () => {
-    expect(
-      files.filter((rel) => rel.startsWith("src/") && !CLOSURE_SRC_PENDING.includes(rel)),
-    ).toEqual(CLOSURE_SRC_ALLOWLIST);
+    expect(files.filter((rel) => rel.startsWith("src/"))).toEqual(CLOSURE_SRC_ALLOWLIST);
   });
 
   it("imports no Node or @effect/platform module and references no Deno global", () => {
@@ -1057,14 +1049,7 @@ describe("architectural guard: phax never imports packages/", () => {
 // Every persisted file phax reads goes through the bridge. Each format's file
 // decoder may be named only by the bridge and by the src/schemas module that
 // declares it; any other src/ module reads the file through a bridge reader.
-// Lifted for the stamped-phax-json run: it registers these two formats, whose decoders the
-// restore after the run adds below; until then they are not named here. The restore removes this
-// list, the type and the predicate.
-type BridgePendingFormat = "phax-config" | "phax-user-overlay";
-const BRIDGE_ONLY_PENDING: ReadonlyArray<string> = ["phax-config", "phax-user-overlay"];
-const BRIDGE_ONLY_DECODERS: {
-  readonly [F in Exclude<FormatId, BridgePendingFormat>]: ReadonlyArray<string>;
-} = {
+const BRIDGE_ONLY_DECODERS: { readonly [F in FormatId]: ReadonlyArray<string> } = {
   registry: ["decodeRegistryFile"],
   "run-status": ["decodeRunStatusFile"],
   "phase-status": ["decodePhaseStatusFile"],
@@ -1123,11 +1108,9 @@ const BRIDGE_ONLY_DECODERS: {
   "config-snapshot": ["decodeConfigSnapshotFile"],
   "security-posture": ["decodeSecurityPostureFile"],
   "adjust-plan-session": ["decodeAdjustPlanSessionFile"],
+  "phax-config": ["decodePhaxConfigFile"],
+  "phax-user-overlay": ["decodePhaxUserOverlayFile"],
 };
-// Read by id while the pending formats have no entry (no type predicate: the lint refuses one).
-const BRIDGE_ONLY_DECODER_LISTS: ReadonlyMap<string, ReadonlyArray<string>> = new Map(
-  Object.entries(BRIDGE_ONLY_DECODERS),
-);
 
 /** Whether `content` names `name` as a whole word. */
 function namesWord(content: string, name: string): boolean {
@@ -1144,8 +1127,7 @@ describe("architectural guard: only the bridge names a file decoder", () => {
 
   it("names at least one file decoder for every format", () => {
     for (const formatId of FORMAT_IDS) {
-      if (BRIDGE_ONLY_PENDING.includes(formatId)) continue;
-      expect(BRIDGE_ONLY_DECODER_LISTS.get(formatId)?.length ?? 0, formatId).toBeGreaterThan(0);
+      expect(BRIDGE_ONLY_DECODERS[formatId].length, formatId).toBeGreaterThan(0);
     }
   });
 
