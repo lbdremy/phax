@@ -1,6 +1,6 @@
 # Review findings: ids and fates
 
-A run in `review_open` can carry two reviews: the compliance review against the plan and the headless code review. Each lists findings. This page is for the operator who reads those findings and wants to refer to one, and to see them all in one place. The example run is `gate-retry`.
+A run in `review_open` can carry two reviews, which are the compliance review against the plan and the headless code review. Each review lists findings. This page is for the operator who reads those findings, wants to refer to one of them, and wants to see them all in one place. The example run is `gate-retry`.
 
 ## Finding ids
 
@@ -9,14 +9,14 @@ phax gives every finding an id when it persists a review:
 - `F<n>` for a code-review finding: `F1`, `F2`, …
 - `C<n>` for a compliance finding, numbered across the phases in document order: `C1`, `C2`, …
 
-The review session never writes an id. Its answer is a `code-review-answer` or `compliance-review-answer` document, which has no `id` key and refuses one. phax reads the answer, gives each finding its id, and writes `code-review.json` or `compliance-review.json`, whose findings carry it.
+The review session never writes an id. Its answer is a `code-review-answer` or a `compliance-review-answer` document, which has no `id` key and refuses one. phax reads the answer and gives each finding its id. It then writes `code-review.json` or `compliance-review.json`, whose findings carry the id.
 
-The numbering continues across the reviews of the same run. `gate-retry` is reviewed once and its code review has three findings, `F1` to `F3`. After a re-review of two findings, they are `F4` and `F5`, and `F1` to `F3` are still listed.
+The numbering continues across the reviews of the same run. `gate-retry` is reviewed once, and its code review has three findings, `F1` to `F3`. After a re-review of two findings, they are `F4` and `F5`, and `F1` to `F3` are still listed.
 
-A new review is numbered after the highest id of every review phax can read for the run, so an id is not given twice, with two exceptions:
+A new review is numbered after the highest id of every review that phax can read for the run, so that no id is given twice. There are two exceptions:
 
-- With records off, or records unavailable, phax sees only the run folder. A review with no findings then resets the count: the next review starts again at `F1` (or `C1`).
-- A recorded review phax cannot read, such as one stamped by a newer phax, is not counted. The next review is numbered after the readable ones and can give again an id that review holds.
+- When records are off or unavailable, phax sees only the run folder. A review with no findings then resets the count, so the next review starts again at `F1`, or at `C1`.
+- phax does not count a recorded review that it cannot read, such as one stamped by a newer phax. The next review is numbered after the readable ones, so it can give again an id that the unreadable review holds.
 
 ## Fates
 
@@ -30,13 +30,13 @@ A finding's fate says what became of it:
 | `deferred`   | You decided to leave it for later.                                               |
 | `unrecorded` | Its review was persisted before ids existed, so no record can name it. See below. |
 
-A finding is `open` until a command sets its fate: `phax finding fix`, `dismiss` or `defer`. Each writes a [fate record](#fate-records). The latest record decides the fate, and every record stays in the finding's `history`, so a dismissal you change your mind about is superseded by a later fix. A finding is `unrecorded` when its review was persisted before ids existed; a fate command can still settle it.
+A finding is `open` until a command sets its fate, which is `phax finding fix`, `dismiss` or `defer`. Each of these commands writes a [fate record](#fate-records). The latest record decides the fate, and every record stays in the finding's `history`. So when you change your mind about a dismissal, a later fix supersedes it. A finding is `unrecorded` when its review was persisted before ids existed, and a fate command can still settle it.
 
 ## Older reviews
 
-A review persisted before ids existed has no `id` in its file. phax gives its findings ids by position when it reads them, oldest review first, and marks them `unrecorded`. The numbers continue after the highest id given by the run's earlier reviews: two older code reviews of three and two findings are `F1` to `F3` and `F4` to `F5`, and a new review continues at `F6`.
+A review persisted before ids existed has no `id` in its file. When phax reads such a review, it gives the findings ids by their position, starting with the oldest review, and marks them `unrecorded`. The numbers continue after the highest id that the run's earlier reviews gave. For example, two older code reviews of three and two findings get `F1` to `F3` and `F4` to `F5`, and a new review continues at `F6`.
 
-Stored files are never rewritten. A lifted id depends on the set and order of the run's reviews, so do not delete a review record by hand: it would shift them.
+phax never rewrites a stored file. A lifted id depends on the set and the order of the run's reviews, so do not delete a review record by hand, because that would shift the ids.
 
 ## Listing a run's findings
 
@@ -57,9 +57,9 @@ F4  concern    deferred   src/gate.ts:12       The gate reads the config twice
 C1  deviation  open       phase-02 files       src/gate.ts was edited and not planned
 ```
 
-One row per finding: id, severity, fate, location and message. A fixed finding adds a line per fix (commit and path classes), a dismissed one its operator and reason, a deferred one its pointer. A code-review finding's location is `<file>:<line>`; a compliance finding's is its phase and dimension. Findings are ordered `F` before `C`, each by number. The command takes a short name in the current project, or `<namespace>.<short-name>`.
+The list has one row per finding, with its id, severity, fate, location and message. A fixed finding adds a line for each fix, with the commit and the path classes. A dismissed finding adds its operator and reason, and a deferred one adds its pointer. The location of a code-review finding is `<file>:<line>`, and the location of a compliance finding is its phase and dimension. The `F` findings come before the `C` findings, and each kind is ordered by number. The command takes a short name in the current project, or `<namespace>.<short-name>`.
 
-With `--json` it prints a `finding-list` document, shortened here to one finding:
+With `--json`, the command prints a `finding-list` document. Here it is shortened to one finding:
 
 ```json
 {
@@ -94,9 +94,14 @@ With `--json` it prints a `finding-list` document, shortened here to one finding
 }
 ```
 
-`records` is `read`, `off` or `unavailable`, so a reader knows whether earlier reviews could be read. `history` is the finding's fate records, oldest first; it is empty for an open finding. `landed` says where a fixed finding's latest fix is now, resolved when the list is read, and is `null` for every other fate; `run.baseBranch` is the base branch searched first (see [When the fix commit is rewritten](#when-the-fix-commit-is-rewritten)). See [Machine answers](json-output.md) for `--json` in general.
+- `records` is `read`, `off` or `unavailable`, so that a reader knows whether the earlier reviews could be read.
+- `history` holds the finding's fate records, oldest first. It is empty for an open finding.
+- `landed` says where the latest fix of a fixed finding is now, as resolved when the list is read. It is `null` for every other fate.
+- `run.baseBranch` is the base branch that phax searches first (see [When the fix commit is rewritten](#when-the-fix-commit-is-rewritten)).
 
-The command reads local files and git only.
+See [Machine answers](json-output.md) for `--json` in general.
+
+The command reads only local files and git.
 
 ## Fixing a finding
 
@@ -112,15 +117,15 @@ phax finding fix gate-retry F2 -- tests/gate.test.ts
 ✓ recorded F2 fixed on phax/records/v1
 ```
 
-- It works only while the run is `review_open`, and commits in the run's final worktree.
-- It commits exactly the named paths. Other staged or unstaged changes stay where they are. A named directory commits every change under it. A path with no change is refused.
-- Paths resolve as git does: from the current directory when it is inside the worktree, else from the worktree's root. A path that leaves the worktree is refused.
-- The ids come first (`F2 F5`); every operand from the first one not spelled like an id is a path. `--` is the documented spelling, with flags before it. A path spelled like an id must follow another path or be written `./F2`.
-- The subject is `fix(review): F2, F5 of gate-retry`. `-m, --message <subject>` replaces it and `--body <text>` adds a paragraph.
-- The last paragraph holds phax's trailers: `Short-Name: gate-retry`, then `Finding-Run: <run id>`, then one `Finding: <id>` per id, in the order named. There is no `Run-Id`, so release notes fold the commit into its run by `Short-Name`. `Finding-Run` names the run, so phax can find the commit again [after a rewrite](#when-the-fix-commit-is-rewritten).
-- `--by operator`, or no `--by` from a terminal, names the operator as git commits. `--by machine:<grant>` records a machine. Without a terminal and without `--by` the call is refused.
+- The command works only while the run is `review_open`, and it commits in the run's final worktree.
+- It commits exactly the named paths, so other staged or unstaged changes stay where they are. A named directory commits every change under it. A path with no change is refused.
+- Paths resolve as git resolves them, which is from the current directory when it is inside the worktree, and otherwise from the worktree's root. A path that leaves the worktree is refused.
+- The ids come first (`F2 F5`), and every operand from the first one that is not spelled like an id is a path. The documented spelling puts `--` before the paths, with the flags before it. A path spelled like an id must follow another path, or be written `./F2`.
+- The subject is `fix(review): F2, F5 of gate-retry`. `-m, --message <subject>` replaces it, and `--body <text>` adds a paragraph.
+- The last paragraph holds phax's trailers. They are `Short-Name: gate-retry`, then `Finding-Run: <run id>`, then one `Finding: <id>` per id, in the order named. There is no `Run-Id`, so release notes fold the commit into its run by `Short-Name`. `Finding-Run` names the run, so that phax can find the commit again [after a rewrite](#when-the-fix-commit-is-rewritten).
+- `--by operator`, or no `--by` from a terminal, names the operator as git commits. `--by machine:<grant>` records a machine. Without a terminal and without `--by`, the call is refused.
 
-The record keeps the set of path classes of the commit, from the paths git reports it changed against its first parent (a rename counts as both its paths). The first rule that matches a path decides:
+The record keeps the set of path classes of the commit. phax takes them from the paths that git reports the commit changed against its first parent, and a rename counts as both of its paths. The first rule that matches a path decides its class:
 
 | Class         | A path is in it when                                                                                                                                  |
 | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -129,7 +134,7 @@ The record keeps the set of path classes of the commit, from the paths git repor
 | `docs`        | it starts with `docs/`, or ends in `.md`, `.mdx`, `.markdown`, `.rst`, `.adoc` or `.txt`                                                              |
 | `code`        | anything else, `package.json` and lockfiles included                                                                                                  |
 
-`tests/gate.test.ts` is `tests`, `docs/retry.md` is `docs`, `src/app/retry.ts` is `code`, and `tests/phax.json` is `gate-config`, because the first rule wins. The list of gate configs is fixed, not read from your project: a gate tool missing from it classes its config as `code`.
+`tests/gate.test.ts` is `tests`, `docs/retry.md` is `docs`, and `src/app/retry.ts` is `code`. `tests/phax.json` is `gate-config`, because the first rule wins. The list of gate configs is fixed, and phax does not read it from your project. So a gate tool that is missing from the list has its config classed as `code`.
 
 ## Recording an earlier commit
 
@@ -137,13 +142,22 @@ The record keeps the set of path classes of the commit, from the paths git repor
 phax finding fix gate-retry F3 --commit 9f8e7d6 --by operator
 ```
 
-`--commit <sha>` records a commit that exists and makes none, so it takes no path, `-m` or `--body`. Use it for a finding fixed before ids existed (an `unrecorded` finding), and as the retry that a failed record prints. It is recorded as named when it is, or is an ancestor of, the run's final-phase branch while the run is live, or the base branch: `publish.baseBranch`, else `main`, local or remote-tracking. A commit on neither branch, or one the repository no longer holds, is followed to its rewrite on the base branch (see [When the fix commit is rewritten](#when-the-fix-commit-is-rewritten)). A commit that changes no path is refused. A backfilled commit has no `Finding:` trailer and may hold several fixes, so its classes are coarser.
+`--commit <sha>` records a commit that exists and makes no commit, so it takes no path, no `-m` and no `--body`. Use it for a finding that was fixed before ids existed, which is an `unrecorded` finding. Use it also as the retry that a failed record prints.
 
-Because it writes only a record, `--commit` runs on any run whose records exist, an archived or merged run included. On a merged or closed pull request it then pushes and posts nothing (see [Which pull request](#which-pull-request)).
+phax records the commit as named when it is on one of two branches, or is an ancestor of one. The first is the run's final-phase branch, while the run is live. The second is the base branch, which is `publish.baseBranch`, or else `main`, whether local or remote-tracking. When the commit is on neither branch, or the repository no longer holds it, phax follows it to its rewrite on the base branch (see [When the fix commit is rewritten](#when-the-fix-commit-is-rewritten)). A commit that changes no path is refused. A backfilled commit has no `Finding:` trailer and may hold several fixes, so its classes are coarser.
+
+`--commit` writes only a record, so it runs on any run whose records exist, an archived or merged run included. On a merged or closed pull request, it then pushes and posts nothing (see [Which pull request](#which-pull-request)).
 
 ## When the fix commit is rewritten
 
-A fate record holds the fix commit by its sha, and a sha does not survive a rewrite. Rebasing the run branch during review, amending after a review note, GitHub's Rebase and merge (which recreates every commit, even when a fast-forward was possible) and a squash all give the fix a new sha. The recorded one may then be on no branch of the project.
+A fate record holds the fix commit by its sha, and a sha does not survive a rewrite. Several things give the fix a new sha:
+
+- rebasing the run branch during review;
+- amending after a review note;
+- GitHub's Rebase and merge, which recreates every commit, even when a fast-forward was possible;
+- a squash.
+
+The recorded sha may then be on no branch of the project.
 
 ### The key a fix commit carries
 
@@ -155,19 +169,19 @@ Finding-Run: gate-retry-1
 Finding: F2
 ```
 
-The pair (run id, finding id), such as `gate-retry-1 F2`, is the finding's fate key. A commit carries it when one paragraph of its message holds both the `Finding-Run: gate-retry-1` line and the `Finding: F2` line. Any paragraph counts, not only the last, so a squash that keeps the commit messages keeps every key. Both lines are matched as phax writes them.
+The pair of the run id and the finding id, such as `gate-retry-1 F2`, is the finding's fate key. A commit carries the key when one paragraph of its message holds both the `Finding-Run: gate-retry-1` line and the `Finding: F2` line. Any paragraph counts, not only the last one, so a squash that keeps the commit messages keeps every key. phax matches both lines as it writes them.
 
 ### How phax looks for the fix
 
-Every reader of a fixed fate resolves its latest fix when it reads it. It searches the base branch first (`publish.baseBranch`, else `main`; the local branch, else the remote-tracking one), then the run's branch, when the run is live and the branch resolves. On each branch, in this order:
+Every reader of a fixed fate resolves the latest fix when it reads the fate. It searches the base branch first, which is `publish.baseBranch`, or else `main`, taking the local branch, or else the remote-tracking one. It then searches the run's branch, when the run is live and the branch resolves. On each branch, it looks in this order:
 
 1. the recorded commit, when the branch reaches it;
 2. the commits carrying the fate key;
 3. the commits with the same patch id (`git patch-id --stable`) as the recorded commit, when the repository still holds it.
 
-The key and the patch id are looked for only among the commits made since the run started, so an older identical diff never matches. The first step that matches decides. When the run's start cannot be read, only the recorded commit is looked for, and `phax finding list` says so on stderr.
+phax looks for the key and the patch id only among the commits made since the run started, so an older identical diff never matches. The first step that matches decides. When the start of the run cannot be read, phax looks only for the recorded commit, and `phax finding list` says so on stderr.
 
-Reading writes nothing: no fate record, no file and no ref. It does not fetch and does not call GitHub, so a base branch you have not updated is searched as it stands.
+Reading writes nothing, whether a fate record, a file or a ref. It does not fetch and it does not call GitHub, so a base branch that you have not updated is searched as it stands.
 
 ### What it answers
 
@@ -177,11 +191,11 @@ Reading writes nothing: no fate record, no file and no ref. It does not fetch an
 | `ambiguous` | Several commits of one branch match.     | Name the right one with `phax finding fix <run> <id> --commit <sha>`.    |
 | `not-found` | No branch searched holds the fix.        | Name the commit that carries it with the same `--commit` call.           |
 
-phax never picks one of several matches. A finding fixed twice in one run leaves two commits with its key, so after a rewrite it is `ambiguous`. A squash that keeps only the pull request's description drops every trailer: unless a patch id still matches, the fix is `not-found`, and `--commit <squash sha>` records the squashed commit. In every case the finding stays `fixed`.
+phax never picks one of several matches. A finding fixed twice in one run leaves two commits with its key, so after a rewrite it is `ambiguous`. A squash that keeps only the pull request's description drops every trailer. Unless a patch id still matches, the fix is then `not-found`, and `--commit <squash sha>` records the squashed commit. In every case, the finding stays `fixed`.
 
 ### In the list
 
-`phax finding list` shows where the fix landed after the latest fix's commit, unless that commit is itself on the base branch. Here F2's commit was recreated on `main`, and F4, fixed after its deferral, was squashed away:
+`phax finding list` shows where the fix landed, after the commit of the latest fix, unless that commit is itself on the base branch. Here the commit of F2 was recreated on `main`. F4 was fixed after its deferral, and its fix was squashed away:
 
 ```bash
 phax finding list gate-retry
@@ -201,11 +215,11 @@ F4  concern    fixed      src/gate.ts:12       The gate reads the config twice
 C1  deviation  open       phase-02 files       src/gate.ts was edited and not planned
 ```
 
-The arrow ends `by key`, `by patch id` or `by recorded sha`, or it reads `→ ambiguous on <branch>: <sha>, <sha>` or `→ not found on <branches>`. Before the run branch is merged, a fix line points at the run branch, by recorded sha.
+The arrow ends with `by key`, `by patch id` or `by recorded sha`. Otherwise it reads `→ ambiguous on <branch>: <sha>, <sha>` or `→ not found on <branches>`. Before the run branch is merged, a fix line points at the run branch, by recorded sha.
 
 ### In `--json`
 
-Each finding's `landed` is one of these shapes, or `null` for a finding that is not fixed. `recorded` is always the sha the latest fate record names. The shas are shortened here; the real answer gives them in full:
+Each finding's `landed` has one of these shapes, or is `null` for a finding that is not fixed. `recorded` is always the sha that the latest fate record names. The shas are shortened here, and the real answer gives them in full:
 
 ```json
 [
@@ -218,29 +232,29 @@ Each finding's `landed` is one of these shapes, or `null` for a finding that is 
 ]
 ```
 
-`history` is unchanged: it keeps the recorded shas.
+`history` is unchanged, because it keeps the recorded shas.
 
 ### In the comment
 
-The [fate comment](#fate-comments) of a found fix names the commit that carries it, the branch it is on and the fate key, which stays true after a rewrite:
+The [fate comment](#fate-comments) of a found fix names the commit that carries the fix, the branch that the commit is on, and the fate key. The key stays true after a rewrite:
 
 ```text
 F2 fixed — `src/app/retry.ts:77` — The backoff has no upper bound
 Fixed by 8b04d6e on main (tests) · gate-retry-1 F2
 ```
 
-An ambiguous or not-found fix names the recorded commit and no branch:
+The comment of an ambiguous or not-found fix names the recorded commit and no branch:
 
 ```text
 F4 fixed — `src/gate.ts:12` — The gate reads the config twice
 Fixed by 5e17c0d (code) · gate-retry-1 F4
 ```
 
-phax does not edit a comment already posted.
+phax does not edit a comment that is already posted.
 
 ### Posting on a merged pull request
 
-On a merged pull request, `phax finding post` pushes nothing. It posts when every fixed finding named is found on the base branch:
+On a merged pull request, `phax finding post` pushes nothing. It posts when every fixed finding that you name is found on the base branch:
 
 ```bash
 phax finding post gate-retry F2
@@ -251,7 +265,7 @@ phax finding post gate-retry F2
 ✓ commented F2 on https://github.com/acme/shop/pull/42 (nothing pushed: the pull request is merged)
 ```
 
-Otherwise it refuses before any comment, naming each such finding and the retry:
+Otherwise it refuses before any comment, and names each finding that is not found and the retry:
 
 ```text
 ✗ post refused: F4 of gate-retry is fixed by 5e17c0d, found on neither main nor phax/gate-retry--phase-03: nothing was commented. Record the commit that carries the fix with: phax finding fix gate-retry F4 --commit <sha>
@@ -271,9 +285,9 @@ phax finding fix gate-retry F2 --commit 3fa91c2 --by operator
 ○ the pull request is merged: nothing pushed or commented
 ```
 
-phax follows a named commit that is on neither the run branch nor the base branch, or that the repository no longer holds (named by 4 to 40 hex characters). It looks on the base branch only, among the commits made since the run started: for each named finding's fate key, then for the named commit's patch id. A commit followed by patch id is reported as `has its patch id (by patch id)`. A rewrite that is only on the run branch is not followed: name the new commit itself. Under `--json`, `commit.followed` is `{ "named", "notOn", "by", "branch" }`, and `null` when the commit was recorded as named.
+phax follows a named commit when it is on neither the run branch nor the base branch, or when the repository no longer holds it. Such a commit is named by 4 to 40 hex characters. phax then looks on the base branch only, among the commits made since the run started. It looks first for the fate key of each named finding, and then for the patch id of the named commit. A commit followed by its patch id is reported as `has its patch id (by patch id)`. phax does not follow a rewrite that is only on the run branch, so name the new commit itself. Under `--json`, `commit.followed` is `{ "named", "notOn", "by", "branch" }`, and it is `null` when the commit was recorded as named.
 
-It records only when every named finding leads to the same single commit. No commit, several, or a different commit per finding is refused before anything is written, naming the candidates found:
+phax records only when every named finding leads to the same single commit. When it finds no commit, several commits, or a different commit for each finding, it refuses before anything is written, and names the candidates it found:
 
 ```text
 ✗ fix refused: 3fa91c2 is on neither phax/gate-retry--phase-03 nor main, and 2 commits of main carry gate-retry-1 F2: 8b04d6e, c11a0f3. Name one with --commit
@@ -281,7 +295,7 @@ It records only when every named finding leads to the same single commit. No com
 
 ### Older fix commits
 
-Fix commits made before phax 0.44.0 carry no `Finding-Run` trailer, and phax does not rewrite them. They are found only by their recorded commit or by patch id. For any other, name the commit that carries the fix with `--commit <sha>`.
+Fix commits made before phax 0.44.0 carry no `Finding-Run` trailer, and phax does not rewrite them. So they are found only by their recorded commit or by their patch id. In any other case, name the commit that carries the fix with `--commit <sha>`.
 
 ## Dismissing and deferring
 
@@ -295,26 +309,28 @@ phax finding defer gate-retry F4 --to NEXT_STEPS.md --why "needs its own plan"
 ✓ recorded F4 deferred → NEXT_STEPS.md on phax/records/v1
 ```
 
-- Only an operator dismisses or defers: `--by machine:<grant>` is refused (`only an operator dismisses a finding`). `--by operator` is the default from a terminal and required without one.
-- `--by operator` is a declaration the caller makes, not a check: a program without a terminal that passes it dismisses or defers as the committer git config names. phax refuses it only inside its own phase sessions, where every fate command is refused.
-- `--why` is required and not empty. `--to` names a file tracked at HEAD (`<to> is not a tracked file` otherwise), read from the current directory and recorded relative to the repository root.
+- Only an operator dismisses or defers, so `--by machine:<grant>` is refused with `only an operator dismisses a finding`. `--by operator` is the default from a terminal, and it is required without one.
+- `--by operator` is a declaration that the caller makes, and phax does not check it. So a program without a terminal that passes it dismisses or defers as the committer that git config names. phax refuses it only inside its own phase sessions, where every fate command is refused.
+- `--why` is required and must not be empty. `--to` names a file tracked at HEAD, and otherwise the call fails with `<to> is not a tracked file`. phax reads the path from the current directory and records it relative to the repository root.
 - Several ids in one call write one record each, in the order named.
-- Both run on any run whose records exist, archived runs and `unrecorded` findings included.
-- A dismissal is a decided verdict: it chooses `dismiss`, abandons `fix` and `defer`, and gives the finding's suggestion (or its message, for a compliance finding) as the case for fixing.
+- Both commands run on any run whose records exist, archived runs and `unrecorded` findings included.
+- A dismissal is a decided verdict. It chooses `dismiss` and abandons `fix` and `defer`. It gives the finding's suggestion as the case for fixing, or the message for a compliance finding.
 
 ## Fate records
 
-A fate is one record per finding on the `phax/records/v1` branch, keyed `<runId>/finding/<id>/<NN>/record.json`. `NN` is one more than the highest the branch holds for that finding. Each record is one commit, so a call naming several ids writes several commits. Its format is `finding-fate-record-manifest`, with a fixed, a dismissed or a deferred entry. `phax records list` does not show it; `phax finding list` is its reader.
+A fate is one record per finding on the `phax/records/v1` branch, at the key `<runId>/finding/<id>/<NN>/record.json`. `NN` is one more than the highest number that the branch holds for that finding. Each record is one commit, so a call that names several ids writes several commits. The record's format is `finding-fate-record-manifest`, with a fixed, a dismissed or a deferred entry. `phax records list` does not show it, because `phax finding list` is its reader.
 
-Records must be on. Before any commit or record, a fate command refuses when:
+Records must be on. A fate command refuses, before any commit or record, when:
 
 - there is no `records` key in `phax.json`;
-- the run's project cannot be read (a run of another project, for instance);
-- a dedicated records clone is missing (run `phax records sync`).
+- the run's project cannot be read, as with a run of another project;
+- a dedicated records clone is missing, in which case run `phax records sync`.
 
-A fate command never pushes `phax/records/v1`, whatever `records.autoPush` says. A fate's record reaches the remote with `phax records sync` or the run's next publish, so a pull request comment can name a fate the remote does not hold yet. What a fate command does push and post on the pull request is described in [On the pull request](#on-the-pull-request). If a record fails after a fix commit landed, the commit stays, the command exits 1 and names the ids not recorded and the `--commit` retry. A failed dismissal or deferral is recorded by running the same command again. A call whose records failed pushes and posts nothing.
+A fate command never pushes `phax/records/v1`, whatever `records.autoPush` says. A fate's record reaches the remote with `phax records sync` or with the run's next publish, so a comment on the pull request can name a fate that the remote does not hold yet. [On the pull request](#on-the-pull-request) describes what a fate command does push and post on the pull request.
 
-`phax finding post <run> <id>…` posts the comments of findings already settled. It writes no record, so it never records a fate twice:
+If a record fails after a fix commit landed, the commit stays. The command exits 1, and it names the ids that were not recorded and the `--commit` retry. To record a failed dismissal or deferral, run the same command again. A call whose records failed pushes and posts nothing.
+
+`phax finding post <run> <id>…` posts the comments of findings that are already settled. It writes no record, so it never records a fate twice:
 
 ```bash
 phax finding post gate-retry F2 F3
@@ -326,13 +342,21 @@ phax finding post gate-retry F2 F3
 ✓ commented F3 on https://github.com/acme/shop/pull/42
 ```
 
-It refuses an unknown id, a finding that is `open` or `unrecorded`, a run with no pull request in `publication.json`, a `fixed` finding when the pull request is closed, and, on a merged pull request, a `fixed` finding whose fix is not found on the base branch (see [Posting on a merged pull request](#posting-on-a-merged-pull-request)). A refused call pushes and posts nothing, not even the other findings named. Name only the dismissed and deferred ones to post theirs. It ignores `publish.auto`, because it is an explicit request to post.
+It refuses in these cases:
+
+- an unknown id;
+- a finding that is `open` or `unrecorded`;
+- a run with no pull request in `publication.json`;
+- a `fixed` finding when the pull request is closed;
+- on a merged pull request, a `fixed` finding whose fix is not found on the base branch (see [Posting on a merged pull request](#posting-on-a-merged-pull-request)).
+
+A refused call pushes and posts nothing, not even for the other findings named. To post the comments of the dismissed and deferred findings, name only those. The command ignores `publish.auto`, because it is an explicit request to post.
 
 ## On the pull request
 
 ### The description
 
-When phax creates the run's pull request, its description gains a `## Review findings` section, right after `## Needs your review`. It reads the findings as `phax finding list` reads them at that moment: every open and deferred finding is named, the fixed and dismissed ones are counted.
+When phax creates the run's pull request, the description gains a `## Review findings` section, right after `## Needs your review`. The section reads the findings as `phax finding list` reads them at that moment. It names every open and deferred finding, and counts the fixed and dismissed ones.
 
 ```text
 ## Review findings
@@ -348,13 +372,13 @@ Fixed: 1 · Dismissed: 1
 ```
 
 - ` · Unrecorded: n` ends the count line when n is above 0. A block with no finding is left out, and a run with no finding reads `No findings.`.
-- When the records branch cannot be read, one line says so and every finding shows as open. When the findings cannot be read at all, one line says why and points to `phax finding list <run>`. Reading findings never fails a publish.
-- When the description is too long for GitHub, phax cuts unexplained deviations first, then attention points, deferred findings, open findings and last the review notes. A cut list keeps its header with the full total and its first entries, then `- …and <k> more open findings`. The count line is never cut.
+- When the records branch cannot be read, one line says so, and every finding shows as open. When the findings cannot be read at all, one line says why and points to `phax finding list <run>`. Reading the findings never fails a publish.
+- When the description is too long for GitHub, phax cuts the unexplained deviations first. It then cuts the attention points, the deferred findings and the open findings, and the review notes last. A cut list keeps its header with the full total and its first entries, followed by `- …and <k> more open findings`. The count line is never cut.
 - The description is written once. A pull request that already exists keeps its body, and later fates never rewrite it.
 
 ### Fate comments
 
-With `publish.auto` on and a pull request named in the run's `publication.json`, `phax finding fix` pushes the run branch to `publish.remote` (plainly, never forced), then `fix`, `dismiss` and `defer` post one comment per finding they settle:
+When `publish.auto` is on and the run's `publication.json` names a pull request, `phax finding fix` pushes the run branch to `publish.remote`, plainly and never forced. Then `fix`, `dismiss` and `defer` post one comment for each finding that they settle:
 
 ```bash
 phax finding fix gate-retry F2 -- tests/gate.test.ts
@@ -368,7 +392,7 @@ phax finding fix gate-retry F2 -- tests/gate.test.ts
 ✓ commented F2 on https://github.com/acme/shop/pull/42
 ```
 
-Each comment's first line is `<id> <fate> — <location> — <message>`; the second depends on the fate:
+The first line of each comment is `<id> <fate> — <location> — <message>`, and the second line depends on the fate:
 
 ```text
 F2 fixed — `src/app/retry.ts:77` — The backoff has no upper bound
@@ -385,17 +409,17 @@ F4 deferred — `src/gate.ts:12` — The gate reads the config twice
 Taken over by `NEXT_STEPS.md`
 ```
 
-A fixed comment names the commit that carries the fix, its branch and the finding's run id and id (see [When the fix commit is rewritten](#when-the-fix-commit-is-rewritten)). `@` mentions in a message or reason are rendered as code. A call naming several ids posts several comments.
+A fixed comment names the commit that carries the fix, its branch, and the finding's run id and id (see [When the fix commit is rewritten](#when-the-fix-commit-is-rewritten)). An `@` mention in a message or a reason is rendered as code. A call that names several ids posts several comments.
 
 ### Which pull request
 
-The pull request is the one `publication.json` in the run's folder names (its archive copy for an archived run): the one `phax publish-pr` opened, or the one it found already open on the run branch and recorded. phax asks GitHub nothing to find it. A pull request opened by hand with `gh pr create` gets fate comments once `phax publish-pr` has found and recorded it, but its description never gets the Review findings section. Apart from a fix on a merged or closed pull request (below), a pull request is skipped only when `publication.json` does not name it.
+The pull request is the one that `publication.json` in the run's folder names, or its archive copy for an archived run. It is either the one that `phax publish-pr` opened, or the one that it found already open on the run branch and recorded. phax asks GitHub nothing to find it. You may open a pull request by hand with `gh pr create`. It gets fate comments once `phax publish-pr` has found and recorded it, but its description never gets the Review findings section. Apart from a fix on a merged or closed pull request, described below, a pull request is skipped only when `publication.json` does not name it.
 
-A run stays `review_open` until it is archived, even after its pull request was merged on GitHub. So before a fixed finding reaches the pull request, `fix` and `phax finding post` ask GitHub its state (`gh pr view <url> --json state`):
+A run stays `review_open` until it is archived, even after its pull request was merged on GitHub. So before a fixed finding reaches the pull request, `fix` and `phax finding post` ask GitHub for its state with `gh pr view <url> --json state`:
 
-- Open: `fix` pushes and comments as above.
-- Merged or closed: `fix` pushes nothing and posts nothing, because its commit is not in the base branch and the push would bring a deleted branch back. The commit and the fates stay, and the command exits 0 and says so (below). `phax finding post` refuses a fixed finding on a closed pull request. On a merged one it pushes nothing, and posts only when every named fix is found on the base branch; otherwise it refuses, naming the `phax finding fix <run> <id> --commit <sha>` retry.
-- A state that cannot be read fails like a push or a comment (see below): nothing is pushed or posted.
+- When it is open, `fix` pushes and comments as above.
+- When it is merged or closed, `fix` pushes nothing and posts nothing, because its commit is not in the base branch and the push would bring a deleted branch back. The commit and the fates stay, and the command exits 0 and says so, as shown below. `phax finding post` refuses a fixed finding on a closed pull request. On a merged one, it pushes nothing, and posts only when every named fix is found on the base branch. Otherwise it refuses, and names the `phax finding fix <run> <id> --commit <sha>` retry.
+- When the state cannot be read, the call fails as a push or a comment fails (see below), and nothing is pushed or posted.
 
 ```text
 ✓ committed 3fa91c2 fix(review): F2 of gate-retry
@@ -404,23 +428,23 @@ A run stays `review_open` until it is archived, even after its pull request was 
 ○ the pull request is merged: nothing pushed or commented
 ```
 
-`dismiss` and `defer` never ask: their comments claim nothing about the code, so a merged or closed pull request still gets them.
+`dismiss` and `defer` never ask, because their comments claim nothing about the code. So a merged or closed pull request still gets them.
 
 ### When nothing leaves the machine
 
-- With `publish.auto` off, the fate commands push and post nothing and work offline.
-- With no pull request yet, nothing is pushed or posted. The description carries the fates when the pull request is created.
+- With `publish.auto` off, the fate commands push and post nothing, and they work offline.
+- When there is no pull request yet, nothing is pushed or posted. The description carries the fates when the pull request is created.
 - With `publish.pushBranch` false, `fix` neither pushes nor posts, because its commit could not be seen. `dismiss` and `defer` still comment.
 - On a merged or closed pull request, `fix` neither pushes nor posts.
-- `dismiss` and `defer` never push. An archived run's `fix --commit` pushes nothing.
+- `dismiss` and `defer` never push. On an archived run, `fix --commit` pushes nothing.
 
-The `--json` answers of `fix`, `dismiss` and `defer` carry a `pullRequest` field: `{ "kind": "not-posted", "reason": "publish-auto-off" | "no-pull-request" | "push-branch-off" | "pull-request-merged" | "pull-request-closed" }`, or `{ "kind": "posted", "url", "pushed", "comments" }`. Only `fix` answers `pull-request-merged` or `pull-request-closed`.
+The `--json` answers of `fix`, `dismiss` and `defer` carry a `pullRequest` field. It is either `{ "kind": "not-posted", "reason": "publish-auto-off" | "no-pull-request" | "push-branch-off" | "pull-request-merged" | "pull-request-closed" }` or `{ "kind": "posted", "url", "pushed", "comments" }`. Only `fix` answers `pull-request-merged` or `pull-request-closed`.
 
 ### When a push or a comment fails
 
-This covers a pull request state that cannot be read too. The fates stay recorded and a fix's commit stays. The command exits 1 with `✗ pull request not updated: …`, naming the pull request, git's or gh's first line and the ids not posted, and ends with `Retry with: phax finding post <run> <ids>`. Run it: it posts what is left without recording again. When the remote branch has moved, git refuses the push; run `git pull --no-rebase <remote> <branch>` in the run's final worktree first, then retry.
+This section also covers a pull request whose state cannot be read. The fates stay recorded, and a fix's commit stays. The command exits 1 with `✗ pull request not updated: …`. The message names the pull request, the first line of git's or gh's error and the ids that were not posted, and it ends with `Retry with: phax finding post <run> <ids>`. Run that command, which posts what is left without recording again. When the remote branch has moved, git refuses the push. In that case, run `git pull --no-rebase <remote> <branch>` in the run's final worktree first, then retry.
 
-Exit 1 now covers both a fate not recorded and a pull request not updated; under `--json` only the error tag tells them apart. Do not rerun the fate command on a pull request failure, or it records a second, identical fate.
+Exit 1 now covers both a fate that was not recorded and a pull request that was not updated. Under `--json`, only the error tag tells them apart. Do not run the fate command again when the pull request failed, because it would record a second, identical fate.
 
 `phax finding list` never calls GitHub, and findings never block completion, publication or merge.
 
@@ -435,16 +459,16 @@ Exit 1 now covers both a fate not recorded and a pull request not updated; under
 
 ## Where findings come from
 
-A run's reviews of one kind are read from two places:
+phax reads a run's reviews of one kind from two places, which are the records and the run folder, in this order:
 
-- the run's records on the `phax/records/v1` branch, oldest first: every earlier review, so a re-review drops no finding;
-- then the unrecorded reviews kept in the run folder, `code-review.unrecorded-<NN>.json` and `compliance-review.unrecorded-<NN>.json`, oldest first. When a review's record write failed, the next review keeps its file under that name before replacing it, so its findings stay listed;
-- then the review file in the run folder, as the newest, when it differs from the newest record. That is the case when its record write failed, or when records were off.
+- First come the run's records on the `phax/records/v1` branch, oldest first. They hold every earlier review, so a re-review drops no finding.
+- Then come the unrecorded reviews kept in the run folder, `code-review.unrecorded-<NN>.json` and `compliance-review.unrecorded-<NN>.json`, oldest first. When the record write of a review failed, the next review keeps that review's file under this name before it replaces it, so its findings stay listed.
+- Last comes the review file in the run folder, as the newest review, when it differs from the newest record. That is the case when its record write failed, or when records were off.
 
-With records off, only the run folder is read and nothing is kept: a replaced review's findings are no longer listed, and `phax finding list` says so on stderr. When the records branch cannot be read (a missing records clone, a git failure, or a run of another project whose records cannot be located), it reads the run folder alone, says why on stderr, and the document says `"records": "unavailable"`. A review being persisted is never refused for it.
+With records off, phax reads only the run folder and keeps nothing. So the findings of a replaced review are no longer listed, and `phax finding list` says so on stderr. The records branch may also be unreadable, because of a missing records clone, a git failure, or a run of another project whose records cannot be located. phax then reads the run folder alone and says why on stderr, and the document says `"records": "unavailable"`. A review that is being persisted is never refused because of it.
 
-An archived run is read from its archive folder, with the records of its project when they can be read. When the archive folder is gone, only the records are listed, and a note on stderr says so. A run the registry no longer knows cannot be listed.
+An archived run is read from its archive folder, together with the records of its project when they can be read. When the archive folder is gone, only the records are listed, and a note on stderr says so. A run that the registry no longer knows cannot be listed.
 
-A review document `phax finding list` cannot read (a damaged file, or one stamped by a newer phax) is refused with exit 1, naming it. Persisting a new review continues the numbering after the readable ones, with a warning.
+`phax finding list` refuses a review document that it cannot read with exit 1, and names it. Such a document is a damaged file, or one stamped by a newer phax. When phax persists a new review, it continues the numbering after the readable reviews, with a warning.
 
-A fate record phax cannot read refuses the whole run the same way: `phax finding list`, `fix`, `dismiss` and `defer` all exit 1, for every finding of the run. The refusal names the record's path on `phax/records/v1` and its records commit. When a later phax wrote it, upgrade phax.
+A fate record that phax cannot read refuses the whole run in the same way. `phax finding list`, `fix`, `dismiss` and `defer` all exit 1, for every finding of the run. The refusal names the record's path on `phax/records/v1` and its records commit. When a later phax wrote the record, upgrade phax.
