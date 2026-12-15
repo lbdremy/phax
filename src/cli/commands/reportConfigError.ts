@@ -4,10 +4,10 @@ import { type ConfigValidationError, OlderConfigLayersError } from "../../domain
 /** The lines an invalid configuration is reported with: the error, the file it names (when it
  *  names one), and how to fix it: the field, then `phax validate`; the editor checks a layer
  *  against the published schema its `$schema` names, so no command refreshes it. A
- *  configuration with layers in the 0.47 shape is reported by its message alone, which names
- *  each such layer and the command that upgrades them. */
+ *  configuration with layers in the 0.47 shape is reported by its message alone, under an
+ *  `error: ` label: the message names each such layer and the command that upgrades them. */
 function configErrorLines(err: ConfigValidationError): ReadonlyArray<string> {
-  if (err instanceof OlderConfigLayersError) return [`Config error: ${err.message}`];
+  if (err instanceof OlderConfigLayersError) return [`error: ${err.message}`];
   return [
     `Config error: ${err.message}`,
     ...(err.path ? [`  at: ${err.path}`] : []),

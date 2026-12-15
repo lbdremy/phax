@@ -37,12 +37,15 @@ export interface OlderConfigLayer {
   readonly reason: string;
 }
 
-/** The older-shape refusal's text: one line per layer, then the command that upgrades them. */
+/** The older-shape refusal's text, in the order of the error type: the problem, then one line
+ *  per layer with its reason, then the help line with the command that upgrades them, then where
+ *  to read more. A renderer puts its `error: ` label before the first line. */
 function olderConfigLayersMessage(layers: readonly OlderConfigLayer[]): string {
   return [
-    "Configuration written for phax 0.47 or earlier is not read:",
+    "configuration written for phax 0.47 or earlier is not read",
     ...layers.map(({ path, reason }) => `  ${path}: ${reason}`),
-    "Run `phax schema upgrade`, review the change and commit phax.json (see docs/upgrading.md).",
+    "help: run `phax schema upgrade`, review the change, then commit `phax.json`",
+    "more: docs/upgrading.md",
   ].join("\n");
 }
 
