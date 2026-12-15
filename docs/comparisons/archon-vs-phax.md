@@ -1,10 +1,6 @@
 # Archon vs. phax
 
-> A side-by-side comparison, last checked on 2026-11-25 against Archon v0.14.0
-> (2026-11-07) — its website ([archon.diy](https://archon.diy)), and the
-> [README](https://github.com/coleam00/Archon/blob/v0.14.0/README.md) and
-> [docs](https://github.com/coleam00/Archon/tree/v0.14.0/packages/docs-web/src/content/docs)
-> of `coleam00/Archon` at that tag — and phax 0.43.0.
+> This page compares Archon and phax side by side. It was last checked on 2026-11-25 against Archon v0.14.0, dated 2026-11-07, and phax 0.43.0. For Archon, the sources are its website, [archon.diy](https://archon.diy), and the [README](https://github.com/coleam00/Archon/blob/v0.14.0/README.md) and [docs](https://github.com/coleam00/Archon/tree/v0.14.0/packages/docs-web/src/content/docs) of `coleam00/Archon` at that tag.
 
 ## The one-line difference
 
@@ -19,9 +15,7 @@ in Git.
 
 ## What Archon is, concretely
 
-You install a binary (`curl -fsSL https://archon.diy/install | bash`, a
-PowerShell installer on Windows, Homebrew or Docker), add the agent runtimes you
-use (`archon provider add claude`), and run a workflow in any Git repository:
+You install Archon as a binary, either with `curl -fsSL https://archon.diy/install | bash`, with a PowerShell installer on Windows, with Homebrew or with Docker. Then you add the agent runtimes that you use, with a command such as `archon provider add claude`, and you run a workflow in any Git repository:
 
 ```
 archon workflow run archon-ship --branch fix/upload-timeout "<brief>" --detach
@@ -29,72 +23,40 @@ archon workflow run archon-ship --branch fix/upload-timeout "<brief>" --detach
 
 Its README calls it _"a factory builder. You describe how work should get done
 as YAML workflows, and Archon runs them with AI agents, scripts and your
-decisions in the places that need them"_, and states the split: _"The workflow
+decisions in the places that need them"_. It also states how the work is split: _"The workflow
 fixes the steps, the checks and the gates. The agent supplies the judgment
 inside each step."_
 
-A **workflow** is a YAML file in `.archon/workflows/` that lists nodes and their
-dependencies; nodes with no dependency between them normally run in parallel. A
-node is an agent `prompt:` or `command:`, `bash:` or `script:` code (_"No agent,
-no model cost"_), a `loop:`, a `wait:` for a time, an event or a person, a child
-`workflow:`, or `cancel:`. Each agent node can name its own `provider`, `model`
-and `effort`, and nodes hand each other files through `$ARTIFACTS_DIR`. The
-checks are the ones the workflow declares:
+A **workflow** is a YAML file in `.archon/workflows/` that lists nodes and the dependencies between them. Nodes with no dependency between them normally run in parallel. A node can be an agent `prompt:` or `command:`, or it can be `bash:` or `script:` code, which means _"No agent,
+no model cost"_. It can also be a `loop:`, a `wait:` for a time, an event or a person, a child `workflow:`, or `cancel:`. Each agent node can name its own `provider`, `model` and `effort`, and nodes hand each other files through `$ARTIFACTS_DIR`. The checks are the ones that the workflow declares:
 
 - A loop ends on `until_bash`, which the README example glosses as _"your test
-  command; code decides when it is done"_, bounded by `max_iterations`.
-- An approval gate or a `wait: attention` node pauses the run as one attention
-  item, answered from the CLI, the web console or a chat platform.
-- The bundled `sdlc` pack takes an issue to a merged pull request: `archon-ship`
-  plans, implements, reviews the pull request _"through specialist lenses"_,
-  fixes the findings and waits for CI, and `archon-merge-queue` merges through
+  command; code decides when it is done"_. The loop is bounded by `max_iterations`.
+- An approval gate or a `wait: attention` node pauses the run as one attention item. You answer it from the CLI, from the web console or from a chat platform.
+- The bundled `sdlc` pack takes an issue to a merged pull request. Its `archon-ship` workflow plans, implements, reviews the pull request _"through specialist lenses"_, fixes the findings and waits for CI. Then `archon-merge-queue` merges through
   _"a gate that checks the review verdict and CI at the head commit and that the
   base branch is not red"_.
 
 _"Repository runs get their own git worktree by default, so several can work on
 one repository at once."_ The docs add that a worktree _"is not an execution or
 security sandbox"_
-([worktrees](https://github.com/coleam00/Archon/blob/v0.14.0/packages/docs-web/src/content/docs/guides/worktrees.md))
-and that _"Archon runs the Claude Code SDK in `bypassPermissions` mode"_
-([security](https://github.com/coleam00/Archon/blob/v0.14.0/packages/docs-web/src/content/docs/reference/security.md));
-a node can narrow its tools with `allowed_tools` and `denied_tools`. A folder
-project, which has no Git machinery, can run in a Docker container over a
-read-only mount, with an approval before anything is written back.
+([worktrees](https://github.com/coleam00/Archon/blob/v0.14.0/packages/docs-web/src/content/docs/guides/worktrees.md)).
+They also say that _"Archon runs the Claude Code SDK in `bypassPermissions` mode"_
+([security](https://github.com/coleam00/Archon/blob/v0.14.0/packages/docs-web/src/content/docs/reference/security.md)).
+A node can narrow its tools with `allowed_tools` and `denied_tools`. A folder project has no Git machinery, so it can run in a Docker container over a read-only mount instead. In that case, Archon asks for an approval before anything is written back.
 
-Runs start by hand, detached, from a schedule, a GitHub event or a webhook, or
-from Slack, Telegram or Discord. `archon serve` gives a web console and a REST
-API with an OpenAPI spec, and `archon skill add` installs a skill so that your
-coding agent can drive Archon. The README lists what is kept: _"Approval gates,
+You can start a run by hand or detached, and a schedule, a GitHub event or a webhook can start one, as can Slack, Telegram or Discord. `archon serve` gives a web console and a REST API with an OpenAPI spec. `archon skill add` installs a skill, so that your coding agent can drive Archon. The README lists what Archon keeps: _"Approval gates,
 a full event log and transcript for every run, and the cost of every run, all
-stored in your own database"_ (SQLite by default, PostgreSQL if you want it).
+stored in your own database"_. That database is SQLite by default, and PostgreSQL if you want it.
 
-It is MIT-licensed, free and self-hosted (_"One install on your machine or
-server"_), with anonymous telemetry on by default and an opt-out. It runs Claude
-Code, Codex and Pi. The repository has 23,995 stars and 3,545 forks; its docs
-say the current 0.x series is a rewrite of an earlier, different product. Its
-README states that Archon runs built 363 of the 524 pull requests merged into
-the repository between 1 and 19 October 2026: that figure is the project's own.
+Archon is MIT-licensed, free and self-hosted, or in its own words _"One install on your machine or
+server"_. Its anonymous telemetry is on by default, and you can opt out. It runs Claude Code, Codex and Pi. The repository has 23,995 stars and 3,545 forks. Its docs say that the current 0.x series is a rewrite of an earlier product, which was a different one. Its README states that Archon runs built 363 of the 524 pull requests merged into the repository between 1 and 19 October 2026. That figure is the project's own.
 
 ## What phax is, concretely
 
-A compiled CLI (Node launcher + Deno-compiled binary, Effect / TypeScript)
-that **drives** an AI coding agent (Claude Code by default; Codex and Mistral
-Vibe once enabled) through isolated, gated phases. You write a spec and a
-`plan.md` — with the bundled skills, or headlessly with `phax artifact new
-spec|plan --headless --brief` — decide their open questions on the record and
-approve them. `phax run` refuses a plan that is not Approved or has gone Stale,
-then executes each phase in its **own git worktree**, runs your **gate profile**
-(your typecheck, tests, lint) after each phase with a same-session fix loop, and
-reconciles the planned files against the actual diff. A plan can put
-[acceptance tests](../acceptance-phases.md) first: one phase writes them, and a
-later phase must pass them unchanged. The run stops at `review_open` with a
-review handoff, an optional compliance review and code review whose
-[findings](../findings.md) each get an id and a fate, and an optional GitHub PR.
-With records on, every phase leaves its gate results, reconciliation, diff and
-handoff on a `phax/records/v1` branch; every run keeps a cost ledger, and
-[`phax plans estimate`](../plan-estimate.md) prices a plan before it runs. Every
-command answers JSON with a schema under `--json`. phax _is_ the runtime; it
-spawns the agent headlessly, in the foreground, one phase after another.
+phax is a compiled CLI, made of a Node launcher and a Deno-compiled binary, and written with Effect and TypeScript. It **drives** an AI coding agent through isolated, gated phases. That agent is Claude Code by default, and it can be Codex or Mistral Vibe once you enable them. You write a spec and a `plan.md`, either with the bundled skills or headlessly with `phax artifact new spec|plan --headless --brief`. Then you decide their open questions on the record, and you approve them. `phax run` refuses a plan that is not Approved or that has gone Stale. Otherwise it executes each phase in its **own git worktree**, and after each phase it runs your **gate profile**, which is your typecheck, your tests and your lint, with a same-session fix loop. It also reconciles the planned files against the actual diff. A plan can put [acceptance tests](../acceptance-phases.md) first, so that one phase writes them and a later phase must pass them unchanged. The run stops at `review_open`, with a review handoff, an optional compliance review, an optional code review and an optional GitHub PR. Each [finding](../findings.md) of the reviews gets an id and a fate.
+
+When records are turned on, every phase leaves its gate results, reconciliation, diff and handoff on a `phax/records/v1` branch. Every run keeps a cost ledger, and [`phax plans estimate`](../plan-estimate.md) prices a plan before it runs. Every command answers JSON with a schema under `--json`. phax _is_ the runtime, and it spawns the agent headlessly, in the foreground, one phase after another.
 
 ## Side-by-side
 
@@ -122,22 +84,14 @@ spawns the agent headlessly, in the foreground, one phase after another.
 | **Hosted** | Self-hosted, on your machine or a server (Docker and VPS guides); no hosted service on the pages read | None — local only; state under `~/.phax/` |
 | **Footprint** | MIT; binary for macOS, Linux and Windows; SQLite by default; anonymous telemetry, opt-out; 0.x; 23,995 stars | Apache-2.0; npm launcher that downloads a binary; macOS and Linux; GitHub only for pull requests; single-maintainer, pre-1.0 project (0.43.0) |
 
+
 ## The key distinction
 
-Both put a deterministic program, not the agent, in charge of the sequence, and
-both can make a shell command the judge of "done". The difference is **where
+Both put a deterministic program in charge of the sequence instead of the agent, and both can make a shell command the judge of "done". The difference is **where
 the checks come from**:
 
-- **Archon**: from the workflow you write. `until_bash` lets your test command
-  end a loop, a `wait:` puts a person at a gate, and the bundled pack adds
-  review, CI and a merge gate. The engine enforces what the workflow declares;
-  in exchange it runs any process, with triggers, queues, chat, parallel nodes
-  and work that is not code.
-- **phax**: from the tool. Every phase of every run passes the project's gate
-  profile, is reconciled file by file with the plan and leaves a record, and a
-  plan that was not approved, or changed since its approval, does not run. In
-  exchange there is one process, for one kind of work: an approved change to a
-  repository.
+- **Archon** takes them from the workflow that you write. `until_bash` lets your test command end a loop, a `wait:` puts a person at a gate, and the bundled pack adds review, CI and a merge gate. The engine enforces what the workflow declares. In exchange, it runs any process, with triggers, queues, chat, parallel nodes and work that is not code.
+- **phax** takes them from the tool. Every phase of every run passes the project's gate profile, is reconciled file by file with the plan and leaves a record. A plan that was not approved, or that changed since its approval, does not run. In exchange, there is one process for one kind of work, which is an approved change to a repository.
 
 So Archon is closer to a **workflow language and runtime for agent work**, with
 which you build your own process; phax is **verified delegation**, closer to a
@@ -145,45 +99,25 @@ build system with CI-style gates for an approved plan.
 
 ## Where Archon is ahead today
 
-- **Detached runs.** `archon workflow run … --detach` returns at once and
-  `archon workflow wait <run-id>` blocks until the run finishes or needs you.
-  `phax run` stays in the foreground.
-- **Parallel nodes.** Nodes with no dependency between them run in parallel.
-  phax phases run one after another.
-- **Triggers.** Schedules, GitHub events and webhooks start runs. Every phax run
-  is started by a person or a calling agent.
-- **Issue in, merged pull request out.** The `sdlc` pack triages issues, builds
-  them and merges through a queue. phax starts from a spec and a plan and stops
-  at an open pull request.
-- **An attention queue.** `archon workflow attention` lists every paused run
-  with its question and choices. phax has no such list.
-- **A web console and chat.** `archon serve`, and adapters for Slack, Telegram,
-  Discord and GitHub webhooks. phax has no UI and no chat surface.
-- **Workflows you write.** Any process with steps, checks and decisions,
-  including work that is not code. phax's sequence is not configurable.
-- **One task, no plan.** `archon workflow run <workflow> "<message>"` is enough.
-  phax runs only an approved plan.
-- **Spend ceilings.** A `budget:` block (`max_spend_usd`) per run and
-  `maxBudgetUsd` per node. phax estimates and records cost, with no ceiling.
-- **Waiting out a usage limit.** A run that hits a provider usage limit retries
-  by itself at the reset time. phax stops (exit 8) until someone resumes it.
-- **Container isolation.** Folder projects can run in a Docker container with a
-  write-back approval. phax's `isolated` mode is refused today.
-- **Windows and servers.** A Windows installer, Docker and VPS deployment,
-  PostgreSQL, user roles. phax runs locally on macOS and Linux.
-- **A REST API.** With an OpenAPI spec. phax's interface is its CLI and the JSON
-  it answers.
-- **Adoption.** 23,995 stars and 3,545 forks. phax has a single maintainer.
+- **Detached runs.** `archon workflow run … --detach` returns at once, and `archon workflow wait <run-id>` blocks until the run finishes or needs you. `phax run` stays in the foreground.
+- **Parallel nodes.** Nodes with no dependency between them run in parallel. phax phases run one after another.
+- **Triggers.** Schedules, GitHub events and webhooks start runs. Every phax run is started by a person or by a calling agent.
+- **Issue in, merged pull request out.** The `sdlc` pack triages issues, builds them and merges them through a queue. phax starts from a spec and a plan, and it stops at an open pull request.
+- **An attention queue.** `archon workflow attention` lists every paused run with its question and its choices. phax has no such list.
+- **A web console and chat.** Archon has `archon serve`, and adapters for Slack, Telegram, Discord and GitHub webhooks. phax has no UI and no chat surface.
+- **Workflows you write.** A workflow can be any process with steps, checks and decisions, including work that is not code. phax's sequence is not configurable.
+- **One task, no plan.** `archon workflow run <workflow> "<message>"` is enough to start work. phax runs only an approved plan.
+- **Spend ceilings.** A `budget:` block sets `max_spend_usd` for a run, and `maxBudgetUsd` sets a ceiling for a node. phax estimates and records cost, but it has no ceiling.
+- **Waiting out a usage limit.** When a run hits a provider's usage limit, it retries by itself at the reset time. phax stops with exit 8 until someone resumes it.
+- **Container isolation.** Folder projects can run in a Docker container, with an approval before anything is written back. phax refuses its `isolated` mode today.
+- **Windows and servers.** Archon has a Windows installer, Docker and VPS deployment, PostgreSQL and user roles. phax runs locally on macOS and Linux.
+- **A REST API.** Archon's REST API comes with an OpenAPI spec. phax's interface is its CLI and the JSON that it answers.
+- **Adoption.** Archon has 23,995 stars and 3,545 forks. phax has a single maintainer.
 
 ## When each fits
 
-- **Archon** if you want to write your own process once — issue triage, queues,
-  review, merge, or work that is not code — and have runs start from triggers
-  or chat, run in parallel, and come to you only for the decisions you own.
-- **phax** if you want each step of an approved change to pass your own commands
-  before the next one starts, with a file-by-file account of plan against diff
-  and a history in Git — i.e., you trade triggers, parallelism and a console
-  for a gate and a reconciliation on every phase, and for records.
+- **Archon** fits if you want to write your own process once and have runs follow it. That process can cover issue triage, queues, review and merge, or work that is not code. Runs then start from triggers or chat, run in parallel, and come to you only for the decisions that you own.
+- **phax** fits if you want each step of an approved change to pass your own commands before the next one starts. You also get a file-by-file account of the plan against the diff, and a history in Git. In other words, you trade triggers, parallelism and a console for a gate and a reconciliation on every phase, and for records.
 
 ## Two things worth noting
 
@@ -192,11 +126,4 @@ build system with CI-style gates for an approved plan.
    exit code and JSON answer: Archon would bring the trigger, the queue and the
    attention item, phax the per-phase gates, the reconciliation and the records.
    No such workflow ships with either tool.
-2. **Relative to Spec Kit and OpenSpec** (see
-   [`spec-kit-vs-phax.md`](./spec-kit-vs-phax.md) and
-   [`openspec-vs-phax.md`](./openspec-vs-phax.md)): Spec Kit's workflow runner
-   (YAML pipelines of command, prompt, shell and gate steps) is the nearest
-   relative of Archon's workflows. Archon goes further on the run side (a
-   worktree per run, detached runs, triggers, stored transcripts and cost);
-   Spec Kit and OpenSpec go further on the spec side, where Archon has no
-   artifact.
+2. **Relative to Spec Kit and OpenSpec**, which [`spec-kit-vs-phax.md`](./spec-kit-vs-phax.md) and [`openspec-vs-phax.md`](./openspec-vs-phax.md) compare with phax, Spec Kit's workflow runner is the nearest relative of Archon's workflows. That runner runs YAML pipelines of command, prompt, shell and gate steps. Archon goes further on the run side, with a worktree per run, detached runs, triggers, and stored transcripts and cost. Spec Kit and OpenSpec go further on the spec side, where Archon has no artifact.

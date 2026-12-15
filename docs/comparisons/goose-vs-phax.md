@@ -1,12 +1,6 @@
 # Goose vs. phax
 
-> A side-by-side comparison, last checked on 2026-11-25 against Goose v1.61.0
-> (2026-11-25) — its README and the docs sources under `documentation/docs/` in
-> [`aaif-goose/goose`](https://github.com/aaif-goose/goose) (formerly
-> `block/goose`), published at [goose-docs.ai](https://goose-docs.ai), chiefly
-> the [recipe reference](https://goose-docs.ai/docs/guides/recipes/recipe-reference)
-> and the [subrecipes](https://goose-docs.ai/docs/guides/recipes/subrecipes)
-> guide — and phax 0.43.0.
+> This page compares Goose and phax side by side. It was last checked on 2026-11-25 against phax 0.43.0 and Goose v1.61.0, dated 2026-11-25. For Goose, the sources are its README and the docs sources under `documentation/docs/` in [`aaif-goose/goose`](https://github.com/aaif-goose/goose), which was formerly `block/goose`. Those docs are published at [goose-docs.ai](https://goose-docs.ai), and the pages read most closely are the [recipe reference](https://goose-docs.ai/docs/guides/recipes/recipe-reference) and the [subrecipes](https://goose-docs.ai/docs/guides/recipes/subrecipes) guide.
 
 ## The one-line difference
 
@@ -21,75 +15,30 @@ pass the project's gate before it commits.
 
 ## What Goose is, concretely
 
-You install the desktop app (macOS, Linux, Windows) or the CLI
-(`brew install block-goose-cli`, or an install script), configure a model
-provider and start a session. Its README: _"goose is a general-purpose agent
-for coding, research, writing, automation, and data analysis."_ It connects
-tools through MCP extensions, loads local models in-process or connects to
-_"over 85 providers"_, and can be the agent behind another application over
-the Agent Client Protocol (`goose acp`). It is _"part of the Agentic AI
-Foundation (AAIF) at the Linux Foundation"_.
+You install the desktop app, which runs on macOS, Linux and Windows, or you install the CLI with `brew install block-goose-cli` or an install script. Then you configure a model provider and start a session. Its README says that _"goose is a general-purpose agent for coding, research, writing, automation, and data analysis."_ It connects tools through MCP extensions. It can load local models in-process, or it can connect to _"over 85 providers"_. It can also be the agent behind another application, over the Agent Client Protocol with `goose acp`. Goose is _"part of the Agentic AI Foundation (AAIF) at the Linux Foundation"_.
 
-A [recipe](https://goose-docs.ai/docs/guides/recipes/recipe-reference) is a
-YAML or JSON file — _"reusable goose configurations that package up
-instructions and settings so the setup can be easily shared and launched by
-others"_ — that you write by hand or fill in from the desktop app:
+A [recipe](https://goose-docs.ai/docs/guides/recipes/recipe-reference) is a YAML or JSON file. The docs describe recipes as _"reusable goose configurations that package up instructions and settings so the setup can be easily shared and launched by others"_. You write a recipe by hand, or you fill it in from the desktop app. The first command below runs a recipe, and the second validates one:
 
 ```bash
 goose run --recipe recipe.yaml --params environment=production --params region=us-west-2
 goose recipe validate my-recipe.yaml
 ```
 
-Beside `instructions`, `prompt`, `parameters`, `extensions` and `settings`
-(the provider and model for this recipe), three fields matter here:
+A recipe has the fields `instructions`, `prompt`, `parameters`, `extensions` and `settings`, and `settings` holds the provider and model for the recipe. Three more fields matter for this comparison:
 
-- `retry` — _"enables recipes to automatically retry execution if success
-  criteria are not met."_ Its `checks` are shell commands (_"currently only
-  "shell" is supported"_) that _"must exit with code 0 for success"_, run after
-  the agent finishes. If one fails and attempts remain, goose runs the
-  optional `on_failure` command, clears the conversation (_"Reset the agent's
-  message history to initial state"_) and starts again, up to `max_retries`.
-- `response` — a `json_schema` with which a recipe can _"enforce a final
-  structured JSON output"_.
-- `sub_recipes` — _"goose generates a tool for each subrecipe"_, and the agent
-  calls them; each runs _"in a separate session with its own context"_, with
-  no nesting, and several can run in parallel across up to 10 workers.
-  _"Subrecipes are an experimental feature in active development."_
+- **`retry`** _"enables recipes to automatically retry execution if success criteria are not met."_ Its `checks` are shell commands that _"must exit with code 0 for success"_, and they run after the agent finishes. Only shell checks exist, since the docs say _"currently only "shell" is supported"_. If a check fails and attempts remain, goose runs the optional `on_failure` command and clears the conversation, which the docs describe as _"Reset the agent's message history to initial state"_. Then it starts again, up to `max_retries`.
+- **`response`** holds a `json_schema`, with which a recipe can _"enforce a final structured JSON output"_.
+- **`sub_recipes`** become tools, because _"goose generates a tool for each subrecipe"_, and the agent calls them. Each sub-recipe runs _"in a separate session with its own context"_, and sub-recipes cannot be nested. Several of them can run in parallel, across up to 10 workers. _"Subrecipes are an experimental feature in active development."_
 
-`goose run` exits when the task is complete, can answer as `json` or
-`stream-json`, and a recipe can run on a cron schedule (`goose schedule add`).
-What the agent may do is set by a
-[permission mode](https://goose-docs.ai/docs/guides/managing-tools/goose-permissions):
-_"`Autonomous Mode` is applied by default."_ Sessions are kept in a local
-SQLite database. The recipe pages read describe no Git worktree, branch,
-commit or pull request made by goose around a recipe run.
+`goose run` exits when the task is complete, and it can answer as `json` or `stream-json`. A recipe can also run on a cron schedule, with `goose schedule add`. What the agent may do is set by a [permission mode](https://goose-docs.ai/docs/guides/managing-tools/goose-permissions), and the docs say that _"`Autonomous Mode` is applied by default."_ Sessions are kept in a local SQLite database. The recipe pages that were read describe no Git worktree, branch, commit or pull request that goose makes around a recipe run.
 
-Goose is Apache-2.0 and free; you pay your model provider, or use a Claude Code
-or Codex subscription through its
-[ACP providers](https://goose-docs.ai/docs/guides/acp-providers). The
-repository dates from 2024-08-23, has 56,970 stars and 6,666 forks, and
-published four releases between 2026-11-17 and 2026-11-25.
+Goose is Apache-2.0 and free. You pay your model provider, or you use a Claude Code or Codex subscription through its [ACP providers](https://goose-docs.ai/docs/guides/acp-providers). The repository dates from 2024-08-23, and it has 56,970 stars and 6,666 forks. It published four releases between 2026-11-17 and 2026-11-25.
 
 ## What phax is, concretely
 
-A compiled CLI (Node launcher + Deno-compiled binary, Effect / TypeScript)
-that **drives** an AI coding agent (Claude Code by default; Codex and Mistral
-Vibe once enabled) through isolated, gated phases. You write a spec and a
-`plan.md` — with the bundled skills, or headlessly with `phax artifact new
-spec|plan --headless --brief` — decide their open questions on the record and
-approve them. `phax run` refuses a plan that is not Approved or has gone Stale,
-then executes each phase in its **own Git worktree**, runs your project's
-**gate profile** after it with a same-session fix loop, commits only on a green
-gate, and reconciles the planned files against the actual diff. A plan can
-declare an [acceptance phase](../acceptance-phases.md), whose tests a later
-phase must pass without rewriting them, and a stop for a person (an interactive
-phase, or `--hold` at run time). The run ends at review with its last phase
-open: a compliance review against the plan and a code review (both optional)
-whose [findings](../findings.md) each get an id and a fate, and an optional
-GitHub pull request. Every run keeps a cost ledger and, with records turned
-on, every phase leaves its gates, reconciliation, diff and handoff on a
-`phax/records/v1` branch. Every command answers JSON with a schema under
-`--json`. phax _is_ the runtime; it spawns the agent headlessly.
+phax is a compiled CLI, made of a Node launcher and a Deno-compiled binary, and written with Effect and TypeScript. It **drives** an AI coding agent through isolated, gated phases. That agent is Claude Code by default, and it can be Codex or Mistral Vibe once you enable them. You write a spec and a `plan.md`, either with the bundled skills or headlessly with `phax artifact new spec|plan --headless --brief`. Then you decide their open questions on the record, and you approve them. `phax run` refuses a plan that is not Approved or that has gone Stale. Otherwise it executes each phase in its **own Git worktree**, and it runs your project's **gate profile** after each phase, with a same-session fix loop. A phase commits only when its gate is green, and phax reconciles the planned files against the actual diff.
+
+A plan can declare an [acceptance phase](../acceptance-phases.md), whose tests a later phase must pass without rewriting them. A plan can also declare a stop for a person, either as an interactive phase or with `--hold` at run time. The run ends at review, with its last phase open. At that point phax can run a compliance review against the plan and a code review, which are both optional, and each of their [findings](../findings.md) gets an id and a fate. It can also open a GitHub pull request, which is optional too. Every run keeps a cost ledger. When records are turned on, every phase leaves its gates, reconciliation, diff and handoff on a `phax/records/v1` branch. Every command answers JSON with a schema under `--json`. phax _is_ the runtime, and it spawns the agent headlessly.
 
 ## Side-by-side
 
@@ -119,20 +68,10 @@ on, every phase leaves its gates, reconciliation, diff and handoff on a
 
 ## The key distinction
 
-Both can make a shell command's exit code, not the model's word, decide
-whether work is done. The difference is **what the check is attached to, and
-who sequences the work**:
+Both can let a shell command's exit code decide whether work is done, instead of the model's word. The difference is **what the check is attached to, and who sequences the work**:
 
-- **Goose** attaches the check to a recipe, when its author writes a `retry`
-  block; a recipe without one has no check. The checks run once the agent has
-  finished, and a failure starts the recipe again from a clean history, up to
-  `max_retries`. Inside the run the agent sequences itself, including which
-  sub-recipe to call and when.
-- **phax** attaches the check to the project: the gate profile in `phax.json`
-  runs after every phase of every plan, and its failure goes back to the same
-  session, which fixes its own work. The order is the plan's, held by code;
-  each phase has its own worktree, and the files it changed are reconciled
-  with the files it planned.
+- **Goose** attaches the check to a recipe, when the recipe's author writes a `retry` block, so a recipe without one has no check. The checks run once the agent has finished. When one fails, the recipe starts again from a clean history, up to `max_retries`. Inside the run, the agent sequences its own work, which includes deciding which sub-recipe to call and when.
+- **phax** attaches the check to the project. The gate profile in `phax.json` runs after every phase of every plan, and when it fails, the failure goes back to the same session, which fixes its own work. The order of the work is the plan's, and code holds it. Each phase has its own worktree, and phax reconciles the files that the phase changed with the files that it planned.
 
 So Goose is closer to a **general agent with reusable task definitions that
 can carry their own pass conditions**; phax is not an agent but **verified
@@ -141,34 +80,20 @@ through.
 
 ## Where Goose is ahead today
 
-- It is the agent: one install brings the model loop, the tools and the
-  recipes. phax needs a vendor's agent CLI on your `$PATH`.
-- Model breadth: _"over 85 providers"_ and local models loaded in-process;
-  phax drives three vendor CLIs.
-- Tools through MCP extensions; a phax run in its default mode has no MCP.
-- A desktop app, and Windows support; phax is a CLI for macOS and Linux.
-- One file is enough: a recipe runs with one command, on any task (research,
-  writing, data analysis). phax runs changes to a Git repository, from an
-  approved plan.
-- Parallel sub-recipes (up to 10 workers, experimental) and subagents; phax
-  runs phases one after another.
-- Recipes on a cron schedule (`goose schedule add`); nothing starts a phax run
-  on a schedule.
-- An ACP server (`goose acp`), so another application can use goose as its
-  agent; phax has no server.
-- Adoption and governance: 56,970 GitHub stars and 6,666 forks on 2026-11-25,
-  under the Linux Foundation's AAIF; phax is a single-maintainer project.
+- It is the agent, so one install brings the model loop, the tools and the recipes. phax needs a vendor's agent CLI on your `$PATH`.
+- It reaches more models, with _"over 85 providers"_ and local models loaded in-process. phax drives three vendor CLIs.
+- It brings tools through MCP extensions. A phax run in its default mode has no MCP.
+- It has a desktop app, and it supports Windows. phax is a CLI for macOS and Linux.
+- One file is enough, because a recipe runs with one command, on any task, such as research, writing or data analysis. phax runs changes to a Git repository, from an approved plan.
+- It runs sub-recipes in parallel, across up to 10 workers, as an experimental feature, and it has subagents. phax runs phases one after another.
+- It runs recipes on a cron schedule, with `goose schedule add`. Nothing starts a phax run on a schedule.
+- It has an ACP server, `goose acp`, so another application can use goose as its agent. phax has no server.
+- It has wider adoption and a governance body. On 2026-11-25 it had 56,970 GitHub stars and 6,666 forks, and it sits under the Linux Foundation's AAIF. phax is a single-maintainer project.
 
 ## When each fits
 
-- **Goose** if you want one agent for many kinds of work, on the model of your
-  choice, with MCP tools and a desktop app, and reusable recipes — some of
-  which you close with shell checks and a retry bound.
-- **phax** if the work is a code change you want to hand to Claude Code, Codex
-  or Mistral Vibe and get back checked: every phase behind your project's gate
-  in its own worktree, files reconciled against the plan, findings with a
-  fate, the history in Git. You trade the agent's breadth, its tools and its
-  parallelism for that.
+- **Goose** fits if you want one agent for many kinds of work, on the model of your choice, with MCP tools and a desktop app. It also gives you reusable recipes, and you can close some of them with shell checks and a retry bound.
+- **phax** fits if the work is a code change that you want to hand to Claude Code, Codex or Mistral Vibe and get back checked. Every phase sits behind your project's gate in its own worktree, the files are reconciled against the plan, the findings get a fate, and the history stays in Git. You trade the agent's breadth, its tools and its parallelism for that.
 
 ## Two things worth noting
 
@@ -179,10 +104,4 @@ through.
    the outcome, the compliance verdict and each finding's fate. The reverse
    does not exist: phax cannot run Goose as the agent of a phase. This pairing
    has not been tried for this page.
-2. **Relative to Spec Kit and OpenSpec** (see
-   [`spec-kit-vs-phax.md`](./spec-kit-vs-phax.md) and
-   [`openspec-vs-phax.md`](./openspec-vs-phax.md)): those are spec layers that
-   run inside an agent, the kind of program Goose is. A recipe is not a spec: it
-   packages a session's instructions, tools and settings, where a spec states
-   what to build. Its `retry` checks are nearest to the `shell` steps of a
-   Spec Kit workflow: a command the author adds.
+2. **Relative to Spec Kit and OpenSpec**, which [`spec-kit-vs-phax.md`](./spec-kit-vs-phax.md) and [`openspec-vs-phax.md`](./openspec-vs-phax.md) compare with phax, the two of them are spec layers that run inside an agent, and Goose is that kind of program. A recipe is not a spec, because it packages a session's instructions, tools and settings, while a spec states what to build. A recipe's `retry` checks are nearest to the `shell` steps of a Spec Kit workflow, since each is a command that the author adds.

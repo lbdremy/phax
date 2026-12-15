@@ -1,29 +1,14 @@
 # phax and agentic engineering practice
 
-> Where phax stands against the practices the literature on coding agents names, last checked on 2026-10-29
-> against phax 0.30.0 and the sources linked below. Each row gives the practice in the words of its source, what
-> phax does about it, and a status: **covered**, **partial**, or **not yet**. Only what phax ships counts as
-> covered.
+> This page sets phax against the practices that the literature on coding agents names. It was last checked on 2026-10-29 against phax 0.30.0 and against the sources linked below. Each row of its tables gives the practice in the words of its source, then what phax does about it, then a status. The status is **covered**, **partial** or **not yet**, and only what phax ships counts as covered.
 
 ## The one-line position
 
-**phax structures the work before the agent writes, and checks it with programs after.** A spec and a plan are
-approved before a run starts; each phase runs in its own worktree and must pass your gates before the next one
-starts; sequencing, gates, retries and state are plain code. The agent is the only non-deterministic part.
+**phax structures the work before the agent writes, and checks it with programs after.** A spec and a plan are approved before a run starts. Each phase then runs in its own worktree, and it must pass your gates before the next phase starts. The sequencing, the gates, the retries and the state are plain code, so the agent is the only part that is not deterministic.
 
-phax calls this **verified delegation**: you hand a change to a coding agent and get back what programs checked,
-not what the agent says it did. Google DeepMind's [Intelligent AI Delegation](https://arxiv.org/abs/2602.11865)
-(February 2026) asks delegation for "verifiable task execution" and ends its lifecycle in "verifiable task
-completion"; the gates, the planned-vs-done reconciliation and the fate of every finding are phax's answer for code.
-Elsewhere, verified delegation means proving whom an agent acts for and what it may do
-([Authenticated Delegation and Authorized AI Agents](https://arxiv.org/abs/2501.09674), January 2025). In phax, what
-is verified is the result, not the mandate.
+phax calls this **verified delegation**. You hand a change to a coding agent, and what you get back is what programs checked, not what the agent says it did. Google DeepMind's [Intelligent AI Delegation](https://arxiv.org/abs/2602.11865), published in February 2026, asks delegation for "verifiable task execution" and ends its lifecycle in "verifiable task completion". For code, phax answers that call with the gates, the reconciliation of what was planned against what was done, and the fate of every finding. Elsewhere, verified delegation means proving whom an agent acts for and what it may do, as in [Authenticated Delegation and Authorized AI Agents](https://arxiv.org/abs/2501.09674), published in January 2025. In phax, what is verified is the result, not the mandate.
 
-Birgitta Böckeler splits a coding agent's harness into **guides**, feedforward controls that "anticipate the
-agent's behaviour and aim to steer it before it acts", and **sensors**, feedback controls that "observe after the
-agent acts and help it self-correct"; each is **computational** ("deterministic and fast, run by the CPU") or
-**inferential** (AI review, LLM as judge) ([Harness engineering for coding agent users](https://martinfowler.com/articles/harness-engineering.html),
-April 2026). In those terms:
+Birgitta Böckeler splits a coding agent's harness into two kinds of control in [Harness engineering for coding agent users](https://martinfowler.com/articles/harness-engineering.html), published in April 2026. **Guides** are feedforward controls that "anticipate the agent's behaviour and aim to steer it before it acts". **Sensors** are feedback controls that "observe after the agent acts and help it self-correct". Each guide or sensor is either **computational**, which she describes as "deterministic and fast, run by the CPU", or **inferential**, such as an AI review or an LLM used as a judge. In those terms, phax's parts fall as follows:
 
 | | Computational | Inferential |
 |---|---|---|
@@ -102,22 +87,11 @@ April 2026). In those terms:
 
 ## What phax keeps as models improve
 
-The literature asks harnesses to shed what the models no longer need: "every component in a harness encodes an
-assumption about what the model can't do on its own" (Harness design for long-running application development).
-The same post drops its sprints and its context resets, keeps its planner and its evaluator, and moves the
-evaluator to the end of the run, where it "is worth the cost when the task sits beyond what the current model does
-reliably solo". The Claude Code docs end on a table of advice to stop following; every row is a prompting habit,
-and a rule that cannot bend becomes a hook or a deny rule.
+The literature asks harnesses to shed what the models no longer need. Harness design for long-running application development puts the reason this way: "every component in a harness encodes an assumption about what the model can't do on its own". The same post drops its sprints and its context resets, but it keeps its planner and its evaluator. It moves the evaluator to the end of the run, where the evaluator "is worth the cost when the task sits beyond what the current model does reliably solo". The Claude Code docs end on a table of advice to stop following. Every row of that table is a prompting habit, and in those docs a rule that cannot bend becomes a hook or a deny rule.
 
 phax draws the same line:
 
-- **The computational sensors stay.** Your gates and the acceptance step do not encode an assumption about the model;
-  they encode what the change must pass. A better model passes them more often, so they cost fewer fix attempts.
-  A model that is better at its work is also better at gaming a weak check, which is why the judge stays apart
-  from the maker.
-- **The inferential sensors are yours to weigh.** The compliance review and the code review are optional per
-  project (`phax.json`), and each takes its own model and effort.
-- **The intent stays.** The spec and the plan are the person's decision and what every check is read against.
-- **The guidance is a dial.** How much the plan spells out, and which model runs each phase, is a choice of yours
-  that changes with the models and their prices. A detailed plan written once by a strong model can let a cheaper
-  model run the phases; a thinner plan leans more on the gates and the fix loop.
+- **The computational sensors stay.** Your gates and the acceptance step do not encode an assumption about the model, because they encode what the change must pass. A better model passes them more often, so they cost fewer fix attempts. But a model that is better at its work is also better at gaming a weak check, which is why the judge stays apart from the maker.
+- **The inferential sensors are yours to weigh.** Each project turns the compliance review and the code review on or off in `phax.json`, and each review takes its own model and effort.
+- **The intent stays.** The spec and the plan are the person's decision, and every check is read against them.
+- **The guidance is a dial.** You choose how much the plan spells out and which model runs each phase, and that choice changes with the models and their prices. A detailed plan that a strong model writes once can let a cheaper model run the phases. A thinner plan leans more on the gates and the fix loop.
