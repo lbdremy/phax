@@ -142,7 +142,7 @@ export function renderArtifactStatus(document: ArtifactStatusFile): string {
 }
 
 const STATUS_HELP =
-  "Reports an artifact's kind (spec or plan), current status, and the legal transitions from that status (an Approved spec or plan lists Draft, reached with phax artifact reopen).\n\nRead-only — no side effects.";
+  "phax artifact status reports whether an artifact is a spec or a plan, its current status and the legal transitions from that status. An Approved spec or plan lists Draft, which phax artifact reopen reaches.\n\nThe command only reads, and changes nothing.";
 
 const STATUS_TOPICS = [
   {
@@ -161,7 +161,7 @@ const STATUS_TOPICS = [
 
 export const artifactStatusCommand = defineCommand({
   name: "status",
-  summary: "Report an artifact's kind, current status, and legal transitions",
+  summary: "Report an artifact's kind, current status and legal transitions",
   help: STATUS_HELP,
   topics: STATUS_TOPICS,
   examples: [

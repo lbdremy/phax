@@ -35,7 +35,7 @@ describe("phaxProgram", () => {
       jsonSchema: "program",
       help: "Print the phax.usage.kdl CLI spec and exit",
       formatHelp:
-        "Format for --usage output: kdl (default, no external dependency) or json (requires the usage CLI)",
+        "Print --usage as kdl, which needs nothing else, or as json, which needs the usage CLI",
       formatDefault: "kdl",
       minUsageVersion: "1.0.0",
       groups: "plain",

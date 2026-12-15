@@ -217,7 +217,7 @@ describe("the plans group", () => {
 
     expect(result.status).toBe(64);
     expect(result.stdout).toBe("");
-    expect(result.stderr).toContain("Parent command for reporting on plans");
+    expect(result.stderr).toContain("phax plans groups the commands that report on plans");
     expect(result.stderr).toContain("Examples:");
     for (const name of ["status", "overlap", "lint", "overview", "estimate"]) {
       expect(result.stderr).toContain(name);

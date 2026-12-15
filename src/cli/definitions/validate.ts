@@ -83,7 +83,7 @@ const ValidateFlags = Schema.Struct({
   plan: Schema.optionalKey(
     Schema.String.annotate({
       identifier: "path",
-      description: "Also validate a phax-plan.json at this path",
+      description: "Validate the phax-plan.json at this path too",
     }),
   ),
 });
@@ -95,9 +95,8 @@ const OptionalPath = Schema.Struct({
 
 export const validateCommand = defineHomeCommand({
   name: "validate",
-  summary:
-    "Validate phax.json and its user overlays without any side effects; pass --plan to also validate a phax-plan.json",
-  help: "Checks that the configuration decodes and, with --plan, that the given phax-plan.json decodes. The config layers (phax.json, phax.local.json and the phax home's config.json, which is ~/.phax/config.json unless PHAX_HOME is set) are merged and decoded; a user overlay that carries assignments is refused, because assignments is accepted only in phax.json.\n\nExits 0 when everything is valid, 2 otherwise.\n\nSide effects: none.",
+  summary: "Validate phax.json and its user overlays, and a phax-plan.json with --plan",
+  help: "phax validate merges the config layers and checks that they decode. The layers are phax.json, phax.local.json and the phax home's config.json, which is ~/.phax/config.json unless PHAX_HOME is set. A user overlay that carries assignments is refused, because assignments is accepted only in phax.json. With --plan, it also checks that the given phax-plan.json decodes.\n\nIt exits 0 when everything is valid and 2 otherwise. It has no side effects.",
   topics: [
     {
       name: "protected-paths",

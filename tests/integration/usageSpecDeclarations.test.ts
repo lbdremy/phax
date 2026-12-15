@@ -221,11 +221,139 @@ const DOCS_REWRITE_RUN_FLAGS: ReadonlyArray<readonly [string, string]> = [
   ["run", "flag --allow-skill-edits "],
 ];
 
+/** docs-rewrite (phase-12): the help of every command family is rewritten with the write-docs
+ *  skill. Only the help text of these declarations changes, never a flag, argument, choice or
+ *  default. */
+const DOCS_REWRITE_HELP_HEADS: ReadonlyArray<readonly [string, ReadonlyArray<string>]> = [
+  ["", ["flag --usage-format "]],
+  ["adjust-plan", ["arg <plan> ", "flag --effort ", "flag --landed ", "long_help "]],
+  ["agent probe", ['help "', "long_help "]],
+  ["agent resolve", ["flag --effort ", "flag --model ", 'help "', "long_help "]],
+  [
+    "agent setup providers",
+    [
+      "flag --dry-run ",
+      "flag --prune ",
+      "flag --with-routing ",
+      "flag --yes ",
+      'help "',
+      "long_help ",
+    ],
+  ],
+  ["architecture", ["arg [path]... ", 'help "', "long_help "]],
+  ["archive", ['help "', "long_help "]],
+  ["artifact abandon", ['help "', "long_help "]],
+  ["artifact approve", ["flag --by ", "long_help "]],
+  ["artifact complete", ['help "', "long_help "]],
+  ["artifact decide", ["flag --by ", "flag --model ", "flag --question ", "long_help "]],
+  ["artifact migrate-approvals", ['help "', "long_help "]],
+  ["artifact migrate-documents", ["flag --gate-profile ", 'help "', "long_help "]],
+  [
+    "artifact new plan",
+    [
+      "flag --brief ",
+      "flag --effort ",
+      "flag --headless ",
+      "flag --last ",
+      "flag --model ",
+      "flag --not-last ",
+      "flag --spec ",
+      "long_help ",
+    ],
+  ],
+  [
+    "artifact new spec",
+    ["flag --brief ", "flag --effort ", "flag --headless ", "flag --model ", "long_help "],
+  ],
+  ["artifact new", ["long_help "]],
+  ["artifact reopen", ["flag --by ", "long_help "]],
+  ["artifact revise", ["flag --amendment ", "flag --by ", "flag --model ", 'help "', "long_help "]],
+  ["artifact schema", ['help "', "long_help "]],
+  ["artifact stale", ['help "', "long_help "]],
+  ["artifact status", ['help "', "long_help "]],
+  ["artifact", ["long_help "]],
+  ["brief", ["arg [path]... ", 'help "', "long_help "]],
+  ["completions", ["arg <shell> ", 'help "', "long_help "]],
+  ["cost backfill", ["long_help "]],
+  ["cost", ["long_help "]],
+  ["enter", ["long_help "]],
+  ["enter-phase", ["arg <phase-id> ", "flag --new-session ", "long_help "]],
+  ["finding defer", ["arg [id]... ", "flag --by ", "flag --to ", "flag --why ", "long_help "]],
+  ["finding dismiss", ["arg [id]... ", "flag --by ", "flag --why ", "long_help "]],
+  [
+    "finding fix",
+    ["arg [operand]... ", "flag --body ", "flag --by ", "flag --message ", "long_help "],
+  ],
+  ["finding list", ["long_help "]],
+  ["finding post", ["arg [id]... ", "long_help "]],
+  [
+    "handoff add",
+    ["arg <field> ", "arg <value> ", "flag --names ", "flag --why ", 'help "', "long_help "],
+  ],
+  ["handoff check", ["arg [file] ", 'help "', "long_help "]],
+  ["handoff deviations", ["long_help "]],
+  ["handoff justify", ["arg <path>... ", "flag --replace ", "flag --why ", "long_help "]],
+  ["handoff", ['help "', "long_help "]],
+  ["init", ["long_help "]],
+  ["ls", ["flag --linked ", "long_help "]],
+  ["open", ["long_help "]],
+  ["path", ['help "', "long_help "]],
+  ["plans estimate", ["long_help "]],
+  ["plans lint", ["long_help "]],
+  ["plans overlap", ["long_help "]],
+  ["plans overview", ["long_help "]],
+  ["plans status", ["flag --apply ", "long_help "]],
+  ["plans", ["long_help "]],
+  [
+    "prune",
+    [
+      "arg [short-name]... ",
+      "flag --dry-run ",
+      "flag --force ",
+      "flag --yes ",
+      'help "',
+      "long_help ",
+    ],
+  ],
+  ["publish-pr", ['help "', "long_help "]],
+  ["records explain", ["arg <sha> ", "flag --briefs ", 'help "', "long_help "]],
+  ["records init", ["flag --force ", 'help "', "long_help "]],
+  ["records list", ["flag --run ", 'help "', "long_help "]],
+  ["records status", ['help "', "long_help "]],
+  ["records sync", ["flag --replay "]],
+  ["report", ['help "', "long_help "]],
+  ["reset-phase", ["arg [phase-id] ", "flag --dry-run ", "flag --yes ", "long_help "]],
+  [
+    "resume",
+    [
+      "flag --dry-run ",
+      "flag --provider-priority ",
+      "flag --skip-acceptance ",
+      "flag --yes ",
+      "long_help ",
+    ],
+  ],
+  ["review-code", ["flag --effort ", "flag --headless ", "long_help "]],
+  ["review-compliance", ["long_help "]],
+  ["schema upgrade", ['help "', "long_help "]],
+  ["security", ['help "']],
+  ["session-info", ["flag --debug ", 'help "', "long_help "]],
+  ["shell", ["flag --shell ", "long_help "]],
+  ["skills install", ["arg [skill] ", "flag --scope ", "flag --target "]],
+  ["unlock", ['help "', "long_help "]],
+  ["validate", ["flag --plan ", 'help "', "long_help "]],
+];
+
+const DOCS_REWRITE_HELP: ReadonlyArray<readonly [string, string]> = DOCS_REWRITE_HELP_HEADS.flatMap(
+  ([path, heads]) => heads.map((each) => [path, each] as const),
+);
+
 /** What the committed file may declare beyond the frozen one: a path and a declaration's head
  *  (its kind and key). */
 const ALLOWED_ADDITIONS: ReadonlyArray<readonly [string, string]> = [
   ...STAMPED_CONFIG_REWORDINGS,
   ...DOCS_REWRITE_RUN_FLAGS,
+  ...DOCS_REWRITE_HELP,
   // The program's version follows package.json from release to release.
   ["", 'version "'],
   // positioning: the root `about` is now the agent pitch from the positioning store.
@@ -313,6 +441,7 @@ const ALLOWED_REWORDINGS: ReadonlyArray<readonly [string, string]> = [
   ...CONFIRMATION_REWORDINGS,
   ...STAMPED_CONFIG_REWORDINGS,
   ...DOCS_REWRITE_RUN_FLAGS,
+  ...DOCS_REWRITE_HELP,
 ];
 
 /** agent-cli-ergonomics §5.15: every command's long help now holds its short help, so it carries

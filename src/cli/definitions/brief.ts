@@ -46,7 +46,7 @@ const BriefOutput = Schema.Struct({
 
 const PathArg = Schema.String.annotate({
   identifier: "path",
-  description: "Paths to brief, existing or not, relative to the current directory",
+  description: "Brief these paths, existing or not, relative to the current directory",
 });
 
 const warningLine = (warning: string): string => `[phax] Warning: ${warning}.`;
@@ -56,8 +56,8 @@ function makeBriefCommand(cwdOf: () => string) {
   return defineHomeCommand({
     name: "brief",
     summary:
-      "Ask the configured brief provider for the rules over the given paths and the findings there; with no path, inside a phase, the phase's brief",
-    help: 'Asks the brief provider configured as "brief": { "command": …, "push": … } in phax.json, phax.local.json or ~/.phax/config.json which rules cover the given paths, what fails there and how to fix it. Paths resolve against the current directory, may not exist yet, and must lie inside the working tree; they are sent relative to its root, deduplicated, in the order given. Config is read from the repository\'s main checkout; the provider runs from the working tree\'s root, with no shell, one brief request on stdin, and a fixed 60-second limit.\n\nSide effects: runs the brief provider. Inside a phase whose briefs are not yet collected, each pull is recorded as .phax-context/briefs/brief-NN.json, numbered from 01 in call order; outside a phase nothing is written.',
+      "Ask the configured brief provider for the rules over the given paths and the findings there",
+    help: 'phax brief asks the brief provider which rules cover the given paths, what fails there and how to fix it. With no path, inside a phase, it asks for the phase\'s brief. The provider is configured as "brief": { "command": …, "push": … } in phax.json, phax.local.json or ~/.phax/config.json, and phax reads that configuration from the repository\'s main checkout.\n\nPaths resolve against the current directory and may not exist yet, but they must lie inside the working tree. phax sends them relative to the working tree\'s root, without duplicates and in the order given. The provider runs from that root, with no shell, one brief request on stdin and a fixed 60-second limit.\n\nInside a phase whose briefs are not yet collected, phax records each pull as .phax-context/briefs/brief-NN.json, numbered from 01 in call order. Outside a phase it writes nothing.',
     topics: [
       {
         name: "request",

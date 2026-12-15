@@ -42,12 +42,12 @@ const PublishPrOutput = Schema.Struct({
 });
 
 const PUBLISH_PR_HELP =
-  "Pushes the final worktree branch to the GitHub remote and creates a pull request, or reuses an existing PR for the same branch. Requires a GitHub remote and gh CLI authentication.\n\nSide effects: git push to remote, GitHub API call to create or update a pull request.";
+  "phax publish-pr pushes the final worktree branch to the GitHub remote and creates a pull request, or reuses an existing pull request for the same branch. It needs a GitHub remote and an authenticated gh CLI.\n\nIt runs git push to the remote, and calls the GitHub API to create or update the pull request.";
 
 export function makePublishPrCommand(deps: PublishPrDeps = {}) {
   return defineHomeCommand({
     name: "publish-pr",
-    summary: "Push the final branch and create (or reuse) a GitHub PR for a review_open run",
+    summary: "Push the final branch of a review_open run and create or reuse its GitHub PR",
     help: PUBLISH_PR_HELP,
     examples: ["phax publish-pr usage-cli"],
     input: { args: reject(Schema.Tuple([ShortNameArg])) },

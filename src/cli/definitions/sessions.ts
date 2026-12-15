@@ -199,7 +199,7 @@ export interface EnterDeps {
 }
 
 const ENTER_HELP =
-  "Attaches to the kept-open agent session in the final worktree, so you can review the agent's work, ask follow-up questions, or apply manual fixes interactively.";
+  "phax enter attaches you to the agent session that phax kept open in the final worktree. There you can review the agent's work, ask follow-up questions or apply manual fixes interactively.";
 
 export function makeEnterCommand(deps: EnterDeps = {}) {
   return defineHomeCommand({
@@ -272,7 +272,7 @@ export interface EnterPhaseDeps {
 }
 
 const ENTER_PHASE_HELP =
-  "Continues a phase's agent session interactively in the phase's worktree: claude-code with `claude --resume` and codex with `codex resume`; mistral-vibe has no verified interactive resume. The session carries the phase's own filesystem, network and MCP posture, rebuilt from its security.json; a phase whose security.json cannot be read is refused rather than opened unconfined. Useful for inspecting intermediate state or debugging a phase that has not yet been committed to main.";
+  "phax enter-phase continues a phase's agent session interactively in the phase's worktree. It resumes claude-code with `claude --resume` and codex with `codex resume`, but mistral-vibe has no verified interactive resume. The session carries the phase's own filesystem, network and MCP posture, which phax rebuilds from the phase's security.json. When that security.json cannot be read, the phase is refused rather than opened unconfined.\n\nUse it to inspect intermediate state, or to debug a phase that has not yet been committed to main.";
 
 const ENTER_PHASE_TOPICS = [
   {
@@ -297,7 +297,7 @@ export function makeEnterPhaseCommand(deps: EnterPhaseDeps = {}) {
           ShortNameArg,
           Schema.String.annotate({
             identifier: "phase-id",
-            description: "Phase identifier, e.g. phase-02",
+            description: "Phase identifier, such as phase-02",
           }),
         ]),
       ),
@@ -306,7 +306,7 @@ export function makeEnterPhaseCommand(deps: EnterPhaseDeps = {}) {
           newSession: Schema.optionalKey(
             Schema.Boolean.annotate({
               description:
-                "At a stopped phase, run a new read-only first turn and continue its session",
+                "Run a new read-only first turn at a stopped phase and continue its session",
             }),
           ),
         }),
@@ -405,12 +405,12 @@ export function makeEnterPhaseCommand(deps: EnterPhaseDeps = {}) {
 // ── shell ───────────────────────────────────────────────────────────────────────
 
 const SHELL_HELP =
-  "Opens an interactive shell in the final worktree. Useful for manually inspecting files, running tests, or executing commands outside the agent session. For a run in awaiting_review it opens the stopped phase's worktree.";
+  "phax shell opens an interactive shell in the final worktree, or in the stopped phase's worktree for a run in awaiting_review. Use it to inspect files by hand, run tests or execute commands outside the agent session.";
 
 /** `--shell <path>`, backed by SHELL: the runner hands the flag's non-empty value, else SHELL's. */
 const ShellFlag = Schema.optionalKey(Schema.String).annotateKey({
   identifier: "path",
-  description: "The shell to open",
+  description: "Open this shell",
   env: "SHELL",
   defaultNote: DEFAULT_SHELL,
 });
@@ -470,7 +470,7 @@ const OpenOutput = Schema.Struct({
 });
 
 const OPEN_HELP =
-  "Opens the final worktree with the system's default opener (`open` on macOS, `xdg-open` elsewhere), as if you ran that opener on the worktree path. For a run in awaiting_review it opens the stopped phase's worktree. To open the worktree in an editor of your choice, run that editor on the path that `phax path <run>` prints.";
+  "phax open opens the final worktree with the system's default opener, as if you ran that opener on the worktree path. The opener is `open` on macOS and `xdg-open` elsewhere. For a run in awaiting_review, it opens the stopped phase's worktree.\n\nTo open the worktree in an editor of your choice, run that editor on the path that `phax path <run>` prints.";
 
 export function makeOpenCommand(deps: OpenDeps = {}) {
   return defineHomeCommand({

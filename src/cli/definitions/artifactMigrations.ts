@@ -100,7 +100,7 @@ const MigrateDocumentsFlags = reject(
       Schema.String.annotate({
         identifier: "id",
         description:
-          "The gate profile each plan sidecar stamped 0.38.0 or earlier declares once migrated, one phax.json defines; such a sidecar declares none, and is refused without it",
+          "Declare this gate profile, which phax.json must define, in each plan sidecar stamped 0.38.0 or earlier, because such a sidecar declares none and is refused without it",
       }),
     ),
   }),
@@ -108,8 +108,8 @@ const MigrateDocumentsFlags = reject(
 
 export const artifactMigrateApprovalsCommand = defineCommand({
   name: "migrate-approvals",
-  summary: "Split the old approval ledgers into one record file per artifact (one-time)",
-  help: "Reads docs/plans/approvals.json and docs/specs/approvals.json in any released shape, writes one record file per entry under docs/plans/approvals/ and docs/specs/approvals/, deletes the ledgers, and commits exactly those paths in one commit. Exits 0 when migrated or when there is nothing to migrate; exits 12, writing nothing, on an unreadable ledger, an entry that is not a live artifact path, an uncommitted change to any path it would write, or an existing record file holding a different record.\n\nAn entry whose artifact no longer exists still migrates, and is reported on stderr as an orphan record file to delete. An existing record file that already holds the entry's record is kept as is.\n\nSide effects: writes the record files, deletes the ledgers and commits those paths in one commit.",
+  summary: "Split the old approval ledgers into one record file per artifact, once",
+  help: "phax artifact migrate-approvals is a one-time migration. It reads docs/plans/approvals.json and docs/specs/approvals.json in any released shape and writes one record file per entry under docs/plans/approvals/ and docs/specs/approvals/. It then deletes the ledgers and commits exactly those paths in one commit.\n\nThe command exits 0 when it migrated or when there is nothing to migrate. It exits 12 and writes nothing when a ledger is unreadable, when an entry is not a live artifact path, when any path it would write has an uncommitted change, or when an existing record file holds a different record. An entry whose artifact no longer exists still migrates, and stderr reports it as an orphan record file to delete. An existing record file that already holds the entry's record is kept as is.\n\nThe command writes the record files, deletes the ledgers and commits those paths in one commit.",
   examples: ["phax artifact migrate-approvals"],
   input: {},
   output: reject(ApprovalMigrationOutput),
@@ -167,8 +167,8 @@ export const artifactMigrateApprovalsCommand = defineCommand({
 export const artifactMigrateDocumentsCommand = defineHomeCommand({
   name: "migrate-documents",
   summary:
-    "Rewrite every live spec and plan sidecar below its current shape, re-rendering its body (one-time)",
-  help: "Rewrites every live spec and plan sidecar (a <name>.json directly under docs/specs/ or docs/plans/ beside its <name>.md) stamped below its document format's current shape, or written before $schema, at that shape, and re-renders its body in the current layout, keeping its frontmatter byte for byte. Archived artifacts, hand-authored artifacts and approval record files are never touched.\n\nSide effects: writes the sidecars and re-rendered bodies, re-seeds each rewritten plan's extraction cache so phax run never re-extracts it, and commits exactly the rewritten paths in one commit. A failed commit exits 12, leaving the files written but uncommitted.",
+    "Rewrite every live spec and plan sidecar below its current shape and re-render its body, once",
+  help: "phax artifact migrate-documents is a one-time migration of the live spec and plan sidecars. A sidecar is the <name>.json directly under docs/specs/ or docs/plans/ beside its <name>.md. Each sidecar stamped below its document format's current shape, or written before $schema, is rewritten at that shape. Its body is re-rendered in the current layout, and its frontmatter is kept byte for byte. Archived artifacts, hand-authored artifacts and approval record files are never touched.\n\nThe command writes the sidecars and the re-rendered bodies. It re-seeds each rewritten plan's extraction cache, so that phax run never re-extracts it, and commits exactly the rewritten paths in one commit. When that commit fails, the command exits 12 and leaves the files written but uncommitted.",
   topics: [
     {
       name: "lift-rules",

@@ -52,6 +52,6 @@ const securityStatusCommand = defineHomeCommand({
 
 export const securityGroup = defineGroup({
   name: "security",
-  summary: "Security-related commands",
+  summary: "Run the security-related commands",
   commands: [securityStatusCommand],
 });

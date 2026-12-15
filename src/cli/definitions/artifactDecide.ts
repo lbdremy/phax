@@ -98,14 +98,14 @@ const DecideFlags = reject(
     question: optional(
       Schema.String.annotate({
         identifier: "id",
-        description: "Present this question alone: an open one, or re-arbitrate one",
+        description: "Present this question alone, an open one or one to re-arbitrate",
       }),
     ),
     by: optional(
       Schema.String.annotate({
         identifier: "arbiter",
         description:
-          "operator: who gave the verdicts; required without a terminal (with --verdicts)",
+          "Credit the verdicts to operator, required with --verdicts when there is no terminal",
       }),
     ),
     doctrine: optional(
@@ -117,7 +117,7 @@ const DecideFlags = reject(
     model: optional(
       Schema.String.annotate({
         identifier: "model",
-        description: "Override the decide model (interactive: a Claude Code model)",
+        description: "Override the decide model, a Claude Code model in an interactive session",
       }),
     ),
     effort: optional(
@@ -557,7 +557,7 @@ function checkVerdicts(call: {
 }
 
 const DECIDE_HELP =
-  "Decides a Draft spec's or plan's open questions in one of two modes: with the operator in an interactive Claude Code session (the default), or from a verdicts file with --verdicts (below).";
+  "phax artifact decide decides the open questions of a Draft spec or plan in one of two modes. By default, it decides them with the operator in an interactive Claude Code session. With --verdicts, it decides them from a verdicts file instead.";
 
 const DECIDE_TOPICS = [
   {

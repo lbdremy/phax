@@ -328,7 +328,8 @@ const ExplainOutput = Schema.Union([
 const ExplainArgs = Schema.Tuple([
   Schema.String.annotate({
     identifier: "sha",
-    description: "Commit sha in the source repository (a phase commit or an artifact commit)",
+    description:
+      "Explain this commit of the source repository, a phase commit or an artifact commit",
   }),
 ]);
 
@@ -343,7 +344,7 @@ const ExplainFlags = Schema.Struct({
   ),
   briefs: optional(
     Schema.Boolean.annotate({
-      description: "Print the phase's brief records (brief-NN.json) in number order",
+      description: "Print the phase's brief records from its brief-NN.json files, in number order",
     }),
   ),
 });
@@ -890,9 +891,8 @@ function renderExplained(value: Explained): string {
 
 export const recordsExplainCommand = defineHomeCommand({
   name: "explain",
-  summary:
-    "Explain a commit from its record: prompt, diff, gates and verified surfaces, handoff, transcript, usage — or, for a headless artifact commit, its authoring record",
-  help: "Explains a commit from its record. A run-level review entry's own commit on phax/records/v1 (Run-Id and Review trailers) is a record, not a source commit: explain names the run and the review and prints the git show that reads the review's file, and exits 0.",
+  summary: "Explain a commit from its record",
+  help: "phax records explain prints a commit's prompt, diff, gates and verified surfaces, handoff, transcript and usage from its record. For a headless artifact commit, it prints the authoring record instead.\n\nThe commit of a run-level review entry on phax/records/v1 carries Run-Id and Review trailers, and it is a record rather than a source commit. For such a commit, explain names the run and the review, prints the git show that reads the review's file, and exits 0.",
   topics: [
     {
       name: "gates-line",

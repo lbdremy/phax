@@ -64,7 +64,7 @@ function makeInitCommand(layers: InitLayers) {
   return defineHomeCommand({
     name: "init",
     summary: "Create phax.json in the current directory",
-    help: "Creates phax.json in the current directory, its $schema naming the published phax-config format. Use --force to overwrite an existing phax.json. Does not connect to any network or external service.",
+    help: "phax init creates phax.json in the current directory, and its $schema names the published phax-config format. Use --force to overwrite an existing phax.json.\n\nIt does not connect to any network or external service.",
     examples: ["phax init", "phax init --force"],
     input: {
       flags: reject(

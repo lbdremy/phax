@@ -221,7 +221,7 @@ function renderResetPhase(value: ResetPhaseOutput): string {
 }
 
 const RESET_PHASE_HELP =
-  "Resets a stuck or failed phase: its folder is archived, its worktree and branch are removed, and the run becomes resumable so phax resume starts the phase over. --dry-run previews what the reset would discard and exits 0, changing nothing; --yes resets. Without either, a call that would reset exits 15 with a sentence naming both, asking nothing, on a terminal or not.";
+  "phax reset-phase archives the folder of a stuck or failed phase and removes its worktree and branch. The run then becomes resumable, so phax resume starts the phase over. --dry-run previews what the reset would discard and exits 0 without changing anything, and --yes resets. Without either flag, a call that would reset asks nothing, on a terminal or not, and exits 15 with a sentence that names both.";
 
 const RESET_PHASE_TOPICS = [
   {
@@ -253,7 +253,7 @@ export function makeResetPhaseCommand(layers: ResetPhaseLayers = {}) {
           Schema.optionalKey(
             Schema.String.annotate({
               identifier: "phase-id",
-              description: "Phase identifier to reset, e.g. phase-02; defaults to the stuck phase",
+              description: "Reset this phase, such as phase-02, instead of the stuck phase",
             }),
           ),
         ]),
@@ -261,11 +261,11 @@ export function makeResetPhaseCommand(layers: ResetPhaseLayers = {}) {
       flags: reject(
         Schema.Struct({
           dryRun: Schema.optionalKey(Schema.Boolean).annotateKey({
-            description: "Preview only: print what the reset would discard and change nothing",
+            description: "Print what the reset would discard, and change nothing",
           }),
           yes: Schema.optionalKey(Schema.Boolean).annotateKey({
             description:
-              "Reset the phase (removes the worktree and branch); without --yes or --dry-run, a call that would reset exits 15",
+              "Reset the phase and remove its worktree and branch. Without --yes or --dry-run, a call that would reset exits 15",
             [AliasAnnotationId]: "y",
           }),
         }),

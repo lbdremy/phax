@@ -8,40 +8,40 @@ Options:
   --verbose                                      Print human-readable progress and system events
   --trace                                        Write structured JSONL trace events to the run folder
   --usage                                        Print the phax.usage.kdl CLI spec and exit
-  --usage-format <format>                        Format for --usage output: kdl (default, no external dependency) or json (requires the usage CLI) (default: "kdl")
+  --usage-format <format>                        Print --usage as kdl, which needs nothing else, or as json, which needs the usage CLI (default: "kdl")
   --json-schema                                  Print the program's contracts as JSON Schema, or a command's after its name, and run nothing
   -h, --help                                     display help for command
 
 Commands:
-  validate [options]                             Validate phax.json and its user overlays without any side effects; pass --plan to also validate a phax-plan.json
-  unlock [options] <short-name>                  Remove a stale run lock; use --force to remove any lock
+  validate [options]                             Validate phax.json and its user overlays, and a phax-plan.json with --plan
+  unlock [options] <short-name>                  Remove a stale run lock, or any lock with --force
   enter [options] <short-name>                   Resume the final phase's agent session interactively
   enter-phase [options] <short-name> <phase-id>  Resume a specific phase's agent session interactively
-  session-info [options] <short-name>            Print session diagnostics for a run (state, phase, worktree, session id)
+  session-info [options] <short-name>            Print a run's state, phase, worktree and session id
   shell [options] <short-name>                   Open a shell in the final worktree
-  path [options] <short-name>                    Print the final worktree path (script-friendly, one line)
+  path [options] <short-name>                    Print the final worktree's path on one line, for scripts
   open [options] <short-name>                    Open the final worktree with the system's default opener
   ls [options]                                   List runs from the registry
-  archive [options] <short-name>                 Archive a run that is not running; --force is required for an unfinished run
-  prune [options] [short-name...]                Delete archived runs of the current namespace for real, freeing their names and disk space
+  archive [options] <short-name>                 Archive a run that is not running, with --force when it is unfinished
+  prune [options] [short-name...]                Delete archived runs of the current namespace for real, to free their names and disk space
   cost                                           Manage the runs' cost ledgers
   run [options] [short-name]                     Extract a plan from plan.md and run all phases, or preview with --dry-run
   review-handoff [options] <short-name>          Regenerate review-handoff.md and global file reconciliation for a review_open run
-  publish-pr [options] <short-name>              Push the final branch and create (or reuse) a GitHub PR for a review_open run
+  publish-pr [options] <short-name>              Push the final branch of a review_open run and create or reuse its GitHub PR
   review-compliance [options] <short-name>       Run a plan-compliance review for a review_open run and record its result
   review-code [options] <short-name>             Open an interactive, pre-prompted code-review session for a review_open run, or run the review headless with --headless
   finding                                        Read the findings of a run's reviews and their fates
   adjust-plan [options] <plan>                   Open an interactive session to adjust a plan after a landed run
-  brief [options] [path...]                      Ask the configured brief provider for the rules over the given paths and the findings there; with no path, inside a phase, the phase's brief
-  architecture [options] [path...]               Ask the configured architecture provider for the repository's architecture; with paths, for the parts that hold them
-  handoff                                        Fill and check a phase's handoff draft (.phax-context/handoff.json), inside a phase worktree
+  brief [options] [path...]                      Ask the configured brief provider for the rules over the given paths and the findings there
+  architecture [options] [path...]               Ask the configured architecture provider for the repository's architecture, or for the parts that hold the given paths
+  handoff                                        Fill and check a phase's handoff draft inside a phase worktree
   init [options]                                 Create phax.json in the current directory
-  report [options] [short-name]                  Open a GitHub issue from local telemetry (run semantic.jsonl or latest daily journal)
-  completions [options] <shell>                  Generate a shell completion script (zsh, bash, fish, nu, powershell). Requires the usage CLI.
+  report [options] [short-name]                  Open a GitHub issue from a run's semantic.jsonl or the latest daily journal
+  completions [options] <shell>                  Generate a zsh, bash, fish, nu or powershell completion script
   resume [options] <short-name>                  Resume a run from its next pending phase
   reset-phase [options] <short-name> [phase-id]  Reset a stuck or failed phase so phax resume re-runs it from scratch
   agent                                          Inspect and manage model routing and provider configuration
-  security                                       Security-related commands
+  security                                       Run the security-related commands
   skills                                         Manage PHAX skills
   schema                                         Upgrade the configuration layers to the running phax
   artifact                                       Inspect and transition the lifecycle status of a spec or plan

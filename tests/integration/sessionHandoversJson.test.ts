@@ -313,9 +313,7 @@ describe("commands that hand over the terminal", () => {
       const result = await runnerCall([makeShellCommand()], ["shell", "--help"]);
 
       expect(result.code).toBe(0);
-      expect(result.out).toMatch(
-        /--shell <path>\s+The shell to open \(env: SHELL, default: bash\)/,
-      );
+      expect(result.out).toMatch(/--shell <path>\s+Open this shell \(env: SHELL, default: bash\)/);
       expect(result.outLines).toContain("environment: PHAX_HOME, SHELL");
     });
 

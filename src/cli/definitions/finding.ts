@@ -136,7 +136,7 @@ export function renderFindingList(file: FindingListFile): string {
 const listCommand = defineHomeCommand({
   name: "list",
   summary: "List a run's findings with their ids and fates",
-  help: "Lists every finding of a run's code and compliance reviews: its id (F<n> for a code-review finding, C<n> for a compliance finding, numbered across the run's reviews), severity, location, message and fate. A fate is open (no fate record), fixed, dismissed, deferred, or unrecorded (the review was persisted before finding ids existed, so its ids were given by position). Nothing is written or fetched. Reads local files and git only; it never calls GitHub. Exits 1 for a run that cannot be resolved, a review document or fate record that cannot be read, a file failure, or a git failure while looking for a fix, and 2 for an invalid configuration.",
+  help: "phax finding list prints every finding of a run's code and compliance reviews with its id, severity, location, message and fate. An id is F<n> for a code-review finding and C<n> for a compliance finding, numbered across the run's reviews. A fate is open when the finding has no fate record, or else fixed, dismissed, deferred or unrecorded. Unrecorded means that the review was persisted before finding ids existed, so its ids were given by position.\n\nIt reads local files and git only, so it never calls GitHub, and it writes and fetches nothing. It exits 1 when the run cannot be resolved, when a review document or fate record cannot be read, on a file failure, or on a git failure while it looks for a fix. It exits 2 for an invalid configuration.",
   topics: [
     {
       name: "records-source",
@@ -231,14 +231,14 @@ const PullRequestNotUpdatedFields = Schema.Struct({
 
 const FixOperand = Schema.String.annotate({
   identifier: "operand",
-  description: "Finding ids (F2, C1), then — after -- — the paths to commit",
+  description: "Name the finding ids, such as F2 or C1, then the paths to commit after --",
 });
 
 const FixArgs = reject(Schema.TupleWithRest(Schema.Tuple([ShortNameArg]), [FixOperand]));
 
 const SettleOperand = Schema.String.annotate({
   identifier: "id",
-  description: "Finding ids (F2, C1)",
+  description: "Name the finding ids, such as F2 or C1",
 });
 
 /** `dismiss` and `defer` take finding ids only: no paths. */
@@ -249,7 +249,7 @@ const FixFlags = reject(
     by: Schema.optionalKey(
       Schema.String.annotate({
         identifier: "arbiter",
-        description: "operator or machine:<grant>; required without a terminal",
+        description: "Name the arbiter as operator or machine:<grant>, required without a terminal",
       }),
     ),
     commit: Schema.optionalKey(
@@ -261,13 +261,13 @@ const FixFlags = reject(
     message: Schema.optionalKey(
       Schema.String.check(Schema.isNonEmpty()).annotate({
         identifier: "subject",
-        description: "The commit's subject, instead of the default",
+        description: "Use this subject for the commit instead of the default",
       }),
     ).annotateKey({ [AliasAnnotationId]: "m" }),
     body: Schema.optionalKey(
       Schema.String.check(Schema.isNonEmpty()).annotate({
         identifier: "text",
-        description: "A body paragraph for the commit, before phax's trailers",
+        description: "Add this body paragraph to the commit, before phax's trailers",
       }),
     ),
   }),
@@ -378,7 +378,7 @@ export function renderFindingFix(answer: FindingFixOutput): string {
 const fixCommand = defineHomeCommand({
   name: "fix",
   summary: "Commit a fix for findings and record them fixed",
-  help: "Commits exactly the paths named after -- in the run's final worktree, while the run is open for review (review_open), and records each named finding as fixed on the phax/records/v1 branch. Other staged or unstaged changes stay where they are.",
+  help: "phax finding fix commits exactly the paths named after -- in the run's final worktree, while the run is open for review in state review_open. It also records each named finding as fixed on the phax/records/v1 branch. Other staged or unstaged changes stay where they are.",
   topics: [
     {
       name: "commit-message",
@@ -500,13 +500,13 @@ const fixCommand = defineHomeCommand({
 
 const SettleReason = Schema.String.check(Schema.isNonEmpty()).annotate({
   identifier: "reason",
-  description: "Why the finding is settled this way",
+  description: "Give the reason the finding is settled this way",
 });
 
 const SettleBy = Schema.optionalKey(
   Schema.String.annotate({
     identifier: "arbiter",
-    description: "operator; required without a terminal",
+    description: "Name the arbiter as operator, required without a terminal",
   }),
 );
 
@@ -515,7 +515,7 @@ const DeferFlags = reject(
   Schema.Struct({
     to: Schema.String.check(Schema.isNonEmpty()).annotate({
       identifier: "path",
-      description: "The tracked file that takes the finding over",
+      description: "Name the tracked file that takes the finding over",
     }),
     why: SettleReason,
     by: SettleBy,
@@ -632,7 +632,7 @@ const SETTLE_TOPICS = [
 const dismissCommand = defineHomeCommand({
   name: "dismiss",
   summary: "Record findings as dismissed",
-  help: "Records each named finding as dismissed on the phax/records/v1 branch, with --why as the reason: a decided verdict that chooses dismiss and abandons fix and defer, whose case for fixing is the finding's suggestion (a code-review finding) or its message (a compliance finding). One record per id, in the order named.",
+  help: "phax finding dismiss records each named finding as dismissed on the phax/records/v1 branch, with --why as the reason. Each record is a decided verdict that chooses dismiss and abandons fix and defer. Its case for fixing is the finding's suggestion for a code-review finding, and its message for a compliance finding. It writes one record per id, in the order named.",
   topics: SETTLE_TOPICS,
   examples: ['phax finding dismiss gate-retry F3 --why "the second check guards --resume"'],
   input: { args: SettleArgs, flags: DismissFlags },
@@ -663,7 +663,7 @@ const dismissCommand = defineHomeCommand({
 const deferCommand = defineHomeCommand({
   name: "defer",
   summary: "Record findings as deferred to a file",
-  help: "Records each named finding as deferred on the phax/records/v1 branch, to the tracked file --to names (a brief, a spec, NEXT_STEPS.md), with --why as the reason. The path is read relative to the current directory within its checkout, must be a file tracked at HEAD, and is recorded relative to the repository root. One record per id, in the order named.",
+  help: "phax finding defer records each named finding as deferred on the phax/records/v1 branch, with --why as the reason. The finding goes to the tracked file that --to names, such as a brief, a spec or NEXT_STEPS.md. phax reads that path relative to the current directory within its checkout and records it relative to the repository root, and the path must be a file tracked at HEAD. It writes one record per id, in the order named.",
   topics: SETTLE_TOPICS,
   examples: [
     'phax finding defer gate-retry F5 --to docs/briefs/gate-retry-docs.md --why "docs pass after the gate rework"',
@@ -743,7 +743,7 @@ export function renderFindingPost(answer: FindingPostOutput): string {
 const postCommand = defineHomeCommand({
   name: "post",
   summary: "Post the comments of settled findings on the run's pull request",
-  help: "Posts, on the run's pull request, one comment per named finding of an already settled fate, in the order named: the finding's id, fate, location and message, then the commit that fixed it (with the branch it was found on, when found) and its fate key (the run id and the finding id), the reason it was dismissed, or the file that takes it over. A call naming a fixed finding first asks GitHub the pull request's state. Closed, the call is refused, pushing and posting nothing. A run whose publication.json names none has nothing to post.",
+  help: "phax finding post posts one comment on the run's pull request for each named finding whose fate is already settled, in the order named. Each comment gives the finding's id, fate, location and message. After them it gives the commit that fixed the finding with its fate key, which is the run id and the finding id, and the branch the finding was found on, when that was found. In place of the commit it gives the reason the finding was dismissed, or the file that takes it over.\n\nWhen the call names a fixed finding, phax first asks GitHub for the pull request's state. When the pull request is closed, the call is refused, so phax pushes and posts nothing. A run whose publication.json names no pull request has nothing to post.",
   topics: [
     {
       name: "pull-request-state",

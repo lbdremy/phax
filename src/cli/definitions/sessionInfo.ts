@@ -92,7 +92,7 @@ const SessionInfoOutput = Schema.Struct({
 const SessionInfoFlags = Schema.Struct({
   debug: Schema.optionalKey(
     Schema.Boolean.annotate({
-      description: "Dump raw binding and model-resolution metadata",
+      description: "Print the raw binding and model-resolution metadata",
     }),
   ),
 });
@@ -214,8 +214,8 @@ function renderSessionInfo(value: Output): string {
 
 export const sessionInfoCommand = defineHomeCommand({
   name: "session-info",
-  summary: "Print session diagnostics for a run (state, phase, worktree, session id)",
-  help: "Prints diagnostic information about a run: its current state, active phase, worktree path, and agent session id. For a run in awaiting_review it prints the stop's cause, the stopped phase, its worktree, the seed and the current session with the phax enter-phase command that continues it. A held stop reads `headless, committed <short sha>`, and its session is the builder's. Read-only — no side effects.",
+  summary: "Print a run's state, phase, worktree and session id",
+  help: "phax session-info prints a run's current state, its active phase, its worktree path and its agent session id. For a run in awaiting_review, it prints the stop's cause, the stopped phase, its worktree, the seed and the current session, with the phax enter-phase command that continues that session. A held stop reads `headless, committed <short sha>`, and its session is the builder's.\n\nIt only reads, so it has no side effects.",
   examples: ["phax session-info usage-cli", "phax session-info usage-cli --debug"],
   input: {
     args: reject(Schema.Tuple([ShortNameArg])),

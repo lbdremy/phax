@@ -84,13 +84,13 @@ const ReviseFlags = reject(
       Schema.String.annotate({
         identifier: "requester",
         description:
-          "operator, or machine:<grant>: who asked for the revision; without it the operator when stdin is a terminal",
+          "Name who asked for the revision, operator or machine:<grant>, else the operator when stdin is a terminal",
       }),
     ),
     model: optional(
       Schema.String.annotate({
         identifier: "model",
-        description: "Override the writer model (else authoring.<kind>)",
+        description: "Override the writer model, which is authoring.<kind> otherwise",
       }),
     ),
     effort: optional(
@@ -107,7 +107,7 @@ const ReviseFlags = reject(
 const AmendmentStdin = reject(
   Schema.String.check(Schema.isPattern(/\S/)).annotate({
     identifier: "amendment",
-    description: "Path to an amendment file, or - to read the amendment from stdin",
+    description: "Read the amendment from this file, or from stdin with -",
   }),
   { flag: "amendment", text: true, valueRequired: true },
 );
@@ -329,7 +329,7 @@ function runRevise(call: ReviseCall, deps: ArtifactReviseDeps) {
 }
 
 const REVISE_HELP =
-  "Revises a Draft spec or plan that was authored headlessly (its JSON sidecar beside the .md, in sync with it) from an amendment: a change request in prose, read from a file or from stdin (-; a terminal on stdin is refused with exit 64, and so is an empty amendment). A hand-authored artifact has no sidecar and is refused: edit it directly.";
+  "phax artifact revise revises a Draft spec or plan that was authored headlessly, which means that its JSON sidecar sits beside the .md, in sync with it. The revision follows an amendment, which is a change request in prose read from a file or from stdin with -. A terminal on stdin is refused with exit 64, and so is an empty amendment. A hand-authored artifact has no sidecar and is refused, so edit it directly instead.";
 
 const REVISE_TOPICS = [
   {
@@ -366,7 +366,7 @@ export function makeArtifactReviseCommand(deps: ArtifactReviseDeps = {}) {
   return defineHomeCommand({
     name: "revise",
     summary:
-      "Revise a Draft headless-authored spec or plan from an amendment, in one writer session",
+      "Revise a Draft headless-authored spec or plan from an amendment in one writer session",
     help: REVISE_HELP,
     topics: REVISE_TOPICS,
     examples: [

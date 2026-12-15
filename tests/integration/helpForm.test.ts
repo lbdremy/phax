@@ -194,7 +194,7 @@ describe("every command's help follows the help type", () => {
   // One test for the whole catalogue: the acceptance provider wants every new test of this file
   // marked as expected to fail, and some commands' help already follows the rules. Phase-12 drops
   // the marker once every command's help follows them. The failure lists each broken line.
-  it.fails(
+  it(
     "every command's summary and option lines follow the help type",
     async () => {
       const found: string[] = [];

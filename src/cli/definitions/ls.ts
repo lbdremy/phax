@@ -52,7 +52,7 @@ const LsFlags = Schema.Struct({
   archived: flag("Show only archived runs"),
   complete: flag("Print run short-names for shell completion"),
   all: flag("List every run of the registry, every project"),
-  linked: flag("Also list the runs of the code repository phax.json links (code.root)"),
+  linked: flag("Add the runs of the code repository that phax.json links in code.root"),
 }).check(
   Schema.makeFilter(
     (flags) =>
@@ -361,7 +361,7 @@ function completionLines(list: RunListFile): string {
 export const lsCommand = defineHomeCommand({
   name: "ls",
   summary: "List runs from the registry",
-  help: "Lists runs from the local registry (~/.phax/runs/). In a project, lists that project's runs: those of the namespace its phax.json names, from its state root, a phase worktree's project included. --all lists every run of that registry, every project. --linked adds the runs of the code repository phax.json links (code.root), each read from its own project's state root; only --linked reads the linked phax.json, and it refuses (exit 1) when phax.json links none or the link does not resolve. --linked and --all are exclusive. Outside a project (no git repository, or no phax.json in it), lists every run of the phax home's registry, under the state.root the home's config.json sets, if any.",
+  help: "phax ls lists runs from the local registry in ~/.phax/runs/. In a project, it lists the runs of the namespace that the project's phax.json names, read from its state root, and a call from a phase worktree lists the runs of that worktree's project. Outside a project, which means outside a git repository or in one with no phax.json, it lists every run of the phax home's registry, under the state.root that the home's config.json sets, if any.\n\n--all lists every run of that registry, for every project. --linked adds the runs of the code repository that phax.json links, each read from its own project's state root. Only --linked reads the linked phax.json, and it refuses with exit 1 when phax.json links none or the link does not resolve. --linked and --all are exclusive.",
   topics: [
     {
       name: "filters",

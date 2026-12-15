@@ -182,7 +182,7 @@ export function makePhaxProgram(deps: { readonly fileSystemLayer?: Layer.Layer<F
       jsonSchema: "program",
       help: "Print the phax.usage.kdl CLI spec and exit",
       formatHelp:
-        "Format for --usage output: kdl (default, no external dependency) or json (requires the usage CLI)",
+        "Print --usage as kdl, which needs nothing else, or as json, which needs the usage CLI",
       formatDefault: "kdl",
       minUsageVersion: "1.0.0",
       groups: "plain",
@@ -230,7 +230,7 @@ export function makePhaxProgram(deps: { readonly fileSystemLayer?: Layer.Layer<F
         name: "plans",
         summary:
           "Lint, estimate and lay out a plan, and report plan staleness and cross-plan overlap",
-        help: "Parent command for reporting on plans: the mechanical defects of a single plan (lint), a plan laid out phase by phase with its planned files by architecture part, its test lines and the coverage of its source spec's criteria (overview), a plan's API-list cost and its fit in the subscription windows (estimate), staleness of Approved plans against their recorded approval, and cross-plan file overlap.",
+        help: "phax plans groups the commands that report on plans. lint reports the mechanical defects of a single plan, and overview lays a plan out phase by phase, with its planned files by architecture part, its test lines and the coverage of its source spec's criteria. estimate gives a plan's API-list cost and its fit in the subscription windows, status reports the staleness of Approved plans against their recorded approval, and overlap reports the file overlap between plans.",
         examples: [
           "phax plans lint docs/plans/2609101200-foo-plan.md",
           "phax plans overview docs/plans/2609101200-foo-plan.md",

@@ -39,8 +39,8 @@ const ReportFlags = Schema.Struct({
 
 export const reportCommand = defineHomeCommand({
   name: "report",
-  summary: "Open a GitHub issue from local telemetry (run semantic.jsonl or latest daily journal)",
-  help: "Creates a GitHub issue from local run telemetry. By default, uploads the full log as a secret GitHub gist and links it in the issue body. Use --no-gist to inline the log directly.\n\nSide effects: GitHub API calls — creates a GitHub issue and, unless --no-gist is set, a secret gist.",
+  summary: "Open a GitHub issue from a run's semantic.jsonl or the latest daily journal",
+  help: "phax report creates a GitHub issue from local run telemetry. By default, it uploads the full log as a secret GitHub gist and links the gist in the issue body. Use --no-gist to inline the log directly.\n\nIt calls the GitHub API to create the issue and, unless --no-gist is set, the secret gist.",
   examples: ["phax report", "phax report usage-cli", "phax report usage-cli --no-gist"],
   input: {
     args: reject(Schema.Tuple([Schema.optionalKey(ShortNameArg)])),

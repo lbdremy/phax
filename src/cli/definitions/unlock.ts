@@ -67,7 +67,7 @@ function unlockSentence(value: UnlockOutput): string {
 
 export const unlockCommand = defineHomeCommand({
   name: "unlock",
-  summary: "Remove a stale run lock; use --force to remove any lock",
+  summary: "Remove a stale run lock, or any lock with --force",
   input: {
     args: reject(Schema.Tuple([ShortNameArg])),
     flags: reject(

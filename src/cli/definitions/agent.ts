@@ -276,18 +276,18 @@ const AgentResolveOutput = Schema.Struct({
 export function makeAgentResolveCommand(layers: AgentLayers) {
   return defineHomeCommand({
     name: "resolve",
-    summary: "Show how a model+effort request resolves to a provider and concrete model",
+    summary: "Show how a model and effort request resolves to a provider and a concrete model",
     input: {
       flags: reject(
         Schema.Struct({
           model: Schema.String.annotate({
             identifier: "id",
-            description: "Requested model id (e.g. claude-sonnet-4-6)",
+            description: "Request this model id, such as claude-sonnet-4-6",
           }),
           effort: Schema.String.annotate({
             identifier: "level",
             description:
-              "Effort/thinking level (none|off|low|medium|high|xhigh|max|ultracode|ultra)",
+              "Request this effort or thinking level: none, off, low, medium, high, xhigh, max, ultracode or ultra",
           }),
         }),
       ),
@@ -370,8 +370,8 @@ const AgentProbeOutput = Schema.Struct({
 function makeAgentProbeCommand(layers: AgentLayers) {
   return defineHomeCommand({
     name: "probe",
-    summary:
-      "Check which provider executables are available on PATH; never throws on an unavailable provider",
+    summary: "Check which provider executables are available on PATH",
+    help: "phax agent probe checks which provider executables are available on PATH. It never throws on an unavailable provider.",
     input: {},
     output: reject(AgentProbeOutput),
     run: ({ preflight }) =>
@@ -430,29 +430,29 @@ const setupFailed = (error: { readonly message: string }): AgentSetupError =>
 function makeAgentSetupProvidersCommand(layers: AgentLayers) {
   return defineHomeCommand({
     name: "providers",
-    summary:
-      "Write providers.json in the phax home from live executable probes; a first write enables the installed providers, an existing file keeps its flags (preview with --dry-run, write with --yes)",
+    summary: "Write providers.json in the phax home from live executable probes",
+    help: "phax agent setup providers writes providers.json in the phax home from live probes of the provider executables. A first write enables the installed providers, and an existing file keeps its flags. Preview the change with --dry-run, and write it with --yes.",
     input: {
       flags: reject(
         Schema.Struct({
           dryRun: Schema.optionalKey(
             Schema.Boolean.annotate({
-              description: "Report what would change and write nothing",
+              description: "Report what would change, and write nothing",
             }),
           ),
           yes: Schema.optionalKey(Schema.Boolean).annotateKey({
-            description: "Write the reconciled config (writes a timestamped backup first)",
+            description: "Write the reconciled config, after writing a timestamped backup",
             [AliasAnnotationId]: "y",
           }),
           prune: Schema.optionalKey(
             Schema.Boolean.annotate({
-              description: "Also disable providers whose executable is unavailable",
+              description: "Disable the providers whose executable is unavailable, too",
             }),
           ),
           withRouting: Schema.optionalKey(
             Schema.Boolean.annotate({
               description:
-                "Scaffold model-routing.json in the phax home from defaults when absent (never overwrites)",
+                "Scaffold model-routing.json in the phax home from defaults when it is absent, and never overwrite it",
             }),
           ),
         }),
