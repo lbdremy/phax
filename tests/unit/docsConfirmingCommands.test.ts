@@ -30,7 +30,7 @@ const EXCLUDED_FILES = ["docs/cli/reference.md"];
  *  line or code span. */
 const ALLOWED: Readonly<Record<string, readonly string[]>> = {
   // `--skip-acceptance` at a stop is refused with exit 1, with or without `--yes`.
-  "README.md": ["phax resume --skip-acceptance"],
+  "docs/interactive-phases.md": ["phax resume --skip-acceptance"],
   "docs/acceptance-phases.md": ["phax resume --skip-acceptance"],
   "docs/upgrading.md": [
     // 0.46.0: the call without `--yes` that no longer previews, and its before/after block.

@@ -222,11 +222,25 @@ export default definePageMap({
         "Declare a command that answers phax architecture with your repository's architecture, and the limits it runs under when a planner calls it.",
     },
     {
+      route: "/guide/interactive-phases",
+      title: "Review a phase during a run",
+      source: "docs/interactive-phases.md",
+      description:
+        "Declare an interactive phase or hold a run, review the work by hand and close the stop so the run goes on.",
+    },
+    {
       route: "/guide/acceptance-phases",
       title: "Acceptance phases",
       source: "docs/acceptance-phases.md",
       description:
-        "Declare an acceptance provider, and write a plan whose acceptance tests are written in one phase and passed in a later one.",
+        "Write a plan whose acceptance tests are written in one phase and passed in a later one.",
+    },
+    {
+      route: "/guide/acceptance-provider",
+      title: "Acceptance provider",
+      source: "docs/acceptance-provider.md",
+      description:
+        "Configure an acceptance provider, and the request it reads and the answer it prints at the gate.",
     },
     {
       route: "/guide/assignment-bounds",
@@ -276,6 +290,13 @@ export default definePageMap({
       source: "docs/release.md",
       description:
         "Cut a phax release: SSH signing, the trusted publisher, cutting and tagging, the release workflow, staged npm packages and the docs site deploy.",
+    },
+    {
+      route: "/contributing/release-notes",
+      title: "How the release notes are written",
+      source: "docs/release-notes.md",
+      description:
+        "Where the release notes come from, what the cut refuses and warns about, how to preview them and where they are published.",
     },
     {
       route: "/contributing/model-catalog-record",
