@@ -72,7 +72,7 @@ phax archive greet                      # after the merge
 
 ## Install
 
-**With npm** (recommended). The package is a small launcher (Node 22 or later) that downloads the binary for your platform on first run and caches it per version under `~/.phax/bin/<version>/`:
+**With npm** (recommended). The package is a small launcher, which needs Node 22 or later. On its first run, it downloads the binary for your platform and caches it per version under `~/.phax/bin/<version>/`:
 
 ```bash
 npm install -g @lbdremy/phax
@@ -80,7 +80,7 @@ npm install -g @lbdremy/phax
 npx @lbdremy/phax --help
 ```
 
-**As a binary.** Download it with its checksum from [GitHub Releases](https://github.com/lbdremy/phax/releases). Targets: `phax-darwin-arm64`, `phax-darwin-x64`, `phax-linux-x64`, `phax-linux-arm64`.
+**As a binary.** Download the binary with its checksum from [GitHub Releases](https://github.com/lbdremy/phax/releases). The targets are `phax-darwin-arm64`, `phax-darwin-x64`, `phax-linux-x64` and `phax-linux-arm64`.
 
 ```bash
 curl -LO https://github.com/lbdremy/phax/releases/latest/download/phax-darwin-arm64
@@ -91,20 +91,20 @@ chmod +x phax-darwin-arm64 && sudo mv phax-darwin-arm64 /usr/local/bin/phax
 xattr -dr com.apple.quarantine /usr/local/bin/phax   # macOS: the binary is not notarized yet
 ```
 
-**Two repositories.** To keep specs and plans private and the code public, link the code repository checked out inside the process repository with `"code": { "root": "code" }`: see [Process and code in two repositories](docs/code-repository.md).
+**Two repositories.** You can keep specs and plans private and the code public. To do that, check out the code repository inside the process repository and link it with `"code": { "root": "code" }`. See [Process and code in two repositories](docs/code-repository.md).
 
 **Upgrading.** See [Upgrading phax](docs/upgrading.md) for what to run after an upgrade, release by release.
 
-**An agent.** phax drives an agent CLI that must be on your `$PATH`: `claude` (Claude Code), and optionally `codex` (OpenAI Codex) or `vibe` (Mistral Vibe). Keep `claude` installed even if you prefer another provider: phax falls back to it when the preferred one is missing or cannot meet the run's security mode.
+**An agent.** phax drives an agent CLI, which must be on your `$PATH`. That CLI is `claude` for Claude Code, and optionally `codex` for OpenAI Codex or `vibe` for Mistral Vibe. Keep `claude` installed even if you prefer another provider, because phax falls back to it when the preferred one is missing or cannot meet the run's security mode.
 
-**The skills.** phax ships the skills your agent uses to write its documents: `phax-spec`, `phax-planning` and `phax-cli`; `phax-review`, which `phax review-code` follows; and the three doctrine skills `phax-decide-spec`, `phax-decide-plan` and `phax-decide-review`. `phax artifact decide` follows the first two when it decides a spec's or plan's open questions.
+**The skills.** phax ships the skills that your agent uses to write its documents, which are `phax-spec`, `phax-planning` and `phax-cli`. It also ships `phax-review`, which `phax review-code` follows, and three doctrine skills, `phax-decide-spec`, `phax-decide-plan` and `phax-decide-review`. `phax artifact decide` follows the first two doctrine skills when it decides the open questions of a spec or a plan.
 
 ```bash
 phax skills install --target claude                 # or codex, or agent
 phax skills install --target claude --scope user    # for every project, not just this one
 ```
 
-**Shell completions** (optional). They need the [`usage` CLI](https://usage.jdx.dev/cli/), both to generate the script and at Tab time. Run names complete live from your registry.
+**Shell completions** (optional). Completions need the [`usage` CLI](https://usage.jdx.dev/cli/), both to generate the script and when you press Tab. Run names complete live from your registry.
 
 ```bash
 brew install usage
@@ -147,7 +147,7 @@ exec zsh
 
 ## Set up a project
 
-`phax init` writes `phax.json` at the root of your repository. Its `$schema` names the published `phax-config` format, which your editor reads to check the file. In a terminal it asks a few questions, pre-filled from your `package.json`: the project's name, its gate commands, whether to review and publish runs automatically, and whether to keep records. Elsewhere it takes the detected defaults.
+`phax init` writes `phax.json` at the root of your repository. The file's `$schema` names the published `phax-config` format, which your editor reads to check the file. In a terminal, `phax init` asks a few questions, with answers pre-filled from your `package.json`. It asks for the project's name and its gate commands, whether to review and publish runs automatically, and whether to keep records. Without a terminal, it takes the detected defaults.
 
 ```bash
 phax init            # asks, or takes the defaults when there is no terminal
@@ -181,17 +181,19 @@ A `phax.json` looks like this:
 }
 ```
 
-- **`name`** is the namespace of your runs: a run is `<name>.<run name>`.
-- **`commands.setup`** runs in each phase's fresh worktree before the agent starts; **`commands.cleanup`** runs in it once the phase has committed, to free space (`node_modules`, build output).
-- **`gateProfiles`** holds your checks. Each step has a `command`, a `firing` (`every-phase`, or `terminal` for the last phase only) and a `surface` that says what it verifies (`local`, `structural` or `product`). phax records each step's surface and result, and the run's summary lists the surfaces it verified. A step can also return structured findings instead of a log — see [Extend phax](#extend-phax). An optional `input` key, `"gate-request"` (the only value), has phax write the phase's facts on the step's stdin — see [Gate request](#gate-request).
-- **`review.compliance`** and **`publish`** run a compliance review and open a pull request when a run reaches review — see [Review and land](#review-and-land). `review.code` sets the model for `phax review-code`, and `review.code.enabled` turns the headless code review on at run end. `authoring.spec` and `authoring.plan` set the model for headless authoring.
-- **`security.profile`** sets the default security mode (`secure` unless you say otherwise) — see [Providers and security](#providers-and-security).
-- **`agent.maxFixAttempts`** is how many times a failing gate goes back to the agent (1 by default).
-- **`fileReconciliation.mode`** is `report_only` (default) or `warn`, to also log each deviation from the planned files. Handoff coverage of the deviations is checked in both modes.
-- **`records`** is written by `phax init` or `phax records init` — see [Records](#records).
-- **`protectedPaths`** lists the files whose change is the operator's decision: no phase may create, change, delete or rename them. The `phax.json` phax loads is protected too. It is accepted in `phax.json` only, and `phax validate` lists the protected paths.
+- **`name`** is the namespace of your runs, so a run is named `<name>.<run name>`.
+- **`commands.setup`** runs in each phase's fresh worktree before the agent starts. **`commands.cleanup`** runs in the worktree once the phase has committed, to free space such as `node_modules` and build output.
+- **`gateProfiles`** holds your checks. Each step has a `command`, a `firing` and a `surface`. The `firing` is `every-phase`, or `terminal` for the last phase only. The `surface` says what the step verifies, which is `local`, `structural` or `product`. phax records each step's surface and result, and the run's summary lists the surfaces that the run verified. A step can also return structured findings instead of a log, as [Extend phax](#extend-phax) explains. A step can also take an optional `input` key, whose only value is `"gate-request"`. With it, phax writes the phase's facts on the step's stdin, as [Gate request](#gate-request) explains.
+- **`review.compliance`** and **`publish`** run a compliance review and open a pull request when a run reaches review. See [Review and land](#review-and-land). `review.code` sets the model for `phax review-code`, and `review.code.enabled` turns the headless code review on at the end of a run. `authoring.spec` and `authoring.plan` set the model for headless authoring.
+- **`security.profile`** sets the default security mode, which is `secure` unless you say otherwise. See [Providers and security](#providers-and-security).
+- **`agent.maxFixAttempts`** is how many times a failing gate goes back to the agent. It is 1 by default.
+- **`fileReconciliation.mode`** is `report_only`, the default, or `warn`, which also logs each deviation from the planned files. In both modes, phax checks that the handoff covers the deviations.
+- **`records`** is written by `phax init` or `phax records init`. See [Records](#records).
+- **`protectedPaths`** lists the files whose change is the operator's decision, so no phase may create, change, delete or rename them. The `phax.json` that phax loads is protected too. The key is accepted in `phax.json` only, and `phax validate` lists the protected paths.
 
-**Layers.** `phax.json` is the team's baseline. Two more files can add to it: `config.json` in the [phax home](docs/phax-home.md) (`~/.phax/config.json` unless `PHAX_HOME` is set) for your machine, and `phax.local.json` (gitignored) for you in this repository. Each of the two starts with `"$schema": "https://docs.phax.run/schemas/phax-user-overlay/0.48.0.json"`. A scalar takes the most personal value. An allowlist (`security.filesystem.allowRead|allowWrite`, `security.agentCommands`, `security.mcp.allow`) is the union of all layers, so a personal layer can add to the project's security baseline but never remove from it. Gate profiles merge by name.
+**Layers.** `phax.json` is the team's baseline, and two more files can add to it. The first is `config.json` in the [phax home](docs/phax-home.md), for your machine. It is `~/.phax/config.json` unless `PHAX_HOME` is set. The second is `phax.local.json`, which is gitignored, for you in this repository. Each of the two starts with `"$schema": "https://docs.phax.run/schemas/phax-user-overlay/0.48.0.json"`.
+
+When the layers disagree on a scalar, the most personal value wins. An allowlist is the union of all layers, so a personal layer can add to the project's security baseline but can never remove from it. The allowlists are `security.filesystem.allowRead|allowWrite`, `security.agentCommands` and `security.mcp.allow`. Gate profiles merge by name.
 
 **Check and upgrade.**
 
@@ -210,9 +212,11 @@ phax artifact new spec <slug>                     # docs/specs/<YYMMDDHHMM>-<slu
 phax artifact new plan <slug> --spec <spec path> --last  # docs/plans/<YYMMDDHHMM>-<slug>-plan.md
 ```
 
-phax names the file from the current UTC minute and the slug, with a `Draft` status, and refuses any other name (exit 12). A plan carries its spec's slug and names it as its `source-spec`; `--spec` can be left out when a plan has no spec. With `--spec`, say whether the plan is the spec's last: `--last` or `--not-last` (see below). Fill the file in with your agent: the `phax-spec` and `phax-planning` skills hold the formats, and point at the right sections — requirements and acceptance criteria for a spec; for each plan phase, its instructions, the files it creates and edits, its gate and its commit. [`examples/hello-world/plan.md`](examples/hello-world/plan.md) is a small worked plan.
+phax names the file from the current UTC minute and the slug, and gives it a `Draft` status. It refuses any other name, with exit 12. A plan carries its spec's slug and names the spec as its `source-spec`. You can leave `--spec` out when a plan has no spec. With `--spec`, say whether the plan is the spec's last, with `--last` or `--not-last`, as described below.
 
-**One spec, several plans.** `--last` writes `completes-spec: true`, so the plan's run completes the spec; `--not-last` writes `completes-spec: false`, so the run leaves the spec live. Every plan of a spec except the last says `--not-last`. Splitting a spec across three plans:
+Then fill the file in with your agent. The `phax-spec` and `phax-planning` skills hold the formats, and they point at the right sections. For a spec, those are its requirements and acceptance criteria. For each phase of a plan, they are its instructions, the files it creates and edits, its gate and its commit. [`examples/hello-world/plan.md`](examples/hello-world/plan.md) is a small worked plan.
+
+**One spec, several plans.** `--last` writes `completes-spec: true`, so the plan's run completes the spec. `--not-last` writes `completes-spec: false`, so the run leaves the spec live. Every plan of a spec except the last says `--not-last`. Here is a spec split across three plans:
 
 ```bash
 phax artifact new plan greet-core --spec docs/specs/2610041200-greet.md --not-last   # plan 1 of 3
@@ -232,7 +236,7 @@ completes-spec: false
 
 ### Let phax write them
 
-With `--headless`, phax runs the authoring session itself from a brief: it gives the agent the skill and the document's JSON Schema, accepts a valid document as the session's only output, renders it to Markdown, keeps the document as a `.json` sidecar beside it, and commits both. A plan written this way is already extracted, so `phax run` never extracts it again. A plan document's test strategy is a list of test lines, one per guarantee, each on four coordinates and an optional criterion id.
+With `--headless`, phax runs the authoring session itself from a brief. It gives the agent the skill and the document's JSON Schema, and it accepts a valid document as the session's only output. phax renders that document to Markdown, keeps the document as a `.json` sidecar beside the Markdown, and commits both. A plan written this way is already extracted, so `phax run` never extracts it again. A plan document's test strategy is a list of test lines, with one line per guarantee. Each line gives four coordinates and an optional criterion id.
 
 ```bash
 phax artifact new spec greet --headless --brief brief.md
@@ -248,18 +252,20 @@ commit a1b2c3d — docs(specs): draft greet
 record authoring/2610041200-greet
 ```
 
-`--model` and `--effort` choose the model, before `authoring.spec|plan` in `phax.json` and the catalog's default. The last line names the session's [record](#records). It exits 5 when the session's output is not a valid document, 8 on a provider rate or usage limit, and 12 when the slug, the brief or `--spec` is wrong.
+`--model` and `--effort` choose the model. They come before `authoring.spec|plan` in `phax.json`, which comes before the catalog's default. The output's last line names the session's [record](#records). The command exits 5 when the session's output is not a valid document, 8 on a provider rate or usage limit, and 12 when the slug, the brief or `--spec` is wrong.
 
-A refused document, one that is not JSON or that the document's schema refuses, gets one retry: phax resumes the same session once, says what was refused, and asks for the whole document again. A warning names the refusal before the retry runs:
+A document is refused when it is not JSON or when the document's schema refuses it. A refused document gets one retry, in which phax resumes the same session once, says what was refused, and asks for the whole document again. A warning names the refusal before the retry runs:
 
 ```
 spec document refused — acceptanceCriteria[0].refs: is missing
   resuming the session once to ask for the whole document again
 ```
 
-A not-JSON refusal names the parser's error and the position where parsing failed. If the retry's document is refused too, the authoring fails with exit 5, naming both refusals, and nothing is written. Rate and usage limits, provider errors and a failed commit are never retried. The record's `retry` field says whether a retry ran (`none` or `retried`), and the record keeps the retry's prompt and transcript beside the first answer's. `phax artifact schema spec|plan` prints the document's JSON Schema, and `phax artifact schema verdicts` prints the verdicts file's for `phax artifact decide --verdicts`. Headless authoring is experimental: the two document formats may still change.
+When the document is not JSON, the refusal names the parser's error and the position where parsing failed. If the retry's document is refused too, the authoring fails with exit 5 and names both refusals, and nothing is written. Rate and usage limits, provider errors and a failed commit are never retried. The record's `retry` field says whether a retry ran, as `none` or `retried`. The record keeps the retry's prompt and transcript beside those of the first answer.
 
-If you edit the Markdown of a headless document, edit its sidecar too: `phax artifact status` tells you whether the body is still the sidecar's rendering, and approving a document whose body has diverged is refused.
+`phax artifact schema spec|plan` prints the document's JSON Schema. `phax artifact schema verdicts` prints the JSON Schema of the verdicts file for `phax artifact decide --verdicts`. Headless authoring is experimental, so the two document formats may still change.
+
+If you edit the Markdown of a headless document, edit its sidecar too. `phax artifact status` tells you whether the body is still the sidecar's rendering, and phax refuses to approve a document whose body has diverged.
 
 ### Check a plan
 
@@ -269,24 +275,34 @@ phax plans overview <plan>   # its phases, planned files by architecture part, t
 phax plans estimate <plan>   # its API-list cost, and whether it fits your subscription windows now
 ```
 
-A read-only check, with no model: the plan's structure, its planned files against the working tree and against earlier phases, the commands it needs against `phax.json`, each phase's model and effort against the catalog, each phase's declaration lines (an interactive phase must not be the first or the last phase, must not directly follow another interactive phase and plans no file to create or edit; an acceptance phase runs with a configured `acceptance` provider and is refused without one, and a `**Model reason:**` line is an error: the label is `**Assignment reason:**`), each phase's test lines (a line off the format, an acceptance-loop line off an acceptance phase, an acceptance phase with none, and an unknown criterion id are errors; an uncovered criterion of the source spec is a warning), and the findings of your [plan auditor](#extend-phax) if you have one. It exits 1 on any error; the warnings never fail it.
+`plans lint` is a read-only check, and no model takes part in it. It checks these parts of the plan:
 
-`plans overview` lays the plan out phase by phase: model, effort and mode, the acceptance pair, the planned files under the architecture's parts, the test lines, and which acceptance criteria of the source spec have a test. No model reads the plan, and nothing is written. See [Reading a plan's overview](docs/plan-overview.md).
+- The plan's structure.
+- Its planned files, against the working tree and against earlier phases.
+- The commands it needs, against `phax.json`.
+- Each phase's model and effort, against the catalog.
+- Each phase's declaration lines. An interactive phase must not be the first or the last phase, and it must not directly follow another interactive phase. It plans no file to create or edit. An acceptance phase runs with a configured `acceptance` provider, and it is refused without one. A `**Model reason:**` line is an error, because the label is `**Assignment reason:**`.
+- Each phase's test lines. A line off the format is an error, and so is an acceptance-loop line off an acceptance phase, an acceptance phase with no such line, and an unknown criterion id. A criterion of the source spec that no line covers is a warning.
+- The findings of your [plan auditor](#extend-phax), if you have one.
 
-`plans estimate` gives each phase's and the run's cost as P10/P50/P90, calibrated from this machine's cost ledgers, and says whether the plan fits the Claude subscription windows left right now. See [Estimating a plan](docs/plan-estimate.md).
+It exits 1 on any error, and the warnings never fail it.
 
-The structure check also reports a phase missing from the phase numbering, for example a plan with phase-01 and phase-03 but no `## phase-02` heading:
+`plans overview` lays the plan out phase by phase. It shows each phase's model, effort and mode, the acceptance pair, the planned files under the architecture's parts, and the test lines. It also shows which acceptance criteria of the source spec have a test. No model reads the plan, and nothing is written. See [Reading a plan's overview](docs/plan-overview.md).
+
+`plans estimate` gives the cost of each phase and of the run as P10/P50/P90, calibrated from this machine's cost ledgers. It also says whether the plan fits the Claude subscription windows that are left right now. See [Estimating a plan](docs/plan-estimate.md).
+
+The structure check also reports a phase that is missing from the phase numbering. For example, here is a plan with phase-01 and phase-03 but no `## phase-02` heading:
 
 ```text
 docs/plans/2610161201-greet-plan.md: 1 error, 0 warnings
 error    structure  phase-02  no section for phase-02 in plan.md (expected a "## phase-02 — …" heading)
 ```
 
-`phax run` and `phax resume` refuse a plan with a phase whose section they cannot find in plan.md. They look for the phase's `## phase-NN` heading or its `{#anchor}`. `phax run` refuses before the run is named; both exit 11 and name the phase and `phax plans lint`.
+`phax run` and `phax resume` refuse a plan with a phase whose section they cannot find in plan.md. They look for the phase's `## phase-NN` heading or its `{#anchor}`. `phax run` refuses before the run is named. Both commands exit 11, and their refusal names the phase and `phax plans lint`.
 
 ### Decide open questions
 
-A spec or a plan can leave questions open, each with options, the loss each abandons, and a recommendation. `phax artifact decide` answers them with you, in an interactive Claude Code session:
+A spec or a plan can leave questions open. Each open question has options, the loss that each option abandons, and a recommendation. `phax artifact decide` answers them with you, in an interactive Claude Code session:
 
 ```bash
 phax artifact decide <path>                                  # framing F1–F5, then each open question
@@ -295,22 +311,24 @@ phax artifact decide <path> --doctrine docs/doctrine.md      # add project rules
 phax artifact decide <path> --model claude-sonnet-5-5 --effort medium
 ```
 
-The agent raises five framing questions first, then presents the questions, and you decide. When you exit, phax asks the session for the revised document, checks it, shows the body diff and writes only what you accept: the artifact and its sidecar, committed together. `--question` re-arbitrates one question and keeps its previous verdict in its history; reopen an Approved artifact first. The session follows `phax-decide-spec` or `phax-decide-plan`; a copy in `.claude/skills/` replaces the bundled one, and `--doctrine` appends a file after it. Interactive decide needs a terminal and a Draft artifact, runs on Claude Code only (default `claude-opus-5-5` at `high`), and is refused inside a phase worktree. Every session leaves a decision record when records are on. [Deciding open questions](docs/arbitration.md) covers the flow.
+The agent raises five framing questions first. Then it presents the open questions, and you decide. When you exit, phax asks the session for the revised document, checks it and shows the body diff. It writes only what you accept, and it commits the artifact and its sidecar together. `--question` re-arbitrates one question and keeps the question's previous verdict in its history. To re-arbitrate a question of an Approved artifact, reopen the artifact first.
 
-When you already know your verdicts, write them in a file and pass it with `--verdicts <file|->`; `--by operator` replaces the terminal, and `--json` prints the report as one object:
+The session follows `phax-decide-spec` or `phax-decide-plan`. A copy of the skill in `.claude/skills/` replaces the bundled one, and `--doctrine` appends a file after the skill. Interactive decide needs a terminal and a Draft artifact. It runs on Claude Code only, with `claude-opus-5-5` at `high` by default, and it is refused inside a phase worktree. When records are on, every session leaves a decision record. [Deciding open questions](docs/arbitration.md) covers the flow.
+
+When you already know your verdicts, write them in a file and pass it with `--verdicts <file|->`. `--by operator` then replaces the terminal, and `--json` prints the report as one object:
 
 ```bash
 phax artifact decide <path> --verdicts verdicts.json --by operator
 phax artifact schema verdicts                                # the file's JSON Schema
 ```
 
-A headless writer (default `claude-sonnet-5-5` at `medium`, routed to a provider) records the verdicts and revises the body where a departing verdict implies it. A verdict that returns to the recommendation after a departure restores the body: it names the sections it restores when the departure named revised sections, and none when it named none. The writer runs read-only like every decide session, on any provider. phax checks its answer against the file, commits, and leaves the artifact Draft for you to read before approving. `other` is a reserved choice on every question. See [Deciding from a verdicts file](docs/arbitration.md#deciding-from-a-verdicts-file).
+A headless writer records the verdicts and revises the body where a departing verdict implies it. The writer is `claude-sonnet-5-5` at `medium` by default, routed to a provider. A verdict that returns to the recommendation after a departure restores the body. When the departure named revised sections, the verdict names the sections it restores, and when the departure named none, it names none. Like every decide session, the writer runs read-only, and it runs on any provider. phax checks the writer's answer against the file and commits. It leaves the artifact Draft, so that you can read it before approving. `other` is a reserved choice on every question. See [Deciding from a verdicts file](docs/arbitration.md#deciding-from-a-verdicts-file).
 
-**The approval lock.** `phax artifact approve` refuses, with exit 12, while a spec or plan has an open question, and names `phax artifact decide`. Hand-authored artifacts are locked too, and an artifact with no question section is approved as before.
+**The approval lock.** While a spec or a plan has an open question, `phax artifact approve` refuses it with exit 12 and names `phax artifact decide`. Hand-authored artifacts are locked too. An artifact with no question section is approved as before.
 
 ### Revise a Draft
 
-`phax artifact revise <path> --amendment amendment.md` changes a Draft that phax wrote headless, from a change request in prose (`-` reads it on stdin). One writer session returns the whole document with the amendment carried wherever it applies; phax checks that every question stays as it was, commits the artifact and its sidecar with a `Revision-Id` trailer, and leaves it Draft for you to read before approving. From a script, pass `--by operator` or `--by machine:<grant>`. See [Revising a Draft](docs/revising-drafts.md).
+`phax artifact revise <path> --amendment amendment.md` changes a Draft that phax wrote headless. It works from a change request in prose, and `-` reads that request on stdin. One writer session returns the whole document, with the amendment carried wherever it applies. phax checks that every question stays as it was, and it commits the artifact and its sidecar with a `Revision-Id` trailer. It leaves the artifact Draft, so that you can read it before approving. From a script, pass `--by operator` or `--by machine:<grant>`. See [Revising a Draft](docs/revising-drafts.md).
 
 ### Move them through their lifecycle
 
@@ -323,9 +341,15 @@ A headless writer (default `claude-sonnet-5-5` at `medium`, routed to a provider
 | `phax artifact abandon <path>`                  | `Draft`, `Approved`; `Stale` (plan)                            | `Abandoned`                                   |
 | `phax artifact status <path>`                   | any                                                            | — prints the status and the legal transitions |
 
-Each transition rewrites the status in the file's frontmatter and commits it on its own, and refuses when the files it writes have uncommitted changes. `Completed` and `Abandoned` move the file, and its sidecar, into the folder's `archive/`. Approving writes the artifact's own approval record file, `docs/specs/approvals/<spec>.json` or `docs/plans/approvals/<plan>.json`, with the commit it was made against; the record's `approvedBy` names the approver, `--by operator` (the committing git name, from the committer identity git resolves) or `--by machine:<grant>`, and approve and reopen refuse with exit 12 without a terminal unless `--by` is given; completing or abandoning an artifact, or reopening one, deletes that file in the same commit (a reopen commit also carries a `Reopened-By:` trailer, and reopening a spec names its bound plans and leaves them unchanged), and no transition touches another artifact's record; approving a plan is refused while its spec's approval is missing or the spec has changed since. A run completes its own plan, and its spec only when the plan says it is the spec's last (`completes-spec: true`) and no other live plan still needs it, on the run's branch.
+Each transition rewrites the status in the file's frontmatter and commits it on its own. A transition refuses when the files that it writes have uncommitted changes. `Completed` and `Abandoned` move the file and its sidecar into the folder's `archive/`.
 
-`phax artifact migrate-documents` lifts the headless sidecars written in an older shape and re-renders their bodies, once, after an upgrade; `approve`, `reopen` and `decide` refuse until it has run. A spec sidecar stamped below 0.27.0, or written before `$schema`, is lifted with a summary placeholder on every surface element when phax reads it, and `migrate-documents` restamps it; `approve` and `complete` refuse a spec still holding a placeholder. A plan sidecar stamped 0.26.0 or below has each phase's test strategy string read as test lines: `migrate-documents` lifts one whose every line follows the line format and refuses one holding prose, naming the phase and the line. See [Troubleshooting](#troubleshooting).
+Approving writes the artifact's own approval record file, `docs/specs/approvals/<spec>.json` or `docs/plans/approvals/<plan>.json`, with the commit that the approval was made against. The record's `approvedBy` names the approver, who is given as `--by operator` or `--by machine:<grant>`. The operator is named by the committing git name, taken from the committer identity that git resolves. Without a terminal, approve and reopen refuse with exit 12 unless `--by` is given.
+
+Completing, abandoning or reopening an artifact deletes its approval record file in the same commit. A reopen commit also carries a `Reopened-By:` trailer. When you reopen a spec, phax names the spec's bound plans and leaves them unchanged. No transition touches another artifact's record. Approving a plan is refused while its spec's approval is missing, or when the spec has changed since that approval.
+
+A run completes its own plan on the run's branch. It completes the plan's spec there too, but only when the plan says it is the spec's last with `completes-spec: true`, and no other live plan still needs the spec.
+
+`phax artifact migrate-documents` lifts the headless sidecars that were written in an older shape, and it re-renders their bodies. You run it once, after an upgrade, and `approve`, `reopen` and `decide` refuse until it has run. phax lifts a spec sidecar that is stamped below 0.27.0, or that was written before `$schema`, when it reads the sidecar. It puts a summary placeholder on every surface element, and `migrate-documents` restamps the sidecar. `approve` and `complete` refuse a spec that still holds a placeholder. In a plan sidecar stamped 0.26.0 or below, phax reads each phase's test strategy string as test lines. `migrate-documents` lifts such a sidecar when every line follows the line format. It refuses one that holds prose, and it names the phase and the line. See [Troubleshooting](#troubleshooting).
 
 ### Keep several plans in step
 
@@ -337,7 +361,14 @@ phax plans overlap --landed <run> <plan>   # which plans a landed run's real dif
 phax adjust-plan <plan> --landed <run>     # an agent session that updates a plan to what landed
 ```
 
-`plans status` compares each plan with what its approval was made against: `spec-changed` when its spec changed, `self-changed` when the plan did, `ground-changed` when files it plans to touch changed since, `missing-record` when there is nothing to compare with. It reports and exits 0; `--apply` makes the change. `plans overlap` compares the files plans declare (file by file, not line by line); with `--landed`, it uses the files a finished run actually changed — run it before you archive that run. `adjust-plan` asks before it edits and commits anything.
+`plans status` compares each plan with what its approval was made against, and it gives one of these reasons:
+
+- `spec-changed` when the plan's spec changed.
+- `self-changed` when the plan itself changed.
+- `ground-changed` when files that the plan means to touch changed since the approval.
+- `missing-record` when there is nothing to compare with.
+
+It reports and exits 0, and `--apply` makes the change. `plans overlap` compares the files that plans declare, file by file and not line by line. With `--landed`, it uses the files that a finished run actually changed, so run it before you archive that run. `adjust-plan` asks before it edits and commits anything.
 
 ## Run a plan
 
@@ -355,33 +386,33 @@ phax run --plan <plan> --dry-run      # show what would run, change nothing
 | `--allow-skill-edits`       | let phases edit the `.claude/skills` files the plan declares |
 | `--refresh`                 | extract the plan again instead of using the cache            |
 
-A plan under `docs/plans/` must be Approved and fresh: a Draft, Stale, Completed or Abandoned plan, or one whose spec, own text or planned files changed since its approval, is refused with exit 12 before anything runs. Before naming the run, phax checks everything it can without it: the commands the plan needs, each phase's model, the MCP and records settings, a clean working tree. A refused run leaves nothing behind, and trying again gets the same name.
+A plan under `docs/plans/` must be Approved and fresh. phax refuses a Draft, Stale, Completed or Abandoned plan with exit 12, before anything runs. It also refuses a plan whose spec, own text or planned files changed since its approval. Before it names the run, phax checks everything that it can check without the run. That covers the commands the plan needs, each phase's model, the MCP and records settings, and a clean working tree. A refused run leaves nothing behind, and when you try again, the run gets the same name.
 
-Then, for each phase:
+Then phax takes each phase through these steps:
 
-1. A worktree under `~/.phax/worktrees/`, on the branch `phax/<name>--phase-NN`, branched from the previous phase.
-2. `commands.setup` runs in it.
+1. It creates a worktree under `~/.phax/worktrees/`, on the branch `phax/<name>--phase-NN`, branched from the previous phase.
+2. `commands.setup` runs in the worktree.
 3. The agent gets the phase's instructions, the previous phase's handoff and how that phase deviated from its plan.
-4. The gate runs; on failure, the same agent session gets the failure and tries again, up to `agent.maxFixAttempts`.
+4. The gate runs. When it fails, the same agent session gets the failure and tries again, up to `agent.maxFixAttempts` times.
 5. The agent writes the phase's handoff.
-6. phax commits with the planned message, then compares the files changed with the files planned (`file-reconciliation.json` in the phase's folder).
+6. phax commits with the planned message. Then it compares the files changed with the files planned, and writes the result to `file-reconciliation.json` in the phase's folder.
 
-A phase that changes nothing stops the run (exit 9). The last phase runs the gate's `terminal` steps too, then the run stops at `review_open`. Its plan is completed on the run's branch, and its spec too when the plan says it is the spec's last (`completes-spec: true`) and no other live plan still needs it. The run's folder is `~/.phax/runs/<namespace>.<name>/`; when the run ends, phax prints what happened and the next command to run. On a Mac, keep it awake for long runs: `caffeinate -ims phax run --plan <plan>`.
+A phase that changes nothing stops the run, with exit 9. The last phase also runs the gate's `terminal` steps, and then the run stops at `review_open`. The run's plan is completed on the run's branch. Its spec is completed there too when the plan says it is the spec's last with `completes-spec: true`, and no other live plan still needs the spec. The run's folder is `~/.phax/runs/<namespace>.<name>/`. When the run ends, phax prints what happened and the next command to run. On a Mac, keep the machine awake for long runs with `caffeinate -ims phax run --plan <plan>`.
 
 ### The phase commit
 
-A phase commit is the planned subject and body, then a `---` line and these trailers, in this order:
+A phase commit holds the planned subject and body, then a `---` line, then these trailers in this order:
 
-- `Run-Id` and `Short-Name`: the run, and its short name.
-- `Phase-Id` and `Phase-Title`: the phase. `phax records explain` and the release notes find a phase's commits by them.
-- `Model` and `Effort`: what the phase ran on.
-- `Gate-Log`: the log of the gate attempt that let the commit through, as a path relative to the run's folder (`phase-02/checks-attempt-01.log`), or `none` when no attempt is recorded.
+- `Run-Id` and `Short-Name` name the run and its short name.
+- `Phase-Id` and `Phase-Title` name the phase. `phax records explain` and the release notes find a phase's commits by them.
+- `Model` and `Effort` say what the phase ran on.
+- `Gate-Log` gives the log of the gate attempt that let the commit through, as a path relative to the run's folder, such as `phase-02/checks-attempt-01.log`. It is `none` when no attempt is recorded.
 
-A commit made when a stop is closed carries fewer trailers. A declared interactive phase's commit carries `Run-Id`, `Short-Name`, `Phase-Id`, `Phase-Title`, `Interactive-Phase` and `Gate-Log`: no `Model` or `Effort`, since no agent session wrote the correction. A held stop's review commit carries `Run-Id`, `Short-Name`, `Phase-Title`, `Held-Phase` and `Gate-Log` (`phase-03/review-gate/checks-attempt-01.log`): no `Phase-Id`, `Model` or `Effort`, since the phase commit it sits on keeps its own; it is found by `Run-Id` and `Held-Phase`.
+A commit made when a stop is closed carries fewer trailers. A declared interactive phase's commit carries `Run-Id`, `Short-Name`, `Phase-Id`, `Phase-Title`, `Interactive-Phase` and `Gate-Log`. It has no `Model` or `Effort`, since no agent session wrote the correction. A held stop's review commit carries `Run-Id`, `Short-Name`, `Phase-Title`, `Held-Phase` and `Gate-Log`, such as `phase-03/review-gate/checks-attempt-01.log`. It has no `Phase-Id`, `Model` or `Effort`, since the phase commit that it sits on keeps its own. The review commit is found by `Run-Id` and `Held-Phase`.
 
 No trailer names a path outside the run's folder, and none carries a provider session.
 
-Commits written by earlier versions may also carry `Worktree:`, a `Gate-Log:` holding an absolute path, and `Session-Id:`. Closing a stop still reads such a `Gate-Log`. phax never rewrites history: cleaning older commits is your choice, on your own branches. `git filter-repo --message-callback` and `git filter-branch --msg-filter` can drop those lines from commit messages; read their documentation first, and do not rewrite a branch others have pulled.
+Commits written by earlier versions may also carry `Worktree:`, a `Gate-Log:` that holds an absolute path, and `Session-Id:`. Closing a stop still reads such a `Gate-Log`. phax never rewrites history, so cleaning older commits is your choice, on your own branches. `git filter-repo --message-callback` and `git filter-branch --msg-filter` can drop those lines from commit messages. Read their documentation first, and do not rewrite a branch that others have pulled.
 
 ### When a run stops
 
@@ -394,11 +425,13 @@ phax session-info <run>               # state, phase, worktree, agent session id
 phax unlock <run>                     # remove a stale lock left by a process that died
 ```
 
-`resume` never re-runs a committed phase's work; it only runs that phase's handoff turn again when the turn was cut short. A run stopped by a provider rate or usage limit (exit 8), by a phase with no changes (exit 9) or at an interactive phase (exit 13, see [Interactive phases](docs/interactive-phases.md)) is meant to be resumed. A run already at review is not resumed: use `phax enter`.
+`resume` never re-runs a committed phase's work. It only runs that phase's handoff turn again, when the turn was cut short. A run is meant to be resumed when it stopped on a provider rate or usage limit (exit 8), on a phase with no changes (exit 9), or at an interactive phase (exit 13). [Interactive phases](docs/interactive-phases.md) describes the last of these. A run that is already at review is not resumed, so use `phax enter` instead.
 
-A phase that committed but whose handoff turn was cut short (a rate or usage limit) gets its handoff written first: `phax resume` runs the handoff turn again in that phase's session and worktree, then goes on. When that worktree is gone, resume refuses with exit 1 and names the commands that restore it, `git worktree prune` then `git worktree add <worktree> <phase branch>` (git keeps a deleted worktree registered until it is pruned); when the session id is gone, it names the `phase-handoff.md` file to write by hand. After a handoff written by hand, the next `phax resume` finishes that phase without an agent turn: it collects the phase's pulled briefs, writes its record and runs its cleanup, then goes on to the next phase. When that phase's worktree is gone as well, its cleanup commands do not run and the phase is still cleaned up; phax warns and names them, so run them yourself if they free resources outside the worktree. The final message counts every phase of the run that committed, across resumes.
+A rate or usage limit can cut short the handoff turn of a phase that has already committed. `phax resume` then writes that phase's handoff first. It runs the handoff turn again in the phase's session and worktree, and then goes on. When that worktree is gone, resume refuses with exit 1 and names the commands that restore it, `git worktree prune` then `git worktree add <worktree> <phase branch>`. git keeps a deleted worktree registered until it is pruned. When the session id is gone, resume names the `phase-handoff.md` file to write by hand.
 
-With `--dry-run`, `phax reset-phase` previews the reset, and it applies the same refusals of the run's state as `--yes`, with the same message and exit 1. (Only `--yes` takes the run lock, so a held lock is refused there alone, with its own exit code.) With neither flag, `resume` and `reset-phase` refuse a call that would act with exit 15 and change nothing.
+After you write a handoff by hand, the next `phax resume` finishes that phase without an agent turn. It collects the phase's pulled briefs, writes the phase's record and runs its cleanup, then goes on to the next phase. When that phase's worktree is gone as well, its cleanup commands do not run, but the phase is still cleaned up. phax warns and names those commands, so run them yourself if they free resources outside the worktree. The final message counts every phase of the run that committed, across resumes.
+
+With `--dry-run`, `phax reset-phase` previews the reset. It applies the same refusals of the run's state as `--yes`, with the same message and exit 1. Only `--yes` takes the run lock, so a held lock is refused under `--yes` alone, with its own exit code. With neither flag, `resume` and `reset-phase` refuse a call that would act, with exit 15, and change nothing.
 
 ### See what it is doing
 
@@ -408,11 +441,11 @@ phax run --plan <plan> --trace        # and write them to semantic.jsonl in the 
 phax report <run>                     # open a GitHub issue from the run's telemetry (a secret gist holds the log)
 ```
 
-phax records its events for every run (state changes, agent calls, gate results); turn that off with `"enabled": false` in `~/.phax/telemetry.json`. [`docs/observability.md`](docs/observability.md) has the details.
+phax records its events for every run, such as state changes, agent calls and gate results. To turn that off, set `"enabled": false` in `~/.phax/telemetry.json`. [`docs/observability.md`](docs/observability.md) has the details.
 
 ## Review and land
 
-A run at `review_open` has done its work on the last phase's branch; nothing has landed. You find there a `review-handoff.md` and the reconciliation of the whole run, against its plan.
+A run at `review_open` has done its work on the last phase's branch, and nothing has landed yet. You find a `review-handoff.md` there, and the reconciliation of the whole run against its plan.
 
 ```bash
 phax review-code <run>          # an agent session in the final worktree, primed to review the change
@@ -429,11 +462,15 @@ phax path <run>                 # the final worktree's path
 phax review-handoff <run>       # write review-handoff.md and the reconciliation again
 ```
 
-`review-code` starts from the reconciliation and the compliance findings rather than a blank prompt, and follows the `phax-review` skill: it uses the change before reading its code, works from the user inward, and looks for what the run's tests cannot catch, each finding naming why they missed it. A copy at `.claude/skills/phax-review/SKILL.md` on the run's branch replaces the bundled skill. Running it again resumes the session, and `--new-session` starts over. Its model is `review.code` in `phax.json`, `claude-opus-5-5` at `high` effort by default, or `--model` and `--effort`.
+`review-code` starts from the reconciliation and the compliance findings rather than from a blank prompt. It follows the `phax-review` skill, so it uses the change before it reads the code, and it works from the user inward. It looks for what the run's tests cannot catch, and each finding names why the tests missed it. A copy of the skill at `.claude/skills/phax-review/SKILL.md` on the run's branch replaces the bundled skill. Running `review-code` again resumes the session, and `--new-session` starts over. Its model is `review.code` in `phax.json`, which is `claude-opus-5-5` at `high` effort by default. `--model` and `--effort` choose another.
 
-`phax review-code <run> --headless` runs that review without a person. It follows the same skill in a read-only session (its reading tools and read-only `git`), answers with its final message, and phax writes the findings to `code-review.json`: each with a severity, a file and line, a lens, an escape, a criterion and a suggestion. It records its session, so `phax review-code <run>` resumes it on the provider that ran it, to ask for the fixes; `--new-session` starts a new session that becomes the recorded one and detaches it from `code-review.json`, which is left as it is. A refused answer, a failed session or a session that changed the worktree (its changes are put back) leaves `code-review.json` and the recorded session as they were, and exits 1 with the retry command; the session's cost entry and transcript are still kept. To get it with every run, set `"review": { "code": { "enabled": true } }`, read the `## Review findings` section in the pull request, then fix each finding with `phax finding fix <run> <id> -- <path>…`, or settle it with `dismiss` or `defer`. A fate is written on `phax/records/v1`, so it needs records on. From a script, every fate names its arbiter with `--by`, and only the operator dismisses or defers; `fix --commit <sha>` records a commit you already made.
+`phax review-code <run> --headless` runs that review without a person. It follows the same skill in a read-only session, with its reading tools and a read-only `git`, and it answers with its final message. phax writes the findings to `code-review.json`. Each finding has a severity, a file and line, a lens, an escape, a criterion and a suggestion.
 
-Three steps run on their own when a run reaches review, if `phax.json` turns them on, and can be run by hand. None can fail the run.
+The headless review records its session, so `phax review-code <run>` resumes that session on the provider that ran it, to ask for the fixes. `--new-session` starts a new session, which becomes the recorded one, and detaches it from `code-review.json`, which is left as it is. The review can end with a refused answer, a failed session, or a session that changed the worktree, whose changes are then put back. In each of these cases, `code-review.json` and the recorded session stay as they were, and the command exits 1 with the retry command. The session's cost entry and transcript are still kept.
+
+To get the headless review with every run, set `"review": { "code": { "enabled": true } }`. Then read the `## Review findings` section in the pull request, and fix each finding with `phax finding fix <run> <id> -- <path>…`, or settle it with `dismiss` or `defer`. A fate is written on `phax/records/v1`, so it needs records on. From a script, every fate names its arbiter with `--by`, and only the operator dismisses or defers. `fix --commit <sha>` records a commit that you already made.
+
+When a run reaches review, three steps run on their own if `phax.json` turns them on. You can also run them by hand. None of them can fail the run.
 
 ```bash
 phax review-compliance <run>    # an agent checks the work against the plan, phase by phase, and phax writes its verdict
@@ -441,7 +478,16 @@ phax review-code <run> --headless  # the code review (review.code.enabled): find
 phax publish-pr <run>           # push the final branch and open a pull request, or reuse the open one
 ```
 
-The compliance review changes nothing. `phax publish-pr <run>` writes a short description: a run summary with the compliance verdict, one line per phase, what needs your review (unexplained deviations, compliance attention points), a Review findings section (every finding by fate: open and deferred named, fixed and dismissed counted), the review notes, and where to read the full review handoff, `~/.phax/runs/<namespace>.<name>/review-handoff.md`, on the machine that ran it. When the description is too long, it cuts unexplained deviations first, then attention points, deferred findings, open findings and last the review notes. With `publish.auto` on, `phax finding fix`, `dismiss` and `defer` then comment on the pull request (see docs/findings.md). A review run by hand never updates an open pull request. The compliance review's model is `review.compliance`, `claude-sonnet-5-5` at `medium` by default. `publish-pr` needs a GitHub remote and an authenticated `gh`; the remote, base branch and title are set under `publish`.
+The compliance review changes nothing. `phax publish-pr <run>` writes a short description, which holds these parts:
+
+- A run summary with the compliance verdict.
+- One line per phase.
+- What needs your review, which is the unexplained deviations and the compliance attention points.
+- A Review findings section, which lists every finding by fate. Open and deferred findings are named, and fixed and dismissed findings are counted.
+- The review notes.
+- Where to read the full review handoff, `~/.phax/runs/<namespace>.<name>/review-handoff.md`, on the machine that ran the run.
+
+When the description is too long, `publish-pr` cuts the unexplained deviations first, then the attention points, the deferred findings, the open findings, and last the review notes. With `publish.auto` on, `phax finding fix`, `dismiss` and `defer` then comment on the pull request, as docs/findings.md describes. A review run by hand never updates an open pull request. The compliance review's model is `review.compliance`, which is `claude-sonnet-5-5` at `medium` by default. `publish-pr` needs a GitHub remote and an authenticated `gh`. The remote, the base branch and the title are set under `publish`.
 
 The description ends with a phax footer, for example:
 
@@ -454,9 +500,20 @@ The description ends with a phax footer, for example:
 **Run** `acme.greet-cli`
 ```
 
-The plan and the spec (the `source-spec` of the run's plan) are permalinks at the head commit of the published branch, each named where it lives in that commit's tree: its recorded path, else its `archive/` counterpart. The summary's `**Plan**` names the plan the same way. A loose plan (outside `docs/plans/`), a branch `publish-pr` did not push (`publish.pushBranch: false`, so the host may not hold that commit), a web URL `gh repo view` cannot give, or a head commit phax cannot read gives a code span instead of a link; with no readable head, the plan is named at its `archive/` counterpart and the spec is left out. A run that recorded no plan path names its plan as plain `loose plan` text. A plan with no spec has no `**Spec**` part. The agents are the provider, model and effort each committed phase ran with, read from its `agent-binding.json` and counted per assignment; an interactive phase has no binding and a skipped phase did not commit, so neither is counted. When the description is shortened to fit GitHub's limit, the footer is never cut. A pull request that already exists keeps its description: `publish-pr` reuses it as it is. There is no setting to turn the footer off.
+The footer links the plan and the spec. The spec is the `source-spec` of the run's plan. Both links are permalinks at the head commit of the published branch. Each names its file where the file lives in that commit's tree, which is the file's recorded path, or else its `archive/` counterpart. The summary's `**Plan**` names the plan the same way.
 
-`review-handoff.md` gains a `## Reviewed phases` table (`Phase | Stop | Outcome | Closed by | Corrections | Guards`), and each corrected stop a `### <phase> (<held|interactive>)` section with what was corrected and its guards. The compliance reviewer reads the same section. The PR body's line for a stopped phase ends with ` · held, corrected by Ada Example (2 guards)`, ` · interactive, corrected by Ada Example (1 guard)` or ` · held, reviewed without change by Ada Example`. A run with no stop reads exactly as before.
+In some cases the footer gives a code span instead of a link:
+
+- The plan is loose, which means it is outside `docs/plans/`.
+- `publish-pr` did not push the branch, because `publish.pushBranch` is `false`, so the host may not hold that commit.
+- `gh repo view` cannot give a web URL.
+- phax cannot read the head commit.
+
+With no readable head, the plan is named at its `archive/` counterpart and the spec is left out. A run that recorded no plan path names its plan as plain `loose plan` text. A plan with no spec has no `**Spec**` part.
+
+The agents are the provider, model and effort that each committed phase ran with. They are read from each phase's `agent-binding.json` and counted per assignment. An interactive phase has no binding and a skipped phase did not commit, so neither is counted. When the description is shortened to fit GitHub's limit, the footer is never cut. A pull request that already exists keeps its description, because `publish-pr` reuses it as it is. There is no setting to turn the footer off.
+
+`review-handoff.md` gains a `## Reviewed phases` table, with the columns `Phase | Stop | Outcome | Closed by | Corrections | Guards`. Each corrected stop also gets a `### <phase> (<held|interactive>)` section, which says what was corrected and gives its guards. The compliance reviewer reads the same section. In the PR body, the line for a stopped phase ends with ` · held, corrected by Ada Example (2 guards)`, ` · interactive, corrected by Ada Example (1 guard)` or ` · held, reviewed without change by Ada Example`. A run with no stop reads exactly as before.
 
 ### After the merge
 
@@ -468,11 +525,13 @@ phax prune <run> --yes          # delete an archived run for good
 phax cost backfill              # give every kept run without a cost ledger one, from its streams
 ```
 
-Every run keeps `cost-ledger.json`: each Claude invocation's own API-list cost, tokens, duration and subscription-window samples. `archive` moves it with the run, and `prune` keeps a copy in `~/.phax/cost-ledgers/`.
+Every run keeps a `cost-ledger.json`. It holds each Claude invocation's own API-list cost, tokens, duration and subscription-window samples. `archive` moves the ledger with the run, and `prune` keeps a copy of it in `~/.phax/cost-ledgers/`.
 
-`archive` moves the run's folder and its worktrees under `~/.phax/archive/<namespace>.<name>/` and keeps the name taken. It accepts a finished run (`review_open`, `completed`) whose final worktree is clean; an unfinished run or a dirty worktree needs `--force`, and a running or locked run is refused.
+`archive` moves the run's folder and its worktrees under `~/.phax/archive/<namespace>.<name>/`, and the run's name stays taken. It accepts a finished run, at `review_open` or `completed`, whose final worktree is clean. An unfinished run or a dirty worktree needs `--force`, and a running or locked run is refused.
 
-`prune` deletes archived runs for real: the archive folder, the worktrees' records in Git, the run's local branches, and its entry, which frees its name and its disk space. It shows what it will do first, asks in a terminal (`--yes` otherwise, `--dry-run` to only look), works on this repository's runs only, and never touches the records branch, remote branches or pull requests. Before it deletes the archive folder, it copies the run's cost ledger to `~/.phax/cost-ledgers/<namespace>.<name>.<run-id>.json`; if the copy fails, the run is kept. A run whose branches hold commits found nowhere else is kept, unless you pass `--force`; a branch checked out somewhere keeps its run even then.
+`prune` deletes archived runs for real. It deletes the archive folder, the worktrees' records in Git, the run's local branches and the run's entry, which frees its name and its disk space. It shows what it will do first. In a terminal it asks you, and otherwise it needs `--yes`, while `--dry-run` only looks. It works on this repository's runs only, and it never touches the records branch, remote branches or pull requests.
+
+Before `prune` deletes the archive folder, it copies the run's cost ledger to `~/.phax/cost-ledgers/<namespace>.<name>.<run-id>.json`. If the copy fails, the run is kept. A run whose branches hold commits that are found nowhere else is also kept, unless you pass `--force`. Even then, a branch that is checked out somewhere keeps its run.
 
 ## Records
 
@@ -1074,16 +1133,16 @@ phax reads no environment variable for its configuration values: everything is i
 
 ## Troubleshooting
 
-- **`claude` not found.** Install Claude Code and make sure `claude` is on your `$PATH`; `phax agent probe` lists what phax finds.
-- **A gate keeps failing.** The run pauses once the fix attempts are spent. Read the attempt logs, `~/.phax/runs/<namespace>.<name>/phase-NN/checks-attempt-NN.log`. Attempts are numbered once per phase: a resumed phase continues at the next number and never overwrites an earlier attempt's files, so the last attempt is the highest-numbered `checks-attempt-NN.log`. Fix the cause (or raise `agent.maxFixAttempts`), then `phax resume <run> --yes`, which runs the gate again first. To start the phase over instead, `phax reset-phase <run> --yes` before resuming.
-- **Lock conflict.** Another phax is working on that run, or one died; `phax unlock <run>` clears a stale lock.
-- **The handoff is missing.** The phase ended in `handoff_failed` and the run paused with `handoff-refused` (exit 1): its handoff draft did not decode after two corrective resumes. `phax resume <run> --yes` runs the handoff turn again; or `phax enter-phase <run> <phase-id>` takes you back into its session (`phax enter` opens only the final phase's). See [When a run stops](#when-a-run-stops).
-- **A rate or usage limit.** The run stopped at exit 8 and keeps its place: `phax resume <run> --yes` when the limit resets.
-- **A failed agent session.** A command printed `✗ <provider> session failed (<kind>): …` with the files to read: the cause, `agent-error.log` and the transcript. Read [Troubleshooting a failed agent session](docs/agent-session-failures.md) to tell whether to retry, resume or fix something.
-- **Exit 14: the provider could not be reached.** The network was down. Retry the printed command once it is back; a paused run lists as `rate_limited` and continues with `phax resume <run> --yes` straight away, in a new provider session in the same worktree. A Codex session keeps waiting for the network instead of ending: interrupt it, then resume. A record refused right after it (`following the failed session`) was a consequence of the outage, and the retry writes it. See [Troubleshooting a failed agent session](docs/agent-session-failures.md).
-- **Records refused: the visibility could not be determined.** The refusal quotes `gh`'s own first line. For a network failure, retry once the network is back; for an authentication failure, run `gh auth login`, then retry. Only for another reason (no GitHub remote, say) set `records.destination.acknowledgedUnknownVisibility` once you have confirmed the repository is private.
-- **A plan with a source spec is refused for lacking `completes-spec`.** A plan whose `source-spec` names a spec must carry `completes-spec: true` (its run completes the spec) or `false` (more plans follow); `plans lint`, `artifact approve` and `run` refuse it with exit 12. Add the key by hand, then re-approve an Approved plan, since changing the value makes it stale. A headless plan's older `.json` sidecar lacks `completesSpec` too: re-author or delete it.
-- **Approval records are per-artifact files.** Approval records were one shared ledger per kind; each is now a file of its own under `docs/plans/approvals/` and `docs/specs/approvals/`. After upgrading, `phax artifact approve` and `phax run` refuse with exit 12 while `docs/plans/approvals.json` or `docs/specs/approvals.json` exists. Run the one-time migration, which splits both ledgers into record files in one commit:
+- **`claude` not found.** Install Claude Code and make sure that `claude` is on your `$PATH`. `phax agent probe` lists what phax finds.
+- **A gate keeps failing.** The run pauses once the fix attempts are spent. Read the attempt logs, `~/.phax/runs/<namespace>.<name>/phase-NN/checks-attempt-NN.log`. Attempts are numbered once per phase. A resumed phase continues at the next number and never overwrites an earlier attempt's files, so the last attempt is the highest-numbered `checks-attempt-NN.log`. Fix the cause, or raise `agent.maxFixAttempts`, then run `phax resume <run> --yes`, which runs the gate again first. To start the phase over instead, run `phax reset-phase <run> --yes` before you resume.
+- **Lock conflict.** Another phax is working on that run, or one died. `phax unlock <run>` clears a stale lock.
+- **The handoff is missing.** The phase ended in `handoff_failed`, and the run paused with `handoff-refused` and exit 1, because the phase's handoff draft did not decode after two corrective resumes. `phax resume <run> --yes` runs the handoff turn again. You can also go back into the phase's session with `phax enter-phase <run> <phase-id>`, because `phax enter` opens only the final phase's session. See [When a run stops](#when-a-run-stops).
+- **A rate or usage limit.** The run stopped at exit 8 and keeps its place. Run `phax resume <run> --yes` when the limit resets.
+- **A failed agent session.** A command printed `✗ <provider> session failed (<kind>): …`, with the files to read, which give the cause, `agent-error.log` and the transcript. Read [Troubleshooting a failed agent session](docs/agent-session-failures.md) to tell whether to retry, resume or fix something.
+- **Exit 14: the provider could not be reached.** The network was down. Retry the printed command once the network is back. A paused run lists as `rate_limited`, and `phax resume <run> --yes` continues it straight away, in a new provider session in the same worktree. A Codex session keeps waiting for the network instead of ending, so interrupt it, then resume. When a record is refused right after the failure, with `following the failed session`, the refusal was a consequence of the outage, and the retry writes the record. See [Troubleshooting a failed agent session](docs/agent-session-failures.md).
+- **Records refused: the visibility could not be determined.** The refusal quotes the first line of `gh`'s own message. For a network failure, retry once the network is back. For an authentication failure, run `gh auth login`, then retry. Only when `gh` failed for another reason, such as a missing GitHub remote, set `records.destination.acknowledgedUnknownVisibility`, and only once you have confirmed that the repository is private.
+- **A plan with a source spec is refused for lacking `completes-spec`.** A plan whose `source-spec` names a spec must carry `completes-spec: true` or `false`. `true` means that its run completes the spec, and `false` means that more plans follow. Without the key, `plans lint`, `artifact approve` and `run` refuse the plan with exit 12. Add the key by hand. If the plan is Approved, re-approve it, because changing the value makes it stale. A headless plan's older `.json` sidecar lacks `completesSpec` too, so re-author the sidecar or delete it.
+- **Approval records are per-artifact files.** Approval records used to be one shared ledger per kind. Each record is now a file of its own under `docs/plans/approvals/` and `docs/specs/approvals/`. After upgrading, `phax artifact approve` and `phax run` refuse with exit 12 while `docs/plans/approvals.json` or `docs/specs/approvals.json` exists. Run the one-time migration, which splits both ledgers into record files in one commit:
 
   ```console
   $ phax artifact approve docs/plans/2610051200-foo-plan.md
@@ -1095,11 +1154,15 @@ phax reads no environment variable for its configuration values: everything is i
   $ phax artifact approve docs/plans/2610051200-foo-plan.md   # now writes docs/plans/approvals/2610051200-foo-plan.json
   ```
 
-- **Approvals name their approver.** `phax artifact approve` and `phax artifact reopen` now take `--by operator` or `--by machine:<grant>` (a kebab-case slug). Without a terminal they refuse with exit 12 unless given `--by`, so add it to scripts and loops; from a terminal the default is the operator, named as git commits (`GIT_COMMITTER_NAME`, else `user.name`), and an operator approval with neither set refuses. New approval records carry `approvedBy`; records written earlier read as `unattributed` and are never rewritten by a read.
+- **Approvals name their approver.** `phax artifact approve` and `phax artifact reopen` now take `--by operator` or `--by machine:<grant>`, where the grant is a kebab-case slug. Without a terminal, they refuse with exit 12 unless they are given `--by`, so add it to scripts and loops. From a terminal, the default is the operator, named as git names the committer, from `GIT_COMMITTER_NAME` or else `user.name`. An operator approval refuses when neither is set. New approval records carry `approvedBy`. Records written earlier read as `unattributed`, and a read never rewrites them.
 
-- **Spec and plan documents carry questions.** A spec or plan can hold open and arbitrated questions, each named by id, and `phax artifact status` prints a `Questions:` line counting them. After upgrading, run `phax artifact migrate-documents` once in the main checkout: `phax artifact approve` and `phax artifact reopen` refuse with exit 12 until every live headless sidecar is at its current shape. The command rewrites each older sidecar, re-renders its body keeping the frontmatter, and commits exactly what it wrote in one commit. It refuses, writing nothing, on an invalid sidecar, on a body that is not its sidecar's own rendering (a hand edit would be overwritten), or on an uncommitted change to a path it would write. It names the Approved artifacts it leaves edited since approval, with their open question ids, and the plans it leaves stale. A spec question whose rationale opens with `Decided by the author on <date>` becomes arbitrated, lifted and unattributed; every other question stays open. `abandon` is not refused. `complete` (exit 12) and run completion refuse only a current-shape spec still holding a summary placeholder. Each surface element of a spec now carries a `summary`: a sidecar stamped below 0.27.0, or written before `$schema`, is lifted with a placeholder on every element, `migrate-documents` restamps it and counts the summaries to write per spec, and `approve` and `complete` refuse a spec until every placeholder is replaced.
+- **Spec and plan documents carry questions.** A spec or a plan can hold open and arbitrated questions, each named by an id, and `phax artifact status` prints a `Questions:` line that counts them. After upgrading, run `phax artifact migrate-documents` once in the main checkout, because `phax artifact approve` and `phax artifact reopen` refuse with exit 12 until every live headless sidecar is at its current shape.
 
-- **`migrate-documents` refuses a plan whose test strategy is prose.** A plan document now holds each phase's test strategy as test lines. A plan sidecar stamped 0.26.0 or below whose every test strategy line follows the line format is lifted to those lines; one holding prose is refused with exit 12, writing nothing, naming the phase and its first departing line:
+  The command rewrites each older sidecar and re-renders its body, keeping the frontmatter. It commits exactly what it wrote, in one commit. It refuses and writes nothing when a sidecar is invalid, when a body is not its sidecar's own rendering, or when a path it would write has an uncommitted change. A body that is not its sidecar's rendering holds a hand edit, which the command would overwrite. The command names the Approved artifacts that it leaves edited since approval, with their open question ids, and the plans that it leaves stale.
+
+  A spec question whose rationale opens with `Decided by the author on <date>` becomes arbitrated, lifted and unattributed, and every other question stays open. `abandon` is not refused. `complete`, with exit 12, and run completion refuse only a spec of the current shape that still holds a summary placeholder. Each surface element of a spec now carries a `summary`. A sidecar stamped below 0.27.0, or written before `$schema`, is lifted with a placeholder on every element. `migrate-documents` restamps such a sidecar and counts the summaries to write for each spec. `approve` and `complete` refuse a spec until every placeholder is replaced.
+
+- **`migrate-documents` refuses a plan whose test strategy is prose.** A plan document now holds each phase's test strategy as test lines. A plan sidecar stamped 0.26.0 or below is lifted to those lines when every line of its test strategy follows the line format. A sidecar that holds prose is refused with exit 12, and nothing is written. The refusal names the phase and its first line that departs from the format:
 
   ```console
   $ phax artifact migrate-documents
@@ -1107,9 +1170,9 @@ phax reads no environment variable for its configuration values: everything is i
     Rewrite each phase's test strategy in the line format, in the sidecar and plan.md alike, or re-author the plan, then rerun.
   ```
 
-  Each line reads `- <guarantee> — <size> · <technique> · <oracle> · <loop>[ · <criterion>]`, one per line under the phase's `### Test strategy` heading, or a lone `- (none)`.
+  Each line reads `- <guarantee> — <size> · <technique> · <oracle> · <loop>[ · <criterion>]`. The lines go one per line under the phase's `### Test strategy` heading, or the heading holds a lone `- (none)`.
 
-Something else? `phax report <run>` opens a GitHub issue with the run's telemetry.
+For anything else, `phax report <run>` opens a GitHub issue with the run's telemetry.
 
 ## CLI command reference
 

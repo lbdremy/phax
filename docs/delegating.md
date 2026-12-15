@@ -10,7 +10,7 @@ phax is verified delegation for AI coding agents: delegate a change to another c
 
 ## Delegate a change
 
-The commands a coding agent calls, in order, each answering JSON:
+These are the commands that a coding agent calls, in order. Each of them answers in JSON:
 
 ```sh
 # Draft a spec from a brief read on stdin
@@ -31,13 +31,15 @@ phax review-compliance <run> --json
 phax finding list <run> --json
 ```
 
-An agent has no terminal, so every approval names its approver: `--by machine:<grant>` names the loop or script by a kebab-case grant, and `--by operator` names the person, as git does. A plan is approved after its spec. A verdict on an open question always comes from the operator: `phax artifact decide` takes their verdicts file with `--by operator` and refuses a machine, and with no open question it says there is nothing to decide.
+An agent has no terminal, so every approval names its approver. `--by machine:<grant>` names the loop or script by a kebab-case grant, and `--by operator` names the person, as git does. A plan is approved after its spec.
 
-For example, an agent drafts a spec and its plan, lints the plan and runs it. It reads the outcome's kind and the exit code, then the compliance verdict, and each finding's fate with `phax finding list --json`, instead of trusting another agent's "done".
+A verdict on an open question always comes from the operator. `phax artifact decide` takes the operator's verdicts file with `--by operator`, and it refuses a machine. When the document has no open question, it says that there is nothing to decide.
+
+For example, an agent drafts a spec and its plan, lints the plan and runs it. It then reads the outcome's kind and the exit code, the compliance verdict, and the fate of each finding with `phax finding list --json`. It does that instead of trusting another agent when it says "done".
 
 ## Read the answers
 
-- `--json` on every command writes its answer on stdout and its messages as JSON lines on stderr: see [Machine answers](json-output.md).
-- `--json-schema` prints the program's contracts as JSON Schema, or one command's after its name, and runs nothing: see [Machine answers](json-output.md).
-- Each exit code names what happened: see [Exit codes](../README.md#exit-codes).
-- `phax --usage` prints the full command tree, every command with its flags and arguments.
+- With `--json`, every command writes its answer on stdout and its messages as JSON lines on stderr. See [Machine answers](json-output.md).
+- `--json-schema` prints the program's contracts as JSON Schema and runs nothing. After a command's name, it prints that command's contracts only. See [Machine answers](json-output.md).
+- Each exit code names what happened. See [Exit codes](../README.md#exit-codes).
+- `phax --usage` prints the full command tree, which lists every command with its flags and arguments.
