@@ -26,8 +26,8 @@ const SchemaUpgradeOutput = Schema.Struct({
 
 const schemaUpgradeCommand = defineHomeCommand({
   name: "upgrade",
-  summary:
-    "Stamp phax.json and its overlays with their published format when a release asks; changes only $schema and version",
+  summary: "Stamp phax.json and its overlays with their published format when a release asks",
+  help: "phax schema upgrade stamps phax.json and its overlays with their published format when a release asks for it. It changes only $schema and version.",
   input: {},
   output: reject(SchemaUpgradeOutput),
   run: ({ preflight }) =>

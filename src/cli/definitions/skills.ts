@@ -97,7 +97,7 @@ export function makeSkillsInstallCommand(roots: () => SkillsInstallRoots) {
           Schema.optionalKey(
             Schema.String.annotate({
               identifier: "skill",
-              description: `Skill to install (${EXPOSED_SKILL_NAMES.join("|")}); installs all skills when omitted`,
+              description: `Skill to install (${EXPOSED_SKILL_NAMES.join("|")}), or every skill when omitted`,
             }),
           ),
         ]),
@@ -105,10 +105,10 @@ export function makeSkillsInstallCommand(roots: () => SkillsInstallRoots) {
       flags: reject(
         Schema.Struct({
           target: Schema.String.annotate({
-            description: `Agent target (${SKILL_TARGETS.join("|")})`,
+            description: `Install for this agent target (${SKILL_TARGETS.join("|")})`,
           }),
           scope: Schema.String.annotate({
-            description: `Installation scope (${SKILL_SCOPES.join("|")})`,
+            description: `Install at this scope (${SKILL_SCOPES.join("|")})`,
           }).pipe(Schema.withDecodingDefaultType(Effect.succeed("project"))),
         }),
       ),

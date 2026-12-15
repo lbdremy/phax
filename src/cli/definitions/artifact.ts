@@ -26,7 +26,7 @@ export const ARCHIVE_RETIRED =
 export const artifactGroup = defineGroup({
   name: "artifact",
   summary: "Inspect and transition the lifecycle status of a spec or plan",
-  help: "Parent command for inspecting and transitioning the lifecycle status of a spec (docs/specs/) or plan (docs/plans/). Specs carry Draft, Approved, Abandoned, or Completed; plans additionally carry Stale. Transitioning to a terminal status (Abandoned, Completed) moves the file into the artifact's archive/ subdirectory as part of the transition. A headless-authored artifact's JSON document sidecar (<name>.json beside the .md) travels with it: every transition's write-set includes it, and a terminal transition moves it into archive/ alongside the .md. Illegal transitions and validation failures (missing frontmatter block, unknown status, status/location disagreement) refuse with exit code 12.",
+  help: "phax artifact groups the commands that inspect and transition the lifecycle status of a spec under docs/specs/ or a plan under docs/plans/. A spec is Draft, Approved, Abandoned or Completed, and a plan can also be Stale. Abandoned and Completed are terminal, so a transition to either moves the file into the artifact's archive/ subdirectory.\n\nA headless-authored artifact has a JSON document sidecar, the <name>.json beside the .md, which travels with it. Every transition writes the sidecar too, and a terminal transition moves it into archive/ with the .md. An illegal transition refuses with exit code 12, and so does a validation failure, such as a missing frontmatter block, an unknown status or a status that disagrees with the file's location.",
   examples: ["phax artifact status docs/plans/2607101056-typescript-7-migration-plan.md"],
   retired: { archive: ARCHIVE_RETIRED },
   commands: [
@@ -41,7 +41,7 @@ export const artifactGroup = defineGroup({
     defineGroup({
       name: "new",
       summary: "Create a Draft spec or plan named from the current UTC minute",
-      help: "Parent command for creating a Draft spec or plan named from the current UTC minute: <YYMMDDHHMM>-<slug>.md for a spec, <YYMMDDHHMM>-<slug>-plan.md for a plan. The instant is captured when the command runs, never chosen or backdated. A bad slug, an existing target name, or (for a plan) a --spec that is missing or not a spec, a --spec without exactly one of --last/--not-last, or either flag without --spec all refuse with exit code 12 before anything is written.",
+      help: "phax artifact new groups the commands that create a Draft spec or plan named from the current UTC minute. A spec is named <YYMMDDHHMM>-<slug>.md and a plan <YYMMDDHHMM>-<slug>-plan.md. The instant is captured when the command runs, so it is never chosen or backdated.\n\nThe command refuses with exit code 12 before it writes anything when the slug is bad or the target name exists. A plan is also refused when its --spec is missing or not a spec, when --spec comes without exactly one of --last and --not-last, or when either of those flags comes without --spec.",
       examples: ["phax artifact new spec plan-prune"],
       commands: [makeArtifactNewSpecCommand(), makeArtifactNewPlanCommand()],
     }),

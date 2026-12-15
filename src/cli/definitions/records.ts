@@ -150,13 +150,13 @@ export function makeRecordsInitCommand(
 ) {
   return defineHomeCommand({
     name: "init",
-    summary: "Configure records for this project (transcript, destination, auto-push)",
+    summary: "Configure records for this project: transcript, destination and auto-push",
     input: {
       flags: reject(
         Schema.Struct({
           force: Schema.optionalKey(
             Schema.Boolean.annotate({
-              description: "Reconfigure records even if already configured",
+              description: "Reconfigure records even when they are already configured",
             }),
           ),
         }),
@@ -342,7 +342,7 @@ const recordsSyncCommand = defineHomeCommand({
         replay: Schema.optionalKey(
           Schema.Boolean.annotate({
             description:
-              "Replay local-only records onto the remote tip when the records branch has diverged",
+              "Reapply the local-only records onto the remote tip when the records branch has diverged",
           }),
         ),
       }),
@@ -481,7 +481,7 @@ const RecordsStatusOutput = Schema.Union([
 
 const recordsStatusCommand = defineHomeCommand({
   name: "status",
-  summary: "Show pending (unpushed) records, by run and phase",
+  summary: "Show the pending records that are not pushed yet, by run and phase",
   input: {},
   output: reject(RecordsStatusOutput),
   run: ({ preflight }) =>
@@ -660,15 +660,15 @@ function listRow(entry: ListEntry): string {
 
 const recordsListCommand = defineHomeCommand({
   name: "list",
-  summary:
-    "List records present: phase records by run, phase, and verified surfaces; review entries by run and review; authoring and decision records by id and artifact",
+  summary: "List the records present, by kind",
+  help: "phax records list lists phase records by run, phase and verified surfaces, and review entries by run and review. It lists authoring and decision records by id and artifact.",
   input: {
     flags: reject(
       Schema.Struct({
         run: Schema.optionalKey(
           Schema.String.annotate({
             identifier: "id",
-            description: "Only show records for this run id",
+            description: "Show the records of this run id and no other",
           }),
         ),
       }),

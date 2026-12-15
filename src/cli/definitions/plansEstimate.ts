@@ -180,7 +180,7 @@ const message = (error: { readonly message: string }): string => error.message;
 export const plansEstimateCommand = defineHomeCommand({
   name: "estimate",
   summary: "Estimate a plan's API-list cost and whether it fits the subscription windows now",
-  help: "Estimate a plan's API-list cost and whether it fits the subscription windows now. Reports P10/P50/P90 in API-list dollars for each phase and for the run, then a verdict on the Claude subscription windows left right now.\n\nThe plan is read by the deterministic parser `phax plans lint` uses; no model reads it. A plan under docs/plans/ is first validated like any artifact. --json prints the report as one JSON document on stdout; warnings go to stderr.\n\nSide effects: writes cost-ledger.json in each kept run folder that has none, as `phax cost backfill` does; without --no-probe, one Claude Code request.",
+  help: "phax plans estimate reports P10, P50 and P90 in API-list dollars for each phase of a plan and for the run. It then gives a verdict on whether the plan fits the Claude subscription windows that are left right now.\n\nThe plan is read by the deterministic parser that `phax plans lint` uses, so no model reads it. A plan under docs/plans/ is first validated like any artifact. --json prints the report as one JSON document on stdout, and warnings go to stderr.\n\nThe command writes cost-ledger.json in each kept run folder that has none, as `phax cost backfill` does. Without --no-probe, it also sends one Claude Code request.",
   topics: [
     {
       name: "history",

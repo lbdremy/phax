@@ -34,8 +34,8 @@ const PathOutput = Schema.Struct({
 
 export const pathCommand = defineHomeCommand({
   name: "path",
-  summary: "Print the final worktree path (script-friendly, one line)",
-  help: "Prints the absolute path to the final worktree on a single line. Useful in scripts: cd $(phax path my-run) or for piping to other tools. For a run in awaiting_review it prints the stopped phase's worktree.",
+  summary: "Print the final worktree's path on one line, for scripts",
+  help: "phax path prints the absolute path to the final worktree on a single line, or the stopped phase's worktree for a run in awaiting_review. That makes it useful in scripts, as in cd $(phax path my-run), or to pipe to other tools.",
   examples: ["phax path usage-cli", "cd $(phax path usage-cli)"],
   input: { args: reject(Schema.Tuple([ShortNameArg])) },
   output: reject(PathOutput),

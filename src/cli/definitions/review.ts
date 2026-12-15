@@ -605,13 +605,13 @@ const ReviewCodeFlags = reject(
       Schema.String.annotate({
         identifier: "effort",
         description:
-          "Override the effort (low | medium | high), including on resume (default: review.code.effort, else high)",
+          "Override the effort with low, medium or high, including on resume (default: review.code.effort, else high)",
       }),
     ),
     headless: optional(
       Schema.Boolean.annotate({
         description:
-          "Run the code review without a person: write code-review.json and record the session for review-code to resume; runs whether or not review.code.enabled is set",
+          "Run the review without a person, whether or not review.code.enabled is set, writing code-review.json and recording the session for review-code to resume",
       }),
     ),
   }),
@@ -916,7 +916,7 @@ export function makeReviewCodeCommand(deps: ReviewDeps = {}) {
 }
 
 const REVIEW_COMPLIANCE_HELP =
-  "Runs a plan-compliance review by invoking the AI agent with the run's handoff artifacts and the original plan. The agent session is read-only and writes no file. On Claude Code its shell is limited to the read-only git prefixes (log, diff, show, status, ls-files, blame), which run with your user's rights, without an OS sandbox; on Mistral Vibe, bash is prefix-allowlisted to the same commands, without an OS sandbox; on Codex, the read-only OS sandbox blocks writes and the network but lets any reading command run. It answers a structured verdict with its final message, per phase, with two ledgers (unplanned changes and unmet promises). phax writes compliance-review.json (the answer as given) and compliance-review.md (rendered from it) in the run folder; when records are enabled, it also commits the review entry to the records of the run's own project, even when the run belongs to another project.\n\nSide effects: spawns a short-lived, read-only AI agent session (network I/O); writes compliance-review.json and compliance-review.md in the run folder; when records are enabled, commits the review entry to phax/records/v1, and pushes it when records.autoPush is on.";
+  "phax review-compliance runs a plan-compliance review, which gives the AI agent the run's handoff artifacts and the original plan. The agent session is short-lived and read-only, so it writes no file, but it uses the network. On Claude Code its shell is limited to the read-only git prefixes log, diff, show, status, ls-files and blame, which run with your user's rights and without an OS sandbox. On Mistral Vibe, bash is allowlisted by prefix to the same commands, also without an OS sandbox. On Codex, the read-only OS sandbox blocks writes and the network but lets any reading command run.\n\nThe agent answers with a structured verdict in its final message, per phase, with two ledgers of unplanned changes and unmet promises. phax writes that answer as given to compliance-review.json in the run folder, and renders it to compliance-review.md beside it. When records are enabled, phax also commits the review entry to phax/records/v1 in the records of the run's own project, even when the run belongs to another project. It pushes the entry when records.autoPush is on.";
 
 const REVIEW_COMPLIANCE_TOPICS = [
   {
@@ -926,7 +926,7 @@ const REVIEW_COMPLIANCE_TOPICS = [
 ];
 
 const REVIEW_CODE_HELP =
-  "Opens an interactive, pre-prompted code-review session for a review_open run by launching the AI agent in the run's worktree with the code-review prompt. The prompt carries the phax-review skill: the project's copy at .claude/skills/phax-review/SKILL.md in the run's worktree when it has one, else the bundled skill. The session is resumable: re-running resumes the existing session, while --new-session starts fresh. The developer takes over the session to investigate, discuss, and apply fixes.\n\nSide effects: writes a code-review prompt file under the worktree's .phax-context/ and a session record under the run directory; spawns a long-lived interactive AI agent session (network I/O). With --headless: spawns a short-lived AI agent session (network I/O), writes code-review.json and code-review-session.json in the run folder, and may commit a code-review entry to phax/records/v1.";
+  "phax review-code launches the AI agent in the run's worktree with the code-review prompt, and the developer takes over the session to investigate, discuss and apply fixes. The prompt carries the phax-review skill, which is the project's copy at .claude/skills/phax-review/SKILL.md in the run's worktree when it has one, and the bundled skill otherwise. Running the command again resumes the existing session, while --new-session starts a fresh one.\n\nIt writes a code-review prompt file under the worktree's .phax-context/ and a session record under the run directory, and starts a long-lived interactive agent session, which uses the network. With --headless it starts a short-lived agent session, which also uses the network, writes code-review.json and code-review-session.json in the run folder, and may commit a code-review entry to phax/records/v1.";
 
 const REVIEW_CODE_TOPICS = [
   {

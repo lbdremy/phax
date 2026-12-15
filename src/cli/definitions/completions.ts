@@ -36,8 +36,8 @@ const CompletionsOutput = Schema.Struct({ shell: Schema.String, script: Schema.S
 
 export const completionsCommand = defineCommand({
   name: "completions",
-  summary:
-    "Generate a shell completion script (zsh, bash, fish, nu, powershell). Requires the usage CLI.",
+  summary: "Generate a zsh, bash, fish, nu or powershell completion script",
+  help: "phax completions generates the completion script for the shell you name. It requires the usage CLI.",
   input: {
     // A string, not a literal union: a shell that is none of the five is refused by `run` with
     // its own sentence and exit 1, as today.
@@ -45,7 +45,7 @@ export const completionsCommand = defineCommand({
       Schema.Tuple([
         Schema.String.annotate({
           identifier: "shell",
-          description: "Shell to generate completions for (zsh, bash, fish, nu, powershell)",
+          description: "Shell to generate completions for: zsh, bash, fish, nu or powershell",
         }),
       ]),
     ),

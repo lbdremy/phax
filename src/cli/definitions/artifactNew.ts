@@ -92,19 +92,19 @@ const headlessFields = {
   headless: optional(
     Schema.Boolean.annotate({
       description:
-        "Author via a recorded agent session from a brief instead of a blank skeleton (experimental)",
+        "Author from a brief in a recorded agent session instead of a blank skeleton, experimental",
     }),
   ),
   model: optional(
     Schema.String.annotate({
       identifier: "model",
-      description: "Override the authoring model (default: flag → config → catalog)",
+      description: "Override the authoring model, which comes from the config, else the catalog",
     }),
   ),
   effort: optional(
     Schema.String.annotate({
       identifier: "effort",
-      description: "Override the authoring effort (low|medium|high)",
+      description: "Override the authoring effort: low, medium or high",
     }),
   ),
 };
@@ -116,17 +116,18 @@ const PlanFlags = reject(
     spec: optional(
       Schema.String.annotate({
         identifier: "path",
-        description: "Path to the source spec to bind as source-spec",
+        description: "Bind this spec as the plan's source-spec",
       }),
     ),
     last: optional(
       Schema.Boolean.annotate({
-        description: "This plan is its spec's last: its run completes the spec",
+        description: "Mark the plan as its spec's last, so that its run completes the spec",
       }),
     ),
     notLast: optional(
       Schema.Boolean.annotate({
-        description: "More plans of the spec follow: its run leaves the spec live",
+        description:
+          "Mark that more plans of the spec follow, so that its run leaves the spec live",
       }),
     ),
     ...headlessFields,
@@ -137,7 +138,7 @@ const PlanFlags = reject(
 const BriefStdin = reject(
   Schema.String.annotate({
     identifier: "brief",
-    description: "Path to a brief file, or - to read the brief from stdin",
+    description: "Read the brief from this file, or from stdin with -",
   }),
   { flag: "brief", text: true, valueRequired: true },
 );
@@ -430,7 +431,7 @@ export function makeArtifactNewSpecCommand(deps: ArtifactNewDeps = {}) {
   return defineHomeCommand({
     name: "spec",
     summary: "Create a Draft spec at docs/specs/<YYMMDDHHMM>-<slug>.md",
-    help: "Creates a Draft spec at docs/specs/<YYMMDDHHMM>-<slug>.md, with a frontmatter-only skeleton (status, date, audience, scope). The slug must match `[a-z0-9]+(-[a-z0-9]+)*`.\n\nSide effects: writes the new spec file. Does not commit — transition commands (phax artifact approve) commit, creation does not.",
+    help: "phax artifact new spec creates a Draft spec at docs/specs/<YYMMDDHHMM>-<slug>.md. The spec is a skeleton with only a frontmatter, which holds status, date, audience and scope. The slug must match `[a-z0-9]+(-[a-z0-9]+)*`.\n\nThe command writes the new spec file and does not commit it. Transition commands such as phax artifact approve commit, but creation does not.",
     topics: [
       {
         name: "headless",
@@ -470,7 +471,7 @@ export function makeArtifactNewPlanCommand(deps: ArtifactNewDeps = {}) {
   return defineHomeCommand({
     name: "plan",
     summary: "Create a Draft plan at docs/plans/<YYMMDDHHMM>-<slug>-plan.md",
-    help: "Creates a Draft plan at docs/plans/<YYMMDDHHMM>-<slug>-plan.md, with a frontmatter-only skeleton (status, source-spec, and completes-spec when a spec is bound). The slug must match `[a-z0-9]+(-[a-z0-9]+)*`.\n\nSide effects: writes the new plan file. Does not commit — transition commands (phax artifact approve) commit, creation does not.",
+    help: "phax artifact new plan creates a Draft plan at docs/plans/<YYMMDDHHMM>-<slug>-plan.md. The plan is a skeleton with only a frontmatter, which holds status and source-spec, and completes-spec when a spec is bound. The slug must match `[a-z0-9]+(-[a-z0-9]+)*`.\n\nThe command writes the new plan file and does not commit it. Transition commands such as phax artifact approve commit, but creation does not.",
     topics: [
       {
         name: "source-spec",

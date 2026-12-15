@@ -50,7 +50,7 @@ const ArchitectureOutput = Schema.Union([
 
 const PathArg = Schema.String.annotate({
   identifier: "path",
-  description: "Paths to ask about, existing or not, relative to the current directory",
+  description: "Ask about these paths, existing or not, relative to the current directory",
 });
 
 /** `phax architecture` over an invocation directory, which the kept run function
@@ -59,8 +59,8 @@ function makeArchitectureCommand(cwdOf: () => string) {
   return defineHomeCommand({
     name: "architecture",
     summary:
-      "Ask the configured architecture provider for the repository's architecture; with paths, for the parts that hold them",
-    help: 'Asks the architecture provider configured as "architecture": { "command": … } in phax.json, phax.local.json or ~/.phax/config.json for the repository\'s architecture, and prints its report: the Markdown body, then the report\'s parts rendered to Markdown, then the owner\'s assignment bounds (phax.json "assignments") as a "## Bounds" list, each as assignments[N] with its model and effort range; a part bound shows its part\'s name and globs, and a path-scoped report that does not carry the part says to run the command with no path for its globs. With no path, it asks about the whole repository; with paths, about the parts that hold them. Paths resolve against the current directory, may not exist yet, and must lie inside the working tree. Config is read from the repository\'s main checkout; the provider runs from the working tree\'s root, with no shell, one architecture request on stdin, and a fixed 60-second limit.\n\nSide effects: runs the architecture provider. Writes no file, inside a phase worktree or outside one.',
+      "Ask the configured architecture provider for the repository's architecture, or for the parts that hold the given paths",
+    help: 'phax architecture asks the architecture provider for the repository\'s architecture and prints its report. With no path it asks about the whole repository, and with paths it asks about the parts that hold them. The provider is configured as "architecture": { "command": … } in phax.json, phax.local.json or ~/.phax/config.json, and phax reads that configuration from the repository\'s main checkout.\n\nThe command prints the Markdown body, then the report\'s parts rendered to Markdown, then the owner\'s assignment bounds from phax.json "assignments" as a "## Bounds" list. Each bound shows as assignments[N] with its model and effort range, and a part bound shows its part\'s name and globs. When a report scoped to paths does not carry the part, it says to run the command with no path for its globs.\n\nPaths resolve against the current directory and may not exist yet, but they must lie inside the working tree. The provider runs from the working tree\'s root, with no shell, one architecture request on stdin and a fixed 60-second limit. phax writes no file, inside a phase worktree or outside one.',
     topics: [
       {
         name: "request",

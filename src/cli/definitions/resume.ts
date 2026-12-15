@@ -122,22 +122,23 @@ const SKIP_ORACLE_RETIRED = "--skip-oracle is no longer read: write --skip-accep
 const ResumeFlags = reject(
   Schema.Struct({
     dryRun: Schema.optionalKey(Schema.Boolean).annotateKey({
-      description: "Preview only: print where the run would resume and change nothing",
+      description: "Print where the run would resume, and change nothing",
     }),
     yes: Schema.optionalKey(Schema.Boolean).annotateKey({
-      description: "Resume the run; without --yes or --dry-run, a call that would resume exits 15",
+      description: "Resume the run. Without --yes or --dry-run, a call that would resume exits 15",
       [AliasAnnotationId]: "y",
     }),
     providerPriority: Schema.optionalKey(
       Schema.String.annotate({
         identifier: "list",
-        description: "Comma-separated provider priority override (e.g. mistral-vibe,claude-code)",
+        description:
+          "Override the comma-separated provider priority, such as mistral-vibe,claude-code",
       }),
     ),
     skipAcceptance: Schema.optionalKey(
       Schema.Boolean.annotate({
         description:
-          "Skip the acceptance step of the phase this resume restarts at; its configured gate still runs",
+          "Skip the acceptance step of the phase this resume restarts at, but still run its configured gate",
       }),
     ),
     reloadConfig: Schema.optionalKey(
@@ -574,7 +575,7 @@ function runResumeCommand(
 }
 
 const RESUME_HELP =
-  "Picks up a run from its next pending phase, re-entering the same execution loop as phax run. --dry-run prints where it would resume and exits 0, changing nothing; --yes proceeds. Without either, a call that would resume exits 15 with a sentence naming both, asking nothing, on a terminal or not.\n\nSide effects: creates worktrees, commits files, writes to ~/.phax/runs/.";
+  "phax resume picks up a run at its next pending phase and re-enters the same execution loop as phax run. --dry-run prints where it would resume and exits 0 without changing anything, and --yes resumes. Without either flag, a call that would resume asks nothing, on a terminal or not, and exits 15 with a sentence that names both.\n\nIt creates worktrees, commits files and writes to ~/.phax/runs/.";
 
 const RESUME_TOPICS = [
   {

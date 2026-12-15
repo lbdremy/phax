@@ -12,13 +12,13 @@ Commander surface as of phase-01. Used as authoritative source for authoring `ph
 | `enter-phase` | `<short-name> <phase-id>` | — | Resume a specific phase's agent session interactively |
 | `session-info` | `<short-name>` | `--debug` | Print session diagnostics for a run |
 | `shell` | `<short-name>` | — | Open a shell in the final worktree |
-| `path` | `<short-name>` | — | Print the final worktree path (script-friendly, one line) |
+| `path` | `<short-name>` | — | Print the final worktree's path on one line, for scripts |
 | `open` | `<short-name>` | — | Open the final worktree with the system's default opener |
 | `ls` | — | `--active`, `--failed`, `--review-open`, `--archived`, `--all`, `--linked`, `--json` | List the current project's runs from the registry |
 | `archive` | `<short-name>` | `--force` | Archive a completed or review_open run |
 | `run` | `[short-name]` | `--plan <path>` (required), `--allow-dirty`, `--provider-priority <list>`, `--dry-run`, `--security <mode>` | Extract a plan from plan.md and run all phases, or preview with --dry-run |
 | `review-handoff` | `<short-name>` | `--allow-partial` | Regenerate review-handoff.md and global file reconciliation for a review_open run |
-| `publish-pr` | `<short-name>` | — | Push the final branch and create (or reuse) a GitHub PR for a review_open run |
+| `publish-pr` | `<short-name>` | — | Push the final branch of a review_open run and create or reuse its GitHub PR |
 | `init` | — | `--force` | Create a stamped phax.json in the current directory |
 | `resume` | `<short-name>` | `--dry-run`, `-y, --yes`, `--verbose`, `--trace`, `--provider-priority <list>` | Resume a run from its next pending phase |
 | `reset-phase` | `<short-name> [phase-id]` | `--dry-run`, `-y, --yes`, `--verbose`, `--trace` | Reset a stuck or failed phase so phax resume re-runs it from scratch |
@@ -37,7 +37,7 @@ Global options (on all commands): `--verbose`, `--trace`
 | Subcommand | Args | Flags | Description |
 |---|---|---|---|
 | `agent models` | — | — | Print the routing table and provider priority |
-| `agent resolve` | — | `--model <id>` (required), `--effort <level>` (required), `--json` | Show how a model+effort request resolves to a provider and concrete model |
+| `agent resolve` | — | `--model <id>` (required), `--effort <level>` (required), `--json` | Show how a model and effort request resolves to a provider and a concrete model |
 | `agent probe` | — | — | Check which provider executables are available on PATH |
 | `agent setup` | — | — | Set up provider integrations (has subcommands) |
 | `agent setup providers` | — | `--dry-run`, `-y, --yes`, `--prune`, `--with-routing` | Write ~/.phax/providers.json from live executable probes; a first write enables the installed providers, an existing file keeps its flags |
@@ -70,9 +70,9 @@ Global options (on all commands): `--verbose`, `--trace`
 
 | Subcommand | Args | Flags | Description |
 |---|---|---|---|
-| `records init` | — | `--force` | Configure records for this project (transcript, destination, auto-push) |
+| `records init` | — | `--force` | Configure records for this project: transcript, destination and auto-push |
 | `records sync` | — | — | Bring the local records clone in line with its configured remote |
-| `records status` | — | — | Show pending (unpushed) records, by run and phase |
+| `records status` | — | — | Show the pending records that are not pushed yet, by run and phase |
 | `records list` | — | `--run <id>` | List records present: phase records by run and phase, authoring records by id and artifact |
 | `records explain` | `<sha>` | `--prompt`, `--diff`, `--transcript`, `--gates` | Explain a commit from its record: prompt, diff, gates, handoff, transcript, usage — or a headless artifact commit's authoring record |
 

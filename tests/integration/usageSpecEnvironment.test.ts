@@ -70,7 +70,7 @@ describe("the usage spec's environment", () => {
     const shell = declarations.get("shell") ?? [];
     const flags = shell.filter((each) => each.startsWith("flag --shell "));
     expect(flags.map((each) => JSON.parse(each.slice("flag --shell ".length)))).toEqual([
-      { arg: "<path>", env: "SHELL", help: "The shell to open (default: bash)" },
+      { arg: "<path>", env: "SHELL", help: "Open this shell (default: bash)" },
     ]);
     expect(shell.filter((each) => each.startsWith("env "))).toEqual([]);
     expect(usageCommandEnvs(spec, "shell")).toEqual([]);

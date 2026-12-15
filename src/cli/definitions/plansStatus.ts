@@ -80,7 +80,9 @@ const PlansStatusOutput = Schema.Union([
 
 const PlansStatusFlags = Schema.Struct({
   apply: Schema.optionalKey(
-    Schema.Boolean.annotate({ description: "Flip stale-computed plans Approved -> Stale" }),
+    Schema.Boolean.annotate({
+      description: "Flip the plans computed as stale from Approved to Stale",
+    }),
   ),
 });
 
@@ -89,7 +91,7 @@ const message = (error: { readonly message: string }): string => error.message;
 export const plansStatusCommand = defineHomeCommand({
   name: "status",
   summary: "Report every Approved plan's staleness against its recorded approval",
-  help: "Reports every live, Approved plan's staleness against the ground it was approved against: the declared source spec's content, the plan's own content, and the files changed since the recorded baseline intersected with the plan's footprint. Each stale entry names its reasons (spec-changed, ground-changed, self-changed) with evidence; a plan with no approval record — or one whose baseline commit no longer exists — reports missing-record, which renders as stale. In a project that declares a code link, ground-changed is judged in the code repository from the approval's code baseline. This is a report, not a gate: it exits 0 whether or not stale plans exist. Use --apply to flip stale-computed plans Approved -> Stale as an explicit gesture (the flip is never automatic). Use --json for machine-readable output.\n\nSide effects: read-only unless --apply is set, in which case it writes the flipped plans' frontmatter status key.",
+  help: "phax plans status reports the staleness of every live, Approved plan against the ground it was approved against. That ground is the declared source spec's content, the plan's own content, and the files changed since the recorded baseline that fall in the plan's footprint. Each stale entry names its reasons with evidence, which are spec-changed, ground-changed and self-changed. A plan with no approval record, or whose baseline commit no longer exists, reports missing-record, which renders as stale. In a project that declares a code link, ground-changed is judged in the code repository from the approval's code baseline.\n\nThe command is a report and not a gate, so it exits 0 whether or not stale plans exist. The flip from Approved to Stale is never automatic, so use --apply to make it as an explicit gesture. Use --json for machine-readable output.\n\nThe command only reads, unless --apply is set. Then it writes the frontmatter status key of the plans it flips.",
   examples: ["phax plans status", "phax plans status --apply", "phax plans status --json"],
   input: { flags: reject(PlansStatusFlags), env: strip(ProviderVariables) },
   output: reject(PlansStatusOutput),

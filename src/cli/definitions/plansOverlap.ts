@@ -100,7 +100,7 @@ const PlansOverlapFlags = Schema.Struct({
 export const plansOverlapCommand = defineHomeCommand({
   name: "overlap",
   summary: "Report which plans can run in parallel without merge conflict",
-  help: "Reports which of two or more plans can run in parallel without a merge conflict — predicted from each plan's declared file-sets, or confirmed against a landed run's actual diff.\n\nSide effects: read-only with respect to your plans; may run one LLM extraction per uncached plan.md.",
+  help: "phax plans overlap reports which of two or more plans can run in parallel without a merge conflict. It predicts the answer from each plan's declared file-sets, or confirms it against a landed run's actual diff.\n\nThe command does not change your plans, but it may run one LLM extraction per uncached plan.md.",
   topics: [
     {
       name: "predicted",

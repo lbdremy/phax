@@ -48,7 +48,7 @@ export interface AdjustPlanDeps {
 }
 
 const ADJUST_PLAN_HELP =
-  "Opens an interactive, pre-prompted session to help you adjust a plan.md after a landed run has introduced drift. The session establishes which of the plan's declared files, line references, and decisions are invalidated by the landed run's actual changes, asks clarifying questions where needed, proposes concrete edits and waits for your explicit approval, and only then edits and commits the plan — all interactively within the session. The command itself mutates nothing.\n\nInput: the path to the plan.md to adjust and --landed <run> (the run whose actual changes drive the adjustment). The landed run must have a global-file-reconciliation.json (i.e. it must have reached review); a run in awaiting_review is refused until it lands. Re-invocation without --new-session resumes the same session; --new-session starts a fresh one.\n\nSide effects: spawns a long-lived interactive provider session (network I/O); the session may, after developer approval, edit and commit the plan.md.";
+  "phax adjust-plan opens an interactive, pre-prompted session that helps you adjust a plan.md after a landed run has introduced drift. In the session, the agent establishes which of the plan's declared files, line references and decisions the landed run's actual changes invalidate, and asks clarifying questions where needed. It proposes concrete edits and waits for your explicit approval, and only then edits and commits the plan, all within the session. The command itself changes nothing.\n\nThe landed run must have a global-file-reconciliation.json, which means that it reached review, so a run in awaiting_review is refused until it lands. Running the command again without --new-session resumes the same session.\n\nIt starts a long-lived interactive provider session, which uses the network. After the developer approves, that session may edit and commit the plan.md.";
 
 const optional = <S extends Schema.Top>(schema: S) => Schema.optionalKey(schema);
 
@@ -63,7 +63,7 @@ export function makeAdjustPlanCommand(deps: AdjustPlanDeps = {}) {
         Schema.Tuple([
           Schema.String.annotate({
             identifier: "plan",
-            description: "Path to the plan.md to adjust",
+            description: "Adjust the plan.md at this path",
           }),
         ]),
       ),
@@ -71,7 +71,7 @@ export function makeAdjustPlanCommand(deps: AdjustPlanDeps = {}) {
         Schema.Struct({
           landed: Schema.String.annotate({
             identifier: "run",
-            description: "The landed run whose actual changes drive the adjustment",
+            description: "Drive the adjustment with this landed run's actual changes",
           }),
           newSession: optional(
             Schema.Boolean.annotate({
@@ -87,7 +87,7 @@ export function makeAdjustPlanCommand(deps: AdjustPlanDeps = {}) {
           effort: optional(
             Schema.String.annotate({
               identifier: "effort",
-              description: "Override the effort (low | medium | high)",
+              description: "Override the effort: low, medium or high",
             }),
           ),
         }),

@@ -39,7 +39,7 @@ const ByFlag = reject(
     by: Schema.optionalKey(
       Schema.String.annotate({
         identifier: "arbiter",
-        description: "operator or machine:<grant>; required without a terminal",
+        description: "Name the arbiter as operator or machine:<grant>, required without a terminal",
       }),
     ),
   }),
@@ -221,7 +221,7 @@ const texts = {
 } as const;
 
 const APPROVE_HELP =
-  "Transitions an artifact to Approved. Legal from Draft (both kinds) and from Stale (plans only); re-approving an already-Approved artifact re-records the approval, refreshing its timestamp and baseline — this is the correct way to record an in-place revision of a spec, not editing the date by hand. Rewrites the frontmatter status key in place. An Approved artifact goes back to Draft only through `phax artifact reopen`, which voids the approval.\n\nSide effects: writes the artifact file and commits the transition's write-set (the artifact file, its JSON document sidecar when headless-authored, plus its own approval record file under docs/plans/approvals/ or docs/specs/approvals/) in a single commit; no transition touches another artifact's record file. Refuses with exit code 12 if any write-set path already has uncommitted changes.";
+  "phax artifact approve transitions an artifact to Approved, by rewriting its frontmatter status key in place. The transition is legal from Draft for both kinds, and from Stale for plans only. Approving an artifact that is already Approved records the approval again and refreshes its timestamp and baseline. That is the correct way to record an in-place revision of a spec, rather than editing the date by hand. An Approved artifact goes back to Draft only through `phax artifact reopen`, which voids the approval.\n\nThe command commits the transition's write-set in a single commit. The write-set is the artifact file, its JSON document sidecar when it was authored headless, and its own approval record file under docs/plans/approvals/ or docs/specs/approvals/. No transition touches another artifact's record file. The command refuses with exit code 12 when any path of the write-set already has uncommitted changes.";
 
 const APPROVE_TOPICS = [
   {
@@ -262,8 +262,8 @@ export const artifactApproveCommand = defineCommand({
 
 export const artifactStaleCommand = defineCommand({
   name: "stale",
-  summary: "Manually mark a plan Stale",
-  help: "Manually marks a plan Stale. Legal from Approved only — Stale has no automatic trigger (that belongs to a future lineage spec). Rewrites the frontmatter status key in place.\n\nSide effects: writes the plan file and commits the write-set in a single commit; refuses with exit code 12 if the plan file already has uncommitted changes.",
+  summary: "Mark a plan Stale by hand",
+  help: "phax artifact stale marks a plan Stale by hand, by rewriting its frontmatter status key in place. The transition is legal from Approved only. Stale has no automatic trigger, because that belongs to a future lineage spec.\n\nThe command writes the plan file and commits the write-set in a single commit. It refuses with exit code 12 when the plan file already has uncommitted changes.",
   examples: ["phax artifact stale docs/plans/2607101056-typescript-7-migration-plan.md"],
   input: { args: PathArg },
   output: reject(TransitionOutput),
@@ -276,8 +276,8 @@ export const artifactStaleCommand = defineCommand({
 
 export const artifactAbandonCommand = defineCommand({
   name: "abandon",
-  summary: "Abandon an artifact — terminal; moves the file to its archive/ directory",
-  help: "Abandons an artifact — a terminal status distinct from Completed, for work dropped without execution. Legal from Draft or Approved (specs) or Draft, Approved, or Stale (plans).\n\nSide effects: moves the file into the artifact's archive/ subdirectory with its frontmatter status key rewritten to Abandoned, deletes its approval record file under docs/plans/approvals/ or docs/specs/approvals/ if it has one, and commits the move and the deletion in a single commit; refuses with exit code 12 if any write-set path already has uncommitted changes.",
+  summary: "Abandon an artifact and move it into archive/",
+  help: "phax artifact abandon gives an artifact the terminal status Abandoned. Abandoned is distinct from Completed, because it is for work dropped without execution. A spec can be abandoned from Draft or Approved, and a plan from Draft, Approved or Stale.\n\nThe command moves the file into the artifact's archive/ subdirectory, with its frontmatter status key rewritten to Abandoned. It deletes the artifact's approval record file under docs/plans/approvals/ or docs/specs/approvals/, if it has one, and commits the move and the deletion in a single commit. It refuses with exit code 12 when any path of the write-set already has uncommitted changes.",
   examples: ["phax artifact abandon docs/plans/2607101056-typescript-7-migration-plan.md"],
   input: { args: PathArg },
   output: reject(TransitionOutput),
@@ -290,8 +290,8 @@ export const artifactAbandonCommand = defineCommand({
 
 export const artifactCompleteCommand = defineCommand({
   name: "complete",
-  summary: "Complete an artifact — terminal; moves the file to its archive/ directory",
-  help: "Completes an artifact — a terminal status for work that ran to completion. Legal from Approved (specs) or Approved or Stale (plans).\n\nSide effects: moves the file into the artifact's archive/ subdirectory with its frontmatter status key rewritten to Completed, deletes its approval record file under docs/plans/approvals/ or docs/specs/approvals/ if it has one, and commits the move and the deletion in a single commit; refuses with exit code 12 if any write-set path already has uncommitted changes.",
+  summary: "Complete an artifact and move it into archive/",
+  help: "phax artifact complete gives an artifact the terminal status Completed, which is for work that ran to completion. A spec can be completed from Approved, and a plan from Approved or Stale.\n\nThe command moves the file into the artifact's archive/ subdirectory, with its frontmatter status key rewritten to Completed. It deletes the artifact's approval record file under docs/plans/approvals/ or docs/specs/approvals/, if it has one, and commits the move and the deletion in a single commit. It refuses with exit code 12 when any path of the write-set already has uncommitted changes.",
   examples: ["phax artifact complete docs/specs/2608091526-artifact-lifecycle-status.md"],
   input: { args: PathArg },
   output: reject(TransitionOutput),
@@ -303,7 +303,7 @@ export const artifactCompleteCommand = defineCommand({
 });
 
 const REOPEN_HELP =
-  "Reopens an artifact back to Draft, voiding its approval, for when it must be revised before re-approval. Legal from Approved (specs and plans) and from Stale (plans only); a Draft, Completed or Abandoned artifact is refused with exit 12 and nothing is written. Rewrites the frontmatter status key in place and clears the `approved` stamp.\n\nSide effects: writes the artifact file, deletes its approval record file (docs/specs/approvals/<spec file name>.json or docs/plans/approvals/<plan file name>.json) if it has one, and commits them with its JSON document sidecar when headless-authored in a single commit; refuses with exit code 12 if any write-set path already has uncommitted changes.";
+  "phax artifact reopen brings an artifact back to Draft and voids its approval, for when it must be revised before it is approved again. It rewrites the frontmatter status key in place and clears the `approved` stamp. The transition is legal from Approved for specs and plans, and from Stale for plans only. A Draft, Completed or Abandoned artifact is refused with exit 12, and nothing is written.\n\nThe command writes the artifact file and deletes its approval record file, if it has one. That file is docs/specs/approvals/<spec file name>.json or docs/plans/approvals/<plan file name>.json. It commits them in a single commit, with the artifact's JSON document sidecar when it was authored headless. It refuses with exit code 12 when any path of the write-set already has uncommitted changes.";
 
 const REOPEN_TOPICS = [
   {

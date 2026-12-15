@@ -32,7 +32,7 @@ export const PlanArgs = reject(
 export const plansLintCommand = defineHomeCommand({
   name: "lint",
   summary: "Report a plan's mechanical defects without running it",
-  help: "Reports every mechanical defect of a plan.md that phax can establish before a run, as findings with a severity (error or warning), a check, and the phase they concern.\n\nSide effects: none of phax's own; a registered plan auditor is spawned once with the projection on stdin, capped at 30s.",
+  help: "phax plans lint reports every mechanical defect of a plan.md that phax can establish before a run. Each defect is a finding with a severity of error or warning, a check and the phase it concerns.\n\nphax itself changes nothing. When a plan auditor is registered, phax spawns it once with the projection on stdin, capped at 30s.",
   topics: [
     {
       name: "checks",

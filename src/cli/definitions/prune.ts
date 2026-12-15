@@ -250,8 +250,8 @@ function makePruneCommand(layers: PruneLayers) {
   return defineHomeCommand({
     name: "prune",
     summary:
-      "Delete archived runs of the current namespace for real, freeing their names and disk space",
-    help: "Deletes each selected archived run of the current namespace for real: its archive folder under ~/.phax/archive/<namespace>.<short-name>/, its worktree metadata in the current repository, its local branches (<branch> and <branch>--phase-NN) and, last, its registry entry — so its name and disk space come back. Before deleting the archive folder, it keeps the run's cost ledger: runs/cost-ledger.json is copied byte for byte to ~/.phax/cost-ledgers/<namespace>.<short-name>.<run-id>.json, and a failed copy keeps the run. Select runs by name (short or <namespace>.<short-name>) or with --all; only archived runs of the current namespace can be pruned, and an unknown, non-archived or other-namespace name refuses the whole command. Never touches records on phax/records/v1, remote branches, remote-tracking refs or pull requests, and never contacts a remote.\n\nSide effects: writes under ~/.phax/cost-ledgers/, deletes under ~/.phax/archive/, deletes local branches and stale worktree metadata, updates ~/.phax/registry.json.",
+      "Delete archived runs of the current namespace for real, to free their names and disk space",
+    help: "phax prune deletes each selected archived run of the current namespace for real, so that its name and disk space come back. It deletes the run's archive folder under ~/.phax/archive/<namespace>.<short-name>/, its worktree metadata in the current repository, its local branches <branch> and <branch>--phase-NN and, last, its registry entry. Before that, it keeps the run's cost ledger by copying runs/cost-ledger.json byte for byte to ~/.phax/cost-ledgers/<namespace>.<short-name>.<run-id>.json, and a failed copy keeps the run.\n\nSelect runs by short or <namespace>.<short-name> name, or with --all. Only archived runs of the current namespace can be pruned, so an unknown, non-archived or other-namespace name refuses the whole command. It never touches records on phax/records/v1, remote branches, remote-tracking refs or pull requests, and it never contacts a remote.\n\nIt writes under ~/.phax/cost-ledgers/, deletes under ~/.phax/archive/, deletes local branches and stale worktree metadata, and updates ~/.phax/registry.json.",
     topics: [
       {
         name: "kept-runs",
@@ -268,7 +268,7 @@ function makePruneCommand(layers: PruneLayers) {
         Schema.Array(
           Schema.String.annotate({
             identifier: "short-name",
-            description: "Archived run short name, e.g. old-idea",
+            description: "Archived run short name, such as old-idea",
           }),
         ),
       ),
@@ -282,17 +282,17 @@ function makePruneCommand(layers: PruneLayers) {
           force: Schema.optionalKey(
             Schema.Boolean.annotate({
               description:
-                "Also prune runs whose branches hold unpreserved commits (discards those commits)",
+                "Prune runs whose branches hold unpreserved commits too, discarding those commits",
             }),
           ),
           dryRun: Schema.optionalKey(
             Schema.Boolean.annotate({
-              description: "Preview only: print what would be deleted and delete nothing",
+              description: "Print what would be deleted, and delete nothing",
             }),
           ),
           yes: Schema.optionalKey(Schema.Boolean).annotateKey({
             description:
-              "Delete the selected runs; without --yes or --dry-run, a call that would delete exits 15",
+              "Delete the selected runs. Without --yes or --dry-run, a call that would delete exits 15",
             [AliasAnnotationId]: "y",
           }),
         }),

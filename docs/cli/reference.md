@@ -10,7 +10,7 @@ phax is verified delegation for AI coding agents: delegate a change to another c
 
 ## Global Flags
 - **`--usage`** — Print the phax.usage.kdl CLI spec and exit
-- **`--usage-format <format>`** — Format for --usage output: kdl (default, no external dependency) or json (requires the usage CLI)
+- **`--usage-format <format>`** — Print --usage as kdl, which needs nothing else, or as json, which needs the usage CLI
 
   **Default:** `kdl`
 - **`--json-schema`** — Print the program's contracts as JSON Schema, or a command's after its name, and run nothing
@@ -21,11 +21,9 @@ phax is verified delegation for AI coding agents: delegate a change to another c
 
 - **Usage:** `phax validate [--plan <path>] [--json]`
 
-Checks that the configuration decodes and, with --plan, that the given phax-plan.json decodes. The config layers (phax.json, phax.local.json and the phax home's config.json, which is ~/.phax/config.json unless PHAX_HOME is set) are merged and decoded; a user overlay that carries assignments is refused, because assignments is accepted only in phax.json.
+phax validate merges the config layers and checks that they decode. The layers are phax.json, phax.local.json and the phax home's config.json, which is ~/.phax/config.json unless PHAX_HOME is set. A user overlay that carries assignments is refused, because assignments is accepted only in phax.json. With --plan, it also checks that the given phax-plan.json decodes.
 
-Exits 0 when everything is valid, 2 otherwise.
-
-Side effects: none.
+It exits 0 when everything is valid and 2 otherwise. It has no side effects.
 
 Exit codes:
 
@@ -53,7 +51,7 @@ A process repository may link its code repository with "code": { "root": "<dir>"
 The phax home in use is printed on the line after the success line with its source: (PHAX_HOME) when the variable chose it, (default) for ~/.phax. --json carries it as home: { path, from }.
 
 ### Flags
-- **`--plan <path>`** — Also validate a phax-plan.json at this path
+- **`--plan <path>`** — Validate the phax-plan.json at this path too
 - **`--json`** — Answer in JSON: the output on stdout, messages as JSON lines on stderr
 
 ### Examples
@@ -70,7 +68,7 @@ phax validate --plan phax-plan.json
 
 - **Usage:** `phax unlock [--force] [--json] <short-name>`
 
-Remove a stale run lock; use --force to remove any lock
+Remove a stale run lock, or any lock with --force
 
 Exit codes:
 
@@ -88,7 +86,7 @@ Exit codes:
 
 - **Usage:** `phax enter [--json] <short-name>`
 
-Attaches to the kept-open agent session in the final worktree, so you can review the agent's work, ask follow-up questions, or apply manual fixes interactively.
+phax enter attaches you to the agent session that phax kept open in the final worktree. There you can review the agent's work, ask follow-up questions or apply manual fixes interactively.
 
 Exit codes:
 
@@ -112,7 +110,9 @@ phax enter usage-cli
 
 - **Usage:** `phax enter-phase [--new-session] [--json] <short-name> <phase-id>`
 
-Continues a phase's agent session interactively in the phase's worktree: claude-code with `claude --resume` and codex with `codex resume`; mistral-vibe has no verified interactive resume. The session carries the phase's own filesystem, network and MCP posture, rebuilt from its security.json; a phase whose security.json cannot be read is refused rather than opened unconfined. Useful for inspecting intermediate state or debugging a phase that has not yet been committed to main.
+phax enter-phase continues a phase's agent session interactively in the phase's worktree. It resumes claude-code with `claude --resume` and codex with `codex resume`, but mistral-vibe has no verified interactive resume. The session carries the phase's own filesystem, network and MCP posture, which phax rebuilds from the phase's security.json. When that security.json cannot be read, the phase is refused rather than opened unconfined.
+
+Use it to inspect intermediate state, or to debug a phase that has not yet been committed to main.
 
 Exit codes:
 
@@ -126,10 +126,10 @@ At the stopped phase of a run in awaiting_review, it continues the stop's curren
 
 ### Arguments
 - **`<short-name>`** — Run short name, e.g. usage-cli
-- **`<phase-id>`** — Phase identifier, e.g. phase-02
+- **`<phase-id>`** — Phase identifier, such as phase-02
 
 ### Flags
-- **`--new-session`** — At a stopped phase, run a new read-only first turn and continue its session
+- **`--new-session`** — Run a new read-only first turn at a stopped phase and continue its session
 - **`--json`** — Answer in JSON: the output on stdout, messages as JSON lines on stderr
 
 ### Environment
@@ -152,7 +152,9 @@ phax enter-phase usage-cli phase-03 --new-session
 
 - **Usage:** `phax session-info [--debug] [--json] <short-name>`
 
-Prints diagnostic information about a run: its current state, active phase, worktree path, and agent session id. For a run in awaiting_review it prints the stop's cause, the stopped phase, its worktree, the seed and the current session with the phax enter-phase command that continues it. A held stop reads `headless, committed <short sha>`, and its session is the builder's. Read-only — no side effects.
+phax session-info prints a run's current state, its active phase, its worktree path and its agent session id. For a run in awaiting_review, it prints the stop's cause, the stopped phase, its worktree, the seed and the current session, with the phax enter-phase command that continues that session. A held stop reads `headless, committed <short sha>`, and its session is the builder's.
+
+It only reads, so it has no side effects.
 
 Exit codes:
 
@@ -163,7 +165,7 @@ Exit codes:
 - **`<short-name>`** — Run short name, e.g. usage-cli
 
 ### Flags
-- **`--debug`** — Dump raw binding and model-resolution metadata
+- **`--debug`** — Print the raw binding and model-resolution metadata
 - **`--json`** — Answer in JSON: the output on stdout, messages as JSON lines on stderr
 
 ### Examples
@@ -180,7 +182,7 @@ phax session-info usage-cli --debug
 
 - **Usage:** `phax shell [--shell <path>] [--json] <short-name>`
 
-Opens an interactive shell in the final worktree. Useful for manually inspecting files, running tests, or executing commands outside the agent session. For a run in awaiting_review it opens the stopped phase's worktree.
+phax shell opens an interactive shell in the final worktree, or in the stopped phase's worktree for a run in awaiting_review. Use it to inspect files by hand, run tests or execute commands outside the agent session.
 
 Exit codes:
 
@@ -192,7 +194,7 @@ Exit codes:
 - **`<short-name>`** — Run short name, e.g. usage-cli
 
 ### Flags
-- **`--shell <path>`** — The shell to open (default: bash)
+- **`--shell <path>`** — Open this shell (default: bash)
 
   **Environment Variable:** `SHELL`
 - **`--json`** — Answer in JSON: the output on stdout, messages as JSON lines on stderr
@@ -207,7 +209,7 @@ phax shell usage-cli
 
 - **Usage:** `phax path [--json] <short-name>`
 
-Prints the absolute path to the final worktree on a single line. Useful in scripts: cd $(phax path my-run) or for piping to other tools. For a run in awaiting_review it prints the stopped phase's worktree.
+phax path prints the absolute path to the final worktree on a single line, or the stopped phase's worktree for a run in awaiting_review. That makes it useful in scripts, as in cd $(phax path my-run), or to pipe to other tools.
 
 Exit codes:
 
@@ -234,7 +236,9 @@ cd $(phax path usage-cli)
 
 - **Usage:** `phax open [--json] <short-name>`
 
-Opens the final worktree with the system's default opener (`open` on macOS, `xdg-open` elsewhere), as if you ran that opener on the worktree path. For a run in awaiting_review it opens the stopped phase's worktree. To open the worktree in an editor of your choice, run that editor on the path that `phax path <run>` prints.
+phax open opens the final worktree with the system's default opener, as if you ran that opener on the worktree path. The opener is `open` on macOS and `xdg-open` elsewhere. For a run in awaiting_review, it opens the stopped phase's worktree.
+
+To open the worktree in an editor of your choice, run that editor on the path that `phax path <run>` prints.
 
 Exit codes:
 
@@ -258,7 +262,9 @@ phax open usage-cli
 
 - **Usage:** `phax ls [FLAGS]`
 
-Lists runs from the local registry (~/.phax/runs/). In a project, lists that project's runs: those of the namespace its phax.json names, from its state root, a phase worktree's project included. --all lists every run of that registry, every project. --linked adds the runs of the code repository phax.json links (code.root), each read from its own project's state root; only --linked reads the linked phax.json, and it refuses (exit 1) when phax.json links none or the link does not resolve. --linked and --all are exclusive. Outside a project (no git repository, or no phax.json in it), lists every run of the phax home's registry, under the state.root the home's config.json sets, if any.
+phax ls lists runs from the local registry in ~/.phax/runs/. In a project, it lists the runs of the namespace that the project's phax.json names, read from its state root, and a call from a phase worktree lists the runs of that worktree's project. Outside a project, which means outside a git repository or in one with no phax.json, it lists every run of the phax home's registry, under the state.root that the home's config.json sets, if any.
+
+--all lists every run of that registry, for every project. --linked adds the runs of the code repository that phax.json links, each read from its own project's state root. Only --linked reads the linked phax.json, and it refuses with exit 1 when phax.json links none or the link does not resolve. --linked and --all are exclusive.
 
 Exit codes:
 
@@ -282,7 +288,7 @@ Use --json for the versioned run list: one run-list document (a $schema and a ru
 - **`--archived`** — Show only archived runs
 - **`--complete`** — Print run short-names for shell completion
 - **`--all`** — List every run of the registry, every project
-- **`--linked`** — Also list the runs of the code repository phax.json links (code.root)
+- **`--linked`** — Add the runs of the code repository that phax.json links in code.root
 - **`--json`** — Answer in JSON: the output on stdout, messages as JSON lines on stderr
 
 ### Examples
@@ -315,15 +321,11 @@ phax ls --failed --json
 
 - **Usage:** `phax archive [--force] [--json] <short-name>`
 
-Archives a run by moving its worktrees under ~/.phax/archive/<namespace>.<short-name>/ and marking it archived in the registry. Nothing is destructively deleted — every phase's working state is preserved.
+phax archive moves a run's worktrees under ~/.phax/archive/<namespace>.<short-name>/ and marks the run archived in the registry. Nothing is destructively deleted, so every phase's working state is preserved, and the run's stoppedReason and lastError survive archival intact.
 
-Finished runs (review_open, completed) archive by default. Unfinished runs (created, failed, interrupted, rate_limited, stopped, awaiting_review) are refused unless --force is set; the refusal message names the run's current state and the flag. Archiving a run in awaiting_review with --force removes its review-stop.json and moves its worktrees, uncommitted corrections included, to the archive. Running, locked, and already-archived runs are never archivable regardless of --force.
+A finished run, in review_open or completed, archives by default, but its final worktree must be clean. An unfinished run, in created, failed, interrupted, rate_limited, stopped or awaiting_review, is refused unless --force is set, and the refusal names the run's current state and the flag. With --force, no cleanliness check runs. On a run in awaiting_review, --force removes its review-stop.json and moves its worktrees to the archive with their uncommitted corrections. A running, locked or already-archived run is never archivable, whatever --force says.
 
-The run's stoppedReason and lastError survive archival intact.
-
-Without --force on a finished run, the final worktree must be clean. With --force, no cleanliness check runs.
-
-Side effects: moves worktrees on the filesystem, updates ~/.phax/runs/.
+It moves worktrees on the filesystem and updates ~/.phax/runs/.
 
 Exit codes:
 
@@ -356,9 +358,11 @@ phax archive plan-27 --force  # give up an interrupted run
 
 - **Usage:** `phax prune [FLAGS] [short-name]…`
 
-Deletes each selected archived run of the current namespace for real: its archive folder under ~/.phax/archive/<namespace>.<short-name>/, its worktree metadata in the current repository, its local branches (<branch> and <branch>--phase-NN) and, last, its registry entry — so its name and disk space come back. Before deleting the archive folder, it keeps the run's cost ledger: runs/cost-ledger.json is copied byte for byte to ~/.phax/cost-ledgers/<namespace>.<short-name>.<run-id>.json, and a failed copy keeps the run. Select runs by name (short or <namespace>.<short-name>) or with --all; only archived runs of the current namespace can be pruned, and an unknown, non-archived or other-namespace name refuses the whole command. Never touches records on phax/records/v1, remote branches, remote-tracking refs or pull requests, and never contacts a remote.
+phax prune deletes each selected archived run of the current namespace for real, so that its name and disk space come back. It deletes the run's archive folder under ~/.phax/archive/<namespace>.<short-name>/, its worktree metadata in the current repository, its local branches <branch> and <branch>--phase-NN and, last, its registry entry. Before that, it keeps the run's cost ledger by copying runs/cost-ledger.json byte for byte to ~/.phax/cost-ledgers/<namespace>.<short-name>.<run-id>.json, and a failed copy keeps the run.
 
-Side effects: writes under ~/.phax/cost-ledgers/, deletes under ~/.phax/archive/, deletes local branches and stale worktree metadata, updates ~/.phax/registry.json.
+Select runs by short or <namespace>.<short-name> name, or with --all. Only archived runs of the current namespace can be pruned, so an unknown, non-archived or other-namespace name refuses the whole command. It never touches records on phax/records/v1, remote branches, remote-tracking refs or pull requests, and it never contacts a remote.
+
+It writes under ~/.phax/cost-ledgers/, deletes under ~/.phax/archive/, deletes local branches and stale worktree metadata, and updates ~/.phax/registry.json.
 
 Exit codes:
 
@@ -378,13 +382,13 @@ A run whose local branches hold commits that no other branch, tag or remote-trac
 --dry-run prints the preview and deletes nothing; --yes prints the preview, then deletes. Without either, a call that would delete a run exits 15 with a sentence naming both and deletes nothing, asking nothing, on a terminal or not and under --json alike; a call whose selected runs would all be kept answers them as kept. --json prints one JSON document. Exits 0 when every selected run was pruned, 3 when at least one run was kept, 15 when a deletion was not confirmed.
 
 ### Arguments
-- **`[short-name]…`** — Archived run short name, e.g. old-idea
+- **`[short-name]…`** — Archived run short name, such as old-idea
 
 ### Flags
 - **`--all`** — Prune every archived run of the current namespace
-- **`--force`** — Also prune runs whose branches hold unpreserved commits (discards those commits)
-- **`--dry-run`** — Preview only: print what would be deleted and delete nothing
-- **`-y --yes`** — Delete the selected runs; without --yes or --dry-run, a call that would delete exits 15
+- **`--force`** — Prune runs whose branches hold unpreserved commits too, discarding those commits
+- **`--dry-run`** — Print what would be deleted, and delete nothing
+- **`-y --yes`** — Delete the selected runs. Without --yes or --dry-run, a call that would delete exits 15
 - **`--json`** — Answer in JSON: the output on stdout, messages as JSON lines on stderr
 
 ### Examples
@@ -405,7 +409,9 @@ phax prune --all --yes
 
 - **Usage:** `phax cost [SUBCOMMAND]`
 
-Parent command for the runs' cost ledgers. Every run keeps cost-ledger.json in its run folder: one entry per Claude invocation (phase turn, fix attempt, handoff generation, compliance review, code review) with its own API-list cost, tokens per model, agent duration, end time and subscription-window samples. phax archive moves it with the run, and phax prune keeps a copy under ~/.phax/cost-ledgers/.
+phax cost groups the commands for the runs' cost ledgers. Every run keeps cost-ledger.json in its run folder, with one entry per Claude invocation, whether a phase turn, a fix attempt, a handoff generation, a compliance review or a code review. Each entry holds the invocation's own API-list cost, its tokens per model, its agent duration, its end time and its subscription-window samples.
+
+phax archive moves the ledger with the run, and phax prune keeps a copy under ~/.phax/cost-ledgers/.
 
 ### Examples
 
@@ -417,13 +423,11 @@ phax cost backfill
 
 - **Usage:** `phax cost backfill [--json]`
 
-Writes cost-ledger.json for every run in the registry, across namespaces, that has none, derived from the Claude streams its run folder kept: each phase's output.jsonl, fix-attempt-NN.jsonl and handoff-generation.jsonl (reset phase folders first), then compliance-review.session.jsonl, compliance-review-retry.session.jsonl, code-review.session.jsonl and code-review-retry.session.jsonl. It reads the active run folder (~/.phax/runs/<namespace>.<short-name>/) or the archived one (~/.phax/archive/<namespace>.<short-name>/runs/). Each entry is the invocation's own cost, corrected when Claude Code reports a resumed session cumulatively; its end time is the stream's modification time, and an interrupted invocation carries no duration. A run with no Claude stream gets an empty ledger.
+phax cost backfill writes cost-ledger.json for every run in the registry that has none, across namespaces. It derives the ledger from the Claude streams that the run folder kept. These are each phase's output.jsonl, fix-attempt-NN.jsonl and handoff-generation.jsonl, reset phase folders first, then compliance-review.session.jsonl, compliance-review-retry.session.jsonl, code-review.session.jsonl and code-review-retry.session.jsonl. It reads the active run folder, ~/.phax/runs/<namespace>.<short-name>/, or the archived one, ~/.phax/archive/<namespace>.<short-name>/runs/.
 
-Never touches a run that already has a ledger, never rewrites a ledger and never reads a pruned run or phax/records/v1. A locked run is skipped and named, and so is a run whose folder is missing. A second pass reports nothing to backfill.
+Each entry is the invocation's own cost, corrected when Claude Code reports a resumed session cumulatively. Its end time is the stream's modification time, and an interrupted invocation carries no duration. A run with no Claude stream gets an empty ledger.
 
-Prints `wrote <N> cost ledgers (<M> invocations, $<X> API-list)` or `nothing to backfill`. Exits 0 on success, 1 on error.
-
-Side effects: creates cost-ledger.json in run folders under ~/.phax/runs/ and ~/.phax/archive/.
+It never touches a run that already has a ledger, never rewrites a ledger and never reads a pruned run or phax/records/v1. It skips and names a locked run, and a run whose folder is missing, so a second pass reports nothing to backfill. It prints `wrote <N> cost ledgers (<M> invocations, $<X> API-list)` or `nothing to backfill`, and exits 0 on success and 1 on error. It creates cost-ledger.json in run folders under ~/.phax/runs/ and ~/.phax/archive/.
 
 Exit codes:
 
@@ -566,9 +570,9 @@ Exit codes:
 
 - **Usage:** `phax publish-pr [--json] <short-name>`
 
-Pushes the final worktree branch to the GitHub remote and creates a pull request, or reuses an existing PR for the same branch. Requires a GitHub remote and gh CLI authentication.
+phax publish-pr pushes the final worktree branch to the GitHub remote and creates a pull request, or reuses an existing pull request for the same branch. It needs a GitHub remote and an authenticated gh CLI.
 
-Side effects: git push to remote, GitHub API call to create or update a pull request.
+It runs git push to the remote, and calls the GitHub API to create or update the pull request.
 
 Exit codes:
 
@@ -591,9 +595,9 @@ phax publish-pr usage-cli
 
 - **Usage:** `phax review-compliance [--json] <short-name>`
 
-Runs a plan-compliance review by invoking the AI agent with the run's handoff artifacts and the original plan. The agent session is read-only and writes no file. On Claude Code its shell is limited to the read-only git prefixes (log, diff, show, status, ls-files, blame), which run with your user's rights, without an OS sandbox; on Mistral Vibe, bash is prefix-allowlisted to the same commands, without an OS sandbox; on Codex, the read-only OS sandbox blocks writes and the network but lets any reading command run. It answers a structured verdict with its final message, per phase, with two ledgers (unplanned changes and unmet promises). phax writes compliance-review.json (the answer as given) and compliance-review.md (rendered from it) in the run folder; when records are enabled, it also commits the review entry to the records of the run's own project, even when the run belongs to another project.
+phax review-compliance runs a plan-compliance review, which gives the AI agent the run's handoff artifacts and the original plan. The agent session is short-lived and read-only, so it writes no file, but it uses the network. On Claude Code its shell is limited to the read-only git prefixes log, diff, show, status, ls-files and blame, which run with your user's rights and without an OS sandbox. On Mistral Vibe, bash is allowlisted by prefix to the same commands, also without an OS sandbox. On Codex, the read-only OS sandbox blocks writes and the network but lets any reading command run.
 
-Side effects: spawns a short-lived, read-only AI agent session (network I/O); writes compliance-review.json and compliance-review.md in the run folder; when records are enabled, commits the review entry to phax/records/v1, and pushes it when records.autoPush is on.
+The agent answers with a structured verdict in its final message, per phase, with two ledgers of unplanned changes and unmet promises. phax writes that answer as given to compliance-review.json in the run folder, and renders it to compliance-review.md beside it. When records are enabled, phax also commits the review entry to phax/records/v1 in the records of the run's own project, even when the run belongs to another project. It pushes the entry when records.autoPush is on.
 
 Exit codes:
 
@@ -627,9 +631,9 @@ phax review-compliance usage-cli
 
 - **Usage:** `phax review-code [FLAGS] <short-name>`
 
-Opens an interactive, pre-prompted code-review session for a review_open run by launching the AI agent in the run's worktree with the code-review prompt. The prompt carries the phax-review skill: the project's copy at .claude/skills/phax-review/SKILL.md in the run's worktree when it has one, else the bundled skill. The session is resumable: re-running resumes the existing session, while --new-session starts fresh. The developer takes over the session to investigate, discuss, and apply fixes.
+phax review-code launches the AI agent in the run's worktree with the code-review prompt, and the developer takes over the session to investigate, discuss and apply fixes. The prompt carries the phax-review skill, which is the project's copy at .claude/skills/phax-review/SKILL.md in the run's worktree when it has one, and the bundled skill otherwise. Running the command again resumes the existing session, while --new-session starts a fresh one.
 
-Side effects: writes a code-review prompt file under the worktree's .phax-context/ and a session record under the run directory; spawns a long-lived interactive AI agent session (network I/O). With --headless: spawns a short-lived AI agent session (network I/O), writes code-review.json and code-review-session.json in the run folder, and may commit a code-review entry to phax/records/v1.
+It writes a code-review prompt file under the worktree's .phax-context/ and a session record under the run directory, and starts a long-lived interactive agent session, which uses the network. With --headless it starts a short-lived agent session, which also uses the network, writes code-review.json and code-review-session.json in the run folder, and may commit a code-review entry to phax/records/v1.
 
 Exit codes:
 
@@ -651,8 +655,8 @@ It never touches a pull request. A later `phax review-code <run>` resumes that s
 ### Flags
 - **`--new-session`** — Start a fresh review session instead of resuming the existing one
 - **`--model <model>`** — Override the model, including on resume (default: review.code.model, else claude-opus-5-5)
-- **`--effort <effort>`** — Override the effort (low | medium | high), including on resume (default: review.code.effort, else high)
-- **`--headless`** — Run the code review without a person: write code-review.json and record the session for review-code to resume; runs whether or not review.code.enabled is set
+- **`--effort <effort>`** — Override the effort with low, medium or high, including on resume (default: review.code.effort, else high)
+- **`--headless`** — Run the review without a person, whether or not review.code.enabled is set, writing code-review.json and recording the session for review-code to resume
 - **`--json`** — Answer in JSON: the output on stdout, messages as JSON lines on stderr
 
 ### Environment
@@ -681,7 +685,9 @@ Read the findings of a run's reviews and their fates
 
 - **Usage:** `phax finding list [--json] <short-name>`
 
-Lists every finding of a run's code and compliance reviews: its id (F<n> for a code-review finding, C<n> for a compliance finding, numbered across the run's reviews), severity, location, message and fate. A fate is open (no fate record), fixed, dismissed, deferred, or unrecorded (the review was persisted before finding ids existed, so its ids were given by position). Nothing is written or fetched. Reads local files and git only; it never calls GitHub. Exits 1 for a run that cannot be resolved, a review document or fate record that cannot be read, a file failure, or a git failure while looking for a fix, and 2 for an invalid configuration.
+phax finding list prints every finding of a run's code and compliance reviews with its id, severity, location, message and fate. An id is F<n> for a code-review finding and C<n> for a compliance finding, numbered across the run's reviews. A fate is open when the finding has no fate record, or else fixed, dismissed, deferred or unrecorded. Unrecorded means that the review was persisted before finding ids existed, so its ids were given by position.
+
+It reads local files and git only, so it never calls GitHub, and it writes and fetches nothing. It exits 1 when the run cannot be resolved, when a review document or fate record cannot be read, on a file failure, or on a git failure while it looks for a fix. It exits 2 for an invalid configuration.
 
 Exit codes:
 
@@ -721,7 +727,7 @@ phax finding list gate-retry --json
 
 - **Usage:** `phax finding fix [FLAGS] <short-name> [operand]…`
 
-Commits exactly the paths named after -- in the run's final worktree, while the run is open for review (review_open), and records each named finding as fixed on the phax/records/v1 branch. Other staged or unstaged changes stay where they are.
+phax finding fix commits exactly the paths named after -- in the run's final worktree, while the run is open for review in state review_open. It also records each named finding as fixed on the phax/records/v1 branch. Other staged or unstaged changes stay where they are.
 
 Exit codes:
 
@@ -761,13 +767,13 @@ With --json it prints { run, commit, recorded, findings, pullRequest }: the name
 
 ### Arguments
 - **`<short-name>`** — Run short name, e.g. usage-cli
-- **`[operand]…`** — Finding ids (F2, C1), then — after -- — the paths to commit
+- **`[operand]…`** — Name the finding ids, such as F2 or C1, then the paths to commit after --
 
 ### Flags
-- **`--by <arbiter>`** — operator or machine:<grant>; required without a terminal
+- **`--by <arbiter>`** — Name the arbiter as operator or machine:<grant>, required without a terminal
 - **`--commit <sha>`** — Record this existing commit instead of making one
-- **`-m --message <subject>`** — The commit's subject, instead of the default
-- **`--body <text>`** — A body paragraph for the commit, before phax's trailers
+- **`-m --message <subject>`** — Use this subject for the commit instead of the default
+- **`--body <text>`** — Add this body paragraph to the commit, before phax's trailers
 - **`--json`** — Answer in JSON: the output on stdout, messages as JSON lines on stderr
 
 ### Examples
@@ -788,7 +794,7 @@ phax finding fix gate-retry F3 --commit 9f8e7d6 --by operator
 
 - **Usage:** `phax finding dismiss <FLAGS> <short-name> [id]…`
 
-Records each named finding as dismissed on the phax/records/v1 branch, with --why as the reason: a decided verdict that chooses dismiss and abandons fix and defer, whose case for fixing is the finding's suggestion (a code-review finding) or its message (a compliance finding). One record per id, in the order named.
+phax finding dismiss records each named finding as dismissed on the phax/records/v1 branch, with --why as the reason. Each record is a decided verdict that chooses dismiss and abandons fix and defer. Its case for fixing is the finding's suggestion for a code-review finding, and its message for a compliance finding. It writes one record per id, in the order named.
 
 Exit codes:
 
@@ -814,11 +820,11 @@ With --json it prints { run, commit, recorded, findings, pullRequest }, commit b
 
 ### Arguments
 - **`<short-name>`** — Run short name, e.g. usage-cli
-- **`[id]…`** — Finding ids (F2, C1)
+- **`[id]…`** — Name the finding ids, such as F2 or C1
 
 ### Flags
-- **`--why <reason>`** — Why the finding is settled this way
-- **`--by <arbiter>`** — operator; required without a terminal
+- **`--why <reason>`** — Give the reason the finding is settled this way
+- **`--by <arbiter>`** — Name the arbiter as operator, required without a terminal
 - **`--json`** — Answer in JSON: the output on stdout, messages as JSON lines on stderr
 
 ### Examples
@@ -831,7 +837,7 @@ phax finding dismiss gate-retry F3 --why "the second check guards --resume"
 
 - **Usage:** `phax finding defer <FLAGS> <short-name> [id]…`
 
-Records each named finding as deferred on the phax/records/v1 branch, to the tracked file --to names (a brief, a spec, NEXT_STEPS.md), with --why as the reason. The path is read relative to the current directory within its checkout, must be a file tracked at HEAD, and is recorded relative to the repository root. One record per id, in the order named.
+phax finding defer records each named finding as deferred on the phax/records/v1 branch, with --why as the reason. The finding goes to the tracked file that --to names, such as a brief, a spec or NEXT_STEPS.md. phax reads that path relative to the current directory within its checkout and records it relative to the repository root, and the path must be a file tracked at HEAD. It writes one record per id, in the order named.
 
 Exit codes:
 
@@ -857,12 +863,12 @@ With --json it prints { run, commit, recorded, findings, pullRequest }, commit b
 
 ### Arguments
 - **`<short-name>`** — Run short name, e.g. usage-cli
-- **`[id]…`** — Finding ids (F2, C1)
+- **`[id]…`** — Name the finding ids, such as F2 or C1
 
 ### Flags
-- **`--to <path>`** — The tracked file that takes the finding over
-- **`--why <reason>`** — Why the finding is settled this way
-- **`--by <arbiter>`** — operator; required without a terminal
+- **`--to <path>`** — Name the tracked file that takes the finding over
+- **`--why <reason>`** — Give the reason the finding is settled this way
+- **`--by <arbiter>`** — Name the arbiter as operator, required without a terminal
 - **`--json`** — Answer in JSON: the output on stdout, messages as JSON lines on stderr
 
 ### Examples
@@ -875,7 +881,9 @@ phax finding defer gate-retry F5 --to docs/briefs/gate-retry-docs.md --why "docs
 
 - **Usage:** `phax finding post [--json] <short-name> [id]…`
 
-Posts, on the run's pull request, one comment per named finding of an already settled fate, in the order named: the finding's id, fate, location and message, then the commit that fixed it (with the branch it was found on, when found) and its fate key (the run id and the finding id), the reason it was dismissed, or the file that takes it over. A call naming a fixed finding first asks GitHub the pull request's state. Closed, the call is refused, pushing and posting nothing. A run whose publication.json names none has nothing to post.
+phax finding post posts one comment on the run's pull request for each named finding whose fate is already settled, in the order named. Each comment gives the finding's id, fate, location and message. After them it gives the commit that fixed the finding with its fate key, which is the run id and the finding id, and the branch the finding was found on, when that was found. In place of the commit it gives the reason the finding was dismissed, or the file that takes it over.
+
+When the call names a fixed finding, phax first asks GitHub for the pull request's state. When the pull request is closed, the call is refused, so phax pushes and posts nothing. A run whose publication.json names no pull request has nothing to post.
 
 Exit codes:
 
@@ -901,7 +909,7 @@ With --json it prints { run, pullRequest, pullRequestState, findings }, pullRequ
 
 ### Arguments
 - **`<short-name>`** — Run short name, e.g. usage-cli
-- **`[id]…`** — Finding ids (F2, C1)
+- **`[id]…`** — Name the finding ids, such as F2 or C1
 
 ### Flags
 - **`--json`** — Answer in JSON: the output on stdout, messages as JSON lines on stderr
@@ -920,11 +928,11 @@ phax finding post gate-retry F3 F5
 
 - **Usage:** `phax adjust-plan <FLAGS> <plan>`
 
-Opens an interactive, pre-prompted session to help you adjust a plan.md after a landed run has introduced drift. The session establishes which of the plan's declared files, line references, and decisions are invalidated by the landed run's actual changes, asks clarifying questions where needed, proposes concrete edits and waits for your explicit approval, and only then edits and commits the plan — all interactively within the session. The command itself mutates nothing.
+phax adjust-plan opens an interactive, pre-prompted session that helps you adjust a plan.md after a landed run has introduced drift. In the session, the agent establishes which of the plan's declared files, line references and decisions the landed run's actual changes invalidate, and asks clarifying questions where needed. It proposes concrete edits and waits for your explicit approval, and only then edits and commits the plan, all within the session. The command itself changes nothing.
 
-Input: the path to the plan.md to adjust and --landed <run> (the run whose actual changes drive the adjustment). The landed run must have a global-file-reconciliation.json (i.e. it must have reached review); a run in awaiting_review is refused until it lands. Re-invocation without --new-session resumes the same session; --new-session starts a fresh one.
+The landed run must have a global-file-reconciliation.json, which means that it reached review, so a run in awaiting_review is refused until it lands. Running the command again without --new-session resumes the same session.
 
-Side effects: spawns a long-lived interactive provider session (network I/O); the session may, after developer approval, edit and commit the plan.md.
+It starts a long-lived interactive provider session, which uses the network. After the developer approves, that session may edit and commit the plan.md.
 
 Exit codes:
 
@@ -933,13 +941,13 @@ Exit codes:
 - `7` lock conflict
 
 ### Arguments
-- **`<plan>`** — Path to the plan.md to adjust
+- **`<plan>`** — Adjust the plan.md at this path
 
 ### Flags
-- **`--landed <run>`** — The landed run whose actual changes drive the adjustment
+- **`--landed <run>`** — Drive the adjustment with this landed run's actual changes
 - **`--new-session`** — Start a fresh adjustment session instead of resuming
 - **`--model <model>`** — Override the model (default: claude-opus-5-5)
-- **`--effort <effort>`** — Override the effort (low | medium | high)
+- **`--effort <effort>`** — Override the effort: low, medium or high
 - **`--json`** — Answer in JSON: the output on stdout, messages as JSON lines on stderr
 
 ### Environment
@@ -958,9 +966,11 @@ phax adjust-plan docs/plans/2609101030-plan-prune-plan.md --landed my-feature
 
 - **Usage:** `phax brief [--json] [path]…`
 
-Asks the brief provider configured as "brief": { "command": …, "push": … } in phax.json, phax.local.json or ~/.phax/config.json which rules cover the given paths, what fails there and how to fix it. Paths resolve against the current directory, may not exist yet, and must lie inside the working tree; they are sent relative to its root, deduplicated, in the order given. Config is read from the repository's main checkout; the provider runs from the working tree's root, with no shell, one brief request on stdin, and a fixed 60-second limit.
+phax brief asks the brief provider which rules cover the given paths, what fails there and how to fix it. With no path, inside a phase, it asks for the phase's brief. The provider is configured as "brief": { "command": …, "push": … } in phax.json, phax.local.json or ~/.phax/config.json, and phax reads that configuration from the repository's main checkout.
 
-Side effects: runs the brief provider. Inside a phase whose briefs are not yet collected, each pull is recorded as .phax-context/briefs/brief-NN.json, numbered from 01 in call order; outside a phase nothing is written.
+Paths resolve against the current directory and may not exist yet, but they must lie inside the working tree. phax sends them relative to the working tree's root, without duplicates and in the order given. The provider runs from that root, with no shell, one brief request on stdin and a fixed 60-second limit.
+
+Inside a phase whose briefs are not yet collected, phax records each pull as .phax-context/briefs/brief-NN.json, numbered from 01 in call order. Outside a phase it writes nothing.
 
 Exit codes:
 
@@ -981,7 +991,7 @@ The provider prints a brief report on stdout: {"$schema": ".../brief-report/<rel
 Prints the whole report, every rule with its files and guide, then every finding with its location, due, rule, message, related locations and guide, in the provider's order, and exits 0 on any readable report. Exits 1 otherwise: the provider fails, exits non-zero, prints invalid JSON or outruns the limit; the report is refused at $schema or by shape; no brief provider is configured; .phax-context/brief-request.json is not a phase's brief request; no path outside a phase; a path outside the working tree; or no git working tree at all. An invalid config exits 2.
 
 ### Arguments
-- **`[path]…`** — Paths to brief, existing or not, relative to the current directory
+- **`[path]…`** — Brief these paths, existing or not, relative to the current directory
 
 ### Flags
 - **`--json`** — Answer in JSON: the output on stdout, messages as JSON lines on stderr
@@ -1000,9 +1010,11 @@ phax brief
 
 - **Usage:** `phax architecture [--json] [path]…`
 
-Asks the architecture provider configured as "architecture": { "command": … } in phax.json, phax.local.json or ~/.phax/config.json for the repository's architecture, and prints its report: the Markdown body, then the report's parts rendered to Markdown, then the owner's assignment bounds (phax.json "assignments") as a "## Bounds" list, each as assignments[N] with its model and effort range; a part bound shows its part's name and globs, and a path-scoped report that does not carry the part says to run the command with no path for its globs. With no path, it asks about the whole repository; with paths, about the parts that hold them. Paths resolve against the current directory, may not exist yet, and must lie inside the working tree. Config is read from the repository's main checkout; the provider runs from the working tree's root, with no shell, one architecture request on stdin, and a fixed 60-second limit.
+phax architecture asks the architecture provider for the repository's architecture and prints its report. With no path it asks about the whole repository, and with paths it asks about the parts that hold them. The provider is configured as "architecture": { "command": … } in phax.json, phax.local.json or ~/.phax/config.json, and phax reads that configuration from the repository's main checkout.
 
-Side effects: runs the architecture provider. Writes no file, inside a phase worktree or outside one.
+The command prints the Markdown body, then the report's parts rendered to Markdown, then the owner's assignment bounds from phax.json "assignments" as a "## Bounds" list. Each bound shows as assignments[N] with its model and effort range, and a part bound shows its part's name and globs. When a report scoped to paths does not carry the part, it says to run the command with no path for its globs.
+
+Paths resolve against the current directory and may not exist yet, but they must lie inside the working tree. The provider runs from the working tree's root, with no shell, one architecture request on stdin and a fixed 60-second limit. phax writes no file, inside a phase worktree or outside one.
 
 Exit codes:
 
@@ -1023,7 +1035,7 @@ The provider prints an architecture report on stdout: {"$schema": ".../architect
 Exits 0 on a readable report. Exits 1 with one line on stdout, telling the agent to read the architecture from the code and its documentation, when no architecture provider is configured; when bounds are declared, that line is followed by the bounds, part bounds marked unresolved, and the exit is still 1. Exits 1 with one line on stderr when the provider fails, exits non-zero, prints invalid JSON or outruns the limit; the report is refused at $schema or by shape (a missing parts, a repeated part id, an unknown key, an empty or refused glob); a path lies outside the working tree; or there is no git working tree at all. An invalid config exits 2.
 
 ### Arguments
-- **`[path]…`** — Paths to ask about, existing or not, relative to the current directory
+- **`[path]…`** — Ask about these paths, existing or not, relative to the current directory
 
 ### Flags
 - **`--json`** — Answer in JSON: the output on stdout, messages as JSON lines on stderr
@@ -1042,9 +1054,9 @@ phax architecture src/core/billing/totals.ts
 
 - **Usage:** `phax handoff [SUBCOMMAND]`
 
-Before a phase's handoff turn, phax writes .phax-context/handoff.json, a draft listing every deviation of the phase's file reconciliation, and a copy of that reconciliation as .phax-context/file-reconciliation.json. These commands fill and check the draft, reading only those two files of the phase worktree they run in; outside one, or with no reconciliation in it, each exits 1 saying it works on a phase worktree's handoff draft and reconciliation.
+Before a phase's handoff turn, phax writes a draft to .phax-context/handoff.json that lists every deviation of the phase's file reconciliation. It also writes a copy of that reconciliation as .phax-context/file-reconciliation.json. These commands fill and check the draft, and read only those two files of the phase worktree they run in. Outside a phase worktree, or with no reconciliation in it, each command exits 1 and says that it works on a phase worktree's handoff draft and reconciliation.
 
-justify <path>... --why <text> adds one justification covering the named deviation paths (--replace moves them from earlier ones). add <field> <value> appends to a section: delivered, decision (with --why <text>), location (with --names <a,b>) or must-know. check [file|-] prints what phax would refuse, the draft by default. deviations lists the phase's deviations with their kinds, then the paths as a JSON array.
+justify <path>... --why <text> adds one justification covering the named deviation paths, and --replace moves them from earlier ones. add <field> <value> appends to a section: delivered, decision (with --why <text>), location (with --names <a,b>) or must-know. check [file|-] prints what phax would refuse, the draft by default. deviations lists the phase's deviations with their kinds, then the paths as a JSON array.
 
 Exit codes: 0 done or accepted · 1 refused (a path that is not a deviation, a path already covered, findings, or not a phase worktree) · 64 refused call (no path, empty --why, unknown field, a missing --why or --names, a terminal read as stdin)
 
@@ -1070,9 +1082,9 @@ phax handoff check
 
 - **Usage:** `phax handoff justify <FLAGS> <path>…`
 
-Adds to .phax-context/handoff.json one justification naming exactly the given deviation paths, with --why as its reason. One reason may cover several paths, and each path is covered once: a path that is not a deviation of the phase (a rename's old path included: name its new path) or that another justification already covers is refused with exit 1, and the draft is left unchanged. --replace first takes the named paths out of the justifications that cover them, dropping one left empty, then adds the new one.
+phax handoff justify adds one justification to .phax-context/handoff.json that names exactly the given deviation paths, with --why as its reason. One reason may cover several paths, but each path is covered once. A path that another justification already covers is refused with exit 1, and so is a path that is not a deviation of the phase. A rename's old path is such a path, so name a rename by its new path. A refusal leaves the draft unchanged.
 
-Side effects: writes .phax-context/handoff.json, only when it exits 0.
+--replace first takes the named paths out of the justifications that cover them and drops a justification left empty, then adds the new one. The command writes .phax-context/handoff.json only when it exits 0.
 
 Exit codes:
 
@@ -1081,11 +1093,11 @@ Exit codes:
 - `64` refused call
 
 ### Arguments
-- **`<path>…`** — A deviation path, as `phax handoff deviations` lists it (a rename by its new path)
+- **`<path>…`** — Name a deviation path as `phax handoff deviations` lists it, a rename by its new path
 
 ### Flags
-- **`--why <text>`** — The reason the named deviations were needed (required, non-empty)
-- **`--replace`** — Take the named paths out of their current justifications (dropping one left empty) before adding this one
+- **`--why <text>`** — Give the reason the named deviations were needed, required and non-empty
+- **`--replace`** — Take the named paths out of their current justifications before adding this one, dropping one left empty
 - **`--json`** — Answer in JSON: the output on stdout, messages as JSON lines on stderr
 
 ### Examples
@@ -1102,9 +1114,9 @@ phax handoff justify --replace docs/export.md --why "the page moved to the next 
 
 - **Usage:** `phax handoff add [FLAGS] <field> <value>`
 
-Appends the value to the named section of .phax-context/handoff.json: delivered (what exists now that did not before), decision (with --why, its reason), location (a file path, with --names, the comma-separated names a reader uses there) or must-know (a fact a reader needs that the code does not show). An unknown field, an empty value, a decision without --why or a location without --names is a refused call, exit 64, and the draft is left unchanged.
+phax handoff add appends the value to the named section of .phax-context/handoff.json. delivered says what exists now that did not before, and must-know gives a fact a reader needs that the code does not show. A decision takes its reason with --why. A location is a file path, and --names gives the comma-separated names a reader uses there.
 
-Side effects: writes .phax-context/handoff.json, only when it exits 0.
+An unknown field, an empty value, a decision without --why or a location without --names is a refused call, which exits 64 and leaves the draft unchanged. The command writes .phax-context/handoff.json only when it exits 0.
 
 Exit codes:
 
@@ -1113,14 +1125,14 @@ Exit codes:
 - `64` refused call
 
 ### Arguments
-- **`<field>`** — The section to append to: delivered, decision (--why), location (--names), must-know
+- **`<field>`** — Append to this section: delivered, decision with --why, location with --names, or must-know
 
   **Choices:** `delivered`, `decision`, `location`, `must-know`
-- **`<value>`** — The text to append (a decision, a file path for location)
+- **`<value>`** — Append this text, such as a decision, or a file path for location
 
 ### Flags
-- **`--why <text>`** — The decision's reason (required with decision)
-- **`--names <a,b>`** — The location's names, comma-separated (required with location)
+- **`--why <text>`** — Give the decision's reason, required with decision
+- **`--names <a,b>`** — List the location's names, comma-separated, required with location
 - **`--json`** — Answer in JSON: the output on stdout, messages as JSON lines on stderr
 
 ### Examples
@@ -1145,9 +1157,9 @@ phax handoff add must-know "An export reads at most 10 000 invoices per call"
 
 - **Usage:** `phax handoff check [--json] [file]`
 
-Judges a phase-handoff document against the phase's reconciliation with the decoder and the coverage check phax applies after the handoff turn, and prints every finding: each decoder issue by its field, each deviation no justification covers by its path and kind, each justification path that is not a deviation (a rename's old path names the new one) and each path named twice. A path written only in a text field covers nothing. With no argument it checks .phax-context/handoff.json; with a file, that file, relative to the current directory; with -, the document piped on stdin (a terminal on stdin is a refused call, exit 64). Exits 0 when the document is accepted, 1 when there is a finding.
+phax handoff check judges a phase-handoff document against the phase's reconciliation, with the decoder and the coverage check that phax applies after the handoff turn. It prints every finding: each decoder issue by its field, each deviation that no justification covers by its path and kind, each justification path that is not a deviation, and each path named twice. For a rename's old path, the finding names the new one. A path written only in a text field covers nothing.
 
-Side effects: none.
+With no argument it checks .phax-context/handoff.json, and with a file it checks that file, relative to the current directory. With - it checks the document piped on stdin, and a terminal on stdin is a refused call that exits 64. It exits 0 when the document is accepted and 1 when there is a finding, and it changes nothing.
 
 Exit codes:
 
@@ -1156,7 +1168,7 @@ Exit codes:
 - `64` refused call
 
 ### Arguments
-- **`[file]`** — A document to check instead of the draft, or - to read it on stdin
+- **`[file]`** — Check this document instead of the draft, or - to read it on stdin
 
 ### Flags
 - **`--json`** — Answer in JSON: the output on stdout, messages as JSON lines on stderr
@@ -1175,9 +1187,7 @@ phax handoff check - < other-draft.json
 
 - **Usage:** `phax handoff deviations [--json]`
 
-Prints each deviation of the phase's reconciliation on its own line, its kind then its path (a rename by its new path, with the old one it came from), in the reconciliation's order, then a blank line and the deviation paths as one JSON array.
-
-Side effects: none.
+phax handoff deviations prints each deviation of the phase's reconciliation on its own line, in the reconciliation's order, with its kind then its path. A rename shows by its new path, with the old one it came from. After a blank line, it prints the deviation paths as one JSON array. It changes nothing.
 
 Exit codes:
 
@@ -1197,7 +1207,9 @@ phax handoff deviations
 
 - **Usage:** `phax init [FLAGS]`
 
-Creates phax.json in the current directory, its $schema naming the published phax-config format. Use --force to overwrite an existing phax.json. Does not connect to any network or external service.
+phax init creates phax.json in the current directory, and its $schema names the published phax-config format. Use --force to overwrite an existing phax.json.
+
+It does not connect to any network or external service.
 
 Exit codes:
 
@@ -1223,9 +1235,9 @@ phax init --force
 
 - **Usage:** `phax report [--no-gist] [--json] [short-name]`
 
-Creates a GitHub issue from local run telemetry. By default, uploads the full log as a secret GitHub gist and links it in the issue body. Use --no-gist to inline the log directly.
+phax report creates a GitHub issue from local run telemetry. By default, it uploads the full log as a secret GitHub gist and links the gist in the issue body. Use --no-gist to inline the log directly.
 
-Side effects: GitHub API calls — creates a GitHub issue and, unless --no-gist is set, a secret gist.
+It calls the GitHub API to create the issue and, unless --no-gist is set, the secret gist.
 
 Exit codes:
 
@@ -1257,7 +1269,7 @@ phax report usage-cli --no-gist
 
 - **Usage:** `phax completions [--json] <shell>`
 
-Generate a shell completion script (zsh, bash, fish, nu, powershell). Requires the usage CLI.
+phax completions generates the completion script for the shell you name. It requires the usage CLI.
 
 Exit codes:
 
@@ -1265,7 +1277,7 @@ Exit codes:
 - `1` generic failure
 
 ### Arguments
-- **`<shell>`** — Shell to generate completions for (zsh, bash, fish, nu, powershell)
+- **`<shell>`** — Shell to generate completions for: zsh, bash, fish, nu or powershell
 
 ### Flags
 - **`--json`** — Answer in JSON: the output on stdout, messages as JSON lines on stderr
@@ -1274,9 +1286,9 @@ Exit codes:
 
 - **Usage:** `phax resume [FLAGS] <short-name>`
 
-Picks up a run from its next pending phase, re-entering the same execution loop as phax run. --dry-run prints where it would resume and exits 0, changing nothing; --yes proceeds. Without either, a call that would resume exits 15 with a sentence naming both, asking nothing, on a terminal or not.
+phax resume picks up a run at its next pending phase and re-enters the same execution loop as phax run. --dry-run prints where it would resume and exits 0 without changing anything, and --yes resumes. Without either flag, a call that would resume asks nothing, on a terminal or not, and exits 15 with a sentence that names both.
 
-Side effects: creates worktrees, commits files, writes to ~/.phax/runs/.
+It creates worktrees, commits files and writes to ~/.phax/runs/.
 
 Exit codes:
 
@@ -1331,10 +1343,10 @@ With --yes, a phax home model-routing.json or providers.json that does not load 
 - **`<short-name>`** — Run short name, e.g. usage-cli
 
 ### Flags
-- **`--dry-run`** — Preview only: print where the run would resume and change nothing
-- **`-y --yes`** — Resume the run; without --yes or --dry-run, a call that would resume exits 15
-- **`--provider-priority <list>`** — Comma-separated provider priority override (e.g. mistral-vibe,claude-code)
-- **`--skip-acceptance`** — Skip the acceptance step of the phase this resume restarts at; its configured gate still runs
+- **`--dry-run`** — Print where the run would resume, and change nothing
+- **`-y --yes`** — Resume the run. Without --yes or --dry-run, a call that would resume exits 15
+- **`--provider-priority <list>`** — Override the comma-separated provider priority, such as mistral-vibe,claude-code
+- **`--skip-acceptance`** — Skip the acceptance step of the phase this resume restarts at, but still run its configured gate
 - **`--reload-config`** — Read phax.json and phax.local.json from the main checkout again and replace the run's configuration snapshot
 - **`--json`** — Answer in JSON: the output on stdout, messages as JSON lines on stderr
 
@@ -1362,7 +1374,7 @@ phax resume refunds --yes --skip-acceptance
 
 - **Usage:** `phax reset-phase [FLAGS] <short-name> [phase-id]`
 
-Resets a stuck or failed phase: its folder is archived, its worktree and branch are removed, and the run becomes resumable so phax resume starts the phase over. --dry-run previews what the reset would discard and exits 0, changing nothing; --yes resets. Without either, a call that would reset exits 15 with a sentence naming both, asking nothing, on a terminal or not.
+phax reset-phase archives the folder of a stuck or failed phase and removes its worktree and branch. The run then becomes resumable, so phax resume starts the phase over. --dry-run previews what the reset would discard and exits 0 without changing anything, and --yes resets. Without either flag, a call that would reset asks nothing, on a terminal or not, and exits 15 with a sentence that names both.
 
 Exit codes:
 
@@ -1382,11 +1394,11 @@ The reset takes the run lock: while a run, a resume or an enter-phase --new-sess
 
 ### Arguments
 - **`<short-name>`** — Run short name, e.g. usage-cli
-- **`[phase-id]`** — Phase identifier to reset, e.g. phase-02; defaults to the stuck phase
+- **`[phase-id]`** — Reset this phase, such as phase-02, instead of the stuck phase
 
 ### Flags
-- **`--dry-run`** — Preview only: print what the reset would discard and change nothing
-- **`-y --yes`** — Reset the phase (removes the worktree and branch); without --yes or --dry-run, a call that would reset exits 15
+- **`--dry-run`** — Print what the reset would discard, and change nothing
+- **`-y --yes`** — Reset the phase and remove its worktree and branch. Without --yes or --dry-run, a call that would reset exits 15
 - **`--json`** — Answer in JSON: the output on stdout, messages as JSON lines on stderr
 
 ### Examples
@@ -1423,7 +1435,7 @@ Exit codes:
 
 - **Usage:** `phax agent resolve <FLAGS>`
 
-Show how a model+effort request resolves to a provider and concrete model
+Show how a model and effort request resolves to a provider and a concrete model
 
 Exit codes:
 
@@ -1432,15 +1444,15 @@ Exit codes:
 - `2` plan or config validation
 
 ### Flags
-- **`--model <id>`** — Requested model id (e.g. claude-sonnet-4-6)
-- **`--effort <level>`** — Effort/thinking level (none|off|low|medium|high|xhigh|max|ultracode|ultra)
+- **`--model <id>`** — Request this model id, such as claude-sonnet-4-6
+- **`--effort <level>`** — Request this effort or thinking level: none, off, low, medium, high, xhigh, max, ultracode or ultra
 - **`--json`** — Answer in JSON: the output on stdout, messages as JSON lines on stderr
 
 ## `phax agent probe`
 
 - **Usage:** `phax agent probe [--json]`
 
-Check which provider executables are available on PATH; never throws on an unavailable provider
+phax agent probe checks which provider executables are available on PATH. It never throws on an unavailable provider.
 
 Exit codes:
 
@@ -1460,7 +1472,7 @@ Set up provider integrations
 
 - **Usage:** `phax agent setup providers [FLAGS]`
 
-Write providers.json in the phax home from live executable probes; a first write enables the installed providers, an existing file keeps its flags (preview with --dry-run, write with --yes)
+phax agent setup providers writes providers.json in the phax home from live probes of the provider executables. A first write enables the installed providers, and an existing file keeps its flags. Preview the change with --dry-run, and write it with --yes.
 
 Exit codes:
 
@@ -1469,17 +1481,17 @@ Exit codes:
 - `15` confirmation required
 
 ### Flags
-- **`--dry-run`** — Report what would change and write nothing
-- **`-y --yes`** — Write the reconciled config (writes a timestamped backup first)
-- **`--prune`** — Also disable providers whose executable is unavailable
-- **`--with-routing`** — Scaffold model-routing.json in the phax home from defaults when absent (never overwrites)
+- **`--dry-run`** — Report what would change, and write nothing
+- **`-y --yes`** — Write the reconciled config, after writing a timestamped backup
+- **`--prune`** — Disable the providers whose executable is unavailable, too
+- **`--with-routing`** — Scaffold model-routing.json in the phax home from defaults when it is absent, and never overwrite it
 - **`--json`** — Answer in JSON: the output on stdout, messages as JSON lines on stderr
 
 ## `phax security`
 
 - **Usage:** `phax security [SUBCOMMAND]`
 
-Security-related commands
+Run the security-related commands
 
 ## `phax security status`
 
@@ -1513,11 +1525,11 @@ Exit codes:
 - `2` plan or config validation
 
 ### Arguments
-- **`[skill]`** — Skill to install (phax-planning|phax-cli|phax-spec|phax-review|phax-decide-spec|phax-decide-plan|phax-decide-review); installs all skills when omitted
+- **`[skill]`** — Skill to install (phax-planning|phax-cli|phax-spec|phax-review|phax-decide-spec|phax-decide-plan|phax-decide-review), or every skill when omitted
 
 ### Flags
-- **`--target <target>`** — Agent target (claude|codex|agent)
-- **`--scope <scope>`** — Installation scope (project|user)
+- **`--target <target>`** — Install for this agent target (claude|codex|agent)
+- **`--scope <scope>`** — Install at this scope (project|user)
 
   **Default:** `project`
 - **`--json`** — Answer in JSON: the output on stdout, messages as JSON lines on stderr
@@ -1532,7 +1544,7 @@ Upgrade the configuration layers to the running phax
 
 - **Usage:** `phax schema upgrade [--json]`
 
-Stamp phax.json and its overlays with their published format when a release asks; changes only $schema and version
+phax schema upgrade stamps phax.json and its overlays with their published format when a release asks for it. It changes only $schema and version.
 
 Exit codes:
 
@@ -1547,7 +1559,9 @@ Exit codes:
 
 - **Usage:** `phax artifact [SUBCOMMAND]`
 
-Parent command for inspecting and transitioning the lifecycle status of a spec (docs/specs/) or plan (docs/plans/). Specs carry Draft, Approved, Abandoned, or Completed; plans additionally carry Stale. Transitioning to a terminal status (Abandoned, Completed) moves the file into the artifact's archive/ subdirectory as part of the transition. A headless-authored artifact's JSON document sidecar (<name>.json beside the .md) travels with it: every transition's write-set includes it, and a terminal transition moves it into archive/ alongside the .md. Illegal transitions and validation failures (missing frontmatter block, unknown status, status/location disagreement) refuse with exit code 12.
+phax artifact groups the commands that inspect and transition the lifecycle status of a spec under docs/specs/ or a plan under docs/plans/. A spec is Draft, Approved, Abandoned or Completed, and a plan can also be Stale. Abandoned and Completed are terminal, so a transition to either moves the file into the artifact's archive/ subdirectory.
+
+A headless-authored artifact has a JSON document sidecar, the <name>.json beside the .md, which travels with it. Every transition writes the sidecar too, and a terminal transition moves it into archive/ with the .md. An illegal transition refuses with exit code 12, and so does a validation failure, such as a missing frontmatter block, an unknown status or a status that disagrees with the file's location.
 
 ### Examples
 
@@ -1559,9 +1573,9 @@ phax artifact status docs/plans/2607101056-typescript-7-migration-plan.md
 
 - **Usage:** `phax artifact status [--json] <path>`
 
-Reports an artifact's kind (spec or plan), current status, and the legal transitions from that status (an Approved spec or plan lists Draft, reached with phax artifact reopen).
+phax artifact status reports whether an artifact is a spec or a plan, its current status and the legal transitions from that status. An Approved spec or plan lists Draft, which phax artifact reopen reaches.
 
-Read-only — no side effects.
+The command only reads, and changes nothing.
 
 Exit codes:
 
@@ -1601,9 +1615,9 @@ phax artifact status docs/specs/2609030749-spec-approval-ground.md
 
 - **Usage:** `phax artifact approve [--by <arbiter>] [--json] <path>`
 
-Transitions an artifact to Approved. Legal from Draft (both kinds) and from Stale (plans only); re-approving an already-Approved artifact re-records the approval, refreshing its timestamp and baseline — this is the correct way to record an in-place revision of a spec, not editing the date by hand. Rewrites the frontmatter status key in place. An Approved artifact goes back to Draft only through `phax artifact reopen`, which voids the approval.
+phax artifact approve transitions an artifact to Approved, by rewriting its frontmatter status key in place. The transition is legal from Draft for both kinds, and from Stale for plans only. Approving an artifact that is already Approved records the approval again and refreshes its timestamp and baseline. That is the correct way to record an in-place revision of a spec, rather than editing the date by hand. An Approved artifact goes back to Draft only through `phax artifact reopen`, which voids the approval.
 
-Side effects: writes the artifact file and commits the transition's write-set (the artifact file, its JSON document sidecar when headless-authored, plus its own approval record file under docs/plans/approvals/ or docs/specs/approvals/) in a single commit; no transition touches another artifact's record file. Refuses with exit code 12 if any write-set path already has uncommitted changes.
+The command commits the transition's write-set in a single commit. The write-set is the artifact file, its JSON document sidecar when it was authored headless, and its own approval record file under docs/plans/approvals/ or docs/specs/approvals/. No transition touches another artifact's record file. The command refuses with exit code 12 when any path of the write-set already has uncommitted changes.
 
 Exit codes:
 
@@ -1631,7 +1645,7 @@ While any live spec or plan sidecar is stamped below its document format's curre
 - **`<path>`** — Path to a spec or plan file under docs/specs/ or docs/plans/
 
 ### Flags
-- **`--by <arbiter>`** — operator or machine:<grant>; required without a terminal
+- **`--by <arbiter>`** — Name the arbiter as operator or machine:<grant>, required without a terminal
 - **`--json`** — Answer in JSON: the output on stdout, messages as JSON lines on stderr
 
 ### Examples
@@ -1652,9 +1666,9 @@ phax artifact approve docs/specs/2609030749-spec-approval-ground.md --by machine
 
 - **Usage:** `phax artifact stale [--json] <path>`
 
-Manually marks a plan Stale. Legal from Approved only — Stale has no automatic trigger (that belongs to a future lineage spec). Rewrites the frontmatter status key in place.
+phax artifact stale marks a plan Stale by hand, by rewriting its frontmatter status key in place. The transition is legal from Approved only. Stale has no automatic trigger, because that belongs to a future lineage spec.
 
-Side effects: writes the plan file and commits the write-set in a single commit; refuses with exit code 12 if the plan file already has uncommitted changes.
+The command writes the plan file and commits the write-set in a single commit. It refuses with exit code 12 when the plan file already has uncommitted changes.
 
 Exit codes:
 
@@ -1679,9 +1693,9 @@ phax artifact stale docs/plans/2607101056-typescript-7-migration-plan.md
 
 - **Usage:** `phax artifact abandon [--json] <path>`
 
-Abandons an artifact — a terminal status distinct from Completed, for work dropped without execution. Legal from Draft or Approved (specs) or Draft, Approved, or Stale (plans).
+phax artifact abandon gives an artifact the terminal status Abandoned. Abandoned is distinct from Completed, because it is for work dropped without execution. A spec can be abandoned from Draft or Approved, and a plan from Draft, Approved or Stale.
 
-Side effects: moves the file into the artifact's archive/ subdirectory with its frontmatter status key rewritten to Abandoned, deletes its approval record file under docs/plans/approvals/ or docs/specs/approvals/ if it has one, and commits the move and the deletion in a single commit; refuses with exit code 12 if any write-set path already has uncommitted changes.
+The command moves the file into the artifact's archive/ subdirectory, with its frontmatter status key rewritten to Abandoned. It deletes the artifact's approval record file under docs/plans/approvals/ or docs/specs/approvals/, if it has one, and commits the move and the deletion in a single commit. It refuses with exit code 12 when any path of the write-set already has uncommitted changes.
 
 Exit codes:
 
@@ -1706,9 +1720,9 @@ phax artifact abandon docs/plans/2607101056-typescript-7-migration-plan.md
 
 - **Usage:** `phax artifact complete [--json] <path>`
 
-Completes an artifact — a terminal status for work that ran to completion. Legal from Approved (specs) or Approved or Stale (plans).
+phax artifact complete gives an artifact the terminal status Completed, which is for work that ran to completion. A spec can be completed from Approved, and a plan from Approved or Stale.
 
-Side effects: moves the file into the artifact's archive/ subdirectory with its frontmatter status key rewritten to Completed, deletes its approval record file under docs/plans/approvals/ or docs/specs/approvals/ if it has one, and commits the move and the deletion in a single commit; refuses with exit code 12 if any write-set path already has uncommitted changes.
+The command moves the file into the artifact's archive/ subdirectory, with its frontmatter status key rewritten to Completed. It deletes the artifact's approval record file under docs/plans/approvals/ or docs/specs/approvals/, if it has one, and commits the move and the deletion in a single commit. It refuses with exit code 12 when any path of the write-set already has uncommitted changes.
 
 Exit codes:
 
@@ -1733,9 +1747,9 @@ phax artifact complete docs/specs/2608091526-artifact-lifecycle-status.md
 
 - **Usage:** `phax artifact reopen [--by <arbiter>] [--json] <path>`
 
-Reopens an artifact back to Draft, voiding its approval, for when it must be revised before re-approval. Legal from Approved (specs and plans) and from Stale (plans only); a Draft, Completed or Abandoned artifact is refused with exit 12 and nothing is written. Rewrites the frontmatter status key in place and clears the `approved` stamp.
+phax artifact reopen brings an artifact back to Draft and voids its approval, for when it must be revised before it is approved again. It rewrites the frontmatter status key in place and clears the `approved` stamp. The transition is legal from Approved for specs and plans, and from Stale for plans only. A Draft, Completed or Abandoned artifact is refused with exit 12, and nothing is written.
 
-Side effects: writes the artifact file, deletes its approval record file (docs/specs/approvals/<spec file name>.json or docs/plans/approvals/<plan file name>.json) if it has one, and commits them with its JSON document sidecar when headless-authored in a single commit; refuses with exit code 12 if any write-set path already has uncommitted changes.
+The command writes the artifact file and deletes its approval record file, if it has one. That file is docs/specs/approvals/<spec file name>.json or docs/plans/approvals/<plan file name>.json. It commits them in a single commit, with the artifact's JSON document sidecar when it was authored headless. It refuses with exit code 12 when any path of the write-set already has uncommitted changes.
 
 Exit codes:
 
@@ -1756,7 +1770,7 @@ Reopening a spec leaves every live plan that names it in source-spec unchanged �
 - **`<path>`** — Path to a spec or plan file under docs/specs/ or docs/plans/
 
 ### Flags
-- **`--by <arbiter>`** — operator or machine:<grant>; required without a terminal
+- **`--by <arbiter>`** — Name the arbiter as operator or machine:<grant>, required without a terminal
 - **`--json`** — Answer in JSON: the output on stdout, messages as JSON lines on stderr
 
 ### Examples
@@ -1773,7 +1787,7 @@ phax artifact reopen docs/specs/2609030749-spec-approval-ground.md --by machine:
 
 - **Usage:** `phax artifact decide [FLAGS] <path>`
 
-Decides a Draft spec's or plan's open questions in one of two modes: with the operator in an interactive Claude Code session (the default), or from a verdicts file with --verdicts (below).
+phax artifact decide decides the open questions of a Draft spec or plan in one of two modes. By default, it decides them with the operator in an interactive Claude Code session. With --verdicts, it decides them from a verdicts file instead.
 
 Exit codes:
 
@@ -1814,10 +1828,10 @@ Side effects: in interactive mode, spawns an interactive and then a headless Cla
 - **`<path>`** — Path to a spec or plan file under docs/specs/ or docs/plans/
 
 ### Flags
-- **`--question <id>`** — Present this question alone: an open one, or re-arbitrate one
-- **`--by <arbiter>`** — operator: who gave the verdicts; required without a terminal (with --verdicts)
+- **`--question <id>`** — Present this question alone, an open one or one to re-arbitrate
+- **`--by <arbiter>`** — Credit the verdicts to operator, required with --verdicts when there is no terminal
 - **`--doctrine <file>`** — Append this doctrine file after the decide skill
-- **`--model <model>`** — Override the decide model (interactive: a Claude Code model)
+- **`--model <model>`** — Override the decide model, a Claude Code model in an interactive session
 - **`--effort <effort>`** — Override the decide effort
 - **`--verdicts <file|->`** — Decide from a verdicts file, or - for stdin, without an interactive session
 - **`--json`** — Answer in JSON: the output on stdout, messages as JSON lines on stderr
@@ -1854,7 +1868,7 @@ phax artifact decide docs/specs/2609251400-plan-prune.md --verdicts - --by opera
 
 - **Usage:** `phax artifact revise [FLAGS] <path>`
 
-Revises a Draft spec or plan that was authored headlessly (its JSON sidecar beside the .md, in sync with it) from an amendment: a change request in prose, read from a file or from stdin (-; a terminal on stdin is refused with exit 64, and so is an empty amendment). A hand-authored artifact has no sidecar and is refused: edit it directly.
+phax artifact revise revises a Draft spec or plan that was authored headlessly, which means that its JSON sidecar sits beside the .md, in sync with it. The revision follows an amendment, which is a change request in prose read from a file or from stdin with -. A terminal on stdin is refused with exit 64, and so is an empty amendment. A hand-authored artifact has no sidecar and is refused, so edit it directly instead.
 
 Exit codes:
 
@@ -1899,10 +1913,10 @@ Side effects: spawns one headless writer session, read-only whatever the securit
 - **`<path>`** — Path to a Draft spec or plan under docs/specs/ or docs/plans/
 
 ### Flags
-- **`--by <requester>`** — operator, or machine:<grant>: who asked for the revision; without it the operator when stdin is a terminal
-- **`--model <model>`** — Override the writer model (else authoring.<kind>)
+- **`--by <requester>`** — Name who asked for the revision, operator or machine:<grant>, else the operator when stdin is a terminal
+- **`--model <model>`** — Override the writer model, which is authoring.<kind> otherwise
 - **`--effort <effort>`** — Override the writer effort: low, medium or high
-- **`--amendment <file|->`** — Path to an amendment file, or - to read the amendment from stdin
+- **`--amendment <file|->`** — Read the amendment from this file, or from stdin with -
 - **`--json`** — Answer in JSON: the output on stdout, messages as JSON lines on stderr
 
 ### Environment
@@ -1925,7 +1939,9 @@ phax artifact revise docs/specs/2610271505-artifact-revise.md --amendment - --by
 
 - **Usage:** `phax artifact new [SUBCOMMAND]`
 
-Parent command for creating a Draft spec or plan named from the current UTC minute: <YYMMDDHHMM>-<slug>.md for a spec, <YYMMDDHHMM>-<slug>-plan.md for a plan. The instant is captured when the command runs, never chosen or backdated. A bad slug, an existing target name, or (for a plan) a --spec that is missing or not a spec, a --spec without exactly one of --last/--not-last, or either flag without --spec all refuse with exit code 12 before anything is written.
+phax artifact new groups the commands that create a Draft spec or plan named from the current UTC minute. A spec is named <YYMMDDHHMM>-<slug>.md and a plan <YYMMDDHHMM>-<slug>-plan.md. The instant is captured when the command runs, so it is never chosen or backdated.
+
+The command refuses with exit code 12 before it writes anything when the slug is bad or the target name exists. A plan is also refused when its --spec is missing or not a spec, when --spec comes without exactly one of --last and --not-last, or when either of those flags comes without --spec.
 
 ### Examples
 
@@ -1937,9 +1953,9 @@ phax artifact new spec plan-prune
 
 - **Usage:** `phax artifact new spec [FLAGS] <slug>`
 
-Creates a Draft spec at docs/specs/<YYMMDDHHMM>-<slug>.md, with a frontmatter-only skeleton (status, date, audience, scope). The slug must match `[a-z0-9]+(-[a-z0-9]+)*`.
+phax artifact new spec creates a Draft spec at docs/specs/<YYMMDDHHMM>-<slug>.md. The spec is a skeleton with only a frontmatter, which holds status, date, audience and scope. The slug must match `[a-z0-9]+(-[a-z0-9]+)*`.
 
-Side effects: writes the new spec file. Does not commit — transition commands (phax artifact approve) commit, creation does not.
+The command writes the new spec file and does not commit it. Transition commands such as phax artifact approve commit, but creation does not.
 
 Exit codes:
 
@@ -1960,10 +1976,10 @@ Pass --headless --brief <file|-> (experimental) to author the spec itself instea
 - **`<slug>`** — Slug matching `[a-z0-9]+(-[a-z0-9]+)*`
 
 ### Flags
-- **`--headless`** — Author via a recorded agent session from a brief instead of a blank skeleton (experimental)
-- **`--model <model>`** — Override the authoring model (default: flag → config → catalog)
-- **`--effort <effort>`** — Override the authoring effort (low|medium|high)
-- **`--brief <file|->`** — Path to a brief file, or - to read the brief from stdin
+- **`--headless`** — Author from a brief in a recorded agent session instead of a blank skeleton, experimental
+- **`--model <model>`** — Override the authoring model, which comes from the config, else the catalog
+- **`--effort <effort>`** — Override the authoring effort: low, medium or high
+- **`--brief <file|->`** — Read the brief from this file, or from stdin with -
 - **`--json`** — Answer in JSON: the output on stdout, messages as JSON lines on stderr
 
 ### Environment
@@ -1986,9 +2002,9 @@ phax artifact new spec plan-prune --headless --brief brief.md
 
 - **Usage:** `phax artifact new plan [FLAGS] <slug>`
 
-Creates a Draft plan at docs/plans/<YYMMDDHHMM>-<slug>-plan.md, with a frontmatter-only skeleton (status, source-spec, and completes-spec when a spec is bound). The slug must match `[a-z0-9]+(-[a-z0-9]+)*`.
+phax artifact new plan creates a Draft plan at docs/plans/<YYMMDDHHMM>-<slug>-plan.md. The plan is a skeleton with only a frontmatter, which holds status and source-spec, and completes-spec when a spec is bound. The slug must match `[a-z0-9]+(-[a-z0-9]+)*`.
 
-Side effects: writes the new plan file. Does not commit — transition commands (phax artifact approve) commit, creation does not.
+The command writes the new plan file and does not commit it. Transition commands such as phax artifact approve commit, but creation does not.
 
 Exit codes:
 
@@ -2013,13 +2029,13 @@ Pass --headless --brief <file|-> (experimental) to author the plan itself instea
 - **`<slug>`** — Slug matching `[a-z0-9]+(-[a-z0-9]+)*`
 
 ### Flags
-- **`--spec <path>`** — Path to the source spec to bind as source-spec
-- **`--last`** — This plan is its spec's last: its run completes the spec
-- **`--not-last`** — More plans of the spec follow: its run leaves the spec live
-- **`--headless`** — Author via a recorded agent session from a brief instead of a blank skeleton (experimental)
-- **`--model <model>`** — Override the authoring model (default: flag → config → catalog)
-- **`--effort <effort>`** — Override the authoring effort (low|medium|high)
-- **`--brief <file|->`** — Path to a brief file, or - to read the brief from stdin
+- **`--spec <path>`** — Bind this spec as the plan's source-spec
+- **`--last`** — Mark the plan as its spec's last, so that its run completes the spec
+- **`--not-last`** — Mark that more plans of the spec follow, so that its run leaves the spec live
+- **`--headless`** — Author from a brief in a recorded agent session instead of a blank skeleton, experimental
+- **`--model <model>`** — Override the authoring model, which comes from the config, else the catalog
+- **`--effort <effort>`** — Override the authoring effort: low, medium or high
+- **`--brief <file|->`** — Read the brief from this file, or from stdin with -
 - **`--json`** — Answer in JSON: the output on stdout, messages as JSON lines on stderr
 
 ### Environment
@@ -2050,11 +2066,13 @@ phax artifact new plan plan-prune --headless --brief brief.md --spec docs/specs/
 
 - **Usage:** `phax artifact schema [--json] <kind>`
 
-Prints the JSON Schema of the experimental spec document (kind spec) or plan document (kind plan), or of a decide verdicts file (kind verdicts, the input of `phax artifact decide --verdicts`), pretty-printed to stdout, so a consumer can read the contract a headless authoring session must satisfy, or the file to write, without a model call.
+phax artifact schema prints a JSON Schema, pretty-printed to stdout. Kind spec prints the experimental spec document's, kind plan the plan document's, and kind verdicts the schema of a decide verdicts file, which is the input of `phax artifact decide --verdicts`. A consumer can then read the contract a headless authoring session must satisfy, or the file to write, without a model call.
 
-The spec and plan document formats are experimental: outside the version 1 stability promise, they may change between releases. The printed spec or plan schema is the answer schema a headless authoring session answers, rendered from the decoder: it accepts and refuses the same documents as the published one, its `$schema` a const naming the current stamp; the plan document's extracted fields are the extracted-plan shape phax run reads. phax checks, when it decodes a document, what the schema does not express: traceability (every acceptance criterion references existing requirements, every requirement is covered), the question checks (unique question ids, a recommendation among a question's options), the plan's sourceSpec/completesSpec pairing, and an authoring answer's empty arbitratedQuestions.
+The spec and plan document formats are experimental, so they are outside the version 1 stability promise and may change between releases. The printed spec or plan schema is the answer schema of a headless authoring session, rendered from the decoder. It accepts and refuses the same documents as the published one, and its `$schema` is a const that names the current stamp. The plan document's extracted fields are the extracted-plan shape that phax run reads.
 
-Side effects: none — read-only.
+When phax decodes a document, it also checks what the schema does not express. Every acceptance criterion must reference existing requirements, and every requirement must be covered. Question ids must be unique, and a question's recommendation must be among its options. The plan's sourceSpec and completesSpec must pair, and an authoring answer's arbitratedQuestions must be empty.
+
+The command only reads, and changes nothing.
 
 Exit codes:
 
@@ -2086,11 +2104,11 @@ phax artifact schema verdicts
 
 - **Usage:** `phax artifact migrate-approvals [--json]`
 
-Reads docs/plans/approvals.json and docs/specs/approvals.json in any released shape, writes one record file per entry under docs/plans/approvals/ and docs/specs/approvals/, deletes the ledgers, and commits exactly those paths in one commit. Exits 0 when migrated or when there is nothing to migrate; exits 12, writing nothing, on an unreadable ledger, an entry that is not a live artifact path, an uncommitted change to any path it would write, or an existing record file holding a different record.
+phax artifact migrate-approvals is a one-time migration. It reads docs/plans/approvals.json and docs/specs/approvals.json in any released shape and writes one record file per entry under docs/plans/approvals/ and docs/specs/approvals/. It then deletes the ledgers and commits exactly those paths in one commit.
 
-An entry whose artifact no longer exists still migrates, and is reported on stderr as an orphan record file to delete. An existing record file that already holds the entry's record is kept as is.
+The command exits 0 when it migrated or when there is nothing to migrate. It exits 12 and writes nothing when a ledger is unreadable, when an entry is not a live artifact path, when any path it would write has an uncommitted change, or when an existing record file holds a different record. An entry whose artifact no longer exists still migrates, and stderr reports it as an orphan record file to delete. An existing record file that already holds the entry's record is kept as is.
 
-Side effects: writes the record files, deletes the ledgers and commits those paths in one commit.
+The command writes the record files, deletes the ledgers and commits those paths in one commit.
 
 Exit codes:
 
@@ -2111,9 +2129,9 @@ phax artifact migrate-approvals
 
 - **Usage:** `phax artifact migrate-documents [--gate-profile <id>] [--json]`
 
-Rewrites every live spec and plan sidecar (a <name>.json directly under docs/specs/ or docs/plans/ beside its <name>.md) stamped below its document format's current shape, or written before $schema, at that shape, and re-renders its body in the current layout, keeping its frontmatter byte for byte. Archived artifacts, hand-authored artifacts and approval record files are never touched.
+phax artifact migrate-documents is a one-time migration of the live spec and plan sidecars. A sidecar is the <name>.json directly under docs/specs/ or docs/plans/ beside its <name>.md. Each sidecar stamped below its document format's current shape, or written before $schema, is rewritten at that shape. Its body is re-rendered in the current layout, and its frontmatter is kept byte for byte. Archived artifacts, hand-authored artifacts and approval record files are never touched.
 
-Side effects: writes the sidecars and re-rendered bodies, re-seeds each rewritten plan's extraction cache so phax run never re-extracts it, and commits exactly the rewritten paths in one commit. A failed commit exits 12, leaving the files written but uncommitted.
+The command writes the sidecars and the re-rendered bodies. It re-seeds each rewritten plan's extraction cache, so that phax run never re-extracts it, and commits exactly the rewritten paths in one commit. When that commit fails, the command exits 12 and leaves the files written but uncommitted.
 
 Exit codes:
 
@@ -2143,7 +2161,7 @@ The report names each migrated artifact with its status and question counts (ope
 Until it has run, phax artifact approve and phax artifact reopen refuse with exit 12, naming each unmigrated sidecar; complete, abandon and run completion carry an older sidecar as before.
 
 ### Flags
-- **`--gate-profile <id>`** — The gate profile each plan sidecar stamped 0.38.0 or earlier declares once migrated, one phax.json defines; such a sidecar declares none, and is refused without it
+- **`--gate-profile <id>`** — Declare this gate profile, which phax.json must define, in each plan sidecar stamped 0.38.0 or earlier, because such a sidecar declares none and is refused without it
 - **`--json`** — Answer in JSON: the output on stdout, messages as JSON lines on stderr
 
 ### Examples
@@ -2160,7 +2178,7 @@ phax artifact migrate-documents --gate-profile standard
 
 - **Usage:** `phax plans [SUBCOMMAND]`
 
-Parent command for reporting on plans: the mechanical defects of a single plan (lint), a plan laid out phase by phase with its planned files by architecture part, its test lines and the coverage of its source spec's criteria (overview), a plan's API-list cost and its fit in the subscription windows (estimate), staleness of Approved plans against their recorded approval, and cross-plan file overlap.
+phax plans groups the commands that report on plans. lint reports the mechanical defects of a single plan, and overview lays a plan out phase by phase, with its planned files by architecture part, its test lines and the coverage of its source spec's criteria. estimate gives a plan's API-list cost and its fit in the subscription windows, status reports the staleness of Approved plans against their recorded approval, and overlap reports the file overlap between plans.
 
 ### Examples
 
@@ -2184,9 +2202,11 @@ phax plans overlap docs/plans/2609101031-a-plan.md docs/plans/2609101032-b-plan.
 
 - **Usage:** `phax plans status [--apply] [--json]`
 
-Reports every live, Approved plan's staleness against the ground it was approved against: the declared source spec's content, the plan's own content, and the files changed since the recorded baseline intersected with the plan's footprint. Each stale entry names its reasons (spec-changed, ground-changed, self-changed) with evidence; a plan with no approval record — or one whose baseline commit no longer exists — reports missing-record, which renders as stale. In a project that declares a code link, ground-changed is judged in the code repository from the approval's code baseline. This is a report, not a gate: it exits 0 whether or not stale plans exist. Use --apply to flip stale-computed plans Approved -> Stale as an explicit gesture (the flip is never automatic). Use --json for machine-readable output.
+phax plans status reports the staleness of every live, Approved plan against the ground it was approved against. That ground is the declared source spec's content, the plan's own content, and the files changed since the recorded baseline that fall in the plan's footprint. Each stale entry names its reasons with evidence, which are spec-changed, ground-changed and self-changed. A plan with no approval record, or whose baseline commit no longer exists, reports missing-record, which renders as stale. In a project that declares a code link, ground-changed is judged in the code repository from the approval's code baseline.
 
-Side effects: read-only unless --apply is set, in which case it writes the flipped plans' frontmatter status key.
+The command is a report and not a gate, so it exits 0 whether or not stale plans exist. The flip from Approved to Stale is never automatic, so use --apply to make it as an explicit gesture. Use --json for machine-readable output.
+
+The command only reads, unless --apply is set. Then it writes the frontmatter status key of the plans it flips.
 
 Exit codes:
 
@@ -2196,7 +2216,7 @@ Exit codes:
 - `12` artifact lifecycle refusal
 
 ### Flags
-- **`--apply`** — Flip stale-computed plans Approved -> Stale
+- **`--apply`** — Flip the plans computed as stale from Approved to Stale
 - **`--json`** — Answer in JSON: the output on stdout, messages as JSON lines on stderr
 
 ### Environment
@@ -2223,9 +2243,9 @@ phax plans status --json
 
 - **Usage:** `phax plans overlap [FLAGS] <plan>…`
 
-Reports which of two or more plans can run in parallel without a merge conflict — predicted from each plan's declared file-sets, or confirmed against a landed run's actual diff.
+phax plans overlap reports which of two or more plans can run in parallel without a merge conflict. It predicts the answer from each plan's declared file-sets, or confirms it against a landed run's actual diff.
 
-Side effects: read-only with respect to your plans; may run one LLM extraction per uncached plan.md.
+The command does not change your plans, but it may run one LLM extraction per uncached plan.md.
 
 Exit codes:
 
@@ -2273,9 +2293,9 @@ phax plans overlap --landed my-feature docs/plans/2609101033-other-plan.md
 
 - **Usage:** `phax plans lint [--json] <plan>`
 
-Reports every mechanical defect of a plan.md that phax can establish before a run, as findings with a severity (error or warning), a check, and the phase they concern.
+phax plans lint reports every mechanical defect of a plan.md that phax can establish before a run. Each defect is a finding with a severity of error or warning, a check and the phase it concerns.
 
-Side effects: none of phax's own; a registered plan auditor is spawned once with the projection on stdin, capped at 30s.
+phax itself changes nothing. When a plan auditor is registered, phax spawns it once with the projection on stdin, capped at 30s.
 
 Exit codes:
 
@@ -2316,11 +2336,11 @@ phax plans lint docs/plans/2609101200-foo-plan.md --json
 
 - **Usage:** `phax plans overview [--json] <plan>`
 
-Lays a plan out before it runs. For each phase in plan order it shows the model, effort and mode, the acceptance role (an acceptance phase and the phase that passes it, or none), the planned files to create and edit grouped by architecture part, and the test lines. It ends with the coverage of the source spec's acceptance criteria: each criterion with the phases and loops whose test lines name it (`phase-02 in-phase ×2` when two lines of a phase and loop name it), then the criteria no line names. Cost is not shown; `phax plans estimate` keeps that.
+phax plans overview lays a plan out before it runs. For each phase in plan order, it shows the model, effort and mode, and the acceptance role, which is an acceptance phase, the phase that passes one, or none. It then shows the planned files to create and edit, grouped by architecture part, and the test lines. The overview ends with the coverage of the source spec's acceptance criteria. Each criterion comes with the phases and loops whose test lines name it, as `phase-02 in-phase ×2` when two lines of one phase and loop name it, and then come the criteria that no line names. Cost is not shown, because `phax plans estimate` keeps it.
 
-The plan is read by the deterministic parser `phax plans lint` uses; no model reads it and no model session starts. It runs in any plan status, reads the plan and the source spec's JSON sidecar (from docs/specs/archive/ when the spec has moved there), and writes nothing. A plan under docs/plans/ is first validated like any artifact.
+The plan is read by the deterministic parser that `phax plans lint` uses, so no model reads it and no model session starts. The command runs in any plan status. It reads the plan and the source spec's JSON sidecar, from docs/specs/archive/ when the spec has moved there, and writes nothing. A plan under docs/plans/ is first validated like any artifact.
 
-Side effects: none of its own; the architecture provider is spawned once when one is configured.
+The command changes nothing of its own, but it spawns the architecture provider once when one is configured.
 
 Exit codes:
 
@@ -2368,11 +2388,11 @@ phax plans overview docs/plans/2609101200-foo-plan.md --json
 
 - **Usage:** `phax plans estimate [--no-probe] [--json] <plan>`
 
-Estimate a plan's API-list cost and whether it fits the subscription windows now. Reports P10/P50/P90 in API-list dollars for each phase and for the run, then a verdict on the Claude subscription windows left right now.
+phax plans estimate reports P10, P50 and P90 in API-list dollars for each phase of a plan and for the run. It then gives a verdict on whether the plan fits the Claude subscription windows that are left right now.
 
-The plan is read by the deterministic parser `phax plans lint` uses; no model reads it. A plan under docs/plans/ is first validated like any artifact. --json prints the report as one JSON document on stdout; warnings go to stderr.
+The plan is read by the deterministic parser that `phax plans lint` uses, so no model reads it. A plan under docs/plans/ is first validated like any artifact. --json prints the report as one JSON document on stdout, and warnings go to stderr.
 
-Side effects: writes cost-ledger.json in each kept run folder that has none, as `phax cost backfill` does; without --no-probe, one Claude Code request.
+The command writes cost-ledger.json in each kept run folder that has none, as `phax cost backfill` does. Without --no-probe, it also sends one Claude Code request.
 
 Exit codes:
 
@@ -2431,7 +2451,7 @@ Manage phax run records
 
 - **Usage:** `phax records init [--force] [--json]`
 
-Configure records for this project (transcript, destination, auto-push)
+Configure records for this project: transcript, destination and auto-push
 
 Exit codes:
 
@@ -2440,7 +2460,7 @@ Exit codes:
 - `2` plan or config validation
 
 ### Flags
-- **`--force`** — Reconfigure records even if already configured
+- **`--force`** — Reconfigure records even when they are already configured
 - **`--json`** — Answer in JSON: the output on stdout, messages as JSON lines on stderr
 
 ## `phax records sync`
@@ -2456,14 +2476,14 @@ Exit codes:
 - `2` plan or config validation
 
 ### Flags
-- **`--replay`** — Replay local-only records onto the remote tip when the records branch has diverged
+- **`--replay`** — Reapply the local-only records onto the remote tip when the records branch has diverged
 - **`--json`** — Answer in JSON: the output on stdout, messages as JSON lines on stderr
 
 ## `phax records status`
 
 - **Usage:** `phax records status [--json]`
 
-Show pending (unpushed) records, by run and phase
+Show the pending records that are not pushed yet, by run and phase
 
 Exit codes:
 
@@ -2478,7 +2498,7 @@ Exit codes:
 
 - **Usage:** `phax records list [--run <id>] [--json]`
 
-List records present: phase records by run, phase, and verified surfaces; review entries by run and review; authoring and decision records by id and artifact
+phax records list lists phase records by run, phase and verified surfaces, and review entries by run and review. It lists authoring and decision records by id and artifact.
 
 Exit codes:
 
@@ -2487,14 +2507,16 @@ Exit codes:
 - `2` plan or config validation
 
 ### Flags
-- **`--run <id>`** — Only show records for this run id
+- **`--run <id>`** — Show the records of this run id and no other
 - **`--json`** — Answer in JSON: the output on stdout, messages as JSON lines on stderr
 
 ## `phax records explain`
 
 - **Usage:** `phax records explain [FLAGS] <sha>`
 
-Explains a commit from its record. A run-level review entry's own commit on phax/records/v1 (Run-Id and Review trailers) is a record, not a source commit: explain names the run and the review and prints the git show that reads the review's file, and exits 0.
+phax records explain prints a commit's prompt, diff, gates and verified surfaces, handoff, transcript and usage from its record. For a headless artifact commit, it prints the authoring record instead.
+
+The commit of a run-level review entry on phax/records/v1 carries Run-Id and Review trailers, and it is a record rather than a source commit. For such a commit, explain names the run and the review, prints the git show that reads the review's file, and exits 0.
 
 Exit codes:
 
@@ -2515,14 +2537,14 @@ The commit is a phase commit, a declared interactive phase's commit (Phase-Id wi
 The output adds the stop's lines: its mode, cause, outcome, the person who closed it, the review commit, and each recorded session with its provider, model, origin and its transcript's sha256, or the reason it is missing. A stop's record never carries the transcript itself: interactive transcripts stay in the run folder whatever records.transcript says.
 
 ### Arguments
-- **`<sha>`** — Commit sha in the source repository (a phase commit or an artifact commit)
+- **`<sha>`** — Explain this commit of the source repository, a phase commit or an artifact commit
 
 ### Flags
 - **`--prompt`** — Print the full prompt
 - **`--diff`** — Print the full diff
 - **`--transcript`** — Print the full transcript
 - **`--gates`** — Print the gate check logs, each followed by its gate request
-- **`--briefs`** — Print the phase's brief records (brief-NN.json) in number order
+- **`--briefs`** — Print the phase's brief records from its brief-NN.json files, in number order
 - **`--json`** — Answer in JSON: the output on stdout, messages as JSON lines on stderr
 
 ### Examples
