@@ -2,7 +2,7 @@
 
 PHAX routes phase execution through three provider families — Claude Code, Mistral Vibe, and OpenAI Codex — using a **versioned model catalog** and a **Claude-hub equivalence table**. A concrete versioned model id and effort resolve natively when a provider serves the same family; they translate through the Claude hub when they don't.
 
-This page explains how routing works. Why the catalog contains what it contains — where each id was read from, what the cross-provider anchors are based on, and the cost basis behind phax's built-in default models — is recorded in [`docs/model-catalog.md`](model-catalog.md); update it in the same change as any catalog edit.
+This page explains how routing works. Why the catalog contains what it contains — where each id was read from, what the cross-provider anchors are based on, and the cost basis behind phax's built-in default models — is recorded in [`docs/model-catalog-record.md`](model-catalog-record.md); update it in the same change as any catalog edit.
 
 ## Model families
 
@@ -71,7 +71,7 @@ Mistral Large 4 (`mistral-large-4-0`) runs only when a plan or a configured job 
 | AA Intelligence Index v5.0.2 (model alone) | high 26.12 | Sonnet 5.5 low 25.60 |
 | AA Coding Agent Index v2.1 (composite) | high 40.59 | — |
 
-The model-alone index puts Large 4 high level with Sonnet 5.5 low, and the Coding Agent composite is carried by its question-answering and terminal-task components, not code writing; anchoring on either would send a substituted Claude request to a model that writes code markedly worse than the one asked for. FrontierCode-AA 2.0 is the component that measures code writing, so Large 4 is anchored there instead, on `claude-haiku-5-5`, as a `downgrade`. See [`docs/model-catalog.md`](model-catalog.md) for the full reading and every other anchor.
+The model-alone index puts Large 4 high level with Sonnet 5.5 low, and the Coding Agent composite is carried by its question-answering and terminal-task components, not code writing; anchoring on either would send a substituted Claude request to a model that writes code markedly worse than the one asked for. FrontierCode-AA 2.0 is the component that measures code writing, so Large 4 is anchored there instead, on `claude-haiku-5-5`, as a `downgrade`. See [`docs/model-catalog-record.md`](model-catalog-record.md) for the full reading and every other anchor.
 
 When `mistral-vibe` is disabled, a request naming `mistral-large-4-0` falls back along its anchor path — see below.
 

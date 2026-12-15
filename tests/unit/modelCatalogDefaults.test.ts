@@ -20,7 +20,7 @@ import {
   resolveComplianceReviewConfig,
 } from "../../src/schemas/phaxConfig.js";
 
-// docs/model-catalog.md §4, the cost basis and the built-in defaults, against
+// docs/model-catalog-record.md §4, the cost basis and the built-in defaults, against
 // the constants in code: each job row names its pick, effort, previous value and
 // a justification on the 2026-12-01 reading (ac-defaults), and every AA figure in
 // §4 rests on Intelligence Index v5.0.2 (ac-one-read).
@@ -86,7 +86,7 @@ const DEFAULTS_IN_CODE: Readonly<Record<string, { model: string; effort: string 
   },
 };
 
-const section4 = sectionOf(readRepoFile("docs/model-catalog.md"), "## 4.", "## 5.");
+const section4 = sectionOf(readRepoFile("docs/model-catalog-record.md"), "## 4.", "## 5.");
 const jobs = tableOf(section4, "Job");
 const costs = tableOf(section4, "Model");
 

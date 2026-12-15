@@ -88,6 +88,119 @@ The release binary is about 74 MB. The build bundles the CLI with esbuild first 
 
 These permissions bound phax, not the agent CLIs it starts: `claude`, `codex` and `vibe` run under their own sandboxes. `phax open` uses the OS opener (`open`, `xdg-open`).
 
+## Security checks
+
+### Auditing the codebase (`pnpm audit:security`)
+
+PHAX ships a reusable, dependency-free security-audit toolkit under
+`scripts/security/`:
+
+```bash
+pnpm audit:security          # deps + secrets + code + release
+pnpm audit:security code     # run a single check
+```
+
+Reports are written to `dist/security-audit/` (`report.md`, `findings.jsonl`,
+and any per-tool output). The process exit code is gated by `FAIL_ON`
+(`high` by default; `med` or `none` to widen/disable).
+
+| Check     | What it inspects                                                                                            |
+| --------- | ----------------------------------------------------------------------------------------------------------- |
+| `deps`    | `pnpm audit` (production advisories), lockfile hygiene, optional SBOM                                       |
+| `secrets` | committed credentials — `gitleaks` if installed, else a built-in pattern scan                               |
+| `code`    | injection / unsafe-exec / architecture-boundary patterns; optional `semgrep` deep pass                      |
+| `release` | npm publish surface, installer checksum verification, release-binary checksums, Actions pinning, provenance |
+
+Each check uses a professional scanner when present and falls back to a built-in
+check otherwise, so a fresh checkout can run the full audit with only `bash`,
+`git`, and `pnpm`. `mise install` brings gitleaks and osv-scanner at the
+versions `mise.toml` pins (see `CONTRIBUTING.md`, "Toolchain"); install the
+other optional scanners yourself for deeper coverage:
+
+```bash
+brew install semgrep syft
+```
+
+A reviewed false-positive allowlist for the secret scan lives in `.gitleaks.toml`.
+See `scripts/security/README.md` for the full toolkit reference.
+
+### Keeping security high
+
+- **Run the audit in CI.** The `security-audit` job of
+  `.github/workflows/security.yml` runs `pnpm audit:security` on every push
+  to `main` and every pull request, and daily, since a new advisory can flag
+  a dependency that has not changed. It fails on a high finding
+  (`FAIL_ON=high`, the script's default), and its report is uploaded as an
+  artifact either way. Its `deps` check audits the production tree
+  (`pnpm audit --prod`). mise installs gitleaks and osv-scanner in the job,
+  so the secret and lockfile scans run at full depth there. semgrep's deep
+  code pass runs only where semgrep is installed, which locally means
+  `brew install semgrep`; it sends no telemetry (`--metrics=off`).
+- **Scan with Semgrep in CI.** The `semgrep` job of the same workflow runs
+  `semgrep ci` against the Semgrep AppSec Platform's rules (Pro and
+  community) and its Supply Chain analysis. On a pull request it reports only
+  what the pull request introduces; on `main`, daily and on demand, the whole
+  tree. It fails on a finding from a rule the platform's policy sets to
+  block. The token is the `SEMGREP_APP_TOKEN` secret, set twice: once among
+  the Actions secrets and once among the Dependabot secrets, which
+  Dependabot's pull requests read instead. A pull request from a fork gets no
+  secret, so it scans with the public rules only (`p/default`), and says so.
+  Either scan writes its findings as SARIF, which the job uploads to the
+  repository's Security tab (code scanning, category `semgrep`); a fork's
+  pull request, whose token is read-only, skips the upload.
+- **Run the property tests deeper, daily.** The `property-tests` job of the
+  same workflow runs `pnpm test:unit tests/unit/property` with 2,000 inputs per
+  property from a fresh random seed per property file, each of which the log
+  prints. It runs on the schedule and on demand, never on a pull request, where
+  the same properties run 100 inputs from a fixed seed in the unit tier. A
+  failed scheduled run is reported like the other scheduled jobs. See
+  [`docs/property-tests.md`](docs/property-tests.md) for how to replay a failure.
+- **Keep dependencies fresh.** `.github/dependabot.yml` opens weekly pull
+  requests for the pnpm tree and the workflows' actions: minor and patch
+  updates grouped per ecosystem, each major alone. Dev/build tooling (esbuild,
+  vite, vitest) is the largest advisory surface, and `pnpm audit:security deps`
+  does not cover it: run `pnpm audit` over the whole tree when upgrading it.
+- **Complete the tracked hardening follow-ups** in `docs/plans/2607020808-security-hardening-plan.md`:
+  pin GitHub Actions to commit SHAs, add `--` separators / tighten
+  `BranchNameSchema` in the git adapter, and convert `scripts/docs-cli.ts` to
+  `execFileSync`.
+- **Re-audit the release before publishing.** Run `pnpm deno:build-binaries`
+  then `pnpm audit:security release` to confirm the shipped binaries match their
+  checksums and the publish surface is clean.
+- **Rotate optional-tool coverage.** Periodically run with `SCAN_HISTORY=1` so
+  `gitleaks` sweeps the full git history, not just the working tree.
+
+#### Example CI job
+
+The job `.github/workflows/security.yml` runs, blocking on a high finding (pin
+each action to a full commit SHA, as the workflows do):
+
+```yaml
+  security-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          cache: true
+      - uses: jdx/mise-action@v5   # Node, gitleaks, osv-scanner from mise.toml/mise.lock
+        with:
+          version: "2026.11.1"
+          cache: false
+      - run: pnpm install
+      - name: Security audit
+        run: pnpm audit:security
+```
+
+The toolkit runs with only `bash`/`git`/`pnpm`, and auto-detects the scanners
+on `PATH`: here mise provides gitleaks and osv-scanner, each checked against
+its `mise.lock` checksum. The job leaves semgrep out: the workflow's `semgrep`
+job scans with the platform's rules instead.
+
+### Audit before releasing
+
+**Audit before releasing**: Run `pnpm audit:security` (and the `release` check after building binaries) as part of the release checklist
+
 ## Releasing
 
 [`docs/release.md`](docs/release.md) describes cutting a release, the release workflow, the two npm packages and the docs site.

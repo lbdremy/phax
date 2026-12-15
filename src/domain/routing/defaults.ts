@@ -18,7 +18,7 @@ export const DEFAULT_MODEL_ROUTING: ModelRouting = {
     // within one point; otherwise the honest relation, stated hub → spoke (a
     // spoke above its anchor is an `upgrade`). An effort AA does not score
     // (every `ultra`, GPT-6 Sol below `max`) takes the relation measured at its
-    // nearest scored effort and is marked inferred in docs/model-catalog.md §3.
+    // nearest scored effort and is marked inferred in docs/model-catalog-record.md §3.
     //
     // GPT-6.2 Sol, low/medium/high/xhigh/max: 40.55/52.43/54.84/55.63/57.26 vs
     // Opus 5.5 34.75/48.26/51.79/57.52/59.12.
