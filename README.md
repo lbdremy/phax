@@ -535,7 +535,9 @@ Before `prune` deletes the archive folder, it copies the run's cost ledger to `~
 
 ## Records
 
-A record is what a phase leaves behind for later: on a `phax/records/v1` branch, one commit per phase, holding its manifest, its gate results and the surfaces they verified, its file reconciliation, its diff, its handoff and logs, and the agent's transcript if you keep it. A headless authoring session leaves one too, and so do every `phax artifact decide` session, every `phax artifact revise` session and every finding's fate. With records on, each compliance review a run generates is kept too, as a review entry `<runId>/compliance-review/` beside the run's phase records: its `compliance-review.json` and a `record.json`. An accepted `code-review.json` is kept as a `<runId>/code-review/` entry, as the compliance review's file is. A later review of the run replaces the file, and the earlier one stays in the branch's history. `phax records list` shows the entry, and `phax records status` lists it while it is unpushed. Worktrees come and go; the records stay, and they travel with a clone.
+A record is what a phase leaves behind for later. Records live on a `phax/records/v1` branch, with one commit for each phase. That commit holds the phase's manifest, its gate results and the surfaces they verified, its file reconciliation, its diff, its handoff and its logs. It also holds the agent's transcript if you keep it. A headless authoring session leaves a record too, and so do every `phax artifact decide` session, every `phax artifact revise` session and every finding's fate.
+
+With records on, each compliance review that a run generates is kept as well. It is a review entry, `<runId>/compliance-review/`, beside the run's phase records, and it holds the review's `compliance-review.json` and a `record.json`. An accepted `code-review.json` is kept in the same way, as a `<runId>/code-review/` entry. A later review of the run replaces the file, and the earlier one stays in the branch's history. `phax records list` shows the entry, and `phax records status` lists it while it is not pushed. Worktrees come and go, but the records stay, and they travel with a clone.
 
 ```bash
 phax records init               # choose: keep transcripts, where the branch lives, push automatically
@@ -545,9 +547,11 @@ phax records list [--run <id>]  # the records present, by run and phase
 phax records explain <commit>   # a commit's record: prompt, diff, gates, handoff, transcript, usage
 ```
 
-The branch can live in the same repository or in a separate one. Transcripts can hold anything the agent read, so phax refuses to keep them on a public repository's own records branch, and on one it cannot tell is private (the refusal quotes `gh`'s first line: retry after a network or authentication failure, or confirm the repository is private with `records.destination.acknowledgedUnknownVisibility`). `records explain` takes `--prompt`, `--diff`, `--transcript` or `--gates` to print each part in full. A phase that stopped for a person's review, declared or held, records its stop too (mode, cause, outcome, closer and sessions, never a transcript's content): see [The record of a stop](#the-record-of-a-stop). To read records from another tool, see [Read phax files from code](#read-phax-files-from-code).
+The branch can live in the same repository or in a separate one. Transcripts can hold anything that the agent read, so phax refuses to keep them on the records branch of a public repository. It also refuses a repository that it cannot tell is private. That refusal quotes the first line of `gh`'s answer. Retry after a network or authentication failure, or confirm that the repository is private with `records.destination.acknowledgedUnknownVisibility`.
 
-The default view lists each gate attempt under the `gates` line with its duration, then each before-gate step that ran (`before-gate`, its id, outcome and command), then each step's command, surface, result and duration, then the protected-paths check. This is where the gate time went and what each fix attempt cost. The times come from the gate attribution of each attempt, `checks-attempt-NN.attribution.json`. The `profile` line above it names the gate profile that gated the run, or `(not recorded)` for a record written before phax recorded it.
+`records explain` takes `--prompt`, `--diff`, `--transcript` or `--gates` to print that part in full. A phase that stopped for a person's review, whether declared or held, records its stop too. That record holds the stop's mode, cause, outcome, closer and sessions, and never a transcript's content. See [The record of a stop](#the-record-of-a-stop). To read records from another tool, see [Read phax files from code](#read-phax-files-from-code).
+
+The default view of `records explain` lists each gate attempt under the `gates` line, with its duration. Under each attempt come the before-gate steps that ran, each as `before-gate` with its id, outcome and command. Then come each step's command, surface, result and duration, and last the protected-paths check. So the view shows where the gate time went, and what each fix attempt cost. The times come from each attempt's gate attribution, `checks-attempt-NN.attribution.json`. The `profile` line above the gates names the gate profile that gated the run. It reads `(not recorded)` for a record written before phax recorded the profile.
 
 ```
 profile  standard
@@ -563,31 +567,33 @@ gates    committed after 2 attempt(s)   surfaces  local, structural
     protected paths                 pass      81 ms
 ```
 
-A duration under a second shows in milliseconds. A record written before times were recorded shows `time unknown`. A skipped acceptance step shows `not run`. An attempt with no readable step record shows `steps unknown`. With `--json`, the answer's `gateAttempts` holds the same attempts, steps and times (a [pipe](docs/gate-profiles.md#pipes) step's command as its `{ "pipe": [...], "exit": ... }` object), each attempt's `beforeGate` its before-gate steps' ids, commands and outcomes, and its `gateProfile` the profile's id, or `null` when the record did not record it.
+A duration under a second shows in milliseconds. A record written before times were recorded shows `time unknown`. A skipped acceptance step shows `not run`. An attempt with no readable step record shows `steps unknown`.
+
+With `--json`, the answer's `gateAttempts` holds the same attempts, steps and times. A [pipe](docs/gate-profiles.md#pipes) step's command appears there as its `{ "pipe": [...], "exit": ... }` object. Each attempt's `beforeGate` holds the ids, commands and outcomes of its before-gate steps. The answer's `gateProfile` holds the profile's id, or `null` when the record did not record it.
 
 ### The record of a stop
 
-A stop writes its phase's record at closing, once, declared or held. The record names:
+A stop writes its phase's record once, when it closes, whether the stop was declared or held. The record names:
 
-- the mode (`headless` or `interactive`) and the stop's cause (`declared` or `held`);
-- the outcome, corrected or unchanged, and who closed it;
-- for a held stop that you corrected, the review commit;
-- each recorded session with its provider, model, effort, origin (`first-turn`, `new-session` or `builder`) and its transcript's sha256, or `missing` with its reason.
+- The mode, `headless` or `interactive`, and the stop's cause, `declared` or `held`.
+- The outcome, corrected or unchanged, and who closed the stop.
+- The review commit, for a held stop that you corrected.
+- Each recorded session, with its provider, model, effort and origin, and its transcript's sha256. The origin is `first-turn`, `new-session` or `builder`. A transcript that phax could not take is recorded as `missing`, with its reason.
 
-A declared phase's record names the phase's routed provider, model and effort, the declared commit as its source, and no token usage, because no agent session built the phase. A held phase's usage is the builder's, read when the run stopped. If the records destination refuses the write, the run pauses (exit 1) and `phax resume` writes the record again once the destination accepts it.
+A declared phase's record names the phase's routed provider, model and effort, and the declared commit as its source. It records no token usage, because no agent session built the phase. A held phase's usage is the builder's, read when the run stopped. If the records destination refuses the write, the run pauses with exit 1, and `phax resume` writes the record again once the destination accepts it.
 
-`phax records explain <commit>` takes a phase commit, a declared commit or a held phase's review commit, and shows the stop's lines beside the usual ones. A review commit finds its record through its `Run-Id` and `Held-Phase` trailers.
+`phax records explain <commit>` takes a phase commit, a declared commit or a held phase's review commit. It shows the stop's lines beside the usual ones. A review commit finds its record through its `Run-Id` and `Held-Phase` trailers.
 
-An interactive transcript's content never reaches the records branch, whatever `records.transcript` says: a session you continued ran outside phax's enforcement and may hold secrets you typed, and a dedicated records repository faces no visibility check. The record carries the digest; the copy stays in the run folder, so only the run folder can replay what you and the agent said at a stop. `output.jsonl`, the stream of a headless phase phax ran, still follows `records.transcript`.
+An interactive transcript's content never reaches the records branch, whatever `records.transcript` says. A session that you continued ran outside phax's enforcement and may hold secrets you typed, and a dedicated records repository faces no visibility check. So the record carries the digest, and the copy stays in the run folder. Only the run folder can then replay what you and the agent said at a stop. `output.jsonl` is the stream of a headless phase that phax ran, and it still follows `records.transcript`.
 
-Before it commits, the close copies the transcript of each session it recorded into the phase folder: `<run>/<phase>/interactive-transcripts/<session id>.jsonl`. The recorded sessions are the builder (at a hold), each first turn that answered and every `--new-session` session. A closing turn that started its own session is not one of them; its stream stays in the phase folder as `closing-turn-NN.jsonl`. A copy is written with mode 0600 in a folder with mode 0700, because a continued session may hold secrets you typed. A transcript phax cannot find or read is not an error: the close records it as `missing`, with the reason `not-found` or `unreadable`. A copy that cannot be written refuses the close, and the next close copies again.
+Before it commits, the close copies the transcript of each session that it recorded into the phase folder, as `<run>/<phase>/interactive-transcripts/<session id>.jsonl`. The recorded sessions are the builder at a hold, each first turn that answered, and every `--new-session` session. A closing turn that started its own session is not one of them, and its stream stays in the phase folder as `closing-turn-NN.jsonl`. A copy is written with mode 0600, in a folder with mode 0700, because a continued session may hold secrets you typed. A transcript that phax cannot find or read is not an error. The close records it as `missing`, with the reason `not-found` or `unreadable`. A copy that cannot be written refuses the close, and the next close copies again.
 
 ### When the records branch and its remote disagree
 
-A record lands on top of the records remote's tip as phax last fetched it, so a branch that lags its remote catches up in the same step that writes the record. `phax records status` compares the local `phax/records/v1` with the remote's and reports one of seven states:
+A record lands on top of the tip of the records remote, as phax last fetched it. So a branch that lags its remote catches up in the same step that writes the record. `phax records status` compares the local `phax/records/v1` with the remote's, and reports one of seven states:
 
 - **in sync**: both tips are the same commit.
-- **ahead**: the local branch holds records the remote does not. They are pending; push them.
+- **ahead**: the local branch holds records the remote does not. They are pending, so push them.
 - **behind**: the remote holds records the local branch does not.
 - **diverged**: each side holds records the other lacks.
 - **unrelated**: the two branches share no commit.
@@ -601,9 +607,9 @@ A record lands on top of the records remote's tip as phax last fetched it, so a 
 - ahead, in sync, not on the remote yet: it moves nothing and says where the branch stands.
 - diverged or unrelated: it refuses and names `phax records sync --replay`.
 
-`--replay` recommits each local-only record, oldest first, onto the remote's tip. A replayed record keeps its tree, its message and its author name, email and date; only its parent, committer and sha change. A local-only record the remote already holds, file for file, is left out and counted. One whose key the remote also holds with other content (a decision taken under the same number on two machines) is replayed all the same and its key is named: both stay on the branch, and readers take the newest. The previous tip is printed, and Git's reflog keeps it. In any other state `--replay` does what plain `sync` does and says there is nothing to replay. It works for a dedicated records repository and for the in-repo destination, where the records branch is fetched from `publish.remote`.
+`--replay` commits each local-only record again, oldest first, onto the remote's tip. A replayed record keeps its tree, its message, and its author name, email and date. Only its parent, committer and sha change. A local-only record that the remote already holds, file for file, is left out and counted. A record's key may also be held on the remote with other content, for example when a decision was taken under the same number on two machines. Such a record is replayed all the same, and its key is named. Both records then stay on the branch, and readers take the newest. The previous tip is printed, and Git's reflog keeps it. In any other state, `--replay` does what plain `sync` does, and says there is nothing to replay. It works for a dedicated records repository, and for the in-repo destination, where the records branch is fetched from `publish.remote`.
 
-phax never forces the records branch: no push uses `--force` or a `+` refspec. A push that the remote refuses leaves the records pending and names the state and the sync command to run.
+phax never forces the records branch, so no push uses `--force` or a `+` refspec. When the remote refuses a push, the records stay pending, and phax names the state and the sync command to run.
 
 For example, a clone whose records branch was started again, so that it shares no commit with `origin`'s:
 
@@ -657,13 +663,21 @@ The agent can run your gate commands and the commands in `security.agentCommands
 
 ## Extend phax
 
-Five hooks let your own tools inform a run: a gate step that prints a gate report, a brief provider that answers with a brief report, an architecture provider that answers with the repository's architecture for planners, an acceptance provider that judges an acceptance pair, and a plan auditor. A provider is a command in `phax.json`, split on spaces and run without a shell, that reads a JSON request on stdin and answers JSON on stdout. A gate step reads a request only when it declares `"input": "gate-request"` (see [Gate request](#gate-request)); otherwise its stdin is not connected.
+Five hooks let your own tools inform a run:
 
-The two reports share one location, guide and finding, and phax routes each fact to whoever acts on it: findings and their guides go to the agent, review notes to the reviewer, and a refusal to you.
+- A gate step that prints a gate report.
+- A brief provider that answers with a brief report.
+- An architecture provider that answers with the repository's architecture, for planners.
+- An acceptance provider that judges an acceptance pair.
+- A plan auditor.
+
+A provider is a command in `phax.json`, which phax splits on spaces and runs without a shell. It reads a JSON request on stdin and answers JSON on stdout. A gate step reads a request only when it declares `"input": "gate-request"` (see [Gate request](#gate-request)). Otherwise its stdin is not connected.
+
+The two reports share one form for a location, a guide and a finding. phax routes each fact to whoever acts on it, so findings and their guides go to the agent, review notes go to the reviewer, and a refusal goes to you.
 
 ### Gate report steps
 
-A gate step with `"output": "gate-report"` prints a gate report on stdout, and phax judges the step from that report rather than from its exit code:
+A gate step with `"output": "gate-report"` prints a gate report on stdout. phax judges the step from that report, and not from its exit code:
 
 ```json
 {
@@ -698,16 +712,16 @@ A gate step with `"output": "gate-report"` prints a gate report on stdout, and p
 }
 ```
 
-Every key shown is required, and a key not shown is refused at any level. `lines` is `[start, end]`, 1-based and inclusive, or `null` for the whole file. `guide` may be `null`, and `findings`, `related` and `review` may be empty. `id` belongs to the step: keep it stable across runs of the same check. phax compares ids by equality only and never shows them. `read` names a file, relative to the working tree, that the agent reads; phax never opens it.
+Every key shown is required, and a key that is not shown is refused at any level. `lines` is `[start, end]`, 1-based and inclusive, or `null` for the whole file. `guide` may be `null`, and `findings`, `related` and `review` may be empty. `id` belongs to the step, so keep it stable across runs of the same check. phax compares ids only for equality, and never shows them. `read` names a file that the agent reads, relative to the working tree, and phax never opens it.
 
 The verdict:
 
-- Any finding fails the step, whatever the exit code. The fix prompt lists each finding with its rule, location, message, related locations and guide, and tells the agent to read each guide's file before changing code.
-- An empty `findings` list passes the step on exit 0: `{ "$schema": …, "outcome": "checked", "findings": [], "review": [] }`.
-- A refused report stops the phase without a fix attempt (below).
-- Anything else is a broken step that fails with the raw log: empty or non-JSON output, a document without `$schema` or in another format, a duplicate `id`, a `lines` pair out of order, a key the format does not name, or an empty list on a non-zero exit. The failure names the gate-report URL phax reads.
+- Any finding fails the step, whatever the exit code. The fix prompt lists each finding with its rule, location, message, related locations and guide. It also tells the agent to read the file of each guide before changing code.
+- An empty `findings` list passes the step on exit 0, as in `{ "$schema": …, "outcome": "checked", "findings": [], "review": [] }`.
+- A refused report stops the phase without a fix attempt, as described below.
+- Anything else is a broken step, which fails with the raw log. That covers output that is empty or not JSON, a document without `$schema` or in another format, a duplicate `id`, a `lines` pair out of order, a key that the format does not name, and an empty list on a non-zero exit. The failure names the gate-report URL that phax reads.
 
-`$schema` names the `gate-report` shape the report is written in: the release that last changed the format. A report stamped newer than the running phax, or in an older shape, fails the step too, and phax names the URL it reads. The step must print a report every time it runs. phax never decides when a finding is due, so report only what is: the [gate request](#gate-request) is how a step learns what the phase changed and what later phases will bring.
+`$schema` names the `gate-report` shape that the report is written in, which is the release that last changed the format. A report stamped newer than the running phax, or in an older shape, fails the step too, and phax names the URL that it reads. The step must print a report every time it runs. phax never decides when a finding is due, so report only what is there. The [gate request](#gate-request) is how a step learns what the phase changed and what later phases will bring.
 
 A step that cannot run its checks says so with a refused report, which carries exactly these keys:
 
@@ -720,19 +734,19 @@ A step that cannot run its checks says so with a refused report, which carries e
 }
 ```
 
-A refusal goes to you, not to the agent, whatever the exit code. No later step runs, no fix attempt is made, and the run exits 4, naming the step, the reason and the remedy. The phase pauses in the state it takes when its fix attempts run out (`gates_exhausted`), but the run's stop reason is `gate_refused` (`stoppedReason` in run-status and `phax session-info`), the field that tells a refusal from exhaustion. `phax resume` runs the gate again before any agent turn, with the full `agent.maxFixAttempts` budget. `gate-attribution.json` records the step as `refused`.
+A refusal goes to you, and not to the agent, whatever the exit code. No later step runs and no fix attempt is made. The run exits 4, and names the step, the reason and the remedy. The phase pauses in the state that it takes when its fix attempts run out, `gates_exhausted`. However, the run's stop reason is `gate_refused`, and that field tells a refusal from exhaustion. It appears as `stoppedReason` in run-status and in `phax session-info`. `phax resume` runs the gate again before any agent turn, with the full budget of `agent.maxFixAttempts`. `gate-attribution.json` records the step as `refused`.
 
-Review notes are for the person who reviews the run. They never fail a step and never reach the agent. phax gathers the notes of each phase's last gate attempt into a `## Review notes` section of the review handoff and the PR body, one group per `owner`, with a note several phases left listed once, naming those phases. When the PR body must be shortened to fit GitHub's limit, it cuts review notes last.
+Review notes are for the person who reviews the run. They never fail a step, and they never reach the agent. phax gathers the notes of each phase's last gate attempt into a `## Review notes` section of the review handoff and of the PR body. The notes are grouped by `owner`. A note that several phases left is listed once, and names those phases. When the PR body must be shortened to fit GitHub's limit, review notes are the last thing it cuts.
 
-When a step fails again on the next attempt, the fix prompt marks each finding whose `id` the step with the same command listed in the previous attempt as `still failing`, wherever it now sits. The previous attempt is the highest-numbered attempt before this one, even across a `phax resume`. Two commands are the same when they split into the same words (`pnpm  test` is `pnpm test`), so a gate profile may not list the same command twice: config loading refuses it with exit 2, naming the profile and the command. Nothing else from earlier attempts reaches the agent.
+When a step fails again on the next attempt, the fix prompt marks some findings as `still failing`, wherever they now sit. Those are the findings whose `id` the step with the same command listed in the previous attempt. The previous attempt is the highest-numbered attempt before this one, even across a `phax resume`. Two commands are the same when they split into the same words, so `pnpm  test` is `pnpm test`. A gate profile therefore may not list the same command twice, and config loading refuses it with exit 2, naming the profile and the command. Nothing else from earlier attempts reaches the agent.
 
 Nothing in a report grants a command. When a guide asks the agent to run a tool, grant it yourself through `security.agentCommands`.
 
-phax saves every readable report exactly as printed, beside the attempt's log, as `checks-attempt-NN.report-SS.json`, where `SS` is the step's position among the steps the attempt runs. The log itself names that file (`report: checks-attempt-NN.report-SS.json`) rather than holding the report's text, so a later step's failure, whose fix prompt carries the log, never shows the agent a review note. Each attempt also writes `checks-attempt-NN.attribution.json`, the attempt's step record in the gate-attribution format: the commands it ran, in order, with their results, which ties `report-SS` to the step that printed it. `phax records explain --gates` prints each report after its attempt's log and request.
+phax saves every readable report exactly as printed, beside the attempt's log, as `checks-attempt-NN.report-SS.json`. `SS` is the step's position among the steps that the attempt runs. The log names that file, as `report: checks-attempt-NN.report-SS.json`, and does not hold the report's text. So when a later step fails and its fix prompt carries the log, that prompt never shows the agent a review note. Each attempt also writes `checks-attempt-NN.attribution.json`, which is the attempt's step record in the gate-attribution format. It lists the commands that the attempt ran, in order, with their results, and so ties `report-SS` to the step that printed it. `phax records explain --gates` prints each report after its attempt's log and request.
 
 ### Gate request
 
-A gate step that declares `"input": "gate-request"` gets a JSON request on stdin, whatever its `output`. A report step reads the request when it declares `input`, and does not have to declare it:
+A gate step that declares `"input": "gate-request"` gets a JSON request on stdin, whatever its `output`. A report step reads the request when it declares `input`, but it does not have to declare it:
 
 ```json
 {
@@ -759,13 +773,13 @@ A gate step that declares `"input": "gate-request"` gets a JSON request on stdin
 ```
 
 - **`phase`** is the phase being gated.
-- **`base`** is the full object name of the commit the phase's branch was created from. phax notes it when it creates the branch and never re-derives it.
-- **`terminal`** is `true` exactly when the gated phase is the run's terminal phase, the one `terminal` steps fire on.
-- **`phases`** is every phase of the run in execution order, each with its planned files to create and edit (optional files excluded).
+- **`base`** is the full object name of the commit that the phase's branch was created from. phax notes it when it creates the branch, and never derives it again.
+- **`terminal`** is `true` exactly when the gated phase is the run's terminal phase, which is the phase that `terminal` steps fire on.
+- **`phases`** is every phase of the run, in execution order. Each entry holds the phase's planned files to create and to edit, and leaves out its optional files.
 
-phax sends facts and decides nothing: the step decides what is due. Read stdin to its end, then parse it. The past is `git diff --name-only <base>` plus the untracked files (`git ls-files --others --exclude-standard`). The future is the `phases` entries after `phase`, so a finding a later phase is planned to fix need not fail this one. When `terminal` is `true`, audit everything. A report step still prints `{"$schema": "https://docs.phax.run/schemas/gate-report/0.21.0.json", "outcome": "checked", ...}`, never a document without `$schema`.
+phax sends facts and decides nothing, so the step decides what is due. Read stdin to its end, then parse it. The past is `git diff --name-only <base>`, plus the untracked files that `git ls-files --others --exclude-standard` lists. The future is the `phases` entries after `phase`, so a finding that a later phase is planned to fix need not fail this one. When `terminal` is `true`, audit everything. A report step still prints `{"$schema": "https://docs.phax.run/schemas/gate-report/0.21.0.json", "outcome": "checked", ...}`, and never a document without `$schema`.
 
-phax writes the same bytes to every declaring step of every attempt, then closes stdin. Before an attempt's first declaring step it saves them beside the attempt's log as `checks-attempt-NN.request.json`, and the log shows `stdin: checks-attempt-NN.request.json` right after the step's `$` line; `phax records explain --gates` prints the request after its attempt's log. To replay a verdict, run the step on the saved copy in the phase's worktree:
+phax writes the same bytes to every declaring step of every attempt, then closes stdin. Before an attempt's first declaring step, it saves those bytes beside the attempt's log as `checks-attempt-NN.request.json`. The log shows `stdin: checks-attempt-NN.request.json` right after the step's `$` line. `phax records explain --gates` prints the request after its attempt's log. To replay a verdict, run the step on the saved copy, in the phase's worktree:
 
 ```bash
 node ./audit.mjs < checks-attempt-01.request.json
@@ -773,7 +787,7 @@ node ./audit.mjs < checks-attempt-01.request.json
 
 ### Partial commands
 
-A gate step can carry a `partial` object naming cheaper commands that cover part of what the step checks. The `files` variant holds a `<name>` placeholder; the `diff` variant holds none:
+A gate step can carry a `partial` object, which names cheaper commands that cover part of what the step checks. The `files` variant holds a `<name>` placeholder, and the `diff` variant holds none:
 
 ```json
 {
@@ -787,13 +801,13 @@ A gate step can carry a `partial` object naming cheaper commands that cover part
 }
 ```
 
-- Each phase prompt shows both commands under the step, as "on some files" and "on your changes", and tells the agent to replace the placeholder with the files it chooses.
-- In secure mode the agent may run them without you listing them in `security.agentCommands`. phax allows the start of every pipe segment of a partial command (its words before a placeholder), for every step of the profile, whatever its `firing`.
+- Each phase prompt shows both commands under the step, as "on some files" and "on your changes". It tells the agent to replace the placeholder with the files that it chooses.
+- In secure mode, the agent may run them without you listing them in `security.agentCommands`. phax allows the start of every pipe segment of a partial command, which is its words before a placeholder. It does so for every step of the profile, whatever the step's `firing`.
 - phax never runs a partial command. The gate still runs `pnpm test`, in full.
-- The grammar is small: `files` needs a `<name>` placeholder (lowercase letters, digits and `-`), `diff` takes none, and the parts of a command are joined with `|` only. Anything else (`&&`, `||`, `;`, `&`, `>`, `>>`, `$(…)`, a backtick, a line break, a stray `<`, a quote, a backslash, a `*`, an empty segment, a segment whose first word holds a placeholder) is refused when the config loads, and `phax validate` names the step, the variant and the construct. phax parses no quotes, escapes or globs, so wrap a command that needs them in a committed script.
-- `phax validate` and `phax run --dry-run` list the prefixes each profile's partial commands allow. A prefix that ends at a launcher (`sh -c <cmd>`, `xargs <files>`, `env FOO=1 <files>`, `node <files>`) lets the agent start any command through it: read the list before you commit a partial.
+- The grammar is small. `files` needs a `<name>` placeholder, made of lowercase letters, digits and `-`. `diff` takes no placeholder. The parts of a command are joined with `|` only. Anything else is refused when the config loads, and `phax validate` names the step, the variant and the construct. That covers `&&`, `||`, `;`, `&`, `>`, `>>`, `$(…)`, a backtick, a line break, a stray `<`, a quote, a backslash, a `*`, an empty segment, and a segment whose first word holds a placeholder. phax parses no quotes, escapes or globs, so wrap a command that needs them in a committed script.
+- `phax validate` and `phax run --dry-run` list the prefixes that each profile's partial commands allow. A prefix that ends at a launcher lets the agent start any command through it, as with `sh -c <cmd>`, `xargs <files>`, `env FOO=1 <files>` or `node <files>`. So read the list before you commit a partial command.
 
-A piped `diff` command has two traps. With an empty diff, `xargs` may run the tool on the whole repository unless it skips empty input (`xargs -r`). And `git diff` does not list new untracked files, which a phase worktree holds until phax commits. This form avoids the first trap only:
+A piped `diff` command has two traps. When the diff is empty, `xargs` may run the tool on the whole repository, unless it skips empty input with `xargs -r`. Also, `git diff` does not list new untracked files, and a phase worktree holds those until phax commits. This form avoids only the first trap:
 
 ```json
 "partial": {
@@ -801,7 +815,7 @@ A piped `diff` command has two traps. With an empty diff, `xargs` may run the to
 }
 ```
 
-It still skips the files the phase created. A partial command cannot join two listings, so to cover new files too, point `diff` at a committed script that lists both (`git diff --name-only --diff-filter=d` and `git ls-files --others --exclude-standard`) and runs the tool on them.
+It still skips the files that the phase created. A partial command cannot join two listings. So to cover new files too, point `diff` at a committed script that lists both and runs the tool on them. The two listings are `git diff --name-only --diff-filter=d` and `git ls-files --others --exclude-standard`.
 
 ### Brief provider
 
@@ -812,17 +826,17 @@ It still skips the files the phase created. A partial command cannot join two li
 }
 ```
 
-A brief tells the agent which rules cover some paths, what fails there and how to fix it. Declare `brief` in `phax.json`, `phax.local.json` or `~/.phax/config.json`; the nearest layer that declares it wins whole, `command` and `push` together. Both keys are required: a `brief` without `push`, or with any other value, fails config loading with exit 2. phax ties the brief to no gate step: a brief informs and never blocks, and the gate still decides. phax judges nothing in the report; it only reads it by its `$schema`.
+A brief tells the agent which rules cover some paths, what fails there and how to fix it. Declare `brief` in `phax.json`, `phax.local.json` or `~/.phax/config.json`. The nearest layer that declares it wins whole, with `command` and `push` together. Both keys are required, so a `brief` without `push`, or with any other value, fails config loading with exit 2. phax ties the brief to no gate step, because a brief informs and never blocks, and the gate still decides. phax judges nothing in the report, and only reads it by its `$schema`.
 
 phax asks for a brief at two moments:
 
-- **Pushed**, once when a phase starts fresh, before the agent's first turn. It goes into the first prompt under `## Brief for this phase`, one line per item, as `push` chooses:
+- **Pushed.** phax asks once when a phase starts fresh, before the agent's first turn. The brief goes into the first prompt under `## Brief for this phase`, with one line for each item, as `push` chooses:
   - `"findings"` lists the findings due in this phase, in your order, each with its location, rule, message and guide.
   - `"findings-and-rules"` lists those findings, then each rule over the phase's planned files, with its files and guide.
 
-  A finding due `later`, or with a `null` due, is never pushed. At most 50 items are listed, findings first, then one line says how many more `phax brief` prints. With nothing to list, the section says so in one line. phax asks once per phase: a re-entry after a rate limit shows the recorded brief again, and a resumed phase gets no new section.
+  A finding due `later`, or with a `null` due, is never pushed. At most 50 items are listed, findings first, and then one line says how many more `phax brief` prints. When there is nothing to list, the section says so in one line. phax asks once per phase, so a re-entry after a rate limit shows the recorded brief again, and a resumed phase gets no new section.
 
-- **Pulled**, with `phax brief [path…]`, by the agent or by you, at any time. It prints the whole report: each rule with its files and guide, then each finding with its location, due, rule, message, related locations and guide. It exits 0 on any readable report, an empty one included, and 1 otherwise.
+- **Pulled.** The agent or you can run `phax brief [path…]` at any time. It prints the whole report, which is each rule with its files and guide, then each finding with its location, due, rule, message, related locations and guide. It exits 0 on any readable report, including an empty one, and 1 otherwise.
 
 The request on stdin has two variants. Inside a phase, it carries the phase facts and `files`:
 
@@ -841,16 +855,16 @@ The request on stdin has two variants. Inside a phase, it carries the phase fact
 }
 ```
 
-Outside a phase (`phax brief src/greet.ts` in your own checkout), it carries `files` alone:
+Outside a phase, as with `phax brief src/greet.ts` in your own checkout, it carries `files` alone:
 
 ```json
 { "$schema": "https://docs.phax.run/schemas/brief-request/0.20.0.json", "files": ["src/greet.ts"] }
 ```
 
 - **`phase`**, **`base`**, **`terminal`** and **`phases`** hold the same values as the phase's [gate request](#gate-request).
-- **`files`** is `null` for the phase's brief (the pushed one, and `phax brief` with no path): brief the files of the `phases` entry whose `id` is `phase`. Otherwise it lists working-tree-root-relative paths, deduplicated, in the order given. phax never checks they exist; a path may name a file the phase has yet to create.
+- **`files`** is `null` for the phase's brief, which is the pushed one and the one that `phax brief` asks for with no path. In that case, brief the files of the `phases` entry whose `id` is `phase`. Otherwise `files` lists paths relative to the working tree's root, without duplicates, in the order given. phax never checks that they exist, so a path may name a file that the phase has yet to create.
 
-The provider runs from the working tree's root, the phase worktree inside a phase. It answers with a brief report:
+The provider runs from the working tree's root, which inside a phase is the phase worktree. It answers with a brief report:
 
 ```json
 {
@@ -890,28 +904,28 @@ The provider runs from the working tree's root, the phase worktree inside a phas
 }
 ```
 
-- **`rules`** says what a file at the requested paths must or must not do, even a file not written yet: each `rule` with the requested `files` it covers (at least one) and its `guide`, or `null`.
-- **`findings`** says what fails at those paths. A finding has the keys of a [gate report](#gate-report-steps)'s finding (`id`, `rule`, `location`, `message`, `related` and `guide`), plus `due`.
-- **`due`** is `"this-phase"` or `"later"`, from what the later `phases` entries still plan, and `null` when the request carried no phase facts. It is your word: phax never computes or checks it.
-- **`guide`** is a `summary` and a file to `read`, relative to the working tree, that the agent reads and follows. phax never opens it.
-- The order of each list is your rank, most important first; phax never re-sorts. Every key shown is required, and a key not shown is refused at any level: there is no outcome and no review note. `{ "$schema": …, "rules": [], "findings": [] }` means nothing to report, and `phax brief` then prints `No brief for …`.
-- `$schema` names the `brief-report` shape the report is written in: the release that last changed the format. A report without `$schema`, naming another format, stamped newer than the running phax or in an older shape is refused by name, as is a finding `id` used twice or a `lines` pair out of order, and the refusal names the URL phax reads.
+- **`rules`** says what a file at the requested paths must or must not do, even a file that is not written yet. Each `rule` comes with the requested `files` that it covers, at least one, and with its `guide`, or `null`.
+- **`findings`** says what fails at those paths. A finding has the keys of a finding in a [gate report](#gate-report-steps), which are `id`, `rule`, `location`, `message`, `related` and `guide`, plus `due`.
+- **`due`** is `"this-phase"` or `"later"`, from what the later `phases` entries still plan. It is `null` when the request carried no phase facts. `due` is your word, and phax never computes or checks it.
+- **`guide`** is a `summary` and a file to `read`, relative to the working tree, which the agent reads and follows. phax never opens that file.
+- The order of each list is your rank, most important first, and phax never sorts it again. Every key shown is required, and a key that is not shown is refused at any level, so there is no outcome and no review note. `{ "$schema": …, "rules": [], "findings": [] }` means that there is nothing to report, and `phax brief` then prints `No brief for …`.
+- `$schema` names the `brief-report` shape that the report is written in, which is the release that last changed the format. A report is refused by name when it has no `$schema`, names another format, is stamped newer than the running phax, or is in an older shape. A finding `id` used twice and a `lines` pair out of order are refused too. The refusal names the URL that phax reads.
 
-A provider that declines to run exits non-zero, with its reason on stderr. A brief that fails (a non-zero exit, output that is not JSON, a refused report, or more than 60 seconds; the limit is fixed) never fails the phase. A pushed brief becomes a run-output warning and a line in the prompt saying the brief is unavailable and why, with the provider's stderr; a pulled one prints the reason and exits 1.
+A provider that declines to run exits non-zero, with its reason on stderr. A brief that fails never fails the phase. A brief fails on a non-zero exit, on output that is not JSON, on a refused report, or when it takes more than 60 seconds, a limit that is fixed. A pushed brief that fails becomes a warning in the run output. It also becomes a line in the prompt that says the brief is unavailable and why, with the provider's stderr. A pulled brief that fails prints the reason and exits 1.
 
-Inside a phase, phax writes the phase's request to `.phax-context/brief-request.json` when the phase starts or resumes; `phax brief` reads its phase from there, from any directory of the worktree. Replay the phase's brief in the worktree:
+Inside a phase, phax writes the phase's request to `.phax-context/brief-request.json` when the phase starts or resumes. `phax brief` reads its phase from there, from any directory of the worktree. To replay the phase's brief, run this in the worktree:
 
 ```bash
 node ./brief.mjs < .phax-context/brief-request.json
 ```
 
-Every brief of a phase is recorded in its phase folder: `brief-00.json` for the pushed one, `brief-01.json` onwards for each pull, in call order. Each holds the request as sent and the outcome: the report as printed, every key in its printed order. The phase record carries them; `phax records explain <commit> --briefs` prints them. A pull after the phase's record is written is answered and not recorded. Replay a recorded brief:
+Every brief of a phase is recorded in its phase folder. The pushed brief is `brief-00.json`, and each pull is `brief-01.json` onwards, in the order of the calls. Each file holds the request as sent and the outcome, which is the report as printed, with every key in its printed order. The phase record carries the files, and `phax records explain <commit> --briefs` prints them. A pull made after the phase's record is written is answered, but not recorded. To replay a recorded brief:
 
 ```bash
 jq -c .request brief-01.json | node ./brief.mjs
 ```
 
-In `secure` mode the in-phase agent is granted `phax brief` (source `brief` in `security.json`) whenever a brief provider is configured, and a pull runs inside the agent's sandbox. Inside a phase worktree phax refuses every command but `phax brief` and the read-only ones, as a guard against mistakes; the sandbox's write scope is the boundary. The authoring `--brief` flag and `docs/briefs/` are something else: a brief a person writes for an authoring session.
+In `secure` mode, the agent inside a phase is granted `phax brief` whenever a brief provider is configured, and `security.json` records the grant with source `brief`. A pull runs inside the agent's sandbox. Inside a phase worktree, phax refuses every command except `phax brief` and the read-only ones, as a guard against mistakes. The boundary is the sandbox's write scope. The authoring `--brief` flag and `docs/briefs/` are something else, which is a brief that a person writes for an authoring session.
 
 ### Architecture provider
 
@@ -924,7 +938,7 @@ An architecture provider tells a planner how the repository is built:
 }
 ```
 
-`phax architecture [path]…` prints the report the provider answers, the Markdown body then each part (id, name, description, globs), for the whole repository or the parts that hold the paths. When `phax.json` declares `assignments`, it then lists the bounds. With no provider configured it prints one line telling the agent to read the code and its documentation, followed by the bounds when declared, and exits 1; it writes nothing either way. A headless plan authoring session is told whether a provider is configured or bounds are declared, and is granted this command when either is. See [Architecture provider](docs/architecture-provider.md) for the request, the report and the limits a provider runs under.
+`phax architecture [path]…` prints the report that the provider answers, for the whole repository or for the parts that hold the paths. The report is the Markdown body, then each part with its id, name, description and globs. When `phax.json` declares `assignments`, the command then lists the bounds. When no provider is configured, it prints one line that tells the agent to read the code and its documentation, followed by the bounds when they are declared, and exits 1. It writes nothing in either case. A headless plan authoring session is told whether a provider is configured or bounds are declared, and it is granted this command when either is. See [Architecture provider](docs/architecture-provider.md) for the request, the report and the limits that a provider runs under.
 
 ### Acceptance provider
 
@@ -937,11 +951,17 @@ An acceptance provider judges the two phases of an acceptance pair: the phase th
 }
 ```
 
-At the gate of each of the two phases, after every configured step passed, phax runs the command (split on spaces, no shell, in the phase worktree, 120-second limit) and sends it an `acceptance-request` on stdin. The verdict is `authored` at the acceptance phase, where every test must carry the runner's expected-failure marker, and `passed` at the passing phase, which may only remove those markers; the request then also names the acceptance phase's commit. The provider answers a `gate-report` on stdout, judged like any report step: findings go to the fix loop, a refusal pauses the phase with exit 4, and a fix loop that runs out on a failing acceptance test exits 4 too. The request is saved as `checks-attempt-NN.acceptance-request.json`. When no provider is configured, `phax plans lint` reports an `acceptance` error on every acceptance phase and exits 1, and `phax run` and `phax resume` refuse the plan with exit 11; none of them spawns the provider. A committed acceptance phase is not reset, so when the passing phase shows that the acceptance test itself is wrong, correct it in the stopped phase (`phax enter-phase <run> <phase>`) and run `phax resume <run> --yes --skip-acceptance`: that phase's configured gate still runs, with the usual fix loop, its acceptance step is recorded `skipped`, and `acceptance` is then not among its verified surfaces or the run's. To review the acceptance tests before they are passed, hold the acceptance phases with `phax run --hold acceptance`: a correction to an acceptance test file is judged again with the `authored` verdict at the close (see [Reviews inside an acceptance pair](docs/interactive-phases.md#reviews-inside-an-acceptance-pair)). phax knows no test framework: the provider does. See [Acceptance provider](docs/acceptance-provider.md) for the configuration, the request, the answer and a worked example, and [Acceptance phases](docs/acceptance-phases.md) for how to write the plan. The phax repository carries a Vitest acceptance provider that compares syntax trees in [`examples/vitest-acceptance/`](examples/vitest-acceptance/), declared in its own `phax.json` as `node examples/vitest-acceptance/main.mjs` and shipped in no package: copy it and adapt it to your runner.
+At the gate of each of the two phases, once every configured step has passed, phax runs the command and sends it an `acceptance-request` on stdin. The command is split on spaces and runs without a shell, in the phase worktree, with a 120-second limit. The verdict is `authored` at the acceptance phase, where every test must carry the runner's expected-failure marker. It is `passed` at the passing phase, which may only remove those markers, and the request then also names the acceptance phase's commit. The provider answers a `gate-report` on stdout, which is judged like the report of any report step. Findings go to the fix loop, and a refusal pauses the phase with exit 4. A fix loop that runs out on a failing acceptance test exits 4 too. The request is saved as `checks-attempt-NN.acceptance-request.json`.
+
+When no provider is configured, `phax plans lint` reports an `acceptance` error on every acceptance phase and exits 1. `phax run` and `phax resume` then refuse the plan with exit 11, and none of these commands spawns the provider.
+
+A committed acceptance phase is not reset. So when the passing phase shows that the acceptance test itself is wrong, correct the test in the stopped phase with `phax enter-phase <run> <phase>`, and run `phax resume <run> --yes --skip-acceptance`. That phase's configured gate still runs, with the usual fix loop, and its acceptance step is recorded as `skipped`. `acceptance` is then not among the phase's verified surfaces, nor among the run's. To review the acceptance tests before they are passed, hold the acceptance phases with `phax run --hold acceptance`. A correction to an acceptance test file is then judged again with the `authored` verdict at the close (see [Reviews inside an acceptance pair](docs/interactive-phases.md#reviews-inside-an-acceptance-pair)).
+
+phax knows no test framework, but the provider does. See [Acceptance provider](docs/acceptance-provider.md) for the configuration, the request, the answer and a worked example. See [Acceptance phases](docs/acceptance-phases.md) for how to write the plan. The phax repository carries a Vitest acceptance provider in [`examples/vitest-acceptance/`](examples/vitest-acceptance/), which compares syntax trees. It is declared in the repository's own `phax.json` as `node examples/vitest-acceptance/main.mjs`, and no package ships it, so copy it and adapt it to your runner.
 
 ### Assignment bounds
 
-The repository's owner can bound which model, at which efforts, a phase takes where it touches certain files:
+The repository's owner can bound which model a phase takes, and at which efforts, where the phase touches certain files:
 
 ```json
 {
@@ -963,7 +983,7 @@ The repository's owner can bound which model, at which efforts, a phase takes wh
 }
 ```
 
-A `part` bound names an architecture-report part by its id; a `globs` bound lists globs. The list is ordered and the first bound that matches any file a phase plans to touch governs it; with none, the policy default stands in. A phase that departs from its governing bound needs an `**Assignment reason:**` line: without one, `phax plans lint` reports an error and `phax run` / `phax resume` refuse with exit 11 before the run is named. `assignments` is accepted in `phax.json` only, and `phax validate` checks each bound against the routing catalog. See [Assignment bounds](docs/assignment-bounds.md).
+A `part` bound names a part of the architecture report by its id, and a `globs` bound lists globs. The list is ordered, and the first bound that matches any file that a phase plans to touch governs the phase. When no bound matches, the policy default stands in. A phase that departs from its governing bound needs an `**Assignment reason:**` line. Without one, `phax plans lint` reports an error, and `phax run` and `phax resume` refuse with exit 11 before the run is named. `assignments` is accepted only in `phax.json`, and `phax validate` checks each bound against the routing catalog. See [Assignment bounds](docs/assignment-bounds.md).
 
 ### Plan auditor
 
@@ -974,15 +994,15 @@ A `part` bound names an architecture-report part by its id; a `globs` bound list
 }
 ```
 
-Reviews a plan's shape for `phax plans lint` (never during a run). It receives every phase's planned files, `{"phases": [{"id", "files"}]}` — nothing else leaves phax — and answers `{"findings": [{"message", "phases": [...]}]}`. Its findings are warnings; a provider that fails or takes more than 30 seconds becomes one warning saying why.
+A plan auditor reviews a plan's shape for `phax plans lint`, and never during a run. It receives the planned files of every phase as `{"phases": [{"id", "files"}]}`, and nothing else leaves phax. It answers `{"findings": [{"message", "phases": [...]}]}`. Its findings are warnings. When the auditor fails or takes more than 30 seconds, that becomes one warning, which says why.
 
-[`examples/hello-world/`](examples/hello-world/) has a gate report step, a brief provider and a plan auditor; the acceptance provider's example is [`examples/vitest-acceptance/`](examples/vitest-acceptance/). The architecture provider has none yet.
+[`examples/hello-world/`](examples/hello-world/) has a gate report step, a brief provider and a plan auditor. The acceptance provider's example is [`examples/vitest-acceptance/`](examples/vitest-acceptance/). The architecture provider has no example yet.
 
 ## Persisted formats
 
-Every file of a format below that phax saves as JSON starts with `$schema`, naming its format and that format's shape — the release that last changed the format, not the release that wrote the file — for example `https://docs.phax.run/schemas/run-status/0.17.0.json`. Each URL serves that format's JSON Schema, and stays up for good. In a run folder, every JSON file phax writes starts with `$schema`. Each format's JSON Schema refuses what the package refuses, with two exceptions. First, the rules JSON Schema cannot express: a stamp newer than the package or older than its first supported release, and a planned path whose `..` segments leave the repository or leave nothing. Second, a published JSON Schema never changes, so a few rules missing from one stay missing: `phax-plan-extraction` 0.38.0 accepts a planned path that is empty, starts or ends with `/`, or holds a backslash, and `finding-fate-record-manifest` 0.40.0 accepts `pathClasses` out of order. The package refuses all of them.
+Every file of a format below that phax saves as JSON starts with `$schema`. That key names the file's format and the format's shape, for example `https://docs.phax.run/schemas/run-status/0.17.0.json`. The shape is the release that last changed the format, not the release that wrote the file. Each URL serves that format's JSON Schema, and stays up for good. In a run folder, every JSON file phax writes starts with `$schema`. Each format's JSON Schema refuses what the package refuses, with two exceptions. First, some rules cannot be expressed in JSON Schema. These are a stamp newer than the package or older than its first supported release, and a planned path whose `..` segments leave the repository or leave nothing. Second, a published JSON Schema never changes, so a few rules that are missing from one stay missing. `phax-plan-extraction` 0.38.0 accepts a planned path that is empty, starts or ends with `/`, or holds a backslash. `finding-fate-record-manifest` 0.40.0 accepts `pathClasses` out of order. The package refuses all of them.
 
-Files written before 0.17.0 have no `$schema`. Nor do `security.json`, `config-snapshot.json`, `publication.json`, `code-review-session.json`, `agent-binding.json`, `global-file-reconciliation.json`, `model-resolution.json` and `adjust-plan-sessions/<plan>/session.json` written before 0.47.0; each reads as its format's `pre-schema` shape. A `security.json` or `config-snapshot.json` without `$schema` is read only as a record: the package parses it, and phax refuses it in a run it would continue.
+Files written before 0.17.0 have no `$schema`. Some files written before 0.47.0 have none either, which are `security.json`, `config-snapshot.json`, `publication.json`, `code-review-session.json`, `agent-binding.json`, `global-file-reconciliation.json`, `model-resolution.json` and `adjust-plan-sessions/<plan>/session.json`. Each such file reads as its format's `pre-schema` shape. A `security.json` or `config-snapshot.json` without `$schema` is read only as a record, so the package parses it, but phax refuses it in a run that it would continue.
 
 | Format                                       | Format id                      | Where it lives                                                                                                                               | Read it with                     | JSON Schema                                     |
 | -------------------------------------------- | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- | ----------------------------------------------- |
@@ -1046,13 +1066,19 @@ Files written before 0.17.0 have no `$schema`. Nor do `security.json`, `config-s
 | Compliance review answer                     | `compliance-review-answer`     | the final message of a compliance review session                                                                                             | `parseComplianceReviewAnswer`    | `json/compliance-review-answer.schema.json`     |
 | Record manifest (union)                      | `record-manifest`              | every `record.json` on `phax/records/v1` except a finding's fate record (`<runId>/finding/<id>/<NN>`, see `parseFindingFateRecordManifest`)  | `parseRecordManifest`            | `json/record-manifest.schema.json`              |
 
-Spec and plan documents carry open and arbitrated questions, and every spec surface element carries a one-line `summary`. A spec sidecar stamped below 0.27.0, or written before `$schema`, is lifted with a summary placeholder on every surface element; `approve` and `complete` refuse a spec still holding one. A spec sidecar written in an older shape, or a plan sidecar stamped 0.28.0, 0.26.0, 0.25.0 or 0.20.0 or written before `$schema` without a source spec, is lifted when phax reads it, and `phax artifact migrate-documents` restamps it at the current shape; an older plan sidecar stays refused. A plan document holds each phase's test strategy as test lines; an older plan sidecar's test strategy string is read through the line format, so one whose every line follows it lifts to those lines, while one holding prose still reads but `migrate-documents` refuses it, naming the phase and its first departing line. A `phax-plan.json` in the 0.26.0 shape or older, written without `testLines`, is still shown by `phax ls` and `phax session-info`, but `phax resume` and `phax validate --plan` refuse it.
+Spec and plan documents carry open and arbitrated questions, and every surface element of a spec carries a one-line `summary`. A spec sidecar stamped below 0.27.0, or written before `$schema`, is lifted with a summary placeholder on every surface element. `approve` and `complete` refuse a spec that still holds a placeholder.
+
+phax lifts some sidecars when it reads them, and `phax artifact migrate-documents` stamps them again at the current shape. Those are a spec sidecar written in an older shape, and a plan sidecar stamped 0.28.0, 0.26.0, 0.25.0 or 0.20.0. They are also a plan sidecar written before `$schema` without a source spec. An older plan sidecar stays refused.
+
+A plan document holds each phase's test strategy as test lines. In an older plan sidecar, the test strategy is a string, which phax reads through the line format. So a string whose every line follows that format lifts to those lines. A string that holds prose still reads, but `migrate-documents` refuses it, and names the phase and its first line that departs from the format.
+
+A `phax-plan.json` in the 0.26.0 shape or older is written without `testLines`. `phax ls` and `phax session-info` still show it, but `phax resume` and `phax validate --plan` refuse it.
 
 ## Read phax files from code
 
-A command's answer reads the same way. `--json` on every command writes its answer on stdout, stamped with its `$schema`, and its messages as JSON lines on stderr; `phax --json-schema` prints the program's contracts as JSON Schema, and `phax --usage` the whole command tree. See [Machine answers](docs/json-output.md), and [Delegating from an agent](docs/delegating.md) for an agent that hands its work to phax.
+A command's answer reads the same way. With `--json`, every command writes its answer on stdout, stamped with its `$schema`, and writes its messages as JSON lines on stderr. `phax --json-schema` prints the program's contracts as JSON Schema, and `phax --usage` prints the whole command tree. See [Machine answers](docs/json-output.md). For an agent that hands its work to phax, see [Delegating from an agent](docs/delegating.md).
 
-`@lbdremy/phax-schemas` reads all of them, with phax's own types and verdicts, without phax installed. `parseDocument` reads any file that carries `$schema`; the JSON Schema of each format is in the package, as `json/<format id>.schema.json`.
+`@lbdremy/phax-schemas` reads all of these files, with phax's own types and verdicts, and without phax installed. `parseDocument` reads any file that carries `$schema`. The JSON Schema of each format is in the package, as `json/<format id>.schema.json`.
 
 ```bash
 npm install @lbdremy/phax-schemas
@@ -1097,9 +1123,11 @@ console.log(runId, phaseId, outcome, usage.available ? usage.usage.provider : "n
 node read-record.mjs <runId>/phase-01
 ```
 
-A failed parse is a value, never an exception: `parsed.ok` is `false`, with a `path` and a `message`. A file stays readable as phax evolves: an older shape still parses, upgraded in memory by the format's `toLatest*` function (a fact phax did not track yet becomes `{ kind: "unknown" }`), and a file written by a newer phax asks you to upgrade the package.
+A failed parse is a value, and never an exception. `parsed.ok` is then `false`, with a `path` and a `message`. A file stays readable as phax evolves. An older shape still parses, because the format's `toLatest*` function upgrades it in memory, and a fact that phax did not track yet becomes `{ kind: "unknown" }`. A file written by a newer phax asks you to upgrade the package.
 
-Each commit on `phax/records/v1` holds only its own record, so `git show phax/records/v1:<path>` sees only the newest one: find a record by its commit trailers (`Run-Id` and `Phase-Id`, or `Authoring-Id`, `Decision-Id` or `Revision-Id`), as above. A review entry's commit carries `Run-Id` and `Review`, and its manifest is read by `parseReviewRecordManifest` or `parseRecordManifest`. To read them all, list the branch's commits (`git log phax/records/v1 --format=%H`), read the `record.json` each one holds (`git ls-tree -r --name-only <sha>`, then `git show <sha>:<path>`) and give it to `parseRecordManifest`, or to `parseFindingFateRecordManifest` for a finding's fate under `<runId>/finding/`.
+Each commit on `phax/records/v1` holds only its own record, so `git show phax/records/v1:<path>` sees only the newest one. Find a record by its commit trailers instead, as the script above does. The trailers are `Run-Id` and `Phase-Id`, or `Authoring-Id`, `Decision-Id` or `Revision-Id`. A review entry's commit carries `Run-Id` and `Review`, and `parseReviewRecordManifest` or `parseRecordManifest` reads its manifest.
+
+To read all the records, list the branch's commits with `git log phax/records/v1 --format=%H`. Read the `record.json` that each commit holds, with `git ls-tree -r --name-only <sha>` and then `git show <sha>:<path>`. Give each one to `parseRecordManifest`, or to `parseFindingFateRecordManifest` for a finding's fate under `<runId>/finding/`.
 
 ## Exit codes
 
@@ -1125,11 +1153,23 @@ Each commit on `phax/records/v1` holds only its own record, so `git show phax/re
 | 70   | Defect: an unexpected failure, a bug in phax                                      |
 | 130  | Interrupted (SIGINT or SIGTERM): `phax run` or `phax resume` saved the run        |
 
-`phax prune` uses a subset of these codes: 0 when every selected run was pruned, for a `--dry-run` preview, or when there is nothing to prune; 1 when nothing was deleted (a bad selection or no project config); 3 when at least one selected run was kept; 7 when a selected run is locked; 15 when it would delete a run and was given neither `--yes` nor `--dry-run`.
+`phax prune` uses a subset of these codes:
+
+- 0 when every selected run was pruned, for a `--dry-run` preview, or when there is nothing to prune.
+- 1 when nothing was deleted, because the selection was bad or there is no project config.
+- 3 when at least one selected run was kept.
+- 7 when a selected run is locked.
+- 15 when it would delete a run and was given neither `--yes` nor `--dry-run`.
 
 ## Environment
 
-phax reads no environment variable for its configuration values: everything is in `phax.json`, its layers and the [phax home](docs/phax-home.md). The variables it does read are declared input, decoded before the command runs and listed in each command's `--help`, its `--json-schema` (`env`) and the usage spec: `PHAX_HOME` (the phax home, `~/.phax/` when unset) on every command but the completions; `CLAUDE_CONFIG_DIR`, `CODEX_HOME` and `VIBE_HOME` (where the providers keep their sessions and Vibe its agent profiles) on the commands that start a provider session; `SHELL`, the default of `phax shell --shell`. phax asks git for the author and committer identity, which git resolves in its own order (`GIT_COMMITTER_NAME` and the rest), and `NO_COLOR` turns colour off. Its own end-to-end tests run only with `PHAX_E2E_RUN=1`.
+phax reads no environment variable for its configuration values, because they are all in `phax.json`, its layers and the [phax home](docs/phax-home.md). The variables that phax does read are declared input. They are decoded before the command runs, and they are listed in each command's `--help`, in its `--json-schema` under `env`, and in the usage spec. They are:
+
+- `PHAX_HOME`, the phax home, which is `~/.phax/` when the variable is unset. Every command reads it except the completions.
+- `CLAUDE_CONFIG_DIR`, `CODEX_HOME` and `VIBE_HOME`, which say where the providers keep their sessions, and where Vibe keeps its agent profiles. The commands that start a provider session read them.
+- `SHELL`, which is the default of `phax shell --shell`.
+
+phax asks git for the author and committer identity, which git resolves in its own order, from `GIT_COMMITTER_NAME` and the rest. `NO_COLOR` turns colour off. phax's own end-to-end tests run only with `PHAX_E2E_RUN=1`.
 
 ## Troubleshooting
 
