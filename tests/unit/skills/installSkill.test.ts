@@ -107,7 +107,7 @@ describe("installSkill", () => {
     expect(Result.isFailure(result)).toBe(true);
     if (Result.isFailure(result)) {
       expect(result.failure).toBeInstanceOf(SkillInstallError);
-      expect(result.failure.message).toContain("Bundled skill file missing");
+      expect(result.failure.message).toContain("the bundled skill file");
     }
   });
 
@@ -116,7 +116,7 @@ describe("installSkill", () => {
     expect(Result.isFailure(result)).toBe(true);
     if (Result.isFailure(result)) {
       expect(result.failure).toBeInstanceOf(SkillInstallError);
-      expect(result.failure.message).toContain("Unknown skill");
+      expect(result.failure.message).toContain("is not one that phax exposes");
     }
   });
 

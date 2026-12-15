@@ -13,6 +13,7 @@ import { makeNodeGitLayer } from "../../infra/git.js";
 import { makeNodeLockLayer } from "../../infra/lock.js";
 import { ProviderVariables } from "../../schemas/providerVariables.js";
 import { reject, strip } from "../commandLibrary/contract/index.js";
+import { configErrorText } from "../commands/reportConfigError.js";
 import { makeProviderBackendLayer, makeRepoRootedFileSystemLayer } from "../commands/runLayers.js";
 import {
   configured,
@@ -24,7 +25,7 @@ import {
 } from "./shared.js";
 
 /** The configuration of the invocation directory's repository cannot be read: exit 1 with
- *  `Config error: …`. An invalid model-routing.json or providers.json read later is the
+ *  the configuration error's lines (`configErrorText`). An invalid model-routing.json or providers.json read later is the
  *  estimate's own ConfigValidationError, exit 2. */
 class EstimateConfigError extends Data.TaggedError("EstimateConfigError")<{
   readonly message: string;
@@ -217,7 +218,7 @@ export const plansEstimateCommand = defineHomeCommand({
     Effect.gen(function* () {
       const home = yield* usableHomeOf(preflight, "plans estimate");
       const config = yield* configured(home).pipe(
-        Effect.mapError((error) => new EstimateConfigError({ message: error.message })),
+        Effect.mapError((error) => new EstimateConfigError({ message: configErrorText(error) })),
       );
       // Absolutized and made repo-relative exactly as `plans lint` does.
       const { absolute, repoRelPath } = repoPaths(input.args[0], config.repoRoot);
@@ -264,7 +265,7 @@ export const plansEstimateCommand = defineHomeCommand({
     ArtifactValidationError: MessageFields,
   },
   texts: {
-    EstimateConfigError: (error) => `Config error: ${error.message}`,
+    EstimateConfigError: (error) => error.message,
     FsError: message,
     PlanUnparseableError: message,
     ConfigValidationError: message,

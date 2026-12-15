@@ -67,7 +67,7 @@ describe("loadTelemetryConfig", () => {
 
     expect(Result.isFailure(result)).toBe(true);
     if (Result.isFailure(result)) {
-      expect(result.failure.message).toContain("Invalid telemetry.json");
+      expect(result.failure.message).toContain("does not match the telemetry.json format");
     }
   });
 
@@ -78,7 +78,7 @@ describe("loadTelemetryConfig", () => {
 
     expect(Result.isFailure(result)).toBe(true);
     if (Result.isFailure(result)) {
-      expect(result.failure.message).toContain("Failed to read or parse");
+      expect(result.failure.message).toContain("cannot be read or parsed");
     }
   });
 });

@@ -718,7 +718,7 @@ describe("phax run — a preflight refusal precedes naming", () => {
     const code = await runRun({ plan: "plan.md", trace: true }, out.port);
 
     expect(code).toBe(2);
-    expect(out.errors[0]).toMatch(/^Config error: \S+phax\.json: invalid phax\.json:\n/);
+    expect(out.errors[0]).toMatch(/^error: \S+phax\.json: invalid phax\.json:\n/);
     expect(out.errors[0]).toContain(
       'gateProfiles.standard.steps.0.surface: Expected "local" | "structural" | "product", actual "oracle"',
     );

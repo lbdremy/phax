@@ -571,7 +571,7 @@ describe("ac-reload-config: --reload-config replaces the snapshot", () => {
       writeFileSync(join(repo, "phax.json"), "{ not json");
       const broken = loadConfigFromMainCheckout(repo, phaxHome());
       expect(Result.isFailure(broken) && broken.failure.message).toContain(
-        `Failed to read or parse "${join(repo, "phax.json")}"`,
+        `\`${join(repo, "phax.json")}\` cannot be read or parsed`,
       );
       expect(readSnapshotText(run.runPath)).toBe(before);
 

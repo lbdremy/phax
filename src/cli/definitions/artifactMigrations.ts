@@ -2,6 +2,7 @@
 // them: each answers its use case's report and lists the files it wrote as written-file records,
 // and prints today's lines from the report alone. An orphan approval record is a note beside the
 // report, one line each.
+import { configErrorText } from "../commands/reportConfigError.js";
 import { Effect, Layer, Result } from "effect";
 import * as Schema from "effect/Schema";
 import { migrateApprovals } from "../../app/migrateApprovals.js";
@@ -275,7 +276,7 @@ export const artifactMigrateDocumentsCommand = defineHomeCommand({
   },
   texts: {
     ...olderConfigTexts,
-    ConfigValidationError: (error) => `Config error: ${error.message}`,
+    ConfigValidationError: configErrorText,
     GateProfileUndefinedError: sentence,
     FsError: sentence,
     GitError: sentence,

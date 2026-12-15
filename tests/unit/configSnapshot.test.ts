@@ -298,7 +298,7 @@ describe("resolveConfigSnapshot on a layer in the 0.47 shape", () => {
       },
     ]);
     const message = olderSnapshotMessage(refused, snapshotFile, "garden-sync");
-    expect(message).toContain(`${snapshotFile}: its project layer (phax.json)`);
+    expect(message).toContain(`${snapshotFile}: its project layer, read from phax.json,`);
     expect(message).toContain("phax schema upgrade");
     expect(message).toContain("phax resume garden-sync --yes --reload-config");
   });
@@ -318,8 +318,10 @@ describe("resolveConfigSnapshot on a layer in the 0.47 shape", () => {
       },
     ]);
     const message = olderSnapshotMessage(refused, snapshotFile, "garden-sync");
-    expect(message).toContain("its local overlay layer (phax.local.json)");
-    expect(message).toContain("its global overlay layer (/home/gardener/.phax/config.json)");
+    expect(message).toContain("its local overlay layer, read from phax.local.json,");
+    expect(message).toContain(
+      "its global overlay layer, read from /home/gardener/.phax/config.json,",
+    );
   });
 
   it("refuses a layer stamped newer than this phax with the bridge's error, before the older ones", () => {

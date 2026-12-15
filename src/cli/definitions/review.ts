@@ -5,6 +5,7 @@
 // printed before the work began. review-handoff and the two review commands list the files they
 // wrote on this call. review-code opens an interactive session unless `--headless`: it prompts, so
 // `--json` refuses it before anything is read, and the session's exit is the command's exit.
+import { configErrorText } from "../commands/reportConfigError.js";
 import { join } from "node:path";
 import { Data, Effect, Result, Layer } from "effect";
 import * as Schema from "effect/Schema";
@@ -119,9 +120,7 @@ function targeted(
  *  `ReviewConfigError`. */
 export function reviewConfigured(home: UsableHome) {
   return configured(home).pipe(
-    Effect.mapError(
-      (error) => new ReviewConfigError({ message: `Config error: ${error.message}` }),
-    ),
+    Effect.mapError((error) => new ReviewConfigError({ message: configErrorText(error) })),
   );
 }
 

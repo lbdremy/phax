@@ -62,6 +62,9 @@ function makeConfig(): ResolvedConfig {
   };
 }
 
+const CONFIG_HELP =
+  "help: fix the reported field in `phax.json`, or in the overlay that the error names (`phax.local.json` or the phax home's `config.json`), then run `phax validate` to check it again. Your editor checks each layer against the published schema that its `$schema` names.";
+
 const FRESH_STALE_REPORT: StalenessReport = [
   { path: "docs/plans/2609101210-fresh-plan.md", result: { kind: "fresh" } },
   {
@@ -244,9 +247,7 @@ describe("runPlansLint", () => {
     const { code, errLines: errors } = await phaxCall(["plans", "lint", "plan.md"]);
 
     expect(code).toBe(2);
-    expect(errors.join("\n")).toContain(
-      'Config error: "assignments" is accepted only in phax.json',
-    );
+    expect(errors.join("\n")).toContain('error: "assignments" is accepted only in phax.json');
     expect(lintPlan).not.toHaveBeenCalled();
   });
 
@@ -420,7 +421,7 @@ describe("runPlansOverview", () => {
     const { code, errLines: errors } = await phaxCall(["plans", "overview", "plan.md"]);
 
     expect(code).toBe(2);
-    expect(errors).toEqual(["Config error: bad phax.json"]);
+    expect(errors).toEqual(["error: bad phax.json", "  at: /fake-repo/phax.json", CONFIG_HELP]);
     expect(planOverview).not.toHaveBeenCalled();
   });
 

@@ -6,6 +6,7 @@
 // the session's retry warning is a progress line, and the record's and push's warnings are notes.
 // A failed session is a declared error with today's lines and code; a failed commit lists the
 // artifact and its sidecar it left written.
+import { configErrorText } from "../commands/reportConfigError.js";
 import { join } from "node:path";
 import { Effect, Result, Layer } from "effect";
 import * as Schema from "effect/Schema";
@@ -264,9 +265,7 @@ function author(context: NewContext) {
     const { home } = context;
     const configResult = loadConfig(process.cwd(), home);
     if (Result.isFailure(configResult)) {
-      return yield* Effect.fail(
-        sessionCommandRefusal(1, `Config error: ${configResult.failure.message}`),
-      );
+      return yield* Effect.fail(sessionCommandRefusal(1, configErrorText(configResult.failure)));
     }
     const config = configResult.success;
     const repoRoot = config.repoRoot;

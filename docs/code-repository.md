@@ -45,19 +45,19 @@ The `phax.json` that declares the link is the one that phax reads for every comm
 
 ```text
 $ phax validate
-Config validation failed: code.root "code": does not exist
+error: code.root "code": does not exist
   at: /home/ada/billing/phax.json
 $ phax validate
-Config validation failed: code.root "code": not the top level of a git repository
+error: code.root "code": not the top level of a git repository
   at: /home/ada/billing/phax.json
 $ phax validate
-Config validation failed: code.root "code": not ignored by this repository — add /code/ to .gitignore
+error: code.root "code": not ignored by this repository — add /code/ to .gitignore
   at: /home/ada/billing/phax.json
 $ phax validate
-Config validation failed: code.root "code": tracked by this repository although ignored — untrack it with git rm -r --cached code
+error: code.root "code": tracked by this repository although ignored — untrack it with git rm -r --cached code
   at: /home/ada/billing/phax.json
 $ phax validate
-Config validation failed: "code" is accepted only in phax.json
+error: "code" is accepted only in phax.json
   at: /home/ada/billing/phax.local.json
 ```
 

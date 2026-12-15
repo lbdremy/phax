@@ -4,6 +4,7 @@
 // or a failure of the use case is a declared error with exit 1, its text preceded on stdout by the
 // `Target:` line when the run is another project's, as it was printed before the archive began.
 // A run an earlier phax started is refused with exit 2 and its sentence, before anything moves.
+import { configErrorText } from "../commands/reportConfigError.js";
 import { Data, Effect, Result, Layer } from "effect";
 import * as Schema from "effect/Schema";
 import { archive } from "../../app/archive.js";
@@ -98,9 +99,7 @@ export const archiveCommand = defineHomeCommand({
     Effect.gen(function* () {
       const home = yield* usableHomeOf(preflight, "archive");
       const config = yield* configured(home).pipe(
-        Effect.mapError(
-          (error) => new ArchiveConfigError({ message: `Config error: ${error.message}` }),
-        ),
+        Effect.mapError((error) => new ArchiveConfigError({ message: configErrorText(error) })),
       );
       const resolved = resolveRunRef(input.args[0], config, config.stateRoot);
       if (Result.isFailure(resolved)) {

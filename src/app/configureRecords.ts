@@ -44,7 +44,7 @@ export function askRecordsAnswers(input: {
             value,
           );
           return Result.isFailure(decoded)
-            ? "Must be an https://, ssh://, or git@host:path URL"
+            ? "the remote is not an `https://`, `ssh://` or `git@host:path` URL"
             : undefined;
         },
       });

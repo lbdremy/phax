@@ -37,7 +37,7 @@ export function loadTelemetryConfig(
   } catch (err) {
     return Result.fail(
       new ConfigValidationError({
-        message: `Failed to read or parse "${configPath}": ${String(err)}`,
+        message: `\`${configPath}\` cannot be read or parsed: ${String(err)}`,
         path: configPath,
       }),
     );
@@ -47,7 +47,7 @@ export function loadTelemetryConfig(
   if (Result.isFailure(decoded)) {
     return Result.fail(
       new ConfigValidationError({
-        message: `Invalid telemetry.json at "${configPath}":\n${formatParseError(decoded.failure)}`,
+        message: `\`${configPath}\` does not match the telemetry.json format:\n${formatParseError(decoded.failure)}`,
         path: configPath,
       }),
     );

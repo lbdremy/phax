@@ -5,6 +5,7 @@
 // outcome. The session's progress lines are said on stdout as they happen (note lines under
 // `--json`); its warnings are progress lines, and the record's and push's warnings notes. Revise
 // never prompts: it commits without asking.
+import { configErrorText } from "../commands/reportConfigError.js";
 import { join } from "node:path";
 import { Effect, Result, Layer } from "effect";
 import * as Schema from "effect/Schema";
@@ -222,9 +223,7 @@ function runRevise(call: ReviseCall, deps: ArtifactReviseDeps) {
     const { pathArg, flags, amendment, home } = call;
     const configResult = loadConfig(process.cwd(), home);
     if (Result.isFailure(configResult)) {
-      return yield* Effect.fail(
-        sessionCommandRefusal(1, `Config error: ${configResult.failure.message}`),
-      );
+      return yield* Effect.fail(sessionCommandRefusal(1, configErrorText(configResult.failure)));
     }
     const config = configResult.success;
     const repoRoot = config.repoRoot;

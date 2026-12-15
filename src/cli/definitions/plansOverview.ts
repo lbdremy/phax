@@ -1,6 +1,7 @@
 // `phax plans overview <plan>` as the runner reads it: the plan-overview document, today's
 // overview as its text, and the architecture provider's failure as a note. Its run reads the
 // filesystem and the shell only, no Backend, so the overview cannot reach a model.
+import { configErrorText } from "../commands/reportConfigError.js";
 import { Data, Effect, Layer } from "effect";
 import * as Schema from "effect/Schema";
 import { planOverview, type PlanOverviewFailure } from "../../app/planOverview.js";
@@ -86,7 +87,7 @@ export const plansOverviewCommand = defineHomeCommand({
     }),
   },
   texts: {
-    ConfigValidationError: (error) => `Config error: ${error.message}`,
+    ConfigValidationError: configErrorText,
     PlanOverviewFailedError: (error) => error.line,
   },
   render: (overview) => renderOverview(overview),

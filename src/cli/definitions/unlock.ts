@@ -3,6 +3,7 @@
 // removed (`stale`: the holder's process is gone, `expired`: the lock outlived its lifetime,
 // `forced`, or `none`: there was no lock); the text is a view of that answer. A lock held by a
 // live process is a declared error, as is a configuration that does not load.
+import { configErrorText } from "../commands/reportConfigError.js";
 import { Data, Effect, Result, absurd } from "effect";
 import * as Schema from "effect/Schema";
 import { resolveRunRef } from "../../app/resolveRunRef.js";
@@ -82,9 +83,7 @@ export const unlockCommand = defineHomeCommand({
   run: ({ input, preflight }) =>
     Effect.gen(function* () {
       const config = yield* configured(yield* usableHomeOf(preflight, "unlock")).pipe(
-        Effect.mapError(
-          (error) => new UnlockConfigError({ message: `Config error: ${error.message}` }),
-        ),
+        Effect.mapError((error) => new UnlockConfigError({ message: configErrorText(error) })),
       );
       const resolved = resolveRunRef(input.args[0], config, config.stateRoot);
       if (Result.isFailure(resolved)) {

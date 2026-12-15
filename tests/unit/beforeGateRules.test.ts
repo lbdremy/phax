@@ -230,7 +230,7 @@ describe("loadConfig over the before-gate rules", () => {
     if (Result.isSuccess(result)) throw new Error("expected a refusal");
     expect(result.failure.message).toBe(
       [
-        `Invalid phax.json at "${join(repoDir, "phax.json")}":`,
+        `\`${join(repoDir, "phax.json")}\` has entries that phax does not accept:`,
         '  gateProfiles.standard.beforeGate[0].protectedWrites[0]: "baselines/*.json" is a glob; name each file',
         '  gateProfiles.standard.beforeGate[2] "prune-other": command is an empty list; give at least one command',
         '  beforeGate id "fmt" is declared twice: beforeGate[0] and gateProfiles.standard.beforeGate[3]',

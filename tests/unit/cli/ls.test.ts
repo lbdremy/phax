@@ -204,7 +204,7 @@ describe("runLs — qualified names", () => {
 
     const { code, errLines: errors } = await phaxCall(["ls"]);
     expect(code).toBe(1);
-    expect(errors.join("")).toContain("Config error");
+    expect(errors.join("")).toMatch(/^error: /);
   });
 
   it("--awaiting-review keeps only the runs awaiting review", async () => {

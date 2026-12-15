@@ -12,7 +12,7 @@ const SAFE_RECORDS_REMOTE_PATTERN = String.raw`^(?:https://|ssh://|git@[^\s:/]+:
 
 export const RecordsRemoteSchema = Schema.NonEmptyString.check(
   Schema.makeFilter(isSafeRecordsRemote, {
-    message: `records.destination.remote must be an https://, ssh://, or git@host:path URL`,
+    message: "`records.destination.remote` is not an `https://`, `ssh://` or `git@host:path` URL",
     toJsonSchema: () => ({ pattern: SAFE_RECORDS_REMOTE_PATTERN }),
   }),
 );

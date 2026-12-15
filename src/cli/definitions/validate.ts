@@ -17,10 +17,11 @@ import {
   protectedListsByProfile,
 } from "../../domain/security/protectedPaths.js";
 import { reject } from "../commandLibrary/contract/index.js";
+import { configProblemLines } from "../commands/reportConfigError.js";
 import { makeRepoRootedFileSystemLayer } from "../commands/runLayers.js";
 import { exposeMessage, usableHomeOf, defineHomeCommand } from "./shared.js";
 
-/** The configuration did not decode: `Config validation failed: …`, with the file it names. */
+/** The configuration did not decode: `error: …` (`configProblemLines`), with the file it names. */
 class ConfigInvalidError extends Data.TaggedError("ConfigInvalidError")<{
   readonly message: string;
   readonly path?: string | undefined;
@@ -239,11 +240,10 @@ export const validateCommand = defineHomeCommand({
     }),
   },
   texts: {
-    ConfigInvalidError: (error) =>
-      `Config validation failed: ${error.message}${error.path ? `\n  at: ${error.path}` : ""}`,
+    ConfigInvalidError: (error) => configProblemLines(error, false).join("\n"),
     BoundsInvalidError: (error) =>
       [
-        ...error.problems.map((problem) => `Config validation failed: ${problem}`),
+        ...error.problems.map((problem) => `error: ${problem}`),
         ...(error.at === undefined ? [] : [`  at: ${error.at}`]),
       ].join("\n"),
     // The config's lines on stdout, as they were printed before the plan was read.

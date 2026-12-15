@@ -285,6 +285,48 @@ describe("a 0.47 project is refused before any other check (ac-older-refused)", 
   it("phax run exits 2 naming the older layers and phax schema upgrade, with no run folder, branch or worktree", () => {
     expectOlderRefused(["run", "--plan", "plan.md"]);
   });
+
+  // ac-refusal-form: each command that wrapped a configuration error in its own `Config error:`
+  // text prints the refusal in the error type's order, the problem first, each older layer by its
+  // path, then the help line naming phax schema upgrade. Each keeps its own exit code.
+  it.each([
+    [["adjust-plan", "plan.md", "--landed", "garden"], 1],
+    [["archive", "garden"], 1],
+    [["artifact", "decide", "plan.md"], 1],
+    [["artifact", "migrate-documents"], 2],
+    [["artifact", "new", "spec", "garden", "--headless", "--brief", "plan.md"], 1],
+    [["artifact", "revise", "plan.md", "--amendment", "plan.md"], 1],
+    [["cost", "backfill"], 2],
+    [["ls"], 2],
+    [["plans", "estimate", "plan.md"], 1],
+    [["plans", "lint", "plan.md"], 2],
+    [["plans", "overlap", "plan.md"], 2],
+    [["plans", "overview", "plan.md"], 2],
+    [["plans", "status"], 2],
+    [["report", "garden"], 1],
+    [["review-code", "garden"], 1],
+    [["unlock", "garden"], 1],
+  ] as const)("phax %j prints the older-configuration refusal problem first", (argv, exit) => {
+    const p = olderProject();
+    const result = boundedSpawn(CLI_LAUNCHER, cliArgs(...argv), {
+      boundMs: CLI_BOUND_MS,
+      cwd: p.repo,
+      env: { ...phaxHomeEnv(), PHAX_HOME: p.phaxHome },
+    });
+    const lines = result.stderr.split("\n").filter((line) => !line.startsWith("phax home: "));
+    const first = lines.indexOf(
+      "error: configuration written for phax 0.47 or earlier is not read",
+    );
+    expect(first, result.stderr).toBeGreaterThanOrEqual(0);
+    expect(lines.slice(first, first + 5)).toEqual([
+      "error: configuration written for phax 0.47 or earlier is not read",
+      expect.stringContaining(`  ${join(p.repo, "phax.json")}: `),
+      expect.stringContaining(`  ${join(p.repo, "phax.local.json")}: `),
+      "help: run `phax schema upgrade`, review the change, then commit `phax.json`",
+      "more: docs/upgrading.md",
+    ]);
+    expect(result.status, result.stderr).toBe(exit);
+  });
 });
 
 describe(

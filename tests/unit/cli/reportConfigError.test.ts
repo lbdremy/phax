@@ -46,7 +46,7 @@ describe("reportConfigError", () => {
     });
     reportConfigError(err, out);
     expect(errors.at(-1)).toContain(
-      "in phax.json, or in the overlay the error names (phax.local.json or the phax home's config.json)",
+      "in `phax.json`, or in the overlay that the error names (`phax.local.json` or the phax home's `config.json`)",
     );
   });
 
@@ -57,7 +57,7 @@ describe("reportConfigError", () => {
     const err = new ConfigValidationError({ message: "some error" });
     reportConfigError(err, out);
     expect(errors.at(-1)).toContain(
-      "Your editor validates each layer against the published schema its `$schema` names.",
+      "Your editor checks each layer against the published schema that its `$schema` names.",
     );
     expect(errors.some((e) => e.includes("phax schema upgrade"))).toBe(false);
     expect(errors.some((e) => e.includes("local schema"))).toBe(false);

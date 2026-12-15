@@ -173,9 +173,9 @@ describe("path constants", () => {
     const err = await runFail(loadProviderConfig(HOME).pipe(Effect.provide(layer)));
     expect(err.path).toBe(homeFile("providers.json"));
     expect(err.message).toBe(
-      `"${homeFile("providers.json")}" carries fields phax no longer reads:\n` +
+      `\`${homeFile("providers.json")}\` carries fields that phax no longer reads:\n` +
         "  - providers.mistral-vibe.modelEnvVar: phax picks the Vibe model with --model\n" +
-        "Run `phax agent setup providers --yes` to drop them, or delete them from the file.",
+        "help: run `phax agent setup providers --yes` to drop them, or delete them from the file",
     );
   });
 
@@ -190,8 +190,8 @@ describe("path constants", () => {
       }),
     );
     const err = await runFail(loadProviderConfig(HOME).pipe(Effect.provide(layer)));
-    expect(err.message).toContain("carries fields phax no longer reads");
-    expect(err.message).not.toContain("lists models phax no longer routes to");
+    expect(err.message).toContain("carries fields that phax no longer reads");
+    expect(err.message).not.toContain("lists models that phax no longer routes to");
   });
 
   it("still refuses an unexpected key other than modelEnvVar through the strict decode", async () => {
@@ -203,7 +203,7 @@ describe("path constants", () => {
       }),
     );
     const err = await runFail(loadProviderConfig(HOME).pipe(Effect.provide(layer)));
-    expect(err.message).toContain("Invalid providers.json");
+    expect(err.message).toContain("does not match the providers.json format");
   });
 
   it("readProviderConfigFile strips modelEnvVar and returns where it was", async () => {
@@ -233,11 +233,11 @@ describe("path constants", () => {
     expect(err).toBeInstanceOf(ConfigValidationError);
     expect(err.path).toBe(homeFile("model-routing.json"));
     expect(err.message).toBe(
-      `"${homeFile("model-routing.json")}" keys equivalence edges on models phax no longer routes to:\n` +
+      `\`${homeFile("model-routing.json")}\` keys equivalence edges on models that phax no longer routes to:\n` +
         '  - phax-mistral-medium-3.5-off: move its "off" edge into the "mistral-medium-3.5" key\n' +
         '  - phax-mistral-medium-3.5-high: move its "high" edge into the "mistral-medium-3.5" key\n' +
-        'Merge the moved edges into one "mistral-medium-3.5" key, not one key per retired key: ' +
-        "JSON keeps only the last of two keys with the same name and drops the other's edges. " +
+        "help: merge the moved edges into one `mistral-medium-3.5` key, not one key per retired key, " +
+        "because JSON keeps only the last of two keys with the same name and drops the other's edges. " +
         "Then delete the retired keys, or delete the file to use phax's built-in table.",
     );
   });
