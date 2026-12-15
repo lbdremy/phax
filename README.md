@@ -8,20 +8,20 @@ phax is verified delegation for AI coding agents: hand work to Claude Code, Open
 
 **Documentation:** [docs.phax.run](https://docs.phax.run) · **npm:** [`@lbdremy/phax`](https://www.npmjs.com/package/@lbdremy/phax)
 
-You hand phax a change in two documents: what to build (a **spec**) and how, phase by phase (a **plan**). phax drives the agent you pick through the plan and gives you back a change whose every step a program checked, not one a model vouches for. Sequencing, gates, retries and state are plain code; the agent is the only non-deterministic part.
+You hand phax a change in two documents. The **spec** says what to build, and the **plan** says how to build it, phase by phase. phax drives the agent you pick through the plan. It gives you back a change in which a program checked every step, rather than one that a model vouches for. Sequencing, gates, retries and state are all plain code in phax, so the agent is the only part that is not deterministic.
 
-- **Author.** Specs and plans carry a status and an approval. Your agent writes them with phax's skills, or phax drafts them headless from a short brief. Their open questions are decided on the record, and a plan is linted, estimated and checked for overlap with the others before it runs.
-- **Run.** Each phase runs in its own Git worktree and commits only when your project's gates (typecheck, tests, lint…) pass; a red gate goes back to the same agent session. Every phase declares the files it means to create and edit, and phax reconciles them with the diff: planned but not done, done but not planned. The agent justifies each deviation by path in its handoff, through `phax handoff`, and phax checks that every deviation is covered.
-- **Review.** The run stops at review with its last phase open. A compliance review reads the change against the plan, a code review raises findings, and every finding gets a fate: fixed by a commit, dismissed with a reason, or deferred to a file. The pull request explains itself.
-- **Keep.** Every phase leaves a record on the `phax/records/v1` branch (its gates, its reconciliation, its handoff), and every run a cost ledger. `phax records explain <commit>` gives a phase's commit back its prompt, gates and handoff.
+- **Author.** Specs and plans carry a status and an approval. Your agent writes them with phax's skills, or phax drafts them in a headless session from a short brief. Their open questions are decided on the record. Before a plan runs, phax lints it, estimates it and checks it for overlap with the other plans.
+- **Run.** Each phase runs in its own Git worktree. It commits only when your project's gates pass, which are checks such as its typecheck, its tests and its linter. When a gate fails, the failure goes back to the same agent session. Every phase also declares the files it means to create and edit, and phax reconciles that list with the diff, so it finds what was planned but not done and what was done but not planned. The agent justifies each of these deviations by path in its handoff, through `phax handoff`. phax then checks that every deviation is covered.
+- **Review.** The run stops at review, with its last phase still open. A compliance review reads the change against the plan, and a code review raises findings. Every finding gets a fate. It is either fixed by a commit, dismissed with a reason or deferred to a file. The pull request explains itself.
+- **Keep.** Every phase leaves a record on the `phax/records/v1` branch, which holds its gates, its reconciliation and its handoff. Every run also leaves a cost ledger. `phax records explain <commit>` takes the commit of a phase and gives back its prompt, its gates and its handoff.
 
-The one delegating can be a person or another agent. Every command answers JSON with a schema under `--json`, so an agent that hands a change to phax reads the outcome, the compliance verdict and each finding's fate instead of trusting another agent's "done": see [Delegating from an agent](docs/delegating.md).
+The one who delegates can be a person or another agent. Under `--json`, every command answers in JSON that has a schema. So an agent that hands a change to phax can read the outcome, the compliance verdict and the fate of each finding, instead of trusting another agent when it says "done". See [Delegating from an agent](docs/delegating.md).
 
 ```
 spec ──decide, approve──▶ plan ──lint, approve──▶ run: phase-01 ─gate─▶ … ─gate─▶ review: compliance, findings ──▶ pull request
 ```
 
-**How phax compares.** Spec-driven tools such as GitHub Spec Kit and OpenSpec share the spec → plan → implement idea and work with dozens of agents, but by default what checks the code there is a person's review or a model's judgment. phax is verified delegation instead: it starts the agent itself, runs each phase in an isolated worktree, moves on only when your real checks exit green, and reconciles the plan file by file against the diff. It trades breadth of agents for that enforcement. The comparisons go axis by axis: [GitHub Spec Kit vs. phax](docs/comparisons/spec-kit-vs-phax.md) and [OpenSpec vs. phax](docs/comparisons/openspec-vs-phax.md). The same goes for the agents phax drives, used on their own ([Claude Code](docs/comparisons/claude-code-vs-phax.md), [Codex](docs/comparisons/codex-vs-phax.md)), and for neighbouring tools: [Kiro](docs/comparisons/kiro-vs-phax.md), [BMad Loop](docs/comparisons/bmad-loop-vs-phax.md), [Archon](docs/comparisons/archon-vs-phax.md), [zeroshot](docs/comparisons/zeroshot-vs-phax.md), [Fabro](docs/comparisons/fabro-vs-phax.md), [Bernstein](docs/comparisons/bernstein-vs-phax.md), [Goose](docs/comparisons/goose-vs-phax.md) and [Entire](docs/comparisons/entire-vs-phax.md).
+**How phax compares.** Spec-driven tools such as GitHub Spec Kit and OpenSpec share the idea of going from a spec to a plan to the implementation, and they work with dozens of agents. But by default, what checks the code in those tools is a person's review or a model's judgment. phax is verified delegation instead. It starts the agent itself and runs each phase in an isolated worktree. It moves on only when your real checks exit green, and it reconciles the plan with the diff, file by file. phax gives up breadth of agents in exchange for that enforcement. [GitHub Spec Kit vs. phax](docs/comparisons/spec-kit-vs-phax.md) and [OpenSpec vs. phax](docs/comparisons/openspec-vs-phax.md) compare them axis by axis. Pages of the same kind compare phax with [Claude Code](docs/comparisons/claude-code-vs-phax.md) and [Codex](docs/comparisons/codex-vs-phax.md), which phax drives, when they are used on their own. Others compare it with neighbouring tools: [Kiro](docs/comparisons/kiro-vs-phax.md), [BMad Loop](docs/comparisons/bmad-loop-vs-phax.md), [Archon](docs/comparisons/archon-vs-phax.md), [zeroshot](docs/comparisons/zeroshot-vs-phax.md), [Fabro](docs/comparisons/fabro-vs-phax.md), [Bernstein](docs/comparisons/bernstein-vs-phax.md), [Goose](docs/comparisons/goose-vs-phax.md) and [Entire](docs/comparisons/entire-vs-phax.md).
 
 ## Quickstart
 
@@ -34,7 +34,7 @@ phax init                               # writes phax.json: project name, gate c
 phax skills install --target claude     # phax-spec, phax-planning, phax-cli, phax-review and the decide skills
 ```
 
-Write a spec, then a plan, and approve each. `artifact new` creates the file with its name and status; you fill it in with your agent, which follows the `phax-spec` and `phax-planning` skills:
+Write a spec, then a plan, and approve each of them. `phax artifact new` creates the file with its name and its status. You then fill the file in with your agent, which follows the `phax-spec` and `phax-planning` skills:
 
 ```bash
 phax artifact new spec greet            # docs/specs/2610041200-greet.md, Draft
@@ -45,14 +45,14 @@ phax plans lint docs/plans/2610041201-greet-plan.md
 phax artifact approve docs/plans/2610041201-greet-plan.md
 ```
 
-Or let phax drive each authoring session from a short brief, and get a committed draft back — the spec, then the plan written from it:
+Or let phax drive each authoring session from a short brief. Each session gives you back a committed draft. The first session drafts the spec, and the second drafts the plan from that spec:
 
 ```bash
 phax artifact new spec greet --headless --brief spec-brief.md
 phax artifact new plan greet --headless --brief plan-brief.md --spec docs/specs/2610041200-greet.md --last
 ```
 
-Run the plan. Each phase runs, passes its gates and commits; the last one stays open for you:
+Run the plan. Each phase runs, passes its gates and commits, and the last one stays open for you:
 
 ```bash
 phax run --plan docs/plans/2610041201-greet-plan.md
@@ -60,7 +60,7 @@ phax run --plan docs/plans/2610041201-greet-plan.md
 # Run "my-project.greet" reached review — 3 phase(s) complete.
 ```
 
-Review it, open the pull request, and put the run away once it is merged:
+Then review the run, open the pull request, and archive the run once the pull request is merged:
 
 ```bash
 phax review-compliance greet            # check the work against the plan, phase by phase
