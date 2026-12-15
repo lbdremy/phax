@@ -444,9 +444,9 @@ phax cost backfill
 
 - **Usage:** `phax run <FLAGS> [short-name]`
 
-Extracts a plan from the plan.md given by --plan, creates a run entry in the registry, and executes each phase sequentially in its own Git worktree using the configured AI agent.
+phax run extracts the plan from the plan.md that --plan names and registers the run. It runs each phase in turn in its own Git worktree, with the configured AI agent.
 
-Side effects: creates worktrees, commits files, writes to ~/.phax/runs/.
+It creates worktrees, commits files and writes to ~/.phax/runs/.
 
 Exit codes:
 
@@ -510,11 +510,11 @@ The run reads phax.json and phax.local.json from the repository's main checkout,
 - **`[short-name]`** — Run short name, e.g. usage-cli
 
 ### Flags
-- **`--plan <path>`** — Path to the plan.md file to extract from
-- **`--allow-dirty`** — Allow starting when the working tree is dirty
-- **`--provider-priority <list>`** — Comma-separated provider priority override (e.g. mistral-vibe,claude-code)
-- **`--dry-run`** — Preview only — extracts the plan but performs no run actions
-- **`--security <mode>`** — Security mode override (secure|unsafe|isolated, overrides config default)
+- **`--plan <path>`** — Extract the plan from this plan.md
+- **`--allow-dirty`** — Start even with a dirty working tree
+- **`--provider-priority <list>`** — Override the comma-separated provider priority, such as mistral-vibe,claude-code
+- **`--dry-run`** — Extract the plan and preview the run, taking no run action
+- **`--security <mode>`** — Override the configured security mode: secure, unsafe or isolated
 - **`--refresh`** — Re-extract the plan even if a cached extraction exists
 - **`--allow-skill-edits`** — Allow phases to edit the .claude/skills files the plan declares
 - **`--hold [selection]`** — Stop for review once these headless phases commit: no value for every phase but the final one, acceptance, or phase ids such as phase-02,phase-04
