@@ -200,7 +200,7 @@ describe(
       expect(Result.isFailure(result)).toBe(true);
       if (Result.isFailure(result)) {
         expect(result.failure.message).toContain(
-          `${LIVE} has an invalid sidecar (${LIVE_SIDECAR}: surface[1].summary: is missing)`,
+          `\`${LIVE}\` has an invalid sidecar (${LIVE_SIDECAR}: surface[1].summary: is missing)`,
         );
       }
       expect(headSha()).toBe(head);
@@ -228,7 +228,7 @@ describe("a live 0.25.0 sidecar waits for migrate-documents", { timeout: 30_000 
     writeRepoFile(PLAN, "---\nstatus: Draft\nsource-spec: null\n---\n# Log rotation plan\n");
     commitAll();
     const head = headSha();
-    const refusal = `${LIVE_SIDECAR} is stamped spec-document 0.25.0 — run \`phax artifact migrate-documents\` first`;
+    const refusal = `\`${LIVE_SIDECAR}\` is stamped spec-document 0.25.0\nhelp: run \`phax artifact migrate-documents\` first`;
 
     for (const path of [OTHER, PLAN]) {
       const result = await transition(path, "Approved");

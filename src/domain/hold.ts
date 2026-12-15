@@ -16,11 +16,14 @@ export type HoldRequest =
 const PHASE_ID = /^phase-\d{2}$/;
 
 function refusal(value: string): string {
-  const base = `--hold '${value}' is not a hold selection: give no value, acceptance, or phase ids such as phase-02,phase-04`;
+  const base = [
+    `\`--hold '${value}'\` is not a hold selection`,
+    "help: give no value, `acceptance`, or phase ids such as `phase-02,phase-04`",
+  ].join("\n");
   // A malformed phase id (`phase-2`) is a typo, not a run name that swallowed the flag.
   const oneWord = value !== "" && !value.includes(",") && !value.startsWith("phase-");
   return oneWord
-    ? `${base}\n(put the run's name before --hold, or write --hold=<selection>)`
+    ? `${base}\nhelp: put the run's name before \`--hold\`, or write \`--hold=<selection>\``
     : base;
 }
 
@@ -32,11 +35,13 @@ export function parseHoldValue(value: true | string): Result.Result<HoldRequest,
   if (value === true) return Result.succeed({ kind: "all" });
   const items = value.split(",");
   if (items.includes("oracle")) {
-    return Result.fail("--hold 'oracle' is no longer read: write --hold acceptance");
+    return Result.fail("`--hold 'oracle'` is no longer read\nhelp: write `--hold acceptance`");
   }
   if (value === "acceptance") return Result.succeed({ kind: "acceptance" });
   if (items.includes("acceptance")) {
-    return Result.fail(`--hold '${value}' is not a hold selection: acceptance stands alone`);
+    return Result.fail(
+      `\`--hold '${value}'\` is not a hold selection\n  \`acceptance\` stands alone`,
+    );
   }
   const [first, ...rest] = items;
   if (first === undefined || !PHASE_ID.test(first) || !rest.every((i) => PHASE_ID.test(i))) {
@@ -85,7 +90,7 @@ function select(
             {
               phase: null,
               message:
-                "--hold selects no phase: the plan has no headless phase before its final phase",
+                "`--hold` selects no phase, because the plan has no headless phase before its final phase",
             },
           ],
         };
@@ -99,7 +104,8 @@ function select(
           findings: [
             {
               phase: null,
-              message: "--hold acceptance selects no phase: the plan declares no acceptance phase",
+              message:
+                "`--hold acceptance` selects no phase, because the plan declares no acceptance phase",
             },
           ],
         };
@@ -113,12 +119,12 @@ function select(
     } else if (phase.mode === "interactive") {
       findings.push({
         phase: id,
-        message: "is interactive: it already stops for review; remove it from --hold",
+        message: "is interactive and already stops for review, so remove it from `--hold`",
       });
     } else if (phase.id === last?.id) {
       findings.push({
         phase: id,
-        message: "is the final phase: it already stays open in review_open",
+        message: "is the final phase, which already stays open in `review_open`",
       });
     }
   }

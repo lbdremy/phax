@@ -129,7 +129,7 @@ describe("phax resume and phax reset-phase confirmation", () => {
     const call = await phaxCall(["reset-phase", "garden-sync", "phase-02", "--dry-run"]);
 
     expect(call.code).toBe(0);
-    expect(call.out).toContain('Would reset phase "phase-02"');
+    expect(call.out).toContain("Would reset phase `phase-02`");
     expect(call.out).not.toContain("Pass --yes to proceed");
     expect(snapshotRun(fixture, run)).toEqual(before);
   });

@@ -230,9 +230,9 @@ export function mcpAllowlistPreflight(mcp: {
       return yield* Effect.fail(
         new SecurityPreflightError({
           message: [
-            `Security preflight failed: ${missing.length} mcp.allow ${missing.length === 1 ? "entry does" : "entries do"} not resolve to a readable file.`,
-            `Missing: ${missing.map((e) => `"${e}"`).join(", ")}`,
-            `mcp.allow entries must be paths to MCP server config files (not server names).`,
+            `Security preflight failed: ${missing.length} \`mcp.allow\` ${missing.length === 1 ? "entry does" : "entries do"} not resolve to a readable file`,
+            `  missing: ${missing.map((e) => `"${e}"`).join(", ")}`,
+            "help: give each `mcp.allow` entry as the path to an MCP server config file, not as a server name",
           ].join("\n"),
           missing,
         }),
@@ -267,7 +267,10 @@ function firstCodexPhase(input: CheckInput): string | undefined {
 
 const codexMcpRefusal = (phaseId: string, cannot: string): SecurityPreflightError =>
   new SecurityPreflightError({
-    message: `Security preflight failed: ${phaseId} routes to codex-cli under mcp.mode "allowlist", and ${cannot}.`,
+    message: [
+      `Security preflight failed: \`${phaseId}\` routes to \`codex-cli\` under \`mcp.mode\` "allowlist"`,
+      `  ${cannot}`,
+    ].join("\n"),
     missing: [],
   });
 
@@ -295,21 +298,21 @@ function resolveCodexMcpServers(input: CheckInput): CodexServers {
         return yield* Effect.fail(
           codexMcpRefusal(
             phaseId,
-            `server "${read.server}" of ${read.path} is not a local command Codex can be given (only command, args and env are passed to Codex)`,
+            `server \`${read.server}\` of \`${read.path}\` is not a local command that Codex can be given, because only \`command\`, \`args\` and \`env\` are passed to Codex`,
           ),
         );
       case "duplicate":
         return yield* Effect.fail(
           codexMcpRefusal(
             phaseId,
-            `server "${read.server}" of ${read.path} is also declared by ${read.firstPath} (Codex is given one server per name)`,
+            `server \`${read.server}\` of \`${read.path}\` is also declared by \`${read.firstPath}\`, and Codex is given one server per name`,
           ),
         );
       case "undecodable":
         return yield* Effect.fail(
           codexMcpRefusal(
             phaseId,
-            `${read.path} is not an MCP server config file Codex can be given (${read.reason})`,
+            `\`${read.path}\` is not an MCP server config file that Codex can be given: ${read.reason}`,
           ),
         );
       default:
@@ -346,14 +349,18 @@ function planSectionsRefusal(
   planPath: string,
 ): PlanSectionsPreflightError {
   const [first] = phases;
-  const missing =
+  const [missing, expected] =
     phases.length === 1
-      ? `${first} has no section in plan.md (expected a "## ${first} — …" heading)`
-      : `${phases.join(", ")} have no section in plan.md (expected a "## phase-NN — …" heading for each)`;
+      ? [`${first} has no section in plan.md`, `  a "## ${first} — …" heading is expected`]
+      : [
+          `${phases.join(", ")} have no section in plan.md`,
+          '  a "## phase-NN — …" heading is expected for each',
+        ];
   return new PlanSectionsPreflightError({
     message: [
-      `Plan preflight failed: ${missing}.`,
-      `Fix the plan, then check it with \`phax plans lint ${planPath}\`.`,
+      `Plan preflight failed: ${missing}`,
+      expected,
+      `help: fix the plan, then check it with \`phax plans lint ${planPath}\``,
     ].join("\n"),
     phases,
     planPath,
@@ -366,9 +373,9 @@ function declarationRefusalMessage(
   planPath: string,
 ): string {
   return [
-    `${kind} preflight failed: ${findings.length} error(s).`,
+    `${kind} preflight failed: the plan has ${findings.length} error(s)`,
     ...findings.map((f) => `  ${f.phase ?? "-"}  ${f.message}`),
-    `Fix the plan, then check it with \`phax plans lint ${planPath}\`.`,
+    `help: fix the plan, then check it with \`phax plans lint ${planPath}\``,
   ].join("\n");
 }
 
@@ -381,7 +388,7 @@ function assignmentRefusalMessage(
   planPath: string,
 ): string {
   const lines = [
-    `Assignment preflight failed: ${errors.length} error(s) from the assignment bounds.`,
+    `Assignment preflight failed: the assignment bounds report ${errors.length} error(s)`,
   ];
   for (const phase of plan.phases) {
     const own = errors.filter((f) => f.phase === phase.id);
@@ -396,7 +403,7 @@ function assignmentRefusalMessage(
   }
   const boundErrors = errors.filter((f) => f.phase === null);
   if (boundErrors.length > 0) lines.push("", ...boundErrors.map((f) => `  ${f.message}`));
-  lines.push("", `Check the plan with \`phax plans lint ${planPath}\`.`);
+  lines.push("", `help: check the plan with \`phax plans lint ${planPath}\``);
   return lines.join("\n");
 }
 
@@ -455,9 +462,9 @@ const checks = {
         return yield* Effect.fail(
           new SecurityPreflightError({
             message: [
-              `Security preflight failed: the plan requires ${preflightResult.missing.length} command(s) not covered by the frozen set.`,
-              `Missing: ${preflightResult.missing.map((c) => `"${c}"`).join(", ")}`,
-              `Add the missing commands to security.agentCommands in phax.json before running.`,
+              `Security preflight failed: the plan requires ${preflightResult.missing.length} command(s) that the frozen set does not cover`,
+              `  missing: ${preflightResult.missing.map((c) => `"${c}"`).join(", ")}`,
+              "help: add the missing commands to `security.agentCommands` in `phax.json` before running",
             ].join("\n"),
             missing: preflightResult.missing,
           }),
@@ -524,7 +531,7 @@ const checks = {
     const failures = withLabelFailures(modelPreflight.failures, input.plan, headers);
     if (failures.length === 0) return Effect.void;
     const lines: string[] = [
-      `Model preflight failed: ${failures.length} phase(s) have invalid model configuration.`,
+      `Model preflight failed: ${failures.length} phase(s) have a model configuration that phax cannot run`,
     ];
     for (const failure of failures) {
       lines.push(`\n  ${failure.phaseId} (${failure.model}/${failure.effort}):`);
@@ -901,7 +908,7 @@ export const freshRunPreflight = definePreflight<FreshRunClearanceFields, "Fresh
         return yield* Effect.fail(
           new HoldPreflightError({
             message: [
-              `Hold preflight failed: ${findings.length} error(s).`,
+              `Hold preflight failed: the hold selection has ${findings.length} error(s)`,
               ...findings.map((f) => `  ${f.phase ?? "-"}  ${f.message}`),
             ].join("\n"),
             findings,

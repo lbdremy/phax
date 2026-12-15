@@ -205,7 +205,7 @@ function expectedModelMessage(plan: PhaxPlan): string {
     "/phax-home/providers.json",
   );
   const lines = [
-    `Model preflight failed: ${failures.length} phase(s) have invalid model configuration.`,
+    `Model preflight failed: ${failures.length} phase(s) have a model configuration that phax cannot run`,
   ];
   for (const f of failures) {
     lines.push(`\n  ${f.phaseId} (${f.model}/${f.effort}):`);
@@ -264,7 +264,7 @@ const lastInteractivePlan = makePlan([
   makePhase("phase-03", { mode: "interactive" }),
 ]);
 
-const LINT_HINT = `Fix the plan, then check it with \`phax plans lint ${PLAN_PATH}\`.`;
+const LINT_HINT = `help: fix the plan, then check it with \`phax plans lint ${PLAN_PATH}\``;
 
 interface RefusalCase {
   readonly input: RunPreflightInput;
@@ -303,9 +303,9 @@ const REFUSALS = {
     input: makeInput({ plan: makePlan(undefined, ["pnpm lint"]) }),
     errorClass: SecurityPreflightError,
     message: [
-      "Security preflight failed: the plan requires 1 command(s) not covered by the frozen set.",
-      'Missing: "pnpm lint"',
-      "Add the missing commands to security.agentCommands in phax.json before running.",
+      "Security preflight failed: the plan requires 1 command(s) that the frozen set does not cover",
+      '  missing: "pnpm lint"',
+      "help: add the missing commands to `security.agentCommands` in `phax.json` before running",
     ].join("\n"),
   },
   "skill-edit-consent": {
@@ -326,16 +326,19 @@ const REFUSALS = {
     }),
     errorClass: SecurityPreflightError,
     message: [
-      "Security preflight failed: 1 mcp.allow entry does not resolve to a readable file.",
-      'Missing: "/missing/mcp.json"',
-      "mcp.allow entries must be paths to MCP server config files (not server names).",
+      "Security preflight failed: 1 `mcp.allow` entry does not resolve to a readable file",
+      '  missing: "/missing/mcp.json"',
+      "help: give each `mcp.allow` entry as the path to an MCP server config file, not as a server name",
     ].join("\n"),
   },
   "codex-mcp-allow": {
     input: makeInput({ plan: makePlan([CODEX_PHASE]), config: allowlistConfig([REMOTE_ALLOW]) }),
     files: { [phaxHomeFile(HOME, "providers.json")]: CODEX_PROVIDERS, [REMOTE_ALLOW]: REMOTE_FILE },
     errorClass: SecurityPreflightError,
-    message: `Security preflight failed: phase-01 routes to codex-cli under mcp.mode "allowlist", and server "remote" of ${REMOTE_ALLOW} is not a local command Codex can be given (only command, args and env are passed to Codex).`,
+    message: [
+      'Security preflight failed: `phase-01` routes to `codex-cli` under `mcp.mode` "allowlist"',
+      `  server \`remote\` of \`${REMOTE_ALLOW}\` is not a local command that Codex can be given, because only \`command\`, \`args\` and \`env\` are passed to Codex`,
+    ].join("\n"),
   },
   "records-destination": {
     input: makeInput({ config: recordsRepoConfig }),
@@ -351,27 +354,28 @@ const REFUSALS = {
     input: makeInput({ plan: twoPhasePlan, planMd: planMdFor(makePlan([makePhase("phase-01")])) }),
     errorClass: PlanSectionsPreflightError,
     message: [
-      'Plan preflight failed: phase-02 has no section in plan.md (expected a "## phase-02 — …" heading).',
-      `Fix the plan, then check it with \`phax plans lint ${PLAN_PATH}\`.`,
+      "Plan preflight failed: phase-02 has no section in plan.md",
+      '  a "## phase-02 — …" heading is expected',
+      `help: fix the plan, then check it with \`phax plans lint ${PLAN_PATH}\``,
     ].join("\n"),
   },
   "assignment-bounds": {
     input: makeInput({ plan: makePlan([refundPhase]), config: boundsConfig([DECIDE_GLOBS]) }),
     errorClass: AssignmentPreflightError,
     message: [
-      "Assignment preflight failed: 1 error(s) from the assignment bounds.",
+      "Assignment preflight failed: the assignment bounds report 1 error(s)",
       "",
       `  phase-01 (${GOOD_MODEL}/medium):`,
       "    - outside assignments[0] (globs src/core/decide/**: claude-sonnet-5-5, medium–high) with no **Assignment reason:** line",
       "",
-      `Check the plan with \`phax plans lint ${PLAN_PATH}\`.`,
+      `help: check the plan with \`phax plans lint ${PLAN_PATH}\``,
     ].join("\n"),
   },
   "interactive-phases": {
     input: makeInput({ plan: lastInteractivePlan, planMd: modePlanMd(lastInteractivePlan) }),
     errorClass: InteractivePreflightError,
     message: [
-      "Interactive preflight failed: 1 error(s).",
+      "Interactive preflight failed: the plan has 1 error(s)",
       "  phase-03  an interactive phase cannot be the last phase (the final phase is already kept open)",
       LINT_HINT,
     ].join("\n"),
@@ -383,7 +387,7 @@ const REFUSALS = {
     }),
     errorClass: AcceptancePreflightError,
     message: [
-      "Acceptance preflight failed: 1 error(s).",
+      "Acceptance preflight failed: the plan has 1 error(s)",
       '  phase-01  acceptance phase declared, but no "acceptance" provider is configured (phax.json, phax.local.json or ~/.phax/config.json)',
       LINT_HINT,
     ].join("\n"),
@@ -421,7 +425,7 @@ describe("runPreflights", () => {
       expect(result.failure).toBeInstanceOf(ModelPreflightError);
       expect(result.failure.message).toBe(
         [
-          "Model preflight failed: 1 phase(s) have invalid model configuration.",
+          "Model preflight failed: 1 phase(s) have a model configuration that phax cannot run",
           `\n  phase-01 (${GOOD_MODEL}/medium):`,
           "    - **Model reason:** is no longer read: write **Assignment reason:**",
         ].join("\n"),
@@ -473,7 +477,7 @@ describe("runPreflights", () => {
       expect(result.failure).toBeInstanceOf(InteractivePreflightError);
       expect(result.failure.message).toBe(
         [
-          "Interactive preflight failed: 1 error(s).",
+          "Interactive preflight failed: the plan has 1 error(s)",
           "  phase-02  plans src/export/csv.ts to edit; an interactive phase plans no work",
           LINT_HINT,
         ].join("\n"),
@@ -560,7 +564,7 @@ describe("runPreflights", () => {
         expect(result.failure.planPath).toBe(PLAN_PATH);
       }
       expect(result.failure.message.split("\n")[0]).toMatch(
-        /^Plan preflight failed: phase-02, phase-04 have no section in plan\.md \(/,
+        /^Plan preflight failed: phase-02, phase-04 have no section in plan\.md$/,
       );
       expect(result.failure.message).toContain(`phax plans lint ${PLAN_PATH}`);
     }
@@ -666,7 +670,7 @@ describe("runPreflights", () => {
         codexFs({ [REMOTE_ALLOW]: REMOTE_FILE }),
       );
       expect(Result.isFailure(result) && result.failure.message).toMatch(
-        /^Security preflight failed: phase-02 routes to codex-cli under mcp\.mode "allowlist"/,
+        /^Security preflight failed: `phase-02` routes to `codex-cli` under `mcp\.mode` "allowlist"/,
       );
     });
 
@@ -691,7 +695,10 @@ describe("runPreflights", () => {
       if (Result.isFailure(result)) {
         expect(result.failure).toBeInstanceOf(SecurityPreflightError);
         expect(result.failure.message).toBe(
-          `Security preflight failed: phase-01 routes to codex-cli under mcp.mode "allowlist", and server "${server}" of ${LOCAL_ALLOW} is not a local command Codex can be given (only command, args and env are passed to Codex).`,
+          [
+            'Security preflight failed: `phase-01` routes to `codex-cli` under `mcp.mode` "allowlist"',
+            `  server \`${server}\` of \`${LOCAL_ALLOW}\` is not a local command that Codex can be given, because only \`command\`, \`args\` and \`env\` are passed to Codex`,
+          ].join("\n"),
         );
       }
     });
@@ -711,7 +718,10 @@ describe("runPreflights", () => {
       if (Result.isFailure(result)) {
         expect(result.failure).toBeInstanceOf(SecurityPreflightError);
         expect(result.failure.message).toBe(
-          `Security preflight failed: phase-01 routes to codex-cli under mcp.mode "allowlist", and server "nx" of ${other} is also declared by ${LOCAL_ALLOW} (Codex is given one server per name).`,
+          [
+            'Security preflight failed: `phase-01` routes to `codex-cli` under `mcp.mode` "allowlist"',
+            `  server \`nx\` of \`${other}\` is also declared by \`${LOCAL_ALLOW}\`, and Codex is given one server per name`,
+          ].join("\n"),
         );
       }
     });
@@ -725,7 +735,7 @@ describe("runPreflights", () => {
       if (Result.isFailure(result)) {
         expect(result.failure).toBeInstanceOf(SecurityPreflightError);
         expect(result.failure.message).toMatch(
-          /^Security preflight failed: phase-01 routes to codex-cli under mcp\.mode "allowlist", and \/mcp\/local\.json is not an MCP server config file Codex can be given \(/,
+          /^Security preflight failed: `phase-01` routes to `codex-cli` under `mcp\.mode` "allowlist"\n {2}`\/mcp\/local\.json` is not an MCP server config file that Codex can be given: /,
         );
       }
     });
@@ -835,11 +845,11 @@ describe("runPreflights: assignment-bounds", () => {
       expect(result.failure).toBeInstanceOf(AssignmentPreflightError);
       expect(result.failure.message).toBe(
         [
-          "Assignment preflight failed: 1 error(s) from the assignment bounds.",
+          "Assignment preflight failed: the assignment bounds report 1 error(s)",
           "",
           "  assignments[1] (part docs): unresolved: no architecture provider is configured; no phase was compared with the bounds",
           "",
-          `Check the plan with \`phax plans lint ${PLAN_PATH}\`.`,
+          `help: check the plan with \`phax plans lint ${PLAN_PATH}\``,
         ].join("\n"),
       );
       if (result.failure instanceof AssignmentPreflightError) {

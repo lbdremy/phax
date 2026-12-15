@@ -164,14 +164,14 @@ function renderResetPhase(value: ResetPhaseOutput): string {
   const lines: string[] = value.crossProject ? [`Target: ${q}`] : [];
   const outcome = value.outcome;
   if (outcome.kind === "preview") {
-    const phaseHint = outcome.requestedPhaseId !== null ? ` "${outcome.requestedPhaseId}"` : "";
+    const phaseHint = outcome.requestedPhaseId !== null ? ` \`${outcome.requestedPhaseId}\`` : "";
     lines.push(
-      `Would reset phase${phaseHint} of run "${q}". ` +
-        `This archives the phase folder and removes its worktree and branch.`,
+      `Would reset phase${phaseHint} of run \`${q}\`, ` +
+        `which archives the phase folder and removes its worktree and branch.`,
     );
     if (outcome.atStop && outcome.phaseCommit !== null && outcome.stepCommits.length > 0) {
       // The phase commit and each step commit after it, by short hash and subject.
-      lines.push(`This discards ${outcome.phaseId}'s commit and its step commits:`);
+      lines.push(`This discards the commit of \`${outcome.phaseId}\` and its step commits:`);
       lines.push(
         `  ${outcome.phaseCommit.slice(0, 7)} ${outcome.phaseCommitSubject ?? "(subject not read)"}`,
       );
@@ -183,7 +183,7 @@ function renderResetPhase(value: ResetPhaseOutput): string {
       );
     } else if (outcome.atStop && outcome.phaseCommit !== null) {
       lines.push(
-        `This discards ${outcome.phaseId}'s commit ${outcome.phaseCommit.slice(0, 7)} and ${outcome.corrections.length} uncommitted review corrections in ${outcome.worktree ?? "its worktree"}:`,
+        `This discards the commit ${outcome.phaseCommit.slice(0, 7)} of \`${outcome.phaseId}\` and ${outcome.corrections.length} uncommitted review corrections in ${outcome.worktree ?? "its worktree"}:`,
       );
     }
     if (outcome.atStop && outcome.phaseCommit !== null) {
@@ -192,30 +192,30 @@ function renderResetPhase(value: ResetPhaseOutput): string {
         lines.push(`The reset also discards your handoff file: ${outcome.personHandoff}`);
       }
       lines.push(
-        `phax resume ${q} --yes will run ${outcome.phaseId} again from its start and hold it again.`,
+        `\`phax resume ${q} --yes\` will run \`${outcome.phaseId}\` again from its start and hold it again.`,
       );
     } else if (outcome.atStop) {
       lines.push(
         outcome.corrections.length === 0
-          ? `"${outcome.phaseId}" is the stopped phase; its worktree holds no uncommitted correction.`
-          : `"${outcome.phaseId}" is the stopped phase; its worktree holds ${outcome.corrections.length} uncommitted correction(s) that the reset discards:`,
+          ? `\`${outcome.phaseId}\` is the stopped phase, and its worktree holds no uncommitted correction.`
+          : `\`${outcome.phaseId}\` is the stopped phase, and its worktree holds ${outcome.corrections.length} uncommitted correction(s) that the reset discards:`,
       );
       for (const change of outcome.corrections) lines.push(`  ${change.status} ${change.path}`);
       if (outcome.personHandoff !== null) {
         lines.push(`The reset also discards your handoff file: ${outcome.personHandoff}`);
       }
-      lines.push(`phax resume ${q} --yes will set the phase up again and stop there.`);
+      lines.push(`\`phax resume ${q} --yes\` will set the phase up again and stop there.`);
     }
     return lines.join("\n");
   }
-  lines.push(`Phase "${outcome.phaseId}" of run "${q}" has been reset.`);
+  lines.push(`Phase \`${outcome.phaseId}\` of run \`${q}\` has been reset.`);
   if (outcome.archivedPath !== null) lines.push(`  Artifacts archived to: ${outcome.archivedPath}`);
   if (outcome.worktreeRemoved) lines.push(`  Worktree removed.`);
   if (outcome.branchDeleted) lines.push(`  Branch deleted.`);
   lines.push(
     outcome.wasStopped
-      ? `Run is now resumable. \`phax resume ${q} --yes\` sets the phase up again and stops there.`
-      : `Run is now resumable. Use \`phax resume ${q} --yes\` to re-run the phase.`,
+      ? `The run is now resumable, and \`phax resume ${q} --yes\` sets the phase up again and stops there.`
+      : `The run is now resumable. Use \`phax resume ${q} --yes\` to run the phase again.`,
   );
   return lines.join("\n");
 }
@@ -294,7 +294,7 @@ export function makeResetPhaseCommand(layers: ResetPhaseLayers = {}) {
         if (Result.isFailure(decoded)) {
           return yield* Effect.fail(
             new ResetPhaseFailedError({
-              message: `Internal error: resolved shortName "${shortNameStr}" is invalid.`,
+              message: `internal error: the resolved short name \`${shortNameStr}\` does not decode`,
               qualifiedName,
               crossProject,
             }),

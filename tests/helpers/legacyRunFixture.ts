@@ -334,8 +334,8 @@ export async function createLegacyRun(): Promise<LegacyRun> {
 function legacySentenceParts(run: Pick<LegacyRun, "qualifiedName">): readonly string[] {
   return [
     run.qualifiedName,
-    `run-status ${LEGACY_STAMP}`,
-    "started by an earlier phax",
+    `run-status is ${LEGACY_STAMP}`,
+    "an earlier phax started it",
     "does not write",
     FINISHING_RELEASE,
     "start the plan again",

@@ -301,9 +301,9 @@ describe("preflightPhaseModels — disabled provider", () => {
     );
     expect(result.failures).toHaveLength(1);
     expect(result.failures[0]!.reasons).toEqual([
-      "✗ gpt-5.5 @ medium cannot run: no enabled provider serves it",
-      "codex-cli serves it, and is disabled",
-      'Enable one with "enabled": true under "providers" in /phax-home/providers.json',
+      "✗ `gpt-5.5 @ medium` cannot run, because no enabled provider serves it",
+      "`codex-cli` serves it, and is disabled",
+      'help: enable one with `"enabled": true` under `"providers"` in `/phax-home/providers.json`',
     ]);
   });
 
@@ -450,9 +450,9 @@ describe("preflightPhaseModels — disabled provider", () => {
     );
     expect(result.failures).toHaveLength(1);
     expect(result.failures[0]?.reasons).toEqual([
-      "✗ claude-fable-5 @ high cannot run: no enabled provider serves it",
-      "claude-code serves it, and is disabled",
-      'Enable one with "enabled": true under "providers" in /phax-home/providers.json',
+      "✗ `claude-fable-5 @ high` cannot run, because no enabled provider serves it",
+      "`claude-code` serves it, and is disabled",
+      'help: enable one with `"enabled": true` under `"providers"` in `/phax-home/providers.json`',
     ]);
   });
 

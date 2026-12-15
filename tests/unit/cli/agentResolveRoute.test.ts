@@ -97,7 +97,7 @@ function parsed(out: string): unknown {
 
 /** The refusal's headline, frozen for every request nothing enabled serves. */
 function headline(model: string, effort: string): string {
-  return `${model} @ ${effort} cannot run: no enabled provider serves it`;
+  return `\`${model} @ ${effort}\` cannot run, because no enabled provider serves it`;
 }
 
 /** What every refusal states about the setting that turns a provider on. */

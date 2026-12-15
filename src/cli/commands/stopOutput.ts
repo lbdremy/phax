@@ -44,13 +44,13 @@ function firstReadingLines(report: DeclaredStopReport): string[] {
   if (firstTurnProblem === null) return ["  First reading: none"];
   if (firstTurnProblem.outcome === "refused-change") {
     return [
-      `  First reading: none — the first turn changed ${firstTurnProblem.changedPaths.join(", ")};`,
+      `  First reading: none, because the first turn changed ${firstTurnProblem.changedPaths.join(", ")}`,
       `    phax restored the worktree and kept the turn's versions in ${firstTurnProblem.keptAt}`,
     ];
   }
   const resets = firstTurnProblem.resetAt !== null ? ` (resets ${firstTurnProblem.resetAt})` : "";
   return [
-    `  First reading: none — the first turn failed (${firstTurnProblem.reason}): ${firstTurnProblem.detail}${resets}`,
+    `  First reading: none, because the first turn failed (${firstTurnProblem.reason}): ${firstTurnProblem.detail}${resets}`,
   ];
 }
 
@@ -203,30 +203,58 @@ function unjudgedAcceptanceTestWarning(file: string): string {
   return `  warning: ${file}: an acceptance test file changed at the passing phase; the passing phase's acceptance step ran before the stop, so the acceptance provider does not see this change`;
 }
 
-function refusalReason(lastClose: RefusedClose): string {
+const pathList = (paths: readonly string[]): string =>
+  paths.map((path) => `\`${path}\``).join(", ");
+
+/** Why a close was refused, then where and why, then the remedy, as lines. */
+function refusalLines(lastClose: RefusedClose): readonly [string, ...string[]] {
   switch (lastClose.result) {
     case "gate-failed":
-      return `the gate failed (${lastClose.log}); fix the worktree, then resume again`;
+      return [
+        "the gate failed",
+        `  log: ${lastClose.log}`,
+        "help: fix the worktree, then resume again",
+      ];
     case "worktree-changed":
-      return `the worktree changed after the gate (${lastClose.paths.join(", ")}); resume again`;
+      return [
+        `the worktree changed after the gate: ${pathList(lastClose.paths)}`,
+        "help: resume again",
+      ];
     case "closing-turn-edited":
-      return `the closing turn changed ${lastClose.paths.join(", ")}; review the change, then resume again`;
+      return [
+        `the closing turn changed ${pathList(lastClose.paths)}`,
+        "help: review the change, then resume again",
+      ];
     case "handoff-invalid":
-      return `.phax-context/correction-handoff.md is invalid (${lastClose.defects.join("; ")}); fix it, then resume again`;
+      return [
+        "`.phax-context/correction-handoff.md` is not a valid handoff",
+        ...lastClose.defects.map((defect) => `  ${defect}`),
+        "help: fix it, then resume again",
+      ];
     case "closing-answer-invalid":
-      return `the closing turn gave no valid handoff (${lastClose.reason}); write .phax-context/correction-handoff.md, then resume again`;
+      return [
+        `the closing turn gave no valid handoff: ${lastClose.reason}`,
+        "help: write `.phax-context/correction-handoff.md`, then resume again",
+      ];
     case "limit":
-      return `the closing turn hit a limit${lastClose.resetAt !== null ? ` (resets ${lastClose.resetAt})` : ""}; resume again later`;
+      return [
+        `the closing turn hit a limit${lastClose.resetAt !== null ? `, which resets at ${lastClose.resetAt}` : ""}`,
+        "help: resume again later",
+      ];
     case "network":
-      return `the closing turn could not reach the provider (${lastClose.detail}); resume again once the network is back`;
+      return [
+        `the closing turn could not reach the provider: ${lastClose.detail}`,
+        "help: resume again once the network is back",
+      ];
     case "close-error":
-      return `the ${lastClose.step} step failed: ${lastClose.detail}`;
+      return [`the ${lastClose.step} step failed: ${lastClose.detail}`];
   }
 }
 
-/** The line printed when a close of the stop at `phaseId` was refused. */
+/** The lines printed when a close of the stop at `phaseId` was refused. */
 export function renderStopCloseRefused(phaseId: string, lastClose: RefusedClose): string {
-  return `✗ ${phaseId} stays awaiting review: ${refusalReason(lastClose)}`;
+  const [problem, ...rest] = refusalLines(lastClose);
+  return [`✗ ${phaseId} stays awaiting review, because ${problem}`, ...rest].join("\n");
 }
 
 /**

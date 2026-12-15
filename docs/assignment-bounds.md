@@ -88,11 +88,11 @@ error    models     phase-02  claude-sonnet-5-5 / medium: outside assignments[0]
 `phax run` and `phax resume` refuse the same error before the run is named, so they leave nothing behind. They exit 11:
 
 ```text
-Assignment preflight failed: 1 error(s) from the assignment bounds.
+Assignment preflight failed: the assignment bounds report 1 error(s)
 
   phase-02 (claude-sonnet-5-5/medium):
     - outside assignments[0] (part core-decide: claude-opus-5-5, medium–high) with no **Assignment reason:** line
-Check the plan with `phax plans lint docs/plans/2610211000-refunds-plan.md`.
+help: check the plan with `phax plans lint docs/plans/2610211000-refunds-plan.md`
 ```
 
 To fix the departure, move the phase inside the bound, which here means `claude-opus-5-5` at `medium` or `high`.

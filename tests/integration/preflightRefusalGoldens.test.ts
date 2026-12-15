@@ -319,9 +319,9 @@ const SHARED_SET: Record<string, RefusalCase> = {
     golden: golden(
       11,
       "PreflightRefusedError",
-      "phax run failed: Security preflight failed: the plan requires 1 command(s) not covered by the frozen set.",
-      'Missing: "make deploy"',
-      "Add the missing commands to security.agentCommands in phax.json before running.",
+      "phax run failed: Security preflight failed: the plan requires 1 command(s) that the frozen set does not cover",
+      '  missing: "make deploy"',
+      "help: add the missing commands to `security.agentCommands` in `phax.json` before running",
     ),
   },
   "skill-edit consent": {
@@ -341,9 +341,9 @@ const SHARED_SET: Record<string, RefusalCase> = {
     golden: golden(
       11,
       "PreflightRefusedError",
-      "phax run failed: Security preflight failed: 1 mcp.allow entry does not resolve to a readable file.",
-      'Missing: "mcp/missing.json"',
-      "mcp.allow entries must be paths to MCP server config files (not server names).",
+      "phax run failed: Security preflight failed: 1 `mcp.allow` entry does not resolve to a readable file",
+      '  missing: "mcp/missing.json"',
+      "help: give each `mcp.allow` entry as the path to an MCP server config file, not as a server name",
     ),
   },
   "records destination": {
@@ -369,7 +369,7 @@ const SHARED_SET: Record<string, RefusalCase> = {
     golden: golden(
       11,
       "PreflightRefusedError",
-      "phax run failed: Model preflight failed: 1 phase(s) have invalid model configuration.",
+      "phax run failed: Model preflight failed: 1 phase(s) have a model configuration that phax cannot run",
       "",
       "  phase-01 (claude-nope-9/medium):",
       '    - model id "claude-nope-9" not found in catalog',
@@ -394,8 +394,9 @@ const SHARED_SET: Record<string, RefusalCase> = {
     golden: golden(
       11,
       "PreflightRefusedError",
-      'phax run failed: Plan preflight failed: phase-02 has no section in plan.md (expected a "## phase-02 — …" heading).',
-      "Fix the plan, then check it with `phax plans lint plan.md`.",
+      "phax run failed: Plan preflight failed: phase-02 has no section in plan.md",
+      '  a "## phase-02 — …" heading is expected',
+      "help: fix the plan, then check it with `phax plans lint plan.md`",
     ),
   },
   "assignment bounds": {
@@ -415,12 +416,12 @@ const SHARED_SET: Record<string, RefusalCase> = {
     golden: golden(
       11,
       "PreflightRefusedError",
-      "phax run failed: Assignment preflight failed: 1 error(s) from the assignment bounds.",
+      "phax run failed: Assignment preflight failed: the assignment bounds report 1 error(s)",
       "",
       "  phase-01 (claude-opus-5-5/medium):",
       "    - outside assignments[0] (globs src/step-01.ts: claude-sonnet-5-5, medium–high) with no **Assignment reason:** line",
       "",
-      "Check the plan with `phax plans lint plan.md`.",
+      "help: check the plan with `phax plans lint plan.md`",
     ),
   },
   "acceptance phases": {
@@ -429,9 +430,9 @@ const SHARED_SET: Record<string, RefusalCase> = {
     golden: golden(
       11,
       "PreflightRefusedError",
-      "phax run failed: Acceptance preflight failed: 1 error(s).",
+      "phax run failed: Acceptance preflight failed: the plan has 1 error(s)",
       '  phase-01  acceptance phase declared, but no "acceptance" provider is configured (phax.json, phax.local.json or ~/.phax/config.json)',
-      "Fix the plan, then check it with `phax plans lint plan.md`.",
+      "help: fix the plan, then check it with `phax plans lint plan.md`",
     ),
   },
   "interactive phases": {
@@ -442,9 +443,9 @@ const SHARED_SET: Record<string, RefusalCase> = {
     golden: golden(
       11,
       "PreflightRefusedError",
-      "phax run failed: Interactive preflight failed: 1 error(s).",
+      "phax run failed: Interactive preflight failed: the plan has 1 error(s)",
       "  phase-02  an interactive phase cannot be the last phase (the final phase is already kept open)",
-      "Fix the plan, then check it with `phax plans lint plan.md`.",
+      "help: fix the plan, then check it with `phax plans lint plan.md`",
     ),
   },
 };
@@ -460,7 +461,8 @@ const FRESH_RUN: Record<string, RefusalCase> = {
     golden: golden(
       12,
       "ArtifactRefusedError",
-      'docs/plans/2612011200-foo-plan.md is stale: no approval record exists for this plan — re-approve with "phax artifact approve docs/plans/2612011200-foo-plan.md"',
+      "`docs/plans/2612011200-foo-plan.md` is stale: no approval record exists for this plan",
+      "help: re-approve it with `phax artifact approve docs/plans/2612011200-foo-plan.md`",
     ),
   },
   "short-name mismatch": {
@@ -468,7 +470,8 @@ const FRESH_RUN: Record<string, RefusalCase> = {
     golden: golden(
       2,
       "RunInvalidError",
-      'Short name mismatch: argument "bar" does not match plan short name "foo"',
+      "the short name `bar` does not match the plan's short name `foo`",
+      "help: give `foo` as the short name",
     ),
   },
   "invalid short name": {
@@ -478,7 +481,9 @@ const FRESH_RUN: Record<string, RefusalCase> = {
     golden: golden(
       2,
       "RunInvalidError",
-      'Invalid short name "Not A Slug" in plan: must match ^[a-z][a-z0-9-]*$ (1–64 chars)',
+      "the plan's short name `Not A Slug` is not a run name",
+      "  a short name matches `^[a-z][a-z0-9-]*$` and has 1 to 64 characters",
+      "help: give the plan a short name that matches",
     ),
   },
   "declared gate profile undefined": {
@@ -507,8 +512,8 @@ const FRESH_RUN: Record<string, RefusalCase> = {
     golden: golden(
       11,
       "PreflightRefusedError",
-      "phax run failed: Hold preflight failed: 1 error(s).",
-      "  phase-01  is the final phase: it already stays open in review_open",
+      "phax run failed: Hold preflight failed: the hold selection has 1 error(s)",
+      "  phase-01  is the final phase, which already stays open in `review_open`",
     ),
   },
   "dirty tree": {
@@ -558,7 +563,8 @@ const RESUME: Record<string, RefusalCase> = {
     golden: golden(
       2,
       "RunInvalidError",
-      "the run recorded no gate profile — an older phax started it. Finish it with the phax release that started it, or archive it with `phax archive acme.foo --force` and run its plan again.",
+      "the run recorded no gate profile, because an older phax started it",
+      "help: finish it with the phax release that started it, or archive it with `phax archive acme.foo --force` and run its plan again",
     ),
   },
   "recorded gate profile undefined": {
@@ -572,7 +578,8 @@ const RESUME: Record<string, RefusalCase> = {
       2,
       "RunInvalidError",
       'gate profile "nightly" is not defined in phax.json (defined: standard)',
-      "  the run recorded it when it started; restore it in phax.json, or archive the run with `phax archive acme.foo --force`",
+      "  the run recorded it when it started",
+      "help: restore it in `phax.json`, or archive the run with `phax archive acme.foo --force`",
     ),
   },
   "--skip-acceptance outside any acceptance pair": {
@@ -595,7 +602,7 @@ const RESUME: Record<string, RefusalCase> = {
     golden: golden(
       11,
       "PreflightRefusedError",
-      "phax resume failed: Model preflight failed: 1 phase(s) have invalid model configuration.",
+      "phax resume failed: Model preflight failed: 1 phase(s) have a model configuration that phax cannot run",
       "",
       "  phase-02 (claude-nope-9/medium):",
       '    - model id "claude-nope-9" not found in catalog',

@@ -116,7 +116,7 @@ type AttemptFailure = { readonly logPath: string } & (
 );
 
 function pathsOf(changes: readonly ProtectedChange[]): string {
-  return changes.map((change) => change.path).join(", ");
+  return changes.map((change) => `\`${change.path}\``).join(", ");
 }
 
 /** The configured-step form of a failure, as the gate's events and errors carry it. */
@@ -156,20 +156,18 @@ function asStepFailure(failure: AttemptFailure):
 function describeFailure(failure: AttemptFailure): string {
   switch (failure.failedStep) {
     case "protected-paths":
-      return `protected paths changed (${pathsOf(failure.protectedChanges)})${
-        failure.beforeGateStep === null
-          ? ""
-          : ` by the before-gate step "${failure.beforeGateStep.id}"`
-      }`;
+      return failure.beforeGateStep === null
+        ? `the protected paths ${pathsOf(failure.protectedChanges)} changed`
+        : `the before-gate step \`${failure.beforeGateStep.id}\` changed the protected paths ${pathsOf(failure.protectedChanges)}`;
     case "before-gate":
-      return `before-gate step "${failure.id}": ${failure.command} (exit ${failure.exitCode})`;
+      return `before-gate step \`${failure.id}\` failed, because \`${failure.command}\` exited ${failure.exitCode}`;
     case "gate-write":
-      return `gate step "${failure.command}" changed ${failure.changed.join(", ")}`;
+      return `gate step \`${failure.command}\` changed ${failure.changed.map((path) => `\`${path}\``).join(", ")}`;
     default:
-      return `${failure.command} (exit ${failure.exitCode})${
+      return `\`${failure.command}\` exited ${failure.exitCode}${
         failure.protectedChanges.length === 0
           ? ""
-          : ` and protected paths changed (${pathsOf(failure.protectedChanges)})`
+          : `, and the protected paths ${pathsOf(failure.protectedChanges)} changed`
       }`;
   }
 }
@@ -178,8 +176,8 @@ function describeFailure(failure: AttemptFailure): string {
 function refusalReason(changes: readonly ProtectedChange[]): string {
   const paths = pathsOf(changes);
   return changes.length === 1
-    ? `it changed ${paths}, a protected path outside its protectedWrites`
-    : `it changed ${paths}, protected paths outside its protectedWrites`;
+    ? `it changed ${paths}, which is a protected path outside its \`protectedWrites\``
+    : `it changed ${paths}, which are protected paths outside its \`protectedWrites\``;
 }
 
 export interface RunGatesWithFixLoopOptions {
@@ -802,12 +800,12 @@ export function runGatesWithFixLoop(
         // recorded as rejected and the phase pauses, with no fix prompt and
         // no fix attempt counted, as for a refused gate step.
         const reason = refusalReason(refused.atFault);
-        const remedy = `make the before-gate step "${refused.id}" write only its protectedWrites, or name the path in them in phax.json and resume with --reload-config (a plain resume reads the run's configuration snapshot); a fix to the step's own script (a runsFrom path) must reach the run's base, or be followed by phax reset-phase`;
+        const remedy = `make the before-gate step \`${refused.id}\` write only its \`protectedWrites\`, or name the path in them in \`phax.json\` and resume with \`--reload-config\`, because a plain resume reads the run's configuration snapshot. A fix to the step's own script, which is a \`runsFrom\` path, must reach the run's base or be followed by \`phax reset-phase\``;
         yield* recordRejected(`refused: before-gate ${refused.id}`);
         return yield* pauseOnRefusal({
           attempt,
           sessionId: currentSessionId,
-          message: `before-gate step "${refused.id}" refused: ${reason}`,
+          message: `phax refused the before-gate step \`${refused.id}\`, because ${reason}`,
           command: refused.id,
           reason,
           remedy,
@@ -880,7 +878,7 @@ export function runGatesWithFixLoop(
         );
         return yield* Effect.fail(
           new GateAttemptsExhaustedError({
-            message: `Gate attempts exhausted: ${describeFailure(failure)} after ${maxFixAttempts} fix attempt(s)`,
+            message: `the gate attempts are exhausted after ${maxFixAttempts} fix attempt(s): ${describeFailure(failure)}`,
             logPath: failure.logPath,
             attempt,
             phaseId,

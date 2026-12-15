@@ -155,11 +155,11 @@ A request nothing enabled serves is refused before any agent starts — no silen
 
 ```
 $ phax agent resolve --model mistral-large-4-0 --effort high   # mistral-vibe, claude-code and codex-cli disabled
-✗ mistral-large-4-0 @ high cannot run: no enabled provider serves it
-  mistral-vibe serves it, and is disabled
-  claude-code, its fallback (claude-haiku-5-5 @ high), is disabled
-  codex-cli, linked from claude-haiku-5-5 @ high, is disabled
-  Enable one with "enabled": true under "providers" in ~/.phax/providers.json
+✗ `mistral-large-4-0 @ high` cannot run, because no enabled provider serves it
+  `mistral-vibe` serves it, and is disabled
+  `claude-code` serves its fallback `claude-haiku-5-5 @ high`, and is disabled
+  `codex-cli` is linked from `claude-haiku-5-5 @ high`, and is disabled
+help: enable one with `"enabled": true` under `"providers"` in `~/.phax/providers.json`
 $ echo $?
 1
 ```

@@ -34,9 +34,9 @@ const ORACLE_VARIANT: readonly Phase[] = [
   headless("phase-04"),
 ];
 
-const FORMS = "give no value, acceptance, or phase ids such as phase-02,phase-04";
-const refusal = (value: string) => `--hold '${value}' is not a hold selection: ${FORMS}`;
-const NAME_HINT = "(put the run's name before --hold, or write --hold=<selection>)";
+const FORMS = "help: give no value, `acceptance`, or phase ids such as `phase-02,phase-04`";
+const refusal = (value: string) => `\`--hold '${value}'\` is not a hold selection\n${FORMS}`;
+const NAME_HINT = "help: put the run's name before `--hold`, or write `--hold=<selection>`";
 
 const refusalOf = (value: string) => Result.getOrThrow(Result.flip(parseHoldValue(value)));
 const resolve = (request: HoldRequest, phases: readonly Phase[] = INVOICE_EXPORT) =>
@@ -62,22 +62,22 @@ describe("parseHoldValue", () => {
     [
       "acceptance mixed into a list",
       "acceptance,phase-02",
-      "--hold 'acceptance,phase-02' is not a hold selection: acceptance stands alone",
+      "`--hold 'acceptance,phase-02'` is not a hold selection\n  `acceptance` stands alone",
     ],
     [
       "the retired oracle keyword",
       "oracle",
-      "--hold 'oracle' is no longer read: write --hold acceptance",
+      "`--hold 'oracle'` is no longer read\nhelp: write `--hold acceptance`",
     ],
     [
       "the retired oracle keyword in a list",
       "oracle,phase-02",
-      "--hold 'oracle' is no longer read: write --hold acceptance",
+      "`--hold 'oracle'` is no longer read\nhelp: write `--hold acceptance`",
     ],
     [
       "the retired oracle keyword after a phase id",
       "phase-02,oracle",
-      "--hold 'oracle' is no longer read: write --hold acceptance",
+      "`--hold 'oracle'` is no longer read\nhelp: write `--hold acceptance`",
     ],
     ["an empty item", "phase-02,,phase-04", refusal("phase-02,,phase-04")],
     ["a repeated id", "phase-02,phase-02", refusal("phase-02,phase-02")],
@@ -163,28 +163,28 @@ describe("resolveHold", () => {
       { kind: "listed", phases: ["phase-03"] },
       INVOICE_EXPORT,
       ["phase-03"],
-      "is interactive: it already stops for review; remove it from --hold",
+      "is interactive and already stops for review, so remove it from `--hold`",
     ],
     [
       "the final phase",
       { kind: "listed", phases: ["phase-06"] },
       INVOICE_EXPORT,
       ["phase-06"],
-      "is the final phase: it already stays open in review_open",
+      "is the final phase, which already stays open in `review_open`",
     ],
     [
       "acceptance with no acceptance phase",
       { kind: "acceptance" },
       INVOICE_EXPORT,
       [null],
-      "--hold acceptance selects no phase: the plan declares no acceptance phase",
+      "`--hold acceptance` selects no phase, because the plan declares no acceptance phase",
     ],
     [
       "a bare hold on a one-phase plan",
       { kind: "all" },
       [headless("phase-01")],
       [null],
-      "--hold selects no phase: the plan has no headless phase before its final phase",
+      "`--hold` selects no phase, because the plan has no headless phase before its final phase",
     ],
   ])("refuses %s", (_label, request, phases, ids, message) => {
     const result = resolve(request, phases);

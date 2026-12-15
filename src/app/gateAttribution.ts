@@ -87,12 +87,15 @@ export function recordProtectedPaths(input: {
     const parsed = yield* Effect.try({
       try: () => JSON.parse(raw) as unknown,
       catch: (cause) =>
-        new FsError({ message: `${input.stepRecordPath} is not JSON: ${String(cause)}`, cause }),
+        new FsError({
+          message: `\`${input.stepRecordPath}\` is not JSON: ${String(cause)}`,
+          cause,
+        }),
     });
     const record = readGateAttributionFile(input.stepRecordPath, parsed);
     if (Result.isFailure(record)) {
       return yield* Effect.fail(
-        new FsError({ message: `${input.stepRecordPath} is not a gate attribution` }),
+        new FsError({ message: `\`${input.stepRecordPath}\` is not a gate attribution` }),
       );
     }
     const attribution: GateAttribution = {

@@ -171,7 +171,7 @@ describe("approve and reopen wait for migrate-documents", { timeout: 30_000 }, (
         expect(result.failure).toBeInstanceOf(DocumentMigrationRequiredError);
         expect(exitCodeForError(result.failure)).toBe(12);
         expect(result.failure.message).toBe(
-          `${refused}: ${LOG_ROTATION_SIDECAR} is stamped spec-document 0.17.0 — run \`phax artifact migrate-documents\` first`,
+          `${refused}: \`${LOG_ROTATION_SIDECAR}\` is stamped spec-document 0.17.0\nhelp: run \`phax artifact migrate-documents\` first`,
         );
       }
       expect(headSha()).toBe(head);
@@ -196,9 +196,10 @@ describe("approve and reopen wait for migrate-documents", { timeout: 30_000 }, (
     expect(Result.isFailure(result)).toBe(true);
     if (Result.isFailure(result)) {
       expect(result.failure.message.split("\n")).toEqual([
-        "Approval refused: 2 live sidecars are stamped below their current shape — run `phax artifact migrate-documents` first",
-        "  docs/specs/2609251400-plan-prune.json is stamped spec-document written before $schema",
-        `  ${LOG_ROTATION_SIDECAR} is stamped spec-document 0.17.0`,
+        "Approval refused: 2 live sidecars are stamped below their current shape",
+        "  `docs/specs/2609251400-plan-prune.json` is stamped spec-document written before $schema",
+        `  \`${LOG_ROTATION_SIDECAR}\` is stamped spec-document 0.17.0`,
+        "help: run `phax artifact migrate-documents` first",
       ]);
     }
   });

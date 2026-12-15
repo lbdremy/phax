@@ -53,17 +53,17 @@ function refusalsOfPipe(pipe: Readonly<Record<string, unknown>>): readonly strin
   const refusals: string[] = [];
   for (const key of Object.keys(pipe)) {
     if (!PIPE_KEYS.has(key)) {
-      refusals.push(`a pipe takes only "pipe" and "exit" (found ${quoted(key)})`);
+      refusals.push(`a pipe takes only \`pipe\` and \`exit\`, but it also has ${quoted(key)}`);
     }
   }
   if (!Object.hasOwn(pipe, "pipe")) {
-    refusals.push('a pipe needs "pipe": [producer, consumer]');
+    refusals.push('a pipe needs `"pipe": [producer, consumer]`');
   } else {
     const commands = pipe["pipe"];
     if (!Array.isArray(commands)) {
-      refusals.push('a pipe\'s "pipe" is a list of exactly two commands');
+      refusals.push("a pipe's `pipe` is a list of exactly two commands");
     } else if (commands.length !== 2) {
-      refusals.push(`a pipe holds exactly two commands (found ${commands.length})`);
+      refusals.push(`a pipe holds exactly two commands, but this one holds ${commands.length}`);
     } else {
       for (const [index, command] of commands.entries()) {
         const side = SIDES[index]!;
@@ -78,10 +78,10 @@ function refusalsOfPipe(pipe: Readonly<Record<string, unknown>>): readonly strin
     }
   }
   if (!Object.hasOwn(pipe, "exit")) {
-    refusals.push('a pipe needs "exit": "last" or "first-failure"');
+    refusals.push('a pipe needs `"exit": "last"` or `"exit": "first-failure"`');
   } else if (!EXITS.has(pipe["exit"])) {
     refusals.push(
-      `a pipe's "exit" is ${JSON.stringify(pipe["exit"])}; write "last" or "first-failure"`,
+      `a pipe's \`exit\` is ${JSON.stringify(pipe["exit"])}, and it takes "last" or "first-failure"`,
     );
   }
   return refusals;
@@ -91,10 +91,10 @@ function refusalsOfPipe(pipe: Readonly<Record<string, unknown>>): readonly strin
 function wordRefusals(command: string): readonly string[] {
   return commandWords(command).flatMap((word) => {
     if (SHELL_OPERATOR_WORDS.has(word)) {
-      return [`${quoted(word)} is shell syntax; phax runs a pipe with no shell`];
+      return [`${quoted(word)} is shell syntax, but phax runs a pipe with no shell`];
     }
     if (PLACEHOLDER_WORD.test(word)) {
-      return [`${quoted(word)} is a placeholder; a pipe's commands run as written`];
+      return [`${quoted(word)} is a placeholder, but a pipe's commands run as written`];
     }
     return [];
   });
@@ -142,7 +142,9 @@ function gateStepRefusals(steps: unknown, place: ListPlace): readonly string[] {
     const name = `gate step ${index + 1}${suffixOf(place)}`;
     const refusals = refusalsOfPipe(command).map((refusal) => `${name}: ${refusal}`);
     if (step["input"] === "gate-request") {
-      refusals.push(`${name}: a pipe takes no gate request (input: "gate-request")`);
+      refusals.push(
+        `${name}: a pipe takes no gate request, but the step declares \`input: "gate-request"\``,
+      );
     }
     return refusals;
   });

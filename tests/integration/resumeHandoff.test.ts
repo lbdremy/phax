@@ -532,7 +532,7 @@ describe("executePlan — resume from handoff_failed", () => {
 
       if (Result.isSuccess(result)) throw new Error("expected the resume to be refused");
       expect(result.failure).toBeInstanceOf(RegistryCorruptionError);
-      expect(result.failure.message).toContain(`${reconciliationPath} ${problem}`);
+      expect(result.failure.message).toContain(`\`${reconciliationPath}\` ${problem}`);
       // No handoff turn ran, and the run is still paused as it was, resumable once the file is
       // put back.
       expect(fakeBackend.impl.resumeCalls).toHaveLength(0);
@@ -879,7 +879,7 @@ describe("executePlan — a limit inside a committed phase's handoff turn", () =
     if (Result.isSuccess(refused)) throw new Error("expected a refusal");
     expect(refused.failure.reason).toBe("handoff_unrecoverable");
     expect(refused.failure.message).toContain(
-      `its worktree "${worktreeOf("phase-01")}" no longer exists`,
+      `its worktree \`${worktreeOf("phase-01")}\` no longer exists`,
     );
     expect(await readFile(join(runPath, "run-status.json"), "utf8")).toBe(before.run);
     expect(await readFile(join(runPath, "phase-01", "status.json"), "utf8")).toBe(before.phase);
@@ -927,7 +927,7 @@ describe("executePlan — a limit inside a committed phase's handoff turn", () =
     expect(refused.failure.reason).toBe("handoff_unrecoverable");
     expect(refused.failure.message).toContain("no session id is recorded for it");
     expect(refused.failure.message).toContain(
-      `Write ${join(runPath, "phase-01", "phase-handoff.json")} by hand as a \`phase-handoff\` document`,
+      `help: write \`${join(runPath, "phase-01", "phase-handoff.json")}\` by hand as a \`phase-handoff\` document`,
     );
     expect(refused.failure.message).not.toContain("git worktree add");
   });
@@ -950,7 +950,7 @@ describe("executePlan — a limit inside a committed phase's handoff turn", () =
     expect(refused.failure.reason).toBe("handoff_unrecoverable");
     expect(refused.failure.message).toContain("no session id is recorded for it");
     expect(refused.failure.message).toContain(
-      `Write ${join(runPath, "phase-03", "phase-handoff.json")} by hand as a \`phase-handoff\` document`,
+      `help: write \`${join(runPath, "phase-03", "phase-handoff.json")}\` by hand as a \`phase-handoff\` document`,
     );
     expect(refused.failure.message).toContain(
       `git worktree add ${worktreeOf("phase-03")} ai/my-run--phase-03`,

@@ -126,7 +126,9 @@ describe("resetPhaseRefusal", () => {
     const statuses = [status(0, "committed"), stopped];
     expect(resetPhaseRefusal(input(statuses, 0, { runState: "awaiting_review" }))).toEqual({
       reason: "phase_not_at_stop",
-      message: `Cannot reset "phase-01" of run "refunds": the run is awaiting review at "phase-02". Reset "phase-02" first (\`phax reset-phase refunds phase-02 --yes\`).`,
+      message:
+        "`phase-01` of run `refunds` cannot be reset while the run is awaiting review at `phase-02`\n" +
+        "help: reset `phase-02` first with `phax reset-phase refunds phase-02 --yes`",
     });
   });
 
@@ -137,7 +139,9 @@ describe("resetPhaseRefusal", () => {
     const statuses = [stopped, status(1, "pending")];
     expect(resetPhaseRefusal(input(statuses, 1, { runState: "awaiting_review" }))).toEqual({
       reason: "phase_not_at_stop",
-      message: `Cannot reset "phase-02" of run "refunds": the run is awaiting review at "phase-01". "phase-02" has not started.`,
+      message:
+        "`phase-02` of run `refunds` cannot be reset while the run is awaiting review at `phase-01`\n" +
+        "  `phase-02` has not started",
     });
   });
 
@@ -145,7 +149,10 @@ describe("resetPhaseRefusal", () => {
     const statuses = [status(0, "committed"), status(1, "committed"), status(2, "failed")];
     expect(resetPhaseRefusal(input(statuses, 1, { planPhases: PAIR_PLAN }))).toEqual({
       reason: "phase_blocked_by_passing",
-      message: `Cannot reset "phase-02" of run "refunds": its passing phase "phase-03" is failed, and a committed acceptance phase is not reset. To correct the acceptance test, edit it in phase-03 (\`phax enter-phase refunds phase-03\`), then run \`phax resume refunds --yes --skip-acceptance\`: the configured gate still runs.`,
+      message:
+        "`phase-02` of run `refunds` cannot be reset\n" +
+        "  its passing phase `phase-03` is failed, and a committed acceptance phase is not reset\n" +
+        "help: to correct the acceptance test, edit it in `phase-03` with `phax enter-phase refunds phase-03`, then run `phax resume refunds --yes --skip-acceptance`, which still runs the configured gate",
     });
   });
 
@@ -153,7 +160,9 @@ describe("resetPhaseRefusal", () => {
     const statuses = [status(0, "committed"), status(1, "committed"), status(2, "review_open")];
     expect(resetPhaseRefusal(input(statuses, 1, { planPhases: PAIR_PLAN }))).toEqual({
       reason: "phase_blocked_by_passing",
-      message: `Cannot reset "phase-02" of run "refunds": its passing phase "phase-03" is review_open, and a committed acceptance phase is not reset.`,
+      message:
+        "`phase-02` of run `refunds` cannot be reset\n" +
+        "  its passing phase `phase-03` is review_open, and a committed acceptance phase is not reset",
     });
   });
 
@@ -174,14 +183,19 @@ describe("resetPhaseRefusal", () => {
     it("refuses once the pair's discharge has started, with single quotes and the recovery", () => {
       expect(resetPhaseRefusal(input(reviewed("failed"), 2, { planPhases: plan }))).toEqual({
         reason: "phase_blocked_by_passing",
-        message: `Cannot reset 'phase-03' of run 'refunds': its passing phase 'phase-04' is failed, and the passing phase judges this phase's commit. To correct the acceptance test, edit it in phase-04 (\`phax enter-phase refunds phase-04\`), then run \`phax resume refunds --yes --skip-acceptance\`: the configured gate still runs.`,
+        message:
+          "`phase-03` of run `refunds` cannot be reset\n" +
+          "  its passing phase `phase-04` is failed, and the passing phase judges this phase's commit\n" +
+          "help: to correct the acceptance test, edit it in `phase-04` with `phax enter-phase refunds phase-04`, then run `phax resume refunds --yes --skip-acceptance`, which still runs the configured gate",
       });
     });
 
     it("names no recovery once the discharge is past its gate", () => {
       expect(resetPhaseRefusal(input(reviewed("review_open"), 2, { planPhases: plan }))).toEqual({
         reason: "phase_blocked_by_passing",
-        message: `Cannot reset 'phase-03' of run 'refunds': its passing phase 'phase-04' is review_open, and the passing phase judges this phase's commit.`,
+        message:
+          "`phase-03` of run `refunds` cannot be reset\n" +
+          "  its passing phase `phase-04` is review_open, and the passing phase judges this phase's commit",
       });
     });
 
@@ -196,7 +210,9 @@ describe("resetPhaseRefusal", () => {
     const statuses = [status(0, "gates_exhausted"), status(1, "committed")];
     expect(resetPhaseRefusal(input(statuses, 0))).toEqual({
       reason: "phase_blocked_by_later_committed",
-      message: `Cannot reset "phase-01" of run "refunds": later phase "phase-02" is already committed.`,
+      message:
+        "`phase-01` of run `refunds` cannot be reset\n" +
+        "  the later phase `phase-02` is already committed",
     });
   });
 
@@ -211,7 +227,9 @@ describe("resetPhaseRefusal", () => {
       resetPhaseRefusal(input(statuses, 0, { runState: "running", state: () => RUNNING })),
     ).toEqual({
       reason: "not_resettable",
-      message: `Cannot reset phase "phase-01" of run "refunds": cannot reset phase while it is running.`,
+      message:
+        "phase `phase-01` of run `refunds` cannot be reset\n" +
+        "  cannot reset phase while it is running",
     });
   });
 

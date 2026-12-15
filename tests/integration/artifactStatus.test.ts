@@ -1816,8 +1816,8 @@ ${bodyEdit(renderSpecBody(decoded.success))}`;
         expect(result.failure).toBeInstanceOf(DocumentMigrationRequiredError);
         expect(exitCodeForError(result.failure)).toBe(12);
         expect(result.failure.message).toBe(
-          `Approval refused: ${SIDECAR} is stamped spec-document written before $schema — ` +
-            "run `phax artifact migrate-documents` first",
+          `Approval refused: \`${SIDECAR}\` is stamped spec-document written before $schema\n` +
+            "help: run `phax artifact migrate-documents` first",
         );
       }
       expect(fsImpl.getFile(SPEC)).toBe(source);

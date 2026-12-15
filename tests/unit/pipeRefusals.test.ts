@@ -41,27 +41,31 @@ describe("pipeRefusals", () => {
   });
 
   it.each([
-    ["no pipe", { exit: "last" }, 'a pipe needs "pipe": [producer, consumer]'],
-    ["no exit", { pipe: [PRODUCER, CONSUMER] }, 'a pipe needs "exit": "last" or "first-failure"'],
+    ["no pipe", { exit: "last" }, 'a pipe needs `"pipe": [producer, consumer]`'],
+    [
+      "no exit",
+      { pipe: [PRODUCER, CONSUMER] },
+      'a pipe needs `"exit": "last"` or `"exit": "first-failure"`',
+    ],
     [
       "a third key",
       { ...WELL_FORMED, from: "HEAD" },
-      'a pipe takes only "pipe" and "exit" (found "from")',
+      'a pipe takes only `pipe` and `exit`, but it also has "from"',
     ],
     [
       "one command",
       { pipe: [PRODUCER], exit: "last" },
-      "a pipe holds exactly two commands (found 1)",
+      "a pipe holds exactly two commands, but this one holds 1",
     ],
     [
       "three commands",
       { pipe: [PRODUCER, CONSUMER, "pnpm format"], exit: "last" },
-      "a pipe holds exactly two commands (found 3)",
+      "a pipe holds exactly two commands, but this one holds 3",
     ],
     [
       "pipe not a list",
       { pipe: PRODUCER, exit: "last" },
-      `a pipe's "pipe" is a list of exactly two commands`,
+      "a pipe's `pipe` is a list of exactly two commands",
     ],
     [
       "a non-string command",
@@ -77,12 +81,12 @@ describe("pipeRefusals", () => {
     [
       'an "exit" of "any"',
       { pipe: [PRODUCER, CONSUMER], exit: "any" },
-      `a pipe's "exit" is "any"; write "last" or "first-failure"`,
+      'a pipe\'s `exit` is "any", and it takes "last" or "first-failure"',
     ],
     [
       "a non-string exit",
       { pipe: [PRODUCER, CONSUMER], exit: null },
-      `a pipe's "exit" is null; write "last" or "first-failure"`,
+      'a pipe\'s `exit` is null, and it takes "last" or "first-failure"',
     ],
   ])("refuses a pipe with %s, naming the step and the pipe", (_case, bad, refusal) => {
     expect(pipeRefusals(withBeforeGate(bad))).toEqual([`${BEFORE_GATE_STEP}: ${refusal}`]);
@@ -95,7 +99,7 @@ describe("pipeRefusals", () => {
   it.each(["|", "||", "&&", ";", "&", "<", ">", ">>", "2>", "2>&1"])(
     "refuses the shell operator word %s in either command, naming the step and the word",
     (word) => {
-      const refusal = `${BEFORE_GATE_STEP}: "${word}" is shell syntax; phax runs a pipe with no shell`;
+      const refusal = `${BEFORE_GATE_STEP}: "${word}" is shell syntax, but phax runs a pipe with no shell`;
       expect(
         pipeRefusals(withBeforeGate({ pipe: [`${PRODUCER} ${word}`, CONSUMER], exit: "last" })),
       ).toEqual([refusal]);
@@ -109,7 +113,7 @@ describe("pipeRefusals", () => {
     "refuses the placeholder word %s, naming the step and the word",
     (word) => {
       expect(pipeRefusals(withGateStep({ pipe: [word, CONSUMER], exit: "last" }))).toEqual([
-        `${GATE_STEP_TWO}: "${word}" is a placeholder; a pipe's commands run as written`,
+        `${GATE_STEP_TWO}: "${word}" is a placeholder, but a pipe's commands run as written`,
       ]);
     },
   );
@@ -125,7 +129,7 @@ describe("pipeRefusals", () => {
 
   it('refuses a piped gate step declaring input: "gate-request", and accepts a string one', () => {
     expect(pipeRefusals(withGateStep(WELL_FORMED, { input: "gate-request" }))).toEqual([
-      `${GATE_STEP_TWO}: a pipe takes no gate request (input: "gate-request")`,
+      `${GATE_STEP_TWO}: a pipe takes no gate request, but the step declares \`input: "gate-request"\``,
     ]);
     expect(pipeRefusals(withGateStep("pnpm check", { input: "gate-request" }))).toEqual([]);
   });
@@ -148,7 +152,7 @@ describe("pipeRefusals", () => {
         },
       ],
     };
-    const refusal = "a pipe holds exactly two commands (found 1)";
+    const refusal = "a pipe holds exactly two commands, but this one holds 1";
     expect(pipeRefusals(layer)).toEqual([
       `before-gate step beforeGate[0]: ${refusal}`,
       `before-gate step "check" of profile "standard": ${refusal}`,
@@ -158,10 +162,10 @@ describe("pipeRefusals", () => {
 
   it("answers every refusal of one pipe", () => {
     expect(pipeRefusals(withBeforeGate({ pipe: ["a 2>&1", "<out>"], from: "x" }))).toEqual([
-      `${BEFORE_GATE_STEP}: a pipe takes only "pipe" and "exit" (found "from")`,
-      `${BEFORE_GATE_STEP}: "2>&1" is shell syntax; phax runs a pipe with no shell`,
-      `${BEFORE_GATE_STEP}: "<out>" is a placeholder; a pipe's commands run as written`,
-      `${BEFORE_GATE_STEP}: a pipe needs "exit": "last" or "first-failure"`,
+      `${BEFORE_GATE_STEP}: a pipe takes only \`pipe\` and \`exit\`, but it also has "from"`,
+      `${BEFORE_GATE_STEP}: "2>&1" is shell syntax, but phax runs a pipe with no shell`,
+      `${BEFORE_GATE_STEP}: "<out>" is a placeholder, but a pipe's commands run as written`,
+      `${BEFORE_GATE_STEP}: a pipe needs \`"exit": "last"\` or \`"exit": "first-failure"\``,
     ]);
   });
 

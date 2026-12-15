@@ -407,12 +407,12 @@ describe("phax reset-phase on a held run", () => {
 
     const text = call.outLines.join("\n");
     expect(text).toContain(
-      `This discards phase-02's commit ${c2.slice(0, 7)} and 2 uncommitted review corrections in ${tree()}:`,
+      `This discards the commit ${c2.slice(0, 7)} of \`phase-02\` and 2 uncommitted review corrections in ${tree()}:`,
     );
     expect(text).toContain("  A src/creditNote.ts");
     expect(text).toContain("  M src/invoiceRow.ts");
     expect(text).toContain(
-      "phax resume example.invoice-export --yes will run phase-02 again from its start and hold it again.",
+      "`phax resume example.invoice-export --yes` will run `phase-02` again from its start and hold it again.",
     );
     expect(call.err).toBe("");
     expect(existsSync(stopPath())).toBe(true);
@@ -442,7 +442,8 @@ describe("phax reset-phase on a held run", () => {
       const call = await phaxCall(["reset-phase", SHORT, "phase-01", ...opts]);
       expect(call.code).toBe(1);
       expect(call.err).toContain(
-        'Cannot reset "phase-01" of run "invoice-export": the run is awaiting review at "phase-02". Reset "phase-02" first (`phax reset-phase invoice-export phase-02 --yes`).',
+        "`phase-01` of run `invoice-export` cannot be reset while the run is awaiting review at `phase-02`\n" +
+          "help: reset `phase-02` first with `phax reset-phase invoice-export phase-02 --yes`",
       );
     }
     expect(existsSync(stopPath())).toBe(true);

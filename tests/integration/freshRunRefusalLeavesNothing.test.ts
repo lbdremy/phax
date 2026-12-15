@@ -85,7 +85,7 @@ describe("a fresh run the model preflight refuses", () => {
     // The home note PHAX_HOME brings comes first; the refusal follows it.
     expect(result.errLines[0]).toBe(`phax home: ${home} (PHAX_HOME)`);
     expect(result.errLines.slice(1).join("\n")).toMatch(
-      /^phax run failed: Model preflight failed: 1 phase\(s\) have invalid model configuration\./,
+      /^phax run failed: Model preflight failed: 1 phase\(s\) have a model configuration that phax cannot run$/m,
     );
     // Nothing asked: stdin never read, nothing said on stdout.
     expect(result.stdinReads).toBe(0);

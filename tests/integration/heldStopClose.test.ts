@@ -721,7 +721,7 @@ describe("a refused held close", () => {
     expect(order).toEqual([]);
     const { detail } = lastCloseOf(error, "close-error");
     expect(error.lastClose).toMatchObject({ exitCode: 1, step: "commit" });
-    expect(detail).toContain(`HEAD moved from phase-02's commit ${c2} to ${moved}`);
+    expect(detail).toContain(`HEAD moved from phase-02's commit \`${c2}\` to \`${moved}\``);
     expect(detail).toContain(`git -C '${tree()}' reset --soft ${c2}`);
     // phax rewrites no history: the person's commit stays.
     expect(head()).toBe(moved);

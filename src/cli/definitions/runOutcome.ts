@@ -478,7 +478,7 @@ export function pauseOf(err: unknown, ctx: PauseContext): PausedOutcome | null {
       resetAt: err.resetAt ?? null,
       resumeInstructions: instructions,
       lines: [
-        `Run "${ctx.qualifiedName}" ${ctx.limitVerb}: ${err.message}`,
+        `run \`${ctx.qualifiedName}\` ${ctx.limitVerb}: ${err.message}`,
         renderWhatsNext(
           buildWhatsNext(
             {
@@ -533,7 +533,7 @@ export function pauseOf(err: unknown, ctx: PauseContext): PausedOutcome | null {
       resetAt: null,
       resumeInstructions: instructions,
       lines: [
-        `Run "${ctx.qualifiedName}" gates exhausted: ${err.message}`,
+        `run \`${ctx.qualifiedName}\` paused: ${err.message}`,
         renderWhatsNext(
           buildWhatsNext(
             {
@@ -559,8 +559,8 @@ export function pauseOf(err: unknown, ctx: PauseContext): PausedOutcome | null {
       resumeInstructions: instructions,
       lines: [
         err.failedStep === "before-gate"
-          ? `Run "${ctx.qualifiedName}" paused: phax refused a before-gate step.`
-          : `Run "${ctx.qualifiedName}" paused: a gate step refused to run.`,
+          ? `run \`${ctx.qualifiedName}\` paused, because phax refused a before-gate step`
+          : `run \`${ctx.qualifiedName}\` paused, because a gate step refused to run`,
         renderWhatsNext(
           buildWhatsNext(
             {
@@ -587,7 +587,7 @@ export function pauseOf(err: unknown, ctx: PauseContext): PausedOutcome | null {
       resetAt: null,
       resumeInstructions: instructions,
       lines: [
-        `Run "${ctx.qualifiedName}" paused: phase ${err.phaseId} produced no changes.`,
+        `run \`${ctx.qualifiedName}\` paused, because phase \`${err.phaseId}\` produced no changes`,
         renderWhatsNext(
           buildWhatsNext(
             { kind: "phase_no_changes", shortName: ctx.shortName, phaseId: err.phaseId },

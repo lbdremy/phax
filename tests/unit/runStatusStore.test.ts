@@ -54,7 +54,11 @@ const LEGACY = [
 ] as const;
 
 const legacySentence = (stamp: string): string =>
-  `Run "acme.foo" was started by an earlier phax (run-status ${stamp}), whose run state phax ${PHAX_RELEASE} does not write. Finish or archive it with phax 0.46, the last release that writes it, or start the plan again.`;
+  [
+    `phax ${PHAX_RELEASE} does not write the run state of \`acme.foo\`, because an earlier phax started it`,
+    `  its run-status is ${stamp}, and phax 0.46 is the last release that writes it`,
+    "help: finish or archive the run with phax 0.46, or start the plan again",
+  ].join("\n");
 
 const text = (document: unknown): string => JSON.stringify(document, null, 2);
 
@@ -101,7 +105,11 @@ describe("the legacy refusal", () => {
       release: "0.47.0",
     });
     expect(error.message).toBe(
-      'Run "acme.foo" was started by an earlier phax (run-status 0.33.0), whose run state phax 0.47.0 does not write. Finish or archive it with phax 0.46, the last release that writes it, or start the plan again.',
+      [
+        "phax 0.47.0 does not write the run state of `acme.foo`, because an earlier phax started it",
+        "  its run-status is 0.33.0, and phax 0.46 is the last release that writes it",
+        "help: finish or archive the run with phax 0.46, or start the plan again",
+      ].join("\n"),
     );
   });
 
@@ -110,9 +118,7 @@ describe("the legacy refusal", () => {
     "names phax 0.46 for a %s run under a later release",
     (stamp) => {
       const error = new LegacyRunRefusedError({ run: "acme.foo", stamp, release: "0.48.0" });
-      expect(error.message).toContain(
-        "Finish or archive it with phax 0.46, the last release that writes it",
-      );
+      expect(error.message).toContain("phax 0.46 is the last release that writes it");
     },
   );
 });

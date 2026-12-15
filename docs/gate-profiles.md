@@ -172,7 +172,7 @@ A pipe follows the layer rules of its step and adds no rule of its own. So it is
 **There is no shell.** phax splits each command string on whitespace into words. It does no quoting, expansion or globbing, and it does not connect the producer's standard input. In a pipe, a word that is shell syntax is refused at load time. The shell syntax words are `|`, `||`, `&&`, `;`, `&`, `<`, `>`, `>>`, `2>` and `2>&1`. A placeholder such as `<name>` is refused the same way. The refusal names the step and the word:
 
 ```text
-phax.json: before-gate step "prune-lint": "2>&1" is shell syntax; phax runs a pipe with no shell
+phax.json: before-gate step "prune-lint": "2>&1" is shell syntax, but phax runs a pipe with no shell
 ```
 
 A plain string command is not checked this way. When it holds `|`, it is still split into words and spawned as it is, with `|` as an ordinary argument.

@@ -271,7 +271,7 @@ describe("phax artifact <transition>", () => {
 
     expect(code).toBe(12);
     const text = errors.join("\n");
-    expect(text).toContain("Approved, Abandoned");
+    expect(text).toContain("`Approved`, `Abandoned`");
   });
 
   it("approve of a plan with a captured baseline logs the short sha", async () => {
@@ -575,7 +575,7 @@ describe("phax artifact <transition>", () => {
 
     expect(code).not.toBe(0);
     expect(code).not.toBe(12);
-    expect(errors.join("\n")).toContain("commit failed");
+    expect(errors.join("\n")).toContain("failed after phax wrote them");
   });
 });
 
@@ -999,10 +999,10 @@ describe("artifact new --headless", () => {
 
     expect(code).toBe(1);
     expect(errors).toContain(
-      "✗ config-spec-model @ medium cannot run: no enabled provider serves it",
+      "✗ `config-spec-model @ medium` cannot run, because no enabled provider serves it",
     );
-    expect(errors).toContain("  claude-code serves it, and is disabled");
-    expect(errors.join("\n")).toContain('"enabled": true under "providers"');
+    expect(errors).toContain("  `claude-code` serves it, and is disabled");
+    expect(errors.join("\n")).toContain('`"enabled": true` under `"providers"`');
     expect(authorArtifact).not.toHaveBeenCalled();
   });
 

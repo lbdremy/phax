@@ -148,7 +148,7 @@ function locate(input: ResumePreflightInput): Effect.Effect<LocatedRun, RunRefUn
     if (Result.isFailure(shortName)) {
       return Effect.fail(
         new RunRefUnresolvedError({
-          message: `Internal error: resolved shortName "${resolved.success.shortName}" is invalid.`,
+          message: `internal error: the resolved short name \`${resolved.success.shortName}\` does not decode`,
         }),
       );
     }
@@ -176,7 +176,7 @@ function readRunStatus(
   const unreadable = (cause: unknown) =>
     new RunStatusUnreadableError({
       path,
-      message: `Cannot read run-status.json: ${cause instanceof Error ? cause.message : String(cause)}`,
+      message: `run-status.json cannot be read: ${cause instanceof Error ? cause.message : String(cause)}`,
     });
   return Effect.gen(function* () {
     const fs = yield* FileSystem;

@@ -979,7 +979,7 @@ describe("authorArtifact — failures land nothing", () => {
         expect(result.failure.message).toContain("-m 'docs(specs): draft plan-prune'");
         expect(result.failure.message).toContain("Authoring-Id: 2609230835-plan-prune'");
         expect(result.failure.message).toContain(
-          `Formatting the JSON sidecar (${SPEC_SIDECAR}) is safe`,
+          `formatting the JSON sidecar \`${SPEC_SIDECAR}\` is safe`,
         );
       }
     }

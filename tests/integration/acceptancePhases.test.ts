@@ -640,7 +640,11 @@ describe("acceptance phases in a run", () => {
     expect(refusedReset.failure).toBeInstanceOf(ResetPhaseError);
     expect(refusedReset.failure).toMatchObject({ reason: "phase_blocked_by_passing" });
     expect(refusedReset.failure.message).toBe(
-      `Cannot reset "phase-02" of run "refunds": its passing phase "phase-03" is gates_exhausted, and a committed acceptance phase is not reset. To correct the acceptance test, edit it in phase-03 (\`phax enter-phase refunds phase-03\`), then run \`phax resume refunds --yes --skip-acceptance\`: the configured gate still runs.`,
+      [
+        "`phase-02` of run `refunds` cannot be reset",
+        "  its passing phase `phase-03` is gates_exhausted, and a committed acceptance phase is not reset",
+        "help: to correct the acceptance test, edit it in `phase-03` with `phax enter-phase refunds phase-03`, then run `phax resume refunds --yes --skip-acceptance`, which still runs the configured gate",
+      ].join("\n"),
     );
     expect(await readFile(join(h.runPath, "phase-02", "status.json"), "utf8")).toBe(statusBefore);
 

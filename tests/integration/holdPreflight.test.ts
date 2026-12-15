@@ -177,9 +177,9 @@ describe("the hold step of freshRunPreflight", () => {
     expect(exitCodeForError(result.failure)).toBe(11);
     expect(result.failure.message).toBe(
       [
-        "Hold preflight failed: 2 error(s).",
+        "Hold preflight failed: the hold selection has 2 error(s)",
         "  phase-09  is not a phase of this plan",
-        "  phase-04  is the final phase: it already stays open in review_open",
+        "  phase-04  is the final phase, which already stays open in `review_open`",
       ].join("\n"),
     );
     // The hold comes before the clean-tree check: git was never asked.
@@ -192,8 +192,8 @@ describe("the hold step of freshRunPreflight", () => {
     if (Result.isSuccess(result)) throw new Error("expected a refusal");
     expect(result.failure.message).toBe(
       [
-        "Hold preflight failed: 1 error(s).",
-        "  -  --hold selects no phase: the plan has no headless phase before its final phase",
+        "Hold preflight failed: the hold selection has 1 error(s)",
+        "  -  `--hold` selects no phase, because the plan has no headless phase before its final phase",
       ].join("\n"),
     );
   });

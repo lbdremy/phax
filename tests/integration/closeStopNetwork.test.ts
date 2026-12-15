@@ -217,7 +217,7 @@ describe("the terminal after a closing turn that lost the network", () => {
       `  See ${join(run.phaseFolder, "agent-error.log")} and closing-turn-01.jsonl`,
       `  Retry once the network is back: phax resume ${run.shortName} --yes`,
       expect.stringMatching(
-        /^✗ phase-03 stays awaiting review: the closing turn could not reach the provider/,
+        /^✗ phase-03 stays awaiting review, because the closing turn could not reach the provider/,
       ),
     ]);
   });

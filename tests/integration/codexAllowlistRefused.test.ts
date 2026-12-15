@@ -112,7 +112,7 @@ describe("an allowlist entry Codex cannot take is refused", { timeout: 120_000 }
 
     expect(refused.code, refused.err).toBe(11);
     expect(refused.err).toContain(allowPath);
-    expect(refused.err).toContain('"remote"');
+    expect(refused.err).toContain("`remote`");
     expect(stateEntries(w.stateRoot)).toEqual({ runs: [], worktrees: [] });
     expect(git(["branch", "--list", "phax/*"], w.repo)).toBe("");
     expect(w.providers.invocations()).toEqual([]);
@@ -148,7 +148,7 @@ describe("an allowlist entry Codex cannot take is refused", { timeout: 120_000 }
 
     expect(refused.code, refused.err).toBe(11);
     expect(refused.err).toContain(allowPath);
-    expect(refused.err).toContain('"remote"');
+    expect(refused.err).toContain("`remote`");
     const after = runFiles(w.runPath);
     expect([...after.keys()].toSorted()).toEqual([...before.keys()].toSorted());
     for (const [path, text] of before) expect(after.get(path), path).toBe(text);

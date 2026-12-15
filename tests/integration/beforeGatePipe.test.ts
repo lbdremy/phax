@@ -553,7 +553,7 @@ describe("the fix loop over a failing before-gate pipe", () => {
       expect(result.failure).toBeInstanceOf(GateAttemptsExhaustedError);
       // The pipe as printed, as a gate step's failure names its command.
       expect(result.failure.message).toContain(
-        `before-gate step "check": ${check.pipe[0]} | ${check.pipe[1]} (exit 127)`,
+        `before-gate step \`check\` failed, because \`${check.pipe[0]} | ${check.pipe[1]}\` exited 127`,
       );
       expect(backend.impl.resumeCalls).toHaveLength(0);
       // The writer's change is undone: the worktree holds the base's baseline again.

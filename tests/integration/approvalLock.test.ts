@@ -297,7 +297,7 @@ describe("Approval waits for no open question", { timeout: 30_000 }, () => {
 
     expect(error).toBeInstanceOf(ArtifactOpenQuestionsError);
     expect((error as ArtifactOpenQuestionsError).message).toBe(
-      `Approval refused: ${SPEC} has open questions — Q1, Q2. Answer them with \`phax artifact decide ${SPEC}\`.`,
+      `Approval refused: \`${SPEC}\` has open questions: Q1, Q2\nhelp: answer them with \`phax artifact decide ${SPEC}\``,
     );
     expect(readRepoFile(SPEC)).toContain("status: Draft");
   });
@@ -360,7 +360,7 @@ Recommendation: keep logs per run.
     expect(error).toBeInstanceOf(ArtifactQuestionsUnparsedError);
     // Line 11 of the file: six frontmatter lines, the title, the heading, two blanks.
     expect((error as ArtifactQuestionsUnparsedError).message).toBe(
-      `Approval refused: ${SPEC} has a question section that does not follow the §9 format, at line 11: **Q2 — Logs: kept per run, or rotated daily?**`,
+      `Approval refused: \`${SPEC}\` has a question section that does not follow the §9 format\n  line 11: **Q2 — Logs: kept per run, or rotated daily?**`,
     );
   });
 
@@ -405,7 +405,7 @@ Recommendation: per-run — keep logs per run.
 
     expect(error).toBeInstanceOf(ArtifactOpenQuestionsError);
     expect((error as ArtifactOpenQuestionsError).message).toBe(
-      `Approval refused: ${PLAN} has open questions — Q2. Answer them with \`phax artifact decide ${PLAN}\`.`,
+      `Approval refused: \`${PLAN}\` has open questions: Q2\nhelp: answer them with \`phax artifact decide ${PLAN}\``,
     );
   });
 });

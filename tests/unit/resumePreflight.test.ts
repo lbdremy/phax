@@ -291,7 +291,7 @@ describe("resumePreflight", () => {
     expect(run.kind).toBe("in-review");
     if (run.kind !== "in-review") return;
     expect(run.message).toBe(
-      'Run "foo" is open for review. Use `phax enter foo` to resume the Claude session interactively.',
+      "run `foo` is open for review\nhelp: use `phax enter foo` to resume the Claude session interactively",
     );
     expect(run.pullRequestUrl).toBe("https://github.com/acme/repo/pull/42");
     expect(run.completedPhaseCount).toBeGreaterThanOrEqual(1);
@@ -326,7 +326,7 @@ describe("resumePreflight", () => {
       fileSystem: () => Layer.succeed(FileSystem, new FakeFileSystemImpl()),
       error: RunStatusUnreadableError,
       message: () =>
-        `Cannot read run-status.json: ENOENT: no such file: ${join(runPath, "run-status.json")}`,
+        `run-status.json cannot be read: ENOENT: no such file: ${join(runPath, "run-status.json")}`,
     },
     {
       step: "run-status.json does not parse through the port",
@@ -336,7 +336,7 @@ describe("resumePreflight", () => {
         try {
           JSON.parse("{ not json");
         } catch (e) {
-          return `Cannot read run-status.json: ${e instanceof Error ? e.message : String(e)}`;
+          return `run-status.json cannot be read: ${e instanceof Error ? e.message : String(e)}`;
         }
         return "";
       },
@@ -350,14 +350,14 @@ describe("resumePreflight", () => {
         ),
       error: RunPhasesUnreadableError,
       message: () =>
-        `Cannot read the run's phases: EACCES: permission denied, stat '${join(stateRoot, "worktrees", `${NAMESPACE}.foo`, "phase-01")}'`,
+        `the run's phases cannot be read: EACCES: permission denied, stat '${join(stateRoot, "worktrees", `${NAMESPACE}.foo`, "phase-01")}'`,
     },
     {
       step: "the run failed",
       arrange: () => writeRunStatus({ state: "failed" }),
       error: ResumeRefusedError,
       message: () =>
-        'Run "foo" failed and cannot be resumed. Use `phax reset-phase foo --yes` to recover a specific phase, or create a new run to try again.',
+        "run `foo` failed and cannot be resumed\nhelp: use `phax reset-phase foo --yes` to recover a specific phase, or create a new run to try again",
     },
     {
       // phase-02 was running when the run was interrupted, so its status names the next phase
@@ -371,7 +371,8 @@ describe("resumePreflight", () => {
         writeFileSync(join(runPath, "phax-plan.json"), "{ not json");
       },
       error: RunPlanUnloadableError,
-      message: () => `Plan error: Failed to read or parse "${join(runPath, "phax-plan.json")}": `,
+      message: () =>
+        `the run's plan does not load: Failed to read or parse "${join(runPath, "phax-plan.json")}": `,
     },
     {
       step: "the run recorded no gate profile",
@@ -381,7 +382,7 @@ describe("resumePreflight", () => {
       },
       error: RecordedGateProfileMissingError,
       message: () =>
-        `the run recorded no gate profile — an older phax started it. Finish it with the phax release that started it, or archive it with \`phax archive ${NAMESPACE}.foo --force\` and run its plan again.`,
+        `the run recorded no gate profile, because an older phax started it\nhelp: finish it with the phax release that started it, or archive it with \`phax archive ${NAMESPACE}.foo --force\` and run its plan again`,
     },
     {
       step: "the recorded gate profile is no longer defined",
@@ -390,7 +391,8 @@ describe("resumePreflight", () => {
       message: () =>
         [
           'gate profile "nightly" is not defined in phax.json (defined: standard)',
-          `  the run recorded it when it started; restore it in phax.json, or archive the run with \`phax archive ${NAMESPACE}.foo --force\``,
+          "  the run recorded it when it started",
+          `help: restore it in \`phax.json\`, or archive the run with \`phax archive ${NAMESPACE}.foo --force\``,
         ].join("\n"),
     },
     {
@@ -410,7 +412,7 @@ describe("resumePreflight", () => {
     expect(Result.isFailure(result)).toBe(true);
     if (Result.isSuccess(result)) return;
     expect(result.failure).toBeInstanceOf(refusal.error);
-    // The plan's read failure names the reader's own error after `Plan error: `.
+    // The plan's read failure names the reader's own error after `the run's plan does not load: `.
     if (refusal.error === RunPlanUnloadableError) {
       expect(result.failure.message.startsWith(refusal.message())).toBe(true);
     } else {
@@ -463,7 +465,7 @@ describe("clearResumedRun", () => {
     );
 
     expect(Result.isFailure(result) && result.failure).toBeInstanceOf(PlanMdUnreadableError);
-    const prefix = `Cannot read plan.md at "${join(runPath, "plan.md")}": ENOENT`;
+    const prefix = `the run's plan.md at \`${join(runPath, "plan.md")}\` cannot be read: ENOENT`;
     expect(Result.isFailure(result) && result.failure.message.startsWith(prefix)).toBe(true);
   });
 

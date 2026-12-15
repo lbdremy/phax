@@ -142,7 +142,7 @@ export function runBeforeGateSteps(
         let failedPipe: BeforeGateStepRun["failedPipe"] = null;
         for (const [index, command] of commandsOf(step).entries()) {
           const empty = () =>
-            new ShellError({ message: `Before-gate step "${step.id}" has an empty command` });
+            new ShellError({ message: `before-gate step \`${step.id}\` has an empty command` });
           if (isPipe(command)) {
             const [producerRaw, consumerRaw] = command.pipe;
             const [producer, ...producerArgs] = commandWords(producerRaw);

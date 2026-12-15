@@ -515,14 +515,17 @@ export class DocumentMigrationRequiredError extends Data.TaggedError(
   sidecars: readonly { readonly sidecarPath: string; readonly shape: string }[];
 }> {
   override get message(): string {
-    const remedy = "run `phax artifact migrate-documents` first";
+    const remedy = "help: run `phax artifact migrate-documents` first";
     const [only] = this.sidecars;
     if (this.sidecars.length === 1 && only !== undefined) {
-      return `${this.gesture}: ${only.sidecarPath} is stamped ${only.shape} — ${remedy}`;
+      return [`${this.gesture}: \`${only.sidecarPath}\` is stamped ${only.shape}`, remedy].join(
+        "\n",
+      );
     }
     return [
-      `${this.gesture}: ${String(this.sidecars.length)} live sidecars are stamped below their current shape — ${remedy}`,
-      ...this.sidecars.map((s) => `  ${s.sidecarPath} is stamped ${s.shape}`),
+      `${this.gesture}: ${String(this.sidecars.length)} live sidecars are stamped below their current shape`,
+      ...this.sidecars.map((s) => `  \`${s.sidecarPath}\` is stamped ${s.shape}`),
+      remedy,
     ].join("\n");
   }
 }
@@ -558,7 +561,7 @@ export class InvalidTransitionError extends Data.TaggedError("InvalidTransitionE
   entity: "run" | "phase";
 }> {
   override get message(): string {
-    return `Invalid ${this.entity} state transition: ${this.from} → ${this.to}`;
+    return `a ${this.entity} cannot go from state \`${this.from}\` to \`${this.to}\``;
   }
 }
 
@@ -718,9 +721,12 @@ export class InvalidArtifactTransitionError extends Data.TaggedError(
   legalTargets: readonly string[];
 }> {
   override get message(): string {
-    const targets =
-      this.legalTargets.length > 0 ? this.legalTargets.join(", ") : "(none — terminal)";
-    return `Invalid ${this.kind} status transition: ${this.from} → ${this.to}. Legal transitions from ${this.from}: ${targets}`;
+    const head = `a ${this.kind} cannot go from status \`${this.from}\` to \`${this.to}\``;
+    if (this.legalTargets.length === 0) {
+      return [head, `  \`${this.from}\` is terminal, so no status follows it`].join("\n");
+    }
+    const targets = this.legalTargets.map((target) => `\`${target}\``).join(", ");
+    return [head, `  from \`${this.from}\`, it can go to ${targets}`].join("\n");
   }
 }
 
@@ -837,7 +843,8 @@ export class ArtifactSidecarDivergedError extends Data.TaggedError("ArtifactSide
   remedy: string;
 }> {
   override get message(): string {
-    return `Approval refused: ${this.path} ${this.problem}. ${this.remedy}`;
+    const remedy = `${this.remedy.charAt(0).toLowerCase()}${this.remedy.slice(1)}`;
+    return [`Approval refused: \`${this.path}\` ${this.problem}`, `help: ${remedy}`].join("\n");
   }
 }
 
@@ -847,7 +854,10 @@ export class ArtifactOpenQuestionsError extends Data.TaggedError("ArtifactOpenQu
   open: readonly string[];
 }> {
   override get message(): string {
-    return `Approval refused: ${this.path} has open questions — ${this.open.join(", ")}. Answer them with \`phax artifact decide ${this.path}\`.`;
+    return [
+      `Approval refused: \`${this.path}\` has open questions: ${this.open.join(", ")}`,
+      `help: answer them with \`phax artifact decide ${this.path}\``,
+    ].join("\n");
   }
 }
 
@@ -863,9 +873,9 @@ export class SurfaceSummariesUnwrittenError extends Data.TaggedError(
   override get message(): string {
     const n = this.surfaces.length;
     return [
-      `${this.gesture}: ${this.path} has ${String(n)} surface ${n === 1 ? "summary" : "summaries"} still to write`,
+      `${this.gesture}: \`${this.path}\` has ${String(n)} surface ${n === 1 ? "summary" : "summaries"} still to write`,
       ...this.surfaces.map((surface) => `  ${surface}`),
-      `  Write each one in ${this.sidecarPath} and on its §6 \`Summary:\` line, then rerun.`,
+      `help: write each one in \`${this.sidecarPath}\` and on its §6 \`Summary:\` line, then rerun`,
     ].join("\n");
   }
 }
@@ -879,7 +889,10 @@ export class ArtifactQuestionsUnparsedError extends Data.TaggedError(
   text: string;
 }> {
   override get message(): string {
-    return `Approval refused: ${this.path} has a question section that does not follow the §9 format, at line ${this.line}: ${this.text}`;
+    return [
+      `Approval refused: \`${this.path}\` has a question section that does not follow the §9 format`,
+      `  line ${this.line}: ${this.text}`,
+    ].join("\n");
   }
 }
 
@@ -895,7 +908,11 @@ export class SpecNotApprovedError extends Data.TaggedError("SpecNotApprovedError
   specStatus: string;
 }> {
   override get message(): string {
-    return `${this.planPath} declares Source-Spec: ${this.specPath}, but ${this.specPath} has status "${this.specStatus}" (not Approved) — approve the spec first`;
+    return [
+      `the source spec \`${this.specPath}\` has status \`${this.specStatus}\`, not Approved`,
+      `  \`${this.planPath}\` declares Source-Spec: ${this.specPath}`,
+      "help: approve the spec first",
+    ].join("\n");
   }
 }
 
@@ -904,7 +921,11 @@ export class SpecApprovalUnrecordedError extends Data.TaggedError("SpecApprovalU
   specPath: string;
 }> {
   override get message(): string {
-    return `${this.planPath} declares Source-Spec: ${this.specPath}, but ${this.specPath} is Approved with no recorded approval — re-approve the spec first`;
+    return [
+      `the source spec \`${this.specPath}\` is Approved with no recorded approval`,
+      `  \`${this.planPath}\` declares Source-Spec: ${this.specPath}`,
+      "help: re-approve the spec first",
+    ].join("\n");
   }
 }
 
@@ -914,7 +935,11 @@ export class SpecEditedSinceApprovalError extends Data.TaggedError("SpecEditedSi
   baseline: string;
 }> {
   override get message(): string {
-    return `${this.planPath} declares Source-Spec: ${this.specPath}, but ${this.specPath} is Approved but edited since its approval (${this.baseline.slice(0, 7)}) — re-approve the spec first`;
+    return [
+      `the source spec \`${this.specPath}\` is Approved, but it has been edited since its approval at \`${this.baseline.slice(0, 7)}\``,
+      `  \`${this.planPath}\` declares Source-Spec: ${this.specPath}`,
+      "help: re-approve the spec first",
+    ].join("\n");
   }
 }
 
@@ -923,8 +948,11 @@ export class SpecRetirementBlockedError extends Data.TaggedError("SpecRetirement
   dependents: readonly { readonly path: string; readonly status: string }[];
 }> {
   override get message(): string {
-    const names = this.dependents.map((d) => `${d.path} (${d.status})`).join(", ");
-    return `${this.specPath} cannot be retired: it is still declared as Source-Spec by ${names} — abandon or complete them first`;
+    return [
+      `\`${this.specPath}\` cannot be retired, because these still declare it as Source-Spec`,
+      ...this.dependents.map((d) => `  \`${d.path}\` (${d.status})`),
+      "help: abandon or complete them first",
+    ].join("\n");
   }
 }
 
@@ -933,7 +961,11 @@ export class ArtifactDirtyWriteSetError extends Data.TaggedError("ArtifactDirtyW
 }> {
   override get message(): string {
     const verb = this.paths.length === 1 ? "has" : "have";
-    return `Transition refused: ${this.paths.join(", ")} ${verb} uncommitted changes — commit or stash them first`;
+    const paths = this.paths.map((path) => `\`${path}\``).join(", ");
+    return [
+      `Transition refused: ${paths} ${verb} uncommitted changes`,
+      "help: commit or stash them first",
+    ].join("\n");
   }
 }
 
@@ -964,9 +996,9 @@ export class ArtifactCommitFailedError extends Data.TaggedError("ArtifactCommitF
       ...this.paths.map(shellQuote),
     ].join(" ");
     const lines = [
-      `Wrote ${this.paths.join(", ")} but the commit failed: ${cause}.`,
-      "A commit hook (often a formatter) may have rejected them.",
-      "Run the repository's formatter on those paths, then commit exactly them with phax's message:",
+      `the commit of ${this.paths.map((path) => `\`${path}\``).join(", ")} failed after phax wrote them: ${cause}`,
+      "  a commit hook, often a formatter, may have rejected them",
+      "help: run the repository's formatter on those paths, then commit exactly them with phax's message:",
       `  ${command}`,
     ];
     // A sidecar is the `.json` twin of a listed `.md` (sidecarPathFor's rule,
@@ -976,7 +1008,7 @@ export class ArtifactCommitFailedError extends Data.TaggedError("ArtifactCommitF
     );
     if (sidecars.length > 0) {
       lines.push(
-        `Formatting the JSON sidecar (${sidecars.join(", ")}) is safe: phax compares its parsed document with the Markdown, not its bytes.`,
+        `  formatting the JSON sidecar ${sidecars.map((path) => `\`${path}\``).join(", ")} is safe, because phax compares its parsed document with the Markdown, not its bytes`,
       );
     }
     return lines.join("\n");
@@ -988,12 +1020,12 @@ export class PlanStaleError extends Data.TaggedError("PlanStaleError")<{
   verdict: PlanStalenessVerdict;
 }> {
   override get message(): string {
-    const remedy = `re-approve with "phax artifact approve ${this.path}"`;
+    const remedy = `help: re-approve it with \`phax artifact approve ${this.path}\``;
     if (this.verdict.kind === "missing-record") {
-      return `${this.path} is stale: ${this.verdict.detail} — ${remedy}`;
+      return [`\`${this.path}\` is stale: ${this.verdict.detail}`, remedy].join("\n");
     }
     if (this.verdict.kind === "fresh") {
-      return `${this.path} is fresh`;
+      return `\`${this.path}\` is fresh`;
     }
     const lines = this.verdict.evidence.map((e) => {
       if (e.reason === "spec-changed") return `spec-changed: ${e.specPath} changed since approval`;
@@ -1002,7 +1034,7 @@ export class PlanStaleError extends Data.TaggedError("PlanStaleError")<{
       }
       return "self-changed: the plan itself changed since approval";
     });
-    return `${this.path} is stale (${lines.join("; ")}) — ${remedy}`;
+    return [`\`${this.path}\` is stale`, ...lines.map((line) => `  ${line}`), remedy].join("\n");
   }
 }
 
@@ -1023,7 +1055,10 @@ export class ShortNameMismatchError extends Data.TaggedError("ShortNameMismatchE
   planShortName: string;
 }> {
   override get message(): string {
-    return `Short name mismatch: argument "${this.argument}" does not match plan short name "${this.planShortName}"`;
+    return [
+      `the short name \`${this.argument}\` does not match the plan's short name \`${this.planShortName}\``,
+      `help: give \`${this.planShortName}\` as the short name`,
+    ].join("\n");
   }
 }
 
@@ -1032,7 +1067,11 @@ export class InvalidShortNameError extends Data.TaggedError("InvalidShortNameErr
   shortName: string;
 }> {
   override get message(): string {
-    return `Invalid short name "${this.shortName}" in plan: must match ^[a-z][a-z0-9-]*$ (1–64 chars)`;
+    return [
+      `the plan's short name \`${this.shortName}\` is not a run name`,
+      "  a short name matches `^[a-z][a-z0-9-]*$` and has 1 to 64 characters",
+      "help: give the plan a short name that matches",
+    ].join("\n");
   }
 }
 
@@ -1083,7 +1122,12 @@ export class LegacyRunRefusedError extends Data.TaggedError("LegacyRunRefusedErr
   release: string;
 }> {
   override get message(): string {
-    return `Run "${this.run}" was started by an earlier phax (run-status ${this.stamp}), whose run state phax ${this.release} does not write. Finish or archive it with phax ${LAST_WRITING_RELEASE[this.stamp]}, the last release that writes it, or start the plan again.`;
+    const last = LAST_WRITING_RELEASE[this.stamp];
+    return [
+      `phax ${this.release} does not write the run state of \`${this.run}\`, because an earlier phax started it`,
+      `  its run-status is ${this.stamp}, and phax ${last} is the last release that writes it`,
+      `help: finish or archive the run with phax ${last}, or start the plan again`,
+    ].join("\n");
   }
 }
 
@@ -1100,7 +1144,7 @@ export class RunPhasesUnreadableError extends Data.TaggedError("RunPhasesUnreada
   reason: string;
 }> {
   override get message(): string {
-    return `Cannot read the run's phases: ${this.reason}`;
+    return `the run's phases cannot be read: ${this.reason}`;
   }
 }
 
@@ -1117,7 +1161,7 @@ export class RunPlanUnloadableError extends Data.TaggedError("RunPlanUnloadableE
   reason: string;
 }> {
   override get message(): string {
-    return `Plan error: ${this.reason}`;
+    return `the run's plan does not load: ${this.reason}`;
   }
 }
 
@@ -1128,7 +1172,10 @@ export class RecordedGateProfileMissingError extends Data.TaggedError(
   run: string;
 }> {
   override get message(): string {
-    return `the run recorded no gate profile — an older phax started it. Finish it with the phax release that started it, or archive it with \`phax archive ${this.run} --force\` and run its plan again.`;
+    return [
+      "the run recorded no gate profile, because an older phax started it",
+      `help: finish it with the phax release that started it, or archive it with \`phax archive ${this.run} --force\` and run its plan again`,
+    ].join("\n");
   }
 }
 
@@ -1145,7 +1192,8 @@ export class RecordedGateProfileUndefinedError extends Data.TaggedError(
   override get message(): string {
     return [
       this.undefinedMessage,
-      `  the run recorded it when it started; restore it in phax.json, or archive the run with \`phax archive ${this.run} --force\``,
+      "  the run recorded it when it started",
+      `help: restore it in \`phax.json\`, or archive the run with \`phax archive ${this.run} --force\``,
     ].join("\n");
   }
 }
@@ -1162,7 +1210,7 @@ export class PlanMdUnreadableError extends Data.TaggedError("PlanMdUnreadableErr
   reason: string;
 }> {
   override get message(): string {
-    return `Cannot read plan.md at "${this.path}": ${this.reason}`;
+    return `the run's plan.md at \`${this.path}\` cannot be read: ${this.reason}`;
   }
 }
 
@@ -1171,6 +1219,6 @@ export class InvalidRunIdError extends Data.TaggedError("InvalidRunIdError")<{
   runId: string;
 }> {
   override get message(): string {
-    return "Invalid runId in run-status.json";
+    return "the `runId` that run-status.json records is not a valid run id";
   }
 }

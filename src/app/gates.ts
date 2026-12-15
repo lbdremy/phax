@@ -356,7 +356,7 @@ export function runGates(
         yield* persistGateAttempt();
         yield* Effect.fail(
           new GateStepWroteError({
-            message: `Gate step "${rawCommand}" changed ${changed.join(", ")}: ${GATE_ONLY_READS}`,
+            message: `gate step \`${rawCommand}\` changed ${changed.map((path) => `\`${path}\``).join(", ")}, but ${GATE_ONLY_READS}`,
             command: rawCommand,
             exitCode,
             changed,
@@ -431,7 +431,7 @@ export function runGates(
             rawCommand,
             surface,
             exitCode: result.exitCode,
-            message: `Gate step "${rawCommand}": ${line}`,
+            message: `gate step \`${rawCommand}\`: ${line}`,
             stderr: result.stderr,
             failedPipeCommand,
           });
@@ -475,7 +475,7 @@ export function runGates(
           yield* persistGateAttempt();
           return yield* Effect.fail(
             new GateStepRefusedError({
-              message: `Gate step "${rawCommand}" refused to run: ${report.reason} (remedy: ${report.remedy})`,
+              message: `gate step \`${rawCommand}\` refused to run: ${report.reason}\nhelp: ${report.remedy}`,
               command: rawCommand,
               reason: report.reason,
               remedy: report.remedy,
@@ -494,7 +494,7 @@ export function runGates(
             stepResults.push({ ...step, result: "pass", time });
             return undefined;
           }
-          const message = `Gate step "${rawCommand}" exited ${result.exitCode} with no finding`;
+          const message = `gate step \`${rawCommand}\` exited ${result.exitCode} with no finding`;
           logLines.push(`provider error: ${message}`);
           stepResults.push({ ...step, result: "fail", time });
           return yield* failGate({
@@ -515,7 +515,7 @@ export function runGates(
           rawCommand,
           surface,
           exitCode: result.exitCode,
-          message: `Gate command failed: ${rawCommand} (${count === 1 ? "1 finding" : `${count} findings`})`,
+          message: `gate command \`${rawCommand}\` failed with ${count === 1 ? "1 finding" : `${count} findings`}`,
           reportFindings: { step: position, findings: report.findings },
           stderr: result.stderr,
           failedPipeCommand,
@@ -654,7 +654,7 @@ export function runGates(
           rawCommand,
           surface: step.surface,
           exitCode: result.exitCode,
-          message: `Gate command failed: ${rawCommand} (exit ${result.exitCode})`,
+          message: `gate command \`${rawCommand}\` failed with exit ${result.exitCode}`,
           stderr: result.stderr,
           failedPipeCommand,
         });
@@ -700,7 +700,7 @@ export function runGates(
           rawCommand,
           surface: "acceptance",
           exitCode: error.exitCode ?? -1,
-          message: `Gate step "${rawCommand}": ${error.message}`,
+          message: `gate step \`${rawCommand}\`: ${error.message}`,
           stderr: error.stderrExcerpt ?? "",
           failedPipeCommand: null,
         });

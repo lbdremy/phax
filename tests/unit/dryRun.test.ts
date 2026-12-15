@@ -330,7 +330,7 @@ describe("the hold in the dry run", () => {
     const at = lines.indexOf("Hold: listed");
     expect(at).toBeGreaterThan(-1);
     expect(lines.slice(at + 1, at + 3)).toEqual([
-      "  phase-04  is the final phase: it already stays open in review_open",
+      "  phase-04  is the final phase, which already stays open in `review_open`",
       "  phase-09  is not a phase of this plan",
     ]);
   });

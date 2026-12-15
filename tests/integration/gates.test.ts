@@ -521,7 +521,7 @@ describe("runGates", () => {
         1,
       );
       const refusal = `a gate-report document carries $schema; this phax reads ${reportUrl}`;
-      expect(error?.message).toBe(`Gate step "node ./audit.mjs": ${refusal}`);
+      expect(error?.message).toBe(`gate step \`node ./audit.mjs\`: ${refusal}`);
       expect(error?.reportFindings).toBeNull();
       expect(log).toContain(`provider error: ${refusal}`);
       expect(saved).toEqual([]);
@@ -531,7 +531,7 @@ describe("runGates", () => {
     it("refuses a newer release by name and lists none of its findings", async () => {
       const { error, log, saved, results } = await gate(stamped([cycle], "99.0.0"), 1);
       const refusal = `gate-report 99.0.0 is newer than this phax (${PHAX_RELEASE}) — upgrade phax to read it; this phax reads ${reportUrl}`;
-      expect(error?.message).toBe(`Gate step "node ./audit.mjs": ${refusal}`);
+      expect(error?.message).toBe(`gate step \`node ./audit.mjs\`: ${refusal}`);
       expect(error?.reportFindings).toBeNull();
       expect(log).toContain(`provider error: ${refusal}`);
       expect(saved).toEqual([]);
@@ -542,7 +542,7 @@ describe("runGates", () => {
       // A made-up stamp below the current one.
       const { error, log, saved, results } = await gate(stamped([cycle], "0.20.0"), 1);
       const refusal = `gate-report 0.20.0 is an older shape — this phax reads ${reportUrl}`;
-      expect(error?.message).toBe(`Gate step "node ./audit.mjs": ${refusal}`);
+      expect(error?.message).toBe(`gate step \`node ./audit.mjs\`: ${refusal}`);
       expect(error?.reportFindings).toBeNull();
       expect(log).toContain(`provider error: ${refusal}`);
       expect(saved).toEqual([]);
@@ -630,7 +630,7 @@ describe("runGates", () => {
       );
 
       expect(outcomes[0]?.reportFindings).toEqual({ step: 1, findings: [wiring, noConsole] });
-      expect(outcomes[0]?.message).toBe("Gate command failed: node ./audit.mjs (2 findings)");
+      expect(outcomes[0]?.message).toBe("gate command `node ./audit.mjs` failed with 2 findings");
       expect(outcomes[0]?.saved).toBe(report([wiring, noConsole]));
       expect(outcomes[1]).toEqual(outcomes[0]);
     });
@@ -1256,7 +1256,7 @@ describe("runGates with a report step", () => {
     expect(err.reportFindings).toBeNull();
     expect(err.exitCode).toBe(2);
     expect(err.logPath).toBe(logPath);
-    expect(err.message).toBe('Gate step "node ./audit.mjs" exited 2 with no finding');
+    expect(err.message).toBe("gate step `node ./audit.mjs` exited 2 with no finding");
     expect(fakeFs.impl.getFile(reportPath)).toBe(stdout);
     expect(attribution.steps).toEqual([
       { command: "node ./audit.mjs", surface: "structural", result: "fail", time: MEASURED_TIME },
@@ -1274,7 +1274,7 @@ describe("runGates with a report step", () => {
 
       const err = failure(result);
       expect(err.reportFindings).toBeNull();
-      expect(err.message.startsWith('Gate step "node ./audit.mjs": ')).toBe(true);
+      expect(err.message.startsWith("gate step `node ./audit.mjs`: ")).toBe(true);
       expect(err.message.endsWith(reportUrl)).toBe(true);
       expect(savedReports(fakeFs)).toEqual([]);
       expect(fakeFs.impl.getFile(logPath)).toContain("provider error: ");
@@ -1310,7 +1310,7 @@ describe("runGates with a report step", () => {
 
       const err = failure(result);
       expect(err.message).toBe(
-        `Gate step "node ./audit.mjs": ${format} is not read by this phax — it reads ${reportUrl}`,
+        `gate step \`node ./audit.mjs\`: ${format} is not read by this phax — it reads ${reportUrl}`,
       );
       expect(err.reportFindings).toBeNull();
       expect(savedReports(fakeFs)).toEqual([]);
@@ -1481,7 +1481,7 @@ describe("runGates with a report step", () => {
           phaseId,
         });
         expect(err.message).toBe(
-          'Gate step "node ./audit.mjs" refused to run: the checks need hw-rules 2, and 1 is installed (remedy: pnpm add -D hw-rules@2)',
+          "gate step `node ./audit.mjs` refused to run: the checks need hw-rules 2, and 1 is installed\nhelp: pnpm add -D hw-rules@2",
         );
         expect(attribution.steps).toEqual([
           {
