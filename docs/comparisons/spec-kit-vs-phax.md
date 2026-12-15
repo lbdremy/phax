@@ -1,15 +1,6 @@
 # GitHub Spec Kit vs. phax
 
-> A side-by-side comparison, last checked on 2026-11-25 against Spec Kit v1.4.4
-> (2026-11-23) — its docs site
-> ([github.github.io/spec-kit](https://github.github.io/spec-kit)), and the
-> [README](https://github.com/github/spec-kit/blob/v1.4.4/README.md),
-> [CHANGELOG](https://github.com/github/spec-kit/blob/v1.4.4/CHANGELOG.md),
-> [docs](https://github.com/github/spec-kit/tree/v1.4.4/docs), bundled
-> [workflows](https://github.com/github/spec-kit/tree/v1.4.4/workflows) and
-> catalogs of `github/spec-kit` at that tag — and phax 0.43.0. Quotes and
-> catalog counts are those of the tag; the default branch was 13 commits
-> ahead that day.
+> This page compares Spec Kit and phax side by side. It was last checked on 2026-11-25 against phax 0.43.0 and Spec Kit v1.4.4, dated 2026-11-23. For Spec Kit, the sources are its docs site ([github.github.io/spec-kit](https://github.github.io/spec-kit)) and the [README](https://github.com/github/spec-kit/blob/v1.4.4/README.md), [CHANGELOG](https://github.com/github/spec-kit/blob/v1.4.4/CHANGELOG.md), [docs](https://github.com/github/spec-kit/tree/v1.4.4/docs), bundled [workflows](https://github.com/github/spec-kit/tree/v1.4.4/workflows) and catalogs of `github/spec-kit` at that tag. The quotes and catalog counts are those of the tag, although the default branch was 13 commits ahead that day.
 
 ## The one-line difference
 
@@ -21,13 +12,7 @@ philosophy; very different enforcement.
 
 ## What Spec Kit is, concretely
 
-You install the `specify` CLI (`uv tool install specify-cli`; Python 3.11+ and
-`uv`, on Linux, macOS or Windows) and run `specify init`, which installs
-commands or skills for the agent you use. The
-[integration list](https://github.com/github/spec-kit/blob/v1.4.4/docs/integrations/index.md)
-has 43 keys: 41 coding agents (Copilot, Claude Code, Codex, Gemini, Cursor,
-Mistral Vibe, …), `generic` for any other agent and `none` for agent-neutral
-scaffolding. Then, inside your agent, you drive:
+You install the `specify` CLI with `uv tool install specify-cli`, which needs Python 3.11+ and `uv` and works on Linux, macOS or Windows. Then you run `specify init`, which installs commands or skills for the agent you use. The [integration list](https://github.com/github/spec-kit/blob/v1.4.4/docs/integrations/index.md) has 43 keys. Of these, 41 are coding agents, among them Copilot, Claude Code, Codex, Gemini, Cursor and Mistral Vibe. The key `generic` stands for any other agent, and `none` gives agent-neutral scaffolding. Then, inside your agent, you drive:
 
 ```text
 /speckit.constitution → /speckit.specify → /speckit.clarify → /speckit.plan
@@ -35,118 +20,28 @@ scaffolding. Then, inside your agent, you drive:
 → /speckit.converge
 ```
 
-(spelled `/speckit-specify` in Copilot's default skills mode and
-`$speckit-specify` on Codex). The
-[command reference](https://github.com/github/spec-kit/blob/v1.4.4/docs/reference/agentic-sdd.md)
-says _"only `/speckit.specify` is strictly required before `/speckit.plan`"_;
-`clarify`, `checklist` and `analyze` are optional "quality gates" that the
-agent runs, and `converge` is append-only: the agent assesses the code against
-spec, plan and tasks and either reports "Converged" or appends the missing
-tasks, so you loop implement → converge. The README asks you to _"Run these
-skills in your agent's chat, not your terminal, one at a time, reviewing each
-result before continuing."_ The steps leave Markdown artifacts in your repo
-(constitution, spec, plan, tasks, checklists).
+Copilot's default skills mode spells these commands as in `/speckit-specify`, and Codex spells them as in `$speckit-specify`. The [command reference](https://github.com/github/spec-kit/blob/v1.4.4/docs/reference/agentic-sdd.md) says _"only `/speckit.specify` is strictly required before `/speckit.plan`"_. `clarify`, `checklist` and `analyze` are optional "quality gates" that the agent runs. `converge` is append-only, because the agent assesses the code against the spec, plan and tasks, and then either reports "Converged" or appends the missing tasks. So you loop through implement → converge. The README asks you to _"Run these skills in your agent's chat, not your terminal, one at a time, reviewing each result before continuing."_ The steps leave Markdown artifacts in your repo, which are the constitution, spec, plan, tasks and checklists.
 
-Spec-Driven Development is one of three ready-made processes: the README's
-headline is _"Build with a spec, fix a bug, or assess an idea — with your
-coding agent."_ Around them Spec Kit ships mechanisms you combine:
+Spec-Driven Development is one of three ready-made processes, and the README's headline is _"Build with a spec, fix a bug, or assess an idea — with your coding agent."_ Around these processes, Spec Kit ships mechanisms that you combine:
 
-- **Extensions** add commands, and hooks before and after each core command.
-  Five are first-party and opt-in: `git`, `github`, `agent-context`, `bug`
-  (assess → fix → test, ending in a verdict of `verified`, `partial` or
-  `failed`) and `assess` (intake → research → define → shape → decide, ending
-  in `go`, `needs-clarification` or `kill`). The
-  [community catalog](https://github.com/github/spec-kit/blob/v1.4.4/extensions/catalog.community.json)
-  lists 204 extensions; it is discovery-only, and maintainers _"do **not
-  review, audit, endorse, or support the extension code itself**"_.
-  **Presets** (2 first-party, 44 in the community catalog) replace templates,
-  commands and scripts in priority-ordered layers; **bundles** install a set
-  of extensions, presets, workflows and step types together.
-- **Workflows** are YAML definitions that `specify workflow run` executes from
-  your terminal: _"They chain agent commands, prompts, shell tasks, control
-  flow, and human review gates into repeatable, resumable runs."_
-  ([overview](https://github.com/github/spec-kit/blob/v1.4.4/docs/workflows/overview.md)).
-  The
-  [built-in step types](https://github.com/github/spec-kit/blob/v1.4.4/docs/workflow-steps/types.md)
-  are `command`, `prompt`, `shell`, `gate`, `if`, `switch`, `while`,
-  `do-while`, `fan-out`, `fan-in`, `workflow` (a call to another workflow),
-  `github`, `init` and `slot`; an overlay inserts, replaces or removes steps
-  of an installed workflow without forking it.
-  - **What it dispatches.** A `command` or `prompt` step starts the agent's own
-    CLI (for Claude Code, `claude -p <prompt>`), so it needs _"an integration
-    capable of CLI execution"_; seven integration guides (Cline, Firebender,
-    Kilo Code, Lingma, Trae, Zed and `generic`) say theirs does not support
-    it. A step can name its `integration` and `model`, and a
-    `reasoning_effort` on Copilot, Codex and Claude Code. A `shell` step runs
-    a local command. A `fan-out` step runs one step per item, in sequence by
-    default and concurrently when `max_concurrency` is above 1.
-  - **What halts a run.** _"By default, any step that returns
-    `StepResult(status=StepStatus.FAILED, ...)` at runtime halts the entire
-    run — most commonly a `shell` or `command` step exiting non-zero."_
-    ([API reference](https://github.com/github/spec-kit/blob/v1.4.4/docs/workflows/api.md)).
-    With `continue_on_error: true` on a step, the failure is recorded and the
-    run goes on. A `gate` asks for a verdict on an interactive terminal and
-    pauses the run otherwise; a rejection aborts by default, or skips, or
-    pauses for a retry.
-  - **State and JSON.** Each run has an id and a folder,
-    `.specify/workflows/runs/<run_id>/`, with `state.json` (step progress and
-    outputs), `inputs.json` and `log.jsonl`. A run is `created`, `running`,
-    `completed`, `paused`, `failed` or `aborted`; `specify workflow resume`
-    continues a paused or failed one, and `run`, `resume` and `status` print
-    one JSON object under `--json`
-    ([CLI reference](https://github.com/github/spec-kit/blob/v1.4.4/docs/workflows/cli.md)).
-    A paused gate can be answered without a terminal: `specify workflow resume
-    <run_id> --input speckit_review_spec_verdict=approve`.
-  - **What ships.** Three
-    [workflows](https://github.com/github/spec-kit/tree/v1.4.4/workflows):
-    `speckit` (specify → **review-spec gate** → plan → **review-plan gate** →
-    tasks → implement), `bugfix` (assess → review gate → fix → test) and
-    `assess` (five agent steps, then a review gate). Every step in them is an
-    agent command or a human gate: none has a `shell` step, so no test or lint
-    command runs unless you add one, in your own workflow or with an overlay
-    (the overlay docs insert a `ruff check` step after `implement` as their
-    example).
-- **Git is opt-in.** _"Git repository initialization and branching are managed
-  by the **git extension**, which is not installed by default."_ Once added
-  (`specify extension add git`), it creates a feature branch before `specify`
-  and can commit before and after each command, every auto-commit being off
-  by default. Worktree isolation is not in core; two community extensions
-  offer it.
-- **An MCP server** (`specify mcp`), experimental and stdio-only, exposes
-  read-only tools; it _"does not expose mutations, installation or update
-  operations, workflow execution, confirmations, or access tiers"_.
+- **Extensions** add commands, and hooks before and after each core command. Five extensions are first-party and opt-in, which are `git`, `github`, `agent-context`, `bug` and `assess`. `bug` runs assess → fix → test and ends in a verdict of `verified`, `partial` or `failed`. `assess` runs intake → research → define → shape → decide and ends in `go`, `needs-clarification` or `kill`. The [community catalog](https://github.com/github/spec-kit/blob/v1.4.4/extensions/catalog.community.json) lists 204 extensions. It is discovery-only, and its maintainers _"do **not review, audit, endorse, or support the extension code itself**"_. **Presets** replace templates, commands and scripts in priority-ordered layers, and there are 2 first-party presets and 44 in the community catalog. **Bundles** install a set of extensions, presets, workflows and step types together.
+- **Workflows** are YAML definitions that `specify workflow run` executes from your terminal. The [overview](https://github.com/github/spec-kit/blob/v1.4.4/docs/workflows/overview.md) says _"They chain agent commands, prompts, shell tasks, control flow, and human review gates into repeatable, resumable runs."_ The [built-in step types](https://github.com/github/spec-kit/blob/v1.4.4/docs/workflow-steps/types.md) are `command`, `prompt`, `shell`, `gate`, `if`, `switch`, `while`, `do-while`, `fan-out`, `fan-in`, `workflow`, `github`, `init` and `slot`, where a `workflow` step calls another workflow. An overlay inserts, replaces or removes steps of an installed workflow without forking it.
+  - **What it dispatches.** A `command` or `prompt` step starts the agent's own CLI, which for Claude Code is `claude -p <prompt>`. So the step needs _"an integration capable of CLI execution"_, and seven integration guides say that theirs does not support it. They are Cline, Firebender, Kilo Code, Lingma, Trae, Zed and `generic`. A step can name its `integration` and `model`, and on Copilot, Codex and Claude Code it can also name a `reasoning_effort`. A `shell` step runs a local command. A `fan-out` step runs one step per item, in sequence by default, and concurrently when `max_concurrency` is above 1.
+  - **What halts a run.** The [API reference](https://github.com/github/spec-kit/blob/v1.4.4/docs/workflows/api.md) says _"By default, any step that returns `StepResult(status=StepStatus.FAILED, ...)` at runtime halts the entire run — most commonly a `shell` or `command` step exiting non-zero."_ When a step sets `continue_on_error: true`, its failure is recorded and the run goes on. A `gate` asks for a verdict on an interactive terminal, and it pauses the run when there is none. A rejection aborts the run by default, but it can instead skip, or pause for a retry.
+  - **State and JSON.** Each run has an id and a folder, `.specify/workflows/runs/<run_id>/`. The folder holds `state.json`, which records step progress and outputs, as well as `inputs.json` and `log.jsonl`. A run is `created`, `running`, `completed`, `paused`, `failed` or `aborted`. `specify workflow resume` continues a paused or failed run, and `run`, `resume` and `status` print one JSON object under `--json`, as the [CLI reference](https://github.com/github/spec-kit/blob/v1.4.4/docs/workflows/cli.md) says. A paused gate can be answered without a terminal, with `specify workflow resume <run_id> --input speckit_review_spec_verdict=approve`.
+  - **What ships.** Spec Kit ships three [workflows](https://github.com/github/spec-kit/tree/v1.4.4/workflows). `speckit` runs specify → **review-spec gate** → plan → **review-plan gate** → tasks → implement. `bugfix` runs assess → review gate → fix → test, and `assess` runs five agent steps and then a review gate. Every step in them is an agent command or a human gate, and none of them is a `shell` step. So no test or lint command runs unless you add one, either in your own workflow or with an overlay. The overlay docs give that as their example, with a `ruff check` step inserted after `implement`.
+- **Git is opt-in.** The docs say _"Git repository initialization and branching are managed by the **git extension**, which is not installed by default."_ Once you add the extension with `specify extension add git`, it creates a feature branch before `specify`. It can also commit before and after each command, but every auto-commit is off by default. Worktree isolation is not in core, and two community extensions offer it.
+- **An MCP server** runs with `specify mcp`. It is experimental and stdio-only, and it exposes read-only tools. It _"does not expose mutations, installation or update operations, workflow execution, confirmations, or access tiers"_.
 
-The _runtime is still your agent_, working in your normal tree. The docs are
-explicit that workflows add no sandbox: _"a `shell` step runs a local command
-with **your** privileges. There is no capability sandbox"_. What an agent step
-may do depends on the integration: the Claude Code adapter _"does not add a
-permission-bypass flag itself"_, while Copilot dispatch _"adds `--yolo` by
-default"_.
+The _runtime is still your agent_, which works in your normal tree. The docs are explicit that workflows add no sandbox, and they say _"a `shell` step runs a local command with **your** privileges. There is no capability sandbox"_. What an agent step may do depends on the integration. The Claude Code adapter _"does not add a permission-bypass flag itself"_, while Copilot dispatch _"adds `--yolo` by default"_.
 
-Spec Kit is MIT-licensed and lives in the `github` organization. The
-repository has 151,334 stars and 13,602 forks; 1.0.0 was released on
-2026-08-21, and the docs landing page counts _"320+ contributors"_.
+Spec Kit is MIT-licensed, and it lives in the `github` organization. The repository has 151,334 stars and 13,602 forks. Version 1.0.0 was released on 2026-08-21, and the docs landing page counts _"320+ contributors"_.
 
 ## What phax is, concretely
 
-A compiled CLI (Node launcher + Deno-compiled binary, Effect / TypeScript)
-that **drives** an AI coding agent (Claude Code by default; Codex and Mistral
-Vibe once enabled) through isolated, gated phases. You write a spec and a
-`plan.md` — with the bundled skills, or headlessly with `phax artifact new
-spec|plan --headless --brief` — decide their open questions on the record and
-approve them. `phax run` refuses a plan that is not Approved or has gone Stale,
-then executes each phase in its **own git worktree**, runs your **gate profile**
-(your typecheck, tests, lint) after each phase with a same-session fix loop, and
-reconciles the planned files against the actual diff. A plan can put
-[acceptance tests](../acceptance-phases.md) first: one phase writes them, and a
-later phase must pass them unchanged. The run stops at `review_open` with a
-review handoff, an optional compliance review and code review whose
-[findings](../findings.md) each get an id and a fate, and an optional GitHub PR.
-With records on, every phase leaves its gate results, reconciliation, diff and
-handoff on a `phax/records/v1` branch; every run keeps a cost ledger, and
-[`phax plans estimate`](../plan-estimate.md) prices a plan before it runs. Every
-command answers JSON with a schema under `--json`. phax _is_ the runtime; it
-spawns the agent headlessly, in the foreground, one phase after another.
+phax is a compiled CLI, made of a Node launcher and a Deno-compiled binary, and written with Effect and TypeScript. It **drives** an AI coding agent through isolated, gated phases. That agent is Claude Code by default, and it can be Codex or Mistral Vibe once you enable them. You write a spec and a `plan.md`, either with the bundled skills or headlessly with `phax artifact new spec|plan --headless --brief`. You then decide their open questions on the record and approve them. `phax run` refuses a plan that is not Approved or that has gone Stale. Otherwise it executes each phase in its **own git worktree**, and after each phase it runs your **gate profile**, which is your typecheck, tests and lint, with a same-session fix loop. It also reconciles the planned files against the actual diff.
+
+A plan can put [acceptance tests](../acceptance-phases.md) first. One phase then writes them, and a later phase must pass them unchanged. The run stops at `review_open` with a review handoff, an optional compliance review and code review, and an optional GitHub PR. Each [finding](../findings.md) of those reviews gets an id and a fate. When records are on, every phase leaves its gate results, reconciliation, diff and handoff on a `phax/records/v1` branch. Every run keeps a cost ledger, and [`phax plans estimate`](../plan-estimate.md) prices a plan before it runs. Every command answers JSON with a schema under `--json`. phax _is_ the runtime, and it spawns the agent headlessly, in the foreground, one phase after another.
 
 ## Side-by-side
 
@@ -177,20 +72,10 @@ spawns the agent headlessly, in the foreground, one phase after another.
 
 ## The key distinction
 
-The workflows _rhyme_ — both are spec → plan → tasks/phases → implement with
-review gates, and with its workflow engine Spec Kit, too, can start the agent
-from a program. The difference is still **what a gate means, and who has to
-put it there**:
+The workflows _rhyme_. Both are spec → plan → tasks/phases → implement with review gates, and with its workflow engine, Spec Kit too can start the agent from a program. The difference is still **what a gate means, and who has to put it there**:
 
-- **Spec Kit gate** = "a human reads the artifact and approves," plus prompts
-  the agent runs on its own work (`analyze`, `checklist`, `converge`). A
-  workflow _can_ add a `shell` step that runs your linter or tests, and its
-  non-zero exit then halts the run; none of the three bundled workflows has
-  one, and such a step runs in your tree with your privileges.
-- **phax gate** = "the phase's code typechecks and tests pass, or the phase
-  fails and the agent loops to fix it." Enforcement is a real process exit
-  code after every phase of every run, in the phase's own worktree, with
-  deterministic reconciliation of plan-vs-actual.
+- A **Spec Kit gate** means "a human reads the artifact and approves," together with prompts that the agent runs on its own work, which are `analyze`, `checklist` and `converge`. A workflow _can_ add a `shell` step that runs your linter or tests, and a non-zero exit of that step then halts the run. But none of the three bundled workflows has such a step, and such a step runs in your tree with your privileges.
+- A **phax gate** means "the phase's code typechecks and tests pass, or the phase fails and the agent loops to fix it." The enforcement is a real process exit code after every phase of every run, in the phase's own worktree, and it comes with a deterministic reconciliation of the plan against what actually changed.
 
 So Spec Kit is closer to a **shared SDD discipline + prompt library + process
 platform** you layer onto the agent you already use; phax is **verified
@@ -200,46 +85,21 @@ standardizes the _execution and verification_.
 
 ## Where Spec Kit is ahead today
 
-- It installs into 41 coding agents, plus a `generic` integration and an
-  agent-neutral `none`, and a project switches agent with `specify integration
-  switch <key>`; phax drives three agent CLIs.
-- It has an extension mechanism (commands, and hooks before and after each
-  core command), with five first-party extensions and a community catalog of
-  204; phax has commands you configure for its gate and its planners, no way
-  to add a command and no catalog.
-- Presets replace its templates, commands and terminology in priority-ordered
-  layers (44 in the community catalog), and an organization can host a private
-  catalog; phax's spec and plan formats are fixed.
-- It has a workflow engine whose steps you define: agent commands, prompts,
-  shell commands, human gates, branches, loops, fan-out and calls to other
-  workflows, with overlays and installable step types; phax's sequence is
-  fixed: the phases of the plan, a gate after each.
-- A `fan-out` step runs its items concurrently when `max_concurrency` is
-  above 1; phax runs a plan's phases one after another.
-- It ships two flows that need neither a spec nor a plan: `bug` (assess → fix
-  → test) and `assess` (intake → research → define → shape → decide); phax
-  runs only an approved plan.
-- Its `github` extension turns a feature's `tasks.md` into GitHub issues; phax
-  has no issue-tracker integration.
-- It has an MCP server (`specify mcp`, experimental, read-only tools); phax
-  has none.
-- It runs on Windows as well as Linux and macOS, with Bash, PowerShell and
-  Python variants of its scripts; phax ships macOS and Linux binaries only.
-- It has been 1.x since 2026-08-21, with 151,334 stars, 13,602 forks and, by
-  its own docs, "320+ contributors"; phax is a single-maintainer, pre-1.0
-  project.
+- It installs into 41 coding agents, as well as a `generic` integration and an agent-neutral `none`, and a project switches agent with `specify integration switch <key>`. phax drives three agent CLIs.
+- It has an extension mechanism, which adds commands, and hooks before and after each core command. There are five first-party extensions and a community catalog of 204. phax has commands that you configure for its gate and its planners, but it has no way to add a command and no catalog.
+- Presets replace its templates, commands and terminology in priority-ordered layers, and the community catalog holds 44 of them. An organization can also host a private catalog. phax's spec and plan formats are fixed.
+- It has a workflow engine whose steps you define. The steps can be agent commands, prompts, shell commands, human gates, branches, loops, fan-out and calls to other workflows, and the engine has overlays and installable step types. phax's sequence is fixed, because it is the phases of the plan, with a gate after each.
+- A `fan-out` step runs its items concurrently when `max_concurrency` is above 1. phax runs a plan's phases one after another.
+- It ships two flows that need neither a spec nor a plan. `bug` runs assess → fix → test, and `assess` runs intake → research → define → shape → decide. phax runs only an approved plan.
+- Its `github` extension turns a feature's `tasks.md` into GitHub issues. phax has no issue-tracker integration.
+- It has an MCP server, `specify mcp`, which is experimental and has read-only tools. phax has none.
+- It runs on Windows as well as Linux and macOS, with Bash, PowerShell and Python variants of its scripts. phax ships macOS and Linux binaries only.
+- It has been 1.x since 2026-08-21. It has 151,334 stars and 13,602 forks, and its own docs count "320+ contributors". phax is a single-maintainer, pre-1.0 project.
 
 ## When each fits
 
-- **Spec Kit** if you want a process that meets you where you already work,
-  across many assistants, with people in the review loop, a large extension
-  ecosystem, flows for bugs and ideas as well as features, and the option to
-  script the process as a workflow with the checks you choose.
-- **phax** if you want each step of an approved change to pass your own
-  commands before the next one starts, in its own worktree, with a
-  file-by-file account of plan against diff, a fate for every review finding
-  and a history in Git — i.e., you trade agent breadth, ecosystem and a
-  process you can reshape for a gate and a reconciliation on every phase.
+- **Spec Kit** fits if you want a process that meets you where you already work, across many assistants, with people in the review loop. It also gives you a large extension ecosystem, flows for bugs and ideas as well as features, and the option to script the process as a workflow with the checks you choose.
+- **phax** fits if you want each step of an approved change to pass your own commands before the next one starts, in its own worktree. With it you get a file-by-file account of the plan against the diff, a fate for every review finding and a history in Git. In other words, you trade the breadth of agents, the ecosystem and a process you can reshape for a gate and a reconciliation on every phase.
 
 ## Two things worth noting
 
@@ -253,15 +113,4 @@ standardizes the _execution and verification_.
    `shell` step runs any command, so a workflow can call `phax run --plan
    <plan> --json`, and a non-zero exit halts the workflow run. No such
    workflow ships with either tool.
-2. **Relative to OpenSpec, and to the "review-by-trajectory" idea** (see
-   [`openspec-vs-phax.md`](./openspec-vs-phax.md) and
-   [`docs/ideas/desktop-app.md`](../ideas/desktop-app.md), not on the
-   roadmap): OpenSpec sits where Spec Kit's manual flow does — skills and
-   Markdown artifacts driven from inside your agent — and Spec Kit goes
-   further on the run side, with a workflow engine that starts the agent's CLI
-   and keeps the state of each run. Spec Kit lives at "structure the prompts,
-   artifacts and process"; phax lives at "make execution isolated and gates
-   mechanical." The idea's _"approve the trajectory, not the diff"_ is a step
-   beyond **both**: it presumes a gate result, a reconciliation and a record
-   for every phase, which phax produces and a Spec Kit workflow has only where
-   its author adds the steps, then makes them the primary review surface.
+2. **Relative to OpenSpec, and to the "review-by-trajectory" idea.** [`openspec-vs-phax.md`](./openspec-vs-phax.md) compares OpenSpec with phax, and [`docs/ideas/desktop-app.md`](../ideas/desktop-app.md) describes the idea, which is not on the roadmap. OpenSpec sits where Spec Kit's manual flow does, with skills and Markdown artifacts driven from inside your agent. Spec Kit goes further on the run side, with a workflow engine that starts the agent's CLI and keeps the state of each run. Spec Kit lives at "structure the prompts, artifacts and process", while phax lives at "make execution isolated and gates mechanical." The idea's _"approve the trajectory, not the diff"_ is a step beyond **both**. It presumes a gate result, a reconciliation and a record for every phase, and then it makes them the primary review surface. phax produces those for every phase, while a Spec Kit workflow has them only where its author adds the steps.

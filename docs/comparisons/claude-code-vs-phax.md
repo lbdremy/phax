@@ -1,11 +1,6 @@
 # Claude Code vs. phax
 
-> A side-by-side comparison, last checked on 2026-11-25 against Claude Code
-> 2.1.332 (2026-11-25) — its
-> [changelog](https://code.claude.com/docs/en/changelog) and its docs, from
-> [Run agents in parallel](https://code.claude.com/docs/en/agents) to
-> [Claude Ship](https://code.claude.com/docs/en/claude-ship), each page linked
-> where it is quoted below — and phax 0.43.0.
+> This page compares Claude Code and phax side by side. It was last checked on 2026-11-25 against phax 0.43.0 and Claude Code 2.1.332, dated 2026-11-25. For Claude Code, the sources are its [changelog](https://code.claude.com/docs/en/changelog) and its docs, from [Run agents in parallel](https://code.claude.com/docs/en/agents) to [Claude Ship](https://code.claude.com/docs/en/claude-ship), and each page is linked where it is quoted below.
 
 ## The one-line difference
 
@@ -20,82 +15,21 @@ alone, and what it costs.
 
 ## What Claude Code gives you on its own, concretely
 
-- **Delegation.** There are "five ways to work on several tasks at once:
-  subagents, agent view, agent teams, dynamic workflows, and projects"
-  ([Run agents in parallel](https://code.claude.com/docs/en/agents)). A
-  [subagent](https://code.claude.com/docs/en/sub-agents) "does that work in its
-  own context and returns only the summary";
-  [agent teams](https://code.claude.com/docs/en/agent-teams) are "experimental
-  and disabled by default"; a
-  [dynamic workflow](https://code.claude.com/docs/en/workflows) is a script
-  Claude writes, with "Up to 16 concurrent agents by default" and "1,000 agents
-  total per run". And: "In every approach the workers are Claude sessions."
-- **Planning.** In
-  [plan mode](https://code.claude.com/docs/en/permission-modes#analyze-before-you-edit-with-plan-mode)
-  "Claude reads files, runs shell commands to explore, and writes a plan, but
-  does not edit your source"; approving it in the session starts the edits.
-- **Deciding "done".** "Hooks are user-defined shell commands"
-  ([hooks](https://code.claude.com/docs/en/hooks-guide)). A `Stop` hook that
-  exits 2 sends Claude back to work, up to a cap: "Claude Code overrides a Stop
-  hook after it blocks eight times in a row with no tool call from Claude in
-  between." In agent teams, `TaskCompleted` "runs when a task is being marked
-  complete. Exit with code 2 to prevent completion and send feedback."
-  [`/goal`](https://code.claude.com/docs/en/goal) keeps Claude working until a
-  condition holds, "so completion is decided by a fresh model rather than the
-  one doing the work"; that evaluator "doesn't run commands or read files
-  independently".
-- **Isolation.**
-  [`claude --worktree`](https://code.claude.com/docs/en/worktrees) starts a
-  session in a Git worktree, a subagent takes `isolation: worktree`, and
-  `/batch` splits a change "into 5 to 30 worktree-isolated subagents". The
-  [Bash sandbox](https://code.claude.com/docs/en/sandboxing) "covers shell
-  commands only. Claude's file tools, MCP servers, and hooks run outside it."
-- **Review.**
-  [`/code-review`](https://code.claude.com/docs/en/code-review-local) reviews a
-  diff in a subagent, on any plan.
-  [`/ship`](https://code.claude.com/docs/en/ship-command) (2.1.330 or later)
-  opens the pull request, reviews it, then watches it and "pushes fixes"; then
-  "merge it yourself".
-  [Claude Ship](https://code.claude.com/docs/en/claude-ship) hosts that chain
-  for Team and Enterprise plans:
-  [Code Review](https://code.claude.com/docs/en/code-review) "doesn't approve or
-  block the pull request" by itself and works "without building or running your
-  code"; [PR Steward](https://code.claude.com/docs/en/pr-steward) "is designed
-  not to approve or merge pull requests"; the
-  [Claude Approvals](https://code.claude.com/docs/en/approvals) check follows a
-  policy in `.claude/approvals.yml`, whose conditions "can't read CI results",
-  and "blocks a merge only where you make it a required check in GitHub".
-- **Records and a caller's interface.**
-  [Transcripts](https://code.claude.com/docs/en/claude-directory) are JSONL
-  files under `~/.claude/projects/`, deleted after 30 days by default;
-  [checkpoints](https://code.claude.com/docs/en/checkpointing) "are designed for
-  quick, session-level recovery".
-  [`claude -p`](https://code.claude.com/docs/en/headless) "exits with code 0 on
-  success and a non-zero code when the run fails", and its JSON output "includes
-  `total_cost_usd` and a per-model cost breakdown".
+- **Delegation.** [Run agents in parallel](https://code.claude.com/docs/en/agents) lists "five ways to work on several tasks at once: subagents, agent view, agent teams, dynamic workflows, and projects". A [subagent](https://code.claude.com/docs/en/sub-agents) "does that work in its own context and returns only the summary". [Agent teams](https://code.claude.com/docs/en/agent-teams) are "experimental and disabled by default". A [dynamic workflow](https://code.claude.com/docs/en/workflows) is a script that Claude writes, with "Up to 16 concurrent agents by default" and "1,000 agents total per run". And the docs add: "In every approach the workers are Claude sessions."
+- **Planning.** In [plan mode](https://code.claude.com/docs/en/permission-modes#analyze-before-you-edit-with-plan-mode), "Claude reads files, runs shell commands to explore, and writes a plan, but does not edit your source". When you approve the plan in the session, the edits start.
+- **Deciding "done".** The [hooks](https://code.claude.com/docs/en/hooks-guide) guide says "Hooks are user-defined shell commands". A `Stop` hook that exits 2 sends Claude back to work, but only up to a cap, because "Claude Code overrides a Stop hook after it blocks eight times in a row with no tool call from Claude in between." In agent teams, `TaskCompleted` "runs when a task is being marked complete. Exit with code 2 to prevent completion and send feedback." [`/goal`](https://code.claude.com/docs/en/goal) keeps Claude working until a condition holds, "so completion is decided by a fresh model rather than the one doing the work". That evaluator "doesn't run commands or read files independently".
+- **Isolation.** [`claude --worktree`](https://code.claude.com/docs/en/worktrees) starts a session in a Git worktree, and a subagent takes `isolation: worktree`. `/batch` splits a change "into 5 to 30 worktree-isolated subagents". The [Bash sandbox](https://code.claude.com/docs/en/sandboxing) "covers shell commands only. Claude's file tools, MCP servers, and hooks run outside it."
+- **Review.** [`/code-review`](https://code.claude.com/docs/en/code-review-local) reviews a diff in a subagent, on any plan. [`/ship`](https://code.claude.com/docs/en/ship-command), in 2.1.330 or later, opens the pull request and reviews it. Then it watches the pull request and "pushes fixes", and after that you "merge it yourself". [Claude Ship](https://code.claude.com/docs/en/claude-ship) hosts that chain for Team and Enterprise plans:
+  - [Code Review](https://code.claude.com/docs/en/code-review) "doesn't approve or block the pull request" by itself, and it works "without building or running your code".
+  - [PR Steward](https://code.claude.com/docs/en/pr-steward) "is designed not to approve or merge pull requests".
+  - The [Claude Approvals](https://code.claude.com/docs/en/approvals) check follows a policy in `.claude/approvals.yml`, whose conditions "can't read CI results". The check "blocks a merge only where you make it a required check in GitHub".
+- **Records and a caller's interface.** [Transcripts](https://code.claude.com/docs/en/claude-directory) are JSONL files under `~/.claude/projects/`, and they are deleted after 30 days by default. [Checkpoints](https://code.claude.com/docs/en/checkpointing) "are designed for quick, session-level recovery". [`claude -p`](https://code.claude.com/docs/en/headless) "exits with code 0 on success and a non-zero code when the run fails", and its JSON output "includes `total_cost_usd` and a per-model cost breakdown".
 
 ## What phax is, concretely
 
-A compiled CLI that **drives** an AI coding agent (Claude Code by default; Codex
-and Mistral Vibe once enabled) through isolated, gated phases. You write a spec
-and a `plan.md` — with the bundled skills in your agent, or headlessly with
-`phax artifact new spec|plan --headless --brief` (experimental) — and approve
-them. `phax run` refuses a plan that is not Approved or has gone Stale, then
-runs each phase in its **own Git worktree**, on a branch made from the previous
-phase, with the model and effort the plan gives it. After each phase phax itself
-runs your **gate profile** (your typecheck, tests, lint): a red gate goes back
-to the same agent session, within a fix budget, and the phase commits only when
-the gate is green. phax then reconciles the files the phase planned with the
-files it changed. A plan can give [acceptance tests](../acceptance-phases.md) a
-phase of their own, judged apart from the phase that must pass them. The run
-stops at `review_open` with a review handoff, an optional compliance review
-against the plan, an optional read-only code review whose
-[findings](../findings.md) each get a fate, and an optional GitHub pull request.
-With records on, every phase leaves its manifest, gate results, reconciliation,
-diff, handoff and transcript on a `phax/records/v1` branch. Every command
-answers [JSON with a schema](../json-output.md) under `--json`, so the one
-delegating can be a person or another agent
-([Delegating from an agent](../delegating.md)).
+phax is a compiled CLI that **drives** an AI coding agent through isolated, gated phases. That agent is Claude Code by default, and it can be Codex or Mistral Vibe once you enable them. You write a spec and a `plan.md` and approve them. You write them either with the bundled skills in your agent, or headlessly with `phax artifact new spec|plan --headless --brief`, which is experimental. `phax run` refuses a plan that is not Approved or that has gone Stale. Otherwise it runs each phase in its **own Git worktree**, on a branch made from the previous phase, with the model and effort that the plan gives the phase.
+
+After each phase, phax itself runs your **gate profile**, which is your typecheck, tests and lint. A red gate goes back to the same agent session, within a fix budget, and the phase commits only when the gate is green. phax then reconciles the files that the phase planned with the files that it changed. A plan can give [acceptance tests](../acceptance-phases.md) a phase of their own, and they are then judged apart from the phase that must pass them. The run stops at `review_open` with a review handoff, an optional compliance review against the plan, an optional read-only code review and an optional GitHub pull request. Each [finding](../findings.md) of the code review gets a fate. When records are on, every phase leaves its manifest, gate results, reconciliation, diff, handoff and transcript on a `phax/records/v1` branch. Every command answers [JSON with a schema](../json-output.md) under `--json`, so the one who delegates can be a person or another agent, as [Delegating from an agent](../delegating.md) describes.
 
 ## Side-by-side
 
@@ -120,19 +54,10 @@ delegating can be a person or another agent
 
 ## The key distinction
 
-Claude Code already holds every part a delegation needs: workers, a place to
-plug in a check, a reviewer. The difference is **who holds the check, and what
-is left afterwards**:
+Claude Code already holds every part that a delegation needs, which are workers, a place to plug in a check and a reviewer. The difference is **who holds the check, and what is left afterwards**:
 
-- **Claude Code alone**: the check is something you add to the agent. A hook is
-  yours to write; a `Stop` hook is overridden after eight blocks in a row with
-  no tool call; the `/goal` evaluator "can only judge what Claude has already
-  surfaced in the conversation". What happened is in a transcript on your
-  machine. For a great deal of work that is enough, with no setup.
-- **Through phax**: the check sits outside the agent. A program that is not the
-  agent starts each session, runs your commands itself, commits a phase only
-  when they pass, compares the files touched with the plan and writes what it
-  saw to a Git branch. The agent saying it is done never moves the run forward.
+- With **Claude Code alone**, the check is something that you add to the agent. A hook is yours to write, and a `Stop` hook is overridden after eight blocks in a row with no tool call. The `/goal` evaluator "can only judge what Claude has already surfaced in the conversation". What happened is in a transcript on your machine. For a great deal of work that is enough, and it needs no setup.
+- **Through phax**, the check sits outside the agent. A program that is not the agent starts each session and runs your commands itself. It commits a phase only when those commands pass, compares the files touched with the plan, and writes what it saw to a Git branch. The agent saying that it is done never moves the run forward.
 
 So Claude Code is closer to **a capable colleague with a team of its own and its
 own ways of checking its work**, which you can equip further with hooks; phax is
@@ -141,58 +66,21 @@ checks after every phase and keeps the results in Git.
 
 ## Where Claude Code alone is ahead today
 
-- **Starting at once.** One prompt starts the work. phax runs nothing without an
-  Approved spec and an Approved plan.
-- **Parallel work inside one task.** Parallel subagents, `/batch`, and dynamic
-  workflows whose agents can "adversarially review each other's findings before
-  they're reported". phax runs the phases of a run one after another.
-- **Background and detached work.** `claude --bg` and
-  [agent view](https://code.claude.com/docs/en/agent-view) (research preview)
-  keep sessions running with no terminal attached. `phax run` holds the shell
-  that started it until the run stops.
-- **Cloud runs.** A
-  [cloud session](https://code.claude.com/docs/en/claude-code-on-the-web) runs
-  "in an isolated, Anthropic-managed VM" and "keeps running after you close your
-  laptop". phax runs on your machine only.
-- **Scheduled and triggered runs.**
-  [`/loop`](https://code.claude.com/docs/en/scheduled-tasks), Desktop scheduled
-  tasks and [cloud scheduled tasks](https://code.claude.com/docs/en/routines)
-  (research preview). Only a person or a caller's command starts a phax run.
-- **A UI and computer use.** The desktop app, agent view and the web; and
-  [computer use](https://code.claude.com/docs/en/computer-use), a research
-  preview on macOS. phax is a CLI with headless phases and ships neither.
-- **Steering mid-task.** You can redirect a session at any turn. A phax run
-  stops for a person only at a phase the plan declares interactive, or where you
-  asked with `--hold`.
-- **Policy-based approvals and hosted pull request agents.** Claude Approvals,
-  PR Steward and hosted Code Review. phax opens the pull request and stops.
+- **Starting at once.** One prompt starts the work. phax runs nothing without an Approved spec and an Approved plan.
+- **Parallel work inside one task.** Claude Code has parallel subagents, `/batch`, and dynamic workflows whose agents can "adversarially review each other's findings before they're reported". phax runs the phases of a run one after another.
+- **Background and detached work.** `claude --bg` and [agent view](https://code.claude.com/docs/en/agent-view) keep sessions running with no terminal attached, and agent view is a research preview. `phax run` holds the shell that started it until the run stops.
+- **Cloud runs.** A [cloud session](https://code.claude.com/docs/en/claude-code-on-the-web) runs "in an isolated, Anthropic-managed VM" and "keeps running after you close your laptop". phax runs on your machine only.
+- **Scheduled and triggered runs.** Claude Code has [`/loop`](https://code.claude.com/docs/en/scheduled-tasks), Desktop scheduled tasks and [cloud scheduled tasks](https://code.claude.com/docs/en/routines), which are a research preview. Only a person or a caller's command starts a phax run.
+- **A UI and computer use.** Claude Code has the desktop app, agent view and the web. It also has [computer use](https://code.claude.com/docs/en/computer-use), which is a research preview on macOS. phax is a CLI with headless phases, and it ships neither.
+- **Steering mid-task.** You can redirect a session at any turn. A phax run stops for a person only at a phase that the plan declares interactive, or where you asked it to with `--hold`.
+- **Policy-based approvals and hosted pull request agents.** Claude Code has Claude Approvals, PR Steward and hosted Code Review. phax opens the pull request and stops.
 
 ## When each fits
 
-- **Claude Code alone** for short tasks, exploration, fan-out research and
-  audits, work you watch as it happens, and any repository without real
-  automated checks: a gate with nothing to run proves nothing.
-- **Through phax** when the change is large enough to plan in phases, the
-  repository has checks worth trusting, and whoever delegates — you the next
-  morning, or another agent — will not watch the session and needs to read what
-  passed, what left the plan and what became of each review finding.
+- **Claude Code alone** fits short tasks, exploration, fan-out research and audits, and work that you watch as it happens. It also fits any repository without real automated checks, because a gate with nothing to run proves nothing.
+- **Through phax** fits when the change is large enough to plan in phases and the repository has checks worth trusting. It also fits when whoever delegates will not watch the session, whether that is you the next morning or another agent, and needs to read what passed, what left the plan and what became of each review finding.
 
 ## Two things worth noting
 
-1. **You can build a gate yourself with hooks, and the
-   [best practices](https://code.claude.com/docs/en/best-practices#enforce-the-check-with-a-stop-hook)
-   show how.** A `Stop` hook that runs your tests and exits 2 on failure is a
-   few lines of settings. What stays yours: the script reads `stop_hook_active`
-   so it does not loop, Claude Code overrides it after eight blocks in a row
-   with no tool call (a cap you can raise with
-   `CLAUDE_CODE_STOP_HOOK_BLOCK_CAP`), it fires at the end of every turn rather
-   than once per planned step, and its result is a line in a transcript. A scope
-   check, a fix budget and a record per step are more scripts. If one hook
-   covers your need, you do not need phax.
-2. **phax's security mode relies on Claude Code's own controls.** In `secure`
-   mode phax holds Claude Code's file-editing tools to the worktree and allows
-   only your gate commands and the commands you list. It adds no OS sandbox of
-   its own: an allowed command runs with your user's rights. The hooks and deny
-   rules of your personal Claude settings do not run in phax's headless sessions
-   either; a guardrail every session must keep belongs in the repository's
-   committed `.claude/settings.json` ([security](../security.md)).
+1. **You can build a gate yourself with hooks, and the [best practices](https://code.claude.com/docs/en/best-practices#enforce-the-check-with-a-stop-hook) show how.** A `Stop` hook that runs your tests and exits 2 on failure is a few lines of settings. But several things stay yours. The script has to read `stop_hook_active` so that it does not loop. Claude Code overrides the hook after eight blocks in a row with no tool call, and you can raise that cap with `CLAUDE_CODE_STOP_HOOK_BLOCK_CAP`. The hook fires at the end of every turn rather than once per planned step, and its result is a line in a transcript. A scope check, a fix budget and a record per step are more scripts. If one hook covers your need, you do not need phax.
+2. **phax's security mode relies on Claude Code's own controls.** In `secure` mode, phax holds Claude Code's file-editing tools to the worktree, and it allows only your gate commands and the commands you list. It adds no OS sandbox of its own, so an allowed command runs with your user's rights. The hooks and deny rules of your personal Claude settings do not run in phax's headless sessions either. So a guardrail that every session must keep belongs in the repository's committed `.claude/settings.json`, as [security](../security.md) explains.

@@ -1,10 +1,6 @@
 # Codex vs. phax
 
-> A side-by-side comparison, last checked on 2026-11-25 against Codex CLI
-> 0.172.0 (2026-11-24) — its
-> [changelog](https://learn.chatgpt.com/docs/changelog) and its docs, now served
-> at [learn.chatgpt.com/docs](https://learn.chatgpt.com/docs/codex/cli), each
-> page linked where it is quoted below — and phax 0.43.0.
+> This page compares Codex and phax side by side. It was last checked on 2026-11-25 against phax 0.43.0 and Codex CLI 0.172.0, dated 2026-11-24. For Codex, the sources are its [changelog](https://learn.chatgpt.com/docs/changelog) and its docs, which are now served at [learn.chatgpt.com/docs](https://learn.chatgpt.com/docs/codex/cli), and each page is linked where it is quoted below.
 
 ## The one-line difference
 
@@ -19,83 +15,19 @@ what going through phax adds to Codex alone, and what it costs.
 
 ## What Codex gives you on its own, concretely
 
-- **Delegation.** Codex can "run subagent workflows by spawning specialized
-  agents in parallel and then collecting their results in one response", and
-  "Current Codex releases enable subagent workflows by default"
-  ([Subagents](https://learn.chatgpt.com/docs/agent-configuration/subagents)).
-  The aim is to "Return **summaries** from subagents instead of raw intermediate
-  output". A custom agent sets its own `model` and `model_reasoning_effort`. The
-  page asks for care with writes: "agents editing code at once can create
-  conflicts and increase coordination overhead", and custom agent instructions
-  "don't create a separate read-only sandbox".
-- **Planning.** `/plan` switches a chat to plan mode, to "propose an execution
-  plan before implementation work starts"
-  ([CLI reference](https://learn.chatgpt.com/docs/developer-commands?surface=cli)).
-  `/goal` starts Goal mode: "The goal text becomes both the first prompt and the
-  completion criteria for the task"
-  ([Long-running work](https://learn.chatgpt.com/docs/long-running-work)).
-- **Deciding "done".** The same page says to "Write a goal that lets ChatGPT
-  verify its own progress". [Hooks](https://learn.chatgpt.com/docs/hooks) can
-  "Run a custom validation check when a chat turn stops, enforcing standards": a
-  `Stop` hook that returns `decision: "block"` "tells Codex to continue and
-  automatically creates a new continuation prompt". A hook is yours to write,
-  and "Non-managed hooks must be reviewed and trusted before they run". The
-  [guide to agents](https://learn.chatgpt.com/docs/working-with-agents) states
-  the stake: "Fluent writing or a confident summary is not enough to establish
-  that a task succeeded."
-- **Isolation.** "Locally, Codex uses an OS-enforced sandbox that limits what it
-  can touch (typically to the current workspace)", and "By default, the agent
-  runs with network access turned off"
-  ([Agent approvals & security](https://learn.chatgpt.com/docs/agent-approvals-security)).
-  The [sandbox](https://learn.chatgpt.com/docs/sandboxing) "applies to spawned
-  commands, not just to built-in file operations". `codex exec --worktree` and
-  `/worktree` put a run in a managed
-  [Git worktree](https://learn.chatgpt.com/docs/environments/git-worktrees).
-- **Cloud tasks.** In [Codex Cloud](https://learn.chatgpt.com/docs/cloud), "Each
-  task has its own workspace and can keep working while your computer is
-  asleep." The person's step comes last: "Inspect changed files and check
-  results, request follow-up changes, and commit or open a pull request when
-  you're ready."
-- **Review.** `/review` starts "a dedicated reviewer that reads the selected
-  diff and reports prioritized, actionable findings without changing your
-  working tree" ([Code review](https://learn.chatgpt.com/docs/code-review)). On
-  GitHub, `@codex review` posts a review, and "Codex flags only P0 and P1
-  issues"; its rules "don't replace tests, branch protections, or required
-  approvals"
-  ([GitHub reviews](https://learn.chatgpt.com/docs/third-party/github)).
-- **Records and a caller's interface.** "By default, Codex saves local session
-  transcripts under `CODEX_HOME`"
-  ([configuration](https://learn.chatgpt.com/docs/config-file/config-advanced)).
-  For a script or another agent,
-  [`codex exec`](https://learn.chatgpt.com/docs/non-interactive-mode) "runs in a
-  read-only sandbox" by default; with `--json`, "`stdout` becomes a JSON Lines
-  (JSONL) stream" of events such as `turn.completed` and `turn.failed`, and
-  `--output-schema` requests "a final response that conforms to a JSON Schema".
-  The [SDK](https://learn.chatgpt.com/docs/codex-sdk) lets you "Create your own
-  agent that can engage with Codex".
+- **Delegation.** The [Subagents](https://learn.chatgpt.com/docs/agent-configuration/subagents) page says that Codex can "run subagent workflows by spawning specialized agents in parallel and then collecting their results in one response", and that "Current Codex releases enable subagent workflows by default". The aim is to "Return **summaries** from subagents instead of raw intermediate output". A custom agent sets its own `model` and `model_reasoning_effort`. The page asks for care with writes, because "agents editing code at once can create conflicts and increase coordination overhead", and custom agent instructions "don't create a separate read-only sandbox".
+- **Planning.** `/plan` switches a chat to plan mode, to "propose an execution plan before implementation work starts", as the [CLI reference](https://learn.chatgpt.com/docs/developer-commands?surface=cli) says. `/goal` starts Goal mode, in which "The goal text becomes both the first prompt and the completion criteria for the task", as [Long-running work](https://learn.chatgpt.com/docs/long-running-work) says.
+- **Deciding "done".** The same page says to "Write a goal that lets ChatGPT verify its own progress". [Hooks](https://learn.chatgpt.com/docs/hooks) can "Run a custom validation check when a chat turn stops, enforcing standards". A `Stop` hook that returns `decision: "block"` "tells Codex to continue and automatically creates a new continuation prompt". A hook is yours to write, and "Non-managed hooks must be reviewed and trusted before they run". The [guide to agents](https://learn.chatgpt.com/docs/working-with-agents) states what is at stake: "Fluent writing or a confident summary is not enough to establish that a task succeeded."
+- **Isolation.** [Agent approvals & security](https://learn.chatgpt.com/docs/agent-approvals-security) says "Locally, Codex uses an OS-enforced sandbox that limits what it can touch (typically to the current workspace)", and "By default, the agent runs with network access turned off". The [sandbox](https://learn.chatgpt.com/docs/sandboxing) "applies to spawned commands, not just to built-in file operations". `codex exec --worktree` and `/worktree` put a run in a managed [Git worktree](https://learn.chatgpt.com/docs/environments/git-worktrees).
+- **Cloud tasks.** In [Codex Cloud](https://learn.chatgpt.com/docs/cloud), "Each task has its own workspace and can keep working while your computer is asleep." The person's step comes last: "Inspect changed files and check results, request follow-up changes, and commit or open a pull request when you're ready."
+- **Review.** `/review` starts "a dedicated reviewer that reads the selected diff and reports prioritized, actionable findings without changing your working tree", as [Code review](https://learn.chatgpt.com/docs/code-review) says. On GitHub, `@codex review` posts a review, and "Codex flags only P0 and P1 issues". [GitHub reviews](https://learn.chatgpt.com/docs/third-party/github) also says that the rules of these reviews "don't replace tests, branch protections, or required approvals".
+- **Records and a caller's interface.** The [configuration](https://learn.chatgpt.com/docs/config-file/config-advanced) docs say "By default, Codex saves local session transcripts under `CODEX_HOME`". For a script or another agent, [`codex exec`](https://learn.chatgpt.com/docs/non-interactive-mode) "runs in a read-only sandbox" by default. With `--json`, "`stdout` becomes a JSON Lines (JSONL) stream" of events such as `turn.completed` and `turn.failed`, and `--output-schema` requests "a final response that conforms to a JSON Schema". The [SDK](https://learn.chatgpt.com/docs/codex-sdk) lets you "Create your own agent that can engage with Codex".
 
 ## What phax is, concretely
 
-A compiled CLI that **drives** an AI coding agent (Claude Code by default; Codex
-and Mistral Vibe once enabled) through isolated, gated phases. You write a spec
-and a `plan.md` — with the bundled skills in your agent, or headlessly with
-`phax artifact new spec|plan --headless --brief` (experimental) — and approve
-them. `phax run` refuses a plan that is not Approved or has gone Stale, then
-runs each phase in its **own Git worktree**, on a branch made from the previous
-phase, with the model and effort the plan gives it. After each phase phax itself
-runs your **gate profile** (your typecheck, tests, lint): a red gate goes back
-to the same agent session, within a fix budget, and the phase commits only when
-the gate is green. phax then reconciles the files the phase planned with the
-files it changed. A plan can give [acceptance tests](../acceptance-phases.md) a
-phase of their own, judged apart from the phase that must pass them. The run
-stops at `review_open` with a review handoff, an optional compliance review
-against the plan, an optional read-only code review whose
-[findings](../findings.md) each get a fate, and an optional GitHub pull request.
-With records on, every phase leaves its manifest, gate results, reconciliation,
-diff, handoff and transcript on a `phax/records/v1` branch. Every command
-answers [JSON with a schema](../json-output.md) under `--json`, so the one
-delegating can be a person or another agent
-([Delegating from an agent](../delegating.md)).
+phax is a compiled CLI that **drives** an AI coding agent through isolated, gated phases. That agent is Claude Code by default, and it can be Codex or Mistral Vibe once you enable them. You write a spec and a `plan.md` and approve them. You write them either with the bundled skills in your agent, or headlessly with `phax artifact new spec|plan --headless --brief`, which is experimental. `phax run` refuses a plan that is not Approved or that has gone Stale. Otherwise it runs each phase in its **own Git worktree**, on a branch made from the previous phase, with the model and effort that the plan gives the phase.
+
+After each phase, phax itself runs your **gate profile**, which is your typecheck, tests and lint. A red gate goes back to the same agent session, within a fix budget, and the phase commits only when the gate is green. phax then reconciles the files that the phase planned with the files that it changed. A plan can give [acceptance tests](../acceptance-phases.md) a phase of their own, and they are then judged apart from the phase that must pass them. The run stops at `review_open` with a review handoff, an optional compliance review against the plan, an optional read-only code review and an optional GitHub pull request. Each [finding](../findings.md) of the code review gets a fate. When records are on, every phase leaves its manifest, gate results, reconciliation, diff, handoff and transcript on a `phax/records/v1` branch. Every command answers [JSON with a schema](../json-output.md) under `--json`, so the one who delegates can be a person or another agent, as [Delegating from an agent](../delegating.md) describes.
 
 ## Side-by-side
 
@@ -120,20 +52,10 @@ delegating can be a person or another agent
 
 ## The key distinction
 
-Codex already holds every part a delegation needs: workers, a sandbox, a place
-to plug in a check, a reviewer. The difference is **who holds the check, and
-what is left afterwards**:
+Codex already holds every part that a delegation needs, which are workers, a sandbox, a place to plug in a check and a reviewer. The difference is **who holds the check, and what is left afterwards**:
 
-- **Codex alone**: the check is something you add to the agent or to your CI. A
-  goal is checked by the agent that works toward it; a `Stop` hook is yours to
-  write; a review reports findings and its rules "don't replace tests, branch
-  protections, or required approvals". What happened is in a transcript on your
-  machine or a task in Codex Cloud. For a great deal of work that is enough,
-  with no setup.
-- **Through phax**: the check sits outside the agent. A program that is not the
-  agent starts each session, runs your commands itself, commits a phase only
-  when they pass, compares the files touched with the plan and writes what it
-  saw to a Git branch. The agent saying it is done never moves the run forward.
+- With **Codex alone**, the check is something that you add to the agent or to your CI. A goal is checked by the agent that works toward it, and a `Stop` hook is yours to write. A review reports findings, and its rules "don't replace tests, branch protections, or required approvals". What happened is in a transcript on your machine or in a task in Codex Cloud. For a great deal of work that is enough, and it needs no setup.
+- **Through phax**, the check sits outside the agent. A program that is not the agent starts each session and runs your commands itself. It commits a phase only when those commands pass, compares the files touched with the plan, and writes what it saw to a Git branch. The agent saying that it is done never moves the run forward.
 
 So Codex is closer to **a capable colleague with a sandbox, a cloud to work in
 and a reviewer of its own**, whose checks you wire in yourself; phax is
@@ -142,60 +64,23 @@ runs your checks after every phase and keeps the results in Git.
 
 ## Where Codex alone is ahead today
 
-- **Starting at once.** One prompt starts the work. phax runs nothing without an
-  Approved spec and an Approved plan.
-- **Parallel work inside one task.** Subagent workflows are on by default. phax
-  runs the phases of a run one after another.
-- **Cloud tasks.** A task "can keep working while your computer is asleep",
-  started from the web, the app, `codex cloud exec` or
-  [Slack](https://learn.chatgpt.com/docs/third-party/slack). phax runs on your
-  machine only, and `phax run` holds the shell that started it until the run
-  stops.
-- **Scheduled and triggered runs.**
-  [Scheduled tasks](https://learn.chatgpt.com/docs/automations) run on a
-  schedule or "from supported app events". Only a person or a caller's command
-  starts a phax run.
-- **A UI and computer use.** A [desktop app](https://learn.chatgpt.com/docs/app)
-  for macOS, Windows and Linux, an IDE extension, and
-  [Computer Use](https://learn.chatgpt.com/docs/computer-use) in the app on
-  macOS and Windows. phax is a CLI with headless phases and ships neither.
-- **An OS sandbox, on by default.** Every command Codex runs locally inherits
-  it. phax has no sandbox of its own: its gate steps run outside any sandbox,
-  with your user's rights.
-- **Windows.** Codex has a native Windows sandbox. phax ships macOS and Linux
-  binaries only.
-- **A library.** The Codex SDK starts and resumes threads from TypeScript. phax
-  is a CLI only; its npm schemas package reads its files and starts nothing.
-- **Hosted pull request review.** `@codex review` and automatic reviews on
-  GitHub. phax opens the pull request and stops.
-- **Steering mid-task.** You can redirect a chat at any turn. A phax run stops
-  for a person only at a phase the plan declares interactive, or where you asked
-  with `--hold`.
+- **Starting at once.** One prompt starts the work. phax runs nothing without an Approved spec and an Approved plan.
+- **Parallel work inside one task.** Subagent workflows are on by default. phax runs the phases of a run one after another.
+- **Cloud tasks.** A task "can keep working while your computer is asleep", and you can start it from the web, the app, `codex cloud exec` or [Slack](https://learn.chatgpt.com/docs/third-party/slack). phax runs on your machine only, and `phax run` holds the shell that started it until the run stops.
+- **Scheduled and triggered runs.** [Scheduled tasks](https://learn.chatgpt.com/docs/automations) run on a schedule or "from supported app events". Only a person or a caller's command starts a phax run.
+- **A UI and computer use.** Codex has a [desktop app](https://learn.chatgpt.com/docs/app) for macOS, Windows and Linux, and an IDE extension. The app also has [Computer Use](https://learn.chatgpt.com/docs/computer-use) on macOS and Windows. phax is a CLI with headless phases, and it ships neither.
+- **An OS sandbox, on by default.** Every command that Codex runs locally inherits the sandbox. phax has no sandbox of its own, so its gate steps run outside any sandbox, with your user's rights.
+- **Windows.** Codex has a native Windows sandbox. phax ships macOS and Linux binaries only.
+- **A library.** The Codex SDK starts and resumes threads from TypeScript. phax is a CLI only, and its npm schemas package reads its files and starts nothing.
+- **Hosted pull request review.** Codex has `@codex review` and automatic reviews on GitHub. phax opens the pull request and stops.
+- **Steering mid-task.** You can redirect a chat at any turn. A phax run stops for a person only at a phase that the plan declares interactive, or where you asked it to with `--hold`.
 
 ## When each fits
 
-- **Codex alone** for short tasks, exploration, read-heavy fan-out, work you
-  watch as it happens or hand to the cloud, and any repository without real
-  automated checks: a gate with nothing to run proves nothing.
-- **Through phax** when the change is large enough to plan in phases, the
-  repository has checks worth trusting, and whoever delegates — you the next
-  morning, or another agent — will not watch the session and needs to read what
-  passed, what left the plan and what became of each review finding.
+- **Codex alone** fits short tasks, exploration, read-heavy fan-out, and work that you watch as it happens or hand to the cloud. It also fits any repository without real automated checks, because a gate with nothing to run proves nothing.
+- **Through phax** fits when the change is large enough to plan in phases and the repository has checks worth trusting. It also fits when whoever delegates will not watch the session, whether that is you the next morning or another agent, and needs to read what passed, what left the plan and what became of each review finding.
 
 ## Two things worth noting
 
-1. **You can build a gate yourself, in a hook or in CI.** A `Stop` hook that
-   runs your tests and returns `decision: "block"` on failure keeps Codex
-   working; its input carries `stop_hook_active`, "Whether this turn was already
-   continued by `Stop`", so your script can end the loop. The other route is the
-   one the review docs name: "Leave mechanical checks in CI." Either way a scope
-   check, a fix budget and a record per step are more scripts. If one hook or
-   your CI covers your need, you do not need phax.
-2. **Under phax, Codex's sandbox is the security mode, and Codex is not the
-   default.** In `secure` mode a Codex phase runs in Codex's own
-   `workspace-write` sandbox, with writes limited to the worktree and phax's own
-   state, and network egress on or off; it is the one agent phax drives whose
-   commands run in an OS sandbox ([security](../security.md)). Codex is disabled
-   until you enable it, Claude Code must stay installed as the fallback, the
-   cost ledger does not cover Codex invocations, and Claude Code is the path
-   phax exercises most ([model routing](../model-routing.md)).
+1. **You can build a gate yourself, in a hook or in CI.** A `Stop` hook that runs your tests and returns `decision: "block"` on failure keeps Codex working. The hook's input carries `stop_hook_active`, "Whether this turn was already continued by `Stop`", so your script can end the loop. The other route is the one that the review docs name: "Leave mechanical checks in CI." Either way, a scope check, a fix budget and a record per step are more scripts. If one hook or your CI covers your need, you do not need phax.
+2. **Under phax, Codex's sandbox is the security mode, and Codex is not the default.** In `secure` mode, a Codex phase runs in Codex's own `workspace-write` sandbox. Its writes are limited to the worktree and phax's own state, and its network egress is on or off. Codex is the one agent that phax drives whose commands run in an OS sandbox, as [security](../security.md) explains. Codex is disabled until you enable it, and Claude Code must stay installed as the fallback. The cost ledger does not cover Codex invocations, and Claude Code is the path that phax exercises most, as [model routing](../model-routing.md) explains.
