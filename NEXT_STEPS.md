@@ -168,6 +168,10 @@ order; each line names the spec authored beside it, which touches no code.
   - [ ] **Older stamps of phax.json need frozen readers**: phax refuses any `phax-config` or
         `phax-user-overlay` stamp below 0.48.0 (none has a shape). When a later release freezes
         the 0.48.0 shape, the readers must decode it through a frozen module, as the registry does.
+- [ ] **`docs-rewrite`** — `docs/briefs/docs-rewrite.md` (2026-12-15), spec to author. The site's
+      pages, the README, each command's help and phax's refusals rewritten with the `write-docs`
+      skill (from steme-corpus's readability sandbox), keeping every claim. For 0.49.0: the
+      operator shipped 0.48.0 as it was and put the rewrite first (2026-12-15).
 - [ ] **`fewer-git-processes`** — `docs/briefs/fewer-git-processes.md` (2026-11-23), spec to author.
       Same records in fewer git processes (one phase is about 15 to start and commit and 23 to
       write its record), and a test that counts one phase's. It meets `run-start-and-base` at the
