@@ -536,7 +536,7 @@ export const ALLOWLIST: readonly AllowEntry[] = [
     id: "field-structured-answers",
     reason: "test line fourth field",
     file: "docs/structured-answers.md",
-    lines: [/a test line's oracle must not/],
+    lines: [/A test line's oracle must not/],
   },
 ];
 
