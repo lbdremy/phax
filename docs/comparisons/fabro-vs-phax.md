@@ -1,10 +1,6 @@
 # Fabro vs. phax
 
-> A side-by-side comparison, last checked on 2026-11-25 against Fabro
-> v0.423.0-nightly.0 (2026-11-20; its last release not marked pre-release is
-> v0.254.0, 2026-06-04) — its README and the docs sources under `docs/public/`
-> on the `main` branch of [`fabro-sh/fabro`](https://github.com/fabro-sh/fabro),
-> published at [docs.fabro.sh](https://docs.fabro.sh) — and phax 0.43.0.
+> This page compares Fabro and phax side by side. It was last checked on 2026-11-25 against phax 0.43.0 and Fabro v0.423.0-nightly.0, dated 2026-11-20. Fabro's last release that is not marked pre-release is v0.254.0, dated 2026-06-04. For Fabro, the sources are its README and the docs sources under `docs/public/` on the `main` branch of [`fabro-sh/fabro`](https://github.com/fabro-sh/fabro), which are published at [docs.fabro.sh](https://docs.fabro.sh).
 
 ## The one-line difference
 
@@ -19,16 +15,9 @@ vendor's agent CLI) and in where it runs (a server; a local command).
 
 ## What Fabro is, concretely
 
-You install one Rust binary (`brew install fabro-sh/tap/fabro-nightly`), run
-`fabro server start` to finish setup in a browser and `fabro repo init` in a
-project, store a provider key in the server's vault, and start a workflow with
-`fabro run hello` ([quick start](https://docs.fabro.sh/getting-started/quick-start)).
-Its README is plain about the shape: _"Fabro runs as a server"_, on your laptop
-or self-hosted from a Docker image, with a web UI and a REST API; the CLI is
-its client.
+Fabro is one Rust binary, which you install with `brew install fabro-sh/tap/fabro-nightly`. You then run `fabro server start` to finish setup in a browser, and `fabro repo init` in a project. You store a provider key in the server's vault, and you start a workflow with `fabro run hello`, as the [quick start](https://docs.fabro.sh/getting-started/quick-start) shows. Its README is plain about the shape, because it says _"Fabro runs as a server"_. The server runs on your laptop or self-hosted from a Docker image, and it has a web UI and a REST API. The CLI is its client.
 
-A workflow is a Graphviz DOT file built from
-[node types](https://docs.fabro.sh/workflows/stages-and-nodes):
+A workflow is a Graphviz DOT file, and the file is built from [node types](https://docs.fabro.sh/workflows/stages-and-nodes):
 
 ```text
 implement [label="Implement", prompt="Read plan.md and implement every step."]
@@ -36,53 +25,17 @@ test      [label="Run Tests", script="cargo test 2>&1 || true"]
 approve   [shape=hexagon, label="Approve Plan"]
 ```
 
-An **agent** node _"Runs an LLM with access to tools — bash, file editing,
-sub-agents — in an agentic loop"_: by default
-[Fabro runs that loop itself](https://docs.fabro.sh/core-concepts/agents)
-against the provider's API, or hands the node to an external ACP agent, and a
-CSS-like stylesheet picks each node's model. A **command** node _"Runs a shell
-script inside the configured sandbox"_ and is
-[_"`succeeded` when exit code is 0"_](https://docs.fabro.sh/execution/outcomes),
-where an agent node _"Defaults to `succeeded`"_. **Human** gates pause for a
-choice, conditional edges route on the outcome, parallel nodes fan out, and
-with `goal_gate=true` _"the workflow fails if this node doesn't succeed"_.
+An **agent** node _"Runs an LLM with access to tools — bash, file editing, sub-agents — in an agentic loop"_. By default, [Fabro runs that loop itself](https://docs.fabro.sh/core-concepts/agents) against the provider's API, but it can also hand the node to an external ACP agent. A CSS-like stylesheet picks the model of each node. A **command** node _"Runs a shell script inside the configured sandbox"_, and it is [_"`succeeded` when exit code is 0"_](https://docs.fabro.sh/execution/outcomes). An agent node, by contrast, _"Defaults to `succeeded`"_. **Human** gates pause for a choice, and conditional edges route the run on the outcome. Parallel nodes fan out. When a node sets `goal_gate=true`, _"the workflow fails if this node doesn't succeed"_.
 
-So the checks are the ones the graph declares: the README pitches
-_"deterministic verifications — test suites, linters, type checkers,
-LLM-as-judge"_ layered into the graph, and its example workflow (plan → human
-approval → implement → simplify) declares no command node.
+The checks in a run are therefore the ones that the graph declares. The README pitches _"deterministic verifications — test suites, linters, type checkers, LLM-as-judge"_ that you layer into the graph. Its example workflow goes from plan to human approval to implement to simplify, and it declares no command node.
 
-Tools run in a [sandbox](https://docs.fabro.sh/administration/sandboxing):
-`docker` (the default), `daytona` (a cloud VM) or `local`, which is _"no
-isolation"_. After each node Fabro commits the file changes to a run branch;
-events and [checkpoints](https://docs.fabro.sh/execution/checkpoints) go to
-the server's run store, and a run can end by opening a GitHub pull request.
-Fabro is MIT-licensed, free and young: the repository dates from 2026-03-13,
-has 1,892 stars and 210 forks, and ships nightly releases; its
-[security page](https://docs.fabro.sh/administration/security) says _"Fabro is
-currently a research preview"_. It names itself _"The open source dark software
-factory for expert engineers"_.
+Tools run in a [sandbox](https://docs.fabro.sh/administration/sandboxing), which is `docker` by default. The other two choices are `daytona`, which is a cloud VM, and `local`, which is _"no isolation"_. After each node, Fabro commits the file changes to a run branch. The events and the [checkpoints](https://docs.fabro.sh/execution/checkpoints) go to the server's run store, and a run can end by opening a GitHub pull request. Fabro is MIT-licensed and free, and it is young. Its repository dates from 2026-03-13, has 1,892 stars and 210 forks, and ships nightly releases. Its [security page](https://docs.fabro.sh/administration/security) says _"Fabro is currently a research preview"_. Fabro names itself _"The open source dark software factory for expert engineers"_.
 
 ## What phax is, concretely
 
-A compiled CLI (Node launcher + Deno-compiled binary, Effect / TypeScript)
-that **drives** an AI coding agent (Claude Code by default; Codex and Mistral
-Vibe once enabled) through isolated, gated phases. You write a spec and a
-`plan.md` — with the bundled skills, or headlessly with `phax artifact new
-spec|plan --headless --brief` — decide their open questions on the record and
-approve them. `phax run` refuses a plan that is not Approved or has gone Stale,
-then executes each phase in its **own Git worktree**, runs your project's
-**gate profile** after it with a same-session fix loop, commits only on a green
-gate, and reconciles the planned files against the actual diff. A plan can
-declare an [acceptance phase](../acceptance-phases.md), whose tests a later
-phase must pass without rewriting them, and a stop for a person (an interactive
-phase, or `--hold` at run time). The run ends at review with its last phase
-open: a compliance review against the plan and a code review (both optional)
-whose [findings](../findings.md) each get an id and a fate, and an optional
-GitHub pull request. Every run keeps a cost ledger and, with records turned
-on, every phase leaves its gates, reconciliation, diff and handoff on a
-`phax/records/v1` branch. Every command answers JSON with a schema under
-`--json`. phax _is_ the runtime; it spawns the agent headlessly.
+phax is a compiled CLI, made of a Node launcher and a Deno-compiled binary, and written with Effect and TypeScript. It **drives** an AI coding agent through isolated, gated phases. That agent is Claude Code by default, and it can be Codex or Mistral Vibe once you enable them. You write a spec and a `plan.md`, either with the bundled skills or headlessly with `phax artifact new spec|plan --headless --brief`. You then decide their open questions on the record, and you approve them. `phax run` refuses a plan that is not Approved or that has gone Stale. Otherwise it executes each phase in its **own Git worktree**, and it runs your project's **gate profile** after the phase, with a same-session fix loop. It commits only when the gate is green, and it reconciles the planned files against the actual diff.
+
+A plan can declare an [acceptance phase](../acceptance-phases.md), whose tests a later phase must pass without rewriting them. A plan can also declare a stop for a person, either as an interactive phase or with `--hold` at run time. The run ends at review, with its last phase open. At review there is a compliance review against the plan and a code review, which are both optional, and each of their [findings](../findings.md) gets an id and a fate. An optional GitHub pull request comes last. Every run keeps a cost ledger. When records are turned on, every phase leaves its gates, reconciliation, diff and handoff on a `phax/records/v1` branch. Every command answers JSON with a schema under `--json`. phax _is_ the runtime, and it spawns the agent headlessly.
 
 ## Side-by-side
 
@@ -111,22 +64,10 @@ on, every phase leaves its gates, reconciliation, diff and handoff on a
 
 ## The key distinction
 
-The two start from the same idea: the model does not decide what happens next.
-Fabro's README calls its graphs _"deterministic"_, and its docs name the
-problem both tools answer: _"Verification is overwhelmed. Agent throughput
-exceeds human review capacity."_ The difference is **who decides which checks
-exist**:
+The two tools start from the same idea, which is that the model does not decide what happens next. Fabro's README calls its graphs _"deterministic"_. Its docs also name the problem that both tools answer: _"Verification is overwhelmed. Agent throughput exceeds human review capacity."_ The difference is **who decides which checks exist**:
 
-- **Fabro** gives you the parts, and you build the process. A test run is a
-  command node you add, a quality bar is a `goal_gate` you set, a fix loop is
-  an edge you draw; a graph without them is a valid workflow with no mechanical
-  check. In exchange you can draw any process: loops, fan-out, one model
-  criticising another, a person approving mid-run.
-- **phax** gives you one process, and you fill in the plan. Every phase of
-  every plan gets a worktree, your project's gate, the file reconciliation and
-  a commit only on a green gate, and no phase may edit `phax.json` or the
-  files listed in `protectedPaths`. In exchange you cannot draw another shape:
-  no branch, no parallel phase, no loop beyond the fix loop.
+- **Fabro** gives you the parts, and you build the process. A test run is a command node that you add, and a quality bar is a `goal_gate` that you set. A fix loop is an edge that you draw. A graph without them is still a valid workflow, but it has no mechanical check. In exchange, you can draw any process, with loops, fan-out, one model criticising another, or a person approving mid-run.
+- **phax** gives you one process, and you fill in the plan. Every phase of every plan gets a worktree, your project's gate and the file reconciliation, and it commits only when the gate is green. No phase may edit `phax.json` or the files listed in `protectedPaths`. In exchange, you cannot draw another shape, so there is no branch, no parallel phase and no loop beyond the fix loop.
 
 So Fabro is closer to a **programmable workflow engine for agent work, run as
 a service**, where you design the verification into each graph; phax is
@@ -135,53 +76,22 @@ file reconciliation and the record come with every phase.
 
 ## Where Fabro is ahead today
 
-- Detached runs: `fabro run --detach` prints a run id at once, and a
-  self-hosted server keeps the run going with your laptop closed.
-- Free workflow shape and parallel work inside a run: loops, conditional
-  routes, human gates anywhere, parallel nodes, child runs. phax runs one
-  sequence of phases.
-- A web UI (runs board, live run view, answers to human gates) and a REST API
-  with an OpenAPI spec and a live event stream; phax has a CLI only.
-- Container and cloud-VM sandboxes (Docker, Daytona, the latter with network
-  block or allow list); phax's `isolated` mode is refused today.
-- Its own agent loop over provider APIs, a model per node across Anthropic,
-  OpenAI, Gemini and Moonshot with runtime fallback chains, plus any ACP
-  agent; phax drives three vendor CLIs.
-- Token cost priced for every provider it calls; phax's ledger covers Claude
-  Code invocations only.
-- Runs started by a schedule or an API trigger (automations); nothing starts a
-  phax run on a schedule or an event.
-- Steering a running agent mid-turn (`fabro steer`); phax takes a person's
-  input at a declared or held stop, and at review.
-- Adoption: 1,892 GitHub stars and 210 forks on 2026-11-25; phax is a
-  single-maintainer project.
+- It has detached runs. `fabro run --detach` prints a run id at once, and a self-hosted server keeps the run going while your laptop is closed.
+- Its workflows can take any shape, and work can run in parallel inside a run, with loops, conditional routes, human gates anywhere, parallel nodes and child runs. phax runs one sequence of phases.
+- It has a web UI, with a runs board, a live view of a run and answers to human gates. It also has a REST API with an OpenAPI spec and a live event stream. phax has a CLI only.
+- It offers container and cloud-VM sandboxes, which are Docker and Daytona, and Daytona can block the network or allow a list. phax's `isolated` mode is refused today.
+- It runs its own agent loop over provider APIs, with a model per node across Anthropic, OpenAI, Gemini and Moonshot and runtime fallback chains. It can also run any ACP agent. phax drives three vendor CLIs.
+- It prices the token cost for every provider that it calls. phax's ledger covers Claude Code invocations only.
+- Its automations start runs from a schedule or an API trigger. Nothing starts a phax run on a schedule or an event.
+- You can steer a running agent mid-turn with `fabro steer`. phax takes a person's input at a declared or held stop, and at review.
+- It has adoption, with 1,892 GitHub stars and 210 forks on 2026-11-25. phax is a single-maintainer project.
 
 ## When each fits
 
-- **Fabro** if you want to design your own process as a graph — loops,
-  fan-out, several models, human gates mid-run — and run it detached on a
-  server, in containers or cloud VMs, with a web UI and an API; and you accept
-  writing the checks into each graph and operating a server its docs call a
-  research preview.
-- **phax** if you want the checks to be there without designing them — a
-  worktree and your project's gate at every phase, files reconciled against
-  the plan, findings with a fate, the history in Git — on your own machine,
-  with the agent CLI you already have; you trade workflow freedom, parallelism,
-  detached runs and a user interface for that.
+- **Fabro** fits if you want to design your own process as a graph, with loops, fan-out, several models and human gates mid-run. You can then run it detached on a server, in containers or cloud VMs, with a web UI and an API. In return, you accept that you write the checks into each graph, and that you operate a server that its docs call a research preview.
+- **phax** fits if you want the checks to be there without designing them. Every phase gets a worktree and your project's gate, its files are reconciled against the plan, its findings get a fate, and its history stays in Git. It all runs on your own machine, with the agent CLI that you already have. You trade workflow freedom, parallelism, detached runs and a user interface for that.
 
 ## Two things worth noting
 
-1. **What stays in Git differs.** Fabro's README says _"Every stage commits
-   code changes and execution metadata to Git branches"_. Its
-   [checkpoints page](https://docs.fabro.sh/execution/checkpoints), read the
-   same day, puts the file changes on the run branch and the events and stage
-   results in the server's run store, and adds: _"Fabro no longer creates or
-   pushes `fabro/meta/{run_id}` branches."_ So with Fabro, Git holds the code
-   after each node and the server holds the history (`fabro dump` exports
-   it); with phax, Git holds both once records are on.
-2. **Relative to Spec Kit and OpenSpec** (see
-   [`spec-kit-vs-phax.md`](./spec-kit-vs-phax.md) and
-   [`openspec-vs-phax.md`](./openspec-vs-phax.md)): those two structure what to
-   build and leave the run to your agent; Fabro, like phax, runs the work
-   itself. Spec Kit's workflows — YAML pipelines of command, prompt, shell and
-   gate steps — are the nearest thing on those pages to a Fabro graph.
+1. **What stays in Git differs.** Fabro's README says _"Every stage commits code changes and execution metadata to Git branches"_. But its [checkpoints page](https://docs.fabro.sh/execution/checkpoints), read the same day, puts the file changes on the run branch and the events and stage results in the server's run store. It also adds _"Fabro no longer creates or pushes `fabro/meta/{run_id}` branches."_ So with Fabro, Git holds the code after each node, and the server holds the history, which `fabro dump` exports. With phax, Git holds both once records are on.
+2. **Relative to Spec Kit and OpenSpec**, which [`spec-kit-vs-phax.md`](./spec-kit-vs-phax.md) and [`openspec-vs-phax.md`](./openspec-vs-phax.md) compare with phax, those two structure what to build and leave the run to your agent. Fabro, like phax, runs the work itself. Spec Kit's workflows are YAML pipelines of command, prompt, shell and gate steps, and they are the nearest thing on those pages to a Fabro graph.

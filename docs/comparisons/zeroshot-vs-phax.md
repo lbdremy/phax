@@ -1,11 +1,6 @@
 # zeroshot vs. phax
 
-> A side-by-side comparison, last checked on 2026-11-25 against zeroshot v17.1.1
-> (2026-11-22) — its website ([zeroshot.sh](https://zeroshot.sh)), its
-> [review-loop benchmark post](https://zeroshot.sh/blog/review-loop/), and the
-> [README](https://github.com/the-open-engine/zeroshot/blob/v17.1.1/README.md)
-> and [`docs/`](https://github.com/the-open-engine/zeroshot/tree/v17.1.1/docs)
-> of `the-open-engine/zeroshot` at that tag — and phax 0.43.0.
+> This page compares zeroshot and phax side by side. It was last checked on 2026-11-25 against zeroshot v17.1.1, dated 2026-11-22, and phax 0.43.0. For zeroshot, the sources are its website ([zeroshot.sh](https://zeroshot.sh)), its [review-loop benchmark post](https://zeroshot.sh/blog/review-loop/), and the [README](https://github.com/the-open-engine/zeroshot/blob/v17.1.1/README.md) and [`docs/`](https://github.com/the-open-engine/zeroshot/tree/v17.1.1/docs) of `the-open-engine/zeroshot` at that tag.
 
 ## The one-line difference
 
@@ -20,76 +15,25 @@ judges by default: a second agent, or your project's checks.
 
 ## What zeroshot is, concretely
 
-You install it with `npm install -g @the-open-engine-company/zeroshot`: an npm
-package around a Rust executable (Linux and macOS on x64 and arm64, Windows on
-x64) that also adds four skills for Claude Code, Codex, GitHub Copilot and Pi.
-Its README opens with _"A multi-agent orchestration engine that keeps coding
-agents from grading their own work"_, because _"The agent that wrote the code
-shouldn't be the one that says it works"_. You drive it from your agent (_"use
-zeroshot to let users export their data as CSV"_) or with `zeroshot run`.
+You install zeroshot with `npm install -g @the-open-engine-company/zeroshot`. The npm package wraps a Rust executable, which runs on Linux and macOS on x64 and arm64, and on Windows on x64. The package also adds four skills, for Claude Code, Codex, GitHub Copilot and Pi. Its README opens with _"A multi-agent orchestration engine that keeps coding agents from grading their own work"_, because _"The agent that wrote the code shouldn't be the one that says it works"_. You drive zeroshot from your agent, as in _"use zeroshot to let users export their data as CSV"_, or with `zeroshot run`.
 
-A run takes a title, a graph, an input and a runtime plan. A **graph** is JSON:
-`step` and `verifier` nodes grouped by `seq`, `choice`, `par`, `loop` and `map`.
-The runtime plan gives each node its agent CLI, provider, model and effort;
-zeroshot _"keeps no model catalog"_. The built-in `software-change` graph has
-one worker, an acceptance review and a code review side by side, a bounded
-repair loop, then Git delivery: `--delivery none`, `--push`, `--pr`, or `--ship`
-to merge, on GitHub, GitHub Enterprise or GitLab. Its docs say which checks are
-a program's ([How execution works](https://github.com/the-open-engine/zeroshot/blob/v17.1.1/docs/concepts/execution.md)):
+A run takes a title, a graph, an input and a runtime plan. A **graph** is a JSON file whose `step` and `verifier` nodes are grouped by `seq`, `choice`, `par`, `loop` and `map`. The runtime plan gives each node its agent CLI, provider, model and effort, and zeroshot _"keeps no model catalog"_. The built-in `software-change` graph has one worker, and an acceptance review and a code review that run side by side. After them come a bounded repair loop and then Git delivery. Delivery is `--delivery none`, `--push`, `--pr`, or `--ship` to merge, on GitHub, GitHub Enterprise or GitLab. Its docs say which checks belong to a program ([How execution works](https://github.com/the-open-engine/zeroshot/blob/v17.1.1/docs/concepts/execution.md)):
 
-- _"The engine enforces the order, routes and retry limits."_ A graph is checked
-  before it runs, and _"Agents cannot add steps or increase retry limits."_
-- _"Agent steps and verifiers are model judgement."_ Each reviewer returns an
-  enum verdict, and the graph routes on it.
-- A step can instead run a script you own, in local runs only, where a non-zero
-  exit is an error; and _"delivery waits on your CI and required checks and
-  cannot override them"_.
+- _"The engine enforces the order, routes and retry limits."_ A graph is checked before it runs, and _"Agents cannot add steps or increase retry limits."_
+- _"Agent steps and verifiers are model judgement."_ Each reviewer returns a verdict from an enum, and the graph routes on that verdict.
+- A step can instead run a script that you own. This works in local runs only, and a non-zero exit counts as an error. Also, _"delivery waits on your CI and required checks and cannot override them"_.
 
-For larger work, the `zeroshot-plan` skill writes a
-[plan](https://github.com/the-open-engine/zeroshot/blob/v17.1.1/docs/guides/planning.md)
-to `.zeroshot/plans/<id>.md`, which Git ignores unless you choose otherwise: a
-status (`new`, `needs-input`, `ready`), a `base_commit`, and `AC-n` acceptance
-criteria that each name a `Check:`. Its sections become the task of a run, whose
-_"verifiers judge the result against the criteria"_.
+For larger work, the `zeroshot-plan` skill writes a [plan](https://github.com/the-open-engine/zeroshot/blob/v17.1.1/docs/guides/planning.md) to `.zeroshot/plans/<id>.md`, which Git ignores unless you choose otherwise. A plan has a status, which is `new`, `needs-input` or `ready`. It also has a `base_commit`, and `AC-n` acceptance criteria that each name a `Check:`. The plan's sections become the task of a run, and that run's _"verifiers judge the result against the criteria"_.
 
-A local run works in your folder (_"Local agents edit this workspace as your
-user"_, [Targets](https://github.com/the-open-engine/zeroshot/blob/v17.1.1/docs/concepts/targets.md));
-`--worktree` moves it to a separate, retained worktree. Reviewers share the
-workspace, and _"their instruction not to edit reviewed files is not filesystem
-isolation"_; with no permission policy configured, _"zeroshot may add
-permission-bypass flags"_. A Docker target you host, or the hosted zeroshot
-Platform, runs an exact committed revision instead.
+A local run works in your folder, since _"Local agents edit this workspace as your user"_ ([Targets](https://github.com/the-open-engine/zeroshot/blob/v17.1.1/docs/concepts/targets.md)). The `--worktree` option moves the run to a separate worktree, which zeroshot keeps afterwards. Reviewers share the workspace, and _"their instruction not to edit reviewed files is not filesystem isolation"_. When no permission policy is configured, _"zeroshot may add permission-bypass flags"_. A Docker target that you host, or the hosted zeroshot Platform, runs an exact committed revision instead.
 
-Each run has a SQLite ledger. `status` and `list` answer JSON, `run --detach`
-returns after submission, `watch` and `logs` stream resumable events, and
-`zeroshot ui` replays each node's input, output and logs on a timeline. It is
-MIT-licensed, sends no telemetry, and is free to run locally on your agent
-subscriptions; The Open Engine Company publishes it and runs the Platform. The
-repository dates from 2025-12-25 and has 2,227 stars and 215 forks. Its own
-benchmark post reports a smaller model in a build-and-check loop passing 69.5%
-of hidden tests against 65.6% for a larger model's single shot, on 20 tasks
-with one model family; those figures are zeroshot's own.
+Each run has a SQLite ledger. The `status` and `list` commands answer JSON, and `run --detach` returns once the run is submitted. The `watch` and `logs` commands stream events that you can resume, and `zeroshot ui` replays the input, output and logs of each node on a timeline. zeroshot is MIT-licensed and sends no telemetry, and it is free to run locally on your agent subscriptions. The Open Engine Company publishes it and runs the Platform. The repository dates from 2025-12-25, and it has 2,227 stars and 215 forks. zeroshot's own benchmark post reports that a smaller model in a build-and-check loop passed 69.5% of hidden tests, while a larger model's single shot passed 65.6%. The comparison covered 20 tasks with one model family, and those figures are zeroshot's own.
 
 ## What phax is, concretely
 
-A compiled CLI (Node launcher + Deno-compiled binary, Effect / TypeScript)
-that **drives** an AI coding agent (Claude Code by default; Codex and Mistral
-Vibe once enabled) through isolated, gated phases. You write a spec and a
-`plan.md` — with the bundled skills, or headlessly with `phax artifact new
-spec|plan --headless --brief` — decide their open questions on the record and
-approve them. `phax run` refuses a plan that is not Approved or has gone Stale,
-then executes each phase in its **own git worktree**, runs your **gate profile**
-(your typecheck, tests, lint) after each phase with a same-session fix loop, and
-reconciles the planned files against the actual diff. A plan can put
-[acceptance tests](../acceptance-phases.md) first: one phase writes them, and a
-later phase must pass them unchanged. The run stops at `review_open` with a
-review handoff, an optional compliance review and code review whose
-[findings](../findings.md) each get an id and a fate, and an optional GitHub PR.
-With records on, every phase leaves its gate results, reconciliation, diff and
-handoff on a `phax/records/v1` branch; every run keeps a cost ledger, and
-[`phax plans estimate`](../plan-estimate.md) prices a plan before it runs. Every
-command answers JSON with a schema under `--json`. phax _is_ the runtime; it
-spawns the agent headlessly, in the foreground, one phase after another.
+phax is a compiled CLI, made of a Node launcher and a Deno-compiled binary, and written with Effect and TypeScript. It **drives** an AI coding agent through isolated, gated phases. That agent is Claude Code by default, and it can be Codex or Mistral Vibe once you enable them. You write a spec and a `plan.md`, either with the bundled skills or headlessly with `phax artifact new spec|plan --headless --brief`. You then decide their open questions on the record and approve them. `phax run` refuses a plan that is not Approved or that has gone Stale. Otherwise it executes each phase in its **own git worktree**, and after each phase it runs your **gate profile**, which holds your typecheck, tests and lint, with a same-session fix loop. It also reconciles the planned files against the actual diff. A plan can put [acceptance tests](../acceptance-phases.md) first, so that one phase writes them and a later phase must pass them unchanged.
+
+The run stops at `review_open`, with a review handoff and an optional GitHub PR. It can also include an optional compliance review and code review, and each of their [findings](../findings.md) gets an id and a fate. When records are turned on, every phase leaves its gate results, reconciliation, diff and handoff on a `phax/records/v1` branch. Every run keeps a cost ledger, and [`phax plans estimate`](../plan-estimate.md) prices a plan before it runs. Every command answers JSON with a schema under `--json`. phax _is_ the runtime, and it spawns the agent headlessly, in the foreground, one phase after another.
 
 ## Side-by-side
 
@@ -118,21 +62,10 @@ spawns the agent headlessly, in the foreground, one phase after another.
 
 ## The key distinction
 
-The two start from the same observation, in nearly the same words: the agent
-that did the work should not be the one that calls it done. Both take the
-sequencing away from the agent. The difference is **who judges, and what the
-judgment leaves behind**:
+The two tools start from the same observation, in nearly the same words, which is that the agent that did the work should not be the one that calls it done. Both take the sequencing away from the agent. The difference is **who judges, and what the judgment leaves behind**:
 
-- **zeroshot**: the judge is another agent session, which you can bind to
-  another vendor's model, and the graph routes on its verdict. Deterministic
-  checks sit where you add them: a script step in a local run, your CI and
-  required checks at delivery. The process is yours to design, node by node.
-- **phax**: the judge is your project's commands, run by phax after every
-  phase. A red gate goes back to the same session, a phase cannot change the
-  files you list as protected, and every file is accounted for against the
-  plan. Model judgment (compliance review, code review) comes after, at review,
-  and each finding keeps an id and a fate. The process is fixed; what varies is
-  the plan.
+- In **zeroshot**, the judge is another agent session, which you can bind to another vendor's model, and the graph routes on its verdict. Deterministic checks sit where you add them, as a script step in a local run or as your CI and required checks at delivery. The process is yours to design, node by node.
+- In **phax**, the judge is your project's commands, which phax runs after every phase. A red gate goes back to the same session, and a phase cannot change the files that you list as protected. Every file is also accounted for against the plan. Model judgment, in the form of the compliance review and the code review, comes after that, at review, and each finding keeps an id and a fate. The process is fixed, and what varies is the plan.
 
 So zeroshot is closer to a **programmable review loop for coding agents**, a
 graph you shape around any task; phax is **verified delegation**, closer to a
@@ -140,48 +73,25 @@ build system with CI-style gates for an approved plan.
 
 ## Where zeroshot is ahead today
 
-- **Detached runs.** `zeroshot run --detach` returns after submission; `watch`
-  and `logs` resume the event stream. `phax run` stays in the foreground.
-- **Parallel work inside a run.** `par` and `map` groups run nodes at the same
-  time. phax phases run one after another.
-- **Steering.** `zeroshot steer RUN_ID` messages a running agent, and `suspend`
-  stops a run at its next checkpoint. phax cannot message a running phase; its
-  stops are declared by the plan or chosen when the run starts (`--hold`).
-- **A UI.** `zeroshot ui` shows a run live in the browser and replays a finished
-  one. phax has no UI.
-- **Review inside the loop.** A reviewer's rejection sends the work back to the
-  worker. phax's compliance and code reviews run once the run reaches review,
-  and fixing a finding is a command someone runs.
-- **One task, no plan.** A sentence starts a run. phax runs only an approved
-  plan.
-- **A process you edit.** Who writes, who reviews and where failures loop back
-  is a JSON graph. phax's sequence is not configurable.
-- **More agent CLIs and providers.** Copilot CLI, Pi and contributed OpenCode
-  and Hermes adapters, over OpenAI, Anthropic, OpenRouter, Bedrock, Foundry or
-  your own endpoint. phax drives three agent CLIs.
-- **Delivery through merge.** `--pr` waits for CI and addresses PR feedback,
-  `--ship` then merges; GitLab and GitHub Enterprise are supported. phax opens
-  a GitHub pull request and stops there.
-- **Windows.** zeroshot ships a Windows x64 build. phax runs on macOS and Linux.
-- **Hosted and self-hosted targets.** A Docker target, zeroshot Platform, and
-  stacked pull requests there. phax is local only.
-- **An API and an SDK.** JSON-RPC with an OpenRPC spec, and a Python SDK. phax's
-  interface is its CLI and the JSON it answers.
-- **Memory across runs.** Active Memory, on by default, gives agents lessons
-  from earlier runs. phax keeps records and does not feed them back.
-- **Adoption and backing.** 2,227 stars, 215 forks, a company behind it. phax
-  has a single maintainer.
+- **Detached runs.** `zeroshot run --detach` returns once the run is submitted, and `watch` and `logs` resume the event stream. `phax run` stays in the foreground.
+- **Parallel work inside a run.** The `par` and `map` groups run nodes at the same time. phax runs its phases one after another.
+- **Steering.** `zeroshot steer RUN_ID` sends a message to a running agent, and `suspend` stops a run at its next checkpoint. phax cannot send a message to a running phase. Its stops are either declared by the plan or chosen when the run starts, with `--hold`.
+- **A UI.** `zeroshot ui` shows a run live in the browser, and it replays a finished one. phax has no UI.
+- **Review inside the loop.** When a reviewer rejects the work, zeroshot sends it back to the worker. phax runs its compliance and code reviews once the run reaches review, and fixing a finding is a command that someone runs.
+- **One task, no plan.** A single sentence starts a run. phax runs only an approved plan.
+- **A process you edit.** A JSON graph sets who writes, who reviews and where failures loop back. phax's sequence is not configurable.
+- **More agent CLIs and providers.** zeroshot drives Copilot CLI and Pi, and contributed adapters drive OpenCode and Hermes. They run over OpenAI, Anthropic, OpenRouter, Bedrock, Foundry or your own endpoint. phax drives three agent CLIs.
+- **Delivery through merge.** `--pr` waits for CI and addresses the feedback on the pull request, and `--ship` then merges it. GitLab and GitHub Enterprise are supported. phax opens a GitHub pull request and stops there.
+- **Windows.** zeroshot ships a build for Windows on x64. phax runs on macOS and Linux.
+- **Hosted and self-hosted targets.** zeroshot has a Docker target and zeroshot Platform, and the Platform supports stacked pull requests. phax is local only.
+- **An API and an SDK.** zeroshot has a JSON-RPC API with an OpenRPC spec, and a Python SDK. phax's interface is its CLI and the JSON that it answers.
+- **Memory across runs.** Active Memory is on by default, and it gives agents lessons from earlier runs. phax keeps records, but it does not feed them back.
+- **Adoption and backing.** zeroshot has 2,227 stars and 215 forks, and a company behind it. phax has a single maintainer.
 
 ## When each fits
 
-- **zeroshot** if you want to hand single tasks or small plans to a review loop
-  you can reshape, with agents from several vendors checking each other, runs
-  you can detach, watch and steer, and delivery that can go through to a merge
-  behind your CI.
-- **phax** if you want each step of a larger, approved change to pass your own
-  commands before the next one starts, in isolated worktrees, with a
-  file-by-file account of plan against diff and a history in Git — i.e., you
-  trade agent-breadth, parallelism and a UI for enforcement and records.
+- **zeroshot** fits if you want to hand single tasks or small plans to a review loop that you can reshape. Agents from several vendors check each other, you can detach, watch and steer a run, and delivery can go through to a merge behind your CI.
+- **phax** fits if you want each step of a larger, approved change to pass your own commands before the next step starts. Each step runs in an isolated worktree, and you get a file-by-file account of the plan against the diff and a history in Git. In other words, you trade agent breadth, parallelism and a UI for enforcement and records.
 
 ## Two things worth noting
 
@@ -190,9 +100,4 @@ build system with CI-style gates for an approved plan.
    plan's `AC-n` criteria and their `Check:` commands map onto a phax spec's
    acceptance criteria and a gate profile, and a zeroshot script step runs any
    program you own that answers JSON. Neither tool documents the pairing.
-2. **Relative to Spec Kit and OpenSpec** (see
-   [`spec-kit-vs-phax.md`](./spec-kit-vs-phax.md) and
-   [`openspec-vs-phax.md`](./openspec-vs-phax.md)): those two structure the
-   conversation inside your agent, and by default a person or a model checks the
-   code. zeroshot and phax both sit one level down: they start the agent, fix
-   the order of the steps and decide what counts as done.
+2. **Relative to Spec Kit and OpenSpec**, which [`spec-kit-vs-phax.md`](./spec-kit-vs-phax.md) and [`openspec-vs-phax.md`](./openspec-vs-phax.md) compare with phax, those two structure the conversation inside your agent, and by default a person or a model checks the code. zeroshot and phax both sit one level down, which means that they start the agent, fix the order of the steps and decide what counts as done.
