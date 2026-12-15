@@ -427,6 +427,17 @@ SEC-04, SEC-05 and SEC-36 (`run-state-truth`, #307).
   commands run unconfined"). Also SEC-01 (the Codex probe's finding 4, codex-cli 0.172.0,
   2026-12-08): a worktree's `.codex/config.toml` loads under a trusted main repository whenever
   the user config loads, that is under `mcp.mode: "provider-default"`.
+  Also (an outside reader's comment of 2026-12-11, reckoned 2026-12-15): the `package.json`
+  scripts a gate step runs are agent-writable and unprotected. `pnpm typecheck`, `test:type`,
+  `format:check`, `test`, `audit:architecture`, `build` and the other `pnpm <script>` steps run
+  whatever the script says, so a phase that rewrites `"audit:architecture"` to `"true"` passes
+  that step without running the guards. Lint and knip are not exposed: since 2026-12-09 their
+  steps call `pnpm exec oxlint` and `pnpm exec knip` directly. Protecting all of `package.json`
+  would fight `pnpm add`, which phases may run. Fix: the commit check refuses a phase whose
+  change edits a `package.json` script named by a step of the run's gate profile (or its
+  before-gate steps), compared with the phase's start, and follows what each script calls
+  (`pnpm <script>` inside it) at least one level deep. It reads the list from the run's config
+  snapshot, like the protected list, so the phase cannot approve its own edit.
 - **Phase 2 — run state tells the truth.** Persist the effective security mode in
   `run-status.json` and rebuild it on resume (warn on drift, unsafe banner on resume too); enforce
   or honestly mark Codex MCP (`-c mcp_servers={}` or `mcp-unenforced`); record enforcement
