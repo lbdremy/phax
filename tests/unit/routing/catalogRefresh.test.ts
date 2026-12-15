@@ -355,7 +355,9 @@ describe("the refreshed anchors", () => {
 });
 
 describe("ac-one-read: the decision record's anchors rest on one read", () => {
-  const anchors = rowsById(sectionOf(readRepoFile("docs/model-catalog.md"), "## 3.", "## 4."));
+  const anchors = rowsById(
+    sectionOf(readRepoFile("docs/model-catalog-record.md"), "## 3.", "## 4."),
+  );
 
   it("every active spoke's row names AA Intelligence Index v5.0.2, read 2026-12-01", () => {
     const active = Object.keys(DEFAULT_MODEL_ROUTING.equivalence).filter(

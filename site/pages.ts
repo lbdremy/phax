@@ -257,6 +257,13 @@ export default definePageMap({
         "How phax keeps coding agents safe by default: provider-native sandboxes, its three security modes, their configuration and how to verify them.",
     },
     {
+      route: "/security/protected-paths",
+      title: "Protected paths",
+      source: "docs/protected-paths.md",
+      description:
+        "Why some files record a decision only a person makes, how phax keeps a phase from changing them, what its check guarantees and what it does not resist.",
+    },
+    {
       route: "/contributing",
       title: "Contributing",
       source: "CONTRIBUTING.md",
@@ -269,6 +276,13 @@ export default definePageMap({
       source: "docs/release.md",
       description:
         "Cut a phax release: SSH signing, the trusted publisher, cutting and tagging, the release workflow, staged npm packages and the docs site deploy.",
+    },
+    {
+      route: "/contributing/model-catalog-record",
+      title: "Model catalog decision record",
+      source: "docs/model-catalog-record.md",
+      description:
+        "Why phax's model catalog says what it says: the sources, the cross-provider anchors, the cost basis of each default and the refresh checklist.",
     },
     {
       route: "/compare/openspec-vs-phax",
