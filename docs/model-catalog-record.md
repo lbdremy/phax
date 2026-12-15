@@ -1,24 +1,12 @@
 # Model catalog decision record
 
-This document backs the contents of `DEFAULT_PROVIDER_CONFIG` and
-`DEFAULT_MODEL_ROUTING.equivalence` (`src/domain/routing/defaults.ts`) and the
-built-in default models phax uses for its own jobs. `docs/model-routing.md`
-explains **how** routing works; this file records **why the catalog says what
-it says**: where each id and effort ladder was read from, what the
-cross-provider anchors are based on, and the cost basis behind every default.
-Update it in the same change that touches the catalog or a default, and append
-a row to the refresh log at the bottom.
+This document backs the contents of `DEFAULT_PROVIDER_CONFIG` and `DEFAULT_MODEL_ROUTING.equivalence` in `src/domain/routing/defaults.ts`. It also backs the built-in default models that phax uses for its own jobs. `docs/model-routing.md` explains **how** routing works, while this file records **why the catalog says what it says**. It records where each id and effort ladder was read from, what the cross-provider anchors are based on, and the cost basis behind every default. Update this file in the same change that touches the catalog or a default, and append a row to the refresh log at the bottom.
 
-**State described:** the catalog as it stands after
-`docs/plans/2612020810-catalog-refresh-plan.md` landed (§1–§3: the catalog
-data and anchors of the 2026-12-01 reading; §4: the built-in defaults
-re-checked on the same reading). Every figure in §1–§4 comes from
-`docs/research/catalog-reading-2026-12-01.md`; a figure not there is not used.
+**State described.** This record describes the catalog as it stands after `docs/plans/2612020810-catalog-refresh-plan.md` landed. §1 to §3 hold the catalog data and anchors of the 2026-12-01 reading, and §4 holds the built-in defaults, re-checked on the same reading. Every figure in §1 to §4 comes from `docs/research/catalog-reading-2026-12-01.md`, and a figure that is not there is not used.
 
 ## 1. Sources of truth
 
-Never add an id or effort from memory. Read it from the provider, then cite it
-here.
+Never add an id or effort from memory. Read it from the provider, and then cite it here.
 
 | Provider        | Ground truth |
 | --------------- | ------------ |
@@ -34,33 +22,17 @@ The catalog entries are on [Model catalog](model-catalog.md).
 
 ## 3. Cross-provider anchors
 
-Every spoke edge is stated hub-centric (`spoke id + effort → claude id +
-effort + relation`), the relation read from the Claude side: a spoke above its
-anchor is an `upgrade`, below it a `downgrade`. `equivalentFor` inverts
-`downgrade ↔ upgrade` for spoke → hub lookups. Rules:
+Every spoke edge is stated hub-centric, as `spoke id + effort → claude id + effort + relation`. The relation is read from the Claude side, so a spoke above its anchor is an `upgrade`, and a spoke below it is a `downgrade`. `equivalentFor` inverts `downgrade ↔ upgrade` for spoke → hub lookups. The anchors follow these rules:
 
-- Efforts map straight across; a spoke's `ultra` anchors to its peer's `max`.
-- `ultracode` is never an anchor target: it stays Claude-only and is never
-  routed cross-provider (`tests/unit/routing/sameFamilyPreservation.test.ts`).
-- `equivalent` is used when the two sit within about one index point (here:
-  at most 1.00 on the two-decimal figures); otherwise the honest relation is
-  stored and `allowDowngrade` decides.
-- An active spoke anchors on the Claude entry closest to it on the efforts both
-  sides score (the smallest mean gap). An effort AA does not score takes the
-  relation measured at its nearest scored effort and is marked **inferred**.
-  AA has no `ultra` variant for any model, so every `ultra` edge is inferred
-  from `max`.
-- Keys are listed newest first, in catalog order. Hub → spoke takes the first
-  exact edge in that order, so a Claude entry anchored by several spokes
-  reaches the newest one.
+- Efforts map straight across, and a spoke's `ultra` anchors to its peer's `max`.
+- `ultracode` is never an anchor target. It stays Claude-only and is never routed cross-provider (`tests/unit/routing/sameFamilyPreservation.test.ts`).
+- `equivalent` is used when the two sit within about one index point, which here means at most 1.00 on the two-decimal figures. Otherwise the honest relation is stored, and `allowDowngrade` decides.
+- An active spoke anchors on the Claude entry that is closest to it on the efforts both sides score, which is the entry with the smallest mean gap. An effort that AA does not score takes the relation measured at its nearest scored effort, and is marked **inferred**. AA has no `ultra` variant for any model, so every `ultra` edge is inferred from `max`.
+- Keys are listed newest first, in catalog order. Hub → spoke takes the first exact edge in that order, so a Claude entry anchored by several spokes reaches the newest one.
 
-**One read.** Every active anchor rests on the AA Intelligence Index v5.0.2,
-read 2026-12-01 (v5.0.2: Terminal-Bench 4.1 replaced 4.0 and FrontierCode-AA
-2.0 was regraded). Figures from the earlier reads (the 2026-09-07 and
-2026-09-23 scales) are not comparable with it; they survive only in the basis
-of deprecated spokes.
+**One read.** Every active anchor rests on the AA Intelligence Index v5.0.2, read 2026-12-01. In v5.0.2, Terminal-Bench 4.1 replaced 4.0 and FrontierCode-AA 2.0 was regraded. The figures from the earlier reads, on the 2026-09-07 and 2026-09-23 scales, are not comparable with it, and they survive only in the basis of deprecated spokes.
 
-The Claude hub on that read, low/medium/high/xhigh/max:
+On that read, the Claude hub scores as follows, at low/medium/high/xhigh/max:
 
 - `claude-fable-5-2`: 53.89/56.32/61.87/62.22/64.77.
 - `claude-opus-5-5`: 34.75/48.26/51.79/57.52/59.12.
@@ -89,45 +61,19 @@ The Claude hub on that read, low/medium/high/xhigh/max:
 | `gpt-5.5`            | `claude-sonnet-4-6` (low/medium/high), `claude-opus-4-8` medium (xhigh) | `equivalent` | Original spec §12 table. Spoke deprecated 2026-12-01 — edge kept for fallback only. | initial |
 | `mistral-medium-3.5` | `claude-haiku-4-5-20251001` none (off), `claude-sonnet-4-6` high (high) | `equivalent` | Kept as set by the 2026-10-28 and 2026-11-18 refreshes (§2), not re-read. The ECI of 2026-12-01 puts it below its high anchor (141.65 against Sonnet 4.6's 152.88). Spoke deprecated — edge kept for fallback only. | 2026-10-28 refresh |
 
-**Deprecated and by-name spokes are one-way.** `hubToSpoke`
-(`src/domain/routing/catalog.ts`) skips any spoke whose catalog entry is not
-`active`, so a Claude phase is never routed onto a retired provider model nor
-onto one reached only by name; `spokeToHub` does not check status, so a phase
-that names a deprecated or by-name id falls back to its Claude anchor. (Naming
-a deprecated id in a plan is a separate preflight failure; a by-name id
-passes.)
+**Deprecated and by-name spokes are one-way.** `hubToSpoke` (`src/domain/routing/catalog.ts`) skips any spoke whose catalog entry is not `active`. So a Claude phase is never routed onto a retired provider model, nor onto one that is reached only by name. `spokeToHub` does not check the status, so a phase that names a deprecated or by-name id falls back to its Claude anchor. Naming a deprecated id in a plan is a separate preflight failure, while a by-name id passes.
 
-**Haiku 5.5 reaches Codex through GPT-6 Luna.** On v5.0.2 Luna sits closest to
-Haiku 5.5, 6 to 11 points below it at every effort, so a Haiku 5.5 phase with
-Codex first runs as `gpt-6-luna`, labelled `downgrade`; with `allowDowngrade:
-false` it stays on Claude. Luna is the one active Codex model every ChatGPT
-account tier serves (the free one included), so it carries the real e2e's
-Codex pair (`claude-haiku-5-5` at `medium`). Haiku 5.5 is no longer
-Claude-only, as the 2026-10-13 refresh had it.
+**Haiku 5.5 reaches Codex through GPT-6 Luna.** On v5.0.2, Luna sits closest to Haiku 5.5, and it is 6 to 11 points below Haiku 5.5 at every effort. So a Haiku 5.5 phase with Codex first runs as `gpt-6-luna`, labelled `downgrade`, and with `allowDowngrade: false` it stays on Claude. Luna is the one active Codex model that every ChatGPT account tier serves, the free one included, so it carries the real e2e's Codex pair (`claude-haiku-5-5` at `medium`). Haiku 5.5 is no longer Claude-only, as the 2026-10-13 refresh had it.
 
 ## 4. Cost basis and phax's built-in defaults
 
-Every figure in this section comes from
-`docs/research/catalog-reading-2026-12-01.md`, read 2026-12-01 (FrontierCode
-rows of Claude Code and Codex 2026-12-02); the figures of the earlier reads
-(the 2026-09-07, 2026-09-23, 2026-10-05 and 2026-10-13 scales) are dropped,
-because AA's Intelligence Index v5.0.2 is not comparable with them.
+Every figure in this section comes from `docs/research/catalog-reading-2026-12-01.md`, read 2026-12-01, and its FrontierCode rows of Claude Code and Codex were read 2026-12-02. The figures of the earlier reads, on the 2026-09-07, 2026-09-23, 2026-10-05 and 2026-10-13 scales, are dropped, because AA's Intelligence Index v5.0.2 is not comparable with them. The section draws on these sources:
 
-- **Per-token prices**: Anthropic's pricing page (reading §2.4) for the
-  Claude entries, equal to Claude Code 2.1.332's `pricing` tiers; OpenAI's
-  pricing page for GPT-6.2 (reading §3.5).
-- **Intelligence Index**: AA v5.0.2, per effort, from each model's page
-  (reading §2.1 and §3.3).
-- **Coding Agent Index v2.1**: AA's harness runs (reading §2.2 and §3.4), the
-  index score and the mean cost per task. AA ran most models at `max` only.
-- **FrontierCode-AA 2.0**: the code-writing component of the Coding Agent
-  Index (reading §4), with SWE-Atlas-QnA-AA, its codebase-questions
-  component, where a job reads code rather than writes it.
-- **Tokens generated** (the energy proxy, §1): the reading has no output-token
-  count and no `effort_cost_index`. Where AA ran two models at the same effort
-  in the same harness, the ratio of their mean cost per task to their
-  per-token price stands in for their ratio of tokens; nowhere else is a token
-  figure used.
+- **Per-token prices** come from Anthropic's pricing page (reading §2.4) for the Claude entries, and they equal Claude Code 2.1.332's `pricing` tiers. For GPT-6.2 they come from OpenAI's pricing page (reading §3.5).
+- **Intelligence Index** is AA v5.0.2, per effort, from each model's page (reading §2.1 and §3.3).
+- **Coding Agent Index v2.1** gives the index score and the mean cost per task of AA's harness runs (reading §2.2 and §3.4). AA ran most models at `max` only.
+- **FrontierCode-AA 2.0** is the code-writing component of the Coding Agent Index (reading §4). Where a job reads code rather than writes it, SWE-Atlas-QnA-AA is used with it, which is the index's codebase-questions component.
+- **Tokens generated** are the energy proxy of §1, but the reading has no output-token count and no `effort_cost_index`. Where AA ran two models at the same effort in the same harness, the ratio of their mean cost per task to their per-token price stands in for their ratio of tokens. No token figure is used anywhere else.
 
 | Model                       | $/1M in / out (reading §2.4, §3.5) | AA Intelligence Index v5.0.2, read 2026-12-01: low / medium / high / xhigh / max | Coding Agent Index v2.1 (score, $/task), read 2026-12-01 | FrontierCode-AA 2.0 (reading §4) |
 | --------------------------- | ---------------------------------- | ------------------------------------------------------------------------------- | -------------------------------------------------------- | -------------------------------- |
@@ -145,20 +91,11 @@ because AA's Intelligence Index v5.0.2 is not comparable with them.
 | `gpt-6.2-sol`               | 2 / 10 (cached 0.10)               | 40.55 / 52.43 / 54.84 / 55.63 / 57.26                                           | Codex: low 37.16, $0.33; medium 45.35, $0.57; high 47.46, $0.76; xhigh 49.79, $0.90; max 48.62, $1.22 | low 28, medium 36, high 38, xhigh 40, max 42 |
 | `gpt-6.2-astra`             | 8 / 40 (cached 0.40)               | 45.65 / 57.05 / 60.29 / 61.76 / 62.19                                           | Codex: low 35.58, $0.70; medium 49.06, $1.20; high 52.28, $2.37; xhigh 53.12, $3.20; max 53.47, $5.12 | low 27, medium 40, high 42, xhigh 43, max 42 |
 
-Rule for a default: **the cheapest entry that does the job at least as well
-as the current default**, judged on per-token price first, then tokens
-generated (the energy proxy), then the index. Efforts change only when the
-data says so.
+The rule for a default is **the cheapest entry that does the job at least as well as the current default**. It is judged on per-token price first, then on tokens generated, which is the energy proxy, and then on the index. Efforts change only when the data says so.
 
-The candidates are the Claude entries. phax's own jobs run on `claude-code`,
-the default provider and the fallback; a Codex default would be refused on an
-account that does not serve it (the operator's free ChatGPT account refuses
-GPT-6.2 Sol and Astra, reading §3), and Vibe's only active entry is
-`by-name`. The GPT-6.2 rows above are listed for comparison: GPT-6.2 Sol at
-the Sonnet 5.5 price scores above Opus 5.5 from `low` to `high`, which a
-project with Codex first already gets through routing (§3).
+The candidates are the Claude entries. phax's own jobs run on `claude-code`, which is the default provider and the fallback. A Codex default would be refused on an account that does not serve it, and the operator's free ChatGPT account refuses GPT-6.2 Sol and Astra (reading §3). Vibe's only active entry is `by-name`. The GPT-6.2 rows above are listed for comparison. At the Sonnet 5.5 price, GPT-6.2 Sol scores above Opus 5.5 from `low` to `high`, and a project with Codex first already gets that through routing (§3).
 
-Re-checked on the 2026-12-01 reading: no default moves.
+Every default was re-checked on the 2026-12-01 reading, and no default moves.
 
 | Job                | Where                                                      | Default                        | Effort   | Justification                                                                                                                                                          | Previous            |
 | ------------------ | ---------------------------------------------------------- | ------------------------------ | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
@@ -173,38 +110,15 @@ Re-checked on the 2026-12-01 reading: no default moves.
 
 ## 5. Refresh checklist
 
-Run through this each time a provider ships or retires a model:
+Follow these steps each time a provider ships or retires a model:
 
-1. Write the reading first: one document under `docs/research/`, named for
-   the day it was read (`catalog-reading-<date>.md`), holding every figure
-   the refresh uses (the installed clients' tables, the real calls, the index
-   scores per effort, the prices) with its source. The refresh takes its
-   figures from that document only; a figure not in it is not used, and the
-   steps below cite it.
-2. Read the ground truth for each provider (section 1); note the client
-   version you read it from. Check `upgrade` pointers and `visibility` for
-   retirements; a retired id becomes `status: "deprecated"`, never deleted.
-3. Add entries newest-first inside their family (prepend); the first active
-   entry is what an alias resolves to. Efforts exactly as read. A model that
-   should run only when a phase or a job names it gets `status: "by-name"`: no
-   alias picks it and hub → spoke skips it, while preflight accepts it and its
-   spoke → hub edges serve its fallback.
-4. Anchor every new spoke effort straight across to the closest Claude entry
-   on one capability axis; record the numbers and the relation in section 3.
-   Keep `ultracode` unanchored. When the Intelligence Index misplaces a model
-   on code (its composite rests on components other than writing code), place
-   it on FrontierCode-AA 2.0, the code-writing component of the Coding Agent
-   Index, and record its other scores beside the anchor as documentation.
-5. Rebuild the cost table in section 4 and re-apply the default rule to each
-   job; record the pick, the previous value and the justification.
-6. `pnpm gen:model-catalog` renders the planner's catalog table and the
-   phase model policy block, and fails when the policy names a model or effort
-   the catalog does not list. If a help string changed, also run
-   `pnpm gen:usage-spec` + `pnpm docs:cli`.
-7. Update `docs/model-routing.md` if a family or effort value was added, and
-   append a row to the refresh log below. `phax agent setup providers --yes`
-   brings the new built-in entries into an existing `providers.json` (it lists
-   them as added), so an upgrade note need only tell operators to run it.
+1. Write the reading first. It is one document under `docs/research/`, named for the day it was read (`catalog-reading-<date>.md`). It holds every figure that the refresh uses, each with its source. Those figures are the installed clients' tables, the real calls, the index scores per effort and the prices. The refresh takes its figures from that document only, so a figure that is not in it is not used, and the steps below cite it.
+2. Read the ground truth for each provider (section 1), and note the client version that you read it from. Check the `upgrade` pointers and `visibility` for retirements. A retired id becomes `status: "deprecated"`, and it is never deleted.
+3. Add entries newest first inside their family, by prepending them. The first active entry is what an alias resolves to. Give the efforts exactly as read. If a model should run only when a phase or a job names it, give it `status: "by-name"`. Then no alias picks it and hub → spoke skips it, while preflight accepts it and its spoke → hub edges serve its fallback.
+4. Anchor every new spoke effort straight across to the closest Claude entry on one capability axis, and record the numbers and the relation in section 3. Keep `ultracode` unanchored. The Intelligence Index can misplace a model on code, because its composite rests on components other than writing code. When it does, place the model on FrontierCode-AA 2.0, which is the code-writing component of the Coding Agent Index, and record the model's other scores beside the anchor as documentation.
+5. Rebuild the cost table in section 4, and re-apply the default rule to each job. Record the pick, the previous value and the justification.
+6. Run `pnpm gen:model-catalog`. It renders the planner's catalog table and the phase model policy block, and it fails when the policy names a model or effort that the catalog does not list. If a help string changed, also run `pnpm gen:usage-spec` and `pnpm docs:cli`.
+7. If a family or effort value was added, update `docs/model-routing.md`. Append a row to the refresh log below. `phax agent setup providers --yes` brings the new built-in entries into an existing `providers.json` and lists them as added, so an upgrade note need only tell operators to run it.
 
 ## 6. Refresh log
 

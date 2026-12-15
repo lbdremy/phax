@@ -1,6 +1,6 @@
 # Protected paths
 
-Some files of a project record a human decision, and a gate reads them. A linter's configuration is one: `oxlint` fails on a rule set to `error` unless `.oxlintrc.json` lowers it or turns it off, for the whole project or for some files. An agent that cannot fix a lint error can lower the rule in that file, and the gate then passes. A type checker's `tsconfig.json`, a test runner's configuration and a baseline of accepted violations are others. A plan's prose is not a boundary, and the write sandbox lets the agent, or any command it runs, write anywhere in the worktree. `protectedPaths` lists the files whose change is the operator's decision, and no phase of a run may land a change to them.
+Some files of a project record a human decision, and a gate reads them. A linter's configuration is one of them. `oxlint` fails on a rule set to `error` unless `.oxlintrc.json` lowers that rule or turns it off, for the whole project or for some files. So an agent that cannot fix a lint error can lower the rule in that file, and the gate then passes. A type checker's `tsconfig.json`, a test runner's configuration and a baseline of accepted violations are other such files. A plan's prose is not a boundary that holds the agent back from them, and the write sandbox lets the agent, or any command it runs, write anywhere in the worktree. `protectedPaths` lists the files whose change is the operator's decision, and no phase of a run may land a change to them.
 
 ```json
 {
@@ -9,11 +9,26 @@ Some files of a project record a human decision, and a gate reads them. A linter
 }
 ```
 
-**The effective protected list.** What a run actually protects is the union of: the global `protectedPaths`; the run's gate profile's own `protectedPaths`; every `runsFrom` and `protectedWrites` glob of the global `beforeGate` steps and of the profile's own (see [Gate profiles](gate-profiles.md#before-gate-steps-and-protected-writers) for `beforeGate` and protected writers); and the loaded phax.json's own path. A project that declares none of these — no global or profile `protectedPaths`, and no writer — protects nothing, as today. Once any glob is declared, phax.json's own path joins the list too, so a phase cannot widen its own boundary.
+**The effective protected list.** What a run actually protects is the union of these globs:
 
-**phax.json alone declares protection.** `protectedPaths`, a top-level `beforeGate`, a profile's own `protectedPaths`, and a step's `protectedWrites`/`runsFrom` are accepted only in `phax.json`. `phax.local.json` and `~/.phax/config.json` may not carry any of them (exit 2, naming the overlay and the key), whichever profile an overlay puts in place for a workspace. The key itself is a non-empty list of globs in the dialect `assignments` globs use; a malformed entry exits 2, naming `protectedPaths[N]`. A glob inside a submodule declared in `.gitmodules` is refused, since the submodule's files are not the project's tree. An entry with no `*` or `?` that names a directory, in HEAD or on disk, is refused too (exit 2): a glob covers files, so `vendor/rules` would protect nothing; write `vendor/rules/**`. A `protectedWrites` entry must be a literal file path, named by one step only, and not matched by any `runsFrom` glob or by phax.json's own path; a `runsFrom` glob that matches no tracked file at the run's base stops `phax run` or `phax resume` with exit 2, before any agent turn. `phax validate` lists the protected paths, each with its origin.
+- the global `protectedPaths`
+- the run's gate profile's own `protectedPaths`
+- every `runsFrom` and `protectedWrites` glob of the global `beforeGate` steps, and of the profile's own
+- the path of the loaded phax.json
 
-**Each entry keeps its origin.** In `security.json`, `protectedPaths.globs` is a list of `{ glob, origin }`, origin one of `global`, `profile`, `beforeGate:<id>` or `config` (the loaded phax.json's own path). A version-3 file from an older record recorded no origin, and the package's upgrade gives `Unknown` for each.
+[Gate profiles](gate-profiles.md#before-gate-steps-and-protected-writers) describes `beforeGate` and protected writers. A project that declares none of these protects nothing, as today. Such a project has no global or profile `protectedPaths` and no writer. Once any glob is declared, phax.json's own path joins the list too, so that a phase cannot widen its own boundary.
+
+**phax.json alone declares protection.** Only `phax.json` may carry the keys that declare protection. They are `protectedPaths`, a top-level `beforeGate`, a profile's own `protectedPaths`, and a step's `protectedWrites` and `runsFrom`. `phax.local.json` and `~/.phax/config.json` may not carry any of them, whichever profile an overlay puts in place for a workspace. When an overlay carries one, phax exits 2 and names the overlay and the key.
+
+The key itself is a non-empty list of globs, in the same dialect as the `assignments` globs. phax refuses these entries:
+
+- A malformed entry exits 2, and the refusal names `protectedPaths[N]`.
+- A glob inside a submodule declared in `.gitmodules` is refused, because the submodule's files are not the project's tree.
+- An entry with no `*` or `?` that names a directory, in HEAD or on disk, is refused too, with exit 2. A glob covers files, so `vendor/rules` would protect nothing. Write `vendor/rules/**` instead.
+
+A `protectedWrites` entry must be a literal file path, and only one step may name it. No `runsFrom` glob may match it, and neither may phax.json's own path. When a `runsFrom` glob matches no tracked file at the run's base, `phax run` or `phax resume` stops with exit 2, before any agent turn. `phax validate` lists the protected paths, each with its origin.
+
+**Each entry keeps its origin.** In `security.json`, `protectedPaths.globs` is a list of `{ glob, origin }`. The origin is one of `global`, `profile`, `beforeGate:<id>` or `config`, and `config` stands for the loaded phax.json's own path. A version-3 file from an older record recorded no origin, and the package's upgrade gives `Unknown` for each entry.
 
 ```json
 "protectedPaths": {
@@ -27,7 +42,7 @@ Some files of a project record a human decision, and a gate reads them. A linter
 }
 ```
 
-**Native rules.** Where the provider can refuse the write before it happens, phax asks it to, in secure mode only. The rule is passed for every glob that is a literal path or `**/` followed by one; any other glob gets no native rule. This covers a protected writer's `protectedWrites` and `runsFrom` paths exactly as it covers every other protected path — the agent's own session is denied them whether or not a writer also protects them — but phax lifts no native rule for the writer itself: the writer's command never runs inside an agent session, so there is nothing there to loosen.
+**Native rules.** Where the provider can refuse a write before it happens, phax asks it to, in secure mode only. phax passes the rule for every glob that is a literal path, or `**/` followed by a literal path, and any other glob gets no native rule. The rules cover a protected writer's `protectedWrites` and `runsFrom` paths exactly as they cover every other protected path. So the agent's own session is denied those paths whether or not a writer also protects them. However, phax lifts no native rule for the writer itself. The writer's command never runs inside an agent session, so there is nothing there to loosen.
 
 | Provider       | Native rule                                               | Enforcement                 |
 | -------------- | --------------------------------------------------------- | --------------------------- |
@@ -36,41 +51,70 @@ Some files of a project record a human decision, and a gate reads them. A linter
 | `codex-cli`    | none                                                      | `commit-check-only`         |
 | unsafe mode    | none, on any provider                                     | `commit-check-only`         |
 
-`enforced` means every glob of the list has a native rule, `partial` that some do not. The enforcement is recorded in `security.json` with the protected globs (`protectedPaths`).
+`enforced` means that every glob of the list has a native rule, and `partial` means that some do not. The enforcement is recorded in `security.json`, with the protected globs (`protectedPaths`).
 
-**The check is the guarantee.** A native rule only covers a provider's own file tools. The check compares the phase's files with the phase base and runs after every gate attempt in the fix loop, whatever the steps' exit codes. It catches what a native rule misses: a shell command the agent runs, a gate step that writes the file, Codex and unsafe mode, a wildcard glob. It sees a created, edited (a type change included), deleted or renamed path, and the files git does not show: untracked and ignored files, an ignored file forced into the index (`git add -f`) and not committed, a tracked file dropped from the index (`git rm --cached`, read as deleted), and tracked files whose index bits hide an edit. A failed attempt goes through the usual fix loop with a prompt naming each path and the phase base commit, and asking that each be put back to its content there; the result is recorded in `gate-attribution.json`. The cost is that every check in a declaring project walks the base tree, lists every untracked file, and lists and `lstat`s every ignored one, `node_modules` included; the protected files are hashed by a single git process.
+**The check is the guarantee.** A native rule only covers a provider's own file tools. The check compares the phase's files with the phase base, and it runs after every gate attempt in the fix loop, whatever the steps' exit codes. It catches what a native rule misses:
 
-**The agent's commands and a protected writer's.** A before-gate step without `protectedWrites` is allowed to the agent exactly as a gate step is (it joins the per-command allowlist on Claude Code and Vibe, the `source` recorded as `before-gate`; see [Shell command execution](security.md#shell-command-execution)). phax never adds a protected writer's own command to the agent's allowed set itself: that command runs only as a before-gate step, outside any agent session. phax also does not refuse, narrow or deny a configured allowance (`security.agentCommands`, a project script, an interpreter) that happens to cover a writer's command by an exact match or a token prefix. Nothing needs it to: if the agent runs the writer's command anyway, or reaches a protected file any other way, that is a change the agent made to a protected path, and the agent check below catches it before any before-gate or gate step runs, visible in the reconciliation diff — the attempt fails as a protected-paths failure, exactly as an edit made by any other means would.
+- a shell command that the agent runs
+- a gate step that writes the file
+- Codex and unsafe mode
+- a wildcard glob
 
-**The agent's changes are checked first, before any step.** The protected-paths check above runs on the agent's changes against the phase base right after its turn, before the first before-gate step: a protected change there fails the attempt with no before-gate or gate step run, as it does today. Each before-gate step then gets its own, narrower check once it ends: a plain step (no `protectedWrites`) that changed any protected path fails the attempt, naming the step and the path; a protected writer that changed a protected path outside its own `protectedWrites` is refused outright — the worktree goes back to what it held just before that step, and the phase pauses for the operator with no fix attempt counted. A writer may freely change any path that is not protected, alongside its own `protectedWrites`.
+The check sees a path that is created, edited, deleted or renamed, and a change of type counts as an edit. It also sees the files that git does not show:
 
-**A commit-only resume admits only the recorded write.** When a phase paused as a failed commit after its gate passed, resuming it does not re-run the before-gate steps: it admits a change attributed to a protected writer only where the path's current content matches what the passing attempt recorded for that writer (by blob id), and otherwise pauses again as a failed commit, naming the path. A hand edit of a writer's output between the gate passing and the commit is caught the same way a hand edit of any other protected path is.
+- untracked and ignored files
+- an ignored file that was forced into the index (`git add -f`) and not committed
+- a tracked file that was dropped from the index (`git rm --cached`), which the check reads as deleted
+- tracked files whose index bits hide an edit
 
-**A stated limit.** `runsFrom` protects the writer's own script and its configuration — the files its command is written to run from. It does not reach what that command's interpreter or package manager may also touch: `node_modules`, the lockfile, `package.json`, or the interpreter itself. A phase can still change these; declaring a protected writer does not close that door, and `phax` does not pretend otherwise.
+A failed attempt goes through the usual fix loop. Its prompt names each path and the phase base commit, and asks that each path be put back to its content there. The result is recorded in `gate-attribution.json`.
 
-**Links fail closed.** The check cannot see through a symbolic link or into a nested repository, so it counts one as a protected change wherever a protected glob could match a path below it: any `**/` glob, or a glob whose leading segments match the link's path or a path above it, letter case ignored. It names a new, retargeted or type-changed symbolic link, and an ignored one, as `symlink`, and a gitlink or an untracked directory that is a repository as `nested-repository`. An ignored symbolic link whose target is inside the worktree, such as a package manager's links under `node_modules`, is let through for a `**/` glob that cannot match across the link's own name (`**/.oxlintrc.json`, but not `**/pkg/.oxlintrc.json` for a link named `pkg`): every file below it is checked at its real path. One that leads outside the worktree, to its root or into `.phax-context/` is named; a package manager that links into a store outside the project (pnpm's global virtual store, for one) fails every phase under a `**/` glob.
+The check has a cost. In a project that declares protected paths, every check walks the base tree and lists every untracked file. It also lists and `lstat`s every ignored file, `node_modules` included. The protected files are hashed by a single git process.
 
-**Prefer literal paths or narrow globs.** A `**/` glob matches at any depth, ignored folders included, and the check counts an ignored file as created. A file a setup or gate command writes there, such as a dependency's own `allow.json` under `node_modules` or a copied `.env`, then fails every phase from its first attempt, with nothing the agent can put back. Write `packages/*/.oxlintrc.json` rather than `**/.oxlintrc.json` when the files sit at known places.
+**The agent's commands and a protected writer's.** A before-gate step without `protectedWrites` is allowed to the agent exactly as a gate step is. It joins the per-command allowlist on Claude Code and Vibe, with the `source` recorded as `before-gate`. See [Shell command execution](security.md#shell-command-execution). phax never adds a protected writer's own command to the agent's allowed set itself, because that command runs only as a before-gate step, outside any agent session.
 
-**Letter case is ignored** on every host: `**/.OxlintRC.json` protects `.oxlintrc.json`, and a path that differs only by case matches the same entry.
+phax also does not refuse, narrow or deny a configured allowance that happens to cover a writer's command by an exact match or a token prefix. Such an allowance can be `security.agentCommands`, a project script or an interpreter. Nothing needs phax to refuse it. If the agent runs the writer's command anyway, or reaches a protected file any other way, the agent has changed a protected path. The agent check below catches that change before any before-gate or gate step runs, and the change is visible in the reconciliation diff. The attempt then fails as a protected-paths failure, exactly as an edit made by any other means would.
 
-**After the commit.** The check also runs where the fix loop does not:
+**The agent's changes are checked first, before any step.** The protected-paths check above runs on the agent's changes against the phase base, right after the agent's turn and before the first before-gate step. A protected change there fails the attempt, and no before-gate or gate step runs, as today. Each before-gate step then gets its own, narrower check once it ends:
 
-- at a commit-only resume (a phase paused as a failed commit), against the phase base, before anything is committed: a protected change pauses the phase as a failed commit again, naming each path;
-- after the handoff turn, at every resume out of a failed handoff, and when a held phase is re-entered at its hold point, against the phase's commit: a protected change pauses the phase as a failed handoff, before the handoff is validated and copied and without a phase record. The run's `lastError` names the paths.
+- When a plain step, which has no `protectedWrites`, changed any protected path, it fails the attempt, and the failure names the step and the path.
+- When a protected writer changed a protected path outside its own `protectedWrites`, the writer is refused outright. The worktree goes back to what it held just before that step, and the phase pauses for the operator with no fix attempt counted.
 
-**A stop's close is not checked.** A person who edits a protected file at a declared or held stop changes it on purpose. The change is committed with the stop and listed under `reviewCorrections`, as any other correction: in `file-reconciliation.json` at a declared stop, in `correction-reconciliation.json` at a held one.
+A writer may freely change any path that is not protected, alongside its own `protectedWrites`.
 
-**What the check does not resist.** A process that runs outside the sandbox (a gate step, an allowed command, any command in unsafe mode) and tampers on purpose can defeat the check in two ways it does not close:
+**A commit-only resume admits only the recorded write.** A phase can pause as a failed commit after its gate passed. Resuming that phase does not re-run the before-gate steps. Instead, the resume admits a change attributed to a protected writer only where the path's current content matches, by blob id, what the passing attempt recorded for that writer. Otherwise the phase pauses again as a failed commit, and the pause names the path. So a hand edit of a writer's output between the gate passing and the commit is caught, the same way as a hand edit of any other protected path.
 
-- a clean filter added to the repository's git config: the check hashes files as `git add` does, filters included, so a protected file can hold content on disk that the gate reads while it hashes, and is committed, as its base content;
-- an edit of the phase base recorded in `status.json` under phax's state root: phax reads the base once per phase entry, before the agent's turn, so an edit during the turn is not used, but a resume reads it again, and a commit-only resume or a resume out of a failed handoff has no other source.
+**A stated limit.** `runsFrom` protects the writer's own script and its configuration, which are the files that its command is written to run from. It does not reach what that command's interpreter or package manager may also touch: `node_modules`, the lockfile, `package.json`, or the interpreter itself. A phase can still change these. Declaring a protected writer does not stop it, and `phax` does not pretend otherwise.
 
-A replace ref (`git replace`) standing a forged commit in for the base does not work: every git call the check makes reads objects as stored.
+**Links fail closed.** The check cannot see through a symbolic link or into a nested repository. So it counts one as a protected change wherever a protected glob could match a path below it. That is the case for any `**/` glob, and for a glob whose leading segments match the link's path or a path above it, with letter case ignored. The check names a new, retargeted or type-changed symbolic link as `symlink`, and it names an ignored one the same way. It names a gitlink, or an untracked directory that is a repository, as `nested-repository`.
 
-**Residual: config planted by gate code.** Gate steps and allowed commands run agent-written code unconfined on Claude Code and Vibe. That code can plant a clean filter, `diff.external` or `core.sshCommand` in the repository's common `.git/config` or a worktree's `config.worktree`, and phax's own git calls would then read it. The worktree git hardening (see "What phax does not take from the worktree") does not close this. A later change that runs gate steps and allowed commands under an OS sandbox keeping `.git` read-only will.
+An ignored symbolic link whose target is inside the worktree, such as a package manager's links under `node_modules`, is let through for a `**/` glob that cannot match across the link's own name. For a link named `pkg`, `**/.oxlintrc.json` lets it through, but `**/pkg/.oxlintrc.json` does not. Every file below such a link is checked at its real path. A link that leads outside the worktree, to its root or into `.phax-context/` is named. So a package manager that links into a store outside the project, such as pnpm's global virtual store, fails every phase under a `**/` glob.
 
-**Two ways on after a pause.** `resume-instructions.md` names each path still changed, the commit to put it back from by its hash (the phase base after a gate pause, the phase commit after a handoff pause) with the command that does it for each path (`git --literal-pathspecs checkout <commit> -- '<path>'`, which reads the path as a file name even when it looks like a pathspec such as `:(exclude)…`, or removing a created one), and both ways: put each file back in the phase worktree and run `phax resume <run> --yes`, or make the change on the base branch yourself and start a new run. `phax reset-phase` is not a way on: it throws the phase's work away.
+**Prefer literal paths or narrow globs.** A `**/` glob matches at any depth, ignored folders included, and the check counts an ignored file as created. A setup or gate command may write a file there, such as a dependency's own `allow.json` under `node_modules` or a copied `.env`. That file then fails every phase from its first attempt, and the agent has nothing it can put back. When the files sit at known places, write `packages/*/.oxlintrc.json` rather than `**/.oxlintrc.json`.
 
-**Refusals.** A skill edit grant (`--allow-skill-edits`) on a file a protected glob matches is refused at preflight with exit 11, naming the file and the entry, before any phase runs. A protected list in an overlay or over a submodule, and an entry naming a directory, are refused as the key above says.
+**Letter case is ignored** on every host. `**/.OxlintRC.json` protects `.oxlintrc.json`, and a path that differs only by case matches the same entry.
 
+**After the commit.** The check also runs at points where the fix loop does not:
+
+- At a commit-only resume, which follows a phase paused as a failed commit, the check runs against the phase base before anything is committed. A protected change pauses the phase as a failed commit again, and the pause names each path.
+- After the handoff turn, at every resume out of a failed handoff, and when a held phase is re-entered at its hold point, the check runs against the phase's commit. A protected change pauses the phase as a failed handoff, before the handoff is validated and copied and without a phase record. The run's `lastError` names the paths.
+
+**A stop's close is not checked.** A person who edits a protected file at a declared or held stop changes it on purpose. The change is committed with the stop and listed under `reviewCorrections`, as any other correction is. At a declared stop it is listed in `file-reconciliation.json`, and at a held one in `correction-reconciliation.json`.
+
+**What the check does not resist.** A process that runs outside the sandbox can tamper on purpose. Such a process is a gate step, an allowed command, or any command in unsafe mode. It can defeat the check in two ways that the check does not close:
+
+- A clean filter added to the repository's git config. The check hashes files as `git add` does, filters included. So a protected file can hold content on disk that the gate reads, while the file hashes, and is committed, as its base content.
+- An edit of the phase base recorded in `status.json` under phax's state root. phax reads the base once per phase entry, before the agent's turn, so an edit made during the turn is not used. But a resume reads the base again, and a commit-only resume or a resume out of a failed handoff has no other source for it.
+
+A replace ref (`git replace`) that stands a forged commit in for the base does not work, because every git call that the check makes reads objects as stored.
+
+**Residual: config planted by gate code.** On Claude Code and Vibe, gate steps and allowed commands run agent-written code unconfined. That code can plant a clean filter, `diff.external` or `core.sshCommand` in the repository's common `.git/config` or in a worktree's `config.worktree`. phax's own git calls would then read it. The worktree git hardening does not close this, as "What phax does not take from the worktree" explains. A later change that runs gate steps and allowed commands under an OS sandbox, keeping `.git` read-only, will close it.
+
+**Two ways on after a pause.** `resume-instructions.md` names each path that is still changed, and the commit to put it back from, by its hash. That commit is the phase base after a gate pause, and the phase commit after a handoff pause. For each path, the file also gives the command that puts it back, which is `git --literal-pathspecs checkout <commit> -- '<path>'`, or removing the path when it was created. That command reads the path as a file name even when it looks like a pathspec such as `:(exclude)…`. The file then gives both ways on:
+
+- Put each file back in the phase worktree, and run `phax resume <run> --yes`.
+- Make the change on the base branch yourself, and start a new run.
+
+`phax reset-phase` is not a way on, because it throws the phase's work away.
+
+**Refusals.** A skill edit grant (`--allow-skill-edits`) on a file that a protected glob matches is refused at preflight with exit 11, before any phase runs. The refusal names the file and the entry. A protected list in an overlay or over a submodule, and an entry that names a directory, are refused as the rules of the key above say.
