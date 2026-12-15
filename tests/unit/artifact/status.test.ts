@@ -66,7 +66,8 @@ describe("spec transitions", () => {
     (from) => {
       const result = requestTransition("spec", from, "Draft");
       assertLeft(result);
-      if (Result.isFailure(result)) expect(result.failure.message).toContain(`from ${from}`);
+      if (Result.isFailure(result))
+        expect(result.failure.message).toContain(`from status \`${from}\``);
     },
   );
 
@@ -127,7 +128,8 @@ describe("plan transitions", () => {
     (from) => {
       const result = requestTransition("plan", from, "Draft");
       assertLeft(result);
-      if (Result.isFailure(result)) expect(result.failure.message).toContain(`from ${from}`);
+      if (Result.isFailure(result))
+        expect(result.failure.message).toContain(`from status \`${from}\``);
     },
   );
 

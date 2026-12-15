@@ -91,8 +91,8 @@ async function runRun(
   return result.code;
 }
 
-const HOLD_USAGE = "give no value, acceptance, or phase ids such as phase-02,phase-04";
-const HINT = "(put the run's name before --hold, or write --hold=<selection>)";
+const HOLD_USAGE = "help: give no value, `acceptance`, or phase ids such as `phase-02,phase-04`";
+const HINT = "help: put the run's name before `--hold`, or write `--hold=<selection>`";
 
 const recordedHold = (r: PreflightRepo): unknown => {
   const [run] = snapshotRepo(r).runs;
@@ -174,19 +174,25 @@ describe("phax run --hold", { timeout: 60_000 }, () => {
 
   describe("refuses a malformed value with exit 1 before the run is named", () => {
     it.each([
-      ["phase-2", `--hold 'phase-2' is not a hold selection: ${HOLD_USAGE}`],
-      ["phase-100", `--hold 'phase-100' is not a hold selection: ${HOLD_USAGE}`],
+      ["phase-2", `\`--hold 'phase-2'\` is not a hold selection\n${HOLD_USAGE}`],
+      ["phase-100", `\`--hold 'phase-100'\` is not a hold selection\n${HOLD_USAGE}`],
       [
         "acceptance,phase-02",
-        "--hold 'acceptance,phase-02' is not a hold selection: acceptance stands alone",
+        "`--hold 'acceptance,phase-02'` is not a hold selection\n  `acceptance` stands alone",
       ],
       // ac-hold-old: the retired word is refused with the new one named.
-      ["oracle", "--hold 'oracle' is no longer read: write --hold acceptance"],
-      ["oracle,phase-02", "--hold 'oracle' is no longer read: write --hold acceptance"],
-      ["phase-02,,phase-04", `--hold 'phase-02,,phase-04' is not a hold selection: ${HOLD_USAGE}`],
-      ["phase-02,phase-02", `--hold 'phase-02,phase-02' is not a hold selection: ${HOLD_USAGE}`],
+      ["oracle", "`--hold 'oracle'` is no longer read\nhelp: write `--hold acceptance`"],
+      ["oracle,phase-02", "`--hold 'oracle'` is no longer read\nhelp: write `--hold acceptance`"],
+      [
+        "phase-02,,phase-04",
+        `\`--hold 'phase-02,,phase-04'\` is not a hold selection\n${HOLD_USAGE}`,
+      ],
+      [
+        "phase-02,phase-02",
+        `\`--hold 'phase-02,phase-02'\` is not a hold selection\n${HOLD_USAGE}`,
+      ],
       // `phax run --hold foo --plan plan.md`: the run's name swallowed by the flag.
-      ["foo", `--hold 'foo' is not a hold selection: ${HOLD_USAGE}\n${HINT}`],
+      ["foo", `\`--hold 'foo'\` is not a hold selection\n${HOLD_USAGE}\n${HINT}`],
     ])("--hold %s", async (value, message) => {
       const r = enter(SIX_PHASES);
       const out = recordingOutput();
@@ -205,31 +211,31 @@ describe("phax run --hold", { timeout: 60_000 }, () => {
         "a phase the plan does not have",
         SIX_PHASES,
         "phase-09",
-        "Hold preflight failed: 1 error(s).\n  phase-09  is not a phase of this plan",
+        "Hold preflight failed: the hold selection has 1 error(s)\n  phase-09  is not a phase of this plan",
       ],
       [
         "a declared interactive phase",
         SIX_PHASES,
         "phase-02,phase-03",
-        "Hold preflight failed: 1 error(s).\n  phase-03  is interactive: it already stops for review; remove it from --hold",
+        "Hold preflight failed: the hold selection has 1 error(s)\n  phase-03  is interactive and already stops for review, so remove it from `--hold`",
       ],
       [
         "the final phase",
         SIX_PHASES,
         "phase-06",
-        "Hold preflight failed: 1 error(s).\n  phase-06  is the final phase: it already stays open in review_open",
+        "Hold preflight failed: the hold selection has 1 error(s)\n  phase-06  is the final phase, which already stays open in `review_open`",
       ],
       [
         "a bare --hold on a plan with no phase before its final one",
         {},
         true,
-        "Hold preflight failed: 1 error(s).\n  -  --hold selects no phase: the plan has no headless phase before its final phase",
+        "Hold preflight failed: the hold selection has 1 error(s)\n  -  `--hold` selects no phase, because the plan has no headless phase before its final phase",
       ],
       [
         "--hold acceptance on a plan with no acceptance phase",
         SIX_PHASES,
         "acceptance",
-        "Hold preflight failed: 1 error(s).\n  -  --hold acceptance selects no phase: the plan declares no acceptance phase",
+        "Hold preflight failed: the hold selection has 1 error(s)\n  -  `--hold acceptance` selects no phase, because the plan declares no acceptance phase",
       ],
     ];
 

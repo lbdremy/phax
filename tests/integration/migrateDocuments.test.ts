@@ -840,7 +840,7 @@ describe("migrate-documents — spec documents in flight", { timeout: 30_000 }, 
       expect(refused.failure).toBeInstanceOf(DocumentMigrationRequiredError);
       expect(exitCodeForError(refused.failure)).toBe(12);
       expect(refused.failure.message).toBe(
-        `Approval refused: ${sidecarOf(LOG_ROTATION)} is stamped spec-document 0.17.0 — run \`phax artifact migrate-documents\` first`,
+        `Approval refused: \`${sidecarOf(LOG_ROTATION)}\` is stamped spec-document 0.17.0\nhelp: run \`phax artifact migrate-documents\` first`,
       );
     }
     expect(headSha()).toBe(head);
@@ -1574,7 +1574,7 @@ describe("migrate-documents — the acceptance loop", { timeout: 30_000 }, () =>
       expect(refused.failure).toBeInstanceOf(DocumentMigrationRequiredError);
       expect(exitCodeForError(refused.failure)).toBe(12);
       expect(refused.failure.message).toBe(
-        `Approval refused: ${sidecarOf(PLAN)} is stamped plan-document 0.32.0 — run \`phax artifact migrate-documents\` first`,
+        `Approval refused: \`${sidecarOf(PLAN)}\` is stamped plan-document 0.32.0\nhelp: run \`phax artifact migrate-documents\` first`,
       );
     }
     expect(headSha()).toBe(head);

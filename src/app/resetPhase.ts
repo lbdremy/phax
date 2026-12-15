@@ -97,6 +97,18 @@ function isUnder(path: string, root: string): boolean {
   return rel !== "" && rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel);
 }
 
+/** The refusal of a run the state root does not hold, with the resolver's reason. */
+function runNotFound(shortName: string, reason: string): string {
+  return `run \`${shortName}\` is not found: ${reason}`;
+}
+
+/** The refusal of a named phase the run does not have, or of a run with no phase to reset. */
+function phaseNotFound(shortName: string, phaseId: string | undefined): string {
+  return phaseId !== undefined
+    ? `run \`${shortName}\` has no phase \`${phaseId}\``
+    : `run \`${shortName}\` has no phase that can be reset`;
+}
+
 function archiveTimestamp(): string {
   // ISO timestamp with colons swapped for hyphens so it is a safe path segment.
   return new Date().toISOString().replace(/[:.]/g, "-");
@@ -161,7 +173,7 @@ function resetPhaseLocked(
       return yield* Effect.fail(
         new ResetPhaseError({
           reason: "run_not_found",
-          message: `Run "${opts.shortName}" not found: ${infoResult.failure}`,
+          message: runNotFound(opts.shortName, infoResult.failure),
         }),
       );
     }
@@ -169,11 +181,12 @@ function resetPhaseLocked(
 
     const target = selectTargetPhase(info.phaseStatuses, opts.phaseId);
     if (target === undefined) {
-      const msg =
-        opts.phaseId !== undefined
-          ? `Phase "${opts.phaseId}" not found in run "${opts.shortName}"`
-          : `Run "${opts.shortName}" has no resettable phase`;
-      return yield* Effect.fail(new ResetPhaseError({ reason: "phase_not_found", message: msg }));
+      return yield* Effect.fail(
+        new ResetPhaseError({
+          reason: "phase_not_found",
+          message: phaseNotFound(opts.shortName, opts.phaseId),
+        }),
+      );
     }
 
     const stopped = stoppedPhaseOf(info);
@@ -288,18 +301,19 @@ export function previewResetPhase(
       return yield* Effect.fail(
         new ResetPhaseError({
           reason: "run_not_found",
-          message: `Run "${opts.shortName}" not found: ${infoResult.failure}`,
+          message: runNotFound(opts.shortName, infoResult.failure),
         }),
       );
     }
     const info = infoResult.success;
     const target = selectTargetPhase(info.phaseStatuses, opts.phaseId);
     if (target === undefined) {
-      const msg =
-        opts.phaseId !== undefined
-          ? `Phase "${opts.phaseId}" not found in run "${opts.shortName}"`
-          : `Run "${opts.shortName}" has no resettable phase`;
-      return yield* Effect.fail(new ResetPhaseError({ reason: "phase_not_found", message: msg }));
+      return yield* Effect.fail(
+        new ResetPhaseError({
+          reason: "phase_not_found",
+          message: phaseNotFound(opts.shortName, opts.phaseId),
+        }),
+      );
     }
     const stopped = stoppedPhaseOf(info);
     yield* checkResettable(opts, info, target);
@@ -380,7 +394,7 @@ function checkResettable(
       return yield* Effect.fail(
         new ResetPhaseError({
           reason: "phase_not_found",
-          message: `Invalid phase id "${target.phaseId}"`,
+          message: `\`${target.phaseId}\` is not a valid phase id`,
         }),
       );
     }

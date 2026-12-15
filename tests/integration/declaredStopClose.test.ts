@@ -939,7 +939,7 @@ describe("a close taken up again", () => {
 
     expect(error.lastClose).toMatchObject({ result: "close-error", exitCode: 1, step: "commit" });
     const detail = (error.lastClose as Extract<RefusedClose, { result: "close-error" }>).detail;
-    expect(detail).toContain(`HEAD moved from ${base} to ${moved}`);
+    expect(detail).toContain(`HEAD moved from \`${base}\` to \`${moved}\``);
     expect(detail).toContain(`git -C '${run.worktree}' reset --soft ${base}`);
     // phax rewrites no history: the person's commit stays.
     expect(head(run)).toBe(moved);
@@ -959,7 +959,7 @@ describe("a close taken up again", () => {
     expect(order).toEqual([]);
     expect(error.lastClose).toMatchObject({ result: "close-error", exitCode: 1, step: "commit" });
     const detail = (error.lastClose as Extract<RefusedClose, { result: "close-error" }>).detail;
-    expect(detail).toContain(`HEAD moved from the phase's base ${base} to ${moved}`);
+    expect(detail).toContain(`HEAD moved from the phase's base \`${base}\` to \`${moved}\``);
     expect(detail).toContain(`git -C '${run.worktree}' reset --soft ${base}`);
     expect(head(run)).toBe(moved);
     const lastClose = expectBackAtStop(run, "close-error");

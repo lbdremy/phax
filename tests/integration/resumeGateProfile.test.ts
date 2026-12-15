@@ -258,7 +258,8 @@ describe("phax resume gates with the recorded gate profile", { timeout: 120_000 
     const snapshotBefore = readFileSync(snapshotPath, "utf8");
     const refusal = [
       'gate profile "light" is not defined in phax.json (defined: standard)',
-      `  the run recorded it when it started; restore it in phax.json, or archive the run with \`phax archive ${runKey} --force\``,
+      "  the run recorded it when it started",
+      `help: restore it in \`phax.json\`, or archive the run with \`phax archive ${runKey} --force\``,
       "",
     ].join("\n");
 
@@ -280,7 +281,8 @@ describe("phax resume gates with the recorded gate profile", { timeout: 120_000 
     expect(resumed.err).toBe(
       [
         'gate profile "light" is not defined in phax.json (defined: standard)',
-        `  the run recorded it when it started; restore it in phax.json, or archive the run with \`phax archive ${runKey} --force\``,
+        "  the run recorded it when it started",
+        `help: restore it in \`phax.json\`, or archive the run with \`phax archive ${runKey} --force\``,
         "",
       ].join("\n"),
     );
@@ -320,7 +322,7 @@ describe("phax resume gates with the recorded gate profile", { timeout: 120_000 
 
     expect(resumed.code).toBe(2);
     expect(resumed.err).toBe(
-      `the run recorded no gate profile — an older phax started it. Finish it with the phax release that started it, or archive it with \`phax archive ${runKey} --force\` and run its plan again.\n`,
+      `the run recorded no gate profile, because an older phax started it\nhelp: finish it with the phax release that started it, or archive it with \`phax archive ${runKey} --force\` and run its plan again\n`,
     );
     expect(readFileSync(marker, "utf8")).toBe("phase-01\nphase-02\n");
     expect(newPhase02GateLogs(held)).toEqual([]);

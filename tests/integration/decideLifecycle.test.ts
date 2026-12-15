@@ -410,7 +410,7 @@ async function expectLocked(path: string, open: readonly string[]): Promise<void
     expect(result.failure).toBeInstanceOf(ArtifactOpenQuestionsError);
     expect(exitCodeForError(result.failure)).toBe(12);
     expect(result.failure.message).toBe(
-      `Approval refused: ${path} has open questions — ${open.join(", ")}. Answer them with \`phax artifact decide ${path}\`.`,
+      `Approval refused: \`${path}\` has open questions: ${open.join(", ")}\nhelp: answer them with \`phax artifact decide ${path}\``,
     );
   }
   expect(headSha()).toBe(head);

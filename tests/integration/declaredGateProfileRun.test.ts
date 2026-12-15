@@ -303,7 +303,7 @@ describe("phax run gates with the plan's declared gate profile", { timeout: 120_
     const refused = await phaxCall(["run", "--plan", PLAN]);
     expect(refused.code).not.toBe(0);
     expect(refused.err).toBe(
-      `${PLAN} is stale (self-changed: the plan itself changed since approval) — re-approve with "phax artifact approve ${PLAN}"\n`,
+      `\`${PLAN}\` is stale\n  self-changed: the plan itself changed since approval\nhelp: re-approve it with \`phax artifact approve ${PLAN}\`\n`,
     );
     expect(snapshotRepo(r).runs).toEqual([]);
 

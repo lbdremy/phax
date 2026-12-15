@@ -30,6 +30,16 @@ const STOPPED_AT_GATE_STATES = new Set<PhaseStatus["state"]>([
   "failed",
 ]);
 
+/** How to correct the acceptance test while `passingPhase` is the stopped phase: a resume skips
+ *  the acceptance step of the phase it restarts at, and the configured gate still runs. */
+function skipAcceptanceHelp(shortName: string, passingPhase: string): string {
+  return (
+    `help: to correct the acceptance test, edit it in \`${passingPhase}\` with ` +
+    `\`phax enter-phase ${shortName} ${passingPhase}\`, then run ` +
+    `\`phax resume ${shortName} --yes --skip-acceptance\`, which still runs the configured gate`
+  );
+}
+
 /** The phase a run in `awaiting_review` waits at; undefined for any other run. */
 export function stoppedPhaseOf(info: {
   readonly runState: string;
@@ -51,11 +61,14 @@ function checkTargetAtStop(
   if (stopped === undefined || target.phaseId === stopped.phaseId) return null;
   const why =
     target.phaseIndex < stopped.phaseIndex
-      ? `Reset "${stopped.phaseId}" first (\`phax reset-phase ${shortName} ${stopped.phaseId} --yes\`).`
-      : `"${target.phaseId}" has not started.`;
+      ? `help: reset \`${stopped.phaseId}\` first with \`phax reset-phase ${shortName} ${stopped.phaseId} --yes\``
+      : `  \`${target.phaseId}\` has not started`;
   return {
     reason: "phase_not_at_stop",
-    message: `Cannot reset "${target.phaseId}" of run "${shortName}": the run is awaiting review at "${stopped.phaseId}". ${why}`,
+    message: [
+      `\`${target.phaseId}\` of run \`${shortName}\` cannot be reset while the run is awaiting review at \`${stopped.phaseId}\``,
+      why,
+    ].join("\n"),
   };
 }
 
@@ -101,11 +114,13 @@ export function resetPhaseRefusal(input: ResetRefusalInput): ResetRefusal | null
       reason: "phase_blocked_by_passing",
       // The skip recovery applies only while the passing phase is the stopped
       // phase: a resume skips the acceptance step of the phase it restarts at.
-      message:
-        `Cannot reset "${target.phaseId}" of run "${shortName}": its passing phase "${passingStatus.phaseId}" is ${passingStatus.state}, and a committed acceptance phase is not reset.` +
-        (STOPPED_AT_GATE_STATES.has(passingStatus.state)
-          ? ` To correct the acceptance test, edit it in ${passingStatus.phaseId} (\`phax enter-phase ${shortName} ${passingStatus.phaseId}\`), then run \`phax resume ${shortName} --yes --skip-acceptance\`: the configured gate still runs.`
-          : ""),
+      message: [
+        `\`${target.phaseId}\` of run \`${shortName}\` cannot be reset`,
+        `  its passing phase \`${passingStatus.phaseId}\` is ${passingStatus.state}, and a committed acceptance phase is not reset`,
+        ...(STOPPED_AT_GATE_STATES.has(passingStatus.state)
+          ? [skipAcceptanceHelp(shortName, passingStatus.phaseId)]
+          : []),
+      ].join("\n"),
     };
   }
 
@@ -125,11 +140,13 @@ export function resetPhaseRefusal(input: ResetRefusalInput): ResetRefusal | null
         reason: "phase_blocked_by_passing",
         // The same recovery as for the acceptance phase (§5.36), while the
         // passing phase is the stopped phase.
-        message:
-          `Cannot reset '${target.phaseId}' of run '${shortName}': its passing phase '${status.phaseId}' is ${status.state}, and the passing phase judges this phase's commit.` +
-          (STOPPED_AT_GATE_STATES.has(status.state)
-            ? ` To correct the acceptance test, edit it in ${status.phaseId} (\`phax enter-phase ${shortName} ${status.phaseId}\`), then run \`phax resume ${shortName} --yes --skip-acceptance\`: the configured gate still runs.`
-            : ""),
+        message: [
+          `\`${target.phaseId}\` of run \`${shortName}\` cannot be reset`,
+          `  its passing phase \`${status.phaseId}\` is ${status.state}, and the passing phase judges this phase's commit`,
+          ...(STOPPED_AT_GATE_STATES.has(status.state)
+            ? [skipAcceptanceHelp(shortName, status.phaseId)]
+            : []),
+        ].join("\n"),
       };
     }
   }
@@ -140,7 +157,10 @@ export function resetPhaseRefusal(input: ResetRefusalInput): ResetRefusal | null
   if (laterCommitted !== undefined) {
     return {
       reason: "phase_blocked_by_later_committed",
-      message: `Cannot reset "${target.phaseId}" of run "${shortName}": later phase "${laterCommitted.phaseId}" is already ${laterCommitted.state}.`,
+      message: [
+        `\`${target.phaseId}\` of run \`${shortName}\` cannot be reset`,
+        `  the later phase \`${laterCommitted.phaseId}\` is already ${laterCommitted.state}`,
+      ].join("\n"),
     };
   }
 
@@ -148,7 +168,10 @@ export function resetPhaseRefusal(input: ResetRefusalInput): ResetRefusal | null
   if (disposition.kind !== "Handled") {
     return {
       reason: "not_resettable",
-      message: `Cannot reset phase "${target.phaseId}" of run "${shortName}": ${disposition.reason ?? "current state does not allow reset"}.`,
+      message: [
+        `phase \`${target.phaseId}\` of run \`${shortName}\` cannot be reset`,
+        `  ${disposition.reason ?? "its current state does not allow a reset"}`,
+      ].join("\n"),
     };
   }
   return null;

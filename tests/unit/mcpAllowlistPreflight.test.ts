@@ -23,7 +23,7 @@ describe("mcpAllowlistPreflight", () => {
       expect(err).toBeInstanceOf(SecurityPreflightError);
       expect(err.message).toContain('"nx-mcp"');
       expect(err.message).toContain('"shadcn"');
-      expect(err.message).toContain("paths to MCP server config files");
+      expect(err.message).toContain("the path to an MCP server config file");
       expect(err.missing).toEqual(["nx-mcp", "shadcn"]);
     }
   });

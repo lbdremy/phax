@@ -1,13 +1,13 @@
 import type { BlockedProvider, RoutingRefusal } from "./types.js";
 
 function blockedLine(blocked: BlockedProvider, refusal: RoutingRefusal): string {
-  if (blocked.role === "own") return `  ${blocked.provider} serves it, and is disabled`;
+  if (blocked.role === "own") return `  \`${blocked.provider}\` serves it, and is disabled`;
   if (blocked.role === "fallback") {
-    return `  ${blocked.provider}, its fallback (${blocked.model} @ ${blocked.effort}), is disabled`;
+    return `  \`${blocked.provider}\` serves its fallback \`${blocked.model} @ ${blocked.effort}\`, and is disabled`;
   }
   // Linked from the Claude anchor; a Claude request is its own anchor.
   const from = refusal.anchor ?? refusal.requested;
-  return `  ${blocked.provider}, linked from ${from.model} @ ${from.effort}, is disabled`;
+  return `  \`${blocked.provider}\` is linked from \`${from.model} @ ${from.effort}\`, and is disabled`;
 }
 
 /**
@@ -21,11 +21,11 @@ export function renderRefusal(
 ): ReadonlyArray<string> {
   const { model, effort } = refusal.requested;
   return [
-    `✗ ${model} @ ${effort} cannot run: no enabled provider serves it`,
+    `✗ \`${model} @ ${effort}\` cannot run, because no enabled provider serves it`,
     ...refusal.blocked.map((blocked) => blockedLine(blocked, refusal)),
     ...refusal.skippedForSecurity.map(
-      (skipped) => `  ${skipped.provider} is skipped for security (${skipped.reason})`,
+      (skipped) => `  \`${skipped.provider}\` is skipped for security (${skipped.reason})`,
     ),
-    `  Enable one with "enabled": true under "providers" in ${providersPath}`,
+    `help: enable one with \`"enabled": true\` under \`"providers"\` in \`${providersPath}\``,
   ];
 }

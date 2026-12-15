@@ -204,10 +204,10 @@ async function pauseAfterPhase01(roots: PreflightRepo): Promise<string> {
 function modelFailure(phaseId: string): string {
   return [
     `\n  ${phaseId} (${FIXTURE_MODEL}/${FIXTURE_EFFORT}):`,
-    `    - ✗ ${FIXTURE_MODEL} @ ${FIXTURE_EFFORT} cannot run: no enabled provider serves it`,
-    `    - claude-code serves it, and is disabled`,
-    `    - codex-cli, linked from ${FIXTURE_MODEL} @ ${FIXTURE_EFFORT}, is disabled`,
-    `    - Enable one with "enabled": true under "providers" in ${join(homedir(), ".phax", "providers.json")}`,
+    `    - ✗ \`${FIXTURE_MODEL} @ ${FIXTURE_EFFORT}\` cannot run, because no enabled provider serves it`,
+    "    - `claude-code` serves it, and is disabled",
+    `    - \`codex-cli\` is linked from \`${FIXTURE_MODEL} @ ${FIXTURE_EFFORT}\`, and is disabled`,
+    `    - help: enable one with \`"enabled": true\` under \`"providers"\` in \`${join(homedir(), ".phax", "providers.json")}\``,
   ].join("\n");
 }
 
@@ -223,9 +223,9 @@ const CASES: Record<string, RecheckCase> = {
     change: (roots) => rmSync(join(roots.repo, MCP_FILE)),
     message: () =>
       [
-        `Security preflight failed: 1 mcp.allow entry does not resolve to a readable file.`,
-        `Missing: "${MCP_FILE}"`,
-        `mcp.allow entries must be paths to MCP server config files (not server names).`,
+        "Security preflight failed: 1 `mcp.allow` entry does not resolve to a readable file",
+        `  missing: "${MCP_FILE}"`,
+        "help: give each `mcp.allow` entry as the path to an MCP server config file, not as a server name",
       ].join("\n"),
   },
   "the records clone is removed": {
@@ -240,7 +240,7 @@ const CASES: Record<string, RecheckCase> = {
     },
     message: () =>
       [
-        `Model preflight failed: 2 phase(s) have invalid model configuration.`,
+        `Model preflight failed: 2 phase(s) have a model configuration that phax cannot run`,
         modelFailure("phase-01"),
         modelFailure("phase-02"),
       ].join("\n"),
@@ -253,15 +253,16 @@ const CASES: Record<string, RecheckCase> = {
     },
     message: (roots) =>
       [
-        `Plan preflight failed: phase-02 has no section in plan.md (expected a "## phase-02 — …" heading).`,
-        `Fix the plan, then check it with \`phax plans lint ${runPlanMdPath(roots)}\`.`,
+        `Plan preflight failed: phase-02 has no section in plan.md`,
+        `  a "## phase-02 — …" heading is expected`,
+        `help: fix the plan, then check it with \`phax plans lint ${runPlanMdPath(roots)}\``,
       ].join("\n"),
   },
   "the run folder's plan.md gains a Model reason line": {
     change: (roots) => addHeaderLines(roots, ["**Model reason:** old label"]),
     message: () =>
       [
-        `Model preflight failed: 1 phase(s) have invalid model configuration.`,
+        `Model preflight failed: 1 phase(s) have a model configuration that phax cannot run`,
         `\n  phase-01 (${FIXTURE_MODEL}/${FIXTURE_EFFORT}):`,
         `    - **Model reason:** is no longer read: write **Assignment reason:**`,
       ].join("\n"),
@@ -272,10 +273,10 @@ const CASES: Record<string, RecheckCase> = {
     change: (roots) => addLastPhaseHeaderLines(roots, ["**Mode:** interactive"]),
     message: (roots) =>
       [
-        `Interactive preflight failed: 2 error(s).`,
+        `Interactive preflight failed: the plan has 2 error(s)`,
         `  phase-02  an interactive phase cannot be the last phase (the final phase is already kept open)`,
         `  phase-02  plans src/step-02.ts to create; an interactive phase plans no work`,
-        `Fix the plan, then check it with \`phax plans lint ${runPlanMdPath(roots)}\`.`,
+        `help: fix the plan, then check it with \`phax plans lint ${runPlanMdPath(roots)}\``,
       ].join("\n"),
     keepsRunState: true,
   },
@@ -287,9 +288,9 @@ const CASES: Record<string, RecheckCase> = {
       ]),
     message: (roots) =>
       [
-        `Acceptance preflight failed: 1 error(s).`,
+        `Acceptance preflight failed: the plan has 1 error(s)`,
         `  phase-01  acceptance phase declared, but no "acceptance" provider is configured (phax.json, phax.local.json or ~/.phax/config.json)`,
-        `Fix the plan, then check it with \`phax plans lint ${runPlanMdPath(roots)}\`.`,
+        `help: fix the plan, then check it with \`phax plans lint ${runPlanMdPath(roots)}\``,
       ].join("\n"),
   },
   "phax.json gains a bound phase-02 departs from": {
@@ -317,11 +318,11 @@ const CASES: Record<string, RecheckCase> = {
       ]),
     message: (roots) =>
       [
-        `Assignment preflight failed: 1 error(s) from the assignment bounds.`,
+        `Assignment preflight failed: the assignment bounds report 1 error(s)`,
         "",
         `  assignments[0] (part core-decide): unresolved: no architecture provider is configured; no phase was compared with the bounds`,
         "",
-        `Check the plan with \`phax plans lint ${runPlanMdPath(roots)}\`.`,
+        `help: check the plan with \`phax plans lint ${runPlanMdPath(roots)}\``,
       ].join("\n"),
   },
 };
@@ -343,12 +344,12 @@ function declareBounds(roots: PreflightRepo, assignments: readonly unknown[]): v
 
 function assignmentRefusal(roots: PreflightRepo): string {
   return [
-    `Assignment preflight failed: 1 error(s) from the assignment bounds.`,
+    `Assignment preflight failed: the assignment bounds report 1 error(s)`,
     "",
     `  phase-02 (${FIXTURE_MODEL}/${FIXTURE_EFFORT}):`,
     `    - outside assignments[0] (globs src/step-02.ts: claude-sonnet-5-5, medium–high) with no **Assignment reason:** line`,
     "",
-    `Check the plan with \`phax plans lint ${runPlanMdPath(roots)}\`.`,
+    `help: check the plan with \`phax plans lint ${runPlanMdPath(roots)}\``,
   ].join("\n");
 }
 
@@ -509,9 +510,9 @@ describe("phax resume — re-checks the inputs that can change before any worktr
     expect(code).toBe(11);
     expect(out.errors).toEqual([
       `phax resume failed: ${[
-        `Acceptance preflight failed: 1 error(s).`,
+        `Acceptance preflight failed: the plan has 1 error(s)`,
         `  phase-01  acceptance phase declared, but no "acceptance" provider is configured (phax.json, phax.local.json or ~/.phax/config.json)`,
-        `Fix the plan, then check it with \`phax plans lint ${runPlanMdPath(r)}\`.`,
+        `help: fix the plan, then check it with \`phax plans lint ${runPlanMdPath(r)}\``,
       ].join("\n")}`,
     ]);
     expect(
@@ -556,10 +557,10 @@ describe("phax resume — re-checks the inputs that can change before any worktr
     expect(code).toBe(11);
     expect(out.errors).toEqual([
       `phax resume failed: ${[
-        `Acceptance preflight failed: 2 error(s).`,
+        `Acceptance preflight failed: the plan has 2 error(s)`,
         `  phase-01  **Oracle phase:** is no longer read: write **Acceptance phase:**`,
         `  phase-01  **Oracle files:** is no longer read: write **Acceptance test files:**`,
-        `Fix the plan, then check it with \`phax plans lint ${planMdPath}\`.`,
+        `help: fix the plan, then check it with \`phax plans lint ${planMdPath}\``,
       ].join("\n")}`,
     ]);
     expect(
@@ -666,7 +667,7 @@ describe("phax resume — the resume preflight's decision, previewed then cleare
     expect(code).toBe(11);
     expect(out.errors).toEqual([
       [
-        "phax resume failed: Model preflight failed: 1 phase(s) have invalid model configuration.",
+        "phax resume failed: Model preflight failed: 1 phase(s) have a model configuration that phax cannot run",
         "",
         `  phase-02 (${PHASE_02_MODEL}/${FIXTURE_EFFORT}):`,
         `    - model id "${PHASE_02_MODEL}" not found in catalog`,

@@ -353,11 +353,11 @@ describe("renderRefusal", () => {
     );
     if (outcome.kind !== "refused") throw new Error("expected a refusal");
     expect(renderRefusal(outcome.refusal, "~/.phax/providers.json")).toEqual([
-      "✗ mistral-large-4-0 @ high cannot run: no enabled provider serves it",
-      "  mistral-vibe serves it, and is disabled",
-      "  claude-code, its fallback (claude-haiku-5-5 @ high), is disabled",
-      "  codex-cli, linked from claude-haiku-5-5 @ high, is disabled",
-      '  Enable one with "enabled": true under "providers" in ~/.phax/providers.json',
+      "✗ `mistral-large-4-0 @ high` cannot run, because no enabled provider serves it",
+      "  `mistral-vibe` serves it, and is disabled",
+      "  `claude-code` serves its fallback `claude-haiku-5-5 @ high`, and is disabled",
+      "  `codex-cli` is linked from `claude-haiku-5-5 @ high`, and is disabled",
+      'help: enable one with `"enabled": true` under `"providers"` in `~/.phax/providers.json`',
     ]);
   });
 
@@ -371,7 +371,7 @@ describe("renderRefusal", () => {
     );
     if (outcome.kind !== "refused") throw new Error("expected a refusal");
     expect(renderRefusal(outcome.refusal, "providers.json")).toContain(
-      "  codex-cli is skipped for security (no sandbox)",
+      "  `codex-cli` is skipped for security (no sandbox)",
     );
   });
 });

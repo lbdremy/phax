@@ -193,10 +193,10 @@ describe("acceptance: the acceptance-phases run preflight", () => {
       expect(result.failure).toMatchObject({ _tag: "AcceptancePreflightError" });
       expect(result.failure.message).toBe(
         [
-          "Acceptance preflight failed: 2 error(s).",
+          "Acceptance preflight failed: the plan has 2 error(s)",
           "  phase-03  **Oracle phase:** is no longer read: write **Acceptance phase:**",
           "  phase-03  **Oracle files:** is no longer read: write **Acceptance test files:**",
-          `Fix the plan, then check it with \`phax plans lint ${PLAN_PATH}\`.`,
+          `help: fix the plan, then check it with \`phax plans lint ${PLAN_PATH}\``,
         ].join("\n"),
       );
     }

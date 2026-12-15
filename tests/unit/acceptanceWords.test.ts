@@ -271,7 +271,7 @@ export const ALLOWLIST: readonly AllowEntry[] = [
     id: "hold-oracle-selection",
     reason: "old-name refusal",
     file: "src/domain/hold.ts",
-    lines: [/includes\("oracle"\)/, /--hold 'oracle' is no longer read/],
+    lines: [/includes\("oracle"\)/, /`--hold 'oracle'` is no longer read/],
   },
   {
     id: "skip-oracle-definition",

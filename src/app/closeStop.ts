@@ -376,23 +376,23 @@ function refusedTurn(error: unknown): ClosingAttempt {
 function describeRefusal(lastClose: RefusedClose): string {
   switch (lastClose.result) {
     case "gate-failed":
-      return `the gate failed; see ${lastClose.log}`;
+      return `the gate failed, and its log is ${lastClose.log}`;
     case "worktree-changed":
       return `the worktree changed after the gate: ${lastClose.paths.join(", ")}`;
     case "closing-turn-edited":
       return `the closing turn changed the worktree: ${lastClose.paths.join(", ")}`;
     case "handoff-invalid":
-      return `${PERSON_HANDOFF_PATH} is not a valid interactive handoff: ${lastClose.defects.join("; ")}`;
+      return `\`${PERSON_HANDOFF_PATH}\` is not a valid interactive handoff: ${lastClose.defects.join("; ")}`;
     case "closing-answer-invalid":
       return `the closing turn's answer was refused: ${lastClose.reason}`;
     case "limit":
       return lastClose.resetAt === null
         ? "a rate or usage limit stopped the closing turn"
-        : `a rate or usage limit stopped the closing turn; it resets at ${lastClose.resetAt}`;
+        : `a rate or usage limit stopped the closing turn, and it resets at ${lastClose.resetAt}`;
     case "network":
-      return `the closing turn could not reach the provider: ${lastClose.detail}; retry once the network is back`;
+      return `the closing turn could not reach the provider, so retry once the network is back: ${lastClose.detail}`;
     case "close-error":
-      return `the close failed at its ${lastClose.step} step: ${lastClose.detail}`;
+      return `the close failed at its \`${lastClose.step}\` step: ${lastClose.detail}`;
   }
 }
 
@@ -412,7 +412,7 @@ function trailerValue(message: string, key: string): string | null {
  * commit's changes in the worktree, and resume.
  */
 function ownCommitRemedy(input: CloseStopInput, base: string): string {
-  return `run git -C ${shellQuote(input.worktree)} reset --soft ${base} to keep its changes uncommitted, then phax resume ${input.shortName} --yes`;
+  return `run \`git -C ${shellQuote(input.worktree)} reset --soft ${base}\` to keep its changes uncommitted, then \`phax resume ${input.shortName} --yes\``;
 }
 
 /**
@@ -445,7 +445,7 @@ function finishLandedCommit(
         closeError(
           "commit",
           new Error(
-            `HEAD moved from ${closeBase} to ${head}, and ${head} is not this stop's ${layout.trailer} commit: ${ownCommitRemedy(input, closeBase)}`,
+            `HEAD moved from \`${closeBase}\` to \`${head}\`, and \`${head}\` is not this stop's \`${layout.trailer}\` commit, so ${ownCommitRemedy(input, closeBase)}`,
           ),
         ),
       );
@@ -920,7 +920,7 @@ function attemptClosingTurn(
       refusal: {
         result: "closing-answer-invalid",
         exitCode: 5,
-        reason: `the first answer was refused (${answer.failure}); the corrective answer was refused too (${retried.failure})`,
+        reason: `the first answer was refused (${answer.failure}), and the corrective answer was refused too (${retried.failure})`,
       },
       sessionFailure: null,
     };
@@ -1261,7 +1261,7 @@ function closeSteps(
           closeError(
             "commit",
             new Error(
-              `HEAD moved from ${expected.name} ${expected.sha} to ${head}, a commit made in the stopped worktree: ${ownCommitRemedy(input, expected.sha)}`,
+              `HEAD moved from ${expected.name} \`${expected.sha}\` to \`${head}\`, which is a commit made in the stopped worktree, so ${ownCommitRemedy(input, expected.sha)}`,
             ),
           ),
         );
@@ -1465,7 +1465,9 @@ function heldPhaseCommit(input: CloseStopInput): Effect.Effect<string, FsError, 
     Effect.flatMap(({ commit }) =>
       commit === null
         ? Effect.fail(
-            new FsError({ message: `${input.phase.id} is held but noted no commit in its status` }),
+            new FsError({
+              message: `\`${input.phase.id}\` is held but noted no commit in its status`,
+            }),
           )
         : Effect.succeed(commit),
     ),
@@ -1602,7 +1604,7 @@ export function closeStop(
       yield* dispatch({ ...base, type: "StopCloseRefused", lastClose }, ctx);
       return yield* Effect.fail(
         new StopCloseRefusedError({
-          message: `Close of the stop at ${input.phase.id} refused: ${describeRefusal(lastClose)}`,
+          message: `the close of the stop at \`${input.phase.id}\` is refused: ${describeRefusal(lastClose)}`,
           run: input.shortName,
           phase: input.phase.id,
           lastClose,

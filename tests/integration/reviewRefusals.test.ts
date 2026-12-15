@@ -145,9 +145,9 @@ describe("review commands refuse a model nothing enabled serves", () => {
 
       expect(code).toBe(1);
       expect(err).toContain(
-        `✗ ${review} refused: claude-opus-4-8 @ high cannot run: no enabled provider serves it`,
+        `✗ ${review} refused: \`claude-opus-4-8 @ high\` cannot run, because no enabled provider serves it`,
       );
-      expect(err).toContain("claude-code serves it, and is disabled");
+      expect(err).toContain("`claude-code` serves it, and is disabled");
       expect(err.replaceAll('\\"', '"')).toContain('"enabled": true');
       expect(spawnSyncMock).not.toHaveBeenCalled();
       expect(spawnMock).not.toHaveBeenCalled();

@@ -145,34 +145,34 @@ const STALE_PLAN = "docs/plans/2612011200-foo-plan.md";
 const ROUTING_PARSE_ERROR = `Failed to parse "/fixture-home/.phax/model-routing.json": SyntaxError: Unexpected token`;
 
 const REQUIRED_COMMANDS_MESSAGE = [
-  `Security preflight failed: the plan requires 1 command(s) not covered by the frozen set.`,
-  `Missing: "make deploy"`,
-  `Add the missing commands to security.agentCommands in phax.json before running.`,
+  `Security preflight failed: the plan requires 1 command(s) that the frozen set does not cover`,
+  `  missing: "make deploy"`,
+  "help: add the missing commands to `security.agentCommands` in `phax.json` before running",
 ].join("\n");
 
 const INTERACTIVE_LINE = "**Mode:** interactive";
 const ORACLE_LINES = ["**Acceptance phase:** yes", "**Acceptance test files:** `src/step-01.ts`"];
-const LINT_HINT = "Fix the plan, then check it with `phax plans lint plan.md`.";
+const LINT_HINT = "help: fix the plan, then check it with `phax plans lint plan.md`";
 // A plan whose last phase is interactive and plans nothing: one placement error.
 const LAST_INTERACTIVE_PHASES = [
   {},
   { headerLines: [INTERACTIVE_LINE], plannedFilesToCreate: [] },
 ] as const;
 const INTERACTIVE_MESSAGE = [
-  "Interactive preflight failed: 1 error(s).",
+  "Interactive preflight failed: the plan has 1 error(s)",
   "  phase-02  an interactive phase cannot be the last phase (the final phase is already kept open)",
   LINT_HINT,
 ].join("\n");
 const NO_PROVIDER_ROW =
   '  phase-01  acceptance phase declared, but no "acceptance" provider is configured (phax.json, phax.local.json or ~/.phax/config.json)';
 const ORACLE_MESSAGE = [
-  "Acceptance preflight failed: 1 error(s).",
+  "Acceptance preflight failed: the plan has 1 error(s)",
   NO_PROVIDER_ROW,
   LINT_HINT,
 ].join("\n");
 // The same text lint prints for the label error, under the model preflight header.
 const MODEL_REASON_MESSAGE = [
-  "Model preflight failed: 1 phase(s) have invalid model configuration.",
+  "Model preflight failed: 1 phase(s) have a model configuration that phax cannot run",
   "\n  phase-01 (claude-opus-5-5/medium):",
   "    - **Model reason:** is no longer read: write **Assignment reason:**",
 ].join("\n");
@@ -206,12 +206,12 @@ const ARCHITECTURE_PROVIDER = [
 
 function assignmentRefusal(covers: string): string {
   return [
-    "Assignment preflight failed: 1 error(s) from the assignment bounds.",
+    "Assignment preflight failed: the assignment bounds report 1 error(s)",
     "",
     "  phase-01 (claude-opus-5-5/medium):",
     `    - outside assignments[0] (${covers}: claude-sonnet-5-5, medium–high) with no **Assignment reason:** line`,
     "",
-    "Check the plan with `phax plans lint plan.md`.",
+    "help: check the plan with `phax plans lint plan.md`",
   ].join("\n");
 }
 
@@ -254,12 +254,16 @@ const PLAN_CHECK_SCENARIOS = {
     plan: STALE_PLAN,
     exitCode: 12,
     errorLine: () =>
-      `${STALE_PLAN} is stale: no approval record exists for this plan — re-approve with "phax artifact approve ${STALE_PLAN}"`,
+      [
+        `\`${STALE_PLAN}\` is stale: no approval record exists for this plan`,
+        `help: re-approve it with \`phax artifact approve ${STALE_PLAN}\``,
+      ].join("\n"),
   },
   "short-name": {
     flags: { shortName: "bar" },
     exitCode: 2,
-    errorLine: () => 'Short name mismatch: argument "bar" does not match plan short name "foo"',
+    errorLine: () =>
+      "the short name `bar` does not match the plan's short name `foo`\nhelp: give `foo` as the short name",
   },
   "declared-gate-profile": {
     arrange: declareUndefinedGateProfile,
@@ -354,9 +358,9 @@ const SCENARIOS = {
     exitCode: 11,
     errorLine: () =>
       `phax run failed: ${[
-        `Security preflight failed: 1 mcp.allow entry does not resolve to a readable file.`,
-        `Missing: "mcp/missing.json"`,
-        `mcp.allow entries must be paths to MCP server config files (not server names).`,
+        "Security preflight failed: 1 `mcp.allow` entry does not resolve to a readable file",
+        `  missing: "mcp/missing.json"`,
+        "help: give each `mcp.allow` entry as the path to an MCP server config file, not as a server name",
       ].join("\n")}`,
   },
   "codex-mcp-allow": {
@@ -370,7 +374,10 @@ const SCENARIOS = {
     },
     exitCode: 11,
     errorLine: () =>
-      `phax run failed: Security preflight failed: phase-01 routes to codex-cli under mcp.mode "allowlist", and server "remote" of ${REMOTE_ALLOW} is not a local command Codex can be given (only command, args and env are passed to Codex).`,
+      [
+        'phax run failed: Security preflight failed: `phase-01` routes to `codex-cli` under `mcp.mode` "allowlist"',
+        `  server \`remote\` of \`${REMOTE_ALLOW}\` is not a local command that Codex can be given, because only \`command\`, \`args\` and \`env\` are passed to Codex`,
+      ].join("\n"),
   },
   "records-destination": {
     fixture: { config: { records: RECORDS_CONFIG } },
@@ -383,7 +390,7 @@ const SCENARIOS = {
     exitCode: 11,
     errorLine: () =>
       `phax run failed: ${[
-        `Model preflight failed: 1 phase(s) have invalid model configuration.`,
+        `Model preflight failed: 1 phase(s) have a model configuration that phax cannot run`,
         `\n  phase-01 (${UNKNOWN_MODEL}/medium):`,
         `    - model id "${UNKNOWN_MODEL}" not found in catalog`,
       ].join("\n")}`,
@@ -414,8 +421,9 @@ const SCENARIOS = {
     exitCode: 11,
     errorLine: () =>
       `phax run failed: ${[
-        `Plan preflight failed: phase-02 has no section in plan.md (expected a "## phase-02 — …" heading).`,
-        "Fix the plan, then check it with `phax plans lint plan.md`.",
+        "Plan preflight failed: phase-02 has no section in plan.md",
+        '  a "## phase-02 — …" heading is expected',
+        "help: fix the plan, then check it with `phax plans lint plan.md`",
       ].join("\n")}`,
   },
   "assignment-bounds": {
@@ -484,11 +492,11 @@ const EXTRA_SCENARIOS: Record<string, RefusalScenario> = {
     exitCode: 11,
     errorLine: () =>
       `phax run failed: ${[
-        "Assignment preflight failed: 1 error(s) from the assignment bounds.",
+        "Assignment preflight failed: the assignment bounds report 1 error(s)",
         "",
         "  assignments[1] (part steps): unresolved: no architecture provider is configured; no phase was compared with the bounds",
         "",
-        "Check the plan with `phax plans lint plan.md`.",
+        "help: check the plan with `phax plans lint plan.md`",
       ].join("\n")}`,
   },
   "assignment-bounds (an invalid bound)": {
@@ -496,11 +504,11 @@ const EXTRA_SCENARIOS: Record<string, RefusalScenario> = {
     exitCode: 11,
     errorLine: () =>
       `phax run failed: ${[
-        "Assignment preflight failed: 1 error(s) from the assignment bounds.",
+        "Assignment preflight failed: the assignment bounds report 1 error(s)",
         "",
         "  assignments[0].model: claude-opus-9 is not in the catalog",
         "",
-        "Check the plan with `phax plans lint plan.md`.",
+        "help: check the plan with `phax plans lint plan.md`",
       ].join("\n")}`,
   },
   "acceptance-phases (an interactive last phase declaring an acceptance phase)": {
@@ -508,7 +516,7 @@ const EXTRA_SCENARIOS: Record<string, RefusalScenario> = {
     exitCode: 11,
     errorLine: () =>
       `phax run failed: ${[
-        "Acceptance preflight failed: 4 error(s).",
+        "Acceptance preflight failed: the plan has 4 error(s)",
         "  phase-02  acceptance phase is passed by the next phase, and phase-02 is the last phase",
         "  phase-02  acceptance test file src/step-01.ts is not among this phase's planned files to create or to edit",
         "  phase-02  an interactive phase takes no acceptance role: it declares an acceptance phase",
@@ -521,7 +529,7 @@ const EXTRA_SCENARIOS: Record<string, RefusalScenario> = {
     exitCode: 11,
     errorLine: () =>
       `phax run failed: ${[
-        "Interactive preflight failed: 1 error(s).",
+        "Interactive preflight failed: the plan has 1 error(s)",
         `  phase-01  **Mode:** "review" is not a mode: only an interactive phase carries a Mode line (**Mode:** interactive); a headless phase carries no Mode line`,
         LINT_HINT,
       ].join("\n")}`,
@@ -824,7 +832,7 @@ describe("phax run — a preflight refusal precedes naming", () => {
 
       expect(code).toBe(11);
       expect(out.errors).toEqual([
-        `phax run failed: ${[`Acceptance preflight failed: ${lintRows.length} error(s).`, ...lintRows, LINT_HINT].join("\n")}`,
+        `phax run failed: ${[`Acceptance preflight failed: the plan has ${lintRows.length} error(s)`, ...lintRows, LINT_HINT].join("\n")}`,
       ]);
       expect(snapshotRepo(r).runs).toEqual([]);
     },

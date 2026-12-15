@@ -269,13 +269,13 @@ describe("Artifact reopen returns an Approved artifact to Draft", { timeout: 30_
   it("a Draft spec's reopen exits 12, writing nothing", async () => {
     const before = headSha();
     const result = await transition(SPEC, "Draft", "machine:roadmap-loop");
-    expectRefusedUntouched(result, "Draft → Draft", before);
+    expectRefusedUntouched(result, "from status `Draft` to `Draft`", before);
   });
 
   it("a Draft spec's reopen with no terminal and no --by says it is Draft, not --by", async () => {
     const before = headSha();
     const result = await transition(SPEC, "Draft", undefined, false);
-    expectRefusedUntouched(result, "Draft → Draft", before);
+    expectRefusedUntouched(result, "from status `Draft` to `Draft`", before);
   });
 
   it.each(["Completed", "Abandoned"] as const)(
@@ -288,7 +288,7 @@ describe("Artifact reopen returns an Approved artifact to Draft", { timeout: 30_
 
       const before = headSha();
       const result = await transition(archived, "Draft", "machine:roadmap-loop");
-      expectRefusedUntouched(result, `${terminal} → Draft`, before);
+      expectRefusedUntouched(result, `from status \`${terminal}\` to \`Draft\``, before);
     },
   );
 

@@ -258,7 +258,7 @@ function notedPhaseCommit(phaseFolderPath: string) {
   return readPhaseCommit(phaseFolderPath).pipe(
     Effect.flatMap(({ phaseId, commit }) =>
       commit === null
-        ? Effect.fail(new FsError({ message: `${phaseId} noted no commit in its status` }))
+        ? Effect.fail(new FsError({ message: `\`${phaseId}\` noted no commit in its status` }))
         : Effect.succeed(commit),
     ),
   );
@@ -344,7 +344,9 @@ function readClosedStop(
     const stop = recordStopFromPersisted(status.stop, session);
     if (Result.isFailure(stop)) {
       return yield* Effect.fail(
-        new FsError({ message: `Cannot record the stop of ${phaseId}: ${stop.failure}` }),
+        new FsError({
+          message: `the stop of \`${phaseId}\` cannot be recorded: ${stop.failure}`,
+        }),
       );
     }
     return stop.success;
@@ -519,7 +521,9 @@ function readDeclaredRecord(
     const { commit } = yield* readPhaseCommit(phaseFolderPath);
     if (commit === null) {
       return yield* Effect.fail(
-        new FsError({ message: `${phase.id} closed its stop but noted no commit in its status` }),
+        new FsError({
+          message: `\`${phase.id}\` closed its stop but noted no commit in its status`,
+        }),
       );
     }
     return {
@@ -944,9 +948,9 @@ export function executePlan(
         return yield* Effect.fail(
           new AcceptancePreflightError({
             message: [
-              `Acceptance preflight failed: ${findings.length} error(s).`,
+              `Acceptance preflight failed: the plan has ${findings.length} error(s)`,
               ...findings.map((f) => `  ${f.phase ?? "-"}  ${f.message}`),
-              `Fix the plan, then check it with \`phax plans lint ${planPath}\`.`,
+              `help: fix the plan, then check it with \`phax plans lint ${planPath}\``,
             ].join("\n"),
             findings,
             planPath,
@@ -1147,7 +1151,7 @@ export function executePlan(
           );
           return yield* Effect.fail(
             new CleanupPausedError({
-              message: `Cleanup step failed for phase "${phase.id}": ${reason}`,
+              message: `the cleanup step of phase \`${phase.id}\` failed: ${reason}`,
               phaseId: phase.id,
               cause: e,
             }),
@@ -1173,7 +1177,7 @@ export function executePlan(
       if (Result.isFailure(infoResult)) {
         return yield* Effect.fail(
           new RegistryCorruptionError({
-            message: `Failed to resolve run "${shortName}" for its review corrections: ${infoResult.failure}`,
+            message: `run \`${shortName}\` cannot be resolved for its review corrections: ${infoResult.failure}`,
             registryPath: join(config.stateRoot, "registry.json"),
           }),
         );
@@ -1200,7 +1204,7 @@ export function executePlan(
       if (Result.isFailure(binding)) {
         return yield* Effect.fail(
           new RegistryCorruptionError({
-            message: `Cannot resume phase "${phaseId}" of run "${shortName}": agent-binding.json is missing or unreadable (${binding.failure.message}).`,
+            message: `phase \`${phaseId}\` of run \`${shortName}\` cannot be resumed, because its agent-binding.json is missing or unreadable: ${binding.failure.message}`,
             registryPath: join(phaseFolderPath, "agent-binding.json"),
           }),
         );
@@ -1208,7 +1212,7 @@ export function executePlan(
       const { commit } = yield* readPhaseCommit(phaseFolderPath);
       if (commit === null) {
         return yield* Effect.fail(
-          new FsError({ message: `${phaseId} is held but noted no commit in its status` }),
+          new FsError({ message: `\`${phaseId}\` is held but noted no commit in its status` }),
         );
       }
       // Records off owe no record: the session is not read for its usage. A
@@ -1253,7 +1257,7 @@ export function executePlan(
       if (Result.isFailure(phaseBranch)) {
         return yield* Effect.fail(
           new UnsafeGitStateError({
-            message: `Invalid phase branch "${branchStr}"`,
+            message: `\`${branchStr}\` is not a valid phase branch`,
             repoPath: config.repoRoot,
           }),
         );
@@ -1264,7 +1268,7 @@ export function executePlan(
         if (Result.isFailure(decoded)) {
           return yield* Effect.fail(
             new WorktreeCreationError({
-              message: `Invalid worktree path "${worktreePath}"`,
+              message: `\`${worktreePath}\` is not a valid worktree path`,
               branch: phaseBranch.success,
               path: worktreePath,
             }),
@@ -1278,7 +1282,7 @@ export function executePlan(
         if (Result.isFailure(binding)) {
           return yield* Effect.fail(
             new RegistryCorruptionError({
-              message: `Cannot resume phase "${phaseId}" of run "${shortName}": agent-binding.json is missing or unreadable (${binding.failure.message}).`,
+              message: `phase \`${phaseId}\` of run \`${shortName}\` cannot be resumed, because its agent-binding.json is missing or unreadable: ${binding.failure.message}`,
               registryPath: join(phaseFolderPath, "agent-binding.json"),
             }),
           );
@@ -1305,7 +1309,10 @@ export function executePlan(
       const refuse = (problem: string) =>
         Effect.fail(
           new RegistryCorruptionError({
-            message: `Cannot resume phase "${phaseId}" of run "${shortName}": ${path} ${problem}. Restore it, then resume again.`,
+            message: [
+              `phase \`${phaseId}\` of run \`${shortName}\` cannot be resumed, because \`${path}\` ${problem}`,
+              "help: restore it, then resume again",
+            ].join("\n"),
             registryPath: path,
           }),
         );
@@ -1344,7 +1351,7 @@ export function executePlan(
       Effect.catchTag("HandoffRefusedError", (e) =>
         Effect.fail(
           new HandoffPausedError({
-            message: `Phase "${phaseId}" handoff refused: ${e.message}`,
+            message: `the handoff of phase \`${phaseId}\` is refused: ${e.message}`,
             phaseId,
             cause: e,
           }),
@@ -1391,7 +1398,7 @@ export function executePlan(
     if (Result.isFailure(branchResult)) {
       return yield* Effect.fail(
         new UnsafeGitStateError({
-          message: `Invalid branch name "${runBranch}": must be non-empty`,
+          message: `the branch name \`${runBranch}\` is empty, and a branch name must not be`,
           repoPath: config.repoRoot,
         }),
       );
@@ -1421,7 +1428,7 @@ export function executePlan(
         if (Result.isFailure(prevBranchResult)) {
           return yield* Effect.fail(
             new UnsafeGitStateError({
-              message: `Invalid branch name "${prevBranchStr}": must be non-empty`,
+              message: `the branch name \`${prevBranchStr}\` is empty, and a branch name must not be`,
               repoPath: config.repoRoot,
             }),
           );
@@ -1581,7 +1588,7 @@ export function executePlan(
         if (worktreePath === undefined || !existsSync(worktreePath)) {
           return yield* Effect.fail(
             new WorktreeCreationError({
-              message: `Cannot resume phase "${phaseId}" of run "${shortName}": worktree "${worktreePath ?? "<unknown>"}" no longer exists`,
+              message: `phase \`${phaseId}\` of run \`${shortName}\` cannot be resumed, because its worktree \`${worktreePath ?? "<unknown>"}\` no longer exists`,
               branch,
               path: worktreePath ?? "",
             }),
@@ -1592,7 +1599,7 @@ export function executePlan(
         if (Result.isFailure(phaseBranch)) {
           return yield* Effect.fail(
             new UnsafeGitStateError({
-              message: `Invalid phase branch "${branchStr}"`,
+              message: `\`${branchStr}\` is not a valid phase branch`,
               repoPath: config.repoRoot,
             }),
           );
@@ -1601,7 +1608,7 @@ export function executePlan(
         if (Result.isFailure(worktree)) {
           return yield* Effect.fail(
             new WorktreeCreationError({
-              message: `Invalid worktree path "${worktreePath}"`,
+              message: `\`${worktreePath}\` is not a valid worktree path`,
               branch: phaseBranch.success,
               path: worktreePath,
             }),
@@ -1632,7 +1639,7 @@ export function executePlan(
         phaseCommit = status.commitHash;
         if (phaseCommit === undefined) {
           return yield* Effect.fail(
-            new FsError({ message: `${phase.id} is held but noted no commit in its status` }),
+            new FsError({ message: `\`${phase.id}\` is held but noted no commit in its status` }),
           );
         }
         const binding = yield* Effect.promise(() => readAgentBinding(phaseFolderPath));
@@ -1682,7 +1689,7 @@ export function executePlan(
             ).pipe(Effect.catch(() => Effect.void));
             return yield* Effect.fail(
               new HoldPointPausedError({
-                message: `Hold point failed for phase "${phase.id}": ${reason}`,
+                message: `the hold point of phase \`${phase.id}\` failed: ${reason}`,
                 phaseId: phase.id,
                 cause: e,
               }),
@@ -1694,7 +1701,7 @@ export function executePlan(
             ? Effect.void
             : Effect.fail(
                 new AwaitingReviewStopError({
-                  message: `Run "${shortName}" awaits review at ${phase.id} (held: --hold)`,
+                  message: `run \`${shortName}\` awaits review at \`${phase.id}\`, which \`--hold\` holds`,
                   run: shortName,
                   phase: phase.id,
                   report,
@@ -1965,7 +1972,7 @@ export function executePlan(
       if (Result.isFailure(phaseIdResult)) {
         return yield* Effect.fail(
           new WorktreeCreationError({
-            message: `Invalid phase id "${phase.id}": must match phase-NN`,
+            message: `\`${phase.id}\` is not a valid phase id, because it does not match \`phase-NN\``,
             branch,
             path: "",
           }),
@@ -2150,7 +2157,7 @@ export function executePlan(
         });
         return yield* Effect.fail(
           new AwaitingReviewStopError({
-            message: `Run "${shortName}" awaits review at ${phase.id} (declared: interactive phase)`,
+            message: `run \`${shortName}\` awaits review at \`${phase.id}\`, which the plan declares interactive`,
             run: shortName,
             phase: phase.id,
             report,
@@ -2200,7 +2207,7 @@ export function executePlan(
             );
             return yield* Effect.fail(
               new HandoffPausedError({
-                message: `Phase "${phase.id}" is held, but protected paths changed after the commit: ${changes.map((change) => change.path).join(", ")}`,
+                message: `phase \`${phase.id}\` is held, but protected paths changed after its commit: ${changes.map((change) => `\`${change.path}\``).join(", ")}`,
                 phaseId: phase.id,
                 cause: new Error("protected paths changed"),
               }),
@@ -2427,7 +2434,10 @@ export function executePlan(
         if (resumeSessionId === undefined) {
           return yield* Effect.fail(
             new AgentSessionIdMissingError({
-              message: `Cannot resume phase "${phase.id}" of run "${shortName}": no Claude session id is recorded on disk. Use \`phax reset-phase ${shortName} --yes\` to start a new session for this phase.`,
+              message: [
+                `phase \`${phase.id}\` of run \`${shortName}\` cannot be resumed, because no Claude session id is recorded on disk`,
+                `help: run \`phax reset-phase ${shortName} --yes\` to start a new session for this phase`,
+              ].join("\n"),
               outputPath: resumePhaseFolderPath ?? "",
             }),
           );
@@ -2435,7 +2445,7 @@ export function executePlan(
         if (resumeWorktreePath === undefined || !existsSync(resumeWorktreePath)) {
           return yield* Effect.fail(
             new WorktreeCreationError({
-              message: `Cannot resume phase "${phase.id}" of run "${shortName}": worktree "${resumeWorktreePath ?? "<unknown>"}" no longer exists`,
+              message: `phase \`${phase.id}\` of run \`${shortName}\` cannot be resumed, because its worktree \`${resumeWorktreePath ?? "<unknown>"}\` no longer exists`,
               branch,
               path: resumeWorktreePath ?? "",
             }),
@@ -2446,7 +2456,7 @@ export function executePlan(
         if (Result.isFailure(phaseBranchResult)) {
           return yield* Effect.fail(
             new UnsafeGitStateError({
-              message: `Invalid phase branch "${phaseBranchStr}"`,
+              message: `\`${phaseBranchStr}\` is not a valid phase branch`,
               repoPath: config.repoRoot,
             }),
           );
@@ -2457,7 +2467,7 @@ export function executePlan(
         if (Result.isFailure(worktreePathResult)) {
           return yield* Effect.fail(
             new WorktreeCreationError({
-              message: `Invalid worktree path "${resumeWorktreePath}"`,
+              message: `\`${resumeWorktreePath}\` is not a valid worktree path`,
               branch: phaseBranch,
               path: resumeWorktreePath,
             }),
@@ -2499,7 +2509,7 @@ export function executePlan(
         if (Result.isFailure(bindingEither)) {
           return yield* Effect.fail(
             new RegistryCorruptionError({
-              message: `Cannot resume phase "${phase.id}" of run "${shortName}": agent-binding.json is missing or unreadable (${bindingEither.failure.message}).`,
+              message: `phase \`${phase.id}\` of run \`${shortName}\` cannot be resumed, because its agent-binding.json is missing or unreadable: ${bindingEither.failure.message}`,
               registryPath: join(phaseFolderPath, "agent-binding.json"),
             }),
           );
@@ -2688,7 +2698,7 @@ export function executePlan(
             }),
           catch: (err) =>
             new FsError({
-              message: `Failed to write agent-binding.json: ${err instanceof Error ? err.message : String(err)}`,
+              message: `agent-binding.json cannot be written: ${err instanceof Error ? err.message : String(err)}`,
               cause: err,
             }),
         });
@@ -2884,7 +2894,7 @@ export function executePlan(
             );
             return yield* Effect.fail(
               new CommitPausedError({
-                message: `Commit step failed for phase "${phase.id}": ${reason}`,
+                message: `the commit step of phase \`${phase.id}\` failed: ${reason}`,
                 phaseId: phase.id,
                 cause,
               }),
@@ -3082,7 +3092,7 @@ export function executePlan(
                 );
                 return yield* Effect.fail(
                   new HandoffPausedError({
-                    message: `Phase "${phase.id}" handoff generation failed: ${e.message}`,
+                    message: `the handoff generation of phase \`${phase.id}\` failed: ${e.message}`,
                     phaseId: phase.id,
                     cause: e,
                   }),
@@ -3102,7 +3112,7 @@ export function executePlan(
                 );
                 return yield* Effect.fail(
                   new HandoffPausedError({
-                    message: `Phase "${phase.id}" handoff refused: ${e.message}`,
+                    message: `the handoff of phase \`${phase.id}\` is refused: ${e.message}`,
                     phaseId: phase.id,
                     cause: e,
                   }),
@@ -3128,7 +3138,7 @@ export function executePlan(
                 );
                 return yield* Effect.fail(
                   new HandoffPausedError({
-                    message: `Phase "${phase.id}" handoff generation failed: ${e.message}`,
+                    message: `the handoff generation of phase \`${phase.id}\` failed: ${e.message}`,
                     phaseId: phase.id,
                     cause: new AgentSessionFailedError({
                       message: e.message,
@@ -3160,7 +3170,7 @@ export function executePlan(
                 );
                 return yield* Effect.fail(
                   new HandoffPausedError({
-                    message: `Phase "${phase.id}" handoff generation failed: ${e.message}`,
+                    message: `the handoff generation of phase \`${phase.id}\` failed: ${e.message}`,
                     phaseId: phase.id,
                     cause: e,
                   }),
@@ -3231,7 +3241,7 @@ export function executePlan(
         if (Result.isFailure(infoResult)) {
           return yield* Effect.fail(
             new RegistryCorruptionError({
-              message: `Failed to resolve run "${shortName}" for final review: ${infoResult.failure}`,
+              message: `run \`${shortName}\` cannot be resolved for its final review: ${infoResult.failure}`,
               registryPath: join(config.stateRoot, "registry.json"),
             }),
           );
@@ -3269,7 +3279,7 @@ export function executePlan(
                 );
                 return yield* Effect.fail(
                   new ArtifactCompletionPausedError({
-                    message: `Artifact completion failed for phase "${phase.id}": ${reason}`,
+                    message: `the artifact completion of phase \`${phase.id}\` failed: ${reason}`,
                     phaseId: phase.id,
                     cause: e,
                   }),

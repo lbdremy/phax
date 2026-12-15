@@ -149,7 +149,10 @@ describe("freshRunPreflight — the plan checks, without the CLI", () => {
     if (Result.isSuccess(result)) return;
     expect(result.failure).toBeInstanceOf(PlanStaleError);
     expect(result.failure.message).toBe(
-      `${STALE_PLAN} is stale: no approval record exists for this plan — re-approve with "phax artifact approve ${STALE_PLAN}"`,
+      [
+        `\`${STALE_PLAN}\` is stale: no approval record exists for this plan`,
+        `help: re-approve it with \`phax artifact approve ${STALE_PLAN}\``,
+      ].join("\n"),
     );
     expect(exitCodeForError(result.failure)).toBe(12);
   });
@@ -161,7 +164,7 @@ describe("freshRunPreflight — the plan checks, without the CLI", () => {
     if (Result.isSuccess(result)) return;
     expect(result.failure).toBeInstanceOf(ShortNameMismatchError);
     expect(result.failure.message).toBe(
-      'Short name mismatch: argument "bar" does not match plan short name "foo"',
+      "the short name `bar` does not match the plan's short name `foo`\nhelp: give `foo` as the short name",
     );
     expect(exitCodeForError(result.failure)).toBe(2);
   });
@@ -173,7 +176,11 @@ describe("freshRunPreflight — the plan checks, without the CLI", () => {
     if (Result.isSuccess(result)) return;
     expect(result.failure).toBeInstanceOf(InvalidShortNameError);
     expect(result.failure.message).toBe(
-      'Invalid short name "Not A Slug" in plan: must match ^[a-z][a-z0-9-]*$ (1–64 chars)',
+      [
+        "the plan's short name `Not A Slug` is not a run name",
+        "  a short name matches `^[a-z][a-z0-9-]*$` and has 1 to 64 characters",
+        "help: give the plan a short name that matches",
+      ].join("\n"),
     );
     expect(exitCodeForError(result.failure)).toBe(2);
   });

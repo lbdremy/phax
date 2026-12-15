@@ -299,9 +299,11 @@ describe("a run on disabled providers", () => {
       (error: unknown) => String(error),
     );
     expect(refused).toContain("Model preflight failed");
-    expect(refused).toContain("✗ claude-opus-5-5 @ high cannot run: no enabled provider serves it");
-    expect(refused).toContain("claude-code serves it, and is disabled");
-    expect(refused).toContain('"enabled": true under "providers"');
+    expect(refused).toContain(
+      "✗ `claude-opus-5-5 @ high` cannot run, because no enabled provider serves it",
+    );
+    expect(refused).toContain("`claude-code` serves it, and is disabled");
+    expect(refused).toContain('`"enabled": true` under `"providers"`');
     // The run never starts: no phase, fix-loop or handoff session.
     expect(fakeBackend.impl.runCalls).toEqual([]);
     expect(fakeBackend.impl.resumeCalls).toEqual([]);
@@ -339,10 +341,12 @@ describe("a run on disabled providers", () => {
     expect(sessions).toHaveLength(1);
     const warning = warnings.find((w) => w.includes("code review not run"));
     expect(warning).toContain(
-      "✗ mistral-large-4-0 @ high cannot run: no enabled provider serves it",
+      "✗ `mistral-large-4-0 @ high` cannot run, because no enabled provider serves it",
     );
-    expect(warning).toContain("mistral-vibe serves it, and is disabled");
-    expect(warning).toContain("claude-code, its fallback (claude-haiku-5-5 @ high), is disabled");
+    expect(warning).toContain("`mistral-vibe` serves it, and is disabled");
+    expect(warning).toContain(
+      "`claude-code` serves its fallback `claude-haiku-5-5 @ high`, and is disabled",
+    );
     expect(warning).toContain("phax review-code disabled-test --headless");
   });
 
@@ -371,7 +375,9 @@ describe("a run on disabled providers", () => {
     expect(sessions).toHaveLength(1);
     expect(sessions[0]?.provider).toBe("codex-cli");
     const warning = warnings.find((w) => w.includes("compliance review not run"));
-    expect(warning).toContain("✗ claude-opus-5-5 @ high cannot run: no enabled provider serves it");
+    expect(warning).toContain(
+      "✗ `claude-opus-5-5 @ high` cannot run, because no enabled provider serves it",
+    );
     expect(warning).toContain("phax review-compliance disabled-test");
   });
 });
@@ -387,10 +393,10 @@ describe("phax artifact revise with every provider off", () => {
     const failure = failureOf(await h.run(seeded.path, { providerConfig: ALL_OFF }));
     expect(failure.tag).toBe("RoutingRefusedError");
     expect(failure.exitCode).toBe(1);
-    expect(failure.message).toContain("cannot run: no enabled provider serves it");
-    expect(failure.message).toContain("claude-code serves it, and is disabled");
+    expect(failure.message).toContain("cannot run, because no enabled provider serves it");
+    expect(failure.message).toContain("`claude-code` serves it, and is disabled");
     expect(failure.message).toContain(
-      '"enabled": true under "providers" in /phax-home/providers.json',
+      '`"enabled": true` under `"providers"` in `/phax-home/providers.json`',
     );
     expect(noWriterStarted(world, h)).toBe(true);
   });
@@ -410,7 +416,7 @@ describe("phax artifact decide --verdicts with every provider off", () => {
     const failure = Result.isFailure(result) ? result.failure : undefined;
     expect(failure).toBeInstanceOf(RoutingRefusedError);
     expect(failure instanceof RoutingRefusedError && failure.message).toContain(
-      "✗ claude-sonnet-5-5 @ medium cannot run: no enabled provider serves it",
+      "✗ `claude-sonnet-5-5 @ medium` cannot run, because no enabled provider serves it",
     );
     expect(h.backend.runCalls).toEqual([]);
     expect(h.backend.resumeCalls).toEqual([]);

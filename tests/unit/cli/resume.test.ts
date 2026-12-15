@@ -587,7 +587,7 @@ describe("runResume — the recorded hold", () => {
     const { out, errors } = makeOutput();
 
     expect(await runResume("my-run", {}, out)).toBe(2);
-    expect(errors.join("\n")).toContain("Cannot read run-status.json");
+    expect(errors.join("\n")).toContain("run-status.json cannot be read");
     expect(inspect).not.toHaveBeenCalled();
   });
 });

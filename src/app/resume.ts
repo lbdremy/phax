@@ -223,21 +223,27 @@ export function findNextResumablePhase(
 function refusalMessageForRunState(shortName: string, runState: RunStatus["state"]): string {
   switch (runState) {
     case "review_open":
-      return `Run "${shortName}" is open for review. Use \`phax enter ${shortName}\` to resume the Claude session interactively.`;
+      return [
+        `run \`${shortName}\` is open for review`,
+        `help: use \`phax enter ${shortName}\` to resume the Claude session interactively`,
+      ].join("\n");
     case "archived":
-      return `Run "${shortName}" has been archived and cannot be resumed.`;
+      return `run \`${shortName}\` has been archived and cannot be resumed`;
     case "completed":
-      return `Run "${shortName}" is already completed. All phases have been executed.`;
+      return `run \`${shortName}\` is already completed, because all its phases have been executed`;
     case "stopped":
-      return `Run "${shortName}" was stopped. Create a new run to restart.`;
+      return [`run \`${shortName}\` was stopped`, "help: create a new run to restart"].join("\n");
     case "created":
-      return `Run "${shortName}" has not been started yet and cannot be resumed.`;
+      return `run \`${shortName}\` has not been started yet and cannot be resumed`;
     case "failed":
-      return `Run "${shortName}" failed and cannot be resumed. Use \`phax reset-phase ${shortName} --yes\` to recover a specific phase, or create a new run to try again.`;
+      return [
+        `run \`${shortName}\` failed and cannot be resumed`,
+        `help: use \`phax reset-phase ${shortName} --yes\` to recover a specific phase, or create a new run to try again`,
+      ].join("\n");
     // interrupted, rate_limited and awaiting_review (whose resume closes the
     // stop) are resumable, so they have no refusal message of their own.
     default:
-      return `Run "${shortName}" cannot be resumed from state "${runState}".`;
+      return `run \`${shortName}\` cannot be resumed from state \`${runState}\``;
   }
 }
 
@@ -273,23 +279,23 @@ function handoffUnrecoverable(
   const restore = `\`git worktree prune\` then \`git worktree add ${worktree} ${status.branchName}\``;
   const resumeAgain = `phax resume ${shortName} --yes`;
   const gone = [
-    ...(worktreeGone ? [`its worktree "${worktree}" no longer exists`] : []),
-    ...(sessionGone ? ["no session id is recorded for it"] : []),
-  ].join(" and ");
-  const head = `Phase "${status.phaseId}" of run "${shortName}" committed, but its handoff turn did not finish, and ${gone}.`;
+    ...(worktreeGone ? [`  its worktree \`${worktree}\` no longer exists`] : []),
+    ...(sessionGone ? ["  no session id is recorded for it"] : []),
+  ];
+  const head = `phase \`${status.phaseId}\` of run \`${shortName}\` committed, but its handoff turn did not finish`;
   const remedy = sessionGone
     ? [
-        `Write ${join(info.runPath, status.phaseId, "phase-handoff.json")} by hand as a \`phase-handoff\` document (${currentSchemaUrl("phase-handoff")}).`,
+        `help: write \`${join(info.runPath, status.phaseId, "phase-handoff.json")}\` by hand as a \`phase-handoff\` document (${currentSchemaUrl("phase-handoff")})`,
         // Completion runs in the final phase's worktree.
         ...(worktreeGone && isFinal
-          ? [`Restore its worktree, which completing the run needs: ${restore}.`]
+          ? [`  restore its worktree too, because completing the run needs it: ${restore}`]
           : []),
-        `Then run \`${resumeAgain}\`.`,
+        `  then run \`${resumeAgain}\``,
       ]
     : [
-        `Restore it with ${restore}, then run \`${resumeAgain}\`: phax then writes the handoff itself.`,
+        `help: restore it with ${restore}, then run \`${resumeAgain}\`, and phax writes the handoff itself`,
       ];
-  return { reason: "handoff_unrecoverable", message: [head, ...remedy].join(" ") };
+  return { reason: "handoff_unrecoverable", message: [head, ...gone, ...remedy].join("\n") };
 }
 
 /**
@@ -328,7 +334,7 @@ export function inspectResumeFromInfo(
   if (!nextPhase) {
     return Result.fail({
       reason: "no_pending_phases",
-      message: `No resumable phases found for run "${shortName}". All phases are committed or skipped.`,
+      message: `run \`${shortName}\` has no phase to resume, because all its phases are committed or skipped`,
     });
   }
 
@@ -356,7 +362,10 @@ export function inspectResumeFromInfo(
   ) {
     return Result.fail({
       reason: "missing_worktree",
-      message: `Worktree for phase "${nextPhase.phaseId}" at "${nextPhase.worktreePath}" no longer exists. The run cannot be resumed automatically.`,
+      message: [
+        `the worktree of phase \`${nextPhase.phaseId}\` no longer exists, so the run cannot be resumed automatically`,
+        `  at: ${nextPhase.worktreePath}`,
+      ].join("\n"),
     });
   }
 
@@ -405,7 +414,7 @@ export function inspectResume(
     return Effect.succeed(
       Result.fail({
         reason: "run_not_found",
-        message: `Run "${shortName}" not found: ${infoResult.failure}`,
+        message: `run \`${shortName}\` is not found: ${infoResult.failure}`,
       }),
     );
   }

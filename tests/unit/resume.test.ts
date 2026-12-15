@@ -717,7 +717,11 @@ describe("inspectResume", () => {
       if (Result.isSuccess(result)) throw new Error("expected refusal");
       expect(result.failure).toEqual({
         reason: "handoff_unrecoverable",
-        message: `Phase "phase-01" of run "test-run" committed, but its handoff turn did not finish, and its worktree "${gone}" no longer exists. Restore it with \`git worktree prune\` then \`git worktree add ${gone} ai/test-run--phase-01\`, then run \`phax resume test-run --yes\`: phax then writes the handoff itself.`,
+        message: [
+          "phase `phase-01` of run `test-run` committed, but its handoff turn did not finish",
+          `  its worktree \`${gone}\` no longer exists`,
+          `help: restore it with \`git worktree prune\` then \`git worktree add ${gone} ai/test-run--phase-01\`, then run \`phax resume test-run --yes\`, and phax writes the handoff itself`,
+        ].join("\n"),
       });
     });
 
@@ -730,7 +734,12 @@ describe("inspectResume", () => {
       if (Result.isSuccess(result)) throw new Error("expected refusal");
       expect(result.failure).toEqual({
         reason: "handoff_unrecoverable",
-        message: `Phase "phase-01" of run "test-run" committed, but its handoff turn did not finish, and no session id is recorded for it. Write ${join(runPath, "phase-01", "phase-handoff.json")} by hand as a \`phase-handoff\` document (${currentSchemaUrl("phase-handoff")}). Then run \`phax resume test-run --yes\`.`,
+        message: [
+          "phase `phase-01` of run `test-run` committed, but its handoff turn did not finish",
+          "  no session id is recorded for it",
+          `help: write \`${join(runPath, "phase-01", "phase-handoff.json")}\` by hand as a \`phase-handoff\` document (${currentSchemaUrl("phase-handoff")})`,
+          "  then run `phax resume test-run --yes`",
+        ].join("\n"),
       });
     });
 
@@ -743,7 +752,14 @@ describe("inspectResume", () => {
       if (Result.isSuccess(result)) throw new Error("expected refusal");
       expect(result.failure).toEqual({
         reason: "handoff_unrecoverable",
-        message: `Phase "phase-01" of run "test-run" committed, but its handoff turn did not finish, and its worktree "${gone}" no longer exists and no session id is recorded for it. Write ${join(runPath, "phase-01", "phase-handoff.json")} by hand as a \`phase-handoff\` document (${currentSchemaUrl("phase-handoff")}). Restore its worktree, which completing the run needs: \`git worktree prune\` then \`git worktree add ${gone} ai/test-run--phase-01\`. Then run \`phax resume test-run --yes\`.`,
+        message: [
+          "phase `phase-01` of run `test-run` committed, but its handoff turn did not finish",
+          `  its worktree \`${gone}\` no longer exists`,
+          "  no session id is recorded for it",
+          `help: write \`${join(runPath, "phase-01", "phase-handoff.json")}\` by hand as a \`phase-handoff\` document (${currentSchemaUrl("phase-handoff")})`,
+          `  restore its worktree too, because completing the run needs it: \`git worktree prune\` then \`git worktree add ${gone} ai/test-run--phase-01\``,
+          "  then run `phax resume test-run --yes`",
+        ].join("\n"),
       });
     });
 

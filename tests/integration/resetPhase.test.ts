@@ -428,7 +428,9 @@ describe("resetPhase", () => {
       const error = result.failure as ResetPhaseError;
       expect(error.reason).toBe("phase_blocked_by_passing");
       expect(error.message).toBe(
-        `Cannot reset "phase-02" of run "my-run": its passing phase "phase-03" is failed, and a committed acceptance phase is not reset. To correct the acceptance test, edit it in phase-03 (\`phax enter-phase my-run phase-03\`), then run \`phax resume my-run --yes --skip-acceptance\`: the configured gate still runs.`,
+        "`phase-02` of run `my-run` cannot be reset\n" +
+          "  its passing phase `phase-03` is failed, and a committed acceptance phase is not reset\n" +
+          "help: to correct the acceptance test, edit it in `phase-03` with `phax enter-phase my-run phase-03`, then run `phax resume my-run --yes --skip-acceptance`, which still runs the configured gate",
       );
       expect(await snapshot(runPath)).toEqual(before);
       expect(fakeGit.impl.calls.some((c) => c.method === "removeWorktree")).toBe(false);
@@ -445,7 +447,8 @@ describe("resetPhase", () => {
       const error = result.failure as ResetPhaseError;
       expect(error.reason).toBe("phase_blocked_by_passing");
       expect(error.message).toBe(
-        `Cannot reset "phase-02" of run "my-run": its passing phase "phase-03" is review_open, and a committed acceptance phase is not reset.`,
+        "`phase-02` of run `my-run` cannot be reset\n" +
+          "  its passing phase `phase-03` is review_open, and a committed acceptance phase is not reset",
       );
     });
 
@@ -579,7 +582,9 @@ describe("resetPhase", () => {
       expect(result.failure).toMatchObject({
         reason: "phase_blocked_by_passing",
         message:
-          "Cannot reset 'phase-03' of run 'my-run': its passing phase 'phase-04' is failed, and the passing phase judges this phase's commit. To correct the acceptance test, edit it in phase-04 (`phax enter-phase my-run phase-04`), then run `phax resume my-run --yes --skip-acceptance`: the configured gate still runs.",
+          "`phase-03` of run `my-run` cannot be reset\n" +
+          "  its passing phase `phase-04` is failed, and the passing phase judges this phase's commit\n" +
+          "help: to correct the acceptance test, edit it in `phase-04` with `phax enter-phase my-run phase-04`, then run `phax resume my-run --yes --skip-acceptance`, which still runs the configured gate",
       });
       expect(await snapshot(runPath)).toEqual(before);
     });
@@ -593,7 +598,8 @@ describe("resetPhase", () => {
       expect(result.failure).toMatchObject({
         reason: "phase_blocked_by_passing",
         message:
-          "Cannot reset 'phase-03' of run 'my-run': its passing phase 'phase-04' is review_open, and the passing phase judges this phase's commit.",
+          "`phase-03` of run `my-run` cannot be reset\n" +
+          "  its passing phase `phase-04` is review_open, and the passing phase judges this phase's commit",
       });
     });
 
@@ -901,7 +907,8 @@ describe("resetPhase", () => {
       expect(result.failure).toBeInstanceOf(ResetPhaseError);
       expect((result.failure as ResetPhaseError).reason).toBe("phase_not_at_stop");
       expect(result.failure.message).toBe(
-        'Cannot reset "phase-02" of run "my-run": the run is awaiting review at "phase-03". Reset "phase-03" first (`phax reset-phase my-run phase-03 --yes`).',
+        "`phase-02` of run `my-run` cannot be reset while the run is awaiting review at `phase-03`\n" +
+          "help: reset `phase-03` first with `phax reset-phase my-run phase-03 --yes`",
       );
       expect(await snapshot(runPath)).toEqual(before);
       expect(fakeGit.impl.deletedBranches).toHaveLength(0);
@@ -1113,7 +1120,7 @@ describe("previewResetPhase refuses what resetPhase refuses", () => {
     const refusal = await expectSameRefusal(runPath, "phase-03");
 
     expect(refusal.reason).toBe("phase_blocked_by_passing");
-    expect(refusal.message).toContain("'phase-04'");
+    expect(refusal.message).toContain("`phase-04`");
   });
 
   it("refuses a phase the state machine does not reset as not_resettable", async () => {
