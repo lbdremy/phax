@@ -345,7 +345,7 @@ describe("the four small-group commands under --json", () => {
   it("skills install with an invalid target exits 2 with today's sentence", () => {
     const result = runCli(["skills", "install", "--target", "nope"]);
     expect(result.status).toBe(2);
-    expect(result.stderr).toBe(`Invalid --target "nope". Valid values: claude, codex, agent\n`);
+    expect(result.stderr).toBe("`--target` is `nope`, but it takes one of claude, codex, agent\n");
     const json = runCli(["skills", "install", "--target", "nope", "--json"]);
     expect(json.status).toBe(2);
     const lines = messageLines(json.stderr) as { kind: string; exit?: number }[];

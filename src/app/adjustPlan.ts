@@ -201,8 +201,8 @@ export function prepareAdjustPlanSession(
       return {
         kind: "refused",
         message:
-          `The run at "${opts.runPath}" has no global-file-reconciliation.json. ` +
-          `The run must have reached the review stage before adjust-plan can be used.`,
+          `the run at \`${opts.runPath}\` has no \`global-file-reconciliation.json\`\n` +
+          `  the run must have reached the review stage before \`adjust-plan\` can be used`,
       } satisfies PrepareAdjustResult;
     }
 
@@ -215,7 +215,7 @@ export function prepareAdjustPlanSession(
       );
       return {
         kind: "refused",
-        message: `Failed to parse global-file-reconciliation.json at "${reconciliationPath}".`,
+        message: `\`global-file-reconciliation.json\` cannot be parsed\n  at: ${reconciliationPath}`,
       } satisfies PrepareAdjustResult;
     }
 
@@ -230,7 +230,7 @@ export function prepareAdjustPlanSession(
         message:
           decodeResult.failure.reason === "newer-release"
             ? decodeResult.failure.message
-            : `Failed to decode global-file-reconciliation.json at "${reconciliationPath}": ${decodeResult.failure.message}`,
+            : `\`global-file-reconciliation.json\` does not decode: ${decodeResult.failure.message}\n  at: ${reconciliationPath}`,
       } satisfies PrepareAdjustResult;
     }
 

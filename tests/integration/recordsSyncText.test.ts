@@ -74,7 +74,7 @@ describe("phax records sync prints what it did to the records branch", () => {
     );
   });
 
-  it("prints the two normative refusal lines for an unrelated branch, then the replay with the previous tip", async () => {
+  it("prints the normative refusal lines for an unrelated branch, then the replay with the previous tip", async () => {
     const world = await newWorld();
     await putBranchUnrelated(world, { localOnly: 3 });
     const localTip = git(["rev-parse", BRANCH_REF], world.clonePath);
@@ -85,8 +85,9 @@ describe("phax records sync prints what it did to the records branch", () => {
     expect(refused.status).toBe(1);
     expect(linesOf(refused.stdout)).toEqual([`Fetched records into ${world.clonePath}`]);
     expect(linesOf(refused.stderr)).toEqual([
-      `✗ records branch is unrelated to origin's: local tip ${short(localTip)}, origin tip ${short(remoteTip)}, 3 local-only record(s)`,
-      "  replay them onto origin's tip with `phax records sync --replay`",
+      "✗ the records branch is unrelated to origin's",
+      `  local tip ${short(localTip)}, origin tip ${short(remoteTip)}, 3 local-only record(s)`,
+      "help: replay them onto origin's tip with `phax records sync --replay`",
     ]);
 
     const replayed = sync(world, "--replay");

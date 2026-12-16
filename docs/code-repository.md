@@ -152,7 +152,8 @@ In two cases the run refuses with exit 2, before anything is named:
 - phax cannot tell whether the plan is linked. This happens when the `phax.json` is not JSON, is not a JSON object, or has a `code` key with no `root` string. The refusal says so:
 
   ```text
-  phax run refused: Cannot tell whether docs/plans/2611201030-billing-export-plan.md is linked to this repository: "/home/ada/billing/phax.json" is not valid JSON (Expected property name or '}' in JSON at position 2 (line 1 column 3))
+  phax run refused: cannot tell whether `docs/plans/2611201030-billing-export-plan.md` is linked to this repository
+    /home/ada/billing/phax.json: not valid JSON (Expected property name or '}' in JSON at position 2 (line 1 column 3))
   ```
 
 - The link names the repository you ran in, but it cannot be used. Its `code` key does not decode, or its root is not written canonically, or it fails a check of `phax validate`. That check fails when the root is not exactly that repository's top level, or when the process repository does not ignore it or still tracks it.
@@ -209,7 +210,7 @@ A planned file that is missing from `code/` is an error, which lint finds in the
 ```text
 $ phax plans lint docs/plans/2611201030-billing-export-plan.md
 docs/plans/2611201030-billing-export-plan.md: 1 error, 0 warnings
-error    files        phase-01  edit src/export/pdf.ts: does not exist and no earlier phase creates it
+error    files        phase-01  `src/export/pdf.ts` is listed to edit but does not exist, and no earlier phase creates it
 ```
 
 When the link is broken, lint refuses with exit 2 instead of reporting a finding.

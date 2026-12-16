@@ -109,7 +109,7 @@ function makeInitCommand(layers: InitLayers) {
         if (result.kind === "already_initialized") {
           return yield* Effect.fail(
             new AlreadyInitializedError({
-              message: `PHAX is already initialized: ${result.configPath}\nUse --force to reconfigure.`,
+              message: `phax is already initialized\n  at: ${result.configPath}\nhelp: pass \`--force\` to reconfigure`,
               configPath: result.configPath,
             }),
           );

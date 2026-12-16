@@ -405,7 +405,7 @@ export function loadReviewHandoffInputs(
     if (missingPhases.length > 0) {
       yield* Effect.fail(
         new ReviewHandoffArtifactMissingError({
-          message: `Missing or undecodable file-reconciliation.json for phases: ${missingPhases.join(", ")}`,
+          message: `\`file-reconciliation.json\` is missing or does not decode for phases ${missingPhases.join(", ")}`,
           missingPhases,
           missingPaths,
         }),

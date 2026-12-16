@@ -171,8 +171,8 @@ describe("phax finding dismiss and defer: runs and refusals", () => {
 
     for (const refused of [listed, result]) {
       expect(refused.code).toBe(1);
-      expect(refused.err).toContain(`the fate record ${path} on ${RECORDS_BRANCH}`);
-      expect(refused.err).toContain(`records commit ${commit.slice(0, 8)}`);
+      expect(refused.err).toContain(`the fate record \`${path}\` on \`${RECORDS_BRANCH}\``);
+      expect(refused.err).toContain(`records commit \`${commit.slice(0, 8)}\``);
       expect(refused.err).toContain("if a later phax wrote it, upgrade phax");
     }
     expect(head(repo, RECORDS_BRANCH)).toBe(commit);

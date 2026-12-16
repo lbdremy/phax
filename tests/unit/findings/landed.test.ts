@@ -259,6 +259,11 @@ describe("a commit carries the fate key", () => {
 // finding, or a refusal naming every candidate.
 describe("decideFollow", () => {
   const SUBJECT = "1111111 is on neither phax/gate-retry--phase-02 nor main";
+  const NAME_A_COMMIT = [
+    "help: name a commit of the run branch or of the base branch with `--commit`",
+    "help: after a merge on the forge, update main first, for example with `git pull`",
+  ].join("\n");
+  const NAME_ONE = "help: name one with `--commit`";
   const decide = (matches: readonly FollowMatch[], held: boolean) =>
     decideFollow({
       subject: SUBJECT,
@@ -312,7 +317,7 @@ describe("decideFollow", () => {
       [nothing("F2"), nothing("F5")],
       true,
       refused(
-        `${SUBJECT}, and no commit of main since the run started carries ${RUN_ID} F2, F5 or has its patch id: name a commit of the run branch or of the base branch with --commit (after a merge on the forge, update main first, for example with git pull)`,
+        `${SUBJECT}\n  no commit of main since the run started carries ${RUN_ID} F2, F5 or has its patch id\n${NAME_A_COMMIT}`,
       ),
     ],
     [
@@ -320,31 +325,27 @@ describe("decideFollow", () => {
       [nothing("F2")],
       false,
       refused(
-        `${SUBJECT}, and no commit of main since the run started carries ${RUN_ID} F2: name a commit of the run branch or of the base branch with --commit (after a merge on the forge, update main first, for example with git pull)`,
+        `${SUBJECT}\n  no commit of main since the run started carries ${RUN_ID} F2\n${NAME_A_COMMIT}`,
       ),
     ],
     [
       "two commits carry the key",
       [many("F2", "key", "b", "c")],
       true,
-      refused(
-        `${SUBJECT}, and 2 commits of main carry ${RUN_ID} F2: bbbbbbb, ccccccc. Name one with --commit`,
-      ),
+      refused(`${SUBJECT}\n  2 commits of main carry ${RUN_ID} F2: bbbbbbb, ccccccc\n${NAME_ONE}`),
     ],
     [
       "two commits have the patch id, named once for two findings",
       [many("F2", "patch-id", "b", "c"), many("F5", "patch-id", "b", "c")],
       true,
-      refused(
-        `${SUBJECT}, and 2 commits of main have its patch id: bbbbbbb, ccccccc. Name one with --commit`,
-      ),
+      refused(`${SUBJECT}\n  2 commits of main have its patch id: bbbbbbb, ccccccc\n${NAME_ONE}`),
     ],
     [
       "different commits per finding",
       [one("F2", "b"), one("F5", "c")],
       true,
       refused(
-        `${SUBJECT}, and the named findings resolve to different commits of main: F2 → bbbbbbb, F5 → ccccccc. Name one with --commit`,
+        `${SUBJECT}\n  the named findings resolve to different commits of main: F2 → bbbbbbb, F5 → ccccccc\n${NAME_ONE}`,
       ),
     ],
     [
@@ -352,7 +353,7 @@ describe("decideFollow", () => {
       [one("F2", "b"), nothing("F5")],
       false,
       refused(
-        `${SUBJECT}, and F2 resolves to bbbbbbb; no commit of main since the run started carries ${RUN_ID} F5. Name one with --commit`,
+        `${SUBJECT}\n  F2 resolves to bbbbbbb\n  no commit of main since the run started carries ${RUN_ID} F5\n${NAME_ONE}`,
       ),
     ],
     [
@@ -360,7 +361,7 @@ describe("decideFollow", () => {
       [one("F2", "b"), many("F5", "key", "c", "d")],
       true,
       refused(
-        `${SUBJECT}, and 2 commits of main carry ${RUN_ID} F5: ccccccc, ddddddd; F2 resolves to bbbbbbb. Name one with --commit`,
+        `${SUBJECT}\n  2 commits of main carry ${RUN_ID} F5: ccccccc, ddddddd\n  F2 resolves to bbbbbbb\n${NAME_ONE}`,
       ),
     ],
   ];
@@ -391,7 +392,7 @@ describe("decideFollow", () => {
       }),
     ).toEqual(
       refused(
-        `${SUBJECT}, and main could not be searched: ${reason}. Name a commit of the run branch or of the base branch with --commit`,
+        `${SUBJECT}\n  main cannot be searched: ${reason}\nhelp: name a commit of the run branch or of the base branch with \`--commit\``,
       ),
     );
   });

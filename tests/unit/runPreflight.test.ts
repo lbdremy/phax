@@ -343,7 +343,11 @@ const REFUSALS = {
   "records-destination": {
     input: makeInput({ config: recordsRepoConfig }),
     errorClass: RecordsSyncRequiredError,
-    message: `Records destination "${RECORDS_REMOTE}" has no local clone at "/state/records/${NAMESPACE}". Run \`phax records sync\` before starting this run.`,
+    message: [
+      `records destination \`${RECORDS_REMOTE}\` has no local clone`,
+      `  at: /state/records/${NAMESPACE}`,
+      "help: run `phax records sync` before starting this run",
+    ].join("\n"),
   },
   "phase-models": {
     input: makeInput({ plan: makePlan([badModelPhase]) }),
@@ -427,7 +431,7 @@ describe("runPreflights", () => {
         [
           "Model preflight failed: 1 phase(s) have a model configuration that phax cannot run",
           `\n  phase-01 (${GOOD_MODEL}/medium):`,
-          "    - **Model reason:** is no longer read: write **Assignment reason:**",
+          "    - `**Model reason:**` is no longer read, so write `**Assignment reason:**` instead",
         ].join("\n"),
       );
       if (result.failure instanceof ModelPreflightError) {
@@ -445,7 +449,7 @@ describe("runPreflights", () => {
     if (Result.isFailure(result) && result.failure instanceof ModelPreflightError) {
       expect(result.failure.failures).toHaveLength(1);
       expect(result.failure.failures[0]!.reasons.at(-1)).toBe(
-        "**Model reason:** is no longer read: write **Assignment reason:**",
+        "`**Model reason:**` is no longer read, so write `**Assignment reason:**` instead",
       );
     }
   });

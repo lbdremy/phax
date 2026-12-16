@@ -262,7 +262,7 @@ export function prepareCodeReviewSession(
       );
       return {
         kind: "refused",
-        message: `No agent binding found for run "${info.shortName}": ${bindingReadResult.failure.message}`,
+        message: `run \`${info.shortName}\` has no agent binding: ${bindingReadResult.failure.message}`,
       } satisfies PrepareCodeReviewResult;
     }
 
@@ -280,7 +280,7 @@ export function prepareCodeReviewSession(
       );
       return {
         kind: "refused",
-        message: `Could not parse agent-binding.json for run "${info.shortName}"`,
+        message: `\`agent-binding.json\` of run \`${info.shortName}\` does not parse as JSON`,
       } satisfies PrepareCodeReviewResult;
     }
 
@@ -296,7 +296,7 @@ export function prepareCodeReviewSession(
       );
       return {
         kind: "refused",
-        message: `Could not decode agent-binding.json for run "${info.shortName}": ${bindingDecodeResult.failure.message}`,
+        message: `\`agent-binding.json\` of run \`${info.shortName}\` does not decode: ${bindingDecodeResult.failure.message}`,
       } satisfies PrepareCodeReviewResult;
     }
 

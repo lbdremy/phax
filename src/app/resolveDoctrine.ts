@@ -45,7 +45,7 @@ export function resolveDoctrine(
                 (err) =>
                   new DecideRefusedError({
                     reason: "doctrine",
-                    message: `Decide refused: cannot read doctrine file ${doctrinePath}: ${err.message}`,
+                    message: `Decide refused: the doctrine file \`${doctrinePath}\` cannot be read: ${err.message}`,
                   }),
               ),
             ),

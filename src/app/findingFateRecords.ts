@@ -53,7 +53,7 @@ export function fateRecordDestination(
       return yield* Effect.fail(
         new FindingRecordsOffError({
           message:
-            "records are off for this project: a fate is a record on phax/records/v1, so add a records key to phax.json to set fates",
+            "records are off for this project\n  a fate is a record on `phax/records/v1`\nhelp: add a `records` key to `phax.json` to set fates",
         }),
       );
     }
@@ -68,7 +68,7 @@ export function fateRecordDestination(
       if (!present) {
         return yield* Effect.fail(
           new FindingRecordsUnavailableError({
-            message: `the records clone ${clone ?? "(unknown path)"} is missing: run \`phax records sync\` to clone it`,
+            message: `the records clone ${clone === undefined ? "(unknown path)" : `\`${clone}\``} is missing\nhelp: run \`phax records sync\` to clone it`,
           }),
         );
       }
@@ -223,7 +223,7 @@ export function readRunFateRecords(input: {
           } catch (error) {
             unreadable.push({
               where,
-              message: `${where} is not JSON (${String(error)})`,
+              message: `\`${where}\` is not JSON: ${String(error)}`,
               path: hit.path,
               recordCommit: commit.sha,
             });
@@ -243,7 +243,7 @@ export function readRunFateRecords(input: {
           if (manifest.runId !== input.runId || manifest.finding !== hit.finding) {
             unreadable.push({
               where,
-              message: `${where} names ${manifest.runId}/${manifest.finding}, not the finding its key names`,
+              message: `\`${where}\` names \`${manifest.runId}/${manifest.finding}\`, not the finding its key names`,
               path: hit.path,
               recordCommit: commit.sha,
             });

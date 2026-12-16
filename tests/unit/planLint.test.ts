@@ -78,17 +78,17 @@ describe("structureFindings", () => {
         severity: "error",
         check: "structure",
         phase: null,
-        message: `missing "## Required commands" section`,
+        message: "the `## Required commands` section is missing",
       },
     ]);
   });
 
   it.each([
-    ["no gate-profile declaration", "", "the plan declares no gate profile (## Gate profile)"],
+    ["no gate-profile declaration", "", "the plan declares no gate profile in `## Gate profile`"],
     [
       "a doubled gate-profile declaration",
       "## Gate profile\n\n`standard`\n\n## Gate profile\n\nlight\n\n",
-      "the plan declares more than one gate profile (## Gate profile)",
+      "the plan declares more than one gate profile in `## Gate profile`",
     ],
   ])("reports %s as a plan-level structure error", (_, declaration, message) => {
     const plan = CONFORMING_PLAN.replace("## Gate profile\n\n`standard`\n\n", declaration);
@@ -119,7 +119,7 @@ function missingSection(phaseId: string) {
     severity: "error",
     check: "structure",
     phase: phaseId,
-    message: `no section for ${phaseId} in plan.md (expected a "## ${phaseId} — …" heading)`,
+    message: `plan.md has no section for \`${phaseId}\`, which needs a \`## ${phaseId} — …\` heading`,
   };
 }
 
@@ -213,7 +213,7 @@ describe("lineageFindings", () => {
         severity: "error",
         check: "structure",
         phase: null,
-        message: 'slug "prune" differs from source spec slug "plan-prune"',
+        message: "the slug `prune` differs from the source spec's slug `plan-prune`",
       },
     ]);
   });
@@ -276,7 +276,8 @@ describe("filePlanFindings", () => {
         severity: "error",
         check: "files",
         phase: "phase-01",
-        message: "edit missing.ts: does not exist and no earlier phase creates it",
+        message:
+          "`missing.ts` is listed to edit but does not exist, and no earlier phase creates it",
       },
     ]);
   });
@@ -300,7 +301,7 @@ describe("filePlanFindings", () => {
         severity: "error",
         check: "files",
         phase: "phase-01",
-        message: "create existing.ts: exists in the working tree",
+        message: "`existing.ts` is listed to create but exists in the working tree",
       },
     ]);
   });
@@ -316,7 +317,7 @@ describe("filePlanFindings", () => {
         severity: "error",
         check: "files",
         phase: "phase-02",
-        message: "create a.ts: already created by phase-01",
+        message: "`a.ts` is listed to create but `phase-01` already creates it",
       },
     ]);
   });
@@ -331,7 +332,7 @@ describe("filePlanFindings", () => {
         severity: "error",
         check: "files",
         phase: "phase-01",
-        message: "create and edit both list a.ts",
+        message: "create and edit both list `a.ts`",
       },
     ]);
   });
@@ -351,19 +352,19 @@ describe("filePlanFindings", () => {
         severity: "error",
         check: "files",
         phase: "phase-01",
-        message: "create and edit both list a.ts",
+        message: "create and edit both list `a.ts`",
       },
       {
         severity: "error",
         check: "files",
         phase: "phase-01",
-        message: "create a.ts: exists in the working tree",
+        message: "`a.ts` is listed to create but exists in the working tree",
       },
       {
         severity: "warning",
         check: "files",
         phase: "phase-01",
-        message: "create a.ts: also listed under optional files",
+        message: "`a.ts` is listed to create and also under optional files",
       },
     ]);
   });
@@ -386,7 +387,7 @@ describe("filePlanFindings", () => {
         severity: "warning",
         check: "files",
         phase: "phase-01",
-        message: "create a.ts: also listed under optional files",
+        message: "`a.ts` is listed to create and also under optional files",
       },
     ]);
   });
@@ -404,14 +405,14 @@ describe("commandFindings", () => {
         check: "commands",
         phase: null,
         message:
-          'required command "deno" is not covered by security.agentCommands or the gate profile',
+          "the required command `deno` is covered by neither `security.agentCommands` nor the gate profile",
       },
       {
         severity: "error",
         check: "commands",
         phase: null,
         message:
-          'required command "cargo" is not covered by security.agentCommands or the gate profile',
+          "the required command `cargo` is covered by neither `security.agentCommands` nor the gate profile",
       },
     ]);
   });
@@ -480,7 +481,7 @@ describe("reasonLabelFindings", () => {
         severity: "error",
         check: "models",
         phase: "phase-01",
-        message: "**Model reason:** is no longer read: write **Assignment reason:**",
+        message: "`**Model reason:**` is no longer read, so write `**Assignment reason:**` instead",
       },
     ]);
   });
@@ -576,7 +577,7 @@ describe("advisoryFindings", () => {
 
   it("substitutes a placeholder for a message that sanitizes to nothing", () => {
     expect(advisoryFindings({ findings: [{ message: "\u0007", phases: [] }] })[0]!.message).toBe(
-      "(auditor returned an empty message)",
+      "the auditor returned an empty message",
     );
   });
 
@@ -594,7 +595,7 @@ describe("auditorFailureFinding", () => {
       severity: "warning",
       check: "advisory",
       phase: null,
-      message: "plan auditor failed: Plan auditor exited with code 1",
+      message: "the plan auditor failed: Plan auditor exited with code 1",
     });
   });
 
@@ -608,7 +609,8 @@ describe("auditorFailureFinding", () => {
       severity: "warning",
       check: "advisory",
       phase: null,
-      message: "plan auditor failed: Plan auditor exited with code 1; stderr: boom | more detail",
+      message:
+        "the plan auditor failed: Plan auditor exited with code 1, and its stderr reads: boom | more detail",
     });
   });
 
@@ -643,7 +645,7 @@ describe("auditorFailureFinding", () => {
       stderrExcerpt: "\u001B[31mred\u001B[0m\u0007alarm",
     });
     expect(finding.message).toBe(
-      "plan auditor failed: Plan auditor exited with code 1; stderr: red alarm",
+      "the plan auditor failed: Plan auditor exited with code 1, and its stderr reads: red alarm",
     );
   });
 
@@ -653,6 +655,6 @@ describe("auditorFailureFinding", () => {
         message: "Plan auditor exited with code 1",
         stderrExcerpt: "\n  \n",
       }).message,
-    ).toBe("plan auditor failed: Plan auditor exited with code 1");
+    ).toBe("the plan auditor failed: Plan auditor exited with code 1");
   });
 });

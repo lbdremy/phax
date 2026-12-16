@@ -306,7 +306,7 @@ describe("decide --verdicts — verdicts land headless", { timeout: 30_000 }, ()
 
     const { error } = expectFailure(world, result, 12, world.headSha());
     expect(error.reason).toBe("verdicts-file");
-    expect(error.message.startsWith("Decide refused: cannot read the verdicts from stdin")).toBe(
+    expect(error.message.startsWith("Decide refused: the verdicts cannot be read from stdin")).toBe(
       true,
     );
     expect(error.message).toContain("pass its path");
@@ -322,7 +322,7 @@ describe("decide --verdicts — verdicts land headless", { timeout: 30_000 }, ()
     const { error } = expectFailure(world, result, 12, world.headSha());
     expect(error.reason).toBe("verdicts-file");
     expect(error.message).toBe(
-      "Decide refused: --verdicts - reads the verdicts from a pipe; pipe a file or pass its path",
+      "Decide refused: `--verdicts -` reads the verdicts from a pipe, and stdin is a terminal\nhelp: pipe a file or pass its path",
     );
     expectNoWriter(world, h);
   });
@@ -428,7 +428,7 @@ describe("decide --verdicts — a choice off the menu: other", { timeout: 30_000
     const { error } = expectFailure(world, await h.run(), 5, world.headSha());
 
     expect(error.path).toBe("arbitratedQuestions[0].options");
-    expect(error.message).toContain('"q-names" keeps its options (by-date, by-run)');
+    expect(error.message).toContain("`q-names` keeps exactly its options `by-date`, `by-run`");
     expect(error.message).not.toContain("history");
     expect(h.backend.resumeCalls).toHaveLength(1);
   });
@@ -483,7 +483,7 @@ describe(
         name: "names a section after a departure that revised nothing",
         sidecar: SPEC_KEEP_20_UNREVISED,
         answer: ANSWER_RESTORE_UNREVISED_NAMES,
-        message: "revised nothing: its revised is []",
+        message: "revised nothing, so its `revised` is `[]`",
       },
     ])(
       "a writer that $name exits 5 after the corrective resume, writing nothing",
@@ -634,9 +634,9 @@ describe(
       {
         name: "text that is not JSON",
         text: FILE_NOT_JSON,
-        message: ["verdicts.json is not a valid verdicts file"],
+        message: ["`verdicts.json` does not read as a verdicts file"],
       },
-      { name: "a missing $schema", text: FILE_NO_SCHEMA, message: ["$schema", "no $schema"] },
+      { name: "a missing $schema", text: FILE_NO_SCHEMA, message: ["$schema", "no `$schema`"] },
       {
         name: "another format's $schema",
         text: FILE_WRONG_FORMAT,
@@ -651,7 +651,7 @@ describe(
       {
         name: "an empty verdicts list",
         text: FILE_EMPTY_VERDICTS,
-        message: ["verdicts: the list is empty — give at least one verdict"],
+        message: ["verdicts: the list is empty, so give at least one verdict"],
       },
       { name: "a missing note", text: FILE_NO_NOTE, message: ["verdicts[0].note"] },
       { name: "an empty note", text: FILE_EMPTY_NOTE, message: ["verdicts[0].note"] },
@@ -700,7 +700,7 @@ describe("decide --verdicts — a file that does not fit the artifact", { timeou
     {
       name: "an unknown question",
       text: fileOf([{ question: "q-zzz", chosen: "keep-10" }]),
-      message: ["q-zzz", "q-keep, q-scope, q-names"],
+      message: ["q-zzz", "`q-keep`, `q-scope`, `q-names`"],
     },
     {
       name: "a question named twice",
@@ -708,12 +708,12 @@ describe("decide --verdicts — a file that does not fit the artifact", { timeou
         { question: "q-keep", chosen: "keep-10" },
         { question: "q-keep", chosen: "keep-10" },
       ]),
-      message: ["q-keep twice"],
+      message: ["`q-keep` twice"],
     },
     {
       name: "an option the question does not list",
       text: fileOf([{ question: "q-keep", chosen: "keep-30" }]),
-      message: ["keep-30", "keep-10, keep-20, or other"],
+      message: ["keep-30", "`keep-10`, `keep-20`, or `other`"],
     },
     {
       name: "a departure with a null note",
@@ -814,7 +814,7 @@ describe("decide --verdicts — preconditions as interactive decide's", { timeou
     );
 
     expect(error.reason).toBe("doctrine");
-    expect(error.message).toContain("cannot read doctrine file docs/missing-doctrine.md");
+    expect(error.message).toContain("the doctrine file `docs/missing-doctrine.md` cannot be read");
     expectNoWriter(world, h);
   });
 
@@ -837,8 +837,8 @@ describe("decide --verdicts — preconditions as interactive decide's", { timeou
     const { error } = expectFailure(world, await h.run({ effort: "xhigh" }), 12, world.headSha());
 
     expect(error.reason).toBe("model");
-    expect(error.message).toContain("--effort xhigh");
-    expect(error.message).toContain("low, medium, high");
+    expect(error.message).toContain("`--effort` `xhigh`");
+    expect(error.message).toContain("`low`, `medium`, `high`");
     expectNoWriter(world, h);
   });
 
@@ -932,7 +932,7 @@ describe("decide --verdicts — who decides", { timeout: 30_000 }, () => {
 
       expect(error.reason).toBe(reason);
       expect(error.message).toBe(
-        `Decide refused: --by ${by} — a verdict always comes from the operator; pass \`--by operator\``,
+        `Decide refused: \`--by\` \`${by}\` is not the operator, and a verdict always comes from the operator\nhelp: pass \`--by operator\``,
       );
       expect(error.message).not.toContain("machine:<grant>");
       expectNoWriter(world, h);
@@ -947,7 +947,7 @@ describe("decide --verdicts — who decides", { timeout: 30_000 }, () => {
 
     expect(error.reason).toBe("no-by");
     expect(error.message).toBe(
-      "Decide refused: no terminal and no --by — pass `--by operator`: a verdict always comes from the operator",
+      "Decide refused: no terminal and no `--by`, and a verdict always comes from the operator\nhelp: pass `--by operator`",
     );
     expectNoWriter(world, h);
   });

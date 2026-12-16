@@ -141,7 +141,7 @@ function extractPlannedList(
   if (!section) {
     return Result.fail(
       new PlanValidationError({
-        message: `${phaseId}: missing "### ${headingTitle}" section`,
+        message: `${phaseId}: the \`### ${headingTitle}\` section is missing`,
       }),
     );
   }
@@ -149,7 +149,7 @@ function extractPlannedList(
   if (!list) {
     return Result.fail(
       new PlanValidationError({
-        message: `${phaseId}: "${headingTitle}" section has no list`,
+        message: `${phaseId}: the \`### ${headingTitle}\` section has no list`,
       }),
     );
   }
@@ -174,7 +174,7 @@ function extractCommitSubject(
   if (!section) {
     return Result.fail(
       new PlanValidationError({
-        message: `${phaseId}: missing "### Commit subject" section`,
+        message: `${phaseId}: the \`### Commit subject\` section is missing`,
       }),
     );
   }
@@ -182,7 +182,7 @@ function extractCommitSubject(
   if (!paragraph) {
     return Result.fail(
       new PlanValidationError({
-        message: `${phaseId}: "Commit subject" section has no paragraph`,
+        message: `${phaseId}: the \`### Commit subject\` section has no paragraph`,
       }),
     );
   }
@@ -195,7 +195,9 @@ function extractCommitSubject(
       : unwrapBackticks(toString(paragraph));
   const subject = written.replace(/\s+/g, " ").trim();
   if (subject.length === 0) {
-    return Result.fail(new PlanValidationError({ message: `${phaseId}: empty commit subject` }));
+    return Result.fail(
+      new PlanValidationError({ message: `${phaseId}: the commit subject is empty` }),
+    );
   }
   return Result.succeed(subject);
 }
@@ -213,7 +215,7 @@ function extractCommitBody(
   if (!section || section.body.length === 0) {
     return Result.fail(
       new PlanValidationError({
-        message: `${phaseId}: missing "### Commit body" section`,
+        message: `${phaseId}: the \`### Commit body\` section is missing`,
       }),
     );
   }
@@ -224,13 +226,15 @@ function extractCommitBody(
   if (startOffset === undefined || endOffset === undefined) {
     return Result.fail(
       new PlanValidationError({
-        message: `${phaseId}: could not read commit body source`,
+        message: `${phaseId}: the source text of the commit body cannot be read`,
       }),
     );
   }
   const body = planMd.slice(startOffset, endOffset).trim();
   if (body.length === 0) {
-    return Result.fail(new PlanValidationError({ message: `${phaseId}: empty commit body` }));
+    return Result.fail(
+      new PlanValidationError({ message: `${phaseId}: the commit body is empty` }),
+    );
   }
   return Result.succeed(body);
 }
@@ -251,24 +255,24 @@ function extractRequiredCommands(
       }
       return Result.fail(
         new PlanValidationError({
-          message: `"Required commands" section has no list`,
+          message: "the `## Required commands` section has no list",
         }),
       );
     }
   }
   return Result.fail(
-    new PlanValidationError({ message: `missing "## Required commands" section` }),
+    new PlanValidationError({ message: "the `## Required commands` section is missing" }),
   );
 }
 
 // The structure errors of a plan whose preamble declares no gate profile, and
 // more than one.
-const GATE_PROFILE_MISSING = "the plan declares no gate profile (## Gate profile)";
-const GATE_PROFILE_DOUBLED = "the plan declares more than one gate profile (## Gate profile)";
+const GATE_PROFILE_MISSING = "the plan declares no gate profile in `## Gate profile`";
+const GATE_PROFILE_DOUBLED = "the plan declares more than one gate profile in `## Gate profile`";
 // A section holding one thing that is not one id: a code block, a quote, or a
 // word with a backtick in it.
 const GATE_PROFILE_NOT_AN_ID =
-  "the plan's gate profile is not one id written as a code span or a bare word (## Gate profile)";
+  "the plan's gate profile in `## Gate profile` is not one id written as a code span or a bare word";
 
 const GATE_PROFILE_TITLE = "gate profile";
 const GATE_PROFILE_ID_RE = /^[^\s`]+$/;
@@ -538,11 +542,14 @@ function walkPlan(
   const h1 = findFirstH1(root);
   let runTitle = "";
   if (!h1) {
-    errors.push({ phase: null, message: `missing top-level "# " heading for run title` });
+    errors.push({
+      phase: null,
+      message: "the top-level `# ` heading for the run title is missing",
+    });
   } else {
     runTitle = toString(h1).trim();
     if (runTitle.length === 0) {
-      errors.push({ phase: null, message: `top-level heading is empty` });
+      errors.push({ phase: null, message: "the top-level heading is empty" });
     }
   }
 
@@ -565,7 +572,7 @@ function walkPlan(
 
   const phaseBlocks = collectPhaseBlocks(root);
   if (phaseBlocks.length === 0) {
-    errors.push({ phase: null, message: `no phase headings found` });
+    errors.push({ phase: null, message: "the plan has no phase heading" });
   }
 
   const phases: unknown[] = [];
@@ -577,7 +584,7 @@ function walkPlan(
       const idMatch = headingText.match(PHASE_HEADING_RE);
       errors.push({
         phase: idMatch ? idMatch[1]!.toLowerCase() : null,
-        message: `phase heading "${headingText}" missing id or {#anchor}`,
+        message: `the phase heading \`${headingText}\` has no id or no \`{#anchor}\``,
       });
       continue;
     }
@@ -590,22 +597,25 @@ function walkPlan(
     let model: string | null = null;
     let decodedEffort: Schema.Schema.Type<typeof EffortSchema> | null = null;
     if (!recParagraph) {
-      errors.push({ phase: id, message: `${id}: missing "Recommended model:" line` });
+      errors.push({ phase: id, message: `${id}: the \`Recommended model:\` line is missing` });
       phaseOk = false;
     } else {
       const { model: rawModel, effort: rawEffort } = readRecommendedFields(body, recParagraph);
       model = rawModel;
       if (!rawModel) {
-        errors.push({ phase: id, message: `${id}: missing "Recommended model:" value` });
+        errors.push({ phase: id, message: `${id}: the \`Recommended model:\` line has no value` });
         phaseOk = false;
       }
       if (!rawEffort) {
-        errors.push({ phase: id, message: `${id}: missing "Recommended effort:" value` });
+        errors.push({ phase: id, message: `${id}: the \`Recommended effort:\` line has no value` });
         phaseOk = false;
       } else {
         const effortE = decodeEffort(rawEffort);
         if (Result.isFailure(effortE)) {
-          errors.push({ phase: id, message: `${id}: invalid effort "${rawEffort}"` });
+          errors.push({
+            phase: id,
+            message: `${id}: \`${rawEffort}\` is not an effort phax reads`,
+          });
           phaseOk = false;
         } else {
           decodedEffort = effortE.success;
@@ -778,7 +788,7 @@ export function readPlanDeterministic(
   if (Result.isFailure(decoded)) {
     return Result.fail(
       new PlanValidationError({
-        message: `deterministic extraction produced invalid ExtractedPhaxPlan: ${decoded.failure.message}`,
+        message: `the deterministic extraction produced a plan that does not decode as \`ExtractedPhaxPlan\`: ${decoded.failure.message}`,
       }),
     );
   }
@@ -814,7 +824,7 @@ export function readPlanForDisplay(
   if (Result.isFailure(decoded)) {
     return Result.fail(
       new PlanValidationError({
-        message: `deterministic extraction produced an invalid plan: ${decoded.failure.message}`,
+        message: `the deterministic extraction produced a plan that does not decode: ${decoded.failure.message}`,
       }),
     );
   }

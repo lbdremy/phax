@@ -232,13 +232,13 @@ describe("decodeAuthoredPlanDocument", () => {
   it("checks an authoring answer's open questions", () => {
     const doc = withPreamble({ openQuestions: [{ ...openQuestion(), recommendation: "p3" }] });
     expect(rejection(doc)).toBe(
-      'preamble.openQuestions[0].recommendation: "p3" names none of the question\'s options (p1, p2)',
+      "preamble.openQuestions[0].recommendation: `p3` names none of the question's options, which are `p1`, `p2`",
     );
   });
 
   it("rejects an authoring answer carrying an arbitrated question, at its first entry (§5.60)", () => {
     expect(rejection(withPreamble({ arbitratedQuestions: [liftedQuestion()] }))).toBe(
-      "preamble.arbitratedQuestions[0]: an authoring session returns open questions only: arbitratedQuestions must be []",
+      "preamble.arbitratedQuestions[0]: an authoring session returns open questions only, so `arbitratedQuestions` must be `[]`",
     );
   });
 
@@ -294,7 +294,7 @@ describe("decodePlanDocumentFile", () => {
 
   it("rejects a decided verdict naming a phase the plan does not have", () => {
     expect(fileRejection(fileWithQuestions([decidedQuestion("phase-09")]))).toBe(
-      'preamble.arbitratedQuestions[0].verdict.phase: "phase-09" names none of the plan\'s phases (phase-01, phase-02)',
+      "preamble.arbitratedQuestions[0].verdict.phase: `phase-09` names none of the plan's phases, which are `phase-01`, `phase-02`",
     );
   });
 

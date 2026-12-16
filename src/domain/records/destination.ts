@@ -70,7 +70,7 @@ export function decideRecordsDestination(
       reason: "public-source-in-repo",
       destination,
       message:
-        "transcripts enabled, records in-repo, and this repo is public: records would be published with the code",
+        "this repo is public, and transcripts are enabled with records in-repo, so records would be published with the code",
       remedy: "set a records repo, or disable transcripts",
     };
   }
@@ -88,7 +88,7 @@ export function decideRecordsDestination(
           ? "retry once the network is back"
           : failureClass === "auth"
             ? "run `gh auth login`, then retry"
-            : "set records.destination.acknowledgedUnknownVisibility to true once you have confirmed this repo is private, or disable transcripts",
+            : "set `records.destination.acknowledgedUnknownVisibility` to `true` once you have confirmed this repo is private, or disable transcripts",
     };
   }
 

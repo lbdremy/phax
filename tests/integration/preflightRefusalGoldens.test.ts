@@ -360,7 +360,9 @@ const SHARED_SET: Record<string, RefusalCase> = {
     golden: golden(
       11,
       "PreflightRefusedError",
-      'phax run failed: Records destination "git@records.example:acme/records.git" has no local clone at "<state>/records/acme". Run `phax records sync` before starting this run.',
+      "phax run failed: records destination `git@records.example:acme/records.git` has no local clone",
+      "  at: <state>/records/acme",
+      "help: run `phax records sync` before starting this run",
     ),
   },
   "phase models": {
@@ -535,7 +537,7 @@ const FRESH_RUN: Record<string, RefusalCase> = {
 const RESUME: Record<string, RefusalCase> = {
   "run not found": {
     argv: ["resume", "nope"],
-    golden: golden(1, "RunFailedError", 'Run "acme.nope" not found.'),
+    golden: golden(1, "RunFailedError", "run `acme.nope` is not found"),
   },
   // The run's lookup reads run-status.json before the resume does, so an unreadable one is
   // refused there, with exit 1: the resume's own `Cannot read run-status.json` (exit 2) is not
@@ -550,8 +552,10 @@ const RESUME: Record<string, RefusalCase> = {
     golden: golden(
       1,
       "RunFailedError",
-      'Run "acme.foo" is in the registry but its files could not be read. Run from the owning repository, or the run may have been cleared.',
-      'Reason: run-status.json at "<state>/runs/acme.foo" is not valid JSON',
+      "run `acme.foo` is in the registry, but its files cannot be read",
+      '  reason: run-status.json at "<state>/runs/acme.foo" is not valid JSON',
+      "  the run may have been cleared",
+      "help: run the command from the repository that owns the run",
     ),
   },
   "recorded gate profile missing": {

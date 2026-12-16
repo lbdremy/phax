@@ -190,6 +190,11 @@ function refused(reason: ReviseRefusedError["reason"], message: string): ReviseR
   return new ReviseRefusedError({ reason, message: `${REFUSED}${message}` });
 }
 
+/** The refusal of a hand-authored artifact, which revise never rewrites. */
+function handAuthoredMessage(path: string): string {
+  return `\`${path}\` is hand-authored, so it has no sidecar\nhelp: edit the \`.md\` directly`;
+}
+
 const EFFORTS: readonly Effort[] = ["low", "medium", "high"];
 
 function isEffort(value: string): value is Effort {
@@ -298,18 +303,13 @@ export function reviseArtifact(
         refused(reason === "hand-format" ? "hand-authored" : reason, message),
       hand: {
         kind: "refuse",
-        refusal: refused(
-          "hand-authored",
-          `${path} is hand-authored (no sidecar) — edit the .md directly`,
-        ),
+        refusal: refused("hand-authored", handAuthoredMessage(path)),
       },
     });
     const { kind, slug } = snapshot;
     const { authored } = snapshot;
     if (authored.variant !== "headless") {
-      return yield* Effect.fail(
-        refused("hand-authored", `${path} is hand-authored (no sidecar) — edit the .md directly`),
-      );
+      return yield* Effect.fail(refused("hand-authored", handAuthoredMessage(path)));
     }
 
     const requester = yield* resolveArbiter(input.by, input.repoRoot).pipe(
@@ -326,14 +326,17 @@ export function reviseArtifact(
       return yield* Effect.fail(
         refused(
           "identity",
-          'the revision is committed under the git identity, and git has no committer identity — set a git user.name and user.email with `git config user.name "<name>"` and `git config user.email "<email>"`',
+          'git has no committer identity, and the revision is committed under it\nhelp: set a git `user.name` and `user.email` with `git config user.name "<name>"` and `git config user.email "<email>"`',
         ),
       );
     }
 
     if (input.effort !== undefined && !isEffort(input.effort)) {
       return yield* Effect.fail(
-        refused("model", `--effort ${input.effort} is not an effort — use ${EFFORTS.join(", ")}`),
+        refused(
+          "model",
+          `\`--effort\` \`${input.effort}\` is not an effort\nhelp: use ${EFFORTS.map((e) => `\`${e}\``).join(", ")}`,
+        ),
       );
     }
     const selection = resolveAuthoringSelection({
@@ -623,7 +626,7 @@ function concludeRevision(
       changed: (changedPath) =>
         refused(
           "changed",
-          `${changedPath} changed while the revise session ran — its change is left in place; rerun revise`,
+          `\`${changedPath}\` changed while the revise session ran, and its change is left in place\nhelp: rerun revise`,
         ),
     });
     return {

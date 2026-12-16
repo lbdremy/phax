@@ -95,7 +95,7 @@ export function extractPlanLlm(
     if (Result.isFailure(parsed)) {
       return yield* Effect.fail(
         new PlanValidationError({
-          message: `Claude returned non-JSON output. Raw response: ${runResult.finalText.slice(0, 300)}`,
+          message: `the output Claude returned is not JSON\n  raw response: ${runResult.finalText.slice(0, 300)}`,
         }),
       );
     }
@@ -104,14 +104,14 @@ export function extractPlanLlm(
     if (Result.isFailure(answer)) {
       return yield* Effect.fail(
         new PlanValidationError({
-          message: `Extracted JSON failed schema validation: ${answer.failure}`,
+          message: `the extracted JSON fails schema validation: ${answer.failure}`,
         }),
       );
     }
     if (answer.success.kind === "incomplete") {
       return yield* Effect.fail(
         new PlanValidationError({
-          message: `The extraction model found the plan incomplete: ${answer.success.reason}`,
+          message: `the extraction model found the plan incomplete: ${answer.success.reason}`,
         }),
       );
     }
@@ -133,7 +133,7 @@ export function extractPlanLlm(
     if (Result.isFailure(decoded)) {
       return yield* Effect.fail(
         new PlanValidationError({
-          message: `Extracted plan failed schema validation:\n${formatParseError(decoded.failure)}`,
+          message: `the extracted plan fails schema validation:\n${formatParseError(decoded.failure)}`,
         }),
       );
     }

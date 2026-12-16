@@ -264,13 +264,17 @@ describe("resolveLsScope", () => {
   it("refuses --linked when phax.json links no code repository", async () => {
     const refused = await refusal(unlinked, { linked: true });
     expect(refused).toBeInstanceOf(LsLinkRefusedError);
-    expect(refused.message).toBe("ls refused: phax.json links no code repository");
+    expect(refused.message).toBe(
+      "`phax ls --linked` is refused, because `phax.json` links no code repository",
+    );
   });
 
   it("refuses --linked naming the link when the linked phax.json does not load", async () => {
     const refused = await refusal(broken, { linked: true });
     expect(refused).toBeInstanceOf(LsLinkRefusedError);
-    expect(refused.message).toMatch(/^ls refused: the linked code repository broken-code: /);
+    expect(refused.message).toMatch(
+      /^`phax ls --linked` is refused\n {2}the linked code repository `broken-code`: /,
+    );
   });
 
   it("lists the phax home's whole registry outside a project, and refuses --linked there", async () => {

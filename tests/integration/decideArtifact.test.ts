@@ -657,7 +657,7 @@ describe("decide — an interactive session lands the revised document", { timeo
 
     const message = expectRefused(await h.run(), 5, head);
 
-    expect(message).toContain('misses "Q1-b"');
+    expect(message).toContain("misses `Q1-b`");
   });
 });
 
@@ -775,7 +775,7 @@ describe("decide — preconditions refuse before the session", { timeout: 30_000
     const message = expectRefused(await h.run(), 12, headSha());
 
     expect(message).toBe(
-      "Decide refused: no terminal — interactive decide needs one; decide headless with `--verdicts <file> --by operator`",
+      "Decide refused: no terminal, and interactive decide needs one\nhelp: decide headless with `--verdicts <file> --by operator`",
     );
     expectNoSession(h);
   });

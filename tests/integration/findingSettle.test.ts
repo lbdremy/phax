@@ -199,14 +199,14 @@ describe("phax finding dismiss and defer", () => {
 
     const dismissed = await dismiss(["F1", "--by", "operator", "--why", "not needed"]);
     expect(dismissed.code).toBe(1);
-    expect(dismissed.err).toContain("add a records key to phax.json");
+    expect(dismissed.err).toContain("add a `records` key to `phax.json`");
     const dismissedJson = await dismiss(["F1", "--by", "operator", "--why", "no", "--json"]);
     expect(dismissedJson.code).toBe(1);
     expect(recordsOffTags(dismissedJson.errLines)).toEqual([["FindingRecordsOffError", 1]]);
 
     const deferred = await defer(["F1", "--by", "operator", "--to", POINTER, "--why", "later"]);
     expect(deferred.code).toBe(1);
-    expect(deferred.err).toContain("add a records key to phax.json");
+    expect(deferred.err).toContain("add a `records` key to `phax.json`");
     const deferredJson = await defer([
       "F1",
       "--by",

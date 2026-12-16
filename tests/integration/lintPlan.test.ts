@@ -424,7 +424,7 @@ describe("lintPlan", () => {
         severity: "error",
         check: "models",
         phase: "phase-01",
-        message: "**Model reason:** is no longer read: write **Assignment reason:**",
+        message: "`**Model reason:**` is no longer read, so write `**Assignment reason:**` instead",
       },
     ]);
     expect(hasLintErrors(report.findings)).toBe(true);
@@ -773,7 +773,7 @@ describe("lintPlan", () => {
       severity: "error",
       check: "structure",
       phase: null,
-      message: `missing "## Required commands" section`,
+      message: "the `## Required commands` section is missing",
     });
   });
 
@@ -793,7 +793,7 @@ describe("lintPlan", () => {
       severity: "error",
       check: "structure",
       phase: "phase-02",
-      message: 'no section for phase-02 in plan.md (expected a "## phase-02 — …" heading)',
+      message: "plan.md has no section for `phase-02`, which needs a `## phase-02 — …` heading",
     });
     expect(hasLintErrors(report.findings)).toBe(true);
   });
@@ -806,7 +806,8 @@ describe("lintPlan", () => {
         severity: "error",
         check: "files",
         phase: "phase-01",
-        message: "edit src/missing.ts: does not exist and no earlier phase creates it",
+        message:
+          "`src/missing.ts` is listed to edit but does not exist, and no earlier phase creates it",
       },
     ]);
   });
@@ -820,7 +821,7 @@ describe("lintPlan", () => {
         check: "commands",
         phase: null,
         message:
-          'required command "deno" is not covered by security.agentCommands or the gate profile',
+          "the required command `deno` is covered by neither `security.agentCommands` nor the gate profile",
       },
     ]);
   });
@@ -872,7 +873,7 @@ describe("lintPlan", () => {
       if (Result.isFailure(result)) {
         expect(result.failure).toBeInstanceOf(ArtifactValidationError);
         expect((result.failure as ArtifactValidationError).message).toBe(
-          "docs/plans/Thing_Plan.md: name does not match <YYMMDDHHMM>-<slug>-plan.md",
+          "the name of `docs/plans/Thing_Plan.md` does not match `<YYMMDDHHMM>-<slug>-plan.md`",
         );
       }
     });
@@ -902,7 +903,7 @@ describe("lintPlan", () => {
           severity: "error",
           check: "structure",
           phase: null,
-          message: 'slug "thing" differs from source spec slug "other-thing"',
+          message: "the slug `thing` differs from the source spec's slug `other-thing`",
         },
         {
           severity: "warning",
@@ -1075,7 +1076,8 @@ describe("lintPlan", () => {
           severity: "warning",
           check: "advisory",
           phase: null,
-          message: "plan auditor failed: Plan auditor exited with code 1; stderr: boom",
+          message:
+            "the plan auditor failed: Plan auditor exited with code 1, and its stderr reads: boom",
         },
       ]);
     });
@@ -1426,7 +1428,10 @@ Does phase ${i + 1}.
         header: ["**Model reason:** Renames the decider's inputs only."],
       });
       expect(modelFindingsOf(r).map((f) => [f.severity, f.message])).toEqual([
-        ["error", "**Model reason:** is no longer read: write **Assignment reason:**"],
+        [
+          "error",
+          "`**Model reason:**` is no longer read, so write `**Assignment reason:**` instead",
+        ],
         ["error", `claude-sonnet-5-5 / medium: outside ${B0} with no **Assignment reason:** line`],
       ]);
     });
@@ -1458,7 +1463,7 @@ describe("plans lint under the code link", { timeout: 60_000 }, () => {
     const result = await lintCli({ link: false });
     const findings = (JSON.parse(result.out) as { findings: LintFinding[] }).findings;
     expect(findings.filter((f) => f.check === "files").map((f) => f.message)).toEqual([
-      `edit ${EDIT}: does not exist and no earlier phase creates it`,
+      `\`${EDIT}\` is listed to edit but does not exist, and no earlier phase creates it`,
     ]);
     expect(result.code).toBe(1);
   });

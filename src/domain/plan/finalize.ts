@@ -83,7 +83,10 @@ export function finalizeDisplayedPlan(
   if (missingTitle.length > 0) {
     return Result.fail(
       new PlanValidationError({
-        message: `Could not derive a title from plan.md for: ${missingTitle.map((p) => p.id).join(", ")}. Each phase needs a "## <phase-id> — <title> {#anchor}" heading.`,
+        message: [
+          `plan.md gives no title for ${missingTitle.map((p) => `\`${p.id}\``).join(", ")}`,
+          "  each phase needs a `## <phase-id> — <title> {#anchor}` heading",
+        ].join("\n"),
       }),
     );
   }

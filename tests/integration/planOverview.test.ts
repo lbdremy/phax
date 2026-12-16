@@ -446,7 +446,7 @@ describe("planOverview", () => {
       expect(failure.kind).toBe("invalid-artifact");
       expect(failure.line.startsWith(`${PLAN_REL}: `)).toBe(true);
       expect(failure.line).toContain(PLAN_REL);
-      expect(failure.line).toContain("invalid frontmatter");
+      expect(failure.line).toContain("frontmatter of");
       expect(failure.line).not.toContain("phax plans lint");
       expect(failure.line).not.toContain("\n");
       expect(outcome.shellCalls).toHaveLength(0);

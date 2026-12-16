@@ -223,6 +223,8 @@ const ANSWERS: ReadonlyArray<Answer> = [
     frozenStamp: schemaUrl("spec-document", "0.27.0"),
     current: decodeSpecDocumentFile,
     sameMessage: true,
+    // The question checks name ids and options in backticks since the refusals followed write-docs.
+    rewordedMessages: ["a recommendation naming no option"],
     fixtures: [
       ["a full spec", spec],
       ["an open question", { ...spec, openQuestions: [openQuestion] }],

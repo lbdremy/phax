@@ -388,7 +388,7 @@ describe("repairs", () => {
       "spec-document",
       "questions-pass-the-question-checks",
       { ...specDocument, openQuestions: [openQuestion("q1"), openQuestion("q1")] },
-      `"q1" duplicates the question id`,
+      "`q1` duplicates the question id",
     );
   });
 
@@ -403,7 +403,7 @@ describe("repairs", () => {
           openQuestions: [openQuestion("q1", "c")],
         },
       },
-      `"c" names none of the question's options`,
+      "`c` names none of the question's options",
     );
   });
 
@@ -418,7 +418,7 @@ describe("repairs", () => {
           { id: "R2", title: "Two", pattern: "event", statement: "It does another thing." },
         ],
       },
-      `"R2" is referenced by no acceptance criterion`,
+      "`R2` is referenced by no acceptance criterion",
     );
   });
 

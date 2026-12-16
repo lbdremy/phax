@@ -217,6 +217,9 @@ export function followSubject(named: string, notOn: readonly string[] | null): s
     : `${short(named)} is on neither ${notOn.join(" nor ")}`;
 }
 
+/** The remedy of a follow that found no commit: name one by hand. */
+const NAME_A_COMMIT = "name a commit of the run branch or of the base branch with `--commit`";
+
 /**
  * Decides a follow (spec §5.15, §5.16): one commit when every named finding resolves to exactly
  * one commit and it is the same one; otherwise a refusal naming every candidate. `subject` says
@@ -237,7 +240,11 @@ export function decideFollow(input: {
   if (input.unsearched !== null) {
     return {
       kind: "refused",
-      message: `${subject}, and ${base} could not be searched: ${input.unsearched}. Name a commit of the run branch or of the base branch with --commit`,
+      message: [
+        subject,
+        `  ${base} cannot be searched: ${input.unsearched}`,
+        `help: ${NAME_A_COMMIT}`,
+      ].join("\n"),
     };
   }
   const found = matches.flatMap((m) =>
@@ -284,9 +291,15 @@ export function decideFollow(input: {
   }
   const unique = [...new Set(clauses)];
   // A pull request merged on GitHub is not on a local base branch until it is pulled.
-  const ending =
+  const help =
     found.length === 0 && several.length === 0
-      ? `: name a commit of the run branch or of the base branch with --commit (after a merge on the forge, update ${base} first, for example with git pull)`
-      : ". Name one with --commit";
-  return { kind: "refused", message: `${subject}, and ${unique.join("; ")}${ending}` };
+      ? [
+          `help: ${NAME_A_COMMIT}`,
+          `help: after a merge on the forge, update ${base} first, for example with \`git pull\``,
+        ]
+      : ["help: name one with `--commit`"];
+  return {
+    kind: "refused",
+    message: [subject, ...unique.map((clause) => `  ${clause}`), ...help].join("\n"),
+  };
 }

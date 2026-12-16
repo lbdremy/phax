@@ -119,7 +119,7 @@ function expectRefused(result: Result.Result<unknown, unknown>, ledgerPath: stri
   const err = result.failure as ApprovalLedgerMigrationRequiredError;
   expect(err.ledgerPath).toBe(ledgerPath);
   expect(err.message).toBe(
-    `${ledgerPath} is an approval ledger from an older phax — run \`phax artifact migrate-approvals\` first`,
+    `\`${ledgerPath}\` is an approval ledger from an older phax\nhelp: run \`phax artifact migrate-approvals\` first`,
   );
   expect(exitCodeForError(err)).toBe(12);
 }

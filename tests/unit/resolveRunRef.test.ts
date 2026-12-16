@@ -182,7 +182,7 @@ describe("resolveRunRef", () => {
       if (Result.isSuccess(result)) throw new Error("expected refusal");
       expect(result.failure.variant).toBe("unresolvable-qualified");
       expect(result.failure.message).toContain("myns.fixbug");
-      expect(result.failure.message).toContain("could not be read");
+      expect(result.failure.message).toContain("cannot be read");
       expect(result.failure.message).toContain(
         `${join(stateRoot, "runs", "myns.fixbug", "run-status.json")}: run status without $schema is not in the pre-schema shape`,
       );
@@ -233,7 +233,7 @@ describe("resolveRunRef", () => {
       if (Result.isSuccess(result)) throw new Error("expected refusal");
       expect(result.failure.variant).toBe("ambiguous-outside-project");
       expect(result.failure.candidates).toHaveLength(0);
-      expect(result.failure.message).toContain("No PHAX project is active");
+      expect(result.failure.message).toContain("no phax project is active");
     });
   });
 
@@ -313,7 +313,7 @@ describe("resolveRunRef", () => {
       if (Result.isSuccess(result)) throw new Error("expected refusal");
       expect(result.failure.variant).toBe("unresolvable-qualified");
       expect(result.failure.message).toContain("myns.fixbug");
-      expect(result.failure.message).toContain("Reason: No run-status.json");
+      expect(result.failure.message).toContain("reason: No run-status.json");
     });
   });
 

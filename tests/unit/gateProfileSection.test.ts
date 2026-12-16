@@ -10,10 +10,10 @@ import {
 import { decodeAuthoredPlanDocument } from "../../src/schemas/planDocument.js";
 import { validDocuments } from "./schemasPackage/documents.js";
 
-const MISSING = "the plan declares no gate profile (## Gate profile)";
-const DOUBLED = "the plan declares more than one gate profile (## Gate profile)";
+const MISSING = "the plan declares no gate profile in `## Gate profile`";
+const DOUBLED = "the plan declares more than one gate profile in `## Gate profile`";
 const NOT_AN_ID =
-  "the plan's gate profile is not one id written as a code span or a bare word (## Gate profile)";
+  "the plan's gate profile in `## Gate profile` is not one id written as a code span or a bare word";
 
 const PHASE = [
   "## phase-01 — Alpha {#phase-01-alpha}",

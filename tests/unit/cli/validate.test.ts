@@ -458,11 +458,11 @@ describe("runValidate", () => {
         expect(code).toBe(2);
         const combined = errors.join("\n");
         expect(combined).toContain("Plan validation failed");
-        expect(combined).toContain(`${planPath}: phax-plan in the ${shape} shape`);
-        expect(combined.includes("it records no gate profile (run.gateProfile)")).toBe(
+        expect(combined).toContain(`\`${planPath}\` is a phax-plan in the ${shape} shape`);
+        expect(combined.includes("it records no gate profile (`run.gateProfile`)")).toBe(
           shape === "0.38.0",
         );
-        expect(combined).toContain("Finish the run with the phax release that started it");
+        expect(combined).toContain("help: finish the run with the phax release that started it");
         expect(combined).toContain("`phax archive <run> --force`");
       } finally {
         rmSync(dir, { recursive: true, force: true });

@@ -43,8 +43,9 @@ export interface LsScopeInput {
   readonly linked: boolean;
 }
 
-const NO_LINK = "ls refused: phax.json links no code repository";
-const NO_PROJECT_LINK = "ls refused: outside a project, no phax.json links a code repository";
+const NO_LINK = "`phax ls --linked` is refused, because `phax.json` links no code repository";
+const NO_PROJECT_LINK =
+  "`phax ls --linked` is refused outside a project, where no `phax.json` links a code repository";
 
 /** Whether `cwd` is in a project: inside a git working tree that holds a phax.json between `cwd`
  *  and the tree's top level. */
@@ -65,7 +66,7 @@ function linkedConfig(
   if (declared === undefined) return Effect.fail(new LsLinkRefusedError({ message: NO_LINK }));
   const refuse = (reason: string) =>
     new LsLinkRefusedError({
-      message: `ls refused: the linked code repository ${declared.root}: ${reason}`,
+      message: `\`phax ls --linked\` is refused\n  the linked code repository \`${declared.root}\`: ${reason}`,
     });
   return Effect.gen(function* () {
     const link = yield* resolveCodeLink(config).pipe(Effect.mapError((e) => refuse(e.message)));
@@ -93,7 +94,7 @@ export function resolveLsScope(
       Effect.mapError(
         (e) =>
           new ConfigValidationError({
-            message: `Cannot tell whether ${cwd} is in a project: ${e.message}`,
+            message: `cannot tell whether \`${cwd}\` is in a project\n  ${e.message}`,
           }),
       ),
     );

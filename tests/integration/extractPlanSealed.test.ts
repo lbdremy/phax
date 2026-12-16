@@ -179,7 +179,7 @@ describe("extractPlanLlm — sealed completion path", () => {
       Result.fail(
         new PlanValidationError({
           message:
-            "The extraction model found the plan incomplete: phase-01 is missing commit.subject",
+            "the extraction model found the plan incomplete: phase-01 is missing commit.subject",
         }),
       ),
     );

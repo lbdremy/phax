@@ -232,7 +232,11 @@ const CASES: Record<string, RecheckCase> = {
     change: (roots) =>
       rmSync(join(roots.stateRoot, "records", roots.namespace), { recursive: true, force: true }),
     message: (roots) =>
-      `Records destination "${RECORDS_REMOTE}" has no local clone at "${join(roots.stateRoot, "records", roots.namespace)}". Run \`phax records sync\` before starting this run.`,
+      [
+        `records destination \`${RECORDS_REMOTE}\` has no local clone`,
+        `  at: ${join(roots.stateRoot, "records", roots.namespace)}`,
+        "help: run `phax records sync` before starting this run",
+      ].join("\n"),
   },
   "the provider serving phase-02's model is disabled with no permitted route": {
     change: () => {
@@ -264,7 +268,7 @@ const CASES: Record<string, RecheckCase> = {
       [
         `Model preflight failed: 1 phase(s) have a model configuration that phax cannot run`,
         `\n  phase-01 (${FIXTURE_MODEL}/${FIXTURE_EFFORT}):`,
-        `    - **Model reason:** is no longer read: write **Assignment reason:**`,
+        "    - `**Model reason:**` is no longer read, so write `**Assignment reason:**` instead",
       ].join("\n"),
   },
   // The run's phax-plan.json still plans phase-02's file, which the

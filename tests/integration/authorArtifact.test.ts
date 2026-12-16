@@ -794,7 +794,7 @@ describe("authorArtifact — failures land nothing", () => {
       history: [],
     };
     const refusal =
-      "arbitratedQuestions[0]: an authoring session returns open questions only: arbitratedQuestions must be []";
+      "arbitratedQuestions[0]: an authoring session returns open questions only, so `arbitratedQuestions` must be `[]`";
     const cases = [
       { kind: "spec" as const, document: { ...SPEC_DOCUMENT, arbitratedQuestions: [lifted] } },
       {
@@ -863,7 +863,7 @@ describe("authorArtifact — failures land nothing", () => {
       expect(result.failure.message).toContain(path);
       expect(result.failure.message).toContain(`${first.id}`);
       expect(result.failure.message).toContain(
-        '"other" is reserved and implicit on every question',
+        "`other` is reserved and implicit on every question",
       );
       expect(exitCodeForAuthoringError(result.failure)).toBe(5);
       expect(backend.resumeCalls).toHaveLength(1);

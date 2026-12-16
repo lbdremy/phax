@@ -139,7 +139,7 @@ function firstDuplicateId(
     if (seen !== undefined) {
       return {
         path: [...basePath, i, "id"],
-        message: `"${item.id}" duplicates the ${label} id at index ${seen}`,
+        message: `\`${item.id}\` duplicates the ${label} id at index ${seen}`,
       };
     }
     firstIndex.set(item.id, i);
@@ -150,7 +150,7 @@ function firstDuplicateId(
 // Spec §5.3 traceability, checked in a fixed order so the first violation
 // reported for a given document is stable. Each violation carries the path of
 // the offending value; `formatFirstViolation` renders it as
-// `acceptanceCriteria[2].refs[0]: "5.9" names no requirement`. The question
+// `acceptanceCriteria[2].refs[0]: \`5.9\` names no requirement`. The question
 // checks (`firstQuestionViolation`) run where the question ids were checked.
 function firstTraceabilityViolation(doc: SpecDocument): Violation | undefined {
   const duplicateRequirement = firstDuplicateId(doc.requirements, ["requirements"], "requirement");
@@ -170,7 +170,7 @@ function firstTraceabilityViolation(doc: SpecDocument): Violation | undefined {
       if (!requirementIds.has(ref)) {
         return {
           path: ["acceptanceCriteria", c, "refs", r],
-          message: `"${ref}" names no requirement`,
+          message: `\`${ref}\` names no requirement`,
         };
       }
     }
@@ -181,7 +181,7 @@ function firstTraceabilityViolation(doc: SpecDocument): Violation | undefined {
     if (!referenced.has(requirement.id)) {
       return {
         path: ["requirements", i, "id"],
-        message: `"${requirement.id}" is referenced by no acceptance criterion`,
+        message: `\`${requirement.id}\` is referenced by no acceptance criterion`,
       };
     }
   }

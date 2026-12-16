@@ -480,6 +480,6 @@ describe("runPlansOverlap --landed", () => {
     ]);
 
     expect(exitCode).toBe(1);
-    expect(err).toContain(`Run "${NAMESPACE}.never-ran" is unknown`);
+    expect(err).toContain(`run \`${NAMESPACE}.never-ran\` is unknown`);
   });
 });

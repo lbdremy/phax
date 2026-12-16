@@ -174,7 +174,7 @@ const ORACLE_MESSAGE = [
 const MODEL_REASON_MESSAGE = [
   "Model preflight failed: 1 phase(s) have a model configuration that phax cannot run",
   "\n  phase-01 (claude-opus-5-5/medium):",
-  "    - **Model reason:** is no longer read: write **Assignment reason:**",
+  "    - `**Model reason:**` is no longer read, so write `**Assignment reason:**` instead",
 ].join("\n");
 
 // Made-up assignment bounds over the fixture's phase-01, which creates
@@ -383,7 +383,11 @@ const SCENARIOS = {
     fixture: { config: { records: RECORDS_CONFIG } },
     exitCode: 11,
     errorLine: (roots) =>
-      `phax run failed: Records destination "${RECORDS_REMOTE}" has no local clone at "${join(roots.stateRoot, "records", roots.namespace)}". Run \`phax records sync\` before starting this run.`,
+      [
+        `phax run failed: records destination \`${RECORDS_REMOTE}\` has no local clone`,
+        `  at: ${join(roots.stateRoot, "records", roots.namespace)}`,
+        "help: run `phax records sync` before starting this run",
+      ].join("\n"),
   },
   "phase-models": {
     fixture: { plan: { phases: [{ model: UNKNOWN_MODEL }] } },

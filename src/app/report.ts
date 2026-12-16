@@ -62,7 +62,11 @@ export function report(
       if (latest === null) {
         return yield* Effect.fail(
           new FsError({
-            message: `No telemetry journal files found in ${input.phaxHomeDir}. Run some phax commands first.`,
+            message: [
+              "no telemetry journal files are found",
+              `  in: ${input.phaxHomeDir}`,
+              "help: run some phax commands first",
+            ].join("\n"),
           }),
         );
       }

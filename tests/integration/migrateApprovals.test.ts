@@ -508,7 +508,7 @@ describe("Migration refusals write nothing", () => {
     expect(err).toBeInstanceOf(ApprovalMigrationRefusedError);
     expect((err as ApprovalMigrationRefusedError).path).toBe(PLAN_LEDGER);
     expect((err as ApprovalMigrationRefusedError).message).toBe(
-      "docs/plans/approvals.json: entry docs/plans/archive/2609010000-old-plan.md is not a live plan path — remove the entry, then rerun",
+      "docs/plans/approvals.json: entry `docs/plans/archive/2609010000-old-plan.md` is not a live plan path\nhelp: remove the entry, then rerun",
     );
     expect(repoHas("docs/plans/approvals")).toBe(false);
   });
@@ -525,7 +525,7 @@ describe("Migration refusals write nothing", () => {
     const err = expectRefusedUntouched(await migrate(), before);
 
     expect((err as ApprovalMigrationRefusedError).message).toBe(
-      `${SPEC_LEDGER}: entry ${PLAN_1} is not a live spec path — remove the entry, then rerun`,
+      `${SPEC_LEDGER}: entry \`${PLAN_1}\` is not a live spec path\nhelp: remove the entry, then rerun`,
     );
   });
 
@@ -580,7 +580,7 @@ describe("Migration refusals write nothing", () => {
     expect(err).toBeInstanceOf(ApprovalMigrationRefusedError);
     expect((err as ApprovalMigrationRefusedError).path).toBe(target);
     expect((err as ApprovalMigrationRefusedError).message).toBe(
-      `${PLAN_LEDGER}: entry ${PLAN_2} cannot migrate — ${target} already holds a different record; delete it or make it match the entry, then rerun`,
+      `${PLAN_LEDGER}: entry \`${PLAN_2}\` cannot migrate, because \`${target}\` already holds a different record\nhelp: delete it or make it match the entry, then rerun`,
     );
     expect(readRepoFile(target)).toBe(existing);
     expect(repoHas(recordOf("plan", PLAN_1))).toBe(false);

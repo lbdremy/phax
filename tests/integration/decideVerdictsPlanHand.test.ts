@@ -496,7 +496,7 @@ describe(
 
       expect(error.reason).toBe("verdicts-binding");
       expect(error.message).toBe(
-        "Decide refused: verdicts.json gives Q1 no note, and Q1 has no rationale to stand as its why — give the verdict a note, or write the question's rationale",
+        "Decide refused: verdicts.json gives `Q1` no note, and `Q1` has no rationale to stand as its why\nhelp: give the verdict a note, or write the question's rationale",
       );
       expectNoWriter(world, h);
     });
@@ -573,7 +573,7 @@ describe(
 
       expect(error.reason).toBe("verdicts-binding");
       expect(error.message).toContain("Q1");
-      expect(error.message).toContain("its questions are none");
+      expect(error.message).toContain("the artifact's questions are none");
       expectNoWriter(world, h);
     });
   },

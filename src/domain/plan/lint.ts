@@ -66,7 +66,7 @@ function missingSectionFinding(phaseId: string): LintFinding {
     severity: "error",
     check: "structure",
     phase: phaseId,
-    message: `no section for ${phaseId} in plan.md (expected a "## ${phaseId} — …" heading)`,
+    message: `plan.md has no section for \`${phaseId}\`, which needs a \`## ${phaseId} — …\` heading`,
   };
 }
 
@@ -113,7 +113,7 @@ export function lineageFindings(
       severity: "error",
       check: "structure",
       phase: null,
-      message: `slug "${planSlug}" differs from source spec slug "${sourceSpecSlug}"`,
+      message: `the slug \`${planSlug}\` differs from the source spec's slug \`${sourceSpecSlug}\``,
     },
   ];
 }
@@ -163,7 +163,7 @@ export function filePlanFindings(
           severity: "error",
           check: "files",
           phase: phase.id,
-          message: `create and edit both list ${path}`,
+          message: `create and edit both list \`${path}\``,
         });
       }
 
@@ -173,14 +173,14 @@ export function filePlanFindings(
           severity: "error",
           check: "files",
           phase: phase.id,
-          message: `create ${path}: exists in the working tree`,
+          message: `\`${path}\` is listed to create but exists in the working tree`,
         });
       } else if (origin !== undefined) {
         findings.push({
           severity: "error",
           check: "files",
           phase: phase.id,
-          message: `create ${path}: already created by ${origin}`,
+          message: `\`${path}\` is listed to create but \`${origin}\` already creates it`,
         });
       }
 
@@ -189,7 +189,7 @@ export function filePlanFindings(
           severity: "warning",
           check: "files",
           phase: phase.id,
-          message: `create ${path}: also listed under optional files`,
+          message: `\`${path}\` is listed to create and also under optional files`,
         });
       }
 
@@ -203,7 +203,7 @@ export function filePlanFindings(
           severity: "error",
           check: "files",
           phase: phase.id,
-          message: `edit ${path}: does not exist and no earlier phase creates it`,
+          message: `\`${path}\` is listed to edit but does not exist, and no earlier phase creates it`,
         });
       }
     }
@@ -229,7 +229,7 @@ export function commandFindings(
     severity: "error",
     check: "commands",
     phase: null,
-    message: `required command "${command}" is not covered by security.agentCommands or the gate profile`,
+    message: `the required command \`${command}\` is covered by neither \`security.agentCommands\` nor the gate profile`,
   }));
 }
 
@@ -278,7 +278,7 @@ export function reasonLabelFindings(headers: readonly PhaseHeader[]): readonly L
       severity: "error",
       check: "models",
       phase: h.phase,
-      message: "**Model reason:** is no longer read: write **Assignment reason:**",
+      message: "`**Model reason:**` is no longer read, so write `**Assignment reason:**` instead",
     }));
 }
 
@@ -312,7 +312,7 @@ export function advisoryFindings(response: PlanAuditResponse): readonly LintFind
     const sanitized = sanitizeProviderText(finding.message, ADVISORY_MESSAGE_LIMIT);
     // `NonEmptyString` still admits a message that is nothing but control
     // characters; a placeholder keeps the row meaningful.
-    const message = sanitized.length > 0 ? sanitized : "(auditor returned an empty message)";
+    const message = sanitized.length > 0 ? sanitized : "the auditor returned an empty message";
     if (finding.phases.length === 0) {
       findings.push({ severity: "warning", check: "advisory", phase: null, message });
       continue;
@@ -360,8 +360,8 @@ export function auditorFailureFinding(failure: {
     failure.stderrExcerpt !== undefined ? condenseStderr(failure.stderrExcerpt) : undefined;
   const message =
     stderr !== undefined
-      ? `plan auditor failed: ${failure.message}; stderr: ${stderr}`
-      : `plan auditor failed: ${failure.message}`;
+      ? `the plan auditor failed: ${failure.message}, and its stderr reads: ${stderr}`
+      : `the plan auditor failed: ${failure.message}`;
   return { severity: "warning", check: "advisory", phase: null, message };
 }
 

@@ -85,7 +85,7 @@ function makeBriefCommand(cwdOf: () => string) {
         if (tree === undefined) {
           return yield* Effect.fail(
             new NotInWorkingTreeError({
-              message: `✗ phax brief: ${cwd} is not inside a git working tree`,
+              message: `✗ phax brief: \`${cwd}\` is not inside a git working tree`,
             }),
           );
         }
@@ -95,8 +95,10 @@ function makeBriefCommand(cwdOf: () => string) {
         if (brief === undefined) {
           return yield* Effect.fail(
             new NoBriefProviderError({
-              message:
-                '✗ No brief provider is configured: add "brief": { "command": "…", "push": "findings" } to phax.json',
+              message: [
+                "✗ no brief provider is configured",
+                'help: add `"brief": { "command": "…", "push": "findings" }` to `phax.json`',
+              ].join("\n"),
             }),
           );
         }

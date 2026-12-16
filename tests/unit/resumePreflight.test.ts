@@ -319,7 +319,7 @@ describe("resumePreflight", () => {
       step: "the run reference resolves to no run",
       overrides: { runRef: "nope" },
       error: RunRefUnresolvedError,
-      message: () => `Run "${NAMESPACE}.nope" not found.`,
+      message: () => `run \`${NAMESPACE}.nope\` is not found`,
     },
     {
       step: "run-status.json does not read through the port",
@@ -372,7 +372,7 @@ describe("resumePreflight", () => {
       },
       error: RunPlanUnloadableError,
       message: () =>
-        `the run's plan does not load: Failed to read or parse "${join(runPath, "phax-plan.json")}": `,
+        `the run's plan does not load: \`${join(runPath, "phax-plan.json")}\` cannot be read or parsed: `,
     },
     {
       step: "the run recorded no gate profile",

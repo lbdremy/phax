@@ -179,7 +179,7 @@ export const PLANS_OVERVIEW_JSON_BEFORE = `{
 
 /** `phax plans lint BAD_PLAN_REL`: one error finding, exit 1. */
 export const PLANS_LINT_TEXT_BEFORE = `bad-plan.md: 1 error, 0 warnings
-error    structure     phase-01  phase heading "phase-01 — Add the widget" missing id or {#anchor}
+error    structure     phase-01  the phase heading \`phase-01 — Add the widget\` has no id or no \`{#anchor}\`
 `;
 
 /** `phax plans lint BAD_PLAN_REL --json`: exit 1. */
@@ -190,7 +190,7 @@ export const PLANS_LINT_JSON_BEFORE = `{
       "severity": "error",
       "check": "structure",
       "phase": "phase-01",
-      "message": "phase heading \\"phase-01 — Add the widget\\" missing id or {#anchor}"
+      "message": "the phase heading \`phase-01 — Add the widget\` has no id or no \`{#anchor}\`"
     }
   ]
 }

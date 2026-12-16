@@ -147,7 +147,9 @@ const messagesOf = (report: LintReport, check: string, phase: string): string[] 
 describe("ac-lint-collision: Lint sees a create/edit collision across spellings", () => {
   it("phase-01 creating ./src/x.ts and editing src/x.ts both list src/x.ts", async () => {
     const report = await lint(planMd([{ create: ["./src/x.ts"], edit: ["src/x.ts"] }]));
-    expect(messagesOf(report, "files", "phase-01")).toContain("create and edit both list src/x.ts");
+    expect(messagesOf(report, "files", "phase-01")).toContain(
+      "create and edit both list `src/x.ts`",
+    );
   });
 });
 
@@ -155,7 +157,7 @@ describe("ac-lint-already-created: Lint sees a file already created under anothe
   it("phase-02 creating src/x.ts after phase-01 created src//x.ts is already created", async () => {
     const report = await lint(planMd([{ create: ["src//x.ts"] }, { create: ["src/x.ts"] }]));
     expect(messagesOf(report, "files", "phase-02")).toEqual([
-      "create src/x.ts: already created by phase-01",
+      "`src/x.ts` is listed to create but `phase-01` already creates it",
     ]);
   });
 });
@@ -170,7 +172,7 @@ describe("ac-lint-probe: Lint's working-tree probe finds a non-canonical path", 
     const missing = (r: LintReport) =>
       r.findings.filter((f) => f.check === "files" && f.message.includes("does not exist"));
     expect(missing(dotted).map((f) => f.message)).toEqual([
-      "edit src/missing.ts: does not exist and no earlier phase creates it",
+      "`src/missing.ts` is listed to edit but does not exist, and no earlier phase creates it",
     ]);
     expect(dotted.findings).toEqual(canonical.findings);
   });

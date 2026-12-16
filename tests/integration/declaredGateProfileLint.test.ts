@@ -146,7 +146,7 @@ describe("phax plans lint checks the declared gate profile", { timeout: 60_000 }
     {
       declared: "light" as const,
       commands: [
-        'required command "pnpm test" is not covered by security.agentCommands or the gate profile',
+        "the required command `pnpm test` is covered by neither `security.agentCommands` nor the gate profile",
       ],
     },
     { declared: "standard" as const, commands: [] },

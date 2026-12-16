@@ -387,7 +387,7 @@ describe("phax architecture", () => {
     const result = await architecture(base);
     expect(result.code).toBe(1);
     expect(result.stderr).toEqual([
-      `✗ phax architecture: ${base} is not inside a git working tree`,
+      `✗ phax architecture: \`${base}\` is not inside a git working tree`,
     ]);
   });
 });

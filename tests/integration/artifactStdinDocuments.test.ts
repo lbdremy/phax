@@ -207,7 +207,7 @@ describe("artifact decide --verdicts <file|->", { timeout: TIMEOUT }, () => {
       exit: 64,
     });
     expect(String(written[0]?.["text"])).toMatch(
-      /^error: verdicts\.json: \$schema \S+\/0\.1\.0\.json names decide-verdicts 0\.1\.0, not its current shape/,
+      /^error: verdicts\.json: `\$schema` `\S+\/0\.1\.0\.json` names `decide-verdicts` 0\.1\.0, not its current shape/,
     );
     expect(snapshot(repo)).toEqual(before);
     expect(fakes.backend.runCalls).toEqual([]);

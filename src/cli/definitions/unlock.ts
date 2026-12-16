@@ -108,7 +108,7 @@ export const unlockCommand = defineHomeCommand({
         if (status.kind === "active") {
           return yield* Effect.fail(
             new LockHeldError({
-              message: `Lock for "${qualifiedName}" is held by pid ${status.pid}. Use --force to remove it anyway.`,
+              message: `the lock of run \`${qualifiedName}\` is held by pid ${status.pid}\nhelp: pass \`--force\` to remove it anyway`,
               qualifiedName,
               pid: status.pid,
             }),
@@ -121,7 +121,7 @@ export const unlockCommand = defineHomeCommand({
         Effect.catchIf(
           (error) => !(error instanceof LockHeldError),
           (error) =>
-            Effect.fail(new UnlockFailedError({ message: `Unlock failed: ${error.message}` })),
+            Effect.fail(new UnlockFailedError({ message: `the unlock failed: ${error.message}` })),
         ),
       );
     }).pipe(Effect.mapError(exposeMessage)),

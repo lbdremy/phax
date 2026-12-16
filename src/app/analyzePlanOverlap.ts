@@ -46,7 +46,7 @@ function loadAndMapPlanInput(
       Effect.mapError(
         (e) =>
           new AnalyzePlanOverlapError({
-            message: `Failed to load "${planMdPath}": ${e.message}`,
+            message: `\`${planMdPath}\` cannot be loaded: ${e.message}`,
           }),
       ),
     );
@@ -77,7 +77,7 @@ function loadExtractedPlanInput(
     Effect.mapError(
       (e) =>
         new AnalyzePlanOverlapError({
-          message: `Failed to load "${planMdPath}": ${"message" in e ? e.message : String(e)}`,
+          message: `\`${planMdPath}\` cannot be loaded: ${"message" in e ? e.message : String(e)}`,
         }),
     ),
     Effect.map(({ plan }) =>
@@ -104,7 +104,7 @@ export function analyzePlanOverlap(
     if (uniquePaths.length < 2) {
       return yield* Effect.fail(
         new AnalyzePlanOverlapError({
-          message: "plans-overlap requires two or more distinct plan.md paths to compare.",
+          message: "`plans-overlap` requires two or more distinct plan.md paths to compare",
         }),
       );
     }
@@ -127,7 +127,7 @@ export function analyzePlanOverlap(
     if (failures.length > 0) {
       return yield* Effect.fail(
         new AnalyzePlanOverlapError({
-          message: `Failed to load the following plans:\n${failures.map((f) => `  • ${f}`).join("\n")}`,
+          message: `the following plans cannot be loaded:\n${failures.map((f) => `  • ${f}`).join("\n")}`,
         }),
       );
     }
@@ -150,8 +150,8 @@ function analyzeReadjustmentImpact(
       return yield* Effect.fail(
         new AnalyzePlanOverlapError({
           message:
-            `The run at "${runPath}" has no global-file-reconciliation.json. ` +
-            `The run must have reached the review stage before --landed can be used.`,
+            `the run at \`${runPath}\` has no \`global-file-reconciliation.json\`\n` +
+            `  the run must have reached the review stage before \`--landed\` can be used`,
         }),
       );
     }
@@ -162,7 +162,7 @@ function analyzeReadjustmentImpact(
     } catch {
       return yield* Effect.fail(
         new AnalyzePlanOverlapError({
-          message: `Failed to parse global-file-reconciliation.json at "${reconciliationPath}".`,
+          message: `\`global-file-reconciliation.json\` cannot be parsed\n  at: ${reconciliationPath}`,
         }),
       );
     }
@@ -175,7 +175,7 @@ function analyzeReadjustmentImpact(
           message:
             decoded.failure.reason === "newer-release"
               ? decoded.failure.message
-              : `Failed to decode global-file-reconciliation.json at "${reconciliationPath}": ${decoded.failure.message}`,
+              : `\`global-file-reconciliation.json\` does not decode: ${decoded.failure.message}\n  at: ${reconciliationPath}`,
         }),
       );
     }
@@ -231,7 +231,7 @@ function analyzeReadjustmentImpact(
     if (failures.length > 0) {
       return yield* Effect.fail(
         new AnalyzePlanOverlapError({
-          message: `Failed to load the following plans:\n${failures.map((f) => `  • ${f}`).join("\n")}`,
+          message: `the following plans cannot be loaded:\n${failures.map((f) => `  • ${f}`).join("\n")}`,
         }),
       );
     }

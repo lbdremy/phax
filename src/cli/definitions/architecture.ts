@@ -88,7 +88,7 @@ function makeArchitectureCommand(cwdOf: () => string) {
         if (tree === undefined) {
           return yield* Effect.fail(
             new NotInWorkingTreeError({
-              message: `✗ phax architecture: ${cwd} is not inside a git working tree`,
+              message: `✗ phax architecture: \`${cwd}\` is not inside a git working tree`,
             }),
           );
         }

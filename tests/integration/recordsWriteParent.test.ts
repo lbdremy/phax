@@ -372,7 +372,7 @@ describe("record write compare-and-swap retry", () => {
     if (Result.isFailure(outcome) && "command" in outcome.failure) {
       expect(outcome.failure.command).toContain("update-ref");
       expect(outcome.failure.message).toMatch(
-        /^the records branch kept moving under other writers in .+; record not written after 3 attempts$/,
+        /^the record is not written after 3 attempts, because the records branch kept moving under other writers in `.+`$/,
       );
     }
   });

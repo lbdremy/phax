@@ -102,8 +102,8 @@ describe("resolveLandedRun", () => {
     const { resolve } = setup([entry("beta", { archivePath })]);
 
     expect(expectRefusal(await resolve("beta"))).toBe(
-      `Run "acme.beta" was archived to "${archivePath}" but that folder is gone — ` +
-        "the run was pruned, so its landed diff is no longer available",
+      "the landed diff of run `acme.beta` is no longer available, because the run was pruned\n" +
+        `  the run was archived to \`${archivePath}\`, but that folder is gone`,
     );
   });
 
@@ -111,7 +111,7 @@ describe("resolveLandedRun", () => {
     const { resolve } = setup([entry("gamma", { state: "completed" })]);
 
     expect(expectRefusal(await resolve("gamma"))).toBe(
-      `Run "acme.gamma" is in the registry but has no run folder under "${STATE_ROOT}/runs/" and no archive`,
+      `run \`acme.gamma\` is in the registry, but it has no run folder under \`${STATE_ROOT}/runs/\` and no archive`,
     );
   });
 
@@ -119,15 +119,16 @@ describe("resolveLandedRun", () => {
     const { resolve } = setup([entry("other")]);
 
     expect(expectRefusal(await resolve("delta"))).toBe(
-      `Run "acme.delta" is unknown: no run folder under "${STATE_ROOT}/runs/" and no registry entry. ` +
-        "A pruned run looks the same — `phax prune` removes its registry entry",
+      "run `acme.delta` is unknown\n" +
+        `  it has no run folder under \`${STATE_ROOT}/runs/\` and no registry entry\n` +
+        "  a pruned run looks the same, because `phax prune` removes its registry entry",
     );
   });
 
   it("refuses an unknown run when no registry exists", async () => {
     const { resolve } = setup(undefined);
 
-    expect(expectRefusal(await resolve("delta"))).toContain('Run "acme.delta" is unknown');
+    expect(expectRefusal(await resolve("delta"))).toContain("run `acme.delta` is unknown");
   });
 
   it.each([
@@ -145,7 +146,7 @@ describe("resolveLandedRun", () => {
     const { impl, resolve } = setup(undefined);
     impl.setFile(`${STATE_ROOT}/registry.json`, "{not json");
 
-    expect(expectRefusal(await resolve("alpha"))).toBe("Failed to parse registry.json as JSON");
+    expect(expectRefusal(await resolve("alpha"))).toBe("`registry.json` does not parse as JSON");
   });
 
   it("fails with the registry's own message when it does not decode", async () => {

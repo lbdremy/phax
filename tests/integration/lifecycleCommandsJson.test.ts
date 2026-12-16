@@ -203,7 +203,7 @@ describe("phax init --json", { timeout: 120_000 }, () => {
     const again = runCli(["init", "--yes"], scratch);
     expect(again.status).toBe(1);
     expect(again.stderr).toBe(
-      `PHAX is already initialized: ${join(scratch, "phax.json")}\nUse --force to reconfigure.\n`,
+      `phax is already initialized\n  at: ${join(scratch, "phax.json")}\nhelp: pass \`--force\` to reconfigure\n`,
     );
   });
 
@@ -283,7 +283,7 @@ describe("phax unlock", { timeout: 120_000 }, () => {
   it("a held lock keeps today's sentence and exit 1, and is one error line under --json", () => {
     seedRun("garden-sync", "review_open");
     writeLock("garden-sync", process.pid, new Date().toISOString());
-    const sentence = `Lock for "acme.garden-sync" is held by pid ${process.pid}. Use --force to remove it anyway.`;
+    const sentence = `the lock of run \`acme.garden-sync\` is held by pid ${process.pid}\nhelp: pass \`--force\` to remove it anyway`;
 
     const text = runCli(["unlock", "garden-sync"]);
     expect(text.status).toBe(1);
@@ -335,7 +335,7 @@ describe("phax archive", { timeout: 120_000 }, () => {
 
     const text = runCli(["archive", "half-done"]);
     expect(text.status).toBe(1);
-    expect(text.stderr).toMatch(/^Archive refused: /);
+    expect(text.stderr).toMatch(/^archive refused: /);
 
     const json = runCli(["archive", "half-done", "--json"]);
     expect(json.status).toBe(1);

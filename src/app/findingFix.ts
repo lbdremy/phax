@@ -115,6 +115,18 @@ export type FindingFixError =
 
 const refuse = (message: string) => Effect.fail(new FindingFixRefusedError({ message }));
 
+/** The refusal of a fix, dismiss or defer call that names no finding. */
+export const NO_FINDING_NAMED =
+  "no finding is named\nhelp: give one or more finding ids (`F2`, `C1`) after the run";
+
+/** The refusal of a call that names findings the run does not have, and where its ids are. */
+export function unknownFindings(shortName: string, unknown: readonly string[]): string {
+  return [
+    `run \`${shortName}\` has no finding ${unknown.join(", ")}`,
+    `help: \`phax finding list ${shortName}\` names its findings`,
+  ].join("\n");
+}
+
 const gitLine = (error: GitError | FsError): string =>
   gitFailureLine("stderr" in error && error.stderr ? error.stderr : error.message);
 
@@ -224,7 +236,7 @@ function commitToRecord(input: {
           ? [runBranch, ...labels]
           : labels;
     } else if (!SHA_SPELLING.test(value)) {
-      return yield* refuse(`--commit ${value} names no commit in the run's repository`);
+      return yield* refuse(`\`--commit ${value}\` names no commit in the run's repository`);
     }
     const named = resolved ?? value;
     const held = resolved !== null;
@@ -278,7 +290,9 @@ function resolvePaths(input: {
       resolved.push(relation === "" ? "." : relation.split("\\").join("/"));
     }
     if (outside.length > 0) {
-      return yield* refuse(`${outside.join(", ")} leaves the worktree ${root}`);
+      return yield* refuse(
+        `${outside.map((path) => `\`${path}\``).join(", ")} leaves the worktree \`${root}\``,
+      );
     }
     return resolved;
   });
@@ -289,7 +303,7 @@ function requireOpenRun(run: ResolvedFindingRun) {
   return Effect.gen(function* () {
     if (run.state !== "review_open") {
       return yield* refuse(
-        `${run.shortName} is ${run.state}, not review_open: a fix rides the run while it is open for review`,
+        `run \`${run.shortName}\` is \`${run.state}\`, not \`review_open\`\n  a fix rides the run while it is open for review`,
       );
     }
     const fs = yield* FileSystem;
@@ -297,7 +311,7 @@ function requireOpenRun(run: ResolvedFindingRun) {
       run.worktreePath === null ||
       !(yield* fs.exists(run.worktreePath).pipe(Effect.orElseSucceed(() => false)))
     ) {
-      return yield* refuse(`${run.shortName} has no final worktree to commit in`);
+      return yield* refuse(`run \`${run.shortName}\` has no final worktree to commit in`);
     }
     return run.worktreePath;
   });
@@ -319,16 +333,16 @@ export function fixFindings(
 
     // 1. The call.
     if (ids.length === 0) {
-      return yield* refuse("no finding named: give one or more finding ids (F2, C1) after the run");
+      return yield* refuse(NO_FINDING_NAMED);
     }
     const backfill = input.commit !== undefined;
     if (backfill && (paths.length > 0 || input.subject !== undefined || input.body !== undefined)) {
       return yield* refuse(
-        "--commit records an existing commit and makes none: it takes no path, -m or --body",
+        "`--commit` takes no path, `-m` or `--body`\n  `--commit` records an existing commit and makes none",
       );
     }
     if (!backfill && paths.length === 0) {
-      return yield* refuse("no path given: name the changed paths after --");
+      return yield* refuse("no path is given\nhelp: name the changed paths after `--`");
     }
 
     // 2. The run.
@@ -353,9 +367,7 @@ export function fixFindings(
     const known = new Set(before.document.findings.map((finding) => finding.id));
     const unknown = ids.filter((id) => !known.has(id));
     if (unknown.length > 0) {
-      return yield* refuse(
-        `${run.shortName} has no finding ${unknown.join(", ")}: \`phax finding list ${run.shortName}\` names its findings`,
-      );
+      return yield* refuse(unknownFindings(run.shortName, unknown));
     }
 
     // 6 and 7. The commit.
@@ -371,7 +383,7 @@ export function fixFindings(
         }
       }
       if (unchanged.length > 0) {
-        return yield* refuse(unchanged.map((path) => `${path} has no change`).join(", "));
+        return yield* refuse(unchanged.map((path) => `\`${path}\` has no change`).join(", "));
       }
       subject = input.subject ?? defaultFixSubject(ids, run.shortName);
       yield* git.commitPaths(
@@ -398,7 +410,9 @@ export function fixFindings(
     // 8. Its paths and classes.
     const changed = yield* git.commitChangedPaths(repo, sha);
     if (changed.length === 0) {
-      return yield* refuse(`commit ${sha.slice(0, 7)} changes no path: there is nothing to record`);
+      return yield* refuse(
+        `commit \`${sha.slice(0, 7)}\` changes no path, so there is nothing to record`,
+      );
     }
     const pathClasses = pathClassesOf(changed);
 
@@ -426,14 +440,20 @@ export function fixFindings(
     }
     if (unrecorded.length > 0) {
       const retry = `phax finding fix ${input.ref} ${unrecorded.join(" ")} --commit ${sha}`;
-      const kept = input.commit === undefined ? `the commit ${sha.slice(0, 7)} stays` : "";
+      const kept = input.commit === undefined ? `the commit \`${sha.slice(0, 7)}\` stays` : "";
       const done =
         recorded.length === 0
           ? "none is recorded"
           : `recorded: ${recorded.map((r) => r.finding).join(", ")}`;
       return yield* Effect.fail(
         new FindingFateNotRecordedError({
-          message: `✗ fix not recorded: ${unrecorded.join(", ")} of ${runKey(run.namespace, run.shortName)} could not be recorded on phax/records/v1 (${reason}); ${done}${kept === "" ? "" : `; ${kept}`}. Retry with: ${retry}`,
+          message: [
+            `✗ fix not recorded: ${unrecorded.join(", ")} of \`${runKey(run.namespace, run.shortName)}\` cannot be recorded on \`phax/records/v1\``,
+            `  ${reason}`,
+            `  ${done}`,
+            ...(kept === "" ? [] : [`  ${kept}`]),
+            `help: retry with \`${retry}\``,
+          ].join("\n"),
           commit: sha,
           recorded: recorded.map((r) => r.finding),
           unrecorded,

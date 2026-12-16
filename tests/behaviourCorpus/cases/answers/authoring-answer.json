@@ -698,7 +698,7 @@
       },
       "expected": {
         "ok": false,
-        "refusal": "acceptanceCriteria[2].refs[0]: \"5.9\" names no requirement"
+        "refusal": "acceptanceCriteria[2].refs[0]: `5.9` names no requirement"
       }
     },
     {
@@ -815,7 +815,7 @@
       },
       "expected": {
         "ok": false,
-        "refusal": "requirements[1].id: \"5.2\" is referenced by no acceptance criterion"
+        "refusal": "requirements[1].id: `5.2` is referenced by no acceptance criterion"
       }
     },
     {
@@ -1660,7 +1660,7 @@
       },
       "expected": {
         "ok": false,
-        "refusal": "arbitratedQuestions[0]: an authoring session returns open questions only: arbitratedQuestions must be []"
+        "refusal": "arbitratedQuestions[0]: an authoring session returns open questions only, so `arbitratedQuestions` must be `[]`"
       }
     },
     {
@@ -3231,7 +3231,7 @@
       },
       "expected": {
         "ok": false,
-        "refusal": "preamble.arbitratedQuestions[0]: an authoring session returns open questions only: arbitratedQuestions must be []"
+        "refusal": "preamble.arbitratedQuestions[0]: an authoring session returns open questions only, so `arbitratedQuestions` must be `[]`"
       }
     },
     {

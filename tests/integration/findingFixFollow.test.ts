@@ -148,7 +148,7 @@ describe("phax finding fix --commit: following a rewritten commit", () => {
       expect(result.code).toBe(1);
       expect(result.err).toContain(`✗ fix refused: ${short(side)} is on neither `);
       expect(result.err).toContain(
-        `, and no commit of main since the run started carries ${repo.runId} F1 or has its patch id: name a commit of the run branch or of the base branch with --commit`,
+        `\n  no commit of main since the run started carries ${repo.runId} F1 or has its patch id\nhelp: name a commit of the run branch or of the base branch with \`--commit\``,
       );
       expect(head(repo, RECORDS)).toBe(records);
     });
@@ -165,7 +165,7 @@ describe("phax finding fix --commit: following a rewritten commit", () => {
 
       expect(result.code).toBe(1);
       expect(result.err).toContain(
-        `✗ fix refused: ${short(first)} is on neither ${repo.runBranch} nor main, and 2 commits of main carry ${repo.runId} F1: ${short(earlier)}, ${short(main)}. Name one with --commit`,
+        `✗ fix refused: ${short(first)} is on neither ${repo.runBranch} nor main\n  2 commits of main carry ${repo.runId} F1: ${short(earlier)}, ${short(main)}\nhelp: name one with \`--commit\``,
       );
       expect(head(repo, RECORDS)).toBe(records);
     });
@@ -182,7 +182,7 @@ describe("phax finding fix --commit: following a rewritten commit", () => {
 
       expect(result.code).toBe(1);
       expect(result.err).toContain(
-        `✗ fix refused: ${short(a)} is on neither ${repo.runBranch} nor main, and the named findings resolve to different commits of main: F1 → ${short(earlier)}, F2 → ${short(main)}. Name one with --commit`,
+        `✗ fix refused: ${short(a)} is on neither ${repo.runBranch} nor main\n  the named findings resolve to different commits of main: F1 → ${short(earlier)}, F2 → ${short(main)}\nhelp: name one with \`--commit\``,
       );
       expect(head(repo, RECORDS)).toBe(records);
     });
@@ -197,7 +197,7 @@ describe("phax finding fix --commit: following a rewritten commit", () => {
 
       expect(result.code).toBe(1);
       expect(result.err).toContain(
-        "✗ fix refused: --commit not-a-sha names no commit in the run's repository",
+        "✗ fix refused: `--commit not-a-sha` names no commit in the run's repository",
       );
       expect(head(repo, RECORDS)).toBe(records);
     });

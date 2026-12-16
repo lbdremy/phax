@@ -103,7 +103,7 @@ export type SpecArbitratedQuestion = Schema.Schema.Type<typeof SpecArbitratedQue
 export type PlanArbitratedQuestion = Schema.Schema.Type<typeof PlanArbitratedQuestionSchema>;
 
 export const AUTHORING_ARBITRATED_MESSAGE =
-  "an authoring session returns open questions only: arbitratedQuestions must be []";
+  "an authoring session returns open questions only, so `arbitratedQuestions` must be `[]`";
 
 /** A document-relative path and what is wrong there. */
 export interface QuestionViolation {
@@ -159,12 +159,12 @@ function render(path: ReadonlyArray<PropertyKey>): string {
 export const OTHER_OPTION_ID = "other";
 
 function optionList(question: OpenQuestion): string {
-  return question.options.map((o) => o.id).join(", ");
+  return question.options.map((o) => `\`${o.id}\``).join(", ");
 }
 
 // The ids a verdict may choose: the listed options and the reserved `other`.
 function choosableList(question: OpenQuestion): string {
-  return `${optionList(question)}, ${OTHER_OPTION_ID}`;
+  return `${optionList(question)}, \`${OTHER_OPTION_ID}\``;
 }
 
 function firstVerdictViolation(
@@ -176,22 +176,22 @@ function firstVerdictViolation(
   if (verdict.chosen !== OTHER_OPTION_ID && !optionIds.includes(verdict.chosen)) {
     return {
       path: [...path, "chosen"],
-      message: `"${verdict.chosen}" names none of the question's options (${choosableList(question)})`,
+      message: `\`${verdict.chosen}\` names none of the question's options, which are ${choosableList(question)}`,
     };
   }
   const seen = new Set<string>();
   for (const [i, id] of verdict.abandoned.entries()) {
     if (id === verdict.chosen) {
-      return { path: [...path, "abandoned", i], message: `"${id}" is the chosen option` };
+      return { path: [...path, "abandoned", i], message: `\`${id}\` is the chosen option` };
     }
     if (!optionIds.includes(id)) {
       return {
         path: [...path, "abandoned", i],
-        message: `"${id}" names none of the question's options (${optionList(question)})`,
+        message: `\`${id}\` names none of the question's options, which are ${optionList(question)}`,
       };
     }
     if (seen.has(id)) {
-      return { path: [...path, "abandoned", i], message: `"${id}" is abandoned twice` };
+      return { path: [...path, "abandoned", i], message: `\`${id}\` is abandoned twice` };
     }
     seen.add(id);
   }
@@ -199,7 +199,7 @@ function firstVerdictViolation(
   if (missing.length > 0) {
     return {
       path: [...path, "abandoned"],
-      message: `misses ${missing.map((id) => `"${id}"`).join(", ")}: a verdict abandons every option it does not choose`,
+      message: `misses ${missing.map((id) => `\`${id}\``).join(", ")}, but a verdict abandons every option it does not choose`,
     };
   }
   return undefined;
@@ -237,7 +237,7 @@ export function firstQuestionViolation(arrays: QuestionArrays): QuestionViolatio
     if (seen !== undefined) {
       return {
         path: [...path, "id"],
-        message: `"${question.id}" duplicates the question id at ${render(seen)}`,
+        message: `\`${question.id}\` duplicates the question id at \`${render(seen)}\``,
       };
     }
     firstAt.set(question.id, path);
@@ -250,7 +250,7 @@ export function firstQuestionViolation(arrays: QuestionArrays): QuestionViolatio
       if (seen !== undefined) {
         return {
           path: [...path, "options", i, "id"],
-          message: `"${option.id}" duplicates the option id at index ${seen}`,
+          message: `\`${option.id}\` duplicates the option id at index ${seen}`,
         };
       }
       firstIndex.set(option.id, i);
@@ -262,13 +262,13 @@ export function firstQuestionViolation(arrays: QuestionArrays): QuestionViolatio
     if (reserved !== -1) {
       return {
         path: [...path, "options", reserved, "id"],
-        message: `${question.id} lists an option with the id "${OTHER_OPTION_ID}": "${OTHER_OPTION_ID}" is reserved and implicit on every question`,
+        message: `\`${question.id}\` lists an option with the id \`${OTHER_OPTION_ID}\`, but \`${OTHER_OPTION_ID}\` is reserved and implicit on every question`,
       };
     }
     if (question.recommendation === OTHER_OPTION_ID) {
       return {
         path: [...path, "recommendation"],
-        message: `${question.id} recommends "${OTHER_OPTION_ID}": "${OTHER_OPTION_ID}" is reserved and implicit on every question`,
+        message: `\`${question.id}\` recommends \`${OTHER_OPTION_ID}\`, but \`${OTHER_OPTION_ID}\` is reserved and implicit on every question`,
       };
     }
   }
@@ -277,7 +277,7 @@ export function firstQuestionViolation(arrays: QuestionArrays): QuestionViolatio
     if (!question.options.some((o) => o.id === question.recommendation)) {
       return {
         path: [...path, "recommendation"],
-        message: `"${question.recommendation}" names none of the question's options (${optionList(question)})`,
+        message: `\`${question.recommendation}\` names none of the question's options, which are ${optionList(question)}`,
       };
     }
   }
@@ -298,7 +298,7 @@ export function firstQuestionViolation(arrays: QuestionArrays): QuestionViolatio
       if (verdict.kind === "decided" && "phase" in verdict && !phaseIds.includes(verdict.phase)) {
         return {
           path: [...basePath, "arbitratedQuestions", q, "verdict", "phase"],
-          message: `"${verdict.phase}" names none of the plan's phases (${phaseIds.join(", ")})`,
+          message: `\`${verdict.phase}\` names none of the plan's phases, which are ${phaseIds.map((id) => `\`${id}\``).join(", ")}`,
         };
       }
     }

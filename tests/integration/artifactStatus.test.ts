@@ -192,7 +192,7 @@ describe("inspectArtifact", () => {
     if (Result.isFailure(result)) {
       expect(result.failure).toBeInstanceOf(ArtifactValidationError);
       expect(result.failure.message).toBe(
-        "docs/plans/foo-plan.md: name does not match <YYMMDDHHMM>-<slug>-plan.md",
+        "the name of `docs/plans/foo-plan.md` does not match `<YYMMDDHHMM>-<slug>-plan.md`",
       );
     }
   });
@@ -1222,7 +1222,7 @@ describe("transitionArtifact", () => {
       if (Result.isFailure(result)) {
         expect(result.failure).toBeInstanceOf(ApprovalRecordUnreadableError);
         expect(result.failure.message).toContain(
-          "records docs/plans/2609101299-other-plan.md, not docs/plans/2609101240-thing-plan.md",
+          "records `docs/plans/2609101299-other-plan.md`, not `docs/plans/2609101240-thing-plan.md`",
         );
       }
       expect(fsImpl.getFile(THING_RECORD)).toBe(copied);
@@ -1876,7 +1876,9 @@ ${bodyEdit(renderSpecBody(decoded.success))}`;
       expect(Result.isFailure(result)).toBe(true);
       if (Result.isFailure(result)) {
         expect(result.failure).toBeInstanceOf(ArtifactValidationError);
-        expect(result.failure.message).toContain(`destination ${ARCHIVED_SIDECAR} already exists`);
+        expect(result.failure.message).toContain(
+          `destination \`${ARCHIVED_SIDECAR}\` already exists`,
+        );
       }
       expect(fsImpl.getFile(SPEC)).toBe(source);
       expect(fsImpl.getFile(SIDECAR)).toBe(SIDECAR_JSON);
@@ -1906,7 +1908,7 @@ describe("checkPlanRunnable", () => {
     expect(Result.isFailure(result)).toBe(true);
     if (Result.isFailure(result)) {
       expect(result.failure.status).toBe("Draft");
-      expect(result.failure.message).toContain("Approve");
+      expect(result.failure.message).toContain("help: approve it (`phax artifact approve`)");
     }
   });
 
@@ -1915,8 +1917,8 @@ describe("checkPlanRunnable", () => {
     expect(Result.isFailure(result)).toBe(true);
     if (Result.isFailure(result)) {
       expect(result.failure.status).toBe("Stale");
-      expect(result.failure.message).toContain("Re-plan");
-      expect(result.failure.message).not.toContain("Approve");
+      expect(result.failure.message).toContain("help: re-plan");
+      expect(result.failure.message).not.toContain("help: approve it");
     }
   });
 

@@ -113,7 +113,8 @@ const STRUCTURE_EXCEPTIONS: readonly StructureException[] = [
   },
 ];
 
-const BUG_PREFIX = "deterministic extraction produced invalid ExtractedPhaxPlan";
+const BUG_PREFIX =
+  "the deterministic extraction produced a plan that does not decode as `ExtractedPhaxPlan`";
 
 const describeError = (error: unknown): string =>
   error instanceof Error ? `${error.name}: ${error.message}` : String(error);
@@ -373,7 +374,7 @@ describe("plan parser", () => {
   );
 });
 
-const GATE_PROFILE_MISSING = "the plan declares no gate profile (## Gate profile)";
+const GATE_PROFILE_MISSING = "the plan declares no gate profile in `## Gate profile`";
 
 // ---------------------------------------------------------------------------------------------
 // Renderable rules: one hand-written document per rule, breaking that rule alone.

@@ -57,7 +57,7 @@ describe("resolveDecideModel", () => {
       const resolved = resolveDecideModel(model, undefined);
       expect(Result.isFailure(resolved), model).toBe(true);
       if (Result.isFailure(resolved)) {
-        expect(resolved.failure).toContain(`--model ${model} is not a Claude Code model`);
+        expect(resolved.failure).toContain(`\`--model\` \`${model}\` is not a Claude Code model`);
         expect(resolved.failure).toContain("decide runs on Claude Code only");
       }
     }
@@ -67,8 +67,8 @@ describe("resolveDecideModel", () => {
     const resolved = resolveDecideModel("claude-sonnet-4-6", "xhigh");
     expect(Result.isFailure(resolved)).toBe(true);
     if (Result.isFailure(resolved)) {
-      expect(resolved.failure).toContain("--effort xhigh");
-      expect(resolved.failure).toContain("low, medium, high, max");
+      expect(resolved.failure).toContain("`--effort` `xhigh`");
+      expect(resolved.failure).toContain("`low`, `medium`, `high`, `max`");
     }
   });
 });
@@ -195,8 +195,8 @@ describe("resolveVerdictsModel", () => {
       if (Result.isFailure(resolved)) {
         expect(resolved.failure.kind).toBe("effort");
         const message = resolved.failure.kind === "effort" ? resolved.failure.message : "";
-        expect(message).toContain(`--effort ${effort}`);
-        expect(message).toContain("low, medium, high");
+        expect(message).toContain(`\`--effort\` \`${effort}\``);
+        expect(message).toContain("`low`, `medium`, `high`");
       }
     }
   });

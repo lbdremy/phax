@@ -573,7 +573,7 @@ export function decideArtifact(
     if (!(yield* (yield* Terminal).stdinIsTerminal)) {
       return yield* refused(
         "no-terminal",
-        "no terminal — interactive decide needs one; decide headless with `--verdicts <file> --by operator`",
+        "no terminal, and interactive decide needs one\nhelp: decide headless with `--verdicts <file> --by operator`",
       );
     }
     const model = resolveDecideModel(input.model, input.effort);
@@ -812,7 +812,7 @@ function concludeSession(
     if (mdNow !== snapshot.md || sidecarNow !== snapshot.sidecarText) {
       return yield* refused(
         "changed",
-        `${sidecarNow !== snapshot.sidecarText && mdNow === snapshot.md ? sidecarPath : path} changed while the decide session ran — its change is left in place; rerun decide`,
+        `\`${sidecarNow !== snapshot.sidecarText && mdNow === snapshot.md ? sidecarPath : path}\` changed while the decide session ran, and its change is left in place\nhelp: rerun decide`,
       );
     }
 

@@ -177,7 +177,7 @@ describe("phase guard — inside a phase worktree", () => {
   it("lets phax brief reach its own refusal when no provider is configured", () => {
     const result = runCli(phaseWorktree, ["brief", "src/x.ts"]);
     expect(result.status).toBe(1);
-    expect(result.stderr).toContain("No brief provider is configured");
+    expect(result.stderr).toContain("no brief provider is configured");
     expect(result.stderr).not.toContain("not available inside a phase worktree");
   });
 });

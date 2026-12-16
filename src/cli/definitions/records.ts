@@ -174,7 +174,7 @@ export function makeRecordsInitCommand(
         if (configPath === undefined) {
           return yield* Effect.fail(
             new ConfigNotFoundError({
-              message: "Could not find phax.json. Run `phax init` first.",
+              message: "`phax.json` is missing\nhelp: run `phax init` first",
             }),
           );
         }
@@ -194,7 +194,7 @@ export function makeRecordsInitCommand(
         if (outcome.kind === "already_configured") {
           return yield* Effect.fail(
             new RecordsAlreadyConfiguredError({
-              message: `Records are already configured in ${outcome.configPath}\nUse --force to reconfigure.`,
+              message: `records are already configured\n  at: ${outcome.configPath}\nhelp: pass \`--force\` to reconfigure`,
             }),
           );
         }
@@ -379,7 +379,11 @@ const recordsSyncCommand = defineHomeCommand({
           yield* say(`Fetched records into ${sync.path}`);
           return yield* Effect.fail(
             new RecordsBranchDivergedError({
-              message: `records branch is ${recordsBranchPhrase(sync.reason, remoteName)}: local tip ${short(sync.localTip)}, ${remoteName} tip ${short(sync.remoteTip)}, ${sync.localOnly} local-only record(s)\n  replay them onto ${remoteName}'s tip with \`${sync.remedy}\``,
+              message: [
+                `the records branch is ${recordsBranchPhrase(sync.reason, remoteName)}`,
+                `  local tip ${short(sync.localTip)}, ${remoteName} tip ${short(sync.remoteTip)}, ${sync.localOnly} local-only record(s)`,
+                `help: replay them onto ${remoteName}'s tip with \`${sync.remedy}\``,
+              ].join("\n"),
               reason: sync.reason,
               localTip: sync.localTip,
               remoteTip: sync.remoteTip,
