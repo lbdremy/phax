@@ -1847,7 +1847,7 @@ ${bodyEdit(renderSpecBody(decoded.success))}`;
       expect(Result.isFailure(result)).toBe(true);
       if (Result.isFailure(result)) {
         expect(result.failure).toBeInstanceOf(ArtifactSidecarDivergedError);
-        expect(result.failure.message).toContain("has an invalid sidecar (not JSON");
+        expect(result.failure.message).toContain("has a sidecar that does not decode: not JSON");
       }
     });
 
