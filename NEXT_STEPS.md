@@ -168,10 +168,28 @@ order; each line names the spec authored beside it, which touches no code.
   - [ ] **Older stamps of phax.json need frozen readers**: phax refuses any `phax-config` or
         `phax-user-overlay` stamp below 0.48.0 (none has a shape). When a later release freezes
         the 0.48.0 shape, the readers must decode it through a frozen module, as the registry does.
-- [ ] **`docs-rewrite`** — `docs/briefs/docs-rewrite.md` (2026-12-15), spec to author. The site's
-      pages, the README, each command's help and phax's refusals rewritten with the `write-docs`
-      skill (from steme-corpus's readability sandbox), keeping every claim. For 0.49.0: the
-      operator shipped 0.48.0 as it was and put the rewrite first (2026-12-15).
+- [x] **`docs-rewrite`** — spec `2612151014-docs-rewrite`, plan `docs-rewrite`. The site's pages,
+      the README, each command's help and phax's refusals are rewritten with the `write-docs`
+      skill, keeping every claim. Five mixed pages are split. A help-form acceptance test guards
+      every command's help, and AGENTS.md names the skill for any later edit. Pilot (#333), run
+      (#334); ships in 0.49.0. Briefs archived (`docs/briefs/archive/docs-rewrite.md`,
+      `docs-rewrite-splits.md`). Left over:
+  - [ ] **Some help descriptions run past three sentences** (review F3): `plans status` (about
+        nine), `prune`, `finding`, `artifact migrate-*`, `cost` and `ls`. The help type asks for two
+        or three. Shortening them means moving the details to a docs page, claim by claim. The
+        operator chose a follow-up (2026-12-16).
+  - [ ] **A 0.47 configuration exits 1 on nine commands** (review F4): `adjust-plan`, `archive`,
+        `artifact decide`, `artifact new`, `artifact revise`, `plans estimate`, `report`,
+        `review-code` and `unlock` exit 1, and the other commands exit 2. The rewrite changed no
+        behaviour. Unify at 2, with its entry in `docs/upgrading.md` (operator, 2026-12-16).
+  - [ ] **The decoder messages keep their old wording** (review C31): `invalid phax.json:`,
+        `invalid code link:` and the other messages in `persisted.ts`, `architecture.ts` and
+        `phaxPlan.ts`. The behaviour corpus pins them. Rewrite them and their captured expectations
+        together.
+  - [ ] **"invalid sidecar" is left in four places**: `src/app/headlessWriter.ts`, the
+        `artifact status` view, the document-migration refusal, and the help of `artifact decide`,
+        `revise` and `migrate-documents`. The review fixed `artifactStatus.ts` to "has a sidecar
+        that does not decode".
 - [ ] **`fewer-git-processes`** — `docs/briefs/fewer-git-processes.md` (2026-11-23), spec to author.
       Same records in fewer git processes (one phase is about 15 to start and commit and 23 to
       write its record), and a test that counts one phase's. It meets `run-start-and-base` at the
