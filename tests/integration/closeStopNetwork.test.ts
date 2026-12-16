@@ -214,8 +214,8 @@ describe("the terminal after a closing turn that lost the network", () => {
     expect(renderStopCloseRefusal(error, retry)).toEqual([
       `✗ claude-code session failed (network): ${PROVIDER_MESSAGE}`,
       "  session: X1",
-      `  See ${join(run.phaseFolder, "agent-error.log")} and closing-turn-01.jsonl`,
-      `  Retry once the network is back: phax resume ${run.shortName} --yes`,
+      `help: retry once the network is back: \`phax resume ${run.shortName} --yes\``,
+      `more: ${join(run.phaseFolder, "agent-error.log")} and closing-turn-01.jsonl`,
       expect.stringMatching(
         /^✗ phase-03 stays awaiting review, because the closing turn could not reach the provider/,
       ),

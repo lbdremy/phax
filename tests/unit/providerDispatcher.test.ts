@@ -288,7 +288,9 @@ describe("provider dispatcher", () => {
     expect(Result.isFailure(result)).toBe(true);
     if (Result.isFailure(result)) {
       expect(result.failure).toBeInstanceOf(AgentInvocationError);
-      expect((result.failure as AgentInvocationError).message).toContain("not yet wired");
+      expect((result.failure as AgentInvocationError).message).toContain(
+        "is not wired in the dispatcher yet",
+      );
     }
   });
 });

@@ -219,7 +219,7 @@ describe("runEnter", () => {
     const { code: exitCode, errLines: errors } = await phaxCall(["enter", "my-run"]);
 
     expect(exitCode).toBe(1);
-    expect(errors.some((e) => e.includes("No agent binding found"))).toBe(true);
+    expect(errors.some((e) => e.includes("has no agent binding"))).toBe(true);
   });
 
   it("returns 1 when run not found", async () => {

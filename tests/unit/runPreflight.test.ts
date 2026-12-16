@@ -950,7 +950,7 @@ describe("checkCleanWorkingTree", () => {
     if (Result.isFailure(result)) {
       expect(result.failure).toBeInstanceOf(UnsafeGitStateError);
       expect(result.failure.message).toBe(
-        "Working tree is not clean. Commit or stash changes, or pass --allow-dirty.",
+        "the working tree is not clean\nhelp: commit or stash the changes, or pass `--allow-dirty`",
       );
     }
     expect(git.impl.calls).toEqual([{ method: "isClean", repo: REPO_ROOT }]);
@@ -1059,7 +1059,7 @@ describe("freshRunPreflight", () => {
     if (Result.isFailure(result)) {
       expect(result.failure).toBeInstanceOf(UnsafeGitStateError);
       expect(result.failure.message).toBe(
-        "Working tree is not clean. Commit or stash changes, or pass --allow-dirty.",
+        "the working tree is not clean\nhelp: commit or stash the changes, or pass `--allow-dirty`",
       );
     }
     expect(git.impl.calls).toEqual([{ method: "isClean", repo: REPO_ROOT }]);

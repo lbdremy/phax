@@ -38,8 +38,8 @@ describe("renderSessionFailure", () => {
     expect(renderSessionFailure(err, "phax run plan.md")).toEqual([
       "✗ claude-code session failed (network): API Error: boom",
       "  session: sess-1",
-      "  See /runs/r/phase-02/agent-error.log and output.jsonl",
-      "  Retry once the network is back: phax run plan.md",
+      "help: retry once the network is back: `phax run plan.md`",
+      "more: /runs/r/phase-02/agent-error.log and output.jsonl",
     ]);
   });
 
@@ -53,7 +53,7 @@ describe("renderSessionFailure", () => {
       "✗ claude-code session failed (not-authenticated): API Error: boom",
       `  ${NOT_AUTHENTICATED_REMEDY_LINES[0]}`,
       `  ${NOT_AUTHENTICATED_REMEDY_LINES[1]}`,
-      "  See /runs/r/phase-02/agent-error.log and output.jsonl",
+      "more: /runs/r/phase-02/agent-error.log and output.jsonl",
     ]);
   });
 
@@ -65,7 +65,7 @@ describe("renderSessionFailure", () => {
 
     expect(renderSessionFailure(err, "phax run plan.md")).toEqual([
       "✗ claude-code session failed (provider-error): API Error: boom",
-      "  See /runs/r/agent-error.log and /store/t.jsonl",
+      "more: /runs/r/agent-error.log and /store/t.jsonl",
     ]);
   });
 
@@ -79,7 +79,7 @@ describe("renderSessionFailure", () => {
       transcript: null,
     }) as SessionFailureError;
 
-    expect(renderSessionFailure(logOnly, null)[1]).toBe("  See /runs/r/agent-error.log");
+    expect(renderSessionFailure(logOnly, null)[1]).toBe("more: /runs/r/agent-error.log");
     expect(renderSessionFailure(neither, null)).toHaveLength(1);
   });
 
@@ -89,7 +89,7 @@ describe("renderSessionFailure", () => {
     expect(limit).toBeInstanceOf(UsageLimitError);
     expect(renderSessionFailure(limit as UsageLimitError, "phax run plan.md")).toEqual([
       "✗ claude-code session failed (usage-limit): API Error: boom",
-      "  See /runs/r/phase-02/agent-error.log and output.jsonl",
+      "more: /runs/r/phase-02/agent-error.log and output.jsonl",
     ]);
     expect(
       renderSessionFailure(

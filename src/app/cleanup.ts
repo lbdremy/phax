@@ -63,7 +63,11 @@ export function cleanupPhase(
     if (!isClean) {
       return yield* Effect.fail(
         new ArchiveBlockedByDirtyWorktreeError({
-          message: `Worktree at "${worktreePath}" has uncommitted changes. Cannot run cleanup.`,
+          message: [
+            "the worktree has uncommitted changes, so cleanup cannot run",
+            `  at: ${worktreePath}`,
+            "help: commit or stash the changes in the worktree",
+          ].join("\n"),
           worktreePath,
         }),
       );

@@ -147,7 +147,7 @@ describe("pullArchitecture", () => {
     const result = await pull(provider("not json"), []);
     expect(result.kind).toBe("failed");
     if (result.kind !== "failed") return;
-    expect(result.reason).toContain("architecture provider returned invalid JSON");
+    expect(result.reason).toContain("architecture provider returned output that is not JSON");
     expect(result.reason).not.toContain("\n");
   });
 

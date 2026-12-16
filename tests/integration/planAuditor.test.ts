@@ -65,7 +65,7 @@ describe("queryPlanAuditor", () => {
     expect(Result.isFailure(result)).toBe(true);
     if (Result.isFailure(result)) {
       expect(result.failure).toBeInstanceOf(PlanAuditorError);
-      expect(result.failure.message).toContain("invalid JSON");
+      expect(result.failure.message).toContain("returned output that is not JSON");
     }
   });
 
@@ -83,7 +83,7 @@ describe("queryPlanAuditor", () => {
 
     expect(Result.isFailure(result)).toBe(true);
     if (Result.isFailure(result)) {
-      expect(result.failure.message).toContain("schema validation");
+      expect(result.failure.message).toContain("does not match its schema");
     }
   });
 

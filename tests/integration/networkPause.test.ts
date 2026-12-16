@@ -508,7 +508,7 @@ describe("a phase whose handoff turn fails", { timeout: 60_000 }, () => {
 
     const lines = renderHandoffTurnPause(failure!, SHORT);
     expect(lines[0]).toBe(`✗ claude-code session failed (network): ${API_ERROR}`);
-    expect(lines).toContain(`  Retry once the network is back: phax resume ${SHORT} --yes`);
+    expect(lines).toContain(`help: retry once the network is back: \`phax resume ${SHORT} --yes\``);
   });
 
   it("a resume re-runs only the handoff and continues to review", async () => {

@@ -125,7 +125,7 @@ function trailingRetryFailure(
     return {
       provider: PROVIDER,
       kind: "rate-limit",
-      message: `API Error:${status} rate limited; the session ended while retrying${attempt}`,
+      message: `API Error:${status} rate limited, and the session ended while it was retrying${attempt}`,
       sessionId,
       resetAt: resetAtOf("rate-limit", "", rejectedResetsAt),
     };
@@ -134,7 +134,7 @@ function trailingRetryFailure(
     return {
       provider: PROVIDER,
       kind: "network",
-      message: `API Error: no response from the API (connection failed); the session ended while retrying${attempt}`,
+      message: `API Error: no response from the API, because the connection failed, and the session ended while it was retrying${attempt}`,
       sessionId,
       resetAt: null,
     };
@@ -194,7 +194,7 @@ export function readClaudeOutcome(
         failure: {
           provider: PROVIDER,
           kind: "provider-error",
-          message: `${result.subtype}: the result carried no result text`,
+          message: `${result.subtype}: the result carries no \`result\` text`,
           sessionId,
           resetAt: null,
         },

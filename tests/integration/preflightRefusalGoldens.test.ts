@@ -522,7 +522,8 @@ const FRESH_RUN: Record<string, RefusalCase> = {
     golden: golden(
       3,
       "UnsafeGitStateError",
-      "phax run failed: Working tree is not clean. Commit or stash changes, or pass --allow-dirty.",
+      "phax run failed: the working tree is not clean",
+      "help: commit or stash the changes, or pass `--allow-dirty`",
     ),
   },
 };

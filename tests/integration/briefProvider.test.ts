@@ -149,7 +149,7 @@ process.stdout.write(JSON.stringify({ $schema: ${JSON.stringify(
 
   it("names invalid JSON", async () => {
     const reason = reasonOf(await run(printingProvider("not json")));
-    expect(reason).toContain("invalid JSON");
+    expect(reason).toContain("returned output that is not JSON");
   });
 
   it("stops a provider that runs past the limit and names the timeout", async () => {

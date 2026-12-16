@@ -9,7 +9,7 @@ A run whose phase lost the network prints:
 ```console
 ✗ claude-code session failed (network): API Error: Can't reach the API server — check your internet or DNS (ENOTFOUND)
   session: 3f2b9c1e-6a4d-4e8f-9b21-7c5d0e8a1f42
-  See /home/you/.phax/runs/example.greet/phase-02/agent-error.log and output.jsonl
+more: /home/you/.phax/runs/example.greet/phase-02/agent-error.log and output.jsonl
 
 Run greet is paused at phase-02.
 
@@ -22,8 +22,8 @@ See /home/you/.phax/runs/example.greet/resume-instructions.md for details.
 - The **kind** in parentheses says what happened. It is `network`, `provider-error`, `max-turns`, `killed`, `unknown`, or one of the limits, `rate-limit` and `usage-limit`.
 - The text after the kind is the provider's own message, not phax's.
 - `session:` gives the provider's session id, when the provider reported one.
-- `See …` names the two files to read. `agent-error.log` starts with a `failure:` header that gives the cause, followed by the command that ran and the provider's stderr. The transcript, `output.jsonl`, sits beside it.
-- A `network` failure ends with the command to run again once you are back online. Every `phax resume` that it names carries `--yes`, because without it `phax resume` refuses with exit 15 and changes nothing.
+- `more:` names the two files to read. `agent-error.log` starts with a `failure:` header that gives the cause, followed by the command that ran and the provider's stderr. The transcript, `output.jsonl`, sits beside it.
+- A `network` failure gives the command to run again once you are back online. A paused run gives it under its next steps, and any other command gives it on a `help:` line. Every `phax resume` that it names carries `--yes`, because without it `phax resume` refuses with exit 15 and changes nothing.
 
 ## Example: the network went away
 
@@ -32,8 +32,8 @@ Say you run `phax artifact decide` while your DNS is down. The agent retries ten
 ```console
 ✗ claude-code session failed (network): API Error: Can't reach the API server — check your internet or DNS (ENOTFOUND)
   session: 3f2b9c1e-6a4d-4e8f-9b21-7c5d0e8a1f42
-  See /home/you/.phax/decide/2610281402-greet-spec/01/agent-error.log and output.jsonl
-  Retry once the network is back: phax artifact decide docs/specs/2610041201-greet-spec.md --verdicts verdicts.json
+help: retry once the network is back: `phax artifact decide docs/specs/2610041201-greet-spec.md --verdicts verdicts.json`
+more: /home/you/.phax/decide/2610281402-greet-spec/01/agent-error.log and output.jsonl
 ```
 
 The command exits 14.

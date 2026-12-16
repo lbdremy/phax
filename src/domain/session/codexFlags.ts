@@ -42,16 +42,26 @@ export function checkCodexEffort(
   if (listed === null) {
     return {
       kind: "refused",
-      message: `codex refused: ${model} is not listed in the codex-cli catalog of providers.json`,
+      message: [
+        `codex refused \`${model}\`, because the \`codex-cli\` catalog of \`providers.json\` does not list it`,
+        "help: route the phase to a model that the `codex-cli` catalog lists",
+      ].join("\n"),
     };
   }
   const level = codexEffortOf(effort);
   if (level !== null && listed.includes(effort)) return { kind: "level", level };
   const runnable = listed.filter((listedEffort) => codexEffortOf(listedEffort) !== null);
-  const takes = runnable.length === 0 ? "no effort codex runs" : runnable.join(", ");
+  const problem = `codex refused \`${model}\`, because it has no effort \`${effort}\``;
   return {
     kind: "refused",
-    message: `codex refused: ${model} has no effort "${effort}" (it takes ${takes})`,
+    message:
+      runnable.length === 0
+        ? `${problem}\n  it takes no effort that codex runs`
+        : [
+            problem,
+            `  it takes ${runnable.join(", ")}`,
+            "help: give it one of the efforts it takes",
+          ].join("\n"),
   };
 }
 
@@ -117,8 +127,11 @@ export function buildCodexSecurityFlags(
   // secure for type totality).
   if (security.filesystem.allowWrite.length === 0) {
     throw new SecurityEnforcementError({
-      message:
-        "Codex CLI secure mode requires at least one writable path in the security policy; refusing to run with danger-full-access.",
+      message: [
+        "the security policy has no writable path, so phax does not run Codex CLI in secure mode",
+        "  secure mode needs at least one writable path, and phax refuses to run with `danger-full-access` instead",
+        "help: give the security policy at least one writable path",
+      ].join("\n"),
       provider: "codex-cli",
       mode: security.mode,
     });

@@ -270,7 +270,7 @@ export function generatePhaseHandoff(
     return yield* recordHandoffJudgment({
       ...dispatchContext,
       judgment,
-      refused: `the handoff draft was refused after ${MAX_HANDOFF_CORRECTIONS} corrective resumes`,
+      refused: `the handoff draft is still refused after ${MAX_HANDOFF_CORRECTIONS} corrective resumes`,
     });
   });
 }
@@ -322,7 +322,7 @@ function recordHandoffJudgment(
       yield* dispatch(event, dispatchContext);
       return yield* Effect.fail(
         new HandoffRefusedError({
-          message: `${refused}: ${findings.join("; ")}`,
+          message: [refused, ...findings.map((finding) => `  ${finding}`)].join("\n"),
           findings,
         }),
       );
@@ -397,7 +397,7 @@ export function recordWrittenHandoff(opts: {
     return yield* recordHandoffJudgment({
       ...opts,
       judgment,
-      refused: `${path}, written by hand, was refused`,
+      refused: `the handoff \`${path}\`, written by hand, is refused`,
     });
   });
 }

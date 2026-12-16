@@ -955,7 +955,7 @@ describe("runVibeAgent against a fake vibe", () => {
 
         const installed = /\d+\.\d+\.\d+/.exec(version)![0];
         expect(error.message).toBe(
-          `mistral-vibe ${installed} is installed; phax needs 3.1.3 or later.\nUpgrade it: uv tool upgrade mistral-vibe`,
+          `mistral-vibe ${installed} is installed, but phax needs 3.1.3 or later\nhelp: upgrade it with \`uv tool upgrade mistral-vibe\``,
         );
         expect(fake.invocations()).toEqual(["--version"]);
         expect(existsSync(join(phaseFolder, "output.vibe-export"))).toBe(false);
@@ -1021,7 +1021,7 @@ describe("runVibeAgent against a fake vibe", () => {
 
       const error = await failureOf(missing);
 
-      expect(error.message).toContain("Could not run");
+      expect(error.message).toContain("could not run");
       expect(error.message).toContain("uv tool upgrade mistral-vibe");
       // The failed read is not remembered: once the binary exists the session runs.
       const fake = writeFakeVibe(join(root, "no-such-dir"), { exportText });

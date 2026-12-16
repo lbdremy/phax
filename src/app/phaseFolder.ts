@@ -77,7 +77,11 @@ export function createPhaseFolder(
     if (prepared.kind === "existing") {
       return yield* Effect.fail(
         new UnsafeGitStateError({
-          message: `Phase branch "${prepared.branch}" already exists, but phase "${phase.id}" has no status.json, so the commit it started from is unknown to phax. Delete the branch (\`git branch -D ${prepared.branch}\`) and resume.`,
+          message: [
+            `phase branch \`${prepared.branch}\` already exists, but phase \`${phase.id}\` has no \`status.json\``,
+            "  so phax does not know the commit the branch started from",
+            `help: delete the branch with \`git branch -D ${prepared.branch}\`, then resume`,
+          ].join("\n"),
           repoPath: repoRoot,
         }),
       );

@@ -52,7 +52,9 @@ export function runProviderQuery<T, E>(
     const shell = yield* Shell;
     const tokens = parseCommandTokens(command);
     if (tokens === undefined) {
-      return Result.fail(makeError({ message: `${providerLabel} command is empty: "${command}"` }));
+      return Result.fail(
+        makeError({ message: `${providerLabel} command \`${command}\` is empty` }),
+      );
     }
     const ran = yield* Effect.result(
       shell.run({
@@ -84,7 +86,7 @@ export function runProviderQuery<T, E>(
     } catch (err) {
       return Result.fail(
         makeError({
-          message: `${providerLabel} returned invalid JSON: ${
+          message: `${providerLabel} returned output that is not JSON: ${
             err instanceof Error ? err.message : String(err)
           }`,
         }),
@@ -95,7 +97,7 @@ export function runProviderQuery<T, E>(
     if (Result.isFailure(decoded)) {
       return Result.fail(
         makeError({
-          message: `${providerLabel} response failed schema validation:\n${formatParseError(
+          message: `${providerLabel} response does not match its schema:\n${formatParseError(
             decoded.failure,
           )}`,
         }),

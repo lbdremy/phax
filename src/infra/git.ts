@@ -222,7 +222,7 @@ function parseCommitObject(
   if (tree === undefined || author === null) {
     return Effect.fail(
       new GitError({
-        message: `Could not parse commit ${commit}`,
+        message: `commit \`${commit}\` could not be parsed`,
         command: `git cat-file commit ${commit}`,
       }),
     );
@@ -294,7 +294,7 @@ function parseRangeLog(stdout: string, command: string): Effect.Effect<RangeComm
   if (fields.length % 3 === 1 && fields.at(-1) === "") fields.pop();
   if (fields.length % 3 !== 0) {
     return Effect.fail(
-      new GitError({ message: "Could not parse the commit list of git log", command }),
+      new GitError({ message: "the commit list of `git log` could not be parsed", command }),
     );
   }
   const commits: RangeCommit[] = [];
@@ -303,7 +303,7 @@ function parseRangeLog(stdout: string, command: string): Effect.Effect<RangeComm
     const committedAt = fields[i + 1]!;
     if (!/^[0-9a-f]{40,64}$/.test(sha) || committedAt.length === 0) {
       return Effect.fail(
-        new GitError({ message: `Could not parse git log record "${sha}"`, command }),
+        new GitError({ message: `the \`git log\` record "${sha}" could not be parsed`, command }),
       );
     }
     commits.push({ sha, committedAt, message: fields[i + 2]! });
@@ -401,7 +401,7 @@ function writeTreeCommitEffect(
       try: () => mkdtemp(join(tmpdir(), "phax-records-index-")),
       catch: (err) =>
         new GitError({
-          message: `Could not create scratch index directory: ${String(err)}`,
+          message: `the scratch index directory could not be created: ${String(err)}`,
           command: "mkdtemp",
         }),
     }),
@@ -454,7 +454,7 @@ function withTempIndex<A>(
       try: () => mkdtemp(join(tmpdir(), prefix)),
       catch: (err) =>
         new GitError({
-          message: `Could not create a temporary index directory: ${String(err)}`,
+          message: `a temporary index directory could not be created: ${String(err)}`,
           command: "mkdtemp",
         }),
     }),
@@ -487,7 +487,7 @@ function appendInfoExclude(path: string, line: string): Effect.Effect<boolean, G
     },
     catch: (err) =>
       new GitError({
-        message: `Could not add "${line}" to ${path}: ${String(err)}`,
+        message: `"${line}" could not be added to \`${path}\`: ${String(err)}`,
         command: "info/exclude",
       }),
   });
@@ -497,7 +497,7 @@ function parseTreeId(stdout: string, command: string): Effect.Effect<string, Git
   const tree = stdout.trim();
   return /^[0-9a-f]{40}([0-9a-f]{24})?$/.test(tree)
     ? Effect.succeed(tree)
-    : Effect.fail(new GitError({ message: `Could not parse a tree id: "${tree}"`, command }));
+    : Effect.fail(new GitError({ message: `"${tree}" could not be parsed as a tree id`, command }));
 }
 
 // `git diff-tree -r -z --name-status` prints `<status>\0<path>\0` per entry.
@@ -515,13 +515,18 @@ function parseDiffTreeNameStatusZ(
     const path = fields[i + 1]!;
     if (status !== "A" && status !== "M" && status !== "D" && status !== "T") {
       return Effect.fail(
-        new GitError({ message: `Unexpected diff-tree status "${status}" for ${path}`, command }),
+        new GitError({
+          message: `\`git diff-tree\` gave the status "${status}" for \`${path}\`, which phax does not expect`,
+          command,
+        }),
       );
     }
     entries.push({ status, path });
   }
   if (fields.length % 2 !== 0) {
-    return Effect.fail(new GitError({ message: "Truncated diff-tree output", command }));
+    return Effect.fail(
+      new GitError({ message: "the output of `git diff-tree` is truncated", command }),
+    );
   }
   return Effect.succeed(entries);
 }
@@ -548,14 +553,19 @@ function parseDiffTreeRawZ(
 ): Effect.Effect<readonly RawDiffRow[], GitError> {
   const fields = stdout.split("\0");
   if (fields.at(-1) === "") fields.pop();
-  const truncated = Effect.fail(new GitError({ message: "Truncated diff-tree output", command }));
+  const truncated = Effect.fail(
+    new GitError({ message: "the output of `git diff-tree` is truncated", command }),
+  );
   const rows: RawDiffRow[] = [];
   let i = 0;
   while (i < fields.length) {
     const header = /^:\d{6} (\d{6}) [0-9a-f]+ [0-9a-f]+ ([AMDT]|R\d*)$/.exec(fields[i]!);
     if (header === null) {
       return Effect.fail(
-        new GitError({ message: `Unexpected diff-tree row "${fields[i]!}"`, command }),
+        new GitError({
+          message: `\`git diff-tree\` gave the row "${fields[i]!}", which phax does not expect`,
+          command,
+        }),
       );
     }
     const newMode = header[1]!;
@@ -573,7 +583,10 @@ function parseDiffTreeRawZ(
     const plain = PLAIN_DIFF_STATUSES.find((each) => each === status);
     if (plain === undefined) {
       return Effect.fail(
-        new GitError({ message: `Unexpected diff-tree row "${fields[i]!}"`, command }),
+        new GitError({
+          message: `\`git diff-tree\` gave the row "${fields[i]!}", which phax does not expect`,
+          command,
+        }),
       );
     }
     rows.push({ status: plain, newMode, path, oldPath: null });
@@ -594,7 +607,10 @@ function deleteFromWorktree(worktree: string, path: string): Effect.Effect<void,
   const target = resolvePath(root, path);
   if (!target.startsWith(`${root}${sep}`)) {
     return Effect.fail(
-      new GitError({ message: `Refusing to delete ${path}: outside the worktree`, command: "rm" }),
+      new GitError({
+        message: `phax refuses to delete \`${path}\`, because it is outside the worktree`,
+        command: "rm",
+      }),
     );
   }
   return Effect.tryPromise({
@@ -609,7 +625,7 @@ function deleteFromWorktree(worktree: string, path: string): Effect.Effect<void,
       }
     },
     catch: (err) =>
-      new GitError({ message: `Could not delete ${path}: ${String(err)}`, command: "rm" }),
+      new GitError({ message: `\`${path}\` could not be deleted: ${String(err)}`, command: "rm" }),
   });
 }
 
@@ -744,7 +760,7 @@ function commitTreeEffect(
     if (oldHead === null) {
       return yield* Effect.fail(
         new GitError({
-          message: `${worktree}: HEAD names no commit`,
+          message: `\`HEAD\` of \`${worktree}\` names no commit`,
           command: "git rev-parse HEAD",
         }),
       );
@@ -756,7 +772,10 @@ function commitTreeEffect(
         const head = yield* resolveRefEffect(worktree, "HEAD");
         if (head === null || head === oldHead) {
           return yield* Effect.fail(
-            new GitError({ message: "git commit left HEAD where it was", command: "git commit" }),
+            new GitError({
+              message: "`git commit` left `HEAD` where it was",
+              command: "git commit",
+            }),
           );
         }
         return head;
@@ -773,7 +792,7 @@ function commitTreeEffect(
       yield* gitRun(["update-ref", "HEAD", oldHead, newHead], worktree);
       return yield* Effect.fail(
         new GitError({
-          message: `A commit hook changed the committed tree (${paths.join(", ") || "no path listed"}); the commit was undone`,
+          message: `a commit hook changed the committed tree, so the commit was undone\n  changed: ${paths.map((path) => `\`${path}\``).join(", ") || "no path listed"}`,
           command: "git commit",
         }),
       );
@@ -848,7 +867,7 @@ function gitIdent(
         Effect.fail(new GitError({ message, command, args, stderr, exitCode }));
       if (exitCode === 0) {
         const match = IDENT_LINE.exec(stdout.trim());
-        if (match === null) return failure(`${command} printed no ident: ${stdout.trim()}`);
+        if (match === null) return failure(`\`${command}\` printed no ident: ${stdout.trim()}`);
         const name = match[1] ?? "";
         const email = match[2] ?? "";
         return Effect.succeed(email.length > 0 ? { name, email } : null);
@@ -862,7 +881,7 @@ function gitIdent(
         return failure(`git refused the ${role} identity: ${fatal}`);
       }
       if (exitCode === 128 && stderr.includes(IDENT_ABSENT_MARKER)) return Effect.succeed(null);
-      return failure(`${command} failed: ${fatal}`);
+      return failure(`\`${command}\` failed: ${fatal}`);
     }),
   );
 }
@@ -883,7 +902,10 @@ async function lstatOrNull(path: string): Promise<Stats | null> {
 }
 
 function fsError(path: string, err: unknown): GitError {
-  return new GitError({ message: `Could not read ${path}: ${String(err)}`, command: "lstat" });
+  return new GitError({
+    message: `\`${path}\` could not be read: ${String(err)}`,
+    command: "lstat",
+  });
 }
 
 // The blob id git gives `content`, in the object format of `like` (a 40- or
@@ -953,7 +975,7 @@ function compareTrackedFiles(
       if (ids.length !== files.length) {
         return yield* Effect.fail(
           new GitError({
-            message: `git hash-object --stdin-paths gave ${ids.length} ids for ${files.length} files`,
+            message: `\`git hash-object --stdin-paths\` gave ${ids.length} ids for ${files.length} files`,
             command: "git hash-object --stdin-paths",
           }),
         );
@@ -1172,7 +1194,7 @@ const nodeGitOps: GitOps = {
         if (Result.isFailure(result)) {
           return Effect.fail(
             new GitError({
-              message: `Could not parse branch name: "${name}"`,
+              message: `the branch name "${name}" could not be parsed`,
               command: "git rev-parse --abbrev-ref HEAD",
             }),
           );
@@ -1209,7 +1231,7 @@ const nodeGitOps: GitOps = {
             ? Effect.succeed(false)
             : Effect.fail(
                 new GitError({
-                  message: `git check-ignore failed: ${stderr.trim()}`,
+                  message: `\`git check-ignore\` failed: ${stderr.trim()}`,
                   command: "git check-ignore",
                 }),
               ),
@@ -1363,7 +1385,7 @@ const nodeGitOps: GitOps = {
         if (sha === null) {
           return Effect.fail(
             new GitError({
-              message: `Could not parse HEAD commit: "${stdout.trim()}"`,
+              message: `the \`HEAD\` commit "${stdout.trim()}" could not be parsed`,
               command: "git rev-parse HEAD",
             }),
           );
@@ -1395,7 +1417,7 @@ const nodeGitOps: GitOps = {
         if (exitCode === 1) return Effect.succeed<string | null>(null);
         return Effect.fail(
           new GitError({
-            message: `git merge-base failed: ${stderr.trim()}`,
+            message: `\`git merge-base\` failed: ${stderr.trim()}`,
             command: `git merge-base --end-of-options ${a} ${b}`,
             stderr,
             exitCode,
@@ -1433,7 +1455,7 @@ const nodeGitOps: GitOps = {
       if (probe.exitCode !== 0) {
         return yield* Effect.fail(
           new GitError({
-            message: `git ls-remote failed: ${probe.stderr.trim()}`,
+            message: `\`git ls-remote\` failed: ${probe.stderr.trim()}`,
             command: `git ls-remote --exit-code --heads -- ${remote} refs/heads/${branch}`,
             stderr: probe.stderr,
             exitCode: probe.exitCode,
@@ -1501,7 +1523,7 @@ const nodeGitOps: GitOps = {
         if (count === null) {
           return Effect.fail(
             new GitError({
-              message: `Could not parse rev-list count: "${stdout.trim()}"`,
+              message: `the \`git rev-list\` count "${stdout.trim()}" could not be parsed`,
               command: `git ${args.join(" ")}`,
               args,
             }),

@@ -49,7 +49,7 @@ export function preparePhaseBranch(
     if (Result.isFailure(branchResult)) {
       return yield* Effect.fail(
         new UnsafeGitStateError({
-          message: `Invalid phase branch name "${phaseBranchStr}": must be non-empty`,
+          message: `the phase branch name \`${phaseBranchStr}\` is empty, but a branch name must be non-empty`,
           repoPath: repoRoot,
         }),
       );
@@ -64,7 +64,10 @@ export function preparePhaseBranch(
     if (base === null || !FULL_COMMIT_SHA.test(base)) {
       return yield* Effect.fail(
         new UnsafeGitStateError({
-          message: `Phase branch "${phaseBranch}" was created from "${fromBranch}", but its commit could not be resolved to a full object name (got ${base === null ? "nothing" : `"${base}"`})`,
+          message: [
+            `the commit of phase branch \`${phaseBranch}\` does not resolve to a full object name`,
+            `  the branch was created from \`${fromBranch}\`, and resolving it gave ${base === null ? "nothing" : `\`${base}\``}`,
+          ].join("\n"),
           repoPath: repoRoot,
         }),
       );
@@ -88,7 +91,10 @@ export function checkCleanWorkingTree(
     if (!clean) {
       return yield* Effect.fail(
         new UnsafeGitStateError({
-          message: "Working tree is not clean. Commit or stash changes, or pass --allow-dirty.",
+          message: [
+            "the working tree is not clean",
+            "help: commit or stash the changes, or pass `--allow-dirty`",
+          ].join("\n"),
           repoPath: repoRoot,
         }),
       );
@@ -115,7 +121,7 @@ export function prepareRunBranch(
     if (Result.isFailure(branchResult)) {
       return yield* Effect.fail(
         new UnsafeGitStateError({
-          message: `Invalid branch name "${planBranch}": must be non-empty`,
+          message: `the branch name \`${planBranch}\` is empty, but a branch name must be non-empty`,
           repoPath: repoRoot,
         }),
       );
@@ -192,7 +198,7 @@ export function createPhaseWorktree(
     if (Result.isFailure(pathResult)) {
       return yield* Effect.fail(
         new WorktreeCreationError({
-          message: `Invalid worktree path "${worktreeDir}"`,
+          message: `the worktree path \`${worktreeDir}\` does not decode as a worktree path`,
           branch,
           path: worktreeDir,
         }),
@@ -213,7 +219,7 @@ export function createPhaseWorktree(
       Effect.mapError(
         (err) =>
           new WorktreeCreationError({
-            message: `Failed to create worktree at "${worktreeDir}": ${err.message}`,
+            message: `the worktree \`${worktreeDir}\` could not be created: ${err.message}`,
             branch,
             path: worktreeDir,
           }),

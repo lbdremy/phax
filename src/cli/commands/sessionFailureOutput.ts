@@ -56,13 +56,13 @@ function pointerLine(agentErrorLog: string | null, transcript: string | null): s
     agentErrorLog,
     transcript === null ? null : inLogFolder ? basename(transcript) : transcript,
   ].filter((name): name is string => name !== null);
-  return names.length === 0 ? null : `  See ${names.join(" and ")}`;
+  return names.length === 0 ? null : `more: ${names.join(" and ")}`;
 }
 
 /**
  * The lines a command prints for a failed agent session: the failure line, the
- * session id when the provider reported one, the files to read and, for a
- * network failure given a retry command, the command to run again.
+ * session id when the provider reported one, for a network failure given a retry
+ * command the command to run again, then the files to read.
  */
 export function renderSessionFailure(
   err: SessionFailureError,
@@ -75,11 +75,11 @@ export function renderSessionFailure(
     lines.push(...NOT_AUTHENTICATED_REMEDY_LINES.map((line) => `  ${line}`));
   }
   if (failure?.sessionId != null) lines.push(`  session: ${failure.sessionId}`);
+  if (failure?.kind === "network" && retry !== null) {
+    lines.push(`help: retry once the network is back: \`${retry}\``);
+  }
   const pointers = pointerLine(err.agentErrorLog ?? null, err.transcript ?? null);
   if (pointers !== null) lines.push(pointers);
-  if (failure?.kind === "network" && retry !== null) {
-    lines.push(`  Retry once the network is back: ${retry}`);
-  }
   return lines;
 }
 
@@ -128,7 +128,7 @@ export function renderHandoffRefusedPause(
   return [
     `⏸ ${refusal.phaseId}: handoff refused after ${MAX_HANDOFF_CORRECTIONS} corrective resumes`,
     ...refusal.findings.map((finding) => `  ${finding}`),
-    `  Resume: ${resumeRetryCommand(shortName)}   (runs the handoff turn again)`,
+    `help: \`${resumeRetryCommand(shortName)}\` runs the handoff turn again`,
   ];
 }
 
@@ -168,7 +168,13 @@ export function renderHandoffTurnPause(
 ): readonly string[] {
   const resume = resumeRetryCommand(shortName);
   const lines = renderSessionFailure(err, resume);
-  return err.failure.kind === "network"
-    ? lines
-    : [...lines, `  Resume to re-run only the handoff: ${resume}`];
+  if (err.failure.kind === "network") return lines;
+  // The remedy goes before the files to read, as in every failure.
+  const more = lines.findIndex((line) => line.startsWith("more: "));
+  const at = more === -1 ? lines.length : more;
+  return [
+    ...lines.slice(0, at),
+    `help: \`${resume}\` re-runs only the handoff`,
+    ...lines.slice(at),
+  ];
 }

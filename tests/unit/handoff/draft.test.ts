@@ -70,7 +70,11 @@ describe("justify", () => {
     );
     if (Result.isFailure(result)) {
       expect(renderJustifyRefusal(result.failure)).toBe(
-        `✗ ${A_CSV} is already covered by deviationJustifications[0] (--replace moves it); the draft is unchanged`,
+        [
+          `✗ \`${A_CSV}\` is already covered by \`deviationJustifications[0]\``,
+          "  the draft is unchanged",
+          "help: `--replace` moves a path that is already covered",
+        ].join("\n"),
       );
     }
   });
@@ -85,7 +89,11 @@ describe("justify", () => {
     );
     if (Result.isFailure(result)) {
       expect(renderJustifyRefusal(result.failure)).toBe(
-        `✗ ${RENAMED_FROM} is not a deviation of this phase; it is the old path of the rename to ${RENAMED}, name ${RENAMED}; the draft is unchanged`,
+        [
+          `✗ \`${RENAMED_FROM}\` is not a deviation of this phase, because it is the old path of the rename to \`${RENAMED}\``,
+          "  the draft is unchanged",
+          `help: name \`${RENAMED}\``,
+        ].join("\n"),
       );
     }
   });
@@ -96,8 +104,11 @@ describe("justify", () => {
     expect(
       Result.isFailure(result) ? renderJustifyRefusal(result.failure).split("\n") : [],
     ).toEqual([
-      "✗ src/app/extra.ts is not a deviation of this phase (phax handoff deviations lists them)",
-      `✗ ${A_CSV} is already covered by deviationJustifications[0] (--replace moves it); the draft is unchanged`,
+      "✗ `src/app/extra.ts` is not a deviation of this phase",
+      `✗ \`${A_CSV}\` is already covered by \`deviationJustifications[0]\``,
+      "  the draft is unchanged",
+      "help: `phax handoff deviations` lists the deviations of this phase",
+      "help: `--replace` moves a path that is already covered",
     ]);
   });
 
@@ -186,23 +197,38 @@ describe("addToDraft", () => {
     {
       name: "a decision without --why",
       call: { field: "decision", value: "Amounts in minor units" },
-      message: "✗ add decision needs --why <text>, the decision's reason; the draft is unchanged",
+      message: [
+        "✗ `add decision` has no `--why`",
+        "  the draft is unchanged",
+        "help: give the decision's reason with `--why <text>`",
+      ].join("\n"),
     },
     {
       name: "a location without --names",
       call: { field: "location", value: "src/a.ts" },
-      message:
-        "✗ add location needs --names <a,b>, the names a reader uses there; the draft is unchanged",
+      message: [
+        "✗ `add location` has no `--names`",
+        "  the draft is unchanged",
+        "help: give the names a reader uses there with `--names <a,b>`",
+      ].join("\n"),
     },
     {
       name: "a location with an empty name",
       call: { field: "location", value: "src/a.ts", names: "a,,b" },
-      message: '✗ --names "a,,b" holds an empty name; the draft is unchanged',
+      message: [
+        '✗ `--names "a,,b"` holds an empty name',
+        "  the draft is unchanged",
+        "help: give a name between each pair of commas in `--names`",
+      ].join("\n"),
     },
     {
       name: "a location whose names are all blank",
       call: { field: "location", value: "src/a.ts", names: " , " },
-      message: '✗ --names " , " holds an empty name; the draft is unchanged',
+      message: [
+        '✗ `--names " , "` holds an empty name',
+        "  the draft is unchanged",
+        "help: give a name between each pair of commas in `--names`",
+      ].join("\n"),
     },
   ];
   for (const { name, call: added, message } of refused) {
