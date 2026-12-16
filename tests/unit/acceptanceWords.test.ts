@@ -54,10 +54,7 @@ export const SCANNED_ROOTS: readonly ScannedRoot[] = [
   { dir: "examples", extensions: "every file", exclude: [] },
 ];
 /** Single files scanned beside the roots. */
-export const SCANNED_FILES: readonly string[] = [
-  "README.md",
-  "phax.usage.kdl",
-];
+export const SCANNED_FILES: readonly string[] = ["README.md", "phax.usage.kdl"];
 /**
  * Files read only from their start through the end of the named section: the
  * heading's own section, up to the next heading of the same level.
