@@ -64,11 +64,19 @@ export function frontmatterProblemMessage(
 ): string {
   switch (problem.kind) {
     case "missing-block":
-      return `${repoRelPath} has no frontmatter block — lifecycle metadata must be YAML frontmatter (see docs/specs/2608110950-artifact-frontmatter-metadata.md)`;
+      return [
+        `\`${repoRelPath}\` has no frontmatter block`,
+        "  lifecycle metadata must be YAML frontmatter",
+        "more: docs/specs/2608110950-artifact-frontmatter-metadata.md",
+      ].join("\n");
     case "yaml-syntax":
-      return `${repoRelPath} has invalid YAML frontmatter: ${problem.detail}`;
+      return `the frontmatter of \`${repoRelPath}\` does not parse as YAML: ${problem.detail}`;
     case "schema":
-      return `${repoRelPath} has invalid frontmatter (allowed for a ${kind}: ${ALLOWED_KEYS[kind]}):\n${problem.detail}`;
+      return [
+        `the frontmatter of \`${repoRelPath}\` does not decode`,
+        `  the keys a ${kind} allows are ${ALLOWED_KEYS[kind]}`,
+        problem.detail,
+      ].join("\n");
     default:
       return absurd(problem);
   }
@@ -83,7 +91,10 @@ export function validateArtifact(
     return Result.fail(
       new ArtifactValidationError({
         path: repoRelPath,
-        message: `${repoRelPath} is not a recognized artifact path (expected docs/specs/, docs/specs/archive/, docs/plans/, or docs/plans/archive/)`,
+        message: [
+          `\`${repoRelPath}\` is not a recognized artifact path`,
+          "  an artifact is under `docs/specs/`, `docs/specs/archive/`, `docs/plans/` or `docs/plans/archive/`",
+        ].join("\n"),
       }),
     );
   }
@@ -93,7 +104,7 @@ export function validateArtifact(
     return Result.fail(
       new ArtifactValidationError({
         path: repoRelPath,
-        message: `${repoRelPath}: name does not match ${artifactNameGrammar(classification.kind)}`,
+        message: `the name of \`${repoRelPath}\` does not match \`${artifactNameGrammar(classification.kind)}\``,
       }),
     );
   }
@@ -114,7 +125,7 @@ export function validateArtifact(
     return Result.fail(
       new ArtifactValidationError({
         path: repoRelPath,
-        message: `${repoRelPath} has terminal status "${status}" but is not inside an archive/ directory`,
+        message: `\`${repoRelPath}\` has the terminal status \`${status}\` but is not inside an \`archive/\` directory`,
       }),
     );
   }
@@ -122,7 +133,7 @@ export function validateArtifact(
     return Result.fail(
       new ArtifactValidationError({
         path: repoRelPath,
-        message: `${repoRelPath} has non-terminal status "${status}" but is inside an archive/ directory`,
+        message: `\`${repoRelPath}\` has the non-terminal status \`${status}\` but is inside an \`archive/\` directory`,
       }),
     );
   }

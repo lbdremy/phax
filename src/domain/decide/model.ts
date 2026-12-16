@@ -43,12 +43,20 @@ export function resolveDecideModel(
   const entry = entries.find((e) => e.id === model);
   if (entry === undefined) {
     return Result.fail(
-      `--model ${model} is not a Claude Code model — decide runs on Claude Code only (its models: ${entries.map((e) => e.id).join(", ")})`,
+      [
+        `\`--model\` \`${model}\` is not a Claude Code model`,
+        "  decide runs on Claude Code only",
+        `help: use one of its models: ${entries.map((e) => `\`${e.id}\``).join(", ")}`,
+      ].join("\n"),
     );
   }
   if (!(entry.efforts as readonly string[]).includes(effort)) {
     return Result.fail(
-      `--effort ${effort} is not an effort ${model} offers on Claude Code — decide runs on Claude Code only (its efforts: ${entry.efforts.join(", ")})`,
+      [
+        `\`--effort\` \`${effort}\` is not an effort that \`${model}\` offers on Claude Code`,
+        "  decide runs on Claude Code only",
+        `help: use one of its efforts: ${entry.efforts.map((e) => `\`${e}\``).join(", ")}`,
+      ].join("\n"),
     );
   }
   return Result.succeed({
@@ -105,7 +113,7 @@ export function resolveVerdictsModel(
   if (!isEffort(effort)) {
     return Result.fail({
       kind: "effort",
-      message: `--effort ${effort} is not an effort — use ${EFFORTS.join(", ")}`,
+      message: `\`--effort\` \`${effort}\` is not an effort\nhelp: use ${EFFORTS.map((e) => `\`${e}\``).join(", ")}`,
     });
   }
   const outcome = resolveModel({ model, effort }, routing, providerConfig);

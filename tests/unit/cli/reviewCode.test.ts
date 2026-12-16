@@ -256,7 +256,8 @@ describe("runReviewCode --headless", () => {
     expect(code).toBe(1);
     expect(errors).toEqual([
       "the retry warning",
-      `Code review failed: code-review answer rejected twice — first answer: findings[0].lens: not a lens; retry: the session's final message is not JSON. To retry, run: phax review-code ${SHORT_NAME} --headless`,
+      "the code review failed: code-review answer rejected twice — first answer: findings[0].lens: not a lens; retry: the session's final message is not JSON",
+      `help: to retry, run \`phax review-code ${SHORT_NAME} --headless\``,
     ]);
   });
 
@@ -274,7 +275,8 @@ describe("runReviewCode --headless", () => {
     await runReviewCode(SHORT_NAME, { headless: true }, out);
 
     expect(errors).toEqual([
-      `Code review failed: no answer. To retry, run: phax review-code other-ns.${SHORT_NAME} --headless`,
+      "the code review failed: no answer",
+      `help: to retry, run \`phax review-code other-ns.${SHORT_NAME} --headless\``,
     ]);
   });
 

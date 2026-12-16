@@ -147,7 +147,7 @@ function planLedger(
       return yield* Effect.fail(
         unreadableLedger(
           ledgerPath,
-          `${ledgerPath}: not valid JSON — fix it or restore it from git`,
+          `${ledgerPath}: not valid JSON\nhelp: fix it or restore it from git`,
         ),
       );
     }
@@ -163,7 +163,7 @@ function planLedger(
       if (recordFile === null) {
         return yield* Effect.fail(
           new ApprovalMigrationRefusedError({
-            message: `${ledgerPath}: entry ${artifact} is not a live ${kind} path — remove the entry, then rerun`,
+            message: `${ledgerPath}: entry \`${artifact}\` is not a live ${kind} path\nhelp: remove the entry, then rerun`,
             path: ledgerPath,
           }),
         );
@@ -172,7 +172,7 @@ function planLedger(
         Effect.catchTag("ApprovalRecordUnreadableError", () =>
           Effect.fail(
             new ApprovalMigrationRefusedError({
-              message: `${ledgerPath}: entry ${artifact} cannot migrate — ${recordFile} already exists and is unreadable; delete it or restore it from git, then rerun`,
+              message: `${ledgerPath}: entry \`${artifact}\` cannot migrate, because \`${recordFile}\` already exists and cannot be read\nhelp: delete it or restore it from git, then rerun`,
               path: recordFile,
             }),
           ),
@@ -181,7 +181,7 @@ function planLedger(
       if (existing !== null && existing !== content) {
         return yield* Effect.fail(
           new ApprovalMigrationRefusedError({
-            message: `${ledgerPath}: entry ${artifact} cannot migrate — ${recordFile} already holds a different record; delete it or make it match the entry, then rerun`,
+            message: `${ledgerPath}: entry \`${artifact}\` cannot migrate, because \`${recordFile}\` already holds a different record\nhelp: delete it or make it match the entry, then rerun`,
             path: recordFile,
           }),
         );

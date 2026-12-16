@@ -624,7 +624,7 @@ describe("the spec document's traceability", () => {
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expect(result.error.path).toBe("acceptanceCriteria.0.refs.0");
-      expect(result.error.message).toContain('"no-such-requirement" names no requirement');
+      expect(result.error.message).toContain("`no-such-requirement` names no requirement");
     }
     expect(Result.isFailure(decodeSpecDocumentFile(dangling))).toBe(true);
   });

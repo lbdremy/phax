@@ -105,11 +105,11 @@ export function readPhaxJsonObject(
     } catch (e) {
       return {
         kind: "unreadable",
-        reason: `is not valid JSON (${e instanceof Error ? e.message : String(e)})`,
+        reason: `not valid JSON (${e instanceof Error ? e.message : String(e)})`,
       } as const;
     }
     if (!Predicate.isObject(raw)) {
-      return { kind: "unreadable", reason: "is not a JSON object" } as const;
+      return { kind: "unreadable", reason: "not a JSON object" } as const;
     }
     return { kind: "object", raw } as const;
   });
@@ -154,7 +154,7 @@ export function declaredCodeRoot(
     root === null
       ? Effect.fail(
           new ConfigValidationError({
-            message: `${configPath}: declares no "code"`,
+            message: `${configPath}: declares no \`code\``,
             path: configPath,
           }),
         )
@@ -188,7 +188,7 @@ export function resolveApprovalCodeLink(input: {
     if (read.kind === "unreadable") {
       return yield* Effect.fail(
         new ConfigValidationError({
-          message: `Cannot tell whether this project declares a code link: "${configPath}" ${read.reason}`,
+          message: `cannot tell whether this project declares a code link\n  ${configPath}: ${read.reason}`,
           path: configPath,
         }),
       );

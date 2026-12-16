@@ -560,7 +560,7 @@ export function transitionArtifact(
           sidecarPath: sidecar.path,
           problem: describeDisagreement(sidecar.agreement),
           remedy: unmigrated
-            ? `Run \`phax artifact migrate-documents\` first, to rewrite ${sidecar.path} at its current shape.`
+            ? `run \`phax artifact migrate-documents\` first, to rewrite \`${sidecar.path}\` at its current shape`
             : sidecarRemedy(kind, slug, sidecar.path),
         }),
       );
@@ -655,7 +655,7 @@ export function transitionArtifact(
           return yield* Effect.fail(
             new ArtifactValidationError({
               path: repoRelPath,
-              message: `${repoRelPath} declares Source-Spec: ${declaration.path}, but no spec exists at that path or its archive counterpart`,
+              message: `\`${repoRelPath}\` declares Source-Spec \`${declaration.path}\`, but no spec exists at that path or its archive counterpart`,
             }),
           );
         }
@@ -772,7 +772,7 @@ export function transitionArtifact(
         return yield* Effect.fail(
           new ArtifactValidationError({
             path: repoRelPath,
-            message: `Cannot archive ${repoRelPath}: destination ${occupied} already exists. Remove or rename it first.`,
+            message: `\`${repoRelPath}\` cannot be archived, because its destination \`${occupied}\` already exists\nhelp: remove or rename it first`,
           }),
         );
       }
@@ -916,7 +916,7 @@ export function checkPlanRunnable(
         new PlanNotApprovedError({
           path: planPath,
           status: "missing",
-          message: `${planPath} has no frontmatter block. Add a YAML frontmatter block with "status: Approved" (via phax artifact approve) before running.`,
+          message: `\`${planPath}\` has no frontmatter block\nhelp: add a YAML frontmatter block with \`status: Approved\` (via \`phax artifact approve\`) before running`,
         }),
       );
     }
@@ -944,7 +944,7 @@ export function checkPlanRunnable(
         new PlanNotApprovedError({
           path: planPath,
           status,
-          message: `${planPath} has status "${status}" which disagrees with its location (${terminal ? "expected it under archive/" : "expected it outside archive/"}).`,
+          message: `\`${planPath}\` has status \`${status}\`, which disagrees with its location\n  ${terminal ? "the status expects it under `archive/`" : "the status expects it outside `archive/`"}`,
         }),
       );
     }
@@ -961,20 +961,20 @@ function refusalFor(planPath: string, status: PlanStatus): PlanNotApprovedError 
       return new PlanNotApprovedError({
         path: planPath,
         status,
-        message: `${planPath} is still in Draft status. Approve it (phax artifact approve) before running.`,
+        message: `\`${planPath}\` is still in Draft status\nhelp: approve it (\`phax artifact approve\`) before running`,
       });
     case "Stale":
       return new PlanNotApprovedError({
         path: planPath,
         status,
-        message: `${planPath} is Stale. Re-plan and re-approve it before running.`,
+        message: `\`${planPath}\` is Stale\nhelp: re-plan and re-approve it before running`,
       });
     case "Abandoned":
     case "Completed":
       return new PlanNotApprovedError({
         path: planPath,
         status,
-        message: `${planPath} is ${status}, a retired plan that cannot be run.`,
+        message: `\`${planPath}\` is ${status}, a retired plan that cannot be run`,
       });
   }
 }

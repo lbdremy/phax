@@ -339,7 +339,7 @@ export function decideVerdicts(
     if (source.kind === "stdin" && (yield* terminal.stdinIsTerminal)) {
       return yield* refused(
         "verdicts-file",
-        "--verdicts - reads the verdicts from a pipe; pipe a file or pass its path",
+        "`--verdicts -` reads the verdicts from a pipe, and stdin is a terminal\nhelp: pipe a file or pass its path",
       );
     }
     const text =
@@ -350,7 +350,7 @@ export function decideVerdicts(
               Effect.mapError((e) =>
                 refused(
                   "verdicts-file",
-                  `cannot read the verdicts from stdin: ${e.message} — pipe the file again or pass its path`,
+                  `the verdicts cannot be read from stdin: ${e.message}\nhelp: pipe the file again or pass its path`,
                 ),
               ),
             )
@@ -358,7 +358,7 @@ export function decideVerdicts(
               .readText(source.path)
               .pipe(
                 Effect.mapError((e) =>
-                  refused("verdicts-file", `cannot read ${source.path}: ${e.message}`),
+                  refused("verdicts-file", `\`${source.path}\` cannot be read: ${e.message}`),
                 ),
               );
     const file = parseVerdictsFile(text);
@@ -366,7 +366,7 @@ export function decideVerdicts(
       const { path: at, message } = file.failure;
       return yield* refused(
         "verdicts-file",
-        `${label} is not a valid verdicts file — ${at.length > 0 ? `${at}: ` : ""}${message}`,
+        `\`${label}\` does not read as a verdicts file\n  ${at.length > 0 ? `${at}: ` : ""}${message}`,
       );
     }
     const facts: readonly QuestionFacts[] =
@@ -384,14 +384,14 @@ export function decideVerdicts(
     if (declared !== null && (Result.isFailure(declared) || declared.success.kind !== "operator")) {
       return yield* refused(
         Result.isFailure(declared) ? "by" : "by-machine",
-        `--by ${input.by ?? ""} — a verdict always comes from the operator; pass ${BY_OPERATOR}`,
+        `\`--by\` \`${input.by ?? ""}\` is not the operator, and a verdict always comes from the operator\nhelp: pass ${BY_OPERATOR}`,
       );
     }
     const stdinIsTerminal = yield* terminal.stdinIsTerminal;
     if (declared === null && !stdinIsTerminal) {
       return yield* refused(
         "no-by",
-        `no terminal and no --by — pass ${BY_OPERATOR}: a verdict always comes from the operator`,
+        `no terminal and no \`--by\`, and a verdict always comes from the operator\nhelp: pass ${BY_OPERATOR}`,
       );
     }
     const arbiter = resolveArbiterFacts({
@@ -667,7 +667,7 @@ function concludeVerdicts(
       changed: (changedPath) =>
         refused(
           "changed",
-          `${changedPath} changed while the decide session ran — its change is left in place; rerun decide`,
+          `\`${changedPath}\` changed while the decide session ran, and its change is left in place\nhelp: rerun decide`,
         ),
     });
     return { paths: landed.paths, verdicts: accepted.verdicts, diff, commit: landed.commit };

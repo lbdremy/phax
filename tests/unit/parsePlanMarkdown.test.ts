@@ -474,11 +474,11 @@ describe("the ## Gate profile declaration", () => {
   });
 
   it.each([
-    ["no section", null, "the plan declares no gate profile (## Gate profile)"],
+    ["no section", null, "the plan declares no gate profile in `## Gate profile`"],
     [
       "two ids",
       "`light` `standard`",
-      "the plan declares more than one gate profile (## Gate profile)",
+      "the plan declares more than one gate profile in `## Gate profile`",
     ],
   ])(
     "reports %s as one plan-level structure error before the required commands",
@@ -486,7 +486,7 @@ describe("the ## Gate profile declaration", () => {
       const md = makePlan({ gateProfile: text, requiredCommands: "" });
       expect(collectPlanStructureErrors(md)).toEqual([
         { phase: null, message },
-        { phase: null, message: `"Required commands" section has no list` },
+        { phase: null, message: "the `## Required commands` section has no list" },
       ]);
       const read = readPlanDeterministic(md);
       if (Result.isSuccess(read)) throw new Error("unexpected success");
@@ -566,9 +566,9 @@ describe("collectPlanStructureErrors", () => {
     const errors = collectPlanStructureErrors(md);
 
     expect(errors).toEqual([
-      { phase: "phase-02", message: `missing "### Planned files to edit" section` },
-      { phase: "phase-03", message: `missing "Recommended effort:" value` },
-      { phase: "phase-03", message: `empty commit subject` },
+      { phase: "phase-02", message: "the `### Planned files to edit` section is missing" },
+      { phase: "phase-03", message: "the `Recommended effort:` line has no value" },
+      { phase: "phase-03", message: "the commit subject is empty" },
     ]);
   });
 
@@ -602,7 +602,9 @@ describe("collectPlanStructureErrors", () => {
     const result = extractPlanDeterministic(md);
     expect(Result.isFailure(result)).toBe(true);
     if (Result.isFailure(result)) {
-      expect(result.failure.message).toBe(`phase-02: missing "### Planned files to edit" section`);
+      expect(result.failure.message).toBe(
+        "phase-02: the `### Planned files to edit` section is missing",
+      );
     }
   });
 
@@ -620,7 +622,7 @@ describe("collectPlanStructureErrors", () => {
 
     expect(errors).toContainEqual({
       phase: null,
-      message: `missing "## Required commands" section`,
+      message: "the `## Required commands` section is missing",
     });
   });
 });

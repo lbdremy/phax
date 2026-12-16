@@ -105,7 +105,7 @@ export function readEstimatePlan(
     const unparseable = (reason: string) =>
       new PlanUnparseableError({
         path: repoRelPath,
-        message: `${repoRelPath} cannot be parsed: ${reason}. Run \`phax plans lint ${repoRelPath}\` for every finding.`,
+        message: `\`${repoRelPath}\` cannot be parsed: ${reason}\nhelp: run \`phax plans lint ${repoRelPath}\` for every finding`,
       });
     // A departing test line is left out and never blocks the estimate, and the
     // gate profile is not read: a plan written before `## Gate profile` is sized.

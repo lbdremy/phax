@@ -220,16 +220,16 @@ describe("resolvePlanLink", () => {
   });
 
   it.each([
-    ["is not JSON", "{ not json", "is not valid JSON"],
-    ["is not a JSON object", "[]", "is not a JSON object"],
-    ["declares code with no root string", JSON.stringify({ code: "code" }), '"root" string'],
+    ["is not JSON", "{ not json", "not valid JSON"],
+    ["is not a JSON object", "[]", "not a JSON object"],
+    ["declares code with no root string", JSON.stringify({ code: "code" }), "`root` string"],
   ])(
     "refuses a plan of docs/plans/ whose process phax.json %s: phax cannot tell whether it is linked",
     async (_name, config, reason) => {
       const layout = build({ config });
       const text = await refusal(layout.codeRepo, join(layout.processRepo, PLAN_REL));
       expect(text).toContain(join(layout.processRepo, "phax.json"));
-      expect(text).toContain(`Cannot tell whether ${PLAN_REL} is linked to this repository`);
+      expect(text).toContain(`cannot tell whether \`${PLAN_REL}\` is linked to this repository`);
       expect(text).toContain(reason);
     },
   );

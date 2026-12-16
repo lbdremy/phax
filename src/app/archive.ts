@@ -60,7 +60,10 @@ export function archive(
     if (lockStatus.kind === "active") {
       return yield* Effect.fail(
         new LockConflictError({
-          message: `Run "${qualifiedKey}" is locked by pid ${lockStatus.pid}. Release the lock first or use phax unlock.`,
+          message: [
+            `run \`${qualifiedKey}\` is locked by pid ${lockStatus.pid}`,
+            "help: release the lock first, or use `phax unlock`",
+          ].join("\n"),
           shortName: qualifiedKey,
           lockPath: join(stateRoot, "locks", `${qualifiedKey}.lock`),
           lockingPid: lockStatus.pid,
@@ -89,7 +92,11 @@ export function archive(
         if (!isClean) {
           return yield* Effect.fail(
             new ArchiveBlockedByDirtyWorktreeError({
-              message: `Worktree at "${worktreePath}" has uncommitted changes. Commit or stash changes, or use --force.`,
+              message: [
+                "the worktree has uncommitted changes",
+                `  at: ${worktreePath}`,
+                "help: commit or stash the changes, or use `--force`",
+              ].join("\n"),
               worktreePath,
             }),
           );
@@ -142,7 +149,7 @@ export function archive(
     if (result.disposition !== "Handled") {
       return yield* Effect.fail(
         new ArchiveRefusedError({
-          message: `Run "${qualifiedKey}" ${result.reason ?? "cannot be archived"}.`,
+          message: `run \`${qualifiedKey}\` ${result.reason ?? "cannot be archived"}`,
           shortName: qualifiedKey,
           state: result.stateBefore.run,
         }),

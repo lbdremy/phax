@@ -64,17 +64,19 @@ const VERDICTS_FORMAT = "decide-verdicts";
 // Why a verdicts file's `$schema` is not the current shape, or undefined.
 export function verdictsStampViolation(json: Record<string, unknown>): string | undefined {
   const reads = schemaUrl(VERDICTS_FORMAT, CURRENT_STAMPS[VERDICTS_FORMAT]);
-  if (!Object.hasOwn(json, "$schema")) return `the file carries no $schema — phax reads ${reads}`;
+  if (!Object.hasOwn(json, "$schema")) {
+    return `the file carries no \`$schema\`, and phax reads \`${reads}\``;
+  }
   const read = json["$schema"];
   const named = parseSchemaUrl(read);
   if (named === undefined) {
-    return `$schema ${JSON.stringify(read)} is not a phax schema URL — phax reads ${reads}`;
+    return `\`$schema\` \`${JSON.stringify(read)}\` is not a phax schema URL, and phax reads \`${reads}\``;
   }
   if (named.formatId !== VERDICTS_FORMAT) {
-    return `$schema ${String(read)} names ${named.formatId}, not ${VERDICTS_FORMAT} — phax reads ${reads}`;
+    return `\`$schema\` \`${String(read)}\` names \`${named.formatId}\`, not \`${VERDICTS_FORMAT}\`, and phax reads \`${reads}\``;
   }
   if (named.release !== CURRENT_STAMPS[VERDICTS_FORMAT]) {
-    return `$schema ${String(read)} names ${VERDICTS_FORMAT} ${named.release}, not its current shape — phax reads ${reads}`;
+    return `\`$schema\` \`${String(read)}\` names \`${VERDICTS_FORMAT}\` ${named.release}, not its current shape, and phax reads \`${reads}\``;
   }
   return undefined;
 }
@@ -102,7 +104,7 @@ export function parseVerdictsFile(text: string): Result.Result<VerdictsFile, Ver
   if (!isObject(json)) {
     return Result.fail({
       path: "",
-      message: `the file is not a JSON object — phax reads ${reads}`,
+      message: `the file is not a JSON object, and phax reads \`${reads}\``,
     });
   }
   const stampViolation = verdictsStampViolation(json);
@@ -112,7 +114,7 @@ export function parseVerdictsFile(text: string): Result.Result<VerdictsFile, Ver
   if (Array.isArray(given) && given.length === 0) {
     return Result.fail({
       path: "verdicts",
-      message: "the list is empty — give at least one verdict",
+      message: "the list is empty, so give at least one verdict",
     });
   }
   return Result.mapError(decodeCurrentDecideVerdicts(json), firstParseIssue);
@@ -245,8 +247,8 @@ function namesAnotherArtifact(given: string, artifactPath: string): boolean {
 
 function optionsText(optionIds: readonly string[]): string {
   return optionIds.length === 0
-    ? OTHER_OPTION_ID
-    : `${optionIds.join(", ")}, or ${OTHER_OPTION_ID}`;
+    ? `\`${OTHER_OPTION_ID}\``
+    : `${optionIds.map((id) => `\`${id}\``).join(", ")}, or \`${OTHER_OPTION_ID}\``;
 }
 
 /**
@@ -282,7 +284,10 @@ export function bindVerdictsAt(input: {
       path: ["artifact"],
       expected: `the artifact's path, ${artifactPath}`,
       problem: `names ${file.artifact}, not ${artifactPath}`,
-      message: `${label} is for the artifact ${file.artifact}, not ${artifactPath} — a verdicts file names the artifact it is decided for`,
+      message: [
+        `${label} is for the artifact \`${file.artifact}\`, not \`${artifactPath}\``,
+        "  a verdicts file names the artifact it is decided for",
+      ].join("\n"),
     });
   }
   const ids = questions.map((q) => q.id);
@@ -293,7 +298,10 @@ export function bindVerdictsAt(input: {
         path: ["verdicts", index, "question"],
         expected: `a question id of the artifact: ${ids.join(", ") || "none"}`,
         problem: `names ${question}, which is no question of the artifact`,
-        message: `${label} names ${question}, which is no question of the artifact — its questions are ${ids.join(", ") || "none"}`,
+        message: [
+          `${label} names \`${question}\`, which is no question of the artifact`,
+          `  the artifact's questions are ${ids.map((id) => `\`${id}\``).join(", ") || "none"}`,
+        ].join("\n"),
       });
     }
   }
@@ -304,7 +312,7 @@ export function bindVerdictsAt(input: {
         path: ["verdicts", index, "question"],
         expected: "a question no other verdict names",
         problem: `names ${question} a second time`,
-        message: `${label} names ${question} twice`,
+        message: `${label} names \`${question}\` twice`,
       });
     }
     seen.add(question);
@@ -317,7 +325,10 @@ export function bindVerdictsAt(input: {
         path: ["verdicts", index, "chosen"],
         expected: `an option id of ${question}`,
         problem: `is not an option of ${question}`,
-        message: `${label} chooses ${chosen} for ${question} — its options: ${optionsText(facts.optionIds)}`,
+        message: [
+          `${label} chooses \`${chosen}\` for \`${question}\`, which is not one of its options`,
+          `  the options of \`${question}\` are ${optionsText(facts.optionIds)}`,
+        ].join("\n"),
       });
     }
   }
@@ -332,7 +343,11 @@ export function bindVerdictsAt(input: {
         path: ["verdicts", index, "note"],
         expected: `a note: ${verdict.chosen} departs from the recommendation ${facts.recommendation}`,
         problem: `is null, and ${verdict.chosen} departs from ${facts.id}'s recommendation ${facts.recommendation}`,
-        message: `${label} chooses ${verdict.chosen} for ${facts.id}, which departs from its recommendation ${facts.recommendation}, with no note — a departing verdict needs a note`,
+        message: [
+          `${label} chooses \`${verdict.chosen}\` for \`${facts.id}\` with no note`,
+          `  \`${verdict.chosen}\` departs from the recommendation \`${facts.recommendation}\`, and a departing verdict needs a note`,
+          "help: give the verdict a note",
+        ].join("\n"),
       });
     }
     if (verdict.note === null && facts.rationale.trim().length === 0) {
@@ -340,7 +355,10 @@ export function bindVerdictsAt(input: {
         path: ["verdicts", index, "note"],
         expected: `a note: ${facts.id} has no rationale to stand as its why`,
         problem: `is null, and ${facts.id} has no rationale to stand as its why`,
-        message: `${label} gives ${facts.id} no note, and ${facts.id} has no rationale to stand as its why — give the verdict a note, or write the question's rationale`,
+        message: [
+          `${label} gives \`${facts.id}\` no note, and \`${facts.id}\` has no rationale to stand as its why`,
+          "help: give the verdict a note, or write the question's rationale",
+        ].join("\n"),
       });
     }
     verdicts.push({
@@ -465,7 +483,7 @@ function operatorBy(operator: { readonly name: string }) {
 
 function unlistedPrinciple(id: string, principleIds: ReadonlySet<string>): string {
   const loaded = [...principleIds];
-  return `"${id}" is no principle id of the loaded doctrine (${loaded.length === 0 ? "none" : loaded.join(", ")})`;
+  return `\`${id}\` is no principle id of the loaded doctrine, whose ids are ${loaded.length === 0 ? "none" : loaded.map((p) => `\`${p}\``).join(", ")}`;
 }
 
 /**
@@ -478,23 +496,23 @@ function unlistedPrinciple(id: string, principleIds: ReadonlySet<string>): strin
 function revisedViolation(given: BoundVerdict, revised: readonly string[]): string | undefined {
   if (given.departs) {
     return revised.length === 0
-      ? `"${given.chosen}" departs from the recommendation "${given.recommendation}": name the body sections it revised`
+      ? `\`${given.chosen}\` departs from the recommendation \`${given.recommendation}\`, so name the body sections it revised`
       : undefined;
   }
   switch (given.restores) {
     case "revised":
       return revised.length === 0
-        ? `"${given.chosen}" restores the recommendation after a verdict that departed and revised the body: name the body sections it restores`
+        ? `\`${given.chosen}\` restores the recommendation after a verdict that departed and revised the body, so name the body sections it restores`
         : undefined;
     case "unrevised":
       return revised.length > 0
-        ? `"${given.chosen}" restores the recommendation after a verdict that departed and revised nothing: its revised is []`
+        ? `\`${given.chosen}\` restores the recommendation after a verdict that departed and revised nothing, so its \`revised\` is \`[]\``
         : undefined;
     case "unrecorded":
       return undefined;
     case null:
       return revised.length > 0
-        ? `"${given.chosen}" follows the recommendation: its revised is []`
+        ? `\`${given.chosen}\` follows the recommendation, so its \`revised\` is \`[]\``
         : undefined;
   }
 }
@@ -525,7 +543,7 @@ function firstTranscriptionViolation(input: {
       if (stillOpen !== undefined) {
         return refusal(
           [...stillOpen.path, "id"],
-          `"${question.id}" is named in the verdicts file: it is arbitrated`,
+          `\`${question.id}\` is named in the verdicts file, so it is arbitrated`,
         );
       }
       continue;
@@ -534,14 +552,14 @@ function firstTranscriptionViolation(input: {
       const moved = afterArbitrated.get(question.id);
       return refusal(
         moved === undefined ? [...after.basePath, "arbitratedQuestions"] : [...moved.path, "id"],
-        `"${question.id}" is not named in the verdicts file: it stays open`,
+        `\`${question.id}\` is not named in the verdicts file, so it stays open`,
       );
     }
     const violation = unchanged(
       question,
       stillOpen.question,
       stillOpen.path,
-      `"${question.id}" is not named in the verdicts file: it stays as it was`,
+      `\`${question.id}\` is not named in the verdicts file, so it stays as it was`,
     );
     if (violation !== undefined) return violation;
   }
@@ -559,7 +577,7 @@ function firstTranscriptionViolation(input: {
       const reopened = afterOpen.get(question.id);
       return refusal(
         reopened === undefined ? [...after.basePath, "openQuestions"] : [...reopened.path, "id"],
-        `"${question.id}" is arbitrated: it stays in arbitratedQuestions`,
+        `\`${question.id}\` is arbitrated, so it stays in \`arbitratedQuestions\``,
       );
     }
     if (named.has(question.id)) continue;
@@ -567,7 +585,7 @@ function firstTranscriptionViolation(input: {
       question,
       stillArbitrated.question,
       stillArbitrated.path,
-      `"${question.id}" is arbitrated and not named in the verdicts file: it stays as it was`,
+      `\`${question.id}\` is arbitrated and not named in the verdicts file, so it stays as it was`,
     );
     if (violation !== undefined) return violation;
   }
@@ -596,8 +614,8 @@ function firstTranscriptionViolation(input: {
         question[field],
         [...path, field],
         field === "options"
-          ? `a decided question keeps its options (${optionIds.join(", ")})`
-          : `a decided question keeps its ${field}`,
+          ? `a decided question keeps its options, which are ${optionIds.map((id) => `\`${id}\``).join(", ")}`
+          : `a decided question keeps its \`${field}\``,
       );
       if (violation !== undefined) return violation;
     }
@@ -605,13 +623,13 @@ function firstTranscriptionViolation(input: {
     if (verdict.kind !== "decided") {
       return refusal(
         [...path, "verdict", "kind"],
-        `"${question.id}" was decided from the verdicts file: its verdict is decided, never lifted`,
+        `\`${question.id}\` was decided from the verdicts file, so its verdict is \`decided\`, never \`lifted\``,
       );
     }
     if (verdict.chosen !== given.chosen) {
       return refusal(
         [...path, "verdict", "chosen"],
-        `"${verdict.chosen}" is not "${given.chosen}", the option the verdicts file gives for "${question.id}" (its options: ${optionsText(optionIds)})`,
+        `\`${verdict.chosen}\` is not \`${given.chosen}\`, the option the verdicts file gives for \`${question.id}\`, whose options are ${optionsText(optionIds)}`,
       );
     }
     const expectedAbandoned = optionIds.filter((id) => id !== given.chosen);
@@ -621,7 +639,7 @@ function firstTranscriptionViolation(input: {
     ) {
       return refusal(
         [...path, "verdict", "abandoned"],
-        `a verdict abandons every listed option it does not choose (${expectedAbandoned.join(", ") || "none"})`,
+        `a verdict abandons every listed option it does not choose, which here is ${expectedAbandoned.map((id) => `\`${id}\``).join(", ") || "none"}`,
       );
     }
     const expectedHistory =
@@ -632,8 +650,8 @@ function firstTranscriptionViolation(input: {
       return refusal(
         [...path, "history"],
         earlierArbitrated === undefined
-          ? `"${question.id}" was open: its history is []`
-          : `"${question.id}" was re-arbitrated: its history is its earlier history, then its previous verdict`,
+          ? `\`${question.id}\` was open, so its \`history\` is \`[]\``
+          : `\`${question.id}\` was re-arbitrated, so its \`history\` is its earlier history, then its previous verdict`,
       );
     }
   }
@@ -668,7 +686,7 @@ function firstTranscriptionViolation(input: {
     if (differs !== undefined) {
       return refusal(
         differs,
-        "no verdict of the file departs from its recommendation, or restores it with revised sections: the body stays as it was",
+        "no verdict of the file departs from its recommendation, or restores it with revised sections, so the body stays as it was",
       );
     }
   }
@@ -696,7 +714,7 @@ function changedOptions(original: SidecarDocument, answer: unknown): RevisionRef
       if (options === undefined || sameJson(entry["options"], options)) continue;
       return refusal(
         [...before.basePath, key, i, "options"],
-        `"${entry["id"]}" keeps its options (${options.map((o) => o.id).join(", ")}) exactly: never add, drop or change one — a choice off the list is \`${OTHER_OPTION_ID}\``,
+        `\`${entry["id"]}\` keeps exactly its options ${options.map((o) => `\`${o.id}\``).join(", ")}, so never add, drop or change one, and a choice off the list is \`${OTHER_OPTION_ID}\``,
       );
     }
   }
@@ -837,14 +855,14 @@ export function checkHandTranscription(input: {
     const given = named.get(id);
     if (given === undefined) {
       return Result.fail(
-        refusal(["decisions", i, "id"], `"${id}" is not named in the verdicts file`),
+        refusal(["decisions", i, "id"], `\`${id}\` is not named in the verdicts file`),
       );
     }
     if (verdict.chosen !== given.chosen) {
       return Result.fail(
         refusal(
           ["decisions", i, "verdict", "chosen"],
-          `"${verdict.chosen}" is not "${given.chosen}", the option the verdicts file gives for "${id}"`,
+          `\`${verdict.chosen}\` is not \`${given.chosen}\`, the option the verdicts file gives for \`${id}\``,
         ),
       );
     }
@@ -856,7 +874,7 @@ export function checkHandTranscription(input: {
   for (const { question } of bound.verdicts) {
     if (!handAnswer.decisions.some(({ id }) => id === question)) {
       return Result.fail(
-        refusal(["decisions"], `"${question}" is named in the verdicts file: decide it`),
+        refusal(["decisions"], `\`${question}\` is named in the verdicts file, so decide it`),
       );
     }
   }

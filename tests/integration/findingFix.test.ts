@@ -234,7 +234,7 @@ describe("phax finding fix", () => {
 
     const result = await fix(["F1", "--by", "operator", "--", "src/app/gate.ts"]);
     expect(result.code).toBe(1);
-    expect(result.err).toContain("add a records key to phax.json");
+    expect(result.err).toContain("add a `records` key to `phax.json`");
     expect(runHead()).toBe(before);
     expect(recordsHead()).toBe(recordsBefore);
 

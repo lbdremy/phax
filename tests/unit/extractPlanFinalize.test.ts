@@ -256,7 +256,7 @@ describe("finalizeExtractedPlan", () => {
     const planMd = PLAN_MD_ONE_PHASE.replace(DECLARED.join("\n"), "");
     const result = finalizeExtractedPlan(makeExtracted(), planMd);
     if (Result.isSuccess(result)) throw new Error("unexpected Right");
-    expect(result.failure.message).toBe("the plan declares no gate profile (## Gate profile)");
+    expect(result.failure.message).toBe("the plan declares no gate profile in `## Gate profile`");
   });
 
   it("preserves titles with double quotes", () => {

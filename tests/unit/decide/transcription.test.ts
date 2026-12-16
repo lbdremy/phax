@@ -248,7 +248,7 @@ describe("a transcription is refused (§5.15)", () => {
     );
     expect(refusal.path).toBe("arbitratedQuestions[0].options");
     expect(refusal.message).toContain("q-names");
-    expect(refusal.message).toContain("by-date, by-run");
+    expect(refusal.message).toContain("`by-date`, `by-run`");
     expect(refusal.message).not.toContain("history");
   });
 

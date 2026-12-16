@@ -145,14 +145,14 @@ describe("decodeAuthoredSpecDocument", () => {
       then: "t",
       refs: ["5.9"],
     });
-    expect(rejection(doc)).toBe('acceptanceCriteria[2].refs[0]: "5.9" names no requirement');
+    expect(rejection(doc)).toBe("acceptanceCriteria[2].refs[0]: `5.9` names no requirement");
   });
 
   it("rejects a requirement no criterion covers", () => {
     const doc = validSpecDocument();
     doc.acceptanceCriteria[1]!.refs = ["5.1"];
     expect(rejection(doc)).toBe(
-      'requirements[1].id: "5.2" is referenced by no acceptance criterion',
+      "requirements[1].id: `5.2` is referenced by no acceptance criterion",
     );
   });
 
@@ -166,7 +166,7 @@ describe("decodeAuthoredSpecDocument", () => {
     const doc = validSpecDocument();
     doc.openQuestions[0]!.recommendation = "hybrid";
     expect(rejection(doc)).toBe(
-      'openQuestions[0].recommendation: "hybrid" names none of the question\'s options (manual, auto)',
+      "openQuestions[0].recommendation: `hybrid` names none of the question's options, which are `manual`, `auto`",
     );
   });
 
@@ -174,7 +174,7 @@ describe("decodeAuthoredSpecDocument", () => {
     const doc = validSpecDocument();
     doc.requirements[1]!.id = "5.1";
     expect(rejection(doc)).toBe(
-      'requirements[1].id: "5.1" duplicates the requirement id at index 0',
+      "requirements[1].id: `5.1` duplicates the requirement id at index 0",
     );
   });
 
@@ -182,7 +182,7 @@ describe("decodeAuthoredSpecDocument", () => {
     const doc = validSpecDocument();
     doc.openQuestions.push({ ...doc.openQuestions[0]! });
     expect(rejection(doc)).toBe(
-      'openQuestions[1].id: "Q1" duplicates the question id at openQuestions[0]',
+      "openQuestions[1].id: `Q1` duplicates the question id at `openQuestions[0]`",
     );
   });
 
@@ -190,7 +190,7 @@ describe("decodeAuthoredSpecDocument", () => {
     const doc = validSpecDocument();
     doc.openQuestions[0]!.options[1]!.id = "manual";
     expect(rejection(doc)).toBe(
-      'openQuestions[0].options[1].id: "manual" duplicates the option id at index 0',
+      "openQuestions[0].options[1].id: `manual` duplicates the option id at index 0",
     );
   });
 
@@ -264,7 +264,7 @@ describe("decodeAuthoredSpecDocument", () => {
   it("rejects an authoring answer carrying an arbitrated question, at its first entry (§5.60)", () => {
     const doc = { ...validSpecDocument(), arbitratedQuestions: [liftedQuestion()] };
     expect(rejection(doc)).toBe(
-      "arbitratedQuestions[0]: an authoring session returns open questions only: arbitratedQuestions must be []",
+      "arbitratedQuestions[0]: an authoring session returns open questions only, so `arbitratedQuestions` must be `[]`",
     );
   });
 });
@@ -353,7 +353,7 @@ describe("decodeSpecDocumentFile", () => {
     const question = liftedQuestion();
     question.verdict["abandoned"] = [];
     expect(fileRejection(sidecar([question]))).toBe(
-      'arbitratedQuestions[0].verdict.abandoned: misses "keep-20": a verdict abandons every option it does not choose',
+      "arbitratedQuestions[0].verdict.abandoned: misses `keep-20`, but a verdict abandons every option it does not choose",
     );
   });
 });

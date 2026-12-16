@@ -716,11 +716,11 @@ describe("plansStalenessReport", () => {
         path,
         result: {
           kind: "error",
-          message: `${path}: phase-01 test line 1 departs from the format: "add unit tests for the exporter" — run phax plans lint ${path}`,
+          message: `${path}: phase-01 test line 1 departs from the format: "add unit tests for the exporter"\nhelp: run \`phax plans lint ${path}\``,
         },
       },
     ]);
-    expect(renderStalenessReport(report)).toContain("run phax plans lint");
+    expect(renderStalenessReport(report)).toContain("run `phax plans lint");
     expect(backendImpl.completeCalls).toHaveLength(0);
   });
 
@@ -743,7 +743,7 @@ describe("plansStalenessReport", () => {
     expect(entry?.path).toBe("docs/plans/2609101240-malformed-plan.md");
     expect(entry?.result.kind).toBe("error");
     if (entry?.result.kind === "error") {
-      expect(entry.result.message).toContain("invalid frontmatter");
+      expect(entry.result.message).toContain("does not decode");
     }
     // Validation failed before extraction, so the backend was never engaged.
     expect(backendImpl.runCalls).toHaveLength(0);

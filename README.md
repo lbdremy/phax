@@ -295,7 +295,7 @@ The structure check also reports a phase that is missing from the phase numberin
 
 ```text
 docs/plans/2610161201-greet-plan.md: 1 error, 0 warnings
-error    structure  phase-02  no section for phase-02 in plan.md (expected a "## phase-02 — …" heading)
+error    structure  phase-02  plan.md has no section for `phase-02`, which needs a `## phase-02 — …` heading
 ```
 
 `phax run` and `phax resume` refuse a plan with a phase whose section they cannot find in plan.md. They look for the phase's `## phase-NN` heading or its `{#anchor}`. `phax run` refuses before the run is named. Both commands exit 11, and their refusal names the phase and `phax plans lint`.
@@ -1190,7 +1190,8 @@ phax asks git for the author and committer identity, which git resolves in its o
 
   ```console
   $ phax artifact approve docs/plans/2610051200-foo-plan.md
-  ✗ docs/plans/approvals.json is an approval ledger from an older phax — run `phax artifact migrate-approvals` first
+  ✗ `docs/plans/approvals.json` is an approval ledger from an older phax
+  help: run `phax artifact migrate-approvals` first
   $ phax artifact migrate-approvals
   docs/plans/approvals.json → 1 record file
     docs/plans/approvals/2606291247-smolvm-isolation-spike-plan.json

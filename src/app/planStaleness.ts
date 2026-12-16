@@ -133,7 +133,7 @@ export function computeStalenessForPlan(
         return yield* Effect.fail(
           new ArtifactValidationError({
             path: planPath,
-            message: `${planPath} declares Source-Spec: ${record.sourceSpec.path}, but no spec exists at that path or its archive counterpart`,
+            message: `\`${planPath}\` declares Source-Spec \`${record.sourceSpec.path}\`, but no spec exists at that path or its archive counterpart`,
           }),
         );
       }

@@ -109,7 +109,7 @@ function readDocument(
   try {
     parsed = JSON.parse(text);
   } catch (error) {
-    return Result.fail(`${label} is not JSON (${String(error)})`);
+    return Result.fail(`\`${label}\` is not JSON: ${String(error)}`);
   }
   if (kind === "code-review") {
     const read = readCodeReviewFile(label, parsed);
@@ -225,7 +225,7 @@ export function readRunReviews(input: {
         Effect.catch((error) => {
           unreadable.push({
             where: runFolder,
-            message: `could not list ${runFolder}: ${error.message}`,
+            message: `\`${runFolder}\` cannot be listed: ${error.message}`,
           });
           return Effect.succeed([] as readonly string[]);
         }),
@@ -243,7 +243,10 @@ export function readRunReviews(input: {
             return yield* fs.readText(file);
           }).pipe(
             Effect.catch((error) => {
-              unreadable.push({ where: file, message: `could not read ${file}: ${error.message}` });
+              unreadable.push({
+                where: file,
+                message: `\`${file}\` cannot be read: ${error.message}`,
+              });
               return Effect.succeed(null);
             }),
           );

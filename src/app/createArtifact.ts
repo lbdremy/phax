@@ -106,7 +106,7 @@ function resolveSourceSpec(
     if (classification === null || classification.kind !== "spec") {
       return yield* Effect.fail(
         new ArtifactCreationError({
-          message: `--spec ${sourceSpecPath} is not a spec path`,
+          message: `\`--spec\` \`${sourceSpecPath}\` is not a spec path`,
         }),
       );
     }
@@ -115,7 +115,7 @@ function resolveSourceSpec(
     const exists = yield* fs.exists(sourceSpecPath);
     if (!exists) {
       return yield* Effect.fail(
-        new ArtifactCreationError({ message: `--spec ${sourceSpecPath} does not exist` }),
+        new ArtifactCreationError({ message: `\`--spec\` \`${sourceSpecPath}\` does not exist` }),
       );
     }
 
@@ -124,7 +124,7 @@ function resolveSourceSpec(
     if (Result.isFailure(validated)) {
       return yield* Effect.fail(
         new ArtifactCreationError({
-          message: `--spec ${sourceSpecPath} is not a valid spec: ${validated.failure.message}`,
+          message: `\`--spec\` \`${sourceSpecPath}\` does not pass as a spec: ${validated.failure.message}`,
         }),
       );
     }
@@ -158,7 +158,7 @@ export function resolveArtifactTarget(
     if (!isSlug(input.slug)) {
       return yield* Effect.fail(
         new ArtifactCreationError({
-          message: `slug "${input.slug}" does not match [a-z0-9]+(-[a-z0-9]+)*`,
+          message: `slug \`${input.slug}\` does not match \`[a-z0-9]+(-[a-z0-9]+)*\``,
         }),
       );
     }
@@ -169,7 +169,7 @@ export function resolveArtifactTarget(
     if (parseArtifactName(input.kind, name) === null) {
       return yield* Effect.fail(
         new ArtifactCreationError({
-          message: `slug "${input.slug}" would name ${name}, which does not match ${artifactNameGrammar(input.kind)}`,
+          message: `slug \`${input.slug}\` would name \`${name}\`, which does not match \`${artifactNameGrammar(input.kind)}\``,
         }),
       );
     }
@@ -179,7 +179,9 @@ export function resolveArtifactTarget(
     const fs = yield* FileSystem;
     const targetExists = yield* fs.exists(path);
     if (targetExists) {
-      return yield* Effect.fail(new ArtifactCreationError({ message: `${path} already exists` }));
+      return yield* Effect.fail(
+        new ArtifactCreationError({ message: `\`${path}\` already exists` }),
+      );
     }
 
     const sourceSpec =

@@ -53,7 +53,7 @@ reads (the run's title and short name both come from the `# ` heading). The answ
 the `phax-plan-extraction` format (born at 0.32.0): a required `$schema`, then `plan` and
 `incomplete`, exactly one of them null. A model that still finds a required field missing
 answers `{"$schema": …, "plan": null, "incomplete": "<what>"}`, and phax reports that
-reason ("The extraction model found the plan incomplete: …") instead of a schema
+reason ("the extraction model found the plan incomplete: …") instead of a schema
 mismatch. An answer that is not the format (an older `{"version": 1, …}` shape, say) is
 refused once, naming every root-level issue, with no retry.
 

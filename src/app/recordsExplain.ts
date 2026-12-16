@@ -673,7 +673,7 @@ interface LoadedRecord {
 
 function malformed(prefix: string, sha: string, detail: string): GitError {
   return new GitError({
-    message: `Malformed ${prefix}record.json at ${sha}: ${detail}`,
+    message: `\`${prefix}record.json\` at \`${sha}\` is malformed: ${detail}`,
     command: "records explain",
   });
 }
@@ -695,7 +695,7 @@ function loadRecord(
     if (manifestEntry === undefined) {
       return yield* Effect.fail(
         new GitError({
-          message: `Record commit ${recordCommitSha} carries no ${prefix}record.json`,
+          message: `record commit \`${recordCommitSha}\` carries no \`${prefix}record.json\``,
           command: "records explain",
         }),
       );

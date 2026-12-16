@@ -108,7 +108,7 @@ describe("CLI error messages", { timeout: 30_000 }, () => {
       const result = runCli(["run", "--plan", planPath], repo);
       expect(result.status).not.toBe(0);
       const combined = (result.stderr ?? "") + (result.stdout ?? "");
-      expect(combined).toContain("../plan.md is still in Draft status");
+      expect(combined).toContain("`../plan.md` is still in Draft status");
       expect(combined).not.toMatch(/at\s+\S+:\d+:\d+/);
     });
   });

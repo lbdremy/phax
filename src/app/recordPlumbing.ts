@@ -240,7 +240,7 @@ export function commitRecordTree(input: CommitRecordTreeInput): Effect.Effect<
         return yield* Effect.fail(
           new GitError({
             ...written.failure,
-            message: `the records branch kept moving under other writers in ${input.repo}; record not written after ${MAX_WRITE_ATTEMPTS} attempts`,
+            message: `the record is not written after ${MAX_WRITE_ATTEMPTS} attempts, because the records branch kept moving under other writers in \`${input.repo}\``,
           }),
         );
       }

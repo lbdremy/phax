@@ -290,7 +290,9 @@ phax follows a named commit when it is on neither the run branch nor the base br
 phax records only when every named finding leads to the same single commit. When it finds no commit, several commits, or a different commit for each finding, it refuses before anything is written, and names the candidates it found:
 
 ```text
-✗ fix refused: 3fa91c2 is on neither phax/gate-retry--phase-03 nor main, and 2 commits of main carry gate-retry-1 F2: 8b04d6e, c11a0f3. Name one with --commit
+✗ fix refused: 3fa91c2 is on neither phax/gate-retry--phase-03 nor main
+  2 commits of main carry gate-retry-1 F2: 8b04d6e, c11a0f3
+help: name one with `--commit`
 ```
 
 ### Older fix commits
@@ -311,7 +313,7 @@ phax finding defer gate-retry F4 --to NEXT_STEPS.md --why "needs its own plan"
 
 - Only an operator dismisses or defers, so `--by machine:<grant>` is refused with `only an operator dismisses a finding`. `--by operator` is the default from a terminal, and it is required without one.
 - `--by operator` is a declaration that the caller makes, and phax does not check it. So a program without a terminal that passes it dismisses or defers as the committer that git config names. phax refuses it only inside its own phase sessions, where every fate command is refused.
-- `--why` is required and must not be empty. `--to` names a file tracked at HEAD, and otherwise the call fails with `<to> is not a tracked file`. phax reads the path from the current directory and records it relative to the repository root.
+- `--why` is required and must not be empty. `--to` names a file tracked at HEAD, and otherwise the call fails with ``` `<to>` is not a tracked file ```. phax reads the path from the current directory and records it relative to the repository root.
 - Several ids in one call write one record each, in the order named.
 - Both commands run on any run whose records exist, archived runs and `unrecorded` findings included.
 - A dismissal is a decided verdict. It chooses `dismiss` and abandons `fix` and `defer`. It gives the finding's suggestion as the case for fixing, or the message for a compliance finding.

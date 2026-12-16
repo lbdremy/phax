@@ -98,7 +98,7 @@ export function makePublishPrCommand(deps: PublishPrDeps = {}) {
         if (Result.isFailure(published)) {
           return yield* Effect.fail(
             new ReviewFailedError({
-              message: `Unexpected error during publication: ${published.failure.message}`,
+              message: `the publication failed with an unexpected error: ${published.failure.message}`,
               qualifiedName,
               crossProject,
             }),
@@ -109,7 +109,8 @@ export function makePublishPrCommand(deps: PublishPrDeps = {}) {
         if (publication.kind === "refused") {
           return yield* Effect.fail(
             new ReviewFailedError({
-              message: publication.failureReason ?? "publication.json was written by a newer phax",
+              message:
+                publication.failureReason ?? "`publication.json` was written by a newer phax",
               qualifiedName,
               crossProject,
             }),
@@ -119,8 +120,8 @@ export function makePublishPrCommand(deps: PublishPrDeps = {}) {
           return yield* Effect.fail(
             new ReviewFailedError({
               message:
-                `Publication failed: ${publication.failureReason ?? "unknown error"}. ` +
-                `To retry, run: phax publish-pr ${qualifiedName}`,
+                `the publication failed: ${publication.failureReason ?? "unknown error"}\n` +
+                `help: to retry, run \`phax publish-pr ${qualifiedName}\``,
               qualifiedName,
               crossProject,
             }),

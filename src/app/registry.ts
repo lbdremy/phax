@@ -26,7 +26,7 @@ export function readRegistry(
     } catch {
       return yield* Effect.fail(
         new RegistryCorruptionError({
-          message: "Failed to parse registry.json as JSON",
+          message: "`registry.json` does not parse as JSON",
           registryPath: path,
         }),
       );

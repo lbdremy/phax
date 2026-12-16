@@ -63,7 +63,7 @@ function readRecordFile<R extends { readonly artifact: string }>(
     } catch {
       return yield* Effect.fail(
         new ApprovalRecordUnreadableError({
-          message: `${recordPath}: not valid JSON — fix it or restore it from git`,
+          message: `${recordPath}: not valid JSON\nhelp: fix it or restore it from git`,
           recordPath,
         }),
       );
@@ -77,7 +77,7 @@ function readRecordFile<R extends { readonly artifact: string }>(
     if (decoded.success.artifact !== artifactPath) {
       return yield* Effect.fail(
         new ApprovalRecordUnreadableError({
-          message: `${recordPath}: records ${decoded.success.artifact}, not ${artifactPath} — restore it from git, or delete it and re-approve`,
+          message: `${recordPath}: records \`${decoded.success.artifact}\`, not \`${artifactPath}\`\nhelp: restore it from git, or delete it and re-approve`,
           recordPath,
         }),
       );
@@ -98,7 +98,7 @@ function liveRecordPath(
   return Effect.fail(
     new ArtifactValidationError({
       path: artifactPath,
-      message: `${artifactPath} is not directly under docs/${kind}s/ — only a live ${kind} carries an approval record`,
+      message: `\`${artifactPath}\` is not directly under \`docs/${kind}s/\`, and only a live ${kind} carries an approval record`,
     }),
   );
 }
@@ -287,7 +287,7 @@ export function refuseOldApprovalLedgers(): Effect.Effect<
       if (!(yield* fs.exists(ledgerPath))) continue;
       return yield* Effect.fail(
         new ApprovalLedgerMigrationRequiredError({
-          message: `${ledgerPath} is an approval ledger from an older phax — run \`phax artifact migrate-approvals\` first`,
+          message: `\`${ledgerPath}\` is an approval ledger from an older phax\nhelp: run \`phax artifact migrate-approvals\` first`,
           ledgerPath,
         }),
       );

@@ -168,7 +168,7 @@ describe("report (integration)", () => {
 
     expect(Result.isFailure(result)).toBe(true);
     if (Result.isFailure(result)) {
-      expect(result.failure.message).toContain("No telemetry journal files found");
+      expect(result.failure.message).toContain("no telemetry journal files are found");
     }
   });
 

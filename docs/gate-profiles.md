@@ -58,8 +58,8 @@ The declaration is part of the approved plan. When you change it, the plan count
 `phax plans lint` checks the declaration. It also checks the plan's required commands against `security.agentCommands` and against the steps of the declared profile alone. A missing or doubled declaration is a `structure` error:
 
 ```text
-error    structure     -  the plan declares no gate profile (## Gate profile)
-error    structure     -  the plan declares more than one gate profile (## Gate profile)
+error    structure     -  the plan declares no gate profile in `## Gate profile`
+error    structure     -  the plan declares more than one gate profile in `## Gate profile`
 ```
 
 `phax run` refuses such a plan before it calls any model, and its refusal names `phax plans lint`.

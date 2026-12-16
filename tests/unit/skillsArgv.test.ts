@@ -84,7 +84,7 @@ describe("skills install validation", () => {
   it("returns 2 and prints error for invalid --target", async () => {
     const { code: exitCode, errLines: errors } = await install(roots, ["--target", "bad-target"]);
     expect(exitCode).toBe(2);
-    expect(errors[0]).toContain("Invalid --target");
+    expect(errors[0]).toContain("`--target` is `bad-target`");
     expect(errors[0]).toContain("claude");
   });
 
@@ -96,7 +96,7 @@ describe("skills install validation", () => {
       "bad-scope",
     ]);
     expect(exitCode).toBe(2);
-    expect(errors[0]).toContain("Invalid --scope");
+    expect(errors[0]).toContain("`--scope` is `bad-scope`");
     expect(errors[0]).toContain("project");
   });
 
@@ -123,7 +123,7 @@ describe("skills install validation", () => {
       const { code: exitCode, errLines: errors } = await install(roots, ["--target", target]);
       // Install succeeds into the temp root; the point is no validation refusal.
       if (exitCode === 2) {
-        expect(errors[0]).not.toContain("Invalid --target");
+        expect(errors[0]).not.toContain("`--target` is");
       }
     }
   });
@@ -137,7 +137,7 @@ describe("skills install validation", () => {
         scope,
       ]);
       if (exitCode === 2) {
-        expect(errors[0]).not.toContain("Invalid --scope");
+        expect(errors[0]).not.toContain("`--scope` is");
       }
     }
   });
@@ -149,7 +149,7 @@ describe("skills install validation", () => {
       "bogus-skill",
     ]);
     expect(exitCode).toBe(2);
-    expect(errors[0]).toContain('Unknown skill "bogus-skill"');
+    expect(errors[0]).toContain("skill `bogus-skill` is not one of the skills phax installs");
     expect(errors[0]).toContain("phax-planning");
     expect(errors[0]).toContain("phax-cli");
   });
@@ -162,7 +162,7 @@ describe("skills install validation", () => {
         skill,
       ]);
       if (exitCode === 2) {
-        expect(errors[0]).not.toContain("Unknown skill");
+        expect(errors[0]).not.toContain("is not one of the skills phax installs");
       }
     }
   });

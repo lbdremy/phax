@@ -90,7 +90,7 @@ describe("phax finding list: where the findings are read", () => {
     const result = await listText("no-such-run");
     expect(result.code).toBe(1);
     expect(result.out).toBe("");
-    expect(result.err).toContain(`Run "${NAMESPACE}.no-such-run" not found.`);
+    expect(result.err).toContain(`run \`${NAMESPACE}.no-such-run\` is not found`);
   });
 
   it("refuses a run folder holding a review stamped newer than this phax, naming the file", async () => {

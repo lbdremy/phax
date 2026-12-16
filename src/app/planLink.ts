@@ -70,7 +70,7 @@ export function resolvePlanLink(input: {
     const cannotTell = (reason: string) =>
       Effect.fail(
         new ConfigValidationError({
-          message: `Cannot tell whether ${planPath} is linked to this repository: "${configPath}" ${reason}`,
+          message: `cannot tell whether \`${planPath}\` is linked to this repository\n  ${configPath}: ${reason}`,
           path: configPath,
         }),
       );
@@ -81,7 +81,7 @@ export function resolvePlanLink(input: {
     const code = read.raw["code"];
     const named = Predicate.isObject(code) ? code["root"] : undefined;
     if (typeof named !== "string")
-      return yield* cannotTell('declares "code" with no "root" string');
+      return yield* cannotTell("declares `code` with no `root` string");
 
     // Where the link points, before anything of it is judged: a link to another repository
     // leaves the plan loose, even when it would not pass the checks below.

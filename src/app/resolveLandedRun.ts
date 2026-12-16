@@ -53,15 +53,16 @@ export function resolveLandedRun(
       return yield* Effect.fail(
         new LandedRunResolutionError({
           message:
-            `Run "${key}" is unknown: no run folder under "${runsRoot}/" and no registry entry. ` +
-            "A pruned run looks the same — `phax prune` removes its registry entry",
+            `run \`${key}\` is unknown\n` +
+            `  it has no run folder under \`${runsRoot}/\` and no registry entry\n` +
+            "  a pruned run looks the same, because `phax prune` removes its registry entry",
         }),
       );
     }
     if (entry.archivePath === undefined) {
       return yield* Effect.fail(
         new LandedRunResolutionError({
-          message: `Run "${key}" is in the registry but has no run folder under "${runsRoot}/" and no archive`,
+          message: `run \`${key}\` is in the registry, but it has no run folder under \`${runsRoot}/\` and no archive`,
         }),
       );
     }
@@ -70,8 +71,8 @@ export function resolveLandedRun(
       return yield* Effect.fail(
         new LandedRunResolutionError({
           message:
-            `Run "${key}" was archived to "${entry.archivePath}" but that folder is gone — ` +
-            "the run was pruned, so its landed diff is no longer available",
+            `the landed diff of run \`${key}\` is no longer available, because the run was pruned\n` +
+            `  the run was archived to \`${entry.archivePath}\`, but that folder is gone`,
         }),
       );
     }

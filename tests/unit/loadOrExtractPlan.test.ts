@@ -205,17 +205,17 @@ describe("loadOrExtractPlan — a missing or doubled gate-profile declaration", 
     {
       name: "no declaration",
       plan: NON_CONFORMING_PLAN.replace(DECLARATION, ""),
-      defect: "the plan declares no gate profile (## Gate profile)",
+      defect: "the plan declares no gate profile in `## Gate profile`",
     },
     {
       name: "two declarations",
       plan: NON_CONFORMING_PLAN.replace(DECLARATION, `${DECLARATION}## Gate profile\n\nfull\n\n`),
-      defect: "the plan declares more than one gate profile (## Gate profile)",
+      defect: "the plan declares more than one gate profile in `## Gate profile`",
     },
     {
       name: "two ids in one declaration",
       plan: CONFORMING_PLAN.replace("`standard`", "`standard` `light`"),
-      defect: "the plan declares more than one gate profile (## Gate profile)",
+      defect: "the plan declares more than one gate profile in `## Gate profile`",
     },
   ])("refuses $name before the cache and any model call", async ({ plan, defect }) => {
     const { impl: fs, layer: fsLayer } = makeFakeFileSystem();
@@ -230,7 +230,7 @@ describe("loadOrExtractPlan — a missing or doubled gate-profile declaration", 
 
     if (Result.isSuccess(result)) throw new Error("unexpected success");
     expect(result.failure.message).toBe(
-      `/project/plan.md: ${defect} — run \`phax plans lint /project/plan.md\``,
+      `/project/plan.md: ${defect}\nhelp: run \`phax plans lint /project/plan.md\``,
     );
     expect(backend.completeCalls).toHaveLength(0);
     expect(fs.files).toEqual(filesBefore);
@@ -269,7 +269,7 @@ describe("loadOrExtractPlan — a plan nested over the limit", () => {
     expect(Result.isFailure(result)).toBe(true);
     if (!Result.isFailure(result)) return;
     expect(result.failure.message).toBe(
-      "/project/plan.md: line 36: blockquotes and lists nest over 32 levels deep — run phax plans lint /project/plan.md",
+      "/project/plan.md: line 36: blockquotes and lists nest over 32 levels deep\nhelp: run `phax plans lint /project/plan.md`",
     );
     expect(backend.completeCalls).toHaveLength(0);
     expect(readText.mock.calls.map(([path]) => path)).toEqual([BASE_OPTS.planMdPath]);
@@ -296,7 +296,7 @@ describe("loadOrExtractPlan — a path with no canonical form", () => {
     expect(Result.isFailure(result)).toBe(true);
     if (!Result.isFailure(result)) return;
     expect(result.failure.message).toBe(
-      `/project/plan.md: phase-01: Planned files to edit: "../x.ts" leaves the repository — run phax plans lint /project/plan.md`,
+      `/project/plan.md: phase-01: Planned files to edit: "../x.ts" leaves the repository\nhelp: run \`phax plans lint /project/plan.md\``,
     );
     expect(backend.completeCalls).toHaveLength(0);
   });

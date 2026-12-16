@@ -261,7 +261,7 @@ describe("phax run on a plan nested over the limit", () => {
 
     expect(result.status).not.toBe(0);
     expect(result.stderr).toContain(`line 40: ${LIMIT_MESSAGE}`);
-    expect(result.stderr).toContain("run phax plans lint");
+    expect(result.stderr).toContain("run `phax plans lint");
     expect(fake.invocations()).toEqual([]);
     expect(filesUnder(stateRoot)).toEqual([]);
     // The telemetry consent file is written at startup, before the plan is read.
@@ -292,7 +292,7 @@ describe("phax plans overview and estimate on a plan nested over the limit", () 
     expect(result.status).not.toBe(0);
     expect(result.stdout).toBe("");
     expect(result.stderr.trimEnd()).toBe(
-      `plan.md cannot be parsed: line 40: ${LIMIT_MESSAGE}. Run \`phax plans lint plan.md\` for every finding.`,
+      `\`plan.md\` cannot be parsed: line 40: ${LIMIT_MESSAGE}\nhelp: run \`phax plans lint plan.md\` for every finding`,
     );
     expect(fake.invocations()).toEqual([]);
   });

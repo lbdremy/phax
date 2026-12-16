@@ -273,7 +273,7 @@ describe("extractPlanLlm — mode and oracle come from the header lines", () => 
       }),
     );
     if (Result.isSuccess(result)) throw new Error("unexpected success");
-    expect(result.failure.message).toMatch(/^Extracted JSON failed schema validation:/);
+    expect(result.failure.message).toMatch(/^the extracted JSON fails schema validation:/);
     expect(result.failure.message).toContain("gateProfile");
   });
 
@@ -295,7 +295,7 @@ describe("extractPlanLlm — mode and oracle come from the header lines", () => 
     );
     expect(Result.isFailure(result)).toBe(true);
     if (Result.isFailure(result)) {
-      expect(result.failure.message).toMatch(/^Extracted JSON failed schema validation:/);
+      expect(result.failure.message).toMatch(/^the extracted JSON fails schema validation:/);
       expect(result.failure.message).toContain("testLines");
     }
   });
@@ -348,7 +348,7 @@ describe("extractPlanLlm — mode and oracle come from the header lines", () => 
     expect(Result.isFailure(result)).toBe(true);
     if (Result.isFailure(result)) {
       expect(result.failure.message).toBe(
-        "The extraction model found the plan incomplete: phase-02 has no commit subject",
+        "the extraction model found the plan incomplete: phase-02 has no commit subject",
       );
     }
     expect(backend.impl.completeCalls).toHaveLength(1);
@@ -374,7 +374,7 @@ describe("extractPlanLlm — mode and oracle come from the header lines", () => 
     expect(Result.isFailure(result)).toBe(true);
     if (Result.isFailure(result)) {
       expect(result.failure.message).toMatch(
-        /^Extracted JSON failed schema validation: \$schema: is missing/,
+        /^the extracted JSON fails schema validation: \$schema: is missing/,
       );
       expect(result.failure.message).toContain("version: is unexpected");
     }

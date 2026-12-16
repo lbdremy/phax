@@ -347,7 +347,7 @@ describe("phax plans overview", () => {
     const stderr = result.stderr.trimEnd().split("\n");
     expect(stderr).toHaveLength(1);
     expect(stderr[0]!.startsWith(`${rel}: `)).toBe(true);
-    expect(stderr[0]).toContain("invalid frontmatter");
+    expect(stderr[0]).toContain("the frontmatter of");
     expect(result.stderr).not.toContain("phax plans lint");
   });
 

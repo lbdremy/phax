@@ -5,7 +5,7 @@ import { isExportedPattern } from "./strictString.js";
 // repository, as phax links to it.
 const RepoWebUrlSchema = Schema.String.check(
   isExportedPattern(/^https:\/\/\S+$/, {
-    message: "url must be an https:// URL with no whitespace",
+    message: "`url` must be an `https://` URL with no whitespace",
   }),
 );
 

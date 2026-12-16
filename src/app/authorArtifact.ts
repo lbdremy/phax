@@ -473,7 +473,7 @@ export function authorArtifact(
     const sidecarPath = sidecarPathFor(target.path);
     if (yield* fs.exists(sidecarPath)) {
       return yield* Effect.fail(
-        new ArtifactCreationError({ message: `${sidecarPath} already exists` }),
+        new ArtifactCreationError({ message: `\`${sidecarPath}\` already exists` }),
       );
     }
 

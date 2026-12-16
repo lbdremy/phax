@@ -47,7 +47,7 @@ export function loadOrExtractPlan(
     if (nesting !== null) {
       return yield* Effect.fail(
         new PlanValidationError({
-          message: `${opts.planMdPath}: ${nesting.message} — run phax plans lint ${opts.planMdPath}`,
+          message: `${opts.planMdPath}: ${nesting.message}\nhelp: run \`phax plans lint ${opts.planMdPath}\``,
           path: opts.planMdPath,
         }),
       );
@@ -59,7 +59,7 @@ export function loadOrExtractPlan(
     if (departure !== undefined) {
       return yield* Effect.fail(
         new PlanValidationError({
-          message: `${opts.planMdPath}: ${departure.phase} ${departureMessage(departure.departures[0]!)} — run phax plans lint ${opts.planMdPath}`,
+          message: `${opts.planMdPath}: ${departure.phase} ${departureMessage(departure.departures[0]!)}\nhelp: run \`phax plans lint ${opts.planMdPath}\``,
           path: opts.planMdPath,
         }),
       );
@@ -72,7 +72,7 @@ export function loadOrExtractPlan(
     if (Result.isFailure(gateProfile)) {
       return yield* Effect.fail(
         new PlanValidationError({
-          message: `${opts.planMdPath}: ${gateProfile.failure.message} — run \`phax plans lint ${opts.planMdPath}\``,
+          message: `${opts.planMdPath}: ${gateProfile.failure.message}\nhelp: run \`phax plans lint ${opts.planMdPath}\``,
           path: opts.planMdPath,
         }),
       );
@@ -83,7 +83,7 @@ export function loadOrExtractPlan(
     if (unplannable !== undefined) {
       return yield* Effect.fail(
         new PlanValidationError({
-          message: `${opts.planMdPath}: ${unplannable.message} — run phax plans lint ${opts.planMdPath}`,
+          message: `${opts.planMdPath}: ${unplannable.message}\nhelp: run \`phax plans lint ${opts.planMdPath}\``,
           path: opts.planMdPath,
         }),
       );
@@ -120,7 +120,7 @@ export function loadOrExtractPlan(
     if (opts.noExtract) {
       return yield* Effect.fail(
         new PlanValidationError({
-          message: `No cached extraction for "${opts.planMdPath}"; drop --no-extract to extract it.`,
+          message: `\`${opts.planMdPath}\` has no cached extraction\nhelp: drop \`--no-extract\` to extract it`,
           path: opts.planMdPath,
         }),
       );

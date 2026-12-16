@@ -174,7 +174,7 @@ describe("fate records on the records branch (real git)", () => {
 
     const off = await destinationOf(project({ records: { ...RECORDS, enabled: false } }));
     expect(off).toBeInstanceOf(FindingRecordsOffError);
-    expect(off.message).toContain("records key");
+    expect(off.message).toContain("`records` key");
 
     const missing = join(repoDir, "no-such-clone");
     for (const recordsClonePath of [undefined, missing]) {

@@ -53,7 +53,7 @@ export const pathCommand = defineHomeCommand({
       if (!info.worktreePath) {
         return yield* Effect.fail(
           new NoWorktreeError({
-            message: `No worktree path found for run "${qualifiedName}".`,
+            message: `run \`${qualifiedName}\` has no worktree path`,
             qualifiedName,
             crossProject,
           }),

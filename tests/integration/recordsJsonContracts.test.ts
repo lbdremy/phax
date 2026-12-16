@@ -119,7 +119,7 @@ describe("phax records explain", () => {
 
     expect(text.status).toBe(1);
     expect(text.stdout).toBe("");
-    expect(text.stderr).toBe('Commit "' + unknown + '" was not found in this repository.\n');
+    expect(text.stderr).toBe("commit `" + unknown + "` is not in this repository\n");
     expect(json.status).toBe(1);
     expect(json.stdout).toBe("");
     const lines = stderrLines(json);

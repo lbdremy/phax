@@ -128,12 +128,12 @@ export const archiveCommand = defineHomeCommand({
             ? error
             : error instanceof ArchiveRefusedError
               ? new ArchiveRefused({
-                  message: `Archive refused: ${error.message}`,
+                  message: `archive refused: ${error.message}`,
                   qualifiedName,
                   crossProject,
                 })
               : new ArchiveFailed({
-                  message: `Archive failed: ${error.message}`,
+                  message: `archive failed: ${error.message}`,
                   qualifiedName,
                   crossProject,
                 }),

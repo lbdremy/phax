@@ -81,7 +81,7 @@ describe("acceptance: extraction of the acceptance header lines", () => {
     expect(Result.isFailure(outcome)).toBe(true);
     if (Result.isFailure(outcome)) {
       expect(outcome.failure.message).toBe(
-        `${PLAN_MD_PATH}: phase-03 ${OLD_LOOP_MESSAGE} — run phax plans lint ${PLAN_MD_PATH}`,
+        `${PLAN_MD_PATH}: phase-03 ${OLD_LOOP_MESSAGE}\nhelp: run \`phax plans lint ${PLAN_MD_PATH}\``,
       );
     }
     expect(fakeBackend.impl.completeCalls).toEqual([]);

@@ -267,7 +267,9 @@ describe("a run whose phax-plan.json an earlier release stamped", () => {
       expect(Result.isFailure(result)).toBe(true);
       if (Result.isSuccess(result)) return;
       expect(result.failure).toBeInstanceOf(PlanValidationError);
-      expect(result.failure.message).toContain(`${planPath}: phax-plan in the ${shape} shape`);
+      expect(result.failure.message).toContain(
+        `\`${planPath}\` is a phax-plan in the ${shape} shape`,
+      );
       expect(result.failure.message).toContain("an older phax wrote it");
       expect(result.failure.message).toContain(`\`phax archive ${qualified} --force\``);
     },

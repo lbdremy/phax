@@ -50,7 +50,7 @@ describe("phax completions", () => {
   it("rejects an invalid shell with actionable error listing valid choices", () => {
     const result = runCli(["completions", "ksh"]);
     expect(result.status).not.toBe(0);
-    expect(result.stderr).toContain("invalid shell");
+    expect(result.stderr).toContain("is not one of the shells phax completes");
     expect(result.stderr).toContain("ksh");
     expect(result.stderr).toContain("zsh");
     expect(result.stderr).toContain("bash");
@@ -60,7 +60,7 @@ describe("phax completions", () => {
   it("rejects an empty shell argument", () => {
     const result = runCli(["completions", ""]);
     expect(result.status).not.toBe(0);
-    expect(result.stderr).toContain("invalid shell");
+    expect(result.stderr).toContain("is not one of the shells phax completes");
   });
 
   it("produces a non-empty completion script for zsh when usage is available", () => {

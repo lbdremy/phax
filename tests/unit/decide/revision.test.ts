@@ -334,14 +334,14 @@ describe("decodeRevisedDocument", () => {
   it("names a chosen option the question does not list", () => {
     const json = answer(specWithQ1Decided(decided(Q1, "Q1-z", { abandoned: ["Q1-a", "Q1-b"] })));
     expect(refusalOf(json, context(spec()))).toMatch(
-      /^arbitratedQuestions\[1\]\.verdict\.chosen: "Q1-z" names none/,
+      /^arbitratedQuestions\[1\]\.verdict\.chosen: `Q1-z` names none/,
     );
   });
 
   it("names an abandoned list that is not exactly the other options", () => {
     const json = answer(specWithQ1Decided(decided(Q1, "Q1-a", { abandoned: [] })));
     expect(refusalOf(json, context(spec()))).toMatch(
-      /^arbitratedQuestions\[1\]\.verdict\.abandoned: misses "Q1-b"/,
+      /^arbitratedQuestions\[1\]\.verdict\.abandoned: misses `Q1-b`/,
     );
   });
 
@@ -356,7 +356,7 @@ describe("decodeRevisedDocument", () => {
       answer(after),
       context(plan(), { presented: ["Q1"], reArbitrated: null }),
     );
-    expect(message).toMatch(/^preamble\.arbitratedQuestions\[0\]\.verdict\.phase: "phase-09"/);
+    expect(message).toMatch(/^preamble\.arbitratedQuestions\[0\]\.verdict\.phase: `phase-09`/);
   });
 
   it("names broken traceability", () => {
@@ -367,7 +367,7 @@ describe("decodeRevisedDocument", () => {
     if (first === undefined) throw new Error("no criterion");
     first.refs = ["5.9"];
     expect(refusalOf(json, context(spec()))).toMatch(
-      /^acceptanceCriteria\[0\]\.refs\[0\]: "5\.9" names no requirement/,
+      /^acceptanceCriteria\[0\]\.refs\[0\]: `5\.9` names no requirement/,
     );
   });
 

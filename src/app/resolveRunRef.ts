@@ -56,7 +56,12 @@ function unresolvableRefusal(
 ): ResolveRunRefRefusal {
   return {
     variant: "unresolvable-qualified",
-    message: `Run "${runKey(namespace, shortName)}" is in the registry but its files could not be read. Run from the owning repository, or the run may have been cleared.\nReason: ${reason}`,
+    message: [
+      `run \`${runKey(namespace, shortName)}\` is in the registry, but its files cannot be read`,
+      `  reason: ${reason}`,
+      "  the run may have been cleared",
+      "help: run the command from the repository that owns the run",
+    ].join("\n"),
   };
 }
 
@@ -95,8 +100,15 @@ export function resolveRunRef(
         .map((r) => runKey(r.namespace, r.shortName));
       const message =
         candidates.length > 0
-          ? `Run "${ref.shortName}" is ambiguous outside a project. Matching runs: ${candidates.join(", ")}. Use the qualified name.`
-          : `Run "${ref.shortName}" not found. No PHAX project is active. Use a qualified name like <namespace>.${ref.shortName}.`;
+          ? [
+              `run \`${ref.shortName}\` is ambiguous outside a project`,
+              `  matching runs: ${candidates.join(", ")}`,
+              "help: use the qualified name",
+            ].join("\n")
+          : [
+              `run \`${ref.shortName}\` is not found, and no phax project is active`,
+              `help: use a qualified name such as \`<namespace>.${ref.shortName}\``,
+            ].join("\n");
       return Result.fail({ variant: "ambiguous-outside-project", message, candidates });
     }
 
@@ -109,7 +121,7 @@ export function resolveRunRef(
         entry === undefined
           ? {
               variant: "not-found",
-              message: `Run "${runKey(namespace, ref.shortName)}" not found.`,
+              message: `run \`${runKey(namespace, ref.shortName)}\` is not found`,
             }
           : unresolvableRefusal(namespace, ref.shortName, infoResult.failure),
       );
@@ -119,7 +131,7 @@ export function resolveRunRef(
     if (info.namespace !== namespace) {
       return Result.fail({
         variant: "not-found",
-        message: `Run "${ref.shortName}" not found in namespace "${namespace}".`,
+        message: `run \`${ref.shortName}\` is not found in namespace \`${namespace}\``,
       });
     }
 
@@ -135,7 +147,7 @@ export function resolveRunRef(
   if (entry === undefined) {
     return Result.fail({
       variant: "not-found",
-      message: `Run "${runKey(namespace, shortName)}" not found.`,
+      message: `run \`${runKey(namespace, shortName)}\` is not found`,
     });
   }
 

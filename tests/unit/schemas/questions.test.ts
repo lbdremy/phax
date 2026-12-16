@@ -158,27 +158,27 @@ describe("firstQuestionViolation", () => {
 
   it("refuses a question id duplicated across the two arrays, naming the later one", () => {
     expect(render(specViolation([open], [lifted({ ...open, rationale: "x" })]))).toBe(
-      'arbitratedQuestions[0].id: "q-keep" duplicates the question id at openQuestions[0]',
+      "arbitratedQuestions[0].id: `q-keep` duplicates the question id at `openQuestions[0]`",
     );
   });
 
   it("refuses a duplicate option id within an arbitrated question", () => {
     const options = [...arbitrated.options.slice(0, 2), { ...arbitrated.options[0]! }];
     expect(render(specViolation([], [{ ...arbitrated, options }]))).toBe(
-      'arbitratedQuestions[0].options[2].id: "keep-10" duplicates the option id at index 0',
+      "arbitratedQuestions[0].options[2].id: `keep-10` duplicates the option id at index 0",
     );
   });
 
   it("refuses an arbitrated question whose recommendation names no option", () => {
     expect(render(specViolation([], [{ ...arbitrated, recommendation: "keep-5" }]))).toBe(
-      'arbitratedQuestions[0].recommendation: "keep-5" names none of the question\'s options (keep-10, keep-20, keep-all)',
+      "arbitratedQuestions[0].recommendation: `keep-5` names none of the question's options, which are `keep-10`, `keep-20`, `keep-all`",
     );
   });
 
   it("refuses a chosen option that is not listed", () => {
     const verdict = { ...arbitrated.verdict, chosen: "keep-5" };
     expect(render(specViolation([], [{ ...arbitrated, verdict }]))).toBe(
-      'arbitratedQuestions[0].verdict.chosen: "keep-5" names none of the question\'s options (keep-10, keep-20, keep-all, other)',
+      "arbitratedQuestions[0].verdict.chosen: `keep-5` names none of the question's options, which are `keep-10`, `keep-20`, `keep-all`, `other`",
     );
   });
 
@@ -190,7 +190,7 @@ describe("firstQuestionViolation", () => {
     it("refuses an option with the id other, naming its question", () => {
       const options = [...open.options, { id: "other", label: "something else", abandons: "x" }];
       expect(render(specViolation([{ ...open, options }], []))).toBe(
-        'openQuestions[0].options[3].id: q-keep lists an option with the id "other": "other" is reserved and implicit on every question',
+        "openQuestions[0].options[3].id: `q-keep` lists an option with the id `other`, but `other` is reserved and implicit on every question",
       );
     });
 
@@ -200,13 +200,13 @@ describe("firstQuestionViolation", () => {
         { id: "other", label: "something else", abandons: "x" },
       ];
       expect(render(specViolation([], [{ ...arbitrated, options }]))).toBe(
-        'arbitratedQuestions[0].options[3].id: q-scope lists an option with the id "other": "other" is reserved and implicit on every question',
+        "arbitratedQuestions[0].options[3].id: `q-scope` lists an option with the id `other`, but `other` is reserved and implicit on every question",
       );
     });
 
     it("refuses a recommendation other, naming its question", () => {
       expect(render(specViolation([{ ...open, recommendation: "other" }], []))).toBe(
-        'openQuestions[0].recommendation: q-keep recommends "other": "other" is reserved and implicit on every question',
+        "openQuestions[0].recommendation: `q-keep` recommends `other`, but `other` is reserved and implicit on every question",
       );
     });
 
@@ -222,7 +222,7 @@ describe("firstQuestionViolation", () => {
     it("refuses a verdict choosing other that leaves a listed option out", () => {
       const verdict = { ...arbitrated.verdict, chosen: "other", abandoned: ["keep-10", "keep-20"] };
       expect(render(specViolation([], [{ ...arbitrated, verdict }]))).toBe(
-        'arbitratedQuestions[0].verdict.abandoned: misses "keep-all": a verdict abandons every option it does not choose',
+        "arbitratedQuestions[0].verdict.abandoned: misses `keep-all`, but a verdict abandons every option it does not choose",
       );
     });
 
@@ -233,7 +233,7 @@ describe("firstQuestionViolation", () => {
         abandoned: ["keep-20", "keep-all", "other"],
       };
       expect(render(specViolation([], [{ ...arbitrated, verdict }]))).toBe(
-        'arbitratedQuestions[0].verdict.abandoned[2]: "other" names none of the question\'s options (keep-10, keep-20, keep-all)',
+        "arbitratedQuestions[0].verdict.abandoned[2]: `other` names none of the question's options, which are `keep-10`, `keep-20`, `keep-all`",
       );
     });
 
@@ -246,21 +246,21 @@ describe("firstQuestionViolation", () => {
   it("refuses an abandoned list missing an option", () => {
     const verdict = { ...arbitrated.verdict, abandoned: ["keep-20"] };
     expect(render(specViolation([], [{ ...arbitrated, verdict }]))).toBe(
-      'arbitratedQuestions[0].verdict.abandoned: misses "keep-all": a verdict abandons every option it does not choose',
+      "arbitratedQuestions[0].verdict.abandoned: misses `keep-all`, but a verdict abandons every option it does not choose",
     );
   });
 
   it("refuses an abandoned list holding the chosen option", () => {
     const verdict = { ...arbitrated.verdict, abandoned: ["keep-20", "keep-10", "keep-all"] };
     expect(render(specViolation([], [{ ...arbitrated, verdict }]))).toBe(
-      'arbitratedQuestions[0].verdict.abandoned[1]: "keep-10" is the chosen option',
+      "arbitratedQuestions[0].verdict.abandoned[1]: `keep-10` is the chosen option",
     );
   });
 
   it("refuses an abandoned list holding a duplicate", () => {
     const verdict = { ...arbitrated.verdict, abandoned: ["keep-20", "keep-all", "keep-20"] };
     expect(render(specViolation([], [{ ...arbitrated, verdict }]))).toBe(
-      'arbitratedQuestions[0].verdict.abandoned[2]: "keep-20" is abandoned twice',
+      "arbitratedQuestions[0].verdict.abandoned[2]: `keep-20` is abandoned twice",
     );
   });
 
@@ -272,7 +272,7 @@ describe("firstQuestionViolation", () => {
   it("refuses a history verdict that breaks the same rules", () => {
     const earlier = { ...arbitrated.verdict, chosen: "keep-20", abandoned: ["keep-10"] };
     expect(render(specViolation([], [{ ...arbitrated, history: [earlier] }]))).toBe(
-      'arbitratedQuestions[0].history[0].abandoned: misses "keep-all": a verdict abandons every option it does not choose',
+      "arbitratedQuestions[0].history[0].abandoned: misses `keep-all`, but a verdict abandons every option it does not choose",
     );
   });
 
@@ -284,7 +284,7 @@ describe("firstQuestionViolation", () => {
       phaseIds: ["phase-01", "phase-02"],
     });
     expect(render(violation)).toBe(
-      'preamble.arbitratedQuestions[0].verdict.phase: "phase-09" names none of the plan\'s phases (phase-01, phase-02)',
+      "preamble.arbitratedQuestions[0].verdict.phase: `phase-09` names none of the plan's phases, which are `phase-01`, `phase-02`",
     );
   });
 

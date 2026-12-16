@@ -931,7 +931,7 @@ export const recordsExplainCommand = defineHomeCommand({
         case "commit-not-found":
           return yield* Effect.fail(
             new CommitNotFoundError({
-              message: `Commit "${outcome.sha}" was not found in this repository.`,
+              message: `commit \`${outcome.sha}\` is not in this repository`,
             }),
           );
         case "review-entry":
@@ -945,15 +945,18 @@ export const recordsExplainCommand = defineHomeCommand({
         case "not-phax-commit":
           return yield* Effect.fail(
             new NotPhaxCommitError({
-              message: `Commit "${outcome.sha}" was not produced by a phax phase, a headless authoring session, a decide session or a revise session (no Run-Id with Phase-Id or Held-Phase, Authoring-Id, Decision-Id or Revision-Id trailers).`,
+              message: [
+                `commit \`${outcome.sha}\` was not produced by a phax phase, a headless authoring session, a decide session or a revise session`,
+                "  it has no `Run-Id` trailer with `Phase-Id` or `Held-Phase`, and no `Authoring-Id`, `Decision-Id` or `Revision-Id` trailer",
+              ].join("\n"),
             }),
           );
         case "not-found":
           return yield* Effect.fail(
             new RecordNotFoundError({
               message: outcome.remoteConsulted
-                ? `No record found for ${outcome.key} (checked local and remote).`
-                : "No record found locally; the remote was not consulted (offline).",
+                ? `no record is found for \`${outcome.key}\`\n  phax checked the local and the remote records`
+                : "no record is found locally\n  phax did not consult the remote, because it ran offline",
             }),
           );
         case "found":

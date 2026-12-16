@@ -188,7 +188,7 @@ export function generateReviewHandoff(
     if (missingPhases.length > 0 && !opts.allowPartial) {
       yield* Effect.fail(
         new ReviewHandoffArtifactMissingError({
-          message: `Missing phase artifacts: ${missingPaths.join(", ")}`,
+          message: `phase artifacts are missing: ${missingPaths.map((path) => `\`${path}\``).join(", ")}`,
           missingPhases: [...new Set(missingPhases)],
           missingPaths,
         }),

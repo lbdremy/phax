@@ -22,7 +22,12 @@ import {
   type FindingRecordsUnavailableError,
   writeFateRecord,
 } from "./findingFateRecords.js";
-import { FindingFateNotRecordedError, type FindingFixAnswer } from "./findingFix.js";
+import {
+  FindingFateNotRecordedError,
+  type FindingFixAnswer,
+  NO_FINDING_NAMED,
+  unknownFindings,
+} from "./findingFix.js";
 import {
   type FindingFateRecordUnreadableError,
   listRunFindings,
@@ -104,11 +109,13 @@ function settle(
     // 2. The ids.
     const bad = input.operands.filter((operand) => !isFindingId(operand));
     if (bad.length > 0) {
-      return yield* refuse(`${bad.join(", ")} is not a finding id (F2, C1)`);
+      return yield* refuse(
+        `${bad.map((operand) => `\`${operand}\``).join(", ")} is not a finding id, such as \`F2\` or \`C1\``,
+      );
     }
     const ids = [...new Set(input.operands)];
     if (ids.length === 0) {
-      return yield* refuse("no finding named: give one or more finding ids (F2, C1) after the run");
+      return yield* refuse(NO_FINDING_NAMED);
     }
 
     // 3. The run, 4. the records.
@@ -133,9 +140,7 @@ function settle(
     const byId = new Map(before.document.findings.map((finding) => [finding.id, finding]));
     const unknown = ids.filter((id) => !byId.has(id));
     if (unknown.length > 0) {
-      return yield* refuse(
-        `${run.shortName} has no finding ${unknown.join(", ")}: \`phax finding list ${run.shortName}\` names its findings`,
-      );
+      return yield* refuse(unknownFindings(run.shortName, unknown));
     }
 
     // 7. The pointer (defer only).
@@ -144,14 +149,14 @@ function settle(
       const given = input.to ?? "";
       const checkout = yield* git.repoTopLevel(input.cwd ?? run.target.repoRoot);
       if (checkout === null) {
-        return yield* refuse(`${given} is not a tracked file`);
+        return yield* refuse(`\`${given}\` is not a tracked file`);
       }
       const rel = relative(checkout, resolve(input.cwd ?? checkout, given));
       const inside = rel !== "" && rel !== ".." && !rel.startsWith("../") && !isAbsolute(rel);
       const path = rel.split("\\").join("/");
       const tree = inside ? yield* git.readTree(checkout, "HEAD") : [];
       if (!inside || !tree.some((entry) => entry.type === "blob" && entry.path === path)) {
-        return yield* refuse(`${given} is not a tracked file`);
+        return yield* refuse(`\`${given}\` is not a tracked file`);
       }
       pointer = path;
     }
@@ -203,7 +208,12 @@ function settle(
           : `recorded: ${recorded.map((r) => r.finding).join(", ")}`;
       return yield* Effect.fail(
         new FindingFateNotRecordedError({
-          message: `✗ ${verb} not recorded: ${unrecorded.join(", ")} of ${runKey(run.namespace, run.shortName)} could not be recorded on phax/records/v1 (${reason}); ${done}. Running the same command again for ${unrecorded.join(", ")} records ${unrecorded.length === 1 ? "it" : "them"}`,
+          message: [
+            `✗ ${verb} not recorded: ${unrecorded.join(", ")} of \`${runKey(run.namespace, run.shortName)}\` cannot be recorded on \`phax/records/v1\``,
+            `  ${reason}`,
+            `  ${done}`,
+            `help: run the same command again for ${unrecorded.join(", ")} to record ${unrecorded.length === 1 ? "it" : "them"}`,
+          ].join("\n"),
           commit: null,
           recorded: recorded.map((r) => r.finding),
           unrecorded,

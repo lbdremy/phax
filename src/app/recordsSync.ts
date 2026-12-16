@@ -76,8 +76,8 @@ export function reconcileRecordsSync(
         reason: "local-only-history",
         path,
         remote,
-        message: `"${path}" already exists but is not a clone of any "origin" remote, and records.destination.remote is configured to "${remote}"`,
-        remedy: `remove or relocate "${path}", then run \`phax records sync\` to clone "${remote}" fresh`,
+        message: `\`${path}\` already exists but is not a clone of any \`origin\` remote, and \`records.destination.remote\` is configured to \`${remote}\``,
+        remedy: `remove or relocate \`${path}\`, then run \`phax records sync\` to clone \`${remote}\` fresh`,
       } as const;
     }
 
@@ -87,8 +87,8 @@ export function reconcileRecordsSync(
         reason: "origin-mismatch",
         path,
         remote,
-        message: `"${path}" is a clone of "${originUrl}", but records.destination.remote is configured to "${remote}"`,
-        remedy: `remove or relocate "${path}" if you intend to point records at a different remote, then run \`phax records sync\``,
+        message: `\`${path}\` is a clone of \`${originUrl}\`, but \`records.destination.remote\` is configured to \`${remote}\``,
+        remedy: `remove or relocate \`${path}\` if you intend to point records at a different remote, then run \`phax records sync\``,
       } as const;
     }
 
@@ -129,7 +129,11 @@ export function checkRecordsRunPreflight(
       kind: "refused",
       path,
       remote,
-      message: `Records destination "${remote}" has no local clone at "${path}". Run \`phax records sync\` before starting this run.`,
+      message: [
+        `records destination \`${remote}\` has no local clone`,
+        `  at: ${path}`,
+        "help: run `phax records sync` before starting this run",
+      ].join("\n"),
     } as const;
   });
 }
@@ -185,7 +189,7 @@ export function pushRecordsBranch(
         kind: "failed",
         remote,
         path: input.repoRoot,
-        message: "Records destination is a dedicated repo but no local clone path was supplied.",
+        message: "the records destination is a dedicated repo, but no local clone path is supplied",
         branch: null,
       } as const;
     }

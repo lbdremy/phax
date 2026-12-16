@@ -19,7 +19,7 @@ const reading = (visibility: RepoVisibility, ghError: string | null = null) => (
 });
 
 const ACKNOWLEDGE_REMEDY =
-  "set records.destination.acknowledgedUnknownVisibility to true once you have confirmed this repo is private, or disable transcripts";
+  "set `records.destination.acknowledgedUnknownVisibility` to `true` once you have confirmed this repo is private, or disable transcripts";
 
 describe("decideRecordsDestination", () => {
   it("allows a private source repo with transcripts on and an in-repo destination", () => {

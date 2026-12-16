@@ -18,12 +18,13 @@ export function olderPhaxPlanMessage(
 ): string {
   const named = shape === "pre-schema" ? "written before $schema" : `in the ${shape} shape`;
   // The 0.38.0 shape is the current one but its gate profile: the message names what it lacks.
-  const lacks = shape === "0.38.0" ? ": it records no gate profile (run.gateProfile)" : "";
-  return (
-    `${planPath}: phax-plan ${named} — an older phax wrote it, and this phax does not run a plan in that shape${lacks}. ` +
-    `Finish the run with the phax release that started it, or archive it with ` +
-    `\`phax archive ${run} --force\` and run its plan again.`
-  );
+  const lacks = shape === "0.38.0" ? ", and it records no gate profile (`run.gateProfile`)" : "";
+  return [
+    `\`${planPath}\` is a phax-plan ${named}, and this phax does not run a plan in that shape`,
+    `  an older phax wrote it${lacks}`,
+    `help: finish the run with the phax release that started it, or archive it with ` +
+      `\`phax archive ${run} --force\` and run its plan again`,
+  ].join("\n");
 }
 
 /**
@@ -41,7 +42,7 @@ export function loadPlan(
   } catch (err) {
     return Result.fail(
       new PlanValidationError({
-        message: `Failed to read or parse "${planPath}": ${String(err)}`,
+        message: `\`${planPath}\` cannot be read or parsed: ${String(err)}`,
         path: planPath,
       }),
     );

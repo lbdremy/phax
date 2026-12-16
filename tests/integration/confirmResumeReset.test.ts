@@ -220,7 +220,7 @@ describe("phax resume and phax reset-phase confirmation", () => {
     // Without --yes, on a terminal: the command's own checks answer before any refusal.
     const unknown = await onTerminal(["resume", "nope"]);
     expect(unknown.code).toBe(1);
-    expect(unknown.err).toContain('Run "example.nope" not found.');
+    expect(unknown.err).toContain("run `example.nope` is not found");
 
     const inReview = await onTerminal(["resume", "done", "--json"]);
     expect(inReview.code).toBe(0);
@@ -230,7 +230,7 @@ describe("phax resume and phax reset-phase confirmation", () => {
     // as an unknown option, exit 64).
     const unknownPreview = await onTerminal(["resume", "nope", "--dry-run"]);
     expect(unknownPreview.code).toBe(1);
-    expect(unknownPreview.err).toContain('Run "example.nope" not found.');
+    expect(unknownPreview.err).toContain("run `example.nope` is not found");
 
     const inReviewPreview = await onTerminal(["resume", "done", "--dry-run", "--json"]);
     expect(inReviewPreview.code).toBe(0);

@@ -276,7 +276,9 @@ describe("runLs — qualified names", () => {
     const { code, outLines, errLines } = await phaxCall(["ls", "--linked"]);
     expect(code).toBe(1);
     expect(outLines).toEqual([]);
-    expect(errLines.join("")).toBe("✗ ls refused: phax.json links no code repository");
+    expect(errLines.join("")).toBe(
+      "✗ `phax ls --linked` is refused, because `phax.json` links no code repository",
+    );
   });
 });
 

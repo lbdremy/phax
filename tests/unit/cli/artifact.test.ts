@@ -1076,7 +1076,7 @@ describe("artifact new --headless", () => {
           kind: "spec",
           slug: "plan-prune",
           message:
-            'spec document rejected — acceptanceCriteria[2].refs[0]: "5.9" names no requirement',
+            "spec document rejected — acceptanceCriteria[2].refs[0]: `5.9` names no requirement",
         }),
       ),
     );

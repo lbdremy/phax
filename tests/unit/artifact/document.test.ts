@@ -125,7 +125,7 @@ describe("validateArtifact", () => {
   ])("refuses the record path %s as not a recognized artifact path", (path) => {
     const result = validateArtifact(path, SPEC_DOC);
     assertLeftValidation(result);
-    expect(result.failure.message).toContain(`${path} is not a recognized artifact path`);
+    expect(result.failure.message).toContain(`\`${path}\` is not a recognized artifact path`);
   });
 
   it("refuses an off-grammar spec name, naming the file and the grammar", () => {
@@ -134,7 +134,7 @@ describe("validateArtifact", () => {
     if (Result.isFailure(result)) {
       expect(result.failure.path).toBe("docs/specs/34-foo.md");
       expect(result.failure.message).toBe(
-        "docs/specs/34-foo.md: name does not match <YYMMDDHHMM>-<slug>.md",
+        "the name of `docs/specs/34-foo.md` does not match `<YYMMDDHHMM>-<slug>.md`",
       );
     }
   });
@@ -147,7 +147,7 @@ describe("validateArtifact", () => {
     assertLeftValidation(result);
     if (Result.isFailure(result)) {
       expect(result.failure.message).toBe(
-        "docs/plans/archive/Plan_Prune.md: name does not match <YYMMDDHHMM>-<slug>-plan.md",
+        "the name of `docs/plans/archive/Plan_Prune.md` does not match `<YYMMDDHHMM>-<slug>-plan.md`",
       );
     }
   });
@@ -172,7 +172,7 @@ describe("validateArtifact", () => {
     const result = validateArtifact("docs/specs/34-foo.md", "# Doc\n\nNo metadata.\n");
     assertLeftValidation(result);
     if (Result.isFailure(result)) {
-      expect(result.failure.message).toContain("name does not match");
+      expect(result.failure.message).toContain("does not match");
       expect(result.failure.message).not.toContain("frontmatter");
     }
   });
@@ -210,7 +210,9 @@ staus: typo
     assertLeftValidation(result);
     if (Result.isFailure(result)) {
       expect(result.failure.message).toContain("staus");
-      expect(result.failure.message).toContain("allowed for a spec: status, date, audience, scope");
+      expect(result.failure.message).toContain(
+        "the keys a spec allows are status, date, audience, scope",
+      );
     }
   });
 
@@ -294,7 +296,7 @@ status: Completed
   );
 
   const ALLOWED_PLAN_KEYS =
-    "allowed for a plan: status, source-spec, completes-spec (required with a source spec, absent without), approved";
+    "the keys a plan allows are status, source-spec, completes-spec (required with a source spec, absent without), approved";
 
   it("rejects a plan declaring a spec path without completes-spec, naming it", () => {
     const md = `---\nstatus: Draft\nsource-spec: docs/specs/2609101222-foo.md\n---\n# Some plan\n`;

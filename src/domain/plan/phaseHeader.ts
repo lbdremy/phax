@@ -341,7 +341,7 @@ export function withPhaseKinds(
   if (missing.length > 0) {
     return Result.fail(
       new PlanValidationError({
-        message: `The extraction model returned ${missing.map((p) => p.id).join(", ")}, which plan.md has no \`## phase-NN\` heading for.`,
+        message: `plan.md has no \`## phase-NN\` heading for ${missing.map((p) => `\`${p.id}\``).join(", ")}, which the extraction model returned`,
       }),
     );
   }

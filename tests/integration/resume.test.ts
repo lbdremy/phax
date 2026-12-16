@@ -696,10 +696,10 @@ describe.each(OLDER_PLAN_SHAPES)(
       expect(message).toContain(planPath);
       expect(message).toContain(`phax-plan in the ${shape} shape`);
       expect(message).toContain("an older phax wrote it");
-      expect(message?.includes("it records no gate profile (run.gateProfile)")).toBe(
+      expect(message?.includes("it records no gate profile (`run.gateProfile`)")).toBe(
         shape === "0.38.0",
       );
-      expect(message).toContain("Finish the run with the phax release that started it");
+      expect(message).toContain("help: finish the run with the phax release that started it");
       expect(message).toContain(`\`phax archive ${r.namespace}.${runShortName} --force\``);
       expect(message).toContain("run its plan again");
       expect(readFileSync(planPath, "utf8")).toBe(planBefore);

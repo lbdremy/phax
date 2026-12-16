@@ -345,7 +345,7 @@ describe("loadOrExtractPlan — a departing test line", () => {
     if (Result.isFailure(either)) {
       expect(either.failure).toBeInstanceOf(PlanValidationError);
       expect((either.failure as PlanValidationError).message).toBe(
-        `${PLAN_MD_PATH}: phase-01 test line 2 departs from the format: "add unit tests for the exporter" — run phax plans lint ${PLAN_MD_PATH}`,
+        `${PLAN_MD_PATH}: phase-01 test line 2 departs from the format: "add unit tests for the exporter"\nhelp: run \`phax plans lint ${PLAN_MD_PATH}\``,
       );
     }
     expect(fakeBackend.impl.completeCalls).toHaveLength(0);

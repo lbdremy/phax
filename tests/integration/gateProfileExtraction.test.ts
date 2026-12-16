@@ -37,8 +37,8 @@ let home: string;
 let stateRoot: string;
 let fake: FakeProviderCli;
 
-const MISSING = "the plan declares no gate profile (## Gate profile)";
-const DOUBLED = "the plan declares more than one gate profile (## Gate profile)";
+const MISSING = "the plan declares no gate profile in `## Gate profile`";
+const DOUBLED = "the plan declares more than one gate profile in `## Gate profile`";
 
 function git(args: readonly string[]): string {
   return boundedOutput("git", args, { boundMs: GIT_BOUND_MS, cwd: repo });
@@ -218,7 +218,7 @@ describe("phax run on a plan's gate-profile declaration", () => {
       const result = runCli(["run", "--plan", "plan.md"]);
 
       expect(result.status).not.toBe(0);
-      expect(result.stderr).toContain(`${message} — run \`phax plans lint `);
+      expect(result.stderr).toContain(`${message}\nhelp: run \`phax plans lint `);
       expect(fake.invocations()).toEqual([]);
       expect(filesUnder(stateRoot)).toEqual([]);
       // The telemetry consent file is written at startup, before the plan is read.

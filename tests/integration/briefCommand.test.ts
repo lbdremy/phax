@@ -388,7 +388,7 @@ describe("phax brief — outside a phase", () => {
     });
     expect(noTree).toMatchObject({
       code: 1,
-      stderr: `✗ phax brief: ${outsideGit} is not inside a git working tree`,
+      stderr: `✗ phax brief: \`${outsideGit}\` is not inside a git working tree`,
     });
     expect(calls()).toEqual([]);
   });
@@ -451,7 +451,8 @@ describe("phax brief — answers and config", () => {
     expect(result).toMatchObject({
       code: 1,
       stderr:
-        '✗ No brief provider is configured: add "brief": { "command": "…", "push": "findings" } to phax.json',
+        "✗ no brief provider is configured\n" +
+        'help: add `"brief": { "command": "…", "push": "findings" }` to `phax.json`',
     });
   });
 

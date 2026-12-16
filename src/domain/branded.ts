@@ -69,7 +69,7 @@ export const BranchNameSchema = Schema.String.check(
   Schema.isMinLength(1),
   Schema.isMaxLength(255),
   Schema.makeFilter(isSafeBranchName, {
-    message: "branch name must not start with '-' or contain whitespace/control characters",
+    message: "a branch name must not start with `-` or contain whitespace or control characters",
     toJsonSchema: () => ({ pattern: "^[^\\x00-\\x20\\x7f-][^\\x00-\\x20\\x7f]*$" }),
   }),
 ).pipe(Schema.brand("BranchName"));

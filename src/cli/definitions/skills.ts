@@ -120,7 +120,7 @@ export function makeSkillsInstallCommand(roots: () => SkillsInstallRoots) {
         if (target === null) {
           return yield* Effect.fail(
             new InvalidSkillTargetError({
-              message: `Invalid --target "${input.flags.target}". Valid values: ${SKILL_TARGETS.join(", ")}`,
+              message: `\`--target\` is \`${input.flags.target}\`, but it takes one of ${SKILL_TARGETS.join(", ")}`,
             }),
           );
         }
@@ -128,7 +128,7 @@ export function makeSkillsInstallCommand(roots: () => SkillsInstallRoots) {
         if (scope === null) {
           return yield* Effect.fail(
             new InvalidSkillScopeError({
-              message: `Invalid --scope "${input.flags.scope}". Valid values: ${SKILL_SCOPES.join(", ")}`,
+              message: `\`--scope\` is \`${input.flags.scope}\`, but it takes one of ${SKILL_SCOPES.join(", ")}`,
             }),
           );
         }
@@ -139,7 +139,7 @@ export function makeSkillsInstallCommand(roots: () => SkillsInstallRoots) {
           if (findExposedSkill(named) === null) {
             return yield* Effect.fail(
               new UnknownSkillError({
-                message: `Unknown skill "${named}". Valid values: ${EXPOSED_SKILL_NAMES.join(", ")}`,
+                message: `skill \`${named}\` is not one of the skills phax installs, which are ${EXPOSED_SKILL_NAMES.join(", ")}`,
               }),
             );
           }

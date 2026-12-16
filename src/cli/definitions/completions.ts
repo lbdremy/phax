@@ -57,9 +57,11 @@ export const completionsCommand = defineCommand({
       if (!VALID_SHELLS.includes(shell)) {
         return yield* Effect.fail(
           new InvalidShellError({
-            message:
-              `Error: invalid shell "${shell}". Valid choices: ${VALID_SHELLS.join(", ")}\n` +
-              "Run `phax completions --help` for usage.",
+            message: [
+              `error: shell \`${shell}\` is not one of the shells phax completes`,
+              `  the shells are ${VALID_SHELLS.join(", ")}`,
+              "help: run `phax completions --help` for usage",
+            ].join("\n"),
           }),
         );
       }
@@ -68,9 +70,11 @@ export const completionsCommand = defineCommand({
       if (!spec.found) {
         return yield* Effect.fail(
           new UsageSpecMissingError({
-            message:
-              `Error: phax.usage.kdl not found at ${spec.path}\n` +
-              "If running from source, ensure the spec exists at the repo root.",
+            message: [
+              "error: `phax.usage.kdl` is missing",
+              `  at: ${spec.path}`,
+              "help: when running from source, make sure the spec exists at the repository root",
+            ].join("\n"),
           }),
         );
       }
@@ -88,10 +92,11 @@ export const completionsCommand = defineCommand({
         if (isNotFound) {
           return yield* Effect.fail(
             new UsageCliMissingError({
-              message:
-                "Error: The `usage` CLI is required to generate shell completions but was not found on PATH.\n" +
-                "Install it with: brew install usage\n" +
-                "See https://usage.jdx.dev/cli/ for other install options.",
+              message: [
+                "error: the `usage` CLI is not on PATH, but it is required to generate shell completions",
+                "help: install it with `brew install usage`",
+                "more: https://usage.jdx.dev/cli/ for other install options",
+              ].join("\n"),
             }),
           );
         }
@@ -103,7 +108,7 @@ export const completionsCommand = defineCommand({
         const errOutput = [result.stdout, result.stderr].filter(Boolean).join("\n");
         return yield* Effect.fail(
           new CompletionGenerationError({
-            message: `Error: usage generate completion failed (exit ${result.status ?? "unknown"}):\n${errOutput}`,
+            message: `error: \`usage generate completion\` failed with exit ${result.status ?? "unknown"}\n${errOutput}`,
           }),
         );
       }

@@ -990,7 +990,7 @@ describe("approval record store over a copied record file", () => {
       if (Result.isFailure(result)) {
         expect(result.failure).toBeInstanceOf(ApprovalRecordUnreadableError);
         expect((result.failure as ApprovalRecordUnreadableError).message).toBe(
-          `${PLAN_RECORD}: records ${OTHER_PLAN}, not ${PLAN} — restore it from git, or delete it and re-approve`,
+          `${PLAN_RECORD}: records \`${OTHER_PLAN}\`, not \`${PLAN}\`\nhelp: restore it from git, or delete it and re-approve`,
         );
       }
       expect(fs.getFile(PLAN_RECORD)).toBe(copied);

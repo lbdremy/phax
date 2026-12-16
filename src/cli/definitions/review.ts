@@ -298,9 +298,9 @@ export function makeReviewHandoffCommand() {
                   error instanceof RunFileNewerError
                     ? error.message
                     : error instanceof ReviewHandoffArtifactMissingError
-                      ? `Missing artifacts for phases: ${error.missingPhases.join(", ")}. ` +
-                        `Use --allow-partial to generate a partial document.`
-                      : `Review handoff generation failed: ${error.message}`,
+                      ? `artifacts are missing for phases ${error.missingPhases.join(", ")}\n` +
+                        "help: pass `--allow-partial` to generate a partial document"
+                      : `the review handoff could not be generated: ${error.message}`,
                 qualifiedName,
                 crossProject,
               }),
@@ -339,8 +339,8 @@ class ReviewDisabledError extends Data.TaggedError("ReviewDisabledError")<{
 }> {}
 
 const COMPLIANCE_DISABLED =
-  `review.compliance is not enabled in phax.json. ` +
-  `Add a "review": { "compliance": { "enabled": true } } block to phax.json to use this command.`;
+  "`review.compliance` is not enabled in `phax.json`\n" +
+  'help: add a `"review": { "compliance": { "enabled": true } }` block to `phax.json` to use this command';
 
 const ReviewComplianceOutput = Schema.Struct({
   qualifiedName: Schema.String,
@@ -471,7 +471,7 @@ export function makeReviewComplianceCommand(deps: ReviewDeps = {}) {
         );
         if (Result.isFailure(result)) {
           return yield* fail(
-            `Unexpected error during compliance review: ${result.failure.message}`,
+            `the compliance review failed with an unexpected error: ${result.failure.message}`,
           );
         }
 
@@ -504,8 +504,8 @@ export function makeReviewComplianceCommand(deps: ReviewDeps = {}) {
             }
           }
           return yield* fail(
-            `Compliance review failed: ${complianceFailureReason(review.failureReason, review.earlierReviewKept)}. ` +
-              `To retry, run: ${retryCommand}`,
+            `the compliance review failed: ${complianceFailureReason(review.failureReason, review.earlierReviewKept)}\n` +
+              `help: to retry, run \`${retryCommand}\``,
           );
         }
 
@@ -688,7 +688,9 @@ function runHeadless(call: HeadlessCall, deps: ReviewDeps) {
       ),
     );
     if (Result.isFailure(reviewed)) {
-      return yield* fail(`Unexpected error during code review: ${reviewed.failure.message}`);
+      return yield* fail(
+        `the code review failed with an unexpected error: ${reviewed.failure.message}`,
+      );
     }
     const outcome = reviewed.success;
     const review = outcome.review;
@@ -706,7 +708,9 @@ function runHeadless(call: HeadlessCall, deps: ReviewDeps) {
           }),
         );
       }
-      return yield* fail(`Code review failed: ${review.reason}. To retry, run: ${retryCommand}`);
+      return yield* fail(
+        `the code review failed: ${review.reason}\nhelp: to retry, run \`${retryCommand}\``,
+      );
     }
 
     yield* call.say(reviewSkillLine(review.skill));
@@ -764,7 +768,7 @@ function runInteractive(
     );
     if (Result.isFailure(prepared)) {
       return yield* fail(
-        `Unexpected error during review-code preparation: ${prepared.failure.message}`,
+        `the review-code preparation failed with an unexpected error: ${prepared.failure.message}`,
       );
     }
     const result = prepared.success;
@@ -794,7 +798,7 @@ function runInteractive(
     if (Result.isFailure(exit)) {
       return yield* Effect.fail(
         new ReviewLaunchError({
-          message: `Failed to launch ${invocation.executable}: ${exit.failure.message}`,
+          message: `${invocation.executable} could not be launched: ${exit.failure.message}`,
           qualifiedName,
           crossProject,
         }),
@@ -836,7 +840,7 @@ export function makeReviewCodeCommand(deps: ReviewDeps = {}) {
         if (flags.effort !== undefined && !isValidEffort(flags.effort)) {
           return yield* Effect.fail(
             new ReviewEffortError({
-              message: `Invalid --effort value "${flags.effort}". Allowed values: ${VALID_EFFORT_VALUES.join(" | ")}`,
+              message: `\`--effort\` is \`${flags.effort}\`, but it takes one of ${VALID_EFFORT_VALUES.join(" | ")}`,
             }),
           );
         }

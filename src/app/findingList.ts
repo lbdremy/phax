@@ -69,6 +69,10 @@ export interface FindingListResult {
   readonly notes: readonly string[];
 }
 
+/** The first line of a list refused by an unreadable review or fate record. */
+const cannotList = (run: { readonly namespace: string; readonly shortName: string }): string =>
+  `the findings of \`${runKey(run.namespace, run.shortName)}\` cannot be listed`;
+
 const RECORDS_OFF_NOTE =
   "records are off for this project: only the reviews in the run folder are listed";
 
@@ -148,7 +152,7 @@ function resolveArchivedRun(
     const target: ReviewRecordTarget | ReviewRecordUnresolved = crossProject
       ? {
           kind: "unresolved",
-          reason: `the run is archived and belongs to the project "${namespace}", whose records cannot be located from here`,
+          reason: `the run is archived and belongs to the project \`${namespace}\`, whose records cannot be located from here`,
         }
       : runEndReviewRecordTarget(config, namespace);
     return {
@@ -188,7 +192,7 @@ export function resolveFindingRun(
       if (!isRunState(info.runState)) {
         return yield* Effect.fail(
           new FindingRunRefError({
-            message: `Run "${runKey(namespace, shortName)}" is in the unknown state "${info.runState}".`,
+            message: `run \`${runKey(namespace, shortName)}\` is in the unknown state \`${info.runState}\``,
           }),
         );
       }
@@ -291,7 +295,7 @@ export function listRunFindings(input: {
         : `${first.where}: ${first.message}`;
       return yield* Effect.fail(
         new FindingReviewUnreadableError({
-          message: `Cannot list the findings of "${runKey(run.namespace, run.shortName)}": ${named}`,
+          message: `${cannotList(run)}\n  ${named}`,
         }),
       );
     }
@@ -304,10 +308,10 @@ export function listRunFindings(input: {
       return yield* Effect.fail(
         new FindingFateRecordUnreadableError({
           message:
-            `Cannot list the findings of "${runKey(run.namespace, run.shortName)}": ${named}. ` +
-            `This phax cannot read the fate record ${unreadableFate.path} on ${RECORDS_BRANCH_NAME} ` +
-            `(records commit ${unreadableFate.recordCommit.slice(0, 8)}); ` +
-            `if a later phax wrote it, upgrade phax and run the command again`,
+            `${cannotList(run)}\n  ${named}\n` +
+            `  this phax cannot read the fate record \`${unreadableFate.path}\` on \`${RECORDS_BRANCH_NAME}\` ` +
+            `(records commit \`${unreadableFate.recordCommit.slice(0, 8)}\`)\n` +
+            `help: if a later phax wrote it, upgrade phax and run the command again`,
         }),
       );
     }
