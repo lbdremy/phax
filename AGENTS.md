@@ -84,6 +84,8 @@ These load on demand. Reach for the matching one before editing that area:
 | `guard-lifts`             | before a run: lift the protected guards the plan trips; restore after merge        |
 | `write-docs`              | writing or rewriting a docs page, the README, a command's help or an error message |
 
+- Any edit to a docs page, the README, a help string or a refusal follows `write-docs`. When a change touches a paragraph, rewrite the whole paragraph instead of inserting the new detail into a sentence.
+
 ## Conventions
 
 - TypeScript 7 (native compiler) + Effect 4 throughout; Effect handles dependency injection and effects.
