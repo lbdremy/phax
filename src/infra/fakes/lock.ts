@@ -1,5 +1,5 @@
 import { Effect, Layer } from "effect";
-import { LockConflictError } from "../../domain/errors.js";
+import { LockConflictError, lockHeldMessage } from "../../domain/errors.js";
 import { Lock, type LockOps, type LockStatus } from "../../ports/lock.js";
 
 export class FakeLockImpl implements LockOps {
@@ -14,7 +14,7 @@ export class FakeLockImpl implements LockOps {
     if (current.kind === "active") {
       return Effect.fail(
         new LockConflictError({
-          message: `Run "${key}" is locked by pid ${current.pid}`,
+          message: lockHeldMessage(key, current.pid),
           shortName: key,
           lockPath: `/fake/locks/${key}.lock`,
           lockingPid: current.pid,
