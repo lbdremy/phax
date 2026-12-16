@@ -1,5 +1,5 @@
 ---
-status: Approved
+status: Completed
 source-spec: docs/specs/2612151014-docs-rewrite.md
 completes-spec: true
 approved:
