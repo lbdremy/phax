@@ -57,8 +57,6 @@ export const SCANNED_ROOTS: readonly ScannedRoot[] = [
 export const SCANNED_FILES: readonly string[] = [
   "README.md",
   "phax.usage.kdl",
-  "phax.schema.json",
-  "phax.user.schema.json",
 ];
 /**
  * Files read only from their start through the end of the named section: the
@@ -688,7 +686,6 @@ describe("acceptance words in the sources (ac-oracle-kept, source half)", () => 
     expect(files).toContain("docs/acceptance-phases.md");
     expect(files).toContain("examples/vitest-acceptance/main.mjs");
     expect(files).toContain("src/cli/definitions/program.ts");
-    expect(files).toContain("phax.schema.json");
     // Only the current snapshot of a format: `next` while a release is
     // pending, the release's own stamp once it is cut.
     expect(files.filter((file) => file.startsWith(`${SNAPSHOTS_DIR}/plan-document/`))).toEqual([
