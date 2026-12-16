@@ -299,7 +299,10 @@ export function makeAgentResolveCommand(layers: AgentLayers) {
         if (!THINKING_LEVELS.includes(effort)) {
           return yield* Effect.fail(
             new InvalidEffortError({
-              message: `Invalid effort level "${effort}". Must be one of: ${THINKING_LEVELS.join(", ")}`,
+              message: [
+                `\`${effort}\` is not an effort level`,
+                `help: give one of ${THINKING_LEVELS.map((level) => `\`${level}\``).join(", ")}`,
+              ].join("\n"),
             }),
           );
         }
@@ -425,7 +428,7 @@ const AgentSetupProvidersOutput = Schema.Struct({
 
 /** A setup step failed: today's sentence. */
 const setupFailed = (error: { readonly message: string }): AgentSetupError =>
-  new AgentSetupError({ message: `Setup failed: ${error.message}` });
+  new AgentSetupError({ message: `the setup failed: ${error.message}` });
 
 function makeAgentSetupProvidersCommand(layers: AgentLayers) {
   return defineHomeCommand({

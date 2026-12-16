@@ -474,7 +474,7 @@ describe("a failing pushed brief never blocks the phase", () => {
     {
       name: "not json",
       brief: { kind: "answer", stdout: "not json" },
-      reason: "brief provider returned invalid JSON",
+      reason: "brief provider returned output that is not JSON",
     },
     {
       name: "a timeout",

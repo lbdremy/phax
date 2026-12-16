@@ -179,7 +179,7 @@ function pausedAnswer(out: string): PausedAnswer {
 const findingLines = (lines: ReadonlyArray<string>): ReadonlyArray<string> => lines.slice(1, -1);
 
 const REFUSED_HEAD = "⏸ phase-01: handoff refused after 2 corrective resumes";
-const RESUME_LINE = "  Resume: phax resume foo --yes   (runs the handoff turn again)";
+const RESUME_LINE = "help: `phax resume foo --yes` runs the handoff turn again";
 
 describe("an undecodable handoff pauses the run", { timeout: 180_000 }, () => {
   // ac-undecodable

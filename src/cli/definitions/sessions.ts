@@ -161,7 +161,7 @@ export const failedFor = (target: ResolvedTarget, message: string) =>
   });
 
 /** Hands the terminal to `invocation` through the Session port and answers its exit; a process
- *  that cannot start is `HandoverLaunchError`, `Failed to launch <label>: <message>`. */
+ *  that cannot start is `HandoverLaunchError`, `<label> could not be launched: <message>`. */
 export function handOver(
   layer: Layer.Layer<Session> | undefined,
   invocation: {
@@ -180,7 +180,7 @@ export function handOver(
     Effect.provide(layer ?? makeNodeSessionLayer()),
     Effect.mapError(
       (error) =>
-        new HandoverLaunchError({ message: `Failed to launch ${label}: ${error.message}` }),
+        new HandoverLaunchError({ message: `${label} could not be launched: ${error.message}` }),
     ),
   );
 }
@@ -226,7 +226,7 @@ export function makeEnterCommand(deps: EnterDeps = {}) {
               // A binding stamped by a newer phax is there: refused by its own message.
               binding.failure.reason === "newer-release"
                 ? binding.failure.message
-                : `No agent binding found for run "${qualifiedName}": ${binding.failure.message}`,
+                : `run \`${qualifiedName}\` has no agent binding: ${binding.failure.message}`,
             ),
           );
         }
@@ -325,7 +325,7 @@ export function makeEnterPhaseCommand(deps: EnterPhaseDeps = {}) {
           target;
         if (!info.phaseStatuses.some((phase) => phase.phaseId === phaseId)) {
           return yield* Effect.fail(
-            failedFor(target, `Phase "${phaseId}" not found in run "${qualifiedName}"`),
+            failedFor(target, `phase \`${phaseId}\` is not found in run \`${qualifiedName}\``),
           );
         }
         // Every path the use case reads is absolute, so a run of another project needs no
@@ -435,7 +435,7 @@ export function makeShellCommand(deps: EnterDeps = {}) {
         const { info, qualifiedName, crossProject } = target;
         if (!info.worktreePath) {
           return yield* Effect.fail(
-            failedFor(target, `No worktree path found for run "${qualifiedName}".`),
+            failedFor(target, `run \`${qualifiedName}\` has no worktree path`),
           );
         }
         const executable = shellToOpen(input.flags.shell);
@@ -489,7 +489,7 @@ export function makeOpenCommand(deps: OpenDeps = {}) {
         const { info, qualifiedName, crossProject } = target;
         if (!info.worktreePath) {
           return yield* Effect.fail(
-            failedFor(target, `No worktree path found for run "${qualifiedName}".`),
+            failedFor(target, `run \`${qualifiedName}\` has no worktree path`),
           );
         }
         const path = info.worktreePath;
@@ -499,7 +499,7 @@ export function makeOpenCommand(deps: OpenDeps = {}) {
         }).pipe(
           Effect.provide(deps.editorLayer ?? makeNodeEditorLayer()),
           Effect.mapError((error) =>
-            failedFor(target, `Failed to open worktree: ${error.message}`),
+            failedFor(target, `the worktree could not be opened: ${error.message}`),
           ),
         );
         return { qualifiedName, crossProject, opened: path };

@@ -23,7 +23,8 @@ import { planMdFor } from "../helpers/planMarkdown.js";
 import { testHome } from "../helpers/testHome.js";
 import { liftFixturePhaxPlanToCurrent } from "../helpers/liftFixturePhaxPlan.js";
 
-const DIRTY_MESSAGE = "Working tree is not clean. Commit or stash changes, or pass --allow-dirty.";
+const DIRTY_MESSAGE =
+  "the working tree is not clean\nhelp: commit or stash the changes, or pass `--allow-dirty`";
 const STATE_ROOT = "/state";
 const REPO_ROOT = "/repo";
 

@@ -305,7 +305,7 @@ async function readVibeExport(path: string): Promise<VibeExportRead> {
 // and `--thinking`, which phax uses to choose a session's model and level.
 const MIN_VIBE_VERSION: VibeVersion = { major: 3, minor: 1, patch: 3 };
 const MIN_VIBE_VERSION_TEXT = "3.1.3";
-const VIBE_UPGRADE_HINT = "Upgrade it: uv tool upgrade mistral-vibe";
+const VIBE_UPGRADE_HINT = "help: upgrade it with `uv tool upgrade mistral-vibe`";
 const VERSION_TIMEOUT_MS = 30_000;
 
 const versionTextOf = (version: VibeVersion): string =>
@@ -362,7 +362,11 @@ function requireSupportedVibe(
     try: () => versionOutputOf(executable),
     catch: (err) =>
       refuse(
-        `Could not run ${executable} --version: ${err instanceof Error ? err.message : String(err)}\nphax needs mistral-vibe ${MIN_VIBE_VERSION_TEXT} or later. ${VIBE_UPGRADE_HINT}`,
+        [
+          `\`${executable} --version\` could not run: ${err instanceof Error ? err.message : String(err)}`,
+          `  phax needs mistral-vibe ${MIN_VIBE_VERSION_TEXT} or later`,
+          VIBE_UPGRADE_HINT,
+        ].join("\n"),
       ),
   }).pipe(
     Effect.flatMap((printed) => {
@@ -370,14 +374,18 @@ function requireSupportedVibe(
       if (version === undefined) {
         return Effect.fail(
           refuse(
-            `mistral-vibe printed ${JSON.stringify(printed)} for --version, which phax cannot read as a version; phax needs ${MIN_VIBE_VERSION_TEXT} or later.\n${VIBE_UPGRADE_HINT}`,
+            [
+              `mistral-vibe printed ${JSON.stringify(printed)} for \`--version\`, which phax cannot read as a version`,
+              `  phax needs ${MIN_VIBE_VERSION_TEXT} or later`,
+              VIBE_UPGRADE_HINT,
+            ].join("\n"),
           ),
         );
       }
       return isBelowFloor(version)
         ? Effect.fail(
             refuse(
-              `mistral-vibe ${versionTextOf(version)} is installed; phax needs ${MIN_VIBE_VERSION_TEXT} or later.\n${VIBE_UPGRADE_HINT}`,
+              `mistral-vibe ${versionTextOf(version)} is installed, but phax needs ${MIN_VIBE_VERSION_TEXT} or later\n${VIBE_UPGRADE_HINT}`,
             ),
           )
         : Effect.void;
@@ -583,7 +591,11 @@ export function runVibeAgent(
         if (mismatch !== undefined) {
           return yield* Effect.fail(
             failInvocation(
-              `vibe ran this turn under a config phax did not set (${mismatch}, read from ${exportPath}), so its result is refused. A Vibe agent profile or a resumed session's restored agent can override phax's settings.`,
+              [
+                "vibe ran this turn under a config that phax did not set, so its result is refused",
+                `  ${mismatch}, read from \`${exportPath}\``,
+                "  a Vibe agent profile or a resumed session's restored agent can override phax's settings",
+              ].join("\n"),
             ),
           );
         }
@@ -607,7 +619,7 @@ export function runVibeAgent(
           ? sessionIdResult.failure
           : {
               ...sessionIdResult.failure,
-              message: `Invalid session_id in the Vibe export at ${exportPath}: "${outcome.sessionId}"`,
+              message: `the \`session_id\` "${outcome.sessionId}" in the Vibe export \`${exportPath}\` is not a session id`,
             };
       return yield* Effect.fail(failSession(failure, failed));
     }

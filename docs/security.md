@@ -186,7 +186,7 @@ The records of `codex-cli` and `mistral-vibe` phases say `loaded`, and so do rec
   Claude Code is not authenticated. phax's headless sessions do not load your Claude Code user settings (~/.claude/settings.json), so an apiKeyHelper or env set there is not used.
   Log in with `claude /login`, or set ANTHROPIC_API_KEY where you run phax; for Bedrock, Vertex or a gateway, export CLAUDE_CODE_USE_BEDROCK, CLAUDE_CODE_USE_VERTEX or ANTHROPIC_BASE_URL and its credentials there instead.
   session: 6f1c2a9e-0d4b-4e7a-9c3f-2b8d5e1a7c40
-  See ~/.phax/runs/phax.refunds/phase-01/agent-error.log and output.jsonl
+more: ~/.phax/runs/phax.refunds/phase-01/agent-error.log and output.jsonl
 ```
 
 Pick the remedy that matches where your sessions should run. With a first-party account, run `claude /login`, or set `ANTHROPIC_API_KEY` in the environment that phax runs in. With Bedrock, Vertex or a company gateway, export in that environment the variables that the `env` block of your settings sets. These variables are `CLAUDE_CODE_USE_BEDROCK`, `CLAUDE_CODE_USE_VERTEX`, `ANTHROPIC_BASE_URL` and their credentials. A headless session inherits that environment unchanged. There is no opt-out.

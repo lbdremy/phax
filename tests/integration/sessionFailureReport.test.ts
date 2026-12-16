@@ -132,8 +132,8 @@ describe("a failed session's terminal report", { timeout: 30_000 }, () => {
     expect(errors).toEqual([
       `✗ claude-code session failed (network): ${API_ERROR}`,
       `  session: ${SESSION}`,
-      "  See /runs/r/decide/01/agent-error.log and output.jsonl",
-      `  Retry once the network is back: phax artifact decide ${SPEC_PATH} --verdicts verdicts.json`,
+      `help: retry once the network is back: \`phax artifact decide ${SPEC_PATH} --verdicts verdicts.json\``,
+      "more: /runs/r/decide/01/agent-error.log and output.jsonl",
     ]);
   });
 
@@ -148,7 +148,7 @@ describe("a failed session's terminal report", { timeout: 30_000 }, () => {
 
     expect(code).toBe(14);
     expect(errors.join("\n")).not.toContain("session:");
-    expect(errors).toContain("  See /runs/r/decide/01/agent-error.log and /store/transcript.jsonl");
+    expect(errors).toContain("more: /runs/r/decide/01/agent-error.log and /store/transcript.jsonl");
   });
 
   it("a non-network failure exits 5 with no retry hint", async () => {

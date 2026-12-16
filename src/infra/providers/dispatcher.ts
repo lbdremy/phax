@@ -70,9 +70,20 @@ function notWired(
 ): Effect.Effect<never, AgentInvocationError> {
   return Effect.fail(
     new AgentInvocationError({
-      message: `Provider "${provider}" is not yet wired in the dispatcher (config: ${JSON.stringify(Object.keys(providerConfig.providers))})`,
+      message: [
+        `provider \`${provider}\` is not wired in the dispatcher yet`,
+        `  the provider config names ${JSON.stringify(Object.keys(providerConfig.providers))}`,
+      ].join("\n"),
     }),
   );
+}
+
+/** The refusal of a provider the provider config has no entry for. */
+function notConfiguredMessage(provider: "codex-cli" | "mistral-vibe"): string {
+  return [
+    `\`${provider}\` is not in the provider config`,
+    `help: add \`${provider}\` to the provider config`,
+  ].join("\n");
 }
 
 function nodeBackend(
@@ -90,7 +101,7 @@ function nodeBackend(
           const entry = providerConfig.providers["mistral-vibe"];
           if (!entry) {
             return Effect.fail(
-              new AgentInvocationError({ message: "mistral-vibe not found in provider config" }),
+              new AgentInvocationError({ message: notConfiguredMessage("mistral-vibe") }),
             );
           }
           return runVibeAgent(prompt, options, entry, {
@@ -101,7 +112,7 @@ function nodeBackend(
           const entry = providerConfig.providers["codex-cli"];
           if (!entry) {
             return Effect.fail(
-              new AgentInvocationError({ message: "codex-cli not found in provider config" }),
+              new AgentInvocationError({ message: notConfiguredMessage("codex-cli") }),
             );
           }
           return runCodexAgent(prompt, options, entry);
@@ -135,7 +146,7 @@ function nodeBackend(
         const entry = providerConfig.providers["codex-cli"];
         if (!entry) {
           return Effect.fail(
-            new AgentInvocationError({ message: "codex-cli not found in provider config" }),
+            new AgentInvocationError({ message: notConfiguredMessage("codex-cli") }),
           );
         }
         return runCodexCompletion(prompt, options, entry);
@@ -144,7 +155,7 @@ function nodeBackend(
         const entry = providerConfig.providers["mistral-vibe"];
         if (!entry) {
           return Effect.fail(
-            new AgentInvocationError({ message: "mistral-vibe not found in provider config" }),
+            new AgentInvocationError({ message: notConfiguredMessage("mistral-vibe") }),
           );
         }
         return runVibeCompletion(prompt, options, entry);
@@ -163,7 +174,7 @@ function nodeBackend(
           const entry = providerConfig.providers["mistral-vibe"];
           if (!entry) {
             return Effect.fail(
-              new AgentInvocationError({ message: "mistral-vibe not found in provider config" }),
+              new AgentInvocationError({ message: notConfiguredMessage("mistral-vibe") }),
             );
           }
           return runVibeAgent(
@@ -178,7 +189,7 @@ function nodeBackend(
           const entry = providerConfig.providers["codex-cli"];
           if (!entry) {
             return Effect.fail(
-              new AgentInvocationError({ message: "codex-cli not found in provider config" }),
+              new AgentInvocationError({ message: notConfiguredMessage("codex-cli") }),
             );
           }
           return runCodexAgent(prompt, options, entry, sessionId);

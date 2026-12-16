@@ -130,20 +130,31 @@ export function justify(
 /** The line a refused path prints as. */
 function refusedPathLine(refused: RefusedPath): string {
   if (refused.kind === "covered") {
-    return `✗ ${refused.path} is already covered by deviationJustifications[${refused.justification}] (--replace moves it)`;
+    return `✗ \`${refused.path}\` is already covered by \`deviationJustifications[${refused.justification}]\``;
   }
   return refused.renamedTo === null
-    ? `✗ ${refused.path} is not a deviation of this phase (phax handoff deviations lists them)`
-    : `✗ ${refused.path} is not a deviation of this phase; it is the old path of the rename to ${refused.renamedTo}, name ${refused.renamedTo}`;
+    ? `✗ \`${refused.path}\` is not a deviation of this phase`
+    : `✗ \`${refused.path}\` is not a deviation of this phase, because it is the old path of the rename to \`${refused.renamedTo}\``;
 }
 
-/** What a refused `justify` call prints: one line per refused path, or the path named twice. */
+/** The remedy of a refused path. */
+function refusedPathHelp(refused: RefusedPath): string {
+  if (refused.kind === "covered") return "help: `--replace` moves a path that is already covered";
+  return refused.renamedTo === null
+    ? "help: `phax handoff deviations` lists the deviations of this phase"
+    : `help: name \`${refused.renamedTo}\``;
+}
+
+/**
+ * What a refused `justify` call prints: each refused path, or the path named twice, then that
+ * the draft is unchanged, then each remedy once.
+ */
 export function renderJustifyRefusal(refusal: JustifyRefusal): string {
-  const lines =
+  const [problems, remedies] =
     refusal.kind === "call"
-      ? [`✗ ${refusal.path} is named twice in this call; name each path once`]
-      : refusal.refused.map(refusedPathLine);
-  return `${lines.join("\n")}; the draft is unchanged`;
+      ? [[`✗ \`${refusal.path}\` is named twice in this call`], ["help: name each path once"]]
+      : [refusal.refused.map(refusedPathLine), refusal.refused.map(refusedPathHelp)];
+  return [...problems, "  the draft is unchanged", ...new Set(remedies)].join("\n");
 }
 
 /** The sections `phax handoff add` appends to. */
@@ -163,8 +174,11 @@ export interface AddRefusal {
   readonly message: string;
 }
 
-const refusedAdd = (message: string): Result.Result<PhaseHandoffDraft, AddRefusal> =>
-  Result.fail({ kind: "call", message: `✗ ${message}; the draft is unchanged` });
+const refusedAdd = (problem: string, help: string): Result.Result<PhaseHandoffDraft, AddRefusal> =>
+  Result.fail({
+    kind: "call",
+    message: [`✗ ${problem}`, "  the draft is unchanged", `help: ${help}`].join("\n"),
+  });
 
 /**
  * The draft with the call's value appended to its section: `delivered`,
@@ -184,7 +198,10 @@ export function addToDraft(
       return Result.succeed({ ...draft, mustKnow: [...draft.mustKnow, call.value] });
     case "decision":
       if (call.why === undefined) {
-        return refusedAdd("add decision needs --why <text>, the decision's reason");
+        return refusedAdd(
+          "`add decision` has no `--why`",
+          "give the decision's reason with `--why <text>`",
+        );
       }
       return Result.succeed({
         ...draft,
@@ -192,12 +209,18 @@ export function addToDraft(
       });
     case "location": {
       if (call.names === undefined) {
-        return refusedAdd("add location needs --names <a,b>, the names a reader uses there");
+        return refusedAdd(
+          "`add location` has no `--names`",
+          "give the names a reader uses there with `--names <a,b>`",
+        );
       }
       const split = call.names.split(",").map((name) => name.trim());
       const names = nonEmpty(split);
       if (names === undefined || split.includes("")) {
-        return refusedAdd(`--names ${JSON.stringify(call.names)} holds an empty name`);
+        return refusedAdd(
+          `\`--names ${JSON.stringify(call.names)}\` holds an empty name`,
+          "give a name between each pair of commas in `--names`",
+        );
       }
       return Result.succeed({
         ...draft,

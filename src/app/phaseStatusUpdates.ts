@@ -37,7 +37,7 @@ export function readPhaseCommit(phaseFolderPath: string): Effect.Effect<
     if (hash !== undefined && !isFullCommit(hash)) {
       return yield* Effect.fail(
         new FsError({
-          message: `${status.phaseId}'s noted commit "${hash}" is not a full object name`,
+          message: `the commit \`${hash}\` noted for phase \`${status.phaseId}\` is not a full object name`,
         }),
       );
     }

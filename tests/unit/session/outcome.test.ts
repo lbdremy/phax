@@ -233,7 +233,7 @@ describe("readClaudeOutcome", () => {
         readClaudeOutcome(successWith(extra), { schemaHandedNatively: true }),
       );
       expect(failure.kind).toBe("provider-error");
-      expect(failure.message).toBe("success: the result carried no result text");
+      expect(failure.message).toBe("success: the result carries no `result` text");
       expect(failure.sessionId).toBe(CLAUDE_SESSION);
     },
   );
@@ -272,7 +272,7 @@ describe("readClaudeOutcome", () => {
   it("reads a success with no result key and no schema handed as a provider-error", () => {
     const failure = failureOf(readClaudeOutcome(successWith({})));
     expect(failure.kind).toBe("provider-error");
-    expect(failure.message).toBe("success: the result carried no result text");
+    expect(failure.message).toBe("success: the result carries no `result` text");
   });
 
   // The API refuses a handed schema holding a property key outside its

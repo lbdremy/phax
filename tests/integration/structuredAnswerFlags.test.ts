@@ -342,7 +342,7 @@ describe("a natively handed Claude Code call whose success carries an empty resu
     expect(result.failure).toBeInstanceOf(AgentSessionFailedError);
     expect((result.failure as AgentSessionFailedError).failure).toMatchObject({
       kind: "provider-error",
-      message: "success: the result carried no result text",
+      message: "success: the result carries no `result` text",
     });
     expect(warnings).toEqual([]);
     expect(cli.invocations()).toHaveLength(1);

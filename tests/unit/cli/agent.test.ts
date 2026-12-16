@@ -157,7 +157,7 @@ describe("phax agent Resolve", () => {
       "bogus",
     ]);
     expect(code).toBe(2);
-    expect(errors.join("")).toContain("Invalid effort level");
+    expect(errors.join("")).toContain("is not an effort level");
   });
 
   it("resolves with mistral-vibe priority and shows mistral-vibe as provider", async () => {

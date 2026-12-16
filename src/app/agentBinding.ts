@@ -114,7 +114,7 @@ export async function readAgentBinding(
   } catch (err) {
     return Result.fail({
       reason: "unreadable",
-      message: `Cannot read agent-binding.json: ${err instanceof Error ? err.message : String(err)}`,
+      message: `\`agent-binding.json\` cannot be read: ${err instanceof Error ? err.message : String(err)}`,
     });
   }
 }

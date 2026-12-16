@@ -340,13 +340,16 @@ export function readDraft(read: DraftRead, file: string = HANDOFF_DRAFT_FILE): D
     : { kind: "unreadable", findings: decoderFindings(decoded.failure) };
 }
 
-/** A deviation as a finding names it: its path quoted, then its kind (a rename's old path). */
+/** A path as a finding names it, in backticks. */
+const ticked = (path: string): string => `\`${path}\``;
+
+/** A deviation as a finding names it: its path, then its kind (a rename's old path). */
 function described(deviation: Deviation): string {
-  return `${JSON.stringify(deviation.path)} (${kindWords(deviation)})`;
+  return `${ticked(deviation.path)} (${kindWords(deviation)})`;
 }
 
 function kindWords(deviation: Deviation): string {
-  return deviation.kind === "renamed" ? `renamed from ${deviation.from}` : deviation.kind;
+  return deviation.kind === "renamed" ? `renamed from ${ticked(deviation.from)}` : deviation.kind;
 }
 
 function fileLine(finding: FileFinding): string {
@@ -354,7 +357,7 @@ function fileLine(finding: FileFinding): string {
     case "missing":
       return `${finding.file}: is missing`;
     case "linked":
-      return `${finding.file}: is a symbolic link (→ ${finding.target ?? "?"}); phax does not read it`;
+      return `${finding.file}: is a symbolic link to ${ticked(finding.target ?? "?")}, which phax does not read`;
     case "not-a-file":
       return `${finding.file}: is not a regular file`;
     case "not-json":
@@ -372,21 +375,21 @@ export function renderFindingLine(finding: HandoffFinding): string {
     case "field":
       return `${finding.field === "" ? "the document" : finding.field}: ${finding.message}`;
     case "dropped":
-      return `deviations: ${described(finding.deviation)} was dropped from the list; list it as the reconciliation does`;
+      return `deviations: ${described(finding.deviation)} was dropped from the list, so list it as the reconciliation does`;
     case "changed":
-      return `${finding.field}: ${JSON.stringify(finding.listed.path)} was changed to ${kindWords(finding.listed)}; the reconciliation lists it as ${kindWords(finding.deviation)}`;
+      return `${finding.field}: ${ticked(finding.listed.path)} was changed to ${kindWords(finding.listed)}, but the reconciliation lists it as ${kindWords(finding.deviation)}`;
     case "added":
       return finding.first === null
-        ? `${finding.field}: ${described(finding.listed)} was added to the list; it is not a deviation of this phase`
-        : `${finding.field}: ${described(finding.listed)} is listed twice; ${finding.first} already lists it`;
+        ? `${finding.field}: ${described(finding.listed)} was added to the list, but it is not a deviation of this phase`
+        : `${finding.field}: ${described(finding.listed)} is listed twice, because ${finding.first} already lists it`;
     case "uncovered":
-      return `deviation ${JSON.stringify(finding.path)} (${finding.from === null ? finding.deviation : `renamed from ${finding.from}`}) is covered by no justification`;
+      return `deviation ${ticked(finding.path)} (${finding.from === null ? finding.deviation : `renamed from ${ticked(finding.from)}`}) is covered by no justification`;
     case "unknown":
       return finding.renamedTo === null
-        ? `${finding.field}: ${JSON.stringify(finding.path)} is not a deviation of this phase`
-        : `${finding.field}: ${JSON.stringify(finding.path)} is not a deviation of this phase; it is the old path of the rename to ${finding.renamedTo}, name ${finding.renamedTo}`;
+        ? `${finding.field}: ${ticked(finding.path)} is not a deviation of this phase`
+        : `${finding.field}: ${ticked(finding.path)} is not a deviation of this phase, because it is the old path of the rename to ${ticked(finding.renamedTo)}, so name ${ticked(finding.renamedTo)}`;
     case "twice":
-      return `${finding.field}: ${JSON.stringify(finding.path)} is also named by ${finding.first}`;
+      return `${finding.field}: ${ticked(finding.path)} is also named by ${finding.first}`;
     default:
       return absurd(finding);
   }

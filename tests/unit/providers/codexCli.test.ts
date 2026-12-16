@@ -720,10 +720,18 @@ describe("the routed effort on a resume and a completion", () => {
     );
     expect(cli.invocations()).toEqual([]);
     expect(invocationMessage(resumed)).toBe(
-      'codex refused: gpt-5.5 has no effort "max" (it takes low, medium, high, xhigh)',
+      [
+        "codex refused `gpt-5.5`, because it has no effort `max`",
+        "  it takes low, medium, high, xhigh",
+        "help: give it one of the efforts it takes",
+      ].join("\n"),
     );
     expect(invocationMessage(completed)).toBe(
-      'codex refused: gpt-5.5 has no effort "off" (it takes low, medium, high, xhigh)',
+      [
+        "codex refused `gpt-5.5`, because it has no effort `off`",
+        "  it takes low, medium, high, xhigh",
+        "help: give it one of the efforts it takes",
+      ].join("\n"),
     );
   });
 

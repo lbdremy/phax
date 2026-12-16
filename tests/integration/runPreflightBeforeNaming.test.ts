@@ -445,7 +445,7 @@ const SCENARIOS = {
     arrange: (roots) => writeFixtureFile(roots.repo, "README.md", "# fixture, edited\n"),
     exitCode: 3,
     errorLine: () =>
-      `phax run failed: Working tree is not clean. Commit or stash changes, or pass --allow-dirty.`,
+      "phax run failed: the working tree is not clean\nhelp: commit or stash the changes, or pass `--allow-dirty`",
   },
   // No "hold" scenario: a scenario passes no --hold. tests/integration/holdCli.test.ts
   // drives its refusals through `runRun --hold`, and holdPreflight.test.ts through freshRunPreflight.

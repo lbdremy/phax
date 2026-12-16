@@ -139,7 +139,7 @@ describe("codex routed effort and refusals (acceptance)", () => {
         const message = await failureMessage(model, effort);
         expect(cli.invocations()).toEqual([]);
         expect(message).toContain(model);
-        expect(message).toContain(`"${effort}"`);
+        expect(message).toContain(`\`${effort}\``);
         expect(message).toContain(listed.join(", "));
       });
     }

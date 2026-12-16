@@ -175,7 +175,7 @@ describe("agent resolve --json", () => {
 
   it("keeps today's sentence and exit 2 for an effort just outside the levels", async () => {
     const sentence =
-      'Invalid effort level "ultrax". Must be one of: none, off, low, medium, high, xhigh, max, ultracode, ultra';
+      "`ultrax` is not an effort level\nhelp: give one of `none`, `off`, `low`, `medium`, `high`, `xhigh`, `max`, `ultracode`, `ultra`";
     const text = await call(["resolve", "--model", "claude-sonnet-4-6", "--effort", "ultrax"]);
     expect(text.code).toBe(2);
     expect(text.out).toBe("");

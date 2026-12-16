@@ -102,7 +102,7 @@ function parkedReviewStopPath(ctx: EffectRunnerContext): Effect.Effect<string, F
   return ctx.phaseFolderPath === undefined
     ? Effect.fail(
         new FsError({
-          message: `${join(ctx.runPath, REVIEW_STOP_FILE)}: no phase folder to park the review stop in`,
+          message: `${join(ctx.runPath, REVIEW_STOP_FILE)}: has no phase folder to park the review stop in`,
         }),
       )
     : Effect.succeed(join(ctx.phaseFolderPath, PARKED_REVIEW_STOP_FILE));
@@ -266,7 +266,7 @@ function runCleanupShell(
       if (result.exitCode !== 0) {
         return yield* Effect.fail(
           new SetupCommandFailedError({
-            message: `Cleanup command failed: ${raw} (exit ${result.exitCode})`,
+            message: `cleanup command \`${raw}\` failed with exit ${result.exitCode}`,
             command: raw,
             exitCode: result.exitCode,
             stderr: result.stderr,

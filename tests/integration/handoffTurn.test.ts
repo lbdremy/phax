@@ -128,7 +128,7 @@ const UNCOVERED = draft({
   ],
 });
 
-const UNCOVERED_LINE = `deviation "${EXPORT_DOC}" (missing-edit) is covered by no justification`;
+const UNCOVERED_LINE = `deviation \`${EXPORT_DOC}\` (missing-edit) is covered by no justification`;
 
 // ── The world ──────────────────────────────────────────────────────────────
 
@@ -534,8 +534,8 @@ describe("the handoff turn of a headless phase", { timeout: 60_000 }, () => {
         draft(),
       ],
       [
-        `deviations: "${EXPORT_DOC}" (missing-edit) was dropped from the list; list it as the reconciliation does`,
-        'deviations[4]: "src/extra.ts" (unplanned-created) was added to the list; it is not a deviation of this phase',
+        `deviations: \`${EXPORT_DOC}\` (missing-edit) was dropped from the list, so list it as the reconciliation does`,
+        "deviations[4]: `src/extra.ts` (unplanned-created) was added to the list, but it is not a deviation of this phase",
       ],
     ],
   ] as const)(
@@ -695,7 +695,7 @@ describe("phax handoff check and the turn's judgment", { timeout: 60_000 }, () =
           { paths: [RENAMED, DELETED, EXPORT_DOC, A_CSV], why: "the legacy module moved" },
         ],
       }),
-      `"${A_CSV}" is also named by`,
+      `\`${A_CSV}\` is also named by`,
     ],
     [
       "an unknown path",
@@ -705,7 +705,7 @@ describe("phax handoff check and the turn's judgment", { timeout: 60_000 }, () =
           COVERING[1],
         ],
       }),
-      `"${EXTRA}" is not a deviation of this phase`,
+      `\`${EXTRA}\` is not a deviation of this phase`,
     ],
     [
       "a rename's old path",
@@ -715,7 +715,7 @@ describe("phax handoff check and the turn's judgment", { timeout: 60_000 }, () =
           { paths: [RENAMED_FROM, DELETED, EXPORT_DOC], why: "the legacy module moved" },
         ],
       }),
-      `it is the old path of the rename to ${RENAMED}, name ${RENAMED}`,
+      `it is the old path of the rename to \`${RENAMED}\`, so name \`${RENAMED}\``,
     ],
     [
       "an altered deviations list",

@@ -486,10 +486,10 @@ describe("runRun — a preflight refusal precedes naming", () => {
     {
       name: "UnsafeGitStateError",
       err: new UnsafeGitStateError({
-        message: "Working tree is not clean. Commit or stash changes, or pass --allow-dirty.",
+        message: "the working tree is not clean",
         repoPath: "/fake-repo",
       }),
-      prefix: "phax run failed: Working tree is not clean.",
+      prefix: "phax run failed: the working tree is not clean",
     },
     {
       name: "ConfigValidationError",

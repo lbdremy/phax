@@ -380,7 +380,7 @@ export function unrecordedWorktreeChanges(input: {
 /** The phase's no-changes pause: the event, then the error. */
 function failNoChanges(opts: CommitPhaseOptions) {
   return Effect.gen(function* () {
-    const reason = `Phase ${opts.phase.id} produced no changes — the worktree is clean after the agent finished.`;
+    const reason = `phase \`${opts.phase.id}\` produced no changes, because the worktree is clean after the agent finished`;
     const noChangesEvent: PhaxEvent = {
       eventId: randomUUID(),
       occurredAt: new Date().toISOString(),
@@ -467,7 +467,7 @@ function presentTree(worktree: string, tree: string, what: string) {
     if ((yield* git.resolveRef(worktree, `${tree}^{tree}`)) === null) {
       return yield* Effect.fail(
         new GitError({
-          message: `the recorded tree ${tree} of ${what} is not in the object database`,
+          message: `the recorded tree \`${tree}\` of ${what} is not in the object database`,
           command: `git rev-parse --verify ${tree}^{tree}`,
         }),
       );

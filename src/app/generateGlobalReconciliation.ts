@@ -91,7 +91,10 @@ export function generateGlobalReconciliation(
     if (missingPhases.length > 0 && !opts.allowPartial) {
       yield* Effect.fail(
         new ReviewHandoffArtifactMissingError({
-          message: `Missing or undecodable reconciliation for phases: ${missingPhases.join(", ")}. Paths checked: ${missingPaths.join(", ")}`,
+          message: [
+            `the reconciliation is missing or does not decode for the phases ${missingPhases.map((phase) => `\`${phase}\``).join(", ")}`,
+            `  paths checked: ${missingPaths.join(", ")}`,
+          ].join("\n"),
           missingPhases,
           missingPaths,
         }),

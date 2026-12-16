@@ -67,7 +67,7 @@ describe("judgeHandoff: the document as read", () => {
     { read: { kind: "absent" }, line: ".phax-context/handoff.json: is missing" },
     {
       read: { kind: "linked", target: "/elsewhere/handoff.json" },
-      line: ".phax-context/handoff.json: is a symbolic link (→ /elsewhere/handoff.json); phax does not read it",
+      line: ".phax-context/handoff.json: is a symbolic link to `/elsewhere/handoff.json`, which phax does not read",
     },
     { read: { kind: "not-a-file" }, line: ".phax-context/handoff.json: is not a regular file" },
     { read: { kind: "text", text: "{ not json" }, line: ".phax-context/handoff.json: is not JSON" },
@@ -93,11 +93,11 @@ describe("judgeHandoff: decoder findings", () => {
     expect(judgment.kind).toBe("undecodable");
     expect(lines(judgment.findings)).toEqual([
       "delivered: must not be empty",
-      `deviation "${RENAMED}" (renamed from ${RENAMED_FROM}) is covered by no justification`,
-      `deviation "${DELETED}" (deleted) is covered by no justification`,
-      `deviation "${A_CSV}" (unplanned-created) is covered by no justification`,
-      `deviation "${B_CSV}" (unplanned-created) is covered by no justification`,
-      `deviation "${EXPORT_DOC}" (missing-edit) is covered by no justification`,
+      `deviation \`${RENAMED}\` (renamed from \`${RENAMED_FROM}\`) is covered by no justification`,
+      `deviation \`${DELETED}\` (deleted) is covered by no justification`,
+      `deviation \`${A_CSV}\` (unplanned-created) is covered by no justification`,
+      `deviation \`${B_CSV}\` (unplanned-created) is covered by no justification`,
+      `deviation \`${EXPORT_DOC}\` (missing-edit) is covered by no justification`,
     ]);
   });
 
@@ -191,7 +191,7 @@ describe("judgeHandoff: an accepted document", () => {
       { kind: "added", field: "deviations[5]", listed: DEVIATIONS[1], first: "deviations[1]" },
     ]);
     expect(lines(judgment.findings)).toEqual([
-      `deviations[5]: "${DELETED}" (deleted) is listed twice; deviations[1] already lists it`,
+      `deviations[5]: \`${DELETED}\` (deleted) is listed twice, because deviations[1] already lists it`,
     ]);
     // The recorded document carries the reconciliation's list, once each.
     expect(judgment.document.deviations).toEqual(DEVIATIONS);
@@ -215,7 +215,7 @@ describe("judgeHandoff: the finding order", () => {
           { paths: [RENAMED, DELETED], why: `moved; ${EXPORT_DOC} too` },
         ],
       },
-      findings: [`deviation "${EXPORT_DOC}" (missing-edit) is covered by no justification`],
+      findings: [`deviation \`${EXPORT_DOC}\` (missing-edit) is covered by no justification`],
     },
     {
       name: "the spec's check example: uncovered, then the rename hint, then twice",
@@ -228,9 +228,9 @@ describe("judgeHandoff: the finding order", () => {
         ],
       },
       findings: [
-        `deviation "${RENAMED}" (renamed from ${RENAMED_FROM}) is covered by no justification`,
-        `deviationJustifications[1].paths[0]: "${RENAMED_FROM}" is not a deviation of this phase; it is the old path of the rename to ${RENAMED}, name ${RENAMED}`,
-        `deviationJustifications[2].paths[0]: "${A_CSV}" is also named by deviationJustifications[0].paths[0]`,
+        `deviation \`${RENAMED}\` (renamed from \`${RENAMED_FROM}\`) is covered by no justification`,
+        `deviationJustifications[1].paths[0]: \`${RENAMED_FROM}\` is not a deviation of this phase, because it is the old path of the rename to \`${RENAMED}\`, so name \`${RENAMED}\``,
+        `deviationJustifications[2].paths[0]: \`${A_CSV}\` is also named by deviationJustifications[0].paths[0]`,
       ],
     },
     {
@@ -250,17 +250,17 @@ describe("judgeHandoff: the finding order", () => {
         ],
       },
       findings: [
-        `deviations: "${B_CSV}" (unplanned-created) was dropped from the list; list it as the reconciliation does`,
-        `deviations: "${EXPORT_DOC}" (missing-edit) was dropped from the list; list it as the reconciliation does`,
-        `deviations[0]: "${RENAMED}" was changed to deleted; the reconciliation lists it as renamed from ${RENAMED_FROM}`,
-        `deviations[3]: "src/extra.ts" (unplanned-created) was added to the list; it is not a deviation of this phase`,
-        `deviations[4]: "${A_CSV}" (unplanned-created) is listed twice; deviations[2] already lists it`,
-        `deviation "${RENAMED}" (renamed from ${RENAMED_FROM}) is covered by no justification`,
-        `deviation "${B_CSV}" (unplanned-created) is covered by no justification`,
-        `deviation "${EXPORT_DOC}" (missing-edit) is covered by no justification`,
-        `deviationJustifications[0].paths[1]: "src/app/extra.ts" is not a deviation of this phase`,
-        `deviationJustifications[0].paths[2]: "${A_CSV}" is also named by deviationJustifications[0].paths[0]`,
-        `deviationJustifications[1].paths[1]: "${A_CSV}" is also named by deviationJustifications[0].paths[0]`,
+        `deviations: \`${B_CSV}\` (unplanned-created) was dropped from the list, so list it as the reconciliation does`,
+        `deviations: \`${EXPORT_DOC}\` (missing-edit) was dropped from the list, so list it as the reconciliation does`,
+        `deviations[0]: \`${RENAMED}\` was changed to deleted, but the reconciliation lists it as renamed from \`${RENAMED_FROM}\``,
+        "deviations[3]: `src/extra.ts` (unplanned-created) was added to the list, but it is not a deviation of this phase",
+        `deviations[4]: \`${A_CSV}\` (unplanned-created) is listed twice, because deviations[2] already lists it`,
+        `deviation \`${RENAMED}\` (renamed from \`${RENAMED_FROM}\`) is covered by no justification`,
+        `deviation \`${B_CSV}\` (unplanned-created) is covered by no justification`,
+        `deviation \`${EXPORT_DOC}\` (missing-edit) is covered by no justification`,
+        "deviationJustifications[0].paths[1]: `src/app/extra.ts` is not a deviation of this phase",
+        `deviationJustifications[0].paths[2]: \`${A_CSV}\` is also named by deviationJustifications[0].paths[0]`,
+        `deviationJustifications[1].paths[1]: \`${A_CSV}\` is also named by deviationJustifications[0].paths[0]`,
       ],
     },
     {
@@ -273,7 +273,7 @@ describe("judgeHandoff: the finding order", () => {
       },
       findings: [
         "delivered: must not be empty",
-        `deviationJustifications[0].paths[5]: "x.ts" is not a deviation of this phase`,
+        "deviationJustifications[0].paths[5]: `x.ts` is not a deviation of this phase",
       ],
     },
   ];

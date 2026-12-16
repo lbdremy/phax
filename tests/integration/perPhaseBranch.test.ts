@@ -317,7 +317,7 @@ describe("the noted base — real git", () => {
 
     if (Result.isSuccess(result)) throw new Error("expected a refusal");
     expect(result.failure).toBeInstanceOf(UnsafeGitStateError);
-    expect(result.failure.message).toContain('"ai/my-run--phase-01"');
+    expect(result.failure.message).toContain("`ai/my-run--phase-01`");
     expect(result.failure.message).toContain("git branch -D ai/my-run--phase-01");
     expect(existsSync(join(runPath, "phase-01", "status.json"))).toBe(false);
   });

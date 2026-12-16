@@ -295,7 +295,7 @@ describe("Vibe model and thinking flags against a fake vibe", () => {
 
   it("refuses a vibe older than 3.1.3 before any session spawns, for a turn and a completion (ac-floor)", async () => {
     const message =
-      "mistral-vibe 3.1.2 is installed; phax needs 3.1.3 or later.\nUpgrade it: uv tool upgrade mistral-vibe";
+      "mistral-vibe 3.1.2 is installed, but phax needs 3.1.3 or later\nhelp: upgrade it with `uv tool upgrade mistral-vibe`";
     const old = fakeIn({ version: "vibe 3.1.2", exportText: exportText() });
 
     const error = await refusalOf(old.executable, agentOptions("high"));

@@ -46,8 +46,11 @@ describe("checkCodexEffort", () => {
   it("refuses an effort the entry does not list, in the spec's wording", () => {
     expect(checkCodexEffort("gpt-6-luna", "off", LUNA_EFFORTS)).toEqual({
       kind: "refused",
-      message:
-        'codex refused: gpt-6-luna has no effort "off" (it takes low, medium, high, xhigh, max)',
+      message: [
+        "codex refused `gpt-6-luna`, because it has no effort `off`",
+        "  it takes low, medium, high, xhigh, max",
+        "help: give it one of the efforts it takes",
+      ].join("\n"),
     });
     expect(checkCodexEffort("gpt-6-luna", "ultra", LUNA_EFFORTS).kind).toBe("refused");
   });
@@ -55,7 +58,11 @@ describe("checkCodexEffort", () => {
   it("refuses a listed effort codex has no counterpart for, naming only the runnable ones", () => {
     expect(checkCodexEffort("gpt-x", "none", ["none", "low", "high"])).toEqual({
       kind: "refused",
-      message: 'codex refused: gpt-x has no effort "none" (it takes low, high)',
+      message: [
+        "codex refused `gpt-x`, because it has no effort `none`",
+        "  it takes low, high",
+        "help: give it one of the efforts it takes",
+      ].join("\n"),
     });
   });
 

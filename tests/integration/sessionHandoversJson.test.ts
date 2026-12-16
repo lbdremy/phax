@@ -248,7 +248,7 @@ describe("commands that hand over the terminal", () => {
 
       expect(result.code).toBe(1);
       expect(result.out).toBe("");
-      expect(result.err).toContain(`No agent binding found for run "test.${SHORT_NAME}"`);
+      expect(result.err).toContain(`run \`test.${SHORT_NAME}\` has no agent binding`);
       expect(t.session.impl.invocations).toEqual([]);
     });
   });
@@ -264,7 +264,9 @@ describe("commands that hand over the terminal", () => {
       );
 
       expect(result.code).toBe(1);
-      expect(result.errLines).toEqual([`Phase "phase-99" not found in run "test.${SHORT_NAME}"`]);
+      expect(result.errLines).toEqual([
+        `phase \`phase-99\` is not found in run \`test.${SHORT_NAME}\``,
+      ]);
       expect(t.session.impl.invocations).toEqual([]);
     });
   });
@@ -338,7 +340,7 @@ describe("commands that hand over the terminal", () => {
       );
 
       expect(result.code).toBe(1);
-      expect(result.errLines).toEqual([`No worktree path found for run "test.${SHORT_NAME}".`]);
+      expect(result.errLines).toEqual([`run \`test.${SHORT_NAME}\` has no worktree path`]);
       expect(t.session.impl.invocations).toEqual([]);
     });
   });
@@ -368,7 +370,7 @@ describe("commands that hand over the terminal", () => {
       );
 
       expect(result.code).toBe(1);
-      expect(result.errLines).toEqual([`No worktree path found for run "test.${SHORT_NAME}".`]);
+      expect(result.errLines).toEqual([`run \`test.${SHORT_NAME}\` has no worktree path`]);
       expect(t.editor.impl.openCalls).toEqual([]);
     });
   });

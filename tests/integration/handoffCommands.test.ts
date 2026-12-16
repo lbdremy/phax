@@ -219,19 +219,19 @@ describe("phax handoff --json: each answer matches its declared output", () => {
           kind: "uncovered",
           field: null,
           path: RENAMED,
-          message: `deviation "${RENAMED}" (renamed from ${RENAMED_FROM}) is covered by no justification`,
+          message: `deviation \`${RENAMED}\` (renamed from \`${RENAMED_FROM}\`) is covered by no justification`,
         },
         {
           kind: "unknown",
           field: "deviationJustifications[0].paths[0]",
           path: RENAMED_FROM,
-          message: `deviationJustifications[0].paths[0]: "${RENAMED_FROM}" is not a deviation of this phase; it is the old path of the rename to ${RENAMED}, name ${RENAMED}`,
+          message: `deviationJustifications[0].paths[0]: \`${RENAMED_FROM}\` is not a deviation of this phase, because it is the old path of the rename to \`${RENAMED}\`, so name \`${RENAMED}\``,
         },
         {
           kind: "twice",
           field: "deviationJustifications[1].paths[2]",
           path: A_CSV,
-          message: `deviationJustifications[1].paths[2]: "${A_CSV}" is also named by deviationJustifications[0].paths[1]`,
+          message: `deviationJustifications[1].paths[2]: \`${A_CSV}\` is also named by deviationJustifications[0].paths[1]`,
         },
       ],
     });
@@ -349,13 +349,23 @@ describe("phax handoff: the spec's examples, as text", () => {
     const covered = await call("justify", A_CSV, EXPORT_DOC, "--why", "kept as planned");
     expect([covered.code, covered.stderr]).toEqual([
       1,
-      `✗ ${A_CSV} is already covered by deviationJustifications[0] (--replace moves it); the draft is unchanged\n`,
+      [
+        `✗ \`${A_CSV}\` is already covered by \`deviationJustifications[0]\``,
+        "  the draft is unchanged",
+        "help: `--replace` moves a path that is already covered",
+        "",
+      ].join("\n"),
     ]);
 
     const oldPath = await call("justify", RENAMED_FROM, "--why", "moved");
     expect([oldPath.code, oldPath.stderr]).toEqual([
       1,
-      `✗ ${RENAMED_FROM} is not a deviation of this phase; it is the old path of the rename to ${RENAMED}, name ${RENAMED}; the draft is unchanged\n`,
+      [
+        `✗ \`${RENAMED_FROM}\` is not a deviation of this phase, because it is the old path of the rename to \`${RENAMED}\``,
+        "  the draft is unchanged",
+        `help: name \`${RENAMED}\``,
+        "",
+      ].join("\n"),
     ]);
 
     const emptyWhy = await call("justify", EXPORT_DOC, "--why", "");
@@ -377,9 +387,9 @@ describe("phax handoff: the spec's examples, as text", () => {
       1,
       [
         "✗ handoff refused: 3 findings",
-        `  deviation "${RENAMED}" (renamed from ${RENAMED_FROM}) is covered by no justification`,
-        `  deviation "${DELETED}" (deleted) is covered by no justification`,
-        `  deviation "${EXPORT_DOC}" (missing-edit) is covered by no justification`,
+        `  deviation \`${RENAMED}\` (renamed from \`${RENAMED_FROM}\`) is covered by no justification`,
+        `  deviation \`${DELETED}\` (deleted) is covered by no justification`,
+        `  deviation \`${EXPORT_DOC}\` (missing-edit) is covered by no justification`,
         "",
       ].join("\n"),
     ]);
