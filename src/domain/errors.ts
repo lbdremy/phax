@@ -551,6 +551,11 @@ export class DocumentMigrationRefusedError extends Data.TaggedError(
   refusals: readonly { readonly path: string; readonly problem: string; readonly remedy: string }[];
 }> {}
 
+/** The refusal of a run lock that a live process holds, as the lock adapter and its fake state it. */
+export function lockHeldMessage(key: string, pid: number): string {
+  return `run \`${key}\` is locked by pid ${pid}`;
+}
+
 export class LockConflictError extends Data.TaggedError("LockConflictError")<{
   message: string;
   shortName: string;

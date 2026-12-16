@@ -2,7 +2,7 @@ import { Effect, Predicate, Result, Layer } from "effect";
 import { open as nodeOpen, readFile, rm, mkdir } from "node:fs/promises";
 import { join, dirname } from "node:path";
 import { Lock, decodeLockFile, type LockFile, type LockStatus } from "../ports/lock.js";
-import { LockConflictError } from "../domain/errors.js";
+import { LockConflictError, lockHeldMessage } from "../domain/errors.js";
 import { FsError } from "../ports/fs.js";
 
 const DEFAULT_STALE_THRESHOLD_MS = 30 * 60 * 1000;
@@ -104,7 +104,7 @@ export function makeNodeLockLayer(
             const lockStatus = classifyLock(existing, staleThresholdMs);
             if (lockStatus.kind === "active") {
               throw new LockConflictError({
-                message: `run \`${key}\` is locked by pid ${existing.pid}`,
+                message: lockHeldMessage(key, existing.pid),
                 shortName: key,
                 lockPath: path,
                 lockingPid: existing.pid,

@@ -56,7 +56,7 @@ describe("Lock – qualified-key scoping", () => {
 
     expect(Result.isFailure(result)).toBe(true);
     if (Result.isFailure(result)) {
-      expect(result.failure.message).toContain("is locked");
+      expect(result.failure.message).toBe(`run \`${key}\` is locked by pid ${process.pid}`);
     }
   });
 
