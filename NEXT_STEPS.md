@@ -159,9 +159,10 @@ order; each line names the spec authored beside it, which touches no code.
       with exit 2 and `phax schema upgrade` stamps it, and the run folder no longer copies
       phax.json. Landed (#331); ships in 0.48.0. Guards restored (#332). Brief archived
       (`docs/briefs/archive/stamped-phax-json.md`). Left over:
-  - [ ] **At the 0.48.0 cut, the operator upgrades the repositories**: `phax schema upgrade` in
-        this repository (then delete `phax.schema.json` and `phax.user.schema.json`), and in the
-        other repositories that use phax, when the operator chooses.
+  - [ ] **At the 0.48.0 cut, the operator upgrades the repositories**: this repository is done
+        (phax.json stamped, `phax.schema.json` and `phax.user.schema.json` deleted). Left: the
+        operator's `~/.phax/config.json`, and the other repositories that use phax, when the
+        operator chooses.
   - [ ] **`schema upgrade --json` names a format two ways** (review F8, left open): `files[].format`
         holds the format id, the `written` records the stamped URL. The frozen acceptance test
         asserts the ids. Settle on one when the answer next changes.
