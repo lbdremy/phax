@@ -102,7 +102,7 @@ function parkedReviewStopPath(ctx: EffectRunnerContext): Effect.Effect<string, F
   return ctx.phaseFolderPath === undefined
     ? Effect.fail(
         new FsError({
-          message: `${join(ctx.runPath, REVIEW_STOP_FILE)}: has no phase folder to park the review stop in`,
+          message: `\`${REVIEW_STOP_FILE}\` cannot be parked, because there is no phase folder to park it in\n  at: ${join(ctx.runPath, REVIEW_STOP_FILE)}`,
         }),
       )
     : Effect.succeed(join(ctx.phaseFolderPath, PARKED_REVIEW_STOP_FILE));
