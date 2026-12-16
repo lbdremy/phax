@@ -1,6 +1,5 @@
 {
-  "$schema": "./phax.schema.json",
-  "version": 1,
+  "$schema": "https://docs.phax.run/schemas/phax-config/0.48.0.json",
   "name": "phax",
   "protectedPaths": [
     ".oxlintrc.json",
