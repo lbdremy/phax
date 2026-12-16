@@ -903,14 +903,18 @@ describe("runValidate", () => {
       );
       const { code, errLines: errors } = await phaxCall(["validate"]);
       expect(code).toBe(2);
-      expect(errors.join("\n")).toContain("phax.local.json: `oracles` is no longer read");
+      expect(errors.join("\n")).toContain(
+        "phax.local.json: `oracles` is no longer read\nhelp: write `acceptance` in its place",
+      );
     });
 
     it("exits 2 for an oracles key in phax.json, naming the file and the new key", async () => {
       writeConfig({ oracles: { command: "node scripts/acceptance-verdicts.mjs" } });
       const { code, errLines: errors } = await phaxCall(["validate"]);
       expect(code).toBe(2);
-      expect(errors.join("\n")).toContain("phax.json: `oracles` is no longer read");
+      expect(errors.join("\n")).toContain(
+        "phax.json: `oracles` is no longer read\nhelp: write `acceptance` in its place",
+      );
     });
 
     it("exits 2 for a configured step with surface oracle, naming the surface", async () => {
