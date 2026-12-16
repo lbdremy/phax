@@ -1,13 +1,26 @@
 import type { OutputPort } from "../../ports/output.js";
-import { type ConfigValidationError, OlderConfigLayersError } from "../../domain/errors.js";
+import {
+  type ConfigValidationError,
+  OlderConfigLayersError,
+  isOlderConfigLayersMessage,
+} from "../../domain/errors.js";
 
-/** The remedy of a configuration error whose message states none: the field, then `phax
- *  validate`; the editor checks a layer against the published schema its `$schema` names, so no
- *  command refreshes it. */
+/** How to check the fix: `phax validate`; the editor checks a layer against the published schema
+ *  its `$schema` names, so no command refreshes it. */
+const CONFIG_RECHECK =
+  "run `phax validate` to check it again. " +
+  "Your editor checks each layer against the published schema that its `$schema` names.";
+
+/** The remedy of a configuration error whose message states none: the field, then the recheck. */
 const CONFIG_HELP =
   "help: fix the reported field in `phax.json`, or in the overlay that the error names " +
-  "(`phax.local.json` or the phax home's `config.json`), then run `phax validate` to check it again. " +
-  "Your editor checks each layer against the published schema that its `$schema` names.";
+  `(\`phax.local.json\` or the phax home's \`config.json\`), then ${CONFIG_RECHECK}`;
+
+/** A message's own help line, followed by the recheck: after `, then` when the line is one clause,
+ *  or as a sentence of its own when the line already ends with one. */
+function withRecheck(help: string): string {
+  return help.endsWith(".") ? `${help} Then ${CONFIG_RECHECK}` : `${help}, then ${CONFIG_RECHECK}`;
+}
 
 const isRemedyLine = (line: string): boolean =>
   line.startsWith("help: ") || line.startsWith("more: ");
@@ -16,9 +29,10 @@ const isRemedyLine = (line: string): boolean =>
  * The lines of a configuration problem in the error type's order: the problem under an `error: `
  * label, then the place it names (`  at: <path>`, when it names one that no line of the problem
  * opens with already, as each line of the 0.47-shape refusal does), then the remedy and where
- * to read more. A message that states its own remedy (a `help: ` line) is printed with it, and
- * `genericHelp` adds the remedy of the generic configuration error only to a message that states
- * none, before its `more: ` line.
+ * to read more. With `genericHelp`, a message that states no remedy gets the generic one before
+ * its `more: ` line, and a message that states its own remedy (a `help: ` line) has the recheck
+ * through `phax validate` and the editor's `$schema` appended to its last help line, so the
+ * refusal still has a single help line.
  */
 export function configProblemLines(
   problem: { readonly message: string; readonly path?: string | undefined },
@@ -27,8 +41,12 @@ export function configProblemLines(
   const lines = problem.message.split("\n");
   const remedyAt = lines.findIndex(isRemedyLine);
   const body = remedyAt === -1 ? lines : lines.slice(0, remedyAt);
-  const remedy = remedyAt === -1 ? [] : lines.slice(remedyAt);
-  const statesHelp = remedy.some((line) => line.startsWith("help: "));
+  const stated = remedyAt === -1 ? [] : lines.slice(remedyAt);
+  const lastHelp = stated.findLastIndex((line) => line.startsWith("help: "));
+  const remedy =
+    lastHelp === -1 || !genericHelp
+      ? stated
+      : stated.map((line, at) => (at === lastHelp ? withRecheck(line) : line));
   const { path } = problem;
   const namesPath =
     path !== undefined &&
@@ -36,7 +54,7 @@ export function configProblemLines(
   return [
     `error: ${body.join("\n")}`,
     ...(path && !namesPath ? [`  at: ${path}`] : []),
-    ...(statesHelp || !genericHelp ? [] : [CONFIG_HELP]),
+    ...(lastHelp !== -1 || !genericHelp ? [] : [CONFIG_HELP]),
     ...remedy,
   ];
 }
@@ -44,9 +62,12 @@ export function configProblemLines(
 /** The lines a configuration phax does not read is reported with: the problem, the file it
  *  names (when it names one), and how to fix it. A configuration with layers in the 0.47 shape
  *  is reported by its message alone, under an `error: ` label: the message names each such layer
- *  and the command that upgrades them. */
+ *  and the command that upgrades them. A command that spread the error into a plain record has
+ *  lost its class, so the refusal is also known by its message. */
 function configErrorLines(err: ConfigValidationError): ReadonlyArray<string> {
-  if (err instanceof OlderConfigLayersError) return [`error: ${err.message}`];
+  if (err instanceof OlderConfigLayersError || isOlderConfigLayersMessage(err.message)) {
+    return [`error: ${err.message}`];
+  }
   return configProblemLines(err, true);
 }
 

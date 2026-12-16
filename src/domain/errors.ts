@@ -37,12 +37,21 @@ export interface OlderConfigLayer {
   readonly reason: string;
 }
 
+/** The problem line the older-shape refusal opens with. */
+const OLDER_CONFIG_PROBLEM = "configuration written for phax 0.47 or earlier is not read";
+
+/** Whether a configuration error's message is the older-shape refusal's. A command that spreads
+ *  the error into a plain record (`exposeMessage`) loses its class, and keeps this message. */
+export function isOlderConfigLayersMessage(message: string): boolean {
+  return message.startsWith(`${OLDER_CONFIG_PROBLEM}\n`);
+}
+
 /** The older-shape refusal's text, in the order of the error type: the problem, then one line
  *  per layer with its reason, then the help line with the command that upgrades them, then where
  *  to read more. A renderer puts its `error: ` label before the first line. */
 function olderConfigLayersMessage(layers: readonly OlderConfigLayer[]): string {
   return [
-    "configuration written for phax 0.47 or earlier is not read",
+    OLDER_CONFIG_PROBLEM,
     ...layers.map(({ path, reason }) => `  ${path}: ${reason}`),
     "help: run `phax schema upgrade`, review the change, then commit `phax.json`",
     "more: docs/upgrading.md",
