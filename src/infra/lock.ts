@@ -7,9 +7,6 @@ import { FsError } from "../ports/fs.js";
 
 const DEFAULT_STALE_THRESHOLD_MS = 30 * 60 * 1000;
 
-/** The remedy of a held run lock, as `phax archive` states it. */
-const UNLOCK_HELP = "help: release the lock first, or use `phax unlock`";
-
 function lockFilePath(stateRoot: string, key: string): string {
   return join(stateRoot, "locks", `${key}.lock`);
 }
@@ -97,7 +94,7 @@ export function makeNodeLockLayer(
             const existing = await readLockFile(path);
             if (!existing) {
               throw new LockConflictError({
-                message: `run \`${key}\` is locked, and its lock file cannot be read\n${UNLOCK_HELP}`,
+                message: `run \`${key}\` is locked, and its lock file cannot be read`,
                 shortName: key,
                 lockPath: path,
                 lockingPid: -1,
@@ -107,7 +104,7 @@ export function makeNodeLockLayer(
             const lockStatus = classifyLock(existing, staleThresholdMs);
             if (lockStatus.kind === "active") {
               throw new LockConflictError({
-                message: `run \`${key}\` is locked by pid ${existing.pid}\n${UNLOCK_HELP}`,
+                message: `run \`${key}\` is locked by pid ${existing.pid}`,
                 shortName: key,
                 lockPath: path,
                 lockingPid: existing.pid,
@@ -122,7 +119,7 @@ export function makeNodeLockLayer(
               const retryCode = errnoCode(retryErr);
               if (retryCode === "EEXIST") {
                 throw new LockConflictError({
-                  message: `run \`${key}\` was locked by another process while phax cleaned up its stale lock\n${UNLOCK_HELP}`,
+                  message: `run \`${key}\` was locked by another process while phax cleaned up its stale lock`,
                   shortName: key,
                   lockPath: path,
                   lockingPid: -1,
