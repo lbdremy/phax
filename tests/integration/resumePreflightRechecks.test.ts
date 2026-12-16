@@ -199,16 +199,20 @@ async function pauseAfterPhase01(roots: PreflightRepo): Promise<string> {
   return shortName;
 }
 
-/** A phase routing refuses with every provider off: the refusal's lines, naming the providers.json
- *  of the test's phax home (`~/.phax` under the mocked home). */
+/** A phase routing refuses with every provider off: the refusal's reasons, without its help line. */
 function modelFailure(phaseId: string): string {
   return [
     `\n  ${phaseId} (${FIXTURE_MODEL}/${FIXTURE_EFFORT}):`,
     `    - ✗ \`${FIXTURE_MODEL} @ ${FIXTURE_EFFORT}\` cannot run, because no enabled provider serves it`,
     "    - `claude-code` serves it, and is disabled",
     `    - \`codex-cli\` is linked from \`${FIXTURE_MODEL} @ ${FIXTURE_EFFORT}\`, and is disabled`,
-    `    - help: enable one with \`"enabled": true\` under \`"providers"\` in \`${join(homedir(), ".phax", "providers.json")}\``,
   ].join("\n");
+}
+
+/** The routing refusal's help line, printed once after every phase's reasons, naming the
+ *  providers.json of the test's phax home (`~/.phax` under the mocked home). */
+function modelHelp(): string {
+  return `\nhelp: enable one with \`"enabled": true\` under \`"providers"\` in \`${join(homedir(), ".phax", "providers.json")}\``;
 }
 
 interface RecheckCase {
@@ -247,6 +251,7 @@ const CASES: Record<string, RecheckCase> = {
         `Model preflight failed: 2 phase(s) have a model configuration that phax cannot run`,
         modelFailure("phase-01"),
         modelFailure("phase-02"),
+        modelHelp(),
       ].join("\n"),
   },
   "the run folder's plan.md loses phase-02's section": {

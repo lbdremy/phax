@@ -303,8 +303,10 @@ describe("preflightPhaseModels — disabled provider", () => {
     expect(result.failures[0]!.reasons).toEqual([
       "✗ `gpt-5.5 @ medium` cannot run, because no enabled provider serves it",
       "`codex-cli` serves it, and is disabled",
-      'help: enable one with `"enabled": true` under `"providers"` in `/phax-home/providers.json`',
     ]);
+    expect(result.failures[0]?.help).toBe(
+      'help: enable one with `"enabled": true` under `"providers"` in `/phax-home/providers.json`',
+    );
   });
 
   it("passes when the provider is disabled but an equivalence route exists", () => {
@@ -452,8 +454,10 @@ describe("preflightPhaseModels — disabled provider", () => {
     expect(result.failures[0]?.reasons).toEqual([
       "✗ `claude-fable-5 @ high` cannot run, because no enabled provider serves it",
       "`claude-code` serves it, and is disabled",
-      'help: enable one with `"enabled": true` under `"providers"` in `/phax-home/providers.json`',
     ]);
+    expect(result.failures[0]?.help).toBe(
+      'help: enable one with `"enabled": true` under `"providers"` in `/phax-home/providers.json`',
+    );
   });
 
   it("passes a claude-fable-5-2 phase when only codex is enabled (gpt-6.2-astra route)", () => {

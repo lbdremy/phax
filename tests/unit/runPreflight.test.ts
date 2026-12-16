@@ -217,6 +217,8 @@ function expectedModelMessage(plan: PhaxPlan): string {
       }
     }
   }
+  const help = failures.find((f) => f.help !== undefined)?.help;
+  if (help !== undefined) lines.push("", help);
   return lines.join("\n");
 }
 

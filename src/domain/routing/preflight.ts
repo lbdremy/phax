@@ -1,5 +1,5 @@
 import { entryFor, nearestEfforts } from "./catalog.js";
-import { renderRefusal } from "./refusal.js";
+import { refusalHelp, refusalReasons } from "./refusal.js";
 import { resolveModel } from "./resolve.js";
 import type { ModelFamily, ThinkingLevel } from "./types.js";
 import type { ModelRouting } from "../../schemas/modelRouting.js";
@@ -17,6 +17,8 @@ export interface PreflightFailure {
   readonly effort: ThinkingLevel;
   readonly reasons: readonly string[];
   readonly alternatives: readonly PreflightAlternative[];
+  /** The routing refusal's help line when routing refuses the phase; it is not one of the reasons. */
+  readonly help: string | undefined;
 }
 
 export interface PreflightPhase {
@@ -72,8 +74,9 @@ function otherFamilyEntriesOfProvider(
  * table. Returns structured failures with catalog-derived alternatives for
  * each offending phase so the planning agent can self-correct. A phase that
  * routing refuses (no enabled provider serves it) fails with the refusal's
- * lines as its reasons, naming `providersPath`, the providers.json of the phax
- * home in use — so the run preflight and `phax plans lint` agree with execution.
+ * lines as its reasons and the refusal's help line, naming `providersPath`, the
+ * providers.json of the phax home in use, as its `help` — so the run preflight
+ * and `phax plans lint` agree with execution.
  *
  * Pure — no I/O. Must be called before any agent or git work begins.
  */
@@ -98,6 +101,7 @@ export function preflightPhaseModels(
         effort,
         reasons: [`model id "${phase.model}" not found in catalog`],
         alternatives: [],
+        help: undefined,
       });
       continue;
     }
@@ -126,13 +130,15 @@ export function preflightPhaseModels(
     }
 
     const outcome = resolveModel({ model: phase.model, effort }, routing, providerConfig);
+    let help: string | undefined;
     if (outcome.kind === "refused") {
       // One reason per line, without the indentation the refusal's own block carries.
-      reasons.push(...renderRefusal(outcome.refusal, providersPath).map((line) => line.trim()));
+      reasons.push(...refusalReasons(outcome.refusal).map((line) => line.trim()));
+      help = refusalHelp(providersPath);
     }
 
     if (reasons.length > 0) {
-      failures.push({ phaseId: phase.id, model: phase.model, effort, reasons, alternatives });
+      failures.push({ phaseId: phase.id, model: phase.model, effort, reasons, alternatives, help });
     }
   }
 

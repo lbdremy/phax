@@ -431,6 +431,7 @@ function withLabelFailures(
       effort: phase.effort,
       reasons: [finding.message],
       alternatives: [],
+      help: undefined,
     });
   }
   return merged;
@@ -545,6 +546,9 @@ const checks = {
         }
       }
     }
+    // Every routing refusal names the same providers.json, so its help line prints once, last.
+    const help = failures.find((f) => f.help !== undefined)?.help;
+    if (help !== undefined) lines.push("", help);
     return Effect.fail(
       new ModelPreflightError({
         message: lines.join("\n"),

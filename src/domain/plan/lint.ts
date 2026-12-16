@@ -262,7 +262,7 @@ export function modelFindings(
       severity: "error",
       check: "models",
       phase: failure.phaseId,
-      message: `${failure.model} / ${failure.effort}: ${failure.reasons.join("; ")}${alternatives}`,
+      message: `${failure.model} / ${failure.effort}: ${[...failure.reasons, ...(failure.help === undefined ? [] : [failure.help])].join("; ")}${alternatives}`,
     };
   });
 }
