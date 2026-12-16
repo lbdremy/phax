@@ -11,14 +11,10 @@ function blockedLine(blocked: BlockedProvider, refusal: RoutingRefusal): string 
 }
 
 /**
- * The lines that refuse a request nothing enabled serves: the request, one line per disabled
- * provider its path met (and per provider the security filter refused), and the providers.json
- * setting that enables one. `providersPath` is the providers.json of the phax home in use.
+ * The lines that say why a request nothing enabled serves is refused: the request, then one line
+ * per disabled provider its path met (and per provider the security filter refused).
  */
-export function renderRefusal(
-  refusal: RoutingRefusal,
-  providersPath: string,
-): ReadonlyArray<string> {
+export function refusalReasons(refusal: RoutingRefusal): ReadonlyArray<string> {
   const { model, effort } = refusal.requested;
   return [
     `✗ \`${model} @ ${effort}\` cannot run, because no enabled provider serves it`,
@@ -26,6 +22,23 @@ export function renderRefusal(
     ...refusal.skippedForSecurity.map(
       (skipped) => `  \`${skipped.provider}\` is skipped for security (${skipped.reason})`,
     ),
-    `help: enable one with \`"enabled": true\` under \`"providers"\` in \`${providersPath}\``,
   ];
+}
+
+/**
+ * The help line of a routing refusal: the providers.json setting that enables a provider.
+ * `providersPath` is the providers.json of the phax home in use.
+ */
+export function refusalHelp(providersPath: string): string {
+  return `help: enable one with \`"enabled": true\` under \`"providers"\` in \`${providersPath}\``;
+}
+
+/**
+ * The lines that refuse a request nothing enabled serves: its reasons, then the help line.
+ */
+export function renderRefusal(
+  refusal: RoutingRefusal,
+  providersPath: string,
+): ReadonlyArray<string> {
+  return [...refusalReasons(refusal), refusalHelp(providersPath)];
 }
