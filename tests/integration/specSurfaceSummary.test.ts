@@ -200,7 +200,7 @@ describe(
       expect(Result.isFailure(result)).toBe(true);
       if (Result.isFailure(result)) {
         expect(result.failure.message).toContain(
-          `\`${LIVE}\` has an invalid sidecar (${LIVE_SIDECAR}: surface[1].summary: is missing)`,
+          `\`${LIVE}\` has a sidecar that does not decode: ${LIVE_SIDECAR}: surface[1].summary: is missing`,
         );
       }
       expect(headSha()).toBe(head);

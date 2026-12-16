@@ -224,7 +224,7 @@ function questionsOf(kind: ArtifactKind, md: string, sidecar: Sidecar | null): A
 function describeDisagreement(agreement: Exclude<SidecarAgreement, "in-sync">): string {
   if (agreement === "diverged") return "has a body that differs from its sidecar's rendering";
   return agreement.kind === "invalid"
-    ? `has an invalid sidecar (${agreement.message})`
+    ? `has a sidecar that does not decode: ${agreement.message}`
     : `has a sidecar stamped ${describeStampedShape(agreement.format, agreement.shape)}`;
 }
 
