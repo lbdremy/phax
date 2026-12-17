@@ -1,13 +1,5 @@
-import {
-  appendFileSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  statSync,
-  writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
+import { devNull } from "node:os";
 import { join } from "node:path";
 import { boundedOutput, GIT_BOUND_MS } from "./boundedSpawn.js";
 
@@ -41,18 +33,6 @@ const DEFAULT_KEYS: Readonly<Record<string, string>> = {
   "gc.auto": "0",
   "commit.gpgsign": "false",
 };
-
-let emptyGlobalConfig: string | undefined;
-
-/** An empty file the helper owns, so `git init` reads no global config. */
-function ownedEmptyConfig(): string {
-  if (emptyGlobalConfig === undefined || !existsSync(emptyGlobalConfig)) {
-    const dir = mkdtempSync(join(tmpdir(), "phax-test-repo-"));
-    emptyGlobalConfig = join(dir, "gitconfig");
-    writeFileSync(emptyGlobalConfig, "");
-  }
-  return emptyGlobalConfig;
-}
 
 const WORD = /^[A-Za-z][A-Za-z0-9-]*$/;
 const SUBSECTION = /^[A-Za-z0-9._/-]+$/;
@@ -134,10 +114,12 @@ export function initTestRepo(dir: string, options: TestRepoOptions = {}): void {
   boundedOutput("git", args, {
     boundMs: GIT_BOUND_MS,
     cwd: dir,
+    // No system config, and the null device as the global one: git reads it as an empty config,
+    // so `git init` reads no global key and the helper leaves no file behind.
     env: {
       ...process.env,
       GIT_CONFIG_NOSYSTEM: "1",
-      GIT_CONFIG_GLOBAL: ownedEmptyConfig(),
+      GIT_CONFIG_GLOBAL: devNull,
     },
   });
   configureTestRepo(dir, options);
