@@ -1,0 +1,421 @@
+{
+  "$schema": "https://docs.phax.run/schemas/spec-document/0.32.0.json",
+  "kind": "spec",
+  "title": "Fewer git processes for the same work",
+  "ground": [
+    {
+      "path": "src/infra/git.ts",
+      "note": "The records writer (writeTreeCommitEffect, about line 390) runs one `hash-object -w --stdin` per file, then `read-tree --empty`, `update-index --index-info`, `write-tree`, `commit-tree` and `update-ref --stdin` against a scratch index. Protected-paths hashing already uses one `hash-object --stdin-paths` for every file (about line 945), and `diff-tree --stdin` compares many commits in one process (about line 239). These are the precedents. `branchExists`, `headCommit`, `diffNameStatus` and `commitPatch` are one process each."
+    },
+    {
+      "path": "src/ports/git.ts",
+      "note": "The Git port. Today each operation is usually one git process; the port is the only route to git."
+    },
+    {
+      "path": "src/app/worktree.ts",
+      "note": "Phase branch preparation: `branchExists`, then `createBranch`, then `resolveRef` of the new branch, which checks that the branch resolves to a full commit name. The run branch takes another `branchExists`."
+    },
+    {
+      "path": "src/app/commit.ts",
+      "note": "commitPhase: `worktreeIsClean`, `commit` (`add -A` + `commit`), then `headCommit`. saveDiffPatch reads `commitPatch` (`diff HEAD^ HEAD`), and reconcilePhaseFiles separately reads `diffNameStatus` of the same pair."
+    },
+    {
+      "path": "tests/helpers/isolateGit.ts",
+      "note": "Points GIT_CONFIG_GLOBAL at an empty file, sets GIT_CONFIG_NOSYSTEM and its own XDG_CONFIG_HOME, and clears the identity variables. The repository-local keys are still set by each test file, with one `git config --local` per key."
+    },
+    {
+      "path": "spikes/tests-that-drive-a-run/measures.md",
+      "note": "Per-file trace of the integration suite. A held run with records on (two phases) is 60 git processes, nested ones included: 7 for the test's repository, then about 15 per phase to branch, open the worktree, commit and diff, and about 23 per phase to write the record."
+    },
+    {
+      "path": "spikes/tests-that-drive-a-run/measure.mjs",
+      "note": "Counts git processes per test through GIT_TRACE2_EVENT. The same tool can measure the result."
+    }
+  ],
+  "context": "Every git process phax starts goes through the Git port, and src/infra/git.ts implements the port. Today one port operation is usually one git process, and a step of phax is a sequence of port calls.\n\nWriting a record runs one `git hash-object -w --stdin` for each record file, then `read-tree --empty`, `update-index --index-info`, `write-tree` and `commit-tree` against a scratch index, then `update-ref --stdin` as a compare-and-swap on the records branch. That is N + 5 processes for N files.\n\nStarting a phase checks whether the phase branch exists (`rev-parse --verify`), creates it (`branch`), resolves it again to get its base commit (`rev-parse --verify`) and opens the worktree (`worktree add`). `worktree add` runs its own nested `symbolic-ref` and `reset --hard`, which phax does not choose.\n\nCommitting a phase runs `status --porcelain`, `add -A`, `commit` and `rev-parse HEAD`. Saving the phase's patch and reconciling its files then run `diff HEAD^ HEAD` and `diff --name-status HEAD^ HEAD` over the same pair of commits.\n\nThe test suite isolates git from the operator's configuration (tests/helpers/isolateGit.ts). Each test repository is still made with `git init` followed by one `git config --local` per key (`user.email`, `user.name` and others), and 126 test files repeat that pattern.\n\nOn 2026-11-22 the integration suite was traced file by file (spikes/tests-that-drive-a-run). The traced files started 34,354 git processes:\n- `config --local`, the tests' setup: 4,082 (11.9%)\n- `rev-parse` in all its forms: 5,985 (17.4%)\n- `hash-object -w --stdin`, one per record file: 1,945 (5.7%)\n- `read-tree`, `update-index`, `write-tree` and `commit-tree`: 3,416 (10.0%)\n\nUnder the suite's load a git process costs about 20 ms; alone it costs about 4 ms. One held run with records on and two phases is 60 git processes.",
+  "problem": "About half of the slow integration files' time is spent in git processes. `heldStopRun` spends 40.7 s of 81.0 s in 2,025 of them, `stopRecords` 44.5 s of 76.1 s in 2,492, and `recordsBranchSync.acceptance` 46.0 s of 47.4 s in 1,326. Sharing setup between tests was measured in the same spike and dropped, because the repeated prefixes are small. What remains is the number of processes each step of phax takes.\n\nThat number is higher than the work needs. A record commit pays one process per file where one process can hash every blob. A phase start and a phase commit read the same ref, HEAD or diff twice inside one command. Every test repository pays one process per config key. Nothing stops the count from growing again: a new port call adds a process that no test notices.\n\nInteractive commands that walk records (`phax records explain`, `phax prune`, `phax finding`) pay the same costs. A real run gains little, about 1 s a phase against minutes of agent and gate time. The suite pays each extra process thousands of times.",
+  "productGoal": {
+    "statement": "phax does the same work with fewer git processes. The record write, the phase start and the phase commit produce the same refs, trees, commits and record files as today. A record write's process count stops growing with the number of files. A test repository is set up in a constant number of processes. A test counts the git processes of one phase with its record, so the count cannot creep back up unnoticed.",
+    "guidingRule": "Same objects, same refs, same files: only the number of git processes changes, and a test holds that number."
+  },
+  "terminology": [
+    {
+      "term": "git process",
+      "definition": "One execution of the `git` binary that phax itself starts through the Git port. Git processes that git starts on its own (for example the `symbolic-ref` and `reset --hard` inside `worktree add`, or a hook) are nested processes and are not phax's git processes."
+    },
+    {
+      "term": "record write",
+      "definition": "Writing one record commit to the records branch: storing the record files' blobs, building their tree, creating the commit on the branch tip and moving the branch ref by compare-and-swap."
+    },
+    {
+      "term": "phase start",
+      "definition": "Preparing a phase's branch and opening its worktree, up to the point where the agent is launched."
+    },
+    {
+      "term": "phase commit",
+      "definition": "Committing the phase's worktree, reading the new commit, and reading its diff against its parent for the phase's diff.patch and its changed-paths reconciliation."
+    },
+    {
+      "term": "guarding read",
+      "definition": "A second read of the same ref or commit inside one command that exists to detect a change made between the two reads, or to check the result of a write phax just made. A guarding read is kept. Any other repeated read is redundant."
+    },
+    {
+      "term": "process budget",
+      "definition": "The stated number of git processes that one phase start, phase commit and record write may take together, held by a test."
+    },
+    {
+      "term": "test repository setup",
+      "definition": "The steps a test takes to create a git repository for itself: `git init` and its repository-local configuration keys."
+    }
+  ],
+  "requirements": [
+    {
+      "id": "record-blobs-batched",
+      "title": "Record blobs in a constant number of processes",
+      "pattern": "event",
+      "statement": "WHEN phax writes a record commit THE system SHALL store all of the record's file blobs using a number of git processes that does not depend on the number of record files."
+    },
+    {
+      "id": "record-write-constant",
+      "title": "Record write process count is bounded",
+      "pattern": "event",
+      "statement": "WHEN phax writes a record commit of any number of files THE system SHALL start no more git processes than the stated record-write count for a single file."
+    },
+    {
+      "id": "record-objects-identical",
+      "title": "Record objects are unchanged",
+      "pattern": "ubiquitous",
+      "statement": "The system shall produce, for the same record files, message, parent and commit identity and time, the same blob, tree and commit object ids as it does today, and move the same records ref."
+    },
+    {
+      "id": "record-ref-cas",
+      "title": "Record ref still moves by compare-and-swap",
+      "pattern": "unwanted",
+      "statement": "IF the records branch tip differs from the tip the record write expected THEN the system SHALL fail the record write without moving the ref, as it does today."
+    },
+    {
+      "id": "phase-start-single-check",
+      "title": "Phase start checks a branch once",
+      "pattern": "event",
+      "statement": "WHEN phax starts a phase THE system SHALL make no redundant read of the phase branch, keeping only guarding reads."
+    },
+    {
+      "id": "phase-commit-single-head",
+      "title": "Phase commit reads the new commit once",
+      "pattern": "event",
+      "statement": "WHEN phax commits a phase THE system SHALL make no redundant read of the worktree's HEAD, keeping only guarding reads."
+    },
+    {
+      "id": "phase-commit-single-diff",
+      "title": "Phase commit reads its diff once",
+      "pattern": "event",
+      "statement": "WHEN phax commits a phase THE system SHALL obtain the phase commit's patch and its changed paths against its parent from one git process."
+    },
+    {
+      "id": "phase-outputs-identical",
+      "title": "Phase outputs are unchanged",
+      "pattern": "ubiquitous",
+      "statement": "The system shall write the same phase branch, phase commit, diff.patch and reconciled changed paths as it does today for the same phase."
+    },
+    {
+      "id": "no-cross-command-cache",
+      "title": "No cache outlives a command",
+      "pattern": "unwanted",
+      "statement": "IF a ref or commit changes between two phax commands THEN the system SHALL read the new value in the second command, keeping no git read result from one command to the next."
+    },
+    {
+      "id": "process-budget-test",
+      "title": "A test holds the process budget",
+      "pattern": "ubiquitous",
+      "statement": "The test suite shall contain a test that runs one phase start, phase commit and record write through the real git adapter, counts phax's git processes, and fails when the count differs from the stated process budget."
+    },
+    {
+      "id": "budget-excludes-nested",
+      "title": "The budget counts phax's own processes",
+      "pattern": "ubiquitous",
+      "statement": "The process budget shall count only the git processes phax starts, not the nested processes that git or a hook starts."
+    },
+    {
+      "id": "test-setup-constant",
+      "title": "Test repository setup in constant processes",
+      "pattern": "event",
+      "statement": "WHEN a test that drives phax creates a git repository THE test setup SHALL initialise it and set all of its repository-local configuration keys in at most two git processes, whatever the number of keys."
+    },
+    {
+      "id": "test-setup-isolated",
+      "title": "Test setup reads no personal configuration",
+      "pattern": "ubiquitous",
+      "statement": "The test repository setup shall read neither the operator's global or system git configuration nor a real `~/.phax`."
+    }
+  ],
+  "surface": [
+    {
+      "surface": "internal: records branch commits",
+      "summary": "A record written after the change has the same tree and commit ids as the same record written before it, so `phax records explain` reads old and new records alike.",
+      "binding": "normative",
+      "before": "$ git -C repo cat-file -p phax/records\ntree 4b825dc6...\nparent 9f1c2e0a...\nphax: record run 2026-12-17-invoice-export phase-01",
+      "after": "$ git -C repo cat-file -p phax/records\ntree 4b825dc6...\nparent 9f1c2e0a...\nphax: record run 2026-12-17-invoice-export phase-01\n(same tree, same commit id for the same input)"
+    },
+    {
+      "surface": "internal: Git port record write",
+      "summary": "Writing a record with any number of files starts the same small number of git processes.",
+      "binding": "indicative",
+      "before": "git hash-object -w --stdin      (once per record file, N times)\ngit read-tree --empty\ngit update-index --index-info\ngit write-tree\ngit commit-tree <tree> -p <parent> -m <message>\ngit update-ref --stdin          (compare-and-swap)\n= N + 5 processes",
+      "after": "git hash-object -w --stdin-paths   (every record file, once)\ngit update-index --index-info\ngit write-tree\ngit commit-tree <tree> -p <parent> -m <message>\ngit update-ref --stdin             (compare-and-swap)\n= 5 processes, whatever N"
+    },
+    {
+      "surface": "internal: phase start and phase commit reads",
+      "summary": "A phase start and a phase commit read each branch, HEAD and diff once, except reads that check for a change in between.",
+      "binding": "indicative",
+      "before": "phase start:  rev-parse --verify <branch>; branch <branch> <from>; rev-parse --verify <branch>; worktree add\nphase commit: status --porcelain; add -A; commit; rev-parse HEAD; diff HEAD^ HEAD; diff --name-status HEAD^ HEAD",
+      "after": "phase start:  rev-parse --verify <branch>; branch <branch> <from>; rev-parse --verify <branch> (guard: the created branch resolves to a full commit); worktree add\nphase commit: status --porcelain; add -A; commit; rev-parse HEAD; one diff of HEAD^..HEAD giving both the patch and the changed paths"
+    },
+    {
+      "surface": "internal: process budget test",
+      "summary": "A change that adds a git process to a phase fails a named test that shows the old and new counts.",
+      "binding": "indicative",
+      "before": null,
+      "after": "✓ one phase with records on starts 22 git processes (budget 22)\n\n✗ one phase with records on starts 24 git processes (budget 22)\n  phax's own git processes only; nested ones are not counted\n  new: rev-parse --verify phax/records, diff --name-status HEAD^ HEAD"
+    },
+    {
+      "surface": "internal: test repository helper",
+      "summary": "A test makes an isolated git repository with its identity and settings in one call, at a constant process cost.",
+      "binding": "indicative",
+      "before": "git init <dir>\ngit -C <dir> config --local user.email test@example.com\ngit -C <dir> config --local user.name Test\ngit -C <dir> config --local commit.gpgsign false\n... one process per key",
+      "after": "initTestRepo(dir)\n  = git init <dir>, then the keys written in one process (or carried by init itself)\n  global and system config never read"
+    }
+  ],
+  "nonGoals": [
+    "No change to any persisted format: record files, the records branch layout, run state, diff.patch and commit messages stay byte for byte as they are.",
+    "No change to the git processes that git itself nests, such as the checkout inside `worktree add` or hooks.",
+    "No cache of git results that outlives one phax command.",
+    "No reduction of the git reads inside `phax records explain`, `phax prune` or `phax finding` beyond what the shared record and commit paths give them. Their counts are measured and named, and any further reduction that needs a new port operation is left for a later spec.",
+    "No sharing of setup between tests: it was measured and dropped in the tests-that-drive-a-run spike.",
+    "No dependency on a git version newer than the one CI and the documented floor run.",
+    "No speed target in seconds: the contract is the process count, which the suite's timing follows."
+  ],
+  "acceptanceCriteria": [
+    {
+      "id": "record-blobs-one-process",
+      "name": "Record blobs are stored in one go",
+      "given": "a repository with a records branch and a record of 1 file, and the same repository with a record of 20 files",
+      "when": "each record is written through the real Git adapter with git processes counted",
+      "then": "both writes start the same number of git processes, and that number is no greater than the record-write count for 1 file",
+      "refs": [
+        "record-blobs-batched",
+        "record-write-constant"
+      ]
+    },
+    {
+      "id": "record-ids-unchanged",
+      "name": "Record ids match today's",
+      "given": "a fixed set of record files, message, parent commit, and commit identity and time pinned through the environment, with the tree and commit ids today's writer produces for them recorded as fixtures",
+      "when": "the new writer writes the same record",
+      "then": "the blob, tree and commit object ids equal the fixture ids, and `phax/records` points at that commit",
+      "refs": [
+        "record-objects-identical"
+      ]
+    },
+    {
+      "id": "record-cas-refused",
+      "name": "A moved records tip refuses the write",
+      "given": "a record write that expects the records branch at commit A, while the branch has moved to commit B",
+      "when": "the record write runs",
+      "then": "it fails with a GitError, and the records branch still points at B",
+      "refs": [
+        "record-ref-cas"
+      ]
+    },
+    {
+      "id": "phase-start-reads",
+      "name": "Phase start makes no redundant branch read",
+      "given": "a repository with a run branch and no phase branch",
+      "when": "phax starts phase-01 through the real Git adapter with its git processes traced",
+      "then": "the phase branch is resolved at most once before it is created and once after (the guarding read that yields its base), and the worktree is opened on that branch",
+      "refs": [
+        "phase-start-single-check"
+      ]
+    },
+    {
+      "id": "phase-commit-reads",
+      "name": "Phase commit reads HEAD and the diff once",
+      "given": "a phase worktree with changes",
+      "when": "phax commits the phase through the real Git adapter with its git processes traced",
+      "then": "`rev-parse HEAD` of the worktree runs once and exactly one diff process runs against the new commit's parent",
+      "refs": [
+        "phase-commit-single-head",
+        "phase-commit-single-diff"
+      ]
+    },
+    {
+      "id": "phase-outputs-same",
+      "name": "Phase outputs are unchanged",
+      "given": "the same plan, fake agent output and pinned commit identity and time run before and after the change",
+      "when": "one phase is started and committed",
+      "then": "the phase commit id, the diff.patch bytes and the reconciled changed paths are identical",
+      "refs": [
+        "phase-outputs-identical"
+      ]
+    },
+    {
+      "id": "no-stale-read",
+      "name": "A second command sees a moved ref",
+      "given": "a run whose records branch is moved by plain git between two phax commands",
+      "when": "the second phax command reads the records branch",
+      "then": "it sees the moved tip, not the value the first command read",
+      "refs": [
+        "no-cross-command-cache"
+      ]
+    },
+    {
+      "id": "budget-holds",
+      "name": "The budget test holds the count",
+      "given": "the process budget test, which runs one phase with records on through the real Git adapter",
+      "when": "the suite runs",
+      "then": "the test passes while phax's git process count equals the stated budget, and fails with the counted and budgeted numbers when one process is added or removed",
+      "refs": [
+        "process-budget-test"
+      ]
+    },
+    {
+      "id": "budget-ignores-nested",
+      "name": "Nested processes are not counted",
+      "given": "a phase whose `worktree add` runs nested `symbolic-ref` and `reset --hard`",
+      "when": "the process budget test counts the phase",
+      "then": "the count includes `worktree add` once and excludes its nested processes",
+      "refs": [
+        "budget-excludes-nested"
+      ]
+    },
+    {
+      "id": "setup-constant",
+      "name": "Test repository setup is constant",
+      "given": "a test repository made through the shared setup with 3 repository-local keys, and another made with 8",
+      "when": "git processes are counted during setup",
+      "then": "each setup starts at most two git processes, and `git config --local --list` in each repository shows every requested key",
+      "refs": [
+        "test-setup-constant"
+      ]
+    },
+    {
+      "id": "setup-isolated",
+      "name": "Setup ignores personal configuration",
+      "given": "a global git config with `user.name = Someone Else` and a `~/.phax` directory outside the test",
+      "when": "a test repository is made through the shared setup and a commit is made in it",
+      "then": "the commit's author is the test identity, and no file under the real `~/.phax` or the global config is read or written",
+      "refs": [
+        "test-setup-isolated"
+      ]
+    }
+  ],
+  "openQuestions": [
+    {
+      "id": "q-record-write",
+      "question": "How does the record write store its blobs and build its tree?",
+      "options": [
+        {
+          "id": "stdin-paths",
+          "label": "Write the files into the scratch directory, then use one `hash-object -w --stdin-paths`; keep the scratch index (`update-index`, `write-tree`), and drop `read-tree --empty`, since a fresh index file is already empty",
+          "abandons": "the last few processes: the write stays at about 5 processes instead of 2, and the record content is written to disk once more"
+        },
+        {
+          "id": "mktree",
+          "label": "Write the blobs in one process, then build the tree with `mktree`, one call per directory or `--batch`, with no index",
+          "abandons": "a constant count: the number of trees grows with the record's directory depth, and phax rebuilds the tree ordering that `write-tree` guarantees today"
+        },
+        {
+          "id": "fast-import",
+          "label": "Write the blobs, the tree and the commit through one `git fast-import` stream",
+          "abandons": "today's compare-and-swap and error surface: fast-import moves the ref itself with its own rules, so the CAS refusal and the GitError messages would have to be rebuilt on top of it"
+        }
+      ],
+      "recommendation": "stdin-paths",
+      "rationale": "It follows the precedent already in git.ts (protected-paths hashing), keeps `write-tree` building the tree, so ids match by construction, and keeps `update-ref --stdin` as the CAS. Paying 3 more processes than fast-import is an acceptable loss next to N + 5 today."
+    },
+    {
+      "id": "q-budget-form",
+      "question": "What form does the process budget take?",
+      "options": [
+        {
+          "id": "exact-test",
+          "label": "A test that fails when the count differs from the stated number in either direction",
+          "abandons": "low friction: every legitimate change to a phase's git calls, including one that removes a process, must also edit the stated number"
+        },
+        {
+          "id": "ceiling-test",
+          "label": "A test that fails only when the count goes above the stated number",
+          "abandons": "the ratchet: a saving is never recorded, so later growth can spend it unnoticed"
+        },
+        {
+          "id": "spike-report",
+          "label": "A count printed by the spike tooling and read by hand",
+          "abandons": "enforcement: nothing in `pnpm check:full` stops the count from creeping back up, which is the brief's point"
+        }
+      ],
+      "recommendation": "exact-test",
+      "rationale": "An edit to one number in the change that moves it is cheap. It also documents each added process in review, which is the point of the budget."
+    },
+    {
+      "id": "q-setup-adoption",
+      "question": "Which test files adopt the shared repository setup?",
+      "options": [
+        {
+          "id": "all-files",
+          "label": "Every test file that sets repository-local keys (about 126 today)",
+          "abandons": "a small diff: the change touches every such file, at a review cost for test files whose gain is a few processes each"
+        },
+        {
+          "id": "run-drivers",
+          "label": "Only the files that drive a run or write records, the ones the trace measured",
+          "abandons": "one way of doing it: two setup patterns live side by side, and new tests may copy the old one"
+        }
+      ],
+      "recommendation": "all-files",
+      "rationale": "The edit is mechanical, and having one setup pattern means no new test copies the per-key pattern back in. That is worth a large but uniform diff."
+    },
+    {
+      "id": "q-port-granularity",
+      "question": "May one Git port operation do several things that used to be separate operations (for example, the patch and changed paths of a commit in one call)?",
+      "options": [
+        {
+          "id": "merged-ops",
+          "label": "Yes: add port operations that return everything one git process gives, each with its adapter test",
+          "abandons": "one operation per process as an invariant: the port gains operations that overlap with existing ones, and callers choose between them"
+        },
+        {
+          "id": "keep-ops",
+          "label": "No: keep the current operations and only remove redundant calls in the app layer",
+          "abandons": "the diff merge: the patch and the changed paths stay two processes, since no existing operation returns both"
+        }
+      ],
+      "recommendation": "merged-ops",
+      "rationale": "The diff and record-write savings need it. A new operation with its own adapter test is the route the constraints already allow, and the overlapping operations can be retired when no caller uses them."
+    }
+  ],
+  "arbitratedQuestions": [],
+  "planningNote": {
+    "settled": [
+      "The contract is the process count with outputs unchanged. Every object id, ref and record file stays what it is today for the same input.",
+      "Guarding reads stay: the `rev-parse --verify` after `branch` that checks the created branch resolves to a full commit, and the records ref compare-and-swap.",
+      "The budget counts phax's own git processes, not nested ones. The spike's GIT_TRACE2_EVENT tooling can tell them apart (parent session) and can measure the result before and after.",
+      "The NEXT_STEPS follow-up \"A record commit hashes its files one git process each\" is folded into this spec and closes with it."
+    ],
+    "open": [
+      "The exact budget number. It is measured once the change lands and written into the test. Today one phase with records on is about 38 processes (15 for start, commit and diff, about 23 for the record). This spec does not fix the target.",
+      "Which of today's repeated reads in the phase start (the run branch's `branchExists`, the phase branch's) are redundant or guarding. The plan names each one and keeps the guards.",
+      "No git version floor is documented in the README or docs. The code already relies on git 2.31 (`--diff-merges=first-parent`) and 2.37. The plan checks CI's git version and uses no flag newer than those. `hash-object --stdin-paths` and `update-index --index-info` are far older.",
+      "Measured process counts of `phax records explain` and `phax prune` on a fixture with several records, recorded in the plan as the baseline for a later spec."
+    ],
+    "constraints": [
+      "All git goes through the Git port and src/infra/git.ts. A new operation is a port operation with its adapter test, and the fake Git layer follows it.",
+      "No persisted format moves: no new fields and no change to record files or commit messages.",
+      "No cache that outlives one command.",
+      "Tests never read the operator's global git config or a real `~/.phax`. The shared setup builds on tests/helpers/isolateGit.ts.",
+      "The architecture guards and lint/knip baselines are the operator's. A change that trips them is fixed in the code."
+    ]
+  },
+  "docsPage": {
+    "kind": "none",
+    "why": "Operators see no change in behavior, commands, config or output. Only the number of git processes changes, and that is internal and held by a test."
+  }
+}
