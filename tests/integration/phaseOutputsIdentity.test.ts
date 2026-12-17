@@ -37,7 +37,8 @@ import { GIT_BOUND_MS, boundedOutput } from "../helpers/boundedSpawn.js";
 import { invoiceExportPlan, NAMESPACE, SHORT } from "../helpers/heldRunFixture.js";
 import { isolateGit } from "../helpers/isolateGit.js";
 import { RECORDED_RUN } from "../helpers/runStatusFixture.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
+import { removeTempDir } from "../helpers/tempGit.js";
+import { initTestRepo } from "../helpers/testRepo.js";
 
 // Characterization of one phase's git outputs: the phase commit's id, the
 // bytes of its diff.patch and the reconciled paths of file-reconciliation.json,
@@ -123,11 +124,7 @@ beforeEach(() => {
   stateRoot = join(root, "state");
   mkdirSync(repoRoot);
   mkdirSync(stateRoot);
-  gitIn(repoRoot, "init", "--initial-branch=main");
-  disableGitAutoMaintenance(repoRoot);
-  gitIn(repoRoot, "config", "--local", "user.email", "ada@example.test");
-  gitIn(repoRoot, "config", "--local", "user.name", "Ada Example");
-  gitIn(repoRoot, "config", "--local", "commit.gpgsign", "false");
+  initTestRepo(repoRoot, { initialBranch: "main" });
   put(repoRoot, "src/modified.ts", "export const modified = 1;\n");
   put(repoRoot, "src/deleted.ts", "export const deleted = 1;\n");
   put(repoRoot, "src/old-name.ts", BODY_LINES);

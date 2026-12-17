@@ -1,5 +1,5 @@
 import { rmSync } from "node:fs";
-import { boundedOutput, GIT_BOUND_MS } from "./boundedSpawn.js";
+import { setLocalConfig } from "./testRepo.js";
 
 /**
  * Stop a fixture repo from leaving background work behind.
@@ -13,14 +13,7 @@ import { boundedOutput, GIT_BOUND_MS } from "./boundedSpawn.js";
  * any clone made mid-test.
  */
 export function disableGitAutoMaintenance(repoDir: string): void {
-  boundedOutput("git", ["config", "--local", "maintenance.auto", "false"], {
-    boundMs: GIT_BOUND_MS,
-    cwd: repoDir,
-  });
-  boundedOutput("git", ["config", "--local", "gc.auto", "0"], {
-    boundMs: GIT_BOUND_MS,
-    cwd: repoDir,
-  });
+  setLocalConfig(repoDir, { "maintenance.auto": "false", "gc.auto": "0" });
 }
 
 /**

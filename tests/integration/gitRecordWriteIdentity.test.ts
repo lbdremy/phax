@@ -8,7 +8,8 @@ import { NodeGitLayer } from "../../src/infra/git.js";
 import { Git } from "../../src/ports/git.js";
 import { GIT_BOUND_MS, boundedOutput } from "../helpers/boundedSpawn.js";
 import { isolateGit } from "../helpers/isolateGit.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
+import { removeTempDir } from "../helpers/tempGit.js";
+import { initTestRepo } from "../helpers/testRepo.js";
 
 // Characterization of the record write: the blob, tree and commit ids a fixed
 // set of files gets through `writeTreeCommit`, in a repository whose attributes
@@ -78,12 +79,7 @@ beforeEach(() => {
   vi.stubEnv("GIT_COMMITTER_EMAIL", "ada@example.test");
   vi.stubEnv("GIT_COMMITTER_DATE", "2026-01-02T03:04:05Z");
   repo = realpathSync(mkdtempSync(join(tmpdir(), "phax-record-identity-")));
-  git("init", "--initial-branch=main");
-  disableGitAutoMaintenance(repo);
-  git("config", "--local", "user.email", "ada@example.test");
-  git("config", "--local", "user.name", "Ada Example");
-  git("config", "--local", "commit.gpgsign", "false");
-  git("config", "--local", "core.autocrlf", "true");
+  initTestRepo(repo, { initialBranch: "main", keys: { "core.autocrlf": "true" } });
   writeFileSync(join(repo, ".gitattributes"), "* text=auto eol=crlf\n");
   writeFileSync(join(repo, "base.txt"), "base\n");
   git("add", "-A");
