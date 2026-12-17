@@ -24,7 +24,8 @@ import { runKey } from "../../../src/domain/runRef.js";
 import { currentSchemaUrl, withSchemaUrl } from "../../../src/schemas/persisted.js";
 import { encodeRegistryFile, type RegistryEntry } from "../../../src/schemas/registry.js";
 import { stampedOverlay } from "../../helpers/configLayers.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../../helpers/tempGit.js";
+import { removeTempDir } from "../../helpers/tempGit.js";
+import { initTestRepo } from "../../helpers/testRepo.js";
 import { git } from "./preflightRepo.js";
 
 export { git };
@@ -48,11 +49,10 @@ export function createPruneRepo(): PruneRepo {
   const repo = realpathSync(mkdtempSync(join(tmpdir(), "phax-prune-repo-")));
   const stateRoot = realpathSync(mkdtempSync(join(tmpdir(), "phax-prune-state-")));
 
-  git(["init", "-q", "-b", "main"], repo);
-  disableGitAutoMaintenance(repo);
-  git(["config", "--local", "user.email", "test@phax.test"], repo);
-  git(["config", "--local", "user.name", "phax test"], repo);
-  git(["config", "--local", "commit.gpgsign", "false"], repo);
+  initTestRepo(repo, {
+    initialBranch: "main",
+    identity: { name: "phax test", email: "test@phax.test" },
+  });
 
   // A machine-wide ~/.phax/config.json may set state.root; the local overlay
   // outranks it. Excluded rather than committed so the tree stays clean.

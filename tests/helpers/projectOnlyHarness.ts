@@ -27,7 +27,8 @@ import { makeFakeProviderCli, type FakeProviderCli } from "./fakeProviderCli.js"
 import { testHome } from "./testHome.js";
 import { isolateGit } from "./isolateGit.js";
 import { processOutput } from "./processOutput.js";
-import { disableGitAutoMaintenance, removeTempDir } from "./tempGit.js";
+import { removeTempDir } from "./tempGit.js";
+import { initTestRepo } from "./testRepo.js";
 import { boundedOutput, GIT_BOUND_MS } from "./boundedSpawn.js";
 import { RECORDED_RUN } from "./runStatusFixture.js";
 
@@ -317,10 +318,7 @@ export async function runHeadlessPlan(fake: FakeClaude, options: PlanRunOptions)
   mkdirSync(stateRoot, { recursive: true });
   const git = (...args: string[]) =>
     boundedOutput("git", args, { boundMs: GIT_BOUND_MS, cwd: repoRoot });
-  git("init", "--initial-branch=main");
-  disableGitAutoMaintenance(repoRoot);
-  git("config", "--local", "user.email", "ada@example.test");
-  git("config", "--local", "user.name", "Ada Example");
+  initTestRepo(repoRoot, { initialBranch: "main" });
   writeFileSync(join(repoRoot, ".gitignore"), ".phax-context/\n");
   writeFileSync(join(repoRoot, "src", "keep.ts"), "export const keep = 1;\n");
   writeFileSync(

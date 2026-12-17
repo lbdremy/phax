@@ -70,7 +70,8 @@ import {
 } from "./decideVerdictsHarness.js";
 import { isolateGit } from "./isolateGit.js";
 import { isolatePhaxHome } from "./isolatePhaxHome.js";
-import { disableGitAutoMaintenance, removeTempDir } from "./tempGit.js";
+import { removeTempDir } from "./tempGit.js";
+import { initTestRepo } from "./testRepo.js";
 import { boundedOutput, GIT_BOUND_MS } from "./boundedSpawn.js";
 
 // The world of the revise acceptance suite: a real git repository in a temp dir
@@ -173,10 +174,10 @@ export function useReviseRepo() {
     configDir = mkdtempSync(join(tmpdir(), "phax-revise-config-"));
     stateRoot = join(realpathSync(configDir), "state");
     repoDir = realpathSync(mkdtempSync(join(tmpdir(), "phax-revise-")));
-    git(["init", "-q", "-b", "main"]);
-    disableGitAutoMaintenance(repoDir);
-    git(["config", "--local", "user.name", OPERATOR]);
-    git(["config", "--local", "user.email", "ada@example.test"]);
+    initTestRepo(repoDir, {
+      initialBranch: "main",
+      identity: { name: OPERATOR, email: "ada@example.test" },
+    });
     writeFileSync(join(repoDir, "README.md"), "fixture\n");
     git(["add", "-A"]);
     git(["commit", "-q", "-m", "init"]);

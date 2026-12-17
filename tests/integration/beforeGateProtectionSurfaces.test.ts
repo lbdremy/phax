@@ -52,7 +52,8 @@ import { isolateGit } from "../helpers/isolateGit.js";
 import { isolatePhaxHome, phaxHomeEnv } from "../helpers/isolatePhaxHome.js";
 import { processOutput } from "../helpers/processOutput.js";
 import { storelessNodeBackendLayer } from "../helpers/providerStoreRoots.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
+import { removeTempDir } from "../helpers/tempGit.js";
+import { initTestRepo } from "../helpers/testRepo.js";
 import { testHome } from "../helpers/testHome.js";
 import { RECORDED_RUN } from "../helpers/runStatusFixture.js";
 
@@ -125,10 +126,7 @@ beforeEach(() => {
   root = realpathSync(mkdtempSync(join(tmpdir(), "phax-before-gate-surfaces-test-")));
   repo = join(root, "repo");
   mkdirSync(repo, { recursive: true });
-  git("init", "--initial-branch=main");
-  disableGitAutoMaintenance(repo);
-  git("config", "--local", "user.email", "ada@example.test");
-  git("config", "--local", "user.name", "Ada Example");
+  initTestRepo(repo, { initialBranch: "main" });
   for (const [path, content] of Object.entries(TRACKED)) writeFile(path, content);
   writeFile(
     "phax.json",

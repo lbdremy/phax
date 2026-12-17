@@ -22,7 +22,8 @@ import { boundedOutput, GIT_BOUND_MS } from "../helpers/boundedSpawn.js";
 import { stampedOverlay } from "../helpers/configLayers.js";
 import { isolateGit } from "../helpers/isolateGit.js";
 import { phaxCall } from "../helpers/runnerCall.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
+import { removeTempDir } from "../helpers/tempGit.js";
+import { initTestRepo } from "../helpers/testRepo.js";
 import { testHome } from "../helpers/testHome.js";
 
 describe("inScope", () => {
@@ -87,11 +88,7 @@ function config(name: string, opts: { stateRoot?: string; codeRoot?: string } = 
 
 function initRepo(dir: string, files: Readonly<Record<string, string>>): void {
   mkdirSync(dir, { recursive: true });
-  git(dir, ["init", "-q", "-b", "main"]);
-  disableGitAutoMaintenance(dir);
-  git(dir, ["config", "--local", "user.name", "Ada Example"]);
-  git(dir, ["config", "--local", "user.email", "ada@example.test"]);
-  git(dir, ["config", "--local", "commit.gpgsign", "false"]);
+  initTestRepo(dir, { initialBranch: "main" });
   for (const [rel, text] of Object.entries(files)) put(join(dir, rel), text);
   git(dir, ["add", "-A"]);
   git(dir, ["commit", "-q", "-m", "seed"]);

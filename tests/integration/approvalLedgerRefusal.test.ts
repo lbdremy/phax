@@ -1,4 +1,5 @@
 import { GIT_BOUND_MS, boundedOutput } from "../helpers/boundedSpawn.js";
+import { initTestRepo } from "../helpers/testRepo.js";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -126,12 +127,10 @@ function expectRefused(result: Result.Result<unknown, unknown>, ledgerPath: stri
 
 beforeEach(() => {
   repoDir = mkdtempSync(join(tmpdir(), "phax-approval-ledger-refusal-"));
-  git(["init", "-q", "-b", "main"]);
-  git(["config", "--local", "user.email", "test@phax.test"]);
-  git(["config", "--local", "user.name", "phax test"]);
-  // A detached `git maintenance run --auto` can race the teardown (ENOTEMPTY).
-  git(["config", "--local", "maintenance.auto", "false"]);
-  git(["config", "--local", "gc.auto", "0"]);
+  initTestRepo(repoDir, {
+    initialBranch: "main",
+    identity: { name: "phax test", email: "test@phax.test" },
+  });
 });
 
 afterEach(() => {

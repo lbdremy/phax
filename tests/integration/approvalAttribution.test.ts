@@ -18,7 +18,8 @@ import { NodeGitLayer } from "../../src/infra/git.js";
 import { GRANT_PATTERN } from "../../src/schemas/approvedBy.js";
 import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import { schemaUrl } from "../../src/schemas/schemaUrl.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
+import { removeTempDir } from "../helpers/tempGit.js";
+import { initTestRepo } from "../helpers/testRepo.js";
 
 // Real-git acceptance for spec artifact-decide §8 'Approvals name their
 // approver' and 'Records written before attribution read as unattributed'
@@ -186,10 +187,10 @@ beforeEach(() => {
   vi.stubEnv("GIT_COMMITTER_NAME", undefined);
   vi.stubEnv("GIT_AUTHOR_NAME", undefined);
   repoDir = mkdtempSync(join(tmpdir(), "phax-attribution-"));
-  git(["init", "-q", "-b", "main"]);
-  disableGitAutoMaintenance(repoDir);
-  git(["config", "--local", "user.name", OPERATOR]);
-  git(["config", "--local", "user.email", "ada@example.test"]);
+  initTestRepo(repoDir, {
+    initialBranch: "main",
+    identity: { name: OPERATOR, email: "ada@example.test" },
+  });
   writeRepoFile(SPEC, specMd());
   writeRepoFile(PLAN, planMd());
   commitAll();

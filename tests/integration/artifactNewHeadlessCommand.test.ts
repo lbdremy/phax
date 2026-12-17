@@ -21,7 +21,8 @@ import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import { GIT_BOUND_MS, boundedOutput } from "../helpers/boundedSpawn.js";
 import { isolatePhaxHome } from "../helpers/isolatePhaxHome.js";
 import { inArtifactNew, runnerCall, type RunnerCallOptions } from "../helpers/runnerCall.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
+import { removeTempDir } from "../helpers/tempGit.js";
+import { initTestRepo } from "../helpers/testRepo.js";
 
 // The helper moves homedir() for the modules that compute ~/.phax paths at
 // import; the HOME stub in beforeEach alone came after those were computed.
@@ -127,10 +128,7 @@ function git(...args: string[]): string {
 beforeEach(() => {
   originalCwd = process.cwd();
   repoDir = realpathSync(mkdtempSync(join(tmpdir(), "phax-headless-cmd-")));
-  git("init", "-q");
-  disableGitAutoMaintenance(repoDir);
-  git("config", "user.email", "test@example.com");
-  git("config", "user.name", "Test");
+  initTestRepo(repoDir, { identity: { name: "Test", email: "test@example.com" } });
 
   writeFileSync(
     join(repoDir, "phax.json"),

@@ -19,6 +19,7 @@ import { currentSchemaUrl } from "../../../src/schemas/persisted.js";
 import type { ResolvedRecordsConfig } from "../../../src/schemas/recordsConfig.js";
 import { isolateGit } from "../../helpers/isolateGit.js";
 import { disableGitAutoMaintenance, removeTempDir } from "../../helpers/tempGit.js";
+import { initTestRepo, setLocalConfig } from "../../helpers/testRepo.js";
 import { assertNoBuildPath, cachedWorld, copyWorld } from "../worlds/worldCache.js";
 import {
   SEED_ARTIFACT_NAME,
@@ -149,10 +150,8 @@ function recordKey(tag: string, index: number): string {
 }
 
 function initRepo(dir: string, remote: { name: string; url: string } | null): void {
-  git(["init", "-q", "-b", "main", dir], tmpdir());
-  disableGitAutoMaintenance(dir);
-  git(["config", "--local", "user.name", "Rita Recorder"], dir);
-  git(["config", "--local", "user.email", "rita@records.test"], dir);
+  mkdirSync(dir, { recursive: true });
+  initTestRepo(dir, { initialBranch: "main", identity: SEED_IDENTITY });
   if (remote !== null) git(["remote", "add", remote.name, remote.url], dir);
 }
 
@@ -199,8 +198,8 @@ function worldPaths(base: string) {
 async function buildPathFreePart(dir: string, remoteRecords: number): Promise<void> {
   const paths = worldPaths(dir);
   mkdirSync(dir);
-  git(["init", "-q", "--bare", "-b", "main", paths.remoteDir], tmpdir());
-  disableGitAutoMaintenance(paths.remoteDir);
+  mkdirSync(paths.remoteDir, { recursive: true });
+  initTestRepo(paths.remoteDir, { initialBranch: "main", bare: true, identity: null });
   await writeRecordsInBulk({
     repo: paths.remoteDir,
     parent: null,
@@ -518,8 +517,10 @@ function prepareAtRemoteTip(world: BranchTipWorld, destination: Destination): Pr
   if (destination === "dedicated") {
     git(["clone", "-q", world.remoteUrl, world.clonePath], world.base);
     disableGitAutoMaintenance(world.clonePath);
-    git(["config", "--local", "user.name", "Rita Recorder"], world.clonePath);
-    git(["config", "--local", "user.email", "rita@records.test"], world.clonePath);
+    setLocalConfig(world.clonePath, {
+      "user.name": SEED_IDENTITY.name,
+      "user.email": SEED_IDENTITY.email,
+    });
     target = { repo: world.clonePath, remote: "origin" };
   } else {
     target = { repo: world.sourceRepo, remote: PUBLISH_REMOTE };

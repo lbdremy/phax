@@ -19,7 +19,8 @@ import {
 import { GIT_BOUND_MS, boundedOutput } from "../../helpers/boundedSpawn.js";
 import { isolateGit } from "../../helpers/isolateGit.js";
 import { runnerCall } from "../../helpers/runnerCall.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../../helpers/tempGit.js";
+import { removeTempDir } from "../../helpers/tempGit.js";
+import { initTestRepo } from "../../helpers/testRepo.js";
 
 /** What a handoff call ended with. */
 export interface HandoffCall {
@@ -173,11 +174,10 @@ export function makePhaseWorktree(
   try {
     mkdirSync(mainCheckout);
     mkdirSync(home);
-    git(mainCheckout, "init", "-q", "-b", "main");
-    disableGitAutoMaintenance(mainCheckout);
-    git(mainCheckout, "config", "user.name", "Made Up");
-    git(mainCheckout, "config", "user.email", "made-up@example.invalid");
-    git(mainCheckout, "config", "commit.gpgsign", "false");
+    initTestRepo(mainCheckout, {
+      initialBranch: "main",
+      identity: { name: "Made Up", email: "made-up@example.invalid" },
+    });
     writeFileSync(join(mainCheckout, ".gitignore"), ".phax-context/\n");
     writeFileSync(join(mainCheckout, "README.md"), "made-up\n");
     git(mainCheckout, "add", ".gitignore", "README.md");

@@ -38,7 +38,8 @@ import type { ProviderConfig } from "../../src/schemas/providerConfig.js";
 import type { RunHold } from "../../src/schemas/status.js";
 import { isolateGit } from "./isolateGit.js";
 import { providerStoreRootsUnder } from "./providerStoreRoots.js";
-import { disableGitAutoMaintenance, removeTempDir } from "./tempGit.js";
+import { removeTempDir } from "./tempGit.js";
+import { initTestRepo } from "./testRepo.js";
 import { processOutput } from "./processOutput.js";
 import { boundedOutput, GIT_BOUND_MS } from "./boundedSpawn.js";
 import { RECORDED_RUN } from "./runStatusFixture.js";
@@ -139,10 +140,7 @@ export function createHeldWorld(): HeldWorld {
   mkdirSync(home, { recursive: true });
   const git = (...args: string[]) =>
     boundedOutput("git", args, { boundMs: GIT_BOUND_MS, cwd: repoRoot });
-  git("init", "--initial-branch=main");
-  disableGitAutoMaintenance(repoRoot);
-  git("config", "--local", "user.email", "ada@example.test");
-  git("config", "--local", "user.name", "Ada Example");
+  initTestRepo(repoRoot, { initialBranch: "main" });
   writeFileSync(join(repoRoot, ".gitignore"), ".phax-context/\n.setup-marker\n.cleanup-marker\n");
   writeFileSync(join(repoRoot, "src", "invoiceRow.ts"), "export const header = 'invoice_no';\n");
   git("add", "-A");

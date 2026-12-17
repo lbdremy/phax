@@ -31,6 +31,7 @@ import { stampedOverlay } from "../../helpers/configLayers.js";
 import { isolateGit } from "../../helpers/isolateGit.js";
 import { isolatePhaxHome } from "../../helpers/isolatePhaxHome.js";
 import { disableGitAutoMaintenance, removeTempDir } from "../../helpers/tempGit.js";
+import { initTestRepo, setLocalConfig } from "../../helpers/testRepo.js";
 
 type RunState = "created" | "running" | "failed" | "review_open" | "completed" | "archived";
 
@@ -129,8 +130,7 @@ function configFor(name: string, codeRoot: string | null): string {
 /** A fresh repository at `dir` holding `files`, committed once. */
 function initRepo(dir: string, files: Readonly<Record<string, string>>): void {
   mkdirSync(dir, { recursive: true });
-  git(dir, ["init", "-q", "-b", "main"]);
-  configureRepo(dir);
+  initTestRepo(dir, { initialBranch: "main" });
   for (const [rel, text] of Object.entries(files)) put(join(dir, rel), text);
   git(dir, ["add", "-A"]);
   git(dir, ["commit", "-q", "-m", "seed"]);
@@ -138,9 +138,7 @@ function initRepo(dir: string, files: Readonly<Record<string, string>>): void {
 
 function configureRepo(dir: string): void {
   disableGitAutoMaintenance(dir);
-  git(dir, ["config", "--local", "user.name", "Ada Example"]);
-  git(dir, ["config", "--local", "user.email", "ada@example.test"]);
-  git(dir, ["config", "--local", "commit.gpgsign", "false"]);
+  setLocalConfig(dir, { "user.name": "Ada Example", "user.email": "ada@example.test" });
 }
 
 function registryEntry(run: LsRegistryRun, index: number): Record<string, unknown> {

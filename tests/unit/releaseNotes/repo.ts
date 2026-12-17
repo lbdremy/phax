@@ -7,7 +7,8 @@ import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { isolateGit } from "../../helpers/isolateGit.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../../helpers/tempGit.js";
+import { removeTempDir } from "../../helpers/tempGit.js";
+import { initTestRepo } from "../../helpers/testRepo.js";
 import { validDocuments, withKey } from "../schemasPackage/documents.js";
 import { boundedOutput, GIT_BOUND_MS } from "../../helpers/boundedSpawn.js";
 
@@ -42,12 +43,11 @@ function createFixtureRepo(): FixtureRepo {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "phax-release-notes-")));
   const git = (...args: string[]): string =>
     boundedOutput("git", args, { boundMs: GIT_BOUND_MS, cwd: root });
-  git("init", "-q", "-b", "main");
-  disableGitAutoMaintenance(root);
-  git("config", "--local", "user.name", "Fixture");
-  git("config", "--local", "user.email", "fixture@example.invalid");
-  git("config", "--local", "commit.gpgsign", "false");
-  git("config", "--local", "tag.gpgsign", "false");
+  initTestRepo(root, {
+    initialBranch: "main",
+    identity: { name: "Fixture", email: "fixture@example.invalid" },
+    keys: { "tag.gpgsign": "false" },
+  });
   return {
     root,
     git,

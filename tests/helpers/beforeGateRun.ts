@@ -36,7 +36,8 @@ import { clearedPlan } from "./clearPlan.js";
 import { makeFakeProviderCli } from "./fakeProviderCli.js";
 import { isolateGit } from "./isolateGit.js";
 import { storelessNodeBackendLayer } from "./providerStoreRoots.js";
-import { disableGitAutoMaintenance, removeTempDir } from "./tempGit.js";
+import { removeTempDir } from "./tempGit.js";
+import { initTestRepo } from "./testRepo.js";
 import { checkedHome, testHome } from "./testHome.js";
 import { RECORDED_RUN } from "./runStatusFixture.js";
 
@@ -387,10 +388,7 @@ export async function runBeforeGateCase(input: BeforeGateCase): Promise<BeforeGa
   }
   const git = (...args: string[]) =>
     boundedOutput("git", args, { boundMs: GIT_BOUND_MS, cwd: repoRoot });
-  git("init", "--initial-branch=main");
-  disableGitAutoMaintenance(repoRoot);
-  git("config", "--local", "user.email", "ada@example.test");
-  git("config", "--local", "user.name", "Ada Example");
+  initTestRepo(repoRoot, { initialBranch: "main" });
   for (const [path, content] of Object.entries(files)) {
     mkdirSync(dirname(join(repoRoot, path)), { recursive: true });
     writeFileSync(join(repoRoot, path), content);

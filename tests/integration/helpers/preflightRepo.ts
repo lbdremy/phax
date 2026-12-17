@@ -20,7 +20,8 @@ import { dirname, join } from "node:path";
 import type { OutputPort } from "../../../src/ports/output.js";
 import { currentSchemaUrl } from "../../../src/schemas/persisted.js";
 import { stampedOverlay } from "../../helpers/configLayers.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../../helpers/tempGit.js";
+import { removeTempDir } from "../../helpers/tempGit.js";
+import { initTestRepo } from "../../helpers/testRepo.js";
 import { boundedOutput, GIT_BOUND_MS } from "../../helpers/boundedSpawn.js";
 
 const FIXTURE_NAMESPACE = "acme";
@@ -89,11 +90,10 @@ export function createPreflightRepo(fixture: Fixture = {}): PreflightRepo {
   const stateRoot = realpathSync(mkdtempSync(join(tmpdir(), "phax-preflight-state-")));
   const roots: PreflightRepo = { repo, stateRoot, namespace: FIXTURE_NAMESPACE };
 
-  git(["init", "-q", "-b", "main"], repo);
-  disableGitAutoMaintenance(repo);
-  git(["config", "--local", "user.email", "test@phax.test"], repo);
-  git(["config", "--local", "user.name", "phax test"], repo);
-  git(["config", "--local", "commit.gpgsign", "false"], repo);
+  initTestRepo(repo, {
+    initialBranch: "main",
+    identity: { name: "phax test", email: "test@phax.test" },
+  });
 
   // A machine-wide ~/.phax/config.json may set state.root; the local overlay
   // outranks it, so every write stays under the temporary state root. It is

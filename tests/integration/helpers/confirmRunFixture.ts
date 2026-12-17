@@ -29,7 +29,8 @@ import { isolateGit } from "../../helpers/isolateGit.js";
 import { isolatePhaxHome } from "../../helpers/isolatePhaxHome.js";
 import { phaseStatusFile } from "../../helpers/phaseStatusFixture.js";
 import { runStatusFile } from "../../helpers/runStatusFixture.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../../helpers/tempGit.js";
+import { removeTempDir } from "../../helpers/tempGit.js";
+import { initTestRepo } from "../../helpers/testRepo.js";
 
 const CONFIRM_NAMESPACE = "example";
 
@@ -110,11 +111,7 @@ export function createConfirmRepo(): ConfirmRepo {
   mkdirSync(repo, { recursive: true });
   mkdirSync(stateRoot, { recursive: true });
 
-  git(["init", "-q", "-b", "main"], repo);
-  disableGitAutoMaintenance(repo);
-  git(["config", "--local", "user.email", "ada@example.test"], repo);
-  git(["config", "--local", "user.name", "Ada Example"], repo);
-  git(["config", "--local", "commit.gpgsign", "false"], repo);
+  initTestRepo(repo, { initialBranch: "main" });
   writeFileSync(
     join(repo, "phax.json"),
     JSON.stringify(

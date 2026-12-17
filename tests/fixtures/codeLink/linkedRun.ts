@@ -22,7 +22,7 @@ import { fillHandoffDraftIn } from "../../../src/infra/fakes/backend.js";
 import type { AgentRunOptions, BackendOps } from "../../../src/ports/backend.js";
 import { currentSchemaUrl } from "../../../src/schemas/persisted.js";
 import { phaxCall } from "../../helpers/runnerCall.js";
-import { disableGitAutoMaintenance } from "../../helpers/tempGit.js";
+import { initTestRepo } from "../../helpers/testRepo.js";
 import type { LinkedProject } from "./linkedProject.js";
 import { boundedOutput, GIT_BOUND_MS } from "../../helpers/boundedSpawn.js";
 
@@ -114,11 +114,7 @@ export function createControlRepo(): ControlRepo {
   mkdirSync(stateRoot);
   const sh = (...args: string[]) =>
     boundedOutput("git", args, { boundMs: GIT_BOUND_MS, cwd: repo });
-  sh("init", "-q", "-b", "main");
-  disableGitAutoMaintenance(repo);
-  sh("config", "--local", "user.name", "Ada Example");
-  sh("config", "--local", "user.email", "ada@example.test");
-  sh("config", "--local", "commit.gpgsign", "false");
+  initTestRepo(repo, { initialBranch: "main" });
   const put = (rel: string, text: string): void => {
     mkdirSync(dirname(join(repo, rel)), { recursive: true });
     writeFileSync(join(repo, rel), text);

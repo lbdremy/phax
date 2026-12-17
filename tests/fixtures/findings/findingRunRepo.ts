@@ -27,7 +27,8 @@ import { isolateGit } from "../../helpers/isolateGit.js";
 import { isolatePhaxHome } from "../../helpers/isolatePhaxHome.js";
 import { phaxPlanJson } from "../../helpers/costHistory.js";
 import { phaseStatusFile } from "../../helpers/phaseStatusFixture.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../../helpers/tempGit.js";
+import { removeTempDir } from "../../helpers/tempGit.js";
+import { initTestRepo } from "../../helpers/testRepo.js";
 import { boundedOutput, GIT_BOUND_MS } from "../../helpers/boundedSpawn.js";
 import { checkedHome } from "../../helpers/testHome.js";
 
@@ -65,10 +66,10 @@ export function buildFindingRunRepo(): FindingRunRepo {
   const repoDir = join(base, "repo");
   const stateRoot = join(repoDir, ".phax-state");
   mkdirSync(repoDir);
-  git(["init", "-q", "-b", "main"], repoDir);
-  disableGitAutoMaintenance(repoDir);
-  git(["config", "--local", "user.email", "test@phax.test"], repoDir);
-  git(["config", "--local", "user.name", "phax test"], repoDir);
+  initTestRepo(repoDir, {
+    initialBranch: "main",
+    identity: { name: "phax test", email: "test@phax.test" },
+  });
   writeFileSync(
     join(repoDir, "phax.json"),
     JSON.stringify(
