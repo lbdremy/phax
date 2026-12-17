@@ -1,5 +1,6 @@
 import {
   chmodSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -87,12 +88,19 @@ describe("initTestRepo process count", () => {
 });
 
 describe("initTestRepo isolation", () => {
-  it("commits as the test identity and leaves the global config and ~/.phax untouched", () => {
+  it("commits as the test identity, reads no global init key, and leaves the global config and ~/.phax untouched", () => {
     const home = makeDir("home");
     mkdirSync(join(home, ".phax"));
     writeFileSync(join(home, ".phax", "marker"), "keep\n");
+    // A global config `git init` does read: a default branch and a template directory whose
+    // marker file it would copy into .git/. Only initTestRepo's own isolation keeps them out.
+    const template = makeDir("hostile-template");
+    writeFileSync(join(template, "hostile-marker"), "planted\n");
     const globalConfig = join(root, "global.gitconfig");
-    writeFileSync(globalConfig, "[user]\n\tname = Someone Else\n");
+    writeFileSync(
+      globalConfig,
+      `[user]\n\tname = Someone Else\n[init]\n\tdefaultBranch = hostile\n\ttemplateDir = ${template}\n`,
+    );
     const watched = [globalConfig, join(home, ".phax"), join(home, ".phax", "marker")];
     const before = watched.map((p) => statSync(p).mtimeMs);
     const contents = readFileSync(globalConfig, "utf8");
@@ -111,7 +119,9 @@ describe("initTestRepo isolation", () => {
     });
 
     const repo = makeDir("repo");
-    initTestRepo(repo, { initialBranch: "main" });
+    initTestRepo(repo);
+    expect(git(repo, "symbolic-ref", "HEAD").trim()).not.toBe("refs/heads/hostile");
+    expect(existsSync(join(repo, ".git", "hostile-marker"))).toBe(false);
     writeFileSync(join(repo, "a.txt"), "a\n");
     git(repo, "add", "-A");
     git(repo, "commit", "-m", "chore: a");
