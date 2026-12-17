@@ -230,6 +230,11 @@ recorded decision, safe publishing, a compliance file per release.
       also wants the plan-lint probe, it shares it with `protected-path-exceptions`.
       Before selling (2026-12-07): an agent can weaken the gate without touching a protected
       file, through `package.json`'s scripts.
+- [ ] **`phase-commit-body`** — `docs/briefs/phase-commit-body.md` (2026-12-17), spec to author:
+      a phase's commit says what the phase did. The plan's body is a draft; the phase completes it
+      before the gate and phax commits that text; the compliance review holds it to the handoff.
+      Twice in a row a run's commits told the plan, two of them saying what had not happened,
+      and a plan's rule asking otherwise could not change what phax commits.
 - [ ] **`gate-tolerances-loosening`** — `docs/briefs/gate-tolerances-loosening.md`, spec to author
       on the operator's go. The tightening half landed (#297, 2026-12-04; ships in 0.45.0): gates
       only read, `beforeGate` global and per profile, protected writers with their own step
