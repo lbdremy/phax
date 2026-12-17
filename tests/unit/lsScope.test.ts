@@ -87,7 +87,6 @@ function config(name: string, opts: { stateRoot?: string; codeRoot?: string } = 
 }
 
 function initRepo(dir: string, files: Readonly<Record<string, string>>): void {
-  mkdirSync(dir, { recursive: true });
   initTestRepo(dir, { initialBranch: "main" });
   for (const [rel, text] of Object.entries(files)) put(join(dir, rel), text);
   git(dir, ["add", "-A"]);

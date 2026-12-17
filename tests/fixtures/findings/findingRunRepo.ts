@@ -65,7 +65,6 @@ export function buildFindingRunRepo(): FindingRunRepo {
   const base = realpathSync(mkdtempSync(join(tmpdir(), "phax-finding-list-")));
   const repoDir = join(base, "repo");
   const stateRoot = join(repoDir, ".phax-state");
-  mkdirSync(repoDir);
   initTestRepo(repoDir, {
     initialBranch: "main",
     identity: { name: "phax test", email: "test@phax.test" },

@@ -81,7 +81,6 @@ describe("CLI error messages", { timeout: 30_000 }, () => {
       // Canonical, so the plan prints as ../plan.md on macOS too, where /var is a symlink.
       tmpDir = realpathSync(mkdtempSync(join(tmpdir(), "phax-cli-errors-")));
       const repo = join(tmpDir, "repo");
-      mkdirSync(repo);
       initTestRepo(repo, { identity: null });
       writeFileSync(
         join(repo, "phax.json"),

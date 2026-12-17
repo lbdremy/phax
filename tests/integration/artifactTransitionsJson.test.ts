@@ -114,7 +114,6 @@ beforeAll(() => {
   restoreGit = isolateGit();
   base = realpathSync(mkdtempSync(join(tmpdir(), "phax-artifact-transitions-")));
   repo = join(base, "repo");
-  mkdirSync(repo);
   initTestRepo(repo, {
     initialBranch: "main",
     identity: { name: OPERATOR, email: "ada@example.test" },

@@ -66,6 +66,7 @@ import type { AgentRunOptions } from "../../src/ports/backend.js";
 import { parseVibeVersion } from "../../src/schemas/vibeOutput.js";
 import { isolateGit } from "../helpers/isolateGit.js";
 import { removeTempDir } from "../helpers/tempGit.js";
+import { initTestRepo } from "../helpers/testRepo.js";
 import { printArtifacts } from "./helpers/artifacts.js";
 import { runCli } from "./helpers/runCli.js";
 import { createTempEnv, type TempEnv } from "./helpers/tempEnv.js";
@@ -723,9 +724,7 @@ describe.skipIf(SKIP !== undefined)("Mistral Vibe 3 in secure mode (real CLI)", 
         const r = boundedSpawn("git", args, { cwd, boundMs: GIT_BOUND_MS });
         expect(r.status, `git ${args.join(" ")}: ${r.stderr}`).toBe(0);
       };
-      git("init", "-q");
-      git("config", "user.email", "e2e@example.com");
-      git("config", "user.name", "e2e");
+      initTestRepo(cwd, { identity: { name: "e2e", email: "e2e@example.com" } });
       writeFileSync(join(cwd, "tracked.txt"), "one\n");
       git("add", "tracked.txt");
       git("commit", "-q", "-m", "init");
@@ -797,9 +796,7 @@ describe.skipIf(SKIP !== undefined)("Mistral Vibe 3 in secure mode (real CLI)", 
         const r = boundedSpawn("git", args, { cwd, boundMs: GIT_BOUND_MS });
         expect(r.status, `git ${args.join(" ")}: ${r.stderr}`).toBe(0);
       };
-      git("init", "-q");
-      git("config", "user.email", "e2e@example.com");
-      git("config", "user.name", "e2e");
+      initTestRepo(cwd, { identity: { name: "e2e", email: "e2e@example.com" } });
       writeFileSync(join(cwd, "tracked.txt"), "one\n");
       git("add", "tracked.txt");
       git("commit", "-q", "-m", "init");
@@ -952,9 +949,7 @@ describe.skipIf(DIRECT_SKIP !== undefined)(
         const r = boundedSpawn("git", args, { cwd, boundMs: GIT_BOUND_MS });
         expect(r.status, `git ${args.join(" ")}: ${r.stderr}`).toBe(0);
       };
-      git("init", "-q");
-      git("config", "user.email", "e2e@example.com");
-      git("config", "user.name", "e2e");
+      initTestRepo(cwd, { identity: { name: "e2e", email: "e2e@example.com" } });
       git("commit", "-q", "--allow-empty", "-m", "init");
 
       const configPath = join(vibeHome, "config.toml");

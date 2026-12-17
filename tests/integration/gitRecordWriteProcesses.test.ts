@@ -53,7 +53,6 @@ beforeEach(() => {
   restoreGit = isolateGit();
   root = realpathSync(mkdtempSync(join(tmpdir(), "phax-record-processes-")));
   repo = join(root, "repo");
-  mkdirSync(repo);
   initTestRepo(repo, { initialBranch: "main" });
   git("commit", "--allow-empty", "-m", "chore: base");
 });

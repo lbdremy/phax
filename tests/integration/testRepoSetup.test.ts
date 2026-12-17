@@ -14,7 +14,7 @@ import { GIT_BOUND_MS, boundedOutput } from "../helpers/boundedSpawn.js";
 import { traceGitProcesses } from "../helpers/gitProcessTrace.js";
 import { isolateGit } from "../helpers/isolateGit.js";
 import { removeTempDir } from "../helpers/tempGit.js";
-import { initTestRepo, setLocalConfig } from "../helpers/testRepo.js";
+import { configureTestRepo, initTestRepo, setLocalConfig } from "../helpers/testRepo.js";
 
 // The shared test repository helper: one git process for any number of keys, every key
 // readable back through git, and no read of the operator's global config or ~/.phax.
@@ -167,6 +167,32 @@ describe("bare repositories, clones and refusals", () => {
     const config = listed(clone);
     expect(config.get("gc.auto")).toBe("0");
     expect(config.get("remote.origin.note")).toBe("x");
+  });
+
+  it("creates a missing directory, nested ones included", () => {
+    const repo = join(root, "not", "yet", "there");
+    initTestRepo(repo, { initialBranch: "main" });
+    expect(git(repo, "rev-parse", "--is-inside-work-tree").trim()).toBe("true");
+  });
+
+  it("gives a clone through configureTestRepo the keys initTestRepo gives, with no git process", async () => {
+    const made = makeDir("made");
+    initTestRepo(made, { initialBranch: "main", keys: { "core.quotePath": "false" } });
+    const bare = makeDir("origin.git");
+    initTestRepo(bare, { bare: true, initialBranch: "main", identity: null });
+    const clone = join(root, "cloned");
+    git(root, "clone", "--quiet", bare, clone);
+
+    const trace = await traceGitProcesses(() =>
+      Promise.resolve(configureTestRepo(clone, { keys: { "core.quotePath": "false" } })),
+    );
+
+    expect(trace.processes).toEqual([]);
+    const cloned = listed(clone);
+    for (const [key, value] of listed(made)) {
+      if (key.startsWith("core.") && key !== "core.quotepath") continue;
+      expect([key, cloned.get(key)]).toEqual([key, value]);
+    }
   });
 
   it("refuses a bad key, a multi-line value and a directory that is no repository", () => {
