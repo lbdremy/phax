@@ -308,7 +308,8 @@
       ]
     }
   ],
-  "openQuestions": [
+  "openQuestions": [],
+  "arbitratedQuestions": [
     {
       "id": "q-record-write",
       "question": "How does the record write store its blobs and build its tree?",
@@ -330,7 +331,28 @@
         }
       ],
       "recommendation": "stdin-paths",
-      "rationale": "It follows the precedent already in git.ts (protected-paths hashing), keeps `write-tree` building the tree, so ids match by construction, and keeps `update-ref --stdin` as the CAS. Paying 3 more processes than fast-import is an acceptable loss next to N + 5 today."
+      "rationale": "It follows the precedent already in git.ts (protected-paths hashing), keeps `write-tree` building the tree, so ids match by construction, and keeps `update-ref --stdin` as the CAS. Paying 3 more processes than fast-import is an acceptable loss next to N + 5 today.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "stdin-paths",
+        "abandoned": [
+          "mktree",
+          "fast-import"
+        ],
+        "why": "Decided by the operator on 2026-12-17.",
+        "advocate": "The strongest case for fast-import: one stream writes blobs, tree and commit in a single process, the lowest possible count, and the count stays flat however many files a record holds.",
+        "principles": [
+          "S1"
+        ],
+        "reversibility": "cheap",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-17T13:30:14.525Z",
+        "revised": []
+      },
+      "history": []
     },
     {
       "id": "q-budget-form",
@@ -353,7 +375,28 @@
         }
       ],
       "recommendation": "exact-test",
-      "rationale": "An edit to one number in the change that moves it is cheap. It also documents each added process in review, which is the point of the budget."
+      "rationale": "An edit to one number in the change that moves it is cheap. It also documents each added process in review, which is the point of the budget.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "exact-test",
+        "abandoned": [
+          "ceiling-test",
+          "spike-report"
+        ],
+        "why": "Decided by the operator on 2026-12-17.",
+        "advocate": "The strongest case for ceiling-test: a change that legitimately removes a process needs no edit to the test, so the budget never gets in the way of an improvement.",
+        "principles": [
+          "S1"
+        ],
+        "reversibility": "cheap",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-17T13:30:14.525Z",
+        "revised": []
+      },
+      "history": []
     },
     {
       "id": "q-setup-adoption",
@@ -371,7 +414,28 @@
         }
       ],
       "recommendation": "all-files",
-      "rationale": "The edit is mechanical, and having one setup pattern means no new test copies the per-key pattern back in. That is worth a large but uniform diff."
+      "rationale": "The edit is mechanical, and having one setup pattern means no new test copies the per-key pattern back in. That is worth a large but uniform diff.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "all-files",
+        "abandoned": [
+          "run-drivers"
+        ],
+        "why": "Decided by the operator on 2026-12-17.",
+        "advocate": "The strongest case for run-drivers: the diff stays small and reviewable, and it touches only the files where the trace measured a real gain.",
+        "principles": [
+          "S1",
+          "S4"
+        ],
+        "reversibility": "cheap",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-17T13:30:14.525Z",
+        "revised": []
+      },
+      "history": []
     },
     {
       "id": "q-port-granularity",
@@ -389,10 +453,29 @@
         }
       ],
       "recommendation": "merged-ops",
-      "rationale": "The diff and record-write savings need it. A new operation with its own adapter test is the route the constraints already allow, and the overlapping operations can be retired when no caller uses them."
+      "rationale": "The diff and record-write savings need it. A new operation with its own adapter test is the route the constraints already allow, and the overlapping operations can be retired when no caller uses them.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "merged-ops",
+        "abandoned": [
+          "keep-ops"
+        ],
+        "why": "Decided by the operator on 2026-12-17.",
+        "advocate": "The strongest case for keep-ops: the port stays one operation per process, with no overlapping operations for callers to choose between.",
+        "principles": [
+          "S1"
+        ],
+        "reversibility": "cheap",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-17T13:30:14.525Z",
+        "revised": []
+      },
+      "history": []
     }
   ],
-  "arbitratedQuestions": [],
   "planningNote": {
     "settled": [
       "The contract is the process count with outputs unchanged. Every object id, ref and record file stays what it is today for the same input.",

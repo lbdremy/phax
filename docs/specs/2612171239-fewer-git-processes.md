@@ -258,6 +258,10 @@ Given a global git config with `user.name = Someone Else` and a `~/.phax` direct
 
 ## 9. Open questions
 
+None.
+
+## 9b. Arbitrated questions
+
 ### q-record-write — How does the record write store its blobs and build its tree?
 
 - stdin-paths — Write the files into the scratch directory, then use one `hash-object -w --stdin-paths`; keep the scratch index (`update-index`, `write-tree`), and drop `read-tree --empty`, since a fresh index file is already empty — abandons: the last few processes: the write stays at about 5 processes instead of 2, and the record content is written to disk once more
@@ -265,6 +269,9 @@ Given a global git config with `user.name = Someone Else` and a `~/.phax` direct
 - fast-import — Write the blobs, the tree and the commit through one `git fast-import` stream — abandons: today's compare-and-swap and error surface: fast-import moves the ref itself with its own rules, so the CAS refusal and the GitError messages would have to be rebuilt on top of it
 
 Recommendation: stdin-paths — It follows the precedent already in git.ts (protected-paths hashing), keeps `write-tree` building the tree, so ids match by construction, and keeps `update-ref --stdin` as the CAS. Paying 3 more processes than fast-import is an acceptable loss next to N + 5 today.
+
+Decision: stdin-paths — by operator (Rémy Loubradou), 2026-12-17
+Why: Decided by the operator on 2026-12-17. Advocate: The strongest case for fast-import: one stream writes blobs, tree and commit in a single process, the lowest possible count, and the count stays flat however many files a record holds. Principles: S1. Reversibility: cheap. Revised: none.
 
 ### q-budget-form — What form does the process budget take?
 
@@ -274,12 +281,18 @@ Recommendation: stdin-paths — It follows the precedent already in git.ts (prot
 
 Recommendation: exact-test — An edit to one number in the change that moves it is cheap. It also documents each added process in review, which is the point of the budget.
 
+Decision: exact-test — by operator (Rémy Loubradou), 2026-12-17
+Why: Decided by the operator on 2026-12-17. Advocate: The strongest case for ceiling-test: a change that legitimately removes a process needs no edit to the test, so the budget never gets in the way of an improvement. Principles: S1. Reversibility: cheap. Revised: none.
+
 ### q-setup-adoption — Which test files adopt the shared repository setup?
 
 - all-files — Every test file that sets repository-local keys (about 126 today) — abandons: a small diff: the change touches every such file, at a review cost for test files whose gain is a few processes each
 - run-drivers — Only the files that drive a run or write records, the ones the trace measured — abandons: one way of doing it: two setup patterns live side by side, and new tests may copy the old one
 
 Recommendation: all-files — The edit is mechanical, and having one setup pattern means no new test copies the per-key pattern back in. That is worth a large but uniform diff.
+
+Decision: all-files — by operator (Rémy Loubradou), 2026-12-17
+Why: Decided by the operator on 2026-12-17. Advocate: The strongest case for run-drivers: the diff stays small and reviewable, and it touches only the files where the trace measured a real gain. Principles: S1, S4. Reversibility: cheap. Revised: none.
 
 ### q-port-granularity — May one Git port operation do several things that used to be separate operations (for example, the patch and changed paths of a commit in one call)?
 
@@ -288,9 +301,8 @@ Recommendation: all-files — The edit is mechanical, and having one setup patte
 
 Recommendation: merged-ops — The diff and record-write savings need it. A new operation with its own adapter test is the route the constraints already allow, and the overlapping operations can be retired when no caller uses them.
 
-## 9b. Arbitrated questions
-
-None.
+Decision: merged-ops — by operator (Rémy Loubradou), 2026-12-17
+Why: Decided by the operator on 2026-12-17. Advocate: The strongest case for keep-ops: the port stays one operation per process, with no overlapping operations for callers to choose between. Principles: S1. Reversibility: cheap. Revised: none.
 
 ## 10. Implementation-planning note
 
@@ -319,3 +331,10 @@ Constraints:
 ## 11. Docs page
 
 None — Operators see no change in behavior, commands, config or output. Only the number of git processes changes, and that is internal and held by a test.
+
+## 12. Decision log
+
+- 2026-12-17 q-record-write decided stdin-paths — operator (Rémy Loubradou)
+- 2026-12-17 q-budget-form decided exact-test — operator (Rémy Loubradou)
+- 2026-12-17 q-setup-adoption decided all-files — operator (Rémy Loubradou)
+- 2026-12-17 q-port-granularity decided merged-ops — operator (Rémy Loubradou)
