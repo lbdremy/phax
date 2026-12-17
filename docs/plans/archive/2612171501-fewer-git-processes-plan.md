@@ -1,5 +1,5 @@
 ---
-status: Approved
+status: Completed
 source-spec: docs/specs/2612171239-fewer-git-processes.md
 completes-spec: true
 approved:
