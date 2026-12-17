@@ -1,8 +1,11 @@
 ---
-status: Draft
+status: Approved
 date: 2026-12-17
 audience: implementation planning with Claude Code
 scope: functional behavior and consumption surface
+approved:
+  date: 2026-12-17
+  baseline: 6fa8739
 ---
 # Fewer git processes for the same work
 

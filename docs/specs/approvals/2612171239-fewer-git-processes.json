@@ -1,0 +1,11 @@
+{
+  "$schema": "https://docs.phax.run/schemas/spec-approval-record/0.25.0.json",
+  "artifact": "docs/specs/2612171239-fewer-git-processes.md",
+  "specFingerprint": "3437de465526a7ef43a1a6cbb0515c9cea6c2bba11d06bbbcf37769c4c7f67bf",
+  "approvedAt": "2026-12-17T14:58:40.237Z",
+  "baseline": "6fa873969baa0c22c0af09822f17bb427ca1a038",
+  "approvedBy": {
+    "kind": "operator",
+    "name": "Rémy Loubradou"
+  }
+}
