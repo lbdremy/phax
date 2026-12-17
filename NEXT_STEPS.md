@@ -374,6 +374,12 @@ Decisions that turn the rest into mechanical work an agent can run:
 
 ### Later
 
+- [ ] **`customizable-authoring-skills`** — `docs/briefs/customizable-authoring-skills.md`
+      (2026-12-17), spec to author on the operator's go: headless spec and plan authoring follow
+      the project's doctrine when it has one, as review and decide already do; the document's
+      format stays phax's. Comes before the marketing site: the pitch the operator proposed on
+      2026-12-17, "your own software factory" (personal, on your machine, a development tool),
+      is not true while the two stations that cut up the work cannot be changed.
 - [ ] **Marketing site (`phax.run`)** — postponed 2026-12-09 (operator). The run of spec
       `marketing-site` reached review (#309) and was closed unmerged: a marketing site is built by
       iterating together, not through a plan, probably in a private repository, and only once what
