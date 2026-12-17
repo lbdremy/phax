@@ -35,13 +35,18 @@ import { initTestRepo } from "../helpers/testRepo.js";
 // commit and its record. The count moves only with this list, so a change that
 // adds a process, or saves one, edits EXPECTED and says which.
 
+const PHASE_ID = "phase-01";
+const RUN_BRANCH = `phax/${SHORT}`;
+const PHASE_BRANCH = `${RUN_BRANCH}--${PHASE_ID}`;
+
+// A `rev-parse --verify` entry names the ref it reads, as its argv gives it.
 const EXPECTED: readonly string[] = [
   // Phase start: the worktree guard's common dir, once per layer.
   "rev-parse --path-format=absolute --git-common-dir",
   // The phase branch: whether it exists, its creation, the commit it landed on.
-  "rev-parse --verify --quiet",
+  `rev-parse --verify --quiet ${PHASE_BRANCH}`,
   "branch",
-  "rev-parse --verify --quiet",
+  `rev-parse --verify --quiet ${PHASE_BRANCH}`,
   "worktree add",
   // The info/exclude file that keeps `.phax-context` out of git.
   "rev-parse --path-format=absolute --git-common-dir",
@@ -53,8 +58,8 @@ const EXPECTED: readonly string[] = [
   // Its patch and its changed paths, in one read.
   "diff --no-ext-diff --no-textconv --patch-with-raw",
   // Record: the local and the remote tip of the records branch, then the write.
-  "rev-parse --verify --quiet",
-  "rev-parse --verify --quiet",
+  "rev-parse --verify --quiet refs/heads/phax/records/v1",
+  "rev-parse --verify --quiet refs/remotes/origin/phax/records/v1",
   "hash-object -w --no-filters --stdin-paths",
   "update-index --index-info",
   "write-tree",
@@ -62,9 +67,6 @@ const EXPECTED: readonly string[] = [
   "update-ref --stdin",
 ];
 const BUDGET = EXPECTED.length;
-
-const PHASE_ID = "phase-01";
-const RUN_BRANCH = `phax/${SHORT}`;
 
 // ── The budget's message ───────────────────────────────────────────────────
 
@@ -136,9 +138,14 @@ let restoreGit: () => void;
 const git = (...args: string[]): string =>
   boundedOutput("git", args, { boundMs: GIT_BOUND_MS, cwd: repoRoot }).trim();
 
-/** A process as the budget names it: its signature, with the revision a flagless `rev-parse` reads. */
+/**
+ * A process as the budget names it: its signature, with the revision a flagless `rev-parse` reads
+ * or the ref a `rev-parse --verify` reads, so a read of one ref in place of another shows.
+ */
 const nameOf = ({ signature, argv }: TracedGitProcess): string =>
-  signature === "rev-parse" ? [signature, ...argv.slice(-1)].join(" ") : signature;
+  signature === "rev-parse" || signature.startsWith("rev-parse --verify")
+    ? [signature, ...argv.slice(-1)].join(" ")
+    : signature;
 
 /** The git processes of one phase's start, commit and record, through the rooted Git layer. */
 async function traceOnePhase(): Promise<GitProcessTrace> {
