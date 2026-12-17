@@ -8,6 +8,7 @@ import {
   type GitTreeEntry,
   type GitWorktreeEntry,
   type WriteTreeCommitInput,
+  type CommitDiff,
   type CommitFiles,
   type RangeCommit,
 } from "../../ports/git.js";
@@ -82,7 +83,7 @@ export type GitCall =
   | { method: "remoteExists"; remote: string; repo: string }
   | { method: "pushBranch"; branch: string; remote: string; repo: string }
   | { method: "headCommit"; repo: string }
-  | { method: "commitPatch"; repo: string; commit: string }
+  | { method: "commitDiff"; repo: string; commit: string }
   | { method: "commitMessage"; repo: string; commit: string }
   | { method: "commitExists"; commit: string; repo: string }
   | { method: "changedFilesSince"; baseline: string; repo: string }
@@ -475,9 +476,13 @@ export class FakeGitImpl implements GitOps {
   /** Patches by commit; a commit with none set has an empty patch. */
   readonly commitPatches = new Map<string, string>();
 
-  commitPatch(repo: string, commit: string): Effect.Effect<string, GitError> {
-    this.calls.push({ method: "commitPatch", repo, commit });
-    return Effect.succeed(this.commitPatches.get(commit) ?? "");
+  /** The patch from `commitPatches`, the changes from the repo's `diffNameStatusQueue`. */
+  commitDiff(repo: string, commit: string): Effect.Effect<CommitDiff, GitError> {
+    this.calls.push({ method: "commitDiff", repo, commit });
+    return Effect.succeed({
+      patch: this.commitPatches.get(commit) ?? "",
+      changes: this.diffNameStatusQueue.get(repo) ?? [],
+    });
   }
 
   /** Messages by commit; a commit with none set has an empty message. */

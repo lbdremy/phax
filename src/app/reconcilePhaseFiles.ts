@@ -3,7 +3,11 @@ import { join } from "node:path";
 import type { RunId, WorktreePath } from "../domain/branded.js";
 import { reconcile, reconcileReview } from "../domain/reconciliation/reconcile.js";
 import { renderReconciliationMarkdown } from "../domain/reconciliation/render.js";
-import type { PlannedFiles, ReconciliationResult } from "../domain/reconciliation/types.js";
+import type {
+  NameStatusEntry,
+  PlannedFiles,
+  ReconciliationResult,
+} from "../domain/reconciliation/types.js";
 import { makeArtifactGeneratedTelemetryEvent } from "../domain/telemetry/events.js";
 import { FileSystem, type FsError } from "../ports/fs.js";
 import { Git, type GitError } from "../ports/git.js";
@@ -19,6 +23,9 @@ export interface ReconcilePhaseFilesOptions {
   /** The commit reconciled against its parent; HEAD by default. A phase whose
    *  protected writers wrote has step commits after its own: it names it. */
   readonly commit?: string | undefined;
+  /** What that commit changes, when the caller already read it
+   *  (`CommitResult.changes`); otherwise it is read from git here. */
+  readonly changes?: readonly NameStatusEntry[] | undefined;
   readonly runId: string;
   readonly fileReconciliationMode: "report_only" | "warn";
   /** The acceptance test files the phase passes (`passedAcceptanceTestFiles`),
@@ -35,7 +42,7 @@ export interface ReconcilePhaseFilesOptions {
   readonly output?: "phase" | "correction" | undefined;
 }
 
-type WriteReconciliationOptions = Omit<ReconcilePhaseFilesOptions, "kind">;
+type WriteReconciliationOptions = Omit<ReconcilePhaseFilesOptions, "kind" | "changes">;
 
 const outputBase = (output: ReconcilePhaseFilesOptions["output"]): string =>
   output === "correction" ? "correction-reconciliation" : "file-reconciliation";
@@ -51,7 +58,7 @@ export function reconcilePhaseFiles(
 ): Effect.Effect<ReconciliationResult, GitError | FsError, Git | FileSystem | SystemTelemetry> {
   return Effect.gen(function* () {
     const git = yield* Git;
-    const entries = yield* git.diffNameStatus(opts.worktreePath, opts.commit);
+    const entries = opts.changes ?? (yield* git.diffNameStatus(opts.worktreePath, opts.commit));
     const result =
       opts.kind === "review" ? reconcileReview(entries) : reconcile(plannedFilesOf(opts), entries);
     yield* writeReconciliation(opts, result);

@@ -21,6 +21,7 @@ import {
   GitError,
   type GitOps,
   type GitTreeEntry,
+  type CommitDiff,
   type CommitFiles,
   type RangeCommit,
 } from "../ports/git.js";
@@ -632,6 +633,25 @@ function parseDiffTreeRawZ(
     i += 2;
   }
   return Effect.succeed(rows);
+}
+
+// `git diff --patch-with-raw` prints one raw line per changed path,
+// `:<old mode> <new mode> <old id> <new id> <status>\t<path>[\t<new path>]`,
+// then an empty line, then the patch as `git diff` alone prints it. From its
+// status on, a raw line is a `--name-status` line, its paths quoted alike. An
+// empty diff prints nothing.
+function parsePatchWithRaw(stdout: string): CommitDiff {
+  const nameStatus: string[] = [];
+  let at = 0;
+  while (stdout.startsWith(":", at)) {
+    const newline = stdout.indexOf("\n", at);
+    const end = newline === -1 ? stdout.length : newline;
+    const line = stdout.slice(at, end);
+    nameStatus.push(line.slice(line.lastIndexOf(" ", line.indexOf("\t")) + 1));
+    at = end + 1;
+  }
+  const patchStart = nameStatus.length > 0 && stdout.startsWith("\n", at) ? at + 1 : at;
+  return { patch: stdout.slice(patchStart), changes: parseNameStatus(nameStatus.join("\n")) };
 }
 
 function isInsidePhaxContext(path: string): boolean {
@@ -1407,10 +1427,11 @@ const nodeGitOps: GitOps = {
   pushBranch: (branch, remote, repo) =>
     gitRun(["push", "--set-upstream", remote, "--", branch], repo).pipe(Effect.asVoid),
 
-  commitPatch: (repo, commit) =>
-    gitRun(["diff", "--no-ext-diff", "--no-textconv", `${commit}^`, commit, "--"], repo).pipe(
-      Effect.map(({ stdout }) => stdout),
-    ),
+  commitDiff: (repo, commit) =>
+    gitRun(
+      ["diff", "--no-ext-diff", "--no-textconv", "--patch-with-raw", `${commit}^`, commit, "--"],
+      repo,
+    ).pipe(Effect.map(({ stdout }) => parsePatchWithRaw(stdout))),
 
   commitMessage: (repo, commit) =>
     gitRun(["log", "-1", "--format=%B", commit, "--"], repo).pipe(

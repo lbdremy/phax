@@ -236,7 +236,7 @@ describe("the phase commit's patch and a stop commit's message", () => {
     await ok(layer, (git) => git.commit(wt, "feat: phase one", "Run-Id: run-1"));
     const commit = await ok(layer, (git) => git.headCommit(wt));
 
-    const patch = await ok(layer, (git) => git.commitPatch(wt, commit));
+    const { patch } = await ok(layer, (git) => git.commitDiff(wt, commit));
     const message = await ok(layer, (git) => git.commitMessage(wt, commit));
 
     expect(patch).toContain("+export const a = 2;");

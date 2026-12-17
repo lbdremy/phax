@@ -15,6 +15,7 @@ import {
   stepCommitMessage,
   stepOfCommitMessage,
 } from "../domain/gate/stepCommit.js";
+import type { NameStatusEntry } from "../domain/reconciliation/types.js";
 import type { ProtectedChange } from "../domain/security/protectedPaths.js";
 import { Git, GitError } from "../ports/git.js";
 import type { Shell, ShellError } from "../ports/shell.js";
@@ -44,6 +45,8 @@ export interface CommitPhaseOptions {
 export interface CommitResult {
   readonly committed: true;
   readonly commitHash: string;
+  /** What `commitHash` changes over its parent, read together with its patch. */
+  readonly changes: readonly NameStatusEntry[];
 }
 
 /**
@@ -409,7 +412,7 @@ function failNoChanges(opts: CommitPhaseOptions) {
   });
 }
 
-/** `CommitCreated` for the phase commit, then its patch as `diff.patch`. */
+/** `CommitCreated` for the phase commit, then its patch as `diff.patch`; returns its changes. */
 function notePhaseCommit(opts: CommitPhaseOptions, commitHash: string) {
   return Effect.gen(function* () {
     const event: PhaxEvent = {
@@ -426,7 +429,7 @@ function notePhaseCommit(opts: CommitPhaseOptions, commitHash: string) {
       phaseFolderPath: opts.phaseFolderPath,
       phaseId: opts.phase.id,
     });
-    yield* saveDiffPatch(opts.worktreePath, commitHash, opts.phaseFolderPath);
+    return yield* saveDiffPatch(opts.worktreePath, commitHash, opts.phaseFolderPath);
   });
 }
 
@@ -542,22 +545,26 @@ export function commitPhaseSequence(
       yield* git.commitTree(worktree, tree, message.subject, message.body);
     }
 
-    yield* notePhaseCommit(opts, phaseCommit);
-    return { committed: true as const, commitHash: phaseCommit };
+    const changes = yield* notePhaseCommit(opts, phaseCommit);
+    return { committed: true as const, commitHash: phaseCommit, changes };
   });
 }
 
-/** The phase commit's patch, read through the Git port so the worktree guard covers it. */
+/**
+ * Write the phase commit's patch as `diff.patch` and return its changes: one
+ * read for both, through the Git port so the worktree guard covers it.
+ */
 function saveDiffPatch(
   worktreePath: WorktreePath,
   commitHash: string,
   phaseFolderPath: string,
-): Effect.Effect<void, GitError | FsError, Git | FileSystem> {
+): Effect.Effect<readonly NameStatusEntry[], GitError | FsError, Git | FileSystem> {
   return Effect.gen(function* () {
     const git = yield* Git;
     const fs = yield* FileSystem;
-    const patch = yield* git.commitPatch(worktreePath as string, commitHash);
+    const { patch, changes } = yield* git.commitDiff(worktreePath as string, commitHash);
     yield* fs.writeAtomic(join(phaseFolderPath, "diff.patch"), patch);
+    return changes;
   });
 }
 
@@ -584,8 +591,8 @@ export function commitPhase(
     yield* git.commit(opts.worktreePath as string, opts.phase.commit.subject, body);
 
     const commitHash = yield* git.headCommit(opts.worktreePath as string);
-    yield* notePhaseCommit(opts, commitHash);
+    const changes = yield* notePhaseCommit(opts, commitHash);
 
-    return { committed: true as const, commitHash };
+    return { committed: true as const, commitHash, changes };
   });
 }

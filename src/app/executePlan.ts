@@ -122,6 +122,7 @@ import {
   sequenceFromRecord,
   unadmittedChanges,
   unrecordedWorktreeChanges,
+  type CommitResult,
   type CommitSequence,
 } from "./commit.js";
 import { writeRecord, type RecordUsageSource } from "./writeRecord.js";
@@ -2802,6 +2803,9 @@ export function executePlan(
       // The commit the file reconciliation diffs: HEAD (undefined), or the
       // phase commit when step commits follow it.
       let reconciledCommit: string | undefined;
+      // What that commit changes, as the commit step read it; undefined when
+      // this command made no commit, and the reconciliation reads it itself.
+      let reconciledChanges: CommitResult["changes"] | undefined;
 
       if (
         !isResumeFromHandoff &&
@@ -2963,6 +2967,7 @@ export function executePlan(
         );
         // Step commits follow the phase commit: reconcile the phase commit itself.
         if (commitSequence !== null) reconciledCommit = committed.commitHash;
+        reconciledChanges = committed.changes;
 
         yield* telemetry.recordEvent(
           makeAdapterCallSucceededTelemetryEvent({
@@ -2993,6 +2998,7 @@ export function executePlan(
             worktreePath,
             phaseFolderPath,
             commit: reconciledCommit,
+            changes: reconciledChanges,
             runId,
             fileReconciliationMode: config.fileReconciliationMode,
             acceptanceTestFiles: passedAcceptanceTestFiles(plan.phases, phase.id),

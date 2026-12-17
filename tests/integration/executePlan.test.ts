@@ -1278,8 +1278,9 @@ describe("executePlan — handoff prompt deviation injection", () => {
     fakeGit.impl.setRepoIsClean(true);
     fakeGit.impl.enqueueWorktreeIsClean(worktreePath, false);
     // The committed diff diverges from the plan: an unplanned file edited, an
-    // unplanned file created, and neither planned file touched. reconcilePhaseFiles
-    // diffs HEAD^..HEAD via git.diffNameStatus, so this drives the deviations.
+    // unplanned file created, and neither planned file touched. The phase commit
+    // reads these through git.commitDiff and hands them to the reconciliation, so
+    // this drives the deviations.
     fakeGit.impl.enqueueDiffNameStatus(worktreePath, [
       { status: "modified", path: "src/unplanned-edit.ts" },
       { status: "added", path: "src/unplanned-new.ts" },
@@ -1355,6 +1356,12 @@ describe("executePlan — handoff prompt deviation injection", () => {
         "- missing-edit src/planned-edit.ts",
       ].join("\n"),
     );
+    // One diff of the phase commit serves both the patch and the reconciliation.
+    expect(
+      fakeGit.impl.calls
+        .map((call) => call.method)
+        .filter((method) => method === "commitDiff" || method === "diffNameStatus"),
+    ).toEqual(["commitDiff"]);
   });
 
   it("renders the no-deviation line when the commit matches the plan exactly", async () => {
