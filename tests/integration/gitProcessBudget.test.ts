@@ -28,7 +28,8 @@ import { invoiceExportPlan, SHORT } from "../helpers/heldRunFixture.js";
 import { isolateGit } from "../helpers/isolateGit.js";
 import { RECORDED_RUN } from "../helpers/runStatusFixture.js";
 import { NAMESPACE, resolvedConfig } from "../helpers/stoppedRunFixture.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
+import { removeTempDir } from "../helpers/tempGit.js";
+import { initTestRepo } from "../helpers/testRepo.js";
 
 // The exact number of git processes phax starts for one phase: its start, its
 // commit and its record. The count moves only with this list, so a change that
@@ -224,11 +225,7 @@ describe("one phase's git processes", () => {
     stateRoot = join(root, "state");
     mkdirSync(join(repoRoot, "src"), { recursive: true });
     mkdirSync(stateRoot);
-    git("init", "--initial-branch=main");
-    disableGitAutoMaintenance(repoRoot);
-    git("config", "--local", "user.email", "ada@example.test");
-    git("config", "--local", "user.name", "Ada Example");
-    git("config", "--local", "commit.gpgsign", "false");
+    initTestRepo(repoRoot, { initialBranch: "main" });
     writeFileSync(join(repoRoot, "src", "invoiceRow.ts"), "export const header = 'invoice_no';\n");
     git("add", "-A");
     git("commit", "-m", "chore: base");

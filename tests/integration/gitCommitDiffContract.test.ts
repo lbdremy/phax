@@ -11,7 +11,8 @@ import { Git, type GitError, type GitOps } from "../../src/ports/git.js";
 import { GIT_BOUND_MS, boundedOutput } from "../helpers/boundedSpawn.js";
 import { traceGitProcesses } from "../helpers/gitProcessTrace.js";
 import { isolateGit } from "../helpers/isolateGit.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
+import { removeTempDir } from "../helpers/tempGit.js";
+import { initTestRepo } from "../helpers/testRepo.js";
 
 // commitDiff reads a commit's patch and its changed paths in one git process;
 // both must be what two separate git processes answer for the same commit.
@@ -56,13 +57,11 @@ function realWorld(): World {
     mkdirSync(dirname(join(repo, path)), { recursive: true });
     writeFileSync(join(repo, path), content);
   };
-  git("init", "--initial-branch=main");
-  disableGitAutoMaintenance(repo);
-  git("config", "--local", "user.name", "Rita Replayer");
-  git("config", "--local", "user.email", "rita@replay.test");
-  git("config", "--local", "commit.gpgsign", "false");
-  git("config", "--local", "core.quotePath", "true");
-  git("config", "--local", "core.fileMode", "true");
+  initTestRepo(repo, {
+    initialBranch: "main",
+    identity: { name: "Rita Replayer", email: "rita@replay.test" },
+    keys: { "core.quotePath": "true", "core.fileMode": "true" },
+  });
   put("scripts/run.sh", "#!/bin/sh\necho run\n");
   put("src/deleted.ts", "export const gone = 0;\n");
   put("src/modified.ts", "export const modified = 1;\n");

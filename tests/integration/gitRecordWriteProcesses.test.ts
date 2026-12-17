@@ -11,7 +11,8 @@ import { Git, GitError, type WriteTreeCommitInput } from "../../src/ports/git.js
 import { GIT_BOUND_MS, boundedOutput } from "../helpers/boundedSpawn.js";
 import { traceGitProcesses } from "../helpers/gitProcessTrace.js";
 import { isolateGit } from "../helpers/isolateGit.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
+import { removeTempDir } from "../helpers/tempGit.js";
+import { initTestRepo } from "../helpers/testRepo.js";
 
 // The record write's git processes: as many for twenty files as for one, the
 // branch still moved by compare-and-swap, and its tip read again by each command.
@@ -53,11 +54,7 @@ beforeEach(() => {
   root = realpathSync(mkdtempSync(join(tmpdir(), "phax-record-processes-")));
   repo = join(root, "repo");
   mkdirSync(repo);
-  git("init", "--initial-branch=main");
-  disableGitAutoMaintenance(repo);
-  git("config", "--local", "user.email", "ada@example.test");
-  git("config", "--local", "user.name", "Ada Example");
-  git("config", "--local", "commit.gpgsign", "false");
+  initTestRepo(repo, { initialBranch: "main" });
   git("commit", "--allow-empty", "-m", "chore: base");
 });
 

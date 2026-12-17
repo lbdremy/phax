@@ -24,7 +24,8 @@ import { invoiceExportPlan, SHORT } from "../helpers/heldRunFixture.js";
 import { isolateGit } from "../helpers/isolateGit.js";
 import { RECORDED_RUN } from "../helpers/runStatusFixture.js";
 import { NAMESPACE, resolvedConfig } from "../helpers/stoppedRunFixture.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
+import { removeTempDir } from "../helpers/tempGit.js";
+import { initTestRepo } from "../helpers/testRepo.js";
 
 // Which refs and commits a phase start and a phase commit read, and how often:
 // a read that guards a change or checks phax's own write stays, and no other
@@ -78,11 +79,7 @@ beforeEach(() => {
   stateRoot = join(root, "state");
   mkdirSync(join(repoRoot, "src"), { recursive: true });
   mkdirSync(stateRoot);
-  git(repoRoot, "init", "--initial-branch=main");
-  disableGitAutoMaintenance(repoRoot);
-  git(repoRoot, "config", "--local", "user.email", "ada@example.test");
-  git(repoRoot, "config", "--local", "user.name", "Ada Example");
-  git(repoRoot, "config", "--local", "commit.gpgsign", "false");
+  initTestRepo(repoRoot, { initialBranch: "main" });
   writeFileSync(join(repoRoot, "src", "invoiceRow.ts"), "export const header = 'invoice_no';\n");
   git(repoRoot, "add", "-A");
   git(repoRoot, "commit", "-m", "chore: base");
