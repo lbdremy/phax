@@ -82,6 +82,17 @@ export interface RangeCommit {
   readonly message: string;
 }
 
+/** What a commit brings over its first parent. */
+export interface CommitDiff {
+  /**
+   * What `git diff <commit>^ <commit>` prints, with no external diff command
+   * and no textconv driver: config in the repository runs nothing.
+   */
+  readonly patch: string;
+  /** The name-status with renames, as `diffNameStatus` returns it for the same commit. */
+  readonly changes: readonly NameStatusEntry[];
+}
+
 /** How a commit takes its message. */
 interface CommitOptions {
   /**
@@ -161,11 +172,8 @@ export interface GitOps {
   remoteExists(remote: string, repo: string): Effect.Effect<boolean, GitError>;
   pushBranch(branch: BranchName, remote: string, repo: string): Effect.Effect<void, GitError>;
   headCommit(repo: string): Effect.Effect<string, GitError>;
-  /**
-   * The patch `commit` brings over its first parent, as `git diff <commit>^ <commit>` prints it,
-   * with no external diff command and no textconv driver: config in `repo` runs nothing.
-   */
-  commitPatch(repo: string, commit: string): Effect.Effect<string, GitError>;
+  /** The patch and the changed paths of `commit` against its first parent, from one git process. */
+  commitDiff(repo: string, commit: string): Effect.Effect<CommitDiff, GitError>;
   /** The full message of `commit` (`git log -1 --format=%B`). */
   commitMessage(repo: string, commit: string): Effect.Effect<string, GitError>;
   commitExists(commit: string, repo: string): Effect.Effect<boolean, GitError>;
