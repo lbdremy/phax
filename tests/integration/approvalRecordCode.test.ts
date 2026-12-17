@@ -12,7 +12,8 @@ import { schemaUrl } from "../../src/schemas/schemaUrl.js";
 import { isolateGit } from "../helpers/isolateGit.js";
 import { isolatePhaxHome } from "../helpers/isolatePhaxHome.js";
 import { phaxCall } from "../helpers/runnerCall.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
+import { removeTempDir } from "../helpers/tempGit.js";
+import { initTestRepo } from "../helpers/testRepo.js";
 
 // Plan approval records carry a required `code` key (spec code-repository,
 // ac-approve-unlinked and the reader half of ac-older-record-read). Each test
@@ -100,10 +101,10 @@ beforeEach(() => {
   restoreGit = isolateGit();
   phaxHome = isolatePhaxHome();
   repoDir = mkdtempSync(join(tmpdir(), "phax-record-code-"));
-  git(["init", "-q", "-b", "main"]);
-  disableGitAutoMaintenance(repoDir);
-  git(["config", "--local", "user.name", OPERATOR]);
-  git(["config", "--local", "user.email", "ada@example.test"]);
+  initTestRepo(repoDir, {
+    initialBranch: "main",
+    identity: { name: OPERATOR, email: "ada@example.test" },
+  });
   writeRepoFile(PLAN, planMd());
   git(["add", "-A"]);
   git(["commit", "-q", "-m", "seed"]);

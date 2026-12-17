@@ -35,7 +35,8 @@ import { CURRENT_STAMPS } from "../../../src/schemas/release.js";
 import { schemaUrl } from "../../../src/schemas/schemaUrl.js";
 import { isolateGit } from "../../helpers/isolateGit.js";
 import { isolatePhaxHome } from "../../helpers/isolatePhaxHome.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../../helpers/tempGit.js";
+import { removeTempDir } from "../../helpers/tempGit.js";
+import { initTestRepo } from "../../helpers/testRepo.js";
 import { boundedOutput, GIT_BOUND_MS } from "../../helpers/boundedSpawn.js";
 import { checkedHome } from "../../helpers/testHome.js";
 import { RECORDED_RUN } from "../../helpers/runStatusFixture.js";
@@ -203,10 +204,10 @@ export async function makeRunCommandsRepo(): Promise<RunCommandsRepo> {
     writeFileSync(abs, text);
   };
 
-  git("init", "-q", "-b", "main");
-  disableGitAutoMaintenance(repoDir);
-  git("config", "--local", "user.name", OPERATOR);
-  git("config", "--local", "user.email", "ada@example.test");
+  initTestRepo(repoDir, {
+    initialBranch: "main",
+    identity: { name: OPERATOR, email: "ada@example.test" },
+  });
   write(
     "phax.json",
     JSON.stringify({

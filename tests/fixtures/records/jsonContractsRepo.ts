@@ -7,7 +7,8 @@ import { Git } from "../../../src/ports/git.js";
 import { decodeBranchName } from "../../../src/domain/branded.js";
 import { encodeRunRecordManifest, type RunRecordManifest } from "../../../src/schemas/runRecord.js";
 import { currentSchemaUrl, withSchemaUrl } from "../../../src/schemas/persisted.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../../helpers/tempGit.js";
+import { removeTempDir } from "../../helpers/tempGit.js";
+import { initTestRepo } from "../../helpers/testRepo.js";
 import { boundedOutput, GIT_BOUND_MS } from "../../helpers/boundedSpawn.js";
 
 export const PROMPT_TEXT = "Implement the widget.\nKeep it small.";
@@ -54,10 +55,10 @@ export async function buildJsonContractsRepo(): Promise<JsonContractsRepo> {
   const stateRoot = join(base, "state");
   mkdirSync(repo);
   mkdirSync(stateRoot);
-  git(["init", "-q", "-b", "main"], repo);
-  disableGitAutoMaintenance(repo);
-  git(["config", "--local", "user.email", "test@phax.test"], repo);
-  git(["config", "--local", "user.name", "phax test"], repo);
+  initTestRepo(repo, {
+    initialBranch: "main",
+    identity: { name: "phax test", email: "test@phax.test" },
+  });
 
   const configPath = join(repo, "phax.json");
   const config = {

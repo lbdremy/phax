@@ -30,7 +30,8 @@ import type {
 } from "../../src/schemas/questions.js";
 import { schemaUrl } from "../../src/schemas/schemaUrl.js";
 import type { SpecDocument } from "../../src/schemas/specDocument.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
+import { removeTempDir } from "../helpers/tempGit.js";
+import { initTestRepo } from "../helpers/testRepo.js";
 
 // Real-git acceptance for spec artifact-decide §8 'Status counts questions by
 // state and arbiter' and 'Questions are named by their ids' (§5.27, §5.55,
@@ -276,10 +277,10 @@ beforeEach(() => {
   vi.stubEnv("GIT_CONFIG_GLOBAL", join(configDir, "gitconfig"));
   vi.stubEnv("GIT_CONFIG_NOSYSTEM", "1");
   repoDir = mkdtempSync(join(tmpdir(), "phax-questions-"));
-  git(["init", "-q", "-b", "main"]);
-  disableGitAutoMaintenance(repoDir);
-  git(["config", "--local", "user.name", OPERATOR]);
-  git(["config", "--local", "user.email", "ada@example.test"]);
+  initTestRepo(repoDir, {
+    initialBranch: "main",
+    identity: { name: OPERATOR, email: "ada@example.test" },
+  });
 });
 
 afterEach(() => {

@@ -50,7 +50,8 @@ import {
 } from "../../src/schemas/phaxConfig.js";
 import type { PhaxPlan, PhaxPlanPhase } from "../../src/schemas/phaxPlan.js";
 import type { RunHold } from "../../src/schemas/status.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
+import { removeTempDir } from "../helpers/tempGit.js";
+import { initTestRepo } from "../helpers/testRepo.js";
 import { withTelemetryCapture } from "./helpers/telemetry.js";
 import { processOutput } from "../helpers/processOutput.js";
 import { RECORDED_RUN } from "../helpers/runStatusFixture.js";
@@ -290,10 +291,7 @@ describe.skipIf(!shouldRun)("E2E semantic trace — held stop snapshot", () => {
     vi.stubEnv("HOME", join(root, "home"));
     const git = (...args: string[]) =>
       boundedOutput("git", args, { cwd: repoRoot, boundMs: GIT_BOUND_MS });
-    git("init", "--initial-branch=main");
-    disableGitAutoMaintenance(repoRoot);
-    git("config", "--local", "user.email", "ada@example.test");
-    git("config", "--local", "user.name", "Ada Example");
+    initTestRepo(repoRoot, { initialBranch: "main" });
     writeFileSync(join(repoRoot, ".gitignore"), ".phax-context/\n");
     writeFileSync(join(repoRoot, "src", "index.ts"), "export {};\n");
     git("add", "-A");

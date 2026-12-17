@@ -32,7 +32,8 @@ import type { ResolvedSecurityConfig } from "../../src/schemas/securityConfig.js
 import { SPEC_PATH } from "../unit/decide/verdictsFixtures.js";
 import { isolateGit } from "./isolateGit.js";
 import { isolatePhaxHome } from "./isolatePhaxHome.js";
-import { disableGitAutoMaintenance, removeTempDir } from "./tempGit.js";
+import { removeTempDir } from "./tempGit.js";
+import { initTestRepo } from "./testRepo.js";
 import { boundedOutput, GIT_BOUND_MS } from "./boundedSpawn.js";
 
 // The world of the verdicts-mode integration suites: a real git repository in
@@ -127,10 +128,10 @@ export function useDecideRepo() {
     configDir = mkdtempSync(join(tmpdir(), "phax-verdicts-config-"));
     stateRoot = join(realpathSync(configDir), "state");
     repoDir = realpathSync(mkdtempSync(join(tmpdir(), "phax-verdicts-")));
-    git(["init", "-q", "-b", "main"]);
-    disableGitAutoMaintenance(repoDir);
-    git(["config", "--local", "user.name", OPERATOR]);
-    git(["config", "--local", "user.email", "ada@example.test"]);
+    initTestRepo(repoDir, {
+      initialBranch: "main",
+      identity: { name: OPERATOR, email: "ada@example.test" },
+    });
     writeFileSync(join(repoDir, "README.md"), "fixture\n");
     git(["add", "-A"]);
     git(["commit", "-q", "-m", "init"]);

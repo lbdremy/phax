@@ -1,4 +1,5 @@
 import { GIT_BOUND_MS, boundedOutput } from "../helpers/boundedSpawn.js";
+import { initTestRepo } from "../helpers/testRepo.js";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -82,12 +83,10 @@ async function stalenessOfP(footprint: readonly string[]): Promise<PlanStaleness
 
 beforeEach(() => {
   repoDir = mkdtempSync(join(tmpdir(), "phax-approval-record-ground-"));
-  git(["init", "-q", "-b", "main"]);
-  git(["config", "--local", "user.email", "test@phax.test"]);
-  git(["config", "--local", "user.name", "phax test"]);
-  // A detached `git maintenance run --auto` can race the teardown (ENOTEMPTY).
-  git(["config", "--local", "maintenance.auto", "false"]);
-  git(["config", "--local", "gc.auto", "0"]);
+  initTestRepo(repoDir, {
+    initialBranch: "main",
+    identity: { name: "phax test", email: "test@phax.test" },
+  });
   writeRepoFile("README.md", "# fixture\n");
   writeRepoFile(PLAN_P, planMd("Draft"));
   writeRepoFile(PLAN_Q, planMd("Draft"));

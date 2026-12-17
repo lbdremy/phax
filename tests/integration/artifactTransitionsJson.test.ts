@@ -15,7 +15,8 @@ import { getDecideVerdictsFileJsonSchema } from "../../src/schemas/decideVerdict
 import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import { isolateGit } from "../helpers/isolateGit.js";
 import { phaxHomeEnv } from "../helpers/isolatePhaxHome.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
+import { removeTempDir } from "../helpers/tempGit.js";
+import { initTestRepo } from "../helpers/testRepo.js";
 import {
   type BoundedExit,
   CLI_BOUND_MS,
@@ -114,10 +115,10 @@ beforeAll(() => {
   base = realpathSync(mkdtempSync(join(tmpdir(), "phax-artifact-transitions-")));
   repo = join(base, "repo");
   mkdirSync(repo);
-  git(["init", "-q", "-b", "main"]);
-  git(["config", "user.name", OPERATOR]);
-  git(["config", "user.email", "ada@example.test"]);
-  disableGitAutoMaintenance(repo);
+  initTestRepo(repo, {
+    initialBranch: "main",
+    identity: { name: OPERATOR, email: "ada@example.test" },
+  });
   write(
     "phax.json",
     JSON.stringify({

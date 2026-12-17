@@ -12,7 +12,8 @@ import { currentSchemaUrl } from "../../../src/schemas/persisted.js";
 import { decodeModelRouting, type ModelRouting } from "../../../src/schemas/modelRouting.js";
 import { decodeProviderConfig, type ProviderConfig } from "../../../src/schemas/providerConfig.js";
 import { boundedOutput, GIT_BOUND_MS } from "../../helpers/boundedSpawn.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../../helpers/tempGit.js";
+import { removeTempDir } from "../../helpers/tempGit.js";
+import { initTestRepo } from "../../helpers/testRepo.js";
 import type { E2EProvider } from "./providers.js";
 import { cliThrewIn } from "./runCli.js";
 
@@ -145,10 +146,7 @@ export function createTempEnv(options: TempEnvOptions = {}): TempEnv {
 
   // Initialise a real git repo so phax can create worktrees
   const gitOpts = { cwd: repoDir, boundMs: GIT_BOUND_MS };
-  boundedOutput("git", ["init"], gitOpts);
-  disableGitAutoMaintenance(repoDir);
-  boundedOutput("git", ["config", "--local", "user.email", "e2e@phax.test"], gitOpts);
-  boundedOutput("git", ["config", "--local", "user.name", "phax E2E"], gitOpts);
+  initTestRepo(repoDir, { identity: { name: "phax E2E", email: "e2e@phax.test" } });
   boundedOutput("git", ["add", "."], gitOpts);
   boundedOutput("git", ["commit", "-m", "chore: initial commit"], gitOpts);
 

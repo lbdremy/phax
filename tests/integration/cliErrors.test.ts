@@ -4,7 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import { phaxHomeEnv } from "../helpers/isolatePhaxHome.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
+import { removeTempDir } from "../helpers/tempGit.js";
+import { initTestRepo } from "../helpers/testRepo.js";
 import {
   type BoundedExit,
   CLI_BOUND_MS,
@@ -81,8 +82,7 @@ describe("CLI error messages", { timeout: 30_000 }, () => {
       tmpDir = realpathSync(mkdtempSync(join(tmpdir(), "phax-cli-errors-")));
       const repo = join(tmpDir, "repo");
       mkdirSync(repo);
-      boundedOutput("git", ["init", "-q"], { boundMs: GIT_BOUND_MS, cwd: repo });
-      disableGitAutoMaintenance(repo);
+      initTestRepo(repo, { identity: null });
       writeFileSync(
         join(repo, "phax.json"),
         JSON.stringify({
@@ -125,16 +125,7 @@ describe("CLI error messages", { timeout: 30_000 }, () => {
       // resolves symlinks, so tmpRepoRoot must match or the plan path's
       // repo-relative classification silently fails on macOS's /tmp symlink.
       tmpRepoRoot = realpathSync(mkdtempSync(join(tmpdir(), "phax-cli-errors-stale-")));
-      boundedOutput("git", ["init", "-q"], { boundMs: GIT_BOUND_MS, cwd: tmpRepoRoot });
-      disableGitAutoMaintenance(tmpRepoRoot);
-      boundedOutput("git", ["config", "user.email", "test@example.com"], {
-        boundMs: GIT_BOUND_MS,
-        cwd: tmpRepoRoot,
-      });
-      boundedOutput("git", ["config", "user.name", "Test"], {
-        boundMs: GIT_BOUND_MS,
-        cwd: tmpRepoRoot,
-      });
+      initTestRepo(tmpRepoRoot, { identity: { name: "Test", email: "test@example.com" } });
 
       writeFileSync(
         join(tmpRepoRoot, "phax.json"),

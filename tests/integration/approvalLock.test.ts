@@ -19,7 +19,8 @@ import { NodeGitLayer } from "../../src/infra/git.js";
 import type { PlanDocument } from "../../src/schemas/planDocument.js";
 import type { OpenQuestion, PlanArbitratedQuestion } from "../../src/schemas/questions.js";
 import type { SpecDocument } from "../../src/schemas/specDocument.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
+import { removeTempDir } from "../helpers/tempGit.js";
+import { initTestRepo } from "../helpers/testRepo.js";
 
 // Real-git acceptance for spec artifact-decide §8 'Approval waits for no open
 // question' (§5.38, §5.39): approve refuses a spec or plan while a question is
@@ -268,10 +269,10 @@ beforeEach(() => {
   vi.stubEnv("GIT_CONFIG_GLOBAL", join(configDir, "gitconfig"));
   vi.stubEnv("GIT_CONFIG_NOSYSTEM", "1");
   repoDir = mkdtempSync(join(tmpdir(), "phax-lock-"));
-  git(["init", "-q", "-b", "main"]);
-  disableGitAutoMaintenance(repoDir);
-  git(["config", "--local", "user.name", OPERATOR]);
-  git(["config", "--local", "user.email", "ada@example.test"]);
+  initTestRepo(repoDir, {
+    initialBranch: "main",
+    identity: { name: OPERATOR, email: "ada@example.test" },
+  });
   writeRepoFile("README.md", "fixture\n");
   commitAll("init");
 });

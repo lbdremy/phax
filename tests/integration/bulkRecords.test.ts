@@ -16,7 +16,8 @@ import {
   type BulkRecord,
 } from "../fixtures/records/bulkRecords.js";
 import { isolateGit } from "../helpers/isolateGit.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
+import { removeTempDir } from "../helpers/tempGit.js";
+import { initTestRepo } from "../helpers/testRepo.js";
 
 // The bulk record write (one `git fast-import`) against phax's own `commitRecordTree`: the same
 // records give the same commits, byte for byte, hence the same ids. Real git, git isolated.
@@ -58,10 +59,8 @@ afterEach(() => {
 /** A repository with the identity in its local config and an `origin` that is never fetched. */
 function initRepo(name: string): string {
   const dir = join(base, name);
-  git(["init", "-q", "-b", "main", dir], tmpdir());
-  disableGitAutoMaintenance(dir);
-  git(["config", "--local", "user.name", IDENTITY.name], dir);
-  git(["config", "--local", "user.email", IDENTITY.email], dir);
+  mkdirSync(dir, { recursive: true });
+  initTestRepo(dir, { initialBranch: "main", identity: IDENTITY });
   git(["remote", "add", "origin", `ssh://records.test${join(base, "nowhere.git")}`], dir);
   return dir;
 }
@@ -180,8 +179,8 @@ describe("the bulk record write", () => {
 
   it("writes into a bare repository", async () => {
     const bare = join(base, "bare.git");
-    git(["init", "-q", "--bare", "-b", "main", bare], tmpdir());
-    disableGitAutoMaintenance(bare);
+    mkdirSync(bare, { recursive: true });
+    initTestRepo(bare, { initialBranch: "main", bare: true, identity: null });
     const plumbing = initRepo("plumbing");
     const records = recordsOf(3);
 

@@ -14,7 +14,8 @@ import { makeFakeTerminal } from "../../src/infra/fakes/terminal.js";
 import { makeRootedNodeFileSystemLayer } from "../../src/infra/fs.js";
 import { NodeGitLayer } from "../../src/infra/git.js";
 import { currentSchemaUrl } from "../../src/schemas/persisted.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
+import { removeTempDir } from "../helpers/tempGit.js";
+import { initTestRepo } from "../helpers/testRepo.js";
 
 // Real-git acceptance for spec artifact-decide §8 'Artifact reopen returns an
 // Approved artifact to Draft' and 'Reopening a spec names its plans and leaves
@@ -202,10 +203,10 @@ beforeEach(() => {
   vi.stubEnv("GIT_COMMITTER_NAME", undefined);
   vi.stubEnv("GIT_AUTHOR_NAME", undefined);
   repoDir = mkdtempSync(join(tmpdir(), "phax-reopen-"));
-  git(["init", "-q", "-b", "main"]);
-  disableGitAutoMaintenance(repoDir);
-  git(["config", "--local", "user.name", OPERATOR]);
-  git(["config", "--local", "user.email", "ada@example.test"]);
+  initTestRepo(repoDir, {
+    initialBranch: "main",
+    identity: { name: OPERATOR, email: "ada@example.test" },
+  });
   writeRepoFile(SPEC, specMd());
   commitAll();
 });

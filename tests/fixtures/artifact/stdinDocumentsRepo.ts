@@ -25,7 +25,8 @@ import { currentSchemaUrl } from "../../../src/schemas/persisted.js";
 import type { SpecDocument } from "../../../src/schemas/specDocument.js";
 import { isolateGit } from "../../helpers/isolateGit.js";
 import { isolatePhaxHome } from "../../helpers/isolatePhaxHome.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../../helpers/tempGit.js";
+import { removeTempDir } from "../../helpers/tempGit.js";
+import { initTestRepo } from "../../helpers/testRepo.js";
 import { ANSWER_FOLLOW, FILE_VALID, SPEC, SPEC_PATH } from "../../unit/decide/verdictsFixtures.js";
 import { boundedOutput, GIT_BOUND_MS } from "../../helpers/boundedSpawn.js";
 
@@ -177,10 +178,10 @@ export function makeStdinDocumentsRepo(): StdinDocumentsRepo {
     writeFileSync(abs, text);
   };
 
-  git("init", "-q", "-b", "main");
-  disableGitAutoMaintenance(repoDir);
-  git("config", "--local", "user.name", OPERATOR);
-  git("config", "--local", "user.email", "ada@example.test");
+  initTestRepo(repoDir, {
+    initialBranch: "main",
+    identity: { name: OPERATOR, email: "ada@example.test" },
+  });
   write(
     "phax.json",
     JSON.stringify({

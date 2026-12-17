@@ -13,7 +13,8 @@ import { dirname, join } from "node:path";
 import { currentSchemaUrl } from "../../../src/schemas/persisted.js";
 import { isolateGit } from "../../helpers/isolateGit.js";
 import { phaxCall } from "../../helpers/runnerCall.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../../helpers/tempGit.js";
+import { removeTempDir } from "../../helpers/tempGit.js";
+import { initTestRepo } from "../../helpers/testRepo.js";
 import { boundedOutput, GIT_BOUND_MS } from "../../helpers/boundedSpawn.js";
 
 const OPERATOR = "Ada Example";
@@ -210,11 +211,10 @@ export function createLinkedProject(opts: LinkedProjectOptions = {}): LinkedProj
   mkdirSync(codeRepo, { recursive: true });
 
   for (const repo of [processRepo, codeRepo]) {
-    sh(repo, ["init", "-q", "-b", "main"]);
-    disableGitAutoMaintenance(repo);
-    sh(repo, ["config", "--local", "user.name", OPERATOR]);
-    sh(repo, ["config", "--local", "user.email", "ada@example.test"]);
-    sh(repo, ["config", "--local", "commit.gpgsign", "false"]);
+    initTestRepo(repo, {
+      initialBranch: "main",
+      identity: { name: OPERATOR, email: "ada@example.test" },
+    });
   }
 
   // The code repository: two source files and its own phax.json (publish off).

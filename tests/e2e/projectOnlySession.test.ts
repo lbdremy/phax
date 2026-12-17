@@ -16,7 +16,8 @@ import { buildArgs, runClaudeAgent } from "../../src/infra/providers/claudeCode.
 import { CLAUDE_PROJECT_ONLY_FLAGS } from "../../src/domain/session/claudeProjectOnly.js";
 import type { SecurityPolicy } from "../../src/domain/security/types.js";
 import type { AgentRunOptions } from "../../src/ports/backend.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
+import { removeTempDir } from "../helpers/tempGit.js";
+import { initTestRepo } from "../helpers/testRepo.js";
 import { probeProvider } from "./helpers/providers.js";
 import { plantUserLayer, type UserLayer } from "./helpers/userLayer.js";
 
@@ -147,16 +148,7 @@ describe.skipIf(!shouldRun)("ac-real-init: project-only sources (real provider)"
     // memory by the path it resolves.
     repoDir = realpathSync(mkdtempSync(join(tmpdir(), "phax-project-only-e2e-")));
     scratchDir = mkdtempSync(join(tmpdir(), "phax-project-only-out-"));
-    boundedOutput("git", ["init", "-q"], { cwd: repoDir, boundMs: GIT_BOUND_MS });
-    disableGitAutoMaintenance(repoDir);
-    boundedOutput("git", ["config", "--local", "user.email", "e2e@phax.test"], {
-      cwd: repoDir,
-      boundMs: GIT_BOUND_MS,
-    });
-    boundedOutput("git", ["config", "--local", "user.name", "phax E2E"], {
-      cwd: repoDir,
-      boundMs: GIT_BOUND_MS,
-    });
+    initTestRepo(repoDir, { identity: { name: "phax E2E", email: "e2e@phax.test" } });
     mkdirSync(join(repoDir, ".claude", "skills", "repo-skill"), { recursive: true });
     writeFileSync(
       join(repoDir, ".claude", "skills", "repo-skill", "SKILL.md"),

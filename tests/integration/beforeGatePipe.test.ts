@@ -31,7 +31,8 @@ import { NodeShellLayer } from "../../src/infra/shell.js";
 import { GIT_BOUND_MS, boundedOutput } from "../helpers/boundedSpawn.js";
 import { isolateGit } from "../helpers/isolateGit.js";
 import { phaseStatusFile } from "../helpers/phaseStatusFixture.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
+import { removeTempDir } from "../helpers/tempGit.js";
+import { initTestRepo } from "../helpers/testRepo.js";
 import { runStatusFile } from "../helpers/runStatusFixture.js";
 
 // A pipe in a before-gate step (spec piped-writers §5.2, §5.5 to §5.12),
@@ -69,10 +70,7 @@ beforeEach(() => {
   for (const dir of [repo, tools, join(root, "markers"), phaseFolder]) {
     mkdirSync(dir, { recursive: true });
   }
-  git("init", "--initial-branch=main");
-  disableGitAutoMaintenance(repo);
-  git("config", "--local", "user.email", "ada@example.test");
-  git("config", "--local", "user.name", "Ada Example");
+  initTestRepo(repo, { initialBranch: "main" });
   writeFileSync(join(repo, BASELINE), BASELINE_AT_BASE);
   git("add", "-A");
   git("commit", "-q", "-m", "chore: start");
