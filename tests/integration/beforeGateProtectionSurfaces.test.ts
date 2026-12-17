@@ -125,7 +125,6 @@ beforeEach(() => {
   home = isolatePhaxHome();
   root = realpathSync(mkdtempSync(join(tmpdir(), "phax-before-gate-surfaces-test-")));
   repo = join(root, "repo");
-  mkdirSync(repo, { recursive: true });
   initTestRepo(repo, { initialBranch: "main" });
   for (const [path, content] of Object.entries(TRACKED)) writeFile(path, content);
   writeFile(

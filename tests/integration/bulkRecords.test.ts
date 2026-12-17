@@ -59,7 +59,6 @@ afterEach(() => {
 /** A repository with the identity in its local config and an `origin` that is never fetched. */
 function initRepo(name: string): string {
   const dir = join(base, name);
-  mkdirSync(dir, { recursive: true });
   initTestRepo(dir, { initialBranch: "main", identity: IDENTITY });
   git(["remote", "add", "origin", `ssh://records.test${join(base, "nowhere.git")}`], dir);
   return dir;
@@ -179,7 +178,6 @@ describe("the bulk record write", () => {
 
   it("writes into a bare repository", async () => {
     const bare = join(base, "bare.git");
-    mkdirSync(bare, { recursive: true });
     initTestRepo(bare, { initialBranch: "main", bare: true, identity: null });
     const plumbing = initRepo("plumbing");
     const records = recordsOf(3);

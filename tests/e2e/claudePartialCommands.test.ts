@@ -9,6 +9,7 @@ import { projectOnlyEnvironment } from "../../src/domain/session/claudeProjectOn
 import { parsePartialCommand } from "../../src/domain/gate/partialCommand.js";
 import type { SecurityPolicy } from "../../src/domain/security/types.js";
 import { probeProvider } from "./helpers/providers.js";
+import { initTestRepo } from "../helpers/testRepo.js";
 
 // ac-claude-real: guards the probe fact behind partial commands. Under phax's
 // secure Claude Code flags, one `Bash(<prefix>:*)` rule per pipe segment lets a
@@ -89,9 +90,7 @@ describe.skipIf(!shouldRun)("ac-claude-real: claude-code piped partial command",
 
   beforeAll(() => {
     repoDir = realpathSync(mkdtempSync(join(tmpdir(), "phax-partial-e2e-")));
-    git(repoDir, ["init", "-q"]);
-    git(repoDir, ["config", "user.email", "e2e@example.com"]);
-    git(repoDir, ["config", "user.name", "e2e"]);
+    initTestRepo(repoDir, { identity: { name: "e2e", email: "e2e@example.com" } });
     writeFileSync(join(repoDir, TRACKED), "one\n");
     git(repoDir, ["add", TRACKED]);
     git(repoDir, ["commit", "-q", "-m", "init"]);

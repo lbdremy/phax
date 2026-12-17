@@ -1,6 +1,7 @@
 import {
   appendFileSync,
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   statSync,
@@ -12,19 +13,24 @@ import { boundedOutput, GIT_BOUND_MS } from "./boundedSpawn.js";
 
 // One isolated test repository in one git process. `git init` runs once, with its own config
 // isolation; every repository-local key is then written into the new config file in one Node write.
+// A repository git made another way (a clone, a worktree's main checkout) gets the same keys from
+// configureTestRepo, with no git process.
 
 interface TestRepoIdentity {
   readonly name: string;
   readonly email: string;
 }
 
-interface TestRepoOptions {
-  readonly initialBranch?: string;
-  readonly bare?: boolean;
+interface TestRepoConfig {
   /** Written as user.name / user.email; null writes none. Defaults to Ada Example. */
   readonly identity?: TestRepoIdentity | null;
   /** Further repository-local keys, written after the defaults. */
   readonly keys?: Readonly<Record<string, string>>;
+}
+
+interface TestRepoOptions extends TestRepoConfig {
+  readonly initialBranch?: string;
+  readonly bare?: boolean;
 }
 
 const DEFAULT_IDENTITY: TestRepoIdentity = { name: "Ada Example", email: "ada@example.test" };
@@ -106,8 +112,22 @@ export function setLocalConfig(repoDir: string, keys: Readonly<Record<string, st
   appendFileSync(file, `${existing === "" || existing.endsWith("\n") ? "" : "\n"}${text}\n`);
 }
 
-/** Make an isolated repository at `dir` (which must exist) in one git process. */
+/**
+ * Write the keys initTestRepo gives a repository (the defaults, the identity, `keys`) into an
+ * existing repository, such as a clone, with no git process.
+ */
+export function configureTestRepo(repoDir: string, config: TestRepoConfig = {}): void {
+  const identity = config.identity === undefined ? DEFAULT_IDENTITY : config.identity;
+  setLocalConfig(repoDir, {
+    ...DEFAULT_KEYS,
+    ...(identity === null ? {} : { "user.name": identity.name, "user.email": identity.email }),
+    ...config.keys,
+  });
+}
+
+/** Make an isolated repository at `dir`, created when missing, in one git process. */
 export function initTestRepo(dir: string, options: TestRepoOptions = {}): void {
+  mkdirSync(dir, { recursive: true });
   const args = ["init", "--quiet"];
   if (options.initialBranch !== undefined) args.push(`--initial-branch=${options.initialBranch}`);
   if (options.bare === true) args.push("--bare");
@@ -120,10 +140,5 @@ export function initTestRepo(dir: string, options: TestRepoOptions = {}): void {
       GIT_CONFIG_GLOBAL: ownedEmptyConfig(),
     },
   });
-  const identity = options.identity === undefined ? DEFAULT_IDENTITY : options.identity;
-  setLocalConfig(dir, {
-    ...DEFAULT_KEYS,
-    ...(identity === null ? {} : { "user.name": identity.name, "user.email": identity.email }),
-    ...options.keys,
-  });
+  configureTestRepo(dir, options);
 }

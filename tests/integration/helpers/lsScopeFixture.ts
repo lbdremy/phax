@@ -30,8 +30,8 @@ import { boundedOutput, GIT_BOUND_MS } from "../../helpers/boundedSpawn.js";
 import { stampedOverlay } from "../../helpers/configLayers.js";
 import { isolateGit } from "../../helpers/isolateGit.js";
 import { isolatePhaxHome } from "../../helpers/isolatePhaxHome.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../../helpers/tempGit.js";
-import { initTestRepo, setLocalConfig } from "../../helpers/testRepo.js";
+import { removeTempDir } from "../../helpers/tempGit.js";
+import { configureTestRepo, initTestRepo } from "../../helpers/testRepo.js";
 
 type RunState = "created" | "running" | "failed" | "review_open" | "completed" | "archived";
 
@@ -129,16 +129,10 @@ function configFor(name: string, codeRoot: string | null): string {
 
 /** A fresh repository at `dir` holding `files`, committed once. */
 function initRepo(dir: string, files: Readonly<Record<string, string>>): void {
-  mkdirSync(dir, { recursive: true });
   initTestRepo(dir, { initialBranch: "main" });
   for (const [rel, text] of Object.entries(files)) put(join(dir, rel), text);
   git(dir, ["add", "-A"]);
   git(dir, ["commit", "-q", "-m", "seed"]);
-}
-
-function configureRepo(dir: string): void {
-  disableGitAutoMaintenance(dir);
-  setLocalConfig(dir, { "user.name": "Ada Example", "user.email": "ada@example.test" });
 }
 
 function registryEntry(run: LsRegistryRun, index: number): Record<string, unknown> {
@@ -204,7 +198,7 @@ export function createLsScopeWorld(opts: LsScopeOptions = {}): LsScopeWorld {
   });
   const gardenCheckout = join(gardenProcess, "code-checkout");
   git(root, ["clone", "-q", garden, gardenCheckout]);
-  configureRepo(gardenCheckout);
+  configureTestRepo(gardenCheckout);
 
   const orchardProcess = join(root, "orchard-process");
   initRepo(orchardProcess, {

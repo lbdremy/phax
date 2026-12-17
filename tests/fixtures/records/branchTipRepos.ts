@@ -18,8 +18,8 @@ import { makeFakeGitHub } from "../../../src/infra/fakes/github.js";
 import { currentSchemaUrl } from "../../../src/schemas/persisted.js";
 import type { ResolvedRecordsConfig } from "../../../src/schemas/recordsConfig.js";
 import { isolateGit } from "../../helpers/isolateGit.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../../helpers/tempGit.js";
-import { initTestRepo, setLocalConfig } from "../../helpers/testRepo.js";
+import { removeTempDir } from "../../helpers/tempGit.js";
+import { configureTestRepo, initTestRepo } from "../../helpers/testRepo.js";
 import { assertNoBuildPath, cachedWorld, copyWorld } from "../worlds/worldCache.js";
 import {
   SEED_ARTIFACT_NAME,
@@ -150,7 +150,6 @@ function recordKey(tag: string, index: number): string {
 }
 
 function initRepo(dir: string, remote: { name: string; url: string } | null): void {
-  mkdirSync(dir, { recursive: true });
   initTestRepo(dir, { initialBranch: "main", identity: SEED_IDENTITY });
   if (remote !== null) git(["remote", "add", remote.name, remote.url], dir);
 }
@@ -198,7 +197,6 @@ function worldPaths(base: string) {
 async function buildPathFreePart(dir: string, remoteRecords: number): Promise<void> {
   const paths = worldPaths(dir);
   mkdirSync(dir);
-  mkdirSync(paths.remoteDir, { recursive: true });
   initTestRepo(paths.remoteDir, { initialBranch: "main", bare: true, identity: null });
   await writeRecordsInBulk({
     repo: paths.remoteDir,
@@ -516,11 +514,7 @@ function prepareAtRemoteTip(world: BranchTipWorld, destination: Destination): Pr
   let target: RecordsRepo;
   if (destination === "dedicated") {
     git(["clone", "-q", world.remoteUrl, world.clonePath], world.base);
-    disableGitAutoMaintenance(world.clonePath);
-    setLocalConfig(world.clonePath, {
-      "user.name": SEED_IDENTITY.name,
-      "user.email": SEED_IDENTITY.email,
-    });
+    configureTestRepo(world.clonePath, { identity: SEED_IDENTITY });
     target = { repo: world.clonePath, remote: "origin" };
   } else {
     target = { repo: world.sourceRepo, remote: PUBLISH_REMOTE };
