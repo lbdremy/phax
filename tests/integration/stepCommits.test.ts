@@ -41,7 +41,8 @@ import { inspectResumeOnDisk } from "../helpers/inspectResume.js";
 import { isolateGit } from "../helpers/isolateGit.js";
 import { providerStoreRootsUnder } from "../helpers/providerStoreRoots.js";
 import { expectRecordedHandoff } from "../helpers/recordedHandoff.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
+import { removeTempDir } from "../helpers/tempGit.js";
+import { initTestRepo } from "../helpers/testRepo.js";
 import { checkedHome, testHome } from "../helpers/testHome.js";
 import { RECORDED_RUN } from "../helpers/runStatusFixture.js";
 
@@ -326,10 +327,7 @@ function createHeldWorld(): HeldWorld {
     mkdirSync(dirname(join(repo, path)), { recursive: true });
     writeFileSync(join(repo, path), content);
   }
-  gitIn(repo, "init", "--initial-branch=main");
-  disableGitAutoMaintenance(repo);
-  gitIn(repo, "config", "--local", "user.email", "ada@example.test");
-  gitIn(repo, "config", "--local", "user.name", "Ada Example");
+  initTestRepo(repo, { initialBranch: "main" });
   gitIn(repo, "add", "-A");
   gitIn(repo, "commit", "-m", "chore: start");
   const loaded = loadConfig(repo, checkedHome(phaxHomeOf({}, home)));

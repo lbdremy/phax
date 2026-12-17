@@ -42,6 +42,7 @@ import { isolateGit } from "../helpers/isolateGit.js";
 import { phaxCall } from "../helpers/runnerCall.js";
 import { RECORDED_RUN } from "../helpers/runStatusFixture.js";
 import { removeTempDir } from "../helpers/tempGit.js";
+import { initTestRepo } from "../helpers/testRepo.js";
 import { testHome } from "../helpers/testHome.js";
 import { createPreflightRepo, removePreflightRepo } from "./helpers/preflightRepo.js";
 
@@ -65,7 +66,6 @@ vi.mock("../../src/infra/providers/dispatcher.js", async (importOriginal) => {
 
 const SPEC = "docs/specs/2611181000-garden-sync.md";
 const PLAN = "docs/plans/2611181001-garden-sync-plan.md";
-const OPERATOR = "Ada Example";
 
 const SPEC_MD = `---
 status: Draft
@@ -200,11 +200,6 @@ function sh(cwd: string, args: readonly string[]): string {
   return boundedOutput("git", [...args], { cwd, boundMs: GIT_BOUND_MS }).trim();
 }
 
-function identify(cwd: string): void {
-  sh(cwd, ["config", "--local", "user.name", OPERATOR]);
-  sh(cwd, ["config", "--local", "user.email", "ada@example.test"]);
-}
-
 function write(rel: string, content: string): void {
   const abs = join(repo, rel);
   mkdirSync(dirname(abs), { recursive: true });
@@ -244,9 +239,7 @@ beforeEach(() => {
   phaxHome = join(base, "phax-home");
   mkdirSync(phaxHome);
   repo = join(base, "garden");
-  mkdirSync(repo);
-  sh(repo, ["init", "-q", "-b", "main"]);
-  identify(repo);
+  initTestRepo(repo, { initialBranch: "main" });
   process.chdir(repo);
 });
 
@@ -423,9 +416,7 @@ describe("ac-upgrade-outside-project: phax ls outside any repository", { timeout
 describe("a 0.47 phax.json with code", () => {
   it("still records the code link's baseline on a plan approval", { timeout: 30_000 }, async () => {
     const codeDir = join(repo, "code");
-    mkdirSync(codeDir);
-    sh(codeDir, ["init", "-q", "-b", "main"]);
-    identify(codeDir);
+    initTestRepo(codeDir, { initialBranch: "main" });
     writeFileSync(join(codeDir, "garden.ts"), "export const garden = 1;\n");
     sh(codeDir, ["add", "-A"]);
     sh(codeDir, ["commit", "-q", "-m", "code"]);

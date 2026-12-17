@@ -17,7 +17,8 @@ import {
   DEFAULT_PROVIDER_CONFIG,
 } from "../../src/domain/routing/defaults.js";
 import { resolvedModel } from "../helpers/resolution.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
+import { removeTempDir } from "../helpers/tempGit.js";
+import { initTestRepo } from "../helpers/testRepo.js";
 
 const fakeGitHub = makeFakeGitHub();
 const LAYER = Layer.mergeAll(NodeFileSystemLayer, NodeGitLayer, fakeGitHub.layer);
@@ -39,10 +40,7 @@ describe("Vibe model ids in records and cost ledgers", () => {
 
   beforeEach(async () => {
     repoDir = mkdtempSync(join(tmpdir(), "phax-vibe-records-repo-"));
-    git(["init"], repoDir);
-    disableGitAutoMaintenance(repoDir);
-    git(["config", "--local", "user.email", "test@phax.test"], repoDir);
-    git(["config", "--local", "user.name", "phax test"], repoDir);
+    initTestRepo(repoDir, { identity: { name: "phax test", email: "test@phax.test" } });
     await writeFile(join(repoDir, "README.md"), "# test\n");
     git(["add", "."], repoDir);
     git(["commit", "-m", "chore: initial commit"], repoDir);

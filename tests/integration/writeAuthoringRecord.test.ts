@@ -17,7 +17,8 @@ import { decodeAuthoringRecordManifestFile } from "../../src/schemas/authoringRe
 import type { ResolvedRecordsConfig } from "../../src/schemas/recordsConfig.js";
 import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import { directRouting } from "../helpers/routingRecord.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
+import { removeTempDir } from "../helpers/tempGit.js";
+import { initTestRepo } from "../helpers/testRepo.js";
 import {
   VIBE3_EXPORT_LONG,
   VIBE3_EXPORT_SHORT,
@@ -83,10 +84,7 @@ describe("writeAuthoringRecord (real git)", () => {
 
   beforeEach(async () => {
     repoDir = mkdtempSync(join(tmpdir(), "phax-authoring-record-repo-"));
-    git(["init"], repoDir);
-    disableGitAutoMaintenance(repoDir);
-    git(["config", "--local", "user.email", "test@phax.test"], repoDir);
-    git(["config", "--local", "user.name", "phax test"], repoDir);
+    initTestRepo(repoDir, { identity: { name: "phax test", email: "test@phax.test" } });
     await writeFile(join(repoDir, "README.md"), "# test\n");
     git(["add", "."], repoDir);
     git(["commit", "-m", "chore: initial commit"], repoDir);

@@ -28,7 +28,8 @@ import {
 } from "../../src/schemas/reviewRecord.js";
 import { isolateGit } from "../helpers/isolateGit.js";
 import { directRouting } from "../helpers/routingRecord.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
+import { removeTempDir } from "../helpers/tempGit.js";
+import { initTestRepo } from "../helpers/testRepo.js";
 
 // Real-git acceptance for a review entry (spec headless-code-review §5.24,
 // §5.25, §5.26): the review's file and a manifest under `<runId>/<review>/`,
@@ -63,10 +64,7 @@ describe("writeReviewRecord (real git)", () => {
   beforeEach(async () => {
     restoreGit = isolateGit();
     repoDir = mkdtempSync(join(tmpdir(), "phax-review-record-repo-"));
-    git(["init"], repoDir);
-    disableGitAutoMaintenance(repoDir);
-    git(["config", "--local", "user.email", "test@phax.test"], repoDir);
-    git(["config", "--local", "user.name", "phax test"], repoDir);
+    initTestRepo(repoDir, { identity: { name: "phax test", email: "test@phax.test" } });
     await writeFile(join(repoDir, "README.md"), "# test\n");
     git(["add", "."], repoDir);
     git(["commit", "-m", "chore: initial commit"], repoDir);

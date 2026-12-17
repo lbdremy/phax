@@ -44,7 +44,8 @@ import { schemaUrl } from "../../src/schemas/schemaUrl.js";
 import type { ResolvedRecordsConfig } from "../../src/schemas/recordsConfig.js";
 import { isolatePhaxHome } from "../helpers/isolatePhaxHome.js";
 import { directRouting } from "../helpers/routingRecord.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
+import { removeTempDir } from "../helpers/tempGit.js";
+import { initTestRepo } from "../helpers/testRepo.js";
 
 // A temporary home for the modules that compute their ~/.phax paths at import.
 vi.mock("node:os", async (importOriginal) =>
@@ -212,10 +213,7 @@ describe("records explain and list (real git)", () => {
   beforeEach(() => {
     home = isolatePhaxHome();
     repoDir = mkdtempSync(join(tmpdir(), "phax-records-explain-repo-"));
-    execGit(["init"], repoDir);
-    disableGitAutoMaintenance(repoDir);
-    execGit(["config", "--local", "user.email", "test@phax.test"], repoDir);
-    execGit(["config", "--local", "user.name", "phax test"], repoDir);
+    initTestRepo(repoDir, { identity: { name: "phax test", email: "test@phax.test" } });
     execGit(["commit", "--allow-empty", "-m", "chore: initial commit"], repoDir);
   });
 

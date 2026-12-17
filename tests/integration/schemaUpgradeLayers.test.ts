@@ -28,14 +28,7 @@
  * Today the upgrade rewrites the local editor schemas and never touches the layers, and init writes
  * those schemas: every test carries `it.fails` until phase-07.
  */
-import {
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  realpathSync,
-  writeFileSync,
-} from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
@@ -51,7 +44,8 @@ import {
 } from "../helpers/boundedSpawn.js";
 import { isolateGit } from "../helpers/isolateGit.js";
 import { phaxHomeEnv } from "../helpers/isolatePhaxHome.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
+import { removeTempDir } from "../helpers/tempGit.js";
+import { initTestRepo } from "../helpers/testRepo.js";
 
 /** A 0.47 phax.json, frozen with this file: `$schema` names the local phax.schema.json and
  *  `version` is 1. Its body is valid at the current stamp. */
@@ -188,14 +182,10 @@ function phax(cwd: string, phaxHome: string, argv: readonly string[]): BoundedEx
 /** A fresh git repository named garden, with one commit. */
 function gardenRepo(): string {
   const repo = join(tempDir("phax-schema-upgrade-"), "garden");
-  mkdirSync(repo);
-  const git = (...args: string[]) =>
-    boundedOutput("git", args, { boundMs: GIT_BOUND_MS, cwd: repo });
-  git("init", "-q", "-b", "main");
-  disableGitAutoMaintenance(repo);
-  git("config", "--local", "user.email", "gardener@example.test");
-  git("config", "--local", "user.name", "Gardener");
-  git("config", "--local", "commit.gpgsign", "false");
+  initTestRepo(repo, {
+    initialBranch: "main",
+    identity: { name: "Gardener", email: "gardener@example.test" },
+  });
   return repo;
 }
 

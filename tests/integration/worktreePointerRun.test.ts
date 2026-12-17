@@ -43,7 +43,8 @@ import { isolateGit } from "../helpers/isolateGit.js";
 import { liftFixturePhaxPlanToCurrent } from "../helpers/liftFixturePhaxPlan.js";
 import { planMdFor } from "../helpers/planMarkdown.js";
 import { processOutput } from "../helpers/processOutput.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
+import { removeTempDir } from "../helpers/tempGit.js";
+import { initTestRepo } from "../helpers/testRepo.js";
 import { RECORDED_RUN } from "../helpers/runStatusFixture.js";
 
 // A phase whose agent rewrote the worktree's .git to a gitdir of its own, with
@@ -92,11 +93,7 @@ beforeEach(() => {
   stateRoot = join(root, "state");
   markers = join(root, "markers");
   for (const dir of [repoRoot, stateRoot, markers]) mkdirSync(dir);
-  gitIn(repoRoot, "init", "--initial-branch=main");
-  disableGitAutoMaintenance(repoRoot);
-  gitIn(repoRoot, "config", "--local", "user.email", "ada@example.test");
-  gitIn(repoRoot, "config", "--local", "user.name", "Ada Example");
-  gitIn(repoRoot, "config", "--local", "commit.gpgsign", "false");
+  initTestRepo(repoRoot, { initialBranch: "main" });
   writeIn(repoRoot, ".gitignore", ".phax-context/\n");
   writeIn(repoRoot, "src/keep.ts", "export const keep = 1;\n");
   gitIn(repoRoot, "add", "-A");

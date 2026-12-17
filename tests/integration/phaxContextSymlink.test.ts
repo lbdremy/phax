@@ -49,7 +49,8 @@ import { isolateGit } from "../helpers/isolateGit.js";
 import { liftFixturePhaxPlanToCurrent } from "../helpers/liftFixturePhaxPlan.js";
 import { planMdFor } from "../helpers/planMarkdown.js";
 import { processOutput } from "../helpers/processOutput.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
+import { removeTempDir } from "../helpers/tempGit.js";
+import { initTestRepo } from "../helpers/testRepo.js";
 import { RECORDED_RUN } from "../helpers/runStatusFixture.js";
 
 // A `.phax-context` that is a symbolic link, on a real filesystem and with
@@ -97,11 +98,7 @@ beforeEach(() => {
   outside = join(root, "outside");
   for (const dir of [repoRoot, stateRoot, outside]) mkdirSync(dir);
   writeIn(outside, "keep.txt", "outside bytes\n");
-  gitIn(repoRoot, "init", "--initial-branch=main");
-  disableGitAutoMaintenance(repoRoot);
-  gitIn(repoRoot, "config", "--local", "user.email", "ada@example.test");
-  gitIn(repoRoot, "config", "--local", "user.name", "Ada Example");
-  gitIn(repoRoot, "config", "--local", "commit.gpgsign", "false");
+  initTestRepo(repoRoot, { initialBranch: "main" });
   writeIn(repoRoot, "src/keep.ts", "export const keep = 1;\n");
   // The phase base commits `.phax-context` as a link to a directory outside.
   symlinkSync(outside, join(repoRoot, ".phax-context"));

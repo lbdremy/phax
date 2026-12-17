@@ -30,7 +30,8 @@ import type { ProviderConfig } from "../../src/schemas/providerConfig.js";
 import type { ResolvedRecordsConfig } from "../../src/schemas/recordsConfig.js";
 import type { ResolvedSecurityConfig } from "../../src/schemas/securityConfig.js";
 import { makeFakeProviderCli, type FakeProviderCli } from "../helpers/fakeProviderCli.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
+import { removeTempDir } from "../helpers/tempGit.js";
+import { initTestRepo } from "../helpers/testRepo.js";
 
 // Claude Code prints a result's `structured_output` when it was given
 // `--json-schema`. These drive the real Claude adapter against the fake
@@ -76,12 +77,8 @@ describe("an interactive first turn answered through structured_output", () => {
   beforeEach(() => {
     worktree = join(root, "worktree");
     phaseFolder = join(root, "runs", "invoice-export", "phase-03");
-    mkdirSync(worktree, { recursive: true });
     mkdirSync(phaseFolder, { recursive: true });
-    git("init", "--initial-branch=main");
-    disableGitAutoMaintenance(worktree);
-    git("config", "--local", "user.email", "ada@example.test");
-    git("config", "--local", "user.name", "Ada Example");
+    initTestRepo(worktree, { initialBranch: "main" });
     writeFileSync(join(worktree, ".gitignore"), ".phax-context/\n");
     writeFileSync(join(worktree, "invoiceRow.ts"), "export const header = 'invoice_no';\n");
     git("add", "-A");

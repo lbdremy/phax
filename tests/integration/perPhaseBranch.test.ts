@@ -34,7 +34,8 @@ import type { PhaxPlanPhase } from "../../src/schemas/phaxPlan.js";
 import type { PhaseStatus } from "../../src/schemas/status.js";
 import { GIT_BOUND_MS, boundedOutput } from "../helpers/boundedSpawn.js";
 import { testHome } from "../helpers/testHome.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
+import { removeTempDir } from "../helpers/tempGit.js";
+import { initTestRepo } from "../helpers/testRepo.js";
 import {
   resolveAuthoringConfig,
   resolveCodeReviewConfig,
@@ -229,10 +230,10 @@ describe("the noted base — real git", () => {
   beforeEach(async () => {
     repoDir = mkdtempSync(join(tmpdir(), "phax-noted-base-"));
     runPath = await mkdtemp(join(tmpdir(), "phax-noted-base-run-"));
-    git("init", "-q", "-b", "main");
-    disableGitAutoMaintenance(repoDir);
-    git("config", "--local", "user.email", "test@phax.test");
-    git("config", "--local", "user.name", "phax test");
+    initTestRepo(repoDir, {
+      initialBranch: "main",
+      identity: { name: "phax test", email: "test@phax.test" },
+    });
     writeFileSync(join(repoDir, "README.md"), "# example\n");
     git("add", "README.md");
     git("commit", "-q", "-m", "chore: initial commit");

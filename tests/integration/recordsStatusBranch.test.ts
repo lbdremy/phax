@@ -22,6 +22,7 @@ import {
 } from "../fixtures/records/branchTipRepos.js";
 import { isolateGit } from "../helpers/isolateGit.js";
 import { phaxHomeEnv } from "../helpers/isolatePhaxHome.js";
+import { initTestRepo } from "../helpers/testRepo.js";
 import { CLI_BOUND_MS, CLI_LAUNCHER, boundedSpawn, cliArgs } from "../helpers/boundedSpawn.js";
 
 // `phax records status` reports the branch state; a refused push names the state and the fix.
@@ -122,9 +123,10 @@ describe("phax records status reports the branch state", () => {
       state: "no-remote-branch",
       remedy: null,
       prepare: async (world) => {
-        git(["init", "-q", "-b", "main", world.clonePath], world.base);
-        git(["config", "--local", "user.name", "Rita Recorder"], world.clonePath);
-        git(["config", "--local", "user.email", "rita@records.test"], world.clonePath);
+        initTestRepo(world.clonePath, {
+          initialBranch: "main",
+          identity: { name: "Rita Recorder", email: "rita@records.test" },
+        });
         git(["remote", "add", "origin", world.remoteUrl], world.clonePath);
         const commits = await world.writeRecords(
           { repo: world.clonePath, remote: "origin" },

@@ -35,49 +35,7 @@ const PLANTED: Readonly<Record<string, readonly string[]>> = {
 
 // The files the run's adoption phases have not converted yet. Each phase removes the files it
 // converts; an entry whose file no longer sets a setup key fails below.
-const PENDING: ReadonlySet<string> = new Set([
-  // phase-09
-  "integration/perPhaseBranch.test.ts",
-  "integration/phaseRecordAllowlist.test.ts",
-  "integration/phaxContextIgnore.test.ts",
-  "integration/phaxContextSymlink.test.ts",
-  "integration/plansInspectionJson.test.ts",
-  "integration/projectOnlyLaunch.test.ts",
-  "integration/protectedPathsAdditive.test.ts",
-  "integration/protectedPathsCheck.test.ts",
-  "integration/protectedPathsGate.test.ts",
-  "integration/protectedPathsNativeRules.test.ts",
-  "integration/readFirstWriters.test.ts",
-  "integration/recordsExplain.test.ts",
-  "integration/recordsExplainStop.test.ts",
-  "integration/recordsPush.test.ts",
-  "integration/recordsStatusBranch.test.ts",
-  "integration/recordsSync.test.ts",
-  "integration/recordsWriteParent.test.ts",
-  "integration/restoreCommandLiteralPathspec.test.ts",
-  "integration/reviewCommandsJson.test.ts",
-  "integration/reviewSkillBase.test.ts",
-  "integration/runReviews.test.ts",
-  "integration/schemaUpgradeLayers.test.ts",
-  "integration/sessionHandoversJson.test.ts",
-  "integration/specSurfaceSummary.test.ts",
-  "integration/stampedConfigLayers.test.ts",
-  "integration/stampedRunFiles.test.ts",
-  "integration/stepCommits.test.ts",
-  "integration/structuredAnswerFlags.test.ts",
-  "integration/structuredOutputRead.test.ts",
-  "integration/summaryPlaceholderRefusal.test.ts",
-  "integration/vibeFreshStartNote.test.ts",
-  "integration/vibeHomeUntouched.test.ts",
-  "integration/vibeModelRecords.test.ts",
-  "integration/worktreePointerRun.test.ts",
-  "integration/worldCache.test.ts",
-  "integration/writeAuthoringRecord.test.ts",
-  "integration/writeDecisionRecord.test.ts",
-  "integration/writeRecord.test.ts",
-  "integration/writeReviewRecord.test.ts",
-  "integration/writeRevisionRecord.test.ts",
-]);
+const PENDING: ReadonlySet<string> = new Set([]);
 
 // "config", then an optional "--local" or "--global", then a quoted section.name key.
 const CONFIG_WRITE =

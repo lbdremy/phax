@@ -17,7 +17,8 @@ import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { assertNoBuildPath, cachedWorld, copyWorld } from "../fixtures/worlds/worldCache.js";
 import { isolateGit } from "../helpers/isolateGit.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
+import { removeTempDir } from "../helpers/tempGit.js";
+import { configureTestRepo, initTestRepo } from "../helpers/testRepo.js";
 
 // The per-file world cache, the directory copy and the copy guard, with real git and real files.
 // The cache is per test file, so every test asks for a world name of its own.
@@ -61,13 +62,12 @@ async function buildSample(buildPath: string): Promise<void> {
   writeFileSync(join(buildPath, "tool.sh"), "#!/bin/sh\necho tool\n");
   chmodSync(join(buildPath, "tool.sh"), 0o755);
   const repo = join(buildPath, "remote.git");
-  git(["init", "-q", "--bare", "-b", "main", repo], tmpdir());
-  disableGitAutoMaintenance(repo);
+  initTestRepo(repo, { bare: true, initialBranch: "main", identity: null });
   const work = tempDir("phax-world-cache-test-work-");
-  git(["init", "-q", "-b", "main", work], tmpdir());
-  disableGitAutoMaintenance(work);
-  git(["config", "--local", "user.name", "Wanda World"], work);
-  git(["config", "--local", "user.email", "wanda@world.test"], work);
+  initTestRepo(work, {
+    initialBranch: "main",
+    identity: { name: "Wanda World", email: "wanda@world.test" },
+  });
   writeFileSync(join(work, "file.txt"), "content\n");
   git(["add", "file.txt"], work);
   git(["commit", "-q", "-m", "seed"], work);
@@ -215,8 +215,7 @@ describe("copyWorld", () => {
     const cachedTip = git(["rev-parse", "main"], join(buildPath, "remote.git"));
     const work = tempDir("phax-world-cache-test-work-");
     git(["clone", "-q", join(first, "remote.git"), work], tmpdir());
-    git(["config", "--local", "user.name", "Wanda World"], work);
-    git(["config", "--local", "user.email", "wanda@world.test"], work);
+    configureTestRepo(work, { identity: { name: "Wanda World", email: "wanda@world.test" } });
     writeFileSync(join(work, "more.txt"), "more\n");
     git(["add", "more.txt"], work);
     git(["commit", "-q", "-m", "more"], work);

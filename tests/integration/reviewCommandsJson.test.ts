@@ -1,4 +1,3 @@
-import { GIT_BOUND_MS, boundedOutput } from "../helpers/boundedSpawn.js";
 import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -26,6 +25,7 @@ import { phaseStatusFile } from "../helpers/phaseStatusFixture.js";
 import { reconciliationResult } from "../helpers/reconciliationFixture.js";
 import { runnerCall } from "../helpers/runnerCall.js";
 import { removeTempDir } from "../helpers/tempGit.js";
+import { initTestRepo } from "../helpers/testRepo.js";
 
 // A temporary home for the modules that compute their ~/.phax paths at import.
 vi.mock("node:os", async (importOriginal) =>
@@ -72,15 +72,7 @@ describe("review and publication commands", () => {
     stateRoot = join(repoRoot, ".phax-state");
     runPath = join(stateRoot, "runs", `test.${SHORT_NAME}`);
     worktreePath = join(stateRoot, "worktrees", SHORT_NAME, "phase-01");
-    boundedOutput("git", ["init", "-q"], { boundMs: GIT_BOUND_MS, cwd: repoRoot });
-    boundedOutput("git", ["config", "user.name", "Review Test"], {
-      boundMs: GIT_BOUND_MS,
-      cwd: repoRoot,
-    });
-    boundedOutput("git", ["config", "user.email", "review-test@example.com"], {
-      boundMs: GIT_BOUND_MS,
-      cwd: repoRoot,
-    });
+    initTestRepo(repoRoot, { identity: { name: "Review Test", email: "review-test@example.com" } });
     writeFileSync(
       join(repoRoot, "phax.json"),
       JSON.stringify(

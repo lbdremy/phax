@@ -6,7 +6,8 @@ import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import { WIDGET_PLAN_REL, widgetPlanMd } from "../fixtures/commandAnswers/before.js";
 import { isolateGit } from "../helpers/isolateGit.js";
 import { phaxHomeEnv } from "../helpers/isolatePhaxHome.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
+import { removeTempDir } from "../helpers/tempGit.js";
+import { initTestRepo } from "../helpers/testRepo.js";
 import {
   type BoundedExit,
   CLI_BOUND_MS,
@@ -60,13 +61,9 @@ beforeAll(() => {
   base = realpathSync(mkdtempSync(join(tmpdir(), "phax-plans-inspection-")));
   repo = join(base, "repo");
   const state = join(base, "state");
-  mkdirSync(repo);
   mkdirSync(state);
-  git("-C", repo, "init", "-q", "-b", "main");
-  disableGitAutoMaintenance(repo);
   // isolateGit leaves no identity: the fixture's commit names its own.
-  git("-C", repo, "config", "--local", "user.name", "Ada Example");
-  git("-C", repo, "config", "--local", "user.email", "ada@example.test");
+  initTestRepo(repo, { initialBranch: "main" });
   write(
     "phax.json",
     JSON.stringify({

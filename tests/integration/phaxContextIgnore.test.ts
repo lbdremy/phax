@@ -23,7 +23,8 @@ import { makeNodeGitLayer } from "../../src/infra/git.js";
 import { Git } from "../../src/ports/git.js";
 import { GIT_BOUND_MS, boundedOutput } from "../helpers/boundedSpawn.js";
 import { isolateGit } from "../helpers/isolateGit.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
+import { removeTempDir } from "../helpers/tempGit.js";
+import { initTestRepo } from "../helpers/testRepo.js";
 
 // phax keeps `.phax-context` out of git through the repository's
 // info/exclude, never through the worktree's .gitignore: in a repository with
@@ -54,11 +55,7 @@ beforeEach(() => {
   stateRoot = join(root, "state");
   outside = join(root, "outside");
   for (const dir of [repoRoot, stateRoot, outside]) mkdirSync(dir);
-  gitIn(repoRoot, "init", "--initial-branch=main");
-  disableGitAutoMaintenance(repoRoot);
-  gitIn(repoRoot, "config", "--local", "user.email", "ada@example.test");
-  gitIn(repoRoot, "config", "--local", "user.name", "Ada Example");
-  gitIn(repoRoot, "config", "--local", "commit.gpgsign", "false");
+  initTestRepo(repoRoot, { initialBranch: "main" });
   // No .gitignore anywhere in the repository.
   writeIn(repoRoot, "src/keep.ts", "export const keep = 1;\n");
   gitIn(repoRoot, "add", "-A");
