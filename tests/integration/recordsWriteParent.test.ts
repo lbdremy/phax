@@ -15,7 +15,8 @@ import { NodeGitLayer } from "../../src/infra/git.js";
 import { Git, type GitOps, type WriteTreeCommitInput } from "../../src/ports/git.js";
 import type { ResolvedRecordsConfig } from "../../src/schemas/recordsConfig.js";
 import { isolateGit } from "../helpers/isolateGit.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
+import { removeTempDir } from "../helpers/tempGit.js";
+import { initTestRepo } from "../helpers/testRepo.js";
 
 // Real git, a bare remote and clones: where does a record's commit parent?
 // Missing or behind the remote tip: on the remote tip. Anything else: on the
@@ -43,8 +44,7 @@ describe("record write parent rule", () => {
     restoreGit = isolateGit();
     root = mkdtempSync(join(tmpdir(), "phax-write-parent-"));
     remoteDir = join(root, "remote.git");
-    sh(["init", "--bare", remoteDir], root);
-    disableGitAutoMaintenance(remoteDir);
+    initTestRepo(remoteDir, { bare: true, identity: null });
     seedFolder = join(root, "seed-artifacts");
     mkdirSync(seedFolder);
     writeFileSync(join(seedFolder, "a.md"), "artifact\n");
@@ -61,10 +61,7 @@ describe("record write parent rule", () => {
   /** A repository with `origin` pointing at the bare remote. */
   function makeRepo(name: string): string {
     const dir = join(root, name);
-    sh(["init", dir], root);
-    disableGitAutoMaintenance(dir);
-    sh(["config", "--local", "user.name", "Rita Writer"], dir);
-    sh(["config", "--local", "user.email", "rita@write.test"], dir);
+    initTestRepo(dir, { identity: { name: "Rita Writer", email: "rita@write.test" } });
     sh(["remote", "add", "origin", remoteDir], dir);
     return dir;
   }

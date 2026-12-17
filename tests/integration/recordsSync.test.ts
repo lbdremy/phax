@@ -17,7 +17,8 @@ import {
   type RecordsSyncResult,
 } from "../../src/app/recordsSync.js";
 import type { ResolvedRecordsConfig } from "../../src/schemas/recordsConfig.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
+import { removeTempDir } from "../helpers/tempGit.js";
+import { configureTestRepo, initTestRepo } from "../helpers/testRepo.js";
 
 const LAYER = Layer.mergeAll(NodeFileSystemLayer, NodeGitLayer);
 
@@ -60,8 +61,7 @@ describe("recordsSync", () => {
   beforeEach(() => {
     stateRoot = mkdtempSync(join(tmpdir(), "phax-records-sync-state-"));
     remoteDir = mkdtempSync(join(tmpdir(), "phax-records-sync-remote-"));
-    git(["init", "--bare"], remoteDir);
-    disableGitAutoMaintenance(remoteDir);
+    initTestRepo(remoteDir, { bare: true, identity: null });
   });
 
   afterEach(async () => {
@@ -91,12 +91,11 @@ describe("recordsSync", () => {
 
     it("refuses a local clone whose origin differs, leaving it untouched", async () => {
       const otherRemote = mkdtempSync(join(tmpdir(), "phax-records-sync-other-remote-"));
-      git(["init", "--bare"], otherRemote);
-      disableGitAutoMaintenance(otherRemote);
+      initTestRepo(otherRemote, { bare: true, identity: null });
       const path = recordsClonePath(stateRoot, namespace);
       await mkdir(join(stateRoot, "records"), { recursive: true });
       git(["clone", "--", otherRemote, path], stateRoot);
-      disableGitAutoMaintenance(path);
+      configureTestRepo(path, { identity: null });
       const statusBefore = git(["status", "--porcelain"], path);
 
       const config = repoConfig(remoteDir);
@@ -118,11 +117,7 @@ describe("recordsSync", () => {
 
     it("refuses a local-only repo holding commits with no origin remote", async () => {
       const path = recordsClonePath(stateRoot, namespace);
-      await mkdir(path, { recursive: true });
-      git(["init"], path);
-      disableGitAutoMaintenance(path);
-      git(["config", "--local", "user.email", "test@phax.test"], path);
-      git(["config", "--local", "user.name", "phax test"], path);
+      initTestRepo(path, { identity: { name: "phax test", email: "test@phax.test" } });
       await writeFile(join(path, "README.md"), "# local only\n");
       git(["add", "."], path);
       git(["commit", "-m", "chore: local only"], path);

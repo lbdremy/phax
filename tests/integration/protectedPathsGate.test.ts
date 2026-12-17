@@ -44,7 +44,8 @@ import type { PhaxPlan, PhaxPlanPhase } from "../../src/schemas/phaxPlan.js";
 import type { ProviderConfig } from "../../src/schemas/providerConfig.js";
 import { makeFakeProviderCli, type FakeProviderCli } from "../helpers/fakeProviderCli.js";
 import { isolateGit } from "../helpers/isolateGit.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
+import { removeTempDir } from "../helpers/tempGit.js";
+import { initTestRepo } from "../helpers/testRepo.js";
 import { processOutput } from "../helpers/processOutput.js";
 import { RECORDED_RUN } from "../helpers/runStatusFixture.js";
 
@@ -180,10 +181,7 @@ beforeEach(() => {
   symlinkSync(realStateRoot, stateRoot);
   const git = (...args: string[]) =>
     boundedOutput("git", args, { boundMs: GIT_BOUND_MS, cwd: repoRoot });
-  git("init", "--initial-branch=main");
-  disableGitAutoMaintenance(repoRoot);
-  git("config", "--local", "user.email", "ada@example.test");
-  git("config", "--local", "user.name", "Ada Example");
+  initTestRepo(repoRoot, { initialBranch: "main" });
   for (const [path, content] of Object.entries(REPO_FILES)) {
     mkdirSync(dirname(join(repoRoot, path)), { recursive: true });
     writeFileSync(join(repoRoot, path), content);

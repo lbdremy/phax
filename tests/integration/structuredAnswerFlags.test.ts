@@ -63,7 +63,8 @@ import type { SpecDocument } from "../../src/schemas/specDocument.js";
 import { makeFakeProviderCli, type FakeProviderCli } from "../helpers/fakeProviderCli.js";
 import { KEPT_SESSION, SPEC_FRONTMATTER, useDecideRepo } from "../helpers/decideVerdictsHarness.js";
 import { createWorld, stopRun } from "../helpers/stoppedRunFixture.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
+import { removeTempDir } from "../helpers/tempGit.js";
+import { initTestRepo } from "../helpers/testRepo.js";
 import { ANSWER_FOLLOW, FILE_VALID, SPEC, SPEC_PATH } from "../unit/decide/verdictsFixtures.js";
 
 vi.mock("node:os", async (importOriginal) =>
@@ -518,14 +519,10 @@ interface CallDriver {
 async function driveFirstTurn(provider: ProviderId, table?: StructuredCallsTable): Promise<void> {
   const worktree = join(root, "worktree");
   const phaseFolder = join(root, "runs", "invoice-export", "phase-03");
-  mkdirSync(worktree, { recursive: true });
   mkdirSync(phaseFolder, { recursive: true });
   const git = (...args: string[]) =>
     boundedOutput("git", args, { boundMs: GIT_BOUND_MS, cwd: worktree });
-  git("init", "--initial-branch=main");
-  disableGitAutoMaintenance(worktree);
-  git("config", "--local", "user.email", "ada@example.test");
-  git("config", "--local", "user.name", "Ada Example");
+  initTestRepo(worktree, { initialBranch: "main" });
   writeFileSync(join(worktree, ".gitignore"), ".phax-context/\n");
   writeFileSync(join(worktree, "invoiceRow.ts"), "export const header = 'invoice_no';\n");
   git("add", "-A");

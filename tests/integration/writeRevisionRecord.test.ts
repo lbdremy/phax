@@ -19,7 +19,8 @@ import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import type { ResolvedRecordsConfig } from "../../src/schemas/recordsConfig.js";
 import { decodeRevisionRecordManifestFile } from "../../src/schemas/revisionRecord.js";
 import { directRouting } from "../helpers/routingRecord.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
+import { removeTempDir } from "../helpers/tempGit.js";
+import { initTestRepo } from "../helpers/testRepo.js";
 
 // Real-git check of a revise writer session's record: the revision folder's
 // recordable files, the transcripts per records.transcript, a manifest at the
@@ -67,10 +68,7 @@ describe("writeRevisionRecord (real git)", () => {
 
   beforeEach(async () => {
     repoDir = mkdtempSync(join(tmpdir(), "phax-revision-record-repo-"));
-    git(["init"], repoDir);
-    disableGitAutoMaintenance(repoDir);
-    git(["config", "--local", "user.email", "test@phax.test"], repoDir);
-    git(["config", "--local", "user.name", "phax test"], repoDir);
+    initTestRepo(repoDir, { identity: { name: "phax test", email: "test@phax.test" } });
     await writeFile(join(repoDir, "README.md"), "# test\n");
     git(["add", "."], repoDir);
     git(["commit", "-m", "chore: initial commit"], repoDir);

@@ -23,7 +23,8 @@ import {
   type ProtectedChange,
 } from "../../src/domain/security/protectedPaths.js";
 import { isolateGit } from "../helpers/isolateGit.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
+import { removeTempDir } from "../helpers/tempGit.js";
+import { initTestRepo } from "../helpers/testRepo.js";
 
 let repo: string;
 let base: string;
@@ -68,10 +69,7 @@ const brief = (changes: readonly ProtectedChange[]): readonly (readonly [string,
 beforeEach(() => {
   restoreGit = isolateGit();
   repo = realpathSync(mkdtempSync(join(tmpdir(), "phax-protected-check-test-")));
-  git("init", "--initial-branch=main");
-  disableGitAutoMaintenance(repo);
-  git("config", "--local", "user.email", "ada@example.test");
-  git("config", "--local", "user.name", "Ada Example");
+  initTestRepo(repo, { initialBranch: "main" });
   write(".gitignore", ".phax-context/\ngenerated/\n");
   write("phax.json", "{}\n");
   write("packages/a/steme.baseline.json", '{ "package": "a" }\n');

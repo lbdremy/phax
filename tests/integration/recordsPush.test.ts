@@ -19,7 +19,8 @@ import type { ResolvedConfig, ResolvedPublishConfig } from "../../src/schemas/ph
 import type { ResolvedRecordsConfig } from "../../src/schemas/recordsConfig.js";
 import { withSchemaUrl } from "../../src/schemas/persisted.js";
 import { runStatus } from "../helpers/runStatusFixture.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
+import { removeTempDir } from "../helpers/tempGit.js";
+import { configureTestRepo, initTestRepo } from "../helpers/testRepo.js";
 import { processOutput } from "../helpers/processOutput.js";
 import { testHome } from "../helpers/testHome.js";
 
@@ -76,12 +77,8 @@ describe("records push and pending status (real git)", () => {
   beforeEach(() => {
     repoDir = mkdtempSync(join(tmpdir(), "phax-records-push-repo-"));
     remoteDir = mkdtempSync(join(tmpdir(), "phax-records-push-remote-"));
-    execGit(["init"], repoDir);
-    disableGitAutoMaintenance(repoDir);
-    execGit(["config", "--local", "user.email", "test@phax.test"], repoDir);
-    execGit(["config", "--local", "user.name", "phax test"], repoDir);
-    execGit(["init", "--bare"], remoteDir);
-    disableGitAutoMaintenance(remoteDir);
+    initTestRepo(repoDir, { identity: { name: "phax test", email: "test@phax.test" } });
+    initTestRepo(remoteDir, { bare: true, identity: null });
     execGit(["remote", "add", "origin", remoteDir], repoDir);
   });
 
@@ -164,12 +161,10 @@ describe("records push and pending status (real git)", () => {
     const cloneDir = mkdtempSync(join(tmpdir(), "phax-records-push-clone-"));
     removeTempDir(cloneDir);
     execGit(["clone", "--", remoteDir, cloneDir], tmpdir());
-    disableGitAutoMaintenance(cloneDir);
     // A fresh clone inherits no committer identity, and CI runners set none
     // globally; configure it locally like every other repo this suite commits
     // into, so `commit-tree` does not fail with "empty ident name".
-    execGit(["config", "--local", "user.email", "test@phax.test"], cloneDir);
-    execGit(["config", "--local", "user.name", "phax test"], cloneDir);
+    configureTestRepo(cloneDir, { identity: { name: "phax test", email: "test@phax.test" } });
     await writeRecordCommit(cloneDir, "run-2", "phase-01", "c");
 
     const repoRecords: ResolvedRecordsConfig = {

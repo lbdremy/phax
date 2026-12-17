@@ -21,7 +21,8 @@ import type { ResolvedSecurityConfig } from "../../src/schemas/securityConfig.js
 import { GIT_BOUND_MS, boundedOutput } from "../helpers/boundedSpawn.js";
 import { isolateGit } from "../helpers/isolateGit.js";
 import { phaseStatus } from "../helpers/phaseStatusFixture.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
+import { removeTempDir } from "../helpers/tempGit.js";
+import { initTestRepo } from "../helpers/testRepo.js";
 
 const SKILL_DIR = ".claude/skills/phax-review";
 const SKILL = `${SKILL_DIR}/SKILL.md`;
@@ -71,11 +72,10 @@ describe("code review skill from the run base (real git)", () => {
     restoreGit = isolateGit();
     repo = mkdtempSync(join(tmpdir(), "phax-review-skill-repo-"));
     runPath = mkdtempSync(join(tmpdir(), "phax-review-skill-run-"));
-    git(repo, "init", "-b", "main");
-    disableGitAutoMaintenance(repo);
-    git(repo, "config", "--local", "user.email", "test@phax.test");
-    git(repo, "config", "--local", "user.name", "phax test");
-    git(repo, "config", "--local", "commit.gpgsign", "false");
+    initTestRepo(repo, {
+      initialBranch: "main",
+      identity: { name: "phax test", email: "test@phax.test" },
+    });
   });
 
   afterEach(() => {

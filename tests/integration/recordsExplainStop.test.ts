@@ -35,7 +35,8 @@ import {
   type HeldRun,
   type HeldWorld,
 } from "../helpers/heldRunFixture.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
+import { removeTempDir } from "../helpers/tempGit.js";
+import { initTestRepo } from "../helpers/testRepo.js";
 
 // `phax records explain` on the commits of a stopped phase, on the made-up
 // invoice-export run: phase-02 held (built by codex in X0), phase-03 declared
@@ -316,10 +317,7 @@ describe("explain's address: which trailers name a record", () => {
 
   beforeEach(async () => {
     repoDir = mkdtempSync(join(tmpdir(), "phax-explain-stop-repo-"));
-    git("init", "--initial-branch=main");
-    disableGitAutoMaintenance(repoDir);
-    git("config", "--local", "user.email", "ada@example.test");
-    git("config", "--local", "user.name", "Ada Example");
+    initTestRepo(repoDir, { initialBranch: "main" });
     git("commit", "--allow-empty", "-m", "chore: start");
     await writeRecord("phase-01");
     await writeRecord("phase-02");

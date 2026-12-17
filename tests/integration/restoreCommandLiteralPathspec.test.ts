@@ -5,7 +5,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { buildResumeInstructions } from "../../src/app/resumeInstructions.js";
 import { boundedOutput, GIT_BOUND_MS } from "../helpers/boundedSpawn.js";
 import { isolateGit } from "../helpers/isolateGit.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
+import { removeTempDir } from "../helpers/tempGit.js";
+import { initTestRepo } from "../helpers/testRepo.js";
 
 // SEC-30: a changed protected path named like pathspec magic. The pasted restore
 // command must read it as a file name and leave the rest of the worktree alone.
@@ -52,10 +53,7 @@ beforeEach(() => {
   home = mkdtempSync(join(tmpdir(), "phax-restore-home-"));
   process.env["HOME"] = home;
   repo = mkdtempSync(join(tmpdir(), "phax-restore-repo-"));
-  git("init", "--quiet");
-  disableGitAutoMaintenance(repo);
-  git("config", "user.name", "Test");
-  git("config", "user.email", "test@example.com");
+  initTestRepo(repo, { identity: { name: "Test", email: "test@example.com" } });
   write(MAGIC, "committed\n");
   write(SIBLING, "committed\n");
   git("--literal-pathspecs", "add", "--", MAGIC, SIBLING);

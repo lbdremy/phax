@@ -24,7 +24,8 @@ import type { ResolvedRecordsConfig } from "../../src/schemas/recordsConfig.js";
 import { schemaUrl } from "../../src/schemas/schemaUrl.js";
 import { isolateGit } from "../helpers/isolateGit.js";
 import { directRouting } from "../helpers/routingRecord.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
+import { removeTempDir } from "../helpers/tempGit.js";
+import { initTestRepo } from "../helpers/testRepo.js";
 
 const RUN_ID = "2610270900-by-hand";
 
@@ -77,10 +78,7 @@ describe("readRunReviews (real git)", () => {
     restoreGit = isolateGit();
     fakeGitHub.impl.setVisibility("private");
     repoDir = mkdtempSync(join(tmpdir(), "phax-run-reviews-repo-"));
-    runGit(["init"], repoDir);
-    disableGitAutoMaintenance(repoDir);
-    runGit(["config", "--local", "user.email", "test@phax.test"], repoDir);
-    runGit(["config", "--local", "user.name", "phax test"], repoDir);
+    initTestRepo(repoDir, { identity: { name: "phax test", email: "test@phax.test" } });
     runGit(["commit", "--allow-empty", "-m", "chore: initial commit"], repoDir);
     runFolder = mkdtempSync(join(tmpdir(), "phax-run-reviews-run-"));
   });

@@ -45,7 +45,7 @@ import {
   SESSION,
   useFakeClaude,
 } from "../helpers/projectOnlyHarness.js";
-import { disableGitAutoMaintenance } from "../helpers/tempGit.js";
+import { initTestRepo } from "../helpers/testRepo.js";
 import { FILE_VALID, SPEC, SPEC_PATH } from "../unit/decide/verdictsFixtures.js";
 
 // The harness runs' phase model: no active Codex spoke anchors Opus 4.8, so the
@@ -276,10 +276,7 @@ async function driveFirstTurn(): Promise<void> {
   mkdirSync(phaseFolder, { recursive: true });
   const git = (...args: string[]) =>
     boundedOutput("git", args, { boundMs: GIT_BOUND_MS, cwd: worktree });
-  git("init", "--initial-branch=main");
-  disableGitAutoMaintenance(worktree);
-  git("config", "--local", "user.email", "ada@example.test");
-  git("config", "--local", "user.name", "Ada Example");
+  initTestRepo(worktree, { initialBranch: "main" });
   writeFileSync(join(worktree, ".gitignore"), ".phax-context/\n");
   writeFileSync(join(worktree, "invoiceRow.ts"), "export const header = 'invoice_no';\n");
   git("add", "-A");

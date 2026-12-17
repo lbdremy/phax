@@ -38,7 +38,8 @@ import type { PhaxPlan, PhaxPlanPhase } from "../../src/schemas/phaxPlan.js";
 import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import { makeFakeProviderCli, type FakeProviderCli } from "../helpers/fakeProviderCli.js";
 import { isolateGit } from "../helpers/isolateGit.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
+import { removeTempDir } from "../helpers/tempGit.js";
+import { initTestRepo } from "../helpers/testRepo.js";
 import {
   VIBE3_EXPORT_SHORT,
   VIBE3_SESSION_ID,
@@ -118,10 +119,7 @@ beforeEach(() => {
   mkdirSync(stateRoot, { recursive: true });
   const git = (...args: string[]) =>
     boundedOutput("git", args, { boundMs: GIT_BOUND_MS, cwd: repoRoot });
-  git("init", "--initial-branch=main");
-  disableGitAutoMaintenance(repoRoot);
-  git("config", "--local", "user.email", "ada@example.test");
-  git("config", "--local", "user.name", "Ada Example");
+  initTestRepo(repoRoot, { initialBranch: "main" });
   writeFileSync(join(repoRoot, ".gitignore"), ".phax-context/\n");
   writeFileSync(join(repoRoot, "src", "keep.ts"), "export const keep = 1;\n");
   writeFileSync(join(repoRoot, "scripts", "gate.mjs"), GATE_SCRIPT);

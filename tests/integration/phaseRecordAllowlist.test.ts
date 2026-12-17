@@ -6,7 +6,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Effect, Layer } from "effect";
 import { GIT_BOUND_MS, boundedOutput } from "../helpers/boundedSpawn.js";
 import { isolateGit } from "../helpers/isolateGit.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
+import { removeTempDir } from "../helpers/tempGit.js";
+import { initTestRepo } from "../helpers/testRepo.js";
 import { NodeGitLayer } from "../../src/infra/git.js";
 import { NodeFileSystemLayer } from "../../src/infra/fs.js";
 import { makeFakeGitHub } from "../../src/infra/fakes/github.js";
@@ -115,10 +116,7 @@ describe("phase record allowlist (SEC-02)", () => {
   beforeEach(async () => {
     restoreGit = isolateGit();
     repoDir = mkdtempSync(join(tmpdir(), "phax-record-allowlist-repo-"));
-    git(["init"], repoDir);
-    disableGitAutoMaintenance(repoDir);
-    git(["config", "--local", "user.email", "test@phax.test"], repoDir);
-    git(["config", "--local", "user.name", "phax test"], repoDir);
+    initTestRepo(repoDir, { identity: { name: "phax test", email: "test@phax.test" } });
     await writeFile(join(repoDir, "README.md"), "# test\n");
     git(["add", "."], repoDir);
     git(["commit", "-m", "chore: initial commit"], repoDir);

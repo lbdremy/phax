@@ -19,7 +19,8 @@ import {
 } from "../../src/app/writeRecord.js";
 import type { ResolvedRecordsConfig } from "../../src/schemas/recordsConfig.js";
 import { currentSchemaUrl } from "../../src/schemas/persisted.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
+import { removeTempDir } from "../helpers/tempGit.js";
+import { initTestRepo } from "../helpers/testRepo.js";
 import {
   VIBE3_EXPORT_LONG,
   VIBE3_EXPORT_SHORT,
@@ -71,10 +72,7 @@ describe("writeRecord", () => {
 
   beforeEach(async () => {
     repoDir = mkdtempSync(join(tmpdir(), "phax-write-record-repo-"));
-    git(["init"], repoDir);
-    disableGitAutoMaintenance(repoDir);
-    git(["config", "--local", "user.email", "test@phax.test"], repoDir);
-    git(["config", "--local", "user.name", "phax test"], repoDir);
+    initTestRepo(repoDir, { identity: { name: "phax test", email: "test@phax.test" } });
     await writeFile(join(repoDir, "README.md"), "# test\n");
     git(["add", "."], repoDir);
     git(["commit", "-m", "chore: initial commit"], repoDir);
@@ -85,10 +83,7 @@ describe("writeRecord", () => {
     // `repo` destination writes into — a plain repo is enough since
     // writeRecord only ever drives the tree-only plumbing against it.
     recordsCloneDir = mkdtempSync(join(tmpdir(), "phax-write-record-clone-"));
-    git(["init"], recordsCloneDir);
-    disableGitAutoMaintenance(recordsCloneDir);
-    git(["config", "--local", "user.email", "test@phax.test"], recordsCloneDir);
-    git(["config", "--local", "user.name", "phax test"], recordsCloneDir);
+    initTestRepo(recordsCloneDir, { identity: { name: "phax test", email: "test@phax.test" } });
 
     fakeGitHub.impl.setVisibility("private");
     fakeGitHub.impl.calls.length = 0;

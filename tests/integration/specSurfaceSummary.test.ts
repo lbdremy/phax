@@ -16,7 +16,8 @@ import { NodeGitLayer } from "../../src/infra/git.js";
 import { type SpecDocumentV0_25_0Value, withSchemaUrl } from "../../src/schemas/persisted.js";
 import { schemaUrl } from "../../src/schemas/schemaUrl.js";
 import type { SpecDocument } from "../../src/schemas/specDocument.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
+import { removeTempDir } from "../helpers/tempGit.js";
+import { initTestRepo } from "../helpers/testRepo.js";
 
 // Real-git acceptance for surface-summary §8: a current sidecar missing a
 // summary is an invalid sidecar, a 0.25.0 sidecar waits for migration, and an
@@ -167,10 +168,10 @@ beforeEach(() => {
   vi.stubEnv("GIT_CONFIG_GLOBAL", join(configDir, "gitconfig"));
   vi.stubEnv("GIT_CONFIG_NOSYSTEM", "1");
   repoDir = mkdtempSync(join(tmpdir(), "phax-surface-summary-"));
-  git(["init", "-q", "-b", "main"]);
-  disableGitAutoMaintenance(repoDir);
-  git(["config", "--local", "user.name", OPERATOR]);
-  git(["config", "--local", "user.email", "ada@example.test"]);
+  initTestRepo(repoDir, {
+    initialBranch: "main",
+    identity: { name: OPERATOR, email: "ada@example.test" },
+  });
   writeRepoFile("README.md", "fixture\n");
   commitAll("init");
 });

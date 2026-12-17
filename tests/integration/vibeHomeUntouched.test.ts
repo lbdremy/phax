@@ -27,7 +27,8 @@ import { currentSchemaUrl, withSchemaUrl } from "../../src/schemas/persisted.js"
 import type { PhaxPlanPhase } from "../../src/schemas/phaxPlan.js";
 import { phaseStatusFile } from "../helpers/phaseStatusFixture.js";
 import { runStatus } from "../helpers/runStatusFixture.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
+import { removeTempDir } from "../helpers/tempGit.js";
+import { initTestRepo } from "../helpers/testRepo.js";
 import {
   VIBE3_EXPORT_SHORT,
   vibe3Assistant,
@@ -112,11 +113,7 @@ beforeEach(() => {
   worktree = join(root, "worktrees", "invoice-export", "phase-03");
   runPath = join(root, "runs", "invoice-export");
   phaseFolder = join(runPath, "phase-03");
-  mkdirSync(worktree, { recursive: true });
-  git("init", "--initial-branch=main");
-  disableGitAutoMaintenance(worktree);
-  git("config", "--local", "user.email", "ada@example.test");
-  git("config", "--local", "user.name", "Ada Example");
+  initTestRepo(worktree, { initialBranch: "main" });
   writeFileSync(join(worktree, ".gitignore"), ".phax-context/\n");
   mkdirSync(join(worktree, "src"));
   writeFileSync(join(worktree, "src", "invoiceRow.ts"), "export const header = 'invoice_no';\n");
