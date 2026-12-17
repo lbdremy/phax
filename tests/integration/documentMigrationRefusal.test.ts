@@ -15,7 +15,8 @@ import { makeRootedNodeFileSystemLayer } from "../../src/infra/fs.js";
 import { NodeGitLayer } from "../../src/infra/git.js";
 import { type SpecDocumentV0_17_0Value, withSchemaUrl } from "../../src/schemas/persisted.js";
 import { schemaUrl } from "../../src/schemas/schemaUrl.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
+import { removeTempDir } from "../helpers/tempGit.js";
+import { initTestRepo } from "../helpers/testRepo.js";
 
 // Real-git acceptance for spec artifact-decide §8 'Approve, reopen and decide
 // wait for migration' (decide is plan C) — §5.54: while one live sidecar is
@@ -128,10 +129,10 @@ beforeEach(async () => {
   vi.stubEnv("GIT_CONFIG_GLOBAL", join(configDir, "gitconfig"));
   vi.stubEnv("GIT_CONFIG_NOSYSTEM", "1");
   repoDir = mkdtempSync(join(tmpdir(), "phax-migration-refusal-"));
-  git(["init", "-q", "-b", "main"]);
-  disableGitAutoMaintenance(repoDir);
-  git(["config", "--local", "user.name", OPERATOR]);
-  git(["config", "--local", "user.email", "ada@example.test"]);
+  initTestRepo(repoDir, {
+    initialBranch: "main",
+    identity: { name: OPERATOR, email: "ada@example.test" },
+  });
 
   writeCurrentSpec(CACHE_KEYS, "Cache keys");
   writeCurrentSpec(PLAN_PRUNE, "Plan prune");

@@ -26,7 +26,8 @@ import { currentSchemaUrl, withSchemaUrl } from "../../src/schemas/persisted.js"
 import { encodeRegistryFile, type RegistryEntry } from "../../src/schemas/registry.js";
 import { isolateGit } from "../helpers/isolateGit.js";
 import { phaxHomeEnv } from "../helpers/isolatePhaxHome.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
+import { removeTempDir } from "../helpers/tempGit.js";
+import { initTestRepo } from "../helpers/testRepo.js";
 import { memoryIo } from "../unit/commandLibrary/commander/support/memoryIo.js";
 import {
   type BoundedExit,
@@ -82,17 +83,10 @@ function sha256(path: string): string {
 }
 
 function initRepo(root: string, config: Record<string, unknown>): void {
-  mkdirSync(root);
-  boundedOutput("git", ["init", "-q", "-b", "main"], { boundMs: GIT_BOUND_MS, cwd: root });
-  disableGitAutoMaintenance(root);
   // isolateGit leaves no identity: the fixture's commit names its own.
-  boundedOutput("git", ["config", "--local", "user.name", "Ada Example"], {
-    boundMs: GIT_BOUND_MS,
-    cwd: root,
-  });
-  boundedOutput("git", ["config", "--local", "user.email", "ada@example.test"], {
-    boundMs: GIT_BOUND_MS,
-    cwd: root,
+  initTestRepo(root, {
+    initialBranch: "main",
+    identity: { name: "Ada Example", email: "ada@example.test" },
   });
   writeFileSync(
     join(root, "phax.json"),
@@ -164,8 +158,7 @@ beforeAll(() => {
   });
   // A directory with no phax.json, for the commands that refuse without one.
   bare = join(base, "bare");
-  mkdirSync(bare);
-  boundedOutput("git", ["init", "-q", "-b", "main"], { boundMs: GIT_BOUND_MS, cwd: bare });
+  initTestRepo(bare, { initialBranch: "main", identity: null });
 
   // A kept run with no cost ledger.
   const entry: RegistryEntry = {
@@ -380,8 +373,7 @@ describe("skills install failing part way", () => {
     cpSync(join(bundleRoot, first.sourceDir), join(partial, first.sourceDir), { recursive: true });
     // A repository, so the files installed are named from its root.
     const project = join(base, "partial-project");
-    mkdirSync(project);
-    boundedOutput("git", ["init", "-q", "-b", "main"], { boundMs: GIT_BOUND_MS, cwd: project });
+    initTestRepo(project, { initialBranch: "main", identity: null });
 
     const program = defineProgram({
       name: "phax",

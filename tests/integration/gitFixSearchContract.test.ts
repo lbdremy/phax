@@ -9,7 +9,8 @@ import { NodeGitLayer } from "../../src/infra/git.js";
 import { makeFakeGit } from "../../src/infra/fakes/git.js";
 import { Git, type GitError, type GitOps } from "../../src/ports/git.js";
 import { isolateGit } from "../helpers/isolateGit.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
+import { removeTempDir } from "../helpers/tempGit.js";
+import { initTestRepo } from "../helpers/testRepo.js";
 
 interface CommitInput {
   readonly parents: readonly string[];
@@ -47,10 +48,10 @@ function makeRepo(prefix: string): { root: string; repo: string; restore: () => 
   const restoreGit = isolateGit();
   const root = mkdtempSync(join(tmpdir(), prefix));
   const repo = join(root, "repo");
-  sh(["init", "-q", "-b", "main", repo], root);
-  disableGitAutoMaintenance(repo);
-  sh(["config", "--local", "user.name", "Fiona Fixer"], repo);
-  sh(["config", "--local", "user.email", "fiona@fix.test"], repo);
+  initTestRepo(repo, {
+    initialBranch: "main",
+    identity: { name: "Fiona Fixer", email: "fiona@fix.test" },
+  });
   return {
     root,
     repo,

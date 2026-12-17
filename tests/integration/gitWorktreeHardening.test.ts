@@ -16,7 +16,8 @@ import { NodeGitLayer, makeNodeGitLayer } from "../../src/infra/git.js";
 import { Git, GitError, type GitOps } from "../../src/ports/git.js";
 import { GIT_BOUND_MS, boundedOutput, boundedSpawn } from "../helpers/boundedSpawn.js";
 import { isolateGit } from "../helpers/isolateGit.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
+import { removeTempDir } from "../helpers/tempGit.js";
+import { initTestRepo } from "../helpers/testRepo.js";
 
 // The rooted git adapter against real git: every call in a phase worktree runs
 // with no hook and no fsmonitor, after its .git pointer is checked; calls in
@@ -81,14 +82,9 @@ beforeEach(() => {
   repo = join(root, "repo");
   state = join(root, "state");
   markers = join(root, "markers");
-  mkdirSync(repo);
   mkdirSync(state);
   mkdirSync(markers);
-  gitIn(repo, "init", "--initial-branch=main");
-  disableGitAutoMaintenance(repo);
-  gitIn(repo, "config", "--local", "user.email", "ada@example.test");
-  gitIn(repo, "config", "--local", "user.name", "Ada Example");
-  gitIn(repo, "config", "--local", "commit.gpgsign", "false");
+  initTestRepo(repo, { initialBranch: "main" });
   // husky's layout: the hooks are tracked files under .husky.
   gitIn(repo, "config", "--local", "core.hooksPath", ".husky");
   writeIn(repo, ".gitignore", ".phax-context/\n");

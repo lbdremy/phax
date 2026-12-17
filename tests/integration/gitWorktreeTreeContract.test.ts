@@ -17,7 +17,8 @@ import { makeFakeGit } from "../../src/infra/fakes/git.js";
 import { Git, type GitError, type GitOps } from "../../src/ports/git.js";
 import { GIT_BOUND_MS, boundedOutput } from "../helpers/boundedSpawn.js";
 import { isolateGit } from "../helpers/isolateGit.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
+import { removeTempDir } from "../helpers/tempGit.js";
+import { initTestRepo } from "../helpers/testRepo.js";
 
 // The Git port's worktree trees, as the before-gate runner reads them: the
 // whole worktree as a tree, the paths two trees differ in, a restore from one
@@ -63,10 +64,10 @@ function realWorld(): World {
     mkdirSync(dirname(join(worktree, path)), { recursive: true });
     writeFileSync(join(worktree, path), content);
   };
-  git("init", "--initial-branch=main");
-  disableGitAutoMaintenance(worktree);
-  git("config", "--local", "user.email", "ada@example.test");
-  git("config", "--local", "user.name", "Ada Example");
+  initTestRepo(worktree, {
+    initialBranch: "main",
+    identity: { name: "Ada Example", email: "ada@example.test" },
+  });
   for (const [path, content] of Object.entries(BASE)) write(path, content);
   git("add", "-A");
   git("commit", "-m", "base");

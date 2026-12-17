@@ -14,7 +14,8 @@ import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import { isolateGit } from "../helpers/isolateGit.js";
 import { phaxHomeEnv } from "../helpers/isolatePhaxHome.js";
 import { phaseStatusFile } from "../helpers/phaseStatusFixture.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
+import { removeTempDir } from "../helpers/tempGit.js";
+import { initTestRepo } from "../helpers/testRepo.js";
 import {
   type BoundedExit,
   CLI_BOUND_MS,
@@ -97,12 +98,11 @@ process.stdin.on("end", () => { process.stdout.write(${JSON.stringify(JSON.strin
 }
 
 function initRepo(root: string, config: Record<string, unknown>): void {
-  mkdirSync(root);
-  git(root, "init", "-q", "-b", "main");
-  disableGitAutoMaintenance(root);
   // isolateGit leaves no identity: the fixture's commit names its own.
-  git(root, "config", "--local", "user.name", "Ada Example");
-  git(root, "config", "--local", "user.email", "ada@example.test");
+  initTestRepo(root, {
+    initialBranch: "main",
+    identity: { name: "Ada Example", email: "ada@example.test" },
+  });
   write(root, "phax.json", JSON.stringify(config));
   git(root, "add", "-A");
   git(root, "commit", "-q", "-m", "initial");

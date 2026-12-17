@@ -19,6 +19,7 @@ import { schemaUrl } from "../../src/schemas/schemaUrl.js";
 import { SURFACE_SUMMARY_PLACEHOLDER } from "../../src/schemas/specDocument.js";
 import { approvalRecordPathFor } from "../../src/domain/artifact/approvalRecordFile.js";
 import { withSchemaUrl } from "../../src/schemas/persisted.js";
+import { initTestRepo } from "../helpers/testRepo.js";
 
 const LAYER = Layer.merge(NodeFileSystemLayer, NodeGitLayer);
 const NOW = "2026-08-14T12:00:00.000Z";
@@ -105,14 +106,7 @@ function run(
 
 beforeEach(() => {
   repoDir = mkdtempSync(join(tmpdir(), "phax-complete-run-artifacts-"));
-  git(["init"]);
-  git(["config", "--local", "user.email", "test@phax.test"]);
-  git(["config", "--local", "user.name", "phax test"]);
-  // `git commit` otherwise spawns a detached `git maintenance run --auto`,
-  // which can still be writing into .git when afterEach removes the tree —
-  // the teardown then fails with ENOTEMPTY.
-  git(["config", "--local", "maintenance.auto", "false"]);
-  git(["config", "--local", "gc.auto", "0"]);
+  initTestRepo(repoDir, { identity: { name: "phax test", email: "test@phax.test" } });
   writeRepoFile("README.md", "# fixture\n");
   commitAll();
 });

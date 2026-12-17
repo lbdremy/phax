@@ -16,7 +16,8 @@ import { decodePlanDocumentV0_38_0 } from "../../src/schemas/history/plan-docume
 import type { PlanDocument } from "../../src/schemas/planDocument.js";
 import { schemaUrl } from "../../src/schemas/schemaUrl.js";
 import { phaxCall } from "../helpers/runnerCall.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
+import { removeTempDir } from "../helpers/tempGit.js";
+import { initTestRepo } from "../helpers/testRepo.js";
 import { validDocuments, withKey, withoutGateProfile } from "../unit/schemasPackage/documents.js";
 
 // `phax artifact migrate-documents --gate-profile <id>` (q-older-sidecar,
@@ -101,10 +102,10 @@ beforeEach(() => {
   vi.stubEnv("GIT_CONFIG_NOSYSTEM", "1");
   vi.stubEnv("HOME", configDir);
   repoDir = realpathSync(mkdtempSync(join(tmpdir(), "phax-migrate-gate-profile-")));
-  git(["init", "-q", "-b", "main"]);
-  disableGitAutoMaintenance(repoDir);
-  git(["config", "--local", "user.name", "Ada Lovelace"]);
-  git(["config", "--local", "user.email", "ada@example.test"]);
+  initTestRepo(repoDir, {
+    initialBranch: "main",
+    identity: { name: "Ada Lovelace", email: "ada@example.test" },
+  });
   writeRepoFile(
     "phax.json",
     JSON.stringify({

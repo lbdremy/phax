@@ -1,5 +1,5 @@
 import { Effect, Layer, Result } from "effect";
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -13,7 +13,8 @@ import { makeNodeGitLayer, NodeGitLayer } from "../../src/infra/git.js";
 import { Git, type GitOps } from "../../src/ports/git.js";
 import { GIT_BOUND_MS, boundedOutput } from "../helpers/boundedSpawn.js";
 import { isolateGit } from "../helpers/isolateGit.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
+import { removeTempDir } from "../helpers/tempGit.js";
+import { initTestRepo } from "../helpers/testRepo.js";
 
 // One suite, run against the fake and the real git adapter: ensureInfoExclude
 // appends its line once, a second call adds nothing, and the path is then
@@ -52,12 +53,7 @@ const gitIn = (cwd: string, ...args: string[]): string =>
 function realRepo(): string {
   root = realpathSync(mkdtempSync(join(tmpdir(), "phax-info-exclude-")));
   const repo = join(root, "repo");
-  mkdirSync(repo);
-  gitIn(repo, "init", "--initial-branch=main");
-  disableGitAutoMaintenance(repo);
-  gitIn(repo, "config", "--local", "user.email", "ada@example.test");
-  gitIn(repo, "config", "--local", "user.name", "Ada Example");
-  gitIn(repo, "config", "--local", "commit.gpgsign", "false");
+  initTestRepo(repo, { initialBranch: "main" });
   writeFileSync(join(repo, "keep.ts"), "export const keep = 1;\n");
   gitIn(repo, "add", "-A");
   gitIn(repo, "commit", "-m", "chore: start");

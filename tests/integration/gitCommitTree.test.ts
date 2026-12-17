@@ -13,7 +13,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Effect, Result } from "effect";
 import { NodeGitLayer } from "../../src/infra/git.js";
 import { Git, GitError, type GitOps } from "../../src/ports/git.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
+import { removeTempDir } from "../helpers/tempGit.js";
+import { initTestRepo } from "../helpers/testRepo.js";
 
 // commitTree and diffTrees against a temporary repository whose git identity
 // is the made-up Ada Example, with its own hooks directory.
@@ -47,11 +48,7 @@ const realIndex = (): string => `${git("ls-files", "--stage")}\n${git("diff", "-
 beforeEach(() => {
   repo = realpathSync(mkdtempSync(join(tmpdir(), "phax-git-commit-tree-test-")));
   hooks = join(repo, ".hooks-under-test");
-  git("init", "--initial-branch=main");
-  disableGitAutoMaintenance(repo);
-  git("config", "--local", "user.email", "ada@example.test");
-  git("config", "--local", "user.name", "Ada Example");
-  git("config", "--local", "commit.gpgsign", "false");
+  initTestRepo(repo, { initialBranch: "main" });
   mkdirSync(hooks);
   git("config", "--local", "core.hooksPath", hooks);
   write(".gitignore", ".phax-context/\n.hooks-under-test/\n");

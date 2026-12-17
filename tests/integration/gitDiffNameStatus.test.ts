@@ -8,7 +8,8 @@ import { Effect, Result } from "effect";
 import { NodeGitLayer } from "../../src/infra/git.js";
 import { Git, GitError } from "../../src/ports/git.js";
 import type { BranchName, WorktreePath } from "../../src/domain/branded.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
+import { removeTempDir } from "../helpers/tempGit.js";
+import { initTestRepo } from "../helpers/testRepo.js";
 
 function runGit(args: readonly string[], cwd: string): void {
   boundedOutput("git", args, { boundMs: GIT_BOUND_MS, cwd });
@@ -19,10 +20,7 @@ describe("NodeGitLayer.diffNameStatus", () => {
 
   beforeEach(async () => {
     repoDir = mkdtempSync(join(tmpdir(), "phax-git-diff-test-"));
-    runGit(["init"], repoDir);
-    disableGitAutoMaintenance(repoDir);
-    runGit(["config", "--local", "user.email", "test@phax.test"], repoDir);
-    runGit(["config", "--local", "user.name", "phax test"], repoDir);
+    initTestRepo(repoDir, { identity: { name: "phax test", email: "test@phax.test" } });
 
     // Initial commit so HEAD^ is valid on the next commit
     await writeFile(join(repoDir, "README.md"), "# test\n");
@@ -171,15 +169,12 @@ describe("NodeGitLayer.remoteExists and pushBranch", () => {
     repoDir = mkdtempSync(join(tmpdir(), "phax-git-push-test-"));
     bareRemoteDir = mkdtempSync(join(tmpdir(), "phax-git-push-remote-"));
 
-    boundedOutput("git", ["init", "--bare", "-b", "main"], {
-      boundMs: GIT_BOUND_MS,
-      cwd: bareRemoteDir,
-    });
-    disableGitAutoMaintenance(bareRemoteDir);
+    initTestRepo(bareRemoteDir, { initialBranch: "main", bare: true, identity: null });
 
-    runGit(["init", "-b", "main"], repoDir);
-    runGit(["config", "--local", "user.email", "test@phax.test"], repoDir);
-    runGit(["config", "--local", "user.name", "phax test"], repoDir);
+    initTestRepo(repoDir, {
+      initialBranch: "main",
+      identity: { name: "phax test", email: "test@phax.test" },
+    });
     runGit(["remote", "add", "origin", bareRemoteDir], repoDir);
 
     await writeFile(join(repoDir, "README.md"), "# test\n");

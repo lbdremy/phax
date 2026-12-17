@@ -14,7 +14,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Effect } from "effect";
 import { NodeGitLayer } from "../../src/infra/git.js";
 import { Git, type GitOps } from "../../src/ports/git.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
+import { removeTempDir } from "../helpers/tempGit.js";
+import { initTestRepo } from "../helpers/testRepo.js";
 
 const withGit = <A>(f: (ops: GitOps) => Effect.Effect<A, unknown>): Promise<A> =>
   Effect.runPromise(Effect.flatMap(Git, f).pipe(Effect.provide(NodeGitLayer)));
@@ -37,10 +38,7 @@ const read = (path: string): string => readFileSync(join(repo, path), "utf8");
 
 beforeEach(() => {
   repo = realpathSync(mkdtempSync(join(tmpdir(), "phax-git-snapshot-test-")));
-  git("init", "--initial-branch=main");
-  disableGitAutoMaintenance(repo);
-  git("config", "--local", "user.email", "ada@example.test");
-  git("config", "--local", "user.name", "Ada Example");
+  initTestRepo(repo, { initialBranch: "main" });
   write(".gitignore", ".phax-context/\n*.log\nbuild/\n");
   write("src/invoiceRow.ts", "export const columns = ['invoice_no'];\n");
   write("src/creditNote.ts", "export const credit = 1;\n");

@@ -62,7 +62,8 @@ import { processOutput } from "../helpers/processOutput.js";
 import { recordedHandoffIn } from "../helpers/recordedHandoff.js";
 import { runnerCall } from "../helpers/runnerCall.js";
 import { RECORDED_RUN } from "../helpers/runStatusFixture.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
+import { removeTempDir } from "../helpers/tempGit.js";
+import { initTestRepo } from "../helpers/testRepo.js";
 import { testHome } from "../helpers/testHome.js";
 
 const NAMESPACE = "example";
@@ -155,12 +156,8 @@ beforeEach(() => {
   repoRoot = join(root, "repo");
   stateRoot = join(root, "state");
   phaxHome = join(root, "phax-home");
-  for (const dir of [repoRoot, stateRoot, phaxHome]) mkdirSync(dir);
-  gitIn(repoRoot, "init", "--initial-branch=main");
-  disableGitAutoMaintenance(repoRoot);
-  gitIn(repoRoot, "config", "--local", "user.email", "ada@example.test");
-  gitIn(repoRoot, "config", "--local", "user.name", "Ada Example");
-  gitIn(repoRoot, "config", "--local", "commit.gpgsign", "false");
+  for (const dir of [stateRoot, phaxHome]) mkdirSync(dir);
+  initTestRepo(repoRoot, { initialBranch: "main" });
   writeIn(repoRoot, ".gitignore", ".phax-context/\n");
   writeIn(
     repoRoot,

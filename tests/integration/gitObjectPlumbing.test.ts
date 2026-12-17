@@ -8,7 +8,8 @@ import { Effect, Result } from "effect";
 import { NodeGitLayer } from "../../src/infra/git.js";
 import { Git, type GitError, type GitOps, type WriteTreeCommitInput } from "../../src/ports/git.js";
 import { decodeBranchName, type BranchName } from "../../src/domain/branded.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
+import { removeTempDir } from "../helpers/tempGit.js";
+import { initTestRepo } from "../helpers/testRepo.js";
 
 const RECORDS_BRANCH = ((): BranchName => {
   const decoded = decodeBranchName("phax/records/v1");
@@ -39,10 +40,7 @@ describe("NodeGitLayer object plumbing", () => {
 
   beforeEach(async () => {
     repoDir = mkdtempSync(join(tmpdir(), "phax-git-object-plumbing-"));
-    git(["init"], repoDir);
-    disableGitAutoMaintenance(repoDir);
-    git(["config", "--local", "user.email", "test@phax.test"], repoDir);
-    git(["config", "--local", "user.name", "phax test"], repoDir);
+    initTestRepo(repoDir, { identity: { name: "phax test", email: "test@phax.test" } });
     await writeFile(join(repoDir, "README.md"), "# test\n");
     git(["add", "."], repoDir);
     git(["commit", "-m", "chore: initial commit"], repoDir);

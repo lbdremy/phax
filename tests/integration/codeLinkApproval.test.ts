@@ -24,10 +24,10 @@ import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import { isolateGit } from "../helpers/isolateGit.js";
 import { phaxCall } from "../helpers/runnerCall.js";
 import { removeTempDir } from "../helpers/tempGit.js";
+import { initTestRepo } from "../helpers/testRepo.js";
 
 const SPEC = "docs/specs/2611181000-garden-sync.md";
 const PLAN = "docs/plans/2611181001-garden-sync-plan.md";
-const OPERATOR = "Ada Example";
 
 const SPEC_MD = `---
 status: Draft
@@ -111,11 +111,6 @@ function sh(cwd: string, args: readonly string[]): string {
   return boundedOutput("git", [...args], { cwd, boundMs: GIT_BOUND_MS }).trim();
 }
 
-function identify(cwd: string): void {
-  sh(cwd, ["config", "--local", "user.name", OPERATOR]);
-  sh(cwd, ["config", "--local", "user.email", "ada@example.test"]);
-}
-
 function write(rel: string, content: string): void {
   const abs = join(processRepo, rel);
   mkdirSync(dirname(abs), { recursive: true });
@@ -152,11 +147,8 @@ beforeEach(() => {
   process.env["HOME"] = join(base, "home");
   mkdirSync(process.env["HOME"]);
   processRepo = join(base, "process");
-  mkdirSync(join(processRepo, "code"), { recursive: true });
-  sh(processRepo, ["init", "-q", "-b", "main"]);
-  sh(join(processRepo, "code"), ["init", "-q", "-b", "main"]);
-  identify(processRepo);
-  identify(join(processRepo, "code"));
+  initTestRepo(processRepo, { initialBranch: "main" });
+  initTestRepo(join(processRepo, "code"), { initialBranch: "main" });
   process.chdir(processRepo);
 });
 

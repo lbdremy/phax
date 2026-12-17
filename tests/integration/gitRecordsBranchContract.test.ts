@@ -9,7 +9,8 @@ import { makeFakeGit } from "../../src/infra/fakes/git.js";
 import { Git, type GitError, type GitOps } from "../../src/ports/git.js";
 import { decodeBranchName, type BranchName } from "../../src/domain/branded.js";
 import { isolateGit } from "../helpers/isolateGit.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
+import { removeTempDir } from "../helpers/tempGit.js";
+import { initTestRepo } from "../helpers/testRepo.js";
 
 const BRANCH: BranchName = Result.getOrThrow(decodeBranchName("phax/records/v1"));
 const BRANCH_REF = `refs/heads/${BRANCH}`;
@@ -62,11 +63,8 @@ function realWorld(): World {
   const root = mkdtempSync(join(tmpdir(), "phax-git-records-contract-"));
   const remoteDir = join(root, "remote.git");
   const repo = join(root, "repo");
-  sh(["init", "--bare", remoteDir], root);
-  sh(["init", repo], root);
-  for (const dir of [remoteDir, repo]) disableGitAutoMaintenance(dir);
-  sh(["config", "--local", "user.name", "Rita Replayer"], repo);
-  sh(["config", "--local", "user.email", "rita@replay.test"], repo);
+  initTestRepo(remoteDir, { bare: true, identity: null });
+  initTestRepo(repo, { identity: { name: "Rita Replayer", email: "rita@replay.test" } });
   sh(["remote", "add", "origin", remoteDir], repo);
 
   return {

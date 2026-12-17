@@ -54,7 +54,8 @@ import { liftFixturePhaxPlanToCurrent } from "../helpers/liftFixturePhaxPlan.js"
 import { isolateGit } from "../helpers/isolateGit.js";
 import { clearedPlan } from "../helpers/clearPlan.js";
 import { planMdFor } from "../helpers/planMarkdown.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
+import { removeTempDir } from "../helpers/tempGit.js";
+import { initTestRepo } from "../helpers/testRepo.js";
 import { processOutput } from "../helpers/processOutput.js";
 import { checkedHome } from "../helpers/testHome.js";
 import { RECORDED_RUN } from "../helpers/runStatusFixture.js";
@@ -395,11 +396,8 @@ describe("compliance review entry by hand (real git)", () => {
     fakeGitHub.impl.setVisibility("private");
     repoDir = mkdtempSync(join(tmpdir(), "phax-compliance-hand-repo-"));
     remoteDir = mkdtempSync(join(tmpdir(), "phax-compliance-hand-remote-"));
-    runGit(["init", "--bare"], remoteDir);
-    runGit(["init"], repoDir);
-    disableGitAutoMaintenance(repoDir);
-    runGit(["config", "--local", "user.email", "test@phax.test"], repoDir);
-    runGit(["config", "--local", "user.name", "phax test"], repoDir);
+    initTestRepo(remoteDir, { bare: true, identity: null });
+    initTestRepo(repoDir, { identity: { name: "phax test", email: "test@phax.test" } });
     await writeFile(join(repoDir, "README.md"), "# test\n");
     runGit(["add", "."], repoDir);
     runGit(["commit", "-m", "chore: initial commit"], repoDir);
@@ -660,10 +658,7 @@ describe("compliance review entry by hand (real git)", () => {
         removeTempDir(home);
       };
       projectA = mkdtempSync(join(tmpdir(), "phax-compliance-hand-a-"));
-      runGit(["init"], projectA);
-      disableGitAutoMaintenance(projectA);
-      runGit(["config", "--local", "user.email", "test@phax.test"], projectA);
-      runGit(["config", "--local", "user.name", "phax test"], projectA);
+      initTestRepo(projectA, { identity: { name: "phax test", email: "test@phax.test" } });
       writeFileSync(join(projectA, "phax.json"), phaxJson("project-a"));
       runGit(["add", "."], projectA);
       runGit(["commit", "-m", "chore: initial commit"], projectA);

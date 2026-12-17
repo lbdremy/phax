@@ -46,7 +46,8 @@ import { isolateGit } from "../helpers/isolateGit.js";
 import { isolatePhaxHome, phaxHomeEnv } from "../helpers/isolatePhaxHome.js";
 import { parseJsonObject } from "../helpers/legacyRunFixture.js";
 import { createRecordedRun, type RecordedRun } from "../helpers/recordedRunFixture.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
+import { removeTempDir } from "../helpers/tempGit.js";
+import { initTestRepo } from "../helpers/testRepo.js";
 
 // HOME goes to a temporary folder, so nothing reaches the developer's dotfiles.
 vi.mock("node:os", async (importOriginal) =>
@@ -205,11 +206,10 @@ describe("a 0.47 project is refused before any other check (ac-older-refused)", 
     const phaxHome = tempDir("phax-older-config-home-");
     const git = (...args: string[]) =>
       boundedOutput("git", args, { boundMs: GIT_BOUND_MS, cwd: repo });
-    git("init", "-q", "-b", "main");
-    disableGitAutoMaintenance(repo);
-    git("config", "--local", "user.email", "gardener@example.test");
-    git("config", "--local", "user.name", "Gardener");
-    git("config", "--local", "commit.gpgsign", "false");
+    initTestRepo(repo, {
+      initialBranch: "main",
+      identity: { name: "Gardener", email: "gardener@example.test" },
+    });
     writeFileSync(join(repo, "phax.json"), olderPhaxJson("garden"));
     writeFileSync(join(repo, "plan.md"), APPROVED_PLAN);
     writeFileSync(join(repo, "phax.local.json"), olderLocalJson(stateRoot));
