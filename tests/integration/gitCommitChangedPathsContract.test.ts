@@ -8,7 +8,8 @@ import { NodeGitLayer } from "../../src/infra/git.js";
 import { makeFakeGit } from "../../src/infra/fakes/git.js";
 import { Git, type GitError, type GitOps } from "../../src/ports/git.js";
 import { isolateGit } from "../helpers/isolateGit.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
+import { removeTempDir } from "../helpers/tempGit.js";
+import { initTestRepo } from "../helpers/testRepo.js";
 
 /** One backend under test, plus a setup helper. */
 interface World {
@@ -43,10 +44,7 @@ function realWorld(): World {
   const restoreGit = isolateGit();
   const root = mkdtempSync(join(tmpdir(), "phax-git-changed-paths-"));
   const repo = join(root, "repo");
-  sh(["init", repo], root);
-  disableGitAutoMaintenance(repo);
-  sh(["config", "--local", "user.name", "Rita Replayer"], repo);
-  sh(["config", "--local", "user.email", "rita@replay.test"], repo);
+  initTestRepo(repo, { identity: { name: "Rita Replayer", email: "rita@replay.test" } });
   return {
     repo,
     run: (effect) => Effect.runPromise(Effect.provide(Effect.flatMap(Git, effect), NodeGitLayer)),

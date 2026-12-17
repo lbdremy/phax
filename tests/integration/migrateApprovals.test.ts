@@ -30,6 +30,7 @@ import {
   readSpecRecordFile,
 } from "../../src/schemas/persisted.js";
 import { schemaUrl } from "../../src/schemas/schemaUrl.js";
+import { initTestRepo } from "../helpers/testRepo.js";
 
 // Real-git acceptance for spec approval-record-files §8 (§5.15–§5.21):
 // `phax artifact migrate-approvals` splits the old ledgers into record files
@@ -195,12 +196,10 @@ function decodedSpecRecord(artifact: string): unknown {
 
 beforeEach(() => {
   repoDir = mkdtempSync(join(tmpdir(), "phax-migrate-approvals-"));
-  git(["init", "-q", "-b", "main"]);
-  git(["config", "--local", "user.email", "test@phax.test"]);
-  git(["config", "--local", "user.name", "phax test"]);
-  // A detached `git maintenance run --auto` can race the teardown (ENOTEMPTY).
-  git(["config", "--local", "maintenance.auto", "false"]);
-  git(["config", "--local", "gc.auto", "0"]);
+  initTestRepo(repoDir, {
+    initialBranch: "main",
+    identity: { name: "phax test", email: "test@phax.test" },
+  });
 });
 
 afterEach(() => {

@@ -50,7 +50,8 @@ import { planMdFor } from "../helpers/planMarkdown.js";
 import { processOutput } from "../helpers/processOutput.js";
 import { recordedHandoffIn } from "../helpers/recordedHandoff.js";
 import { RECORDED_RUN } from "../helpers/runStatusFixture.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
+import { removeTempDir } from "../helpers/tempGit.js";
+import { initTestRepo } from "../helpers/testRepo.js";
 import { testHome } from "../helpers/testHome.js";
 
 const NAMESPACE = "example";
@@ -100,12 +101,8 @@ beforeEach(() => {
   root = realpathSync(mkdtempSync(join(tmpdir(), "phax-handoff-readers-")));
   repoRoot = join(root, "repo");
   stateRoot = join(root, "state");
-  for (const dir of [repoRoot, stateRoot]) mkdirSync(dir);
-  gitIn(repoRoot, "init", "--initial-branch=main");
-  disableGitAutoMaintenance(repoRoot);
-  gitIn(repoRoot, "config", "--local", "user.email", "ada@example.test");
-  gitIn(repoRoot, "config", "--local", "user.name", "Ada Example");
-  gitIn(repoRoot, "config", "--local", "commit.gpgsign", "false");
+  mkdirSync(stateRoot);
+  initTestRepo(repoRoot, { initialBranch: "main" });
   writeIn(repoRoot, ".gitignore", ".phax-context/\n");
   writeIn(repoRoot, EXPORT_DOC, "# Export\n\nInvoices export as CSV.\n");
   gitIn(repoRoot, "add", "-A");

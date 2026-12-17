@@ -6,7 +6,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Effect } from "effect";
 import { NodeGitLayer } from "../../src/infra/git.js";
 import { Git, type GitOps } from "../../src/ports/git.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
+import { removeTempDir } from "../helpers/tempGit.js";
+import { initTestRepo } from "../helpers/testRepo.js";
 
 const withGit = <A>(f: (ops: GitOps) => Effect.Effect<A, unknown>): Promise<A> =>
   Effect.runPromise(Effect.flatMap(Git, f).pipe(Effect.provide(NodeGitLayer)));
@@ -27,15 +28,9 @@ function commitAt(instant: string, message: string): string {
 
 beforeEach(() => {
   repoDir = realpathSync(mkdtempSync(join(tmpdir(), "phax-git-blob-sizes-test-")));
-  boundedOutput("git", ["init", "--initial-branch=main"], { boundMs: GIT_BOUND_MS, cwd: repoDir });
-  disableGitAutoMaintenance(repoDir);
-  boundedOutput("git", ["config", "--local", "user.email", "test@phax.test"], {
-    boundMs: GIT_BOUND_MS,
-    cwd: repoDir,
-  });
-  boundedOutput("git", ["config", "--local", "user.name", "phax test"], {
-    boundMs: GIT_BOUND_MS,
-    cwd: repoDir,
+  initTestRepo(repoDir, {
+    initialBranch: "main",
+    identity: { name: "phax test", email: "test@phax.test" },
   });
 });
 

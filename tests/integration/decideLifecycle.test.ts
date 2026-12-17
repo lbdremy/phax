@@ -37,7 +37,8 @@ import type {
 import { schemaUrl } from "../../src/schemas/schemaUrl.js";
 import type { ResolvedSecurityConfig } from "../../src/schemas/securityConfig.js";
 import type { SpecDocument } from "../../src/schemas/specDocument.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
+import { removeTempDir } from "../helpers/tempGit.js";
+import { initTestRepo } from "../helpers/testRepo.js";
 
 // Real-git acceptance for the decide steps of spec artifact-decide §8 that
 // the earlier plans left: decide after reopen, a bound plan going stale after
@@ -462,10 +463,10 @@ beforeEach(() => {
   vi.stubEnv("GIT_CONFIG_NOSYSTEM", "1");
   vi.stubEnv("GIT_COMMITTER_NAME", OPERATOR);
   repoDir = realpathSync(mkdtempSync(join(tmpdir(), "phax-decide-life-")));
-  git(["init", "-q", "-b", "main"]);
-  disableGitAutoMaintenance(repoDir);
-  git(["config", "--local", "user.name", OPERATOR]);
-  git(["config", "--local", "user.email", "ada@example.test"]);
+  initTestRepo(repoDir, {
+    initialBranch: "main",
+    identity: { name: OPERATOR, email: "ada@example.test" },
+  });
   writeRepoFile(".gitignore", ".phax-context/\n");
   writeRepoFile("README.md", "fixture\n");
   commitAll("init");

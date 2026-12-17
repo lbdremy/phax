@@ -24,7 +24,8 @@ import { claudeSchemaArgs, codexSchemaArgs, codexSchemaFile } from "../helpers/a
 import { makeFakeProviderCli, type FakeProviderCli } from "../helpers/fakeProviderCli.js";
 import { reviewStop } from "../helpers/phaseStatusFixture.js";
 import { createWorld, stopRun, type StoppedRun } from "../helpers/stoppedRunFixture.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
+import { removeTempDir } from "../helpers/tempGit.js";
+import { initTestRepo } from "../helpers/testRepo.js";
 
 // A first turn through fake `claude` and `codex` executables and the real
 // backend: the argv a read-only turn spawns, whatever the phase's policy.
@@ -52,12 +53,8 @@ beforeEach(() => {
   worktree = join(root, "worktree");
   runPath = join(root, "runs", "invoice-export");
   phaseFolder = join(runPath, "phase-03");
-  mkdirSync(worktree, { recursive: true });
   mkdirSync(phaseFolder, { recursive: true });
-  git("init", "--initial-branch=main");
-  disableGitAutoMaintenance(worktree);
-  git("config", "--local", "user.email", "ada@example.test");
-  git("config", "--local", "user.name", "Ada Example");
+  initTestRepo(worktree, { initialBranch: "main" });
   writeFileSync(join(worktree, ".gitignore"), ".phax-context/\n");
   writeFileSync(join(worktree, "invoiceRow.ts"), "export const header = 'invoice_no';\n");
   git("add", "-A");

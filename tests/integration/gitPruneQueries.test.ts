@@ -8,7 +8,8 @@ import { Effect } from "effect";
 import { NodeGitLayer } from "../../src/infra/git.js";
 import { Git, type GitOps } from "../../src/ports/git.js";
 import type { BranchName } from "../../src/domain/branded.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
+import { removeTempDir } from "../helpers/tempGit.js";
+import { initTestRepo } from "../helpers/testRepo.js";
 
 function git(args: readonly string[], cwd: string): string {
   return boundedOutput("git", [...args], { boundMs: GIT_BOUND_MS, cwd });
@@ -31,10 +32,10 @@ let scratchDir: string;
 beforeEach(async () => {
   repoDir = makeTempDir("phax-git-prune-queries-test-");
   scratchDir = makeTempDir("phax-git-prune-queries-scratch-");
-  git(["init", "--initial-branch=main"], repoDir);
-  disableGitAutoMaintenance(repoDir);
-  git(["config", "--local", "user.email", "test@phax.test"], repoDir);
-  git(["config", "--local", "user.name", "phax test"], repoDir);
+  initTestRepo(repoDir, {
+    initialBranch: "main",
+    identity: { name: "phax test", email: "test@phax.test" },
+  });
   await writeFile(join(repoDir, "README.md"), "# test\n");
   git(["add", "."], repoDir);
   git(["commit", "-m", "chore: initial commit"], repoDir);

@@ -34,7 +34,8 @@ import type { ResolvedSecurityConfig } from "../../src/schemas/securityConfig.js
 import { isolateGit } from "../helpers/isolateGit.js";
 import { resolvedModel, withProviderEnabled } from "../helpers/resolution.js";
 import { directRouting } from "../helpers/routingRecord.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
+import { removeTempDir } from "../helpers/tempGit.js";
+import { initTestRepo } from "../helpers/testRepo.js";
 
 const ML4 = "mistral-large-4-0";
 const RUN_ID = "2610270900-by-hand";
@@ -102,10 +103,7 @@ describe("code review entry (real git)", () => {
     restoreGit = isolateGit();
     fakeGitHub.impl.setVisibility("private");
     repoDir = mkdtempSync(join(tmpdir(), "phax-code-review-repo-"));
-    runGit(["init"], repoDir);
-    disableGitAutoMaintenance(repoDir);
-    runGit(["config", "--local", "user.email", "test@phax.test"], repoDir);
-    runGit(["config", "--local", "user.name", "phax test"], repoDir);
+    initTestRepo(repoDir, { identity: { name: "phax test", email: "test@phax.test" } });
     await writeFile(join(repoDir, "README.md"), "# test\n");
     runGit(["add", "."], repoDir);
     runGit(["commit", "-m", "chore: initial commit"], repoDir);

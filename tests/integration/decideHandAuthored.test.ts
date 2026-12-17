@@ -18,7 +18,8 @@ import { NodeGitLayer } from "../../src/infra/git.js";
 import { answerJsonSchema } from "../../src/schemas/answerSchemas.js";
 import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import type { ResolvedSecurityConfig } from "../../src/schemas/securityConfig.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
+import { removeTempDir } from "../helpers/tempGit.js";
+import { initTestRepo } from "../helpers/testRepo.js";
 
 // Real-git acceptance for decide on a hand-authored artifact (spec
 // artifact-decide §8 'Hand-authored artifact decided in place', §5.5, §5.6,
@@ -241,10 +242,10 @@ beforeEach(() => {
   vi.stubEnv("GIT_CONFIG_NOSYSTEM", "1");
   vi.stubEnv("GIT_COMMITTER_NAME", OPERATOR);
   repoDir = realpathSync(mkdtempSync(join(tmpdir(), "phax-decide-hand-")));
-  git(["init", "-q", "-b", "main"]);
-  disableGitAutoMaintenance(repoDir);
-  git(["config", "--local", "user.name", OPERATOR]);
-  git(["config", "--local", "user.email", "grace@example.test"]);
+  initTestRepo(repoDir, {
+    initialBranch: "main",
+    identity: { name: OPERATOR, email: "grace@example.test" },
+  });
   writeRepoFile(".gitignore", ".phax-context/\n");
   commitAll();
 });

@@ -27,7 +27,8 @@ import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import type { ResolvedRecordsConfig } from "../../src/schemas/recordsConfig.js";
 import { isolateGit } from "../helpers/isolateGit.js";
 import { directRouting } from "../helpers/routingRecord.js";
-import { disableGitAutoMaintenance, removeTempDir } from "../helpers/tempGit.js";
+import { removeTempDir } from "../helpers/tempGit.js";
+import { initTestRepo } from "../helpers/testRepo.js";
 import { writeFileSync } from "node:fs";
 
 const RUN_ID = "2610270900-by-hand";
@@ -81,10 +82,7 @@ describe("fate records on the records branch (real git)", () => {
   beforeEach(() => {
     restoreGit = isolateGit();
     repoDir = mkdtempSync(join(tmpdir(), "phax-fate-records-"));
-    runGit(["init"], repoDir);
-    disableGitAutoMaintenance(repoDir);
-    runGit(["config", "--local", "user.email", "test@phax.test"], repoDir);
-    runGit(["config", "--local", "user.name", "phax test"], repoDir);
+    initTestRepo(repoDir, { identity: { name: "phax test", email: "test@phax.test" } });
     runGit(["commit", "--allow-empty", "-m", "chore: initial commit"], repoDir);
   });
 
