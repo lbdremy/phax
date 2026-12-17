@@ -1,7 +1,10 @@
 ---
-status: Draft
+status: Approved
 source-spec: docs/specs/2612171239-fewer-git-processes.md
 completes-spec: true
+approved:
+  date: 2026-12-17
+  baseline: e97da05
 ---
 # Fewer git processes
 
