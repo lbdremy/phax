@@ -382,11 +382,55 @@ function patchIdsEffect(
   });
 }
 
+// Store every content as a blob with one `git hash-object`, and answer the ids
+// in input order. Each content first goes to a file of its own in the new
+// directory `dir`, numbered so that no record path reaches the filesystem.
+// --no-filters keeps the bytes as given: without it, --stdin-paths applies
+// .gitattributes and core.autocrlf, which would change the blob ids.
+function writeBlobsEffect(
+  repo: string,
+  dir: string,
+  contents: readonly Uint8Array[],
+): Effect.Effect<readonly string[], GitError> {
+  return Effect.gen(function* () {
+    const paths = contents.map((_, i) => join(dir, String(i)));
+    yield* Effect.tryPromise({
+      try: async () => {
+        await mkdir(dir);
+        for (const [i, content] of contents.entries()) await writeFile(paths[i]!, content);
+      },
+      catch: (err) =>
+        new GitError({
+          message: `the scratch files of the commit could not be written: ${String(err)}`,
+          command: "writeFile",
+        }),
+    });
+    const args = ["hash-object", "-w", "--no-filters", "--stdin-paths"];
+    const { stdout } = yield* gitRun(args, repo, {
+      input: paths.map((path) => `${stdinPathLine(path)}\n`).join(""),
+    });
+    const ids = stdout.split("\n").filter((line) => line !== "");
+    if (ids.length !== contents.length) {
+      const command = `git ${args.join(" ")}`;
+      return yield* Effect.fail(
+        new GitError({
+          message: `\`${command}\` gave ${ids.length} ids for ${contents.length} files`,
+          command,
+        }),
+      );
+    }
+    return ids;
+  });
+}
+
 // Write `files` as one commit on `branch`, driving a throwaway index through
 // GIT_INDEX_FILE so the repo's own index and working tree are never touched.
-// hash-object stages blobs, update-index --index-info builds the scratch index,
-// write-tree captures it, commit-tree parents onto the branch tip (orphan on the
-// first write), and update-ref advances the branch — no add, checkout or stash.
+// Five git processes, whatever the number of files: hash-object stores every
+// blob, update-index --index-info creates the scratch index and fills it,
+// write-tree captures it, commit-tree parents onto `parent` (an orphan when
+// null), and update-ref advances the branch by compare-and-swap — no add,
+// checkout or stash. Without files the first two are skipped, and write-tree
+// reads the absent index as the empty tree.
 function writeTreeCommitEffect(
   repo: string,
   branch: string,
@@ -409,20 +453,15 @@ function writeTreeCommitEffect(
       Effect.gen(function* () {
         const env = { GIT_INDEX_FILE: join(scratchDir, "index") };
 
-        const lines: string[] = [];
-        for (const file of files) {
-          const { stdout } = yield* gitRun(["hash-object", "-w", "--stdin"], repo, {
-            input: file.content,
-          });
-          lines.push(`100644 ${stdout.trim()}\t${file.path}`);
-        }
-
-        // Start from a guaranteed-empty scratch index, then load the entries.
-        yield* gitRun(["read-tree", "--empty"], repo, { env });
-        if (lines.length > 0) {
+        if (files.length > 0) {
+          const ids = yield* writeBlobsEffect(
+            repo,
+            join(scratchDir, "blobs"),
+            files.map((file) => file.content),
+          );
           yield* gitRun(["update-index", "--index-info"], repo, {
             env,
-            input: `${lines.join("\n")}\n`,
+            input: files.map((file, i) => `100644 ${ids[i]!}\t${file.path}\n`).join(""),
           });
         }
         const { stdout: treeOut } = yield* gitRun(["write-tree"], repo, { env });
