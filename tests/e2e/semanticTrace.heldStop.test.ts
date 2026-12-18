@@ -30,6 +30,7 @@ import { createRunFolder } from "../../src/app/runFolder.js";
 import { decodeShortName, type ClaudeSessionId, type RunId } from "../../src/domain/branded.js";
 import { AgentInvocationError, AwaitingReviewStopError } from "../../src/domain/errors.js";
 import { clearPlan } from "../helpers/clearPlan.js";
+import { fillHandoffDraftIn } from "../../src/infra/fakes/backend.js";
 import { makeFakeGitHub } from "../../src/infra/fakes/github.js";
 import { makeFakeLock } from "../../src/infra/fakes/lock.js";
 import { NodeFileSystemLayer } from "../../src/infra/fs.js";
@@ -82,19 +83,6 @@ const CORRECTED_DOLLAR =
   "  if (!Number.isInteger(cents)) throw new RangeError('cents');\n" +
   "  return `$${(cents / 100).toFixed(2)}`;\n" +
   "};\n";
-
-const handoffOf = (phaseId: string): string =>
-  [
-    "## What was delivered",
-    `- ${phaseId} delivered its file.`,
-    "## Key decisions and why",
-    "- None.",
-    "## Exact locations (file paths and exported names)",
-    `- src/${phaseId}.ts`,
-    "## What the next phase needs to know",
-    "- Ready to proceed.",
-    "",
-  ].join("\n");
 
 const TITLES = ["Euro formatter", "Dollar formatter", "Pound formatter"] as const;
 
@@ -233,7 +221,7 @@ const backend: BackendOps = {
     }
     const phase = phaseOf(options);
     return Effect.sync(() => {
-      writeFileSync(join(options.cwd, ".phax-context", "phase-handoff.md"), handoffOf(phase));
+      fillHandoffDraftIn(options.cwd, `${phase} delivered its file.`);
       return { sessionId, outputPath: "", finalText: "", structured: null };
     });
   },
