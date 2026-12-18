@@ -211,13 +211,23 @@ order; each line names the spec authored beside it, which touches no code.
         proves the tools' refusal. Same for loose config, whose run case now reads the session's
         config from Vibe's export; Vibe 3.2 rewrites a user `config.toml` on start with its own
         migration, so byte identity was dropped.
-- [ ] **`mistral-5`** — `docs/briefs/mistral-5.md` (2026-12-18), spec being authored: Mistral
-      5 Flash and Nano in the catalog, `by-name`, in families of their own (`mistral-flash`,
-      `mistral-nano`), so a new release of `model-resolution` and `model-routing`. Ids, levels
-      (`low`, `high`, `max`) and prices checked by real calls. The four questions are
-      decided (Flash falls back to `claude-fable-5` `equivalent`, Nano to `claude-haiku-5-5`
-      `downgrade`, `by-name` for the preview, an uncatalogued Mistral id is refused); waiting on
-      the operator's approval.
+- [x] **`mistral-5`** — spec `2612181047-mistral-5`, plan `mistral-5`. Mistral 5 Flash
+      (`mistral-5-0-flash`, family `mistral-flash`) is `active`, anchored on `claude-sonnet-5-5`
+      `downgrade` at low/high/max: with Vibe enabled before `claude-code`, a Sonnet 5.5 phase at
+      those efforts runs on Flash. Nano (`mistral-5-0-nano`, `mistral-nano`) is `by-name`, on
+      `claude-haiku-5-5` `downgrade`. An uncatalogued Mistral id is refused, naming the catalogued
+      ones; hub → spoke takes only exact edges; a configured key never reaches a `by-name` entry;
+      Vibe 3.2.1 is the minimum. `model-resolution` released anew (0.47.0 frozen). Run #340, merged
+      2026-12-18, real Vibe e2e 15/15; lift #339, restore #341; brief archived. Left over:
+  - [ ] **The other family heuristics.** `resolveFamily`'s substring heuristics for Claude and GPT
+        ids, and the terminal `claude-sonnet` fallback, still guess a family for an uncatalogued id
+        where Mistral's now stops (operator, 2026-12-18: a separate question). A configured key
+        mapped to a `by-name`-only family also lands on that fallback (`no_equivalent`).
+  - [ ] **`docs/model-catalog-record.md`'s Vibe row names 3.1.3**, the version read for Large 4;
+        Mistral 5 was read on 3.2.1, which is now the minimum. Revise the row.
+  - [ ] **C2, a captured expectation changed in phase-01**: the `config/model-routing` corpus
+        refusal now lists `mistral-flash` and `mistral-nano`, because it quotes the widened enum.
+        Kept as justified; the operator merged with it.
 - [ ] **`run-start-and-base`** — `docs/briefs/run-start-and-base.md` (2026-11-20), spec to author.
       `phax run` takes the commit a run starts from and the branch its pull request targets as
       options, records and prints both. After the security slice (`src/app/worktree.ts`).
