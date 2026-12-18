@@ -3,6 +3,9 @@
 // (claude-sonnet-5-5, effort) edge (ac-flash-only-sonnet); the built-in job defaults name the
 // models and efforts docs/model-catalog.md §4 recorded before this change (ac-defaults); and a
 // phase's model-resolution.json records the Mistral 5 families (ac-family-recorded, file side).
+// A requestedModelNormalization key mapped to a family whose only entries are by-name (Nano's,
+// Large 4's) never selects a by-name entry: Vibe does not serve it, and it takes the claude-sonnet
+// default.
 import { Effect, Result } from "effect";
 import { describe, expect, it } from "vitest";
 import { writeModelResolution } from "../../../src/app/interactiveFiles.js";
@@ -93,6 +96,70 @@ describe("an uncatalogued Mistral id is refused (ac-heuristic)", () => {
       const outcome = resolveModel({ model: id, effort: "high" }, DEFAULT_MODEL_ROUTING, vibeOn);
       expect(outcome.kind, id).toBe("resolved");
     }
+  });
+});
+
+// ── a configured key never reaches a by-name entry ─────────────────────────────
+
+describe("a requestedModelNormalization key mapped to a by-name-only family", () => {
+  const BY_NAME = [NANO, "mistral-large-4-0"];
+  const cases = [
+    { key: "my-nano", family: "mistral-nano" },
+    { key: "my-large", family: "mistral-large" },
+  ] as const;
+  const withKey = (key: string, family: ModelFamily): ModelRouting => ({
+    ...DEFAULT_MODEL_ROUTING,
+    requestedModelNormalization: { [key]: family },
+  });
+
+  it("puts mistral-vibe first in the default priority", () => {
+    expect(DEFAULT_MODEL_ROUTING.providerPriority[0]).toBe("mistral-vibe");
+  });
+
+  it.each(cases)(
+    "$key → $family, Vibe enabled and first, selects no by-name entry",
+    ({ key, family }) => {
+      for (const effort of ["low", "medium", "high", "max"] as const) {
+        const resolution = resolvedModel(
+          { model: key, effort },
+          withKey(key, family),
+          vibeAndCodexOn,
+        );
+        expect(BY_NAME, effort).not.toContain(resolution.selected.concreteModel);
+        expect(resolution.requested.family, effort).toBe(family);
+        expect(resolution.selected.provider, effort).toBe("claude-code");
+        expect(resolution.selected.concreteModel, effort).toBe(SONNET);
+        expect(resolution.relationship, effort).toBe("no_equivalent");
+        expect(resolution.route, effort).toEqual({ kind: "direct" });
+      }
+    },
+  );
+
+  it.each(cases)(
+    "$key → $family with claude-code disabled is refused, naming no by-name entry",
+    ({ key, family }) => {
+      const claudeOff = withProviderEnabled(vibeAndCodexOn, "claude-code", false);
+      const outcome = resolveModel({ model: key, effort: "high" }, withKey(key, family), claudeOff);
+      expect(outcome.kind).toBe("refused");
+      if (outcome.kind !== "refused" || outcome.refusal.cause !== "disabled") return;
+      for (const blocked of outcome.refusal.blocked) {
+        expect(BY_NAME).not.toContain(blocked.model);
+      }
+    },
+  );
+
+  it("a key mapped to mistral-flash still selects Flash, its family's active entry", () => {
+    const resolution = resolvedModel(
+      { model: "my-flash", effort: "high" },
+      withKey("my-flash", "mistral-flash"),
+      vibeAndCodexOn,
+    );
+    expect(resolution.selected).toEqual({
+      provider: "mistral-vibe",
+      family: "mistral-flash",
+      thinking: "high",
+      concreteModel: FLASH,
+    });
   });
 });
 
