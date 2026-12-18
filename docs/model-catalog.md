@@ -60,12 +60,14 @@ Some slugs are left out of the catalog on purpose:
 
 | Id                   | Family           | Efforts            | Status       | Read from | Real call | Since |
 | -------------------- | ---------------- | ------------------ | ------------ | --------- | --------- | ----- |
+| `mistral-5-0-flash`  | `mistral-flash`  | `low high max`     | `active`     | Vibe 3.2.1's catalog id `mistral-5-0-flash` (Mistral API id `mistral-5-flash`), labelled "(Preview)" and not recommended, with a 1M context | confirmed by real calls on 2026-12-18: `low`, `high` and `max` served; `none`, `medium` and `xhigh` refused with HTTP 400 | 2026-12-18 refresh |
+| `mistral-5-0-nano`   | `mistral-nano`   | `low high max`     | `by-name`    | Vibe 3.2.1's catalog id `mistral-5-0-nano` (Mistral API id `mistral-5-nano`), labelled "(Preview)" and not recommended, with a 1M context | confirmed by real calls on 2026-12-18: `low`, `high` and `max` served; `none`, `medium` and `xhigh` refused with HTTP 400 | 2026-12-18 refresh |
 | `mistral-large-4-0`  | `mistral-large`  | `low medium high`  | `by-name`    | Vibe 3.1.3's default model; Mistral API id `mistral-large-4-0` (alias `mistral-large`, v26.10) | confirmed by real calls on 2026-11-24: `low`, `medium` and `high` served; `xhigh` and `max` refused with HTTP 400. `off` was accepted but Vibe's own table omits it, so it is not catalogued (q-ml4-off) | 2026-12-01 refresh |
 | `mistral-medium-3.5` | `mistral-medium` | `off high`         | `deprecated` | Mistral: deprecated since 2026-10-31, retiring 2027-04-30, replaced by Mistral Large 4 | confirmed by real calls on 2026-10-28: `low`, `medium` and `max` refused with HTTP 400 ("supported values: high, none") | 2026-11-18; deprecated 2026-12-01 refresh |
 
-`mistral-large` is listed before `mistral-medium`, because it is the line that Mistral replaces Medium with. The heuristic for a Mistral id that is not in the catalog also picks it.
+Mistral 5 Flash and Nano are listed first, as Mistral's newest line; `mistral-large` is listed next, before `mistral-medium`, because it is the line Mistral replaces Medium with. An id that is not in the catalog and contains `mistral` is no longer picked up by a heuristic: it is refused outright, naming the catalogued Mistral ids (see [Refusals](model-routing.md#refusals)).
 
-**`by-name`.** Mistral Large 4 is reached only by its id. A phase or a configured job that names `mistral-large-4-0` runs it, natively on Vibe. Hub → spoke routing skips a `by-name` entry, as it skips a `deprecated` one, and an alias never picks it. So no Claude request reaches Large 4 by equivalence. Preflight accepts the entry, and when Vibe is disabled, its spoke → hub edges serve its fallback. Large 4 is the only `by-name` entry.
+**`by-name`.** Mistral Large 4 and Mistral 5 Nano are reached only by their id. A phase or a configured job that names `mistral-large-4-0` or `mistral-5-0-nano` runs it, natively on Vibe. Hub → spoke routing skips a `by-name` entry, as it skips a `deprecated` one, and an alias never picks it. So no Claude request reaches Large 4 or Nano by equivalence. Preflight accepts each entry, and when Vibe is disabled, its spoke → hub edges serve its fallback. Large 4 and Nano are the catalog's only `by-name` entries.
 
 ## 3. Cross-provider anchors
 
@@ -90,7 +92,7 @@ These have no Codex route:
 
 With `allowDowngrade: false`, only the `equivalent` and `upgrade` edges route. That leaves Opus 5.5 and Sonnet 5.5 at `low`, `medium` and `high`, Fable 5.2 at `medium` and `xhigh`, and Opus 5 at every effort. The planning skill's default phase assignment is `claude-sonnet-5-5` at `medium`. Under both settings, it reaches Codex as `gpt-6.1-terra`, with the relation `upgrade`.
 
-**No Claude request reaches Vibe.** `mistral-large-4-0` is `by-name` and `mistral-medium-3.5` is deprecated, and hub → spoke skips both. When the provider of a Large 4 request is disabled, the request falls back spoke → hub to `claude-haiku-5-5` at the same effort, labelled `upgrade`.
+**`claude-sonnet-5-5` reaches Flash; no other Claude request reaches Vibe.** `mistral-5-0-flash` is `active`, anchored on `claude-sonnet-5-5` at `low`, `high` and `max` as a `downgrade`; hub → spoke takes only that exact edge, so a Sonnet 5.5 request at `medium` or `xhigh` never reaches it. When `mistral-vibe` precedes `claude-code` in priority (the default order) and `allowDowngrade` is true, a Sonnet 5.5 phase at `low`, `high` or `max` runs on Flash instead of Claude Code. The planning skill's default phase assignment, `claude-sonnet-5-5` at `medium`, keeps its route to Claude Code regardless. `mistral-5-0-nano` and `mistral-large-4-0` are `by-name`, and `mistral-medium-3.5` is deprecated: hub → spoke skips all three, so no other Claude request reaches Vibe. When the provider of a Large 4 or a Nano request is disabled, the request falls back spoke → hub to its Claude anchor at the same effort, labelled `upgrade`.
 
 ## 4. phax's built-in defaults
 
