@@ -134,7 +134,7 @@ This table shows what each provider is told in a secure session, for each MCP mo
 - Its `grep` tool stays inside the working directories, like the file tools.
 - Network controls are not supported.
 - Shell tool calls are checked through `VIBE_TOOLS` against a prefix allowlist of the phase's agent commands (see [Shell command execution](#shell-command-execution)).
-- Vibe 3.1.3 or later is required (`uv tool upgrade mistral-vibe`).
+- Vibe 3.2.1 or later is required (`uv tool upgrade mistral-vibe`).
 - Vibe is recorded with filesystem jail `strong` and command enforcement `prefix`. So when secure mode is forced to `mistral-vibe`, the phase runs on Vibe and does not fall back to Claude Code.
 
 For example, with `providerPriority` set to `[mistral-vibe, claude-code]` in secure mode, the phase runs on Vibe. Its `security.json` then shows `"provider": "mistral-vibe"`, `"downgraded": false` and `"marks": []`.

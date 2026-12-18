@@ -301,10 +301,14 @@ async function readVibeExport(path: string): Promise<VibeExportRead> {
   }
 }
 
-// Vibe 3.1.3 is the first release whose headless new sessions take `--model`
-// and `--thinking`, which phax uses to choose a session's model and level.
-const MIN_VIBE_VERSION: VibeVersion = { major: 3, minor: 1, patch: 3 };
-const MIN_VIBE_VERSION_TEXT = "3.1.3";
+// Vibe 3.2.1 is the floor for every Vibe session, because it is the first
+// release whose model catalog lists mistral-5-0-flash and mistral-5-0-nano.
+// phax catalogs both and routes claude-sonnet-5-5 requests to Flash, so an
+// older Vibe would be handed a model it does not list. The `--model` and
+// `--thinking` flags that phax chooses a session's model and level with came
+// earlier, in 3.1.3.
+const MIN_VIBE_VERSION: VibeVersion = { major: 3, minor: 2, patch: 1 };
+const MIN_VIBE_VERSION_TEXT = "3.2.1";
 const VIBE_UPGRADE_HINT = "help: upgrade it with `uv tool upgrade mistral-vibe`";
 const VERSION_TIMEOUT_MS = 30_000;
 
@@ -348,7 +352,7 @@ function versionOutputOf(executable: string): Promise<string> {
   return read;
 }
 
-/** Refuses a vibe older than 3.1.3, or one whose `--version` cannot be read, before any session spawns. */
+/** Refuses a vibe older than 3.2.1, or one whose `--version` cannot be read, before any session spawns. */
 function requireSupportedVibe(
   executable: string,
   phaseFolderPath: string | undefined,

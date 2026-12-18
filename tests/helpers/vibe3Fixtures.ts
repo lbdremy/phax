@@ -206,7 +206,7 @@ export const VIBE3_RESUME_STREAM: readonly Vibe3StreamEntry[] = [
 // ── A fake `vibe` executable ────────────────────────────────────────────────
 
 interface FakeVibeOptions {
-  /** What `--version` prints; default `vibe 3.1.3`. */
+  /** What `--version` prints; default `vibe 3.2.1`, phax's version floor. */
   readonly version?: string;
   /** The stream `-p` prints; default the probe's `PONG` turn. */
   readonly stream?: string;
@@ -435,7 +435,7 @@ export function writeFakeVibe(dir: string, options: FakeVibeOptions = {}): FakeV
   mkdirSync(dir, { recursive: true });
   const executable = join(dir, "vibe");
   const log = join(dir, "invocations.log");
-  writeFileSync(join(dir, "version.txt"), `${options.version ?? "vibe 3.1.3"}\n`);
+  writeFileSync(join(dir, "version.txt"), `${options.version ?? "vibe 3.2.1"}\n`);
   writeFileSync(join(dir, "stream.jsonl"), options.stream ?? vibe3StreamText(VIBE3_PONG_STREAM));
   writeFileSync(join(dir, "exit-code.txt"), String(options.exitCode ?? 0));
   if (options.exportText !== undefined) writeFileSync(join(dir, "export.json"), options.exportText);
