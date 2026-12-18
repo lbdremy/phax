@@ -1,7 +1,7 @@
 {
   "$schema": "https://docs.phax.run/schemas/spec-document/0.32.0.json",
   "kind": "spec",
-  "title": "Mistral 5 Flash and Mistral 5 Nano, by name, on Mistral Vibe",
+  "title": "Mistral 5 Flash and Mistral 5 Nano on Mistral Vibe",
   "ground": [
     {
       "path": "src/domain/routing/defaults.ts",
@@ -41,7 +41,7 @@
     },
     {
       "path": "docs/model-catalog.md",
-      "note": "The per-provider catalog tables, the `by-name` paragraph (\"Large 4 is the only `by-name` entry\"), §3 \"No Claude request reaches Vibe\", §4 built-in job defaults."
+      "note": "The per-provider catalog tables, the `by-name` paragraph (\"Large 4 is the only `by-name` entry\"), §3 \"No Claude request reaches Vibe\" and the Codex route of `claude-sonnet-5-5` (`gpt-6.1-terra`, `upgrade`), §4 built-in job defaults."
     },
     {
       "path": "docs/model-routing.md",
@@ -56,28 +56,32 @@
       "note": "\"model and level: secure sessions at mistral-large-4-0 low, medium and high report what phax set\" and the resume case; needs MISTRAL_API_KEY."
     }
   ],
-  "context": "phax routes phases and jobs across three providers. Mistral Vibe serves two families today: `mistral-large`, with `mistral-large-4-0` at `low`, `medium` and `high`, status `by-name`, and `mistral-medium`, with `mistral-medium-3.5` at `off` and `high`, status `deprecated`. A `by-name` entry can only be reached by its exact id. Hub → spoke routing skips it, no alias picks it, and preflight accepts it. When `mistral-vibe` is disabled, its spoke → hub edges send the request to a Claude anchor. Large 4's anchor is `claude-haiku-5-5` at the same effort, `downgrade`.\n\nOn 2026-12-17 Mistral released Mistral 5 Flash and Mistral 5 Nano as a public preview. The operator checked the following with real calls on 2026-12-18:\n- The Mistral API serves them as `mistral-5-flash` and `mistral-5-nano`.\n- Vibe 3.2.1's model catalog lists them as `mistral-5-0-flash` (aliases `mistral-5-flash` and `mistral-flash-5-0`) and `mistral-5-0-nano`. Both are labelled \"(Preview)\", neither is `recommended`, and both have a 1M-token context.\n- `vibe --model mistral-5-flash` runs a session whose `active_model` is `mistral-5-0-flash`.\n- For both models, the API serves `reasoning_effort` `low`, `high` and `max`. It refuses `none`, `medium` and `xhigh` with HTTP 400 (\"supported values: low, high, max\"). Vibe lists the same three levels, and `vibe --thinking low|high|max` runs each of them.\n- Preview prices per million tokens: Flash costs $0.21 in, $0.025 cached and $0.60 out. Nano costs $0.105 in, $0.0125 cached and $0.30 out.\n\nOn Artificial Analysis's Progression Index, Flash at `max` stands where Claude Fable 5 stood at its release, below the current Sonnet, Opus and Fable. Mistral compares Nano to Claude Haiku 5.5.\n\nA phase's `model-resolution.json` records the family it ran. That file is a stamped persisted format at release 0.47.0. Its family literals are a closed set, and so are those of `model-routing.json`'s `requestedModelNormalization`, `phax agent resolve --json` and the routing telemetry events. Cost ledgers and `phax plans estimate` price Claude models only. A phase routed to Vibe is named and left out of the estimate.",
-  "problem": "The catalog does not list either model, so a plan phase that names `mistral-5-0-flash` or `mistral-5-0-nano` fails run-start preflight with `model id \"…\" not found in catalog`. The operator cannot use a cheap Mistral model even when they ask for it by name. A configured job is not preflighted. If it names one of the models, the heuristic files it under `mistral-large`, and the record then says Large ran when Flash or Nano was asked for. There are three things phax cannot do today. It has no family that can truthfully record a Flash or Nano phase. It has no Claude anchor that a Flash or Nano request can fall back to when Vibe is disabled. And it has no real-CLI proof that a Vibe session at each catalogued level runs the model and level phax set.",
+  "context": "phax routes phases and jobs across three providers. Mistral Vibe serves two families today. The first is `mistral-large`, with `mistral-large-4-0` at `low`, `medium` and `high`, status `by-name`. The second is `mistral-medium`, with `mistral-medium-3.5` at `off` and `high`, status `deprecated`. A `by-name` entry can only be reached by its exact id: hub → spoke routing skips it, no alias picks it, and preflight accepts it. An `active` entry can also be reached hub → spoke, along its equivalence edges, and it is what a request for its family resolves to. When `mistral-vibe` is disabled, a spoke's spoke → hub edges send the request to a Claude anchor. Large 4's anchor is `claude-haiku-5-5` at the same effort, `downgrade`. Today the default `providerPriority` is `mistral-vibe`, `codex-cli`, `claude-code`, and `allowDowngrade` is `true`. Under them, a `claude-sonnet-5-5` request reaches Codex as `gpt-6.1-terra`.\n\nOn 2026-12-17 Mistral released Mistral 5 Flash and Mistral 5 Nano as a public preview. The operator checked the following with real calls on 2026-12-18:\n- The Mistral API serves them as `mistral-5-flash` and `mistral-5-nano`.\n- Vibe 3.2.1's model catalog lists them as `mistral-5-0-flash` (aliases `mistral-5-flash` and `mistral-flash-5-0`) and `mistral-5-0-nano`. Both are labelled \"(Preview)\", neither is `recommended`, and both have a 1M-token context.\n- `vibe --model mistral-5-flash` runs a session whose `active_model` is `mistral-5-0-flash`.\n- For both models, the API serves `reasoning_effort` `low`, `high` and `max`. It refuses `none`, `medium` and `xhigh` with HTTP 400 (\"supported values: low, high, max\"). Vibe lists the same three levels, and `vibe --thinking low|high|max` runs each of them.\n- Preview prices per million tokens: Flash costs $0.21 in, $0.025 cached and $0.60 out. Nano costs $0.105 in, $0.0125 cached and $0.30 out.\n\nOn Artificial Analysis's Progression Index, Flash at `max` stands where Claude Opus 4.8 stood, and where Claude Fable 5 stood at its release. Both of those models did real work. It stands below the current Sonnet, Opus and Fable. Mistral compares Nano to Claude Haiku 5.5.\n\nA phase's `model-resolution.json` records the family it ran. That file is a stamped persisted format at release 0.47.0. Its family literals are a closed set. So are the family literals of `model-routing.json`'s `requestedModelNormalization`, of `phax agent resolve --json` and of the routing telemetry events. Cost ledgers and `phax plans estimate` price Claude models only. A phase routed to Vibe is named and left out of the estimate.",
+  "problem": "The catalog lists neither model. A plan phase that names `mistral-5-0-flash` or `mistral-5-0-nano` fails run-start preflight with `model id \"…\" not found in catalog`, so the operator cannot use a cheap Mistral model even by name. A configured job is not preflighted: if it names one of the models, the heuristic files it under `mistral-large`, and the record says Large ran when Flash or Nano was asked for. Flash is fit for real work at a fraction of Sonnet 5.5's price, but no Claude request can reach it as a stated downgrade. phax also lacks three things:\n- a family that can truthfully record a Flash or Nano phase;\n- a Claude anchor for a Flash or Nano request to fall back to when Vibe is disabled;\n- real-CLI proof that a Vibe session at each catalogued level runs the model and level phax set.",
   "productGoal": {
-    "statement": "A plan phase or job that names Mistral 5 Flash or Mistral 5 Nano runs it on Mistral Vibe at `low`, `high` or `max`, and its records name the model's own family. When Vibe is disabled, the request falls back to a stated Claude anchor. No Claude request, alias or uncatalogued id ever reaches either model.",
-    "guidingRule": "Mistral 5 Flash and Nano run only when they are named, and every record says which one ran."
+    "statement": "A plan phase or job that names Mistral 5 Flash or Mistral 5 Nano runs it on Mistral Vibe at `low`, `high` or `max`. Its records name the model's own family. When Vibe is disabled, the request falls back to a stated Claude anchor. When Vibe comes before Claude Code and downgrades are allowed, a Claude Sonnet 5.5 request at `low`, `high` or `max` may run on Flash, labelled `downgrade`. No other Claude request reaches Flash. No Claude request, alias or uncatalogued id ever reaches Nano.",
+    "guidingRule": "A Mistral 5 model runs only when it is named or when the operator's priority allows it as a stated downgrade, and every record says which one ran."
   },
   "terminology": [
     {
       "term": "Mistral 5 Flash",
-      "definition": "The catalog entry `mistral-5-0-flash` (Vibe's id; the Mistral API's `mistral-5-flash`), family `mistral-flash`."
+      "definition": "The catalog entry `mistral-5-0-flash` (Vibe's id; the Mistral API's `mistral-5-flash`), family `mistral-flash`, status `active`."
     },
     {
       "term": "Mistral 5 Nano",
-      "definition": "The catalog entry `mistral-5-0-nano` (Vibe's id; the Mistral API's `mistral-5-nano`), family `mistral-nano`."
+      "definition": "The catalog entry `mistral-5-0-nano` (Vibe's id; the Mistral API's `mistral-5-nano`), family `mistral-nano`, status `by-name`."
+    },
+    {
+      "term": "active",
+      "definition": "A catalog status. The entry is reached by its exact id, by hub → spoke routing along its equivalence edges, and as the first `active` entry of its family when a request resolves to the family without naming a catalogued id."
     },
     {
       "term": "by-name",
-      "definition": "A catalog status: the entry is reached only by its exact catalog id. Hub → spoke routing skips it, no alias or heuristic picks it, preflight accepts it, and its spoke → hub edges serve its fallback."
+      "definition": "A catalog status. The entry is reached only by its exact catalog id. Hub → spoke routing skips it, no alias or heuristic picks it, and preflight accepts it. Its spoke → hub edges serve its fallback."
     },
     {
       "term": "anchor",
-      "definition": "The Claude catalog entry and effort that a spoke entry's equivalence edge points to, with a relation stated hub → spoke (a spoke below its anchor is a `downgrade`). A disabled spoke's request follows its anchor."
+      "definition": "The Claude catalog entry and effort that a spoke entry's equivalence edge points to. The edge states its relation hub → spoke, so a spoke below its anchor is a `downgrade`. A disabled spoke's request follows its anchor. An `active` spoke is also reached from its anchor."
     },
     {
       "term": "catalogued level",
@@ -93,7 +97,7 @@
       "id": "r-flash-entry",
       "title": "Flash catalog entry",
       "pattern": "ubiquitous",
-      "statement": "The system shall catalog `mistral-5-0-flash` on `mistral-vibe` in the family `mistral-flash`, with the efforts `low`, `high` and `max` and the status `by-name`."
+      "statement": "The system shall catalog `mistral-5-0-flash` on `mistral-vibe` in the family `mistral-flash`, with the efforts `low`, `high` and `max` and the status `active`."
     },
     {
       "id": "r-nano-entry",
@@ -121,21 +125,45 @@
     },
     {
       "id": "r-no-hub-to-spoke",
-      "title": "No Claude request reaches them",
+      "title": "No Claude request reaches Nano",
       "pattern": "unwanted",
-      "statement": "IF a request names a Claude model, a family alias or an uncatalogued id THEN the system SHALL NOT resolve it to `mistral-5-0-flash` or `mistral-5-0-nano`."
+      "statement": "IF a request names a Claude model, a family alias or an uncatalogued id THEN the system SHALL NOT resolve it to `mistral-5-0-nano`."
+    },
+    {
+      "id": "r-sonnet-to-flash",
+      "title": "Sonnet 5.5 reaches Flash as a downgrade",
+      "pattern": "event",
+      "statement": "WHEN a request names `claude-sonnet-5-5` at `low`, `high` or `max`, `mistral-vibe` is enabled and precedes `claude-code` and every other enabled provider that serves the request in `providerPriority`, and `allowDowngrade` is `true` THE system SHALL resolve it to `mistral-5-0-flash` at the same level with the relation `downgrade`."
+    },
+    {
+      "id": "r-sonnet-not-flash",
+      "title": "Priority or allowDowngrade keeps Sonnet 5.5 off Flash",
+      "pattern": "unwanted",
+      "statement": "IF `mistral-vibe` comes after `claude-code` in `providerPriority`, or `allowDowngrade` is `false` THEN the system SHALL NOT resolve a `claude-sonnet-5-5` request to `mistral-5-0-flash`."
+    },
+    {
+      "id": "r-flash-only-sonnet",
+      "title": "No other Claude request reaches Flash",
+      "pattern": "unwanted",
+      "statement": "IF a request names `claude-sonnet-5-5` at `medium`, `xhigh`, `ultracode` or any level other than `low`, `high` and `max`, or names any other Claude model THEN the system SHALL NOT resolve it to `mistral-5-0-flash`."
+    },
+    {
+      "id": "r-flash-family-pick",
+      "title": "The mistral-flash family resolves to Flash",
+      "pattern": "event",
+      "statement": "WHEN a request resolves to the family `mistral-flash` without naming a catalogued id THE system SHALL select `mistral-5-0-flash`, the family's first `active` entry."
     },
     {
       "id": "r-family-recorded",
       "title": "The record names the model's family",
       "pattern": "event",
-      "statement": "WHEN a phase runs `mistral-5-0-flash` or `mistral-5-0-nano` THE system SHALL record the family `mistral-flash` or `mistral-nano` respectively as the requested and selected family in the phase's `model-resolution.json`, in `phax agent resolve` output and in the routing telemetry."
+      "statement": "WHEN a phase runs `mistral-5-0-flash` or `mistral-5-0-nano` THE system SHALL record the selected family `mistral-flash` or `mistral-nano` respectively, and, when the request named the model, the same family as the requested family. It SHALL record them in the phase's `model-resolution.json`, in `phax agent resolve` output and in the routing telemetry."
     },
     {
       "id": "r-flash-fallback",
-      "title": "Flash falls back to its Claude anchor",
+      "title": "Flash falls back to Sonnet 5.5",
       "pattern": "event",
-      "statement": "WHEN a request names `mistral-5-0-flash` at a catalogued level and `mistral-vibe` is disabled THE system SHALL route it through Flash's Claude anchor at that level, with the anchor, the effort and the relation that §9 q-flash-anchor settles."
+      "statement": "WHEN a request names `mistral-5-0-flash` at a catalogued level and `mistral-vibe` is disabled THE system SHALL route it through its Claude anchor `claude-sonnet-5-5` at the same level, labelled `upgrade`."
     },
     {
       "id": "r-nano-fallback",
@@ -171,13 +199,13 @@
       "id": "r-estimate",
       "title": "Costs stay Claude-only",
       "pattern": "event",
-      "statement": "WHEN `phax plans estimate` sizes a plan with a phase that names `mistral-5-0-flash` or `mistral-5-0-nano` and routes to Mistral Vibe THE system SHALL name that phase and leave it out of the run total, as it does for any Vibe phase."
+      "statement": "WHEN `phax plans estimate` sizes a plan with a phase that routes to Mistral Vibe on `mistral-5-0-flash` or `mistral-5-0-nano` THE system SHALL name that phase and leave it out of the run total, as it does for any Vibe phase."
     },
     {
       "id": "r-catalog-record",
       "title": "The catalog record",
       "pattern": "ubiquitous",
-      "statement": "The system's model catalog reference shall list both entries with their ids, families, efforts, status, the source read and the real calls of 2026-12-18, and the generated planning-skill model catalog shall match the built-in catalog."
+      "statement": "The system's model catalog reference shall list both entries with their ids, families, efforts, status, Claude anchors, the source read and the real calls of 2026-12-18, and the generated planning-skill model catalog shall match the built-in catalog."
     },
     {
       "id": "r-real-proof",
@@ -189,17 +217,17 @@
   "surface": [
     {
       "surface": "config: providers.json (mistral-vibe families)",
-      "summary": "Operators can name Mistral 5 Flash and Mistral 5 Nano in a plan or job, at low, high or max, and run them on Mistral Vibe.",
+      "summary": "Operators can run Mistral 5 Flash and Mistral 5 Nano on Mistral Vibe at low, high or max. Flash is also reachable from Claude Sonnet 5.5; Nano only when it is named.",
       "binding": "normative",
       "before": "\"mistral-vibe\": {\n  \"enabled\": false,\n  \"executable\": \"vibe\",\n  \"families\": {\n    \"mistral-large\": { \"models\": [\n      { \"id\": \"mistral-large-4-0\", \"efforts\": [\"low\", \"medium\", \"high\"], \"status\": \"by-name\" } ] },\n    \"mistral-medium\": { \"models\": [\n      { \"id\": \"mistral-medium-3.5\", \"efforts\": [\"off\", \"high\"], \"status\": \"deprecated\" } ] }\n  }\n}",
-      "after": "\"mistral-vibe\": {\n  \"enabled\": false,\n  \"executable\": \"vibe\",\n  \"families\": {\n    \"mistral-flash\": { \"models\": [\n      { \"id\": \"mistral-5-0-flash\", \"efforts\": [\"low\", \"high\", \"max\"], \"status\": \"by-name\" } ] },\n    \"mistral-nano\": { \"models\": [\n      { \"id\": \"mistral-5-0-nano\", \"efforts\": [\"low\", \"high\", \"max\"], \"status\": \"by-name\" } ] },\n    \"mistral-large\": { \"models\": [\n      { \"id\": \"mistral-large-4-0\", \"efforts\": [\"low\", \"medium\", \"high\"], \"status\": \"by-name\" } ] },\n    \"mistral-medium\": { \"models\": [\n      { \"id\": \"mistral-medium-3.5\", \"efforts\": [\"off\", \"high\"], \"status\": \"deprecated\" } ] }\n  }\n}"
+      "after": "\"mistral-vibe\": {\n  \"enabled\": false,\n  \"executable\": \"vibe\",\n  \"families\": {\n    \"mistral-flash\": { \"models\": [\n      { \"id\": \"mistral-5-0-flash\", \"efforts\": [\"low\", \"high\", \"max\"], \"status\": \"active\" } ] },\n    \"mistral-nano\": { \"models\": [\n      { \"id\": \"mistral-5-0-nano\", \"efforts\": [\"low\", \"high\", \"max\"], \"status\": \"by-name\" } ] },\n    \"mistral-large\": { \"models\": [\n      { \"id\": \"mistral-large-4-0\", \"efforts\": [\"low\", \"medium\", \"high\"], \"status\": \"by-name\" } ] },\n    \"mistral-medium\": { \"models\": [\n      { \"id\": \"mistral-medium-3.5\", \"efforts\": [\"off\", \"high\"], \"status\": \"deprecated\" } ] }\n  }\n}"
     },
     {
       "surface": "config: model-routing.json (equivalence edges)",
-      "summary": "When Mistral Vibe is disabled, a Flash or Nano request falls back to a named Claude model at the same effort.",
-      "binding": "indicative",
+      "summary": "Flash is anchored on Claude Sonnet 5.5 and Nano on Claude Haiku 5.5, at the same effort: a disabled Vibe falls back to them, and Sonnet 5.5 at low, high or max can reach Flash.",
+      "binding": "normative",
       "before": "\"equivalence\": {\n  \"mistral-large-4-0\": {\n    \"low\":    { \"claude\": \"claude-haiku-5-5\", \"effort\": \"low\",    \"relation\": \"downgrade\" },\n    \"medium\": { \"claude\": \"claude-haiku-5-5\", \"effort\": \"medium\", \"relation\": \"downgrade\" },\n    \"high\":   { \"claude\": \"claude-haiku-5-5\", \"effort\": \"high\",   \"relation\": \"downgrade\" }\n  }\n}",
-      "after": "\"equivalence\": {\n  \"mistral-5-0-flash\": {\n    \"low\":  { \"claude\": \"claude-fable-5\", \"effort\": \"low\",  \"relation\": \"equivalent\" },\n    \"high\": { \"claude\": \"claude-fable-5\", \"effort\": \"high\", \"relation\": \"equivalent\" },\n    \"max\":  { \"claude\": \"claude-fable-5\", \"effort\": \"max\",  \"relation\": \"equivalent\" }\n  },\n  \"mistral-5-0-nano\": {\n    \"low\":  { \"claude\": \"claude-haiku-5-5\", \"effort\": \"low\",  \"relation\": \"downgrade\" },\n    \"high\": { \"claude\": \"claude-haiku-5-5\", \"effort\": \"high\", \"relation\": \"downgrade\" },\n    \"max\":  { \"claude\": \"claude-haiku-5-5\", \"effort\": \"max\",  \"relation\": \"downgrade\" }\n  },\n  \"mistral-large-4-0\": { ... }\n}"
+      "after": "\"equivalence\": {\n  \"mistral-5-0-flash\": {\n    \"low\":  { \"claude\": \"claude-sonnet-5-5\", \"effort\": \"low\",  \"relation\": \"downgrade\" },\n    \"high\": { \"claude\": \"claude-sonnet-5-5\", \"effort\": \"high\", \"relation\": \"downgrade\" },\n    \"max\":  { \"claude\": \"claude-sonnet-5-5\", \"effort\": \"max\",  \"relation\": \"downgrade\" }\n  },\n  \"mistral-5-0-nano\": {\n    \"low\":  { \"claude\": \"claude-haiku-5-5\", \"effort\": \"low\",  \"relation\": \"downgrade\" },\n    \"high\": { \"claude\": \"claude-haiku-5-5\", \"effort\": \"high\", \"relation\": \"downgrade\" },\n    \"max\":  { \"claude\": \"claude-haiku-5-5\", \"effort\": \"max\",  \"relation\": \"downgrade\" }\n  },\n  \"mistral-large-4-0\": { ... }\n}"
     },
     {
       "surface": "config: model-routing.json (requestedModelNormalization)",
@@ -220,7 +248,14 @@
       "summary": "Running `phax agent resolve` on Flash or Nano shows the model's own family, and when Vibe is disabled it shows the Claude anchor the request falls back to.",
       "binding": "indicative",
       "before": "$ phax agent resolve --model mistral-5-0-nano --effort high\nRequested:        mistral-5-0-nano (mistral-large) @ high",
-      "after": "$ phax agent resolve --model mistral-5-0-nano --effort high\nRequested:        mistral-5-0-nano (mistral-nano) @ high\nSelected:         mistral-vibe mistral-5-0-nano (mistral-nano) @ high\nRelationship:     exact\n\n$ phax agent resolve --model mistral-5-0-nano --effort high   # mistral-vibe disabled\nRequested:        mistral-5-0-nano (mistral-nano) @ high\nReason:           …; mistral-nano/high: mistral-vibe is disabled, so it went through its Claude anchor claude-haiku-5-5/high (upgrade) to …"
+      "after": "$ phax agent resolve --model mistral-5-0-nano --effort high\nRequested:        mistral-5-0-nano (mistral-nano) @ high\nSelected:         mistral-vibe mistral-5-0-nano (mistral-nano) @ high\nRelationship:     exact\n\n$ phax agent resolve --model mistral-5-0-flash --effort high   # mistral-vibe disabled\nRequested:        mistral-5-0-flash (mistral-flash) @ high\nReason:           …; mistral-flash/high: mistral-vibe is disabled, so it went through its Claude anchor claude-sonnet-5-5/high (upgrade) to …"
+    },
+    {
+      "surface": "cli: phax agent resolve (Claude Sonnet 5.5 with Vibe first)",
+      "summary": "With Mistral Vibe enabled and ahead of Claude Code, a Claude Sonnet 5.5 request at low, high or max runs on Mistral 5 Flash, labelled downgrade.",
+      "binding": "indicative",
+      "before": "$ phax agent resolve --model claude-sonnet-5-5 --effort high   # default priority, mistral-vibe and codex-cli enabled\nRequested:        claude-sonnet-5-5 (claude-sonnet) @ high\nSelected:         codex-cli gpt-6.1-terra (openai-gpt) @ high\nRelationship:     upgrade",
+      "after": "$ phax agent resolve --model claude-sonnet-5-5 --effort high   # default priority, mistral-vibe and codex-cli enabled\nRequested:        claude-sonnet-5-5 (claude-sonnet) @ high\nSelected:         mistral-vibe mistral-5-0-flash (mistral-flash) @ high\nRelationship:     downgrade\n\n$ phax agent resolve --model claude-sonnet-5-5 --effort medium\nSelected:         codex-cli gpt-6.1-terra (openai-gpt) @ medium   # no Flash edge at medium"
     },
     {
       "surface": "cli: uncatalogued Mistral id",
@@ -244,38 +279,39 @@
       "after": "model-resolution 0.51.0: family ∈ claude-haiku | claude-sonnet | claude-opus | claude-fable | mistral-flash | mistral-nano | mistral-large | mistral-medium | openai-gpt\nmodel-resolution 0.47.0 and pre-schema: read as before"
     },
     {
-      "surface": "file: docs/model-catalog.md (mistral-vibe table)",
-      "summary": "Readers of the model catalog see Flash and Nano with their ids, families, efforts, status, sources and real calls, and their Claude anchors.",
+      "surface": "file: docs/model-catalog.md (mistral-vibe table and cross-provider anchors)",
+      "summary": "The model catalog lists Flash as an active entry anchored on Claude Sonnet 5.5 and Nano as a by-name entry anchored on Claude Haiku 5.5, each with its sources and real calls, and says when Sonnet 5.5 reaches Flash.",
       "binding": "indicative",
-      "before": "| `mistral-large-4-0`  | `mistral-large`  | `low medium high`  | `by-name`    | … | … | 2026-12-01 refresh |",
-      "after": "| `mistral-5-0-flash`  | `mistral-flash`  | `low high max`     | `by-name`    | Vibe 3.2.1's model catalog, \"(Preview)\", not recommended, 1M context; Mistral API id `mistral-5-flash` | confirmed by real calls on 2026-12-18: `low`, `high`, `max` served; `none`, `medium`, `xhigh` refused with HTTP 400 | 2026-12-18 |\n| `mistral-5-0-nano`   | `mistral-nano`   | `low high max`     | `by-name`    | Vibe 3.2.1's model catalog, \"(Preview)\", not recommended, 1M context; Mistral API id `mistral-5-nano` | confirmed by real calls on 2026-12-18: same three served, same three refused | 2026-12-18 |\n| `mistral-large-4-0`  | `mistral-large`  | `low medium high`  | `by-name`    | … | … | 2026-12-01 refresh |"
+      "before": "| `mistral-large-4-0`  | `mistral-large`  | `low medium high`  | `by-name`    | … | … | 2026-12-01 refresh |\n\n**No Claude request reaches Vibe.** `mistral-large-4-0` is `by-name` and `mistral-medium-3.5` is deprecated, and hub → spoke skips both.",
+      "after": "| `mistral-5-0-flash`  | `mistral-flash`  | `low high max`     | `active`     | Vibe 3.2.1's model catalog, \"(Preview)\", not recommended, 1M context; Mistral API id `mistral-5-flash` | confirmed by real calls on 2026-12-18: `low`, `high`, `max` served; `none`, `medium`, `xhigh` refused with HTTP 400 | 2026-12-18 |\n| `mistral-5-0-nano`   | `mistral-nano`   | `low high max`     | `by-name`    | Vibe 3.2.1's model catalog, \"(Preview)\", not recommended, 1M context; Mistral API id `mistral-5-nano` | confirmed by real calls on 2026-12-18: same three served, same three refused | 2026-12-18 |\n| `mistral-large-4-0`  | `mistral-large`  | `low medium high`  | `by-name`    | … | … | 2026-12-01 refresh |\n\n**Sonnet 5.5 reaches Flash when Vibe comes first.** `claude-sonnet-5-5` at `low`, `high` and `max` reaches `mistral-5-0-flash` as a `downgrade` when `mistral-vibe` precedes `claude-code` in `providerPriority` and `allowDowngrade` is true. No other Claude request reaches Vibe: Large 4 and Nano are `by-name`, and `mistral-medium-3.5` is deprecated."
     },
     {
       "surface": "file: docs/upgrading.md",
-      "summary": "Upgrading operators learn that Flash and Nano are catalogued by name only, that uncatalogued Mistral ids are now refused, that model-resolution has a new release, and how to pick up the entries in their own providers.json and model-routing.json.",
+      "summary": "Upgrading operators learn about Flash and Nano, that Sonnet 5.5 may now run on Flash when Vibe comes first and how to keep Claude first, that uncatalogued Mistral ids are refused, that model-resolution has a new release, and how to pick up the entries in their own files.",
       "binding": "indicative",
       "before": null,
-      "after": "- **Mistral 5 Flash (`mistral-5-0-flash`) and Mistral 5 Nano (`mistral-5-0-nano`) are catalogued, reached by name only**, each in a family of its own (`mistral-flash`, `mistral-nano`), at `low`, `high` and `max`. Both are Mistral previews.\n- **An uncatalogued Mistral id is now refused** (for example `mistral`, `mistral-large` or `mistral-5-flash`), where it ran as Mistral Large. Name a catalogued id in plans, job settings and `--model`.\n- **`model-resolution.json` has a new release** that admits the two families. An older `@lbdremy/phax-schemas` cannot read it.\n- **A hand-maintained `providers.json` or `model-routing.json` does not gain the entries or edges.** Merge them in by hand, or delete the file to use the defaults."
+      "after": "- **Mistral 5 Flash (`mistral-5-0-flash`) and Mistral 5 Nano (`mistral-5-0-nano`) are catalogued**, each in its own family (`mistral-flash`, `mistral-nano`), at `low`, `high` and `max`. Both are Mistral previews. Flash is `active`. Nano is reached by name only.\n- **With `mistral-vibe` enabled and ahead of `claude-code` in `providerPriority` (the default order), `claude-sonnet-5-5` at `low`, `high` and `max` now runs on Flash**, labelled `downgrade`. Before this release it went to Codex or Claude. To keep Claude first, move `mistral-vibe` after `claude-code`, or set `allowDowngrade: false`.\n- **An uncatalogued Mistral id is now refused**, for example `mistral`, `mistral-large` or `mistral-5-flash`. Before this release it ran as Mistral Large. Name a catalogued id in plans, job settings and `--model`.\n- **`model-resolution.json` has a new release** that admits the two families. An older `@lbdremy/phax-schemas` cannot read it.\n- **A hand-maintained `providers.json` or `model-routing.json` does not gain the entries or edges.** Merge them in by hand, or delete the file to use the defaults."
     }
   ],
   "nonGoals": [
-    "Hub → spoke routing to either model: no Claude request reaches Flash or Nano by equivalence (the operator's decision).",
+    "Hub → spoke routing to Nano. The only Claude route to Flash is `claude-sonnet-5-5` at `low`, `high` and `max`.",
     "Moving any built-in job default or the planning skill's default phase assignment to either model.",
-    "Cataloguing Vibe's or Mistral's aliases (`mistral-5-flash`, `mistral-flash-5-0`, `mistral-5-nano`) as ids: only the catalog ids `mistral-5-0-flash` and `mistral-5-0-nano` are reached by name; an alias stays uncatalogued, as `mistral-large` is for Large 4, and is refused.",
+    "Cataloguing Vibe's or Mistral's aliases (`mistral-5-flash`, `mistral-flash-5-0`, `mistral-5-nano`) as ids. Only the catalog ids `mistral-5-0-flash` and `mistral-5-0-nano` are catalogued. An alias stays uncatalogued and is refused, as the alias `mistral-large` is for Large 4.",
     "Changing the other substring heuristics or the terminal `claude-sonnet` fallback: whether they should refuse too is a separate question for the operator.",
     "Pricing Vibe in the cost ledger or in `phax plans estimate`: both stay Claude-only, and a Vibe phase stays named and left out of the estimate.",
+    "Changing the default `providerPriority` or `allowDowngrade` so that Sonnet 5.5 stays on Claude: the operator keeps Claude first by configuration.",
     "The other publishers' models in Vibe's catalog (`deepseek-v4-1-flash-1017`, `zai-glm-5-3`, `zai-glm-5-3-flash`).",
     "Retiring `mistral-medium-3.5` (deprecated, retiring 2027-04-30).",
     "Changing the fallback edges of `mistral-large-4-0` or any Codex anchor.",
-    "A new catalog status for preview models, unless §9 q-preview chooses it."
+    "A new catalog status for preview models."
   ],
   "acceptanceCriteria": [
     {
       "id": "ac-flash-entry",
-      "name": "Flash is catalogued by name",
+      "name": "Flash is catalogued active",
       "given": "the built-in provider config",
       "when": "the `mistral-vibe` catalog is read",
-      "then": "it lists `mistral-5-0-flash` in the family `mistral-flash` with efforts `low`, `high`, `max` and status `by-name`",
+      "then": "it lists `mistral-5-0-flash` as the first entry of the family `mistral-flash`, with efforts `low`, `high`, `max` and status `active`",
       "refs": [
         "r-flash-entry"
       ]
@@ -314,20 +350,70 @@
       "id": "ac-direct-run",
       "name": "A named request runs on Vibe",
       "given": "`mistral-vibe` enabled and last in `providerPriority`",
-      "when": "`phax agent resolve --model mistral-5-0-nano --effort low` runs",
-      "then": "it selects `mistral-vibe` with `mistral-5-0-nano` at `low`, relationship `exact`, route `direct`",
+      "when": "`phax agent resolve --model mistral-5-0-nano --effort low` runs, then `phax agent resolve --model mistral-5-0-flash --effort max`",
+      "then": "each selects `mistral-vibe` with the named model at the named level, relationship `exact`, route `direct`",
       "refs": [
         "r-named-runs"
       ]
     },
     {
       "id": "ac-no-hub-to-spoke",
-      "name": "No Claude request or alias reaches them",
+      "name": "No Claude request or alias reaches Nano",
       "given": "`mistral-vibe` enabled and first in `providerPriority`, with every other provider enabled",
-      "when": "`claude-fable-5` and `claude-haiku-5-5` are resolved at each of `low`, `high`, `max`, and the aliases `mistral`, `flash` and `nano` are resolved",
-      "then": "no resolution selects `mistral-5-0-flash` or `mistral-5-0-nano`, and `mistral` is refused",
+      "when": "`claude-haiku-5-5`, `claude-sonnet-5-5`, `claude-opus-5-5` and `claude-fable-5` are resolved at each of `low`, `high` and `max`, and the aliases `mistral`, `flash` and `nano` are resolved",
+      "then": "no resolution selects `mistral-5-0-nano`, and `mistral` is refused",
       "refs": [
         "r-no-hub-to-spoke"
+      ]
+    },
+    {
+      "id": "ac-sonnet-to-flash",
+      "name": "Sonnet 5.5 reaches Flash when Vibe comes first",
+      "given": "the default `providerPriority` (`mistral-vibe`, `codex-cli`, `claude-code`), all three providers enabled and `allowDowngrade` `true`",
+      "when": "`phax agent resolve --model claude-sonnet-5-5` runs at each of `low`, `high` and `max`",
+      "then": "each selects `mistral-vibe` with `mistral-5-0-flash` at the same level, relationship `downgrade`, and `selected.family` `mistral-flash`",
+      "refs": [
+        "r-sonnet-to-flash"
+      ]
+    },
+    {
+      "id": "ac-sonnet-claude-first",
+      "name": "Claude first keeps Sonnet 5.5 off Flash",
+      "given": "`mistral-vibe` and `claude-code` enabled, `codex-cli` disabled, `providerPriority` `claude-code`, `mistral-vibe`, and `allowDowngrade` `true`",
+      "when": "`phax agent resolve --model claude-sonnet-5-5 --effort high` runs",
+      "then": "it selects `claude-code` with `claude-sonnet-5-5` at `high`",
+      "refs": [
+        "r-sonnet-not-flash"
+      ]
+    },
+    {
+      "id": "ac-sonnet-no-downgrade",
+      "name": "allowDowngrade false keeps Sonnet 5.5 off Flash",
+      "given": "the default `providerPriority`, `mistral-vibe` and `claude-code` enabled, `codex-cli` disabled, and `allowDowngrade` `false`",
+      "when": "`phax agent resolve --model claude-sonnet-5-5` runs at each of `low`, `high` and `max`",
+      "then": "no resolution selects `mistral-5-0-flash`",
+      "refs": [
+        "r-sonnet-not-flash"
+      ]
+    },
+    {
+      "id": "ac-flash-only-sonnet",
+      "name": "Only Sonnet 5.5 at low, high and max reaches Flash",
+      "given": "`mistral-vibe` enabled and first in `providerPriority`, every other provider enabled, `allowDowngrade` `true`",
+      "when": "`claude-sonnet-5-5` is resolved at `medium` and `xhigh`, and `claude-haiku-5-5`, `claude-opus-5-5`, `claude-fable-5-2` and `claude-fable-5` are resolved at `low`, `high` and `max`",
+      "then": "no resolution selects `mistral-5-0-flash`",
+      "refs": [
+        "r-flash-only-sonnet"
+      ]
+    },
+    {
+      "id": "ac-flash-family-pick",
+      "name": "A mistral-flash request resolves to Flash",
+      "given": "a home `model-routing.json` whose `requestedModelNormalization` maps `my-flash` to `mistral-flash`, with `mistral-vibe` enabled",
+      "when": "`phax agent resolve --model my-flash --effort high` runs",
+      "then": "it selects `mistral-vibe` with `mistral-5-0-flash` at `high`, family `mistral-flash`",
+      "refs": [
+        "r-flash-family-pick"
       ]
     },
     {
@@ -335,17 +421,17 @@
       "name": "The resolution names the model's family",
       "given": "a phase naming `mistral-5-0-flash` @ `high` with `mistral-vibe` enabled",
       "when": "the phase is entered",
-      "then": "its `model-resolution.json` carries the new release's `$schema`, `requested.family` and `selected.family` are `mistral-flash`, and `phax agent resolve --json` and the routing telemetry event name `mistral-flash` too; the same holds with `mistral-nano` for `mistral-5-0-nano`",
+      "then": "its `model-resolution.json` carries the new release's `$schema`, and `requested.family` and `selected.family` are both `mistral-flash`. `phax agent resolve --json` and the routing telemetry event name `mistral-flash` too. The same holds with `mistral-nano` for `mistral-5-0-nano`. A `claude-sonnet-5-5` request routed to Flash records `requested.family` `claude-sonnet` and `selected.family` `mistral-flash`",
       "refs": [
         "r-family-recorded"
       ]
     },
     {
       "id": "ac-flash-fallback",
-      "name": "Flash falls back to its anchor",
-      "given": "`mistral-vibe` disabled and `claude-code` enabled",
+      "name": "Flash falls back to Sonnet 5.5",
+      "given": "`mistral-vibe` and `codex-cli` disabled and `claude-code` enabled",
       "when": "`phax agent resolve --model mistral-5-0-flash` runs at each of `low`, `high` and `max`",
-      "then": "each resolution has route kind `anchor`, naming the anchor and effort of q-flash-anchor (recommended: `claude-fable-5` at the same effort), with the inverted relation of its edge",
+      "then": "each resolution selects `claude-code` with `claude-sonnet-5-5` at the same effort, with route kind `anchor`, anchor `claude-sonnet-5-5` at that effort, and `toAnchor` `upgrade`",
       "refs": [
         "r-flash-fallback"
       ]
@@ -365,7 +451,7 @@
       "name": "The new release reads, the old ones still read",
       "given": "a `model-resolution.json` of the new release naming `mistral-nano`, one of release 0.47.0 and a pre-schema one",
       "when": "each is read by phax and by `@lbdremy/phax-schemas`",
-      "then": "all three decode; the 0.47.0 file is read by its frozen module and refuses `mistral-nano` there; the schema snapshots and `docs/upgrading.md` name the new release",
+      "then": "all three decode. The 0.47.0 file is read by its frozen module, which refuses `mistral-nano`. The schema snapshots and `docs/upgrading.md` name the new release",
       "refs": [
         "r-formats"
       ]
@@ -385,7 +471,7 @@
       "name": "An uncatalogued Mistral id is refused",
       "given": "the uncatalogued id `mistral-5-flash`, named by a plan phase, by a configured job and by `--model`",
       "when": "run-start preflight, the job and `phax agent resolve --model mistral-5-flash --effort high` each resolve it",
-      "then": "each refuses it before any agent starts, the message names `mistral-5-0-flash`, `mistral-5-0-nano`, `mistral-large-4-0` and `mistral-medium-3.5`, and no resolution records a family for it",
+      "then": "each refuses it before any agent starts, and the message names `mistral-5-0-flash`, `mistral-5-0-nano`, `mistral-large-4-0` and `mistral-medium-3.5`. No resolution records a family for it",
       "refs": [
         "r-heuristic"
       ]
@@ -393,7 +479,7 @@
     {
       "id": "ac-defaults",
       "name": "Defaults do not move",
-      "given": "the built-in job defaults and the planning skill's default phase assignment",
+      "given": "the built-in job defaults and the planning skill's default phase assignment (`claude-sonnet-5-5` at `medium`, which has no Flash edge)",
       "when": "they are compared with the §4 table of `docs/model-catalog.md` before this change",
       "then": "each names the same model and effort",
       "refs": [
@@ -403,9 +489,9 @@
     {
       "id": "ac-estimate",
       "name": "The estimate leaves Vibe phases out",
-      "given": "a plan with a phase naming `mistral-5-0-flash` @ `high` and `mistral-vibe` enabled",
+      "given": "`mistral-vibe` enabled and first in `providerPriority`, and a plan with one phase naming `mistral-5-0-flash` @ `high` and another naming `claude-sonnet-5-5` @ `low`",
       "when": "`phax plans estimate` runs",
-      "then": "the phase is named as not estimated and is not counted in the run total",
+      "then": "both phases are named as not estimated, and neither is counted in the run total",
       "refs": [
         "r-estimate"
       ]
@@ -415,7 +501,7 @@
       "name": "The catalog record and generated table agree",
       "given": "the change applied",
       "when": "`pnpm gen:model-catalog -- --check` runs and `docs/model-catalog.md` is read",
-      "then": "the check passes, and the mistral-vibe table lists both entries with source, real calls of 2026-12-18 and status, and §3 still states that no Claude request reaches Vibe",
+      "then": "the check passes. The mistral-vibe table lists Flash as `active` and Nano as `by-name`, each with source, the real calls of 2026-12-18 and Claude anchor. §3 says that `claude-sonnet-5-5` at `low`, `high` and `max` reaches Flash as a `downgrade` when Vibe comes first, and that no other Claude request reaches Vibe",
       "refs": [
         "r-catalog-record"
       ]
@@ -431,7 +517,26 @@
       ]
     }
   ],
-  "openQuestions": [],
+  "openQuestions": [
+    {
+      "id": "q-flash-alias",
+      "question": "With Flash `active`, does an alias spelled with `mistral` (e.g. `mistral-flash`) resolve to Flash, or does q-heuristic's refusal of uncatalogued Mistral ids still apply to it?",
+      "options": [
+        {
+          "id": "refuse-spelled",
+          "label": "Keep the refusal: an uncatalogued id containing `mistral` is refused. The `mistral-flash` family is reached by Flash's id, a `requestedModelNormalization` key without `mistral`, or hub → spoke from Sonnet 5.5",
+          "abandons": "a family alias in the family's own name: `mistral-flash` does not work as `opus` or `sonnet` does"
+        },
+        {
+          "id": "family-alias",
+          "label": "Carve the exact family names (`mistral-flash`) out of the refusal, so they resolve to the family's first `active` entry",
+          "abandons": "the single rule of q-heuristic's verdict: an uncatalogued Mistral id is refused with no exception, and no family is guessed from the id"
+        }
+      ],
+      "recommendation": "refuse-spelled",
+      "rationale": "The operator decided that an uncatalogued Mistral id stops instead of being guessed. An operator who wants a short name for the family can map their own key in `requestedModelNormalization`, without weakening that decision. Carving out an exception would reverse part of the verdict, and only the operator can do that."
+    }
+  ],
   "arbitratedQuestions": [
     {
       "id": "q-flash-anchor",
@@ -601,15 +706,19 @@
   ],
   "planningNote": {
     "settled": [
-      "Ids follow Vibe's catalog: `mistral-5-0-flash` and `mistral-5-0-nano`, both `by-name`, at `low`, `high` and `max` only.",
+      "Ids follow Vibe's catalog: `mistral-5-0-flash` and `mistral-5-0-nano`, at `low`, `high` and `max` only.",
       "One family each, `mistral-flash` and `mistral-nano`, never under `mistral-large` (the operator, 2026-12-18).",
-      "No hub → spoke route and no built-in default moves to either model.",
-      "An uncatalogued id containing `mistral` is refused wherever it is resolved, naming the catalogued Mistral ids (the operator, 2026-12-18); the other substring heuristics and the terminal `claude-sonnet` fallback are unchanged.",
+      "Flash is `active` and anchored on `claude-sonnet-5-5` at the same effort, `downgrade` (revised by the operator on 2026-12-18). Sonnet 5.5 at `low`, `high` and `max` reaches Flash when `mistral-vibe` precedes `claude-code` and `allowDowngrade` is true. Sonnet 5.5 at `medium` and `xhigh` never reaches Flash.",
+      "Nano is `by-name` and anchored on `claude-haiku-5-5` at the same effort, `downgrade`; no Claude request reaches it.",
+      "\"(Preview)\" is recorded in both entries' comments and in docs/model-catalog.md; no new catalog status.",
+      "An uncatalogued id containing `mistral` is refused wherever it is resolved, naming the catalogued Mistral ids (the operator, 2026-12-18). The other substring heuristics and the terminal `claude-sonnet` fallback are unchanged.",
+      "No built-in default moves to either model.",
       "Costs stay Claude-only; Vibe phases stay named and left out of `phax plans estimate`.",
       "`mistral-large-4-0`'s entry and edges are unchanged."
     ],
     "open": [
-      "The Flash anchor and relation (q-flash-anchor), the Nano relation (q-nano-relation) and preview status (q-preview).",
+      "§9b still records the earlier verdicts of q-flash-anchor (`fable5-equivalent`) and q-preview (Flash `by-name`). The operator revised both on 2026-12-18: Flash's anchor is `sonnet55-downgrade`, and Flash is `active` while Nano stays `by-name`. Before approval, record the revised verdicts with `phax artifact decide`, keeping the earlier ones in their history. The body already follows the revision.",
+      "Whether an alias spelled with `mistral` reaches the `active` Flash entry (q-flash-alias).",
       "The exact `model-resolution` release number: the release that ships this change (0.51.0 in §6 is indicative).",
       "Family order inside the mistral-vibe entry, newest line first, is indicative.",
       "The wording of the uncatalogued-Mistral-id refusal is indicative; that it names the catalogued Mistral ids is required."
@@ -617,16 +726,17 @@
     "constraints": [
       "A new family literal is a new release of `model-resolution`: freeze the 0.47.0 module under the format's history, bump its release, regenerate the schema snapshots and write the `docs/upgrading.md` entry. The `guard-lifts` skill applies: lift the protected guards the format change trips (the schemas closure, the bridge-only decoders, the maps keyed by format id) before the run, and restore them after the merge.",
       "Every family literal set must agree: the routing domain's union, `model-resolution`, `model-routing`'s `ModelFamilySchema` (also used by `phax agent resolve --json` and the telemetry events); the type-level tests check it.",
-      "Equivalence keys stay newest first: place the Mistral 5 keys before `mistral-large-4-0`, each with a comment recording the real calls of 2026-12-18, the source read and the anchor's reasoning.",
+      "Equivalence keys stay newest first: place the Mistral 5 keys before `mistral-large-4-0`, each with a comment recording the real calls of 2026-12-18, the source read and the anchor's reasoning. Flash's comment records the operator's reading: at `max`, where Opus 4.8 stood and where Fable 5 stood at its release, below the current Sonnet.",
+      "Between Flash and `gpt-6.1-terra`, both anchored on `claude-sonnet-5-5`, `providerPriority` decides which serves a Sonnet 5.5 request: with the default order, Flash takes `low`, `high` and `max`, and `gpt-6.1-terra` keeps `medium` and `xhigh`.",
       "The `mistral` branch of the substring heuristic in `resolveFamily` is removed; an uncatalogued Mistral id must not reach the terminal `claude-sonnet` fallback either.",
-      "Update `docs/model-catalog.md` (table, `by-name` paragraph — Large 4 is no longer the only one — the sentence on the Mistral heuristic, §3, refresh log), `docs/model-routing.md` (family table, the `mistral` alias and uncatalogued-id sentences, the enable-Vibe steps) and regenerate the planning skill's catalog with `pnpm gen:model-catalog` in the same change.",
+      "Update `docs/model-catalog.md`: the table (Flash `active`, Nano `by-name`), the `by-name` paragraph (Large 4 and Nano), the sentence on the Mistral heuristic, §3 (Sonnet 5.5 at low, high and max reaches Flash as a downgrade when Vibe comes first; no other Claude request reaches Vibe; the default phase assignment's route is unchanged) and the refresh log. Update `docs/model-routing.md`: the family table, the \"No Claude request reaches Mistral Vibe\" paragraph, the `mistral` alias and uncatalogued-id sentences, and the enable-Vibe steps, with how to keep Claude first. Regenerate the planning skill's catalog with `pnpm gen:model-catalog`, all in the same change.",
       "The real-CLI cases sit beside Large 4's \"model and level\" cases in the Vibe secure e2e file and need MISTRAL_API_KEY; they run deliberately, not in `pnpm check:full`."
     ]
   },
   "docsPage": {
     "kind": "page",
     "page": "docs/model-routing.md, a \"Mistral 5 Flash and Nano\" section beside \"Mistral Large 4\"",
-    "reader": "An operator with Mistral Vibe enabled who wants a cheap Mistral model for a phase or a job",
-    "example": "A plan phase names `mistral-5-0-flash` at `high`; with `mistral-vibe` enabled it runs on Vibe and its `model-resolution.json` names `mistral-flash`. With Vibe disabled, `phax agent resolve --model mistral-5-0-flash --effort high` shows the fallback through its Claude anchor."
+    "reader": "An operator with Mistral Vibe enabled who wants a cheap Mistral model for a phase or a job, or who needs to know when Sonnet 5.5 requests run on Flash",
+    "example": "A plan phase names `mistral-5-0-flash` at `high`. With `mistral-vibe` enabled, it runs on Vibe, and its `model-resolution.json` names `mistral-flash`. With Vibe first in `providerPriority`, a `claude-sonnet-5-5` phase at `high` also runs on Flash, labelled `downgrade`. Moving `mistral-vibe` after `claude-code` keeps it on Claude. With Vibe disabled, `phax agent resolve --model mistral-5-0-flash --effort high` shows the fallback through `claude-sonnet-5-5`."
   }
 }
