@@ -517,26 +517,7 @@
       ]
     }
   ],
-  "openQuestions": [
-    {
-      "id": "q-flash-alias",
-      "question": "With Flash `active`, does an alias spelled with `mistral` (e.g. `mistral-flash`) resolve to Flash, or does q-heuristic's refusal of uncatalogued Mistral ids still apply to it?",
-      "options": [
-        {
-          "id": "refuse-spelled",
-          "label": "Keep the refusal: an uncatalogued id containing `mistral` is refused. The `mistral-flash` family is reached by Flash's id, a `requestedModelNormalization` key without `mistral`, or hub → spoke from Sonnet 5.5",
-          "abandons": "a family alias in the family's own name: `mistral-flash` does not work as `opus` or `sonnet` does"
-        },
-        {
-          "id": "family-alias",
-          "label": "Carve the exact family names (`mistral-flash`) out of the refusal, so they resolve to the family's first `active` entry",
-          "abandons": "the single rule of q-heuristic's verdict: an uncatalogued Mistral id is refused with no exception, and no family is guessed from the id"
-        }
-      ],
-      "recommendation": "refuse-spelled",
-      "rationale": "The operator decided that an uncatalogued Mistral id stops instead of being guessed. An operator who wants a short name for the family can map their own key in `requestedModelNormalization`, without weakening that decision. Carving out an exception would reverse part of the verdict, and only the operator can do that."
-    }
-  ],
+  "openQuestions": [],
   "arbitratedQuestions": [
     {
       "id": "q-flash-anchor",
@@ -557,25 +538,52 @@
       "rationale": "The catalog anchors spokes on independent measurements, and the operator's Progression Index reading puts Flash at `max` level with Fable 5. The fallback's cost only applies while Vibe is disabled for a phase that asked for Flash by name, and the operator chooses that state. Inferring the lower efforts from `max` follows the GPT-6 Sol precedent.",
       "verdict": {
         "kind": "decided",
-        "chosen": "fable5-equivalent",
+        "chosen": "sonnet55-downgrade",
         "abandoned": [
-          "sonnet55-downgrade"
+          "fable5-equivalent"
         ],
-        "why": "Decided by the operator on 2026-12-18.",
-        "advocate": "The strongest case for sonnet55-downgrade: a fallback from a very cheap model would land on a much cheaper Claude model that the index still places above Flash, and it would keep a Codex route.",
+        "why": "Revised by the operator on 2026-12-18, replacing fable5-equivalent: Flash at max stands where Claude Opus 4.8 stood, which did real work, below the current Sonnet; anchoring on claude-sonnet-5-5 with downgrade keeps a Codex route and a much lower fallback price than Fable 5.",
+        "advocate": "The strongest case for fable5-equivalent: the index places Flash at `max` level with Fable 5, so that anchor rests on a measurement, while the gap below Sonnet 5.5 is not measured.",
         "principles": [
-          "S1",
-          "C1"
+          "E0",
+          "C2"
         ],
         "reversibility": "cheap",
         "by": {
           "kind": "operator",
           "name": "Rémy Loubradou"
         },
-        "at": "2026-12-18T10:57:33.949Z",
-        "revised": []
+        "at": "2026-12-18T12:53:41.153Z",
+        "revised": [
+          "context",
+          "requirements",
+          "surface",
+          "acceptanceCriteria",
+          "planningNote"
+        ]
       },
-      "history": []
+      "history": [
+        {
+          "kind": "decided",
+          "chosen": "fable5-equivalent",
+          "abandoned": [
+            "sonnet55-downgrade"
+          ],
+          "why": "Decided by the operator on 2026-12-18.",
+          "advocate": "The strongest case for sonnet55-downgrade: a fallback from a very cheap model would land on a much cheaper Claude model that the index still places above Flash, and it would keep a Codex route.",
+          "principles": [
+            "S1",
+            "C1"
+          ],
+          "reversibility": "cheap",
+          "by": {
+            "kind": "operator",
+            "name": "Rémy Loubradou"
+          },
+          "at": "2026-12-18T10:57:33.949Z",
+          "revised": []
+        }
+      ]
     },
     {
       "id": "q-nano-relation",
@@ -635,25 +643,58 @@
       "rationale": "`by-name` already gives a preview what it needs: only an operator who names the model reaches it. A withdrawal then fails loudly in that operator's own session. The next catalog refresh moves the entry when Mistral moves it.",
       "verdict": {
         "kind": "decided",
-        "chosen": "by-name-only",
+        "chosen": "other",
         "abandoned": [
+          "by-name-only",
           "preview-status"
         ],
-        "why": "Decided by the operator on 2026-12-18.",
-        "advocate": "The strongest case for preview-status: an explicit status lets phax and its readers tell a model that may vanish from a stable one, instead of leaving it to a comment.",
+        "why": "Revised by the operator on 2026-12-18: Flash is active, so a claude-sonnet-5-5 request at low, high or max may route to it as a downgrade when mistral-vibe precedes claude-code in providerPriority and allowDowngrade is true; Nano stays by-name. The operator accepts that with the default priority, enabling Vibe sends those Sonnet 5.5 requests to Flash. '(Preview)' stays recorded in the entries' comments and docs/model-catalog.md.",
+        "advocate": "The strongest case for by-name-only: a preview model that Mistral may change or withdraw would run only for an operator who named it, so enabling Vibe would never move a Sonnet 5.5 request onto it.",
         "principles": [
-          "S1",
-          "C1"
+          "E0",
+          "C5"
         ],
         "reversibility": "cheap",
         "by": {
           "kind": "operator",
           "name": "Rémy Loubradou"
         },
-        "at": "2026-12-18T10:57:33.949Z",
-        "revised": []
+        "at": "2026-12-18T12:53:41.153Z",
+        "revised": [
+          "context",
+          "problem",
+          "productGoal",
+          "terminology",
+          "requirements",
+          "surface",
+          "nonGoals",
+          "acceptanceCriteria",
+          "planningNote",
+          "docsPage"
+        ]
       },
-      "history": []
+      "history": [
+        {
+          "kind": "decided",
+          "chosen": "by-name-only",
+          "abandoned": [
+            "preview-status"
+          ],
+          "why": "Decided by the operator on 2026-12-18.",
+          "advocate": "The strongest case for preview-status: an explicit status lets phax and its readers tell a model that may vanish from a stable one, instead of leaving it to a comment.",
+          "principles": [
+            "S1",
+            "C1"
+          ],
+          "reversibility": "cheap",
+          "by": {
+            "kind": "operator",
+            "name": "Rémy Loubradou"
+          },
+          "at": "2026-12-18T10:57:33.949Z",
+          "revised": []
+        }
+      ]
     },
     {
       "id": "q-heuristic",
@@ -702,6 +743,45 @@
         ]
       },
       "history": []
+    },
+    {
+      "id": "q-flash-alias",
+      "question": "With Flash `active`, does an alias spelled with `mistral` (e.g. `mistral-flash`) resolve to Flash, or does q-heuristic's refusal of uncatalogued Mistral ids still apply to it?",
+      "options": [
+        {
+          "id": "refuse-spelled",
+          "label": "Keep the refusal: an uncatalogued id containing `mistral` is refused. The `mistral-flash` family is reached by Flash's id, a `requestedModelNormalization` key without `mistral`, or hub → spoke from Sonnet 5.5",
+          "abandons": "a family alias in the family's own name: `mistral-flash` does not work as `opus` or `sonnet` does"
+        },
+        {
+          "id": "family-alias",
+          "label": "Carve the exact family names (`mistral-flash`) out of the refusal, so they resolve to the family's first `active` entry",
+          "abandons": "the single rule of q-heuristic's verdict: an uncatalogued Mistral id is refused with no exception, and no family is guessed from the id"
+        }
+      ],
+      "recommendation": "refuse-spelled",
+      "rationale": "The operator decided that an uncatalogued Mistral id stops instead of being guessed. An operator who wants a short name for the family can map their own key in `requestedModelNormalization`, without weakening that decision. Carving out an exception would reverse part of the verdict, and only the operator can do that.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "refuse-spelled",
+        "abandoned": [
+          "family-alias"
+        ],
+        "why": "Decided by the operator on 2026-12-18: the easiest to implement wins. Claude and GPT family names resolve through requestedModelNormalization or the substring heuristic; for Mistral the single rule stands, an uncatalogued id containing mistral is refused, mistral-flash included, with no exception to code or test.",
+        "advocate": "The strongest case for family-alias: Claude and GPT family names resolve, so an operator would expect `mistral-flash` to reach the one active model of that family.",
+        "principles": [
+          "S1",
+          "C1"
+        ],
+        "reversibility": "cheap",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-18T12:53:41.153Z",
+        "revised": []
+      },
+      "history": []
     }
   ],
   "planningNote": {
@@ -717,8 +797,6 @@
       "`mistral-large-4-0`'s entry and edges are unchanged."
     ],
     "open": [
-      "§9b still records the earlier verdicts of q-flash-anchor (`fable5-equivalent`) and q-preview (Flash `by-name`). The operator revised both on 2026-12-18: Flash's anchor is `sonnet55-downgrade`, and Flash is `active` while Nano stays `by-name`. Before approval, record the revised verdicts with `phax artifact decide`, keeping the earlier ones in their history. The body already follows the revision.",
-      "Whether an alias spelled with `mistral` reaches the `active` Flash entry (q-flash-alias).",
       "The exact `model-resolution` release number: the release that ships this change (0.51.0 in §6 is indicative).",
       "Family order inside the mistral-vibe entry, newest line first, is indicative.",
       "The wording of the uncatalogued-Mistral-id refusal is indicative; that it names the catalogued Mistral ids is required."
