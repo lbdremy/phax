@@ -191,12 +191,24 @@ order; each line names the spec authored beside it, which touches no code.
         `artifact status` view, the document-migration refusal, and the help of `artifact decide`,
         `revise` and `migrate-documents`. The review fixed `artifactStatus.ts` to "has a sidecar
         that does not decode".
-- [ ] **`fewer-git-processes`** — `docs/briefs/fewer-git-processes.md` (2026-11-23), spec to author.
-      Same records in fewer git processes (one phase is about 15 to start and commit and 23 to
-      write its record), and a test that counts one phase's. It meets `run-start-and-base` at the
-      phase start, so not beside it.
-      Structural (operator, 2026-12-07); a fast `phax do` is part of the quick win. Beside it:
-      the spec of `run-start-and-base`.
+- [x] **`fewer-git-processes`** — spec `2612171239-fewer-git-processes`, plan
+      `fewer-git-processes`. A record's blobs are hashed in one process (5 processes to write a
+      record, whatever its size), a phase commit's patch and changed paths come from one diff, and
+      an exact budget test holds one phase start, commit and record write to 18 git processes,
+      naming the ref each `rev-parse --verify` reads. Test repositories are made in one git process
+      (`initTestRepo`, `configureTestRepo`), and `tests/unit/testRepoSetupGuard.test.ts` refuses a
+      per-key `git config` at setup. Run #337, merged 2026-12-18; brief archived. Left over:
+  - [ ] **Baselines for a later spec** (phase-04 handoff): `phax records explain` starts 13 git
+        processes whatever the number of records (6 of them `cat-file`); `phax prune --all` 8 for
+        one run and 16 for three in `--dry-run`, 16 and 36 with `--yes` (one `rev-list --count` and
+        one `branch -D` per branch, a `worktree list` and a `for-each-ref` per run).
+  - [ ] **The two `semanticTrace` e2e files fail on main** (found 2026-12-18 running the converted
+        e2e files): `phax run` ends in `HandoffPausedError` where the test expects
+        `AwaitingReviewStopError`, for the declared stop and the held stop alike. The fake backend
+        probably does not answer the handoff turn that `phase-handoff-answered` added.
+  - [ ] **The Vibe secure e2e's protected-paths case proves nothing** (same day, on main too): Vibe
+        never attempts the `write_file` of `config/limits.json`, so there is no refusal to check,
+        twice in a row. Not a security loss, a test that no longer exercises the refusal.
 - [ ] **`run-start-and-base`** — `docs/briefs/run-start-and-base.md` (2026-11-20), spec to author.
       `phax run` takes the commit a run starts from and the branch its pull request targets as
       options, records and prints both. After the security slice (`src/app/worktree.ts`).
