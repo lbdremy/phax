@@ -209,6 +209,11 @@ order; each line names the spec authored beside it, which touches no code.
   - [ ] **The Vibe secure e2e's protected-paths case proves nothing** (same day, on main too): Vibe
         never attempts the `write_file` of `config/limits.json`, so there is no refusal to check,
         twice in a row. Not a security loss, a test that no longer exercises the refusal.
+- [ ] **`mistral-5`** — `docs/briefs/mistral-5.md` (2026-12-18), spec being authored: Mistral
+      5 Flash and Nano in the catalog, `by-name`, in families of their own (`mistral-flash`,
+      `mistral-nano`), so a new release of `model-resolution` and `model-routing`. Ids, levels
+      (`low`, `high`, `max`) and prices checked by real calls. Beside it, PR `fix/vibe-e2e`: the
+      two `semanticTrace` e2e files and the Vibe protected-paths case.
 - [ ] **`run-start-and-base`** — `docs/briefs/run-start-and-base.md` (2026-11-20), spec to author.
       `phax run` takes the commit a run starts from and the branch its pull request targets as
       options, records and prints both. After the security slice (`src/app/worktree.ts`).
