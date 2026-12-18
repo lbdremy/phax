@@ -202,18 +202,22 @@ order; each line names the spec authored beside it, which touches no code.
         processes whatever the number of records (6 of them `cat-file`); `phax prune --all` 8 for
         one run and 16 for three in `--dry-run`, 16 and 36 with `--yes` (one `rev-list --count` and
         one `branch -D` per branch, a `worktree list` and a `for-each-ref` per run).
-  - [ ] **The two `semanticTrace` e2e files fail on main** (found 2026-12-18 running the converted
-        e2e files): `phax run` ends in `HandoffPausedError` where the test expects
-        `AwaitingReviewStopError`, for the declared stop and the held stop alike. The fake backend
-        probably does not answer the handoff turn that `phase-handoff-answered` added.
-  - [ ] **The Vibe secure e2e's protected-paths case proves nothing** (same day, on main too): Vibe
-        never attempts the `write_file` of `config/limits.json`, so there is no refusal to check,
-        twice in a row. Not a security loss, a test that no longer exercises the refusal.
+  - [x] **The two `semanticTrace` e2e files failed on main** (found 2026-12-18): their fake agents
+        wrote `phase-handoff.md` where the handoff turn now fills `.phax-context/handoff.json`.
+        Fixed in #338; the snapshots gained only the handoff turn's events.
+  - [x] **The Vibe secure e2e's protected-paths case proved nothing** (same day): the phase prompt
+        lists the protected paths and Mistral Large 4 declines the writes itself. Fixed in #338
+        (operator's choice): the run case holds the outcome, a direct case with a neutral prompt
+        proves the tools' refusal. Same for loose config, whose run case now reads the session's
+        config from Vibe's export; Vibe 3.2 rewrites a user `config.toml` on start with its own
+        migration, so byte identity was dropped.
 - [ ] **`mistral-5`** — `docs/briefs/mistral-5.md` (2026-12-18), spec being authored: Mistral
       5 Flash and Nano in the catalog, `by-name`, in families of their own (`mistral-flash`,
       `mistral-nano`), so a new release of `model-resolution` and `model-routing`. Ids, levels
-      (`low`, `high`, `max`) and prices checked by real calls. Beside it, PR `fix/vibe-e2e`: the
-      two `semanticTrace` e2e files and the Vibe protected-paths case.
+      (`low`, `high`, `max`) and prices checked by real calls. The four questions are
+      decided (Flash falls back to `claude-fable-5` `equivalent`, Nano to `claude-haiku-5-5`
+      `downgrade`, `by-name` for the preview, an uncatalogued Mistral id is refused); waiting on
+      the operator's approval.
 - [ ] **`run-start-and-base`** — `docs/briefs/run-start-and-base.md` (2026-11-20), spec to author.
       `phax run` takes the commit a run starts from and the branch its pull request targets as
       options, records and prints both. After the security slice (`src/app/worktree.ts`).
