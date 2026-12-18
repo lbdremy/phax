@@ -2,11 +2,13 @@
 // the routing layer's resolution of a phase's requested model and effort to the
 // provider, model and thinking level the phase runs with, and the route it took
 // there. Written when the phase is entered fresh, with `$schema` first; any key it
-// does not name is refused. A file written before `$schema` is read by the frozen
-// pre-schema module, through the bridge (src/schemas/persisted.ts) only. Its
-// literal sets are this module's own: their agreement with the routing domain's
-// unions, and `RoutingResolution`'s with `ModelResolution`, is checked in
-// tests/type/runFileShapes.ts.
+// does not name is refused. A file stamped 0.47.0, which knew seven families and
+// not mistral-flash or mistral-nano, is read by the frozen 0.47.0 module
+// (src/schemas/history/model-resolution/0.47.0.ts); a file written before
+// `$schema` by the frozen pre-schema module. Both are read through the bridge
+// (src/schemas/persisted.ts) only. Its literal sets are this module's own: their
+// agreement with the routing domain's unions, and `RoutingResolution`'s with
+// `ModelResolution`, is checked in tests/type/runFileShapes.ts.
 import { Schema } from "effect";
 import { ProviderIdSchema } from "./providerId.js";
 import { schemaUrlField } from "./schemaUrl.js";
@@ -16,6 +18,8 @@ const ModelFamilySchema = Schema.Union([
   Schema.Literal("claude-sonnet"),
   Schema.Literal("claude-opus"),
   Schema.Literal("claude-fable"),
+  Schema.Literal("mistral-flash"),
+  Schema.Literal("mistral-nano"),
   Schema.Literal("mistral-large"),
   Schema.Literal("mistral-medium"),
   Schema.Literal("openai-gpt"),

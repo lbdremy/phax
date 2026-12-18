@@ -1071,6 +1071,10 @@ export {
   type ModelResolutionPreSchema,
 } from "../../../src/schemas/history/model-resolution/pre-schema.js";
 export {
+  ModelResolutionV0_47_0Schema,
+  type ModelResolutionV0_47_0,
+} from "../../../src/schemas/history/model-resolution/0.47.0.js";
+export {
   GlobalFileReconciliationPreSchemaSchema,
   type GlobalFileReconciliationPreSchema,
 } from "../../../src/schemas/history/global-file-reconciliation/pre-schema.js";

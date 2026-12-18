@@ -60,7 +60,7 @@ export const CURRENT_SHAPES = {
   "code-review-session": "0.47.0",
   publication: "0.47.0",
   "agent-binding": "0.47.0",
-  "model-resolution": "0.47.0",
+  "model-resolution": "next",
   "global-file-reconciliation": "0.47.0",
   "config-snapshot": "0.47.0",
   "security-posture": "0.47.0",

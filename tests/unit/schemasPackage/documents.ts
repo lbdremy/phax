@@ -126,7 +126,10 @@ import {
   type AgentBindingPreSchema,
 } from "../../../src/schemas/history/agent-binding/pre-schema.js";
 import { AgentBindingFileSchema } from "../../../src/schemas/phaseAgentBinding.js";
-import { ModelResolutionPreSchemaSchema } from "../../../src/schemas/history/model-resolution/pre-schema.js";
+import {
+  ModelResolutionPreSchemaSchema,
+  type ModelResolutionPreSchema,
+} from "../../../src/schemas/history/model-resolution/pre-schema.js";
 import {
   ModelResolutionFileSchema,
   type ModelResolution,
@@ -478,8 +481,9 @@ const agentBinding: AgentBindingPreSchema = {
 };
 
 // A resolution as phax wrote it from 0.45.0, with its route: the latest pre-schema shape,
-// with every key phax writes. model-resolution.json never held `version`.
-const modelResolution: ModelResolution = {
+// with every key phax writes. model-resolution.json never held `version`. Its
+// families are among those both shapes name, so it is either shape's document.
+const modelResolution: ModelResolution & ModelResolutionPreSchema = {
   requested: { model: "mistral-large-3", family: "mistral-large", effort: "high" },
   selected: {
     provider: "claude-code",

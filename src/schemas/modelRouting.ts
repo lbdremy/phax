@@ -7,6 +7,8 @@ export const ModelFamilySchema = Schema.Literals([
   "claude-sonnet",
   "claude-opus",
   "claude-fable",
+  "mistral-flash",
+  "mistral-nano",
   "mistral-large",
   "mistral-medium",
   "openai-gpt",

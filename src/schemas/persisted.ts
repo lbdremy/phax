@@ -175,6 +175,7 @@ import {
   decodeModelResolutionPreSchema,
   type ModelResolutionPreSchema,
 } from "./history/model-resolution/pre-schema.js";
+import { decodeModelResolutionV0_47_0 } from "./history/model-resolution/0.47.0.js";
 import { decodeModelResolutionFile, type ModelResolution } from "./modelResolution.js";
 import {
   decodeGlobalFileReconciliationPreSchema,
@@ -733,13 +734,24 @@ export const readAgentBindingFile: Reader<RunFileRead<PhaseAgentBinding>> = (fil
 /**
  * Reads a phase's `model-resolution.json`. One written before `$schema` is
  * answered in its frozen shape, never lifted: one written before 0.45.0 has no
- * route, which the current shape requires. A caller that needs only the
- * selection reads it from either shape through `modelResolutionSelection`.
+ * route, which the current shape requires. One stamped below the format's
+ * current stamp is read by the frozen 0.47.0 decoder and answered as `current`
+ * without its `$schema`, unchanged: its seven families are a subset of the
+ * current ones. A caller that needs only the selection reads it from either
+ * shape through `modelResolutionSelection`.
  */
 export const readModelResolutionFile: Reader<
   RunFileRead<ModelResolution, ModelResolutionPreSchema>
-> = (file, input) =>
-  readRunFile(input, {
+> = (file, input) => {
+  if (isDocumentObject(input) && isStampedBelowCurrent("model-resolution", input)) {
+    const older = decodeModelResolutionV0_47_0(input);
+    if (Result.isFailure(older)) {
+      return Result.fail(readError(file, "model-resolution", formatFirstViolation(older.failure)));
+    }
+    const { $schema: _schema, ...value } = older.success;
+    return Result.succeed({ shape: "current", value });
+  }
+  return readRunFile(input, {
     format: "model-resolution",
     label: "model resolution",
     file,
@@ -747,6 +759,7 @@ export const readModelResolutionFile: Reader<
     decodePreSchema: decodeModelResolutionPreSchema,
     fromPreSchema: (resolution) => resolution,
   });
+};
 
 /** What a phase resolved to, as every shape of `model-resolution.json` records it. */
 type ModelResolutionSelection = ModelResolution["selected"] | ModelResolutionPreSchema["selected"];

@@ -167,6 +167,7 @@ describe("schemas package entry", () => {
       "InteractiveSessionV0_26_0Schema",
       "ModelResolutionPreSchemaSchema",
       "ModelResolutionSchema",
+      "ModelResolutionV0_47_0Schema",
       "OracleRequestV0_26_0Schema",
       "PhaseFileReconciliationPreSchemaSchema",
       "PhaseFileReconciliationSchema",
