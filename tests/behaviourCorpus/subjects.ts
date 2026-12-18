@@ -241,6 +241,7 @@ import {
   encodeModelResolutionFile,
 } from "../../src/schemas/modelResolution.js";
 import { decodeModelResolutionPreSchema } from "../../src/schemas/history/model-resolution/pre-schema.js";
+import { decodeModelResolutionV0_47_0 } from "../../src/schemas/history/model-resolution/0.47.0.js";
 import {
   decodeGlobalFileReconciliationFile,
   encodeGlobalFileReconciliationFile,
@@ -582,6 +583,7 @@ const FROZEN_SUBJECTS = new Map<string, Subject>([
   frozen("publication/pre-schema", decodePublicationPreSchema, "first"),
   frozen("agent-binding/pre-schema", decodeAgentBindingPreSchema, "first"),
   frozen("model-resolution/pre-schema", decodeModelResolutionPreSchema, "first"),
+  frozen("model-resolution/0.47.0", decodeModelResolutionV0_47_0, "first"),
   frozen("global-file-reconciliation/pre-schema", decodeGlobalFileReconciliationPreSchema, "first"),
   frozen("config-snapshot/pre-schema", decodeConfigSnapshotPreSchema, "first"),
   frozen("security-posture/pre-schema", decodeSecurityPosturePreSchema, "first"),

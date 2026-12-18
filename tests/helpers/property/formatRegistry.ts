@@ -137,6 +137,7 @@ import { CodeReviewSessionPreSchemaSchema } from "../../../src/schemas/history/c
 import { PublicationPreSchemaSchema } from "../../../src/schemas/history/publication/pre-schema.js";
 import { AgentBindingPreSchemaSchema } from "../../../src/schemas/history/agent-binding/pre-schema.js";
 import { ModelResolutionPreSchemaSchema } from "../../../src/schemas/history/model-resolution/pre-schema.js";
+import { ModelResolutionV0_47_0Schema } from "../../../src/schemas/history/model-resolution/0.47.0.js";
 import { GlobalFileReconciliationPreSchemaSchema } from "../../../src/schemas/history/global-file-reconciliation/pre-schema.js";
 import { ConfigSnapshotPreSchemaSchema } from "../../../src/schemas/history/config-snapshot/pre-schema.js";
 import { SecurityPosturePreSchemaSchema } from "../../../src/schemas/history/security-posture/pre-schema.js";
@@ -444,6 +445,17 @@ const runFile =
       ? ok(result.success.value, result.success.shape)
       : refused(result.failure.message);
   };
+
+/**
+ * phax's model-resolution reader: one stamped 0.47.0 is answered as `current`, its value
+ * unchanged, so a `current` read names no shape; a pre-schema read keeps its name.
+ */
+const readModelResolution: Reader = (input) => {
+  const result = readModelResolutionFile(FILE, input);
+  if (Result.isFailure(result)) return refused(result.failure.message);
+  const { shape, value } = result.success;
+  return ok(value, shape === "current" ? undefined : shape);
+};
 
 const readSpecSidecar: Reader = (input) => {
   const result = readDocumentSidecar("spec", FILE, input);
@@ -999,7 +1011,10 @@ const FROZEN_SPECS: { readonly [F in FormatId]?: ReadonlyArray<FrozenSpec> } = {
   "code-review-session": [shape("pre-schema", CodeReviewSessionPreSchemaSchema)],
   publication: [shape("pre-schema", PublicationPreSchemaSchema)],
   "agent-binding": [shape("pre-schema", AgentBindingPreSchemaSchema)],
-  "model-resolution": [shape("pre-schema", ModelResolutionPreSchemaSchema)],
+  "model-resolution": [
+    shape("pre-schema", ModelResolutionPreSchemaSchema),
+    shape("0.47.0", ModelResolutionV0_47_0Schema),
+  ],
   "global-file-reconciliation": [shape("pre-schema", GlobalFileReconciliationPreSchemaSchema)],
   "config-snapshot": [shape("pre-schema", ConfigSnapshotPreSchemaSchema)],
   "security-posture": [shape("pre-schema", SecurityPosturePreSchemaSchema)],
@@ -1390,7 +1405,7 @@ export const FORMAT_REGISTRY: { readonly [F in FormatId]: FormatEntry & { readon
   // package's, with or without a route.
   "model-resolution": entry("model-resolution", {
     schema: ModelResolutionSchema,
-    phax: read(runFile(readModelResolutionFile)),
+    phax: read(readModelResolution),
     parse: fromPackage(parseModelResolution),
   }),
   // A pre-schema reconciliation is lifted by phax's reader (each entry written before review

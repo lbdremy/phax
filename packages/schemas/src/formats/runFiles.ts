@@ -4,7 +4,9 @@
 // every file written without `$schema`; each current shape, named by
 // `CURRENT_SHAPES` (`next` until a release renames it), is phax's own file
 // schema and decoder, and refuses a key it does not name, `version` included.
-// No release has written `$schema` for them yet, so each has no released shape.
+// Each has no released shape, except model resolution: its 0.47.0 shape, which
+// knew seven families and not mistral-flash or mistral-nano, is listed as a
+// release.
 // The adjust-plan session record `phax adjust-plan` keeps follows the same
 // pattern, since the stamped-run-files-follow-up spec.
 import {
@@ -56,6 +58,11 @@ import {
   decodeModelResolutionPreSchema,
   type ModelResolutionPreSchema,
 } from "../../../../src/schemas/history/model-resolution/pre-schema.js";
+import {
+  ModelResolutionV0_47_0Schema,
+  decodeModelResolutionV0_47_0,
+  type ModelResolutionV0_47_0,
+} from "../../../../src/schemas/history/model-resolution/0.47.0.js";
 import {
   ModelResolutionFileSchema,
   decodeModelResolutionFile,
@@ -253,7 +260,10 @@ export function toLatestAgentBinding(
 
 // ── model resolution
 
-export type ModelResolutionShapes = { "pre-schema": ModelResolutionPreSchema } & {
+export type ModelResolutionShapes = {
+  "pre-schema": ModelResolutionPreSchema;
+  "0.47.0": ModelResolutionV0_47_0;
+} & {
   [K in CurrentShapeName<"model-resolution">]: ModelResolutionFile;
 };
 
@@ -264,7 +274,9 @@ export const modelResolutionFormat = defineFormat<ModelResolutionShapes>({
   id: "model-resolution",
   label: "model resolution",
   preSchema: { schema: ModelResolutionPreSchemaSchema, decode: decodeModelResolutionPreSchema },
-  releases: [],
+  releases: [
+    ["0.47.0", { schema: ModelResolutionV0_47_0Schema, decode: decodeModelResolutionV0_47_0 }],
+  ],
   current: {
     name: CURRENT_SHAPES["model-resolution"],
     shape: { schema: ModelResolutionFileSchema, decode: decodeModelResolutionFile },
@@ -286,12 +298,14 @@ export type LatestModelResolution = Omit<ModelResolution, "route"> & {
 
 /**
  * Upgrades a parsed model resolution in memory: drops `$schema` and keeps every
- * other fact. A resolution written before 0.45.0 has no route: its `route` is
- * `Unknown`. Its `normalizedTier` (before 0.6.0), the retired tier scale's
- * tier, has no place in the latest resolution and is left out.
+ * other fact. A 0.47.0 resolution's seven families are a subset of the latest
+ * ones, so its facts are kept as read. A resolution written before 0.45.0 has
+ * no route: its `route` is `Unknown`. Its `normalizedTier` (before 0.6.0), the
+ * retired tier scale's tier, has no place in the latest resolution and is left
+ * out.
  */
 export function toLatestModelResolution(
-  value: ModelResolutionPreSchema | ModelResolutionFile,
+  value: ModelResolutionPreSchema | ModelResolutionV0_47_0 | ModelResolutionFile,
 ): LatestModelResolution {
   const { requested, selected, relationship, reason } = value;
   return {

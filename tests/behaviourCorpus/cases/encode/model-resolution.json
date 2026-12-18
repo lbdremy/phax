@@ -154,6 +154,92 @@
           }
         }
       }
+    },
+    {
+      "name": "encodes mistral-flash in requested and selected",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/model-resolution/0.50.0.json",
+        "requested": {
+          "model": "mistral-5-0-flash",
+          "family": "mistral-flash",
+          "effort": "high"
+        },
+        "selected": {
+          "provider": "mistral-vibe",
+          "family": "mistral-flash",
+          "thinking": "high",
+          "concreteModel": "mistral-5-0-flash"
+        },
+        "relationship": "exact",
+        "route": {
+          "kind": "direct"
+        },
+        "reason": "mistral-vibe serves mistral-flash at high"
+      },
+      "expected": {
+        "ok": true,
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/model-resolution/0.50.0.json",
+          "reason": "mistral-vibe serves mistral-flash at high",
+          "relationship": "exact",
+          "requested": {
+            "effort": "high",
+            "family": "mistral-flash",
+            "model": "mistral-5-0-flash"
+          },
+          "route": {
+            "kind": "direct"
+          },
+          "selected": {
+            "concreteModel": "mistral-5-0-flash",
+            "family": "mistral-flash",
+            "provider": "mistral-vibe",
+            "thinking": "high"
+          }
+        }
+      }
+    },
+    {
+      "name": "encodes mistral-nano in requested and selected",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/model-resolution/0.50.0.json",
+        "requested": {
+          "model": "mistral-5-0-nano",
+          "family": "mistral-nano",
+          "effort": "low"
+        },
+        "selected": {
+          "provider": "mistral-vibe",
+          "family": "mistral-nano",
+          "concreteModel": "mistral-5-0-nano"
+        },
+        "relationship": "exact",
+        "route": {
+          "kind": "direct"
+        },
+        "reason": "mistral-vibe serves mistral-nano at low"
+      },
+      "expected": {
+        "ok": true,
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/model-resolution/0.50.0.json",
+          "reason": "mistral-vibe serves mistral-nano at low",
+          "relationship": "exact",
+          "requested": {
+            "effort": "low",
+            "family": "mistral-nano",
+            "model": "mistral-5-0-nano"
+          },
+          "route": {
+            "kind": "direct"
+          },
+          "selected": {
+            "concreteModel": "mistral-5-0-nano",
+            "family": "mistral-nano",
+            "provider": "mistral-vibe"
+          }
+        }
+      }
     }
   ]
 }
