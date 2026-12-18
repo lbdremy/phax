@@ -7,7 +7,8 @@
  * `~/.phax/providers.json` holds, and leave that file byte-identical. Vibe
  * keeps the real HOME and its sign-in. phax chooses the model and thinking
  * level with Vibe's own `--model` and `--thinking` flags, using Vibe's built-in
- * `mistral-large-4-0` alias, so no PHAX alias is needed in Vibe's home. The
+ * model aliases (`mistral-large-4-0` unless a case names another), so no PHAX
+ * alias is needed in Vibe's home. The
  * model and level cases call the Vibe adapter directly, read nothing under
  * `~/.phax`, and need only Vibe and MISTRAL_API_KEY. A Vibe that
  * cannot sign in fails the cases with its own authentication error. The cases
@@ -27,6 +28,11 @@
  *     session at mistral-large-4-0 with each catalogued level completes, each
  *     export reports the model and level phax set, and config.toml is unchanged
  *     (needs MISTRAL_API_KEY);
+ *   - model and level, Flash, and model and level, Nano (ac-real-proof): a
+ *     secure session at mistral-5-0-flash, and one at mistral-5-0-nano, with
+ *     each catalogued level (low, high, max) completes, each export reports the
+ *     model and level phax set, and config.toml is unchanged (needs
+ *     MISTRAL_API_KEY and Vibe 3.2.1 or later);
  *   - model and level kept on resume (ac-real-resume): a session started at
  *     `high` and resumed by its id without flags keeps the model and level, and
  *     phax accepts the turn (needs MISTRAL_API_KEY);
@@ -70,6 +76,7 @@ import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { boundedSpawn, GIT_BOUND_MS } from "../helpers/boundedSpawn.js";
 import { parsePartialCommand } from "../../src/domain/gate/partialCommand.js";
+import { DEFAULT_PROVIDER_CONFIG } from "../../src/domain/routing/defaults.js";
 import type { SecurityPolicy } from "../../src/domain/security/types.js";
 import { resolveProviderStoreRoots } from "../../src/domain/session/storeRoots.js";
 import { runVibeAgent } from "../../src/infra/providers/mistralVibe.js";
@@ -85,14 +92,14 @@ import { createTempEnv, type TempEnv } from "./helpers/tempEnv.js";
 import { operatorProvidersHash } from "./helpers/operatorPhaxHome.js";
 import { expectedSelectedProvider, probeProvider, providerVersion } from "./helpers/providers.js";
 
-function vibeVersionAtLeast313(): boolean {
+function vibeVersionAtLeast(major: number, minor: number, patch: number): boolean {
   const output = providerVersion("vibe"); // undefined: not installed, or not answering
   if (output === undefined) return false;
   const v = parseVibeVersion(output);
   if (v === undefined) return false;
-  if (v.major !== 3) return v.major > 3;
-  if (v.minor !== 1) return v.minor > 1;
-  return v.patch >= 3;
+  if (v.major !== major) return v.major > major;
+  if (v.minor !== minor) return v.minor > minor;
+  return v.patch >= patch;
 }
 
 /**
@@ -103,7 +110,7 @@ function vibeVersionAtLeast313(): boolean {
 function vibeSkipReason(): string | undefined {
   if (process.env["PHAX_E2E_RUN"] !== "1") return "PHAX_E2E_RUN=1 is not set";
   if (!probeProvider("vibe")) return "the vibe executable is not on $PATH";
-  if (!vibeVersionAtLeast313()) return "vibe is older than 3.1.3";
+  if (!vibeVersionAtLeast(3, 1, 3)) return "vibe is older than 3.1.3";
   return undefined;
 }
 
@@ -124,8 +131,28 @@ if (DIRECT_SKIP !== undefined) {
   console.info(`vibeSecure e2e: the model and level cases are skipped: ${DIRECT_SKIP}`);
 }
 
-/** The model every Vibe session of this suite names: Mistral Large 4, catalogued `by-name`. */
+/** Why the Mistral 5 cases cannot run: the direct cases' reasons, or a Vibe without their models. */
+const MISTRAL_FIVE_SKIP =
+  DIRECT_SKIP ?? (vibeVersionAtLeast(3, 2, 1) ? undefined : "vibe is older than 3.2.1");
+if (DIRECT_SKIP === undefined && MISTRAL_FIVE_SKIP !== undefined) {
+  console.info(`vibeSecure e2e: the Mistral 5 cases are skipped: ${MISTRAL_FIVE_SKIP}`);
+}
+
+/**
+ * The model a Vibe session of this suite names unless its case names another:
+ * Mistral Large 4, catalogued `by-name`.
+ */
 const PHAX_VIBE_MODEL = "mistral-large-4-0";
+
+/** The levels the built-in catalog lists for a mistral-vibe model. */
+function cataloguedLevels(model: string) {
+  const families = DEFAULT_PROVIDER_CONFIG.providers["mistral-vibe"]?.families ?? {};
+  const entry = Object.values(families)
+    .flatMap((family) => family.models)
+    .find((candidate) => candidate.id === model);
+  if (entry === undefined) throw new Error(`${model} is not in the built-in catalog`);
+  return entry.efforts;
+}
 
 /**
  * Remove a case's temporary directory. Vibe 3.2 copies its plugins into a
@@ -395,11 +422,13 @@ function exportConfigOf(transcriptPath: string): Record<string, unknown> {
  * stream: `config.active_model`, and `thinking` of that model's entry in
  * `config.models` (an object keyed by model name in Vibe 3.1.3). Once Vibe has
  * cached its model catalog it can report a canonical name for phax's alias,
- * listed with `mistral-large-4-0` in `config.catalog_model_aliases`: the model
- * then reads as `mistral-large-4-0`, so the cases assert the model phax chose
- * either way.
+ * listed with `phaxModel` in `config.catalog_model_aliases`: the model then
+ * reads as `phaxModel`, so the cases assert the model phax chose either way.
  */
-function modelAndLevelOf(transcriptPath: string): {
+function modelAndLevelOf(
+  transcriptPath: string,
+  phaxModel: string = PHAX_VIBE_MODEL,
+): {
   readonly activeModel: unknown;
   readonly thinking: unknown;
 } {
@@ -408,9 +437,9 @@ function modelAndLevelOf(transcriptPath: string): {
   const models = config["models"] as Record<string, { thinking?: unknown } | undefined> | undefined;
   const aliases = config["catalog_model_aliases"] as Record<string, unknown> | undefined;
   const group = typeof activeModel === "string" ? aliases?.[activeModel] : undefined;
-  const servesPhaxModel = Array.isArray(group) && group.includes(PHAX_VIBE_MODEL);
+  const servesPhaxModel = Array.isArray(group) && group.includes(phaxModel);
   return {
-    activeModel: servesPhaxModel ? PHAX_VIBE_MODEL : activeModel,
+    activeModel: servesPhaxModel ? phaxModel : activeModel,
     thinking: typeof activeModel === "string" ? models?.[activeModel]?.thinking : undefined,
   };
 }
@@ -1102,6 +1131,43 @@ describe.skipIf(DIRECT_SKIP !== undefined)(
         expect(sha256(session.configPath), "config.toml is byte-identical").toBe(before);
       },
     );
+
+    // ac-real-proof: the same proof for Mistral 5 Flash and Nano, at each level
+    // the catalog lists for them.
+    for (const model of ["mistral-5-0-flash", "mistral-5-0-nano"] as const) {
+      it.skipIf(MISTRAL_FIVE_SKIP !== undefined)(
+        `model and level: secure sessions at ${model} low, high and max report what phax set`,
+        { timeout: 900_000 },
+        async () => {
+          const session = directSession(model);
+          const before = sha256(session.configPath);
+
+          for (const level of cataloguedLevels(model)) {
+            const transcript = join(session.phaseFolder, `${level}.jsonl`);
+            const result = await withVibeHome(session.vibeHome, () =>
+              Effect.runPromise(
+                runVibeAgent(
+                  `Create the file \`${level}.txt\` containing \`${level}\`, then finish.`,
+                  { ...session.options, model, effort: level, outputJsonlPath: transcript },
+                  VIBE_ENTRY,
+                  sessionIn(session.vibeHome),
+                ),
+              ),
+            );
+
+            expect(result.sessionId, `the ${level} turn completed`).not.toBe("");
+            expect(existsSync(join(session.cwd, `${level}.txt`)), `the ${level} turn wrote`).toBe(
+              true,
+            );
+            const turn = modelAndLevelOf(transcript, model);
+            expect(turn.activeModel, `the ${level} turn's model`).toBe(model);
+            expect(turn.thinking, `the ${level} turn's thinking level`).toBe(level);
+          }
+
+          expect(sha256(session.configPath), "config.toml is byte-identical").toBe(before);
+        },
+      );
+    }
 
     // ac-loose-real-direct: a user VIBE_HOME config that allows `touch` and an outside read
     // widens nothing: with a prompt that does not confine the model, `touch x` reaches the tool
