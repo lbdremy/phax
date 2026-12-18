@@ -157,9 +157,9 @@
     },
     {
       "id": "r-heuristic",
-      "title": "Uncatalogued Mistral ids",
-      "pattern": "event",
-      "statement": "WHEN a request names an uncatalogued id containing `mistral` THE system SHALL resolve its family as §9 q-heuristic settles, never to a `by-name` entry other than one it names exactly."
+      "title": "Uncatalogued Mistral ids are refused",
+      "pattern": "unwanted",
+      "statement": "IF a plan phase, a configured job or a command's `--model` names an id that contains `mistral` and is not in the catalog THEN the system SHALL refuse it with a message naming the catalogued Mistral ids, resolving it to no family, whatever `requestedModelNormalization` says."
     },
     {
       "id": "r-defaults-unchanged",
@@ -223,6 +223,13 @@
       "after": "$ phax agent resolve --model mistral-5-0-nano --effort high\nRequested:        mistral-5-0-nano (mistral-nano) @ high\nSelected:         mistral-vibe mistral-5-0-nano (mistral-nano) @ high\nRelationship:     exact\n\n$ phax agent resolve --model mistral-5-0-nano --effort high   # mistral-vibe disabled\nRequested:        mistral-5-0-nano (mistral-nano) @ high\nReason:           …; mistral-nano/high: mistral-vibe is disabled, so it went through its Claude anchor claude-haiku-5-5/high (upgrade) to …"
     },
     {
+      "surface": "cli: uncatalogued Mistral id",
+      "summary": "Naming a Mistral id that is not in the catalog, in a plan, a configured job or `--model`, is now refused with the catalogued Mistral ids listed, instead of running as Mistral Large.",
+      "binding": "indicative",
+      "before": "$ phax agent resolve --model mistral-5-flash --effort high\nRequested:        mistral-5-flash (mistral-large) @ high",
+      "after": "$ phax agent resolve --model mistral-5-flash --effort high\n✗ `mistral-5-flash` is not in the model catalog\n  catalogued Mistral ids: mistral-5-0-flash, mistral-5-0-nano, mistral-large-4-0, mistral-medium-3.5"
+    },
+    {
       "surface": "cli: phax run (preflight)",
       "summary": "A plan naming Mistral 5 Flash or Nano passes preflight at low, high or max, and is refused at any other effort with the supported ones named.",
       "binding": "indicative",
@@ -245,16 +252,17 @@
     },
     {
       "surface": "file: docs/upgrading.md",
-      "summary": "Upgrading operators learn that Flash and Nano are catalogued by name only, that model-resolution has a new release, and how to pick up the entries in their own providers.json and model-routing.json.",
+      "summary": "Upgrading operators learn that Flash and Nano are catalogued by name only, that uncatalogued Mistral ids are now refused, that model-resolution has a new release, and how to pick up the entries in their own providers.json and model-routing.json.",
       "binding": "indicative",
       "before": null,
-      "after": "- **Mistral 5 Flash (`mistral-5-0-flash`) and Mistral 5 Nano (`mistral-5-0-nano`) are catalogued, reached by name only**, each in a family of its own (`mistral-flash`, `mistral-nano`), at `low`, `high` and `max`. Both are Mistral previews.\n- **`model-resolution.json` has a new release** that admits the two families. An older `@lbdremy/phax-schemas` cannot read it.\n- **A hand-maintained `providers.json` or `model-routing.json` does not gain the entries or edges.** Merge them in by hand, or delete the file to use the defaults."
+      "after": "- **Mistral 5 Flash (`mistral-5-0-flash`) and Mistral 5 Nano (`mistral-5-0-nano`) are catalogued, reached by name only**, each in a family of its own (`mistral-flash`, `mistral-nano`), at `low`, `high` and `max`. Both are Mistral previews.\n- **An uncatalogued Mistral id is now refused** (for example `mistral`, `mistral-large` or `mistral-5-flash`), where it ran as Mistral Large. Name a catalogued id in plans, job settings and `--model`.\n- **`model-resolution.json` has a new release** that admits the two families. An older `@lbdremy/phax-schemas` cannot read it.\n- **A hand-maintained `providers.json` or `model-routing.json` does not gain the entries or edges.** Merge them in by hand, or delete the file to use the defaults."
     }
   ],
   "nonGoals": [
     "Hub → spoke routing to either model: no Claude request reaches Flash or Nano by equivalence (the operator's decision).",
     "Moving any built-in job default or the planning skill's default phase assignment to either model.",
-    "Cataloguing Vibe's or Mistral's aliases (`mistral-5-flash`, `mistral-flash-5-0`, `mistral-5-nano`) as ids: only the catalog ids `mistral-5-0-flash` and `mistral-5-0-nano` are reached by name; an alias stays uncatalogued, as `mistral-large` is for Large 4.",
+    "Cataloguing Vibe's or Mistral's aliases (`mistral-5-flash`, `mistral-flash-5-0`, `mistral-5-nano`) as ids: only the catalog ids `mistral-5-0-flash` and `mistral-5-0-nano` are reached by name; an alias stays uncatalogued, as `mistral-large` is for Large 4, and is refused.",
+    "Changing the other substring heuristics or the terminal `claude-sonnet` fallback: whether they should refuse too is a separate question for the operator.",
     "Pricing Vibe in the cost ledger or in `phax plans estimate`: both stay Claude-only, and a Vibe phase stays named and left out of the estimate.",
     "The other publishers' models in Vibe's catalog (`deepseek-v4-1-flash-1017`, `zai-glm-5-3`, `zai-glm-5-3-flash`).",
     "Retiring `mistral-medium-3.5` (deprecated, retiring 2027-04-30).",
@@ -317,7 +325,7 @@
       "name": "No Claude request or alias reaches them",
       "given": "`mistral-vibe` enabled and first in `providerPriority`, with every other provider enabled",
       "when": "`claude-fable-5` and `claude-haiku-5-5` are resolved at each of `low`, `high`, `max`, and the aliases `mistral`, `flash` and `nano` are resolved",
-      "then": "no resolution selects `mistral-5-0-flash` or `mistral-5-0-nano`",
+      "then": "no resolution selects `mistral-5-0-flash` or `mistral-5-0-nano`, and `mistral` is refused",
       "refs": [
         "r-no-hub-to-spoke"
       ]
@@ -374,10 +382,10 @@
     },
     {
       "id": "ac-heuristic",
-      "name": "Uncatalogued Mistral ids follow the heuristic",
-      "given": "a configured job naming the uncatalogued id `mistral-5-flash`",
-      "when": "`phax agent resolve --model mistral-5-flash --effort high` runs",
-      "then": "its family is the one q-heuristic settles (recommended: `mistral-large`) and its selection is not `mistral-5-0-flash` or `mistral-5-0-nano`",
+      "name": "An uncatalogued Mistral id is refused",
+      "given": "the uncatalogued id `mistral-5-flash`, named by a plan phase, by a configured job and by `--model`",
+      "when": "run-start preflight, the job and `phax agent resolve --model mistral-5-flash --effort high` each resolve it",
+      "then": "each refuses it before any agent starts, the message names `mistral-5-0-flash`, `mistral-5-0-nano`, `mistral-large-4-0` and `mistral-medium-3.5`, and no resolution records a family for it",
       "refs": [
         "r-heuristic"
       ]
@@ -423,7 +431,8 @@
       ]
     }
   ],
-  "openQuestions": [
+  "openQuestions": [],
+  "arbitratedQuestions": [
     {
       "id": "q-flash-anchor",
       "question": "Which Claude entry and relation does Mistral 5 Flash fall back to, per effort?",
@@ -440,7 +449,28 @@
         }
       ],
       "recommendation": "fable5-equivalent",
-      "rationale": "The catalog anchors spokes on independent measurements, and the operator's Progression Index reading puts Flash at `max` level with Fable 5. The fallback's cost only applies while Vibe is disabled for a phase that asked for Flash by name, and the operator chooses that state. Inferring the lower efforts from `max` follows the GPT-6 Sol precedent."
+      "rationale": "The catalog anchors spokes on independent measurements, and the operator's Progression Index reading puts Flash at `max` level with Fable 5. The fallback's cost only applies while Vibe is disabled for a phase that asked for Flash by name, and the operator chooses that state. Inferring the lower efforts from `max` follows the GPT-6 Sol precedent.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "fable5-equivalent",
+        "abandoned": [
+          "sonnet55-downgrade"
+        ],
+        "why": "Decided by the operator on 2026-12-18.",
+        "advocate": "The strongest case for sonnet55-downgrade: a fallback from a very cheap model would land on a much cheaper Claude model that the index still places above Flash, and it would keep a Codex route.",
+        "principles": [
+          "S1",
+          "C1"
+        ],
+        "reversibility": "cheap",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-18T10:57:33.949Z",
+        "revised": []
+      },
+      "history": []
     },
     {
       "id": "q-nano-relation",
@@ -458,7 +488,28 @@
         }
       ],
       "recommendation": "downgrade",
-      "rationale": "No independent index scores Nano yet. Large 4, which is measured, sits below Haiku 5.5, and Nano is the cheap end of Mistral's line. If the label overstates the gap, a fallback is only called an upgrade. If it understates the gap, phax would claim parity it never measured."
+      "rationale": "No independent index scores Nano yet. Large 4, which is measured, sits below Haiku 5.5, and Nano is the cheap end of Mistral's line. If the label overstates the gap, a fallback is only called an upgrade. If it understates the gap, phax would claim parity it never measured.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "downgrade",
+        "abandoned": [
+          "equivalent"
+        ],
+        "why": "Decided by the operator on 2026-12-18.",
+        "advocate": "The strongest case for equivalent: the vendor's comparison to Haiku 5.5 is the only published reading of Nano, and a `downgrade` label rests on no measurement of Nano either.",
+        "principles": [
+          "S1",
+          "C1"
+        ],
+        "reversibility": "cheap",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-18T10:57:33.949Z",
+        "revised": []
+      },
+      "history": []
     },
     {
       "id": "q-preview",
@@ -476,7 +527,28 @@
         }
       ],
       "recommendation": "by-name-only",
-      "rationale": "`by-name` already gives a preview what it needs: only an operator who names the model reaches it. A withdrawal then fails loudly in that operator's own session. The next catalog refresh moves the entry when Mistral moves it."
+      "rationale": "`by-name` already gives a preview what it needs: only an operator who names the model reaches it. A withdrawal then fails loudly in that operator's own session. The next catalog refresh moves the entry when Mistral moves it.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "by-name-only",
+        "abandoned": [
+          "preview-status"
+        ],
+        "why": "Decided by the operator on 2026-12-18.",
+        "advocate": "The strongest case for preview-status: an explicit status lets phax and its readers tell a model that may vanish from a stable one, instead of leaving it to a comment.",
+        "principles": [
+          "S1",
+          "C1"
+        ],
+        "reversibility": "cheap",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-18T10:57:33.949Z",
+        "revised": []
+      },
+      "history": []
     },
     {
       "id": "q-heuristic",
@@ -494,28 +566,60 @@
         }
       ],
       "recommendation": "keep-large",
-      "rationale": "`by-name` means the exact catalog id and nothing else. Preflight already refuses an uncatalogued id in a plan, so only an unpreflighted job is affected, and the documented way to reach Flash is its catalog id."
+      "rationale": "`by-name` means the exact catalog id and nothing else. Preflight already refuses an uncatalogued id in a plan, so only an unpreflighted job is affected, and the documented way to reach Flash is its catalog id.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "other",
+        "abandoned": [
+          "keep-large",
+          "per-line"
+        ],
+        "why": "Decided by the operator on 2026-12-18: an uncatalogued Mistral id stops instead of being guessed. The `mistral` branch of the substring heuristic in resolveFamily (src/domain/routing/resolve.ts) goes: a model id that contains `mistral` and is not in the catalog is refused wherever it is resolved (a plan's phase, a configured job, a command's --model), and the refusal names the catalogued Mistral ids. No id is recorded under a family it was not catalogued in. The other substring heuristics and the terminal claude-sonnet fallback are unchanged by this spec; whether they should stop too is a separate question for the operator.",
+        "advocate": "The strongest case for keep-large: jobs and commands that name `mistral` or a Mistral alias keep working with no change, while `by-name` entries stay out of their reach.",
+        "principles": [
+          "E0",
+          "C2",
+          "S2",
+          "S3"
+        ],
+        "reversibility": "cheap",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-18T10:57:33.949Z",
+        "revised": [
+          "requirements",
+          "surface",
+          "nonGoals",
+          "acceptanceCriteria",
+          "planningNote"
+        ]
+      },
+      "history": []
     }
   ],
-  "arbitratedQuestions": [],
   "planningNote": {
     "settled": [
       "Ids follow Vibe's catalog: `mistral-5-0-flash` and `mistral-5-0-nano`, both `by-name`, at `low`, `high` and `max` only.",
       "One family each, `mistral-flash` and `mistral-nano`, never under `mistral-large` (the operator, 2026-12-18).",
       "No hub → spoke route and no built-in default moves to either model.",
+      "An uncatalogued id containing `mistral` is refused wherever it is resolved, naming the catalogued Mistral ids (the operator, 2026-12-18); the other substring heuristics and the terminal `claude-sonnet` fallback are unchanged.",
       "Costs stay Claude-only; Vibe phases stay named and left out of `phax plans estimate`.",
       "`mistral-large-4-0`'s entry and edges are unchanged."
     ],
     "open": [
-      "The Flash anchor and relation (q-flash-anchor), the Nano relation (q-nano-relation), preview status (q-preview) and the heuristic (q-heuristic).",
+      "The Flash anchor and relation (q-flash-anchor), the Nano relation (q-nano-relation) and preview status (q-preview).",
       "The exact `model-resolution` release number: the release that ships this change (0.51.0 in §6 is indicative).",
-      "Family order inside the mistral-vibe entry, newest line first, is indicative."
+      "Family order inside the mistral-vibe entry, newest line first, is indicative.",
+      "The wording of the uncatalogued-Mistral-id refusal is indicative; that it names the catalogued Mistral ids is required."
     ],
     "constraints": [
       "A new family literal is a new release of `model-resolution`: freeze the 0.47.0 module under the format's history, bump its release, regenerate the schema snapshots and write the `docs/upgrading.md` entry. The `guard-lifts` skill applies: lift the protected guards the format change trips (the schemas closure, the bridge-only decoders, the maps keyed by format id) before the run, and restore them after the merge.",
       "Every family literal set must agree: the routing domain's union, `model-resolution`, `model-routing`'s `ModelFamilySchema` (also used by `phax agent resolve --json` and the telemetry events); the type-level tests check it.",
       "Equivalence keys stay newest first: place the Mistral 5 keys before `mistral-large-4-0`, each with a comment recording the real calls of 2026-12-18, the source read and the anchor's reasoning.",
-      "Update `docs/model-catalog.md` (table, `by-name` paragraph — Large 4 is no longer the only one — §3, refresh log), `docs/model-routing.md` (family table, the enable-Vibe steps) and regenerate the planning skill's catalog with `pnpm gen:model-catalog` in the same change.",
+      "The `mistral` branch of the substring heuristic in `resolveFamily` is removed; an uncatalogued Mistral id must not reach the terminal `claude-sonnet` fallback either.",
+      "Update `docs/model-catalog.md` (table, `by-name` paragraph — Large 4 is no longer the only one — the sentence on the Mistral heuristic, §3, refresh log), `docs/model-routing.md` (family table, the `mistral` alias and uncatalogued-id sentences, the enable-Vibe steps) and regenerate the planning skill's catalog with `pnpm gen:model-catalog` in the same change.",
       "The real-CLI cases sit beside Large 4's \"model and level\" cases in the Vibe secure e2e file and need MISTRAL_API_KEY; they run deliberately, not in `pnpm check:full`."
     ]
   },
