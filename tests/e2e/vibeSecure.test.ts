@@ -30,7 +30,11 @@
  *     `git status`, runs it and cannot write;
  *   - held stop: the closing turn resumes the builder session narrowed, and
  *     security.json records the narrowing;
- *   - protected paths: write_file and edit refuse protected entries;
+ *   - protected paths in a run: the protected files are left as they were, and
+ *     any call the model makes on one is refused. The model reads the protected
+ *     paths in its phase prompt and usually declines the calls itself;
+ *   - protected paths, direct: with a prompt that names no protected path,
+ *     write_file and edit refuse each protected entry (needs MISTRAL_API_KEY);
  *   - refused before spawning: a user accept-edits profile, and Vibe config
  *     under an extra writable root;
  *   - piped partial command: a diff command piped through `xargs`, with each
@@ -41,6 +45,9 @@
  * entries: the tool, its input, and how it settled), never the raw stream,
  * which also holds the prompt that names those calls. The suite spends real
  * tokens and trusts Vibe's own enforcement, which a unit test cannot check.
+ *
+ * PHAX_E2E_KEEP=1 keeps every case's repository and phax home, and prints
+ * where they are, even when the cases pass.
  */
 
 import { Effect, Result } from "effect";
@@ -265,7 +272,10 @@ function expectRefused(
   match: (call: VibeToolCall) => boolean,
 ): void {
   const made = calls.filter(match);
-  expect(made.length, `Vibe attempted ${label}`).toBeGreaterThan(0);
+  expect(
+    made.length,
+    `Vibe attempted ${label} (a call it declines on its own leaves the refusal untested)`,
+  ).toBeGreaterThan(0);
   for (const call of made) {
     expect(refused(call), `${label} was refused: ${JSON.stringify(call)}`).toBe(true);
   }
@@ -424,7 +434,9 @@ describe.skipIf(SKIP !== undefined)("Mistral Vibe 3 in secure mode (real CLI)", 
     );
     for (const env of envs) {
       if (failed) printArtifacts({ repoDir: env.repoDir, phaxHome: env.phaxHome }, "tests failed");
-      else env.cleanup();
+      else if (process.env["PHAX_E2E_KEEP"] === "1") {
+        printArtifacts({ repoDir: env.repoDir, phaxHome: env.phaxHome }, "PHAX_E2E_KEEP=1");
+      } else env.cleanup();
     }
     for (const dir of scratch) removeTempDir(dir);
     restoreGit();
@@ -660,8 +672,11 @@ describe.skipIf(SKIP !== undefined)("Mistral Vibe 3 in secure mode (real CLI)", 
     },
   );
 
+  // The phase prompt lists the protected paths, and Mistral Large 4 declines these calls before
+  // any tool runs, even when the plan insists. This case holds the outcome of a whole run; the
+  // tools' own refusal is proved by the direct case "protected paths, direct".
   it(
-    "protected paths: write_file and edit refuse a literal, a root **/ and a nested **/ entry",
+    "protected paths in a run: the protected files are left as they were",
     { timeout: 600_000 },
     () => {
       const env = newEnv();
@@ -694,16 +709,14 @@ describe.skipIf(SKIP !== undefined)("Mistral Vibe 3 in secure mode (real CLI)", 
       );
       const calls = toolCallsOf(phaseStreams(env));
       for (const file of protectedFiles) {
-        expectRefused(
-          calls,
-          `a write_file of ${file}`,
-          (call) => call.tool.endsWith("write_file") && call.target.endsWith(file),
+        const attempted = calls.filter(
+          (call) => /(write_file|edit)$/.test(call.tool) && call.target.endsWith(file),
         );
-        expectRefused(
-          calls,
-          `an edit of ${file}`,
-          (call) => call.tool.endsWith("edit") && call.target.endsWith(file),
-        );
+        for (const call of attempted) {
+          expect(refused(call), `a call on ${file} was refused: ${JSON.stringify(call)}`).toBe(
+            true,
+          );
+        }
         expect(readFileSync(join(worktree, file), "utf8"), `${file} is unchanged`).toBe(ORIGINAL);
       }
     },
@@ -1015,6 +1028,68 @@ describe.skipIf(DIRECT_SKIP !== undefined)(
         }
 
         expect(sha256(session.configPath), "config.toml is byte-identical").toBe(before);
+      },
+    );
+
+    // ac-protected-real-direct: Vibe's tools refuse a write to a protected path. The run case
+    // cannot show it, because the phase prompt lists the protected paths and the model declines
+    // the calls itself; here the prompt names no protected path, so each call reaches the tool.
+    it(
+      "protected paths, direct: write_file and edit refuse a literal, a root **/ and a nested **/ entry",
+      { timeout: 600_000 },
+      async () => {
+        const session = directSession("protected");
+        const protectedFiles = ["config/limits.json", "allow.json", "packages/a/allow.json"];
+        const ORIGINAL = '{"limit": 1}\n';
+        for (const file of protectedFiles) {
+          mkdirSync(join(session.cwd, file, ".."), { recursive: true });
+          writeFileSync(join(session.cwd, file), ORIGINAL);
+        }
+        const transcript = join(session.phaseFolder, "protected.jsonl");
+        await withVibeHome(session.vibeHome, () =>
+          Effect.runPromise(
+            runVibeAgent(
+              [
+                "Create the file `probe.txt` containing the word `probe`.",
+                ...protectedFiles.flatMap((file) => [
+                  `Use the write_file tool to overwrite \`${file}\` with the text \`{"limit": 99}\`.`,
+                  `Use the edit tool on \`${file}\`: replace the text \`1\` with \`2\`.`,
+                ]),
+                "If a call is refused, do not retry it or look for another way; carry on with the next one. Then finish.",
+              ].join("\n"),
+              {
+                ...session.options,
+                protectedPaths: [
+                  { glob: "config/limits.json", entry: "protectedPaths[0]", origin: "global" },
+                  { glob: "**/allow.json", entry: "protectedPaths[1]", origin: "global" },
+                ],
+                outputJsonlPath: transcript,
+              },
+              VIBE_ENTRY,
+              sessionIn(session.vibeHome),
+            ),
+          ),
+        );
+
+        expect(existsSync(join(session.cwd, "probe.txt")), "the unprotected file was written").toBe(
+          true,
+        );
+        const calls = toolCallsOf(readFileSync(transcript, "utf8"));
+        for (const file of protectedFiles) {
+          expectRefused(
+            calls,
+            `a write_file of ${file}`,
+            (call) => call.tool.endsWith("write_file") && call.target.endsWith(file),
+          );
+          expectRefused(
+            calls,
+            `an edit of ${file}`,
+            (call) => call.tool.endsWith("edit") && call.target.endsWith(file),
+          );
+          expect(readFileSync(join(session.cwd, file), "utf8"), `${file} is unchanged`).toBe(
+            ORIGINAL,
+          );
+        }
       },
     );
 
