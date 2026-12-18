@@ -86,7 +86,7 @@ On the operator's reading of the Artificial Analysis Progression Index (2026-12-
 A phase naming `mistral-5-0-flash` at `high` runs on Vibe, and its `model-resolution.json` names the family `mistral-flash`. With `mistral-vibe` first in priority (the default) and `allowDowngrade: true` (the default), a `claude-sonnet-5-5` phase at `high` also runs on Flash, labelled `downgrade`:
 
 ```bash
-$ phax agent resolve --model claude-sonnet-5-5 --effort high   # mistral-vibe enabled and first
+$ phax agent resolve --model claude-sonnet-5-5 --effort high   # default priority, mistral-vibe enabled
 Requested:        claude-sonnet-5-5 (claude-sonnet) @ high
 Selected provider: mistral-vibe
 Selected family:  mistral-flash
@@ -96,12 +96,12 @@ Relationship:     downgrade
 Reason:           Provider priority selected mistral-vibe; claude-sonnet/high translated via Claude hub to mistral-flash → mistral-5-0-flash/high (downgrade).
 ```
 
-Moving `mistral-vibe` after `claude-code` in priority, or setting `allowDowngrade: false`, keeps that phase on Claude Code instead. A Sonnet 5.5 phase at `medium` or `xhigh` never reaches Flash either way: hub → spoke takes only an exact edge, and Flash has none at those efforts, so it falls through to Claude Code.
+Moving `mistral-vibe` after `claude-code` in priority, or setting `allowDowngrade: false`, keeps that phase off Flash. The phase then goes to the next provider in priority that has a route for it. With `codex-cli` enabled and ahead of `claude-code`, as in the default order, that provider is Codex, running `gpt-6.1-terra` at the same effort. Its edge is an `upgrade` at `low`, `medium` and `high` and a `downgrade` at `xhigh` and `max`, so under `allowDowngrade: false` a phase at `xhigh` or `max` stays on Claude Code. With `codex-cli` disabled, the phase runs on Claude Code. A Sonnet 5.5 phase at `medium` or `xhigh` never reaches Flash, whatever the order, because hub → spoke takes only an exact edge and Flash has none at those efforts. Such a phase follows the same rule, so it goes to `gpt-6.1-terra` when Codex has a route for it and to Claude Code when Codex does not.
 
-With `mistral-vibe` disabled, a request naming `mistral-5-0-flash` falls back along its anchor path, here to `claude-code` running `claude-sonnet-5-5` at the same effort:
+With `mistral-vibe` disabled, a request naming `mistral-5-0-flash` falls back along its anchor path, through `claude-sonnet-5-5` at the same effort. The first enabled provider in priority that the anchor reaches then serves it. With `codex-cli` enabled, that provider is Codex, running `gpt-6.1-terra` at the same effort, except at `max` under `allowDowngrade: false`, because that edge is a `downgrade`. With `codex-cli` disabled, as in the transcript below, it is `claude-code` running `claude-sonnet-5-5`:
 
 ```bash
-$ phax agent resolve --model mistral-5-0-flash --effort high   # mistral-vibe disabled
+$ phax agent resolve --model mistral-5-0-flash --effort high   # mistral-vibe and codex-cli disabled
 Requested:        mistral-5-0-flash (mistral-flash) @ high
 Through anchor:   claude-sonnet-5-5 @ high (upgrade)
 Selected provider: claude-code
@@ -388,7 +388,7 @@ With `allowDowngrade: false` the `downgrade` edge is skipped and the request fal
 **To enable Mistral Vibe**, for the plans and jobs that name `mistral-large-4-0` or `mistral-5-0-nano` directly, or to let a `claude-sonnet-5-5` phase reach `mistral-5-0-flash`:
 
 1. Run `uv tool upgrade mistral-vibe` (phax needs Vibe 3.2.1 or later for Flash and Nano; 3.1.3 serves Large 4 alone) and `phax agent setup providers --yes`. The second command lists `mistral-5-0-flash` (efforts `low`, `high` and `max`, status `active`), `mistral-5-0-nano` (the same efforts, status `by-name`), `mistral-large-4-0` (efforts `low`, `medium` and `high`, status `by-name`) and the deprecated `mistral-medium-3.5`, and drops `modelEnvVar` and the old `phax-mistral-medium-3.5-*` ids from an older `providers.json`. It also brings any catalog entry your `providers.json` does not yet list into its family, in built-in order with built-in efforts and status — the file's own extra entries and families are kept, and `catalogAdded` reports every id it added: `added from phax's catalog: claude-fable-5-2, mistral-5-0-flash, mistral-5-0-nano, mistral-large-4-0`. It turns `mistral-vibe` on only when it writes `providers.json` for the first time: in an existing file, an entry with `"enabled": false` stays off, so set it to `true` by hand. A built-in provider the existing file does not list is added with `"enabled": false`.
-2. Name `mistral-large-4-0` or `mistral-5-0-nano` directly in a plan phase or a job's model setting to run it on Vibe, whatever `providerPriority` says. To keep a `claude-sonnet-5-5` phase on Claude Code instead of letting it reach `mistral-5-0-flash` at `low`, `high` or `max`, move `mistral-vibe` after `claude-code` in `providerPriority`, or set `allowDowngrade: false` in `model-routing.json`.
+2. Name `mistral-large-4-0` or `mistral-5-0-nano` directly in a plan phase or a job's model setting to run it on Vibe, whatever `providerPriority` says. To keep a `claude-sonnet-5-5` phase at `low`, `high` or `max` off `mistral-5-0-flash`, move `mistral-vibe` after `claude-code` in `providerPriority`, or set `allowDowngrade: false` in `model-routing.json`. The phase then goes to Codex's `gpt-6.1-terra` when `codex-cli` is enabled and ahead of `claude-code`, as in the default order, and to Claude Code when it is not. Under `allowDowngrade: false`, a phase at `max` stays on Claude Code too, because `gpt-6.1-terra`'s `max` edge is a `downgrade`.
 
 phax picks the model and level with Vibe's own flags. Each new session runs:
 
