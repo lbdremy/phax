@@ -124,8 +124,9 @@ describe("resolveModel — security fallback", () => {
   });
 
   it("returns an unchanged resolution when the filter permits the top-priority provider", () => {
+    // `high`: hub → spoke takes only an exact edge, and mistral-medium-3.5 has one at high.
     const result = resolvedModel(
-      { model: "claude-sonnet-4-6", effort: "medium" },
+      { model: "claude-sonnet-4-6", effort: "high" },
       mistralFirst,
       allEnabled,
       () => ({ allowed: true }),
@@ -148,6 +149,8 @@ describe("resolveModel — a refusal names the providers the security filter ski
     );
     expect(outcome.kind).toBe("refused");
     if (outcome.kind !== "refused") return;
+    expect(outcome.refusal.cause).toBe("disabled");
+    if (outcome.refusal.cause !== "disabled") return;
     expect(outcome.refusal.skippedForSecurity).toEqual([
       { provider: "codex-cli", reason: "no sandbox" },
     ]);
@@ -169,8 +172,9 @@ describe("resolveModel — strict secure routing on the recorded capabilities", 
   };
 
   it("lands on mistral-vibe ahead of claude-code and skips none", () => {
+    // `high`: hub → spoke takes only an exact edge, and mistral-medium-3.5 has one at high.
     const result = resolvedModel(
-      { model: "claude-sonnet-4-6", effort: "medium" },
+      { model: "claude-sonnet-4-6", effort: "high" },
       { ...DEFAULT_MODEL_ROUTING, providerPriority: ["mistral-vibe", "claude-code"] },
       allEnabled,
       securityFilterFor(securePolicy),

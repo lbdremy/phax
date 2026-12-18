@@ -2,22 +2,24 @@ import type { ModelRouting } from "../../schemas/modelRouting.js";
 import type { CatalogEntry, ProviderConfig } from "../../schemas/providerConfig.js";
 import {
   anchorFor,
+  cataloguedMistralIds,
   composeRelations,
   entryFor,
   equivalentFor,
   familyOfId,
   isClaudeFamily,
+  isMistralId,
   linkedSpoke,
   type LinkedSpoke,
   type SpokeAnchor,
 } from "./catalog.js";
 import type {
   BlockedProvider,
+  DisabledRefusal,
   ModelFamily,
   ProviderId,
   Relationship,
   RoutingOutcome,
-  RoutingRefusal,
   RoutingRequest,
   RoutingResolution,
   RoutingRoute,
@@ -30,13 +32,17 @@ interface FamilyResolution {
   readonly source: "catalog" | "configured" | "heuristic" | "fallback";
 }
 
+// The catalog is read first, so a catalogued Mistral id resolves as before. An
+// uncatalogued id containing `mistral` is refused before requestedModelNormalization
+// is read: no family is guessed for it.
 function resolveFamily(
   model: string,
   routing: ModelRouting,
   providerCfg: ProviderConfig,
-): FamilyResolution {
+): FamilyResolution | "uncatalogued" {
   const catalogFamily = familyOfId(model, providerCfg);
   if (catalogFamily) return { family: catalogFamily, source: "catalog" };
+  if (isMistralId(model)) return "uncatalogued";
 
   const configured = routing.requestedModelNormalization[model];
   if (configured) return { family: configured, source: "configured" };
@@ -46,7 +52,6 @@ function resolveFamily(
   if (lower.includes("opus")) return { family: "claude-opus", source: "heuristic" };
   if (lower.includes("haiku")) return { family: "claude-haiku", source: "heuristic" };
   if (lower.includes("fable")) return { family: "claude-fable", source: "heuristic" };
-  if (lower.includes("mistral")) return { family: "mistral-large", source: "heuristic" };
   if (lower.includes("gpt") || lower.includes("openai") || lower.includes("chatgpt")) {
     return { family: "openai-gpt", source: "heuristic" };
   }
@@ -362,7 +367,7 @@ function resolveClaudeRequest(walk: Walk): RoutingOutcome {
   return { kind: "refused", refusal: claudeRefusal(walk) };
 }
 
-function claudeRefusal(walk: Walk): RoutingRefusal {
+function claudeRefusal(walk: Walk): DisabledRefusal {
   const { request, familyResolution, providerCfg } = walk;
   const own = pickActiveEntry("claude-code", familyResolution.family, request.model, providerCfg);
   const blocked: BlockedProvider[] = [
@@ -385,6 +390,7 @@ function claudeRefusal(walk: Walk): RoutingRefusal {
     });
   }
   return {
+    cause: "disabled",
     requested: requestedOf(walk),
     anchor: null,
     blocked,
@@ -495,7 +501,7 @@ function spokeRefusal(
   walk: Walk,
   own: ProviderId | undefined,
   anchor: SpokeAnchor | undefined,
-): RoutingRefusal {
+): DisabledRefusal {
   const { request, familyResolution, routing, providerCfg } = walk;
   const blocked: BlockedProvider[] = [];
   if (own !== undefined && !isEnabled(own, providerCfg)) {
@@ -536,6 +542,7 @@ function spokeRefusal(
     }
   }
   return {
+    cause: "disabled",
     requested: requestedOf(walk),
     anchor: anchor ? { model: anchor.model, effort: anchor.effort } : null,
     blocked,
@@ -559,7 +566,8 @@ function spokeRefusal(
  *   keeps the claude-sonnet default under the same condition.
  *
  * A request nothing enabled serves is refused, naming every disabled provider
- * on its path.
+ * on its path. An uncatalogued id containing `mistral` is refused before any
+ * provider is tried, naming the catalogued Mistral ids.
  */
 export function resolveModel(
   request: RoutingRequest,
@@ -567,9 +575,20 @@ export function resolveModel(
   providerCfg: ProviderConfig,
   securityFilter?: SecurityFilter,
 ): RoutingOutcome {
+  const familyResolution = resolveFamily(request.model, routing, providerCfg);
+  if (familyResolution === "uncatalogued") {
+    return {
+      kind: "refused",
+      refusal: {
+        cause: "uncatalogued",
+        requested: { model: request.model, effort: request.effort },
+        cataloguedMistralIds: cataloguedMistralIds(providerCfg),
+      },
+    };
+  }
   const walk: Walk = {
     request,
-    familyResolution: resolveFamily(request.model, routing, providerCfg),
+    familyResolution,
     routing,
     providerCfg,
     securityFilter,

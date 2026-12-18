@@ -300,6 +300,8 @@ describe("resolveModel — the anchor-path decision table", () => {
       if (expected.kind === "refused") {
         expect(outcome.kind).toBe("refused");
         if (outcome.kind !== "refused") return;
+        expect(outcome.refusal.cause).toBe("disabled");
+        if (outcome.refusal.cause !== "disabled") return;
         expect(outcome.refusal.blocked).toEqual(expected.blocked);
         return;
       }
@@ -475,6 +477,8 @@ describe("resolveModel — property: the anchor path (ac-disabled-claude-never)"
           const reachable = referenceReachable(model, effort, routing, enabled);
           if (outcome.kind === "refused") {
             expect(reachable).toBe(false);
+            expect(outcome.refusal.cause).toBe("disabled");
+            if (outcome.refusal.cause !== "disabled") return;
             for (const blocked of outcome.refusal.blocked) {
               expect(enabled[blocked.provider]).toBe(false);
             }

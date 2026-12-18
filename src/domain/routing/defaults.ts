@@ -137,6 +137,27 @@ export const DEFAULT_MODEL_ROUTING: ModelRouting = {
       high: { claude: "claude-sonnet-4-6", effort: "high", relation: "equivalent" },
       xhigh: { claude: "claude-opus-4-8", effort: "medium", relation: "equivalent" },
     },
+    // Mistral 5 Flash — the operator's reading of 2026-12-18 on Artificial
+    // Analysis's Progression Index: at `max` it stands where Opus 4.8 stood,
+    // and where Fable 5 stood at its release, below the current Sonnet, Opus
+    // and Fable. Anchored on `claude-sonnet-5-5` straight across, `downgrade`
+    // (§9b q-flash-anchor). `gpt-6.1-terra`, anchored on the same entry, keeps
+    // `medium` and `xhigh`; at `low`, `high` and `max` providerPriority decides
+    // between the two.
+    "mistral-5-0-flash": {
+      low: { claude: "claude-sonnet-5-5", effort: "low", relation: "downgrade" },
+      high: { claude: "claude-sonnet-5-5", effort: "high", relation: "downgrade" },
+      max: { claude: "claude-sonnet-5-5", effort: "max", relation: "downgrade" },
+    },
+    // Mistral 5 Nano — Mistral compares it to Haiku 5.5, and no independent
+    // index scores it yet: anchored on `claude-haiku-5-5` straight across,
+    // `downgrade` (q-nano-relation). The entry is `by-name`: hub → spoke skips
+    // it, so these edges serve its spoke → hub fallback only.
+    "mistral-5-0-nano": {
+      low: { claude: "claude-haiku-5-5", effort: "low", relation: "downgrade" },
+      high: { claude: "claude-haiku-5-5", effort: "high", relation: "downgrade" },
+      max: { claude: "claude-haiku-5-5", effort: "max", relation: "downgrade" },
+    },
     // Mistral Large 4 — placed on FrontierCode-AA 2.0, the code-writing
     // component of AA's Coding Agent Index v2.1 (reading §4): high 20 and
     // medium 18 against Haiku 5.5 `max` 23, so it sits in Haiku 5.5's class,
@@ -290,6 +311,23 @@ export const DEFAULT_PROVIDER_CONFIG: ProviderConfig = {
       executable: "vibe",
       defaultAgent: "auto-approve",
       families: {
+        // Mistral 5 Flash: Vibe 3.2.1's catalog id `mistral-5-0-flash` (Mistral
+        // API id `mistral-5-flash`), labelled "(Preview)" and not recommended,
+        // with a 1M context. Real calls of 2026-12-18 served `low`, `high` and
+        // `max`, and refused `none`, `medium` and `xhigh` with HTTP 400. It is
+        // `active`: Sonnet 5.5 at those three levels reaches it.
+        "mistral-flash": {
+          models: [{ id: "mistral-5-0-flash", efforts: ["low", "high", "max"], status: "active" }],
+        },
+        // Mistral 5 Nano: Vibe 3.2.1's catalog id `mistral-5-0-nano` (Mistral
+        // API id `mistral-5-nano`), labelled "(Preview)" and not recommended,
+        // with a 1M context. Real calls of 2026-12-18 served `low`, `high` and
+        // `max`, and refused `none`, `medium` and `xhigh` with HTTP 400. It is
+        // `by-name`: a phase or job that names it runs it, and no Claude
+        // request reaches it.
+        "mistral-nano": {
+          models: [{ id: "mistral-5-0-nano", efforts: ["low", "high", "max"], status: "by-name" }],
+        },
         // Mistral Large 4 serves low, medium and high (real calls of
         // 2026-11-24); xhigh and max are refused with HTTP 400, and `off`,
         // which the API accepts but Vibe's own table omits, is left out. It is

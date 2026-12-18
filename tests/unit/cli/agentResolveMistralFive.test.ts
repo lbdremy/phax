@@ -97,7 +97,7 @@ beforeEach(async () => {
 // ── Run by name ─────────────────────────────────────────────────────────────────
 
 describe("phax agent resolve — Flash and Nano run by name (ac-direct-run)", () => {
-  it.fails("a named Nano @ low and Flash @ max run on Vibe, exact and direct, with Vibe last", async () => {
+  it("a named Nano @ low and Flash @ max run on Vibe, exact and direct, with Vibe last", async () => {
     await useConfigs(
       ALL_ON,
       routingWith({ providerPriority: ["claude-code", "codex-cli", "mistral-vibe"] }),
@@ -117,7 +117,7 @@ describe("phax agent resolve — Flash and Nano run by name (ac-direct-run)", ()
 });
 
 describe("phax agent resolve — families recorded (ac-family-recorded)", () => {
-  it.fails("Flash and Nano @ high name their own family as requested and selected", async () => {
+  it("Flash and Nano @ high name their own family as requested and selected", async () => {
     await useConfigs({ "mistral-vibe": true, "codex-cli": false, "claude-code": true });
     expect(await selectionOf(FLASH, "high")).toMatchObject({
       requested: { family: "mistral-flash" },
@@ -131,7 +131,7 @@ describe("phax agent resolve — families recorded (ac-family-recorded)", () => 
 });
 
 describe("phax agent resolve — a configured key mapped to mistral-flash (ac-flash-family-pick)", () => {
-  it.fails("my-flash @ high runs Flash at high on Vibe", async () => {
+  it("my-flash @ high runs Flash at high on Vibe", async () => {
     await useConfigs(
       { "mistral-vibe": true, "codex-cli": false, "claude-code": true },
       routingWith({
@@ -155,7 +155,7 @@ describe("phax agent resolve — a configured key mapped to mistral-flash (ac-fl
 // ── Hub → spoke ─────────────────────────────────────────────────────────────────
 
 describe("phax agent resolve — Sonnet 5.5 reaches Flash (ac-sonnet-to-flash)", () => {
-  it.fails("at low, high and max, with the default priority, as a downgrade", async () => {
+  it("at low, high and max, with the default priority, as a downgrade", async () => {
     await useConfigs(ALL_ON, routingWith({ allowDowngrade: true }));
     for (const effort of LEVELS) {
       expect(await selectionOf(SONNET, effort)).toMatchObject({
@@ -175,7 +175,7 @@ describe("phax agent resolve — Sonnet 5.5 reaches Flash (ac-sonnet-to-flash)",
     expect(out).toContain(FLASH);
   });
 
-  it.fails("with claude-code ahead of mistral-vibe, Sonnet 5.5 @ high stays on Claude (ac-sonnet-claude-first)", async () => {
+  it("with claude-code ahead of mistral-vibe, Sonnet 5.5 @ high stays on Claude (ac-sonnet-claude-first)", async () => {
     await useConfigs(ALL_ON, routingWith({ allowDowngrade: true }));
     expect(await selectionOf(SONNET, "high")).toMatchObject({
       selected: { provider: "mistral-vibe", concreteModel: FLASH, thinking: "high" },
@@ -190,7 +190,7 @@ describe("phax agent resolve — Sonnet 5.5 reaches Flash (ac-sonnet-to-flash)",
     });
   });
 
-  it.fails("with allowDowngrade false, Sonnet 5.5 never reaches Flash (ac-sonnet-no-downgrade)", async () => {
+  it("with allowDowngrade false, Sonnet 5.5 never reaches Flash (ac-sonnet-no-downgrade)", async () => {
     const enabled: Enabled = { "mistral-vibe": true, "codex-cli": false, "claude-code": true };
     await useConfigs(enabled, routingWith({ allowDowngrade: false }));
     for (const effort of LEVELS) await expectNotSelected(SONNET, effort, FLASH);
@@ -201,7 +201,7 @@ describe("phax agent resolve — Sonnet 5.5 reaches Flash (ac-sonnet-to-flash)",
     });
   });
 
-  it.fails("only Sonnet 5.5 at low, high and max reaches Flash; medium goes to gpt-6.1-terra (ac-flash-only-sonnet)", async () => {
+  it("only Sonnet 5.5 at low, high and max reaches Flash; medium goes to gpt-6.1-terra (ac-flash-only-sonnet)", async () => {
     await useConfigs(ALL_ON, VIBE_FIRST);
     expect(await selectionOf(SONNET, "low")).toMatchObject({
       selected: { provider: "mistral-vibe", concreteModel: FLASH, thinking: "low" },
@@ -216,7 +216,7 @@ describe("phax agent resolve — Sonnet 5.5 reaches Flash (ac-sonnet-to-flash)",
     });
   });
 
-  it.fails("no Claude request or alias reaches Nano, and the id mistral is refused (ac-no-hub-to-spoke)", async () => {
+  it("no Claude request or alias reaches Nano, and the id mistral is refused (ac-no-hub-to-spoke)", async () => {
     await useConfigs(ALL_ON, VIBE_FIRST);
     for (const claude of [HAIKU, SONNET, "claude-opus-5-5", "claude-fable-5"]) {
       for (const effort of LEVELS) await expectNotSelected(claude, effort, NANO);
@@ -237,7 +237,7 @@ describe("phax agent resolve — Sonnet 5.5 reaches Flash (ac-sonnet-to-flash)",
 // ── Fallback to the Claude anchors ──────────────────────────────────────────────
 
 describe("phax agent resolve — Flash falls back to Sonnet 5.5 (ac-flash-fallback)", () => {
-  it.fails("with Vibe and Codex off, Flash at low, high and max runs on its anchor as an upgrade", async () => {
+  it("with Vibe and Codex off, Flash at low, high and max runs on its anchor as an upgrade", async () => {
     await useConfigs({ "mistral-vibe": false, "codex-cli": false, "claude-code": true });
     for (const effort of LEVELS) {
       expect(await selectionOf(FLASH, effort)).toMatchObject({
@@ -253,7 +253,7 @@ describe("phax agent resolve — Flash falls back to Sonnet 5.5 (ac-flash-fallba
 });
 
 describe("phax agent resolve — Nano falls back to Haiku 5.5 (ac-nano-fallback)", () => {
-  it.fails("with Vibe off, Nano at low, high and max goes through its anchor as an upgrade", async () => {
+  it("with Vibe off, Nano at low, high and max goes through its anchor as an upgrade", async () => {
     await useConfigs({ "mistral-vibe": false, "codex-cli": true, "claude-code": true });
     for (const effort of LEVELS) {
       expect(await selectionOf(NANO, effort)).toMatchObject({
@@ -270,7 +270,7 @@ describe("phax agent resolve — Nano falls back to Haiku 5.5 (ac-nano-fallback)
 // ── Refusal of an uncatalogued Mistral id ───────────────────────────────────────
 
 describe("phax agent resolve — an uncatalogued Mistral id is refused (ac-heuristic)", () => {
-  it.fails("mistral-5-flash @ high exits non-zero, naming the catalogued Mistral ids", async () => {
+  it("mistral-5-flash @ high exits non-zero, naming the catalogued Mistral ids", async () => {
     await useConfigs(ALL_ON);
     const text = await resolveText("mistral-5-flash", "high");
     expect(text.code).not.toBe(0);

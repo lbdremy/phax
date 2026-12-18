@@ -251,9 +251,16 @@ export function estimatePlanCost(
   });
 }
 
-/** `<model> @ <effort> cannot run: no enabled provider serves it (<provider>, … disabled)`. */
+/**
+ * `<model> @ <effort> cannot run: no enabled provider serves it (<provider>, … disabled)`, or, for
+ * an uncatalogued Mistral id, `<model> @ <effort> cannot run: not in the model catalog (catalogued
+ * Mistral ids: …)`.
+ */
 function refusalHeadline(refusal: RoutingRefusal): string {
   const { model, effort } = refusal.requested;
+  if (refusal.cause === "uncatalogued") {
+    return `${model} @ ${effort} cannot run: not in the model catalog (catalogued Mistral ids: ${refusal.cataloguedMistralIds.join(", ")})`;
+  }
   const disabled = refusal.blocked.map((blocked) => blocked.provider).join(", ");
   return `${model} @ ${effort} cannot run: no enabled provider serves it${disabled === "" ? "" : ` (${disabled} disabled)`}`;
 }

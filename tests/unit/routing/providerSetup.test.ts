@@ -112,6 +112,16 @@ const LARGE_ENTRY = {
   efforts: ["low", "medium", "high"],
   status: "by-name",
 } as const;
+const FLASH_ENTRY = {
+  id: "mistral-5-0-flash",
+  efforts: ["low", "high", "max"],
+  status: "active",
+} as const;
+const NANO_ENTRY = {
+  id: "mistral-5-0-nano",
+  efforts: ["low", "high", "max"],
+  status: "by-name",
+} as const;
 
 /** Every catalog id of `config`, in config order. */
 const idsOf = (config: ProviderConfig): string[] =>
@@ -406,6 +416,8 @@ describe("planProviderConfig — retired model ids", () => {
     const plan = planProviderConfig(older, [], { prune: false, ...noFields });
 
     expect(plan.config.providers["mistral-vibe"]!.families).toEqual({
+      "mistral-flash": { models: [FLASH_ENTRY] },
+      "mistral-nano": { models: [NANO_ENTRY] },
       "mistral-large": { models: [LARGE_ENTRY] },
       "mistral-medium": { models: [SUCCESSOR_ENTRY] },
     });
@@ -529,7 +541,12 @@ describe("planProviderConfig — the built-in catalog merged into an existing fi
 
     const preIds = new Set(idsOf(PRE_REFRESH));
     expect(plan.catalogAdded).toEqual(idsOf(plan.config).filter((id) => !preIds.has(id)));
-    expect(plan.catalogAdded.slice(0, 2)).toEqual(["claude-fable-5-2", "mistral-large-4-0"]);
+    expect(plan.catalogAdded.slice(0, 4)).toEqual([
+      "claude-fable-5-2",
+      "mistral-5-0-flash",
+      "mistral-5-0-nano",
+      "mistral-large-4-0",
+    ]);
     expect(plan.catalogAdded).not.toContain("mistral-medium-3.5");
   });
 

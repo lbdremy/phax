@@ -252,7 +252,7 @@ describe("a run's code review on an uncatalogued Mistral id", () => {
     await rm(stateRoot, { recursive: true, force: true });
   });
 
-  it.fails("refuses a code review configured on mistral-5-flash before its session, naming the catalogued Mistral ids (ac-heuristic)", async () => {
+  it("refuses a code review configured on mistral-5-flash before its session, naming the catalogued Mistral ids (ac-heuristic)", async () => {
     const { result, sessions, warnings } = await runWithCodeReview(
       stateRoot,
       "claude-haiku-5-5",

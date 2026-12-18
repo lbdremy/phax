@@ -73,11 +73,11 @@ src/cli/definitions/agent.ts ← phax agent models|resolve|probe|setup commands
 | `equivalentFor`  | Star-lookup through the Claude hub (hub→spoke, spoke→hub, spoke→spoke)       |
 | `isClaudeFamily` | True for `claude-haiku`, `claude-sonnet`, `claude-opus`                      |
 
-`equivalentFor` semantics: equivalence table edges are stated hub-centric. Hub → spoke uses the stored relation of the exact `(claude, effort)` edge; without one it takes the nearest-effort edge anchored on the same Claude id (ties prefer the lower) and records the shift as `upgrade` or `downgrade` (never for `ultracode`); spoke → hub inverts the relation (`downgrade ↔ upgrade`); spoke → spoke composes two hops.
+`equivalentFor` semantics: equivalence table edges are stated hub-centric. Hub → spoke takes only an edge on exactly `(claude, effort)`, with its stored relation, and never shifts effort (a Claude effort with no edge goes to the next provider or stays on Claude); spoke → hub inverts the relation (`downgrade ↔ upgrade`); spoke → spoke composes two hops.
 
 ## Resolution pipeline
 
-1. Derive plan family from `request.model`: catalog lookup → `requestedModelNormalization` → substring heuristic → default `claude-sonnet`.
+1. Derive plan family from `request.model`: catalog lookup → `requestedModelNormalization` → substring heuristic → default `claude-sonnet`. An uncatalogued id containing `mistral` is refused right after the catalog lookup (`refusal.cause: "uncatalogued"`, naming the catalogued Mistral ids).
 2. If the request names a spoke whose own provider is enabled, resolve it there natively (route `direct`) before consulting `providerPriority`.
 3. Otherwise walk `routing.providerPriority`; skip disabled providers and security-filtered providers. If the provider serves the plan family, resolve natively from its catalog (relationship `exact` or `equivalent` if effort is clamped).
 4. Otherwise translate through the Claude hub via `equivalentFor`; skip when `allowDowngrade: false` and relation is `downgrade` or `no_equivalent`.

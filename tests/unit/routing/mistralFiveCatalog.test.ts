@@ -37,7 +37,7 @@ function preflight(model: string, effort: ThinkingLevel) {
 }
 
 describe("the built-in mistral-vibe catalog", () => {
-  it.fails("lists mistral-5-0-flash first in mistral-flash at low, high, max, active (ac-flash-entry)", () => {
+  it("lists mistral-5-0-flash first in mistral-flash at low, high, max, active (ac-flash-entry)", () => {
     const family = DEFAULT_PROVIDER_CONFIG.providers["mistral-vibe"]?.families?.["mistral-flash"];
     expect(family?.models[0]).toEqual({
       id: FLASH,
@@ -50,7 +50,7 @@ describe("the built-in mistral-vibe catalog", () => {
     });
   });
 
-  it.fails("lists mistral-5-0-nano in mistral-nano at low, high, max, by-name (ac-nano-entry)", () => {
+  it("lists mistral-5-0-nano in mistral-nano at low, high, max, by-name (ac-nano-entry)", () => {
     const family = DEFAULT_PROVIDER_CONFIG.providers["mistral-vibe"]?.families?.["mistral-nano"];
     expect(family?.models ?? []).toContainEqual({
       id: NANO,
@@ -66,7 +66,7 @@ describe("the built-in mistral-vibe catalog", () => {
 });
 
 describe("the run-start preflight and plans lint on Mistral 5", () => {
-  it.fails("accepts Flash at high and Nano at max (ac-lint-preflight)", () => {
+  it("accepts Flash at high and Nano at max (ac-lint-preflight)", () => {
     const { failures } = preflightPhaseModels(
       [
         { id: "phase-01", model: FLASH, effort: "high" },
@@ -88,7 +88,7 @@ describe("the run-start preflight and plans lint on Mistral 5", () => {
     "ultra",
   ];
   for (const model of [FLASH, NANO]) {
-    it.fails(`refuses ${model} at every level outside low, high, max, naming them (ac-preflight-effort)`, () => {
+    it(`refuses ${model} at every level outside low, high, max, naming them (ac-preflight-effort)`, () => {
       for (const effort of unsupported) {
         const failures = preflight(model, effort);
         expect(failures).toHaveLength(1);
@@ -99,7 +99,7 @@ describe("the run-start preflight and plans lint on Mistral 5", () => {
     });
   }
 
-  it.fails("refuses the uncatalogued mistral-5-flash, naming the catalogued Mistral ids (ac-heuristic)", () => {
+  it("refuses the uncatalogued mistral-5-flash, naming the catalogued Mistral ids (ac-heuristic)", () => {
     const failures = preflight("mistral-5-flash", "high");
     expect(failures).toHaveLength(1);
     const reasons = failures[0]?.reasons.join("\n") ?? "";

@@ -197,11 +197,12 @@ describe("phax agent resolve — priority orders the substitutes (ac-disabled-sp
 
 describe("phax agent resolve — direct route", () => {
   it("a Claude request served natively names a direct route", async () => {
+    // `medium`: Mistral 5 Flash takes Sonnet 5.5 at low, high and max when Vibe comes first.
     await useConfigs({ "mistral-vibe": true, "codex-cli": false, "claude-code": true });
-    const { code, out } = await resolveJson("claude-sonnet-5-5", "low");
+    const { code, out } = await resolveJson("claude-sonnet-5-5", "medium");
     expect(code).toBe(0);
     expect(parsed(out)).toMatchObject({
-      selected: { provider: "claude-code", concreteModel: "claude-sonnet-5-5", thinking: "low" },
+      selected: { provider: "claude-code", concreteModel: "claude-sonnet-5-5", thinking: "medium" },
       relationship: "exact",
       route: { kind: "direct" },
     });

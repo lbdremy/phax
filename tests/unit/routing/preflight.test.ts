@@ -121,12 +121,15 @@ describe("preflightPhaseModels — retired Mistral aliases", () => {
       { providers: { ...DEFAULT_PROVIDER_CONFIG.providers, "mistral-vibe": vibeEnabled() } },
       "/phax-home/providers.json",
     );
+    // Each alias contains `mistral`, so its failure also names the catalogued Mistral ids.
+    const ids =
+      "catalogued Mistral ids: mistral-5-0-flash, mistral-5-0-nano, mistral-large-4-0, mistral-medium-3.5";
     expect(result.failures.map((f) => [f.phaseId, f.reasons])).toEqual([
-      ["phase-01", ['model id "phax-mistral-medium-3.5-low" not found in catalog']],
-      ["phase-02", ['model id "phax-mistral-medium-3.5-medium" not found in catalog']],
-      ["phase-03", ['model id "phax-mistral-medium-3.5-max" not found in catalog']],
-      ["phase-04", ['model id "phax-mistral-medium-3.5-high" not found in catalog']],
-      ["phase-05", ['model id "phax-mistral-medium-3.5-off" not found in catalog']],
+      ["phase-01", ['model id "phax-mistral-medium-3.5-low" not found in catalog', ids]],
+      ["phase-02", ['model id "phax-mistral-medium-3.5-medium" not found in catalog', ids]],
+      ["phase-03", ['model id "phax-mistral-medium-3.5-max" not found in catalog', ids]],
+      ["phase-04", ['model id "phax-mistral-medium-3.5-high" not found in catalog', ids]],
+      ["phase-05", ['model id "phax-mistral-medium-3.5-off" not found in catalog', ids]],
     ]);
   });
 

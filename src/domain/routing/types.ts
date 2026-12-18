@@ -92,8 +92,15 @@ export interface BlockedProvider {
   readonly effort: ThinkingLevel;
 }
 
+/**
+ * A refused request. `disabled`: no enabled provider serves it. `uncatalogued`: it names a Mistral
+ * id the catalog does not hold, so no family is resolved for it.
+ */
+export type RoutingRefusal = DisabledRefusal | UncataloguedRefusal;
+
 /** A request no enabled provider serves: what was asked and every disabled provider on its path. */
-export interface RoutingRefusal {
+export interface DisabledRefusal {
+  readonly cause: "disabled";
   readonly requested: {
     readonly model: string;
     readonly family: ModelFamily;
@@ -107,6 +114,20 @@ export interface RoutingRefusal {
     readonly provider: ProviderId;
     readonly reason: string;
   }>;
+}
+
+/**
+ * A request naming an id that contains `mistral` and is not in the catalog. It carries no family:
+ * none is guessed for it, and nothing records one.
+ */
+interface UncataloguedRefusal {
+  readonly cause: "uncatalogued";
+  readonly requested: {
+    readonly model: string;
+    readonly effort: ThinkingLevel;
+  };
+  /** Every catalog id containing `mistral`, of any status, in catalog order. */
+  readonly cataloguedMistralIds: readonly string[];
 }
 
 /** What `resolveModel` answers: a resolution with its route, or the refusal to run. */
