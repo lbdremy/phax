@@ -6,7 +6,7 @@ This page explains how routing works. Why the catalog contains what it contains 
 
 ## Model families
 
-Seven families span the three providers:
+Nine families span the three providers:
 
 | Family           | Providers                                                       |
 | ---------------- | --------------------------------------------------------------- |
@@ -14,11 +14,13 @@ Seven families span the three providers:
 | `claude-sonnet`  | claude-code, codex-cli (Sonnet 5.5 → gpt-6.1-terra)             |
 | `claude-opus`    | claude-code, codex-cli (Opus 5.5 → gpt-6.2-sol, Opus 5 → gpt-6-sol) |
 | `claude-fable`   | claude-code, codex-cli (Fable 5.2 → gpt-6.2-astra)              |
+| `mistral-flash`  | mistral-vibe (Sonnet 5.5 → mistral-5-0-flash, `downgrade`)      |
+| `mistral-nano`   | mistral-vibe (`by-name` only — see below)                       |
 | `mistral-large`  | mistral-vibe (`by-name` only — see below)                       |
 | `mistral-medium` | mistral-vibe                                                    |
 | `openai-gpt`     | codex-cli                                                       |
 
-No Claude request reaches Mistral Vibe: `mistral-large-4-0` is `by-name` and `mistral-medium-3.5` is deprecated, so enabling Vibe serves only the plans and jobs that name `mistral-large-4-0`. The Codex routes in the table hold with `codex-cli` enabled and ahead of `claude-code` in priority; the relation of each step is in [`docs/model-catalog.md`](model-catalog.md).
+`claude-sonnet-5-5` reaches Mistral Vibe at `low`, `high` and `max`, through `mistral-5-0-flash`, labelled `downgrade`; no other Claude request reaches it. `mistral-5-0-nano` and `mistral-large-4-0` are `by-name` and `mistral-medium-3.5` is deprecated, so enabling Vibe otherwise serves only the plans and jobs that name one of those three ids directly. The Codex routes in the table hold with `codex-cli` enabled and ahead of `claude-code` in priority; the relation of each step is in [`docs/model-catalog.md`](model-catalog.md).
 
 `mistral-large` is Mistral's current line: Vibe's default model, Mistral API id `mistral-large-4-0` (alias `mistral-large`). It is listed before `mistral-medium` because it is the line Mistral replaces Medium with; `mistral-medium-3.5` is deprecated.
 
@@ -55,11 +57,11 @@ The provider config (`~/.phax/providers.json`) holds the catalog. Every entry is
 
 Efforts are **per catalog entry** (per versioned id), not per family. A deprecated entry stays in the catalog so existing plans referencing it get an actionable error with current alternatives rather than a silent miss.
 
-Entries within a family are listed newest-first; a family alias (`opus`, `sonnet`, `fable`, `haiku`, `gpt`, `mistral`) or any unrecognized id resolves to the first **`active`** entry of its family — never a `by-name` one — so it always means the family's current model. An uncatalogued Mistral id resolves to `mistral-large`, the family Mistral replaces Medium with.
+Entries within a family are listed newest-first; a family alias (`opus`, `sonnet`, `fable`, `haiku`, `gpt`) or any other unrecognized id resolves to the first **`active`** entry of its family — never a `by-name` one — so it always means the family's current model. `mistral` is no longer an alias: an id that is not in the catalog and contains `mistral` (case-insensitive) is refused instead, naming the catalogued Mistral ids — `mistral-5-0-flash`, `mistral-5-0-nano`, `mistral-large-4-0` and `mistral-medium-3.5` with the built-in config (see [Refusals](#refusals)).
 
 Valid effort values: `none | off | low | medium | high | xhigh | max | ultracode | ultra`. Different entries support different subsets.
 
-**Status `by-name`.** An entry marked `status: "by-name"` runs only when a phase or a configured job names its id directly — `pickActiveEntry` resolves that exact id to itself, same as an `active` entry, but an alias or an uncatalogued id never lands on it. Hub → spoke equivalence lookups skip a `by-name` entry exactly as they skip a `deprecated` one, so no Claude request reaches it by substitution; the spoke → hub direction still works, so a phase that names it falls back to its Claude anchor when its own provider is disabled. Mistral Large 4 (`mistral-large-4-0`) is the only `by-name` entry today — see [Mistral Large 4](#mistral-large-4) below.
+**Status `by-name`.** An entry marked `status: "by-name"` runs only when a phase or a configured job names its id directly — `pickActiveEntry` resolves that exact id to itself, same as an `active` entry, but an alias or an uncatalogued id never lands on it. Hub → spoke equivalence lookups skip a `by-name` entry exactly as they skip a `deprecated` one, so no Claude request reaches it by substitution; the spoke → hub direction still works, so a phase that names it falls back to its Claude anchor when its own provider is disabled. Mistral Large 4 (`mistral-large-4-0`) and Mistral 5 Nano (`mistral-5-0-nano`) are the catalog's only `by-name` entries today — see [Mistral Large 4](#mistral-large-4) and [Mistral 5 Flash and Nano](#mistral-5-flash-and-nano) below.
 
 ## Mistral Large 4
 
@@ -74,6 +76,41 @@ Mistral Large 4 (`mistral-large-4-0`) runs only when a plan or a configured job 
 The model-alone index puts Large 4 high level with Sonnet 5.5 low, and the Coding Agent composite is carried by its question-answering and terminal-task components, not code writing; anchoring on either would send a substituted Claude request to a model that writes code markedly worse than the one asked for. FrontierCode-AA 2.0 is the component that measures code writing, so Large 4 is anchored there instead, on `claude-haiku-5-5`, as a `downgrade`. See [`docs/model-catalog-record.md`](model-catalog-record.md) for the full reading and every other anchor.
 
 When `mistral-vibe` is disabled, a request naming `mistral-large-4-0` falls back along its anchor path — see below.
+
+## Mistral 5 Flash and Nano
+
+Mistral 5 Flash (`mistral-5-0-flash`) and Nano (`mistral-5-0-nano`) are Vibe 3.2.1's two newest entries, both previews. Flash is `active`: besides running natively when named, it is the one Vibe entry a Claude request can reach by substitution. Nano is `by-name`, like Mistral Large 4: a phase or a configured job that names `mistral-5-0-nano` runs it, and no Claude request is ever substituted onto it.
+
+On the operator's reading of the Artificial Analysis Progression Index (2026-12-18), Flash at `max` stands where Opus 4.8 stood, and where Fable 5 stood at its release — below the current Sonnet, Opus and Fable. So Flash is anchored on `claude-sonnet-5-5`, straight across every effort it offers (`low`, `high`, `max`), as a `downgrade`. Nano has no independent index score; Mistral compares it to Claude Haiku 5.5, so it is anchored on `claude-haiku-5-5` the same way, straight across, `downgrade` — but since Nano is `by-name`, that anchor serves its spoke → hub fallback only.
+
+A phase naming `mistral-5-0-flash` at `high` runs on Vibe, and its `model-resolution.json` names the family `mistral-flash`. With `mistral-vibe` first in priority (the default) and `allowDowngrade: true` (the default), a `claude-sonnet-5-5` phase at `high` also runs on Flash, labelled `downgrade`:
+
+```bash
+$ phax agent resolve --model claude-sonnet-5-5 --effort high   # mistral-vibe enabled and first
+Requested:        claude-sonnet-5-5 (claude-sonnet) @ high
+Selected provider: mistral-vibe
+Selected family:  mistral-flash
+Selected thinking: high
+Concrete model:   mistral-5-0-flash
+Relationship:     downgrade
+Reason:           Provider priority selected mistral-vibe; claude-sonnet/high translated via Claude hub to mistral-flash → mistral-5-0-flash/high (downgrade).
+```
+
+Moving `mistral-vibe` after `claude-code` in priority, or setting `allowDowngrade: false`, keeps that phase on Claude Code instead. A Sonnet 5.5 phase at `medium` or `xhigh` never reaches Flash either way: hub → spoke takes only an exact edge, and Flash has none at those efforts, so it falls through to Claude Code.
+
+With `mistral-vibe` disabled, a request naming `mistral-5-0-flash` falls back along its anchor path, here to `claude-code` running `claude-sonnet-5-5` at the same effort:
+
+```bash
+$ phax agent resolve --model mistral-5-0-flash --effort high   # mistral-vibe disabled
+Requested:        mistral-5-0-flash (mistral-flash) @ high
+Through anchor:   claude-sonnet-5-5 @ high (upgrade)
+Selected provider: claude-code
+Selected family:  claude-sonnet
+Selected thinking: high
+Concrete model:   claude-sonnet-5-5
+Relationship:     upgrade
+Reason:           Provider priority selected claude-code; mistral-flash/high: mistral-vibe is disabled, so it went through its Claude anchor claude-sonnet-5-5/high (upgrade) to claude-code as claude-sonnet-5-5/high (upgrade).
+```
 
 ## Claude-hub equivalence table
 
@@ -94,7 +131,7 @@ Cross-family translation uses a **star topology** rooted at Claude. Every edge i
 
 Resolution uses this table in three directions:
 
-- **hub → spoke**: find the spoke id whose edge points at the requested Claude id + effort and belongs to the target family. The stored relation applies as-is. Without an edge for that effort, the edge anchored on the same Claude id whose effort is nearest is taken (ties prefer the lower), and the relation records the shift: `upgrade` when the spoke's Claude effort is higher than asked, `downgrade` when lower. `ultracode` is never matched this way.
+- **hub → spoke**: find the spoke id whose edge points at the requested Claude id + effort, exactly, and belongs to the target family. The stored relation applies as-is. Without an edge at that exact effort, hub → spoke does not reach the spoke at all — resolution falls through to the next priority provider or the `claude-code` terminal (q-hub-exact, exact-only). `ultracode` is never matched this way.
 - **spoke → hub**: direct lookup `equivalence[id][effort]`; the relation is **inverted** (`downgrade ↔ upgrade`).
 - **spoke → spoke**: compose the two hops (spoke1 → hub, hub → spoke2). The resulting relation is the composition of both hops.
 
@@ -110,7 +147,7 @@ resolveModel(request, routing, providerCfg, securityFilter?) → RoutingOutcome
 
 `RoutingOutcome` is `{ kind: "resolved", resolution }` or `{ kind: "refused", refusal }` — **`resolveModel` is no longer total**: a request nothing enabled serves is refused rather than silently defaulted to Claude. Every caller refuses before starting an agent; see [Refusals](#refusals) below.
 
-1. **Derive plan family** from `request.model`: catalog lookup → `requestedModelNormalization` → substring heuristic → default `claude-sonnet`.
+1. **Derive plan family** from `request.model`: catalog lookup first. An id not in the catalog that contains `mistral` (case-insensitive) is refused outright, naming the catalogued Mistral ids, before any of the steps below runs. Otherwise: `requestedModelNormalization` → substring heuristic → default `claude-sonnet`.
 2. **Own provider first**: if the request names a spoke whose own provider is enabled, it runs there natively, whatever `providerPriority` says — `providerPriority` orders only the substitutes, not a spoke's own enabled provider.
 3. **Same-family provider**: otherwise, walk `routing.providerPriority`, skipping a provider that is disabled or that a caller-supplied `securityFilter` refuses. If the provider serves the plan family, resolve the concrete id and effort directly from the catalog. Relationship is `exact` (id + effort match) or `equivalent` (effort clamped to the entry's supported set).
 4. **Cross-family provider**: look up the equivalent via the Claude hub using `equivalentFor`. Skip when `allowDowngrade: false` and the relation is `downgrade` or `no_equivalent`.
@@ -164,6 +201,16 @@ $ echo $?
 1
 ```
 
+An id that is not in the catalog and contains `mistral` is refused differently: before `resolveModel` tries any provider, naming the id and the catalogued Mistral ids, with no help line, since no provider setting serves it:
+
+```bash
+$ phax agent resolve --model mistral-6-giant --effort high
+✗ `mistral-6-giant` is not in the model catalog
+  catalogued Mistral ids: mistral-5-0-flash, mistral-5-0-nano, mistral-large-4-0, mistral-medium-3.5
+$ echo $?
+1
+```
+
 Every caller of `resolveModel` — `phax run` preflight, `phax agent resolve`, headless authoring and revise, code review, compliance review, decide verdicts — refuses the same way before starting an agent. `phax review-code --headless` and `phax review-compliance` prefix the message with `✗ code review refused:` or `✗ compliance review refused:`; the other commands print it as is, and a review at the end of `phax run` is skipped with a warning naming the refusal.
 
 A separate refusal covers a Codex model your account does not serve. Codex runs at exactly the effort routing chose; when it refuses a model outright, phax turns that into its own refusal naming the served models read from `~/.codex/models_cache.json` (slugs and visibility only — no credential is read, and `CODEX_HOME` is not consulted):
@@ -212,6 +259,8 @@ Before any phase agent spawns, `phax run` validates every phase's model and effo
 - The entry's provider is enabled (or a permitted cross-family equivalence route exists under `allowDowngrade`).
 
 If any phase fails, the run exits non-zero with the offending phase ids, failure reasons, and catalog-derived alternatives — so the planning agent can self-correct without starting any expensive work.
+
+An id not in the catalog fails with `model id "<id>" not found in catalog`. When that id contains `mistral`, the failure adds a second reason, `catalogued Mistral ids: <ids>`. `phax plans lint` shares `preflightPhaseModels`, so it reports the same two lines.
 
 ## Default routing config (`~/.phax/model-routing.json`)
 
@@ -276,13 +325,12 @@ Each `families` entry contains a `models` array of versioned entries with `id`, 
 - Provider serves `claude-sonnet` natively → entry `claude-sonnet-4-6`, effort `medium` ✓
 - **Result**: `claude-code`, `claude-sonnet-4-6`, effort `medium`, relationship `exact`
 
-### Example 2 — claude-sonnet-5-5/low, mistral-vibe first (no Claude request reaches Vibe)
+### Example 2 — claude-sonnet-5-5/low, mistral-vibe first (reaches Flash)
 
 - Request: `claude-sonnet-5-5` / `low`, `mistral-vibe` enabled and first
-- Plan family: `claude-sonnet`; Vibe serves `mistral-large` and `mistral-medium`, not `claude-sonnet` → hub → spoke lookup
-- `mistral-large-4-0` is `by-name` and `mistral-medium-3.5` is `deprecated`: hub → spoke skips both
-- Falls through to `claude-code` → same family natively
-- **Result**: `claude-code`, `claude-sonnet-5-5`, effort `low`, relationship `exact`
+- Plan family: `claude-sonnet`; Vibe serves `mistral-flash`, `mistral-nano`, `mistral-large` and `mistral-medium`, not `claude-sonnet` → hub → spoke lookup
+- `mistral-5-0-flash` has an exact edge on `{claude: "claude-sonnet-5-5", effort: "low"}`, relation `downgrade`; `mistral-5-0-nano` and `mistral-large-4-0` are `by-name` and `mistral-medium-3.5` is `deprecated`, so hub → spoke skips all three
+- **Result**: `mistral-vibe`, `mistral-5-0-flash`, effort `low`, relationship `downgrade`
 
 ### Example 3 — gpt-6.2-sol/high, codex-cli enabled (native passthrough)
 
@@ -337,10 +385,10 @@ With `allowDowngrade: false` the `downgrade` edge is skipped and the request fal
 
 ## Editing the routing config
 
-**To enable Mistral Vibe**, for the plans and jobs that name `mistral-large-4-0` (no Claude request reaches Vibe):
+**To enable Mistral Vibe**, for the plans and jobs that name `mistral-large-4-0` or `mistral-5-0-nano` directly, or to let a `claude-sonnet-5-5` phase reach `mistral-5-0-flash`:
 
-1. Run `uv tool upgrade mistral-vibe` (phax needs Vibe 3.1.3 or later) and `phax agent setup providers --yes`. The second command lists `mistral-large-4-0` (efforts `low`, `medium` and `high`, status `by-name`) and the deprecated `mistral-medium-3.5`, and drops `modelEnvVar` and the old `phax-mistral-medium-3.5-*` ids from an older `providers.json`. It also brings any catalog entry your `providers.json` does not yet list into its family, in built-in order with built-in efforts and status — the file's own extra entries and families are kept, and `catalogAdded` reports every id it added: `added from phax's catalog: claude-fable-5-2, mistral-large-4-0`. It turns `mistral-vibe` on only when it writes `providers.json` for the first time: in an existing file, an entry with `"enabled": false` stays off, so set it to `true` by hand. A built-in provider the existing file does not list is added with `"enabled": false`.
-2. Name `mistral-large-4-0` in a plan phase or a job's model setting. A request naming it runs on Vibe whenever `mistral-vibe` is enabled, whatever `providerPriority` says.
+1. Run `uv tool upgrade mistral-vibe` (phax needs Vibe 3.2.1 or later for Flash and Nano; 3.1.3 serves Large 4 alone) and `phax agent setup providers --yes`. The second command lists `mistral-5-0-flash` (efforts `low`, `high` and `max`, status `active`), `mistral-5-0-nano` (the same efforts, status `by-name`), `mistral-large-4-0` (efforts `low`, `medium` and `high`, status `by-name`) and the deprecated `mistral-medium-3.5`, and drops `modelEnvVar` and the old `phax-mistral-medium-3.5-*` ids from an older `providers.json`. It also brings any catalog entry your `providers.json` does not yet list into its family, in built-in order with built-in efforts and status — the file's own extra entries and families are kept, and `catalogAdded` reports every id it added: `added from phax's catalog: claude-fable-5-2, mistral-5-0-flash, mistral-5-0-nano, mistral-large-4-0`. It turns `mistral-vibe` on only when it writes `providers.json` for the first time: in an existing file, an entry with `"enabled": false` stays off, so set it to `true` by hand. A built-in provider the existing file does not list is added with `"enabled": false`.
+2. Name `mistral-large-4-0` or `mistral-5-0-nano` directly in a plan phase or a job's model setting to run it on Vibe, whatever `providerPriority` says. To keep a `claude-sonnet-5-5` phase on Claude Code instead of letting it reach `mistral-5-0-flash` at `low`, `high` or `max`, move `mistral-vibe` after `claude-code` in `providerPriority`, or set `allowDowngrade: false` in `model-routing.json`.
 
 phax picks the model and level with Vibe's own flags. Each new session runs:
 
