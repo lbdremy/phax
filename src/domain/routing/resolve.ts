@@ -63,7 +63,11 @@ function resolveFamily(
 // DEFAULT_PROVIDER_CONFIG in defaults.ts), so the first active entry is the
 // family's current model. This is what an unresolved id (an alias like
 // `opus`, a heuristic match, or the terminal Sonnet fallback) resolves to.
-// A by-name entry is reached only by its exact id, never through an alias.
+// A by-name entry is reached only by its exact id, never through an alias or a
+// configured requestedModelNormalization key. A family whose only entries are
+// by-name therefore has no entry for any other id: the provider does not serve
+// that request, and routing goes on as it does for a provider without the
+// family (to the next provider, the anchor path, or the claude-sonnet default).
 function pickActiveEntry(
   provider: ProviderId,
   family: ModelFamily,
@@ -78,9 +82,9 @@ function pickActiveEntry(
   if (exact) return exact;
   const anyActive = familyEntry.models.find((m) => m.status === "active");
   if (anyActive) return anyActive;
-  // Fall back to the first entry even if deprecated: a family with no active
-  // entry still names the model its provider would run.
-  return familyEntry.models[0];
+  // Fall back to the first deprecated entry: a family with no active entry
+  // still names the model its provider would run, but never a by-name one.
+  return familyEntry.models.find((m) => m.status === "deprecated");
 }
 
 function nearestSupportedEffort(entry: CatalogEntry, effort: ThinkingLevel): ThinkingLevel {
