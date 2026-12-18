@@ -672,13 +672,6 @@ const SCHEMAS_PACKAGE_ENTRY = "packages/schemas/src/index.ts";
 const CLOSURE_ALLOWED_DIRS = ["packages/schemas/src/", "src/schemas/", "src/domain/"];
 // §5.6: exactly the schema modules of the exported formats, and what they
 // import. A new src/ file in the closure is published, so it is named here.
-// Lifted for the mistral-5 run: it freezes model-resolution's current shape as a release under
-// src/schemas/history/, which brings that module into the closure. The restore after the run
-// moves it into CLOSURE_SRC_ALLOWLIST and removes this list.
-const CLOSURE_SRC_PENDING: ReadonlyArray<string> = [
-  "src/schemas/history/model-resolution/0.47.0.ts",
-];
-
 const CLOSURE_SRC_ALLOWLIST = [
   "src/domain/branded.ts",
   "src/domain/plan/planPath.ts",
@@ -750,6 +743,7 @@ const CLOSURE_SRC_ALLOWLIST = [
   "src/schemas/history/hand-decision-answer/0.25.0.ts",
   "src/schemas/history/interactive-handoff/0.26.0.ts",
   "src/schemas/history/interactive-session/0.26.0.ts",
+  "src/schemas/history/model-resolution/0.47.0.ts",
   "src/schemas/history/model-resolution/pre-schema.ts",
   "src/schemas/history/oracle-request/0.26.0.ts",
   "src/schemas/history/phase-file-reconciliation/0.17.0.ts",
@@ -907,9 +901,7 @@ describe("architectural guard: schemas package closure", () => {
   });
 
   it("reaches exactly the allowlisted src/ modules", () => {
-    expect(
-      files.filter((rel) => rel.startsWith("src/") && !CLOSURE_SRC_PENDING.includes(rel)),
-    ).toEqual(CLOSURE_SRC_ALLOWLIST);
+    expect(files.filter((rel) => rel.startsWith("src/"))).toEqual(CLOSURE_SRC_ALLOWLIST);
   });
 
   it("imports no Node or @effect/platform module and references no Deno global", () => {
