@@ -1,0 +1,11 @@
+{
+  "$schema": "https://docs.phax.run/schemas/spec-approval-record/0.25.0.json",
+  "artifact": "docs/specs/2612181047-mistral-5.md",
+  "specFingerprint": "e1fa96bd732e86c56423de751d99d818dfab557e0f846eefc1b76aede68717fa",
+  "approvedAt": "2026-12-18T13:26:22.268Z",
+  "baseline": "0014546945c8930b10d1da41df3bb479fb38f303",
+  "approvedBy": {
+    "kind": "operator",
+    "name": "Rémy Loubradou"
+  }
+}
