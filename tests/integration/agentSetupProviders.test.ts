@@ -294,7 +294,12 @@ describe("providerSetup integration", () => {
 
     const preIds = new Set(idsOf(PRE_REFRESH));
     expect(plan.catalogAdded).toEqual(idsOf(config).filter((id) => !preIds.has(id)));
-    expect(plan.catalogAdded.slice(0, 2)).toEqual(["claude-fable-5-2", "mistral-large-4-0"]);
+    expect(plan.catalogAdded.slice(0, 4)).toEqual([
+      "claude-fable-5-2",
+      "mistral-5-0-flash",
+      "mistral-5-0-nano",
+      "mistral-large-4-0",
+    ]);
     expect(plan.catalogAdded).toContain("gpt-6.2-sol");
 
     // A second write changes nothing and adds no id.

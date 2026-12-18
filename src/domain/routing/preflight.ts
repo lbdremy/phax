@@ -1,5 +1,5 @@
-import { entryFor, nearestEfforts } from "./catalog.js";
-import { refusalHelp, refusalReasons } from "./refusal.js";
+import { cataloguedMistralIds, entryFor, isMistralId, nearestEfforts } from "./catalog.js";
+import { cataloguedMistralLine, refusalHelp, refusalReasons } from "./refusal.js";
 import { resolveModel } from "./resolve.js";
 import type { ModelFamily, ThinkingLevel } from "./types.js";
 import type { ModelRouting } from "../../schemas/modelRouting.js";
@@ -95,11 +95,15 @@ export function preflightPhaseModels(
 
     const location = entryFor(phase.model, providerConfig);
     if (!location) {
+      // An uncatalogued Mistral id also names the Mistral ids the catalog does hold.
+      const mistralLine = isMistralId(phase.model)
+        ? [cataloguedMistralLine(cataloguedMistralIds(providerConfig))]
+        : [];
       failures.push({
         phaseId: phase.id,
         model: phase.model,
         effort,
-        reasons: [`model id "${phase.model}" not found in catalog`],
+        reasons: [`model id "${phase.model}" not found in catalog`, ...mistralLine],
         alternatives: [],
         help: undefined,
       });
@@ -134,7 +138,8 @@ export function preflightPhaseModels(
     if (outcome.kind === "refused") {
       // One reason per line, without the indentation the refusal's own block carries.
       reasons.push(...refusalReasons(outcome.refusal).map((line) => line.trim()));
-      help = refusalHelp(providersPath);
+      // Enabling a provider serves only a request refused for a disabled path.
+      help = outcome.refusal.cause === "disabled" ? refusalHelp(providersPath) : undefined;
     }
 
     if (reasons.length > 0) {

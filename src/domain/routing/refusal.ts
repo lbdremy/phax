@@ -1,6 +1,6 @@
-import type { BlockedProvider, RoutingRefusal } from "./types.js";
+import type { BlockedProvider, DisabledRefusal, RoutingRefusal } from "./types.js";
 
-function blockedLine(blocked: BlockedProvider, refusal: RoutingRefusal): string {
+function blockedLine(blocked: BlockedProvider, refusal: DisabledRefusal): string {
   if (blocked.role === "own") return `  \`${blocked.provider}\` serves it, and is disabled`;
   if (blocked.role === "fallback") {
     return `  \`${blocked.provider}\` serves its fallback \`${blocked.model} @ ${blocked.effort}\`, and is disabled`;
@@ -10,11 +10,23 @@ function blockedLine(blocked: BlockedProvider, refusal: RoutingRefusal): string 
   return `  \`${blocked.provider}\` is linked from \`${from.model} @ ${from.effort}\`, and is disabled`;
 }
 
+/** The line that lists the catalogued Mistral ids, as preflight and the refusal both say it. */
+export function cataloguedMistralLine(ids: readonly string[]): string {
+  return `catalogued Mistral ids: ${ids.join(", ")}`;
+}
+
 /**
- * The lines that say why a request nothing enabled serves is refused: the request, then one line
- * per disabled provider its path met (and per provider the security filter refused).
+ * The lines that say why a request is refused. A request nothing enabled serves: the request, then
+ * one line per disabled provider its path met (and per provider the security filter refused). An
+ * uncatalogued Mistral id: the id, then the catalogued Mistral ids.
  */
 export function refusalReasons(refusal: RoutingRefusal): ReadonlyArray<string> {
+  if (refusal.cause === "uncatalogued") {
+    return [
+      `✗ \`${refusal.requested.model}\` is not in the model catalog`,
+      `  ${cataloguedMistralLine(refusal.cataloguedMistralIds)}`,
+    ];
+  }
   const { model, effort } = refusal.requested;
   return [
     `✗ \`${model} @ ${effort}\` cannot run, because no enabled provider serves it`,
@@ -34,11 +46,13 @@ export function refusalHelp(providersPath: string): string {
 }
 
 /**
- * The lines that refuse a request nothing enabled serves: its reasons, then the help line.
+ * The lines that refuse a request: its reasons, then, when enabling a provider would serve it, the
+ * help line. An uncatalogued Mistral id has no help line: no provider setting serves it.
  */
 export function renderRefusal(
   refusal: RoutingRefusal,
   providersPath: string,
 ): ReadonlyArray<string> {
+  if (refusal.cause === "uncatalogued") return refusalReasons(refusal);
   return [...refusalReasons(refusal), refusalHelp(providersPath)];
 }

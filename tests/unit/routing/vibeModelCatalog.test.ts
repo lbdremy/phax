@@ -15,7 +15,7 @@ import { resolvedModel } from "../../helpers/resolution.js";
 import { makeFakeFileSystem } from "../../../src/infra/fakes/fs.js";
 
 describe("Vibe catalog: mistral-large-4-0 by name, mistral-medium-3.5 deprecated (acceptance)", () => {
-  it("no Claude request reaches Vibe; Large 4 runs when named", async () => {
+  it("no Claude request reaches Large 4 or Medium 3.5; Large 4 runs when named", async () => {
     const { layer } = makeFakeFileSystem();
     const routing = await Effect.runPromise(loadModelRouting(HOME).pipe(Effect.provide(layer)));
     const loaded = await Effect.runPromise(loadProviderConfig(HOME).pipe(Effect.provide(layer)));
@@ -50,6 +50,12 @@ describe("Vibe catalog: mistral-large-4-0 by name, mistral-medium-3.5 deprecated
     expect(large.relationship).toBe("exact");
 
     expect(DEFAULT_PROVIDER_CONFIG.providers["mistral-vibe"]?.families).toEqual({
+      "mistral-flash": {
+        models: [{ id: "mistral-5-0-flash", efforts: ["low", "high", "max"], status: "active" }],
+      },
+      "mistral-nano": {
+        models: [{ id: "mistral-5-0-nano", efforts: ["low", "high", "max"], status: "by-name" }],
+      },
       "mistral-large": {
         models: [
           { id: "mistral-large-4-0", efforts: ["low", "medium", "high"], status: "by-name" },

@@ -609,6 +609,8 @@ Cut and write every phase first. Choose its model and effort last, from what the
 | `claude-fable-5-2` | `claude-fable` | active | `low` \| `medium` \| `high` \| `xhigh` \| `max` \| `ultracode` |
 | `claude-fable-5-1` | `claude-fable` | active | `low` \| `medium` \| `high` \| `xhigh` \| `max` \| `ultracode` |
 | `claude-fable-5` | `claude-fable` | active | `low` \| `medium` \| `high` \| `xhigh` \| `max` \| `ultracode` |
+| `mistral-5-0-flash` | `mistral-flash` | active | `low` \| `high` \| `max` |
+| `mistral-5-0-nano` | `mistral-nano` | by-name | `low` \| `high` \| `max` |
 | `mistral-large-4-0` | `mistral-large` | by-name | `low` \| `medium` \| `high` |
 | `mistral-medium-3.5` | `mistral-medium` | deprecated | `off` \| `high` |
 | `gpt-6.2-sol` | `openai-gpt` | active | `low` \| `medium` \| `high` \| `xhigh` \| `max` \| `ultra` |

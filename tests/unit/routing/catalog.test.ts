@@ -233,14 +233,14 @@ describe("equivalentFor (star lookup)", () => {
   it("hub → spoke: distinguishes target families (mistral vs openai-gpt)", () => {
     const mistralSub = equivalentFor(
       "claude-sonnet-4-6",
-      "medium",
+      "high",
       "mistral-medium",
       routing,
       providerCfgWithActiveMedium,
     );
     expect(mistralSub?.id).toBe("mistral-medium-3.5");
     expect(mistralSub?.effort).toBe("high");
-    expect(mistralSub?.relation).toBe("upgrade");
+    expect(mistralSub?.relation).toBe("equivalent");
 
     const codexSub = equivalentFor(
       "claude-haiku-5-5",
@@ -348,23 +348,29 @@ describe("equivalentFor (star lookup)", () => {
     expect(sub?.relation).toBe("equivalent");
   });
 
-  it("hub → spoke: a Claude effort with no edge takes its anchor's nearest edge, naming the shift", () => {
-    const cases = [
-      { effort: "low", relation: "upgrade" },
-      { effort: "medium", relation: "upgrade" },
-      { effort: "high", relation: "equivalent" },
-      { effort: "max", relation: "downgrade" },
-    ] as const;
-    for (const { effort, relation } of cases) {
-      const sub = equivalentFor(
-        "claude-sonnet-4-6",
+  it("hub → spoke: only an exact (Claude id, effort) edge reaches a spoke, never a neighbouring effort", () => {
+    // q-hub-exact, exact-only: Sonnet 4.6 has an edge only at high.
+    for (const effort of ["low", "medium", "max"] as const) {
+      expect(
+        equivalentFor(
+          "claude-sonnet-4-6",
+          effort,
+          "mistral-medium",
+          routing,
+          providerCfgWithActiveMedium,
+        ),
         effort,
+      ).toBeUndefined();
+    }
+    expect(
+      equivalentFor(
+        "claude-sonnet-4-6",
+        "high",
         "mistral-medium",
         routing,
         providerCfgWithActiveMedium,
-      );
-      expect(sub, effort).toEqual({ id: "mistral-medium-3.5", effort: "high", relation });
-    }
+      ),
+    ).toEqual({ id: "mistral-medium-3.5", effort: "high", relation: "equivalent" });
     // Haiku 4.5's only edge is the `off` alias.
     expect(
       equivalentFor(

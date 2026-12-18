@@ -359,10 +359,13 @@ describe("ac-one-read: the decision record's anchors rest on one read", () => {
     sectionOf(readRepoFile("docs/model-catalog-record.md"), "## 3.", "## 4."),
   );
 
-  it("every active spoke's row names AA Intelligence Index v5.0.2, read 2026-12-01", () => {
-    const active = Object.keys(DEFAULT_MODEL_ROUTING.equivalence).filter(
-      (id) => entryFor(id, DEFAULT_PROVIDER_CONFIG)?.entry.status === "active",
-    );
+  // Narrowed to the openai-gpt spokes: Mistral 5 Flash's anchor rests on the operator's
+  // Progression Index reading of 2026-12-18 (§9b q-flash-anchor), not on this read.
+  it("every active openai-gpt spoke's row names AA Intelligence Index v5.0.2, read 2026-12-01", () => {
+    const active = Object.keys(DEFAULT_MODEL_ROUTING.equivalence).filter((id) => {
+      const location = entryFor(id, DEFAULT_PROVIDER_CONFIG);
+      return location?.entry.status === "active" && location.family === "openai-gpt";
+    });
     expect(active).toHaveLength(7);
     for (const id of active) {
       const row = anchors.get(id)?.join(" | ");

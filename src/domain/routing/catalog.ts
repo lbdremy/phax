@@ -203,13 +203,11 @@ export function equivalentFor(
 }
 
 /**
- * Hub → spoke. An edge for the exact `(claudeId, claudeEffort)` wins. Without
- * one, the edge of `targetFamily` anchored on the same Claude id whose Claude
- * effort is nearest is taken (ties prefer the lower), and the relation records
- * the shift: a lower Claude effort than asked is a downgrade, a higher one an
- * upgrade. This serves a spoke that offers fewer levels than its anchor, such
- * as Mistral's `off` and `high`. `ultracode` is never matched this way: it
- * stays Claude's own ceiling.
+ * Hub → spoke: the first active entry of `targetFamily`, in table order, with an
+ * edge on exactly `(claudeId, claudeEffort)`. Only an exact edge reaches a spoke:
+ * hub → spoke never shifts effort, the rule {@link linkedSpoke} follows on the
+ * anchor path. A Claude effort the spoke has no edge for goes to the next
+ * provider or stays on Claude (q-hub-exact, exact-only).
  */
 function hubToSpoke(
   claudeId: string,
@@ -218,30 +216,28 @@ function hubToSpoke(
   routing: ModelRouting,
   providerCfg: ProviderConfig,
 ): EquivalentSubstitution | undefined {
-  let nearest: { readonly sub: EquivalentSubstitution; readonly distance: number } | undefined;
   for (const { location, spokeEffort, edge } of activeEdgesOn(claudeId, routing, providerCfg)) {
-    if (location.family !== targetFamily) continue;
-    if (edge.effort === claudeEffort) {
-      return { id: location.entry.id, effort: spokeEffort, relation: edge.relation };
-    }
-    if (claudeEffort === "ultracode") continue;
-    const shift = EFFORT_ORDINAL[edge.effort] - EFFORT_ORDINAL[claudeEffort];
-    const distance = Math.abs(shift);
-    const closer =
-      nearest === undefined ||
-      distance < nearest.distance ||
-      (distance === nearest.distance && shift < 0);
-    if (!closer) continue;
-    nearest = {
-      sub: {
-        id: location.entry.id,
-        effort: spokeEffort,
-        relation: composeRelations(edge.relation, shift < 0 ? "downgrade" : "upgrade"),
-      },
-      distance,
-    };
+    if (location.family !== targetFamily || edge.effort !== claudeEffort) continue;
+    return { id: location.entry.id, effort: spokeEffort, relation: edge.relation };
   }
-  return nearest?.sub;
+  return undefined;
+}
+
+/**
+ * Every catalog id that contains `mistral` (case-insensitive), of any status, in
+ * catalog order. Named by the refusal of an uncatalogued Mistral id.
+ */
+export function cataloguedMistralIds(providerCfg: ProviderConfig): readonly string[] {
+  const ids: string[] = [];
+  for (const location of catalogEntries(providerCfg)) {
+    if (isMistralId(location.entry.id)) ids.push(location.entry.id);
+  }
+  return ids;
+}
+
+/** True when a model id names Mistral: it contains `mistral`, in any case. */
+export function isMistralId(id: string): boolean {
+  return id.toLowerCase().includes("mistral");
 }
 
 // Every edge anchored on `claudeId` whose spoke is an active catalog entry, in table order. A

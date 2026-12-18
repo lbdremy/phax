@@ -63,11 +63,12 @@ function phaseSection(
   model: string,
   edit: string,
   interactive = false,
+  effort = "high",
 ): string {
   return `## ${id} — ${title} {#${id}-made-up}
 
 **Recommended model:** ${model}
-**Recommended effort:** high
+**Recommended effort:** ${effort}
 ${interactive ? "**Mode:** interactive\n" : ""}
 ### Planned files to create
 
@@ -93,6 +94,18 @@ ${PLAN_MARKER} does ${id}.
 
 /** A third phase, declared interactive, on Opus: its turns are priced as the reference model's. */
 function planMd(phase02Model = "claude-sonnet-5-5", withInteractivePhase = false): string {
+  return planWith(
+    `${phaseSection("phase-01", "First", "claude-opus-5-5", "- `src/a.ts`\n- `src/gone.ts`")}
+${phaseSection("phase-02", "Second", phase02Model, "- (none)")}${
+      withInteractivePhase
+        ? `\n${phaseSection("phase-03", "Third", "claude-opus-5-5", "- (none)", true)}`
+        : ""
+    }`,
+  );
+}
+
+/** An Approved plan holding `sections`, its phases. */
+function planWith(sections: string): string {
   return `---
 status: Approved
 source-spec: null
@@ -110,12 +123,7 @@ approved:
 
 - (none)
 
-${phaseSection("phase-01", "First", "claude-opus-5-5", "- `src/a.ts`\n- `src/gone.ts`")}
-${phaseSection("phase-02", "Second", phase02Model, "- (none)")}${
-    withInteractivePhase
-      ? `\n${phaseSection("phase-03", "Third", "claude-opus-5-5", "- (none)", true)}`
-      : ""
-  }`;
+${sections}`;
 }
 
 /** Every path a FileSystem method was handed, in call order. */
@@ -166,6 +174,8 @@ function setup(
   options: {
     readonly plan?: string;
     readonly codexEnabled?: boolean;
+    /** mistral-vibe enabled; the default providerPriority already puts it first. */
+    readonly vibeEnabled?: boolean;
     readonly undecodablePlans?: number;
     readonly unledgeredRuns?: readonly string[];
     /** The history also holds past interactive phases whose turns were costed. */
@@ -177,13 +187,20 @@ function setup(
   const backend = makeFakeBackend();
   fs.impl.setFile(PLAN_PATH, options.plan ?? planMd());
   fs.impl.setFile(`${REPO}/src/a.ts`, "x".repeat(2048));
-  if (options.codexEnabled === true) {
+  if (options.codexEnabled === true || options.vibeEnabled === true) {
     fs.impl.setFile(
       phaxHomeFile(HOME, "providers.json"),
       JSON.stringify({
         providers: {
           ...DEFAULT_PROVIDER_CONFIG.providers,
-          "codex-cli": { ...DEFAULT_PROVIDER_CONFIG.providers["codex-cli"]!, enabled: true },
+          "codex-cli": {
+            ...DEFAULT_PROVIDER_CONFIG.providers["codex-cli"]!,
+            enabled: options.codexEnabled === true,
+          },
+          "mistral-vibe": {
+            ...DEFAULT_PROVIDER_CONFIG.providers["mistral-vibe"],
+            enabled: options.vibeEnabled === true,
+          },
         },
       }),
     );
@@ -388,6 +405,46 @@ describe("estimatePlanCost", () => {
       estimate: null,
       notEstimated: "other-provider",
     });
+  });
+
+  it("lists a Flash phase and a Sonnet 5.5 phase routed to Flash as other-provider, out of the run total (ac-estimate)", async () => {
+    const opus = phaseSection("phase-01", "First", "claude-opus-5-5", "- `src/a.ts`");
+    const flash = phaseSection("phase-02", "Second", "mistral-5-0-flash", "- (none)");
+    const sonnet = phaseSection("phase-03", "Third", "claude-sonnet-5-5", "- (none)", false, "low");
+    const withMistral = setup({
+      plan: planWith(`${opus}\n${flash}\n${sonnet}`),
+      vibeEnabled: true,
+    });
+    const claudeOnly = setup({ plan: planWith(opus), vibeEnabled: true });
+
+    const exit = await estimate(withMistral.layer, false);
+    const baseline = await estimate(claudeOnly.layer, false);
+
+    if (!Exit.isSuccess(exit)) throw new Error(`estimate failed: ${String(exit.cause)}`);
+    if (!Exit.isSuccess(baseline)) throw new Error(`estimate failed: ${String(baseline.cause)}`);
+    expect(exit.value.report.phases.slice(1)).toEqual([
+      {
+        id: "phase-02",
+        provider: "mistral-vibe",
+        model: "mistral-5-0-flash",
+        effort: "high",
+        mode: "headless",
+        estimate: null,
+        notEstimated: "other-provider",
+      },
+      {
+        id: "phase-03",
+        provider: "mistral-vibe",
+        model: "mistral-5-0-flash",
+        effort: "low",
+        mode: "headless",
+        estimate: null,
+        notEstimated: "other-provider",
+      },
+    ]);
+    // The run total is the Opus phase's alone.
+    expect(exit.value.report.run).not.toBeNull();
+    expect(exit.value.report.run).toEqual(baseline.value.report.run);
   });
 
   it("names an interactive phase as interactive and sizes only its turns, in its own row (§8 only phax's turns are costed)", async () => {

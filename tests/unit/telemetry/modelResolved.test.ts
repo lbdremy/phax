@@ -1,6 +1,11 @@
 import { Result } from "effect";
 import { describe, expect, it } from "vitest";
 import { decodeRunId } from "../../../src/domain/branded.js";
+import {
+  DEFAULT_MODEL_ROUTING,
+  DEFAULT_PROVIDER_CONFIG,
+} from "../../../src/domain/routing/defaults.js";
+import { resolvedModel, withProviderEnabled } from "../../helpers/resolution.js";
 import { makeModelResolvedTelemetryEvent } from "../../../src/domain/telemetry/events.js";
 import { projectEvent } from "../../../src/domain/telemetry/snapshot.js";
 import { decodeSemanticTelemetryEvent } from "../../../src/schemas/telemetryEvents.js";
@@ -98,5 +103,37 @@ describe("projectEvent for agent.model.resolved", () => {
       makeModelResolvedTelemetryEvent({ ...baseFields, operationId: "phase-01" }),
     );
     expect(entry.operationId).toBe("phase-01");
+  });
+});
+
+describe("agent.model.resolved for Mistral 5 (ac-family-recorded)", () => {
+  const vibeOn = withProviderEnabled(DEFAULT_PROVIDER_CONFIG, "mistral-vibe", true);
+
+  it.each([
+    { model: "mistral-5-0-flash", family: "mistral-flash" },
+    { model: "mistral-5-0-nano", family: "mistral-nano" },
+  ] as const)("names $family as requested and selected for $model", ({ model, family }) => {
+    const resolution = resolvedModel({ model, effort: "high" }, DEFAULT_MODEL_ROUTING, vibeOn);
+    // The fields executePlan records for a phase's resolution.
+    const event = makeModelResolvedTelemetryEvent({
+      runId,
+      operationId: "phase-01",
+      requestedFamily: resolution.requested.family,
+      requestedEffort: resolution.requested.effort,
+      selectedProvider: resolution.selected.provider,
+      selectedFamily: resolution.selected.family,
+      selectedConcreteModel: resolution.selected.concreteModel,
+      ...(resolution.selected.thinking !== undefined
+        ? { selectedThinking: resolution.selected.thinking }
+        : {}),
+      relationship: resolution.relationship,
+      reason: resolution.reason,
+    });
+    expect(Result.isSuccess(decodeSemanticTelemetryEvent(event))).toBe(true);
+    expect(projectEvent(event)).toMatchObject({
+      requestedFamily: family,
+      selectedFamily: family,
+      selectedConcreteModel: model,
+    });
   });
 });

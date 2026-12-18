@@ -985,6 +985,7 @@ describe("artifact new --headless", () => {
     resolveModel.mockReturnValue({
       kind: "refused",
       refusal: {
+        cause: "disabled",
         requested: { model: "config-spec-model", family: "claude-opus", effort: "medium" },
         anchor: null,
         blocked: [

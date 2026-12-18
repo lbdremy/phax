@@ -141,16 +141,17 @@ describe("resolveModel — cross-family translation via the Claude hub", () => {
     expect(result.relationship).toBe("equivalent");
   });
 
-  it("claude-sonnet/medium with mistral priority runs mistral's high alias as an upgrade", () => {
+  it("claude-sonnet/medium with mistral priority never shifts onto mistral's high alias", () => {
+    // q-hub-exact, exact-only: mistral-medium-3.5 has no edge on Sonnet 4.6 at medium.
     const result = resolvedModel(
       { model: "claude-sonnet-4-6", effort: "medium" },
       mistralPriority,
       allEnabledActiveMedium,
     );
-    expect(result.selected.provider).toBe("mistral-vibe");
-    expect(result.selected.concreteModel).toBe("mistral-medium-3.5");
-    expect(result.selected.thinking).toBe("high");
-    expect(result.relationship).toBe("upgrade");
+    expect(result.selected.provider).toBe("claude-code");
+    expect(result.selected.concreteModel).toBe("claude-sonnet-4-6");
+    expect(result.selected.thinking).toBe("medium");
+    expect(result.relationship).toBe("exact");
   });
 
   it("claude-sonnet-4-6 reaches no spoke on the built-in catalog: its spokes are deprecated", () => {
@@ -664,6 +665,7 @@ describe("resolveModel — claude-code is the terminal only while enabled", () =
     expect(outcome).toEqual({
       kind: "refused",
       refusal: {
+        cause: "disabled",
         requested: { model: "claude-sonnet-5-5", family: "claude-sonnet", effort: "medium" },
         anchor: null,
         blocked: [
@@ -677,7 +679,11 @@ describe("resolveModel — claude-code is the terminal only while enabled", () =
 
   it("refuses an alias with claude-code off, naming the family's current entry", () => {
     const outcome = resolveModel({ model: "opus", effort: "high" }, claudeOnly, claudeOff);
-    expect(outcome.kind === "refused" && outcome.refusal.blocked[0]).toEqual({
+    expect(
+      outcome.kind === "refused" &&
+        outcome.refusal.cause === "disabled" &&
+        outcome.refusal.blocked[0],
+    ).toEqual({
       role: "own",
       provider: "claude-code",
       model: "claude-opus-5-5",
@@ -875,15 +881,19 @@ describe("resolveModel — by-name entries", () => {
     expect(result.selected.concreteModel).toBe("mistral-large-3-0");
   });
 
-  it("an uncatalogued Mistral id falls to the mistral-large family by heuristic", () => {
-    const result = resolvedModel(
+  it("an uncatalogued Mistral id is refused, naming the catalogued Mistral ids", () => {
+    const outcome = resolveModel(
       { model: "mistral-large-9-9", effort: "high" },
       byNameRouting(true),
       byNameConfig("by-name", true),
     );
-    expect(result.requested.family).toBe("mistral-large");
-    expect(result.selected.provider).toBe("mistral-vibe");
-    expect(result.selected.concreteModel).toBe("mistral-large-3-0");
-    expect(result.reason).toContain('(heuristic from "mistral-large-9-9")');
+    expect(outcome).toEqual({
+      kind: "refused",
+      refusal: {
+        cause: "uncatalogued",
+        requested: { model: "mistral-large-9-9", effort: "high" },
+        cataloguedMistralIds: ["mistral-large-4-0", "mistral-large-3-0"],
+      },
+    });
   });
 });
