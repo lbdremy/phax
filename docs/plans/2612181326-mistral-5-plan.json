@@ -28,7 +28,8 @@
       "Flash's anchor rests on the operator's Progression Index reading (§9b q-flash-anchor), not on AA Intelligence Index v5.0.2. phase-03 narrows tests/unit/routing/catalogRefresh.test.ts's one-read check (`toHaveLength(7)`, every active spoke on v5.0.2) to the active `openai-gpt` spokes. phase-05 asserts Flash's and Nano's own record rows. Loss accepted: the one-read check no longer covers every active spoke.",
       "`ac-estimate`, `ac-defaults` and the `model-resolution.json` part of `ac-family-recorded` are in-phase tests in phase-03. Their behaviour comes from existing code once the catalog changes, and `ac-defaults` passes today, so it cannot carry an expected-failure marker."
     ],
-    "openQuestions": [
+    "openQuestions": [],
+    "arbitratedQuestions": [
       {
         "id": "q-hub-exact",
         "question": "Today hub → spoke takes an anchor's nearest-effort edge when no exact edge exists. So with Vibe first and downgrades allowed, `claude-sonnet-5-5` at `medium` would reach Flash at `low` and at `xhigh` would reach it at `high`, which §5.9 forbids. How does routing keep those requests off Flash?",
@@ -45,10 +46,32 @@
           }
         ],
         "recommendation": "exact-only",
-        "rationale": "Nothing built in relies on nearest-effort any more. It was added for `mistral-medium-3.5`'s `off` and `high`, and that entry is deprecated and skipped hub → spoke. The anchor path already refuses to shift effort, so after this change one rule governs both directions. A family-keyed exception would be the first routing rule that model-routing.json cannot show, and it would need a sibling for every future spoke with sparse levels."
+        "rationale": "Nothing built in relies on nearest-effort any more. It was added for `mistral-medium-3.5`'s `off` and `high`, and that entry is deprecated and skipped hub → spoke. The anchor path already refuses to shift effort, so after this change one rule governs both directions. A family-keyed exception would be the first routing rule that model-routing.json cannot show, and it would need a sibling for every future spoke with sparse levels.",
+        "verdict": {
+          "kind": "decided",
+          "chosen": "exact-only",
+          "abandoned": [
+            "flash-exact"
+          ],
+          "why": "Decided by the operator on 2026-12-18.",
+          "advocate": "The strongest case for flash-exact: it fixes only what §5.9 asks, so an operator's hand-maintained model-routing.json whose active spoke covers fewer efforts than its anchor keeps reaching that spoke from the neighbouring efforts.",
+          "principles": [
+            "C1",
+            "C2",
+            "E0"
+          ],
+          "reversibility": "cheap",
+          "by": {
+            "kind": "operator",
+            "name": "Rémy Loubradou"
+          },
+          "at": "2026-12-18T13:44:55.381Z",
+          "revised": [],
+          "phase": "phase-03"
+        },
+        "history": []
       }
-    ],
-    "arbitratedQuestions": []
+    ]
   },
   "phases": [
     {
