@@ -946,7 +946,7 @@ describe("runVibeAgent against a fake vibe", () => {
   describe("the version floor", () => {
     const exportText = vibe3ExportText(VIBE3_EXPORT_SHORT);
 
-    it.each(["vibe 2.13.0", "vibe 3.0.3", "vibe 3.1.2", "mistral-vibe 2.99.99"])(
+    it.each(["vibe 2.13.0", "vibe 3.0.3", "vibe 3.1.3", "vibe 3.2.0", "mistral-vibe 2.99.99"])(
       "refuses %s before any session spawns",
       async (version) => {
         const fake = fakeIn({ version, exportText });
@@ -955,7 +955,7 @@ describe("runVibeAgent against a fake vibe", () => {
 
         const installed = /\d+\.\d+\.\d+/.exec(version)![0];
         expect(error.message).toBe(
-          `mistral-vibe ${installed} is installed, but phax needs 3.1.3 or later\nhelp: upgrade it with \`uv tool upgrade mistral-vibe\``,
+          `mistral-vibe ${installed} is installed, but phax needs 3.2.1 or later\nhelp: upgrade it with \`uv tool upgrade mistral-vibe\``,
         );
         expect(fake.invocations()).toEqual(["--version"]);
         expect(existsSync(join(phaseFolder, "output.vibe-export"))).toBe(false);
@@ -984,13 +984,13 @@ describe("runVibeAgent against a fake vibe", () => {
         const error = await failureOf(fake.executable);
 
         expect(error.message).toContain(JSON.stringify(version));
-        expect(error.message).toContain("3.1.3");
+        expect(error.message).toContain("3.2.1");
         expect(error.message).toContain("uv tool upgrade mistral-vibe");
         expect(fake.turns()).toBe(0);
       },
     );
 
-    it.each(["vibe 3.1.3", "vibe 3.1.4", "vibe 3.2.0", "vibe 4.0.0"])(
+    it.each(["vibe 3.2.1", "vibe 3.2.2", "vibe 3.3.0", "vibe 4.0.0"])(
       "runs %s",
       async (version) => {
         const fake = fakeIn({ version, exportText });
@@ -1043,14 +1043,14 @@ describe("runVibeAgent's spawn timeout", () => {
     removeTempDir(root);
   });
 
-  /** A vibe that reads as 3.1.3 and, for a turn, prints nothing and exits 0 after `turnMs`. */
+  /** A vibe that reads as 3.2.1 and, for a turn, prints nothing and exits 0 after `turnMs`. */
   const slowVibe = (turnMs: number): string => {
     const dir = join(root, `slow-${turnMs}`);
     mkdirSync(dir, { recursive: true });
     const executable = join(dir, "vibe");
     writeFileSync(
       executable,
-      `#!${process.execPath}\nif (process.argv.includes("--version")) console.log("vibe 3.1.3");\nelse setTimeout(() => {}, ${turnMs});\n`,
+      `#!${process.execPath}\nif (process.argv.includes("--version")) console.log("vibe 3.2.1");\nelse setTimeout(() => {}, ${turnMs});\n`,
     );
     chmodSync(executable, 0o755);
     return executable;

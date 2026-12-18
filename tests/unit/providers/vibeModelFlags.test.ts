@@ -293,17 +293,17 @@ describe("Vibe model and thinking flags against a fake vibe", () => {
     expect(error.message).toContain(exportPath());
   });
 
-  it("refuses a vibe older than 3.1.3 before any session spawns, for a turn and a completion (ac-floor)", async () => {
+  it("refuses a vibe older than 3.2.1 before any session spawns, for a turn and a completion (ac-floor)", async () => {
     const message =
-      "mistral-vibe 3.1.2 is installed, but phax needs 3.1.3 or later\nhelp: upgrade it with `uv tool upgrade mistral-vibe`";
-    const old = fakeIn({ version: "vibe 3.1.2", exportText: exportText() });
+      "mistral-vibe 3.2.0 is installed, but phax needs 3.2.1 or later\nhelp: upgrade it with `uv tool upgrade mistral-vibe`";
+    const old = fakeIn({ version: "vibe 3.2.0", exportText: exportText() });
 
     const error = await refusalOf(old.executable, agentOptions("high"));
 
     expect(error.message).toBe(message);
     expect(old.turns()).toBe(0);
 
-    const oldToo = fakeIn({ version: "vibe 3.1.2" });
+    const oldToo = fakeIn({ version: "vibe 3.2.0" });
     const completion = await runCompletion(oldToo.executable, {
       provider: "mistral-vibe",
       model: MODEL,

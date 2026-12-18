@@ -1,6 +1,6 @@
 /**
  * Real-CLI proof of Mistral Vibe 3 in secure mode. Run by `pnpm test:e2e:real`
- * with PHAX_E2E_RUN=1, Vibe 3.1.3 or later on $PATH, and Vibe signed in (its
+ * with PHAX_E2E_RUN=1, Vibe 3.2.1 or later on $PATH, and Vibe signed in (its
  * own login, or MISTRAL_API_KEY in the environment). The cases that go through
  * `phax run` spawn phax in a temporary phax home (PHAX_HOME) whose
  * providers.json enables mistral-vibe, so they run whatever the operator's
@@ -32,7 +32,7 @@
  *     secure session at mistral-5-0-flash, and one at mistral-5-0-nano, with
  *     each catalogued level (low, high, max) completes, each export reports the
  *     model and level phax set, and config.toml is unchanged (needs
- *     MISTRAL_API_KEY and Vibe 3.2.1 or later);
+ *     MISTRAL_API_KEY);
  *   - model and level kept on resume (ac-real-resume): a session started at
  *     `high` and resumed by its id without flags keeps the model and level, and
  *     phax accepts the turn (needs MISTRAL_API_KEY);
@@ -110,7 +110,7 @@ function vibeVersionAtLeast(major: number, minor: number, patch: number): boolea
 function vibeSkipReason(): string | undefined {
   if (process.env["PHAX_E2E_RUN"] !== "1") return "PHAX_E2E_RUN=1 is not set";
   if (!probeProvider("vibe")) return "the vibe executable is not on $PATH";
-  if (!vibeVersionAtLeast(3, 1, 3)) return "vibe is older than 3.1.3";
+  if (!vibeVersionAtLeast(3, 2, 1)) return "vibe is older than 3.2.1";
   return undefined;
 }
 
@@ -129,13 +129,6 @@ const DIRECT_SKIP =
     : "MISTRAL_API_KEY is not set (a temporary VIBE_HOME has no sign-in)");
 if (DIRECT_SKIP !== undefined) {
   console.info(`vibeSecure e2e: the model and level cases are skipped: ${DIRECT_SKIP}`);
-}
-
-/** Why the Mistral 5 cases cannot run: the direct cases' reasons, or a Vibe without their models. */
-const MISTRAL_FIVE_SKIP =
-  DIRECT_SKIP ?? (vibeVersionAtLeast(3, 2, 1) ? undefined : "vibe is older than 3.2.1");
-if (DIRECT_SKIP === undefined && MISTRAL_FIVE_SKIP !== undefined) {
-  console.info(`vibeSecure e2e: the Mistral 5 cases are skipped: ${MISTRAL_FIVE_SKIP}`);
 }
 
 /**
@@ -1014,7 +1007,7 @@ describe.skipIf(SKIP !== undefined)("Mistral Vibe 3 in secure mode (real CLI)", 
 /**
  * The model and level cases drive `runVibeAgent` directly, in a temporary
  * repository and VIBE_HOME, so they read nothing under `~/.phax`: they run
- * with Vibe 3.1.3 or later and MISTRAL_API_KEY, whatever providers.json holds.
+ * with Vibe 3.2.1 or later and MISTRAL_API_KEY, whatever providers.json holds.
  */
 describe.skipIf(DIRECT_SKIP !== undefined)(
   "Mistral Vibe 3 model and level (real CLI, direct)",
@@ -1135,7 +1128,7 @@ describe.skipIf(DIRECT_SKIP !== undefined)(
     // ac-real-proof: the same proof for Mistral 5 Flash and Nano, at each level
     // the catalog lists for them.
     for (const model of ["mistral-5-0-flash", "mistral-5-0-nano"] as const) {
-      it.skipIf(MISTRAL_FIVE_SKIP !== undefined)(
+      it(
         `model and level: secure sessions at ${model} low, high and max report what phax set`,
         { timeout: 900_000 },
         async () => {
