@@ -3,9 +3,12 @@
 // model-resolution.json naming either reads at the current stamp in phax and in
 // the schemas package. One stamped 0.47.0 reads through its frozen module,
 // which refuses the new families; one without $schema reads as before.
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { Result } from "effect";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
+import { snapshotPath } from "../../../packages/schemas/build/snapshots.js";
 import { parseModelResolution } from "../../../packages/schemas/src/index.js";
 import {
   encodeModelResolutionFile,
@@ -18,6 +21,12 @@ import { schemaUrl } from "../../../src/schemas/schemaUrl.js";
 
 const file = "/work/garden/.phax/runs/garden-sync/phase-01/model-resolution.json";
 const currentStamp = schemaUrl("model-resolution", CURRENT_STAMPS["model-resolution"]);
+// The package names the current shape `next` until the release cut renames its snapshot to the
+// release, then by that release: the label follows the snapshot on disk.
+const REPO_ROOT = join(import.meta.dirname, "..", "..", "..");
+const currentPackageShape = existsSync(join(REPO_ROOT, snapshotPath("model-resolution", "next")))
+  ? "next"
+  : CURRENT_STAMPS["model-resolution"];
 const stamp047 = schemaUrl("model-resolution", "0.47.0");
 
 // A resolution phax 0.47.0 could have written: its families are among the seven it knew.
@@ -75,7 +84,7 @@ describe("model-resolution.json across its shapes", () => {
       document: { $schema: currentStamp, ...nano },
       phaxShape: "current",
       phaxValue: nano,
-      packageShape: "next",
+      packageShape: currentPackageShape,
     },
     {
       name: "a 0.47.0 document",
