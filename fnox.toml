@@ -1,0 +1,8 @@
+default_provider = "keychain"
+
+[providers.keychain]
+type = "keychain"
+service = "fnox"
+
+[secrets]
+MISTRAL_API_KEY= { provider = "keychain", value = "MISTRAL_API_KEY" }
