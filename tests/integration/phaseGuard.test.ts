@@ -120,6 +120,23 @@ describe("phase guard — inside a phase worktree", () => {
     expect(result.stderr).toContain(guardMessage("run"));
   });
 
+  // ac-phase-guard
+  it("refuses phax do --task with the guard's message and exit 1, as phax run, creating nothing", () => {
+    writeFileSync(join(phaseWorktree, "task.json"), "{}");
+    const result = runCli(phaseWorktree, ["do", "--task", "task.json", "--by", "operator"]);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(guardMessage("do"));
+    // Nothing was read or made: no state root, no run branch.
+    expect(result.stdout).toBe("");
+    expect(existsSync(join(home, ".phax"))).toBe(false);
+    expect(
+      boundedOutput("git", ["branch", "--list", "phax/*"], {
+        boundMs: GIT_BOUND_MS,
+        cwd: mainRoot,
+      }),
+    ).toBe("");
+  });
+
   it("refuses phax artifact decide --verdicts with the guard's message and exit 1, writing nothing", () => {
     writeFileSync(join(phaseWorktree, "verdicts.json"), "{}");
     const result = runCli(phaseWorktree, [

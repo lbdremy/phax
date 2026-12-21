@@ -106,6 +106,7 @@ const ROWS: ReadonlyArray<Row> = [
     through: "run-family",
     call: (json) => ["resume", "RUN", "--dry-run", ...(json ? ["--json"] : [])],
   },
+  { command: "do", provedBy: "tests/integration/doPreflight.acceptance.test.ts" },
   { command: "enter", refusedUnderJson: ["enter", "some-run"] },
   { command: "enter-phase", refusedUnderJson: ["enter-phase", "some-run"] },
   { command: "shell", refusedUnderJson: ["shell", "some-run"] },

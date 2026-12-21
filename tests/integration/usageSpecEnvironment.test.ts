@@ -34,6 +34,7 @@ const PROVIDER_ENVS: ReadonlyArray<{ name: string; help: string }> = [
 /** The commands whose input env is ProviderVariables, by path. */
 const PROVIDER_VARIABLE_COMMANDS: ReadonlyArray<string> = [
   "run",
+  "do",
   "resume",
   "review-compliance",
   "review-code",

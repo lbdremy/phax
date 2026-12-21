@@ -37,6 +37,7 @@ const MIGRATED_COMMANDS: ReadonlyArray<string> = [
   "prune",
   "cost backfill",
   "run",
+  "do",
   "review-handoff",
   "publish-pr",
   "review-compliance",
