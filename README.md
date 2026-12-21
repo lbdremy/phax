@@ -399,6 +399,8 @@ Then phax takes each phase through these steps:
 
 A phase that changes nothing stops the run, with exit 9. The last phase also runs the gate's `terminal` steps, and then the run stops at `review_open`. The run's plan is completed on the run's branch. Its spec is completed there too when the plan says it is the spec's last with `completes-spec: true`, and no other live plan still needs the spec. The run's folder is `~/.phax/runs/<namespace>.<name>/`. When the run ends, phax prints what happened and the next command to run. On a Mac, keep the machine awake for long runs with `caffeinate -ims phax run --plan <plan>`.
 
+A task under an hour, whose footprint you can already state, does not need a spec or a plan: `phax do` runs it as a one-phase run with the same guarantees, gated, reconciled, handed off and recorded as a plan's final phase is. See [phax do: one task, no plan](docs/phax-do.md).
+
 ### The phase commit
 
 A phase commit holds the planned subject and body, then a `---` line, then these trailers in this order:

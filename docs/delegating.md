@@ -8,6 +8,18 @@ phax is verified delegation for AI coding agents: delegate a change to another c
 - Run state outlives your context: phax resume picks up where the run stopped.
 - Every command answers JSON with a schema.
 
+## Delegate a task
+
+A task under an hour, whose footprint you can already state, skips the spec and the plan: write a do-task document, its schema read from `phax do --json-schema`, then run it:
+
+```sh
+phax do --task - --by machine:<grant> --json < task.json
+```
+
+Read the outcome's `kind` and the exit code first, as for a run. A `review_open` outcome carries `handoff`, the phase's accepted handoff document, and `handoffGaps`, its recorded gaps; read both before trusting that the task did what it meant to. Then use `phax finding list` and `phax publish-pr` exactly as after `phax run`.
+
+A person typing writes the task in one line instead of a file: `phax do "<intent>" --files <paths> --gate <profile>` builds the same document and runs it the same way. A task whose footprint is wider than phax.json's `do.maxFiles` bound is refused with exit 11: write a plan instead. See [phax do: one task, no plan](phax-do.md).
+
 ## Delegate a change
 
 These are the commands that a coding agent calls, in order. Each of them answers in JSON:

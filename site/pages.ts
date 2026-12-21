@@ -138,6 +138,13 @@ export default definePageMap({
         "Delegate a change through phax from a coding agent: the commands to call, --json answers, --json-schema contracts, exit codes and phax --usage.",
     },
     {
+      route: "/guide/phax-do",
+      title: "phax do: one task, no plan",
+      source: "docs/phax-do.md",
+      description:
+        "Run one task under an hour with phax do: a do-task document or the shorthand, the gate profile, the file bound, the dry run, and what the run records.",
+    },
+    {
       route: "/guide/findings",
       title: "Review findings",
       source: "docs/findings.md",
