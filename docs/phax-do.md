@@ -64,7 +64,7 @@ With `task.json` naming the two files to create, the one to edit and the one opt
 }
 ```
 
-Every other outcome, `dry-run`, `paused`, `stopped` and a refusal's `error` line, is the one `phax run` answers in the same shape; see [Machine answers](json-output.md). Once the run is in review, open its pull request as for any run:
+A dry run is the one outcome with a shape of its own. `phax do --dry-run --json` answers the outcome kind `do-dry-run`, not `phax run`'s `dry-run`, and its report holds what the task's dry run prints. [Answers on stdout](json-output.md#answers-on-stdout) lists its keys. The other outcomes are `paused`, `stopped` and a refusal's `error` line, and each has the shape that `phax run` answers, which [Machine answers](json-output.md) describes. Once the run is in review, open its pull request as for any run:
 
 ```bash
 phax publish-pr export-invoices-as-csv
