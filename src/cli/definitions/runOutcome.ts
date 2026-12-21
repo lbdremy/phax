@@ -23,6 +23,7 @@ import {
   type StopReport,
   UsageLimitError,
 } from "../../domain/errors.js";
+import { boundSource } from "../../domain/doTask/footprint.js";
 import { buildWhatsNext, renderWhatsNext, toKeepAwakePlatform } from "../../domain/whatsNext.js";
 import type { OutputPort } from "../../ports/output.js";
 import { DoRequestFileSchema } from "../../schemas/doRequest.js";
@@ -429,7 +430,6 @@ function doDryRunLines(report: DoDryRunReport): ReadonlyArray<string> {
   };
   const steps = [...firing("every-phase", "every phase"), ...firing("terminal", "terminal")];
   const { files, bound } = report;
-  const boundSource = bound.source === "default" ? "the default bound" : bound.source;
   const modelSource = report.modelSource === "task" ? "from the task" : "routing catalog default";
   const securitySource =
     report.security.source === "flag" ? "from --security" : "from phax.json security.profile";
@@ -441,7 +441,7 @@ function doDryRunLines(report: DoDryRunReport): ReadonlyArray<string> {
     `Would run: ${report.qualifiedName} (phax do, 1 phase, ${DO_INPUT_LABELS[report.input]})`,
     `task: ${report.title}`,
     `gate ${report.gateProfile.id}: ${steps.length === 0 ? "no steps" : steps.join(" · ")}`,
-    `files: create ${listOrNone(files.create)} · edit ${listOrNone(files.edit)} · optional ${listOrNone(files.optional)} (${bound.count} of ${bound.max} allowed, ${boundSource})`,
+    `files: create ${listOrNone(files.create)} · edit ${listOrNone(files.edit)} · optional ${listOrNone(files.optional)} (${bound.count} of ${bound.max} allowed, ${boundSource(bound)})`,
     `model: ${report.model} · effort: ${report.effort} (${modelSource})`,
     `security: ${report.security.mode} (${securitySource})`,
     `provider priority: ${report.providerPriority.providers.join(" → ")} (${prioritySource})`,

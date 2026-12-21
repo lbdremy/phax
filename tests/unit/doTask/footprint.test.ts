@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   boundRefusal,
+  boundSource,
   protectedRefusal,
   taskBound,
   taskFiles,
@@ -41,8 +42,19 @@ describe("the task bound", () => {
     if (refusal !== undefined) {
       expect(refusal[0]).toContain(`${n} files`);
       expect(refusal[0]).toContain(`${bound.max} allowed`);
+      // Where the bound is set, the default included.
+      expect(refusal[0]).toContain("phax.json do.maxFiles");
       expect(refusal.some((line) => line.includes("phax artifact new plan"))).toBe(true);
     }
+  });
+});
+
+describe("where the bound is set", () => {
+  it("names phax.json do.maxFiles, for the default bound too", () => {
+    expect(boundSource({ max: 3, source: "phax.json do.maxFiles" })).toBe("phax.json do.maxFiles");
+    expect(boundSource({ max: 8, source: "default" })).toBe(
+      "the default bound, as phax.json do.maxFiles is unset",
+    );
   });
 });
 

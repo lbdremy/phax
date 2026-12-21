@@ -98,12 +98,12 @@ A task runs with the model and effort it names (the document's `model` and `effo
 
 ## The task bound and protected paths
 
-Beyond a bound, the files a task lists are a plan's job, not a one-phase run's: `phax do` refuses a task whose planned and optional files, counted together, exceed phax.json's `do.maxFiles` (8 when absent), with exit 11, naming the count, the bound and where it is set, and pointing to `phax artifact new plan`:
+When a task lists many files, the change is a plan's job rather than a one-phase run's. So `phax do` counts the planned and optional files of a task together, and it refuses the task with exit 11 when the count is above the bound. phax.json's `do.maxFiles` sets the bound, which is 8 when the key is absent. The refusal names the count and the bound, and it names `phax.json do.maxFiles` as the key that sets the bound, even when the bound is the default. Its help line points to `phax artifact new plan`:
 
 ```bash
-$ phax do --task task.json            # 12 files listed
-✗ phax do refused: 12 files, the bound is 8 (phax.json do.maxFiles)
-  write a plan: phax artifact new plan <slug>
+$ phax do --task task.json --by operator    # 12 files listed, no do key in phax.json
+phax do refused: the task lists 12 files, more than the 8 allowed (the default bound, as phax.json do.maxFiles is unset)
+help: a change this wide is a plan: write one with `phax artifact new plan`, or split the task
 $? = 11
 ```
 
@@ -111,13 +111,13 @@ A planned or optional file that matches a protected path, phax.json's own `prote
 
 ## The dry run
 
-`--dry-run`, with `--task` or the shorthand, resolves everything a run would and creates nothing: no run folder, registry entry, branch or worktree. It prints the run name, the gate profile and its steps, the files to create, to edit and optional against the bound, the model and effort, the security mode, the provider priority and the requester:
+`--dry-run` works with `--task` and with the shorthand. It resolves everything a run would, and it creates nothing, so no run folder, registry entry, branch or worktree appears. It prints the run name, then the gate profile and its steps. Next come the files to create, to edit and optional, counted against the bound, with the key that sets the bound. The last lines give the model and effort, the security mode, the provider priority and the requester:
 
 ```
 $ phax do "Export invoices as CSV" --files src/app/exportInvoices.ts,docs/export.md --gate standard --dry-run
 Would run: acme.export-invoices-as-csv (phax do, 1 phase, from the arguments)
 gate standard: typecheck, test, lint (every phase) · check:full (terminal)
-files: create src/app/exportInvoices.ts · edit docs/export.md · optional none (2 of 8 allowed)
+files: create src/app/exportInvoices.ts · edit docs/export.md · optional none (2 of 8 allowed, the default bound, as phax.json do.maxFiles is unset)
 model: claude-sonnet-5-5 · effort: medium (routing catalog default)
 security: secure (from phax.json security.profile)
 provider priority: claude-code → codex-cli (from model-routing.json)
