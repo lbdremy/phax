@@ -4,6 +4,7 @@ import { FileSystem, type FsError } from "../ports/fs.js";
 import type { ShortName, RunId } from "../domain/branded.js";
 import type { ResolvedConfig } from "../schemas/phaxConfig.js";
 import { withSchemaUrl } from "../schemas/persisted.js";
+import { type DoRequestFile, encodeDoRequestFile } from "../schemas/doRequest.js";
 import { encodePhaxPlanFile, type PhaxPlan } from "../schemas/phaxPlan.js";
 import {
   type RecordedPriority,
@@ -39,6 +40,17 @@ export interface RunRecording {
   readonly providerPriority: RecordedPriority;
 }
 
+/** The file a `phax do` run keeps its task in, as received: its presence marks a do run. */
+export const DO_TASK_FILE = "do-task.json";
+/** The file a `phax do` run keeps how the task came in, who asked and which model ran. */
+const DO_REQUEST_FILE = "do-request.json";
+
+/** What a `phax do` run keeps of its task: the do-task text as received, and the request. */
+interface RunTask {
+  readonly text: string;
+  readonly request: DoRequestFile;
+}
+
 export function createRunFolder(
   shortName: ShortName,
   planMd: string,
@@ -57,6 +69,10 @@ export function createRunFolder(
   // run's config-snapshot.json as soon as the folder exists, before any phase starts.
   // Omitted only by tests that build a run folder by hand; their resumes take a snapshot then.
   loaded?: LoadedConfig,
+  // A `phax do` run's task: the do-task.json text as kept and the do-request document. Written
+  // into the run folder and, byte for byte, into the first phase's folder before any phase
+  // starts, so the phase record carries them. `phax run` never passes it.
+  task?: RunTask,
 ): Effect.Effect<RunFolderResult, FsError | RegistryCorruptionError, FileSystem> {
   return Effect.gen(function* () {
     const fs = yield* FileSystem;
@@ -110,6 +126,18 @@ export function createRunFolder(
       createdAt: now,
       updatedAt: now,
     });
+
+    if (task !== undefined) {
+      const request = `${JSON.stringify(encodeDoRequestFile(task.request), null, 2)}\n`;
+      const [firstPhase] = plan.phases;
+      const folders =
+        firstPhase === undefined ? [runPath] : [runPath, join(runPath, firstPhase.id)];
+      for (const folder of folders) {
+        yield* fs.mkdirp(folder);
+        yield* fs.writeAtomic(join(folder, DO_TASK_FILE), task.text);
+        yield* fs.writeAtomic(join(folder, DO_REQUEST_FILE), request);
+      }
+    }
 
     return { runPath, runId };
   });

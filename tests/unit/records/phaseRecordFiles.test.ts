@@ -38,6 +38,9 @@ const TABLE: readonly (readonly [string, Kind])[] = [
   ["phase-handoff-findings.json", "carried"],
   ["brief-00.json", "carried"],
   ["brief-01.json", "carried"],
+  // A `phax do` run's task and request.
+  ["do-task.json", "carried"],
+  ["do-request.json", "carried"],
   ["checks-attempt-01.request.json", "carried"],
   ["checks-attempt-01.acceptance-request.json", "carried"],
   ["checks-attempt-01.oracle-request.json", "carried"],

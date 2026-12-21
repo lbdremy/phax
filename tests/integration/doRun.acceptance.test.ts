@@ -136,7 +136,7 @@ const linesOf = (result: DoRunCallResult): ReadonlyArray<string> =>
 
 describe("a phax do run", { timeout: 120_000 }, () => {
   // ac-task-runs-gated
-  it.fails("runs a task as one gated, committed, reconciled, handed-off and recorded phase kept in review", async () => {
+  it("runs a task as one gated, committed, reconciled, handed-off and recorded phase kept in review", async () => {
     world.repo.writeTask(world.repo.taskDocument(TASK));
     world.agentWrites(DOES_THE_TASK);
     const start = world.startCommit();
@@ -174,7 +174,7 @@ describe("a phax do run", { timeout: 120_000 }, () => {
   });
 
   // ac-no-ceremony
-  it.fails("needs no spec or plan, changes nothing under docs/ and records no plan path", async () => {
+  it("needs no spec or plan, changes nothing under docs/ and records no plan path", async () => {
     world.repo.writeTask(
       world.repo.taskDocument({
         plannedFilesToCreate: [EXPORT],
@@ -197,7 +197,7 @@ describe("a phax do run", { timeout: 120_000 }, () => {
   });
 
   // ac-shorthand-equivalent
-  it.fails("gives the shorthand and a --task call on its do-task.json equal tasks and plans", async () => {
+  it("gives the shorthand and a --task call on its do-task.json equal tasks and plans", async () => {
     world.agentWrites(DOES_THE_TASK);
     const shorthand = await world.call([...SHORTHAND, "--by", "operator"], headless);
     expect(shorthand.code, shorthand.stderr).toBe(0);
@@ -231,7 +231,7 @@ describe("a phax do run", { timeout: 120_000 }, () => {
   });
 
   // ac-generated-plan
-  it.fails("projects the task into a one-phase plan that ls, records explain and publish-pr read", async () => {
+  it("projects the task into a one-phase plan that ls, records explain and publish-pr read", async () => {
     const task = world.repo.taskDocument(TASK);
     world.repo.writeTask(task);
     world.agentWrites(DOES_THE_TASK);
@@ -268,7 +268,7 @@ describe("a phax do run", { timeout: 120_000 }, () => {
   });
 
   // ac-optional-files
-  it.fails("never counts an optional file as a deviation, touched or not", async () => {
+  it("never counts an optional file as a deviation, touched or not", async () => {
     world.repo.writeTask(world.repo.taskDocument(TASK));
     world.agentWrites({ ...DOES_THE_TASK, create: [EXPORT, INDEX] });
     const touched = await world.call(["do", "--task", "task.json", "--by", "operator"], headless);
@@ -282,7 +282,7 @@ describe("a phax do run", { timeout: 120_000 }, () => {
   });
 
   // ac-deviation-justified
-  it.fails("reconciles a file outside the footprint as unplanned-created, which the handoff justifies", async () => {
+  it("reconciles a file outside the footprint as unplanned-created, which the handoff justifies", async () => {
     world.repo.writeTask(world.repo.taskDocument(TASK));
     world.agentWrites({ ...DOES_THE_TASK, create: [EXPORT, A_CSV] });
     const deviation = { kind: "unplanned-created", path: A_CSV } as const;
@@ -302,7 +302,7 @@ describe("a phax do run", { timeout: 120_000 }, () => {
   });
 
   // ac-handoff-answer
-  it.fails("answers the accepted handoff and its gaps in review_open", async () => {
+  it("answers the accepted handoff and its gaps in review_open", async () => {
     world.repo.writeTask(world.repo.taskDocument(TASK));
     world.agentWrites({ create: [EXPORT] });
     const uncovered = world.handoffJustifying([{ kind: "missing-edit", path: EXPORT_DOC }], []);
@@ -325,7 +325,7 @@ describe("a phax do run", { timeout: 120_000 }, () => {
   });
 
   // ac-gate-recorded
-  it.fails("gates the phase by the named profile alone and records it four times", async () => {
+  it("gates the phase by the named profile alone and records it four times", async () => {
     world.agentWrites({ edit: [EXPORT_DOC] });
     const shorthand = await world.call(DOCS_SHORTHAND, headless);
     expect(shorthand.code, shorthand.stderr).toBe(0);
@@ -352,7 +352,7 @@ describe("a phax do run", { timeout: 120_000 }, () => {
   });
 
   // ac-requester
-  it.fails("records the machine grant given, or the operator's git identity from a terminal", async () => {
+  it("records the machine grant given, or the operator's git identity from a terminal", async () => {
     world.repo.writeTask(world.repo.taskDocument(TASK));
     world.agentWrites(DOES_THE_TASK);
 
@@ -376,7 +376,7 @@ describe("a phax do run", { timeout: 120_000 }, () => {
   });
 
   // ac-task-recorded
-  it.fails("keeps the task as received, byte for byte, before the first agent session and in the record", async () => {
+  it("keeps the task as received, byte for byte, before the first agent session and in the record", async () => {
     const { commit, title, ...rest } = world.repo.taskDocument(TASK);
     // Unusual key order and tab indentation.
     const text = `${JSON.stringify({ commit, ...rest, title }, null, "\t")}\n`;
@@ -399,7 +399,7 @@ describe("a phax do run", { timeout: 120_000 }, () => {
   });
 
   // ac-do-request
-  it.fails("writes the do request before the first agent session, and the record carries it", async () => {
+  it("writes the do request before the first agent session, and the record carries it", async () => {
     const bytes = `${JSON.stringify(world.repo.taskDocument(TASK), null, 2)}\n`;
     const atFirstTurn: Array<string | undefined> = [];
     world.agentWrites(DOES_THE_TASK, (turn) => {
@@ -426,7 +426,7 @@ describe("a phax do run", { timeout: 120_000 }, () => {
   });
 
   // ac-model-effort
-  it.fails("runs with the task's model and effort, else the catalog default, recording the source", async () => {
+  it("runs with the task's model and effort, else the catalog default, recording the source", async () => {
     world.setAssignments([
       {
         kind: "globs",
@@ -469,7 +469,7 @@ describe("a phax do run", { timeout: 120_000 }, () => {
   });
 
   // ac-security-priority
-  it.fails("records the security mode and provider priority from their flags, and resumes with them", async () => {
+  it("records the security mode and provider priority from their flags, and resumes with them", async () => {
     world.setConfig({ security: { profile: "unsafe" } });
     world.setHomeRouting(["mistral-vibe", "claude-code"]);
     world.repo.writeTask(world.repo.taskDocument(TASK));
@@ -512,7 +512,7 @@ describe("a phax do run", { timeout: 120_000 }, () => {
   });
 
   // ac-autonomous
-  it.fails("never stops for review and never reads stdin after the task", async () => {
+  it("never stops for review and never reads stdin after the task", async () => {
     const bytes = `${JSON.stringify(world.repo.taskDocument(TASK), null, 2)}\n`;
     const states: unknown[] = [];
     world.agentWrites(DOES_THE_TASK, (turn) => {
@@ -541,7 +541,7 @@ describe("a phax do run", { timeout: 120_000 }, () => {
   });
 
   // ac-resume
-  it.fails("resumes a paused do run under its recorded profile, answering the handoff and its gaps", async () => {
+  it("resumes a paused do run under its recorded profile, answering the handoff and its gaps", async () => {
     world.agentWrites({ edit: [EXPORT_DOC] });
     world.rateLimitOnce();
     const paused = await world.call(DOCS_SHORTHAND, headless);
@@ -561,7 +561,7 @@ describe("a phax do run", { timeout: 120_000 }, () => {
   });
 
   // ac-trailer
-  it.fails("ends the phase commit with the Run-Kind: do trailer", async () => {
+  it("ends the phase commit with the Run-Kind: do trailer", async () => {
     world.repo.writeTask(world.repo.taskDocument(TASK));
     world.agentWrites(DOES_THE_TASK);
 
@@ -572,7 +572,7 @@ describe("a phax do run", { timeout: 120_000 }, () => {
   });
 
   // ac-overlap
-  it.fails("warns about an open run planning one of the task's files, and runs the task", async () => {
+  it("warns about an open run planning one of the task's files, and runs the task", async () => {
     const open = await world.openPausedPlanRun([EXPORT_DOC]);
     const shortName = open.replace(/^acme\./, "");
     world.agentWrites({ edit: [EXPORT_DOC, "README.md"] });

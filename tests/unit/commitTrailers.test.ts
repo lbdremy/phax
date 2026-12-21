@@ -105,6 +105,15 @@ describe("commit bodies", () => {
     );
   });
 
+  it("a do run's phase commit ends with Run-Kind: do after Gate-Log, and a plan's has none", () => {
+    const doBody = buildCommitBody({ ...phaseOptions(LOG), runKind: "do" }).split("\n");
+    expect(doBody.slice(-2)).toEqual(["Gate-Log: phase-02/checks-attempt-01.log", "Run-Kind: do"]);
+    expect(buildCommitBody(phaseOptions(LOG))).not.toMatch(/^Run-Kind:/m);
+    expect(buildCommitBody({ ...phaseOptions(LOG), runKind: undefined })).not.toMatch(
+      /^Run-Kind:/m,
+    );
+  });
+
   it("interactive and held review commits carry a run-relative Gate-Log and no Worktree", () => {
     expect(buildInteractiveCommitBody(interactiveOptions(LOG))).toBe(
       [

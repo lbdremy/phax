@@ -28,6 +28,7 @@ import { invoiceExportPlan, SHORT } from "../helpers/heldRunFixture.js";
 import { isolateGit } from "../helpers/isolateGit.js";
 import { RECORDED_RUN } from "../helpers/runStatusFixture.js";
 import { NAMESPACE, resolvedConfig } from "../helpers/stoppedRunFixture.js";
+import { currentSchemaUrl } from "../../src/schemas/persisted.js";
 import { removeTempDir } from "../helpers/tempGit.js";
 import { initTestRepo } from "../helpers/testRepo.js";
 
@@ -147,8 +148,28 @@ const nameOf = ({ signature, argv }: TracedGitProcess): string =>
     ? [signature, ...argv.slice(-1)].join(" ")
     : signature;
 
-/** The git processes of one phase's start, commit and record, through the rooted Git layer. */
-async function traceOnePhase(): Promise<GitProcessTrace> {
+/** The task a `phax do` run keeps: its do-task.json text and its do-request document. */
+const DO_TASK = {
+  text: '{\n\t"title": "Write phase-01"\n}\n',
+  request: {
+    $schema: currentSchemaUrl("do-request"),
+    input: "task-file",
+    requester: { kind: "machine", grant: "orchestrator" },
+    model: "claude-sonnet-5-5",
+    effort: "medium",
+    modelSource: "task",
+  },
+} as const;
+
+/** The files a do run's phase record carries beside a plan run's. */
+const DO_FILES = ["do-task.json", "do-request.json"] as const;
+
+/**
+ * The git processes of one phase's start, commit and record, through the rooted Git layer: a
+ * plan's run, or with `kind: "do"` a `phax do` run's, whose run folder keeps the task, whose
+ * commit carries `Run-Kind: do` and whose record carries the task files.
+ */
+async function traceOnePhase(kind: "plan" | "do" = "plan"): Promise<GitProcessTrace> {
   const short = Result.getOrThrow(decodeShortName(SHORT));
   const phaseId = Result.getOrThrow(decodePhaseId(PHASE_ID));
   const runBranch = Result.getOrThrow(decodeBranchName(RUN_BRANCH));
@@ -157,9 +178,21 @@ async function traceOnePhase(): Promise<GitProcessTrace> {
   if (phase === undefined) throw new Error("the plan has no phase");
   const config = resolvedConfig({ root, repoRoot, stateRoot, cleanup: () => undefined });
   const { runPath, runId } = await Effect.runPromise(
-    createRunFolder(short, planMd, plan, config, RECORDED_RUN).pipe(
-      Effect.provide(NodeFileSystemLayer),
-    ),
+    (kind === "do"
+      ? createRunFolder(
+          short,
+          planMd,
+          plan,
+          config,
+          RECORDED_RUN,
+          undefined,
+          false,
+          undefined,
+          undefined,
+          DO_TASK,
+        )
+      : createRunFolder(short, planMd, plan, config, RECORDED_RUN)
+    ).pipe(Effect.provide(NodeFileSystemLayer)),
   );
   const phaseFolderPath = join(runPath, PHASE_ID);
   mkdirSync(phaseFolderPath, { recursive: true });
@@ -187,6 +220,7 @@ async function traceOnePhase(): Promise<GitProcessTrace> {
       gateLogPath: null,
       repoRoot,
       runPath,
+      ...(kind === "do" ? { runKind: "do" as const } : {}),
     });
     yield* reconcilePhaseFiles({
       phase,
@@ -203,7 +237,13 @@ async function traceOnePhase(): Promise<GitProcessTrace> {
       remote: "origin",
       folder: phaseFolderPath,
       key: `${runId}/${PHASE_ID}`,
-      artifactPaths: ["prompt.md", "phase-handoff.md", "diff.patch", "file-reconciliation.json"],
+      artifactPaths: [
+        "prompt.md",
+        "phase-handoff.md",
+        "diff.patch",
+        "file-reconciliation.json",
+        ...(kind === "do" ? DO_FILES : []),
+      ],
       manifest: { runId, phaseId },
       message: `records(${PHASE_ID}): committed`,
     });
@@ -249,6 +289,19 @@ describe("one phase's git processes", () => {
 
     const mismatch = budgetMismatch(processes.map(nameOf), EXPECTED);
     expect(mismatch, mismatch ?? undefined).toBeNull();
+  });
+
+  it(`a phax do run's phase spends the same ${BUDGET} git processes as a plan's`, async () => {
+    const { processes } = await traceOnePhase("do");
+
+    const mismatch = budgetMismatch(processes.map(nameOf), EXPECTED);
+    expect(mismatch, mismatch ?? undefined).toBeNull();
+    // The do run's task files are in its phase folder, so its record carries them, and its
+    // commit ends with the Run-Kind trailer: neither costs a git process.
+    const commit = git("rev-parse", PHASE_BRANCH);
+    expect(git("log", "-1", "--format=%B", commit).split("\n").at(-1)).toBe("Run-Kind: do");
+    const recorded = git("ls-tree", "-r", "--name-only", "phax/records/v1");
+    for (const name of DO_FILES) expect(recorded).toContain(`/${PHASE_ID}/${name}`);
   });
 
   it("counts worktree add once and none of the processes git nests inside it", async () => {

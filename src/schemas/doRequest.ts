@@ -45,6 +45,9 @@ export const DoRequestFileSchema = Schema.Struct({
 
 export type DoRequestFile = Schema.Schema.Type<typeof DoRequestFileSchema>;
 
+/** A do-request document as phax writes it: `$schema` first, then the other keys in order. */
+export const encodeDoRequestFile = Schema.encodeSync(DoRequestFileSchema);
+
 export const decodeDoRequestFile = Schema.decodeUnknownResult(DoRequestFileSchema, {
   errors: "all",
   onExcessProperty: "error",

@@ -40,6 +40,8 @@ export interface CommitPhaseOptions {
   readonly repoRoot: string;
   /** Run folder; the dispatcher reads run-status.json from here. */
   readonly runPath: string;
+  /** `do` for a `phax do` run: the body ends with a `Run-Kind: do` trailer. Absent for a plan's run. */
+  readonly runKind?: "do" | undefined;
 }
 
 export interface CommitResult {
@@ -93,6 +95,7 @@ export function buildCommitBody(opts: CommitPhaseOptions): string {
     `Model: ${opts.phase.model}`,
     `Effort: ${opts.phase.effort}`,
     `Gate-Log: ${gateLogTrailerValue(opts.runPath, opts.gateLogPath)}`,
+    ...(opts.runKind === "do" ? ["Run-Kind: do"] : []),
   ];
   return lines.join("\n");
 }

@@ -30,6 +30,9 @@ const EXACT_FILES: ReadonlyMap<string, boolean> = new Map([
   ["phase-handoff-findings.json", false],
   // The pushed brief's record, decoded before it is written.
   ["brief-00.json", false],
+  // A `phax do` run's task as received, and how it came in, who asked and which model ran.
+  ["do-task.json", false],
+  ["do-request.json", false],
   ["output.jsonl", true],
   ["handoff-generation.jsonl", true],
   ["setup.log", true],
