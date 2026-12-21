@@ -280,7 +280,7 @@ function resolveRequester(
 
 /** The short name `base` bumped past the names the namespace holds: the registry's entries and
  *  the run folders under the state root. */
-function availableShortName(
+export function availableShortName(
   stateRoot: string,
   namespace: string,
   base: ShortName,

@@ -7,11 +7,16 @@
 // error: a refused call exits 64, an unknown gate profile or an invalid security mode or priority
 // 2, and the bound, a protected path or a run preflight refusal 11.
 //
-// The checks and the dry run are prepareDoTask's (src/app/prepareDoTask.ts); the run itself lands
-// with phase-06.
+// The checks and the dry run are prepareDoTask's (src/app/prepareDoTask.ts); the run, named once
+// every check passed, is doRun's (src/app/doRun.ts), which runs `phax run`'s path. Its pauses and
+// stops are answered as `phax run` answers them, and its review with the phase's accepted handoff
+// and its gaps.
+import { join } from "node:path";
 import { Data, Effect, Layer, Result } from "effect";
 import * as Schema from "effect/Schema";
+import { doRun } from "../../app/doRun.js";
 import { loadConfigFromMainCheckout } from "../../app/loadConfig.js";
+import { loadTelemetryConfig } from "../../app/loadTelemetryConfig.js";
 import type { UsableHome } from "../../app/phaxHome.js";
 import {
   DoConfigRefusedError,
@@ -22,28 +27,43 @@ import {
   type PreparedTask,
   prepareDoTask,
 } from "../../app/prepareDoTask.js";
-import { ConfigValidationError } from "../../domain/errors.js";
+import { AwaitingReviewStopError, ConfigValidationError } from "../../domain/errors.js";
 import { makeRootedNodeFileSystemLayer } from "../../infra/fs.js";
 import { makeNodeGitLayer } from "../../infra/git.js";
 import { NodeShellLayer } from "../../infra/shell.js";
 import { makeNodeTerminalLayer } from "../../infra/terminal.js";
+import { NoopSystemTelemetryLayer } from "../../ports/systemTelemetry.js";
 import { type DoTaskFile, DoTaskFileSchema } from "../../schemas/doTask.js";
-import { ProviderVariables } from "../../schemas/providerVariables.js";
+import { ProviderVariables, type ProviderVariablesValue } from "../../schemas/providerVariables.js";
 import { reject, type StdinDocument, strip } from "../commandLibrary/contract/index.js";
+import { readBundledReviewSkillForRun } from "../commands/bundledReviewSkill.js";
 import { configErrorText } from "../commands/reportConfigError.js";
-import { exitCodeForError } from "../commands/runLayers.js";
+import {
+  buildSystemTelemetryLayer,
+  exitCodeForError,
+  provideRunLayers,
+} from "../commands/runLayers.js";
+import { resumeRetryCommand, splitFollowUps } from "../commands/sessionFailureOutput.js";
+import { readPackageVersion } from "../commands/usage.js";
+import { clearRunInterruptContext, setRunInterruptContext } from "../interruptHandler.js";
 import { UNSAFE_BANNER } from "../unsafeBanner.js";
 import type { RunDeps } from "./run.js";
 import {
+  completionsValue,
+  failureLines,
   outcomeNotes,
+  outputPortOf,
+  pauseOf,
   renderOutcome,
   RunAnswer,
   type RunCommandError,
   runError,
+  runErrorOf,
   runErrors,
   runExits,
   runTexts,
   runVerdicts,
+  stoppedOutcome,
 } from "./runOutcome.js";
 import { defineHomeCommand, exposeMessage, usableHomeOf } from "./shared.js";
 
@@ -142,8 +162,13 @@ interface DoInvocation {
   /** `--task`'s document, decoded, and as read. */
   readonly task: DoTaskFile | undefined;
   readonly document: StdinDocument | undefined;
+  readonly say: (text: string) => Effect.Effect<void>;
   readonly progress: (text: string) => Effect.Effect<void>;
   readonly home: UsableHome;
+  readonly verbose: boolean;
+  readonly trace: boolean;
+  /** The provider variables the command decoded, for the backend's store roots. */
+  readonly providerVariables: ProviderVariablesValue;
 }
 
 /** A refusal before the run is named, as the command declares it. */
@@ -202,7 +227,82 @@ function runDo(call: DoInvocation, deps: RunDeps): Effect.Effect<RunAnswer, DoCo
       Effect.mapError(doError),
     );
     if (call.flags.dryRun === true) return dryRunAnswer(prepared);
-    return yield* Effect.die(new Error("not implemented: phax do run (phase-06)"));
+
+    const runConfig = prepared.loaded.config;
+    const telemetryConfig = loadTelemetryConfig(call.home);
+    if (Result.isFailure(telemetryConfig)) {
+      return yield* Effect.fail(runError(2, configErrorText(telemetryConfig.failure)));
+    }
+    const telemetryEnabled = telemetryConfig.success.enabled;
+    const out = outputPortOf(call);
+    const program = Effect.flatMap(
+      readBundledReviewSkillForRun(runConfig, out),
+      (bundledReviewSkill) =>
+        doRun(prepared, {
+          home: call.home,
+          output: out,
+          bundledReviewSkill,
+          phaxVersion: readPackageVersion(),
+          verbose: call.verbose,
+          telemetryFor: (runFolder, runId) =>
+            telemetryEnabled
+              ? buildSystemTelemetryLayer(
+                  { verbose: call.verbose, trace: call.trace },
+                  join(runFolder, "semantic.jsonl"),
+                  out,
+                  runId,
+                )
+              : NoopSystemTelemetryLayer,
+          onNamed: ({ shortName }) =>
+            Effect.sync(() =>
+              setRunInterruptContext(shortName, runConfig.namespace, runConfig.stateRoot, (text) =>
+                out.warn(text),
+              ),
+            ),
+        }),
+    );
+    const { named, outcome } = yield* provideRunLayers(
+      program,
+      runConfig,
+      NoopSystemTelemetryLayer,
+      prepared.clearance.cleared.providerConfig,
+      call.providerVariables,
+      deps,
+    ).pipe(Effect.ensuring(Effect.sync(clearRunInterruptContext)));
+    const { qualifiedName, shortName, runFolder } = named;
+
+    if (Result.isFailure(outcome)) {
+      const { cause: err, followUps } = splitFollowUps(outcome.failure);
+      if (err instanceof AwaitingReviewStopError) {
+        return { qualifiedName, crossProject: false, outcome: stoppedOutcome(err) };
+      }
+      const pause = pauseOf(err, { qualifiedName, shortName, runFolder, limitVerb: "paused" });
+      if (pause !== null) return { qualifiedName, crossProject: false, outcome: pause };
+      // The run is named: a failure outside a pause is retried by resuming it.
+      return yield* Effect.fail(
+        runErrorOf(
+          err,
+          failureLines(err, followUps, "phax do failed", resumeRetryCommand(shortName)),
+          shortName,
+        ),
+      );
+    }
+
+    const { result, answer } = outcome.success;
+    const done: RunAnswer = {
+      qualifiedName,
+      crossProject: false,
+      outcome: {
+        kind: "review_open",
+        phaseCount: result.completedPhaseCount,
+        pullRequest: result.prUrl ?? null,
+        completions: completionsValue(result.artifactCompletions),
+        finalReport: join(runFolder, "final-report.md"),
+        handoff: answer.handoff,
+        handoffGaps: answer.handoffGaps,
+      },
+    };
+    return done;
   });
 }
 
@@ -238,7 +338,7 @@ export function makeDoCommand(deps: RunDeps = {}) {
       env: strip(ProviderVariables),
     },
     output: reject(RunAnswer),
-    run: ({ input, document, progress, preflight }) =>
+    run: ({ input, program, document, say, progress, preflight }) =>
       Effect.flatMap(usableHomeOf(preflight, "do"), (home) =>
         runDo(
           {
@@ -246,8 +346,12 @@ export function makeDoCommand(deps: RunDeps = {}) {
             flags: input.flags,
             task: input.stdin,
             document,
+            say,
             progress,
             home,
+            verbose: program["verbose"] === true,
+            trace: program["trace"] === true,
+            providerVariables: input.env,
           },
           deps,
         ),

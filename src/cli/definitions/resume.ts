@@ -23,8 +23,14 @@
 import { join, resolve } from "node:path";
 import { Effect, Match, Result, type Layer } from "effect";
 import * as Schema from "effect/Schema";
-import { executePlan } from "../../app/executePlan.js";
+import { executePlan, type ExecutePlanResult } from "../../app/executePlan.js";
 import { configSnapshotPath, writeConfigSnapshot } from "../../app/configSnapshot.js";
+import {
+  type DoHandoffAnswer,
+  type DoHandoffUnreadableError,
+  isDoRunFolder,
+  readDoHandoffAnswer,
+} from "../../app/doRun.js";
 import { loadConfigFromMainCheckout } from "../../app/loadConfig.js";
 import { type ResumeConfigSource, resumeConfiguration } from "../../app/resume.js";
 import { loadTelemetryConfig } from "../../app/loadTelemetryConfig.js";
@@ -56,6 +62,7 @@ import { runKey } from "../../domain/runRef.js";
 import { makeNodeGitLayer } from "../../infra/git.js";
 import { NodeShellLayer } from "../../infra/shell.js";
 import type { Backend } from "../../ports/backend.js";
+import type { FileSystem } from "../../ports/fs.js";
 import type { GitHub } from "../../ports/github.js";
 import type { Shell } from "../../ports/shell.js";
 import { NoopSystemTelemetryLayer } from "../../ports/systemTelemetry.js";
@@ -455,6 +462,10 @@ function runResumeCommand(
         )
       : NoopSystemTelemetryLayer;
 
+    // A run folder holding do-task.json is a `phax do` run's: its commits keep the Run-Kind
+    // trailer and its review answers the handoff. Any other is a plan's run.
+    const isDoRun = yield* isDoRunFolder(runPath).pipe(Effect.provide(fileSystemLayer));
+
     const program = withRunLock(
       runKey(namespace, shortName),
       Effect.flatMap(readBundledReviewSkillForRun(config, out), (bundledReviewSkill) =>
@@ -485,10 +496,27 @@ function runResumeCommand(
           ...(runStatus.planRepoRelPath !== undefined
             ? { planRepoRelPath: runStatus.planRepoRelPath }
             : {}),
+          ...(isDoRun ? { runKind: "do" as const } : {}),
           onStopClosed: (closed) => {
             for (const line of renderStopClosed(closed)) out.log(line);
           },
         }),
+      ).pipe(
+        Effect.flatMap(
+          (
+            execResult,
+          ): Effect.Effect<
+            { execResult: ExecutePlanResult; handoff: DoHandoffAnswer | undefined },
+            DoHandoffUnreadableError,
+            FileSystem
+          > =>
+            isDoRun
+              ? Effect.map(readDoHandoffAnswer(runPath, execResult.finalPhaseId), (handoff) => ({
+                  execResult,
+                  handoff,
+                }))
+              : Effect.succeed({ execResult, handoff: undefined }),
+        ),
       ),
     );
 
@@ -536,7 +564,7 @@ function runResumeCommand(
       );
     }
 
-    const execResult = result.success;
+    const { execResult, handoff } = result.success;
     // A run of a plan that lives in a linked process repository records a path that leaves this
     // repository: the link is derived again from it. A refusal never fails the resume.
     let processPlanPath: string | undefined;
@@ -568,6 +596,9 @@ function runResumeCommand(
         completions: completionsValue(execResult.artifactCompletions),
         finalReport: join(runPath, "final-report.md"),
         ...(processPlanPath === undefined ? {} : { processPlanPath }),
+        ...(handoff === undefined
+          ? {}
+          : { handoff: handoff.handoff, handoffGaps: handoff.handoffGaps }),
       },
     };
     return answer;

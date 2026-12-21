@@ -418,6 +418,9 @@ export interface ExecutePlanOptions {
   // branch (spec 27). Absent for callers with no lifecycle artifact to complete
   // (most tests); completeRunArtifacts is itself a no-op for loose paths.
   readonly planRepoRelPath?: string | undefined;
+  // `do` for a `phax do` run, fresh or resumed: every phase commit ends with a
+  // `Run-Kind: do` trailer. Absent for a plan's run.
+  readonly runKind?: "do" | undefined;
   // Skips the acceptance step of the phase at `startIndex`, in this invocation,
   // when that phase's gate runs: the configured gate and its fix loop still
   // run. Never persisted and never reaches a later phase. The resume command
@@ -2951,6 +2954,7 @@ export function executePlan(
           gateLogPath,
           repoRoot: config.repoRoot,
           runPath,
+          runKind: opts.runKind,
         };
         const committed = yield* (
           commitSequence === null
