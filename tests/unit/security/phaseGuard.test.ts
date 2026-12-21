@@ -51,6 +51,14 @@ describe("phase guard — classification", () => {
     }
   });
 
+  it("refuses phax do as it refuses phax run, since it names a run and makes its worktree (ac-phase-guard)", () => {
+    expect(PHASE_GUARD_CLASSIFICATION["do"]).toBe("refused");
+    expect(PHASE_GUARD_CLASSIFICATION["do"]).toBe(PHASE_GUARD_CLASSIFICATION["run"]);
+    expect(phaseGuardRefusal("do", { task: true, by: true })).toBe(
+      "✗ phax do is not available inside a phase worktree; run it from the main checkout (inside, only phax brief, phax architecture, phax handoff and read-only commands run)",
+    );
+  });
+
   it("refuses schema upgrade, which rewrites phax.json, phax.local.json and the operator's home config", () => {
     expect(PHASE_GUARD_CLASSIFICATION["schema upgrade"]).toBe("refused");
     expect(phaseGuardRefusal("schema upgrade")).toBe(

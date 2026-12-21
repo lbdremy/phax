@@ -1241,6 +1241,7 @@ Full CLI reference: [`docs/cli/reference.md`](docs/cli/reference.md).
 - `phax cost [SUBCOMMAND]` — phax cost groups the commands for the runs' cost ledgers. Every run keeps cost-ledger.json in its run folder, with one entry per Claude invocation, whether a phase turn, a fix attempt, a handoff generation, a compliance review or a code review. Each entry holds the invocation's own API-list cost, its tokens per model, its agent duration, its end time and its subscription-window samples.
 - `phax cost backfill [--json]` — phax cost backfill writes cost-ledger.json for every run in the registry that has none, across namespaces. It derives the ledger from the Claude streams that the run folder kept. These are each phase's output.jsonl, fix-attempt-NN.jsonl and handoff-generation.jsonl, reset phase folders first, then compliance-review.session.jsonl, compliance-review-retry.session.jsonl, code-review.session.jsonl and code-review-retry.session.jsonl. It reads the active run folder, ~/.phax/runs/<namespace>.<short-name>/, or the archived one, ~/.phax/archive/<namespace>.<short-name>/runs/.
 - `phax run <FLAGS> [short-name]` — phax run extracts the plan from the plan.md that --plan names and registers the run. It runs each phase in turn in its own Git worktree, with the configured AI agent.
+- `phax do [FLAGS] [intent]` — phax do runs one task as a gated one-phase run in its own Git worktree, and keeps it open for review.
 - `phax review-handoff [--allow-partial] [--json] <short-name>` — Regenerate review-handoff.md and global file reconciliation for a review_open run
 - `phax publish-pr [--json] <short-name>` — phax publish-pr pushes the final worktree branch to the GitHub remote and creates a pull request, or reuses an existing pull request for the same branch. It needs a GitHub remote and an authenticated gh CLI.
 - `phax review-compliance [--json] <short-name>` — phax review-compliance runs a plan-compliance review, which gives the AI agent the run's handoff artifacts and the original plan. The agent session is short-lived and read-only, so it writes no file, but it uses the network. On Claude Code its shell is limited to the read-only git prefixes log, diff, show, status, ls-files and blame, which run with your user's rights and without an OS sandbox. On Mistral Vibe, bash is allowlisted by prefix to the same commands, also without an OS sandbox. On Codex, the read-only OS sandbox blocks writes and the network but lets any reading command run.
@@ -1309,6 +1310,7 @@ Full CLI reference: [`docs/cli/reference.md`](docs/cli/reference.md).
 - `phax help ls [topic]` — Print the help of phax ls, or one of its topics
 - `phax help prune [topic]` — Print the help of phax prune, or one of its topics
 - `phax help run [topic]` — Print the help of phax run, or one of its topics
+- `phax help do [topic]` — Print the help of phax do, or one of its topics
 - `phax help review-compliance [topic]` — Print the help of phax review-compliance, or one of its topics
 - `phax help review-code [topic]` — Print the help of phax review-code, or one of its topics
 - `phax help finding [SUBCOMMAND]` — The commands of phax finding that have topics

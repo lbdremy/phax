@@ -1,6 +1,6 @@
 // What `phax run` and `phax resume` answer on the runner, and what they share. The answer is
 // `{ qualifiedName, crossProject, outcome }`, the outcome tagged by `kind`: a dry run (run only),
-// a preview (resume without --yes), a run already in review (resume), a run that reached review,
+// a do dry run (`phax do` only), a preview (resume without --yes), a run already in review (resume), a run that reached review,
 // a stop (13) and a pause, whose code a verdict reads from it (q-run-pauses: pause-verdicts). The
 // render writes today's stdout lines of each outcome and the notes today's stderr lines, so that
 // without --json every line stays on today's stream. A failure before the run starts or outside a
@@ -25,7 +25,10 @@ import {
 } from "../../domain/errors.js";
 import { buildWhatsNext, renderWhatsNext, toKeepAwakePlatform } from "../../domain/whatsNext.js";
 import type { OutputPort } from "../../ports/output.js";
+import { DoRequestFileSchema } from "../../schemas/doRequest.js";
+import { HandoffFindingsFileSchema } from "../../schemas/handoffFindings.js";
 import { InteractiveSessionFileSchema } from "../../schemas/interactiveSession.js";
+import { PhaseHandoffFileSchema } from "../../schemas/phaseHandoff.js";
 import { ProviderIdSchema } from "../../schemas/providerId.js";
 import {
   DeclaredReviewStopFileSchema,
@@ -267,8 +270,49 @@ const PreviewPriority = Schema.Struct({
   source: Schema.Literals(["flag", "model-routing"]),
 });
 
+/** What `phax do --dry-run` reports: the run a task would be, resolved, with nothing created. */
+const DoDryRunReportSchema = Schema.Struct({
+  qualifiedName: Schema.String,
+  input: DoRequestFileSchema.fields.input,
+  title: Schema.String,
+  gateProfile: Schema.Struct({
+    id: Schema.String,
+    steps: Schema.Array(
+      Schema.Struct({
+        command: Schema.String,
+        firing: Schema.Literals(["every-phase", "terminal"]),
+      }),
+    ),
+  }),
+  files: Schema.Struct({
+    create: Schema.Array(Schema.String),
+    edit: Schema.Array(Schema.String),
+    optional: Schema.Array(Schema.String),
+  }),
+  /** The task's file count against the bound, and where the bound is set. */
+  bound: Schema.Struct({
+    count: Schema.Number,
+    max: Schema.Number,
+    source: Schema.Literals(["phax.json do.maxFiles", "default"]),
+  }),
+  model: DoRequestFileSchema.fields.model,
+  effort: DoRequestFileSchema.fields.effort,
+  modelSource: DoRequestFileSchema.fields.modelSource,
+  security: PreviewSecurity,
+  providerPriority: PreviewPriority,
+  /** Who asks: the do-request requester, or unresolved when a dry run has no terminal and no
+   *  `--by`. */
+  requester: Schema.Union([
+    DoRequestFileSchema.fields.requester,
+    Schema.Struct({ kind: Schema.Literal("unresolved") }),
+  ]),
+});
+
+type DoDryRunReport = typeof DoDryRunReportSchema.Type;
+
 const Outcome = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("dry-run"), report: DryRunReportSchema }),
+  Schema.Struct({ kind: Schema.Literal("do-dry-run"), report: DoDryRunReportSchema }),
   Schema.Struct({
     kind: Schema.Literal("preview"),
     fromState: Schema.String,
@@ -299,6 +343,10 @@ const Outcome = Schema.Union([
     /** The plan's path in its process repository, present only for a linked run: completing it
      *  stays the operator's, from there. */
     processPlanPath: Schema.optionalKey(Schema.String),
+    /** The phase's accepted handoff document, present exactly for a do run. */
+    handoff: Schema.optionalKey(PhaseHandoffFileSchema),
+    /** The gaps that handoff left, `[]` when none, present exactly for a do run. */
+    handoffGaps: Schema.optionalKey(Schema.Array(HandoffFindingsFileSchema.fields.findings.value)),
   }),
   Schema.Struct({ kind: Schema.Literal("stopped"), report: StopReportSchema }),
   Schema.Struct({
@@ -347,6 +395,60 @@ function processPlanLines(processPlanPath: string): ReadonlyArray<string> {
   ];
 }
 
+const DO_INPUT_LABELS: Readonly<Record<DoDryRunReport["input"], string>> = {
+  "task-file": "from a task file",
+  "task-stdin": "from stdin",
+  arguments: "from the arguments",
+};
+
+const listOrNone = (paths: ReadonlyArray<string>): string =>
+  paths.length === 0 ? "none" : paths.join(", ");
+
+/** The requester as a do dry run names it. */
+function requesterLine(requester: DoDryRunReport["requester"]): string {
+  switch (requester.kind) {
+    case "operator":
+      return `operator (${requester.name})`;
+    case "machine":
+      return `machine:${requester.grant}`;
+    case "unresolved":
+      return "unresolved: --by operator or --by machine:<grant> is required without a terminal";
+    default:
+      return absurd(requester);
+  }
+}
+
+/** The do dry run's lines: the run it would be, its gate, its files against the bound, its model
+ *  and effort, its security mode, its provider priority and its requester. */
+function doDryRunLines(report: DoDryRunReport): ReadonlyArray<string> {
+  const firing = (kind: "every-phase" | "terminal", label: string): string[] => {
+    const commands = report.gateProfile.steps
+      .filter((step) => step.firing === kind)
+      .map((step) => step.command);
+    return commands.length === 0 ? [] : [`${commands.join(", ")} (${label})`];
+  };
+  const steps = [...firing("every-phase", "every phase"), ...firing("terminal", "terminal")];
+  const { files, bound } = report;
+  const boundSource = bound.source === "default" ? "the default bound" : bound.source;
+  const modelSource = report.modelSource === "task" ? "from the task" : "routing catalog default";
+  const securitySource =
+    report.security.source === "flag" ? "from --security" : "from phax.json security.profile";
+  const prioritySource =
+    report.providerPriority.source === "flag"
+      ? "from --provider-priority"
+      : "from model-routing.json";
+  return [
+    `Would run: ${report.qualifiedName} (phax do, 1 phase, ${DO_INPUT_LABELS[report.input]})`,
+    `task: ${report.title}`,
+    `gate ${report.gateProfile.id}: ${steps.length === 0 ? "no steps" : steps.join(" · ")}`,
+    `files: create ${listOrNone(files.create)} · edit ${listOrNone(files.edit)} · optional ${listOrNone(files.optional)} (${bound.count} of ${bound.max} allowed, ${boundSource})`,
+    `model: ${report.model} · effort: ${report.effort} (${modelSource})`,
+    `security: ${report.security.mode} (${securitySource})`,
+    `provider priority: ${report.providerPriority.providers.join(" → ")} (${prioritySource})`,
+    `requester: ${requesterLine(report.requester)}`,
+  ];
+}
+
 /** Today's stdout lines of an outcome, each as the command logged it: the dry-run report whole,
  *  every other line one by one. `headline` writes run's `reached review` line. */
 function outcomeSections(value: RunAnswer, headline: boolean): ReadonlyArray<string> {
@@ -354,6 +456,8 @@ function outcomeSections(value: RunAnswer, headline: boolean): ReadonlyArray<str
   switch (outcome.kind) {
     case "dry-run":
       return [formatDryRunReport(dryRunReportOf(outcome.report))];
+    case "do-dry-run":
+      return doDryRunLines(outcome.report);
     case "review_open":
       return [
         ...(headline
@@ -408,6 +512,7 @@ export function outcomeNotes(value: RunAnswer): string {
     case "paused":
       return outcome.lines.join("\n");
     case "dry-run":
+    case "do-dry-run":
     case "preview":
     case "stopped":
       return "";

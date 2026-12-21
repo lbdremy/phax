@@ -56,6 +56,7 @@ import { pruneCommand } from "./prune.js";
 import { resetPhaseCommand } from "./resetPhase.js";
 import { resumeCommand } from "./resume.js";
 import { runCommand } from "./run.js";
+import { makeDoCommand } from "./do.js";
 import { reviewCodeCommand, reviewComplianceCommand, reviewHandoffCommand } from "./review.js";
 import { adjustPlanCommand } from "./adjustPlan.js";
 import { enterCommand, enterPhaseCommand, openCommand, shellCommand } from "./sessions.js";
@@ -207,6 +208,7 @@ export function makePhaxProgram(deps: { readonly fileSystemLayer?: Layer.Layer<F
       pruneCommand,
       costGroup,
       runCommand,
+      makeDoCommand(),
       reviewHandoffCommand,
       publishPrCommand,
       reviewComplianceCommand,

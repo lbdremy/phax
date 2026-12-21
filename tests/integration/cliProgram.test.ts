@@ -24,6 +24,7 @@ const TOP_LEVEL_COMMANDS = [
   "prune",
   "cost",
   "run",
+  "do",
   "review-handoff",
   "publish-pr",
   "review-compliance",

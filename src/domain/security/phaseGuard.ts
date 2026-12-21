@@ -49,6 +49,7 @@ export const PHASE_GUARD_CLASSIFICATION: Readonly<Record<string, PhaseGuardClass
   prune: "refused",
   "cost backfill": "refused",
   run: "refused",
+  do: "refused",
   resume: "refused",
   "reset-phase": "refused",
   "review-handoff": "refused",

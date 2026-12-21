@@ -132,6 +132,26 @@ cmd run help="Extract a plan from plan.md and run all phases, or preview with --
     flag --json help="Answer in JSON: the output on stdout, messages as JSON lines on stderr"
     arg "[short-name]" help="Run short name, e.g. usage-cli"
 }
+cmd do help="Run one task as a gated one-phase run, without a spec or a plan" long_help="phax do runs one task as a gated one-phase run in its own Git worktree, and keeps it open for review.\n\nExit codes:\n\n- `0` success\n- `1` generic failure\n- `2` plan or config validation\n- `3` unsafe git state\n- `4` gate failure\n- `5` agent invocation error\n- `6` archive blocked by a dirty worktree\n- `7` lock conflict\n- `8` rate or usage limit hit (resumable)\n- `9` phase produced no changes (resumable)\n- `10` registry corruption\n- `11` security or preflight refusal\n- `12` artifact lifecycle refusal\n- `13` awaiting review (resumable)\n- `14` provider unreachable (resumable)\n- `64` refused call\n\n### task\n\nThe do-task document is JSON with these keys, every one required: $schema (the do-task format of this release), title, intent, gateProfile, model and effort (null for the routing catalog's default), plannedFilesToCreate, plannedFilesToEdit, optionalFilesToEdit and commit { subject, body }. `phax do --json-schema` prints its JSON Schema as the task input. A document that does not decode is refused with exit 64, naming the file or the field, and nothing is created. --task is exclusive with an intent, --files, --gate, --model and --effort.\n\n### refusals\n\nBefore a run is named, phax do refuses with exit 64 a call it cannot read: no task, two inputs, a shorthand without --gate or --files, a malformed --files value, a blank intent, a malformed --model, --effort or --name, and no --by without a terminal. It refuses with exit 2 an unknown gate profile and an invalid security mode or provider priority. It refuses with exit 11 a task listing more files than the bound (phax.json do.maxFiles, 8 by default), a protected file, and a run preflight refusal, assignment bounds included. A refused call creates nothing." {
+    env "CLAUDE_CONFIG_DIR" help="Claude Code's config directory, where phax reads its session store (default: ~/.claude)"
+    env "CODEX_HOME" help="Codex's home, where phax reads its session store (default: ~/.codex)"
+    env "VIBE_HOME" help="Vibe's home, where phax looks for a user accept-edits agent that would replace the built-in one (default: ~/.vibe)"
+    example "phax do --task task.json --by machine:orchestrator"
+    example "phax do \"Fix the typo in the export docs\" --files docs/export.md --gate docs"
+    flag "--files <paths>" help="Plan these comma-separated paths, edited if committed, else created"
+    flag "--gate <profile>" help="Check the task with this profile of phax.json"
+    flag "--model <model>" help="Run the task on this model, else the catalog default"
+    flag "--effort <effort>" help="Run the task at this effort, else the catalog default"
+    flag "--name <short-name>" help="Call the run this, else the title's first four words"
+    flag "--by <requester>" help="Record who asks: operator or machine:<grant>"
+    flag "--security <mode>" help="Override the configured security mode: secure, unsafe or isolated"
+    flag "--provider-priority <list>" help="Override the comma-separated provider priority"
+    flag --allow-dirty help="Start even with a dirty working tree"
+    flag --dry-run help="Preview the run, creating nothing"
+    flag "--task <file|->" help="Read the do-task document from this file, or - for stdin"
+    flag --json help="Answer in JSON: the output on stdout, messages as JSON lines on stderr"
+    arg "[intent]" help="Give the task in words, or - for stdin"
+}
 cmd review-handoff help="Regenerate review-handoff.md and global file reconciliation for a review_open run" long_help="Regenerate review-handoff.md and global file reconciliation for a review_open run\n\nExit codes:\n\n- `0` success\n- `1` generic failure" {
     flag --allow-partial help="Generate a partial document when some phase artifacts are missing"
     flag --json help="Answer in JSON: the output on stdout, messages as JSON lines on stderr"
@@ -575,6 +595,11 @@ cmd help help="Print the help of a command, or one of its topics" {
     cmd run help="Print the help of phax run, or one of its topics" {
         arg "[topic]" help="The topic to print" {
             choices gates acceptance extraction assignment interactive hold protected-paths linked-plans configuration
+        }
+    }
+    cmd do help="Print the help of phax do, or one of its topics" {
+        arg "[topic]" help="The topic to print" {
+            choices task refusals
         }
     }
     cmd review-compliance help="Print the help of phax review-compliance, or one of its topics" {

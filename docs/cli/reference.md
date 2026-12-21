@@ -548,6 +548,72 @@ phax run --plan plan.md --dry-run
 phax run --plan plan.md --refresh
 ```
 
+## `phax do`
+
+- **Usage:** `phax do [FLAGS] [intent]`
+
+phax do runs one task as a gated one-phase run in its own Git worktree, and keeps it open for review.
+
+Exit codes:
+
+- `0` success
+- `1` generic failure
+- `2` plan or config validation
+- `3` unsafe git state
+- `4` gate failure
+- `5` agent invocation error
+- `6` archive blocked by a dirty worktree
+- `7` lock conflict
+- `8` rate or usage limit hit (resumable)
+- `9` phase produced no changes (resumable)
+- `10` registry corruption
+- `11` security or preflight refusal
+- `12` artifact lifecycle refusal
+- `13` awaiting review (resumable)
+- `14` provider unreachable (resumable)
+- `64` refused call
+
+### task
+
+The do-task document is JSON with these keys, every one required: $schema (the do-task format of this release), title, intent, gateProfile, model and effort (null for the routing catalog's default), plannedFilesToCreate, plannedFilesToEdit, optionalFilesToEdit and commit { subject, body }. `phax do --json-schema` prints its JSON Schema as the task input. A document that does not decode is refused with exit 64, naming the file or the field, and nothing is created. --task is exclusive with an intent, --files, --gate, --model and --effort.
+
+### refusals
+
+Before a run is named, phax do refuses with exit 64 a call it cannot read: no task, two inputs, a shorthand without --gate or --files, a malformed --files value, a blank intent, a malformed --model, --effort or --name, and no --by without a terminal. It refuses with exit 2 an unknown gate profile and an invalid security mode or provider priority. It refuses with exit 11 a task listing more files than the bound (phax.json do.maxFiles, 8 by default), a protected file, and a run preflight refusal, assignment bounds included. A refused call creates nothing.
+
+### Arguments
+- **`[intent]`** — Give the task in words, or - for stdin
+
+### Flags
+- **`--files <paths>`** — Plan these comma-separated paths, edited if committed, else created
+- **`--gate <profile>`** — Check the task with this profile of phax.json
+- **`--model <model>`** — Run the task on this model, else the catalog default
+- **`--effort <effort>`** — Run the task at this effort, else the catalog default
+- **`--name <short-name>`** — Call the run this, else the title's first four words
+- **`--by <requester>`** — Record who asks: operator or machine:<grant>
+- **`--security <mode>`** — Override the configured security mode: secure, unsafe or isolated
+- **`--provider-priority <list>`** — Override the comma-separated provider priority
+- **`--allow-dirty`** — Start even with a dirty working tree
+- **`--dry-run`** — Preview the run, creating nothing
+- **`--task <file|->`** — Read the do-task document from this file, or - for stdin
+- **`--json`** — Answer in JSON: the output on stdout, messages as JSON lines on stderr
+
+### Environment
+
+- **`CLAUDE_CONFIG_DIR`** — Claude Code's config directory, where phax reads its session store (default: ~/.claude)
+- **`CODEX_HOME`** — Codex's home, where phax reads its session store (default: ~/.codex)
+- **`VIBE_HOME`** — Vibe's home, where phax looks for a user accept-edits agent that would replace the built-in one (default: ~/.vibe)
+
+### Examples
+
+```
+phax do --task task.json --by machine:orchestrator
+```
+
+```
+phax do "Fix the typo in the export docs" --files docs/export.md --gate docs
+```
+
 ## `phax review-handoff`
 
 - **Usage:** `phax review-handoff [--allow-partial] [--json] <short-name>`
@@ -2617,6 +2683,17 @@ Print the help of phax run, or one of its topics
 - **`[topic]`** — The topic to print
 
   **Choices:** `gates`, `acceptance`, `extraction`, `assignment`, `interactive`, `hold`, `protected-paths`, `linked-plans`, `configuration`
+
+## `phax help do`
+
+- **Usage:** `phax help do [topic]`
+
+Print the help of phax do, or one of its topics
+
+### Arguments
+- **`[topic]`** — The topic to print
+
+  **Choices:** `task`, `refusals`
 
 ## `phax help review-compliance`
 
