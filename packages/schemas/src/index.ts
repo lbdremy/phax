@@ -33,6 +33,12 @@ import {
   type PhaseHandoffShapes,
 } from "./formats/phaseHandoff.js";
 import {
+  doRequestFormat,
+  doTaskFormat,
+  type DoRequestShapes,
+  type DoTaskShapes,
+} from "./formats/doTask.js";
+import {
   acceptanceRequestFormat,
   oracleRequestFormat,
   type AcceptanceRequestShapes,
@@ -539,6 +545,29 @@ export {
   type LatestPhaseHandoff,
   type PhaseHandoffShape,
 } from "./formats/phaseHandoff.js";
+
+// The task `phax do` runs and the request phax records beside it, born at this
+// release. Each schema and type is phax's own file schema and type.
+export {
+  DoTaskFileSchema as DoTaskSchema,
+  type DoTaskFile as DoTask,
+} from "../../../src/schemas/doTask.js";
+export {
+  DoRequestFileSchema as DoRequestSchema,
+  type DoRequestFile as DoRequest,
+} from "../../../src/schemas/doRequest.js";
+export {
+  parseDoRequest,
+  parseDoTask,
+  toLatestDoRequest,
+  toLatestDoTask,
+  type DoRequestShape,
+  type DoRequestShapes,
+  type DoTaskShape,
+  type DoTaskShapes,
+  type LatestDoRequest,
+  type LatestDoTask,
+} from "./formats/doTask.js";
 
 // The run-folder files phax wrote before $schema and stamps since the
 // stamped-run-files spec. Each schema and type is phax's own file schema and
@@ -1165,6 +1194,8 @@ type DocumentShapes = EveryFormat<{
   "artifact-status": ArtifactStatusShapes;
   "plan-overview": PlanOverviewShapes;
   "plan-lint": PlanLintShapes;
+  "do-task": DoTaskShapes;
+  "do-request": DoRequestShapes;
 }>;
 
 /** The id of every format `parseDocument` reads: every `FormatId`. */
@@ -1238,4 +1269,6 @@ export const parseDocument: (input: unknown) => ParsedDocument<DocumentShapes> =
     "artifact-status": artifactStatusFormat,
     "plan-overview": planOverviewFormat,
     "plan-lint": planLintFormat,
+    "do-task": doTaskFormat,
+    "do-request": doRequestFormat,
   });

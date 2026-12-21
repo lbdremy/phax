@@ -67,4 +67,6 @@ export const CURRENT_SHAPES = {
   "adjust-plan-session": "0.47.0",
   "phax-config": "next",
   "phax-user-overlay": "0.48.0",
+  "do-task": "next",
+  "do-request": "next",
 } as const;

@@ -32,6 +32,8 @@ import {
   parseAdjustPlanSession,
   parsePhaxConfig,
   parsePhaxUserOverlay,
+  parseDoRequest,
+  parseDoTask,
   parseFindingFateRecordManifest,
   parseHandoffFindings,
   parsePhaseHandoff,
@@ -109,6 +111,8 @@ import {
   toLatestAdjustPlanSession,
   toLatestPhaxConfig,
   toLatestPhaxUserOverlay,
+  toLatestDoRequest,
+  toLatestDoTask,
   toLatestHandoffFindings,
   toLatestPhaseHandoff,
   toLatestRevisionRecordManifest,
@@ -374,6 +378,8 @@ const PACKAGE_LATEST: { readonly [F in FormatId]: PackageLatest } = {
   "phax-user-overlay": latest(parsePhaxUserOverlay, toLatestPhaxUserOverlay),
   "decide-verdicts": latest(parseDecideVerdicts, toLatestDecideVerdicts),
   "phax-plan-extraction": latest(parsePhaxPlanExtraction, toLatestPhaxPlanExtraction),
+  "do-task": latest(parseDoTask, toLatestDoTask),
+  "do-request": latest(parseDoRequest, toLatestDoRequest),
 };
 
 type BridgeReader = (file: string, input: unknown) => Result.Result<unknown, unknown>;
@@ -481,6 +487,10 @@ const BRIDGE_READERS: { readonly [F in FormatId]: BridgeReader | undefined } = {
   // pre-schema overlay held no `$schema` and no `version`, so phax and the package read it alike.
   "phax-user-overlay": (file, input) =>
     Result.map(readPhaxUserOverlayFile(file, input), (read) => read.value),
+  // No phax reader of the task or the task request exists yet: the readers land in later
+  // phases of plan phax-do.
+  "do-task": undefined,
+  "do-request": undefined,
   // phax reads the first reading and the interactive handoff only as a turn's
   // answer, through readFirstReadingAnswer and readInteractiveHandoffAnswer,
   // which name no file.

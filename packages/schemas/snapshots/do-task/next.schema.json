@@ -1,0 +1,134 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "phax task",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "enum": [
+        "https://docs.phax.run/schemas/do-task/0.51.0.json"
+      ],
+      "description": "The do-task format's shape, exactly: https://docs.phax.run/schemas/do-task/0.51.0.json",
+      "const": "https://docs.phax.run/schemas/do-task/0.51.0.json"
+    },
+    "title": {
+      "type": "string",
+      "pattern": "^[^\\n\\r]*\\S[^\\n\\r]*$",
+      "description": "The task's title, one line: the run's title, its phase's title, and the source of its default short name."
+    },
+    "intent": {
+      "type": "string",
+      "pattern": "^[\\s\\S]*\\S[\\s\\S]*$",
+      "description": "What the task must do, in prose the agent reads as its instructions. It may span lines."
+    },
+    "gateProfile": {
+      "$ref": "#/$defs/NonEmptyString"
+    },
+    "model": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/NonEmptyString_1"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The model the task runs with, as a plan phase names it, or null for the routing catalog's default."
+    },
+    "effort": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "none",
+            "off",
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max",
+            "ultracode",
+            "ultra"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The effort the task runs with, as a plan phase names it, or null for the routing catalog's default."
+    },
+    "plannedFilesToCreate": {
+      "type": "array",
+      "description": "The files the task creates, each a canonical path relative to the repository.",
+      "items": {
+        "type": "string",
+        "pattern": "^(?:[^/\\\\.][^/\\\\]*|\\.[^/\\\\.][^/\\\\]*|\\.\\.[^/\\\\]+)(?:/(?:[^/\\\\.][^/\\\\]*|\\.[^/\\\\.][^/\\\\]*|\\.\\.[^/\\\\]+))*$",
+        "description": "A file path relative to the repository root, in canonical form: `/` separators, no empty, `.` or `..` segment, no leading or trailing `/`, no backslash, e.g. `src/widget.ts`. phax refuses any other spelling, naming the canonical one when it exists."
+      }
+    },
+    "plannedFilesToEdit": {
+      "type": "array",
+      "description": "The existing files the task edits, each a canonical path relative to the repository.",
+      "items": {
+        "type": "string",
+        "pattern": "^(?:[^/\\\\.][^/\\\\]*|\\.[^/\\\\.][^/\\\\]*|\\.\\.[^/\\\\]+)(?:/(?:[^/\\\\.][^/\\\\]*|\\.[^/\\\\.][^/\\\\]*|\\.\\.[^/\\\\]+))*$",
+        "description": "A file path relative to the repository root, in canonical form: `/` separators, no empty, `.` or `..` segment, no leading or trailing `/`, no backslash, e.g. `src/widget.ts`. phax refuses any other spelling, naming the canonical one when it exists."
+      }
+    },
+    "optionalFilesToEdit": {
+      "type": "array",
+      "description": "The files the task may edit without it being a deviation, each a canonical path relative to the repository.",
+      "items": {
+        "type": "string",
+        "pattern": "^(?:[^/\\\\.][^/\\\\]*|\\.[^/\\\\.][^/\\\\]*|\\.\\.[^/\\\\]+)(?:/(?:[^/\\\\.][^/\\\\]*|\\.[^/\\\\.][^/\\\\]*|\\.\\.[^/\\\\]+))*$",
+        "description": "A file path relative to the repository root, in canonical form: `/` separators, no empty, `.` or `..` segment, no leading or trailing `/`, no backslash, e.g. `src/widget.ts`. phax refuses any other spelling, naming the canonical one when it exists."
+      }
+    },
+    "commit": {
+      "type": "object",
+      "properties": {
+        "subject": {
+          "type": "string",
+          "pattern": "^[^\\n\\r]*\\S[^\\n\\r]*$",
+          "description": "The commit's subject, one line."
+        },
+        "body": {
+          "type": "string",
+          "pattern": "^[\\s\\S]*\\S[\\s\\S]*$",
+          "description": "The commit's body."
+        }
+      },
+      "required": [
+        "subject",
+        "body"
+      ],
+      "additionalProperties": false,
+      "description": "The commit phax makes once the gate passes."
+    }
+  },
+  "required": [
+    "$schema",
+    "title",
+    "intent",
+    "gateProfile",
+    "model",
+    "effort",
+    "plannedFilesToCreate",
+    "plannedFilesToEdit",
+    "optionalFilesToEdit",
+    "commit"
+  ],
+  "additionalProperties": false,
+  "description": "A task for `phax do`: one phase run in its own worktree, gated and kept open for review. A path may be named once across plannedFilesToCreate, plannedFilesToEdit and optionalFilesToEdit, a check phax makes and this JSON Schema does not express.",
+  "$defs": {
+    "NonEmptyString": {
+      "type": "string",
+      "pattern": "^[\\s\\S]+$",
+      "description": "The name of a gate profile defined in phax.json, run after the agent's turn."
+    },
+    "NonEmptyString_1": {
+      "type": "string",
+      "pattern": "^[\\s\\S]+$"
+    }
+  }
+}

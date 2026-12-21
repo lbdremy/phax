@@ -1,0 +1,63 @@
+{
+  "subject": "encode/do-request",
+  "cases": [
+    {
+      "name": "encodes the spec's request",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/do-request/0.51.0.json",
+        "input": "task-file",
+        "requester": {
+          "kind": "machine",
+          "grant": "orchestrator"
+        },
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "modelSource": "catalog"
+      },
+      "expected": {
+        "ok": true,
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/do-request/0.51.0.json",
+          "effort": "medium",
+          "input": "task-file",
+          "model": "claude-sonnet-5-5",
+          "modelSource": "catalog",
+          "requester": {
+            "grant": "orchestrator",
+            "kind": "machine"
+          }
+        }
+      }
+    },
+    {
+      "name": "encodes an operator's request",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/do-request/0.51.0.json",
+        "input": "arguments",
+        "requester": {
+          "kind": "operator",
+          "name": "Ada Lovelace",
+          "email": "ada@example.com"
+        },
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "modelSource": "task"
+      },
+      "expected": {
+        "ok": true,
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/do-request/0.51.0.json",
+          "effort": "high",
+          "input": "arguments",
+          "model": "claude-opus-5-5",
+          "modelSource": "task",
+          "requester": {
+            "email": "ada@example.com",
+            "kind": "operator",
+            "name": "Ada Lovelace"
+          }
+        }
+      }
+    }
+  ]
+}

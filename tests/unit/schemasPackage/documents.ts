@@ -190,6 +190,8 @@ import { ArtifactStatusFileSchema } from "../../../src/schemas/artifactStatusDoc
 import { FindingFateRecordManifestFileSchema } from "../../../src/schemas/findingFateRecord.js";
 import { HandoffFindingsFileSchema } from "../../../src/schemas/handoffFindings.js";
 import { PhaseHandoffFileSchema } from "../../../src/schemas/phaseHandoff.js";
+import { DoTaskFileSchema } from "../../../src/schemas/doTask.js";
+import { DoRequestFileSchema } from "../../../src/schemas/doRequest.js";
 import { FindingListFileSchema } from "../../../src/schemas/findingList.js";
 import { PlanLintFileSchema } from "../../../src/schemas/planLint.js";
 import { PlanOverviewFileSchema } from "../../../src/schemas/planOverview.js";
@@ -1770,6 +1772,33 @@ export const validDocuments: { readonly [F in FormatId]: Doc } = {
   "phax-user-overlay": encoded(
     PhaxUserOverlayFileSchema,
     withSchemaUrl("phax-user-overlay", phaxUserOverlay),
+  ),
+  "do-task": encoded(
+    DoTaskFileSchema,
+    withSchemaUrl("do-task", {
+      title: "Export invoices as CSV from the billing page",
+      intent: "Add a CSV export of invoices to the billing page.\nUse the ledger's minor units.",
+      gateProfile: "standard",
+      model: null,
+      effort: null,
+      plannedFilesToCreate: ["src/app/exportInvoices.ts", "src/app/exportInvoices.test.ts"],
+      plannedFilesToEdit: ["docs/export.md"],
+      optionalFilesToEdit: ["src/app/index.ts"],
+      commit: {
+        subject: "feat(billing): export invoices as CSV",
+        body: "Adds the CSV export use case and documents it.",
+      },
+    }),
+  ),
+  "do-request": encoded(
+    DoRequestFileSchema,
+    withSchemaUrl("do-request", {
+      input: "task-file",
+      requester: { kind: "machine", grant: "orchestrator" },
+      model: "claude-sonnet-5-5",
+      effort: "medium",
+      modelSource: "catalog",
+    }),
   ),
   "handoff-findings": encoded(
     HandoffFindingsFileSchema,

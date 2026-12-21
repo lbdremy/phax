@@ -1159,6 +1159,10 @@ const NEVER_WRITTEN: ReadonlyArray<FormatId> = [
   // phax never encodes a user overlay: phax.local.json and the phax home's config.json are
   // the operator's, and phax only edits their text (`phax schema upgrade` stamps them in place).
   "phax-user-overlay",
+  // No writer of the task or the task request exists yet: the phax do run writes both in
+  // phase-06 of plan phax-do, which removes these two entries.
+  "do-task",
+  "do-request",
 ];
 
 describe("every persisted file phax writes", () => {

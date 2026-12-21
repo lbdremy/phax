@@ -1,0 +1,95 @@
+{
+  "subject": "encode/do-task",
+  "cases": [
+    {
+      "name": "encodes the spec's task",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/do-task/0.51.0.json",
+        "title": "Export invoices as CSV from the billing page",
+        "intent": "Add a CSV export of invoices to the billing page.\nUse the ledger's minor units.",
+        "gateProfile": "standard",
+        "model": null,
+        "effort": null,
+        "plannedFilesToCreate": [
+          "src/app/exportInvoices.ts",
+          "src/app/exportInvoices.test.ts"
+        ],
+        "plannedFilesToEdit": [
+          "docs/export.md"
+        ],
+        "optionalFilesToEdit": [
+          "src/app/index.ts"
+        ],
+        "commit": {
+          "subject": "feat(billing): export invoices as CSV",
+          "body": "Adds the CSV export use case and documents it."
+        }
+      },
+      "expected": {
+        "ok": true,
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/do-task/0.51.0.json",
+          "commit": {
+            "body": "Adds the CSV export use case and documents it.",
+            "subject": "feat(billing): export invoices as CSV"
+          },
+          "effort": null,
+          "gateProfile": "standard",
+          "intent": "Add a CSV export of invoices to the billing page.\nUse the ledger's minor units.",
+          "model": null,
+          "optionalFilesToEdit": [
+            "src/app/index.ts"
+          ],
+          "plannedFilesToCreate": [
+            "src/app/exportInvoices.ts",
+            "src/app/exportInvoices.test.ts"
+          ],
+          "plannedFilesToEdit": [
+            "docs/export.md"
+          ],
+          "title": "Export invoices as CSV from the billing page"
+        }
+      }
+    },
+    {
+      "name": "encodes a task naming its model and effort",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/do-task/0.51.0.json",
+        "title": "Fix the typo in the export docs",
+        "intent": "Fix the typo in the export docs.",
+        "gateProfile": "docs",
+        "model": "claude-sonnet-5-5",
+        "effort": "low",
+        "plannedFilesToCreate": [],
+        "plannedFilesToEdit": [
+          "docs/export.md"
+        ],
+        "optionalFilesToEdit": [],
+        "commit": {
+          "subject": "docs(export): fix a typo",
+          "body": "Fixes the typo in the export docs."
+        }
+      },
+      "expected": {
+        "ok": true,
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/do-task/0.51.0.json",
+          "commit": {
+            "body": "Fixes the typo in the export docs.",
+            "subject": "docs(export): fix a typo"
+          },
+          "effort": "low",
+          "gateProfile": "docs",
+          "intent": "Fix the typo in the export docs.",
+          "model": "claude-sonnet-5-5",
+          "optionalFilesToEdit": [],
+          "plannedFilesToCreate": [],
+          "plannedFilesToEdit": [
+            "docs/export.md"
+          ],
+          "title": "Fix the typo in the export docs"
+        }
+      }
+    }
+  ]
+}
