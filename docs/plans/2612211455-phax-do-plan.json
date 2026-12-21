@@ -39,7 +39,8 @@
       "Release notes: `LOG_FORMAT` also reads the `Run-Kind` trailer. A run any of whose commits carries `Run-Kind: do` is a task: it is listed once under `### Tasks` as `<short name> — <that commit's subject>` in order of its first commit, raises no \"names no plan\" warning, and none of its commits is listed under commits without a run.",
       "Shared use case: after the run is named, `phax do` runs exactly `phax run`'s path, `withRunLock(createRunFolder(…) then executePlan(…))`, from a new app use case `src/app/doRun.ts`. The CLI definition only reads its inputs and renders. `phax run`'s own flow changes only by passing the two new optional arguments' absence. phax do adds no git process to the 18 that `tests/integration/gitProcessBudget.test.ts` holds per phase start, commit and record write."
     ],
-    "openQuestions": [
+    "openQuestions": [],
+    "arbitratedQuestions": [
       {
         "id": "q-start-base",
         "question": "run-start-and-base is a Draft spec, and `phax run` has no `--from`/`--base` yet. How does this plan meet §5.25 (phax do takes the start and base options as phax run does)?",
@@ -56,10 +57,32 @@
           }
         ],
         "recommendation": "defer-to-run-start-and-base",
-        "rationale": "The spec itself leaves the options' shape to run-start-and-base (§7, §10) and states ac-start-base only for \"the release where run-start-and-base's start and base options exist on phax run\". Because `phax do` reaches the run through the same createRunFolder and executePlan path, the plan that adds the options to `phax run` adds them to `phax do` with one more flag declaration. Deciding them here would pre-empt a Draft spec's arbitration."
+        "rationale": "The spec itself leaves the options' shape to run-start-and-base (§7, §10) and states ac-start-base only for \"the release where run-start-and-base's start and base options exist on phax run\". Because `phax do` reaches the run through the same createRunFolder and executePlan path, the plan that adds the options to `phax run` adds them to `phax do` with one more flag declaration. Deciding them here would pre-empt a Draft spec's arbitration.",
+        "verdict": {
+          "kind": "decided",
+          "chosen": "defer-to-run-start-and-base",
+          "abandoned": [
+            "implement-here"
+          ],
+          "why": "Decided by the operator on 2026-12-21: run-start-and-base was postponed the same day, so the options wait for it.",
+          "advocate": "The strongest case for implement-here: §5.25 and ac-start-base are part of this spec, and deferring leaves the spec completed with a criterion unproved. Adding `--from` and `--base` to `phax run` and `phax do` together now would let a task start from a chosen ref and target a chosen base in this release, with one cross-cutting change settled once instead of waiting on a Draft spec.",
+          "principles": [
+            "P2",
+            "P9",
+            "C1"
+          ],
+          "reversibility": "cheap",
+          "by": {
+            "kind": "operator",
+            "name": "Rémy Loubradou"
+          },
+          "at": "2026-12-21T15:52:09.438Z",
+          "revised": [],
+          "phase": "phase-06"
+        },
+        "history": []
       }
-    ],
-    "arbitratedQuestions": []
+    ]
   },
   "phases": [
     {
