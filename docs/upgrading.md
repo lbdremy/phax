@@ -32,7 +32,7 @@ A run is finished with the phax release that started it. Some releases change wh
 - **A task's phase commit ends with a `Run-Kind: do` trailer**, after its other trailers. A plan's run carries none.
 - **`phax records explain --json` gains `origin`.** `{ "kind": "do", title, files, input, requester }` for a task's record, read from its do-task.json and do-request.json; `{ "kind": "plan" }` for a plan's run; `{ "kind": "unreadable" }` when the record carries only one of the two files. The text view prints an `origin` line before `prompt` for a task, and none for a plan's run.
 - **The release notes list tasks in a `### Tasks` section of their own**, each once by its short name and commit subject, with no warning that the run completes no plan.
-- **phax.json gains the optional `do.maxFiles`** (8 when absent), the largest number of files, planned and optional together, a task may list before `phax do` asks for a plan. It brings phax.json to the `phax-config` stamp 0.51.0; a phax.json still stamped 0.48.0 keeps loading through the frozen 0.48.0 reader, and `phax schema upgrade` restamps it with no other change.
+- **phax.json gains the optional `do.maxFiles`.** It is the largest number of files, planned and optional together, that a task may list before `phax do` asks for a plan, and it is 8 when absent. The key brings phax.json to the `phax-config` stamp 0.51.0, and only a phax.json at that stamp takes it. A phax.json still stamped 0.48.0 keeps loading through the frozen 0.48.0 reader, but that reader refuses a `do` key with exit 2, and the refusal names `phax schema upgrade`. So run `phax schema upgrade` before you add `do`, or once the refusal shows. The upgrade restamps phax.json and changes nothing else.
 
 ### 0.50.0
 

@@ -138,11 +138,29 @@ describe("readPhaxConfigFile", () => {
     expect(classifyConfigLayerStamp("phax-config", FILE, AFTER)).toEqual(Result.succeed("current"));
   });
 
-  it("refuses do in a phax.json stamped 0.48.0, whose shape has no do", () => {
+  it("refuses do in a phax.json stamped 0.48.0, whose shape has no do, naming phax schema upgrade", () => {
     const frozen = { ...AFTER, $schema: schemaUrl("phax-config", "0.48.0"), do: { maxFiles: 3 } };
     const message = refusalOf(readPhaxConfigFile(FILE, frozen));
     expect(message.startsWith(FILE)).toBe(true);
+    // The key, the stamp the file has, the stamp that takes the key, and the remedy.
+    const [problem, help] = message.split("\n");
+    expect(problem).toContain("`do`");
+    expect(problem).toContain("0.48.0");
+    expect(problem).toContain(currentSchemaUrl("phax-config"));
+    expect(help).toBe("help: run `phax schema upgrade` to restamp it, then commit `phax.json`");
+  });
+
+  it("refuses do beside another problem in a phax.json stamped 0.48.0 the frozen way", () => {
+    const frozen = {
+      ...AFTER,
+      $schema: schemaUrl("phax-config", "0.48.0"),
+      do: { maxFiles: 3 },
+      name: 7,
+    };
+    const message = refusalOf(readPhaxConfigFile(FILE, frozen));
     expect(message).toContain("do: is unexpected");
+    expect(message).toContain("name:");
+    expect(message).not.toContain("phax schema upgrade");
   });
 
   it("reads do.maxFiles at the current stamp, and refuses one below 1, fractional or with another key", () => {

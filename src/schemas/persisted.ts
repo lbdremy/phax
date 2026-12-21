@@ -910,7 +910,13 @@ export const readPhaxConfigFile: Reader<PhaxConfigRead> = (file, input) => {
   if (isDocumentObject(input) && isOlderPhaxConfigStamp(input)) {
     const older = decodePhaxConfigV0_48_0(input);
     if (Result.isFailure(older)) {
-      return Result.fail(readError(file, "phax-config", invalidPhaxConfig(input, older.failure)));
+      return Result.fail(
+        readError(
+          file,
+          "phax-config",
+          olderStampKeyRefusal(input) ?? invalidPhaxConfig(input, older.failure),
+        ),
+      );
     }
     const { $schema: _schema, ...value } = older.success;
     return Result.succeed({ shape: "current", value });
@@ -992,6 +998,23 @@ function isOlderPhaxConfigStamp(input: Readonly<Record<string, unknown>>): boole
     compareReleases(named.release, FIRST_STAMPED_CONFIG_RELEASE["phax-config"]) >= 0 &&
     compareReleases(named.release, CURRENT_STAMPS["phax-config"]) < 0
   );
+}
+
+/**
+ * The refusal of a phax.json stamped at an older release whose only problem is
+ * a key that only the current stamp takes (`do`), or undefined. It names the
+ * key, the stamp the file has and the one that takes the key, and `phax schema
+ * upgrade`, which restamps the file.
+ */
+function olderStampKeyRefusal(input: Readonly<Record<string, unknown>>): string | undefined {
+  const named = parseSchemaUrl(input["$schema"]);
+  if (named === undefined || !Object.hasOwn(input, "do")) return undefined;
+  const { do: _do, ...rest } = input;
+  if (Result.isFailure(decodePhaxConfigV0_48_0(rest))) return undefined;
+  return [
+    `phax.json stamped ${named.release} has a \`do\` key, which only phax.json stamped "${currentSchemaUrl("phax-config")}" takes`,
+    "help: run `phax schema upgrade` to restamp it, then commit `phax.json`",
+  ].join("\n");
 }
 
 /**
