@@ -94,7 +94,7 @@ A task always names a profile phax.json defines: the document's `gateProfile`, o
 
 ## Model and effort
 
-A task runs with the model and effort it names (the document's `model` and `effort`, or the shorthand's `--model` and `--effort`). A `null` value takes the routing catalog's default for the providers in priority order. Either way, the phase is held to phax.json's assignment bounds exactly as a plan's phase is, and a model or effort outside them is refused with exit 11 before any run is named. do-request.json records which one ran and where it came from, `task` or `catalog`, in `modelSource`.
+A task runs with the model and effort it names. The document names them in `model` and `effort`, and the shorthand takes them from `--model` and `--effort`. A `null` value takes the routing catalog's default for the providers in priority order. Either way, the phase is held to phax.json's assignment bounds exactly as a plan's phase is, and a model or effort outside them is refused with exit 11 before any run is named. do-request.json records the model and the effort that ran. It also records where each one came from, `task` or `catalog`, in `modelSource` and `effortSource`, so a task that names its model and leaves its effort `null` records `task` for the model and `catalog` for the effort.
 
 ## The task bound and protected paths
 
@@ -113,14 +113,14 @@ A planned or optional file that matches a protected path, phax.json's own `prote
 
 ## The dry run
 
-`--dry-run` works with `--task` and with the shorthand. It resolves everything a run would, and it creates nothing, so no run folder, registry entry, branch or worktree appears. It prints the run name, then the gate profile and its steps. Next come the files to create, to edit and optional, counted against the bound, with the key that sets the bound. The last lines give the model and effort, the security mode, the provider priority and the requester:
+`--dry-run` works with `--task` and with the shorthand. It resolves everything a run would, and it creates nothing, so no run folder, registry entry, branch or worktree appears. It prints the run name, then the gate profile and its steps. Next come the files to create, to edit and optional, counted against the bound, with the key that sets the bound. The last lines give the model and the effort, each with where it came from, then the security mode, the provider priority and the requester:
 
 ```
 $ phax do "Export invoices as CSV" --files src/app/exportInvoices.ts,docs/export.md --gate standard --dry-run
 Would run: acme.export-invoices-as-csv (phax do, 1 phase, from the arguments)
 gate standard: typecheck, test, lint (every phase) · check:full (terminal)
 files: create src/app/exportInvoices.ts · edit docs/export.md · optional none (2 of 8 allowed, the default bound, as phax.json do.maxFiles is unset)
-model: claude-sonnet-5-5 · effort: medium (routing catalog default)
+model: claude-sonnet-5-5 (routing catalog default) · effort: medium (routing catalog default)
 security: secure (from phax.json security.profile)
 provider priority: claude-code → codex-cli (from model-routing.json)
 requester: operator (Ada Lovelace)
@@ -130,7 +130,7 @@ When the requester cannot be resolved (no terminal and no `--by`), a dry run rep
 
 ## What the run keeps
 
-Before the phase starts, phax writes do-task.json (the document exactly as given, byte for byte, or exactly as the shorthand built it) and do-request.json (how the task came in, the requester, and the resolved model, effort and their source) into the run folder, with byte-identical copies in `phase-01/`:
+Before the phase starts, phax writes do-task.json (the document exactly as given, byte for byte, or exactly as the shorthand built it) and do-request.json (how the task came in, the requester, and the resolved model and effort with the source of each) into the run folder, with byte-identical copies in `phase-01/`:
 
 ```json
 ~/.phax/runs/acme.export-invoices-as-csv/do-task.json      the document as received
@@ -141,7 +141,8 @@ Before the phase starts, phax writes do-task.json (the document exactly as given
   "requester": { "kind": "machine", "grant": "orchestrator" },
   "model": "claude-sonnet-5-5",
   "effort": "medium",
-  "modelSource": "catalog"
+  "modelSource": "catalog",
+  "effortSource": "catalog"
 }
 ```
 

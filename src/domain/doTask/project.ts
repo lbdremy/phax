@@ -8,16 +8,21 @@ import type { Effort, PhaxPlan } from "../../schemas/phaxPlan.js";
 import { decodeShortName, type ShortName, slugifyShortName } from "../branded.js";
 import { PHASE_MODEL_POLICY } from "../routing/phaseModelPolicy.js";
 
-/** The model and effort a task runs with, resolved, and where the model came from. */
+/** Where a value of the assignment came from: the task named it, or the catalog's default. */
+type AssignmentSource = "task" | "catalog";
+
+/** The model and effort a task runs with, resolved, and where each came from. */
 export interface TaskAssignment {
   readonly model: string;
   readonly effort: Effort;
-  readonly modelSource: "task" | "catalog";
+  readonly modelSource: AssignmentSource;
+  readonly effortSource: AssignmentSource;
 }
 
 /**
  * The task's model and effort: each as the document names it, or the routing catalog's default
- * assignment when it is null. `modelSource` is `task` when the document names the model.
+ * assignment when it is null. Each source is `task` when the document names that value, and
+ * `catalog` when it is null, so a task naming one value and not the other records both sources.
  */
 export function resolveTaskAssignment(
   document: Pick<DoTaskFile, "model" | "effort">,
@@ -27,6 +32,7 @@ export function resolveTaskAssignment(
     model: document.model ?? fallback.model,
     effort: document.effort ?? fallback.effort,
     modelSource: document.model === null ? "catalog" : "task",
+    effortSource: document.effort === null ? "catalog" : "task",
   };
 }
 

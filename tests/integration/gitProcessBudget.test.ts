@@ -158,6 +158,7 @@ const DO_TASK = {
     model: "claude-sonnet-5-5",
     effort: "medium",
     modelSource: "task",
+    effortSource: "catalog",
   },
 } as const;
 

@@ -377,6 +377,7 @@ describe("phax do before a run is named", () => {
     expect(report.model).toBe(PHASE_MODEL_POLICY.defaultAssignment.model);
     expect(report.effort).toBe(PHASE_MODEL_POLICY.defaultAssignment.effort);
     expect(report.modelSource).toBe("catalog");
+    expect(report.effortSource).toBe("catalog");
     expect(report.security).toEqual({ mode: "secure", source: "config" });
     expect(report.providerPriority).toEqual({
       providers: DEFAULT_MODEL_ROUTING.providerPriority,

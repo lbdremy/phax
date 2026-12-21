@@ -1,6 +1,6 @@
 // The `do-request` document: what phax adds to a `phax do` task. How the task
 // came in, who asked for it, and the model and effort it runs with, resolved,
-// with where the model came from. phax writes it as do-request.json beside
+// each with where it came from. phax writes it as do-request.json beside
 // do-task.json in the run folder and the phase record. Born with `$schema`;
 // every key is required and any other key is refused at any level. Imports
 // only effect, ./schemaUrl.js, ./strictString.js, ./approvedBy.js and
@@ -25,7 +25,7 @@ const RequesterSchema = Schema.Union([
   }),
 ]);
 
-/** A `do-request` document: exactly these six keys, `$schema` first; any other key is refused. */
+/** A `do-request` document: exactly these seven keys, `$schema` first; any other key is refused. */
 export const DoRequestFileSchema = Schema.Struct({
   $schema: schemaUrlField("do-request"),
   input: Schema.Literals(["task-file", "task-stdin", "arguments"]).annotate({
@@ -40,6 +40,10 @@ export const DoRequestFileSchema = Schema.Struct({
   modelSource: Schema.Literals(["task", "catalog"]).annotate({
     description:
       "Where the model came from: the task document named it, or it was null and the routing catalog's default was taken.",
+  }),
+  effortSource: Schema.Literals(["task", "catalog"]).annotate({
+    description:
+      "Where the effort came from: the task document named it, or it was null and the routing catalog's default was taken.",
   }),
 });
 
