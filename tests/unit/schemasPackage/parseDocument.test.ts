@@ -42,11 +42,13 @@ const ANSWER_FORMAT_IDS = Object.keys(ANSWER_FORMATS) as ReadonlyArray<AnswerFor
 // answer format any more: the review sessions answer code-review-answer and
 // compliance-review-answer. So does the phase handoff, though it is no provider answer:
 // the agent writes it through `phax handoff`, and the spec keeps it strict at its stamp.
+// So does the do-task document, a strict input `phax do` reads at its stamp alone.
 const CONST_STAMPED_IDS: ReadonlyArray<FormatId> = [
   ...ANSWER_FORMAT_IDS,
   "code-review",
   "compliance-review",
   "phase-handoff",
+  "do-task",
 ];
 
 /** The stamp a document of `formatId` carries to be read as the package's current shape. */
