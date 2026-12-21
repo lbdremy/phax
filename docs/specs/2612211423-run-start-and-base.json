@@ -1,0 +1,476 @@
+{
+  "$schema": "https://docs.phax.run/schemas/spec-document/0.32.0.json",
+  "kind": "spec",
+  "title": "Run start and pull request base as options of phax run",
+  "ground": [
+    {
+      "path": "src/cli/definitions/run.ts",
+      "note": "The flags of phax run today (no start, no base). The `configuration` help topic says the run reads phax.json from the main checkout and acts on the working tree it is invoked in, whose HEAD is the run's base. The dry run goes straight to buildDryRunReport and prints no base."
+    },
+    {
+      "path": "src/app/worktree.ts",
+      "note": "prepareRunBranch creates the run branch from git.currentBranch(repoRoot) when it does not exist. phase-01 branches off the run branch, and each phase's status notes the full sha it was created from (`base`)."
+    },
+    {
+      "path": "src/app/publishRun.ts",
+      "note": "The pull request base is publish.baseBranch, else github.defaultBaseBranch, resolved when the run is published. It is written to the publication record only."
+    },
+    {
+      "path": "src/cli/definitions/publishPr.ts",
+      "note": "publish-pr loads the configuration of the day (reviewConfigured) and passes config.publish to publishRun, not the run's config snapshot."
+    },
+    {
+      "path": "src/app/findingLanded.ts",
+      "note": "baseBranchOf: the fix commands take the base as publish.baseBranch, else `main` (not the remote's default), from the configuration of the day, then try the local branch and then <remote>/<base>."
+    },
+    {
+      "path": "src/app/findingFix.ts",
+      "note": "finding fix reads the base branch through baseBranchOf and the configuration of the day."
+    },
+    {
+      "path": "src/app/findingPost.ts",
+      "note": "finding post reads the base from the finding listing's run.baseBranch, which comes from the same resolution."
+    },
+    {
+      "path": "src/app/reviewCode.ts",
+      "note": "The review reads the run's change from the first phase's recorded `base` sha (the commit the run branch started at) to the final phase's branch."
+    },
+    {
+      "path": "src/app/planStaleness.ts",
+      "note": "Plan freshness takes git.changedFilesSince(record.baseline, repoRoot), measured against the invoked checkout, never against the commit the run will start from."
+    },
+    {
+      "path": "src/schemas/status.ts",
+      "note": "run-status.json records security and providerPriority as required fields, each with its source (flag or config/model-routing). It records no start and no target."
+    },
+    {
+      "path": "tests/integration/gitProcessBudget.test.ts",
+      "note": "Holds one phase start, phase commit and record write to a fixed list of git processes (18)."
+    },
+    {
+      "path": "tests/integration/phaseGitReads.test.ts",
+      "note": "Pins the reads of the phase branch at phase start."
+    }
+  ],
+  "context": "A phax run works on its own branch (`phax/<short-name>`). Each phase branches off the previous one and the first branches off the run branch. When the run reaches review, `phax publish-pr` pushes the final phase's branch and opens a pull request. The review commands and `phax finding fix|post` then work against that run.\n\nA run has two bases, and the command line sets neither.\n\n- **Start.** `phax run` creates the run branch from the branch checked out in the working tree it is invoked in. Without a linked worktree, that is the main checkout. `phax run` has no option for the start, and neither `phax run --help` nor `phax run --dry-run` prints it. Once created, the run branch's commit is the run's start: the first phase's status notes it as its `base`, and `phax review` reads the run's change from that commit.\n- **Target.** The pull request targets `publish.baseBranch`, else the remote's default branch, resolved when `phax publish-pr` (or the publish step at the end of the run) runs, from the configuration of that day. The fix commands resolve it on their own terms: `publish.baseBranch`, else `main`, again from the configuration of the day. The target is written only into the publication record, after the fact.\n\n`run-status.json` already records how a run started for the settings an operator can override, such as `security` and `providerPriority`, each with its source. Start and target are not among them.\n\nOn 2026-11-20 a change had to land in two steps: first a preparatory branch whose pull request fails its checks by design, then a run that makes the checks pass. The run had to start from the preparatory branch and its pull request had to target that branch. That took three workarounds:\n- removing the preparatory branch's worktree and switching the main checkout to it for the whole run;\n- reading phax's source to learn where the run would start and where its pull request would point;\n- writing `publish.baseBranch` into `phax.json` (one commit to add it, one to undo it) or into `phax.local.json` (a file to write and later delete), and keeping it there until review ended, because `phax finding fix` reads it on every call.",
+  "problem": "Where a run starts and what its pull request targets are both decided implicitly, by two unrelated mechanisms, and phax says neither.\n\n- The start follows the checked-out branch. To start a run from any other branch, the operator has to move a checkout, and a branch already checked out in a worktree cannot be checked out a second time.\n- The target follows the configuration as it stands when each command is called. Changing it for one run is a file edit that every other run in the repository inherits while it lasts. It also has to outlive that run's review, since `phax finding fix` re-reads it on every call. Two open runs cannot have different targets.\n- The two are unrelated. A run started from a branch other than the default one still opens its pull request against the default branch, so the pull request also carries that branch's commits, and nothing warns about it.\n- Plan freshness is measured against the checkout, not against the commit the run starts from, so a plan approved on the starting branch can be judged against the wrong code.\n- The fix commands fall back to `main`, while publishing falls back to the remote's default branch. Even without stacking, the two can disagree about the same run's base.",
+  "productGoal": {
+    "statement": "The operator names a run's start and its pull request target on the `phax run` command line. phax records both with the run when it starts, prints them before any work, and every later command that needs them reads them from the run. Starting a run on top of another branch then needs no configuration edit and no switch of the main checkout. Two runs with different bases can be open at the same time, and each keeps its bases when the configuration changes.",
+    "guidingRule": "A run's start and target are decided once, when the run starts, and every later command reads them from the run."
+  },
+  "terminology": [
+    {
+      "term": "start",
+      "definition": "The commit the run branch is created at, together with the ref the operator named for it (a branch, a tag, a commit, or the checked-out branch by default). phax records the commit as a full sha, and the commit never changes for the life of the run."
+    },
+    {
+      "term": "target",
+      "definition": "The branch the run's pull request is opened against. It is resolved to a branch name when the run starts and recorded with the run."
+    },
+    {
+      "term": "source",
+      "definition": "Where a recorded start or target came from: `flag` (the `phax run` option), `checkout` (the start only: the branch checked out where phax run was invoked), `config` (the target only: `publish.baseBranch`) or `remote-default` (the target only: the remote's default branch)."
+    },
+    {
+      "term": "stacked run",
+      "definition": "A run whose start is not contained in its target's tip when it starts, typically because it starts from a branch whose own pull request has not merged yet."
+    },
+    {
+      "term": "foreign commits",
+      "definition": "The commits reachable from the start but not from the target's tip: the commits the run's pull request would carry that the run did not make."
+    }
+  ],
+  "requirements": [
+    {
+      "id": "from-option",
+      "title": "Start named on the command line",
+      "pattern": "optional",
+      "statement": "WHERE `phax run` is given `--from <ref>` THE system SHALL create the run branch at the commit that ref resolves to, without switching the main checkout or any other worktree."
+    },
+    {
+      "id": "from-default",
+      "title": "Start by default",
+      "pattern": "event",
+      "statement": "WHEN `phax run` is given no `--from` THE system SHALL create the run branch at the tip of the branch checked out in the working tree it is invoked in, as today."
+    },
+    {
+      "id": "from-unresolvable",
+      "title": "Unresolvable start",
+      "pattern": "unwanted",
+      "statement": "IF the `--from` ref does not resolve to a commit in the repository THEN `phax run` and `phax run --dry-run` SHALL refuse before the run is named, name the ref, and leave no run folder, registry entry or branch."
+    },
+    {
+      "id": "base-option",
+      "title": "Target named on the command line",
+      "pattern": "optional",
+      "statement": "WHERE `phax run` is given `--base <branch>` THE system SHALL record that branch as the run's target, whatever `publish.baseBranch` says."
+    },
+    {
+      "id": "base-default",
+      "title": "Target by default",
+      "pattern": "event",
+      "statement": "WHEN `phax run` is given no `--base` THE system SHALL resolve the target when the run starts, from `publish.baseBranch`, else from the remote's default branch, and record the resolved branch name."
+    },
+    {
+      "id": "record",
+      "title": "Start and target recorded",
+      "pattern": "ubiquitous",
+      "statement": "The system shall record in the run's status, when the run starts, the start (the ref as named, its full commit sha and its source) and the target (the branch name and its source), as required fields."
+    },
+    {
+      "id": "readers-use-record",
+      "title": "Later commands read the record",
+      "pattern": "ubiquitous",
+      "statement": "The system shall take a run's target from the run's record, never from the configuration of the day, in `phax resume`, `phax publish-pr`, the publish step that ends a run, the review commands and `phax finding fix|post`."
+    },
+    {
+      "id": "resume-keeps-start",
+      "title": "Resume keeps the start",
+      "pattern": "state",
+      "statement": "WHILE a run is being resumed THE system SHALL continue from the run's recorded start commit and shall not re-resolve the `--from` ref or the checked-out branch."
+    },
+    {
+      "id": "print",
+      "title": "Start and target printed",
+      "pattern": "event",
+      "statement": "WHEN `phax run` names a run, or `phax run --dry-run` prints its report, THE system SHALL print the start (the ref, its abbreviated commit and its source) and the target (the branch and its source) before any phase starts."
+    },
+    {
+      "id": "foreign-count",
+      "title": "Foreign commits announced",
+      "pattern": "unwanted",
+      "statement": "IF the start is not contained in the target's tip THEN `phax run --dry-run` and the first lines of `phax run` SHALL say how many foreign commits the run's pull request will carry."
+    },
+    {
+      "id": "freshness-at-start",
+      "title": "Plan freshness judged at the start",
+      "pattern": "event",
+      "statement": "WHEN `phax run` checks a plan's freshness THE system SHALL judge it against the start commit, and a refusal for staleness SHALL name the start's ref and abbreviated commit."
+    },
+    {
+      "id": "review-diff",
+      "title": "Review reads the run's change only",
+      "pattern": "ubiquitous",
+      "statement": "The system shall take the change that the review commands read from the run's recorded start commit to the final phase's branch, so a stacked run's review never includes foreign commits."
+    },
+    {
+      "id": "after-merge",
+      "title": "Nothing owed after a stacked merge",
+      "pattern": "event",
+      "statement": "WHEN a stacked run's pull request has merged into its target THE system SHALL treat the run like any other merged run and shall open, update or merge no pull request for the target branch."
+    }
+  ],
+  "surface": [
+    {
+      "surface": "cli: phax run --from <ref> --base <branch>",
+      "summary": "You can start a run from any branch or commit and point its pull request at any branch, without editing the configuration or switching the main checkout.",
+      "binding": "indicative",
+      "before": "phax run [short-name] --plan <path> [--allow-dirty] [--provider-priority <list>] [--dry-run]\n          [--security <mode>] [--refresh] [--allow-skill-edits] [--hold [selection]]",
+      "after": "phax run [short-name] --plan <path> [--from <ref>] [--base <branch>] [--allow-dirty]\n          [--provider-priority <list>] [--dry-run] [--security <mode>] [--refresh]\n          [--allow-skill-edits] [--hold [selection]]\n\n  --from <ref>       Start the run's branch at this branch or commit (default: the checked-out branch)\n  --base <branch>    Open the run's pull request against this branch (default: publish.baseBranch, else the remote's default branch)\n\n$ phax run --plan docs/plans/2611201200-checks-pass-plan.md --from prep-checks --base prep-checks"
+    },
+    {
+      "surface": "cli: phax run --dry-run (start and target lines)",
+      "summary": "The dry run shows where the run will start, what its pull request will target, and how many commits that are not the run's the pull request would carry.",
+      "binding": "normative",
+      "before": "$ phax run --plan docs/plans/2611201200-checks-pass-plan.md --dry-run\nRun: main/checks-pass\nGate profile: default\n...",
+      "after": "$ phax run --plan docs/plans/2611201200-checks-pass-plan.md --from prep-checks --dry-run\nRun: main/checks-pass\nStart: prep-checks at 1a2b3c4 (--from)\nTarget: main (publish.baseBranch)\n  the pull request will carry 3 commits that are not the run's: the start is not on main\nGate profile: default\n...\n\n$ phax run --plan docs/plans/2611201200-checks-pass-plan.md --dry-run\nRun: main/checks-pass\nStart: main at 9f8e7d6 (checked out)\nTarget: main (remote default)\n..."
+    },
+    {
+      "surface": "cli: phax run (first lines)",
+      "summary": "A run's first lines name its start and its target before any phase starts.",
+      "binding": "normative",
+      "before": "Run: main/checks-pass\n",
+      "after": "Run: main/checks-pass\nStart: prep-checks at 1a2b3c4 (--from)\nTarget: prep-checks (--base)\n"
+    },
+    {
+      "surface": "cli: phax run refusals for --from and freshness",
+      "summary": "A start that does not resolve, or a plan that is stale against the start, is refused before the run is named, with the ref and commit the run would have started from.",
+      "binding": "indicative",
+      "before": "phax run refused: plan docs/plans/2611201200-checks-pass-plan.md is stale: src/gate.ts changed since its baseline 5c6d7e8",
+      "after": "$ phax run --plan docs/plans/2611201200-checks-pass-plan.md --from prep-chekcs\nphax run refused: --from `prep-chekcs` does not resolve to a commit\n$? = 2\n\n$ phax run --plan docs/plans/2611201200-checks-pass-plan.md --from prep-checks\nphax run refused: plan docs/plans/2611201200-checks-pass-plan.md is stale against the start prep-checks at 1a2b3c4: src/gate.ts changed since its baseline 5c6d7e8"
+    },
+    {
+      "surface": "file: ~/.phax/runs/<namespace>/<short-name>/run-status.json",
+      "summary": "A run's status file says where the run started and which branch its pull request targets, each with where that came from.",
+      "binding": "indicative",
+      "before": "{\n  \"$schema\": \"https://docs.phax.run/schemas/run-status/0.50.0.json\",\n  \"namespace\": \"main\",\n  \"shortName\": \"checks-pass\",\n  \"security\": { \"mode\": \"secure\", \"source\": \"config\" },\n  \"providerPriority\": { \"providers\": [\"claude-code\"], \"source\": \"model-routing\" }\n}",
+      "after": "{\n  \"$schema\": \"https://docs.phax.run/schemas/run-status/0.51.0.json\",\n  \"namespace\": \"main\",\n  \"shortName\": \"checks-pass\",\n  \"security\": { \"mode\": \"secure\", \"source\": \"config\" },\n  \"providerPriority\": { \"providers\": [\"claude-code\"], \"source\": \"model-routing\" },\n  \"start\": { \"ref\": \"prep-checks\", \"commit\": \"1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b\", \"source\": \"flag\" },\n  \"target\": { \"branch\": \"prep-checks\", \"source\": \"flag\" }\n}"
+    },
+    {
+      "surface": "cli: phax publish-pr and phax finding fix|post (target read from the run)",
+      "summary": "Publishing and fixing findings use the target the run recorded, so you no longer need `publish.baseBranch` set for the whole review.",
+      "binding": "normative",
+      "before": "# phax.local.json kept for the whole review\n{ \"publish\": { \"baseBranch\": \"prep-checks\" } }\n$ phax publish-pr checks-pass\nRun \"main/checks-pass\" published: https://github.com/o/r/pull/412 (base prep-checks)",
+      "after": "# no configuration edit\n$ phax publish-pr checks-pass\nRun \"main/checks-pass\" published: https://github.com/o/r/pull/412 (base prep-checks)\n$ phax finding fix checks-pass F3\n... searches prep-checks, then phax/checks-pass"
+    }
+  ],
+  "nonGoals": [
+    "Rebasing or merging a run onto a start or target that has moved.",
+    "Opening, updating or merging the target branch's own pull request, before or after the run's pull request merges.",
+    "Runs whose pull request targets more than one branch.",
+    "Changing the start or target of a run that has already started: a run started without `--from` or `--base` keeps the start and target it resolved.",
+    "Changing how the dirty-tree check works: `--from` does not lift or extend it.",
+    "Back-compat for runs written before this change: a run-status.json without `start` and `target` is read by its own frozen shape, and phax does not write it back with the new fields filled in."
+  ],
+  "acceptanceCriteria": [
+    {
+      "id": "ac-from-branch",
+      "name": "Run starts from a named branch without a checkout switch",
+      "given": "a repository whose main checkout has `main` checked out and a branch `prep-checks`, one commit ahead, that is checked out in a linked worktree",
+      "when": "`phax run --plan <plan> --from prep-checks` runs",
+      "then": "the run branch is created at `prep-checks`'s tip, and the main checkout still has `main` checked out, as does the linked worktree still have `prep-checks`",
+      "refs": [
+        "from-option"
+      ]
+    },
+    {
+      "id": "ac-from-sha",
+      "name": "Run starts from a commit",
+      "given": "a repository with a commit `1a2b3c4` that no branch tip points at",
+      "when": "`phax run --plan <plan> --from 1a2b3c4` runs",
+      "then": "the run branch is created at that commit, and run-status.json records the start as the ref `1a2b3c4` with its full sha and the source `flag`",
+      "refs": [
+        "from-option",
+        "record"
+      ]
+    },
+    {
+      "id": "ac-from-default",
+      "name": "No --from keeps today's start",
+      "given": "a main checkout with `feature-x` checked out",
+      "when": "`phax run --plan <plan>` runs",
+      "then": "the run branch is created at `feature-x`'s tip, and run-status.json records the start with the source `checkout`",
+      "refs": [
+        "from-default",
+        "record"
+      ]
+    },
+    {
+      "id": "ac-from-unresolvable",
+      "name": "Unresolvable --from is refused before the run is named",
+      "given": "no ref named `prep-chekcs` in the repository",
+      "when": "`phax run --plan <plan> --from prep-chekcs` runs, with and without `--dry-run`",
+      "then": "it exits non-zero with a message naming `prep-chekcs`, and no run folder, registry entry or `phax/` branch exists afterwards",
+      "refs": [
+        "from-unresolvable"
+      ]
+    },
+    {
+      "id": "ac-base-flag",
+      "name": "--base overrides the configuration",
+      "given": "`publish.baseBranch` set to `main` in phax.json",
+      "when": "`phax run --plan <plan> --from prep-checks --base prep-checks` runs to review and `phax publish-pr <run>` runs",
+      "then": "the pull request is opened against `prep-checks`, and run-status.json records the target `prep-checks` with the source `flag`",
+      "refs": [
+        "base-option",
+        "record",
+        "readers-use-record"
+      ]
+    },
+    {
+      "id": "ac-base-default",
+      "name": "No --base resolves the target at start",
+      "given": "no `publish.baseBranch`, and a remote whose default branch is `main`",
+      "when": "`phax run --plan <plan>` starts",
+      "then": "run-status.json records the target `main` with the source `remote-default` before the first phase starts",
+      "refs": [
+        "base-default",
+        "record"
+      ]
+    },
+    {
+      "id": "ac-config-change-ignored",
+      "name": "A configuration change after the start does not move the target",
+      "given": "a run in review whose recorded target is `prep-checks`",
+      "when": "`publish.baseBranch` is set to `main` in phax.local.json and then `phax publish-pr <run>`, `phax finding fix <run> <id>` and `phax finding post <run>` run",
+      "then": "the pull request targets `prep-checks`, and the fix commands search `prep-checks` as the base branch",
+      "refs": [
+        "readers-use-record"
+      ]
+    },
+    {
+      "id": "ac-two-runs",
+      "name": "Two open runs with different targets",
+      "given": "one run started with `--base prep-checks` and another with no `--base`, in a repository whose default branch is `main`",
+      "when": "both reach review and `phax publish-pr` runs for each",
+      "then": "the first pull request targets `prep-checks` and the second targets `main`, with no configuration edit in between",
+      "refs": [
+        "readers-use-record",
+        "base-option",
+        "base-default"
+      ]
+    },
+    {
+      "id": "ac-resume-start",
+      "name": "Resume keeps the recorded start",
+      "given": "a run started with `--from prep-checks` and paused after phase-01, after which `prep-checks` gains a commit",
+      "when": "`phax resume <run>` runs",
+      "then": "later phases build on the run's own commits from the recorded start commit, and none of the commits `prep-checks` gained after the start is in the run's branches",
+      "refs": [
+        "resume-keeps-start"
+      ]
+    },
+    {
+      "id": "ac-print-dry-run",
+      "name": "Dry run prints start and target",
+      "given": "a plan and a branch `prep-checks`",
+      "when": "`phax run --plan <plan> --from prep-checks --base prep-checks --dry-run` runs",
+      "then": "its output holds the lines `Start: prep-checks at <abbreviated sha> (--from)` and `Target: prep-checks (--base)`",
+      "refs": [
+        "print"
+      ]
+    },
+    {
+      "id": "ac-print-run",
+      "name": "Run prints start and target before any phase",
+      "given": "a plan and no `--from` or `--base`, with `main` checked out and `publish.baseBranch` unset",
+      "when": "`phax run --plan <plan>` runs",
+      "then": "its output, after the `Run:` line and before the first phase's output, holds `Start: main at <abbreviated sha> (checked out)` and `Target: main (remote default)`",
+      "refs": [
+        "print"
+      ]
+    },
+    {
+      "id": "ac-foreign-count",
+      "name": "Foreign commits are counted",
+      "given": "`prep-checks` three commits ahead of `main`, and `publish.baseBranch` set to `main`",
+      "when": "`phax run --plan <plan> --from prep-checks --dry-run` runs",
+      "then": "its output says the pull request will carry 3 commits that are not the run's; and with `--base prep-checks` added, no such line is printed",
+      "refs": [
+        "foreign-count"
+      ]
+    },
+    {
+      "id": "ac-freshness-start",
+      "name": "Freshness is judged against the start",
+      "given": "a plan approved against a baseline on `prep-checks`, a footprint file changed on `main` since that baseline but not on `prep-checks`, and `main` checked out",
+      "when": "`phax run --plan <plan> --from prep-checks` runs",
+      "then": "the plan is judged fresh and the run starts; and when the footprint file changes on `prep-checks` instead, the run is refused with a message naming `prep-checks` and its abbreviated commit",
+      "refs": [
+        "freshness-at-start"
+      ]
+    },
+    {
+      "id": "ac-review-diff",
+      "name": "Review of a stacked run reads only the run's change",
+      "given": "a run started with `--from prep-checks`, where `prep-checks` is three commits ahead of `main`, and the run made one commit",
+      "when": "the review commands read the run's change",
+      "then": "the change holds only the run's commit's files, never the files of `prep-checks`'s three commits",
+      "refs": [
+        "review-diff"
+      ]
+    },
+    {
+      "id": "ac-after-merge",
+      "name": "Nothing more after a stacked merge",
+      "given": "a stacked run whose pull request has merged into `prep-checks`",
+      "when": "the run is completed as any merged run is",
+      "then": "phax makes no call that opens, updates or merges a pull request for `prep-checks`",
+      "refs": [
+        "after-merge"
+      ]
+    }
+  ],
+  "openQuestions": [
+    {
+      "id": "q-config",
+      "question": "When `--from` names a start other than the checked-out branch, whose `phax.json`, gate profile and protected paths govern the run: the main checkout's, or the ones at the start commit?",
+      "options": [
+        {
+          "id": "main-checkout",
+          "label": "The main checkout's, as today; the dry run and the first lines say when `phax.json` at the start differs from the main checkout's",
+          "abandons": "a starting branch that changes its own gate profile or protected paths runs under the main checkout's, so the preparatory change to the gates is not in force for the run built on it"
+        },
+        {
+          "id": "start-commit",
+          "label": "The start commit's tracked `phax.json`, with the main checkout's untracked `phax.local.json` and the global overlay applied over it",
+          "abandons": "one place to read the configuration from: the snapshot mixes a committed file from one commit with untracked overlays from the checkout, and a protected-paths entry can be lifted by a branch the operator did not review"
+        }
+      ],
+      "recommendation": "main-checkout",
+      "rationale": "Protected paths are the operator's guard. Reading them from a commit lets whatever branch the run starts from rewrite the guard, which is the exact thing the guard prevents. Losing the starting branch's gate changes is the smaller loss, and printing the difference makes it visible. An operator who wants those gates can lift them through the existing guard-lift path."
+    },
+    {
+      "id": "q-unpushed",
+      "question": "At publish time, what does phax do when the remote does not have the target branch, typically a stacked run's local-only starting branch?",
+      "options": [
+        {
+          "id": "refuse",
+          "label": "Refuse to publish, naming the branch and the `git push` to run, and leave the run in review",
+          "abandons": "one-command publishing of a stacked run: the operator has to push the base branch by hand before `phax publish-pr` succeeds"
+        },
+        {
+          "id": "push-base",
+          "label": "Push the target branch along with the run's branch, then open the pull request",
+          "abandons": "phax's rule of pushing only branches it created: it would publish the operator's own branch, possibly unfinished work, as a side effect"
+        }
+      ],
+      "recommendation": "refuse",
+      "rationale": "The target branch belongs to the operator, and pushing it publishes their work without being asked. A clear refusal costs one manual push, and the run stays in review, ready to retry."
+    },
+    {
+      "id": "q-moved",
+      "question": "When the start's ref or the target gained or lost commits after the run began, what does the publish step do?",
+      "options": [
+        {
+          "id": "note",
+          "label": "Publish, and print the current count of foreign commits whenever it is not zero",
+          "abandons": "protection against a target that was rewritten under the run: a pull request carrying foreign commits still opens, though it is announced"
+        },
+        {
+          "id": "refuse-foreign",
+          "label": "Refuse to publish while the start is not contained in the target's current tip, unless the run was stacked from the start (`--from` equal to `--base`)",
+          "abandons": "publishing a run whose target was force-pushed or rebased: the operator must rebase the run by hand, which is out of scope for phax"
+        }
+      ],
+      "recommendation": "note",
+      "rationale": "A target that only gained commits is harmless, since the pull request diff is still the run's own change. Refusing would block the common case to catch the rare rewrite. Printing the foreign-commit count catches the rewrite at the moment it matters, without stranding the run."
+    },
+    {
+      "id": "q-default-target",
+      "question": "Without `--base` or `publish.baseBranch`, how does `phax run` resolve the remote's default branch at the start, given that publish asks GitHub today and the fix commands fall back to `main`?",
+      "options": [
+        {
+          "id": "local-then-github",
+          "label": "From the remote's HEAD as the repository knows it locally; failing that, ask GitHub; refuse the run start when neither answers and the publish step would open a pull request",
+          "abandons": "starting a run offline in a repository whose remote HEAD was never fetched: it is refused rather than started with a guessed target"
+        },
+        {
+          "id": "fallback-main",
+          "label": "From the remote's HEAD as known locally, else `main`, never asking GitHub",
+          "abandons": "a correct target in repositories whose default branch is not `main` and whose remote HEAD is not known locally: their pull requests target `main` silently"
+        }
+      ],
+      "recommendation": "local-then-github",
+      "rationale": "The record exists so the target is right and is decided once. A silently guessed `main` brings back the very mismatch this spec removes. Refusing only when a pull request would be opened keeps runs in repositories without a remote working."
+    }
+  ],
+  "arbitratedQuestions": [],
+  "planningNote": {
+    "settled": [
+      "Two separate options, `--from` and `--base`. A single option meaning both would put the stacked shape back into the configuration, and the stacked shape is the case that prompted this spec.",
+      "Start and target are required fields of a new run-status.json shape. Runs written before it are read by their frozen shape and are never written back with the fields filled in.",
+      "Plan freshness is judged against the start commit.",
+      "The review reads the run's change from the recorded start commit, as it already does through the first phase's `base`. For a stacked run (`--from` equal to `--base`) that commit is the merge base with the target until the target moves, so reading from the start commit and reading from the target give the same change.",
+      "After a stacked pull request merges, phax owes nothing more for the target branch."
+    ],
+    "open": [
+      "q-config, q-unpushed, q-moved and q-default-target (§9).",
+      "The exact flag spellings and the run-status.json field names (§6, indicative).",
+      "Which exit code refuses an unresolvable `--from`, chosen from the existing refusal codes."
+    ],
+    "constraints": [
+      "tests/integration/gitProcessBudget.test.ts (18 git processes for one phase start, phase commit and record write) and tests/integration/phaseGitReads.test.ts must pass unchanged. Resolving the start happens once per run, at run-branch creation; if it adds any git process at phase start or phase commit, the plan must name that process and say why.",
+      "Every reader of the target (`publishRun`, `baseBranchOf` in the fix commands, the finding listing behind `phax finding post`, `phax resume`) must stop reading `publish.baseBranch` from the configuration of the day for a run that has a recorded target. `phax publish-pr` today passes the configuration of the day's `config.publish` to the publish step.",
+      "The start must be resolved and checked before the run is named, along with the other preflights, so that a refusal leaves no run folder, registry entry or branch behind.",
+      "The run's configuration snapshot and `phax resume --reload-config` keep their current meaning. Reloading the configuration never changes a run's recorded start or target.",
+      "The phase-handoff changes (`phase-handoff-answered`) altered what a phase commits after its gate. The first phase's `base` must stay the run's start commit so that the review diff keeps excluding those commits correctly."
+    ]
+  },
+  "docsPage": {
+    "kind": "page",
+    "page": "docs/stacked-runs.md",
+    "reader": "An operator who has to land a change in two steps, as a preparatory branch and then a run built on top of it, and wants to know where the run starts, what its pull request targets, and what phax does and does not do once that pull request merges.",
+    "example": "$ phax run --plan docs/plans/2611201200-checks-pass-plan.md --from prep-checks --base prep-checks --dry-run\nRun: main/checks-pass\nStart: prep-checks at 1a2b3c4 (--from)\nTarget: prep-checks (--base)\n..."
+  }
+}
