@@ -199,14 +199,34 @@ describe("a phax do run", { timeout: 120_000 }, () => {
   // ac-shorthand-equivalent
   it("gives the shorthand and a --task call on its do-task.json equal tasks and plans", async () => {
     world.agentWrites(DOES_THE_TASK);
-    const shorthand = await world.call([...SHORTHAND, "--by", "operator"], headless);
+    const intent = "Export invoices as CSV\n\nUse the ledger's minor units.";
+    const shorthand = await world.call(
+      [
+        "do",
+        intent,
+        "--files",
+        `${EXPORT},${EXPORT_DOC}`,
+        "--gate",
+        "standard",
+        "--by",
+        "operator",
+      ],
+      headless,
+    );
     expect(shorthand.code, shorthand.stderr).toBe(0);
     const first = runOf(shorthand);
     const firstTask = world.runFile(first, "do-task.json") ?? "";
-    expect(JSON.parse(firstTask)).toMatchObject({
+    const built = jsonObjectOf(firstTask);
+    // Title and commit subject from the intent's first line, the whole intent as intent and body.
+    expect(built["title"]).toBe("Export invoices as CSV");
+    expect(built["intent"]).toBe(intent);
+    expect(built["commit"]).toEqual({ subject: "Export invoices as CSV", body: intent });
+    // The phase commit takes them: its subject the first line, its body the whole intent.
+    const commit = world.phaseCommit(first);
+    expect(world.git("log", "-1", "--format=%s", commit).trim()).toBe("Export invoices as CSV");
+    expect(world.git("log", "-1", "--format=%b", commit).startsWith(`${intent}\n`)).toBe(true);
+    expect(built).toMatchObject({
       $schema: currentSchemaUrl("do-task"),
-      title: "Export invoices as CSV",
-      intent: "Export invoices as CSV",
       gateProfile: "standard",
       model: null,
       effort: null,
