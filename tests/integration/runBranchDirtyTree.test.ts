@@ -103,7 +103,7 @@ function makeConfig(): ResolvedConfig {
 }
 
 describe("phax run — a dirty tree is refused by the fresh-run preflight, not at branch creation", () => {
-  it("the fresh-run preflight refuses a dirty tree with exit 3 and today's sentence, asking git only isClean", async () => {
+  it("the fresh-run preflight refuses a dirty tree with exit 3 and today's sentence, asking git only workingTreeStatus", async () => {
     const plan = makePlan();
     const config = makeConfig();
     const fakeGit = makeFakeGit();
@@ -127,6 +127,7 @@ describe("phax run — a dirty tree is refused by the fresh-run preflight, not a
           namespace: "test-project",
           allowSkillEdits: false,
           allowDirty: false,
+          untrackedInput: null,
           hold: { kind: "none" },
         }).pipe(
           Effect.provide(makeFakeFileSystem().layer),
@@ -142,7 +143,7 @@ describe("phax run — a dirty tree is refused by the fresh-run preflight, not a
       expect(preflight.failure.message).toBe(DIRTY_MESSAGE);
       expect(exitCodeForError(preflight.failure)).toBe(3);
     }
-    expect(fakeGit.impl.calls).toEqual([{ method: "isClean", repo: REPO_ROOT }]);
+    expect(fakeGit.impl.calls).toEqual([{ method: "workingTreeStatus", repo: REPO_ROOT }]);
   });
 
   it("branch creation does not re-check the tree: a tree that turned dirty after the preflight gets its run branch", async () => {
@@ -154,7 +155,7 @@ describe("phax run — a dirty tree is refused by the fresh-run preflight, not a
     );
 
     expect(branch).toBe("phax/dirty-run");
-    expect(fakeGit.impl.calls.filter((c) => c.method === "isClean")).toEqual([]);
+    expect(fakeGit.impl.calls.filter((c) => c.method === "workingTreeStatus")).toEqual([]);
     expect(fakeGit.impl.calls.filter((c) => c.method === "createBranch")).toHaveLength(1);
   });
 });

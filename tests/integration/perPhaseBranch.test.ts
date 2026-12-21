@@ -684,8 +684,8 @@ describe("executePlan — per-phase branch regression", () => {
     ).toBe(true);
 
     // On resume from startIndex=1, prepareRunBranch is NOT called, and no working tree is checked.
-    const isCleanCalls = fakeGit.impl.calls.filter((c) => c.method === "isClean");
-    expect(isCleanCalls).toHaveLength(0);
+    const statusCalls = fakeGit.impl.calls.filter((c) => c.method === "workingTreeStatus");
+    expect(statusCalls).toHaveLength(0);
 
     // createBranch only for phase-02, branching off phase-01.
     const createBranchCalls = fakeGit.impl.calls.filter(

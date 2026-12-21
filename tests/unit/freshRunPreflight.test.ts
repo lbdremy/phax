@@ -122,6 +122,7 @@ function makeInput(overrides: Partial<FreshRunPreflightInput> = {}): FreshRunPre
     namespace: NAMESPACE,
     allowSkillEdits: false,
     allowDirty: false,
+    untrackedInput: null,
     hold: { kind: "none" },
     home: testHome("/fake-home/.phax"),
     ...overrides,

@@ -3,6 +3,7 @@ import {
   parseDirtyPaths,
   parseRefList,
   parseRevListCount,
+  parseStatusZ,
   parseWorktreeListPorcelain,
 } from "../../../src/schemas/git.js";
 
@@ -111,5 +112,26 @@ describe("parseDirtyPaths", () => {
   it("parses multiple lines", () => {
     const output = " M src/foo.ts\n?? src/new.ts\nR  old.ts -> new.ts\n";
     expect(parseDirtyPaths(output)).toEqual(["src/foo.ts", "src/new.ts", "old.ts", "new.ts"]);
+  });
+});
+
+describe("parseStatusZ", () => {
+  it("returns an empty array for empty output", () => {
+    expect(parseStatusZ("")).toEqual([]);
+  });
+
+  it("parses each entry's status and path, as -z leaves them unquoted", () => {
+    expect(parseStatusZ(' M src/foo.ts\0?? docs/a"b.md\0A  new.ts\0')).toEqual([
+      { status: " M", path: "src/foo.ts" },
+      { status: "??", path: 'docs/a"b.md' },
+      { status: "A ", path: "new.ts" },
+    ]);
+  });
+
+  it("names a rename by its new path and skips the record of its old one", () => {
+    expect(parseStatusZ("R  new.ts\0old.ts\0?? task.json\0")).toEqual([
+      { status: "R ", path: "new.ts" },
+      { status: "??", path: "task.json" },
+    ]);
   });
 });

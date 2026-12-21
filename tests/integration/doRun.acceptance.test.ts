@@ -461,6 +461,8 @@ describe("a phax do run", { timeout: 120_000 }, () => {
     world.setAssignments([
       { kind: "globs", globs: ["**"], model, effort: { min: "medium", max: "high" } },
     ]);
+    // The shorthand reads no task file, so an untracked task.json would leave the tree dirty.
+    world.repo.removeFile("task.json");
     const catalog = await world.call([...SHORTHAND, "--by", "operator"], headless);
     expect(catalog.code, catalog.stderr).toBe(0);
     const catalogRun = runOf(catalog);

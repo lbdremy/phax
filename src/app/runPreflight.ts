@@ -820,6 +820,9 @@ export interface FreshRunPreflightInput extends RunnablePlanChecksInput {
   readonly namespace: string;
   readonly allowSkillEdits: boolean;
   readonly allowDirty: boolean;
+  /** The path from the root of a caller's input file that the clean-tree check leaves out while
+   *  it is untracked (`phax do --task <file>`'s), or null. */
+  readonly untrackedInput: string | null;
   /** What `--hold` asked for; resolved after the shared set, not part of it. */
   readonly hold: HoldRequest;
   readonly priorityOverride?: NonEmptyArray<ProviderId> | undefined;
@@ -920,7 +923,7 @@ export const freshRunPreflight = definePreflight<FreshRunClearanceFields, "Fresh
         );
       }
 
-      yield* checkCleanWorkingTree(input.config.repoRoot, input.allowDirty);
+      yield* checkCleanWorkingTree(input.config.repoRoot, input.allowDirty, input.untrackedInput);
 
       return { cleared, hold: resolved.hold, shortName };
     }),

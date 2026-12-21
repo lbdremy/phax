@@ -1,7 +1,24 @@
+import type { StatusEntry } from "../domain/workingTree.js";
 import type { GitTreeEntry, GitWorktreeEntry } from "../ports/git.js";
 
 export function isPortcelainClean(output: string): boolean {
   return output.trim() === "";
+}
+
+// `git status --porcelain -z` emits one NUL-terminated record per entry, "XY PATH" with the path
+// raw (no C-quoting). A rename or copy (X or Y is R or C) is followed by one more record holding
+// its old path, which is skipped: the entry names the new path.
+export function parseStatusZ(output: string): readonly StatusEntry[] {
+  const entries: StatusEntry[] = [];
+  const records = output.split("\0");
+  for (let i = 0; i < records.length; i++) {
+    const record = records[i] ?? "";
+    if (record.length < 4) continue;
+    const status = record.slice(0, 2);
+    entries.push({ status, path: record.slice(3) });
+    if (/[RC]/.test(status)) i++;
+  }
+  return entries;
 }
 
 // `git ls-tree -r -z` emits one NUL-terminated record per blob:

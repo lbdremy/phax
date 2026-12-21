@@ -486,6 +486,7 @@ function runRunCommand(call: RunCall, deps: RunDeps): Effect.Effect<RunAnswer, R
         namespace,
         allowSkillEdits: flags.allowSkillEdits ?? false,
         allowDirty: flags.allowDirty ?? false,
+        untrackedInput: null,
         hold: holdRequest,
         priorityOverride,
         home,

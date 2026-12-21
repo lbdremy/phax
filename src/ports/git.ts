@@ -3,6 +3,7 @@ import type { BranchName, WorktreePath } from "../domain/branded.js";
 import type { ChangedPath } from "../domain/interactive/worktreeChange.js";
 import type { NameStatusEntry } from "../domain/reconciliation/types.js";
 import type { ProtectedObservation } from "../domain/security/protectedPaths.js";
+import type { StatusEntry } from "../domain/workingTree.js";
 
 export class GitError extends Data.TaggedError("GitError")<{
   message: string;
@@ -105,7 +106,13 @@ interface CommitOptions {
 }
 
 export interface GitOps {
-  isClean(repo: string): Effect.Effect<boolean, GitError>;
+  /**
+   * The working tree's changes, one entry per path (`git status --porcelain -z
+   * --untracked-files=all`): every untracked file is listed by its own path,
+   * never folded into its directory, and a rename by its new path. Empty when
+   * the tree is clean.
+   */
+  workingTreeStatus(repo: string): Effect.Effect<readonly StatusEntry[], GitError>;
   currentBranch(repo: string): Effect.Effect<BranchName, GitError>;
   createBranch(branch: BranchName, from: BranchName, repo: string): Effect.Effect<void, GitError>;
   branchExists(branch: BranchName, repo: string): Effect.Effect<boolean, GitError>;

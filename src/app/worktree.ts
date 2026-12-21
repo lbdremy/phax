@@ -10,6 +10,7 @@ import {
   WorktreeCreationError,
 } from "../domain/errors.js";
 import { runKey } from "../domain/runRef.js";
+import { treeIsClean } from "../domain/workingTree.js";
 import { ensurePhaxContextDir, PHAX_CONTEXT_DIR, writePhaxContextFile } from "./phaxContext.js";
 
 const FULL_COMMIT_SHA = /^[0-9a-f]{40}([0-9a-f]{24})?$/;
@@ -77,18 +78,21 @@ export function preparePhaseBranch(
 }
 
 /**
- * Refuse a dirty working tree unless `allowDirty`. Read-only: it only asks
- * `git.isClean`, and makes no git call at all when `allowDirty` is set.
+ * Refuse a dirty working tree unless `allowDirty`. `untrackedInput` is the
+ * path from the root of a caller's input file that may stay untracked (`phax
+ * do --task <file>`'s), or null. Read-only: it only asks
+ * `git.workingTreeStatus`, and makes no git call at all when `allowDirty` is set.
  */
 export function checkCleanWorkingTree(
   repoRoot: string,
   allowDirty: boolean,
+  untrackedInput: string | null,
 ): Effect.Effect<void, UnsafeGitStateError | GitError, Git> {
   if (allowDirty) return Effect.void;
   return Effect.gen(function* () {
     const git = yield* Git;
-    const clean = yield* git.isClean(repoRoot);
-    if (!clean) {
+    const entries = yield* git.workingTreeStatus(repoRoot);
+    if (!treeIsClean(entries, untrackedInput)) {
       return yield* Effect.fail(
         new UnsafeGitStateError({
           message: [
