@@ -946,11 +946,11 @@ describe("runPreflights: assignment-bounds", () => {
 });
 
 describe("checkCleanWorkingTree", () => {
-  it("refuses a dirty tree with the unchanged message and only asks isClean", async () => {
+  it("refuses a dirty tree with the unchanged message and only asks workingTreeStatus", async () => {
     const git = makeFakeGit();
     git.impl.setRepoIsClean(false);
     const result = await Effect.runPromise(
-      Effect.result(checkCleanWorkingTree(REPO_ROOT, false).pipe(Effect.provide(git.layer))),
+      Effect.result(checkCleanWorkingTree(REPO_ROOT, false, null).pipe(Effect.provide(git.layer))),
     );
     expect(Result.isFailure(result)).toBe(true);
     if (Result.isFailure(result)) {
@@ -959,21 +959,23 @@ describe("checkCleanWorkingTree", () => {
         "the working tree is not clean\nhelp: commit or stash the changes, or pass `--allow-dirty`",
       );
     }
-    expect(git.impl.calls).toEqual([{ method: "isClean", repo: REPO_ROOT }]);
+    expect(git.impl.calls).toEqual([{ method: "workingTreeStatus", repo: REPO_ROOT }]);
   });
 
   it("passes a clean tree", async () => {
     const git = makeFakeGit();
     await Effect.runPromise(
-      checkCleanWorkingTree(REPO_ROOT, false).pipe(Effect.provide(git.layer)),
+      checkCleanWorkingTree(REPO_ROOT, false, null).pipe(Effect.provide(git.layer)),
     );
-    expect(git.impl.calls).toEqual([{ method: "isClean", repo: REPO_ROOT }]);
+    expect(git.impl.calls).toEqual([{ method: "workingTreeStatus", repo: REPO_ROOT }]);
   });
 
   it("makes no git call with allowDirty", async () => {
     const git = makeFakeGit();
     git.impl.setRepoIsClean(false);
-    await Effect.runPromise(checkCleanWorkingTree(REPO_ROOT, true).pipe(Effect.provide(git.layer)));
+    await Effect.runPromise(
+      checkCleanWorkingTree(REPO_ROOT, true, null).pipe(Effect.provide(git.layer)),
+    );
     expect(git.impl.calls).toEqual([]);
   });
 });
@@ -993,6 +995,7 @@ function makeFreshInput(overrides: Partial<FreshRunPreflightInput> = {}): FreshR
     namespace: NAMESPACE,
     allowSkillEdits: false,
     allowDirty: false,
+    untrackedInput: null,
     hold: { kind: "none" },
     home: HOME,
     ...overrides,
@@ -1057,7 +1060,7 @@ describe("freshRunPreflight", () => {
     expect(git.impl.calls).toEqual([]);
   });
 
-  it("refuses a dirty tree last, asking git only isClean", async () => {
+  it("refuses a dirty tree last, asking git only workingTreeStatus", async () => {
     const git = makeFakeGit();
     git.impl.setRepoIsClean(false);
     const result = await runFresh(makeFreshInput(), undefined, git);
@@ -1068,7 +1071,7 @@ describe("freshRunPreflight", () => {
         "the working tree is not clean\nhelp: commit or stash the changes, or pass `--allow-dirty`",
       );
     }
-    expect(git.impl.calls).toEqual([{ method: "isClean", repo: REPO_ROOT }]);
+    expect(git.impl.calls).toEqual([{ method: "workingTreeStatus", repo: REPO_ROOT }]);
   });
 
   it("skips the clean-tree check with allowDirty", async () => {

@@ -11,7 +11,7 @@
 // every check passed, is doRun's (src/app/doRun.ts), which runs `phax run`'s path. Its pauses and
 // stops are answered as `phax run` answers them, and its review with the phase's accepted handoff
 // and its gaps.
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { Data, Effect, Layer, Result } from "effect";
 import * as Schema from "effect/Schema";
 import { doRun } from "../../app/doRun.js";
@@ -209,6 +209,10 @@ function runDo(call: DoInvocation, deps: RunDeps): Effect.Effect<RunAnswer, DoCo
               document: call.task,
               text: call.document.text,
               input: call.document.origin.kind === "stdin" ? "task-stdin" : "task-file",
+              file:
+                call.document.origin.kind === "file"
+                  ? resolve(cwd, call.document.origin.path)
+                  : null,
             },
       intent: call.intent,
       flags: call.flags,

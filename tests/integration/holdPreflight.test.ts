@@ -123,6 +123,7 @@ async function preflight(hold: HoldRequest, plan: PhaxPlan = makePlan()) {
     namespace: NAMESPACE,
     allowSkillEdits: false,
     allowDirty: false,
+    untrackedInput: null,
     hold,
   };
   const result = await Effect.runPromise(

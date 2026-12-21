@@ -69,6 +69,8 @@ describe("phax do before a run is named", () => {
       headless,
     );
     expect(fromFile.code, fromFile.stderr).toBe(0);
+    // A task on stdin leaves no file out of the clean-tree check, so task.json goes first.
+    repo.removeFile("task.json");
     const fromStdin = await repo.doCall(
       ["do", "--task", "-", "--by", "operator", "--dry-run", "--json"],
       { stdin: bytes, terminal: false },
@@ -83,6 +85,40 @@ describe("phax do before a run is named", () => {
 
     const onTerminal = await repo.doCall(["do", "--task", "-", "--by", "operator"], attended);
     expect(onTerminal.code).toBe(64);
+    expect(repo.created()).toEqual(NOTHING_CREATED);
+  });
+
+  // The --task file is the caller's input, not a change to the repository.
+  it("leaves out the untracked --task file from the clean-tree check, and nothing else", async () => {
+    repo.writeTask(repo.taskDocument());
+    const dryRun = ["--by", "operator", "--dry-run", "--json"];
+
+    const alone = await repo.doCall(["do", "--task", "task.json", ...dryRun], headless);
+    expect(alone.code, alone.stderr).toBe(0);
+
+    repo.writeUntracked("notes.txt", "draft\n");
+    const second = await repo.doCall(["do", "--task", "task.json", ...dryRun], headless);
+    expect(second.code, second.stderr).toBe(3);
+    expect(second.stderr).toContain("the working tree is not clean");
+  });
+
+  it("counts the task file as dirty when it comes on stdin or is tracked and modified", async () => {
+    repo.writeTask(repo.taskDocument());
+    const bytes = JSON.stringify(repo.taskDocument(), null, 2);
+    const dryRun = ["--by", "operator", "--dry-run", "--json"];
+
+    const piped = await repo.doCall(["do", "--task", "-", ...dryRun], {
+      stdin: bytes,
+      terminal: false,
+    });
+    expect(piped.code, piped.stderr).toBe(3);
+    expect(piped.stderr).toContain("the working tree is not clean");
+
+    repo.commitFile("task.json");
+    repo.writeTask(repo.taskDocument({ title: "Export invoices as CSV, edited" }));
+    const modified = await repo.doCall(["do", "--task", "task.json", ...dryRun], headless);
+    expect(modified.code, modified.stderr).toBe(3);
+    expect(modified.stderr).toContain("the working tree is not clean");
     expect(repo.created()).toEqual(NOTHING_CREATED);
   });
 

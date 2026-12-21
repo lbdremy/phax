@@ -37,6 +37,7 @@ import type { ProviderId } from "../domain/routing/types.js";
 import { nextAvailableShortName, runKey } from "../domain/runRef.js";
 import { effectiveProtectedList } from "../domain/security/protectedPaths.js";
 import type { SecurityMode } from "../domain/security/types.js";
+import { repositoryPath } from "../domain/workingTree.js";
 import { FileSystem } from "../ports/fs.js";
 import { Git, type GitError } from "../ports/git.js";
 import type { Shell } from "../ports/shell.js";
@@ -58,6 +59,8 @@ interface TaskFromFlag {
   readonly document: DoTaskFile;
   readonly text: string;
   readonly input: Exclude<DoInput, "arguments">;
+  /** The absolute path of the file `--task` named, or null when the task came on stdin. */
+  readonly file: string | null;
 }
 
 /** The flags of a `phax do` call, as the runner decoded them. */
@@ -460,6 +463,11 @@ export function prepareDoTask(
       namespace: config.namespace,
       allowSkillEdits: false,
       allowDirty: flags.allowDirty ?? false,
+      // The task file is the caller's input: untracked in the repository, it leaves the tree clean.
+      untrackedInput:
+        given.kind === "task" && given.task.file !== null
+          ? repositoryPath(config.repoRoot, given.task.file)
+          : null,
       hold: { kind: "none" },
       priorityOverride,
       home: call.home,

@@ -49,6 +49,7 @@ import {
   parseLsTreeZ,
   parseRefList,
   parseRevListCount,
+  parseStatusZ,
   parseWorktreeListPorcelain,
 } from "../schemas/git.js";
 import { parseNameStatus } from "../domain/reconciliation/parseNameStatus.js";
@@ -1240,9 +1241,9 @@ const invalidateGuard = Effect.flatMap(CurrentWorktreeGuard, (guard) =>
 );
 
 const nodeGitOps: GitOps = {
-  isClean: (repo) =>
-    gitRun(["status", "--porcelain"], repo).pipe(
-      Effect.map(({ stdout }) => isPortcelainClean(stdout)),
+  workingTreeStatus: (repo) =>
+    gitRun(["status", "--porcelain", "-z", "--untracked-files=all"], repo).pipe(
+      Effect.map(({ stdout }) => parseStatusZ(stdout)),
     ),
 
   currentBranch: (repo) =>

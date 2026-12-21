@@ -1,11 +1,11 @@
 import {
-  appendFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
   realpathSync,
+  rmSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -104,7 +104,7 @@ export interface DoRepo {
   /** The state root phax.json names. */
   readonly stateRoot: string;
   /** Writes task.json at the repository root, a document as two-space JSON or a text as it is,
-   *  and returns its absolute path. task.json is excluded from git, so it leaves the tree clean. */
+   *  and returns its absolute path. task.json stays untracked, as a caller's task file does. */
   readonly writeTask: (task: TaskDocument | Record<string, unknown> | string) => string;
   /** The spec's task.json, stamped with the current do-task URL, `overrides` laid over it. */
   readonly taskDocument: (overrides?: Partial<TaskDocument>) => TaskDocument;
@@ -114,6 +114,10 @@ export interface DoRepo {
   readonly setAssignments: (bounds: ReadonlyArray<AssignmentBound>) => void;
   /** Writes a file in the working tree without committing it. */
   readonly writeUntracked: (rel: string, text: string) => void;
+  /** Commits the working tree's file at `rel`, as it is. */
+  readonly commitFile: (rel: string) => void;
+  /** Removes the working tree's file at `rel`. */
+  readonly removeFile: (rel: string) => void;
   /** `phax <argv>` through the runner's memory Io, from the repository root. `stdin` is what the
    *  runner reads for `--task -` and what the run's Terminal port reads (process.stdin, swapped
    *  for the call); `terminal` says whether stdin is a terminal for both. */
@@ -195,8 +199,6 @@ export function makeDoRepo(): DoRepo {
   write("pnpm-lock.yaml", "lockfileVersion: '9.0'\n");
   git("add", "-A");
   git("commit", "-q", "-m", "seed");
-  // task.json is the caller's input, not a change to the repository.
-  appendFileSync(join(repoDir, ".git", "info", "exclude"), "task.json\n");
 
   const taskDocument = (overrides: Partial<TaskDocument> = {}): TaskDocument => ({
     $schema: currentSchemaUrl("do-task"),
@@ -296,6 +298,11 @@ export function makeDoRepo(): DoRepo {
       commitConfig();
     },
     writeUntracked: write,
+    commitFile: (rel) => {
+      git("add", "--", rel);
+      git("commit", "-q", "-m", `add ${rel}`);
+    },
+    removeFile: (rel) => rmSync(join(repoDir, rel)),
     doCall,
     created,
     dispose: () => {

@@ -10,7 +10,7 @@
  * temporary state root and a temporary PHAX_HOME (no routing file: the real loader serves the
  * defaults). The counts are taken at the adapters: every FileSystem layer src/infra/fs.js builds
  * counts `exists` calls on the mcp.allow entry, and every Git layer src/infra/git.js builds counts
- * `isClean` calls. Everything else delegates to the real adapters. The provider backend is a fake
+ * `workingTreeStatus` calls. Everything else delegates to the real adapters. The provider backend is a fake
  * that writes each phase's planned file and its handoff.
  */
 import {
@@ -43,7 +43,7 @@ import {
 /** The mcp.allow entry, repository-relative, as phax.json lists it. */
 const MCP_ENTRY = "mcp/server.json";
 
-const counts = vi.hoisted(() => ({ mcpExists: 0, isClean: 0 }));
+const counts = vi.hoisted(() => ({ mcpExists: 0, workingTreeStatus: 0 }));
 
 /** Whether `path` names the mcp.allow entry, as given or resolved against a root. */
 const isMcpEntry = (path: string): boolean =>
@@ -80,7 +80,7 @@ vi.mock("../../src/infra/fs.js", async (importOriginal) => {
       wrap(actual.makeRootedNodeFileSystemLayer(root)),
   };
 });
-// Every Git layer counts `isClean`, the worktree guard it provides kept.
+// Every Git layer counts `workingTreeStatus`, the worktree guard it provides kept.
 vi.mock("../../src/infra/git.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../src/infra/git.js")>();
   const { Context, Effect: E, Layer } = await import("effect");
@@ -88,9 +88,9 @@ vi.mock("../../src/infra/git.js", async (importOriginal) => {
   type Ops = import("../../src/ports/git.js").GitOps;
   const counting = (ops: Ops): Ops => ({
     ...ops,
-    isClean: (repo) => {
-      counts.isClean += 1;
-      return ops.isClean(repo);
+    workingTreeStatus: (repo) => {
+      counts.workingTreeStatus += 1;
+      return ops.workingTreeStatus(repo);
     },
   });
   const wrap = (layer: import("effect").Layer.Layer<import("../../src/ports/git.js").Git>) =>
@@ -218,7 +218,7 @@ beforeEach(() => {
   origCwd = process.cwd();
   isolation = isolatePhaxHome();
   counts.mcpExists = 0;
-  counts.isClean = 0;
+  counts.workingTreeStatus = 0;
 });
 
 afterEach(() => {
@@ -249,7 +249,7 @@ describe("a fresh phax run clears its plan once", { timeout: 120_000 }, () => {
     home = realpathSync(mkdtempSync(join(tmpdir(), "phax-clears-once-home-")));
     process.chdir(r.repo);
     counts.mcpExists = 0;
-    counts.isClean = 0;
+    counts.workingTreeStatus = 0;
 
     const run = await phaxCall(["run", "--plan", "plan.md"], { env: { PHAX_HOME: home } });
 
@@ -262,9 +262,9 @@ describe("a fresh phax run clears its plan once", { timeout: 120_000 }, () => {
       expect(log).toContain("mark-gate.mjs");
       expect(log).not.toContain("fail-gate.mjs");
     }
-    expect({ mcpExists: counts.mcpExists, isClean: counts.isClean }).toEqual({
+    expect({ mcpExists: counts.mcpExists, workingTreeStatus: counts.workingTreeStatus }).toEqual({
       mcpExists: 1,
-      isClean: 1,
+      workingTreeStatus: 1,
     });
   });
 });

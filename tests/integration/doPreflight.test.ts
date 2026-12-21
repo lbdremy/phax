@@ -82,6 +82,7 @@ describe("phax do prepares a task", () => {
         document: { ...document, $schema: fromShorthand.document.$schema },
         text,
         input: "task-file",
+        file: join(repo.repoDir, "task.json"),
       },
       intent: undefined,
       flags: { by: "operator" },

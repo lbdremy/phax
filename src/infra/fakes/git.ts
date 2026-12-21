@@ -15,6 +15,7 @@ import {
 import type { ChangedPath } from "../../domain/interactive/worktreeChange.js";
 import type { NameStatusEntry } from "../../domain/reconciliation/types.js";
 import type { ProtectedObservation } from "../../domain/security/protectedPaths.js";
+import type { StatusEntry } from "../../domain/workingTree.js";
 
 // Deterministic 40-hex object id derived from bytes, so the fake round-trips
 // blobs and trees without a real hash. Not git-compatible; collision-free enough
@@ -56,7 +57,7 @@ export type GitCall =
   | { method: "recommit"; repo: string; commit: string; parent: string }
   | { method: "updateRef"; repo: string; ref: string; newSha: string; expectedOld: string | null }
   | { method: "fetchBranch"; repo: string; remote: string; branch: string }
-  | { method: "isClean"; repo: string }
+  | { method: "workingTreeStatus"; repo: string }
   | { method: "currentBranch"; repo: string }
   | { method: "createBranch"; branch: string; from: string; repo: string }
   | { method: "branchExists"; branch: string; repo: string }
@@ -131,7 +132,8 @@ export class FakeGitImpl implements GitOps {
   readonly cleanWorktrees = new Set<string>();
   readonly worktreeIsCleanQueue = new Map<string, boolean[]>();
   readonly diffNameStatusQueue = new Map<string, NameStatusEntry[]>();
-  isCleanDefault = true;
+  /** What `workingTreeStatus` answers: no entry while the repository is clean. */
+  repoStatus: readonly StatusEntry[] = [];
   activeBranch: BranchName = "main" as BranchName;
   readonly existingBranches = new Set<string>();
   readonly deletedBranches: { name: string; force: boolean; repo: string }[] = [];
@@ -147,8 +149,9 @@ export class FakeGitImpl implements GitOps {
     }
   }
 
+  /** A dirty repository holds one modified file. */
   setRepoIsClean(clean: boolean): void {
-    this.isCleanDefault = clean;
+    this.repoStatus = clean ? [] : [{ status: " M", path: "dirty.txt" }];
   }
 
   setActiveBranch(branch: BranchName): void {
@@ -199,9 +202,9 @@ export class FakeGitImpl implements GitOps {
     this.nextAddWorktreeError = stderr;
   }
 
-  isClean(repo: string): Effect.Effect<boolean, GitError> {
-    this.calls.push({ method: "isClean", repo });
-    return Effect.succeed(this.isCleanDefault);
+  workingTreeStatus(repo: string): Effect.Effect<readonly StatusEntry[], GitError> {
+    this.calls.push({ method: "workingTreeStatus", repo });
+    return Effect.succeed(this.repoStatus);
   }
 
   currentBranch(repo: string): Effect.Effect<BranchName, GitError> {

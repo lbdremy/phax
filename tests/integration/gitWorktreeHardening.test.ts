@@ -256,7 +256,9 @@ describe("an intact worktree", () => {
     expect(await ok(layer, (git) => git.snapshotWorktree(wt))).toBe(headTree);
 
     writeIn(wt, "src/new.ts", "export const n = 1;\n");
-    expect(await ok(layer, (git) => git.isClean(wt))).toBe(false);
+    expect(await ok(layer, (git) => git.workingTreeStatus(wt))).toEqual([
+      { status: "??", path: "src/new.ts" },
+    ]);
     const snapshot = await ok(layer, (git) => git.snapshotWorktree(wt));
     expect(await ok(layer, (git) => git.changedPathsBetween(wt, headTree, snapshot))).toEqual([
       { status: "A", path: "src/new.ts" },

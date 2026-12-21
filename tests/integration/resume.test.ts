@@ -478,7 +478,7 @@ describe("executePlan — resume from startIndex: 1", () => {
 
     const fakeGit = makeFakeGit();
     // Mark repo as NOT clean — if prepareRunBranch were called with allowDirty: false
-    // it would fail. Resume always passes allowDirty: true, so isClean is not checked.
+    // it would fail. Resume always passes allowDirty: true, so workingTreeStatus is not asked.
     fakeGit.impl.setRepoIsClean(false);
     fakeGit.impl.enqueueWorktreeIsClean(phase02WorktreePath, false);
 
@@ -530,9 +530,9 @@ describe("executePlan — resume from startIndex: 1", () => {
       ),
     );
 
-    // isClean was never called (no prepareRunBranch on resume)
-    const isCleanCalls = fakeGit.impl.calls.filter((c) => c.method === "isClean");
-    expect(isCleanCalls).toHaveLength(0);
+    // workingTreeStatus was never asked (no prepareRunBranch on resume)
+    const statusCalls = fakeGit.impl.calls.filter((c) => c.method === "workingTreeStatus");
+    expect(statusCalls).toHaveLength(0);
 
     expect(Result.isSuccess(result)).toBe(true);
   });
