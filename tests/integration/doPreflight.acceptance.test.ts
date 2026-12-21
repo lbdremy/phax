@@ -60,7 +60,7 @@ const stepsOf = (profile: keyof typeof GATE_PROFILES) =>
 
 describe("phax do before a run is named", () => {
   // ac-task-file-and-stdin
-  it.fails("reads the same document from a file and from stdin, and refuses a terminal on stdin", async () => {
+  it("reads the same document from a file and from stdin, and refuses a terminal on stdin", async () => {
     repo.writeTask(repo.taskDocument());
     const bytes = JSON.stringify(repo.taskDocument(), null, 2);
 
@@ -87,7 +87,7 @@ describe("phax do before a run is named", () => {
   });
 
   // ac-input-exclusive
-  it.fails("refuses --task with an intent, --files or --gate, naming both inputs", async () => {
+  it("refuses --task with an intent, --files or --gate, naming both inputs", async () => {
     repo.writeTask(repo.taskDocument());
     const cases: ReadonlyArray<{ readonly extra: ReadonlyArray<string>; readonly other: string }> =
       [
@@ -107,7 +107,7 @@ describe("phax do before a run is named", () => {
   });
 
   // ac-gate-unknown
-  it.fails("refuses an unknown gate profile with exit 2, naming it and the defined profiles", async () => {
+  it("refuses an unknown gate profile with exit 2, naming it and the defined profiles", async () => {
     const shorthand = await repo.doCall(
       ["do", "x", "--files", "README.md", "--gate", "light", "--by", "operator"],
       headless,
@@ -123,7 +123,7 @@ describe("phax do before a run is named", () => {
   });
 
   // ac-gate-missing
-  it.fails("refuses a shorthand without --gate with exit 64, naming the defined profiles", async () => {
+  it("refuses a shorthand without --gate with exit 64, naming the defined profiles", async () => {
     const result = await repo.doCall(
       ["do", "x", "--files", "README.md", "--by", "operator"],
       headless,
@@ -134,7 +134,7 @@ describe("phax do before a run is named", () => {
   });
 
   // ac-bound
-  it.fails("refuses a task beyond the bound with exit 11, and lets one at the bound through", async () => {
+  it("refuses a task beyond the bound with exit 11, and lets one at the bound through", async () => {
     repo.setMaxFiles(3);
     repo.writeTask(
       repo.taskDocument({
@@ -191,7 +191,7 @@ describe("phax do before a run is named", () => {
   });
 
   // ac-protected
-  it.fails("refuses a protected planned or optional file with exit 11, naming it", async () => {
+  it("refuses a protected planned or optional file with exit 11, naming it", async () => {
     const shorthand = await repo.doCall(
       ["do", "x", "--files", "pnpm-lock.yaml", "--gate", "standard", "--by", "operator"],
       headless,
@@ -207,7 +207,7 @@ describe("phax do before a run is named", () => {
   });
 
   // ac-files-malformed
-  it.fails("refuses a missing, duplicate, absolute or escaping --files value with exit 64, naming it", async () => {
+  it("refuses a missing, duplicate, absolute or escaping --files value with exit 64, naming it", async () => {
     const cases: ReadonlyArray<{ readonly files: ReadonlyArray<string>; readonly named: string }> =
       [
         { files: [], named: "--files" },
@@ -227,7 +227,7 @@ describe("phax do before a run is named", () => {
   });
 
   // ac-intent-empty
-  it.fails("refuses no task, a blank intent and an empty stdin intent, and reads one on stdin", async () => {
+  it("refuses no task, a blank intent and an empty stdin intent, and reads one on stdin", async () => {
     const none = await repo.doCall(["do", "--by", "operator"], headless);
     expect(none.code, none.stderr).toBe(64);
     const blank = await repo.doCall(
@@ -263,7 +263,7 @@ describe("phax do before a run is named", () => {
   });
 
   // ac-requester-headless
-  it.fails("refuses a call with no terminal and no --by with exit 64, naming both --by forms", async () => {
+  it("refuses a call with no terminal and no --by with exit 64, naming both --by forms", async () => {
     repo.writeTask(repo.taskDocument());
     const result = await repo.doCall(["do", "--task", "task.json", "--json"], headless);
     expect(result.code, result.stderr).toBe(64);
@@ -272,7 +272,7 @@ describe("phax do before a run is named", () => {
   });
 
   // ac-requester (refusal part)
-  it.fails("refuses a machine grant that is not kebab-case with exit 64", async () => {
+  it("refuses a machine grant that is not kebab-case with exit 64", async () => {
     repo.writeTask(repo.taskDocument());
     const result = await repo.doCall(
       ["do", "--task", "task.json", "--by", "machine:Not_Kebab"],
@@ -283,7 +283,7 @@ describe("phax do before a run is named", () => {
   });
 
   // ac-model-effort (refusal part)
-  it.fails("refuses an effort outside the governing assignment bound with exit 11, naming the bound", async () => {
+  it("refuses an effort outside the governing assignment bound with exit 11, naming the bound", async () => {
     repo.setAssignments([
       {
         kind: "globs",
@@ -300,7 +300,7 @@ describe("phax do before a run is named", () => {
   });
 
   // ac-security-priority (refusal part)
-  it.fails("refuses --security isolated with exit 2 and phax run's sentence", async () => {
+  it("refuses --security isolated with exit 2 and phax run's sentence", async () => {
     repo.writeTask(repo.taskDocument());
     const result = await repo.doCall(
       ["do", "--task", "task.json", "--by", "operator", "--security", "isolated"],
@@ -314,7 +314,7 @@ describe("phax do before a run is named", () => {
   });
 
   // ac-dry-run
-  it.fails("previews the shorthand's run, creating nothing", async () => {
+  it("previews the shorthand's run, creating nothing", async () => {
     const argv = [
       "do",
       "Export invoices as CSV",
@@ -359,7 +359,7 @@ describe("phax do before a run is named", () => {
   });
 
   // ac-create-edit-split
-  it.fails("plans a path at the start commit for edit and an untracked one for create", async () => {
+  it("plans a path at the start commit for edit and an untracked one for create", async () => {
     repo.writeUntracked("b.ts", "export const b = 2;\n");
     const result = await repo.doCall(
       [
