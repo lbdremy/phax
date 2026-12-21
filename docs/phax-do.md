@@ -107,6 +107,8 @@ help: a change this wide is a plan: write one with `phax artifact new plan`, or 
 $? = 11
 ```
 
+phax.json takes the `do` key only at the `phax-config` stamp 0.51.0. A phax.json that is still stamped 0.48.0 and carries `do` is refused with exit 2 by every command, and the refusal names `phax schema upgrade`. That command restamps phax.json and changes nothing else, so run it before you add `do`, then commit phax.json.
+
 A planned or optional file that matches a protected path, phax.json's own `protectedPaths`, the gate profile's own, or phax.json itself, is refused the same way, with exit 11, naming the path: no task may change a file a person's decision protects.
 
 ## The dry run

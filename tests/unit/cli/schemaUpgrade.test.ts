@@ -286,6 +286,33 @@ describe("upgradeConfigLayers", () => {
     );
   });
 
+  it("restamps a phax.json stamped 0.48.0 that already carries do, keeping every other byte", async () => {
+    const before = `{
+  "$schema": ${JSON.stringify(schemaUrl("phax-config", "0.48.0"))},
+  "name": "garden",
+  "beforeGate": [],
+  "gateProfiles": {},
+  "do": { "maxFiles": 3 }
+}
+`;
+    const repo = gardenRepo(before);
+    const homePath = join(base, "phax-home");
+    const phaxJson = join(repo, "phax.json");
+    const fake = fakeFiles({ [phaxJson]: before });
+
+    const result = await Effect.runPromise(
+      upgradeConfigLayers({ cwd: repo, home: testHome(homePath) }).pipe(Effect.provide(fake.layer)),
+    );
+
+    expect(result).toEqual({
+      kind: "upgraded",
+      files: [{ path: phaxJson, format: "phax-config" }],
+    });
+    expect(fake.fs.getFile(phaxJson)).toBe(
+      before.replace(schemaUrl("phax-config", "0.48.0"), currentSchemaUrl("phax-config")),
+    );
+  });
+
   it("answers current, writing nothing, when no layer is in the 0.47 shape or none is present", async () => {
     const homePath = join(base, "phax-home");
     const empty = fakeFiles({});

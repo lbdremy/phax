@@ -116,11 +116,30 @@ function parsedJson(
   }
 }
 
-/** Whether a layer the bridge read as current is a phax.json stamped at an older release. */
+/** Whether a layer is a phax.json stamped at an older release. */
 function stampedOlder(format: ConfigLayerFormat, path: string, parsed: unknown): boolean {
   if (format !== "phax-config" || !Predicate.isObject(parsed)) return false;
   const stamp = classifyConfigLayerStamp(format, path, parsed);
   return Result.isSuccess(stamp) && stamp.success === "older";
+}
+
+/**
+ * The new text of a phax.json stamped at an older release, read at the current stamp: the frozen
+ * shape refuses a key only the current one takes (`do`), which the restamp is there to allow.
+ */
+function restampOlder(
+  path: string,
+  text: string,
+): Result.Result<PendingStamp, ConfigLayerUpgradeRefusedError> {
+  const stamped = stampLayerText(text, currentSchemaUrl("phax-config"));
+  if (Result.isFailure(stamped)) {
+    return Result.fail(refused(path, `${path}: ${stamped.failure.message}`));
+  }
+  const parsed = parsedJson(path, stamped.success);
+  if (Result.isFailure(parsed)) return Result.fail(parsed.failure);
+  const read = readPhaxConfigFile(path, parsed.success);
+  if (Result.isFailure(read)) return Result.fail(refused(path, read.failure.message));
+  return Result.succeed({ path, format: "phax-config", text: stamped.success });
 }
 
 /**
@@ -134,14 +153,13 @@ function stampOf(
   const { path, format } = layer;
   const parsed = parsedJson(path, text);
   if (Result.isFailure(parsed)) return Result.fail(parsed.failure);
+  if (stampedOlder(format, path, parsed.success)) return restampOlder(path, text);
   const read =
     format === "phax-config"
       ? Result.map(readPhaxConfigFile(path, parsed.success), (value) => value.shape)
       : Result.map(readPhaxUserOverlayFile(path, parsed.success), (value) => value.shape);
   if (Result.isFailure(read)) return Result.fail(refused(path, read.failure.message));
-  if (read.success === "current" && !stampedOlder(format, path, parsed.success)) {
-    return Result.succeed(null);
-  }
+  if (read.success === "current") return Result.succeed(null);
   const stamped = stampLayerText(text, currentSchemaUrl(format));
   if (Result.isFailure(stamped)) {
     return Result.fail(refused(path, `${path}: ${stamped.failure.message}`));
