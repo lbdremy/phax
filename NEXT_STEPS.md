@@ -228,11 +228,6 @@ order; each line names the spec authored beside it, which touches no code.
   - [ ] **C2, a captured expectation changed in phase-01**: the `config/model-routing` corpus
         refusal now lists `mistral-flash` and `mistral-nano`, because it quotes the widened enum.
         Kept as justified; the operator merged with it.
-- [ ] **`run-start-and-base`** — `docs/briefs/run-start-and-base.md` (2026-11-20), spec to author.
-      `phax run` takes the commit a run starts from and the branch its pull request targets as
-      options, records and prints both. After the security slice (`src/app/worktree.ts`).
-      `phax do` inherits its options: an orchestrator says which commit a task starts from and
-      which branch it targets. Beside it: the spec of `watched-paths`.
 - [ ] **`phax-do`** — `docs/briefs/phax-do.md`, spec to author. One phase without a spec or
       plan, with the gate, the reconciliation and the records; its own command.
       Moved ahead of `run-detach` and `phase-graph` on 2026-12-07: its brief leaves detaching
@@ -405,6 +400,12 @@ Decisions that turn the rest into mechanical work an agent can run:
 
 ### Later
 
+- [ ] **`run-start-and-base`** — `docs/briefs/run-start-and-base.md` (2026-11-20); spec
+      `2612211423-run-start-and-base` drafted 2026-12-21 and left in Draft. Postponed by the
+      operator on 2026-12-21: a run already starts from the checked-out branch, the stacked case
+      was seen once, and `publish.baseBranch` in `phax.local.json` covers the pull request's target
+      meanwhile. The draft's four questions (whose config governs with `--from`, an unpushed
+      target, a moved base, the default target) wait for the need to come back.
 - [ ] **`customizable-authoring-skills`** — `docs/briefs/customizable-authoring-skills.md`
       (2026-12-17), spec to author on the operator's go: headless spec and plan authoring follow
       the project's doctrine when it has one, as review and decide already do; the document's
