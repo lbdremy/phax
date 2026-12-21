@@ -21,6 +21,14 @@ export function taskBound(raw: Pick<PhaxConfig, "do">): TaskBound {
     : { max, source: "phax.json do.maxFiles" };
 }
 
+/** Where the bound is set, as a refusal and the dry run name it: phax.json's `do.maxFiles`, the
+ *  key that sets it, for the default bound too. */
+export function boundSource(bound: TaskBound): string {
+  return bound.source === "default"
+    ? "the default bound, as phax.json do.maxFiles is unset"
+    : bound.source;
+}
+
 type TaskFiles = Pick<
   DoTaskFile,
   "plannedFilesToCreate" | "plannedFilesToEdit" | "optionalFilesToEdit"
@@ -45,9 +53,8 @@ export function boundRefusal(
 ): ReadonlyArray<string> | undefined {
   const count = taskFiles(document).length;
   if (count <= bound.max) return undefined;
-  const where = bound.source === "default" ? "the default bound" : bound.source;
   return [
-    `phax do refused: the task lists ${count} files, more than the ${bound.max} allowed (${where})`,
+    `phax do refused: the task lists ${count} files, more than the ${bound.max} allowed (${boundSource(bound)})`,
     "help: a change this wide is a plan: write one with `phax artifact new plan`, or split the task",
   ];
 }

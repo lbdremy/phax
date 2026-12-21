@@ -202,7 +202,8 @@ describe("phax do before a run is named", () => {
       headless,
     );
     expect(shorthand.code, shorthand.stderr).toBe(11);
-    expect(aLineHolds(shorthand, ["9", "8"]), shorthand.stderr).toBe(true);
+    expect(aLineHolds(shorthand, ["9", "8", "phax.json do.maxFiles"]), shorthand.stderr).toBe(true);
+    expect(aLineHolds(shorthand, ["phax artifact new plan"]), shorthand.stderr).toBe(true);
     expect(repo.created()).toEqual(NOTHING_CREATED);
 
     repo.setMaxFiles(3);
@@ -391,6 +392,12 @@ describe("phax do before a run is named", () => {
     const text = await repo.doCall(argv, attended);
     expect(text.code, text.stderr).toBe(0);
     expect(text.stdout).toContain("2 of 8");
+    expect(
+      text.stdout
+        .split("\n")
+        .some((line) => line.includes("2 of 8") && line.includes("phax.json do.maxFiles")),
+      text.stdout,
+    ).toBe(true);
     expect(repo.created()).toEqual(NOTHING_CREATED);
   });
 
