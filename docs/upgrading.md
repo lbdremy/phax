@@ -24,6 +24,16 @@ This section lists only the releases that ask you for a step. phax never asks fo
 
 A run is finished with the phax release that started it. Some releases change what a run's state must hold. Such a release does not write the state of a run that an earlier release started, so every command that would write it refuses with exit 2 and names the run. Those commands include `phax resume`, `phax reset-phase` and `phax archive`. `phax ls` and the other reading commands still show the run, and `phax prune` still deletes it. Finish or archive such a run with the last release before the upgrade, or start its plan again. The section of each release says when this applies.
 
+### 0.51.0
+
+- **`phax do` runs one task without a spec or a plan.** `phax do --task <file|->` reads a versioned do-task document from a file or stdin; a person typing uses the shorthand `phax do "<intent>" --files <paths> --gate <profile>`, which builds the same document. Either way the task runs as a one-phase run with every guarantee of a plan's final phase: its own worktree, the named gate profile, the fix loop, the reconciliation, the structured handoff and the review kept open for `phax publish-pr`. Exit 0 is review open or a dry run's report; 2 is an unknown gate profile, an invalid security mode, or a configuration that did not load; 11 is the task bound, a protected file, or an assignment bound; 64 is a refused call (a document that does not decode, two inputs at once, no task, a malformed shorthand flag, or `--by` missing without a terminal). See [phax do: one task, no plan](phax-do.md).
+- **`@lbdremy/phax-schemas` gains the `do-task` and `do-request` formats.** An older package cannot read do-task.json or do-request.json.
+- **The run folder and the phase record carry do-task.json and do-request.json for a task.** They hold the task exactly as given (or as the shorthand built it) and how it came in, who asked, and the model and effort it ran with. A run folder without them is a plan's run.
+- **A task's phase commit ends with a `Run-Kind: do` trailer**, after its other trailers. A plan's run carries none.
+- **`phax records explain --json` gains `origin`.** `{ "kind": "do", title, files, input, requester }` for a task's record, read from its do-task.json and do-request.json; `{ "kind": "plan" }` for a plan's run; `{ "kind": "unreadable" }` when the record carries only one of the two files. The text view prints an `origin` line before `prompt` for a task, and none for a plan's run.
+- **The release notes list tasks in a `### Tasks` section of their own**, each once by its short name and commit subject, with no warning that the run completes no plan.
+- **phax.json gains the optional `do.maxFiles`** (8 when absent), the largest number of files, planned and optional together, a task may list before `phax do` asks for a plan. It brings phax.json to the `phax-config` stamp 0.51.0; a phax.json still stamped 0.48.0 keeps loading through the frozen 0.48.0 reader, and `phax schema upgrade` restamps it with no other change.
+
 ### 0.50.0
 
 - **Mistral 5 Flash and Nano are catalogued.** `mistral-5-0-flash` (family `mistral-flash`, status `active`) and `mistral-5-0-nano` (family `mistral-nano`, status `by-name`) each serve `low`, `high` and `max` on Vibe 3.2.1; both are previews. See [Mistral 5 Flash and Nano](model-routing.md#mistral-5-flash-and-nano).

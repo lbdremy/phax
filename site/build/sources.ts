@@ -37,6 +37,7 @@ const SOURCE_FILES = [
   "docs/code-repository.md",
   "docs/delegating.md",
   "docs/phax-home.md",
+  "docs/phax-do.md",
 ] as const;
 
 /** Directories whose `*.md` files (not recursive) the site renders. */
