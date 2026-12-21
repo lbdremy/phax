@@ -36,6 +36,7 @@ export function inputWith(overrides: Partial<ReleaseNotesInput>): ReleaseNotesIn
     repository: REPOSITORY,
     upgrading: UPGRADING_WITHOUT_ENTRY,
     plans: [],
+    tasks: [],
     commits: [],
     ...overrides,
   };
@@ -194,6 +195,7 @@ export const fullInput: ReleaseNotesInput = {
   repository: REPOSITORY,
   upgrading: FULL_UPGRADING,
   plans: [BETA_FINAL_PLAN, LOOSE_PLAN, GAMMA_PLAN],
+  tasks: [],
   commits: COMMITS,
 };
 

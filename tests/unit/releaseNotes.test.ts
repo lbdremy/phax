@@ -133,6 +133,49 @@ describe("renderReleaseNotes", () => {
     );
   });
 
+  it("lists the tasks under Also in this release, after the plans without a spec and before the commits", () => {
+    const tasks = [
+      { shortName: "export-invoices-as-csv", subject: "feat(billing): export invoices as CSV" },
+      { shortName: "fix-the-banner", subject: "fix: show the banner *once*" },
+    ];
+    const notes = renderReleaseNotes(
+      inputWith({ plans: [LOOSE_PLAN], tasks, commits: [onlyFixCommit] }),
+    );
+    const fixes = onlyFixExpected.slice(HEAD.join("\n").length);
+    expect(notes.markdown).toBe(
+      [
+        ...HEAD,
+        "## Also in this release",
+        "",
+        "### Loose plan",
+        "",
+        loosePlanSection,
+        "",
+        "### Tasks",
+        "",
+        "- export-invoices-as-csv — feat(billing): export invoices as CSV",
+        "- fix-the-banner — fix: show the banner \\*once\\*",
+        "",
+      ].join("\n") + fixes,
+    );
+  });
+
+  it("opens Also in this release for tasks alone, and writes no Tasks section without one", () => {
+    const tasks = [{ shortName: "tidy-up", subject: "chore: tidy up" }];
+    expect(renderReleaseNotes(inputWith({ tasks })).markdown).toBe(
+      [
+        ...HEAD,
+        "## Also in this release",
+        "",
+        "### Tasks",
+        "",
+        "- tidy-up — chore: tidy up",
+        "",
+      ].join("\n"),
+    );
+    expect(renderReleaseNotes(inputWith({})).markdown).not.toContain("Tasks");
+  });
+
   it("(i) writes no Specs, Specs in progress or Plans heading", () => {
     for (const input of [fullInput, highlightsInput, inputWith({ plans: [LOOSE_PLAN] })]) {
       const { markdown } = renderReleaseNotes(input);

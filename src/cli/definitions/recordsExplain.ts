@@ -200,6 +200,30 @@ const PhaseExplained = Schema.Struct({
       Schema.Struct({ kind: Schema.Literal("unreadable") }),
     ]),
   ),
+  /**
+   * Where the record's run came from, read from the files the record carries:
+   * a `phax do` task (its title, file count, input and requester) when it
+   * carries do-task.json and do-request.json that both read, a plan's run when
+   * it carries neither, unreadable otherwise.
+   */
+  origin: Schema.Union([
+    Schema.Struct({
+      kind: Schema.Literal("do"),
+      title: Schema.String,
+      files: Schema.Number,
+      input: Schema.Literals(["task-file", "task-stdin", "arguments"]),
+      requester: Schema.Union([
+        Schema.Struct({
+          kind: Schema.Literal("operator"),
+          name: Schema.String,
+          email: Schema.String,
+        }),
+        Schema.Struct({ kind: Schema.Literal("machine"), grant: Schema.String }),
+      ]),
+    }),
+    Schema.Struct({ kind: Schema.Literal("plan") }),
+    Schema.Struct({ kind: Schema.Literal("unreadable") }),
+  ]),
   /** How many brief records the record carries. */
   briefCount: Schema.Number,
   requested: PhaseRequested,
@@ -442,6 +466,7 @@ function phaseFacts(record: ExplainedRecord, flags: Flags): PhaseFacts {
             deletions: record.diffStat.deletions,
           },
     handoff: record.handoff,
+    origin: record.origin,
     briefCount: briefs.length,
     requested: {
       ...requestedDocuments(artifacts, "diff.patch", flags),
@@ -720,6 +745,25 @@ function gateAttemptLines(attempts: PhaseFacts["gateAttempts"]): string[] {
   });
 }
 
+const ORIGIN_INPUT_LABELS = {
+  "task-file": "from a task file",
+  "task-stdin": "from stdin",
+  arguments: "from the arguments",
+} as const;
+
+/** The origin line: a do task's, `unreadable`, or none for a plan's run. */
+function originLines(origin: PhaseFacts["origin"]): string[] {
+  if (origin.kind === "plan") return [];
+  if (origin.kind === "unreadable") return ["origin   unreadable"];
+  const by =
+    origin.requester.kind === "machine"
+      ? `machine:${origin.requester.grant}`
+      : `operator (${origin.requester.name})`;
+  return [
+    `origin   phax do · "${origin.title}" · ${counted(origin.files, "file", "files")} · ${ORIGIN_INPUT_LABELS[origin.input]} · by ${by}`,
+  ];
+}
+
 function renderPhase(facts: PhaseFacts): string[] {
   const { stop } = facts;
   const foundFrom =
@@ -770,6 +814,7 @@ function renderPhase(facts: PhaseFacts): string[] {
     facts.diffStat !== null
       ? `${facts.diffStat.files} files, +${facts.diffStat.insertions} -${facts.diffStat.deletions}`
       : "absent";
+  lines.push(...originLines(facts.origin));
   lines.push(
     `prompt   ${sizeLabel(facts.promptBytes)}   diff  ${diffLabel}   handoff  ${handoffLabel(facts.handoff)}`,
   );

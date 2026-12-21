@@ -355,6 +355,8 @@ import {
   type PhaseHandoffFile,
 } from "./phaseHandoff.js";
 import { decodeHandoffFindingsFile, type HandoffFindings } from "./handoffFindings.js";
+import { decodeDoTaskFile, type DoTaskFile } from "./doTask.js";
+import { decodeDoRequestFile, type DoRequestFile } from "./doRequest.js";
 import { liftMarkedQuestions } from "./questions.js";
 import {
   decodePhaseFileReconciliationFile,
@@ -2716,6 +2718,62 @@ export const readHandoffFindingsFile: Reader<HandoffFindings> = (file, input) =>
     decodeCurrent: decodeHandoffFindingsFile,
     fromCurrent: ({ $schema: _schema, ...findings }) => findings,
   });
+
+/** A `do-task` document as phax reads it from a record: its `$schema` dropped. */
+type DoTask = Omit<DoTaskFile, "$schema">;
+
+/** A `do-request` document as phax reads it from a record: its `$schema` dropped. */
+export type DoRequest = Omit<DoRequestFile, "$schema">;
+
+/**
+ * Reads a phase record's `do-task.json`, the task a `phax do` run was given,
+ * kept as received. Born with `$schema`, and read at its current stamp only:
+ * another stamp is refused, never lifted.
+ */
+export const readDoTaskFile: Reader<DoTask> = (file, input) =>
+  readCurrentStampOnly(input, {
+    format: "do-task",
+    label: "do task",
+    file,
+    decodeCurrent: decodeDoTaskFile,
+    fromCurrent: ({ $schema: _schema, ...task }) => task,
+  });
+
+/**
+ * Reads a phase record's `do-request.json`: how a `phax do` task came in, who
+ * asked and what it ran with. Born with `$schema`, and read at its current
+ * stamp only: another stamp is refused, never lifted.
+ */
+export const readDoRequestFile: Reader<DoRequest> = (file, input) =>
+  readCurrentStampOnly(input, {
+    format: "do-request",
+    label: "do request",
+    file,
+    decodeCurrent: decodeDoRequestFile,
+    fromCurrent: ({ $schema: _schema, ...request }) => request,
+  });
+
+/**
+ * `readSchemaBornPersisted` for a format read at its current stamp only: a
+ * document whose `$schema` names the format at an older release is refused,
+ * naming the URL this phax reads (a newer one is refused by release, as
+ * `readPersisted` refuses it).
+ */
+function readCurrentStampOnly<Current, InMemory>(
+  input: unknown,
+  spec: SchemaBornPersistedSpec<Current, InMemory>,
+): Result.Result<InMemory, PersistedReadError> {
+  if (isDocumentObject(input) && isStampedBelowCurrent(spec.format, input)) {
+    return Result.fail(
+      readError(
+        spec.file,
+        spec.format,
+        `${spec.label} is stamped below ${currentSchemaUrl(spec.format)}, the only shape this phax reads`,
+      ),
+    );
+  }
+  return readSchemaBornPersisted(input, spec);
+}
 
 // A session stamped below the format's current stamp is read by the frozen
 // 0.26.0 decoder; its builder usage, when it is a Vibe usage, lifts to
