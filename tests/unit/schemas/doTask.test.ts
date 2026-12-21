@@ -39,6 +39,7 @@ const request = {
   model: "claude-sonnet-5-5",
   effort: "medium",
   modelSource: "catalog",
+  effortSource: "catalog",
 };
 
 type Issue = { readonly path: string; readonly message: string };
@@ -119,8 +120,10 @@ describe("do-request", () => {
       input: "arguments",
       requester: { kind: "operator", name: "Ada Lovelace", email: "ada@example.com" },
       modelSource: "task",
+      effortSource: "catalog",
     };
-    for (const document of [request, operator]) {
+    const effortOnly = { ...request, effort: "max", modelSource: "catalog", effortSource: "task" };
+    for (const document of [request, operator, effortOnly]) {
       const decoded = decodeDoRequestFile(document);
       if (Result.isFailure(decoded)) throw new Error(String(decoded.failure));
       expect(decoded.success).toEqual(document);
@@ -131,6 +134,16 @@ describe("do-request", () => {
         value: document,
       });
     }
+  });
+
+  it("refuses a request without effortSource, or with a source outside task and catalog", () => {
+    const { effortSource: _effortSource, ...missing } = request;
+    expect(issuesOf(decodeDoRequestFile(missing)).map(({ path }) => path)).toEqual([
+      "effortSource",
+    ]);
+    expect(
+      issuesOf(decodeDoRequestFile({ ...request, effortSource: "flag" })).map(({ path }) => path),
+    ).toEqual(["effortSource"]);
   });
 
   it("refuses machine:Not_Kebab's grant", () => {

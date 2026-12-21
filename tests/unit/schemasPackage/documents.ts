@@ -1798,6 +1798,7 @@ export const validDocuments: { readonly [F in FormatId]: Doc } = {
       model: "claude-sonnet-5-5",
       effort: "medium",
       modelSource: "catalog",
+      effortSource: "catalog",
     }),
   ),
   "handoff-findings": encoded(

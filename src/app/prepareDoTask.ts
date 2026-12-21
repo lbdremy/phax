@@ -115,6 +115,7 @@ interface DoDryRun {
   readonly model: string;
   readonly effort: TaskAssignment["effort"];
   readonly modelSource: TaskAssignment["modelSource"];
+  readonly effortSource: TaskAssignment["effortSource"];
   readonly security: RunRecording["security"];
   readonly providerPriority: RunRecording["providerPriority"];
   readonly requester: DoRequester;
@@ -516,6 +517,7 @@ export function prepareDoTask(
         model: assignment.model,
         effort: assignment.effort,
         modelSource: assignment.modelSource,
+        effortSource: assignment.effortSource,
         security: recording.security,
         providerPriority: recording.providerPriority,
         requester,

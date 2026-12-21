@@ -91,6 +91,14 @@
         "catalog"
       ],
       "description": "Where the model came from: the task document named it, or it was null and the routing catalog's default was taken."
+    },
+    "effortSource": {
+      "type": "string",
+      "enum": [
+        "task",
+        "catalog"
+      ],
+      "description": "Where the effort came from: the task document named it, or it was null and the routing catalog's default was taken."
     }
   },
   "required": [
@@ -99,7 +107,8 @@
     "requester",
     "model",
     "effort",
-    "modelSource"
+    "modelSource",
+    "effortSource"
   ],
   "additionalProperties": false,
   "$defs": {

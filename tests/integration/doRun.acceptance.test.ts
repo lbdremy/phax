@@ -440,6 +440,7 @@ describe("a phax do run", { timeout: 120_000 }, () => {
       model: PHASE_MODEL_POLICY.defaultAssignment.model,
       effort: PHASE_MODEL_POLICY.defaultAssignment.effort,
       modelSource: "catalog",
+      effortSource: "catalog",
     });
     expect(atFirstTurn[0]).toBe(world.runFile(run, "do-request.json"));
     expect(world.recordFiles(run)["do-request.json"]).toBe(world.runFile(run, "do-request.json"));
@@ -470,6 +471,7 @@ describe("a phax do run", { timeout: 120_000 }, () => {
       model: "claude-opus-5-5",
       effort: "high",
       modelSource: "task",
+      effortSource: "task",
     });
     expect(world.backend.runCalls.at(-1)?.options).toMatchObject({
       provider: "claude-code",
@@ -487,7 +489,12 @@ describe("a phax do run", { timeout: 120_000 }, () => {
     expect(catalog.code, catalog.stderr).toBe(0);
     const catalogRun = runOf(catalog);
     expect(planOf(catalogRun).phases[0]).toMatchObject({ model, effort });
-    expect(doRequestOf(catalogRun)).toMatchObject({ model, effort, modelSource: "catalog" });
+    expect(doRequestOf(catalogRun)).toMatchObject({
+      model,
+      effort,
+      modelSource: "catalog",
+      effortSource: "catalog",
+    });
   });
 
   // ac-security-priority

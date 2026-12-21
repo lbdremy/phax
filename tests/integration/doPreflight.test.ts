@@ -12,6 +12,7 @@ import { prepareDoTask } from "../../src/app/prepareDoTask.js";
 type DoCall = Parameters<typeof prepareDoTask>[0];
 import { RunAnswer } from "../../src/cli/definitions/runOutcome.js";
 import { UNSAFE_BANNER } from "../../src/cli/unsafeBanner.js";
+import { PHASE_MODEL_POLICY } from "../../src/domain/routing/phaseModelPolicy.js";
 import { makeFakeShell } from "../../src/infra/fakes/shell.js";
 import { makeRootedNodeFileSystemLayer } from "../../src/infra/fs.js";
 import { makeNodeGitLayer } from "../../src/infra/git.js";
@@ -141,6 +142,28 @@ describe("phax do prepares a task", () => {
     expect(text.code, text.stderr).toBe(0);
     expect(text.stdout).toContain("requester: unresolved");
     expect(text.stdout).toContain("Would run: acme.export-invoices-as-csv");
+    expect(repo.created()).toEqual(NOTHING_CREATED);
+  });
+
+  it("reports the source of the model and of the effort apart when the task names one of them", async () => {
+    const { model, effort } = PHASE_MODEL_POLICY.defaultAssignment;
+    repo.writeTask(repo.taskDocument({ model, effort: null }));
+    const json = await repo.doCall(
+      ["do", "--task", "task.json", "--by", "operator", "--dry-run", "--json"],
+      { terminal: false },
+    );
+    expect(json.code, json.stderr).toBe(0);
+    const { outcome } = Schema.decodeUnknownSync(RunAnswer)(JSON.parse(json.stdout));
+    const report = outcome.kind === "do-dry-run" ? outcome.report : null;
+    expect(report).toMatchObject({ modelSource: "task", effortSource: "catalog" });
+
+    const text = await repo.doCall(["do", "--task", "task.json", "--by", "operator", "--dry-run"], {
+      terminal: false,
+    });
+    expect(text.code, text.stderr).toBe(0);
+    expect(text.stdout).toContain(
+      `model: ${model} (from the task) · effort: ${effort} (routing catalog default)`,
+    );
     expect(repo.created()).toEqual(NOTHING_CREATED);
   });
 });

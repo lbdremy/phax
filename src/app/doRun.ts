@@ -246,6 +246,7 @@ export function doRun(
         model: prepared.assignment.model,
         effort: prepared.assignment.effort,
         modelSource: prepared.assignment.modelSource,
+        effortSource: prepared.assignment.effortSource,
       },
     };
 

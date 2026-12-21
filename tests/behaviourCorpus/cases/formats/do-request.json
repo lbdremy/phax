@@ -12,7 +12,8 @@
         },
         "model": "claude-sonnet-5-5",
         "effort": "medium",
-        "modelSource": "catalog"
+        "modelSource": "catalog",
+        "effortSource": "catalog"
       },
       "expected": {
         "ok": true,
@@ -20,6 +21,7 @@
         "value": {
           "$schema": "https://docs.phax.run/schemas/do-request/0.51.0.json",
           "effort": "medium",
+          "effortSource": "catalog",
           "input": "task-file",
           "model": "claude-sonnet-5-5",
           "modelSource": "catalog",
@@ -42,7 +44,8 @@
         },
         "model": "claude-opus-5-5",
         "effort": "high",
-        "modelSource": "task"
+        "modelSource": "task",
+        "effortSource": "task"
       },
       "expected": {
         "ok": true,
@@ -50,6 +53,7 @@
         "value": {
           "$schema": "https://docs.phax.run/schemas/do-request/0.51.0.json",
           "effort": "high",
+          "effortSource": "task",
           "input": "arguments",
           "model": "claude-opus-5-5",
           "modelSource": "task",
@@ -72,7 +76,8 @@
         },
         "model": "claude-sonnet-5-5",
         "effort": "medium",
-        "modelSource": "catalog"
+        "modelSource": "catalog",
+        "effortSource": "catalog"
       },
       "expected": {
         "ok": true,
@@ -80,12 +85,44 @@
         "value": {
           "$schema": "https://docs.phax.run/schemas/do-request/0.51.0.json",
           "effort": "medium",
+          "effortSource": "catalog",
           "input": "task-stdin",
           "model": "claude-sonnet-5-5",
           "modelSource": "catalog",
           "requester": {
             "grant": "orchestrator",
             "kind": "machine"
+          }
+        }
+      }
+    },
+    {
+      "name": "accepts a request whose effort comes from the task and model from the catalog",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/do-request/0.51.0.json",
+        "input": "task-file",
+        "requester": {
+          "kind": "machine",
+          "grant": "orchestrator"
+        },
+        "model": "claude-sonnet-5-5",
+        "effort": "high",
+        "modelSource": "catalog",
+        "effortSource": "task"
+      },
+      "expected": {
+        "ok": true,
+        "shape": "next",
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/do-request/0.51.0.json",
+          "effort": "high",
+          "effortSource": "task",
+          "input": "task-file",
+          "model": "claude-sonnet-5-5",
+          "modelSource": "catalog",
+          "requester": {
+            "kind": "machine",
+            "grant": "orchestrator"
           }
         }
       }
@@ -100,7 +137,8 @@
         },
         "model": "claude-sonnet-5-5",
         "effort": "medium",
-        "modelSource": "catalog"
+        "modelSource": "catalog",
+        "effortSource": "catalog"
       },
       "expected": {
         "ok": false,
@@ -118,7 +156,8 @@
         },
         "model": "claude-sonnet-5-5",
         "effort": "medium",
-        "modelSource": "catalog"
+        "modelSource": "catalog",
+        "effortSource": "catalog"
       },
       "expected": {
         "ok": false,
@@ -135,7 +174,8 @@
         },
         "model": "claude-sonnet-5-5",
         "effort": "medium",
-        "modelSource": "catalog"
+        "modelSource": "catalog",
+        "effortSource": "catalog"
       },
       "expected": {
         "ok": false,
@@ -153,7 +193,8 @@
         },
         "model": "claude-sonnet-5-5",
         "effort": "medium",
-        "modelSource": "catalog"
+        "modelSource": "catalog",
+        "effortSource": "catalog"
       },
       "expected": {
         "ok": false,
@@ -167,7 +208,8 @@
         "input": "task-file",
         "model": "claude-sonnet-5-5",
         "effort": "medium",
-        "modelSource": "catalog"
+        "modelSource": "catalog",
+        "effortSource": "catalog"
       },
       "expected": {
         "ok": false,
@@ -184,7 +226,8 @@
         },
         "model": "claude-sonnet-5-5",
         "effort": "medium",
-        "modelSource": "catalog"
+        "modelSource": "catalog",
+        "effortSource": "catalog"
       },
       "expected": {
         "ok": false,
@@ -202,7 +245,8 @@
         },
         "model": "claude-sonnet-5-5",
         "effort": "medium",
-        "modelSource": "catalog"
+        "modelSource": "catalog",
+        "effortSource": "catalog"
       },
       "expected": {
         "ok": false,
@@ -220,7 +264,8 @@
         },
         "model": "claude-opus-5-5",
         "effort": "high",
-        "modelSource": "task"
+        "modelSource": "task",
+        "effortSource": "task"
       },
       "expected": {
         "ok": false,
@@ -239,7 +284,8 @@
         },
         "model": "claude-opus-5-5",
         "effort": "high",
-        "modelSource": "task"
+        "modelSource": "task",
+        "effortSource": "task"
       },
       "expected": {
         "ok": false,
@@ -257,7 +303,8 @@
         },
         "model": "claude-opus-5-5",
         "effort": "high",
-        "modelSource": "task"
+        "modelSource": "task",
+        "effortSource": "task"
       },
       "expected": {
         "ok": false,
@@ -276,7 +323,8 @@
         },
         "model": "claude-opus-5-5",
         "effort": "high",
-        "modelSource": "task"
+        "modelSource": "task",
+        "effortSource": "task"
       },
       "expected": {
         "ok": false,
@@ -293,7 +341,8 @@
         },
         "model": "claude-sonnet-5-5",
         "effort": "medium",
-        "modelSource": "catalog"
+        "modelSource": "catalog",
+        "effortSource": "catalog"
       },
       "expected": {
         "ok": false,
@@ -311,7 +360,8 @@
         },
         "model": "claude-sonnet-5-5",
         "effort": "medium",
-        "modelSource": "catalog"
+        "modelSource": "catalog",
+        "effortSource": "catalog"
       },
       "expected": {
         "ok": false,
@@ -328,7 +378,8 @@
           "grant": "orchestrator"
         },
         "effort": "medium",
-        "modelSource": "catalog"
+        "modelSource": "catalog",
+        "effortSource": "catalog"
       },
       "expected": {
         "ok": false,
@@ -346,7 +397,8 @@
         },
         "model": "",
         "effort": "medium",
-        "modelSource": "catalog"
+        "modelSource": "catalog",
+        "effortSource": "catalog"
       },
       "expected": {
         "ok": false,
@@ -363,7 +415,8 @@
           "grant": "orchestrator"
         },
         "model": "claude-sonnet-5-5",
-        "modelSource": "catalog"
+        "modelSource": "catalog",
+        "effortSource": "catalog"
       },
       "expected": {
         "ok": false,
@@ -381,7 +434,8 @@
         },
         "model": "claude-sonnet-5-5",
         "effort": "extreme",
-        "modelSource": "catalog"
+        "modelSource": "catalog",
+        "effortSource": "catalog"
       },
       "expected": {
         "ok": false,
@@ -398,7 +452,8 @@
           "grant": "orchestrator"
         },
         "model": "claude-sonnet-5-5",
-        "effort": "medium"
+        "effort": "medium",
+        "effortSource": "catalog"
       },
       "expected": {
         "ok": false,
@@ -416,11 +471,49 @@
         },
         "model": "claude-sonnet-5-5",
         "effort": "medium",
-        "modelSource": "bound"
+        "modelSource": "bound",
+        "effortSource": "catalog"
       },
       "expected": {
         "ok": false,
         "refusal": "modelSource: Expected \"task\" | \"catalog\", actual \"bound\""
+      }
+    },
+    {
+      "name": "constraint effortSource required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/do-request/0.51.0.json",
+        "input": "task-file",
+        "requester": {
+          "kind": "machine",
+          "grant": "orchestrator"
+        },
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "modelSource": "catalog"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "effortSource: is missing"
+      }
+    },
+    {
+      "name": "constraint effortSource enum",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/do-request/0.51.0.json",
+        "input": "task-file",
+        "requester": {
+          "kind": "machine",
+          "grant": "orchestrator"
+        },
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "modelSource": "catalog",
+        "effortSource": "flag"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "effortSource: Expected \"task\" | \"catalog\", actual \"flag\""
       }
     },
     {
@@ -434,7 +527,8 @@
         },
         "model": null,
         "effort": "medium",
-        "modelSource": "catalog"
+        "modelSource": "catalog",
+        "effortSource": "catalog"
       },
       "expected": {
         "ok": false,
@@ -452,7 +546,8 @@
         },
         "model": "claude-sonnet-5-5",
         "effort": null,
-        "modelSource": "catalog"
+        "modelSource": "catalog",
+        "effortSource": "catalog"
       },
       "expected": {
         "ok": false,
@@ -470,7 +565,8 @@
         },
         "model": "claude-sonnet-5-5",
         "effort": "medium",
-        "modelSource": "catalog"
+        "modelSource": "catalog",
+        "effortSource": "catalog"
       },
       "expected": {
         "ok": false,
@@ -489,11 +585,12 @@
         "model": "claude-sonnet-5-5",
         "effort": "medium",
         "modelSource": "catalog",
+        "effortSource": "catalog",
         "taskSha": "4f2c1ab"
       },
       "expected": {
         "ok": false,
-        "refusal": "taskSha: is unexpected, expected: \"$schema\" | \"input\" | \"requester\" | \"model\" | \"effort\" | \"modelSource\""
+        "refusal": "taskSha: is unexpected, expected: \"$schema\" | \"input\" | \"requester\" | \"model\" | \"effort\" | \"modelSource\" | \"effortSource\""
       }
     },
     {
@@ -509,7 +606,8 @@
         },
         "model": "claude-opus-5-5",
         "effort": "high",
-        "modelSource": "task"
+        "modelSource": "task",
+        "effortSource": "task"
       },
       "expected": {
         "ok": false,

@@ -299,6 +299,7 @@ const DoDryRunReportSchema = Schema.Struct({
   model: DoRequestFileSchema.fields.model,
   effort: DoRequestFileSchema.fields.effort,
   modelSource: DoRequestFileSchema.fields.modelSource,
+  effortSource: DoRequestFileSchema.fields.effortSource,
   security: PreviewSecurity,
   providerPriority: PreviewPriority,
   /** Who asks: the do-request requester, or unresolved when a dry run has no terminal and no
@@ -419,6 +420,10 @@ function requesterLine(requester: DoDryRunReport["requester"]): string {
   }
 }
 
+/** Where a do dry run's model or effort came from, as its line says it. */
+const sourceOf = (source: "task" | "catalog"): string =>
+  source === "task" ? "from the task" : "routing catalog default";
+
 /** The do dry run's lines: the run it would be, its gate, its files against the bound, its model
  *  and effort, its security mode, its provider priority and its requester. */
 function doDryRunLines(report: DoDryRunReport): ReadonlyArray<string> {
@@ -430,7 +435,6 @@ function doDryRunLines(report: DoDryRunReport): ReadonlyArray<string> {
   };
   const steps = [...firing("every-phase", "every phase"), ...firing("terminal", "terminal")];
   const { files, bound } = report;
-  const modelSource = report.modelSource === "task" ? "from the task" : "routing catalog default";
   const securitySource =
     report.security.source === "flag" ? "from --security" : "from phax.json security.profile";
   const prioritySource =
@@ -442,7 +446,7 @@ function doDryRunLines(report: DoDryRunReport): ReadonlyArray<string> {
     `task: ${report.title}`,
     `gate ${report.gateProfile.id}: ${steps.length === 0 ? "no steps" : steps.join(" · ")}`,
     `files: create ${listOrNone(files.create)} · edit ${listOrNone(files.edit)} · optional ${listOrNone(files.optional)} (${bound.count} of ${bound.max} allowed, ${boundSource(bound)})`,
-    `model: ${report.model} · effort: ${report.effort} (${modelSource})`,
+    `model: ${report.model} (${sourceOf(report.modelSource)}) · effort: ${report.effort} (${sourceOf(report.effortSource)})`,
     `security: ${report.security.mode} (${securitySource})`,
     `provider priority: ${report.providerPriority.providers.join(" → ")} (${prioritySource})`,
     `requester: ${requesterLine(report.requester)}`,

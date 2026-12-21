@@ -156,19 +156,30 @@ describe("resolveTaskAssignment", () => {
   it.each([
     [
       { model: "claude-opus-5-5", effort: "high" },
-      { model: "claude-opus-5-5", effort: "high", modelSource: "task" },
+      { model: "claude-opus-5-5", effort: "high", modelSource: "task", effortSource: "task" },
     ],
     [
       { model: null, effort: null },
-      { model: fallback.model, effort: fallback.effort, modelSource: "catalog" },
+      {
+        model: fallback.model,
+        effort: fallback.effort,
+        modelSource: "catalog",
+        effortSource: "catalog",
+      },
     ],
+    // The two mixed documents: each value keeps its own source.
     [
       { model: "claude-opus-5-5", effort: null },
-      { model: "claude-opus-5-5", effort: fallback.effort, modelSource: "task" },
+      {
+        model: "claude-opus-5-5",
+        effort: fallback.effort,
+        modelSource: "task",
+        effortSource: "catalog",
+      },
     ],
     [
       { model: null, effort: "max" },
-      { model: fallback.model, effort: "max", modelSource: "catalog" },
+      { model: fallback.model, effort: "max", modelSource: "catalog", effortSource: "task" },
     ],
   ] as const)("resolves %j to %j", (document, expected) => {
     expect(resolveTaskAssignment(document)).toEqual(expected);

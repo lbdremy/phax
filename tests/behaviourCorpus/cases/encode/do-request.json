@@ -12,13 +12,15 @@
         },
         "model": "claude-sonnet-5-5",
         "effort": "medium",
-        "modelSource": "catalog"
+        "modelSource": "catalog",
+        "effortSource": "catalog"
       },
       "expected": {
         "ok": true,
         "value": {
           "$schema": "https://docs.phax.run/schemas/do-request/0.51.0.json",
           "effort": "medium",
+          "effortSource": "catalog",
           "input": "task-file",
           "model": "claude-sonnet-5-5",
           "modelSource": "catalog",
@@ -41,13 +43,15 @@
         },
         "model": "claude-opus-5-5",
         "effort": "high",
-        "modelSource": "task"
+        "modelSource": "task",
+        "effortSource": "task"
       },
       "expected": {
         "ok": true,
         "value": {
           "$schema": "https://docs.phax.run/schemas/do-request/0.51.0.json",
           "effort": "high",
+          "effortSource": "task",
           "input": "arguments",
           "model": "claude-opus-5-5",
           "modelSource": "task",

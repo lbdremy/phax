@@ -1372,6 +1372,7 @@ describe("records explain and list (real git)", () => {
             model: "claude-sonnet-5",
             effort: "high",
             modelSource: "catalog",
+            effortSource: "task",
           }),
         );
 
