@@ -228,7 +228,9 @@ order; each line names the spec authored beside it, which touches no code.
   - [ ] **C2, a captured expectation changed in phase-01**: the `config/model-routing` corpus
         refusal now lists `mistral-flash` and `mistral-nano`, because it quotes the widened enum.
         Kept as justified; the operator merged with it.
-- [ ] **`phax-do`** — `docs/briefs/phax-do.md`, spec to author. One phase without a spec or
+- [ ] **`phax-do`** — `docs/briefs/phax-do.md`; spec `2612071712-phax-do` (approved 2026-12-08,
+      reopened 2026-12-21 for q-input: a versioned do-task document read by `--task <file|->` is
+      the reference input, the arguments a shorthand that builds it). One phase without a spec or
       plan, with the gate, the reconciliation and the records; its own command.
       Moved ahead of `run-detach` and `phase-graph` on 2026-12-07: its brief leaves detaching
       to `run-detach`. It is the offer's quick win: one task, one gate, steme as the gate.
