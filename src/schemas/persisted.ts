@@ -384,6 +384,7 @@ import {
   decodePhaxConfigPreSchema,
   type PhaxConfigPreSchema,
 } from "./history/phax-config/pre-schema.js";
+import { decodePhaxConfigV0_48_0 } from "./history/phax-config/0.48.0.js";
 import {
   decodePhaxUserOverlayPreSchema,
   type PhaxUserOverlayPreSchema,
@@ -891,9 +892,12 @@ const invalidPhaxConfig: ViolationFormatter = (input, err) =>
  * frozen pre-schema module and answered in that frozen type, never lifted. One
  * with neither a published `$schema` nor `version` is refused naming the
  * `$schema` to add. A stamp newer than
- * this phax is refused naming the file and saying to upgrade phax, and one
- * below the format's current stamp, where no shape is known, is refused naming
- * the `$schema` to write instead, as the schemas package refuses it.
+ * this phax is refused naming the file and saying to upgrade phax. One stamped
+ * at or after 0.48.0 and below the format's current stamp is read by the frozen
+ * 0.48.0 module and answered as `current`, its value unchanged: the current
+ * shape only adds optional keys to it. One stamped below 0.48.0, where no shape
+ * is known, is refused naming the `$schema` to write instead, as the schemas
+ * package refuses it.
  */
 export const readPhaxConfigFile: Reader<PhaxConfigRead> = (file, input) => {
   const refused = isDocumentObject(input)
@@ -901,6 +905,14 @@ export const readPhaxConfigFile: Reader<PhaxConfigRead> = (file, input) => {
       shapelessConfigStampError("phax-config", file, input))
     : undefined;
   if (refused !== undefined) return Result.fail(refused);
+  if (isDocumentObject(input) && isOlderPhaxConfigStamp(input)) {
+    const older = decodePhaxConfigV0_48_0(input);
+    if (Result.isFailure(older)) {
+      return Result.fail(readError(file, "phax-config", invalidPhaxConfig(input, older.failure)));
+    }
+    const { $schema: _schema, ...value } = older.success;
+    return Result.succeed({ shape: "current", value });
+  }
   return readRunFile(input, {
     format: "phax-config",
     label: "phax.json",
@@ -956,11 +968,35 @@ const CONFIG_LAYER_LABELS: Readonly<Record<ConfigLayerFormat, string>> = {
 };
 
 /**
+ * The first release of each configuration layer format with a stamped shape:
+ * phax-config's frozen 0.48.0 shape, and phax-user-overlay's current stamp (it
+ * has no older stamped shape).
+ */
+const FIRST_STAMPED_CONFIG_RELEASE: Readonly<Record<ConfigLayerFormat, string>> = {
+  "phax-config": "0.48.0",
+  "phax-user-overlay": CURRENT_STAMPS["phax-user-overlay"],
+};
+
+/**
+ * Whether phax.json's `$schema` names phax-config at or after 0.48.0 and below
+ * its current stamp: a layer in the frozen 0.48.0 shape, which the schemas
+ * package reads by that shape too.
+ */
+function isOlderPhaxConfigStamp(input: Readonly<Record<string, unknown>>): boolean {
+  const named = parseSchemaUrl(input["$schema"]);
+  return (
+    named !== undefined &&
+    named.formatId === "phax-config" &&
+    compareReleases(named.release, FIRST_STAMPED_CONFIG_RELEASE["phax-config"]) >= 0 &&
+    compareReleases(named.release, CURRENT_STAMPS["phax-config"]) < 0
+  );
+}
+
+/**
  * The refusal of a configuration layer whose `$schema` names its own format at
- * a release below the format's current stamp, or undefined. Neither format has
- * a stamped shape older than its current one, so no shape is known at such a
- * release (or a development build wrote it): the schemas package refuses it
- * too. The refusal names the `$schema` to write instead.
+ * a release below the format's first stamped shape, or undefined. No shape is
+ * known at such a release (or a development build wrote it): the schemas
+ * package refuses it too. The refusal names the `$schema` to write instead.
  */
 function shapelessConfigStampError(
   format: ConfigLayerFormat,
@@ -971,7 +1007,7 @@ function shapelessConfigStampError(
   if (
     named === undefined ||
     named.formatId !== format ||
-    compareReleases(named.release, CURRENT_STAMPS[format]) >= 0
+    compareReleases(named.release, FIRST_STAMPED_CONFIG_RELEASE[format]) >= 0
   ) {
     return undefined;
   }
@@ -988,18 +1024,20 @@ function shapelessConfigStampError(
  * decode: `pre-schema` for a layer in the 0.47 shape (no `$schema`, or, for
  * phax.json, a `$schema` that names no published format; a phax.json also
  * carries `version`, and one without it is refused naming the `$schema` to
- * add), else `current`. A
+ * add), `older` for a phax.json stamped at or after 0.48.0 and below the
+ * format's current stamp (read by the frozen 0.48.0 module, and restamped by
+ * `phax schema upgrade`), else `current`. A
  * stamp that names another format, or no shape at all, is refused, a stamp of
- * the format below its current stamp (no shape is known there) is refused, and
- * a stamp newer than this phax is refused (`newer-release`) naming the file and
- * saying to upgrade phax. A `current` layer may still be refused by its current
- * decoder, which this does not run.
+ * the format below its first stamped shape (no shape is known there) is
+ * refused, and a stamp newer than this phax is refused (`newer-release`)
+ * naming the file and saying to upgrade phax. A `current` or `older` layer may
+ * still be refused by its decoder, which this does not run.
  */
 export function classifyConfigLayerStamp(
   format: ConfigLayerFormat,
   file: string,
   input: Readonly<Record<string, unknown>>,
-): Result.Result<"current" | "pre-schema", PersistedReadError> {
+): Result.Result<"current" | "older" | "pre-schema", PersistedReadError> {
   if (format === "phax-config") {
     const unstamped = unstampedPhaxConfigError(file, input);
     if (unstamped !== undefined) return Result.fail(unstamped);
@@ -1019,7 +1057,10 @@ export function classifyConfigLayerStamp(
   const shapeless = shapelessConfigStampError(format, file, input);
   if (shapeless !== undefined) return Result.fail(shapeless);
   const newer = newerStampError(input, { file, format, label: CONFIG_LAYER_LABELS[format] });
-  return newer === undefined ? Result.succeed("current") : Result.fail(newer);
+  if (newer !== undefined) return Result.fail(newer);
+  return Result.succeed(
+    format === "phax-config" && isOlderPhaxConfigStamp(input) ? "older" : "current",
+  );
 }
 
 /**

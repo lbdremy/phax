@@ -1,17 +1,19 @@
-// `phax schema upgrade`'s use case: stamp the configuration layers still in the 0.47 shape. It
-// reads phax.json, the phax.local.json beside it and the phax home's config.json (only config.json
-// outside a project) without loading the configuration, classifies each through its bridge reader,
-// and refuses before writing anything when one is unreadable, newer or another format. Each layer
-// in the 0.47 shape is then rewritten through stampLayerText: `$schema` names its format's current
-// stamp, `version` is gone, and every other byte is kept. Every new text is staged beside its layer
+// `phax schema upgrade`'s use case: stamp the configuration layers still in the 0.47 shape, and a
+// phax.json stamped at an older release. It reads phax.json, the phax.local.json beside it and the
+// phax home's config.json (only config.json outside a project) without loading the configuration,
+// classifies each through its bridge reader, and refuses before writing anything when one is
+// unreadable, newer or another format. Each layer to stamp is then rewritten through
+// stampLayerText: `$schema` names its format's current stamp, `version` is gone, and every other
+// byte is kept. Every new text is staged beside its layer
 // before any layer is replaced, so a failed write leaves every layer as it was; a failed
 // replacement names the layers already rewritten and those not.
 import { dirname, join } from "node:path";
-import { Data, Effect, Result } from "effect";
+import { Data, Effect, Predicate, Result } from "effect";
 import { stampLayerText } from "../domain/config/stampLayerText.js";
 import { phaxHomeFile } from "../domain/phaxHome.js";
 import { FileSystem } from "../ports/fs.js";
 import {
+  classifyConfigLayerStamp,
   currentSchemaUrl,
   readPhaxConfigFile,
   readPhaxUserOverlayFile,
@@ -114,7 +116,17 @@ function parsedJson(
   }
 }
 
-/** The new text of `layer` when it is in the 0.47 shape, null when it is current, or its refusal. */
+/** Whether a layer the bridge read as current is a phax.json stamped at an older release. */
+function stampedOlder(format: ConfigLayerFormat, path: string, parsed: unknown): boolean {
+  if (format !== "phax-config" || !Predicate.isObject(parsed)) return false;
+  const stamp = classifyConfigLayerStamp(format, path, parsed);
+  return Result.isSuccess(stamp) && stamp.success === "older";
+}
+
+/**
+ * The new text of `layer` when it is in the 0.47 shape or a phax.json stamped at an older release,
+ * null when it is current, or its refusal.
+ */
 function stampOf(
   layer: UpgradedLayer,
   text: string,
@@ -127,7 +139,9 @@ function stampOf(
       ? Result.map(readPhaxConfigFile(path, parsed.success), (value) => value.shape)
       : Result.map(readPhaxUserOverlayFile(path, parsed.success), (value) => value.shape);
   if (Result.isFailure(read)) return Result.fail(refused(path, read.failure.message));
-  if (read.success === "current") return Result.succeed(null);
+  if (read.success === "current" && !stampedOlder(format, path, parsed.success)) {
+    return Result.succeed(null);
+  }
   const stamped = stampLayerText(text, currentSchemaUrl(format));
   if (Result.isFailure(stamped)) {
     return Result.fail(refused(path, `${path}: ${stamped.failure.message}`));

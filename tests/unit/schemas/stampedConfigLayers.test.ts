@@ -12,6 +12,7 @@ import { Result, Schema } from "effect";
 import { describe, expect, it } from "vitest";
 import { mergeConfigLayers } from "../../../src/domain/config/mergeLayers.js";
 import {
+  classifyConfigLayerStamp,
   currentSchemaUrl,
   readPhaxConfigCode,
   readPhaxConfigFile,
@@ -128,6 +129,34 @@ describe("readPhaxConfigFile", () => {
       expect(refusalOf(readPhaxConfigCode(FILE, input))).toContain("no phax-config shape");
     },
   );
+
+  it("reads a phax.json stamped 0.48.0 through its frozen shape, as the current value", () => {
+    const frozen = { ...AFTER, $schema: schemaUrl("phax-config", "0.48.0") };
+    expect(readPhaxConfigFile(FILE, frozen)).toEqual(readPhaxConfigFile(FILE, AFTER));
+    expect(Result.getOrThrow(readPhaxConfigFile(FILE, frozen)).shape).toBe("current");
+    expect(classifyConfigLayerStamp("phax-config", FILE, frozen)).toEqual(Result.succeed("older"));
+    expect(classifyConfigLayerStamp("phax-config", FILE, AFTER)).toEqual(Result.succeed("current"));
+  });
+
+  it("refuses do in a phax.json stamped 0.48.0, whose shape has no do", () => {
+    const frozen = { ...AFTER, $schema: schemaUrl("phax-config", "0.48.0"), do: { maxFiles: 3 } };
+    const message = refusalOf(readPhaxConfigFile(FILE, frozen));
+    expect(message.startsWith(FILE)).toBe(true);
+    expect(message).toContain("do: is unexpected");
+  });
+
+  it("reads do.maxFiles at the current stamp, and refuses one below 1, fractional or with another key", () => {
+    const read = Result.getOrThrow(readPhaxConfigFile(FILE, { ...AFTER, do: { maxFiles: 3 } }));
+    expect(read.shape === "current" && read.value.do).toEqual({ maxFiles: 3 });
+    for (const value of [{ maxFiles: 0 }, { maxFiles: -1 }, { maxFiles: 2.5 }, {}]) {
+      expect(refusalOf(readPhaxConfigFile(FILE, { ...AFTER, do: value }))).toContain(
+        "do.maxFiles:",
+      );
+    }
+    expect(
+      refusalOf(readPhaxConfigFile(FILE, { ...AFTER, do: { maxFiles: 3, maxLines: 10 } })),
+    ).toContain("do.maxLines: is unexpected");
+  });
 });
 
 describe("readPhaxConfigCode", () => {
@@ -240,6 +269,14 @@ describe("readPhaxUserOverlayFile", () => {
     const message = refusalOf(readPhaxUserOverlayFile(LOCAL, { ...OVERLAY_AFTER, version: 1 }));
     expect(message.startsWith(LOCAL)).toBe(true);
     expect(message).toContain("version");
+  });
+
+  it("refuses do, which phax.json alone accepts, as an unknown key", () => {
+    const message = refusalOf(
+      readPhaxUserOverlayFile(LOCAL, { ...OVERLAY_AFTER, do: { maxFiles: 3 } }),
+    );
+    expect(message.startsWith(LOCAL)).toBe(true);
+    expect(message).toContain("do: is unexpected");
   });
 
   it("refuses a stamp one minor above this phax as newer, saying to upgrade", () => {

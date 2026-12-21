@@ -294,6 +294,52 @@ describe(
   },
 );
 
+/** A phax.json stamped 0.48.0, the frozen phax-config shape: `$schema` first, no `version`. */
+const STAMPED_0_48_0_PHAX_JSON = OLDER_PHAX_JSON.replace(
+  `  "$schema": "./phax.schema.json",\n  "version": 1,\n`,
+  `  "$schema": "https://docs.phax.run/schemas/phax-config/0.48.0.json",\n`,
+);
+
+describe(
+  "a phax.json stamped 0.48.0: it loads, and phax schema upgrade restamps it",
+  {
+    timeout: 120_000,
+  },
+  () => {
+    it("validates, then the upgrade changes only its $schema line, and a second upgrade writes nothing", () => {
+      const repo = gardenRepo();
+      const phaxHome = tempDir("phax-schema-upgrade-home-");
+      const phaxJson = join(repo, "phax.json");
+      writeFileSync(phaxJson, STAMPED_0_48_0_PHAX_JSON);
+      commitAll(repo);
+
+      const before = phax(repo, phaxHome, ["validate"]);
+      expect(before.status, `${before.stdout}\n${before.stderr}`).toBe(0);
+
+      const first = phax(repo, phaxHome, ["schema", "upgrade", "--json"]);
+      expect(first.status, first.stderr).toBe(0);
+      expect(answerOf(first)).toMatchObject({
+        kind: "upgraded",
+        files: [{ path: phaxJson, format: "phax-config" }],
+      });
+
+      const after = readFileSync(phaxJson, "utf8").split("\n");
+      const original = STAMPED_0_48_0_PHAX_JSON.split("\n");
+      expect(after).toHaveLength(original.length);
+      const changed = after.flatMap((line, index) => (line === original[index] ? [] : [index]));
+      expect(changed).toEqual([1]);
+      expect(after[1]).toBe(`  "$schema": ${JSON.stringify(currentSchemaUrl("phax-config"))},`);
+
+      const validate = phax(repo, phaxHome, ["validate"]);
+      expect(validate.status, `${validate.stdout}\n${validate.stderr}`).toBe(0);
+
+      const second = phax(repo, phaxHome, ["schema", "upgrade", "--json"]);
+      expect(second.status, second.stderr).toBe(0);
+      expect(answerOf(second)).toMatchObject({ kind: "current", files: [] });
+    });
+  },
+);
+
 describe(
   "ac-upgrade-outside-project: outside a repository the upgrade stamps the home config alone",
   {

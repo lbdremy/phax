@@ -159,7 +159,7 @@ A `phax.json` looks like this:
 
 ```json
 {
-  "$schema": "https://docs.phax.run/schemas/phax-config/0.48.0.json",
+  "$schema": "https://docs.phax.run/schemas/phax-config/0.51.0.json",
   "name": "my-project",
   "commands": { "setup": ["pnpm install"] },
   "beforeGate": [],
@@ -825,7 +825,7 @@ It still skips the files that the phase created. A partial command cannot join t
 
 ```json
 {
-  "$schema": "https://docs.phax.run/schemas/phax-config/0.48.0.json",
+  "$schema": "https://docs.phax.run/schemas/phax-config/0.51.0.json",
   "brief": { "command": "node ./brief.mjs", "push": "findings" }
 }
 ```
@@ -937,7 +937,7 @@ An architecture provider tells a planner how the repository is built:
 
 ```json
 {
-  "$schema": "https://docs.phax.run/schemas/phax-config/0.48.0.json",
+  "$schema": "https://docs.phax.run/schemas/phax-config/0.51.0.json",
   "architecture": { "command": "acme-guard architecture" }
 }
 ```
@@ -950,7 +950,7 @@ An acceptance provider judges the two phases of an acceptance pair: the phase th
 
 ```json
 {
-  "$schema": "https://docs.phax.run/schemas/phax-config/0.48.0.json",
+  "$schema": "https://docs.phax.run/schemas/phax-config/0.51.0.json",
   "acceptance": { "command": "node scripts/acceptance-verdicts.mjs" }
 }
 ```
@@ -969,7 +969,7 @@ The repository's owner can bound which model a phase takes, and at which efforts
 
 ```json
 {
-  "$schema": "https://docs.phax.run/schemas/phax-config/0.48.0.json",
+  "$schema": "https://docs.phax.run/schemas/phax-config/0.51.0.json",
   "assignments": [
     {
       "kind": "part",
@@ -993,7 +993,7 @@ A `part` bound names a part of the architecture report by its id, and a `globs` 
 
 ```json
 {
-  "$schema": "https://docs.phax.run/schemas/phax-config/0.48.0.json",
+  "$schema": "https://docs.phax.run/schemas/phax-config/0.51.0.json",
   "planAuditor": { "command": "node ./audit-plan.mjs" }
 }
 ```

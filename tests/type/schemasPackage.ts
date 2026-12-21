@@ -193,6 +193,7 @@ import type {
   toLatestAdjustPlanSession,
   PhaxConfig,
   PhaxConfigPreSchema,
+  PhaxConfigV0_48_0,
   PhaxConfigShape,
   LatestPhaxConfig,
   parsePhaxConfig,
@@ -566,6 +567,7 @@ import type {
   PhaxConfigFile as PhaxConfigFileValue,
 } from "../../src/schemas/phaxConfigFormat.js";
 import type { PhaxConfigPreSchema as FrozenPhaxConfig } from "../../src/schemas/history/phax-config/pre-schema.js";
+import type { PhaxConfigV0_48_0 as FrozenPhaxConfigV0_48_0 } from "../../src/schemas/history/phax-config/0.48.0.js";
 import type {
   PhaxUserOverlay as PhaxUserOverlayValue,
   PhaxUserOverlayFile as PhaxUserOverlayFileValue,
@@ -1949,23 +1951,32 @@ if (document.ok && document.format === "adjust-plan-session") {
   void exact;
 }
 // The phax.json phax 0.47 read before $schema: its frozen module's type as the
-// pre-schema shape, phax's own file type as the current one, and the
-// configuration value with neither $schema nor version.
+// pre-schema shape, the frozen 0.48.0 module's type as the 0.48.0 shape, phax's
+// own file type as the current one, and the configuration value with neither
+// $schema nor version.
 const phaxConfigTypes: [
   Equals<PhaxConfig, PhaxConfigFileValue>,
   Equals<PhaxConfigPreSchema, FrozenPhaxConfig>,
-  Equals<PhaxConfigShape, "pre-schema" | Current<"phax-config">>,
+  Equals<PhaxConfigV0_48_0, FrozenPhaxConfigV0_48_0>,
+  Equals<PhaxConfigShape, "pre-schema" | "0.48.0" | Current<"phax-config">>,
   Equals<ShapeValue<typeof parsePhaxConfig, "pre-schema">, FrozenPhaxConfig>,
+  Equals<ShapeValue<typeof parsePhaxConfig, "0.48.0">, FrozenPhaxConfigV0_48_0>,
   Equals<ShapeValue<typeof parsePhaxConfig, Current<"phax-config">>, PhaxConfigFileValue>,
   Equals<LatestPhaxConfig, PhaxConfigValue>,
-  Equals<Parameters<typeof toLatestPhaxConfig>, [value: FrozenPhaxConfig | PhaxConfigFileValue]>,
+  Equals<
+    Parameters<typeof toLatestPhaxConfig>,
+    [value: FrozenPhaxConfig | FrozenPhaxConfigV0_48_0 | PhaxConfigFileValue]
+  >,
   // The configuration value carries neither $schema nor version
   Equals<"$schema" extends keyof LatestPhaxConfig ? true : false, false>,
   Equals<"version" extends keyof LatestPhaxConfig ? true : false, false>,
-] = [true, true, true, true, true, true, true, true, true];
+] = [true, true, true, true, true, true, true, true, true, true, true];
 void phaxConfigTypes;
 if (document.ok && document.format === "phax-config") {
-  const exact: Equals<typeof document.value, FrozenPhaxConfig | PhaxConfigFileValue> = true;
+  const exact: Equals<
+    typeof document.value,
+    FrozenPhaxConfig | FrozenPhaxConfigV0_48_0 | PhaxConfigFileValue
+  > = true;
   void exact;
 }
 // The user overlay phax 0.47 read before $schema: its frozen module's type as the

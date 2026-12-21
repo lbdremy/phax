@@ -885,6 +885,53 @@ describe("loadConfig refuses layers in the 0.47 shape before any other check", (
   });
 });
 
+// phax.json `do`: how phax do bounds a task, kept as written in the resolved configuration.
+describe("loadConfig do.maxFiles", () => {
+  function loadedRaw(): ResolvedConfig["raw"] {
+    const result = loadConfig(repoDir, userHome());
+    if (Result.isFailure(result)) throw new Error(result.failure.message);
+    return result.success.raw;
+  }
+
+  it("keeps do.maxFiles as phax.json declares it", () => {
+    writePhaxJson({ ...baseConfig, do: { maxFiles: 3 } });
+    expect(loadedRaw().do?.maxFiles).toBe(3);
+  });
+
+  it("keeps do.maxFiles when a user overlay is loaded too", () => {
+    writePhaxJson({ ...baseConfig, do: { maxFiles: 3 } });
+    writeFileSync(
+      join(repoDir, "phax.local.json"),
+      JSON.stringify(stampedOverlay({ agent: { maxFixAttempts: 2 } })),
+    );
+    const raw = loadedRaw();
+    expect(raw.do).toEqual({ maxFiles: 3 });
+    expect(raw.agent?.maxFixAttempts).toBe(2);
+  });
+
+  it("resolves with no do key when phax.json declares none", () => {
+    writePhaxJson(baseConfig);
+    expect(Object.hasOwn(loadedRaw(), "do")).toBe(false);
+  });
+
+  it("loads a phax.json stamped 0.48.0 as the same file at the current stamp", () => {
+    writePhaxJson({ ...baseConfig, $schema: schemaUrl("phax-config", "0.48.0") });
+    const frozen = loadConfig(repoDir, userHome());
+    writePhaxJson(baseConfig);
+    expect(frozen).toEqual(loadConfig(repoDir, userHome()));
+    expect(Result.isSuccess(frozen)).toBe(true);
+  });
+
+  it("refuses do in a user overlay as an unknown key", () => {
+    writePhaxJson(baseConfig);
+    writeFileSync(
+      join(repoDir, "phax.local.json"),
+      JSON.stringify({ $schema: currentSchemaUrl("phax-user-overlay"), do: { maxFiles: 3 } }),
+    );
+    expect(loadFailure(repoDir).message).toContain("do: is unexpected");
+  });
+});
+
 // The state root, weakest first: the built-in ~/.phax, then PHAX_HOME when set, then an explicit
 // state.root in any layer, read as written with `~` as the user's home.
 describe("loadConfig phax home: state root and global layer", () => {

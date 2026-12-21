@@ -1189,7 +1189,9 @@ export function resolveConfigLayers(
   );
 
   const resolved: ResolvedConfig = {
-    raw: config,
+    // `do` is phax.json's alone (a user overlay that carries it is refused), so
+    // it is read off the decoded project layer, which the merge does not carry.
+    raw: projectConfig.do === undefined ? config : { ...config, do: projectConfig.do },
     namespace: config.name,
     // Weakest first: the built-in ~/.phax, then PHAX_HOME (both are `home.path`), then an
     // explicit state.root in any layer, read as written with `~` as the user's home.
