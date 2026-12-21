@@ -17,10 +17,13 @@ import {
 } from "../schemas/decisionRecord.js";
 import type { AcceptanceStepResult, GateAttribution } from "../schemas/gateAttribution.js";
 import {
+  readDoRequestFile,
+  readDoTaskFile,
   readGateAttributionFile,
   readHandoffFindingsFile,
   readPhaseHandoffFile,
   readRecordManifestFile,
+  type DoRequest,
 } from "../schemas/persisted.js";
 import {
   isReviewRecordKind,
@@ -84,6 +87,24 @@ type ExplainedHandoff =
   | { readonly kind: "unreadable" }
   | null;
 
+/**
+ * Where a phase record's run came from, read from the files the record carries
+ * (never from its manifest): `do` when it carries a do-task.json and a
+ * do-request.json that both decode, with the task's title, the count of its
+ * three file lists, how it came in and who asked; `plan` when it carries
+ * neither; `unreadable` otherwise.
+ */
+type ExplainedOrigin =
+  | {
+      readonly kind: "do";
+      readonly title: string;
+      readonly files: number;
+      readonly input: DoRequest["input"];
+      readonly requester: DoRequest["requester"];
+    }
+  | { readonly kind: "plan" }
+  | { readonly kind: "unreadable" };
+
 export interface ExplainedRecord {
   readonly runId: string;
   readonly phaseId: string;
@@ -104,6 +125,7 @@ export interface ExplainedRecord {
   readonly promptByteLength?: number;
   readonly diffStat?: RecordDiffStat;
   readonly handoff: ExplainedHandoff;
+  readonly origin: ExplainedOrigin;
   /** The last step with surface `acceptance` in the record's own `gate-attribution.json`, or null. */
   readonly acceptanceStep: Pick<AcceptanceStepResult, "command" | "result"> | null;
   /**
@@ -199,6 +221,10 @@ export interface ExplainRecordInput {
   readonly recordsClonePath?: string | undefined;
 }
 
+/** The task a `phax do` record carries, as received, and phax's request beside it. */
+const DO_TASK_RECORD_FILE = "do-task.json";
+const DO_REQUEST_RECORD_FILE = "do-request.json";
+
 /** A gate attempt's log in a phase record; its number is the attempt's. */
 const CHECKS_ATTEMPT_LOG = /^checks-attempt-(\d+)\.log$/;
 
@@ -266,6 +292,26 @@ function handoffOf(
   if (artifacts.has("phase-handoff.json")) return { kind: "unreadable" };
   if (manifest.stop?.cause === "declared") return { kind: "interactive" };
   return artifacts.has("phase-handoff.md") ? { kind: "legacy" } : null;
+}
+
+/** Where the record's run came from, read from its do-task.json and do-request.json. */
+function originOf(artifacts: ReadonlyMap<string, Uint8Array>): ExplainedOrigin {
+  const carriesTask = artifacts.has(DO_TASK_RECORD_FILE);
+  const carriesRequest = artifacts.has(DO_REQUEST_RECORD_FILE);
+  if (!carriesTask && !carriesRequest) return { kind: "plan" };
+  const task = readArtifact(artifacts, DO_TASK_RECORD_FILE, readDoTaskFile);
+  const request = readArtifact(artifacts, DO_REQUEST_RECORD_FILE, readDoRequestFile);
+  if (task === undefined || request === undefined) return { kind: "unreadable" };
+  return {
+    kind: "do",
+    title: task.title,
+    files:
+      task.plannedFilesToCreate.length +
+      task.plannedFilesToEdit.length +
+      task.optionalFilesToEdit.length,
+    input: request.input,
+    requester: request.requester,
+  };
 }
 
 /** Each attempt the record holds a log for, in attempt order, with its own step record. */
@@ -784,6 +830,7 @@ function explainPhaseRecord(
     ...(promptBytes !== undefined ? { promptByteLength: promptBytes.length } : {}),
     ...(diffBytes !== undefined ? { diffStat: parseDiffStat(decodeText(diffBytes)) } : {}),
     handoff: handoffOf(manifest, artifacts),
+    origin: originOf(artifacts),
     acceptanceStep: lastAcceptanceStep(artifacts),
     gateAttempts: gateAttemptsOf(artifacts),
     artifacts,

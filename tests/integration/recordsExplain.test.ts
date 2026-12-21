@@ -1347,6 +1347,138 @@ describe("records explain and list (real git)", () => {
       });
     });
 
+    describe("the origin line", () => {
+      // A task from a task file naming four files, asked for by a machine.
+      const doTask = JSON.stringify(
+        withSchemaUrl("do-task", {
+          title: "Export invoices as CSV",
+          intent: "Add a CSV export to the billing page.",
+          gateProfile: "standard",
+          model: null,
+          effort: null,
+          plannedFilesToCreate: ["src/billing/csv.ts", "tests/billing/csv.test.ts"],
+          plannedFilesToEdit: ["src/billing/page.ts"],
+          optionalFilesToEdit: ["docs/billing.md"],
+          commit: { subject: "feat(billing): export invoices as CSV", body: "The export." },
+        }),
+        null,
+        2,
+      );
+      const doRequest = (requester: unknown): string =>
+        JSON.stringify(
+          withSchemaUrl("do-request", {
+            input: "task-file",
+            requester,
+            model: "claude-sonnet-5",
+            effort: "high",
+            modelSource: "catalog",
+          }),
+        );
+
+      async function originRecord(runId: string, files: Record<string, string>): Promise<string> {
+        const sha = commitWithTrailers(repoDir, runId, "phase-01");
+        await writeFullRecordCommit(
+          repoDir,
+          {
+            runId,
+            phaseId: "phase-01",
+            shape: "skeleton",
+            sourceSha: sha,
+            model: "claude-sonnet-5",
+            effort: "high",
+            provider: "claude-code",
+            userConfig: "loaded",
+            gateProfile: "standard",
+            outcome: "committed",
+            usage: { available: false },
+            verifiedSurfaces: ["local"],
+            acceptance: null,
+            mode: "headless",
+            stop: null,
+          },
+          { "prompt.md": "p", ...files },
+        );
+        return sha;
+      }
+
+      async function originOf(
+        sha: string,
+      ): Promise<{ lines: readonly string[]; origin: string | undefined; json: unknown }> {
+        const text = await records(["explain", sha]);
+        expect(text.code).toBe(0);
+        const json = await records(["explain", sha, "--json"]);
+        expect(json.code).toBe(0);
+        const value: unknown = JSON.parse(json.text);
+        return {
+          lines: text.logs,
+          origin: text.logs.find((l) => l.startsWith("origin ")),
+          json: Predicate.hasProperty(value, "origin") ? value.origin : undefined,
+        };
+      }
+
+      // ac-explain
+      it("shows a do record's title, file count, input and requester, before the prompt line", async () => {
+        const sha = await originRecord("run-do-1786800000040", {
+          "do-task.json": doTask,
+          "do-request.json": doRequest({ kind: "machine", grant: "orchestrator" }),
+        });
+        const { lines, origin, json } = await originOf(sha);
+        expect(origin).toBe(
+          'origin   phax do · "Export invoices as CSV" · 4 files · from a task file · by machine:orchestrator',
+        );
+        const at = lines.findIndex((l) => l.startsWith("origin "));
+        expect(lines[at + 1]).toMatch(/^prompt {3}/);
+        expect(json).toEqual({
+          kind: "do",
+          title: "Export invoices as CSV",
+          files: 4,
+          input: "task-file",
+          requester: { kind: "machine", grant: "orchestrator" },
+        });
+      });
+
+      it("names an operator who asked by name", async () => {
+        const sha = await originRecord("run-do-operator-1786800000041", {
+          "do-task.json": doTask,
+          "do-request.json": doRequest({
+            kind: "operator",
+            name: "Ada Example",
+            email: "ada@example.com",
+          }),
+        });
+        const { origin } = await originOf(sha);
+        expect(origin).toBe(
+          'origin   phax do · "Export invoices as CSV" · 4 files · from a task file · by operator (Ada Example)',
+        );
+      });
+
+      // ac-explain
+      it("answers a plan's record as plan, with no origin line", async () => {
+        const sha = await originRecord("run-plan-1786800000042", {});
+        const { origin, json } = await originOf(sha);
+        expect(origin).toBeUndefined();
+        expect(json).toEqual({ kind: "plan" });
+      });
+
+      it("answers a do record whose do-request.json does not decode as unreadable, never as a plan's run", async () => {
+        const sha = await originRecord("run-do-broken-1786800000043", {
+          "do-task.json": doTask,
+          "do-request.json": JSON.stringify(
+            withSchemaUrl("do-request", { input: "task-file", requester: { kind: "robot" } }),
+          ),
+        });
+        const { origin, json } = await originOf(sha);
+        expect(origin).toBe("origin   unreadable");
+        expect(json).toEqual({ kind: "unreadable" });
+      });
+
+      it("answers a record carrying do-task.json alone as unreadable", async () => {
+        const sha = await originRecord("run-do-half-1786800000044", { "do-task.json": doTask });
+        const { json } = await originOf(sha);
+        expect(json).toEqual({ kind: "unreadable" });
+      });
+    });
+
     it("names a phase's oracle role, its counterpart and its last oracle-step result", async () => {
       const runId = "run-oracle-1786800000012";
       const base = {

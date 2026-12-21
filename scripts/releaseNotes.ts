@@ -22,7 +22,13 @@ export interface ReleaseNotesInput {
   readonly repository: string; // e.g. https://github.com/lbdremy/phax, no trailing slash
   readonly upgrading: string; // the whole text of docs/upgrading.md
   readonly plans: ReadonlyArray<ReleasePlan>; // the plans the release announces, in run order: each plan without a source spec and each plan that completes its spec
-  readonly commits: ReadonlyArray<ReleaseCommit>; // the commits outside any announced run, oldest first
+  readonly tasks: ReadonlyArray<ReleaseTask>; // the phax do runs, each once, in order of its first commit
+  readonly commits: ReadonlyArray<ReleaseCommit>; // the commits outside any announced run or task, oldest first
+}
+
+export interface ReleaseTask {
+  readonly shortName: string; // the run's short name
+  readonly subject: string; // the subject of its commit carrying Run-Kind: do
 }
 
 export interface ReleasePlan {
@@ -320,6 +326,10 @@ function commitItem(commit: ReleaseCommit, repository: string): string {
   return `- ${escapeSubject(commit.subject)} ([${commit.hash.slice(0, 7)}](${repository}/commit/${commit.hash}))`;
 }
 
+function taskItem(task: ReleaseTask): string {
+  return `- ${task.shortName} — ${escapeSubject(task.subject)}`;
+}
+
 export function renderReleaseNotes(input: ReleaseNotesInput): ReleaseNotes {
   const { version, previous, repository, plans } = input;
   checkRefusals(plans);
@@ -361,8 +371,8 @@ export function renderReleaseNotes(input: ReleaseNotesInput): ReleaseNotes {
   }
 
   const loose = plans.filter((plan) => plan.spec === null);
+  if (loose.length > 0 || input.tasks.length > 0) blocks.push("## Also in this release");
   if (loose.length > 0) {
-    blocks.push("## Also in this release");
     for (const plan of loose) {
       blocks.push(
         `### ${headingText(plan.title)}`,
@@ -376,6 +386,9 @@ export function renderReleaseNotes(input: ReleaseNotesInput): ReleaseNotes {
         ),
       );
     }
+  }
+  if (input.tasks.length > 0) {
+    blocks.push("### Tasks", input.tasks.map(taskItem).join("\n"));
   }
 
   for (const [place, heading] of [

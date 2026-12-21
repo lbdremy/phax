@@ -107,6 +107,21 @@ describe("parseLog", { timeout: 30_000 }, () => {
         "",
       ].join("\n"),
     });
+    const task = repo.commit("feat: a task", {
+      message: [
+        "feat: a task",
+        "",
+        "Body.",
+        "",
+        "---",
+        "",
+        "Run-Id: run-2",
+        "Short-Name: task",
+        "Gate-Log: none",
+        "Run-Kind: do",
+        "",
+      ].join("\n"),
+    });
 
     const log = repo.git(
       "log",
@@ -116,12 +131,20 @@ describe("parseLog", { timeout: 30_000 }, () => {
       `v${PREVIOUS}..HEAD`,
     );
 
+    const none = { runKind: null };
     expect(parseLog(log)).toEqual([
-      { hash: plain, subject: "feat: no trailer", runId: null, shortName: null },
-      { hash: run, subject: "feat: a run commit", runId: "run-1", shortName: "table" },
-      { hash: fix, subject: "fix: a review fix", runId: null, shortName: "table" },
-      { hash: prose, subject: "docs: prose", runId: null, shortName: null },
-      { hash: repeated, subject: "feat: a repeated key", runId: "first", shortName: "one" },
+      { hash: plain, subject: "feat: no trailer", runId: null, shortName: null, ...none },
+      { hash: run, subject: "feat: a run commit", runId: "run-1", shortName: "table", ...none },
+      { hash: fix, subject: "fix: a review fix", runId: null, shortName: "table", ...none },
+      { hash: prose, subject: "docs: prose", runId: null, shortName: null, ...none },
+      {
+        hash: repeated,
+        subject: "feat: a repeated key",
+        runId: "first",
+        shortName: "one",
+        ...none,
+      },
+      { hash: task, subject: "feat: a task", runId: "run-2", shortName: "task", runKind: "do" },
     ]);
   });
 
@@ -171,10 +194,44 @@ describe("collectReleaseNotes", { timeout: 30_000 }, () => {
             },
           },
         ],
+        tasks: [],
         commits: [],
       },
       warnings: [],
     });
+  });
+
+  it("lists a phax do run once under tasks, with no warning and none of its commits without a run", () => {
+    const repo = track(releasedRepo());
+    writePlan(repo, planOf("table-data", "Table data", { lede: "A table, read by tools." }));
+    repo.commit("feat: table", { runId: "run-1", shortName: "table-data" });
+    repo.commit("feat(billing): export invoices as CSV", {
+      message: [
+        "feat(billing): export invoices as CSV",
+        "",
+        "The billing page exports its invoices as CSV.",
+        "",
+        "---",
+        "",
+        "Run-Id: run-2",
+        "Short-Name: export-invoices-as-csv",
+        "Phase-Id: phase-01",
+        "Gate-Log: none",
+        "Run-Kind: do",
+        "",
+      ].join("\n"),
+    });
+    repo.commit("fix: address the review", { shortName: "export-invoices-as-csv" });
+    const plain = repo.commit("chore: tidy");
+
+    const { input, warnings } = collectReleaseNotes(repo.root, OPENED);
+
+    expect(input.plans.map((plan) => plan.title)).toEqual(["Table data"]);
+    expect(input.tasks).toEqual([
+      { shortName: "export-invoices-as-csv", subject: "feat(billing): export invoices as CSV" },
+    ]);
+    expect(input.commits).toEqual([{ hash: plain, subject: "chore: tidy" }]);
+    expect(warnings).toEqual([]);
   });
 
   it("finds a spec at its live path", () => {

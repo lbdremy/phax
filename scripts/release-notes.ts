@@ -4,8 +4,10 @@
 // each plan that completes its spec leads to that spec, whose sidecar holds the
 // guiding rule and the surfaces; a plan with completes-spec: false is work in
 // progress, announced nowhere and its spec never read, though its run's commits
-// still stay out of the commit lists. scripts/releaseNotes.ts renders the facts
-// gathered here.
+// still stay out of the commit lists. A run any of whose commits carries the
+// Run-Kind: do trailer is a phax do task: it names no plan, so it is listed once
+// as a task and its commits stay out of the commit lists. scripts/releaseNotes.ts
+// renders the facts gathered here.
 // Reads git and the files under the root and writes nothing; progress and
 // warnings go to stderr. Previews the opened version's notes:
 //   pnpm release:notes [--root <dir>]
@@ -35,23 +37,29 @@ import {
   type ReleaseNotesInput,
   type ReleasePlan,
   type ReleaseSpec,
+  type ReleaseTask,
 } from "./releaseNotes.js";
 
 export const REPOSITORY = "https://github.com/lbdremy/phax";
 
 const UPGRADING = "docs/upgrading.md";
 
-/** One commit of the range; `runId` and `shortName` are the first value of the trailer, if any. */
+/**
+ * One commit of the range; `runId`, `shortName` and `runKind` are the first
+ * value of the trailer, if any. `runKind` is `do` on a `phax do` run's phase
+ * commit.
+ */
 export interface LogRecord {
   readonly hash: string;
   readonly subject: string;
   readonly runId: string | null;
   readonly shortName: string | null;
+  readonly runKind: string | null;
 }
 
 /** The `git log` format `parseLog` reads: git parses the trailers, the script never reads a body. */
 export const LOG_FORMAT =
-  "%H%x1f%s%x1f%(trailers:key=Run-Id,valueonly,separator=%x1d)%x1f%(trailers:key=Short-Name,valueonly,separator=%x1d)%x1e";
+  "%H%x1f%s%x1f%(trailers:key=Run-Id,valueonly,separator=%x1d)%x1f%(trailers:key=Short-Name,valueonly,separator=%x1d)%x1f%(trailers:key=Run-Kind,valueonly,separator=%x1d)%x1e";
 
 function firstValue(field: string | undefined): string | null {
   const value = (field ?? "").split("\x1d")[0]?.trim() ?? "";
@@ -70,8 +78,14 @@ export function parseLog(text: string): ReadonlyArray<LogRecord> {
     .map((record, index) => (index === 0 ? record : record.replace(/^\n/, "")))
     .filter((record) => record !== "")
     .map((record) => {
-      const [hash = "", subject = "", runId, shortName] = record.split("\x1f");
-      return { hash, subject, runId: firstValue(runId), shortName: firstValue(shortName) };
+      const [hash = "", subject = "", runId, shortName, runKind] = record.split("\x1f");
+      return {
+        hash,
+        subject,
+        runId: firstValue(runId),
+        shortName: firstValue(shortName),
+        runKind: firstValue(runKind),
+      };
     });
 }
 
@@ -278,14 +292,26 @@ export function collectReleaseNotes(
       runNames.push(record.shortName);
     }
   }
+  // A run any of whose commits carries Run-Kind: do is a task: listed once,
+  // by the subject of that commit, and never read as a plan's run.
+  const tasks: ReleaseTask[] = [];
+  for (const shortName of runNames) {
+    const doCommit = log.find(
+      (record) =>
+        record.runId !== null && record.shortName === shortName && record.runKind === "do",
+    );
+    if (doCommit !== undefined) tasks.push({ shortName, subject: doCommit.subject });
+  }
+  const isTask = (name: string): boolean => tasks.some((task) => task.shortName === name);
   const matched = runNames
+    .filter((name) => !isTask(name))
     .flatMap((name) => {
       const candidate = byShortName.get(name);
       return candidate === undefined ? [] : [candidate];
     })
     .filter((candidate, index, all) => all.indexOf(candidate) === index);
   for (const name of runNames) {
-    if (!byShortName.has(name)) {
+    if (!byShortName.has(name) && !isTask(name)) {
       warnings.push(
         `run ${name} names no plan completed since v${previous}: its commits are listed as commits without a run`,
       );
@@ -300,7 +326,7 @@ export function collectReleaseNotes(
         `${record.hash.slice(0, 7)}: Short-Name ${shortName} names no run since v${previous}: it is listed as a commit without a run`,
       );
     }
-    if (inRun && byShortName.has(shortName)) continue;
+    if (inRun && (byShortName.has(shortName) || isTask(shortName))) continue;
     commits.push({ hash: record.hash, subject: record.subject });
   }
   for (const candidate of candidates) {
@@ -323,7 +349,7 @@ export function collectReleaseNotes(
   if (!existsSync(join(repoRoot, UPGRADING))) throw new Error(`${UPGRADING} is missing`);
   const upgrading = readFileSync(join(repoRoot, UPGRADING), "utf8");
   return {
-    input: { version, previous, repository: REPOSITORY, upgrading, plans, commits },
+    input: { version, previous, repository: REPOSITORY, upgrading, plans, tasks, commits },
     warnings,
   };
 }
