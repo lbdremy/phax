@@ -793,31 +793,7 @@
       ]
     }
   ],
-  "openQuestions": [
-    {
-      "id": "q-input",
-      "question": "How does the task reach `phax do`: shell arguments, a versioned document, or both?",
-      "options": [
-        {
-          "id": "args-only",
-          "label": "Arguments only: `phax do \"<intent>\" --files <paths> --gate <profile>` and flags",
-          "abandons": "a robust input for the main caller: an orchestrating agent quotes a multi-line intent through a shell, cannot state create, edit or optional files, nor the commit it wants"
-        },
-        {
-          "id": "document-only",
-          "label": "A do-task document only, read by `phax do --task <file|->`",
-          "abandons": "a one-line start for a person typing: every task needs a JSON file first"
-        },
-        {
-          "id": "both-document-reference",
-          "label": "Both: the do-task document is the reference input; the arguments are a shorthand that builds the same document, which is the one validated, recorded and run",
-          "abandons": "a single input path: two ways in, kept equal by building one from the other, and their mixing refused"
-        }
-      ],
-      "recommendation": "both-document-reference",
-      "rationale": "The operator decided both-document-reference on 2026-12-21, when reopening this spec; the body is written to it, and `phax artifact decide` records it. The main caller is an agent, and a versioned document decoded at the boundary is the input phax already gives agents (`decide --verdicts`); it makes the footprint exact. Keeping the arguments as a shorthand that builds the same document keeps a person's one-line start without a second validation path. With this amendment §1 and the ground were refreshed against the code after 0.50.0 (phase-handoff-answered, run-state-truth and fewer-git-processes landed; run-start-and-base is a Draft spec; phax.json is stamped; run folders no longer hold phax.json)."
-    }
-  ],
+  "openQuestions": [],
   "arbitratedQuestions": [
     {
       "id": "q-bound",
@@ -1136,6 +1112,52 @@
           "name": "Rémy Loubradou"
         },
         "at": "2026-12-08T08:55:53.450Z",
+        "revised": []
+      },
+      "history": []
+    },
+    {
+      "id": "q-input",
+      "question": "How does the task reach `phax do`: shell arguments, a versioned document, or both?",
+      "options": [
+        {
+          "id": "args-only",
+          "label": "Arguments only: `phax do \"<intent>\" --files <paths> --gate <profile>` and flags",
+          "abandons": "a robust input for the main caller: an orchestrating agent quotes a multi-line intent through a shell, cannot state create, edit or optional files, nor the commit it wants"
+        },
+        {
+          "id": "document-only",
+          "label": "A do-task document only, read by `phax do --task <file|->`",
+          "abandons": "a one-line start for a person typing: every task needs a JSON file first"
+        },
+        {
+          "id": "both-document-reference",
+          "label": "Both: the do-task document is the reference input; the arguments are a shorthand that builds the same document, which is the one validated, recorded and run",
+          "abandons": "a single input path: two ways in, kept equal by building one from the other, and their mixing refused"
+        }
+      ],
+      "recommendation": "both-document-reference",
+      "rationale": "The operator decided both-document-reference on 2026-12-21, when reopening this spec; the body is written to it, and `phax artifact decide` records it. The main caller is an agent, and a versioned document decoded at the boundary is the input phax already gives agents (`decide --verdicts`); it makes the footprint exact. Keeping the arguments as a shorthand that builds the same document keeps a person's one-line start without a second validation path. With this amendment §1 and the ground were refreshed against the code after 0.50.0 (phase-handoff-answered, run-state-truth and fewer-git-processes landed; run-start-and-base is a Draft spec; phax.json is stamped; run folders no longer hold phax.json).",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "both-document-reference",
+        "abandoned": [
+          "args-only",
+          "document-only"
+        ],
+        "why": "Decided by the operator on 2026-12-21.",
+        "advocate": "The strongest case for document-only: one input path means one way to validate, record and document a task, and a person can write a five-line JSON file as easily as an agent.",
+        "principles": [
+          "S4",
+          "S5",
+          "S10"
+        ],
+        "reversibility": "costly",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-21T14:50:14.832Z",
         "revised": []
       },
       "history": []
