@@ -767,6 +767,66 @@
       }
     },
     {
+      "name": "accepts an in-repo records destination at the current stamp",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/phax-config/0.51.0.json",
+        "name": "garden",
+        "beforeGate": [],
+        "gateProfiles": {
+          "standard": {
+            "protectedPaths": [],
+            "beforeGate": [],
+            "steps": [
+              {
+                "command": "pnpm test",
+                "surface": "local",
+                "firing": "every-phase"
+              }
+            ]
+          }
+        },
+        "records": {
+          "transcript": true,
+          "destination": {
+            "kind": "in-repo",
+            "acknowledgedUnknownVisibility": true
+          },
+          "autoPush": false
+        }
+      },
+      "expected": {
+        "ok": true,
+        "shape": "next",
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/phax-config/0.51.0.json",
+          "beforeGate": [],
+          "gateProfiles": {
+            "standard": {
+              "beforeGate": [],
+              "protectedPaths": [],
+              "steps": [
+                {
+                  "command": "pnpm test",
+                  "firing": "every-phase",
+                  "output": "log",
+                  "surface": "local"
+                }
+              ]
+            }
+          },
+          "name": "garden",
+          "records": {
+            "autoPush": false,
+            "destination": {
+              "acknowledgedUnknownVisibility": true,
+              "kind": "in-repo"
+            },
+            "transcript": true
+          }
+        }
+      }
+    },
+    {
       "name": "constraint $schema pattern",
       "input": {
         "$schema": "https://docs.phax.run/schemas/phax-config/latest.json",
