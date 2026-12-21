@@ -7,24 +7,45 @@
 // error: a refused call exits 64, an unknown gate profile or an invalid security mode or priority
 // 2, and the bound, a protected path or a run preflight refusal 11.
 //
-// The run body lands with phase-04 (the checks and the dry run) and phase-06 (the run itself).
-import { Data, Effect } from "effect";
+// The checks and the dry run are prepareDoTask's (src/app/prepareDoTask.ts); the run itself lands
+// with phase-06.
+import { Data, Effect, Layer, Result } from "effect";
 import * as Schema from "effect/Schema";
-import { DoTaskFileSchema } from "../../schemas/doTask.js";
+import { loadConfigFromMainCheckout } from "../../app/loadConfig.js";
+import type { UsableHome } from "../../app/phaxHome.js";
+import {
+  DoConfigRefusedError,
+  doPreflightHelp,
+  DoPreflightRefusedError,
+  type DoPrepareError,
+  DoTaskRefusedError,
+  type PreparedTask,
+  prepareDoTask,
+} from "../../app/prepareDoTask.js";
+import { ConfigValidationError } from "../../domain/errors.js";
+import { makeRootedNodeFileSystemLayer } from "../../infra/fs.js";
+import { makeNodeGitLayer } from "../../infra/git.js";
+import { NodeShellLayer } from "../../infra/shell.js";
+import { makeNodeTerminalLayer } from "../../infra/terminal.js";
+import { type DoTaskFile, DoTaskFileSchema } from "../../schemas/doTask.js";
 import { ProviderVariables } from "../../schemas/providerVariables.js";
-import { reject, strip } from "../commandLibrary/contract/index.js";
+import { reject, type StdinDocument, strip } from "../commandLibrary/contract/index.js";
+import { configErrorText } from "../commands/reportConfigError.js";
+import { exitCodeForError } from "../commands/runLayers.js";
+import { UNSAFE_BANNER } from "../unsafeBanner.js";
 import type { RunDeps } from "./run.js";
 import {
   outcomeNotes,
   renderOutcome,
   RunAnswer,
   type RunCommandError,
+  runError,
   runErrors,
   runExits,
   runTexts,
   runVerdicts,
 } from "./runOutcome.js";
-import { defineHomeCommand } from "./shared.js";
+import { defineHomeCommand, exposeMessage, usableHomeOf } from "./shared.js";
 
 const optional = <S extends Schema.Top>(schema: S) => Schema.optionalKey(schema);
 
@@ -112,6 +133,79 @@ class DoCallRefusedError extends Data.TaggedError("DoCallRefusedError")<{
 
 type DoCommandError = RunCommandError | DoCallRefusedError;
 
+type DoFlagValues = typeof DoFlags.contract.Type;
+
+/** What the run reads of a call. */
+interface DoInvocation {
+  readonly intent: string | undefined;
+  readonly flags: DoFlagValues;
+  /** `--task`'s document, decoded, and as read. */
+  readonly task: DoTaskFile | undefined;
+  readonly document: StdinDocument | undefined;
+  readonly progress: (text: string) => Effect.Effect<void>;
+  readonly home: UsableHome;
+}
+
+/** A refusal before the run is named, as the command declares it. */
+function doError(err: DoPrepareError): DoCommandError {
+  if (err instanceof DoTaskRefusedError) {
+    return err.code === 64
+      ? exposeMessage(new DoCallRefusedError({ message: err.lines.join("\n") }))
+      : runError(err.code, err.lines);
+  }
+  if (err instanceof DoConfigRefusedError) return runError(2, configErrorText(err.cause));
+  if (err instanceof DoPreflightRefusedError) {
+    const { cause } = err;
+    if (cause instanceof ConfigValidationError) {
+      return runError(2, `Failed to load routing config: ${cause.message}`);
+    }
+    return runError(exitCodeForError(cause), doPreflightHelp(cause.message));
+  }
+  return runError(exitCodeForError(err), `phax do failed: ${err.message}`);
+}
+
+/** The do dry run's answer. */
+const dryRunAnswer = (prepared: PreparedTask): RunAnswer => ({
+  qualifiedName: prepared.dryRun.qualifiedName,
+  crossProject: false,
+  outcome: { kind: "do-dry-run", report: prepared.dryRun },
+});
+
+function runDo(call: DoInvocation, deps: RunDeps): Effect.Effect<RunAnswer, DoCommandError> {
+  return Effect.gen(function* () {
+    const cwd = process.cwd();
+    const config = loadConfigFromMainCheckout(cwd, call.home);
+    const root = Result.isSuccess(config) ? config.success.config.repoRoot : cwd;
+    const prepared = yield* prepareDoTask({
+      task:
+        call.task === undefined || call.document === undefined
+          ? undefined
+          : {
+              document: call.task,
+              text: call.document.text,
+              input: call.document.origin.kind === "stdin" ? "task-stdin" : "task-file",
+            },
+      intent: call.intent,
+      flags: call.flags,
+      config,
+      home: call.home,
+      announceUnsafe: call.progress(UNSAFE_BANNER),
+    }).pipe(
+      Effect.provide(
+        Layer.mergeAll(
+          makeRootedNodeFileSystemLayer(root),
+          makeNodeGitLayer(),
+          deps.shellLayer ?? NodeShellLayer,
+          makeNodeTerminalLayer(process.stdin),
+        ),
+      ),
+      Effect.mapError(doError),
+    );
+    if (call.flags.dryRun === true) return dryRunAnswer(prepared);
+    return yield* Effect.die(new Error("not implemented: phax do run (phase-06)"));
+  });
+}
+
 const DO_HELP =
   "phax do runs one task as a gated one-phase run in its own Git worktree, and keeps it open for review.";
 
@@ -126,8 +220,8 @@ const DO_TOPICS = [
   },
 ];
 
-/** `phax do`, its layers swapped for fakes by a test (the stub runs none yet). */
-export function makeDoCommand(_deps: RunDeps = {}) {
+/** `phax do`, its layers swapped for fakes by a test. */
+export function makeDoCommand(deps: RunDeps = {}) {
   return defineHomeCommand({
     name: "do",
     summary: "Run one task as a gated one-phase run, without a spec or a plan",
@@ -144,8 +238,20 @@ export function makeDoCommand(_deps: RunDeps = {}) {
       env: strip(ProviderVariables),
     },
     output: reject(RunAnswer),
-    run: (): Effect.Effect<RunAnswer, DoCommandError> =>
-      Effect.die(new Error("not implemented: phax do (phase-04)")),
+    run: ({ input, document, progress, preflight }) =>
+      Effect.flatMap(usableHomeOf(preflight, "do"), (home) =>
+        runDo(
+          {
+            intent: input.args[0],
+            flags: input.flags,
+            task: input.stdin,
+            document,
+            progress,
+            home,
+          },
+          deps,
+        ),
+      ),
     exits: { ...runExits, DoCallRefusedError: 64 },
     errors: { ...runErrors, DoCallRefusedError: Schema.Struct({ message: Schema.String }) },
     texts: { ...runTexts, DoCallRefusedError: (error) => error.message },
