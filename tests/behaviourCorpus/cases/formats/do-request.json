@@ -1,0 +1,521 @@
+{
+  "format": "do-request",
+  "current": [
+    {
+      "name": "accepts the spec's request",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/do-request/0.51.0.json",
+        "input": "task-file",
+        "requester": {
+          "kind": "machine",
+          "grant": "orchestrator"
+        },
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "modelSource": "catalog"
+      },
+      "expected": {
+        "ok": true,
+        "shape": "next",
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/do-request/0.51.0.json",
+          "effort": "medium",
+          "input": "task-file",
+          "model": "claude-sonnet-5-5",
+          "modelSource": "catalog",
+          "requester": {
+            "grant": "orchestrator",
+            "kind": "machine"
+          }
+        }
+      }
+    },
+    {
+      "name": "accepts an operator's request from the arguments",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/do-request/0.51.0.json",
+        "input": "arguments",
+        "requester": {
+          "kind": "operator",
+          "name": "Ada Lovelace",
+          "email": "ada@example.com"
+        },
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "modelSource": "task"
+      },
+      "expected": {
+        "ok": true,
+        "shape": "next",
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/do-request/0.51.0.json",
+          "effort": "high",
+          "input": "arguments",
+          "model": "claude-opus-5-5",
+          "modelSource": "task",
+          "requester": {
+            "email": "ada@example.com",
+            "kind": "operator",
+            "name": "Ada Lovelace"
+          }
+        }
+      }
+    },
+    {
+      "name": "accepts a request read from stdin",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/do-request/0.51.0.json",
+        "input": "task-stdin",
+        "requester": {
+          "kind": "machine",
+          "grant": "orchestrator"
+        },
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "modelSource": "catalog"
+      },
+      "expected": {
+        "ok": true,
+        "shape": "next",
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/do-request/0.51.0.json",
+          "effort": "medium",
+          "input": "task-stdin",
+          "model": "claude-sonnet-5-5",
+          "modelSource": "catalog",
+          "requester": {
+            "grant": "orchestrator",
+            "kind": "machine"
+          }
+        }
+      }
+    },
+    {
+      "name": "constraint $schema required",
+      "input": {
+        "input": "task-file",
+        "requester": {
+          "kind": "machine",
+          "grant": "orchestrator"
+        },
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "modelSource": "catalog"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "$schema: task request has no $schema — every task request is written with one"
+      }
+    },
+    {
+      "name": "constraint $schema pattern",
+      "input": {
+        "$schema": "https://example.com/not-a-phax-schema.json",
+        "input": "task-file",
+        "requester": {
+          "kind": "machine",
+          "grant": "orchestrator"
+        },
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "modelSource": "catalog"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "$schema: expected https://docs.phax.run/schemas/<format-id>/<X.Y.Z>.json, got \"https://example.com/not-a-phax-schema.json\""
+      }
+    },
+    {
+      "name": "constraint input required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/do-request/0.51.0.json",
+        "requester": {
+          "kind": "machine",
+          "grant": "orchestrator"
+        },
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "modelSource": "catalog"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "input: is missing"
+      }
+    },
+    {
+      "name": "constraint input enum",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/do-request/0.51.0.json",
+        "input": "task-url",
+        "requester": {
+          "kind": "machine",
+          "grant": "orchestrator"
+        },
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "modelSource": "catalog"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "input: Expected \"task-file\" | \"task-stdin\" | \"arguments\", actual \"task-url\""
+      }
+    },
+    {
+      "name": "constraint requester required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/do-request/0.51.0.json",
+        "input": "task-file",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "modelSource": "catalog"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "requester: is missing"
+      }
+    },
+    {
+      "name": "constraint requester.kind required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/do-request/0.51.0.json",
+        "input": "task-file",
+        "requester": {
+          "grant": "orchestrator"
+        },
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "modelSource": "catalog"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "requester.kind: is missing"
+      }
+    },
+    {
+      "name": "constraint requester.kind enum",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/do-request/0.51.0.json",
+        "input": "task-file",
+        "requester": {
+          "kind": "robot",
+          "grant": "orchestrator"
+        },
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "modelSource": "catalog"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "requester.kind: Expected \"operator\" | \"machine\", actual \"robot\""
+      }
+    },
+    {
+      "name": "constraint requester.name required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/do-request/0.51.0.json",
+        "input": "arguments",
+        "requester": {
+          "kind": "operator",
+          "email": "ada@example.com"
+        },
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "modelSource": "task"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "requester.name: is missing"
+      }
+    },
+    {
+      "name": "constraint requester.name pattern",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/do-request/0.51.0.json",
+        "input": "arguments",
+        "requester": {
+          "kind": "operator",
+          "name": "",
+          "email": "ada@example.com"
+        },
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "modelSource": "task"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "requester.name: Expected a non empty string, actual \"\""
+      }
+    },
+    {
+      "name": "constraint requester.email required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/do-request/0.51.0.json",
+        "input": "arguments",
+        "requester": {
+          "kind": "operator",
+          "name": "Ada Lovelace"
+        },
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "modelSource": "task"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "requester.email: is missing"
+      }
+    },
+    {
+      "name": "constraint requester.email pattern",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/do-request/0.51.0.json",
+        "input": "arguments",
+        "requester": {
+          "kind": "operator",
+          "name": "Ada Lovelace",
+          "email": ""
+        },
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "modelSource": "task"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "requester.email: Expected a non empty string, actual \"\""
+      }
+    },
+    {
+      "name": "constraint requester.grant required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/do-request/0.51.0.json",
+        "input": "task-file",
+        "requester": {
+          "kind": "machine"
+        },
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "modelSource": "catalog"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "requester.grant: is missing"
+      }
+    },
+    {
+      "name": "constraint requester.grant pattern",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/do-request/0.51.0.json",
+        "input": "task-file",
+        "requester": {
+          "kind": "machine",
+          "grant": "Not_Kebab"
+        },
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "modelSource": "catalog"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "requester.grant: Expected a string matching the pattern ^[a-z0-9]+(-[a-z0-9]+)*$, actual \"Not_Kebab\""
+      }
+    },
+    {
+      "name": "constraint model required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/do-request/0.51.0.json",
+        "input": "task-file",
+        "requester": {
+          "kind": "machine",
+          "grant": "orchestrator"
+        },
+        "effort": "medium",
+        "modelSource": "catalog"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "model: is missing"
+      }
+    },
+    {
+      "name": "constraint model pattern",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/do-request/0.51.0.json",
+        "input": "task-file",
+        "requester": {
+          "kind": "machine",
+          "grant": "orchestrator"
+        },
+        "model": "",
+        "effort": "medium",
+        "modelSource": "catalog"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "model: Expected a non empty string, actual \"\""
+      }
+    },
+    {
+      "name": "constraint effort required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/do-request/0.51.0.json",
+        "input": "task-file",
+        "requester": {
+          "kind": "machine",
+          "grant": "orchestrator"
+        },
+        "model": "claude-sonnet-5-5",
+        "modelSource": "catalog"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "effort: is missing"
+      }
+    },
+    {
+      "name": "constraint effort enum",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/do-request/0.51.0.json",
+        "input": "task-file",
+        "requester": {
+          "kind": "machine",
+          "grant": "orchestrator"
+        },
+        "model": "claude-sonnet-5-5",
+        "effort": "extreme",
+        "modelSource": "catalog"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "effort: Expected \"none\" | \"off\" | \"low\" | \"medium\" | \"high\" | \"xhigh\" | \"max\" | \"ultracode\" | \"ultra\", actual \"extreme\""
+      }
+    },
+    {
+      "name": "constraint modelSource required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/do-request/0.51.0.json",
+        "input": "task-file",
+        "requester": {
+          "kind": "machine",
+          "grant": "orchestrator"
+        },
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "modelSource: is missing"
+      }
+    },
+    {
+      "name": "constraint modelSource enum",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/do-request/0.51.0.json",
+        "input": "task-file",
+        "requester": {
+          "kind": "machine",
+          "grant": "orchestrator"
+        },
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "modelSource": "bound"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "modelSource: Expected \"task\" | \"catalog\", actual \"bound\""
+      }
+    },
+    {
+      "name": "refuses a null model",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/do-request/0.51.0.json",
+        "input": "task-file",
+        "requester": {
+          "kind": "machine",
+          "grant": "orchestrator"
+        },
+        "model": null,
+        "effort": "medium",
+        "modelSource": "catalog"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "model: Expected string, actual null"
+      }
+    },
+    {
+      "name": "refuses a null effort",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/do-request/0.51.0.json",
+        "input": "task-file",
+        "requester": {
+          "kind": "machine",
+          "grant": "orchestrator"
+        },
+        "model": "claude-sonnet-5-5",
+        "effort": null,
+        "modelSource": "catalog"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "effort: Expected \"none\" | \"off\" | \"low\" | \"medium\" | \"high\" | \"xhigh\" | \"max\" | \"ultracode\" | \"ultra\", actual null"
+      }
+    },
+    {
+      "name": "refuses an unknown input",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/do-request/0.51.0.json",
+        "input": "mcp",
+        "requester": {
+          "kind": "machine",
+          "grant": "orchestrator"
+        },
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "modelSource": "catalog"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "input: Expected \"task-file\" | \"task-stdin\" | \"arguments\", actual \"mcp\""
+      }
+    },
+    {
+      "name": "refuses an extra key",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/do-request/0.51.0.json",
+        "input": "task-file",
+        "requester": {
+          "kind": "machine",
+          "grant": "orchestrator"
+        },
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "modelSource": "catalog",
+        "taskSha": "4f2c1ab"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "taskSha: is unexpected, expected: \"$schema\" | \"input\" | \"requester\" | \"model\" | \"effort\" | \"modelSource\""
+      }
+    },
+    {
+      "name": "refuses an extra key in the requester",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/do-request/0.51.0.json",
+        "input": "arguments",
+        "requester": {
+          "kind": "operator",
+          "name": "Ada Lovelace",
+          "email": "ada@example.com",
+          "grant": "orchestrator"
+        },
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "modelSource": "task"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "requester.grant: is unexpected, expected: \"kind\" | \"name\" | \"email\""
+      }
+    }
+  ],
+  "shapes": {}
+}

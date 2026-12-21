@@ -64,6 +64,8 @@ import {
   parseAdjustPlanSession,
   parsePhaxConfig,
   parsePhaxUserOverlay,
+  parseDoRequest,
+  parseDoTask,
   parseFindingList,
   parsePlanLint,
   parsePlanOverview,
@@ -224,6 +226,8 @@ import {
   decodeHandoffFindingsFile,
 } from "../../src/schemas/handoffFindings.js";
 import { PhaseHandoffFileSchema, decodePhaseHandoffFile } from "../../src/schemas/phaseHandoff.js";
+import { DoTaskFileSchema, decodeDoTaskFile } from "../../src/schemas/doTask.js";
+import { DoRequestFileSchema, decodeDoRequestFile } from "../../src/schemas/doRequest.js";
 import {
   decodeCodeReviewSessionFile,
   encodeCodeReviewSessionFile,
@@ -526,6 +530,8 @@ const PACKAGE_PARSERS: { readonly [F in FormatId]: PackageParse } = {
   "adjust-plan-session": parseAdjustPlanSession,
   "phax-config": parsePhaxConfig,
   "phax-user-overlay": parsePhaxUserOverlay,
+  "do-task": parseDoTask,
+  "do-request": parseDoRequest,
 };
 
 function isFormatId(id: string): id is FormatId {
@@ -739,6 +745,8 @@ const WRITTEN_FORMAT_IDS = [
   "security-posture",
   "adjust-plan-session",
   "phax-config",
+  "do-task",
+  "do-request",
 ] as const satisfies ReadonlyArray<FormatId>;
 
 type WrittenFormatId = (typeof WRITTEN_FORMAT_IDS)[number];
@@ -879,6 +887,13 @@ const ENCODE_SUBJECTS: { readonly [F in WrittenFormatId]: Subject } = {
   // phax.json: decodePhaxConfigFile (how readPhaxConfigFile reads a stamped one),
   // encodePhaxConfigFile (how phax init writes it).
   "phax-config": roundTrip(decodePhaxConfigFile, encodePhaxConfigFile),
+  // the task phax do runs: decodeDoTaskFile. phax keeps a given task byte for byte and writes
+  // the shorthand's built task; until its writer lands (plan phax-do phase-06) the encoder is
+  // the file schema's own.
+  "do-task": roundTrip(decodeDoTaskFile, Schema.encodeSync(DoTaskFileSchema)),
+  // the task request: decodeDoRequestFile. Its writer lands with the run (plan phax-do
+  // phase-06); until then the encoder is the file schema's own.
+  "do-request": roundTrip(decodeDoRequestFile, Schema.encodeSync(DoRequestFileSchema)),
 };
 
 function isWrittenFormatId(id: string): id is WrittenFormatId {

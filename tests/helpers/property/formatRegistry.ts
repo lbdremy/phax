@@ -122,6 +122,10 @@ import {
   parseSpecApprovals,
   parseSpecDocument,
   parseSpecHandDecisionAnswer,
+  DoRequestSchema,
+  DoTaskSchema,
+  parseDoRequest,
+  parseDoTask,
 } from "../../../packages/schemas/src/index.js";
 import { decodeHandAnswer } from "../../../src/domain/decide/handAuthored.js";
 import { AuthoringRecordManifestV0_17_0Schema } from "../../../src/schemas/history/authoring-record-manifest/0.17.0.js";
@@ -610,6 +614,30 @@ const unsetKeysAreAbsent: Repair = {
   reason:
     "a configuration layer (phax.json, a user overlay) is JSON, which holds no undefined: an optional key the file does not set is absent, and readPhaxConfigFile and readPhaxUserOverlayFile read it absent",
   repair: definedEntries,
+};
+
+const TASK_FILE_LISTS = ["plannedFilesToCreate", "plannedFilesToEdit", "optionalFilesToEdit"];
+
+/** A task's three file lists, each path kept at its first mention only. */
+const taskPathsAreNamedOnce: Repair = {
+  name: "task-paths-are-named-once",
+  reason:
+    "decodeDoTaskFile refuses a path named twice, in one list or across plannedFilesToCreate, plannedFilesToEdit and optionalFilesToEdit",
+  repair: (value) => {
+    const seen = new Set<string>();
+    const lists = TASK_FILE_LISTS.map((field) => {
+      const list: unknown = value[field];
+      return [
+        field,
+        (Array.isArray(list) ? list : []).filter((path: unknown) => {
+          if (typeof path !== "string" || seen.has(path)) return false;
+          seen.add(path);
+          return true;
+        }),
+      ];
+    });
+    return { ...value, ...Object.fromEntries(lists) };
+  },
 };
 
 /** `id`, or `id` suffixed `~n` until it is not in `taken`; added to `taken`. */
@@ -1465,6 +1493,23 @@ export const FORMAT_REGISTRY: { readonly [F in FormatId]: FormatEntry & { readon
     repairs: [unsetKeysAreAbsent],
     phax: read(runFile(readPhaxUserOverlayFile)),
     parse: fromPackage(parsePhaxUserOverlay),
+  }),
+  // A task names each path once across its three lists. write: the format's Schema encoder
+  // (`entry` encodes through `schema`), until phax do's writer lands.
+  "do-task": entry("do-task", {
+    schema: DoTaskSchema,
+    repairs: [taskPathsAreNamedOnce],
+    phax: null,
+    writeOnly:
+      "no phax reader of a task exists yet: `phax do --task` and the run folder's readers land in phases 03 to 07 of plan phax-do",
+    parse: fromPackage(parseDoTask),
+  }),
+  "do-request": entry("do-request", {
+    schema: DoRequestSchema,
+    phax: null,
+    writeOnly:
+      "no phax reader of a task request exists yet: its writer and readers land in phases 06 and 07 of plan phax-do",
+    parse: fromPackage(parseDoRequest),
   }),
 };
 

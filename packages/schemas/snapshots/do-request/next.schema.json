@@ -1,0 +1,122 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "phax task request",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "pattern": "^https:\\/\\/docs\\.phax\\.run\\/schemas\\/do-request\\/(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.json$",
+      "description": "The do-request format's shape, named by the phax release that last changed it (not necessarily the release that wrote this file): https://docs.phax.run/schemas/do-request/<X.Y.Z>.json"
+    },
+    "input": {
+      "type": "string",
+      "enum": [
+        "task-file",
+        "task-stdin",
+        "arguments"
+      ],
+      "description": "How the task came in: a file named by `--task`, stdin through `--task -`, or the shorthand's arguments."
+    },
+    "requester": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "operator"
+              ]
+            },
+            "name": {
+              "$ref": "#/$defs/NonEmptyString"
+            },
+            "email": {
+              "$ref": "#/$defs/NonEmptyString_1"
+            }
+          },
+          "required": [
+            "kind",
+            "name",
+            "email"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "machine"
+              ]
+            },
+            "grant": {
+              "type": "string",
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+              "description": "The grant the machine declared with `--by machine:<grant>`, in kebab case."
+            }
+          },
+          "required": [
+            "kind",
+            "grant"
+          ],
+          "additionalProperties": false
+        }
+      ],
+      "description": "Who asked for the task: the operator, or a machine by its grant."
+    },
+    "model": {
+      "$ref": "#/$defs/NonEmptyString_2"
+    },
+    "effort": {
+      "type": "string",
+      "enum": [
+        "none",
+        "off",
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max",
+        "ultracode",
+        "ultra"
+      ],
+      "description": "The effort the task ran with, resolved."
+    },
+    "modelSource": {
+      "type": "string",
+      "enum": [
+        "task",
+        "catalog"
+      ],
+      "description": "Where the model came from: the task document named it, or it was null and the routing catalog's default was taken."
+    }
+  },
+  "required": [
+    "$schema",
+    "input",
+    "requester",
+    "model",
+    "effort",
+    "modelSource"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "NonEmptyString": {
+      "type": "string",
+      "pattern": "^[\\s\\S]+$",
+      "description": "The operator's git user.name."
+    },
+    "NonEmptyString_1": {
+      "type": "string",
+      "pattern": "^[\\s\\S]+$",
+      "description": "The operator's git user.email."
+    },
+    "NonEmptyString_2": {
+      "type": "string",
+      "pattern": "^[\\s\\S]+$",
+      "description": "The model the task ran with, resolved."
+    }
+  }
+}

@@ -388,6 +388,8 @@ const WRITTEN_FORMATS = [
   "security-posture",
   "adjust-plan-session",
   "phax-config",
+  "do-task",
+  "do-request",
 ];
 
 const encodeRoot = `${repoRoot}tests/behaviourCorpus/cases/encode/`;

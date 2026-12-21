@@ -1,0 +1,1128 @@
+{
+  "format": "do-task",
+  "current": [
+    {
+      "name": "accepts the spec's task",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/do-task/0.51.0.json",
+        "title": "Export invoices as CSV from the billing page",
+        "intent": "Add a CSV export of invoices to the billing page.\nUse the ledger's minor units.",
+        "gateProfile": "standard",
+        "model": null,
+        "effort": null,
+        "plannedFilesToCreate": [
+          "src/app/exportInvoices.ts",
+          "src/app/exportInvoices.test.ts"
+        ],
+        "plannedFilesToEdit": [
+          "docs/export.md"
+        ],
+        "optionalFilesToEdit": [
+          "src/app/index.ts"
+        ],
+        "commit": {
+          "subject": "feat(billing): export invoices as CSV",
+          "body": "Adds the CSV export use case and documents it."
+        }
+      },
+      "expected": {
+        "ok": true,
+        "shape": "next",
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/do-task/0.51.0.json",
+          "commit": {
+            "body": "Adds the CSV export use case and documents it.",
+            "subject": "feat(billing): export invoices as CSV"
+          },
+          "effort": null,
+          "gateProfile": "standard",
+          "intent": "Add a CSV export of invoices to the billing page.\nUse the ledger's minor units.",
+          "model": null,
+          "optionalFilesToEdit": [
+            "src/app/index.ts"
+          ],
+          "plannedFilesToCreate": [
+            "src/app/exportInvoices.ts",
+            "src/app/exportInvoices.test.ts"
+          ],
+          "plannedFilesToEdit": [
+            "docs/export.md"
+          ],
+          "title": "Export invoices as CSV from the billing page"
+        }
+      }
+    },
+    {
+      "name": "accepts a task naming its model and effort, with no file to create",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/do-task/0.51.0.json",
+        "title": "Fix the typo in the export docs",
+        "intent": "Fix the typo in the export docs.",
+        "gateProfile": "docs",
+        "model": "claude-sonnet-5-5",
+        "effort": "low",
+        "plannedFilesToCreate": [],
+        "plannedFilesToEdit": [
+          "docs/export.md"
+        ],
+        "optionalFilesToEdit": [],
+        "commit": {
+          "subject": "docs(export): fix a typo",
+          "body": "Fixes the typo in the export docs."
+        }
+      },
+      "expected": {
+        "ok": true,
+        "shape": "next",
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/do-task/0.51.0.json",
+          "commit": {
+            "body": "Fixes the typo in the export docs.",
+            "subject": "docs(export): fix a typo"
+          },
+          "effort": "low",
+          "gateProfile": "docs",
+          "intent": "Fix the typo in the export docs.",
+          "model": "claude-sonnet-5-5",
+          "optionalFilesToEdit": [],
+          "plannedFilesToCreate": [],
+          "plannedFilesToEdit": [
+            "docs/export.md"
+          ],
+          "title": "Fix the typo in the export docs"
+        }
+      }
+    },
+    {
+      "name": "constraint $schema required",
+      "input": {
+        "title": "Export invoices as CSV from the billing page",
+        "intent": "Add a CSV export of invoices to the billing page.\nUse the ledger's minor units.",
+        "gateProfile": "standard",
+        "model": null,
+        "effort": null,
+        "plannedFilesToCreate": [
+          "src/app/exportInvoices.ts",
+          "src/app/exportInvoices.test.ts"
+        ],
+        "plannedFilesToEdit": [
+          "docs/export.md"
+        ],
+        "optionalFilesToEdit": [
+          "src/app/index.ts"
+        ],
+        "commit": {
+          "subject": "feat(billing): export invoices as CSV",
+          "body": "Adds the CSV export use case and documents it."
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "$schema: task has no $schema — every task is written with one"
+      }
+    },
+    {
+      "name": "constraint $schema enum",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/do-task/0.47.0.json",
+        "title": "Export invoices as CSV from the billing page",
+        "intent": "Add a CSV export of invoices to the billing page.\nUse the ledger's minor units.",
+        "gateProfile": "standard",
+        "model": null,
+        "effort": null,
+        "plannedFilesToCreate": [
+          "src/app/exportInvoices.ts",
+          "src/app/exportInvoices.test.ts"
+        ],
+        "plannedFilesToEdit": [
+          "docs/export.md"
+        ],
+        "optionalFilesToEdit": [
+          "src/app/index.ts"
+        ],
+        "commit": {
+          "subject": "feat(billing): export invoices as CSV",
+          "body": "Adds the CSV export use case and documents it."
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "$schema: no do-task shape is known at release 0.47.0"
+      }
+    },
+    {
+      "name": "constraint $schema const",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/do-task/9.0.0.json",
+        "title": "Export invoices as CSV from the billing page",
+        "intent": "Add a CSV export of invoices to the billing page.\nUse the ledger's minor units.",
+        "gateProfile": "standard",
+        "model": null,
+        "effort": null,
+        "plannedFilesToCreate": [
+          "src/app/exportInvoices.ts",
+          "src/app/exportInvoices.test.ts"
+        ],
+        "plannedFilesToEdit": [
+          "docs/export.md"
+        ],
+        "optionalFilesToEdit": [
+          "src/app/index.ts"
+        ],
+        "commit": {
+          "subject": "feat(billing): export invoices as CSV",
+          "body": "Adds the CSV export use case and documents it."
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "$schema: do-task 9.0.0 is newer than @lbdremy/phax-schemas {package-version} — upgrade the package"
+      }
+    },
+    {
+      "name": "constraint title required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/do-task/0.51.0.json",
+        "intent": "Add a CSV export of invoices to the billing page.\nUse the ledger's minor units.",
+        "gateProfile": "standard",
+        "model": null,
+        "effort": null,
+        "plannedFilesToCreate": [
+          "src/app/exportInvoices.ts",
+          "src/app/exportInvoices.test.ts"
+        ],
+        "plannedFilesToEdit": [
+          "docs/export.md"
+        ],
+        "optionalFilesToEdit": [
+          "src/app/index.ts"
+        ],
+        "commit": {
+          "subject": "feat(billing): export invoices as CSV",
+          "body": "Adds the CSV export use case and documents it."
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "title: is missing"
+      }
+    },
+    {
+      "name": "constraint title pattern",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/do-task/0.51.0.json",
+        "title": "Export invoices\nas CSV",
+        "intent": "Add a CSV export of invoices to the billing page.\nUse the ledger's minor units.",
+        "gateProfile": "standard",
+        "model": null,
+        "effort": null,
+        "plannedFilesToCreate": [
+          "src/app/exportInvoices.ts",
+          "src/app/exportInvoices.test.ts"
+        ],
+        "plannedFilesToEdit": [
+          "docs/export.md"
+        ],
+        "optionalFilesToEdit": [
+          "src/app/index.ts"
+        ],
+        "commit": {
+          "subject": "feat(billing): export invoices as CSV",
+          "body": "Adds the CSV export use case and documents it."
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "title: Expected a single line with a non-space character"
+      }
+    },
+    {
+      "name": "constraint intent required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/do-task/0.51.0.json",
+        "title": "Export invoices as CSV from the billing page",
+        "gateProfile": "standard",
+        "model": null,
+        "effort": null,
+        "plannedFilesToCreate": [
+          "src/app/exportInvoices.ts",
+          "src/app/exportInvoices.test.ts"
+        ],
+        "plannedFilesToEdit": [
+          "docs/export.md"
+        ],
+        "optionalFilesToEdit": [
+          "src/app/index.ts"
+        ],
+        "commit": {
+          "subject": "feat(billing): export invoices as CSV",
+          "body": "Adds the CSV export use case and documents it."
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "intent: is missing"
+      }
+    },
+    {
+      "name": "constraint intent pattern",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/do-task/0.51.0.json",
+        "title": "Export invoices as CSV from the billing page",
+        "intent": "  \n\t",
+        "gateProfile": "standard",
+        "model": null,
+        "effort": null,
+        "plannedFilesToCreate": [
+          "src/app/exportInvoices.ts",
+          "src/app/exportInvoices.test.ts"
+        ],
+        "plannedFilesToEdit": [
+          "docs/export.md"
+        ],
+        "optionalFilesToEdit": [
+          "src/app/index.ts"
+        ],
+        "commit": {
+          "subject": "feat(billing): export invoices as CSV",
+          "body": "Adds the CSV export use case and documents it."
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "intent: Expected a string with a non-space character"
+      }
+    },
+    {
+      "name": "constraint gateProfile required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/do-task/0.51.0.json",
+        "title": "Export invoices as CSV from the billing page",
+        "intent": "Add a CSV export of invoices to the billing page.\nUse the ledger's minor units.",
+        "model": null,
+        "effort": null,
+        "plannedFilesToCreate": [
+          "src/app/exportInvoices.ts",
+          "src/app/exportInvoices.test.ts"
+        ],
+        "plannedFilesToEdit": [
+          "docs/export.md"
+        ],
+        "optionalFilesToEdit": [
+          "src/app/index.ts"
+        ],
+        "commit": {
+          "subject": "feat(billing): export invoices as CSV",
+          "body": "Adds the CSV export use case and documents it."
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "gateProfile: is missing"
+      }
+    },
+    {
+      "name": "constraint gateProfile pattern",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/do-task/0.51.0.json",
+        "title": "Export invoices as CSV from the billing page",
+        "intent": "Add a CSV export of invoices to the billing page.\nUse the ledger's minor units.",
+        "gateProfile": "",
+        "model": null,
+        "effort": null,
+        "plannedFilesToCreate": [
+          "src/app/exportInvoices.ts",
+          "src/app/exportInvoices.test.ts"
+        ],
+        "plannedFilesToEdit": [
+          "docs/export.md"
+        ],
+        "optionalFilesToEdit": [
+          "src/app/index.ts"
+        ],
+        "commit": {
+          "subject": "feat(billing): export invoices as CSV",
+          "body": "Adds the CSV export use case and documents it."
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "gateProfile: Expected a non empty string, actual \"\""
+      }
+    },
+    {
+      "name": "constraint model required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/do-task/0.51.0.json",
+        "title": "Export invoices as CSV from the billing page",
+        "intent": "Add a CSV export of invoices to the billing page.\nUse the ledger's minor units.",
+        "gateProfile": "standard",
+        "effort": null,
+        "plannedFilesToCreate": [
+          "src/app/exportInvoices.ts",
+          "src/app/exportInvoices.test.ts"
+        ],
+        "plannedFilesToEdit": [
+          "docs/export.md"
+        ],
+        "optionalFilesToEdit": [
+          "src/app/index.ts"
+        ],
+        "commit": {
+          "subject": "feat(billing): export invoices as CSV",
+          "body": "Adds the CSV export use case and documents it."
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "model: is missing"
+      }
+    },
+    {
+      "name": "constraint model pattern",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/do-task/0.51.0.json",
+        "title": "Export invoices as CSV from the billing page",
+        "intent": "Add a CSV export of invoices to the billing page.\nUse the ledger's minor units.",
+        "gateProfile": "standard",
+        "model": "",
+        "effort": null,
+        "plannedFilesToCreate": [
+          "src/app/exportInvoices.ts",
+          "src/app/exportInvoices.test.ts"
+        ],
+        "plannedFilesToEdit": [
+          "docs/export.md"
+        ],
+        "optionalFilesToEdit": [
+          "src/app/index.ts"
+        ],
+        "commit": {
+          "subject": "feat(billing): export invoices as CSV",
+          "body": "Adds the CSV export use case and documents it."
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "model: Expected a non empty string, actual \"\""
+      }
+    },
+    {
+      "name": "constraint effort required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/do-task/0.51.0.json",
+        "title": "Export invoices as CSV from the billing page",
+        "intent": "Add a CSV export of invoices to the billing page.\nUse the ledger's minor units.",
+        "gateProfile": "standard",
+        "model": null,
+        "plannedFilesToCreate": [
+          "src/app/exportInvoices.ts",
+          "src/app/exportInvoices.test.ts"
+        ],
+        "plannedFilesToEdit": [
+          "docs/export.md"
+        ],
+        "optionalFilesToEdit": [
+          "src/app/index.ts"
+        ],
+        "commit": {
+          "subject": "feat(billing): export invoices as CSV",
+          "body": "Adds the CSV export use case and documents it."
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "effort: is missing"
+      }
+    },
+    {
+      "name": "constraint effort enum",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/do-task/0.51.0.json",
+        "title": "Export invoices as CSV from the billing page",
+        "intent": "Add a CSV export of invoices to the billing page.\nUse the ledger's minor units.",
+        "gateProfile": "standard",
+        "model": null,
+        "effort": "extreme",
+        "plannedFilesToCreate": [
+          "src/app/exportInvoices.ts",
+          "src/app/exportInvoices.test.ts"
+        ],
+        "plannedFilesToEdit": [
+          "docs/export.md"
+        ],
+        "optionalFilesToEdit": [
+          "src/app/index.ts"
+        ],
+        "commit": {
+          "subject": "feat(billing): export invoices as CSV",
+          "body": "Adds the CSV export use case and documents it."
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "effort: Expected \"none\" | \"off\" | \"low\" | \"medium\" | \"high\" | \"xhigh\" | \"max\" | \"ultracode\" | \"ultra\" | null, actual \"extreme\""
+      }
+    },
+    {
+      "name": "constraint plannedFilesToCreate required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/do-task/0.51.0.json",
+        "title": "Export invoices as CSV from the billing page",
+        "intent": "Add a CSV export of invoices to the billing page.\nUse the ledger's minor units.",
+        "gateProfile": "standard",
+        "model": null,
+        "effort": null,
+        "plannedFilesToEdit": [
+          "docs/export.md"
+        ],
+        "optionalFilesToEdit": [
+          "src/app/index.ts"
+        ],
+        "commit": {
+          "subject": "feat(billing): export invoices as CSV",
+          "body": "Adds the CSV export use case and documents it."
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "plannedFilesToCreate: is missing"
+      }
+    },
+    {
+      "name": "constraint plannedFilesToCreate[] pattern",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/do-task/0.51.0.json",
+        "title": "Export invoices as CSV from the billing page",
+        "intent": "Add a CSV export of invoices to the billing page.\nUse the ledger's minor units.",
+        "gateProfile": "standard",
+        "model": null,
+        "effort": null,
+        "plannedFilesToCreate": [
+          "/etc/passwd"
+        ],
+        "plannedFilesToEdit": [
+          "docs/export.md"
+        ],
+        "optionalFilesToEdit": [
+          "src/app/index.ts"
+        ],
+        "commit": {
+          "subject": "feat(billing): export invoices as CSV",
+          "body": "Adds the CSV export use case and documents it."
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "plannedFilesToCreate.0: is absolute"
+      }
+    },
+    {
+      "name": "constraint plannedFilesToEdit required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/do-task/0.51.0.json",
+        "title": "Export invoices as CSV from the billing page",
+        "intent": "Add a CSV export of invoices to the billing page.\nUse the ledger's minor units.",
+        "gateProfile": "standard",
+        "model": null,
+        "effort": null,
+        "plannedFilesToCreate": [
+          "src/app/exportInvoices.ts",
+          "src/app/exportInvoices.test.ts"
+        ],
+        "optionalFilesToEdit": [
+          "src/app/index.ts"
+        ],
+        "commit": {
+          "subject": "feat(billing): export invoices as CSV",
+          "body": "Adds the CSV export use case and documents it."
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "plannedFilesToEdit: is missing"
+      }
+    },
+    {
+      "name": "constraint plannedFilesToEdit[] pattern",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/do-task/0.51.0.json",
+        "title": "Export invoices as CSV from the billing page",
+        "intent": "Add a CSV export of invoices to the billing page.\nUse the ledger's minor units.",
+        "gateProfile": "standard",
+        "model": null,
+        "effort": null,
+        "plannedFilesToCreate": [
+          "src/app/exportInvoices.ts",
+          "src/app/exportInvoices.test.ts"
+        ],
+        "plannedFilesToEdit": [
+          "../outside.md"
+        ],
+        "optionalFilesToEdit": [
+          "src/app/index.ts"
+        ],
+        "commit": {
+          "subject": "feat(billing): export invoices as CSV",
+          "body": "Adds the CSV export use case and documents it."
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "plannedFilesToEdit.0: leaves the repository"
+      }
+    },
+    {
+      "name": "constraint optionalFilesToEdit required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/do-task/0.51.0.json",
+        "title": "Export invoices as CSV from the billing page",
+        "intent": "Add a CSV export of invoices to the billing page.\nUse the ledger's minor units.",
+        "gateProfile": "standard",
+        "model": null,
+        "effort": null,
+        "plannedFilesToCreate": [
+          "src/app/exportInvoices.ts",
+          "src/app/exportInvoices.test.ts"
+        ],
+        "plannedFilesToEdit": [
+          "docs/export.md"
+        ],
+        "commit": {
+          "subject": "feat(billing): export invoices as CSV",
+          "body": "Adds the CSV export use case and documents it."
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "optionalFilesToEdit: is missing"
+      }
+    },
+    {
+      "name": "constraint optionalFilesToEdit[] pattern",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/do-task/0.51.0.json",
+        "title": "Export invoices as CSV from the billing page",
+        "intent": "Add a CSV export of invoices to the billing page.\nUse the ledger's minor units.",
+        "gateProfile": "standard",
+        "model": null,
+        "effort": null,
+        "plannedFilesToCreate": [
+          "src/app/exportInvoices.ts",
+          "src/app/exportInvoices.test.ts"
+        ],
+        "plannedFilesToEdit": [
+          "docs/export.md"
+        ],
+        "optionalFilesToEdit": [
+          "src\\app\\index.ts"
+        ],
+        "commit": {
+          "subject": "feat(billing): export invoices as CSV",
+          "body": "Adds the CSV export use case and documents it."
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "optionalFilesToEdit.0: contains a backslash"
+      }
+    },
+    {
+      "name": "constraint commit required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/do-task/0.51.0.json",
+        "title": "Export invoices as CSV from the billing page",
+        "intent": "Add a CSV export of invoices to the billing page.\nUse the ledger's minor units.",
+        "gateProfile": "standard",
+        "model": null,
+        "effort": null,
+        "plannedFilesToCreate": [
+          "src/app/exportInvoices.ts",
+          "src/app/exportInvoices.test.ts"
+        ],
+        "plannedFilesToEdit": [
+          "docs/export.md"
+        ],
+        "optionalFilesToEdit": [
+          "src/app/index.ts"
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "commit: is missing"
+      }
+    },
+    {
+      "name": "constraint commit.subject required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/do-task/0.51.0.json",
+        "title": "Export invoices as CSV from the billing page",
+        "intent": "Add a CSV export of invoices to the billing page.\nUse the ledger's minor units.",
+        "gateProfile": "standard",
+        "model": null,
+        "effort": null,
+        "plannedFilesToCreate": [
+          "src/app/exportInvoices.ts",
+          "src/app/exportInvoices.test.ts"
+        ],
+        "plannedFilesToEdit": [
+          "docs/export.md"
+        ],
+        "optionalFilesToEdit": [
+          "src/app/index.ts"
+        ],
+        "commit": {
+          "body": "Adds the CSV export use case and documents it."
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "commit.subject: is missing"
+      }
+    },
+    {
+      "name": "constraint commit.subject pattern",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/do-task/0.51.0.json",
+        "title": "Export invoices as CSV from the billing page",
+        "intent": "Add a CSV export of invoices to the billing page.\nUse the ledger's minor units.",
+        "gateProfile": "standard",
+        "model": null,
+        "effort": null,
+        "plannedFilesToCreate": [
+          "src/app/exportInvoices.ts",
+          "src/app/exportInvoices.test.ts"
+        ],
+        "plannedFilesToEdit": [
+          "docs/export.md"
+        ],
+        "optionalFilesToEdit": [
+          "src/app/index.ts"
+        ],
+        "commit": {
+          "subject": "feat: two\nlines",
+          "body": "Adds the CSV export use case and documents it."
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "commit.subject: Expected a single line with a non-space character"
+      }
+    },
+    {
+      "name": "constraint commit.body required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/do-task/0.51.0.json",
+        "title": "Export invoices as CSV from the billing page",
+        "intent": "Add a CSV export of invoices to the billing page.\nUse the ledger's minor units.",
+        "gateProfile": "standard",
+        "model": null,
+        "effort": null,
+        "plannedFilesToCreate": [
+          "src/app/exportInvoices.ts",
+          "src/app/exportInvoices.test.ts"
+        ],
+        "plannedFilesToEdit": [
+          "docs/export.md"
+        ],
+        "optionalFilesToEdit": [
+          "src/app/index.ts"
+        ],
+        "commit": {
+          "subject": "feat(billing): export invoices as CSV"
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "commit.body: is missing"
+      }
+    },
+    {
+      "name": "constraint commit.body pattern",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/do-task/0.51.0.json",
+        "title": "Export invoices as CSV from the billing page",
+        "intent": "Add a CSV export of invoices to the billing page.\nUse the ledger's minor units.",
+        "gateProfile": "standard",
+        "model": null,
+        "effort": null,
+        "plannedFilesToCreate": [
+          "src/app/exportInvoices.ts",
+          "src/app/exportInvoices.test.ts"
+        ],
+        "plannedFilesToEdit": [
+          "docs/export.md"
+        ],
+        "optionalFilesToEdit": [
+          "src/app/index.ts"
+        ],
+        "commit": {
+          "subject": "feat(billing): export invoices as CSV",
+          "body": "   "
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "commit.body: Expected a string with a non-space character"
+      }
+    },
+    {
+      "name": "refuses a task lacking gateProfile and carrying notes",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/do-task/0.51.0.json",
+        "title": "Export invoices as CSV from the billing page",
+        "intent": "Add a CSV export of invoices to the billing page.\nUse the ledger's minor units.",
+        "model": null,
+        "effort": null,
+        "plannedFilesToCreate": [
+          "src/app/exportInvoices.ts",
+          "src/app/exportInvoices.test.ts"
+        ],
+        "plannedFilesToEdit": [
+          "docs/export.md"
+        ],
+        "optionalFilesToEdit": [
+          "src/app/index.ts"
+        ],
+        "commit": {
+          "subject": "feat(billing): export invoices as CSV",
+          "body": "Adds the CSV export use case and documents it."
+        },
+        "notes": "urgent"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "notes: is unexpected, expected: \"$schema\" | \"title\" | \"intent\" | \"gateProfile\" | \"model\" | \"effort\" | \"plannedFilesToCreate\" | \"plannedFilesToEdit\" | \"optionalFilesToEdit\" | \"commit\""
+      }
+    },
+    {
+      "name": "refuses an unknown key notes",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/do-task/0.51.0.json",
+        "title": "Export invoices as CSV from the billing page",
+        "intent": "Add a CSV export of invoices to the billing page.\nUse the ledger's minor units.",
+        "gateProfile": "standard",
+        "model": null,
+        "effort": null,
+        "plannedFilesToCreate": [
+          "src/app/exportInvoices.ts",
+          "src/app/exportInvoices.test.ts"
+        ],
+        "plannedFilesToEdit": [
+          "docs/export.md"
+        ],
+        "optionalFilesToEdit": [
+          "src/app/index.ts"
+        ],
+        "commit": {
+          "subject": "feat(billing): export invoices as CSV",
+          "body": "Adds the CSV export use case and documents it."
+        },
+        "notes": "urgent"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "notes: is unexpected, expected: \"$schema\" | \"title\" | \"intent\" | \"gateProfile\" | \"model\" | \"effort\" | \"plannedFilesToCreate\" | \"plannedFilesToEdit\" | \"optionalFilesToEdit\" | \"commit\""
+      }
+    },
+    {
+      "name": "refuses an unknown key in commit",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/do-task/0.51.0.json",
+        "title": "Export invoices as CSV from the billing page",
+        "intent": "Add a CSV export of invoices to the billing page.\nUse the ledger's minor units.",
+        "gateProfile": "standard",
+        "model": null,
+        "effort": null,
+        "plannedFilesToCreate": [
+          "src/app/exportInvoices.ts",
+          "src/app/exportInvoices.test.ts"
+        ],
+        "plannedFilesToEdit": [
+          "docs/export.md"
+        ],
+        "optionalFilesToEdit": [
+          "src/app/index.ts"
+        ],
+        "commit": {
+          "subject": "feat(billing): export invoices as CSV",
+          "body": "Adds the CSV export use case and documents it.",
+          "trailers": []
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "commit.trailers: is unexpected, expected: \"subject\" | \"body\""
+      }
+    },
+    {
+      "name": "refuses a path in two lists",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/do-task/0.51.0.json",
+        "title": "Export invoices as CSV from the billing page",
+        "intent": "Add a CSV export of invoices to the billing page.\nUse the ledger's minor units.",
+        "gateProfile": "standard",
+        "model": null,
+        "effort": null,
+        "plannedFilesToCreate": [
+          "src/app/exportInvoices.ts",
+          "src/app/exportInvoices.test.ts"
+        ],
+        "plannedFilesToEdit": [
+          "docs/export.md"
+        ],
+        "optionalFilesToEdit": [
+          "docs/export.md"
+        ],
+        "commit": {
+          "subject": "feat(billing): export invoices as CSV",
+          "body": "Adds the CSV export use case and documents it."
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "optionalFilesToEdit.0: docs/export.md is in plannedFilesToEdit and optionalFilesToEdit"
+      },
+      "jsonSchema": {
+        "kind": "beyond",
+        "rule": "a task names each path once across its three file lists"
+      }
+    },
+    {
+      "name": "refuses a path twice in one list",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/do-task/0.51.0.json",
+        "title": "Export invoices as CSV from the billing page",
+        "intent": "Add a CSV export of invoices to the billing page.\nUse the ledger's minor units.",
+        "gateProfile": "standard",
+        "model": null,
+        "effort": null,
+        "plannedFilesToCreate": [
+          "src/app/exportInvoices.ts",
+          "src/app/exportInvoices.ts"
+        ],
+        "plannedFilesToEdit": [
+          "docs/export.md"
+        ],
+        "optionalFilesToEdit": [
+          "src/app/index.ts"
+        ],
+        "commit": {
+          "subject": "feat(billing): export invoices as CSV",
+          "body": "Adds the CSV export use case and documents it."
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "plannedFilesToCreate.1: src/app/exportInvoices.ts is twice in plannedFilesToCreate"
+      },
+      "jsonSchema": {
+        "kind": "beyond",
+        "rule": "a task names each path once across its three file lists"
+      }
+    },
+    {
+      "name": "refuses an absolute path",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/do-task/0.51.0.json",
+        "title": "Export invoices as CSV from the billing page",
+        "intent": "Add a CSV export of invoices to the billing page.\nUse the ledger's minor units.",
+        "gateProfile": "standard",
+        "model": null,
+        "effort": null,
+        "plannedFilesToCreate": [
+          "src/app/exportInvoices.ts",
+          "src/app/exportInvoices.test.ts"
+        ],
+        "plannedFilesToEdit": [
+          "/home/ada/docs/export.md"
+        ],
+        "optionalFilesToEdit": [
+          "src/app/index.ts"
+        ],
+        "commit": {
+          "subject": "feat(billing): export invoices as CSV",
+          "body": "Adds the CSV export use case and documents it."
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "plannedFilesToEdit.0: is absolute"
+      }
+    },
+    {
+      "name": "refuses a path leaving the repository",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/do-task/0.51.0.json",
+        "title": "Export invoices as CSV from the billing page",
+        "intent": "Add a CSV export of invoices to the billing page.\nUse the ledger's minor units.",
+        "gateProfile": "standard",
+        "model": null,
+        "effort": null,
+        "plannedFilesToCreate": [
+          "src/../../secrets.txt"
+        ],
+        "plannedFilesToEdit": [
+          "docs/export.md"
+        ],
+        "optionalFilesToEdit": [
+          "src/app/index.ts"
+        ],
+        "commit": {
+          "subject": "feat(billing): export invoices as CSV",
+          "body": "Adds the CSV export use case and documents it."
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "plannedFilesToCreate.0: leaves the repository"
+      }
+    },
+    {
+      "name": "refuses a blank intent",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/do-task/0.51.0.json",
+        "title": "Export invoices as CSV from the billing page",
+        "intent": "",
+        "gateProfile": "standard",
+        "model": null,
+        "effort": null,
+        "plannedFilesToCreate": [
+          "src/app/exportInvoices.ts",
+          "src/app/exportInvoices.test.ts"
+        ],
+        "plannedFilesToEdit": [
+          "docs/export.md"
+        ],
+        "optionalFilesToEdit": [
+          "src/app/index.ts"
+        ],
+        "commit": {
+          "subject": "feat(billing): export invoices as CSV",
+          "body": "Adds the CSV export use case and documents it."
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "intent: Expected a string with a non-space character"
+      }
+    },
+    {
+      "name": "refuses a two-line title",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/do-task/0.51.0.json",
+        "title": "Export\r\ninvoices",
+        "intent": "Add a CSV export of invoices to the billing page.\nUse the ledger's minor units.",
+        "gateProfile": "standard",
+        "model": null,
+        "effort": null,
+        "plannedFilesToCreate": [
+          "src/app/exportInvoices.ts",
+          "src/app/exportInvoices.test.ts"
+        ],
+        "plannedFilesToEdit": [
+          "docs/export.md"
+        ],
+        "optionalFilesToEdit": [
+          "src/app/index.ts"
+        ],
+        "commit": {
+          "subject": "feat(billing): export invoices as CSV",
+          "body": "Adds the CSV export use case and documents it."
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "title: Expected a single line with a non-space character"
+      }
+    },
+    {
+      "name": "refuses an unknown effort",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/do-task/0.51.0.json",
+        "title": "Export invoices as CSV from the billing page",
+        "intent": "Add a CSV export of invoices to the billing page.\nUse the ledger's minor units.",
+        "gateProfile": "standard",
+        "model": null,
+        "effort": "turbo",
+        "plannedFilesToCreate": [
+          "src/app/exportInvoices.ts",
+          "src/app/exportInvoices.test.ts"
+        ],
+        "plannedFilesToEdit": [
+          "docs/export.md"
+        ],
+        "optionalFilesToEdit": [
+          "src/app/index.ts"
+        ],
+        "commit": {
+          "subject": "feat(billing): export invoices as CSV",
+          "body": "Adds the CSV export use case and documents it."
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "effort: Expected \"none\" | \"off\" | \"low\" | \"medium\" | \"high\" | \"xhigh\" | \"max\" | \"ultracode\" | \"ultra\" | null, actual \"turbo\""
+      }
+    },
+    {
+      "name": "refuses another $schema stamp",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/phase-handoff/0.47.0.json",
+        "title": "Export invoices as CSV from the billing page",
+        "intent": "Add a CSV export of invoices to the billing page.\nUse the ledger's minor units.",
+        "gateProfile": "standard",
+        "model": null,
+        "effort": null,
+        "plannedFilesToCreate": [
+          "src/app/exportInvoices.ts",
+          "src/app/exportInvoices.test.ts"
+        ],
+        "plannedFilesToEdit": [
+          "docs/export.md"
+        ],
+        "optionalFilesToEdit": [
+          "src/app/index.ts"
+        ],
+        "commit": {
+          "subject": "feat(billing): export invoices as CSV",
+          "body": "Adds the CSV export use case and documents it."
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "$schema: https://docs.phax.run/schemas/phase-handoff/0.47.0.json is a phase-handoff document, not a do-task"
+      }
+    },
+    {
+      "name": "refuses a null intent",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/do-task/0.51.0.json",
+        "title": "Export invoices as CSV from the billing page",
+        "intent": null,
+        "gateProfile": "standard",
+        "model": null,
+        "effort": null,
+        "plannedFilesToCreate": [
+          "src/app/exportInvoices.ts",
+          "src/app/exportInvoices.test.ts"
+        ],
+        "plannedFilesToEdit": [
+          "docs/export.md"
+        ],
+        "optionalFilesToEdit": [
+          "src/app/index.ts"
+        ],
+        "commit": {
+          "subject": "feat(billing): export invoices as CSV",
+          "body": "Adds the CSV export use case and documents it."
+        }
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "intent: Expected string, actual null"
+      }
+    }
+  ],
+  "shapes": {}
+}

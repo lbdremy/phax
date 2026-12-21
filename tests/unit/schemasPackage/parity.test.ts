@@ -19,6 +19,8 @@ import {
   parsePhaxUserOverlay,
   parseHandoffFindings,
   parsePhaseHandoff,
+  parseDoRequest,
+  parseDoTask,
   parseFindingList,
   parsePlanLint,
   parsePlanOverview,
@@ -85,6 +87,8 @@ import { decodeRunListFile } from "../../../src/schemas/runList.js";
 import { decodeArtifactStatusFile } from "../../../src/schemas/artifactStatusDocument.js";
 import { decodeFindingFateRecordManifestFile } from "../../../src/schemas/findingFateRecord.js";
 import { decodeHandoffFindingsFile } from "../../../src/schemas/handoffFindings.js";
+import { decodeDoTaskFile } from "../../../src/schemas/doTask.js";
+import { decodeDoRequestFile } from "../../../src/schemas/doRequest.js";
 import { decodeCodeReviewSessionFile } from "../../../src/schemas/codeReviewSession.js";
 import { decodePublicationFile } from "../../../src/schemas/publication.js";
 import { decodeAgentBindingFile } from "../../../src/schemas/phaseAgentBinding.js";
@@ -473,6 +477,22 @@ const FORMATS: { readonly [F in FormatId]: FormatParity } = {
     phax: decodeHandoffFindingsFile,
     wrongType: ["findings", {}],
     required: "phaseId",
+    excess: "error",
+  },
+  "do-task": {
+    id: "do-task",
+    parse: parseDoTask,
+    phax: decodeDoTaskFile,
+    wrongType: ["plannedFilesToEdit", {}],
+    required: "gateProfile",
+    excess: "error",
+  },
+  "do-request": {
+    id: "do-request",
+    parse: parseDoRequest,
+    phax: decodeDoRequestFile,
+    wrongType: ["requester", "orchestrator"],
+    required: "modelSource",
     excess: "error",
   },
   publication: {

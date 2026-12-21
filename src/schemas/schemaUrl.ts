@@ -39,7 +39,8 @@ export const SCHEMA_URL_BASE = "https://docs.phax.run/schemas";
  * of spec stamped-phax-json, whose pre-schema shape is the 0.47 one
  * (`version: 1`, any `$schema`); then its user overlays (phax.local.json and
  * the phax home's config.json), of the same spec, whose pre-schema shape is
- * the 0.47 overlay, without `$schema`.
+ * the 0.47 overlay, without `$schema`; then the task `phax do` runs and the
+ * request phax records beside it, of spec phax-do.
  */
 export const FORMAT_IDS = [
   "registry",
@@ -100,6 +101,8 @@ export const FORMAT_IDS = [
   "adjust-plan-session",
   "phax-config",
   "phax-user-overlay",
+  "do-task",
+  "do-request",
 ] as const;
 
 export type FormatId = (typeof FORMAT_IDS)[number];
@@ -143,7 +146,9 @@ export function isFormatId(value: string): value is FormatId {
  * saved), and the `record.json` of a finding's fate record on phax/records/v1, of
  * spec finding-ids-and-fates, born at 0.40.0. So are the phase handoff a
  * headless phase hands back and the handoff findings its accepted handoff
- * leaves, of spec phase-handoff-answered, born at this release.
+ * leaves, of spec phase-handoff-answered, born at 0.47.0. So are the task
+ * `phax do` runs, which phax reads and keeps as given, and the request phax
+ * records beside it, of spec phax-do, born at this release.
  */
 export const SCHEMA_BORN_FORMAT_IDS = [
   "plan-approval-record",
@@ -181,6 +186,8 @@ export const SCHEMA_BORN_FORMAT_IDS = [
   "finding-fate-record-manifest",
   "phase-handoff",
   "handoff-findings",
+  "do-task",
+  "do-request",
 ] as const satisfies ReadonlyArray<FormatId>;
 
 export type SchemaBornFormatId = (typeof SCHEMA_BORN_FORMAT_IDS)[number];
