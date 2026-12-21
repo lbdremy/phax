@@ -258,6 +258,16 @@ const FileReconciliationConfigSchema = Schema.Struct({
 /** The code link's declaration, `code` in phax.json: the checkout's root, relative to the repository. */
 export const CodeLinkConfigSchema = Schema.Struct({ root: Schema.NonEmptyString });
 
+/** `do` in phax.json: how `phax do` bounds a task. */
+const DoConfigSchema = Schema.Struct({
+  maxFiles: Schema.Int.check(Schema.isGreaterThanOrEqualTo(1)).annotate({
+    description: "A positive integer: 1 or more.",
+  }),
+});
+
+const DO_DESCRIPTION =
+  "`maxFiles` is the largest number of files a `phax do` task may list, planned and optional together, before phax refuses it and asks for a plan. It is 8 when `do` is absent. Accepted in phax.json only: a user overlay that carries it is refused.";
+
 /** phax.json as written: `$schema` first, naming the phax-config shape, and no `version`. */
 export const PhaxConfigFileSchema = Schema.Struct({
   $schema: schemaUrlField("phax-config"),
@@ -322,6 +332,7 @@ export const PhaxConfigFileSchema = Schema.Struct({
   protectedPaths: Schema.optional(Schema.NonEmptyArray(ArchitectureGlobSchema)).annotateKey({
     description: `The files whose change is the operator's decision, which no phase of a run may create, change, delete or rename. The phax.json phax loads is protected too, by its repo-relative path. Accepted in phax.json only: a user overlay that carries it is refused. Globs are written in phax's glob dialect but matched ignoring letter case: ${GLOB_DIALECT}`,
   }),
+  do: Schema.optional(DoConfigSchema).annotateKey({ description: DO_DESCRIPTION }),
 });
 
 export type PhaxConfigFile = Schema.Schema.Type<typeof PhaxConfigFileSchema>;

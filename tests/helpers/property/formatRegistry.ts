@@ -143,6 +143,7 @@ import { ConfigSnapshotPreSchemaSchema } from "../../../src/schemas/history/conf
 import { SecurityPosturePreSchemaSchema } from "../../../src/schemas/history/security-posture/pre-schema.js";
 import { AdjustPlanSessionPreSchemaSchema } from "../../../src/schemas/history/adjust-plan-session/pre-schema.js";
 import { PhaxConfigPreSchemaSchema } from "../../../src/schemas/history/phax-config/pre-schema.js";
+import { PhaxConfigV0_48_0Schema } from "../../../src/schemas/history/phax-config/0.48.0.js";
 import { PhaxUserOverlayPreSchemaSchema } from "../../../src/schemas/history/phax-user-overlay/pre-schema.js";
 import { ComplianceReviewV0_17_0Schema } from "../../../src/schemas/history/compliance-review/0.17.0.js";
 import { ComplianceReviewV0_32_0Schema } from "../../../src/schemas/history/compliance-review/0.32.0.js";
@@ -452,6 +453,17 @@ const runFile =
  */
 const readModelResolution: Reader = (input) => {
   const result = readModelResolutionFile(FILE, input);
+  if (Result.isFailure(result)) return refused(result.failure.message);
+  const { shape, value } = result.success;
+  return ok(value, shape === "current" ? undefined : shape);
+};
+
+/**
+ * phax's phax.json reader: one stamped 0.48.0 is answered as `current`, its value unchanged,
+ * so a `current` read names no shape; a pre-schema read keeps its name.
+ */
+const readPhaxConfig: Reader = (input) => {
+  const result = readPhaxConfigFile(FILE, input);
   if (Result.isFailure(result)) return refused(result.failure.message);
   const { shape, value } = result.success;
   return ok(value, shape === "current" ? undefined : shape);
@@ -1021,6 +1033,7 @@ const FROZEN_SPECS: { readonly [F in FormatId]?: ReadonlyArray<FrozenSpec> } = {
   "adjust-plan-session": [shape("pre-schema", AdjustPlanSessionPreSchemaSchema)],
   "phax-config": [
     shape("pre-schema", PhaxConfigPreSchemaSchema, { repairs: [unsetKeysAreAbsent] }),
+    shape("0.48.0", PhaxConfigV0_48_0Schema, { repairs: [unsetKeysAreAbsent] }),
   ],
   "phax-user-overlay": [
     shape("pre-schema", PhaxUserOverlayPreSchemaSchema, { repairs: [unsetKeysAreAbsent] }),
@@ -1442,7 +1455,7 @@ export const FORMAT_REGISTRY: { readonly [F in FormatId]: FormatEntry & { readon
   "phax-config": entry("phax-config", {
     schema: PhaxConfigSchema,
     repairs: [unsetKeysAreAbsent],
-    phax: read(runFile(readPhaxConfigFile)),
+    phax: read(readPhaxConfig),
     parse: fromPackage(parsePhaxConfig),
   }),
   // phax never writes a user overlay: it is the operator's file. write: the format's Schema

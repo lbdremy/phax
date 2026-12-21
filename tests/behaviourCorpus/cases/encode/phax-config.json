@@ -762,6 +762,55 @@
           }
         }
       }
+    },
+    {
+      "name": "encodes: a config at the current stamp with do.maxFiles",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/phax-config/0.51.0.json",
+        "name": "garden",
+        "beforeGate": [],
+        "gateProfiles": {
+          "standard": {
+            "protectedPaths": [],
+            "beforeGate": [],
+            "steps": [
+              {
+                "command": "pnpm test",
+                "surface": "local",
+                "firing": "every-phase"
+              }
+            ]
+          }
+        },
+        "do": {
+          "maxFiles": 3
+        }
+      },
+      "expected": {
+        "ok": true,
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/phax-config/0.51.0.json",
+          "name": "garden",
+          "beforeGate": [],
+          "gateProfiles": {
+            "standard": {
+              "protectedPaths": [],
+              "beforeGate": [],
+              "steps": [
+                {
+                  "command": "pnpm test",
+                  "surface": "local",
+                  "firing": "every-phase",
+                  "output": "log"
+                }
+              ]
+            }
+          },
+          "do": {
+            "maxFiles": 3
+          }
+        }
+      }
     }
   ]
 }
