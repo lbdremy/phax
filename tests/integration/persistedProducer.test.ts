@@ -1,7 +1,8 @@
 // ac-producer and ac-identify-alone: drive phax's writers through in-memory
-// ports — run creation, status transitions, approvals, headless authoring, a
-// gate run, a file reconciliation, a pushed brief, a phase record and a
-// compliance review with its cost ledger entry —
+// ports — run creation (a `phax do` run's task and request included), status
+// transitions, approvals, headless authoring, a gate run, a file
+// reconciliation, a pushed brief, a phase record and a compliance review with
+// its cost ledger entry —
 // then check every persisted file they wrote. Each starts with `$schema`
 // naming its format at that format's current stamp, carries no `version`,
 // and is identified by `parseDocument` from its content alone. Every value
@@ -44,6 +45,12 @@ import { publishRun } from "../../src/app/publishRun.js";
 import { reviewCodeHeadless } from "../../src/app/reviewCode.js";
 import { reviewCompliance } from "../../src/app/reviewCompliance.js";
 import { createRunFolder } from "../../src/app/runFolder.js";
+import {
+  deriveShortName,
+  projectDoTask,
+  resolveTaskAssignment,
+} from "../../src/domain/doTask/project.js";
+import { buildDoTaskFromShorthand, encodeBuiltTask } from "../../src/domain/doTask/shorthand.js";
 import { runInitWizard } from "../../src/app/initWizard.js";
 import { makeFakePrompt } from "../../src/infra/fakes/prompt.js";
 import { writeDecisionRecord } from "../../src/app/writeDecisionRecord.js";
@@ -371,6 +378,9 @@ function formatAt(
   if (name === "model-resolution.json") return "model-resolution";
   if (name === "global-file-reconciliation.json") return "global-file-reconciliation";
   if (name === "config-snapshot.json") return "config-snapshot";
+  // A `phax do` run keeps its task and its request in the run folder and in phase-01/.
+  if (name === "do-task.json") return "do-task";
+  if (name === "do-request.json") return "do-request";
   if (name === "security.json") return "security-posture";
   // `phax adjust-plan` writes its session record under the landed run's adjust-plan-sessions/.
   if (name === "session.json" && location.includes("/adjust-plan-sessions/")) {
@@ -443,6 +453,46 @@ async function driveWriters(): Promise<ReadonlyArray<Written>> {
     createRunFolder(shortName, "# Example plan\n", plan, config, RECORDED_RUN),
   );
   if (Result.isFailure(created)) throw new Error("createRunFolder failed");
+
+  // A `phax do` run's creation: the shorthand's task projected into its one-phase plan, kept as
+  // do-task.json with its do-request.json in the run folder and in phase-01/.
+  const doTask = buildDoTaskFromShorthand({
+    intent: "Export the example report\n\nKeep the columns in order.",
+    files: ["src/report.ts", "docs/report.md"],
+    presentAtStart: new Set(["docs/report.md"]),
+    gateProfile: "standard",
+    model: null,
+    effort: null,
+  });
+  const doAssignment = resolveTaskAssignment(doTask);
+  const doShortName = deriveShortName(doTask.title);
+  const doProjection = projectDoTask(doTask, doAssignment, doShortName);
+  const doCreated = await run(
+    createRunFolder(
+      doShortName,
+      doProjection.planMd,
+      doProjection.plan,
+      config,
+      RECORDED_RUN,
+      undefined,
+      false,
+      { selection: "none" },
+      undefined,
+      {
+        text: encodeBuiltTask(doTask),
+        request: {
+          $schema: currentSchemaUrl("do-request"),
+          input: "arguments",
+          requester: { kind: "machine", grant: "example-orchestrator" },
+          model: doAssignment.model,
+          effort: doAssignment.effort,
+          modelSource: doAssignment.modelSource,
+        },
+      },
+    ),
+  );
+  if (Result.isFailure(doCreated)) throw new Error("createRunFolder failed for the do run");
+
   const phase = plan.phases[0];
   if (phase === undefined) throw new Error("no phase");
   await run(
@@ -1159,10 +1209,6 @@ const NEVER_WRITTEN: ReadonlyArray<FormatId> = [
   // phax never encodes a user overlay: phax.local.json and the phax home's config.json are
   // the operator's, and phax only edits their text (`phax schema upgrade` stamps them in place).
   "phax-user-overlay",
-  // No writer of the task or the task request exists yet: the phax do run writes both in
-  // phase-06 of plan phax-do, which removes these two entries.
-  "do-task",
-  "do-request",
 ];
 
 describe("every persisted file phax writes", () => {
