@@ -1,0 +1,637 @@
+{
+  "$schema": "https://docs.phax.run/schemas/spec-document/0.32.0.json",
+  "kind": "spec",
+  "title": "phax do: one task, run with phax's guarantees and without a plan",
+  "ground": [
+    {
+      "path": "docs/briefs/phax-do.md",
+      "note": "The brief: the operator's direction of 2026-11-19, the gate profile of 2026-11-25 and the input question of 2026-12-21."
+    },
+    {
+      "path": "src/cli/definitions/run.ts",
+      "note": "phax run: config from the main checkout, security mode, provider priority, plan gate, extraction, freshRunPreflight, unique short name, run folder, withRunLock, executePlan, RunAnswer. Everything after extraction is what phax do reuses."
+    },
+    {
+      "path": "src/schemas/phaxPlan.ts",
+      "note": "The extracted plan: run { shortName, title, branch, requiredCommands, gateProfile }, phases with model, effort, plannedFilesToCreate/Edit, optionalFilesToEdit (canonical PlanPath), mode, acceptance, testLines, commit { subject, body }."
+    },
+    {
+      "path": "src/cli/definitions/artifactDecide.ts",
+      "note": "The precedent for a document on stdin: --verdicts <file|-> decoded before anything runs, a terminal on stdin refused, a bad file refused with exit 64 naming the file and field."
+    },
+    {
+      "path": "src/cli/commands/runLayers.ts",
+      "note": "exitCodeForError: 2 for an undefined gate profile or invalid config, 11 for preflight refusals, 7 for a lock conflict, 4 for gates, 13 for a review stop."
+    },
+    {
+      "path": "src/app/commit.ts",
+      "note": "Phase commit trailers: Run-Id, Short-Name, Phase-Id, Phase-Title, Model, Effort, Gate-Log."
+    },
+    {
+      "path": "scripts/release-notes.ts",
+      "note": "Release notes read runs from the Run-Id and Short-Name trailers of the commits in range."
+    },
+    {
+      "path": "phax.json",
+      "note": "gateProfiles (one, standard, with every-phase and terminal steps and a partial command), protectedPaths, security, publish, records."
+    },
+    {
+      "path": "docs/briefs/archive/plan-gate-profile.md",
+      "note": "A plan names its gate profile; an unknown one is refused before the worktree; phax do names its profile the same way."
+    },
+    {
+      "path": "docs/briefs/run-detach.md",
+      "note": "The transport for a delegating agent: detaching and the outcome as a document are that spec's, not this one's."
+    }
+  ],
+  "context": "phax runs work in gated phases. A run starts from an Approved plan: `phax run --plan <plan.md>` checks the plan is Approved, recorded and fresh against its ground, extracts it into a `phax-plan` (run: shortName, title, branch, requiredCommands, gateProfile; each phase: model, effort, plannedFilesToCreate, plannedFilesToEdit, optionalFilesToEdit, mode, acceptance, testLines, commit subject and body), runs the start preflight (security mode, assignment bounds, protected paths, skill edits, the declared gate profile), names the run, writes its run folder under the state root, takes the run lock and executes each phase in its own Git worktree. Each phase's gate profile steps must exit green (the final phase also runs the terminal steps), a same-session fix loop repairs a red gate, the files the phase touched are reconciled against the files it planned with the handoff justifying each deviation, the commit carries the Run-Id, Short-Name, Phase-Id, Model, Effort and Gate-Log trailers, the records are written, and the final phase is kept open for review (`phax review`, `phax publish-pr`, `phax resume`). The release notes read runs back from the Run-Id and Short-Name trailers.\n\nGetting there costs a spec, a plan, `phax plans lint`, the open questions decided and two approvals. phax already reads documents on stdin: `phax artifact decide --verdicts <file|->` decodes a versioned `decide-verdicts` document before anything runs and refuses one that does not decode with exit 64, naming the field. Every command answers `--json-schema`, and every document phax exchanges carries a required `$schema`.",
+  "problem": "For a task under an hour, a delegating agent picks its own subagent over phax: the subagent starts at once, with no spec, no plan, no lint and no approval. Its \"done\" is a claim, though. Nothing ran the project's gate, nothing compared the files it touched with the files it meant to touch, nothing is kept to review, publish or explain later. phax offers exactly those guarantees but only behind ceremony sized for multi-phase changes, so the small tasks, which are most of what an agent delegates, get none of them. There is also no input an agent can hand phax for one task: `phax run` takes a plan path only, and quoting a long intent with its files and commit message through a shell is fragile.",
+  "productGoal": {
+    "statement": "A caller, an agent first and a person second, hands phax one task (an intent, the files it will create and edit, its commit message and the gate profile that verifies it) and phax runs it as a one-phase run: its own worktree, the gate that must exit green, the reconciliation against the files given, the handoff, the records and the review, exactly as for any run, with no spec, plan file, lint or approval. Beyond a bound the operator sets, phax refuses and says to write a plan.",
+    "guidingRule": "phax do drops the ceremony, never a guarantee: anything a run does after its plan is extracted, a task run does too."
+  },
+  "terminology": [
+    {
+      "term": "task",
+      "definition": "One unit of work handed to `phax do`: an intent, its planned files, its commit message, its gate profile, and optionally its model and effort. It becomes exactly one phase."
+    },
+    {
+      "term": "do-task document",
+      "definition": "The versioned JSON document that states a task, with a required `$schema` naming the do-task format of the release. It is the reference input of `phax do`."
+    },
+    {
+      "term": "intent",
+      "definition": "The free-text statement of what the task must achieve, given to the phase agent as its instructions."
+    },
+    {
+      "term": "planned files",
+      "definition": "The files the task declares it will create, edit, or optionally edit: the reconciliation's contract, as a plan phase's planned files are."
+    },
+    {
+      "term": "task run",
+      "definition": "A run started by `phax do`. It is a run like any other (worktree, gate, reconciliation, handoff, records, review), made of one generated phase and no plan file."
+    },
+    {
+      "term": "one-phase plan",
+      "definition": "The extracted plan (`phax-plan`) phax generates from a task: one headless phase, which is also the run's final phase, carrying the task's files, model, effort and commit, and the task's gate profile at run level."
+    },
+    {
+      "term": "bound",
+      "definition": "The limit, set by the operator, beyond which a task is refused and a plan is required."
+    }
+  ],
+  "requirements": [
+    {
+      "id": "r-command",
+      "title": "A command of its own",
+      "pattern": "ubiquitous",
+      "statement": "The system shall offer `phax do` as a command of its own that runs one task as a one-phase run through the same run use case as `phax run`."
+    },
+    {
+      "id": "r-task-document",
+      "title": "The task as a document",
+      "pattern": "event",
+      "statement": "WHEN `phax do --task <file|->` is invoked THE system SHALL read the do-task document from the file named or from stdin and decode it before any worktree, run folder or registry entry is created."
+    },
+    {
+      "id": "r-task-refused",
+      "title": "A document that does not decode",
+      "pattern": "unwanted",
+      "statement": "IF the do-task document cannot be read, is not JSON, carries a `$schema` other than this release's do-task URL, has a missing or unknown key, lists a path that is not a canonical repository path, or lists no file to create or edit THEN the system SHALL refuse it with exit 64 and a line naming the source and the offending field, creating nothing."
+    },
+    {
+      "id": "r-shorthand",
+      "title": "The shorthand for a person",
+      "pattern": "optional",
+      "statement": "WHERE the intent is given as an argument with `--files` THE system SHALL build the same do-task document from the arguments and run it as if it had been given with `--task`."
+    },
+    {
+      "id": "r-json-schema",
+      "title": "The contract an agent reads first",
+      "pattern": "event",
+      "statement": "WHEN `phax do --json-schema` is invoked THE system SHALL print the JSON Schema of the do-task document and of the command's answer."
+    },
+    {
+      "id": "r-gate-profile",
+      "title": "The task's gate profile verifies it",
+      "pattern": "ubiquitous",
+      "statement": "The system shall gate the task's phase with the gate profile the task names, running its every-phase and its terminal steps, since the one phase is the run's final phase."
+    },
+    {
+      "id": "r-unknown-profile",
+      "title": "An unknown gate profile",
+      "pattern": "unwanted",
+      "statement": "IF the task names a gate profile that `phax.json`, with its workspace layer, does not define THEN the system SHALL refuse with exit 2, naming the profile and the profiles defined, before any worktree is created."
+    },
+    {
+      "id": "r-bound",
+      "title": "Ceremony in proportion to risk",
+      "pattern": "unwanted",
+      "statement": "IF a task's planned files exceed the bound set in `phax.json`, or any planned file matches a protected path, THEN the system SHALL refuse with exit 11 before any worktree is created, naming the bound crossed and saying that the change needs a plan."
+    },
+    {
+      "id": "r-no-ceremony",
+      "title": "No spec, plan, lint or approval",
+      "pattern": "ubiquitous",
+      "statement": "The system shall start a task run without requiring a spec, a plan file, a lint pass or an approval."
+    },
+    {
+      "id": "r-one-phase-plan",
+      "title": "The one-phase plan, kept with the run",
+      "pattern": "event",
+      "statement": "WHEN a task passes its preflight THE system SHALL generate a one-phase plan from it and keep that plan and the do-task document as given in the run's folder and its records."
+    },
+    {
+      "id": "r-guarantees",
+      "title": "The same guarantees as any run",
+      "pattern": "ubiquitous",
+      "statement": "The system shall run a task's phase as it runs a plan phase: in its own worktree and branch, under the effective security mode, protected paths and assignment bounds, with the same-session fix loop on a red gate and the start preflight `phax run` applies."
+    },
+    {
+      "id": "r-reconcile",
+      "title": "Reconciliation against the files given",
+      "pattern": "event",
+      "statement": "WHEN the task's gate is green THE system SHALL reconcile the files the phase touched against the task's planned files, with the handoff justifying each deviation, as for a plan phase."
+    },
+    {
+      "id": "r-review",
+      "title": "Kept open for review",
+      "pattern": "event",
+      "statement": "WHEN the task's phase has committed THE system SHALL keep the run open for review so that `phax review`, `phax publish-pr`, `phax resume`, `phax runs` and `phax records explain` act on it as on any run."
+    },
+    {
+      "id": "r-autonomous",
+      "title": "Runs stay autonomous",
+      "pattern": "state",
+      "statement": "WHILE a task run is in progress THE system SHALL never prompt the caller, stopping only where any run stops (a usage limit, an exhausted fix loop, a failure)."
+    },
+    {
+      "id": "r-defaults",
+      "title": "Model and effort when the task names none",
+      "pattern": "event",
+      "statement": "WHEN a task's `model` or `effort` is null THE system SHALL use the `do` default in `phax.json`, and the built-in default (claude-sonnet-5-5 at medium) when that is absent."
+    },
+    {
+      "id": "r-records-kind",
+      "title": "A task run says what it was",
+      "pattern": "ubiquitous",
+      "statement": "The system shall mark every commit and record of a task run with `Run-Kind: do` and `Approval: none (phax do)`, so the records, `phax records explain` and the release notes name it as a task run, by its commit subject."
+    },
+    {
+      "id": "r-overlap",
+      "title": "Overlap with a run in progress",
+      "pattern": "unwanted",
+      "statement": "IF a run in progress in the same project plans a file the task plans THEN the system SHALL refuse with exit 11, naming that run and the shared files, before any worktree is created."
+    }
+  ],
+  "surface": [
+    {
+      "surface": "cli: phax do --task",
+      "summary": "An agent can hand phax one task as a versioned document, on stdin or in a file, and get a gated, reconciled, reviewable run back without writing a plan.",
+      "binding": "normative",
+      "before": null,
+      "after": "$ phax do --task - --json < task.json\n{\n  \"qualifiedName\": \"phax/rename-hold-flag\",\n  \"crossProject\": false,\n  \"outcome\": {\n    \"kind\": \"review_open\",\n    \"phaseCount\": 1,\n    \"pullRequest\": null,\n    \"completions\": [],\n    \"finalReport\": \"~/.phax/runs/phax/rename-hold-flag/final-report.md\"\n  }\n}\n$? = 0\n\n$ phax do --task task.json\nRun: phax/rename-hold-flag\n  phase-01  Rename --hold to --pause   gate standard  green  1 attempt\n  reconciled: 2 planned, 2 touched, 0 deviations\nreview open — phax review phax/rename-hold-flag"
+    },
+    {
+      "surface": "file: do-task document",
+      "summary": "A task is stated as one JSON document: its intent, the files it creates, edits and may edit, its commit message, its gate profile, and its model and effort or null for the defaults.",
+      "binding": "normative",
+      "before": null,
+      "after": "{\n  \"$schema\": \"https://docs.phax.run/schemas/do-task/0.51.0.json\",\n  \"shortName\": \"rename-hold-flag\",\n  \"intent\": \"Rename the run command's --hold flag to --pause, in its help and its tests.\",\n  \"files\": {\n    \"create\": [],\n    \"edit\": [\"src/cli/definitions/run.ts\", \"tests/unit/runHold.test.ts\"],\n    \"optional\": [\"docs/run.md\"]\n  },\n  \"commit\": {\n    \"subject\": \"feat(run): rename --hold to --pause\",\n    \"body\": \"The flag reads as what it does.\"\n  },\n  \"gateProfile\": \"standard\",\n  \"model\": null,\n  \"effort\": null\n}"
+    },
+    {
+      "surface": "cli: phax do <intent> --files",
+      "summary": "A person typing can start a task from the command line, and phax builds the same task document from the arguments.",
+      "binding": "indicative",
+      "before": null,
+      "after": "$ phax do \"Rename --hold to --pause in phax run\" \\\n    --files src/cli/definitions/run.ts,tests/unit/runHold.test.ts \\\n    --create docs/pause.md --optional docs/run.md \\\n    --gate standard --subject \"feat(run): rename --hold to --pause\" \\\n    [--model claude-opus-5-5] [--effort high] [--name rename-hold-flag]\nRun: phax/rename-hold-flag\n..."
+    },
+    {
+      "surface": "cli: phax do refusals",
+      "summary": "A task that does not decode, names an unknown gate profile, crosses the bound or overlaps a run in progress is refused before anything is created, with the reason and the way forward.",
+      "binding": "normative",
+      "before": null,
+      "after": "$ phax do --task - < task.json\nerror: stdin: files.edit[1] \"./src/x.ts\" is not a canonical repository path\n$? = 64\n\n$ phax do --task task.json\n✗ gate profile \"light\" is not defined in phax.json (defined: standard); no worktree was created\n$? = 2\n\n$ phax do --task task.json\n✗ phax do refused: 11 planned files, over the bound of 8 (phax.json do.maxFiles)\n  a change this size needs a plan: phax artifact new spec <slug>\n$? = 11\n\n$ phax do --task task.json\n✗ phax do refused: run phax/plan-prune is in progress and plans src/app/prune.ts\n$? = 11"
+    },
+    {
+      "surface": "config: phax.json do",
+      "summary": "The operator sets how large a task phax do accepts and which model and effort a task gets when it names none.",
+      "binding": "indicative",
+      "before": "\"gateProfiles\": { \"standard\": { ... } },\n\"records\": { ... }",
+      "after": "\"gateProfiles\": { \"standard\": { ... } },\n\"do\": {\n  \"maxFiles\": 8,\n  \"model\": \"claude-sonnet-5-5\",\n  \"effort\": \"medium\"\n},\n\"records\": { ... }"
+    },
+    {
+      "surface": "file: task run commit trailers",
+      "summary": "A task run's commit says it came from phax do and had no approval, so the records and release notes can name it.",
+      "binding": "indicative",
+      "before": "Run-Id: 2612211030-plan-prune\nShort-Name: plan-prune\nPhase-Id: phase-02\nPhase-Title: Prune the store\nModel: claude-sonnet-5-5\nEffort: medium\nGate-Log: phases/phase-02/checks-attempt-01.log",
+      "after": "Run-Id: 2612211042-rename-hold-flag\nShort-Name: rename-hold-flag\nRun-Kind: do\nApproval: none (phax do)\nPhase-Id: phase-01\nPhase-Title: feat(run): rename --hold to --pause\nModel: claude-sonnet-5-5\nEffort: medium\nGate-Log: phases/phase-01/checks-attempt-01.log"
+    },
+    {
+      "surface": "file: task run folder",
+      "summary": "A task run's folder keeps the task as given and the one-phase plan phax made of it, beside the usual run files.",
+      "binding": "indicative",
+      "before": null,
+      "after": "~/.phax/runs/phax/rename-hold-flag/\n  task.json          # the do-task document as given\n  phax-plan.json     # the generated one-phase plan\n  config-snapshot.json\n  final-report.md\n  phases/phase-01/..."
+    }
+  ],
+  "nonGoals": [
+    "Several phases without a plan: that is a plan.",
+    "Several attempts at one task and a choice among them: `do-attempts`.",
+    "Detaching the run, streaming its events, or reading its outcome after the caller left: `run-detach`.",
+    "Deriving the planned files from the intent with a planning turn: the caller states them in this slice.",
+    "Interactive or held phases, acceptance pairs and test lines in a task: the one phase is headless and final.",
+    "Approving, linting or staleness-checking a task: there is no artifact to gate.",
+    "A gate profile chosen at `phax run` by a flag: plans keep declaring theirs."
+  ],
+  "acceptanceCriteria": [
+    {
+      "id": "ac-task-stdin-runs",
+      "name": "A task on stdin runs to review",
+      "given": "a project with a `standard` gate profile and a valid do-task document planning two files to edit",
+      "when": "`phax do --task -` reads it from stdin and the agent edits those two files",
+      "then": "a run named after the document's `shortName` runs one phase in its own worktree, the `standard` every-phase and terminal steps exit green, the phase commits, the run is left open for review and the command exits 0",
+      "refs": [
+        "r-command",
+        "r-task-document",
+        "r-gate-profile",
+        "r-guarantees",
+        "r-review"
+      ]
+    },
+    {
+      "id": "ac-no-ceremony",
+      "name": "No artifact is needed",
+      "given": "a repository with no spec and no plan under docs/",
+      "when": "`phax do --task task.json` runs a valid task",
+      "then": "the run starts without asking for an approval, a lint or a plan file, and no file under docs/specs/ or docs/plans/ is read or written",
+      "refs": [
+        "r-no-ceremony"
+      ]
+    },
+    {
+      "id": "ac-document-refused",
+      "name": "A bad document is refused before anything exists",
+      "given": "a do-task document whose `files.edit` lists `./src/x.ts`, and others with a stale `$schema`, an unknown key, a missing `gateProfile`, or empty `files.create` and `files.edit`",
+      "when": "each is given to `phax do --task -`",
+      "then": "each exits 64 with a line naming stdin and the offending field, and no worktree, branch, run folder or registry entry is created",
+      "refs": [
+        "r-task-refused"
+      ]
+    },
+    {
+      "id": "ac-shorthand-same-document",
+      "name": "The shorthand builds the same task",
+      "given": "a task given once as arguments to `phax do \"<intent>\" --files a.ts,b.ts --gate standard --subject \"…\"` and once as the equivalent do-task document",
+      "when": "both runs start",
+      "then": "the `task.json` kept in each run folder is the same document apart from its short name",
+      "refs": [
+        "r-shorthand"
+      ]
+    },
+    {
+      "id": "ac-json-schema",
+      "name": "The schema describes the input",
+      "given": "any project",
+      "when": "`phax do --json-schema` runs",
+      "then": "it prints a JSON Schema that describes the do-task document, `$schema` included, and the command's answer",
+      "refs": [
+        "r-json-schema"
+      ]
+    },
+    {
+      "id": "ac-unknown-profile",
+      "name": "An unknown gate profile is refused",
+      "given": "a task whose `gateProfile` is `light` and a `phax.json` defining only `standard`",
+      "when": "`phax do --task task.json` runs",
+      "then": "it exits 2 naming `light` and `standard`, and no worktree is created",
+      "refs": [
+        "r-unknown-profile"
+      ]
+    },
+    {
+      "id": "ac-bound-files",
+      "name": "A task over the bound is sent to a plan",
+      "given": "`phax.json` with `do.maxFiles` 8 and a task planning 11 files to create and edit",
+      "when": "`phax do --task task.json` runs",
+      "then": "it exits 11, names 11 against the bound of 8, says the change needs a plan, and no worktree is created",
+      "refs": [
+        "r-bound"
+      ]
+    },
+    {
+      "id": "ac-bound-protected",
+      "name": "A task touching a protected path is sent to a plan",
+      "given": "a task that plans to edit `tsconfig.json`, which `phax.json` lists under protectedPaths",
+      "when": "`phax do --task task.json` runs",
+      "then": "it exits 11 naming `tsconfig.json` as protected and no worktree is created",
+      "refs": [
+        "r-bound"
+      ]
+    },
+    {
+      "id": "ac-plan-kept",
+      "name": "The task and its plan are kept",
+      "given": "a task run that reached review",
+      "when": "its run folder and its records are read",
+      "then": "both hold `task.json`, the document as given, and `phax-plan.json`, a valid `phax-plan` with one headless phase carrying the task's files, commit, model and effort and the task's `gateProfile` at run level",
+      "refs": [
+        "r-one-phase-plan"
+      ]
+    },
+    {
+      "id": "ac-reconcile-deviation",
+      "name": "A file outside the task is reconciled",
+      "given": "a task planning to edit `a.ts` whose agent also edits `c.ts`",
+      "when": "the gate is green",
+      "then": "the reconciliation reports `c.ts` as a deviation and the handoff carries its justification, as for a plan phase",
+      "refs": [
+        "r-reconcile"
+      ]
+    },
+    {
+      "id": "ac-red-gate-fix-loop",
+      "name": "A red gate gets the fix loop",
+      "given": "a task whose first attempt leaves a gate step red",
+      "when": "the phase runs",
+      "then": "the same-session fix loop runs, and the run pauses with exit 4 when the fix budget is exhausted, as for a plan phase",
+      "refs": [
+        "r-guarantees"
+      ]
+    },
+    {
+      "id": "ac-review-commands",
+      "name": "Downstream commands work unchanged",
+      "given": "a task run left open for review",
+      "when": "`phax review`, `phax publish-pr` and `phax records explain` are run on it",
+      "then": "each acts on it as on a one-phase plan run, and `phax records explain` names it as a task run by its commit subject",
+      "refs": [
+        "r-review",
+        "r-records-kind"
+      ]
+    },
+    {
+      "id": "ac-no-prompt",
+      "name": "A task run never prompts",
+      "given": "`phax do --task -` with stdin a pipe and no terminal attached",
+      "when": "the run proceeds to review or pauses",
+      "then": "it never waits on input, and it ends with the exit code any run gives that outcome",
+      "refs": [
+        "r-autonomous"
+      ]
+    },
+    {
+      "id": "ac-defaults",
+      "name": "Defaults for model and effort",
+      "given": "a task with `model` and `effort` null, once with `phax.json` `do.model` claude-opus-5-5 and `do.effort` high, once with no `do` key",
+      "when": "the run starts",
+      "then": "the phase runs claude-opus-5-5 at high in the first case and claude-sonnet-5-5 at medium in the second, and its commit's Model and Effort trailers say so",
+      "refs": [
+        "r-defaults"
+      ]
+    },
+    {
+      "id": "ac-trailers-release-notes",
+      "name": "Release notes name a task run",
+      "given": "a merged task run whose commit carries `Run-Kind: do` and `Approval: none (phax do)`",
+      "when": "the release notes are built over a range holding it",
+      "then": "the run is listed as a task run under its commit subject, without a spec",
+      "refs": [
+        "r-records-kind"
+      ]
+    },
+    {
+      "id": "ac-overlap",
+      "name": "Overlap with a run in progress is refused",
+      "given": "run `phax/plan-prune` in progress planning `src/app/prune.ts`, and a task planning to edit the same file",
+      "when": "`phax do --task task.json` runs",
+      "then": "it exits 11 naming `phax/plan-prune` and `src/app/prune.ts`, and no worktree is created; a task planning only other files starts",
+      "refs": [
+        "r-overlap"
+      ]
+    }
+  ],
+  "openQuestions": [
+    {
+      "id": "q-input",
+      "question": "How does the task reach `phax do`: arguments, a do-task document on stdin or in a file, or both, and which is the reference?",
+      "options": [
+        {
+          "id": "args-only",
+          "label": "Arguments only: phax do \"<intent>\" --files …",
+          "abandons": "a robust input for the main caller: a long intent, a create/edit/optional split and a commit body quoted through a shell by an agent, with nothing versioned to describe it"
+        },
+        {
+          "id": "document-only",
+          "label": "The do-task document only, via --task <file|->",
+          "abandons": "a one-line start for a person typing, who must write a JSON file for a two-file fix"
+        },
+        {
+          "id": "both-document-reference",
+          "label": "Both: the document is the reference, the arguments a shorthand that builds the same document",
+          "abandons": "a single input path: two ways in to document and test, and a shorthand that may lag the document's fields"
+        }
+      ],
+      "recommendation": "both-document-reference",
+      "rationale": "The main caller is an agent, and the document serves it: versioned with `$schema`, decoded at the boundary, refused with exit 64 at the field, described by `--json-schema`, as `--verdicts` already is. The shorthand costs little because it only builds that document, so the two cannot diverge in meaning, and a person keeps a one-line start."
+    },
+    {
+      "id": "q-bound",
+      "question": "What bound sends a task to a plan?",
+      "options": [
+        {
+          "id": "files-and-protected",
+          "label": "A count of planned files to create and edit (default 8, phax.json do.maxFiles), plus any planned protected path",
+          "abandons": "a measure of the change's real size: eight one-line edits and eight rewrites weigh the same"
+        },
+        {
+          "id": "lines-changed",
+          "label": "Lines changed, measured after the phase",
+          "abandons": "refusing before any work: the bound is only known once the agent has spent the run"
+        },
+        {
+          "id": "architecture-part",
+          "label": "Planned files spanning more than one architecture part",
+          "abandons": "a bound that holds in projects without an architecture provider, and a simple rule a caller can check itself"
+        }
+      ],
+      "recommendation": "files-and-protected",
+      "rationale": "It is known before the worktree exists, a caller can check it itself, and the operator tunes the number. A protected path is already a place where the operator wants a plan's review; refusing it keeps that. Losing the size measure is acceptable because the reconciliation still reports every file touched beyond the planned ones."
+    },
+    {
+      "id": "q-bound-per-profile",
+      "question": "Does the bound depend on the gate profile?",
+      "options": [
+        {
+          "id": "one-bound",
+          "label": "One bound for every profile",
+          "abandons": "a tighter bound under a light profile, where less is verified"
+        },
+        {
+          "id": "per-profile",
+          "label": "A bound per gate profile",
+          "abandons": "a single number to reason about, and a profile shape that grows a do-only key"
+        }
+      ],
+      "recommendation": "one-bound",
+      "rationale": "The first slice needs one number the operator can tune; a per-profile bound can be added once light profiles exist in practice, without changing the task document."
+    },
+    {
+      "id": "q-approval",
+      "question": "What do the records say about who approved a task run?",
+      "options": [
+        {
+          "id": "implicit-operator",
+          "label": "The operator, implicitly",
+          "abandons": "truth in the records: an agent may have started it and no person approved anything"
+        },
+        {
+          "id": "by-flag",
+          "label": "A required --by operator | machine:<grant>, as artifact approve takes",
+          "abandons": "the zero-ceremony start: one more flag to get wrong, for an approval of nothing reviewed"
+        },
+        {
+          "id": "no-approval-mark",
+          "label": "A recorded `Approval: none (phax do)` mark",
+          "abandons": "knowing who started the run from the records alone"
+        }
+      ],
+      "recommendation": "no-approval-mark",
+      "rationale": "Nothing was approved, and the records should say so plainly; the review at the end is where a person signs off. Who started it is in the git identity of the run commit already."
+    },
+    {
+      "id": "q-files",
+      "question": "May phax derive the planned files from the intent with a cheap planning turn, or must the caller give them?",
+      "options": [
+        {
+          "id": "caller-gives",
+          "label": "The caller gives them",
+          "abandons": "a start from the intent alone"
+        },
+        {
+          "id": "phax-derives",
+          "label": "phax derives them when absent",
+          "abandons": "the reconciliation's meaning: a footprint guessed by phax and checked against phax's own work is not a contract"
+        }
+      ],
+      "recommendation": "caller-gives",
+      "rationale": "The planned files are the contract the reconciliation checks; they are worth something only when the caller states them. Deriving can come later as an explicit option."
+    },
+    {
+      "id": "q-model",
+      "question": "Where do model and effort come from?",
+      "options": [
+        {
+          "id": "caller-required",
+          "label": "Required in the task",
+          "abandons": "a default the operator controls: every agent picks its own"
+        },
+        {
+          "id": "phax-json-then-builtin",
+          "label": "The task's, else phax.json do.model/do.effort, else claude-sonnet-5-5 at medium",
+          "abandons": "one obvious source: three places to read to know what ran"
+        },
+        {
+          "id": "catalog",
+          "label": "The task's, else the model catalog's default",
+          "abandons": "the operator's say over the default without touching the catalog"
+        }
+      ],
+      "recommendation": "phax-json-then-builtin",
+      "rationale": "The operator keeps a project default, the caller can override per task, and the commit's Model and Effort trailers record what ran, so the three sources stay auditable. Assignment bounds still apply."
+    },
+    {
+      "id": "q-profile-default",
+      "question": "What gate profile runs when the caller names none?",
+      "options": [
+        {
+          "id": "required",
+          "label": "None: the gate profile is required",
+          "abandons": "brevity for a person typing in a project with one profile"
+        },
+        {
+          "id": "first-listed",
+          "label": "The first profile phax.json lists",
+          "abandons": "an explicit choice: the blind pick plan-gate-profile removed comes back"
+        },
+        {
+          "id": "config-default",
+          "label": "A default profile named in phax.json",
+          "abandons": "symmetry with plans, which must name theirs, and a second place where a profile is chosen"
+        }
+      ],
+      "recommendation": "required",
+      "rationale": "Plans name their profile because what verifies a change is part of its contract; a task should too. In the shorthand, `--gate` is one short flag."
+    },
+    {
+      "id": "q-keep",
+      "question": "Where are the task and its generated plan kept, and how do the release notes and `phax records explain` name a task run?",
+      "options": [
+        {
+          "id": "run-folder-and-records",
+          "label": "task.json and phax-plan.json in the run folder and the records, named by the commit subject as a task run",
+          "abandons": "a link to an artifact in the repository: nothing under docs/ explains the change"
+        },
+        {
+          "id": "repo-file",
+          "label": "Commit the task document under docs/ with the change",
+          "abandons": "a clean repository: one file per small task, with no lifecycle to archive it"
+        }
+      ],
+      "recommendation": "run-folder-and-records",
+      "rationale": "The records are where runs are explained; the commit subject is what a reader of the release notes needs. A task worth a document in the repository is a task worth a plan."
+    },
+    {
+      "id": "q-concurrency",
+      "question": "May a task run while a plan's run is in progress in the same project?",
+      "options": [
+        {
+          "id": "allow",
+          "label": "Always allow",
+          "abandons": "protection against two runs editing the same files toward conflicting ends"
+        },
+        {
+          "id": "refuse-on-overlap",
+          "label": "Allow unless planned files overlap a run in progress",
+          "abandons": "files a run touches outside its plan, which this check cannot see"
+        },
+        {
+          "id": "refuse-any",
+          "label": "Refuse while any run is in progress",
+          "abandons": "the point of a quick task: it waits on an hour-long run it does not touch"
+        }
+      ],
+      "recommendation": "refuse-on-overlap",
+      "rationale": "Worktrees isolate the runs; only a shared planned file makes the merge a conflict by construction. The unseen deviations are reported by each run's reconciliation."
+    }
+  ],
+  "arbitratedQuestions": [],
+  "planningNote": {
+    "settled": [
+      "`phax do` is a command of its own, not a `phax run` flag, and runs through the same run use case.",
+      "A task is one headless phase, which is the run's final phase; no spec, plan file, lint or approval is required.",
+      "The caller names the gate profile; an unknown one is refused with exit 2 before the worktree.",
+      "Runs stay autonomous: `phax do` never prompts.",
+      "A do-task document that does not decode is refused with exit 64, as `--verdicts` is."
+    ],
+    "open": [
+      "Every §9 question; the recommendations are pinned in §5 and §6 so the plan has a definite target if they are accepted.",
+      "The exact spelling of the shorthand flags and of the `do` config key (indicative in §6).",
+      "The default bound value (8 is proposed)."
+    ],
+    "constraints": [
+      "The do-task document is decoded at the boundary through a schema with a required `$schema` and no optional keys: nullable values are explicit nulls.",
+      "Its paths are canonical plan paths, as the extracted plan's are.",
+      "The generated plan must be a valid `phax-plan`, so status, resume, review, records and publish read it unchanged.",
+      "`phax do --json-schema` describes the do-task input and the answer.",
+      "The start preflight of `phax run` (security, assignment bounds, protected paths, records sync) applies unchanged; the bound and overlap checks run before the run is named, so a refused task leaves no run folder, registry entry or branch.",
+      "The phax-cli skill and the README name `phax do` as the entry for small delegated tasks."
+    ]
+  },
+  "docsPage": {
+    "kind": "page",
+    "page": "docs/do.md",
+    "reader": "An agent or operator delegating a small task who wants it gated, reconciled and kept for review without writing a spec and a plan.",
+    "example": "cat <<'EOF' | phax do --task - --json\n{ \"$schema\": \"https://docs.phax.run/schemas/do-task/0.51.0.json\", \"shortName\": \"rename-hold-flag\", \"intent\": \"Rename --hold to --pause in phax run\", \"files\": { \"create\": [], \"edit\": [\"src/cli/definitions/run.ts\"], \"optional\": [] }, \"commit\": { \"subject\": \"feat(run): rename --hold to --pause\", \"body\": \"The flag reads as what it does.\" }, \"gateProfile\": \"standard\", \"model\": null, \"effort\": null }\nEOF"
+  }
+}
