@@ -228,12 +228,30 @@ order; each line names the spec authored beside it, which touches no code.
   - [ ] **C2, a captured expectation changed in phase-01**: the `config/model-routing` corpus
         refusal now lists `mistral-flash` and `mistral-nano`, because it quotes the widened enum.
         Kept as justified; the operator merged with it.
-- [ ] **`phax-do`** — `docs/briefs/phax-do.md`; spec `2612071712-phax-do` (approved 2026-12-08,
-      reopened 2026-12-21 for q-input: a versioned do-task document read by `--task <file|->` is
-      the reference input, the arguments a shorthand that builds it). One phase without a spec or
-      plan, with the gate, the reconciliation and the records; its own command.
-      Moved ahead of `run-detach` and `phase-graph` on 2026-12-07: its brief leaves detaching
-      to `run-detach`. It is the offer's quick win: one task, one gate, steme as the gate.
+- [x] **`phax-do`** — spec `2612071712-phax-do`, plan `phax-do`. `phax do` runs one task as a
+      one-phase run, with the gate, the reconciliation and the records, and no spec or plan. Its
+      reference input is a versioned do-task document read by `--task <file|->`; `phax do
+      "<intent>" --files … --gate …` is a shorthand that builds the same document, and the two
+      are exclusive. The run folder keeps `do-task.json` and `do-request.json` (the model and the
+      effort each with its source), the phase commit carries `Run-Kind: do`, `do.maxFiles`
+      (default 8) bounds the files, `records explain` gains `origin`, the release notes a Tasks
+      section. phax-config's 0.48.0 shape is frozen; an older `phax.json` carrying `do` is refused
+      naming `phax schema upgrade`, which now restamps before it validates. Run #343, merged
+      2026-12-22, after 7 review fixes and 2 release-rehearsal fixes; lift #342; brief archived.
+      Left over:
+  - [ ] **`mergeLayers` drops `do` when a user overlay is loaded** (phase-01 handoff, C3):
+        `config.raw` reads `do` off the project layer only. Check whether `do.maxFiles` set in
+        `phax.json` still holds with a `phax.local.json` overlay, and whether the overlay may set it.
+  - [ ] **The clean-tree check now lists every untracked file** (`git status --porcelain
+        --untracked-files=all`, review fix F1, so `tasks/task.json` is matched by its own path).
+        Same process count; more output for `phax run`'s preflight in a tree with many untracked
+        files.
+  - [ ] **The shorthand trims the intent and takes the first non-blank line as the title**; the
+        spec says "first line" and says nothing of trimming (review fix F4 kept it). Write it in
+        the spec's successor or change the code.
+  - [ ] **`--from` and `--base`** stay with `run-start-and-base` (Later).
+  - [ ] **The command's help is short** (help-budget tests, C12); `docs/phax-do.md` carries the
+        detail.
       Beside it: the specs of `gate-tolerances-loosening` and `protected-path-exceptions`,
       together.
 - [ ] **`type-escapes`** — `docs/briefs/type-escapes.md` (2026-12-01), spec to author;
