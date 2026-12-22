@@ -268,8 +268,9 @@ order; each line names the spec authored beside it, which touches no code.
 ### Holiday queue for 0.52.0 (2026-12-23 to 2027-01-04)
 
 Chosen by the operator on 2026-12-22, after 0.51.0: work with no large arbitration left, run
-unattended over the holidays. Specs are authored and decided before 2026-12-23. The runs go one at a time,
-in this order, because `small-fixes-0-52` makes the later pull requests fail at the gate instead of
+unattended over the holidays. Specs are authored, decided and approved before 2026-12-23 (all six were on
+2026-12-22). Each plan is written only once the previous run has merged, against the merged code, so that
+two plans never overlap. The runs go one at a time, in this order, because `small-fixes-0-52` makes the later pull requests fail at the gate instead of
 the release rehearsal. `type-escapes` follows if time is left, alone.
 
 - [ ] **`small-fixes-0-52`** — `docs/briefs/small-fixes-0-52.md`: the corpus coverage test checks
