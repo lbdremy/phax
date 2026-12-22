@@ -186,7 +186,6 @@ export function makePhaxProgram(deps: { readonly fileSystemLayer?: Layer.Layer<F
         "Print --usage as kdl, which needs nothing else, or as json, which needs the usage CLI",
       formatDefault: "kdl",
       minUsageVersion: "1.0.0",
-      groups: "plain",
       // main.ts answers `--usage` anywhere in the call, ahead of the runner.
       global: true,
     },

@@ -38,7 +38,6 @@ describe("phaxProgram", () => {
         "Print --usage as kdl, which needs nothing else, or as json, which needs the usage CLI",
       formatDefault: "kdl",
       minUsageVersion: "1.0.0",
-      groups: "plain",
       global: true,
     });
     expect(Object.keys(phaxProgram.options?.contract.fields ?? {})).toEqual(["verbose", "trace"]);

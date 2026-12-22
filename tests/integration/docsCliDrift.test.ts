@@ -28,6 +28,18 @@ describe("docs:cli drift", () => {
     expect(freshRef).toBe(committedRef);
   });
 
+  it("the reference and README list no group's usage as optional [SUBCOMMAND]", () => {
+    const reference = readFileSync(join(repoRoot, "docs/cli/reference.md"), "utf8");
+    const readme = readFileSync(join(repoRoot, "README.md"), "utf8");
+    const section = readme.slice(readme.indexOf(README_BEGIN), readme.indexOf(README_END));
+    for (const text of [reference, section]) {
+      for (const group of ["agent", "agent setup", "cost", "finding", "handoff"]) {
+        expect(text).not.toContain(`phax ${group} [SUBCOMMAND]`);
+      }
+    }
+    expect(reference).toContain("phax [FLAGS] [SUBCOMMAND]");
+  });
+
   it("README.md CLI section matches a fresh generation", () => {
     const readme = readFileSync(join(repoRoot, "README.md"), "utf8");
 

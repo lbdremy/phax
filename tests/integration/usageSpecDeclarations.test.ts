@@ -355,7 +355,18 @@ const DOCS_REWRITE_HELP: ReadonlyArray<readonly [string, string]> = DOCS_REWRITE
 
 /** What the committed file may declare beyond the frozen one: a path and a declaration's head
  *  (its kind and key). */
+const GROUP_PATHS: ReadonlyArray<string> = [
+  ...new Set(
+    phaxProgram.commands.flatMap((command) => {
+      const names = fullName(command);
+      return names.slice(0, -1).map((_, index) => names.slice(0, index + 1).join(" "));
+    }),
+  ),
+];
+
 const ALLOWED_ADDITIONS: ReadonlyArray<readonly [string, string]> = [
+  // Every group requires a subcommand, as the runner refuses a group called alone.
+  ...GROUP_PATHS.map((path) => [path, "subcommand_required "] as const),
   ...STAMPED_CONFIG_REWORDINGS,
   ...DOCS_REWRITE_RUN_FLAGS,
   ...DOCS_REWRITE_HELP,
@@ -564,8 +575,27 @@ describe("phax.usage.kdl's declarations against the frozen file", () => {
     );
   });
 
-  it("declares no subcommand_required: the program writes its groups plainly", () => {
-    expect(committed).not.toContain("subcommand_required");
+  it("marks every group, nested ones included, as requiring a subcommand, and no leaf", () => {
+    const groupPaths = new Set<string>();
+    for (const command of phaxProgram.commands) {
+      const names = fullName(command);
+      for (let length = 1; length < names.length; length += 1) {
+        groupPaths.add(names.slice(0, length).join(" "));
+      }
+    }
+    expect(groupPaths.size).toBeGreaterThan(0);
+    const lines = committed.split("\n").filter((line) => line.includes("subcommand_required"));
+    const cmdLines = committed.split("\n").filter((line) => /^\s*cmd /.test(line));
+    for (const path of groupPaths) {
+      const leafName = path.split(" ").at(-1) ?? "";
+      const line = cmdLines.find((each) => new RegExp(`^\\s*cmd "?${leafName}"? `).test(each));
+      expect(line, path).toBeDefined();
+      expect(line, path).toMatch(/subcommand_required=#true \{$/);
+    }
+    expect(lines).toHaveLength(groupPaths.size);
+    for (const path of MIGRATED_COMMANDS) {
+      expect(groupPaths.has(path), path).toBe(false);
+    }
   });
 
   it("reads both styles to the same declarations", () => {
