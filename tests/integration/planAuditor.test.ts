@@ -106,11 +106,24 @@ describe("queryPlanAuditor", () => {
     }
   });
 
-  it("returns a typed failure when the stamped answer fails schema validation", async () => {
+  // A stamped answer whose body is off the shape: the warning names the first refused key
+  // path, then the URL phax reads.
+  it.each([
+    {
+      name: "an empty message",
+      findings: [{ message: "", phases: ["phase-01"] }],
+      reason: 'findings[0].message: Expected a non empty string, actual ""',
+    },
+    {
+      name: "a phase that is not a string",
+      findings: [{ message: "m", phases: [1] }],
+      reason: "findings[0].phases[0]: Expected string, actual 1",
+    },
+  ])("warns with the refused key path for a stamped answer with $name", async (row) => {
     const fakeShell = makeFakeShell();
     fakeShell.impl.setDefaultResponse({
       exitCode: 0,
-      stdout: JSON.stringify({ $schema: REPORT_URL, findings: [{ message: "", phases: [] }] }),
+      stdout: JSON.stringify({ $schema: REPORT_URL, findings: row.findings }),
       stderr: "",
     });
 
@@ -121,7 +134,9 @@ describe("queryPlanAuditor", () => {
     expect(Result.isFailure(result)).toBe(true);
     if (Result.isFailure(result)) {
       expect(result.failure).toBeInstanceOf(PlanAuditorError);
-      expect(result.failure.message).toContain(REPORT_URL);
+      expect(auditorFailureFinding(result.failure).message).toBe(
+        `the plan auditor failed: ${row.reason}; this phax reads ${REPORT_URL}`,
+      );
     }
   });
 
