@@ -730,7 +730,7 @@
       },
       "expected": {
         "ok": false,
-        "refusal": "entries.0.phase: Expected null, actual 42"
+        "refusal": "entries.0.phase: Expected PhaseId | null, actual 42"
       }
     },
     {
@@ -856,7 +856,7 @@
       },
       "expected": {
         "ok": false,
-        "refusal": "entries.0.phase: Expected null, actual \"\""
+        "refusal": "entries.0.phase: Expected PhaseId | null, actual \"\""
       }
     },
     {
@@ -1934,7 +1934,7 @@
       },
       "expected": {
         "ok": false,
-        "refusal": "entries.0.phase: Expected null, actual \"\""
+        "refusal": "entries.0.phase: Expected PhaseId | null, actual \"\""
       }
     },
     {
