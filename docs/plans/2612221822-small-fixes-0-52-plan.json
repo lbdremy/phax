@@ -318,7 +318,7 @@
         "Run `pnpm exec tsx scripts/schemas-check.ts --write`. It writes `packages/schemas/snapshots/plan-audit-request/next.schema.json`, `packages/schemas/snapshots/plan-audit-report/next.schema.json` and `packages/schemas/src/generated/index.ts`, and any derived file it owns, such as `packages/schemas/shipped-json.json`. Never hand-edit a generated file. Then run it without `--write`: it must pass.",
         "Create `tests/behaviourCorpus/cases/formats/plan-audit-request.json` and `tests/behaviourCorpus/cases/formats/plan-audit-report.json`, in the shape of `architecture-request.json` and `architecture-report.json`. The accepted current cases, captured with shape `next`, together set every path of the `next` snapshot: `$schema`, `phases`, `phases[]`, `phases[].id`, `phases[].files`, `phases[].files[]`; and `$schema`, `findings`, `findings[]`, `findings[].message`, `findings[].phases`, `findings[].phases[]`. Add one refused current case per constraint of the snapshot, named `constraint <path> <keyword>`, each refused at the path it names. These include `required` on each key, `minLength` on each non-empty string, the `$schema` pattern, and the `constraint $schema required` case (a schema-born format refuses it). Fill the expectations with the corpus capture, never by hand.",
         "Register both formats in the test registries that are keyed by format id, or that list every format, following the `architecture-request` and `architecture-report` entries: `tests/behaviourCorpus/subjects.ts`, `tests/helpers/property/formatRegistry.ts`, `tests/type/schemasPackage.ts`, `tests/unit/schemaUrl.test.ts`, `tests/unit/schemasPackage/currentShapes.test.ts`, `tests/unit/schemasPackage/documents.ts`, `tests/unit/schemasPackage/documents.test.ts`, `tests/unit/schemasPackage/jsonSchemas.test.ts`, `tests/unit/schemasPackage/parity.test.ts` and `tests/integration/persistedProducer.test.ts`. `pnpm test:type` names any registry missed.",
-        "Create `tests/unit/schemas/planAudit.test.ts`. A stamped request and a stamped report decode. A report without `$schema`, with another format's URL, or with an unknown key is refused by its decoder. The package's `parsePlanAuditRequest` and `parsePlanAuditReport` read a stamped document as shape `next`.",
+        "Extend `tests/unit/schemas/planAudit.test.ts`, which already exists on main and tests the unversioned `decodePlanAuditResponse`. Add cases: a stamped request and a stamped report decode; a report without `$schema`, with another format's URL, or with an unknown key is refused by its decoder; the package's `parsePlanAuditRequest` and `parsePlanAuditReport` read a stamped document as shape `next`. Keep the existing cases of `decodePlanAuditResponse` as they are in this phase: they go in phase-06, which removes that decoder.",
         "Do not add either format to `WRITTEN_FORMATS` in `tests/unit/behaviourCorpus/coverage.test.ts`. Add them to its \"Left out\" comment: plan-audit-request is written on the auditor's stdin with `withSchemaUrl` and no Schema encoder, like architecture-request, and plan-audit-report is the auditor's answer, read only. Phase-01's next check runs on both, and since each has only a `next` snapshot, `next` is its latest.",
         "Never edit `tests/unit/architecturalGuards.test.ts`. The operator's lift lists both ids as pending in `BRIDGE_ONLY_DECODERS` and `src/schemas/planAudit.ts` in `CLOSURE_SRC_PENDING`. If the guard file holds neither lift, or if the package's closure brings in another `src/` module, stop and say so in the handoff rather than work around it. Do not name `decodePlanAuditRequestFile` or `decodePlanAuditReportFile` in any `src/` module other than `src/schemas/planAudit.ts`. phase-06 reads the report through the bridge in `src/schemas/persisted.ts`.",
         "If `tests/unit/behaviourCorpus/package.test.ts` or `tests/unit/schemasPackage/shippedJson.test.ts` asks for it, update `tests/behaviourCorpus/baseline/package-exports.json` or `snapshot-digests.json` the way the test says, and name the change in the handoff."
@@ -329,8 +329,7 @@
         "packages/schemas/snapshots/plan-audit-request/next.schema.json",
         "packages/schemas/snapshots/plan-audit-report/next.schema.json",
         "tests/behaviourCorpus/cases/formats/plan-audit-request.json",
-        "tests/behaviourCorpus/cases/formats/plan-audit-report.json",
-        "tests/unit/schemas/planAudit.test.ts"
+        "tests/behaviourCorpus/cases/formats/plan-audit-report.json"
       ],
       "plannedFilesToEdit": [
         "src/schemas/planAudit.ts",
@@ -349,7 +348,8 @@
         "tests/unit/schemasPackage/jsonSchemas.test.ts",
         "tests/unit/schemasPackage/parity.test.ts",
         "tests/integration/persistedProducer.test.ts",
-        "tests/unit/behaviourCorpus/coverage.test.ts"
+        "tests/unit/behaviourCorpus/coverage.test.ts",
+        "tests/unit/schemas/planAudit.test.ts"
       ],
       "optionalFilesToEdit": [
         "packages/schemas/shipped-json.json",
@@ -509,7 +509,7 @@
       "detailedInstructions": [
         "In `src/schemas/persisted.ts`, add `\"plan-audit-report\"` to `ReportFormatId` and add `readPlanAuditReport(input, bounds = { current: CURRENT_STAMPS[\"plan-audit-report\"], running: PHAX_RELEASE })`, which calls `readReport(\"plan-audit-report\", decodePlanAuditReportFile, input, bounds)`, beside `readArchitectureReport`. Extend the comment at the top of the file that lists the reports read, and `readReport`'s doc. The bridge is the only `src/` module other than `src/schemas/planAudit.ts` that names `decodePlanAuditReportFile`.",
         "In `src/app/planAuditor.ts`, follow `src/app/architectureProvider.ts`. Stamp the request with `withSchemaUrl(\"plan-audit-request\", request)`, and run `runProviderQuery` with a pass-through decode (`(raw: unknown) => Result.succeed(raw)`). Read the answer with `readPlanAuditReport`. A `ReportError` becomes `PlanAuditorError` with `message: describeReportError(error)`, so `auditorFailureFinding` renders `the plan auditor failed: a plan-audit-report document carries $schema; this phax reads https://docs.phax.run/schemas/plan-audit-report/0.52.0.json`. A process failure keeps today's mapping. On success, return the report without `$schema`. Keep the 30 s cap.",
-        "In `src/schemas/planAudit.ts`, remove `PlanAuditResponseSchema`, `PlanAuditResponse` and `decodePlanAuditResponse`. Type the auditor's answer as `Omit<PlanAuditReportFile, \"$schema\">`, or the package's `LatestPlanAuditReport` if `src/` may import it (it may not, if that breaks a layer rule). Update `src/app/lintPlan.ts` and `src/domain/plan/lint.ts` only where the type name changes. `auditorFailureFinding` and the fan-out stay as they are.",
+        "In `src/schemas/planAudit.ts`, remove `PlanAuditResponseSchema`, `PlanAuditResponse` and `decodePlanAuditResponse`, and remove the existing cases of `decodePlanAuditResponse` from `tests/unit/schemas/planAudit.test.ts`, keeping the stamped-format cases phase-04 added. Type the auditor's answer as `Omit<PlanAuditReportFile, \"$schema\">`, or the package's `LatestPlanAuditReport` if `src/` may import it (it may not, if that breaks a layer rule). Update `src/app/lintPlan.ts` and `src/domain/plan/lint.ts` only where the type name changes. `auditorFailureFinding` and the fan-out stay as they are.",
         "Rewrite the advisory sentence of `phax plans lint`'s help in `src/cli/definitions/plansLint.ts` (the `help` string and the `checks` topic), following the write-docs skill and rewriting each touched sentence whole. phax writes a `plan-audit-request` on the auditor's stdin: its `$schema` and the plan projection, the ordered phases each with its planned create and edit files, and nothing else. It reads the answer only as a `plan-audit-report` carrying `$schema`. An answer without `$schema`, of another format, newer than this phax or older than the format's current stamp is a single warning naming the URL phax reads. Advisory findings never affect the exit code. Then run `pnpm gen:usage-spec` and `pnpm docs:cli`, which regenerate phax.usage.kdl, docs/cli/reference.md and the README's generated section.",
         "Rewrite the README's `### Plan auditor` paragraph whole, following the write-docs skill, for a reader who writes or maintains an auditor. Use the §11 example: phax.json registers `\"planAuditor\": { \"command\": \"node ./audit-plan.mjs\" }`. The auditor reads `{\"$schema\": \"https://docs.phax.run/schemas/plan-audit-request/0.52.0.json\", \"phases\": [...]}` on stdin and prints `{\"$schema\": \"https://docs.phax.run/schemas/plan-audit-report/0.52.0.json\", \"findings\": [...]}`. An answer without `$schema` becomes the one warning `the plan auditor failed: a plan-audit-report document carries $schema; this phax reads https://docs.phax.run/schemas/plan-audit-report/0.52.0.json`. Link the two schemas' URLs.",
         "Add a 0.52.0 entry to `docs/upgrading.md` in the file's existing style. A plan auditor now receives a stamped request (`$schema` beside `phases`), and must stamp its answer with the `plan-audit-report` `$schema`. phax refuses an unstamped answer, with no fallback, as one advisory warning.",
@@ -533,7 +533,8 @@
         "tests/integration/lintPlan.test.ts",
         "tests/integration/planAuditor.test.ts",
         "tests/integration/exampleProviders.test.ts",
-        "tests/integration/planAuditorStamped.acceptance.test.ts"
+        "tests/integration/planAuditorStamped.acceptance.test.ts",
+        "tests/unit/schemas/planAudit.test.ts"
       ],
       "optionalFilesToEdit": [
         "src/app/lintPlan.ts",
@@ -583,7 +584,7 @@
       ],
       "implementationOrder": [
         "readPlanAuditReport in the bridge.",
-        "Stamp the request and read the answer in src/app/planAuditor.ts; remove the unversioned decoder.",
+        "Stamp the request and read the answer in src/app/planAuditor.ts; remove the unversioned decoder and its unit cases.",
         "Update lintPlan.test.ts, planAuditor.test.ts and the example with its test.",
         "Remove the acceptance markers and run the acceptance file.",
         "Rewrite the help, regenerate the usage spec and reference, then the README section and upgrading.md."
@@ -595,7 +596,7 @@
         "Any change to the acceptance tests other than removing their `.fails` markers."
       ],
       "verification": "In a temporary repository whose phax.json registers the hello-world auditor, `pnpm dev plans lint <plan>` prints the example's advisory warnings. With an auditor that prints `{\"findings\": []}`, it prints `warning advisory: the plan auditor failed: a plan-audit-report document carries $schema; this phax reads https://docs.phax.run/schemas/plan-audit-report/0.52.0.json` and exits 0. The acceptance file passes with no marker left.",
-      "expectedHandoff": "The signature of `readPlanAuditReport` and how `queryPlanAuditor` maps a `ReportError`. The exact warning line for an unstamped answer. The removal of `decodePlanAuditResponse`. Each test fixture updated to a stamped answer. Confirmation that the acceptance file's only change is the removed markers. Any deviation from the planned file lists, with the reason.",
+      "expectedHandoff": "The signature of `readPlanAuditReport` and how `queryPlanAuditor` maps a `ReportError`. The exact warning line for an unstamped answer. The removal of `decodePlanAuditResponse` and of its unit cases. Each test fixture updated to a stamped answer. Confirmation that the acceptance file's only change is the removed markers. Any deviation from the planned file lists, with the reason.",
       "commit": {
         "subject": "feat(lint): version the plan auditor's request and answer",
         "body": "Every JSON document crossing a provider boundary carries $schema (decision of 2026-10-06), and the plan auditor was the last one without it. `phax plans lint` now writes the auditor a plan-audit-request carrying $schema beside the phases. It reads the answer through the bridge as a plan-audit-report, as the architecture report is read. An answer without $schema, of another format, newer than this phax or older than the current stamp is one advisory warning naming the reason and the URL phax reads, and never changes the exit code. There is no unversioned fallback.\n\nThe help, the regenerated reference, the README's Plan auditor section, upgrading.md and the hello-world example auditor follow."
