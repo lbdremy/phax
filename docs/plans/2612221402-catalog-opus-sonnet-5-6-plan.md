@@ -1,6 +1,9 @@
 ---
-status: Draft
+status: Approved
 source-spec: null
+approved:
+  date: 2026-12-22
+  baseline: 11a597d
 ---
 # Catalog: Opus 5.6, Sonnet 5.6 and GPT-6.3 Astra
 
