@@ -103,6 +103,8 @@ export const FORMAT_IDS = [
   "phax-user-overlay",
   "do-task",
   "do-request",
+  "plan-audit-request",
+  "plan-audit-report",
 ] as const;
 
 export type FormatId = (typeof FORMAT_IDS)[number];
@@ -148,7 +150,8 @@ export function isFormatId(value: string): value is FormatId {
  * headless phase hands back and the handoff findings its accepted handoff
  * leaves, of spec phase-handoff-answered, born at 0.47.0. So are the task
  * `phax do` runs, which phax reads and keeps as given, and the request phax
- * records beside it, of spec phax-do, born at this release.
+ * records beside it, of spec phax-do, born at 0.51.0. Then the plan auditor's
+ * request and report, of spec small-fixes-0-52, born at 0.52.0.
  */
 export const SCHEMA_BORN_FORMAT_IDS = [
   "plan-approval-record",
@@ -188,6 +191,8 @@ export const SCHEMA_BORN_FORMAT_IDS = [
   "handoff-findings",
   "do-task",
   "do-request",
+  "plan-audit-request",
+  "plan-audit-report",
 ] as const satisfies ReadonlyArray<FormatId>;
 
 export type SchemaBornFormatId = (typeof SCHEMA_BORN_FORMAT_IDS)[number];

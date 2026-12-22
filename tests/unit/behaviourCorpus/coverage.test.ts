@@ -253,6 +253,8 @@ function refusedNames(cases: ReadonlyArray<{ name: string; expected: unknown }>)
  * - architecture-report: the provider's report, read only.
  * - architecture-request: written on the provider's stdin without a Schema encoder.
  * - cost-ledger: written with `withSchemaUrl`, no Schema encoder.
+ * - plan-audit-request: written on the plan auditor's stdin with `withSchemaUrl`, no Schema encoder.
+ * - plan-audit-report: the plan auditor's answer, read only.
  * - oracle-request: frozen at 0.26.0, replaced by acceptance-request; phax no longer writes it.
  */
 const WRITTEN_FORMATS = [

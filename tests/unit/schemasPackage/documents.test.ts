@@ -24,6 +24,10 @@ import { decodeFindingFateRecordManifestFile } from "../../../src/schemas/findin
 import { decodeHandoffFindingsFile } from "../../../src/schemas/handoffFindings.js";
 import { decodeDoTaskFile } from "../../../src/schemas/doTask.js";
 import { decodeDoRequestFile } from "../../../src/schemas/doRequest.js";
+import {
+  decodePlanAuditReportFile,
+  decodePlanAuditRequestFile,
+} from "../../../src/schemas/planAudit.js";
 import { decodeCodeReviewSessionFile } from "../../../src/schemas/codeReviewSession.js";
 import { decodeCodeReviewSessionPreSchema } from "../../../src/schemas/history/code-review-session/pre-schema.js";
 import { decodePublicationFile } from "../../../src/schemas/publication.js";
@@ -172,6 +176,8 @@ const PHAX_DECODERS: { readonly [F in FormatId]: Decode } = {
   "phax-user-overlay": decodePhaxUserOverlayFile,
   "do-task": decodeDoTaskFile,
   "do-request": decodeDoRequestFile,
+  "plan-audit-request": decodePlanAuditRequestFile,
+  "plan-audit-report": decodePlanAuditReportFile,
   "first-reading": decodeFirstReadingFile,
   "interactive-handoff": decodeInteractiveHandoffFile,
   "interactive-session": decodeInteractiveSessionFile,

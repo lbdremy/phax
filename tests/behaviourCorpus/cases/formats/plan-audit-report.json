@@ -1,0 +1,442 @@
+{
+  "format": "plan-audit-report",
+  "current": [
+    {
+      "name": "accepts a typical document",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/plan-audit-report/0.52.0.json",
+        "findings": [
+          {
+            "message": "phase-02 edits README.md but names no test",
+            "phases": [
+              "phase-02"
+            ]
+          },
+          {
+            "message": "the plan names no rollback",
+            "phases": []
+          }
+        ]
+      },
+      "expected": {
+        "ok": true,
+        "shape": "next",
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/plan-audit-report/0.52.0.json",
+          "findings": [
+            {
+              "message": "phase-02 edits README.md but names no test",
+              "phases": [
+                "phase-02"
+              ]
+            },
+            {
+              "message": "the plan names no rollback",
+              "phases": []
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "accepts a document setting every field",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/plan-audit-report/0.52.0.json",
+        "findings": [
+          {
+            "message": "phase-02 edits README.md but names no test",
+            "phases": [
+              "phase-02"
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "ok": true,
+        "shape": "next",
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/plan-audit-report/0.52.0.json",
+          "findings": [
+            {
+              "message": "phase-02 edits README.md but names no test",
+              "phases": [
+                "phase-02"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "accepts a document with only its required fields",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/plan-audit-report/0.52.0.json",
+        "findings": [
+          {
+            "message": "x",
+            "phases": []
+          }
+        ]
+      },
+      "expected": {
+        "ok": true,
+        "shape": "next",
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/plan-audit-report/0.52.0.json",
+          "findings": [
+            {
+              "message": "x",
+              "phases": []
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "accepts a document with no finding",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/plan-audit-report/0.52.0.json",
+        "findings": []
+      },
+      "expected": {
+        "ok": true,
+        "shape": "next",
+        "value": {
+          "$schema": "https://docs.phax.run/schemas/plan-audit-report/0.52.0.json",
+          "findings": []
+        }
+      }
+    },
+    {
+      "name": "refuses a document that is not an object",
+      "input": [
+        "not",
+        "an",
+        "object"
+      ],
+      "expected": {
+        "ok": false,
+        "refusal": ": a plan audit report is a JSON object, got an array"
+      }
+    },
+    {
+      "name": "refuses a stamp naming another format",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/registry/0.17.0.json",
+        "findings": [
+          {
+            "message": "phase-02 edits README.md but names no test",
+            "phases": [
+              "phase-02"
+            ]
+          },
+          {
+            "message": "the plan names no rollback",
+            "phases": []
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "$schema: https://docs.phax.run/schemas/registry/0.17.0.json is a registry document, not a plan-audit-report"
+      }
+    },
+    {
+      "name": "refuses a malformed $schema",
+      "input": {
+        "$schema": "not a schema url",
+        "findings": [
+          {
+            "message": "phase-02 edits README.md but names no test",
+            "phases": [
+              "phase-02"
+            ]
+          },
+          {
+            "message": "the plan names no rollback",
+            "phases": []
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "$schema: expected https://docs.phax.run/schemas/<format-id>/<X.Y.Z>.json, got \"not a schema url\""
+      }
+    },
+    {
+      "name": "refuses a stamp newer than the package",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/plan-audit-report/9.0.0.json",
+        "findings": [
+          {
+            "message": "phase-02 edits README.md but names no test",
+            "phases": [
+              "phase-02"
+            ]
+          },
+          {
+            "message": "the plan names no rollback",
+            "phases": []
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "$schema: plan-audit-report 9.0.0 is newer than @lbdremy/phax-schemas {package-version} — upgrade the package"
+      },
+      "jsonSchema": {
+        "kind": "beyond",
+        "rule": "the package refuses a stamp newer than its own version"
+      }
+    },
+    {
+      "name": "refuses a stamp below the first supported release",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/plan-audit-report/0.1.0.json",
+        "findings": [
+          {
+            "message": "phase-02 edits README.md but names no test",
+            "phases": [
+              "phase-02"
+            ]
+          },
+          {
+            "message": "the plan names no rollback",
+            "phases": []
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "$schema: https://docs.phax.run/schemas/plan-audit-report/0.1.0.json was written by a development build of phax before 0.17.0, the first supported release — not supported"
+      },
+      "jsonSchema": {
+        "kind": "beyond",
+        "rule": "the package refuses a stamp older than its first supported release"
+      }
+    },
+    {
+      "name": "refuses a document without $schema",
+      "input": {
+        "findings": [
+          {
+            "message": "phase-02 edits README.md but names no test",
+            "phases": [
+              "phase-02"
+            ]
+          },
+          {
+            "message": "the plan names no rollback",
+            "phases": []
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "$schema: plan audit report has no $schema — every plan audit report is written with one"
+      }
+    },
+    {
+      "name": "refuses a document missing findings",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/plan-audit-report/0.52.0.json"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "findings: is missing"
+      }
+    },
+    {
+      "name": "refuses an unexpected key",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/plan-audit-report/0.52.0.json",
+        "findings": [
+          {
+            "message": "phase-02 edits README.md but names no test",
+            "phases": [
+              "phase-02"
+            ]
+          },
+          {
+            "message": "the plan names no rollback",
+            "phases": []
+          }
+        ],
+        "unexpectedKey": 1
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "unexpectedKey: is unexpected, expected: \"$schema\" | \"findings\""
+      }
+    },
+    {
+      "name": "refuses an unexpected key in a finding",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/plan-audit-report/0.52.0.json",
+        "findings": [
+          {
+            "message": "phase-02 edits README.md but names no test",
+            "phases": [
+              "phase-02"
+            ],
+            "unexpectedKey": 1
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "findings.0.unexpectedKey: is unexpected, expected: \"message\" | \"phases\""
+      }
+    },
+    {
+      "name": "refuses findings of the wrong type",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/plan-audit-report/0.52.0.json",
+        "findings": 42
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "findings: Expected an array, actual 42"
+      }
+    },
+    {
+      "name": "refuses a message of the wrong type",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/plan-audit-report/0.52.0.json",
+        "findings": [
+          {
+            "message": 1,
+            "phases": []
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "findings.0.message: Expected string, actual 1"
+      }
+    },
+    {
+      "name": "constraint $schema pattern",
+      "input": {
+        "$schema": "",
+        "findings": [
+          {
+            "message": "phase-02 edits README.md but names no test",
+            "phases": [
+              "phase-02"
+            ]
+          },
+          {
+            "message": "the plan names no rollback",
+            "phases": []
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "$schema: expected https://docs.phax.run/schemas/<format-id>/<X.Y.Z>.json, got \"\""
+      }
+    },
+    {
+      "name": "constraint $schema required",
+      "input": {
+        "findings": [
+          {
+            "message": "phase-02 edits README.md but names no test",
+            "phases": [
+              "phase-02"
+            ]
+          },
+          {
+            "message": "the plan names no rollback",
+            "phases": []
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "$schema: plan audit report has no $schema — every plan audit report is written with one"
+      }
+    },
+    {
+      "name": "constraint findings required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/plan-audit-report/0.52.0.json"
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "findings: is missing"
+      }
+    },
+    {
+      "name": "constraint findings[].message minLength",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/plan-audit-report/0.52.0.json",
+        "findings": [
+          {
+            "message": "",
+            "phases": [
+              "phase-01"
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "findings.0.message: Expected a non empty string, actual \"\""
+      }
+    },
+    {
+      "name": "constraint findings[].message required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/plan-audit-report/0.52.0.json",
+        "findings": [
+          {
+            "phases": [
+              "phase-01"
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "findings.0.message: is missing"
+      }
+    },
+    {
+      "name": "constraint findings[].phases required",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/plan-audit-report/0.52.0.json",
+        "findings": [
+          {
+            "message": "x"
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "findings.0.phases: is missing"
+      }
+    },
+    {
+      "name": "constraint findings[].phases[] minLength",
+      "input": {
+        "$schema": "https://docs.phax.run/schemas/plan-audit-report/0.52.0.json",
+        "findings": [
+          {
+            "message": "x",
+            "phases": [
+              "",
+              "phase-01"
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "refusal": "findings.0.phases.0: Expected a non empty string, actual \"\""
+      }
+    }
+  ],
+  "shapes": {}
+}

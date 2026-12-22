@@ -39,6 +39,12 @@ import {
   type DoTaskShapes,
 } from "./formats/doTask.js";
 import {
+  planAuditReportFormat,
+  planAuditRequestFormat,
+  type PlanAuditReportShapes,
+  type PlanAuditRequestShapes,
+} from "./formats/planAudit.js";
+import {
   acceptanceRequestFormat,
   oracleRequestFormat,
   type AcceptanceRequestShapes,
@@ -568,6 +574,27 @@ export {
   type LatestDoRequest,
   type LatestDoTask,
 } from "./formats/doTask.js";
+
+// The plan auditor's request phax writes on its stdin and the report it prints,
+// born at 0.52.0. Each schema and type is phax's own file schema and type.
+export {
+  PlanAuditRequestFileSchema as PlanAuditRequestSchema,
+  PlanAuditReportFileSchema as PlanAuditReportSchema,
+  type PlanAuditRequestFile as PlanAuditRequest,
+  type PlanAuditReportFile as PlanAuditReport,
+} from "../../../src/schemas/planAudit.js";
+export {
+  parsePlanAuditReport,
+  parsePlanAuditRequest,
+  toLatestPlanAuditReport,
+  toLatestPlanAuditRequest,
+  type LatestPlanAuditReport,
+  type LatestPlanAuditRequest,
+  type PlanAuditReportShape,
+  type PlanAuditReportShapes,
+  type PlanAuditRequestShape,
+  type PlanAuditRequestShapes,
+} from "./formats/planAudit.js";
 
 // The run-folder files phax wrote before $schema and stamps since the
 // stamped-run-files spec. Each schema and type is phax's own file schema and
@@ -1196,6 +1223,8 @@ type DocumentShapes = EveryFormat<{
   "plan-lint": PlanLintShapes;
   "do-task": DoTaskShapes;
   "do-request": DoRequestShapes;
+  "plan-audit-request": PlanAuditRequestShapes;
+  "plan-audit-report": PlanAuditReportShapes;
 }>;
 
 /** The id of every format `parseDocument` reads: every `FormatId`. */
@@ -1271,4 +1300,6 @@ export const parseDocument: (input: unknown) => ParsedDocument<DocumentShapes> =
     "plan-lint": planLintFormat,
     "do-task": doTaskFormat,
     "do-request": doRequestFormat,
+    "plan-audit-request": planAuditRequestFormat,
+    "plan-audit-report": planAuditReportFormat,
   });

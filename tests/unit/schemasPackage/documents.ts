@@ -192,6 +192,10 @@ import { HandoffFindingsFileSchema } from "../../../src/schemas/handoffFindings.
 import { PhaseHandoffFileSchema } from "../../../src/schemas/phaseHandoff.js";
 import { DoTaskFileSchema } from "../../../src/schemas/doTask.js";
 import { DoRequestFileSchema } from "../../../src/schemas/doRequest.js";
+import {
+  PlanAuditReportFileSchema,
+  PlanAuditRequestFileSchema,
+} from "../../../src/schemas/planAudit.js";
 import { FindingListFileSchema } from "../../../src/schemas/findingList.js";
 import { PlanLintFileSchema } from "../../../src/schemas/planLint.js";
 import { PlanOverviewFileSchema } from "../../../src/schemas/planOverview.js";
@@ -1799,6 +1803,21 @@ export const validDocuments: { readonly [F in FormatId]: Doc } = {
       effort: "medium",
       modelSource: "catalog",
       effortSource: "catalog",
+    }),
+  ),
+  "plan-audit-request": encoded(
+    PlanAuditRequestFileSchema,
+    withSchemaUrl("plan-audit-request", {
+      phases: [
+        { id: "phase-01", files: ["src/app/export.ts", "tests/unit/export.test.ts"] },
+        { id: "phase-02", files: ["docs/export.md"] },
+      ],
+    }),
+  ),
+  "plan-audit-report": encoded(
+    PlanAuditReportFileSchema,
+    withSchemaUrl("plan-audit-report", {
+      findings: [{ message: "phase-02 documents a command no phase adds", phases: ["phase-02"] }],
     }),
   ),
   "handoff-findings": encoded(

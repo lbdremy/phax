@@ -69,4 +69,6 @@ export const CURRENT_SHAPES = {
   "phax-user-overlay": "0.48.0",
   "do-task": "0.51.0",
   "do-request": "0.51.0",
+  "plan-audit-request": "next",
+  "plan-audit-report": "next",
 } as const;

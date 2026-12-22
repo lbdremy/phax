@@ -22,6 +22,8 @@ import {
   parseDoRequest,
   parseDoTask,
   parseFindingList,
+  parsePlanAuditReport,
+  parsePlanAuditRequest,
   parsePlanLint,
   parsePlanOverview,
   parseFirstReading,
@@ -89,6 +91,10 @@ import { decodeFindingFateRecordManifestFile } from "../../../src/schemas/findin
 import { decodeHandoffFindingsFile } from "../../../src/schemas/handoffFindings.js";
 import { decodeDoTaskFile } from "../../../src/schemas/doTask.js";
 import { decodeDoRequestFile } from "../../../src/schemas/doRequest.js";
+import {
+  decodePlanAuditReportFile,
+  decodePlanAuditRequestFile,
+} from "../../../src/schemas/planAudit.js";
 import { decodeCodeReviewSessionFile } from "../../../src/schemas/codeReviewSession.js";
 import { decodePublicationFile } from "../../../src/schemas/publication.js";
 import { decodeAgentBindingFile } from "../../../src/schemas/phaseAgentBinding.js";
@@ -493,6 +499,22 @@ const FORMATS: { readonly [F in FormatId]: FormatParity } = {
     phax: decodeDoRequestFile,
     wrongType: ["requester", "orchestrator"],
     required: "modelSource",
+    excess: "error",
+  },
+  "plan-audit-request": {
+    id: "plan-audit-request",
+    parse: parsePlanAuditRequest,
+    phax: decodePlanAuditRequestFile,
+    wrongType: ["phases", {}],
+    required: "phases",
+    excess: "error",
+  },
+  "plan-audit-report": {
+    id: "plan-audit-report",
+    parse: parsePlanAuditReport,
+    phax: decodePlanAuditReportFile,
+    wrongType: ["findings", {}],
+    required: "findings",
     excess: "error",
   },
   publication: {
