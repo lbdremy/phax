@@ -726,7 +726,8 @@
       ]
     }
   ],
-  "openQuestions": [
+  "openQuestions": [],
+  "arbitratedQuestions": [
     {
       "id": "q-lock-identity",
       "question": "How does a lock identify its process so that a reused pid does not hold a dead run's lock forever?",
@@ -743,7 +744,28 @@
         }
       ],
       "recommendation": "start-time",
-      "rationale": "The series runs unattended over the holidays, so a run blocked until a human acts is the worse loss. The probe is small and testable with a fake. If the probe fails, the lock is treated as active, which fails closed and falls back to the operator-clears refusal."
+      "rationale": "The series runs unattended over the holidays, so a run blocked until a human acts is the worse loss. The probe is small and testable with a fake. If the probe fails, the lock is treated as active, which fails closed and falls back to the operator-clears refusal.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "start-time",
+        "abandoned": [
+          "operator-clears"
+        ],
+        "why": "The series runs unattended over the holidays, so a run blocked until a human acts is the worse loss. The probe is small and testable with a fake. If the probe fails, the lock is treated as active, which fails closed and falls back to the operator-clears refusal.",
+        "advocate": "The strongest case for operator-clears: it needs no per-OS start-time probe, so there is nothing to get wrong or to fake in tests, and a human clearing a rare reused-pid lock is a cheap, explicit gesture.",
+        "principles": [
+          "S1",
+          "C4"
+        ],
+        "reversibility": "cheap",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-22T14:10:46.160Z",
+        "revised": []
+      },
+      "history": []
     },
     {
       "id": "q-vibe-prompt",
@@ -761,7 +783,28 @@
         }
       ],
       "recommendation": "in-scope-if-supported",
-      "rationale": "The probe is cheap and the requirement is written as optional (WHERE). If Vibe supports neither, the run records that and changes nothing, so this option costs little."
+      "rationale": "The probe is cheap and the requirement is written as optional (WHERE). If Vibe supports neither, the run records that and changes nothing, so this option costs little.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "in-scope-if-supported",
+        "abandoned": [
+          "defer"
+        ],
+        "why": "Read on 2026-12-22: the installed Vibe 3.2.7 accepts --prompt-file <PATH> and a prompt on stdin, so the prompt leaves argv in this run.",
+        "advocate": "The strongest case for defer: the spec stays a fixed, small scope with no dependence on what the installed Vibe happens to accept, and the argv change can be designed on its own.",
+        "principles": [
+          "S1",
+          "C3"
+        ],
+        "reversibility": "cheap",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-22T14:10:46.160Z",
+        "revised": []
+      },
+      "history": []
     },
     {
       "id": "q-state-upgrade",
@@ -779,7 +822,28 @@
         }
       ],
       "recommendation": "on-open",
-      "rationale": "Its cost is bounded and it touches only what the command was asked to handle. docs/upgrading.md gives the one-line chmod for anyone who wants every run covered at once."
+      "rationale": "Its cost is bounded and it touches only what the command was asked to handle. docs/upgrading.md gives the one-line chmod for anyone who wants every run covered at once.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "on-open",
+        "abandoned": [
+          "whole-root"
+        ],
+        "why": "Its cost is bounded and it touches only what the command was asked to handle. docs/upgrading.md gives the one-line chmod for anyone who wants every run covered at once.",
+        "advocate": "The strongest case for whole-root: every old run becomes private at once, so no run stays world-readable merely because nobody opens it again.",
+        "principles": [
+          "S1",
+          "S7"
+        ],
+        "reversibility": "cheap",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-22T14:10:46.160Z",
+        "revised": []
+      },
+      "history": []
     },
     {
       "id": "q-mcp-claude-relative",
@@ -797,10 +861,30 @@
         }
       ],
       "recommendation": "always-absolute",
-      "rationale": "An absolute path makes the question of how Claude resolves relative paths moot. The plan still records the observed behaviour in a test comment."
+      "rationale": "An absolute path makes the question of how Claude resolves relative paths moot. The plan still records the observed behaviour in a test comment.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "always-absolute",
+        "abandoned": [
+          "match-claude"
+        ],
+        "why": "An absolute path makes the question of how Claude resolves relative paths moot. The plan still records the observed behaviour in a test comment.",
+        "advocate": "The strongest case for match-claude: it keeps each provider's own relative-path semantics, so a user whose MCP file lives beside the phase worktree is not surprised by a different resolution.",
+        "principles": [
+          "S1",
+          "S4"
+        ],
+        "reversibility": "cheap",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-22T14:10:46.160Z",
+        "revised": []
+      },
+      "history": []
     }
   ],
-  "arbitratedQuestions": [],
   "planningNote": {
     "settled": [
       "Every one of the 15 findings was confirmed still present on 2026-12-22, and none is dropped.",

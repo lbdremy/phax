@@ -537,12 +537,19 @@ Given docs/security.md, SECURITY.md and npm/bin/phax, when read after the change
 
 ## 9. Open questions
 
+None.
+
+## 9b. Arbitrated questions
+
 ### q-lock-identity — How does a lock identify its process so that a reused pid does not hold a dead run's lock forever?
 
 - start-time — Record the process start time (ps -o lstart= / /proc/<pid>/stat) and compare it — abandons: Simplicity: it needs a per-OS start-time probe behind a port, and must define what to do when the probe fails.
 - operator-clears — Record only pid and owner token; a reused pid holds the lock until the operator deletes the file, as the refusal names — abandons: Unattended recovery: after a crash and pid reuse, the run stays blocked until a human acts.
 
 Recommendation: start-time — The series runs unattended over the holidays, so a run blocked until a human acts is the worse loss. The probe is small and testable with a fake. If the probe fails, the lock is treated as active, which fails closed and falls back to the operator-clears refusal.
+
+Decision: start-time — by operator (Rémy Loubradou), 2026-12-22
+Why: The series runs unattended over the holidays, so a run blocked until a human acts is the worse loss. The probe is small and testable with a fake. If the probe fails, the lock is treated as active, which fails closed and falls back to the operator-clears refusal. Advocate: The strongest case for operator-clears: it needs no per-OS start-time probe, so there is nothing to get wrong or to fake in tests, and a human clearing a rare reused-pid lock is a cheap, explicit gesture. Principles: S1, C4. Reversibility: cheap. Revised: none.
 
 ### q-vibe-prompt — Does moving Vibe's prompt out of argv (via stdin or a file) belong in this spec?
 
@@ -551,12 +558,18 @@ Recommendation: start-time — The series runs unattended over the holidays, so 
 
 Recommendation: in-scope-if-supported — The probe is cheap and the requirement is written as optional (WHERE). If Vibe supports neither, the run records that and changes nothing, so this option costs little.
 
+Decision: in-scope-if-supported — by operator (Rémy Loubradou), 2026-12-22
+Why: Read on 2026-12-22: the installed Vibe 3.2.7 accepts --prompt-file <PATH> and a prompt on stdin, so the prompt leaves argv in this run. Advocate: The strongest case for defer: the spec stays a fixed, small scope with no dependence on what the installed Vibe happens to accept, and the argv change can be designed on its own. Principles: S1, C3. Reversibility: cheap. Revised: none.
+
 ### q-state-upgrade — When does an existing state root get tightened?
 
 - on-open — Tighten the state root and each run folder the first time phax opens that run after upgrading — abandons: Immediate coverage: runs that are never opened again stay world-readable until the operator runs chmod.
 - whole-root — Tighten the whole state root recursively on the first command after upgrading — abandons: Bounded startup cost: one command walks every old run, which can be large, and touches runs it was not asked about.
 
 Recommendation: on-open — Its cost is bounded and it touches only what the command was asked to handle. docs/upgrading.md gives the one-line chmod for anyone who wants every run covered at once.
+
+Decision: on-open — by operator (Rémy Loubradou), 2026-12-22
+Why: Its cost is bounded and it touches only what the command was asked to handle. docs/upgrading.md gives the one-line chmod for anyone who wants every run covered at once. Advocate: The strongest case for whole-root: every old run becomes private at once, so no run stays world-readable merely because nobody opens it again. Principles: S1, S7. Reversibility: cheap. Revised: none.
 
 ### q-mcp-claude-relative — If the check shows that Claude Code resolves a relative --mcp-config against something other than cwd, does that change the fix?
 
@@ -565,9 +578,8 @@ Recommendation: on-open — Its cost is bounded and it touches only what the com
 
 Recommendation: always-absolute — An absolute path makes the question of how Claude resolves relative paths moot. The plan still records the observed behaviour in a test comment.
 
-## 9b. Arbitrated questions
-
-None.
+Decision: always-absolute — by operator (Rémy Loubradou), 2026-12-22
+Why: An absolute path makes the question of how Claude resolves relative paths moot. The plan still records the observed behaviour in a test comment. Advocate: The strongest case for match-claude: it keeps each provider's own relative-path semantics, so a user whose MCP file lives beside the phase worktree is not surprised by a different resolution. Principles: S1, S4. Reversibility: cheap. Revised: none.
 
 ## 10. Implementation-planning note
 
@@ -605,3 +617,10 @@ Page: docs/security.md
 Reader: An operator deciding whether to run phax on a repository, and what phax protects their machine and their GitHub account from.
 
 Example: A repository's phax.json runs with your rights. Its setup, cleanup and gate commands run as you, so running phax on a repository you cloned is as trusted as running that repository's build. Run state under .phax is private to you: its folders have mode 0700 and its files 0600.
+
+## 12. Decision log
+
+- 2026-12-22 q-lock-identity decided start-time — operator (Rémy Loubradou)
+- 2026-12-22 q-vibe-prompt decided in-scope-if-supported — operator (Rémy Loubradou)
+- 2026-12-22 q-state-upgrade decided on-open — operator (Rémy Loubradou)
+- 2026-12-22 q-mcp-claude-relative decided always-absolute — operator (Rémy Loubradou)
