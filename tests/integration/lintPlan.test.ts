@@ -6,7 +6,10 @@ vi.mock("node:os", async (importOriginal) =>
   (await import("../helpers/isolatePhaxHome.js")).isolatedOs(await importOriginal()),
 );
 import { createLinkedProject, type LinkedProject } from "../fixtures/codeLink/linkedProject.js";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { parsePlanAuditRequest } from "../../packages/schemas/src/index.js";
+import { parseReleaseLedger, shapeAt } from "../behaviourCorpus/corpus.js";
 import { makeFakeGit } from "../../src/infra/fakes/git.js";
 import { Effect, Result, Exit, Layer } from "effect";
 import { makeFakeFileSystem } from "../../src/infra/fakes/fs.js";
@@ -1086,7 +1089,7 @@ describe("lintPlan", () => {
       expect(hasLintErrors(report.findings)).toBe(false);
     });
 
-    it("writes a request the schemas package reads as a plan-audit-request, shape next", async () => {
+    it("writes a request the schemas package reads as a plan-audit-request, shape next until its cut", async () => {
       const fakeShell = makeFakeShell();
       fakeShell.impl.setDefaultResponse({ exitCode: 0, stdout: answer([]), stderr: "" });
 
@@ -1096,9 +1099,15 @@ describe("lintPlan", () => {
         { config: auditorConfig, fakeShell },
       );
 
-      const parsed = parsePlanAuditRequest(JSON.parse(fakeShell.impl.calls[0]?.stdin ?? ""));
+      const stdin: unknown = JSON.parse(fakeShell.impl.calls[0]?.stdin ?? "");
+      const parsed = parsePlanAuditRequest(stdin);
       expect(parsed.ok).toBe(true);
-      if (parsed.ok) expect(parsed.shape).toBe("next");
+      // `next` until the release cut lists the request's stamp in the ledger, that release after.
+      const ledgerPath = fileURLToPath(
+        new URL("../../packages/schemas/releases.json", import.meta.url),
+      );
+      const releases = parseReleaseLedger(readFileSync(ledgerPath, "utf8"), ledgerPath);
+      if (parsed.ok) expect(parsed.shape).toBe(shapeAt("next", stdin, releases));
     });
 
     it("reports an unstamped answer as a single warning naming the report URL", async () => {
