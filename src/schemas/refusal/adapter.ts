@@ -269,7 +269,7 @@ function unionRefusals(issue: SchemaIssue.AnyOf, path: RefusalPath): ReadonlyArr
   const input = inputOf(issue);
   // The tag refusals come first, as the members of the refusal list, ahead of the members' own.
   const tree = searchTree(issue.ast);
-  const tagged = tagRefusals(tree, input, path, issue.ast) ?? [];
+  const tagged = tagRefusals(tree, input, path) ?? [];
   const tags = tagged.map(({ refusal }) => refusal);
   // Effect 4 sets aside a member whose literal tag the value misses, where Effect 3 still
   // tried it when the tag was not the one it registered the member under. Such a member
@@ -295,7 +295,9 @@ function unionRefusals(issue: SchemaIssue.AnyOf, path: RefusalPath): ReadonlyArr
   ].toSorted((a, b) => unionIndex(issue.ast, a.ast) - unionIndex(issue.ast, b.ast));
   // No member took the value: the union's own refusal, or its tags'.
   if (members.length === 0) {
-    return tags.length > 0 ? tags : [wholeUnionRefusal(issue.ast, path, input)];
+    return tags.length > 0
+      ? namingNullTags(tags, issue.ast, path)
+      : [wholeUnionRefusal(issue.ast, path, input)];
   }
   // What each entry accepts at each key: a tag's registered literals, a member's property types.
   // A member that is itself a union stands for each of its own members, as Effect 3's
@@ -357,10 +359,14 @@ function unionRefusals(issue: SchemaIssue.AnyOf, path: RefusalPath): ReadonlyArr
   const chosen = deeper.filter((_, i) => !notChosen(i));
   const kept = (chosen.length > 0 ? chosen : deeper).flatMap(({ refusals }) => refusals);
   // A nested union met the same tags at the same path: each tag refusal once.
-  return kept.filter(
-    (refusal, i) =>
-      !tags.some((tag) => sameRefusal(tag, refusal)) ||
-      kept.findIndex((other) => sameRefusal(other, refusal)) === i,
+  return namingNullTags(
+    kept.filter(
+      (refusal, i) =>
+        !tags.some((tag) => sameRefusal(tag, refusal)) ||
+        kept.findIndex((other) => sameRefusal(other, refusal)) === i,
+    ),
+    issue.ast,
+    path,
   );
 }
 
@@ -538,7 +544,6 @@ function tagRefusals(
   tree: SearchTree,
   input: unknown,
   path: RefusalPath,
-  union: SchemaAST.Union,
 ): ReadonlyArray<TagRefusal> | undefined {
   if (!Predicate.isReadonlyObject(input)) return undefined;
   const refusals: Array<TagRefusal> = [];
@@ -554,7 +559,7 @@ function tagRefusals(
       refusal: {
         kind: "invalid-value",
         path: [...path, key],
-        expected: nullTagLabel(union, key, literals, value) ?? unionText(parts, true),
+        expected: unionText(parts, true),
         actual: value,
         message: null,
       },
@@ -565,29 +570,53 @@ function tagRefusals(
   return refusals.length > 0 ? refusals : undefined;
 }
 
-// A null tag (every literal registered at the key is `null`): the non-null members declare
-// the key too (a cost-ledger entry's `phase`), and a value none of them accepts is refused
-// naming their labels then `null` (`PhaseId | null`). Undefined for any other tag.
-function nullTagLabel(
+// The null tags of a union of objects: each key that one member declares `null` and
+// another declares with a non-null type, both required (a cost-ledger entry's `phase`,
+// a handoff finding's `deviation`), with the label a non-null value there is refused
+// with: every non-null declaration's label, then `null` (`PhaseId | null`).
+function nullTags(union: SchemaAST.Union): ReadonlyMap<PropertyKey, string> {
+  const declaredNull = new Set<PropertyKey>();
+  const labels = new Map<PropertyKey, Array<string>>();
+  for (const member of unionMembers(union)) {
+    if (!SchemaAST.isObjects(member)) continue;
+    for (const p of member.propertySignatures) {
+      if (SchemaAST.isOptional(p.type)) continue;
+      if (SchemaAST.isNull(lookThrough(p.type))) declaredNull.add(p.name);
+      else labels.set(p.name, [...(labels.get(p.name) ?? []), labelOf(p.type)]);
+    }
+  }
+  const tags = new Map<PropertyKey, string>();
+  for (const key of declaredNull) {
+    const declared = labels.get(key);
+    if (declared !== undefined) tags.set(key, [...dedupe(declared), "null"].join(" | "));
+  }
+  return tags;
+}
+
+// A non-null value refused as `Expected null` at one of the union's null tags, by the tag
+// or by the member that declares the key null, names every label the key accepts instead,
+// whichever member the document's other keys chose: `Expected PhaseId | null`. Every other
+// refusal is left as it is.
+function namingNullTags(
+  refusals: ReadonlyArray<Refusal>,
   union: SchemaAST.Union,
-  key: PropertyKey,
-  literals: ReadonlyArray<TagLiteral>,
-  value: unknown,
-): string | undefined {
-  if (!literals.every((l) => l.literal === null)) return undefined;
-  const declared = unionMembers(union).flatMap((member) =>
-    SchemaAST.isObjects(member)
-      ? member.propertySignatures.filter(
-          (p) =>
-            p.name === key &&
-            !SchemaAST.isOptional(p.type) &&
-            !SchemaAST.isNull(lookThrough(p.type)),
-        )
-      : [],
-  );
-  if (declared.length === 0) return undefined;
-  if (declared.some((p) => Schema.is(Schema.make(p.type))(value))) return undefined;
-  return [...dedupe(declared.map((p) => labelOf(p.type))), "null"].join(" | ");
+  path: RefusalPath,
+): ReadonlyArray<Refusal> {
+  const tags = nullTags(union);
+  if (tags.size === 0) return refusals;
+  return refusals.map((refusal) => {
+    if (
+      refusal.kind !== "invalid-value" ||
+      refusal.expected !== "null" ||
+      refusal.actual === null ||
+      refusal.path.length !== path.length + 1 ||
+      !samePrefix(refusal.path, path)
+    ) {
+      return refusal;
+    }
+    const label = tags.get(refusal.path[path.length]!);
+    return label === undefined ? refusal : { ...refusal, expected: label };
+  });
 }
 
 // A tag refusal, with the key and the literals registered there.
