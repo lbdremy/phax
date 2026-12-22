@@ -96,7 +96,7 @@ export type VerdictsModelFailure =
 
 /**
  * The verdicts-mode writer's model: `--model` and `--effort` when given, else
- * the built-in defaults (claude-sonnet-5-5 at medium), routed through
+ * the built-in defaults (claude-sonnet-5-6 at medium), routed through
  * `resolveModel` like headless authoring. A model with no equivalent on the
  * selected provider falls back, and the writer runs on the concrete model
  * routing chose, `model` keeping the one asked for. It refuses an effort

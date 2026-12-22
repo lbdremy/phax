@@ -184,7 +184,7 @@ A `phax.json` looks like this:
 - **`name`** is the namespace of your runs, so a run is named `<name>.<run name>`.
 - **`commands.setup`** runs in each phase's fresh worktree before the agent starts. **`commands.cleanup`** runs in the worktree once the phase has committed, to free space such as `node_modules` and build output.
 - **`gateProfiles`** holds your checks. Each step has a `command`, a `firing` and a `surface`. The `firing` is `every-phase`, or `terminal` for the last phase only. The `surface` says what the step verifies, which is `local`, `structural` or `product`. phax records each step's surface and result, and the run's summary lists the surfaces that the run verified. A step can also return structured findings instead of a log, as [Extend phax](#extend-phax) explains. A step can also take an optional `input` key, whose only value is `"gate-request"`. With it, phax writes the phase's facts on the step's stdin, as [Gate request](#gate-request) explains.
-- **`review.compliance`** and **`publish`** run a compliance review and open a pull request when a run reaches review. See [Review and land](#review-and-land). `review.code` sets the model for `phax review-code`, and `review.code.enabled` turns the headless code review on at the end of a run. `authoring.spec` and `authoring.plan` set the model for headless authoring.
+- **`review.compliance`** and **`publish`** run a compliance review and open a pull request when a run reaches review. See [Review and land](#review-and-land). The compliance review runs on `claude-sonnet-5-6` at `medium` unless `review.compliance` names another model. `review.code` sets the model for `phax review-code`, which runs on `claude-opus-5-6` at `high` by default, and `review.code.enabled` turns the headless code review on at the end of a run. `authoring.spec` and `authoring.plan` set the model for headless authoring, which also runs on `claude-opus-5-6` at `high` by default.
 - **`security.profile`** sets the default security mode, which is `secure` unless you say otherwise. See [Providers and security](#providers-and-security).
 - **`agent.maxFixAttempts`** is how many times a failing gate goes back to the agent. It is 1 by default.
 - **`fileReconciliation.mode`** is `report_only`, the default, or `warn`, which also logs each deviation from the planned files. In both modes, phax checks that the handoff covers the deviations.
@@ -245,7 +245,7 @@ cat brief.md | phax artifact new spec greet --headless --brief -
 ```
 
 ```
-authoring spec greet — claude-opus-5-5 / high
+authoring spec greet — claude-opus-5-6 / high
 created docs/specs/2610041200-greet.md (Draft, headless)
 sidecar docs/specs/2610041200-greet.json
 commit a1b2c3d — docs(specs): draft greet
@@ -313,7 +313,7 @@ phax artifact decide <path> --model claude-sonnet-5-5 --effort medium
 
 The agent raises five framing questions first. Then it presents the open questions, and you decide. When you exit, phax asks the session for the revised document, checks it and shows the body diff. It writes only what you accept, and it commits the artifact and its sidecar together. `--question` re-arbitrates one question and keeps the question's previous verdict in its history. To re-arbitrate a question of an Approved artifact, reopen the artifact first.
 
-The session follows `phax-decide-spec` or `phax-decide-plan`. A copy of the skill in `.claude/skills/` replaces the bundled one, and `--doctrine` appends a file after the skill. Interactive decide needs a terminal and a Draft artifact. It runs on Claude Code only, with `claude-opus-5-5` at `high` by default, and it is refused inside a phase worktree. When records are on, every session leaves a decision record. [Deciding open questions](docs/arbitration.md) covers the flow.
+The session follows `phax-decide-spec` or `phax-decide-plan`. A copy of the skill in `.claude/skills/` replaces the bundled one, and `--doctrine` appends a file after the skill. Interactive decide needs a terminal and a Draft artifact. It runs on Claude Code only, with `claude-opus-5-6` at `high` by default, and it is refused inside a phase worktree. When records are on, every session leaves a decision record. [Deciding open questions](docs/arbitration.md) covers the flow.
 
 When you already know your verdicts, write them in a file and pass it with `--verdicts <file|->`. `--by operator` then replaces the terminal, and `--json` prints the report as one object:
 
@@ -322,7 +322,7 @@ phax artifact decide <path> --verdicts verdicts.json --by operator
 phax artifact schema verdicts                                # the file's JSON Schema
 ```
 
-A headless writer records the verdicts and revises the body where a departing verdict implies it. The writer is `claude-sonnet-5-5` at `medium` by default, routed to a provider. A verdict that returns to the recommendation after a departure restores the body. When the departure named revised sections, the verdict names the sections it restores, and when the departure named none, it names none. Like every decide session, the writer runs read-only, and it runs on any provider. phax checks the writer's answer against the file and commits. It leaves the artifact Draft, so that you can read it before approving. `other` is a reserved choice on every question. See [Deciding from a verdicts file](docs/arbitration.md#deciding-from-a-verdicts-file).
+A headless writer records the verdicts and revises the body where a departing verdict implies it. The writer is `claude-sonnet-5-6` at `medium` by default, routed to a provider. A verdict that returns to the recommendation after a departure restores the body. When the departure named revised sections, the verdict names the sections it restores, and when the departure named none, it names none. Like every decide session, the writer runs read-only, and it runs on any provider. phax checks the writer's answer against the file and commits. It leaves the artifact Draft, so that you can read it before approving. `other` is a reserved choice on every question. See [Deciding from a verdicts file](docs/arbitration.md#deciding-from-a-verdicts-file).
 
 **The approval lock.** While a spec or a plan has an open question, `phax artifact approve` refuses it with exit 12 and names `phax artifact decide`. Hand-authored artifacts are locked too. An artifact with no question section is approved as before.
 

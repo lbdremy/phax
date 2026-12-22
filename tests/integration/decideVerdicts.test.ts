@@ -176,8 +176,8 @@ describe("decide --verdicts — verdicts land headless", { timeout: 30_000 }, ()
       status: "Draft",
       session: "new",
       provider: "claude-code",
-      model: "claude-sonnet-5-5",
-      requestedModel: "claude-sonnet-5-5",
+      model: "claude-sonnet-5-6",
+      requestedModel: "claude-sonnet-5-6",
       effort: "medium",
       modelSource: "built-in default",
       effortSource: "built-in default",
@@ -230,7 +230,7 @@ describe("decide --verdicts — verdicts land headless", { timeout: 30_000 }, ()
       [
         "docs(specs): decide log-rotation q-keep, q-scope",
         "",
-        "Decided from a verdicts file, transcribed in a headless session (claude-sonnet-5-5 / medium on claude-code).",
+        "Decided from a verdicts file, transcribed in a headless session (claude-sonnet-5-6 / medium on claude-code).",
         "",
         `Artifact: ${SPEC_PATH}`,
         `Decided-By: operator (${OPERATOR})`,
@@ -243,7 +243,7 @@ describe("decide --verdicts — verdicts land headless", { timeout: 30_000 }, ()
     // The progress lines.
     expect(h.lines).toEqual([
       "decide spec log-rotation — verdicts from verdicts.json: q-keep, q-scope — headless, new session",
-      "model      claude-sonnet-5-5 / medium (built-in default) on claude-code",
+      "model      claude-sonnet-5-6 / medium (built-in default) on claude-code",
     ]);
     expect(h.warnings).toEqual([]);
 
@@ -255,7 +255,7 @@ describe("decide --verdicts — verdicts land headless", { timeout: 30_000 }, ()
     expect(call?.prompt).toBe(readFileSync(join(folder, "prompt.md"), "utf8"));
     expect(call?.options).toMatchObject({
       provider: "claude-code",
-      model: "claude-sonnet-5-5",
+      model: "claude-sonnet-5-6",
       effort: "medium",
       cwd: world.repoDir,
       readOnly: true,
@@ -588,7 +588,7 @@ describe("decide --verdicts — a writer's answer is checked", { timeout: 30_000
         failure: "answer-refused",
         arbitrated: 0,
         questions: verdicts.map((v) => v.question),
-        requestedModel: "claude-sonnet-5-5",
+        requestedModel: "claude-sonnet-5-6",
       });
       expect(manifest["$schema"]).toBe(schemaUrl("decision-record-manifest", "0.34.0"));
     },
@@ -892,7 +892,7 @@ describe(
         by: { kind: "operator", name: OPERATOR },
       });
       expect(keep?.history).toEqual([PREVIOUS_KEEP]);
-      expect(h.lines[1]).toContain("claude-sonnet-5-5");
+      expect(h.lines[1]).toContain("claude-sonnet-5-6");
       // The prompt told the writer the current verdict is replaced.
       const prompt = readFileSync(join(world.decisionFolder(AUTHORING_ID), "prompt.md"), "utf8");
       expect(prompt).toContain("being re-arbitrated");
@@ -991,7 +991,7 @@ describe("decide --verdicts — the writer's session and model", { timeout: 30_0
     expect(h.backend.resumeCalls[0]?.sessionId).toBe(KEPT_SESSION);
     expect(h.backend.resumeCalls[0]?.options).toMatchObject({
       provider: "claude-code",
-      model: "claude-sonnet-5-5",
+      model: "claude-sonnet-5-6",
       effort: "medium",
       readOnly: true,
     });
@@ -1314,8 +1314,8 @@ describe("decide --verdicts — the decision record", { timeout: 30_000 }, () =>
       departed: 1,
       sourceSha: head,
       provider: "claude-code",
-      model: "claude-sonnet-5-5",
-      requestedModel: "claude-sonnet-5-5",
+      model: "claude-sonnet-5-6",
+      requestedModel: "claude-sonnet-5-6",
       effort: "medium",
       outcome: "committed",
       commit: done.commit.hash,

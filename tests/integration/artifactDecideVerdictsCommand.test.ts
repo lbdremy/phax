@@ -135,8 +135,8 @@ describe("phax artifact decide --verdicts", { timeout: 30_000 }, () => {
       artifact: SPEC_PATH,
       status: "Draft",
       session: "new",
-      model: "claude-sonnet-5-5",
-      requestedModel: "claude-sonnet-5-5",
+      model: "claude-sonnet-5-6",
+      requestedModel: "claude-sonnet-5-6",
       effort: "medium",
       open: ["q-names"],
     });

@@ -71,19 +71,21 @@ export function resolvePublishConfig(raw: PublishConfig | undefined): ResolvedPu
   };
 }
 
-export const DEFAULT_AUTHORING_MODEL = "claude-opus-5-5";
+// docs/model-catalog-record.md §4, 2026-12-22 read: Opus 5.6 scores 61.20 at high on AA v5.1 at
+// $4/$20, against Opus 5.5's 47.64; $1,561.21 to run the index against $2,703.71
+export const DEFAULT_AUTHORING_MODEL = "claude-opus-5-6";
 export const DEFAULT_AUTHORING_EFFORT: Effort = "high";
 
 // The other interactive judgment session beside plan adjustment, on the same
-// basis (docs/model-catalog-record.md §4, 2026-12-01 read). `--model`/`--effort`
+// basis (docs/model-catalog-record.md §4, 2026-12-22 read). `--model`/`--effort`
 // override it; no phax.json key.
-export const DEFAULT_DECIDE_MODEL = "claude-opus-5-5";
+export const DEFAULT_DECIDE_MODEL = "claude-opus-5-6";
 export const DEFAULT_DECIDE_EFFORT: Effort = "high";
 
 // `phax artifact decide --verdicts` only transcribes decisions a person already
 // made: it needs less judgment than authoring, so it takes the tier compliance
 // review defaults to. `--model`/`--effort` override it; no phax.json key.
-export const DEFAULT_VERDICTS_MODEL = "claude-sonnet-5-5";
+export const DEFAULT_VERDICTS_MODEL = "claude-sonnet-5-6";
 export const DEFAULT_VERDICTS_EFFORT: Effort = "medium";
 
 export interface ResolvedAuthoringConfig {
@@ -121,9 +123,10 @@ export interface ResolvedComplianceReviewConfig {
   readonly effort: Effort;
 }
 
-// docs/model-catalog-record.md §4, 2026-12-01 read: 30.87 at medium on AA v5.0.2 at $2/$10;
-// Haiku 5.5 matches it only at xhigh and answers codebase questions at about half its level
-export const DEFAULT_COMPLIANCE_REVIEW_MODEL = "claude-sonnet-5-5";
+// docs/model-catalog-record.md §4, 2026-12-22 read: Sonnet 5.6 scores 49.07 at medium on AA v5.1
+// at $2/$10, against Sonnet 5.5's 27.87; $509.91 to run the index against $607.46. Haiku 5.5
+// tops out at 34.05 at max
+export const DEFAULT_COMPLIANCE_REVIEW_MODEL = "claude-sonnet-5-6";
 
 export function resolveComplianceReviewConfig(
   raw: ComplianceReviewConfig | undefined,
@@ -144,8 +147,8 @@ export const decodeCodeLinkDeclaration = Schema.decodeUnknownResult(
   { onExcessProperty: "error", errors: "all", reportInput: true },
 );
 
-// docs/model-catalog-record.md §4, 2026-12-01 read: the cheapest Claude entry per token ($0.10/$0.50);
-// 18.62 at low on AA v5.0.2
+// docs/model-catalog-record.md §4, 2026-12-22 read: the cheapest Claude entry per token ($0.10/$0.50);
+// 17.17 at low on AA v5.1, $111.49 to run the index
 export const DEFAULT_EXTRACT_MODEL = "claude-haiku-5-5";
 
 export interface ResolvedCodeReviewConfig {
@@ -154,9 +157,9 @@ export interface ResolvedCodeReviewConfig {
   readonly effort: Effort;
 }
 
-// docs/model-catalog-record.md §4, 2026-12-01 read: 51.79 at high on AA v5.0.2;
-// Sonnet 5.5 matches it only at max, Fable 5.2 costs 2× per token
-export const DEFAULT_CODE_REVIEW_MODEL = "claude-opus-5-5";
+// docs/model-catalog-record.md §4, 2026-12-22 read: 61.20 at high on AA v5.1;
+// Sonnet 5.6 tops out at 59.14 at max, Fable 5.2 high scores 58.05 at 2× per token
+export const DEFAULT_CODE_REVIEW_MODEL = "claude-opus-5-6";
 
 export function resolveCodeReviewConfig(
   raw: CodeReviewConfig | undefined,

@@ -31,7 +31,7 @@ Declare the bounds as `assignments`, an ordered list in `phax.json`. Each bound 
 - A `part` bound covers the files of an architecture-report part, which it names by the part's `id`. phax reads the part's globs from your [architecture provider](architecture-provider.md), so the bounds use the provider's part ids as names.
 - A `globs` bound covers the files that its globs match. The globs use the same dialect as a part's globs. They are POSIX globs relative to the root of the working tree, and only `**`, `*` and `?` are special. A `**` stands for a whole segment.
 - `model` is a model id from the catalog. `effort.min` and `effort.max` are efforts of that model, and both are inclusive. The efforts are ordered as the model's `efforts` list in the catalog orders them. When `min` equals `max`, the bound admits one effort.
-- The list goes from the most demanding bound to the least demanding one. **The first bound that matches any file a phase plans to create, edit or optionally edit governs it**. When a phase matches no bound, the policy default governs it, which is `claude-sonnet-5-5` at `medium`.
+- The list goes from the most demanding bound to the least demanding one. **The first bound that matches any file a phase plans to create, edit or optionally edit governs it**. When a phase matches no bound, the policy default governs it, which is `claude-sonnet-5-6` at `medium`.
 - A phase **conforms** when it takes the governing bound's model, or the default's model, at an effort inside the range.
 
 phax accepts `assignments` in `phax.json` only. When a `phax.local.json` or a `~/.phax/config.json` carries the key, phax refuses that file before it reads any further, with exit 2:
@@ -77,12 +77,12 @@ A headless `phax artifact new plan --headless` session may run `phax architectur
 
 ## A departure fails the lint
 
-Suppose that phase-02 of a plan edits `src/core/decide/refunds.ts` and takes the default, which is `claude-sonnet-5-5` at `medium`. The first bound governs the phase, and that bound's model is `claude-opus-5-5`:
+Suppose that phase-02 of a plan edits `src/core/decide/refunds.ts` and takes the default, which is `claude-sonnet-5-6` at `medium`. The first bound governs the phase, and that bound's model is `claude-opus-5-5`:
 
 ```text
 $ phax plans lint docs/plans/2610211000-refunds-plan.md
 docs/plans/2610211000-refunds-plan.md: 1 error, 0 warnings
-error    models     phase-02  claude-sonnet-5-5 / medium: outside assignments[0] (part core-decide: claude-opus-5-5, medium–high) with no **Assignment reason:** line
+error    models     phase-02  claude-sonnet-5-6 / medium: outside assignments[0] (part core-decide: claude-opus-5-5, medium–high) with no **Assignment reason:** line
 ```
 
 `phax run` and `phax resume` refuse the same error before the run is named, so they leave nothing behind. They exit 11:
@@ -90,7 +90,7 @@ error    models     phase-02  claude-sonnet-5-5 / medium: outside assignments[0]
 ```text
 Assignment preflight failed: the assignment bounds report 1 error(s)
 
-  phase-02 (claude-sonnet-5-5/medium):
+  phase-02 (claude-sonnet-5-6/medium):
     - outside assignments[0] (part core-decide: claude-opus-5-5, medium–high) with no **Assignment reason:** line
 help: check the plan with `phax plans lint docs/plans/2610211000-refunds-plan.md`
 ```
@@ -102,7 +102,7 @@ To fix the departure, move the phase inside the bound, which here means `claude-
 A phase may leave its bound when it has a reason. Add an `**Assignment reason:**` line under the phase's model and effort. A headless plan carries the reason as `assignmentReason`.
 
 ```markdown
-**Recommended model:** claude-sonnet-5-5
+**Recommended model:** claude-sonnet-5-6
 **Recommended effort:** medium
 **Assignment reason:** The phase only renames a constant across the module; the compiler checks every use.
 ```
@@ -110,10 +110,10 @@ A phase may leave its bound when it has a reason. Add an `**Assignment reason:**
 The error then becomes a warning that quotes the reason, and the run starts:
 
 ```text
-warning  models     phase-02  claude-sonnet-5-5 / medium: outside assignments[0] (part core-decide: claude-opus-5-5, medium–high): "The phase only renames a constant across the module; the compiler checks every use."
+warning  models     phase-02  claude-sonnet-5-6 / medium: outside assignments[0] (part core-decide: claude-opus-5-5, medium–high): "The phase only renames a constant across the module; the compiler checks every use."
 ```
 
-The reverse is a defect too. A phase may conform to its bound, or take the default where no bound governs, and still carry an `**Assignment reason:**` line. phax reports that phase as `conforms to assignments[0] (…) but carries an **Assignment reason:** line`. When a phase matches no bound and departs from the default without a reason, phax reports a warning, not an error: `no bound governs; departs from the policy default (claude-sonnet-5-5 / medium) with no **Assignment reason:** line`.
+The reverse is a defect too. A phase may conform to its bound, or take the default where no bound governs, and still carry an `**Assignment reason:**` line. phax reports that phase as `conforms to assignments[0] (…) but carries an **Assignment reason:** line`. When a phase matches no bound and departs from the default without a reason, phax reports a warning, not an error: `no bound governs; departs from the policy default (claude-sonnet-5-6 / medium) with no **Assignment reason:** line`.
 
 ## Make the default binding
 
@@ -123,7 +123,7 @@ To make the policy default binding for every file that no earlier bound covers, 
 {
   "kind": "globs",
   "globs": ["**"],
-  "model": "claude-sonnet-5-5",
+  "model": "claude-sonnet-5-6",
   "effort": { "min": "medium", "max": "medium" }
 }
 ```

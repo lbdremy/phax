@@ -22,8 +22,8 @@ import {
 
 // docs/model-catalog-record.md §4, the cost basis and the built-in defaults, against
 // the constants in code: each job row names its pick, effort, previous value and
-// a justification on the 2026-12-01 reading (ac-defaults), and every AA figure in
-// §4 rests on Intelligence Index v5.0.2 (ac-one-read).
+// a justification on the 2026-12-22 reading (ac-defaults), and every AA figure in
+// §4 rests on Intelligence Index v5.1 (ac-one-read).
 
 const REPO = join(import.meta.dirname, "../..");
 const readRepoFile = (path: string): string => readFileSync(join(REPO, path), "utf8");
@@ -112,9 +112,9 @@ describe("ac-defaults: each built-in default equals its §4 row's pick", () => {
     }
   });
 
-  it("names the 2026-12-01 reading, a justification and the previous value in every row", () => {
+  it("names the 2026-12-22 reading, a justification and the previous value in every row", () => {
     for (const [job, , , , justification, previous] of jobs.rows) {
-      expect(justification, job).toContain("2026-12-01");
+      expect(justification, job).toContain("2026-12-22");
       expect(justification?.length ?? 0, job).toBeGreaterThan(100);
       expect(previous, job).toMatch(/^`[a-z0-9.-]+` `[a-z]+`/);
     }
@@ -138,11 +138,11 @@ describe("ac-defaults: each built-in default equals its §4 row's pick", () => {
   });
 });
 
-describe("ac-one-read: §4's figures rest on AA v5.0.2, read 2026-12-01", () => {
-  it("names Intelligence Index v5.0.2 and the reading date in the cost table's index column", () => {
+describe("ac-one-read: §4's figures rest on AA v5.1, read 2026-12-22", () => {
+  it("names Intelligence Index v5.1 and the reading date in the cost table's index column", () => {
     const indexColumn = costs.header.find((cell) => cell.includes("Intelligence Index"));
-    expect(indexColumn).toContain("v5.0.2");
-    expect(indexColumn).toContain("2026-12-01");
+    expect(indexColumn).toContain("v5.1");
+    expect(indexColumn).toContain("2026-12-22");
   });
 
   it("lists every active Claude entry in the cost table", () => {
@@ -154,10 +154,10 @@ describe("ac-one-read: §4's figures rest on AA v5.0.2, read 2026-12-01", () => 
     expect(listed).toEqual(expect.arrayContaining(claude));
   });
 
-  it("cites v5.0.2 wherever a default's justification uses the Intelligence Index", () => {
+  it("cites v5.1 wherever a default's justification uses the Intelligence Index", () => {
     for (const [job, , , , justification] of jobs.rows) {
       if (justification?.includes("Intelligence Index")) {
-        expect(justification, job).toContain("Intelligence Index v5.0.2");
+        expect(justification, job).toContain("Intelligence Index v5.1");
       }
     }
   });

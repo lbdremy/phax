@@ -94,7 +94,7 @@ function project(
   requiredCommands: readonly string[] = [],
 ): PreflightRepo {
   const r = createPreflightRepo({
-    plan: { requiredCommands, phases: [{ model: "claude-sonnet-5-5" }] },
+    plan: { requiredCommands, phases: [{ model: "claude-sonnet-5-6" }] },
   });
   roots = r;
   writeFileSync(join(r.repo, "phax.json"), phaxJson(r, profiles));

@@ -333,9 +333,9 @@ describe("assignmentFindings: bounds that cannot be compared", () => {
 
 describe("assignmentFindings: the policy default", () => {
   const OFF_DEFAULT =
-    "claude-opus-5-5 / high: no bound governs; departs from the policy default (claude-sonnet-5-5 / medium) with no **Assignment reason:** line";
+    "claude-opus-5-5 / high: no bound governs; departs from the policy default (claude-sonnet-5-6 / medium) with no **Assignment reason:** line";
   const AT_DEFAULT_WITH_REASON =
-    "no bound governs; takes the policy default (claude-sonnet-5-5 / medium) but carries an **Assignment reason:** line";
+    "no bound governs; takes the policy default (claude-sonnet-5-6 / medium) but carries an **Assignment reason:** line";
 
   it("with no bounds, an unstated departure from the default is a warning", () => {
     expect(
@@ -357,7 +357,7 @@ describe("assignmentFindings: the policy default", () => {
 
   it("a phase at the default with a reason is a warning", () => {
     expect(
-      check([phase("claude-sonnet-5-5", "medium", REFUND)], {
+      check([phase("claude-sonnet-5-6", "medium", REFUND)], {
         bounds: undefined,
         headers: [header("phase-01", "Ordinary.")],
       }),
@@ -367,7 +367,7 @@ describe("assignmentFindings: the policy default", () => {
   });
 
   it("a phase at the default without a reason has no finding", () => {
-    expect(check([phase("claude-sonnet-5-5", "medium", REFUND)], { bounds: undefined })).toEqual(
+    expect(check([phase("claude-sonnet-5-6", "medium", REFUND)], { bounds: undefined })).toEqual(
       [],
     );
   });

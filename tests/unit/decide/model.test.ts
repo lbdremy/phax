@@ -18,12 +18,12 @@ import type { ProviderConfig } from "../../../src/schemas/providerConfig.js";
 // Code only, from its flags, else the built-in default.
 
 describe("resolveDecideModel", () => {
-  it("falls back to the catalog default, claude-opus-5-5 at high", () => {
-    expect(DEFAULT_DECIDE_MODEL).toBe("claude-opus-5-5");
+  it("falls back to the catalog default, claude-opus-5-6 at high", () => {
+    expect(DEFAULT_DECIDE_MODEL).toBe("claude-opus-5-6");
     expect(DEFAULT_DECIDE_EFFORT).toBe("high");
     expect(resolveDecideModel(undefined, undefined)).toEqual(
       Result.succeed({
-        model: "claude-opus-5-5",
+        model: "claude-opus-5-6",
         effort: "high",
         modelSource: "catalog default",
         effortSource: "catalog default",
@@ -45,7 +45,7 @@ describe("resolveDecideModel", () => {
   it("names each source on its own", () => {
     const resolved = resolveDecideModel(undefined, "xhigh");
     expect(Result.getOrThrow(resolved)).toMatchObject({
-      model: "claude-opus-5-5",
+      model: "claude-opus-5-6",
       effort: "xhigh",
       modelSource: "catalog default",
       effortSource: "flag",
@@ -74,7 +74,7 @@ describe("resolveDecideModel", () => {
 });
 
 // Spec artifact-decide-verdicts: the writer's model is routed like headless
-// authoring's, from its flags, else claude-sonnet-5-5 at medium.
+// authoring's, from its flags, else claude-sonnet-5-6 at medium.
 
 const ROUTING = DEFAULT_MODEL_ROUTING;
 const CODEX_ENABLED: ProviderConfig = {
@@ -88,22 +88,32 @@ const CODEX_ENABLED: ProviderConfig = {
 };
 
 describe("resolveVerdictsModel", () => {
-  it("defaults to claude-sonnet-5-5 at medium, built-in default, routed to claude-code", () => {
-    expect(DEFAULT_VERDICTS_MODEL).toBe("claude-sonnet-5-5");
+  it("defaults to claude-sonnet-5-6 at medium, built-in default, routed to claude-code", () => {
+    expect(DEFAULT_VERDICTS_MODEL).toBe("claude-sonnet-5-6");
     expect(DEFAULT_VERDICTS_EFFORT).toBe("medium");
     expect(
       Result.getOrThrow(
         resolveVerdictsModel(undefined, undefined, ROUTING, DEFAULT_PROVIDER_CONFIG),
       ),
     ).toMatchObject({
-      model: "claude-sonnet-5-5",
+      model: "claude-sonnet-5-6",
       effort: "medium",
       modelSource: "built-in default",
       effortSource: "built-in default",
       provider: "claude-code",
-      concreteModel: "claude-sonnet-5-5",
+      concreteModel: "claude-sonnet-5-6",
       relationship: "exact",
       thinking: "medium",
+    });
+  });
+
+  it("stays on claude-code with codex enabled, since Sonnet 5.6 has no Codex edge", () => {
+    expect(
+      Result.getOrThrow(resolveVerdictsModel(undefined, undefined, ROUTING, CODEX_ENABLED)),
+    ).toMatchObject({
+      model: "claude-sonnet-5-6",
+      provider: "claude-code",
+      concreteModel: "claude-sonnet-5-6",
     });
   });
 

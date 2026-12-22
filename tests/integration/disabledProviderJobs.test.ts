@@ -416,7 +416,7 @@ describe("phax artifact decide --verdicts with every provider off", () => {
     const failure = Result.isFailure(result) ? result.failure : undefined;
     expect(failure).toBeInstanceOf(RoutingRefusedError);
     expect(failure instanceof RoutingRefusedError && failure.message).toContain(
-      "✗ `claude-sonnet-5-5 @ medium` cannot run, because no enabled provider serves it",
+      "✗ `claude-sonnet-5-6 @ medium` cannot run, because no enabled provider serves it",
     );
     expect(h.backend.runCalls).toEqual([]);
     expect(h.backend.resumeCalls).toEqual([]);

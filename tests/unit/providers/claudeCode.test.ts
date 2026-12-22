@@ -19,6 +19,7 @@ import {
 import { answerJsonSchema } from "../../../src/schemas/answerSchemas.js";
 import { makeFakeProviderCli, type FakeProviderCli } from "../../helpers/fakeProviderCli.js";
 import { PROBE_EFFORT, PROBE_MODEL } from "../../../src/domain/cost/probe.js";
+import { projectOnlyEnvironment } from "../../../src/domain/session/claudeProjectOnly.js";
 import { gateCommandAllowRules } from "../../../src/domain/session/claudePermissionFlags.js";
 import { buildSkillEditGrantSettings } from "../../../src/infra/providers/claudeSkillEditSettings.js";
 import { SecurityEnforcementError } from "../../../src/domain/errors.js";
@@ -586,6 +587,35 @@ describe("buildCompletionArgs — the answer schema", () => {
       "plan-extraction": { claudeCode: "prompt" },
     };
     expect(buildCompletionArgs(options, table)).not.toContain("--json-schema");
+  });
+});
+
+// Sonnet 5.6 cannot turn thinking off (`thinking.type: disabled` or `between_tools` answers 400),
+// so phax passes `--effort` and sets no thinking option, by flag or by environment.
+describe("no spawn turns thinking off", () => {
+  const options = baseOptions(securePolicy);
+  const completion: CompletionOptions = {
+    provider: "claude-code",
+    model: "claude-sonnet-5-6",
+    effort: "medium",
+    cwd: "/tmp/phax-extract-abc123",
+  };
+  const spawns: ReadonlyArray<readonly [string, readonly string[]]> = [
+    ["a run", buildArgs(options)],
+    ["a resume", buildArgs(options, "session-abc")],
+    ["a completion", buildCompletionArgs(completion)],
+  ];
+
+  it.each(spawns)("builds no thinking token or flag for %s", (_name, args) => {
+    expect(args.some((arg) => /thinking/i.test(arg))).toBe(false);
+    expect(args).toContain("--effort");
+  });
+
+  it("adds only CLAUDE_CODE_DISABLE_AUTO_MEMORY to the environment", () => {
+    const env = projectOnlyEnvironment({});
+    expect(env).toEqual({ CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1" });
+    expect(env).not.toHaveProperty("CLAUDE_CODE_EXTRA_BODY");
+    expect(env).not.toHaveProperty("MAX_THINKING_TOKENS");
   });
 });
 

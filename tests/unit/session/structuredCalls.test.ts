@@ -7,7 +7,11 @@ import {
   type StructuredCallId,
   type StructuredCallsTable,
 } from "../../../src/domain/session/structuredCalls.js";
-import { answerJsonSchema } from "../../../src/schemas/answerSchemas.js";
+import {
+  ANSWER_FORMATS,
+  answerJsonSchema,
+  type AnswerFormatId,
+} from "../../../src/schemas/answerSchemas.js";
 
 const CALLS: readonly StructuredCallId[] = [
   "authoring",
@@ -101,6 +105,127 @@ describe("claudeAnswerSchema", () => {
     const handed = claudeAnswerSchema(answerJsonSchema(format));
     expect(Object.keys(handed["properties"] as object)).not.toContain("$schema");
     expect(handed["required"]).not.toContain("$schema");
+  });
+});
+
+// Claude Opus 5.6 and Sonnet 5.6 answer 400 to a nonstandard JSON Schema keyword (for example
+// `nullable`) in `--json-schema`, so every schema handed to Claude Code keeps to the standard
+// vocabulary.
+const STANDARD_KEYWORDS: ReadonlySet<string> = new Set([
+  "$schema",
+  "$id",
+  "$ref",
+  "$defs",
+  "definitions",
+  "$comment",
+  "title",
+  "description",
+  "default",
+  "examples",
+  "type",
+  "enum",
+  "const",
+  "properties",
+  "patternProperties",
+  "additionalProperties",
+  "required",
+  "propertyNames",
+  "minProperties",
+  "maxProperties",
+  "items",
+  "prefixItems",
+  "contains",
+  "minItems",
+  "maxItems",
+  "uniqueItems",
+  "anyOf",
+  "oneOf",
+  "allOf",
+  "not",
+  "pattern",
+  "minLength",
+  "maxLength",
+  "format",
+  "minimum",
+  "maximum",
+  "exclusiveMinimum",
+  "exclusiveMaximum",
+  "multipleOf",
+]);
+
+// Where a keyword's value holds schemas: a map of them, one of them, or a list of them.
+const SCHEMA_MAP_KEYWORDS: ReadonlySet<string> = new Set([
+  "properties",
+  "patternProperties",
+  "$defs",
+  "definitions",
+]);
+const SCHEMA_KEYWORDS: ReadonlySet<string> = new Set([
+  "items",
+  "additionalProperties",
+  "not",
+  "contains",
+  "propertyNames",
+]);
+const SCHEMA_LIST_KEYWORDS: ReadonlySet<string> = new Set([
+  "prefixItems",
+  "anyOf",
+  "oneOf",
+  "allOf",
+]);
+
+/** The keywords used at schema positions of `schema`; values of `const`, `enum` and `default` are not visited. */
+function keywordsAtSchemaPositions(schema: unknown): ReadonlySet<string> {
+  const found = new Set<string>();
+  const visit = (node: unknown): void => {
+    if (typeof node !== "object" || node === null || Array.isArray(node)) return;
+    const entries: [string, unknown][] = Object.entries(node);
+    for (const [key, value] of entries) {
+      found.add(key);
+      if (SCHEMA_MAP_KEYWORDS.has(key)) {
+        if (typeof value === "object" && value !== null && !Array.isArray(value)) {
+          for (const child of Object.values(value)) visit(child);
+        }
+      } else if (SCHEMA_KEYWORDS.has(key)) {
+        visit(value);
+      } else if (SCHEMA_LIST_KEYWORDS.has(key) && Array.isArray(value)) {
+        for (const child of value) visit(child);
+      }
+    }
+  };
+  visit(schema);
+  return found;
+}
+
+describe("claudeAnswerSchema — 5.6-safe keywords", () => {
+  const formats = [
+    "spec-document",
+    "plan-document",
+    "spec-hand-decision-answer",
+    "plan-hand-decision-answer",
+    "first-reading",
+    "interactive-handoff",
+    "code-review-answer",
+    "compliance-review-answer",
+    "phax-plan-extraction",
+  ] as const satisfies readonly AnswerFormatId[];
+
+  it("covers every answer format, all nine", () => {
+    expect(formats.toSorted()).toEqual(Object.keys(ANSWER_FORMATS).toSorted());
+    expect(formats).toHaveLength(9);
+  });
+
+  it.each(formats)("uses only standard JSON Schema keywords in the %s schema", (format) => {
+    const handed = claudeAnswerSchema(answerJsonSchema(format));
+    const used = keywordsAtSchemaPositions(handed);
+    expect(used).toContain("properties");
+    expect(used).toContain("type");
+    expect([...used].filter((keyword) => !STANDARD_KEYWORDS.has(keyword))).toEqual([]);
+  });
+
+  it.each(formats)("never carries nullable in the %s schema", (format) => {
+    const handed = JSON.stringify(claudeAnswerSchema(answerJsonSchema(format)));
+    expect(handed).not.toContain('"nullable"');
   });
 });
 
