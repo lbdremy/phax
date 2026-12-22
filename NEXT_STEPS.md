@@ -276,6 +276,11 @@ the release rehearsal. `type-escapes` follows if time is left, alone.
       a moved format's `next` shape, a nullable identifier's refusal label, `subcommand_required` on
       every group, `$schema` on the plan auditor's request and answer, `do.maxFiles` with a user
       overlay.
+- [ ] **`catalog-opus-sonnet-5-6`** — `docs/briefs/catalog-opus-sonnet-5-6.md`, a plan with no spec:
+      Opus 5.6 and Sonnet 5.6 head their families, GPT-6.3 Astra enters anchored on Fable 5.2, the
+      anchors are re-read on AA v5.1, and the defaults move to 5.6 at the same effort, all decided with
+      the operator on 2026-12-22 (`docs/research/catalog-reading-2026-12-22.md`). It comes second so
+      that the later runs' reviews use the new defaults.
 - [ ] **`run-robustness`** — `docs/briefs/run-robustness.md`: a blocked phase fails instead of
       being skipped and `reset-phase` takes a skipped phase, `plans lint` warns about commands named
       only in instructions and about planned edits of protected paths, `approve` refuses lint errors,
