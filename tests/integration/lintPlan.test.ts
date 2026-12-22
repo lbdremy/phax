@@ -6,6 +6,7 @@ vi.mock("node:os", async (importOriginal) =>
   (await import("../helpers/isolatePhaxHome.js")).isolatedOs(await importOriginal()),
 );
 import { createLinkedProject, type LinkedProject } from "../fixtures/codeLink/linkedProject.js";
+import { parsePlanAuditRequest } from "../../packages/schemas/src/index.js";
 import { makeFakeGit } from "../../src/infra/fakes/git.js";
 import { Effect, Result, Exit, Layer } from "effect";
 import { makeFakeFileSystem } from "../../src/infra/fakes/fs.js";
@@ -991,12 +992,17 @@ describe("lintPlan", () => {
 
   describe("advisory check", () => {
     const auditorConfig = { ...config, planAuditor: { command: "audit-plan" } } as ResolvedConfig;
+    const REPORT_URL = schemaUrl("plan-audit-report", CURRENT_STAMPS["plan-audit-report"]);
+    const REQUEST_URL = schemaUrl("plan-audit-request", CURRENT_STAMPS["plan-audit-request"]);
+    // The answer an auditor prints: the findings under the report's own `$schema`.
+    const answer = (findings: readonly unknown[]): string =>
+      JSON.stringify({ $schema: REPORT_URL, findings });
 
     it("never spawns the shell when no plan auditor is registered", async () => {
       const fakeShell = makeFakeShell();
       fakeShell.impl.setDefaultResponse({
         exitCode: 0,
-        stdout: JSON.stringify({ findings: [] }),
+        stdout: answer([]),
         stderr: "",
       });
 
@@ -1014,7 +1020,7 @@ describe("lintPlan", () => {
       const fakeShell = makeFakeShell();
       fakeShell.impl.setDefaultResponse({
         exitCode: 0,
-        stdout: JSON.stringify({ findings: [] }),
+        stdout: answer([]),
         stderr: "",
       });
 
@@ -1028,6 +1034,7 @@ describe("lintPlan", () => {
       expect(fakeShell.impl.calls[0]?.command).toEqual(["audit-plan"]);
       expect(fakeShell.impl.calls[0]?.cwd).toBe(REPO_ROOT);
       expect(JSON.parse(fakeShell.impl.calls[0]?.stdin ?? "")).toEqual({
+        $schema: REQUEST_URL,
         phases: [
           { id: "phase-01", files: ["src/a.ts", "src/b.ts"] },
           { id: "phase-02", files: ["src/a.ts"] },
@@ -1039,12 +1046,10 @@ describe("lintPlan", () => {
       const fakeShell = makeFakeShell();
       fakeShell.impl.setDefaultResponse({
         exitCode: 0,
-        stdout: JSON.stringify({
-          findings: [
-            { message: "two-phase finding", phases: ["phase-01", "phase-02"] },
-            { message: "no-phase finding", phases: [] },
-          ],
-        }),
+        stdout: answer([
+          { message: "two-phase finding", phases: ["phase-01", "phase-02"] },
+          { message: "no-phase finding", phases: [] },
+        ]),
         stderr: "",
       });
 
@@ -1058,6 +1063,65 @@ describe("lintPlan", () => {
         { severity: "warning", check: "advisory", phase: "phase-01", message: "two-phase finding" },
         { severity: "warning", check: "advisory", phase: "phase-02", message: "two-phase finding" },
         { severity: "warning", check: "advisory", phase: null, message: "no-phase finding" },
+      ]);
+    });
+
+    it("reads the stamped answer of the spec: one advisory warning on the phase, no error", async () => {
+      const fakeShell = makeFakeShell();
+      fakeShell.impl.setDefaultResponse({
+        exitCode: 0,
+        stdout: answer([{ message: "m", phases: ["phase-01"] }]),
+        stderr: "",
+      });
+
+      const report = await runLint(
+        PLAN_WITH_TWO_PHASES,
+        { "/repo/src/b.ts": "export {}" },
+        { config: auditorConfig, fakeShell },
+      );
+
+      expect(report.findings).toEqual([
+        { severity: "warning", check: "advisory", phase: "phase-01", message: "m" },
+      ]);
+      expect(hasLintErrors(report.findings)).toBe(false);
+    });
+
+    it("writes a request the schemas package reads as a plan-audit-request, shape next", async () => {
+      const fakeShell = makeFakeShell();
+      fakeShell.impl.setDefaultResponse({ exitCode: 0, stdout: answer([]), stderr: "" });
+
+      await runLint(
+        PLAN_WITH_TWO_PHASES,
+        { "/repo/src/b.ts": "export {}" },
+        { config: auditorConfig, fakeShell },
+      );
+
+      const parsed = parsePlanAuditRequest(JSON.parse(fakeShell.impl.calls[0]?.stdin ?? ""));
+      expect(parsed.ok).toBe(true);
+      if (parsed.ok) expect(parsed.shape).toBe("next");
+    });
+
+    it("reports an unstamped answer as a single warning naming the report URL", async () => {
+      const fakeShell = makeFakeShell();
+      fakeShell.impl.setDefaultResponse({
+        exitCode: 0,
+        stdout: JSON.stringify({ findings: [] }),
+        stderr: "",
+      });
+
+      const report = await runLint(
+        PLAN_WITH_TWO_PHASES,
+        { "/repo/src/b.ts": "export {}" },
+        { config: auditorConfig, fakeShell },
+      );
+
+      expect(report.findings).toEqual([
+        {
+          severity: "warning",
+          check: "advisory",
+          phase: null,
+          message: `the plan auditor failed: a plan-audit-report document carries $schema; this phax reads ${REPORT_URL}`,
+        },
       ]);
     });
 

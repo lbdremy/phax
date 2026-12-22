@@ -7,7 +7,7 @@ import { checkRequiredCommands } from "../security/agentCommands.js";
 import { preflightPhaseModels, type PreflightPhase } from "../routing/preflight.js";
 import type { ModelRouting } from "../../schemas/modelRouting.js";
 import type { ProviderConfig } from "../../schemas/providerConfig.js";
-import type { PlanAuditResponse } from "../../schemas/planAudit.js";
+import type { PlanAuditAnswer } from "../../schemas/planAudit.js";
 
 export type LintSeverity = "error" | "warning";
 /** Every lint check; the renderer sizes its check column from the longest. */
@@ -306,7 +306,7 @@ function sanitizeProviderText(text: string, limit: number): string {
  * A phase that sanitizes down to nothing is reported as unnamed rather than as
  * a blank column.
  */
-export function advisoryFindings(response: PlanAuditResponse): readonly LintFinding[] {
+export function advisoryFindings(response: PlanAuditAnswer): readonly LintFinding[] {
   const findings: LintFinding[] = [];
   for (const finding of response.findings) {
     const sanitized = sanitizeProviderText(finding.message, ADVISORY_MESSAGE_LIMIT);

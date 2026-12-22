@@ -65,8 +65,9 @@
 //
 // It also reads the reports providers print: the `gate-report` a report step
 // prints (`readGateReport`) and the `brief-report` a brief provider prints
-// (`readBriefReport`) and the `architecture-report` an architecture provider
-// prints (`readArchitectureReport`). Each reads only stamps from its format's current stamp
+// (`readBriefReport`), the `architecture-report` an architecture provider
+// prints (`readArchitectureReport`) and the `plan-audit-report` a plan auditor
+// prints (`readPlanAuditReport`). Each reads only stamps from its format's current stamp
 // up to the running version, refuses an older shape and any other format by
 // name, and names the URL it reads.
 //
@@ -152,6 +153,7 @@ import {
   type BriefRequest,
 } from "./brief.js";
 import { decodeArchitectureReportFile, type ArchitectureReportFile } from "./architecture.js";
+import { decodePlanAuditReportFile, type PlanAuditReportFile } from "./planAudit.js";
 import { decodeBriefReportFile, type BriefReportFile } from "./briefReport.js";
 import { decodeCodeReviewSessionFile, type CodeReviewSession } from "./codeReviewSession.js";
 import { decodeAdjustPlanSessionFile, type AdjustPlanSession } from "./adjustPlanSession.js";
@@ -2553,18 +2555,19 @@ export interface AnswerBounds {
 
 /**
  * The report and answer formats a provider prints, each read only under its
- * own `$schema`: the three reports, and the two answers of a declared
+ * own `$schema`: the four reports, and the two answers of a declared
  * interactive phase's turns.
  */
 type ReportFormatId =
   | "gate-report"
   | "brief-report"
   | "architecture-report"
+  | "plan-audit-report"
   | "first-reading"
   | "interactive-handoff";
 
 /**
- * Why a gate, brief or architecture report was not read. `reads` is the `$schema`
+ * Why a gate, brief, architecture or plan audit report was not read. `reads` is the `$schema`
  * URL the reader reads: the format at its current stamp.
  */
 export type ReportError =
@@ -2573,8 +2576,8 @@ export type ReportError =
   | { readonly kind: "older"; readonly reads: string; readonly message: string };
 
 /**
- * Reads the parsed document a report step, a brief provider or an architecture
- * provider printed, as `format`. Never throws. In order:
+ * Reads the parsed document a report step, a brief provider, an architecture
+ * provider or a plan auditor printed, as `format`. Never throws. In order:
  * 1. a non-object, or a document without its own `$schema` key, is
  *    malformed: there is no unversioned reading;
  * 2. a `$schema` that names any other format id, known or not, is malformed,
@@ -2658,6 +2661,17 @@ export function readArchitectureReport(
   bounds: AnswerBounds = { current: CURRENT_STAMPS["architecture-report"], running: PHAX_RELEASE },
 ): Result.Result<ArchitectureReportFile, ReportError> {
   return readReport("architecture-report", decodeArchitectureReportFile, input, bounds);
+}
+
+/**
+ * Reads the parsed document a plan auditor printed as a `plan-audit-report`.
+ * See `readReport` for the checks, in order.
+ */
+export function readPlanAuditReport(
+  input: unknown,
+  bounds: AnswerBounds = { current: CURRENT_STAMPS["plan-audit-report"], running: PHAX_RELEASE },
+): Result.Result<PlanAuditReportFile, ReportError> {
+  return readReport("plan-audit-report", decodePlanAuditReportFile, input, bounds);
 }
 
 /**

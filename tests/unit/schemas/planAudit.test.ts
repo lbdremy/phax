@@ -4,65 +4,15 @@ import {
   parsePlanAuditReport,
   parsePlanAuditRequest,
 } from "../../../packages/schemas/src/index.js";
+import { describeReportError, readPlanAuditReport } from "../../../src/schemas/persisted.js";
 import { schemaUrl } from "../../../src/schemas/schemaUrl.js";
 import {
   decodePlanAuditReportFile,
   decodePlanAuditRequestFile,
-  decodePlanAuditResponse,
 } from "../../../src/schemas/planAudit.js";
 
 const REQUEST_URL = schemaUrl("plan-audit-request", "0.52.0");
 const REPORT_URL = schemaUrl("plan-audit-report", "0.52.0");
-
-describe("PlanAuditResponseSchema", () => {
-  it("decodes a response with two findings", () => {
-    const result = decodePlanAuditResponse({
-      findings: [
-        { message: "a", phases: ["phase-01"] },
-        { message: "b", phases: ["phase-01", "phase-02"] },
-      ],
-    });
-    expect(Result.isSuccess(result)).toBe(true);
-    if (Result.isSuccess(result)) {
-      expect(result.success.findings).toHaveLength(2);
-    }
-  });
-
-  it("decodes an empty findings array", () => {
-    const result = decodePlanAuditResponse({ findings: [] });
-    expect(Result.isSuccess(result)).toBe(true);
-  });
-
-  it("decodes a finding with an empty phases array", () => {
-    const result = decodePlanAuditResponse({ findings: [{ message: "a", phases: [] }] });
-    expect(Result.isSuccess(result)).toBe(true);
-  });
-
-  it("rejects a finding missing message", () => {
-    const result = decodePlanAuditResponse({ findings: [{ phases: ["phase-01"] }] });
-    expect(Result.isFailure(result)).toBe(true);
-  });
-
-  it("rejects a finding with an empty message", () => {
-    const result = decodePlanAuditResponse({ findings: [{ message: "", phases: [] }] });
-    expect(Result.isFailure(result)).toBe(true);
-  });
-
-  it("rejects a finding with a non-string phase", () => {
-    const result = decodePlanAuditResponse({ findings: [{ message: "a", phases: [1] }] });
-    expect(Result.isFailure(result)).toBe(true);
-  });
-
-  it("ignores an unknown top-level key", () => {
-    const result = decodePlanAuditResponse({ findings: [], extra: true });
-    expect(Result.isSuccess(result)).toBe(true);
-  });
-
-  it("rejects an empty object", () => {
-    const result = decodePlanAuditResponse({});
-    expect(Result.isFailure(result)).toBe(true);
-  });
-});
 
 describe("the plan-audit-request format", () => {
   const request = {
@@ -144,5 +94,43 @@ describe("the plan-audit-report format", () => {
     expect(parsed.ok).toBe(true);
     if (parsed.ok) expect(parsed.shape).toBe("next");
     expect(parsePlanAuditReport({ findings: [] }).ok).toBe(false);
+  });
+});
+
+describe("readPlanAuditReport", () => {
+  const stamped = { $schema: REPORT_URL, findings: [{ message: "a", phases: ["phase-01"] }] };
+
+  it("reads a stamped report whole", () => {
+    const read = readPlanAuditReport(stamped);
+    expect(Result.isSuccess(read)).toBe(true);
+    if (Result.isSuccess(read)) expect(read.success).toEqual(stamped);
+  });
+
+  it("refuses an unstamped answer, naming the URL it reads", () => {
+    const read = readPlanAuditReport({ findings: [] });
+    expect(Result.isFailure(read)).toBe(true);
+    if (Result.isFailure(read)) {
+      expect(describeReportError(read.failure)).toBe(
+        `a plan-audit-report document carries $schema; this phax reads ${REPORT_URL}`,
+      );
+    }
+  });
+
+  it("refuses another format by name", () => {
+    const read = readPlanAuditReport({ $schema: REQUEST_URL, findings: [] });
+    expect(Result.isFailure(read)).toBe(true);
+    if (Result.isFailure(read)) {
+      expect(describeReportError(read.failure)).toContain("plan-audit-request");
+    }
+  });
+
+  it("refuses a stamp newer than the running release and one older than the current stamp", () => {
+    const newer = readPlanAuditReport(
+      { $schema: schemaUrl("plan-audit-report", "0.53.0"), findings: [] },
+      { current: "0.52.0", running: "0.52.0" },
+    );
+    expect(Result.isFailure(newer) && newer.failure.kind).toBe("newer");
+    const older = readPlanAuditReport(stamped, { current: "0.53.0", running: "0.53.0" });
+    expect(Result.isFailure(older) && older.failure.kind).toBe("older");
   });
 });
