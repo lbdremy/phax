@@ -4966,13 +4966,6 @@
       "reason": "debt"
     },
     {
-      "file": "tests/unit/behaviourCorpus/coverage.test.ts",
-      "rule": "type-escapes/no-type-predicate",
-      "kind": "diagnostic",
-      "count": 1,
-      "reason": "debt"
-    },
-    {
       "file": "tests/unit/behaviourCorpus/package.test.ts",
       "rule": "type-escapes/no-type-predicate",
       "kind": "diagnostic",
