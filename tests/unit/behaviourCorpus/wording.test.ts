@@ -18,11 +18,14 @@ const LITERAL = /^("(?:[^"\\]|\\.)*"|-?\d[\d.eE+-]*|true|false|null|undefined)$/
 const EXPECTED = /Expected (.+?), actual /g;
 
 // A union with a member that is not a literal reads `Expected one of …`; any other
-// `a | b` label with such a member is an unprefixed Effect union description.
+// `a | b` label with such a member is an unprefixed Effect union description. The one
+// exception is a null tag's line, one label then `null` (`PhaseId | null`): phax's own
+// words for a value at a key that one member declares null and another declares non-null.
 function unprefixedUnion(refusal: string): boolean {
   return [...refusal.matchAll(EXPECTED)].some(([, label = ""]) => {
     if (label.startsWith("one of ")) return false;
     const members = label.split(" | ");
+    if (members.length === 2 && members[1] === "null") return false;
     return members.length > 1 && !members.every((member) => LITERAL.test(member));
   });
 }

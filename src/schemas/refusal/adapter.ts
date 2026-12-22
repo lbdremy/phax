@@ -269,7 +269,7 @@ function unionRefusals(issue: SchemaIssue.AnyOf, path: RefusalPath): ReadonlyArr
   const input = inputOf(issue);
   // The tag refusals come first, as the members of the refusal list, ahead of the members' own.
   const tree = searchTree(issue.ast);
-  const tagged = tagRefusals(tree, input, path) ?? [];
+  const tagged = tagRefusals(tree, input, path, issue.ast) ?? [];
   const tags = tagged.map(({ refusal }) => refusal);
   // Effect 4 sets aside a member whose literal tag the value misses, where Effect 3 still
   // tried it when the tag was not the one it registered the member under. Such a member
@@ -538,6 +538,7 @@ function tagRefusals(
   tree: SearchTree,
   input: unknown,
   path: RefusalPath,
+  union: SchemaAST.Union,
 ): ReadonlyArray<TagRefusal> | undefined {
   if (!Predicate.isReadonlyObject(input)) return undefined;
   const refusals: Array<TagRefusal> = [];
@@ -553,7 +554,7 @@ function tagRefusals(
       refusal: {
         kind: "invalid-value",
         path: [...path, key],
-        expected: unionText(parts, true),
+        expected: nullTagLabel(union, key, literals, value) ?? unionText(parts, true),
         actual: value,
         message: null,
       },
@@ -562,6 +563,31 @@ function tagRefusals(
     });
   }
   return refusals.length > 0 ? refusals : undefined;
+}
+
+// A null tag (every literal registered at the key is `null`): the non-null members declare
+// the key too (a cost-ledger entry's `phase`), and a value none of them accepts is refused
+// naming their labels then `null` (`PhaseId | null`). Undefined for any other tag.
+function nullTagLabel(
+  union: SchemaAST.Union,
+  key: PropertyKey,
+  literals: ReadonlyArray<TagLiteral>,
+  value: unknown,
+): string | undefined {
+  if (!literals.every((l) => l.literal === null)) return undefined;
+  const declared = unionMembers(union).flatMap((member) =>
+    SchemaAST.isObjects(member)
+      ? member.propertySignatures.filter(
+          (p) =>
+            p.name === key &&
+            !SchemaAST.isOptional(p.type) &&
+            !SchemaAST.isNull(lookThrough(p.type)),
+        )
+      : [],
+  );
+  if (declared.length === 0) return undefined;
+  if (declared.some((p) => Schema.is(Schema.make(p.type))(value))) return undefined;
+  return [...dedupe(declared.map((p) => labelOf(p.type))), "null"].join(" | ");
 }
 
 // A tag refusal, with the key and the literals registered there.

@@ -308,3 +308,59 @@ describe("firstRefusal", () => {
     expect(firstRefusal(error)).toEqual(refusals[0]);
   });
 });
+
+// A union that mirrors a cost-ledger entry: the `phase` role carries a PhaseId, the other
+// role declares `phase: null`, so `phase` is a null tag.
+const PhaseIdText = Schema.String.check(Schema.isPattern(/^phase-\d{2}$/, refusalLabel("PhaseId")));
+const Entry = Schema.Union([
+  Schema.Struct({ role: Schema.Literal("phase"), phase: PhaseIdText, cost: Schema.Number }),
+  Schema.Struct({
+    role: Schema.Literals(["compliance", "review"]),
+    phase: Schema.Null,
+    cost: Schema.Number,
+  }),
+]);
+
+describe("a null tag", () => {
+  it.each([
+    { name: "an empty string", phase: "" },
+    { name: "a number", phase: 42 },
+    { name: "a string that is not a PhaseId", phase: "phase-1" },
+  ])("names the non-null member's label then null for $name", ({ phase }) => {
+    const refusal = firstRefusal(refused(Entry, { role: "phase", phase, cost: 1 }));
+    expect(refusal).toEqual({
+      kind: "invalid-value",
+      path: ["phase"],
+      expected: "PhaseId | null",
+      actual: phase,
+      message: null,
+    });
+  });
+
+  it("accepts the null member's null", () => {
+    expect(
+      Result.isSuccess(Schema.decodeUnknownResult(Entry)({ role: "review", phase: null, cost: 1 })),
+    ).toBe(true);
+  });
+
+  it("leaves the tag line as it was when the value is a PhaseId and another key is wrong", () => {
+    const refusals = refusalsOf(refused(Entry, { role: "phase", phase: "phase-01", cost: "x" }));
+    expect(refusals).toEqual([
+      { kind: "invalid-type", path: ["cost"], expected: "number", actual: "x", message: null },
+    ]);
+  });
+
+  it("leaves a union whose tag is a non-null literal as it was", () => {
+    const Tagged = Schema.Union([
+      Schema.Struct({ kind: Schema.Literal("a"), a: Schema.String }),
+      Schema.Struct({ kind: Schema.Literal("b"), b: Schema.String }),
+    ]);
+    expect(firstRefusal(refused(Tagged, { kind: "c" }))).toEqual({
+      kind: "invalid-value",
+      path: ["kind"],
+      expected: '"a" | "b"',
+      actual: "c",
+      message: null,
+    });
+  });
+});

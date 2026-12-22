@@ -1533,7 +1533,7 @@
       },
       "expected": {
         "ok": false,
-        "refusal": "commit: Expected null, actual \"\""
+        "refusal": "commit: Expected a non empty string | null, actual \"\""
       }
     },
     {
@@ -12039,7 +12039,7 @@
         },
         "expected": {
           "ok": false,
-          "refusal": "commit: Expected null, actual \"\""
+          "refusal": "commit: Expected a non empty string | null, actual \"\""
         }
       },
       {
