@@ -468,7 +468,7 @@
       },
       "expected": {
         "ok": false,
-        "refusal": "findings.0.deviation: Expected null, actual \"renamed\""
+        "refusal": "findings.0.deviation: Expected \"renamed\" | \"deleted\" | \"unplanned-created\" | \"unplanned-edited\" | \"missing-create\" | \"missing-edit\" | null, actual \"renamed\""
       }
     },
     {

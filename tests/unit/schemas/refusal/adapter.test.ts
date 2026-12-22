@@ -350,6 +350,23 @@ describe("a null tag", () => {
     ]);
   });
 
+  it("names the labels when the member the other keys chose declares the key null", () => {
+    // A handoff finding: `kind` chose the `unknown` member, whose `deviation` is null, and
+    // the other members accept the value there. The line stays true whatever was meant.
+    const Finding = Schema.Union([
+      Schema.Struct({ kind: Schema.Literal("uncovered"), deviation: Schema.Literals(["a", "b"]) }),
+      Schema.Struct({ kind: Schema.Literal("twice"), deviation: PhaseIdText }),
+      Schema.Struct({ kind: Schema.Literal("unknown"), deviation: Schema.Null }),
+    ]);
+    expect(firstRefusal(refused(Finding, { kind: "unknown", deviation: "a" }))).toEqual({
+      kind: "invalid-value",
+      path: ["deviation"],
+      expected: '"a" | "b" | PhaseId | null',
+      actual: "a",
+      message: null,
+    });
+  });
+
   it("leaves a union whose tag is a non-null literal as it was", () => {
     const Tagged = Schema.Union([
       Schema.Struct({ kind: Schema.Literal("a"), a: Schema.String }),
