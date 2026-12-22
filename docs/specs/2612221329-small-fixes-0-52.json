@@ -504,7 +504,8 @@
       ]
     }
   ],
-  "openQuestions": [
+  "openQuestions": [],
+  "arbitratedQuestions": [
     {
       "id": "q-coverage-direction",
       "question": "How does the phase's gate catch a moved format's missing cases?",
@@ -521,7 +522,28 @@
         }
       ],
       "recommendation": "next-snapshot",
-      "rationale": "All three recorded failures of the class this spec targets (#271, #275 and #343's paths) are coverage findings, and checking `next` catches them in a step the gate already runs, at no extra cost per fix attempt. The kind of failure it misses (#343's parseDocument) is rarer and has failed once. A rehearsal gate step would cost minutes on every phase of every holiday run to catch it."
+      "rationale": "All three recorded failures of the class this spec targets (#271, #275 and #343's paths) are coverage findings, and checking `next` catches them in a step the gate already runs, at no extra cost per fix attempt. The kind of failure it misses (#343's parseDocument) is rarer and has failed once. A rehearsal gate step would cost minutes on every phase of every holiday run to catch it.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "next-snapshot",
+        "abandoned": [
+          "rehearsal-in-gate"
+        ],
+        "why": "All three recorded failures of the class this spec targets (#271, #275 and #343's paths) are coverage findings, and checking `next` catches them in a step the gate already runs, at no extra cost per fix attempt. The kind of failure it misses (#343's parseDocument) is rarer and has failed once. A rehearsal gate step would cost minutes on every phase of every holiday run to catch it.",
+        "advocate": "Running the real rehearsal in the gate would catch every failure that only appears after the cut or the opening, including #343's parseDocument assumption, not just coverage findings, so no future pull request could fail at the rehearsal for any reason.",
+        "principles": [
+          "S1",
+          "C4"
+        ],
+        "reversibility": "cheap",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-22T14:07:08.155Z",
+        "revised": []
+      },
+      "history": []
     },
     {
       "id": "q-null-label",
@@ -539,10 +561,30 @@
         }
       ],
       "recommendation": "label-or-null",
-      "rationale": "A refusal line must be true whatever the writer meant. `PhaseId | null` is never wrong and still shows the leaf's label, which is the whole point of fix 2. The few extra characters for a document that has already picked its member are an acceptable cost."
+      "rationale": "A refusal line must be true whatever the writer meant. `PhaseId | null` is never wrong and still shows the leaf's label, which is the whole point of fix 2. The few extra characters for a document that has already picked its member are an acceptable cost.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "label-or-null",
+        "abandoned": [
+          "label-only"
+        ],
+        "why": "A refusal line must be true whatever the writer meant. `PhaseId | null` is never wrong and still shows the leaf's label, which is the whole point of fix 2. The few extra characters for a document that has already picked its member are an acceptable cost.",
+        "advocate": "For a document whose role already chose the phase entry, `Expected PhaseId` is the sharper line: it names the one thing the reader must fix, and `| null` offers a value that entry refuses.",
+        "principles": [
+          "S1",
+          "S5"
+        ],
+        "reversibility": "cheap",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-22T14:07:08.155Z",
+        "revised": []
+      },
+      "history": []
     }
   ],
-  "arbitratedQuestions": [],
   "planningNote": {
     "settled": [
       "Fix 5 is dropped: `do.maxFiles` from phax.json holds with an overlay, and an overlay carrying `do` is refused. Both are tested in tests/unit/loadConfig.test.ts, and the key's documentation already says so.",
