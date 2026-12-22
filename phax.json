@@ -119,7 +119,10 @@
           "command": "pnpm test",
           "surface": "local",
           "firing": "every-phase",
-          "partial": { "files": "pnpm test <files>", "diff": "pnpm test --changed" }
+          "partial": {
+            "files": "pnpm test tests/unit/behaviourCorpus/coverage.test.ts <files>",
+            "diff": "pnpm test --changed"
+          }
         },
         {
           "command": {
