@@ -124,8 +124,12 @@ import {
   parseSpecHandDecisionAnswer,
   DoRequestSchema,
   DoTaskSchema,
+  PlanAuditReportSchema,
+  PlanAuditRequestSchema,
   parseDoRequest,
   parseDoTask,
+  parsePlanAuditReport,
+  parsePlanAuditRequest,
 } from "../../../packages/schemas/src/index.js";
 import { decodeHandAnswer } from "../../../src/domain/decide/handAuthored.js";
 import { AuthoringRecordManifestV0_17_0Schema } from "../../../src/schemas/history/authoring-record-manifest/0.17.0.js";
@@ -1510,6 +1514,19 @@ export const FORMAT_REGISTRY: { readonly [F in FormatId]: FormatEntry & { readon
     writeOnly:
       "no phax reader of a task request exists yet: its writer and readers land in phases 06 and 07 of plan phax-do",
     parse: fromPackage(parseDoRequest),
+  }),
+  "plan-audit-request": entry("plan-audit-request", {
+    schema: PlanAuditRequestSchema,
+    phax: null,
+    writeOnly: "phax writes it on a plan auditor's stdin and never reads it back",
+    parse: fromPackage(parsePlanAuditRequest),
+  }),
+  "plan-audit-report": entry("plan-audit-report", {
+    schema: PlanAuditReportSchema,
+    phax: null,
+    writeOnly:
+      "no phax reader of a plan audit report exists yet: phase-06 of plan small-fixes-0-52 reads it through the bridge",
+    parse: fromPackage(parsePlanAuditReport),
   }),
 };
 

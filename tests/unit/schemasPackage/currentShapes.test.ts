@@ -34,6 +34,8 @@ import {
   parsePhaxUserOverlay,
   parseDoRequest,
   parseDoTask,
+  parsePlanAuditReport,
+  parsePlanAuditRequest,
   parseFindingFateRecordManifest,
   parseHandoffFindings,
   parsePhaseHandoff,
@@ -113,6 +115,8 @@ import {
   toLatestPhaxUserOverlay,
   toLatestDoRequest,
   toLatestDoTask,
+  toLatestPlanAuditReport,
+  toLatestPlanAuditRequest,
   toLatestHandoffFindings,
   toLatestPhaseHandoff,
   toLatestRevisionRecordManifest,
@@ -380,6 +384,8 @@ const PACKAGE_LATEST: { readonly [F in FormatId]: PackageLatest } = {
   "phax-plan-extraction": latest(parsePhaxPlanExtraction, toLatestPhaxPlanExtraction),
   "do-task": latest(parseDoTask, toLatestDoTask),
   "do-request": latest(parseDoRequest, toLatestDoRequest),
+  "plan-audit-request": latest(parsePlanAuditRequest, toLatestPlanAuditRequest),
+  "plan-audit-report": latest(parsePlanAuditReport, toLatestPlanAuditReport),
 };
 
 type BridgeReader = (file: string, input: unknown) => Result.Result<unknown, unknown>;
@@ -491,6 +497,10 @@ const BRIDGE_READERS: { readonly [F in FormatId]: BridgeReader | undefined } = {
   // phases of plan phax-do.
   "do-task": undefined,
   "do-request": undefined,
+  // phax writes the plan audit request on the auditor's stdin and never reads it back; the
+  // report is read only as the auditor's answer, which names no file.
+  "plan-audit-request": undefined,
+  "plan-audit-report": undefined,
   // phax reads the first reading and the interactive handoff only as a turn's
   // answer, through readFirstReadingAnswer and readInteractiveHandoffAnswer,
   // which name no file.

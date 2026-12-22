@@ -1164,6 +1164,10 @@ const NEVER_WRITTEN: ReadonlyArray<FormatId> = [
   // the architecture provider's stdin and the report is its stdout, printed.
   "architecture-request",
   "architecture-report",
+  // phax never writes the plan audit's documents as files: the request goes on
+  // the plan auditor's stdin and the report is its stdout, read as printed.
+  "plan-audit-request",
+  "plan-audit-report",
   // phax never writes a hand decision answer: it is a decide session's final
   // message, from which phax writes the artifact itself. The retired
   // hand-decision-answer is not even read.

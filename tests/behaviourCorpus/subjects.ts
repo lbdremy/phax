@@ -67,6 +67,8 @@ import {
   parseDoRequest,
   parseDoTask,
   parseFindingList,
+  parsePlanAuditReport,
+  parsePlanAuditRequest,
   parsePlanLint,
   parsePlanOverview,
   parseRegistry,
@@ -532,6 +534,8 @@ const PACKAGE_PARSERS: { readonly [F in FormatId]: PackageParse } = {
   "phax-user-overlay": parsePhaxUserOverlay,
   "do-task": parseDoTask,
   "do-request": parseDoRequest,
+  "plan-audit-request": parsePlanAuditRequest,
+  "plan-audit-report": parsePlanAuditReport,
 };
 
 function isFormatId(id: string): id is FormatId {

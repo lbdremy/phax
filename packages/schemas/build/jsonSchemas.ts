@@ -49,6 +49,7 @@ import {
 } from "../src/formats/interactive.js";
 import { handoffFindingsFormat, phaseHandoffFormat } from "../src/formats/phaseHandoff.js";
 import { doRequestFormat, doTaskFormat } from "../src/formats/doTask.js";
+import { planAuditReportFormat, planAuditRequestFormat } from "../src/formats/planAudit.js";
 import { acceptanceRequestFormat, oracleRequestFormat } from "../src/formats/acceptanceRequest.js";
 import {
   artifactStatusFormat,
@@ -193,6 +194,8 @@ export const FORMAT_DEFINITIONS: { readonly [F in FormatId]: CurrentShape } = {
   "plan-lint": planLintFormat,
   "do-task": doTaskFormat,
   "do-request": doRequestFormat,
+  "plan-audit-request": planAuditRequestFormat,
+  "plan-audit-report": planAuditReportFormat,
 };
 
 // phax's decoders for the run directory's status files, the registry and the
@@ -259,6 +262,8 @@ const EXCESS: { readonly [F in JsonSchemaFormatId]: Excess } = {
   "plan-lint": "error",
   "do-task": "error",
   "do-request": "error",
+  "plan-audit-request": "error",
+  "plan-audit-report": "error",
   "record-manifest": "error",
 };
 
