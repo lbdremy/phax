@@ -265,6 +265,27 @@ order; each line names the spec authored beside it, which touches no code.
       Structural (operator, 2026-12-07): in a lull, with no code run open, since it touches
       all of `src/`.
 
+### Holiday queue for 0.52.0 (2026-12-23 to 2027-01-04)
+
+Chosen by the operator on 2026-12-22, after 0.51.0: work with no large arbitration left, run
+unattended over the holidays. Specs are authored and decided before 2026-12-23. The runs go one at a time,
+in this order, because `small-fixes-0-52` makes the later pull requests fail at the gate instead of
+the release rehearsal. `type-escapes` follows if time is left, alone.
+
+- [ ] **`small-fixes-0-52`** — `docs/briefs/small-fixes-0-52.md`: the corpus coverage test checks
+      a moved format's `next` shape, a nullable identifier's refusal label, `subcommand_required` on
+      every group, `$schema` on the plan auditor's request and answer, `do.maxFiles` with a user
+      overlay.
+- [ ] **`run-robustness`** — `docs/briefs/run-robustness.md`: a blocked phase fails instead of
+      being skipped and `reset-phase` takes a skipped phase, `plans lint` warns about commands named
+      only in instructions and about planned edits of protected paths, `approve` refuses lint errors,
+      phax's `.gitignore` line, a worktree left dirty after the commit, `sed -i -E` backups.
+- [ ] **`security-small-fixes`** — `docs/briefs/security-small-fixes.md`: security phase 6
+      (SEC-12, SEC-15, SEC-16, SEC-17, SEC-19, SEC-24), sealed Codex completions' MCP mode, Vibe's
+      `agent_paths`, the submodules a `**/` glob skips.
+- [ ] **`next-steps-as-data`** and **`inbox`** — from wave C below; their §9 questions are
+      settled with the operator before the holidays.
+
 ### Wave B — the proof that sells
 
 What a client's code needs before phax runs on it: a gate no agent can weaken, debt accepted by a
@@ -303,7 +324,8 @@ recorded decision, safe publishing, a compliance file per release.
 - [ ] **Security phase 3, the rest** — to brief. SEC-10 (PR adoption checks owner and head SHA),
       SEC-11 (model text as plain text in PR bodies and comments), SEC-21 (`phax report` previews
       and redacts); `publishRun.ts`, `src/infra/github.ts`, `src/domain/publish/`.
-- [ ] **Security phase 6, the small fixes** — to brief, in a file each: SEC-12 (a lock is never
+- [ ] **Security phase 6, the small fixes** — briefed 2026-12-22 as `security-small-fixes`, in the
+      holiday queue above. SEC-12 (a lock is never
       stale while its pid lives, owner token checked before unlink, `src/infra/lock.ts`), SEC-15
       (the skill-edit hook fails closed), SEC-17 (strip terminal escapes), SEC-24 (the ReDoS
       patterns, domain only), SEC-16 (`0600` state files), SEC-19 (the security toolkit's
