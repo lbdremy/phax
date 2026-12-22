@@ -16,9 +16,10 @@ export interface PhaseModelPolicy {
 
 // Guidance rendered into the phax-planning skill by `pnpm gen:model-catalog`.
 // The bounds check (src/domain/plan/assignmentCheck.ts) compares a phase no
-// assignment bound governs with `defaultAssignment`, as lint warnings; phax
-// never applies it to a phase: a plan's phases carry their own model and
-// effort.
+// assignment bound governs with `defaultAssignment`, as lint warnings. A
+// plan's phases carry their own model and effort, so phax applies the default
+// only to a `phax do` task whose model or effort is null
+// (src/domain/doTask/project.ts).
 export const PHASE_MODEL_POLICY: PhaseModelPolicy = {
   defaultAssignment: { model: "claude-sonnet-5-6", effort: "medium" },
   stronger: { model: "claude-opus-5-6" },
