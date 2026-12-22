@@ -279,6 +279,10 @@ Given A phase worktree of a known run from which `.phax-context` was deleted, wh
 
 ## 9. Open questions
 
+None.
+
+## 9b. Arbitrated questions
+
 ### q-root-source — Where does phax take the trusted main checkout from inside a phase worktree?
 
 - run-record — Identify the phase worktree by its location under the state root, then read the main checkout the run recorded when it started — abandons: Runs started before this release: `phax brief` refuses in them until they finish, since a run record cannot be backfilled honestly
@@ -287,12 +291,18 @@ Given A phase worktree of a known run from which `.phax-context` was deleted, wh
 
 Recommendation: run-record — Only the run record gives the agent no way to choose the configuration: it lives outside the worktree, phax writes it once, and the location check ignores what the worktree holds. The same record roots `phax enter-phase` (F3) and lets the phase guard work by location (F6). The checked variable needs that record too, and adds nothing to it. The cost is the in-flight runs at the upgrade, which can be finished with 0.51.x.
 
+Decision: run-record — by operator (Rémy Loubradou), 2026-12-22
+Why: Only the run record gives the agent no way to choose the configuration: it lives outside the worktree, phax writes it once, and the location check ignores what the worktree holds. The same record roots `phax enter-phase` (F3) and lets the phase guard work by location (F6). The checked variable needs that record too, and adds nothing to it. The cost is the in-flight runs at the upgrade, which can be finished with 0.51.x. Advocate: The strongest case for env-checked: handing the agent the root through a variable it must present makes the trusted path explicit at each call, and phax would verify it against the record, so a misrouted invocation fails loudly instead of being silently re-derived from the location. Principles: S1, S3. Reversibility: costly. Revised: none.
+
 ### q-older-runs — What do `phax brief` and `phax architecture` do in the phase worktree of a run started before the run recorded its main checkout?
 
 - refuse — Refuse with exit 1 and the remedy: finish the run with the earlier release, or start it again — abandons: Briefs in phases of runs that are already in flight when the operator upgrades
 - discover-with-warning — Fall back to today's git discovery with a warning — abandons: The closure: SEC-03 stays exploitable in every run started before the upgrade, and the warning goes to an agent that is the attacker
 
 Recommendation: refuse — The release lands during the holidays, when few runs are in flight, and the project's schema policy rejects older persisted state rather than shimming it. A fallback keeps the hole open for exactly the runs that exist on upgrade day.
+
+Decision: refuse — by operator (Rémy Loubradou), 2026-12-22
+Why: The release lands during the holidays, when few runs are in flight, and the project's schema policy rejects older persisted state rather than shimming it. A fallback keeps the hole open for exactly the runs that exist on upgrade day. Advocate: The strongest case for discover-with-warning: an operator who upgrades mid-run keeps briefs working in phases already in flight, and loses nothing they were relying on while the run finishes. Principles: S1, S3. Reversibility: cheap. Revised: none.
 
 ### q-bare-fallback — Outside phase worktrees, does git discovery keep falling back to the working tree's own root when git's common directory is not named `.git` (a worktree of a bare repository)?
 
@@ -301,9 +311,8 @@ Recommendation: refuse — The release lands during the holidays, when few runs 
 
 Recommendation: keep-fallback — Outside phase worktrees, a fake non-bare repository (a `.git` folder written file by file) names its own configuration just as easily, so dropping the fallback removes a real feature and closes nothing. Those directories belong to `secure-mode-sandbox`.
 
-## 9b. Arbitrated questions
-
-None.
+Decision: keep-fallback — by operator (Rémy Loubradou), 2026-12-22
+Why: Outside phase worktrees, a fake non-bare repository (a `.git` folder written file by file) names its own configuration just as easily, so dropping the fallback removes a real feature and closes nothing. Those directories belong to `secure-mode-sandbox`. Advocate: The strongest case for drop-fallback: the fallback is the exact shape of the audit's fake repository, so refusing it removes the one discovery path that treats a non-`.git` common directory as trustworthy. Principles: S1. Reversibility: cheap. Revised: none.
 
 ## 10. Implementation-planning note
 
@@ -335,3 +344,9 @@ Page: docs/security.md
 Reader: An operator who wants to know whether a phase agent can make phax run a command of the agent's choosing through `phax brief` or `phax architecture`.
 
 Example: An agent writes a fake repository with its own phax.json inside its phase worktree and runs `phax brief` from it. phax still reads the main checkout the run recorded when it started, so the agent's command never runs.
+
+## 12. Decision log
+
+- 2026-12-22 q-root-source decided run-record — operator (Rémy Loubradou)
+- 2026-12-22 q-older-runs decided refuse — operator (Rémy Loubradou)
+- 2026-12-22 q-bare-fallback decided keep-fallback — operator (Rémy Loubradou)

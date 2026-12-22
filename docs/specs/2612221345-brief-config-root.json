@@ -345,7 +345,8 @@
       ]
     }
   ],
-  "openQuestions": [
+  "openQuestions": [],
+  "arbitratedQuestions": [
     {
       "id": "q-root-source",
       "question": "Where does phax take the trusted main checkout from inside a phase worktree?",
@@ -367,7 +368,29 @@
         }
       ],
       "recommendation": "run-record",
-      "rationale": "Only the run record gives the agent no way to choose the configuration: it lives outside the worktree, phax writes it once, and the location check ignores what the worktree holds. The same record roots `phax enter-phase` (F3) and lets the phase guard work by location (F6). The checked variable needs that record too, and adds nothing to it. The cost is the in-flight runs at the upgrade, which can be finished with 0.51.x."
+      "rationale": "Only the run record gives the agent no way to choose the configuration: it lives outside the worktree, phax writes it once, and the location check ignores what the worktree holds. The same record roots `phax enter-phase` (F3) and lets the phase guard work by location (F6). The checked variable needs that record too, and adds nothing to it. The cost is the in-flight runs at the upgrade, which can be finished with 0.51.x.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "run-record",
+        "abandoned": [
+          "env-checked",
+          "env-unchecked"
+        ],
+        "why": "Only the run record gives the agent no way to choose the configuration: it lives outside the worktree, phax writes it once, and the location check ignores what the worktree holds. The same record roots `phax enter-phase` (F3) and lets the phase guard work by location (F6). The checked variable needs that record too, and adds nothing to it. The cost is the in-flight runs at the upgrade, which can be finished with 0.51.x.",
+        "advocate": "The strongest case for env-checked: handing the agent the root through a variable it must present makes the trusted path explicit at each call, and phax would verify it against the record, so a misrouted invocation fails loudly instead of being silently re-derived from the location.",
+        "principles": [
+          "S1",
+          "S3"
+        ],
+        "reversibility": "costly",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-22T14:17:09.619Z",
+        "revised": []
+      },
+      "history": []
     },
     {
       "id": "q-older-runs",
@@ -385,7 +408,28 @@
         }
       ],
       "recommendation": "refuse",
-      "rationale": "The release lands during the holidays, when few runs are in flight, and the project's schema policy rejects older persisted state rather than shimming it. A fallback keeps the hole open for exactly the runs that exist on upgrade day."
+      "rationale": "The release lands during the holidays, when few runs are in flight, and the project's schema policy rejects older persisted state rather than shimming it. A fallback keeps the hole open for exactly the runs that exist on upgrade day.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "refuse",
+        "abandoned": [
+          "discover-with-warning"
+        ],
+        "why": "The release lands during the holidays, when few runs are in flight, and the project's schema policy rejects older persisted state rather than shimming it. A fallback keeps the hole open for exactly the runs that exist on upgrade day.",
+        "advocate": "The strongest case for discover-with-warning: an operator who upgrades mid-run keeps briefs working in phases already in flight, and loses nothing they were relying on while the run finishes.",
+        "principles": [
+          "S1",
+          "S3"
+        ],
+        "reversibility": "cheap",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-22T14:17:09.619Z",
+        "revised": []
+      },
+      "history": []
     },
     {
       "id": "q-bare-fallback",
@@ -403,10 +447,29 @@
         }
       ],
       "recommendation": "keep-fallback",
-      "rationale": "Outside phase worktrees, a fake non-bare repository (a `.git` folder written file by file) names its own configuration just as easily, so dropping the fallback removes a real feature and closes nothing. Those directories belong to `secure-mode-sandbox`."
+      "rationale": "Outside phase worktrees, a fake non-bare repository (a `.git` folder written file by file) names its own configuration just as easily, so dropping the fallback removes a real feature and closes nothing. Those directories belong to `secure-mode-sandbox`.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "keep-fallback",
+        "abandoned": [
+          "drop-fallback"
+        ],
+        "why": "Outside phase worktrees, a fake non-bare repository (a `.git` folder written file by file) names its own configuration just as easily, so dropping the fallback removes a real feature and closes nothing. Those directories belong to `secure-mode-sandbox`.",
+        "advocate": "The strongest case for drop-fallback: the fallback is the exact shape of the audit's fake repository, so refusing it removes the one discovery path that treats a non-`.git` common directory as trustworthy.",
+        "principles": [
+          "S1"
+        ],
+        "reversibility": "cheap",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-22T14:17:09.619Z",
+        "revised": []
+      },
+      "history": []
     }
   ],
-  "arbitratedQuestions": [],
   "planningNote": {
     "settled": [
       "The trusted main checkout inside a phase worktree is the run's recorded main checkout (the recommendation of q-root-source). It is reached through the phase worktree's location under the state root, never through git discovery, `.phax-context` or the environment.",
