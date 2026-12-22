@@ -20,7 +20,18 @@ import { answerJsonSchema } from "../../../src/schemas/answerSchemas.js";
 import { makeFakeProviderCli, type FakeProviderCli } from "../../helpers/fakeProviderCli.js";
 import { PROBE_EFFORT, PROBE_MODEL } from "../../../src/domain/cost/probe.js";
 import { projectOnlyEnvironment } from "../../../src/domain/session/claudeProjectOnly.js";
-import { gateCommandAllowRules } from "../../../src/domain/session/claudePermissionFlags.js";
+import {
+  claudePermissionFlags,
+  gateCommandAllowRules,
+} from "../../../src/domain/session/claudePermissionFlags.js";
+import { buildDecideInvocation, claudeSessionAdapter } from "../../../src/domain/session/claude.js";
+import type {
+  ResumeInvocation,
+  StopCommand,
+  StopCommandResult,
+  StopPosture,
+} from "../../../src/domain/session/types.js";
+import type { PhaseAgentBinding } from "../../../src/schemas/phaseAgentBinding.js";
 import { buildSkillEditGrantSettings } from "../../../src/infra/providers/claudeSkillEditSettings.js";
 import { SecurityEnforcementError } from "../../../src/domain/errors.js";
 import type { AgentRunOptions, CompletionOptions } from "../../../src/ports/backend.js";
@@ -591,7 +602,9 @@ describe("buildCompletionArgs — the answer schema", () => {
 });
 
 // Sonnet 5.6 cannot turn thinking off (`thinking.type: disabled` or `between_tools` answers 400),
-// so phax passes `--effort` and sets no thinking option, by flag or by environment.
+// so phax passes `--effort` and sets no thinking option, by flag or by environment. That holds for
+// every Claude Code launch: the headless runs, completions and probe, and the interactive sessions
+// a person works in (decide, adjust-plan and review-code, a stopped phase's continue and fresh start).
 describe("no spawn turns thinking off", () => {
   const options = baseOptions(securePolicy);
   const completion: CompletionOptions = {
@@ -600,10 +613,73 @@ describe("no spawn turns thinking off", () => {
     effort: "medium",
     cwd: "/tmp/phax-extract-abc123",
   };
+  const interactive = { cwd: "/tmp/work", model: "claude-sonnet-5-6", effort: "medium" };
+  const permissionFlags = claudePermissionFlags({
+    security: securePolicy,
+    cwd: interactive.cwd,
+    agentCommands: [],
+    grantSettings: undefined,
+  });
+  const posture: StopPosture = { policy: securePolicy, agentCommands: [] };
+  const launched = (result: ResumeInvocation): readonly string[] => {
+    if ("unsupported" in result) throw new Error(result.unsupported);
+    return result.args;
+  };
+  const stopped = (result: StopCommandResult): StopCommand => {
+    if ("unsupported" in result) throw new Error(result.unsupported);
+    return result;
+  };
+  const continued = stopped(
+    claudeSessionAdapter.buildContinueCommand({ ...interactive, posture, sessionId: "sess-1" }),
+  );
+  const freshStart = stopped(
+    claudeSessionAdapter.buildFreshStartCommand({ ...interactive, posture, prompt: "Read it." }),
+  );
   const spawns: ReadonlyArray<readonly [string, readonly string[]]> = [
     ["a run", buildArgs(options)],
     ["a resume", buildArgs(options, "session-abc")],
     ["a completion", buildCompletionArgs(completion)],
+    ["a probe", buildProbeArgs({ model: PROBE_MODEL, effort: PROBE_EFFORT })],
+    [
+      "a new decide session",
+      buildDecideInvocation({
+        ...interactive,
+        session: { kind: "new", id: "sess-new" },
+        permissionFlags,
+        prompt: "Read it.",
+      }).args,
+    ],
+    [
+      "a resumed decide session",
+      buildDecideInvocation({
+        ...interactive,
+        session: { kind: "resume", id: "sess-kept" },
+        permissionFlags,
+        prompt: "Read it.",
+      }).args,
+    ],
+    [
+      "a new pre-prompted session",
+      launched(
+        claudeSessionAdapter.buildPrePromptedInvocation({
+          ...interactive,
+          sessionId: "sess-new",
+          initialPrompt: "Read it.",
+        }),
+      ),
+    ],
+    [
+      "a resumed pre-prompted session",
+      launched(
+        claudeSessionAdapter.buildPrePromptedInvocation({
+          ...interactive,
+          sessionId: "sess-kept",
+          initialPrompt: null,
+        }),
+      ),
+    ],
+    ["a stopped phase's continue command", continued.args],
+    ["a stopped phase's fresh start", freshStart.args],
   ];
 
   it.each(spawns)("builds no thinking token or flag for %s", (_name, args) => {
@@ -611,11 +687,42 @@ describe("no spawn turns thinking off", () => {
     expect(args).toContain("--effort");
   });
 
+  it("builds no thinking token or flag for a session's plain resume", () => {
+    const binding: PhaseAgentBinding = {
+      shortName: "test-run",
+      runId: "run-abc",
+      phaseId: "phase-01",
+      phaseIndex: 0,
+      phaseName: "Test Phase",
+      provider: "claude-code",
+      adapter: "claude",
+      model: "claude-sonnet-5-6",
+      effort: "medium",
+      sessionId: "sess-abc",
+      sessionHandle: null,
+      worktreePath: "/tmp/work",
+      cwd: "/tmp/work",
+      launchedAt: "2026-12-22T00:00:00.000Z",
+      status: "running",
+    };
+    const args = launched(claudeSessionAdapter.buildResumeInvocation(binding));
+    expect(args.some((arg) => /thinking/i.test(arg))).toBe(false);
+  });
+
   it("adds only CLAUDE_CODE_DISABLE_AUTO_MEMORY to the environment", () => {
     const env = projectOnlyEnvironment({});
     expect(env).toEqual({ CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1" });
     expect(env).not.toHaveProperty("CLAUDE_CODE_EXTRA_BODY");
     expect(env).not.toHaveProperty("MAX_THINKING_TOKENS");
+  });
+
+  it.each([
+    ["continue command", continued],
+    ["fresh start", freshStart],
+  ] as const)("adds no variable to a stopped phase's %s", (_name, command) => {
+    expect(command.env).toEqual({});
+    expect(command.env).not.toHaveProperty("CLAUDE_CODE_EXTRA_BODY");
+    expect(command.env).not.toHaveProperty("MAX_THINKING_TOKENS");
   });
 });
 
