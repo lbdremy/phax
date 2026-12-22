@@ -407,7 +407,7 @@ phax prune --all --yes
 
 ## `phax cost`
 
-- **Usage:** `phax cost [SUBCOMMAND]`
+- **Usage:** `phax cost <SUBCOMMAND>`
 
 phax cost groups the commands for the runs' cost ledgers. Every run keeps cost-ledger.json in its run folder, with one entry per Claude invocation, whether a phase turn, a fix attempt, a handoff generation, a compliance review or a code review. Each entry holds the invocation's own API-list cost, its tokens per model, its agent duration, its end time and its subscription-window samples.
 
@@ -743,7 +743,7 @@ phax review-code usage-cli --headless
 
 ## `phax finding`
 
-- **Usage:** `phax finding [SUBCOMMAND]`
+- **Usage:** `phax finding <SUBCOMMAND>`
 
 Read the findings of a run's reviews and their fates
 
@@ -1118,7 +1118,7 @@ phax architecture src/core/billing/totals.ts
 
 ## `phax handoff`
 
-- **Usage:** `phax handoff [SUBCOMMAND]`
+- **Usage:** `phax handoff <SUBCOMMAND>`
 
 Before a phase's handoff turn, phax writes a draft to .phax-context/handoff.json that lists every deviation of the phase's file reconciliation. It also writes a copy of that reconciliation as .phax-context/file-reconciliation.json. These commands fill and check the draft, and read only those two files of the phase worktree they run in. Outside a phase worktree, or with no reconciliation in it, each command exits 1 and says that it works on a phase worktree's handoff draft and reconciliation.
 
@@ -1479,7 +1479,7 @@ phax reset-phase usage-cli phase-02 --yes
 
 ## `phax agent`
 
-- **Usage:** `phax agent [SUBCOMMAND]`
+- **Usage:** `phax agent <SUBCOMMAND>`
 
 Inspect and manage model routing and provider configuration
 
@@ -1530,7 +1530,7 @@ Exit codes:
 
 ## `phax agent setup`
 
-- **Usage:** `phax agent setup [SUBCOMMAND]`
+- **Usage:** `phax agent setup <SUBCOMMAND>`
 
 Set up provider integrations
 
@@ -1555,7 +1555,7 @@ Exit codes:
 
 ## `phax security`
 
-- **Usage:** `phax security [SUBCOMMAND]`
+- **Usage:** `phax security <SUBCOMMAND>`
 
 Run the security-related commands
 
@@ -1575,7 +1575,7 @@ Exit codes:
 
 ## `phax skills`
 
-- **Usage:** `phax skills [SUBCOMMAND]`
+- **Usage:** `phax skills <SUBCOMMAND>`
 
 Manage PHAX skills
 
@@ -1602,7 +1602,7 @@ Exit codes:
 
 ## `phax schema`
 
-- **Usage:** `phax schema [SUBCOMMAND]`
+- **Usage:** `phax schema <SUBCOMMAND>`
 
 Upgrade the configuration layers to the running phax
 
@@ -1623,7 +1623,7 @@ Exit codes:
 
 ## `phax artifact`
 
-- **Usage:** `phax artifact [SUBCOMMAND]`
+- **Usage:** `phax artifact <SUBCOMMAND>`
 
 phax artifact groups the commands that inspect and transition the lifecycle status of a spec under docs/specs/ or a plan under docs/plans/. A spec is Draft, Approved, Abandoned or Completed, and a plan can also be Stale. Abandoned and Completed are terminal, so a transition to either moves the file into the artifact's archive/ subdirectory.
 
@@ -2003,7 +2003,7 @@ phax artifact revise docs/specs/2610271505-artifact-revise.md --amendment - --by
 
 ## `phax artifact new`
 
-- **Usage:** `phax artifact new [SUBCOMMAND]`
+- **Usage:** `phax artifact new <SUBCOMMAND>`
 
 phax artifact new groups the commands that create a Draft spec or plan named from the current UTC minute. A spec is named <YYMMDDHHMM>-<slug>.md and a plan <YYMMDDHHMM>-<slug>-plan.md. The instant is captured when the command runs, so it is never chosen or backdated.
 
@@ -2242,7 +2242,7 @@ phax artifact migrate-documents --gate-profile standard
 
 ## `phax plans`
 
-- **Usage:** `phax plans [SUBCOMMAND]`
+- **Usage:** `phax plans <SUBCOMMAND>`
 
 phax plans groups the commands that report on plans. lint reports the mechanical defects of a single plan, and overview lays a plan out phase by phase, with its planned files by architecture part, its test lines and the coverage of its source spec's criteria. estimate gives a plan's API-list cost and its fit in the subscription windows, status reports the staleness of Approved plans against their recorded approval, and overlap reports the file overlap between plans.
 
@@ -2509,7 +2509,7 @@ phax plans estimate docs/plans/2609101200-foo-plan.md --no-probe --json
 
 ## `phax records`
 
-- **Usage:** `phax records [SUBCOMMAND]`
+- **Usage:** `phax records <SUBCOMMAND>`
 
 Manage phax run records
 
