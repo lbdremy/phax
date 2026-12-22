@@ -1,0 +1,11 @@
+{
+  "$schema": "https://docs.phax.run/schemas/spec-approval-record/0.25.0.json",
+  "artifact": "docs/specs/2612221348-next-steps-as-data.md",
+  "specFingerprint": "c92362271361591d7a85084458e1d2f3d95e8afd612f453c6516bf753726cdc5",
+  "approvedAt": "2026-12-22T14:41:42.436Z",
+  "baseline": "8c74e24c0017332dd0180310a77291934b96f46b",
+  "approvedBy": {
+    "kind": "operator",
+    "name": "Rémy Loubradou"
+  }
+}
