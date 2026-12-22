@@ -265,6 +265,10 @@ Given a phax build with this change, when `phax --json-schema` and `phax resume 
 
 ## 9. Open questions
 
+None.
+
+## 9b. Arbitrated questions
+
 ### q-where — Where do the steps live on a failure: in each failure's declared `fields`, in a common `next` key on the error line (and on each answer), or in both?
 
 - common-key — A common `next` key on the error line beside `fields`, and on each affected answer or outcome — abandons: A failure's `--json-schema` entry no longer says by itself which failures can carry steps: `next` is declared once, for every error line.
@@ -273,12 +277,18 @@ Given a phax build with this change, when `phax --json-schema` and `phax resume 
 
 Recommendation: common-key — An agent should read `next` in the same place on every line without knowing the failure's tag. Losing per-failure declaration costs little: `next` is always present and `[]` means no command.
 
+Decision: common-key — by operator (Rémy Loubradou), 2026-12-22
+Why: An agent should read `next` in the same place on every line without knowing the failure's tag. Losing per-failure declaration costs little: `next` is always present and `[]` means no command. Advocate: The strongest case for per-failure: each failure's `--json-schema` entry would state exactly which failures can carry steps and what they look like, so a contract reader knows the remedy shape of a failure before it ever happens. Principles: S1, S4. Reversibility: costly. Revised: none.
+
 ### q-hole — How is a step shaped when it needs a value only the caller knows, or that phax could not read?
 
 - text-only — `argv` null, with the missing value named in `why` — abandons: Mechanical completion: an agent that knows the value still has to compose the command from the sentence.
 - named-hole — `argv` elements are a string or a `{ "hole": "phase", "expects": "a phase id" }` object the caller fills — abandons: `argv` as a plain string array that runs as is: every reader must handle mixed elements, even though holes are rare.
 
 Recommendation: text-only — Holes are rare once phax fills what it knows (the decide call's own `--by`, the recorded phase). `argv: null` is needed anyway for steps that are no command at all, so text-only adds no second shape.
+
+Decision: text-only — by operator (Rémy Loubradou), 2026-12-22
+Why: Holes are rare once phax fills what it knows (the decide call's own `--by`, the recorded phase). `argv: null` is needed anyway for steps that are no command at all, so text-only adds no second shape. Advocate: The strongest case for named-hole: an agent that knows the missing value could fill the hole mechanically and run the step, instead of composing a command from a sentence, which is the very parsing this spec exists to remove. Principles: S1, S5. Reversibility: costly. Revised: none.
 
 ### q-schema — Do message lines, the error line among them, gain a `$schema` like the published documents, under the format-stability promise?
 
@@ -288,6 +298,9 @@ Recommendation: text-only — Holes are rare once phax fills what it knows (the 
 
 Recommendation: all-lines — This change alters the error line's shape. phax's rule is that every document it publishes names its format, and a stderr log is read long after the binary that wrote it has changed. The bytes on progress notes are the acceptable loss.
 
+Decision: all-lines — by operator (Rémy Loubradou), 2026-12-22
+Why: This change alters the error line's shape. phax's rule is that every document it publishes names its format, and a stderr log is read long after the binary that wrote it has changed. The bytes on progress notes are the acceptable loss. Advocate: The strongest case for none: progress notes stream constantly during long runs, and a sixty-character URL on each is noise for every reader, while the catalogue's version already pins the contract for anyone who needs it. Principles: S1, S2. Reversibility: costly. Revised: none.
+
 ### q-order — When several ways on apply (resume, or correct the acceptance test and resume with `--skip-acceptance`), how is the recommended one marked?
 
 - first-recommended — An ordered list; the first step is the recommended one — abandons: A machine-readable difference between an alternative ('or…') and a step that must follow another ('then…'): only `why` says which.
@@ -295,6 +308,9 @@ Recommendation: all-lines — This change alters the error line's shape. phax's 
 - ways — A list of ways, each an ordered sequence of steps, with the first way recommended — abandons: A flat list: every reader walks two levels for what is, in most cases, one step.
 
 Recommendation: first-recommended — Today's what's-next lists are flat and ordered. Most have one or two steps, and 'then' sequences are at most two long. Keeping the operator's two-key step matters more than encoding 'then' versus 'or', which `why` already says.
+
+Decision: first-recommended — by operator (Rémy Loubradou), 2026-12-22
+Why: Today's what's-next lists are flat and ordered. Most have one or two steps, and 'then' sequences are at most two long. Keeping the operator's two-key step matters more than encoding 'then' versus 'or', which `why` already says. Advocate: The strongest case for ways: an agent could tell an alternative from a follow-up mechanically, instead of reading `why` to learn that the third step only makes sense after the second. Principles: S1, S5. Reversibility: costly. Revised: none.
 
 ### q-terminal — Is a step whose command hands the terminal to a session (`phax enter-phase`, `phax open`, `phax shell`, interactive `phax artifact decide`) marked as such?
 
@@ -304,6 +320,9 @@ Recommendation: first-recommended — Today's what's-next lists are flat and ord
 
 Recommendation: contract — Whether a command takes the terminal is a fact about the command, so it belongs in the command's contract. The step stays the operator's `{ argv, why }`. The catalogue is read once per session, not once per step.
 
+Decision: contract — by operator (Rémy Loubradou), 2026-12-22
+Why: Whether a command takes the terminal is a fact about the command, so it belongs in the command's contract. The step stays the operator's `{ argv, why }`. The catalogue is read once per session, not once per step. Advocate: The strongest case for flag: the agent sees on the step itself whether it can run it, with no catalogue lookup, so it never attempts a step that was not its to run. Principles: S1, S4. Reversibility: cheap. Revised: none.
+
 ### q-scope — Which remedies become steps in this change: every remedy, follow-up and what's-next line today that names a phax command, or only those of the run commands and the artifact lifecycle?
 
 - every-command — Every remedy and follow-up that names a phax command, across all commands, found by reading every `failWithFollowUps` call and `help:` line — abandons: A small plan: the inventory touches about a hundred remedy sentences across many command families.
@@ -311,9 +330,8 @@ Recommendation: contract — Whether a command takes the terminal is a fact abou
 
 Recommendation: every-command — `next` is only worth reading if `[]` reliably means no command. The work is a mechanical inventory that the plan can split into phases by command family.
 
-## 9b. Arbitrated questions
-
-None.
+Decision: every-command — by operator (Rémy Loubradou), 2026-12-22
+Why: `next` is only worth reading if `[]` reliably means no command. The work is a mechanical inventory that the plan can split into phases by command family. Advocate: The strongest case for run-and-artifact: a spec bounded to a few command families stays small and reviewable, while an inventory of about a hundred remedy sentences risks an unfinishable plan. Principles: S1, S5. Reversibility: cheap. Revised: none.
 
 ## 10. Implementation-planning note
 
@@ -346,3 +364,12 @@ Reader: An agent author or script writer who drives phax and wants to act on its
 
 Example: phax artifact approve docs/specs/2611011200-garden-sync.md --by operator --json 2> >(jq -c 'select(.kind == "error") | .next[0].argv')
 ["phax","artifact","decide","docs/specs/2611011200-garden-sync.md"]
+
+## 12. Decision log
+
+- 2026-12-22 q-where decided common-key — operator (Rémy Loubradou)
+- 2026-12-22 q-hole decided text-only — operator (Rémy Loubradou)
+- 2026-12-22 q-schema decided all-lines — operator (Rémy Loubradou)
+- 2026-12-22 q-order decided first-recommended — operator (Rémy Loubradou)
+- 2026-12-22 q-terminal decided contract — operator (Rémy Loubradou)
+- 2026-12-22 q-scope decided every-command — operator (Rémy Loubradou)

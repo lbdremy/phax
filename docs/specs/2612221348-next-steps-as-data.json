@@ -346,7 +346,8 @@
       ]
     }
   ],
-  "openQuestions": [
+  "openQuestions": [],
+  "arbitratedQuestions": [
     {
       "id": "q-where",
       "question": "Where do the steps live on a failure: in each failure's declared `fields`, in a common `next` key on the error line (and on each answer), or in both?",
@@ -368,7 +369,29 @@
         }
       ],
       "recommendation": "common-key",
-      "rationale": "An agent should read `next` in the same place on every line without knowing the failure's tag. Losing per-failure declaration costs little: `next` is always present and `[]` means no command."
+      "rationale": "An agent should read `next` in the same place on every line without knowing the failure's tag. Losing per-failure declaration costs little: `next` is always present and `[]` means no command.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "common-key",
+        "abandoned": [
+          "per-failure",
+          "both"
+        ],
+        "why": "An agent should read `next` in the same place on every line without knowing the failure's tag. Losing per-failure declaration costs little: `next` is always present and `[]` means no command.",
+        "advocate": "The strongest case for per-failure: each failure's `--json-schema` entry would state exactly which failures can carry steps and what they look like, so a contract reader knows the remedy shape of a failure before it ever happens.",
+        "principles": [
+          "S1",
+          "S4"
+        ],
+        "reversibility": "costly",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-22T14:18:10.280Z",
+        "revised": []
+      },
+      "history": []
     },
     {
       "id": "q-hole",
@@ -386,7 +409,28 @@
         }
       ],
       "recommendation": "text-only",
-      "rationale": "Holes are rare once phax fills what it knows (the decide call's own `--by`, the recorded phase). `argv: null` is needed anyway for steps that are no command at all, so text-only adds no second shape."
+      "rationale": "Holes are rare once phax fills what it knows (the decide call's own `--by`, the recorded phase). `argv: null` is needed anyway for steps that are no command at all, so text-only adds no second shape.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "text-only",
+        "abandoned": [
+          "named-hole"
+        ],
+        "why": "Holes are rare once phax fills what it knows (the decide call's own `--by`, the recorded phase). `argv: null` is needed anyway for steps that are no command at all, so text-only adds no second shape.",
+        "advocate": "The strongest case for named-hole: an agent that knows the missing value could fill the hole mechanically and run the step, instead of composing a command from a sentence, which is the very parsing this spec exists to remove.",
+        "principles": [
+          "S1",
+          "S5"
+        ],
+        "reversibility": "costly",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-22T14:18:10.280Z",
+        "revised": []
+      },
+      "history": []
     },
     {
       "id": "q-schema",
@@ -409,7 +453,29 @@
         }
       ],
       "recommendation": "all-lines",
-      "rationale": "This change alters the error line's shape. phax's rule is that every document it publishes names its format, and a stderr log is read long after the binary that wrote it has changed. The bytes on progress notes are the acceptable loss."
+      "rationale": "This change alters the error line's shape. phax's rule is that every document it publishes names its format, and a stderr log is read long after the binary that wrote it has changed. The bytes on progress notes are the acceptable loss.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "all-lines",
+        "abandoned": [
+          "error-only",
+          "none"
+        ],
+        "why": "This change alters the error line's shape. phax's rule is that every document it publishes names its format, and a stderr log is read long after the binary that wrote it has changed. The bytes on progress notes are the acceptable loss.",
+        "advocate": "The strongest case for none: progress notes stream constantly during long runs, and a sixty-character URL on each is noise for every reader, while the catalogue's version already pins the contract for anyone who needs it.",
+        "principles": [
+          "S1",
+          "S2"
+        ],
+        "reversibility": "costly",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-22T14:18:10.280Z",
+        "revised": []
+      },
+      "history": []
     },
     {
       "id": "q-order",
@@ -432,7 +498,29 @@
         }
       ],
       "recommendation": "first-recommended",
-      "rationale": "Today's what's-next lists are flat and ordered. Most have one or two steps, and 'then' sequences are at most two long. Keeping the operator's two-key step matters more than encoding 'then' versus 'or', which `why` already says."
+      "rationale": "Today's what's-next lists are flat and ordered. Most have one or two steps, and 'then' sequences are at most two long. Keeping the operator's two-key step matters more than encoding 'then' versus 'or', which `why` already says.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "first-recommended",
+        "abandoned": [
+          "flag",
+          "ways"
+        ],
+        "why": "Today's what's-next lists are flat and ordered. Most have one or two steps, and 'then' sequences are at most two long. Keeping the operator's two-key step matters more than encoding 'then' versus 'or', which `why` already says.",
+        "advocate": "The strongest case for ways: an agent could tell an alternative from a follow-up mechanically, instead of reading `why` to learn that the third step only makes sense after the second.",
+        "principles": [
+          "S1",
+          "S5"
+        ],
+        "reversibility": "costly",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-22T14:18:10.280Z",
+        "revised": []
+      },
+      "history": []
     },
     {
       "id": "q-terminal",
@@ -455,7 +543,29 @@
         }
       ],
       "recommendation": "contract",
-      "rationale": "Whether a command takes the terminal is a fact about the command, so it belongs in the command's contract. The step stays the operator's `{ argv, why }`. The catalogue is read once per session, not once per step."
+      "rationale": "Whether a command takes the terminal is a fact about the command, so it belongs in the command's contract. The step stays the operator's `{ argv, why }`. The catalogue is read once per session, not once per step.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "contract",
+        "abandoned": [
+          "flag",
+          "unmarked"
+        ],
+        "why": "Whether a command takes the terminal is a fact about the command, so it belongs in the command's contract. The step stays the operator's `{ argv, why }`. The catalogue is read once per session, not once per step.",
+        "advocate": "The strongest case for flag: the agent sees on the step itself whether it can run it, with no catalogue lookup, so it never attempts a step that was not its to run.",
+        "principles": [
+          "S1",
+          "S4"
+        ],
+        "reversibility": "cheap",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-22T14:18:10.280Z",
+        "revised": []
+      },
+      "history": []
     },
     {
       "id": "q-scope",
@@ -473,10 +583,30 @@
         }
       ],
       "recommendation": "every-command",
-      "rationale": "`next` is only worth reading if `[]` reliably means no command. The work is a mechanical inventory that the plan can split into phases by command family."
+      "rationale": "`next` is only worth reading if `[]` reliably means no command. The work is a mechanical inventory that the plan can split into phases by command family.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "every-command",
+        "abandoned": [
+          "run-and-artifact"
+        ],
+        "why": "`next` is only worth reading if `[]` reliably means no command. The work is a mechanical inventory that the plan can split into phases by command family.",
+        "advocate": "The strongest case for run-and-artifact: a spec bounded to a few command families stays small and reviewable, while an inventory of about a hundred remedy sentences risks an unfinishable plan.",
+        "principles": [
+          "S1",
+          "S5"
+        ],
+        "reversibility": "cheap",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-22T14:18:10.280Z",
+        "revised": []
+      },
+      "history": []
     }
   ],
-  "arbitratedQuestions": [],
   "planningNote": {
     "settled": [
       "A next step is `{ argv, why }`. `argv` is a string array starting with `phax`, or null. No shell string appears anywhere in the data.",
