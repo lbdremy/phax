@@ -1,8 +1,11 @@
 ---
-status: Draft
+status: Approved
 date: 2026-12-22
 audience: implementation planning with Claude Code
 scope: functional behavior and consumption surface
+approved:
+  date: 2026-12-22
+  baseline: d482ea9
 ---
 # Run robustness: stop where it should, say why
 
