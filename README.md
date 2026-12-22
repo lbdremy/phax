@@ -464,7 +464,7 @@ phax path <run>                 # the final worktree's path
 phax review-handoff <run>       # write review-handoff.md and the reconciliation again
 ```
 
-`review-code` starts from the reconciliation and the compliance findings rather than from a blank prompt. It follows the `phax-review` skill, so it uses the change before it reads the code, and it works from the user inward. It looks for what the run's tests cannot catch, and each finding names why the tests missed it. A copy of the skill at `.claude/skills/phax-review/SKILL.md` on the run's branch replaces the bundled skill. Running `review-code` again resumes the session, and `--new-session` starts over. Its model is `review.code` in `phax.json`, which is `claude-opus-5-5` at `high` effort by default. `--model` and `--effort` choose another.
+`review-code` starts from the reconciliation and the compliance findings rather than from a blank prompt. It follows the `phax-review` skill, so it uses the change before it reads the code, and it works from the user inward. It looks for what the run's tests cannot catch, and each finding names why the tests missed it. A copy of the skill at `.claude/skills/phax-review/SKILL.md` on the run's branch replaces the bundled skill. When you run `review-code` again, it resumes the same session, and `--new-session` starts over instead. The review runs on the model that `review.code` names in `phax.json`, which is `claude-opus-5-6` at `high` effort by default. `--model` and `--effort` choose another model and effort.
 
 `phax review-code <run> --headless` runs that review without a person. It follows the same skill in a read-only session, with its reading tools and a read-only `git`, and it answers with its final message. phax writes the findings to `code-review.json`. Each finding has a severity, a file and line, a lens, an escape, a criterion and a suggestion.
 
@@ -489,7 +489,7 @@ The compliance review changes nothing. `phax publish-pr <run>` writes a short de
 - The review notes.
 - Where to read the full review handoff, `~/.phax/runs/<namespace>.<name>/review-handoff.md`, on the machine that ran the run.
 
-When the description is too long, `publish-pr` cuts the unexplained deviations first, then the attention points, the deferred findings, the open findings, and last the review notes. With `publish.auto` on, `phax finding fix`, `dismiss` and `defer` then comment on the pull request, as docs/findings.md describes. A review run by hand never updates an open pull request. The compliance review's model is `review.compliance`, which is `claude-sonnet-5-5` at `medium` by default. `publish-pr` needs a GitHub remote and an authenticated `gh`. The remote, the base branch and the title are set under `publish`.
+When the description is too long, `publish-pr` cuts the unexplained deviations first. Then it cuts the attention points, the deferred findings and the open findings, and it cuts the review notes last. With `publish.auto` on, `phax finding fix`, `dismiss` and `defer` then comment on the pull request, as docs/findings.md describes. A review that you run by hand never updates an open pull request. The compliance review runs on the model that `review.compliance` names, which is `claude-sonnet-5-6` at `medium` by default. `publish-pr` needs a GitHub remote and an authenticated `gh`, and the remote, the base branch and the title are set under `publish`.
 
 The description ends with a phax footer, for example:
 
