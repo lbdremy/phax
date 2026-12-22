@@ -1,0 +1,577 @@
+{
+  "$schema": "https://docs.phax.run/schemas/spec-document/0.32.0.json",
+  "kind": "spec",
+  "title": "Small fixes for 0.52.0: a moved format's coverage, a null tag's refusal, required subcommands, a versioned plan auditor",
+  "ground": [
+    {
+      "path": "docs/briefs/small-fixes-0-52.md",
+      "note": "The brief: five fixes, each with a direction from NEXT_STEPS."
+    },
+    {
+      "path": "NEXT_STEPS.md",
+      "note": "The holiday queue (small-fixes-0-52 first, so later runs fail at the gate rather than the rehearsal) and the four follow-up items this spec turns into requirements."
+    },
+    {
+      "path": "tests/unit/behaviourCorpus/coverage.test.ts",
+      "note": "latestRelease returns the highest release-named snapshot and reads next only when a format has no release; every coverage check (paths, constraints, $schema reading, encode cases) reads that one snapshot."
+    },
+    {
+      "path": "scripts/release.sh",
+      "note": "--rehearse cuts the release in place (next snapshots renamed), runs tests/unit/schemasPackage and tests/unit/site, then opens the next minor and runs tests/unit; it refuses a dirty tree."
+    },
+    {
+      "path": ".github/workflows/ci.yml",
+      "note": "The Release rehearsal is CI's last step, after the gate-equivalent steps."
+    },
+    {
+      "path": "phax.json",
+      "note": "The standard gate profile runs pnpm test (with a partial form pnpm test <files> / --changed); phax.json is a protected file."
+    },
+    {
+      "path": "tests/behaviourCorpus/corpus.ts",
+      "note": "shapeAt reads a case captured as next as next until its release is cut."
+    },
+    {
+      "path": "src/schemas/refusal/adapter.ts",
+      "note": "The search tree registers a member's non-optional `null` property as a tag; tagRefusals emits `Expected null` for any other value at that key, ahead of the other member's deeper refusal."
+    },
+    {
+      "path": "src/schemas/costLedger.ts",
+      "note": "Cost-ledger entries are a union of a phase entry (phase: PhaseId, refusalLabel PhaseId) and a run entry (phase: null)."
+    },
+    {
+      "path": "tests/behaviourCorpus/cases/formats/cost-ledger.json",
+      "note": "Three cases capture `entries.0.phase: Expected null, actual …` (\"\" and 42)."
+    },
+    {
+      "path": "tests/behaviourCorpus/cases/formats/decision-record-manifest.json",
+      "note": "Two cases capture `commit: Expected null, actual \"\"`: the same null-tag rule."
+    },
+    {
+      "path": "tests/behaviourCorpus/cases/formats/handoff-findings.json",
+      "note": "One case captures `findings.0.deviation: Expected null, actual \"renamed\"`: the same rule."
+    },
+    {
+      "path": "src/cli/commandLibrary/contract/usage.ts",
+      "note": "The generator writes subcommand_required=#true on a group unless the program sets usage.groups to plain."
+    },
+    {
+      "path": "src/cli/definitions/program.ts",
+      "note": "phax's program sets groups: \"plain\", so phax.usage.kdl carries no subcommand_required."
+    },
+    {
+      "path": "tests/integration/usageSpecDeclarations.test.ts",
+      "note": "Pins today's behaviour: \"declares no subcommand_required: the program writes its groups plainly\"."
+    },
+    {
+      "path": "docs/cli/reference.md",
+      "note": "Writes `phax agent [SUBCOMMAND]`, `phax cost [SUBCOMMAND]`, `phax finding [SUBCOMMAND]`, `phax handoff [SUBCOMMAND]`."
+    },
+    {
+      "path": "src/app/planAuditor.ts",
+      "note": "Sends makePlanAuditRequest(phases) unversioned and decodes the answer with decodePlanAuditResponse."
+    },
+    {
+      "path": "src/schemas/planAudit.ts",
+      "note": "The answer schema: { findings: [{ message, phases }] }, no $schema."
+    },
+    {
+      "path": "src/app/architectureProvider.ts",
+      "note": "The model to follow: the request is stamped with withSchemaUrl, the answer read with readArchitectureReport."
+    },
+    {
+      "path": "src/schemas/persisted.ts",
+      "note": "readReport: no $schema, another format, a newer or an older stamp are each refused, with describeReportError naming the URL phax reads."
+    },
+    {
+      "path": "src/domain/plan/lint.ts",
+      "note": "auditorFailureFinding turns any auditor failure into one advisory warning `the plan auditor failed: …`."
+    },
+    {
+      "path": "README.md",
+      "note": "The Plan auditor section documents the request {\"phases\": [{\"id\", \"files\"}]} and answer {\"findings\": [...]}."
+    },
+    {
+      "path": "examples/hello-world/audit-plan.mjs",
+      "note": "The example auditor reads phases and prints {findings} with no $schema."
+    },
+    {
+      "path": ".claude/skills/guard-lifts/SKILL.md",
+      "note": "A new format id trips BRIDGE_ONLY_DECODERS; a new schemas-package module trips CLOSURE_SRC_ALLOWLIST; both are lifted before the run."
+    },
+    {
+      "path": "src/domain/config/mergeLayers.ts",
+      "note": "mergeConfigLayers does not carry `do` when an overlay is loaded."
+    },
+    {
+      "path": "src/app/loadConfig.ts",
+      "note": "loadConfig re-adds phax.json's `do` to config.raw after the merge, so do.maxFiles holds with an overlay."
+    },
+    {
+      "path": "tests/unit/loadConfig.test.ts",
+      "note": "Pins that do.maxFiles holds with a phax.local.json overlay and that an overlay carrying `do` is refused (`do: is unexpected`)."
+    },
+    {
+      "path": "src/schemas/phaxConfigFormat.ts",
+      "note": "The do key's description: \"Accepted in phax.json only: a user overlay that carries it is refused.\""
+    }
+  ],
+  "context": "The operator will start a queue of runs over the 2026-12-23 to 2027-01-04 holidays and will not be watching them. This spec is the first of those runs. Each fix was checked against the code on 2026-12-22.\n\nFix 1 (corpus coverage of a moved format). The behaviour corpus coverage test checks that a format's accepted current cases set every property path of its latest snapshot. It also checks that every constraint of that snapshot has a refused current case, and that a format phax writes has encode cases setting every path. It picks the latest snapshot as the highest release-named one, and reads `next` only when a format has no release yet. A run that moves a format adds a `next` snapshot beside the released ones. The test keeps reading the previous release and passes. CI's last step, the release rehearsal (`scripts/release.sh --rehearse`), renames `next` to the opened release. The unit tests then see the new shape for the first time and fail. This is how #271 and #275 failed (a nested `by.grant`, `acceptance`, `stop`) and how #343 failed (`records.destination.acknowledgedUnknownVisibility`). #343 also failed on its `parseDocument` suite, which assumed every format accepts its package's version, and that failure only shows after the opening. The test file is not protected. Still open.\n\nFix 2 (a refusal that reads `Expected null`). A cost-ledger entry is a union of a phase entry (`phase` is a PhaseId, labelled `PhaseId`) and a run-level entry (`phase: null`). The refusal adapter rebuilds Effect 3's search tree, which treats a member's required `null` property as a tag. So a bad `entries[].phase` refuses first as `entries.0.phase: Expected null, actual \"\"` (or `actual 42`), and the phase entry's own label never shows. The brief calls this a nullable union. Strictly it is a null tag between union members, but the effect is the same. The same rule produces `commit: Expected null, actual \"\"` in decision-record-manifest and `findings.0.deviation: Expected null, actual \"renamed\"` in handoff-findings. Still open.\n\nFix 3 (a group's subcommand shown as optional). The usage-spec generator writes `subcommand_required=#true` on a group by default. phax's program opts out with `groups: \"plain\"`, so phax.usage.kdl has none. As a result, docs/cli/reference.md and the README write `phax agent [SUBCOMMAND]`, while phax refuses a group called alone. An integration test pins the plain writing. Still open.\n\nFix 4 (the plan auditor is unversioned). On 2026-10-06 the author decided that every JSON document crossing a provider boundary carries `$schema`, requests and answers alike, and that an answer without one is refused. The architecture provider follows that rule: its request is stamped `architecture-request`, and its answer is read as `architecture-report`, which refuses a missing `$schema`, another format, a newer stamp and an older one. The plan auditor, the advisory check of `phax plans lint`, still receives `{\"phases\": [...]}` and answers `{\"findings\": [...]}` with no `$schema`. Any failure of the auditor becomes one advisory warning, `the plan auditor failed: …`. Still open.\n\nFix 5 (`do.maxFiles` with a user overlay). Already fixed. Dropped from this spec. The merge leaves `do` out, but loading the configuration re-adds phax.json's `do` afterwards. So `do.maxFiles` set in phax.json holds when phax.local.json is loaded. An overlay that carries `do` is refused, and the key's documentation says exactly that. tests/unit/loadConfig.test.ts pins both behaviours.",
+  "problem": "Three run pull requests (#271, #275, #343) passed every gate and then failed in CI at the release rehearsal. Each needed a person to add the missing corpus cases. For an unattended holiday queue, a failure the phase's own gate cannot see is the worst kind: the run reports green, and the pull request sits red until someone looks. The gate is blind because the coverage test never reads the shape the phase just wrote.\n\nThe other three items are smaller. Each breaks a contract phax already states. A refusal is meant to name what the key accepts, but a bad phase id in a cost ledger is refused as `Expected null`, which tells the reader nothing. The generated reference says a group's subcommand is optional, when phax refuses a group called alone. And the plan auditor is the last provider boundary still unversioned, against a recorded decision, so an auditor written for one shape cannot tell which shape phax sends, and phax cannot tell which shape the auditor answered.",
+  "productGoal": {
+    "statement": "A phase that moves a format fails its own gate when the new shape lacks corpus cases, so the run's pull request no longer fails only at the release rehearsal. A refusal at a key that one union member declares null names what the other member expects there. The generated CLI spec, reference and README show a group's subcommand as required. The plan auditor's request and answer each carry a versioned `$schema`, and an answer without one is refused as the other provider answers are.",
+    "guidingRule": "Whatever the release rehearsal or a reader would find wrong later, the phase's gate or the first line phax prints finds now."
+  },
+  "terminology": [
+    {
+      "term": "format",
+      "definition": "A persisted or provider-boundary JSON document kind phax names by id in its `$schema` URL (`https://docs.phax.run/schemas/<format-id>/<X.Y.Z>.json`)."
+    },
+    {
+      "term": "released snapshot",
+      "definition": "A format's committed JSON Schema named by a release (`packages/schemas/snapshots/<format-id>/<X.Y.Z>.schema.json`)."
+    },
+    {
+      "term": "`next` snapshot",
+      "definition": "A format's committed JSON Schema for the shape the opened, not yet cut, release introduces (`…/<format-id>/next.schema.json`). The release cut renames it to the release."
+    },
+    {
+      "term": "moved format",
+      "definition": "A format that has at least one released snapshot and also a `next` snapshot: the open release changes its shape."
+    },
+    {
+      "term": "coverage check",
+      "definition": "The behaviour corpus coverage test. It holds a format's corpus cases to its snapshot: accepted current cases set every property path, every constraint has a refused current case, and where phax writes the format, its encode cases set every path."
+    },
+    {
+      "term": "current case",
+      "definition": "A corpus case under a format's `current` list. Its accepted shape is `next` until the release its `$schema` names is cut, and that release afterwards."
+    },
+    {
+      "term": "null tag",
+      "definition": "A required key that one member of a union of objects declares as `null` while another member declares it with a non-null type (a cost-ledger entry's `phase`)."
+    },
+    {
+      "term": "refusal line",
+      "definition": "The one line phax prints for a value a schema refuses: `<path>: Expected <label>, actual <value>`."
+    },
+    {
+      "term": "group",
+      "definition": "A command that only holds subcommands (`phax agent`, `phax cost`, `phax finding`, `phax handoff`, …) and is refused when called alone."
+    },
+    {
+      "term": "plan auditor",
+      "definition": "The command phax.json registers under `planAuditor.command`. `phax plans lint` spawns it once with the plan's projection on stdin and reports its findings as advisory warnings."
+    }
+  ],
+  "requirements": [
+    {
+      "id": "cov-next-paths",
+      "title": "A moved format's paths are covered at the gate",
+      "pattern": "event",
+      "statement": "WHEN a format has a `next` snapshot beside a released one THE coverage check SHALL fail unless the accepted current cases of the `next` shape together set every property path that snapshot declares, naming the format, `next` and each unset path."
+    },
+    {
+      "id": "cov-next-constraints",
+      "title": "A moved format's constraints are covered at the gate",
+      "pattern": "event",
+      "statement": "WHEN a format has a `next` snapshot beside a released one THE coverage check SHALL fail unless every constraint of that snapshot has a refused current case, refused at the path it names, naming the format, `next` and each uncovered constraint."
+    },
+    {
+      "id": "cov-next-encode",
+      "title": "A moved written format's encode cases are covered at the gate",
+      "pattern": "optional",
+      "statement": "WHERE phax writes a format that has a `next` snapshot beside a released one THE coverage check SHALL fail unless the format's encode cases together set every property path of the `next` snapshot, naming the format, `next` and each unset path."
+    },
+    {
+      "id": "cov-in-gate",
+      "title": "The phase's own gate runs the check",
+      "pattern": "ubiquitous",
+      "statement": "The standard gate profile of this repository SHALL run the coverage check on every phase that adds or changes a `next` snapshot, so that such a phase fails its own gate on the findings above instead of the pull request failing at the release rehearsal."
+    },
+    {
+      "id": "cov-released-kept",
+      "title": "Released snapshots stay checked",
+      "pattern": "ubiquitous",
+      "statement": "The coverage check SHALL keep holding each format's current cases to its latest released snapshot as it does today, and SHALL pass on a tree in which no format has a `next` snapshot."
+    },
+    {
+      "id": "ref-null-tag",
+      "title": "A null tag's refusal names the non-null member",
+      "pattern": "unwanted",
+      "statement": "IF a value at a null tag is neither null nor accepted by the member that declares the key non-null THEN the refusal line SHALL name that member's label for the key (its refusal label when it carries one, as `PhaseId`), never `null` alone."
+    },
+    {
+      "id": "ref-others-unchanged",
+      "title": "Other refusals are unchanged",
+      "pattern": "ubiquitous",
+      "statement": "The system SHALL print every refusal line that the null-tag rule does not reach exactly as it prints it today."
+    },
+    {
+      "id": "ref-corpus",
+      "title": "The corpus records the new lines",
+      "pattern": "ubiquitous",
+      "statement": "The behaviour corpus SHALL capture the new refusal line for every case, current or frozen, whose line the null-tag rule changes, including the cost-ledger, decision-record-manifest and handoff-findings cases that read `Expected null` today."
+    },
+    {
+      "id": "usage-required",
+      "title": "Groups require a subcommand in the usage spec",
+      "pattern": "ubiquitous",
+      "statement": "The usage spec phax prints with `phax --usage` and commits as phax.usage.kdl SHALL write `subcommand_required=#true` on every group, nested groups included, and on no command that is not a group."
+    },
+    {
+      "id": "usage-docs",
+      "title": "The generated reference shows the subcommand as required",
+      "pattern": "event",
+      "statement": "WHEN the CLI reference and the README's command list are regenerated from the usage spec THE system SHALL show each group's subcommand as required rather than as the optional `[SUBCOMMAND]`."
+    },
+    {
+      "id": "audit-request",
+      "title": "The auditor's request is versioned",
+      "pattern": "event",
+      "statement": "WHEN `phax plans lint` spawns the plan auditor THE system SHALL write on its stdin a request whose `$schema` names the `plan-audit-request` format at its current stamp, beside `phases`, and no other key."
+    },
+    {
+      "id": "audit-answer-read",
+      "title": "A versioned answer is read as today",
+      "pattern": "event",
+      "statement": "WHEN the plan auditor answers a document whose `$schema` names `plan-audit-report` at a stamp from the format's current stamp up to the running release, and the document decodes, THE system SHALL report each of its findings as an advisory warning naming the phases it concerns."
+    },
+    {
+      "id": "audit-answer-unversioned",
+      "title": "An unversioned answer is refused",
+      "pattern": "unwanted",
+      "statement": "IF the plan auditor's answer carries no `$schema` THEN `phax plans lint` SHALL report exactly one advisory warning saying the answer lacks `$schema` and naming the `plan-audit-report` URL phax reads, and SHALL report none of the answer's findings."
+    },
+    {
+      "id": "audit-answer-other",
+      "title": "An answer of another format or stamp is refused",
+      "pattern": "unwanted",
+      "statement": "IF the plan auditor's answer has a `$schema` that names another format, a release newer than the running phax, or a stamp older than the format's current stamp THEN `phax plans lint` SHALL report exactly one advisory warning naming the reason and the URL phax reads, and SHALL report none of the answer's findings."
+    },
+    {
+      "id": "audit-exit",
+      "title": "The auditor never changes the exit code",
+      "pattern": "ubiquitous",
+      "statement": "The system SHALL leave `phax plans lint`'s exit code unaffected by any plan auditor finding or refusal."
+    },
+    {
+      "id": "audit-published",
+      "title": "Both formats are published",
+      "pattern": "ubiquitous",
+      "statement": "The schemas package and the docs site SHALL publish the JSON Schemas of `plan-audit-request` and `plan-audit-report`, both born with `$schema` at 0.52.0, each with corpus cases that cover its paths and constraints."
+    }
+  ],
+  "surface": [
+    {
+      "surface": "internal: behaviour corpus coverage check, failure output",
+      "summary": "A phase that moves a format without the cases its new shape needs now fails its own gate, naming the format, `next` and what is missing.",
+      "binding": "indicative",
+      "before": "# phase-01 moves phax-config; the gate's pnpm test passes:\n✓ behaviour corpus coverage > phax-config > sets every property path of its latest released JSON Schema\n# …and CI fails later at the Release rehearsal, after the cut:\n✗ phax-config 0.52.0: paths no accepted current case sets\n  + records.destination.acknowledgedUnknownVisibility",
+      "after": "# the same phase-01, at its own gate (pnpm test):\n✗ behaviour corpus coverage > phax-config > sets every property path of its next JSON Schema\n  phax-config next: paths no accepted current case sets\n  + records.destination.acknowledgedUnknownVisibility\n✗ phax-config has a refused current case per constraint of its next snapshot\n  phax-config next: constraints without a refused current case\n  + constraint records.destination.acknowledgedUnknownVisibility required"
+    },
+    {
+      "surface": "cli: refusal line at a null tag (a cost-ledger.json entry's phase)",
+      "summary": "A bad phase id in a cost ledger is refused with a line naming what the key expects, `PhaseId`, instead of `null`.",
+      "binding": "normative",
+      "before": "entries.0.phase: Expected null, actual \"\"\nentries.0.phase: Expected null, actual 42",
+      "after": "entries.0.phase: Expected PhaseId | null, actual \"\"\nentries.0.phase: Expected PhaseId | null, actual 42\n# (or `Expected PhaseId`, per question q-null-label; `PhaseId` appearing and `Expected null` alone not appearing is the contract)"
+    },
+    {
+      "surface": "file: phax.usage.kdl",
+      "summary": "Every group in the committed usage spec, and in `phax --usage`, is marked as requiring a subcommand.",
+      "binding": "normative",
+      "before": "cmd finding help=\"Read the findings of a run's reviews and their fates\" {",
+      "after": "cmd finding help=\"Read the findings of a run's reviews and their fates\" subcommand_required=#true {"
+    },
+    {
+      "surface": "file: docs/cli/reference.md and the README command list",
+      "summary": "The CLI reference and README show a group's subcommand as required, matching phax's refusal of a group called alone.",
+      "binding": "indicative",
+      "before": "- **Usage:** `phax agent [SUBCOMMAND]`\n- `phax agent [SUBCOMMAND]` — Inspect and manage model routing and provider configuration",
+      "after": "- **Usage:** `phax agent <SUBCOMMAND>`\n- `phax agent <SUBCOMMAND>` — Inspect and manage model routing and provider configuration\n# exact spelling as usage renders subcommand_required"
+    },
+    {
+      "surface": "api: plan-audit-request (the plan auditor's stdin)",
+      "summary": "A plan auditor now receives a request whose `$schema` names its format and shape.",
+      "binding": "normative",
+      "before": "{\"phases\": [{\"id\": \"phase-01\", \"files\": [\"src/app/export.ts\"]}]}",
+      "after": "{\"$schema\": \"https://docs.phax.run/schemas/plan-audit-request/0.52.0.json\", \"phases\": [{\"id\": \"phase-01\", \"files\": [\"src/app/export.ts\"]}]}"
+    },
+    {
+      "surface": "api: plan-audit-report (the plan auditor's stdout)",
+      "summary": "A plan auditor must stamp its answer with `$schema`; phax reads only a stamped answer.",
+      "binding": "normative",
+      "before": "{\"findings\": [{\"message\": \"phase-01 touches src/app/export.ts; no phase from phase-01 onward touches tests/app/export.test.ts\", \"phases\": [\"phase-01\"]}]}",
+      "after": "{\"$schema\": \"https://docs.phax.run/schemas/plan-audit-report/0.52.0.json\", \"findings\": [{\"message\": \"phase-01 touches src/app/export.ts; no phase from phase-01 onward touches tests/app/export.test.ts\", \"phases\": [\"phase-01\"]}]}"
+    },
+    {
+      "surface": "cli: phax plans lint, advisory warning for an unversioned auditor answer",
+      "summary": "When a plan auditor answers without `$schema`, `phax plans lint` prints one warning saying so and naming the URL it reads, and exits as before.",
+      "binding": "indicative",
+      "before": "$ phax plans lint docs/plans/2612230900-export-plan.md\nwarning advisory: phase-01 touches src/app/export.ts; no phase from phase-01 onward touches tests/app/export.test.ts\n$? = 0",
+      "after": "$ phax plans lint docs/plans/2612230900-export-plan.md\nwarning advisory: the plan auditor failed: a plan-audit-report document carries $schema; this phax reads https://docs.phax.run/schemas/plan-audit-report/0.52.0.json\n$? = 0"
+    }
+  ],
+  "nonGoals": [
+    "Moving any format other than adding `plan-audit-request` and `plan-audit-report`.",
+    "Changing what the release rehearsal does, or when CI runs it.",
+    "The behaviour corpus's refused `\"NaN\"` and `null` documents (a separate NEXT_STEPS item).",
+    "Fix 5, `do.maxFiles` with a user overlay: already fixed and tested. Its overlay refusal reads `do: is unexpected` rather than the `\"do\" is accepted only in phax.json` wording the other project-only keys use; aligning that wording is not part of this spec.",
+    "Catching every other kind of test that passes only until the cut or the opening (#343's `parseDocument` assumption about the package version), unless question q-coverage-direction chooses the rehearsal in the gate.",
+    "Changing the planning skill's format-move guidance as the way to catch fix 1: a skill cannot stop a gate.",
+    "Marking the root command (`phax [FLAGS] [SUBCOMMAND]`) as requiring a subcommand: it is not a group.",
+    "Changing any refusal line the null-tag rule does not reach, or the refusal adapter's other union rules.",
+    "A fallback that reads an unversioned plan auditor answer: the 2026-10-06 decision refuses it."
+  ],
+  "acceptanceCriteria": [
+    {
+      "id": "ac-next-unset-path-fails",
+      "name": "An unset path of a next snapshot fails the coverage check",
+      "given": "a format with a released snapshot and a `next` snapshot declaring a property path that no accepted `next`-shaped current case sets",
+      "when": "the coverage check runs",
+      "then": "it fails, and its output names the format, `next` and the unset path",
+      "refs": [
+        "cov-next-paths"
+      ]
+    },
+    {
+      "id": "ac-next-uncovered-constraint-fails",
+      "name": "An uncovered constraint of a next snapshot fails the coverage check",
+      "given": "a format with a released snapshot and a `next` snapshot carrying a constraint (a `required` key, a `pattern`, an `enum`) that no refused current case covers at its path",
+      "when": "the coverage check runs",
+      "then": "it fails, and its output names the format, `next` and the constraint as `constraint <path> <keyword>`",
+      "refs": [
+        "cov-next-constraints"
+      ]
+    },
+    {
+      "id": "ac-next-encode-fails",
+      "name": "A written format's encode cases are held to its next snapshot",
+      "given": "a format phax writes, with a `next` snapshot declaring a path that none of its encode cases sets",
+      "when": "the coverage check runs",
+      "then": "it fails, naming the format, `next` and the unset path",
+      "refs": [
+        "cov-next-encode"
+      ]
+    },
+    {
+      "id": "ac-next-covered-passes",
+      "name": "A covered next snapshot passes",
+      "given": "the same moved format, with accepted, refused and encode cases that cover every path and constraint of its `next` snapshot and of its latest released snapshot",
+      "when": "the coverage check runs",
+      "then": "it passes for that format",
+      "refs": [
+        "cov-next-paths",
+        "cov-next-constraints",
+        "cov-next-encode",
+        "cov-released-kept"
+      ]
+    },
+    {
+      "id": "ac-gate-runs-check",
+      "name": "The phase gate runs the check on a format move",
+      "given": "a phase whose changes add or change a `next.schema.json` under packages/schemas/snapshots/ while leaving one of its paths uncovered",
+      "when": "the phase's standard gate profile runs, its full and its partial form alike",
+      "then": "a gate step fails on the coverage check's finding before the phase is committed",
+      "refs": [
+        "cov-in-gate"
+      ]
+    },
+    {
+      "id": "ac-no-next-passes",
+      "name": "A tree without next snapshots still passes",
+      "given": "the tree of main right after the 0.52.0 opening, where no format has a `next` snapshot and every format's cases cover its latest released snapshot",
+      "when": "the coverage check runs",
+      "then": "it passes, holding each format to its latest released snapshot as before",
+      "refs": [
+        "cov-released-kept"
+      ]
+    },
+    {
+      "id": "ac-cost-ledger-phase-label",
+      "name": "A bad cost-ledger phase names PhaseId",
+      "given": "a current cost-ledger document whose `entries[0]` has role `phase` and `phase` set to `\"\"`, then the same with `phase` set to `42`",
+      "when": "phax reads it",
+      "then": "each refusal line starts with `entries.0.phase: Expected` and names `PhaseId`, and neither reads `Expected null, actual`",
+      "refs": [
+        "ref-null-tag"
+      ]
+    },
+    {
+      "id": "ac-null-still-accepted",
+      "name": "A run-level entry with phase null still reads",
+      "given": "a current cost-ledger document whose entry has role `compliance` and `phase: null`",
+      "when": "phax reads it",
+      "then": "it is accepted as today",
+      "refs": [
+        "ref-others-unchanged"
+      ]
+    },
+    {
+      "id": "ac-other-null-tags",
+      "name": "The other null tags name their non-null member",
+      "given": "the decision-record-manifest cases refused today with `commit: Expected null, actual \"\"` and the handoff-findings case refused with `findings.0.deviation: Expected null, actual \"renamed\"`",
+      "when": "the corpus replays them",
+      "then": "each refusal line names the label of the member that declares the key non-null, and none reads `Expected null` alone",
+      "refs": [
+        "ref-null-tag",
+        "ref-corpus"
+      ]
+    },
+    {
+      "id": "ac-corpus-replay-green",
+      "name": "The corpus replay holds with the new lines",
+      "given": "the behaviour corpus with the new refusal lines captured for every case the null-tag rule changes, and every other case unchanged",
+      "when": "the corpus replay runs",
+      "then": "it passes, and the only captured refusals that changed are lines that read `Expected null` at a null tag before",
+      "refs": [
+        "ref-corpus",
+        "ref-others-unchanged"
+      ]
+    },
+    {
+      "id": "ac-usage-groups-required",
+      "name": "Every group is subcommand_required in the usage spec",
+      "given": "phax's program",
+      "when": "`phax --usage` runs and phax.usage.kdl is regenerated",
+      "then": "every `cmd` line of a group, nested ones included, ends with `subcommand_required=#true {`, no leaf command's line carries `subcommand_required`, and the committed phax.usage.kdl equals the printed spec",
+      "refs": [
+        "usage-required"
+      ]
+    },
+    {
+      "id": "ac-reference-groups-required",
+      "name": "The reference shows a required subcommand",
+      "given": "the usage spec with `subcommand_required=#true` on every group",
+      "when": "the CLI reference and the README command list are regenerated",
+      "then": "no group's usage line reads `[SUBCOMMAND]` (for example `phax agent [SUBCOMMAND]` is gone), and the root line `phax [FLAGS] [SUBCOMMAND]` is unchanged",
+      "refs": [
+        "usage-docs"
+      ]
+    },
+    {
+      "id": "ac-request-stamped",
+      "name": "The auditor receives a stamped request",
+      "given": "phax.json registering a plan auditor that records its stdin",
+      "when": "`phax plans lint <plan>` runs on a plan that parses",
+      "then": "the auditor's stdin is a JSON object with exactly `$schema` and `phases`, and `$schema` is `https://docs.phax.run/schemas/plan-audit-request/<current stamp>.json`",
+      "refs": [
+        "audit-request"
+      ]
+    },
+    {
+      "id": "ac-stamped-answer-findings",
+      "name": "A stamped answer's findings are warnings",
+      "given": "a plan auditor that answers `{\"$schema\": \"https://docs.phax.run/schemas/plan-audit-report/0.52.0.json\", \"findings\": [{\"message\": \"m\", \"phases\": [\"phase-01\"]}]}`",
+      "when": "`phax plans lint <plan>` runs",
+      "then": "it reports one advisory warning with message `m` concerning phase-01, and its exit code is what the other checks alone give",
+      "refs": [
+        "audit-answer-read",
+        "audit-exit"
+      ]
+    },
+    {
+      "id": "ac-unstamped-answer-refused",
+      "name": "An unstamped answer is one warning",
+      "given": "a plan auditor that answers `{\"findings\": [{\"message\": \"m\", \"phases\": [\"phase-01\"]}]}` with no `$schema`",
+      "when": "`phax plans lint <plan>` runs",
+      "then": "it reports exactly one advisory warning, which says the answer lacks `$schema` and names `https://docs.phax.run/schemas/plan-audit-report/<current stamp>.json`, it reports no warning with message `m`, and its exit code is unchanged",
+      "refs": [
+        "audit-answer-unversioned",
+        "audit-exit"
+      ]
+    },
+    {
+      "id": "ac-wrong-stamp-refused",
+      "name": "Another format, a newer or an older stamp is one warning",
+      "given": "a plan auditor whose answer's `$schema` names `architecture-report`, then a `plan-audit-report` release above the running phax, then one below the format's current stamp",
+      "when": "`phax plans lint <plan>` runs each time",
+      "then": "each run reports exactly one advisory warning naming the reason (another format, newer, older) and the URL phax reads, none of the answer's findings, and an unchanged exit code",
+      "refs": [
+        "audit-answer-other",
+        "audit-exit"
+      ]
+    },
+    {
+      "id": "ac-formats-published",
+      "name": "Both formats are published with cases",
+      "given": "the tree at the end of the run",
+      "when": "the schemas package's tests, the docs site build and the coverage check run",
+      "then": "`plan-audit-request` and `plan-audit-report` are format ids born with `$schema`, each has a `next` snapshot and a corpus case file covering its paths and constraints, and the release rehearsal cuts both to 0.52.0",
+      "refs": [
+        "audit-published"
+      ]
+    }
+  ],
+  "openQuestions": [
+    {
+      "id": "q-coverage-direction",
+      "question": "How does the phase's gate catch a moved format's missing cases?",
+      "options": [
+        {
+          "id": "next-snapshot",
+          "label": "The coverage check also holds the cases to each format's `next` snapshot, in the gate's existing `pnpm test` step",
+          "abandons": "catching the other kinds of test that pass only until the cut or the opening, such as #343's `parseDocument` assumption that every format accepts its package's version, which still surface only at the rehearsal"
+        },
+        {
+          "id": "rehearsal-in-gate",
+          "label": "A gate step runs the release rehearsal on a scratch copy of the phase's tree",
+          "abandons": "gate time and simplicity: every phase and fix attempt pays two more typechecks and the unit suite again, and the step needs a protected phax.json change plus a wrapper, because the rehearsal refuses a dirty tree and rewrites the one it runs in"
+        }
+      ],
+      "recommendation": "next-snapshot",
+      "rationale": "All three recorded failures of the class this spec targets (#271, #275 and #343's paths) are coverage findings, and checking `next` catches them in a step the gate already runs, at no extra cost per fix attempt. The kind of failure it misses (#343's parseDocument) is rarer and has failed once. A rehearsal gate step would cost minutes on every phase of every holiday run to catch it."
+    },
+    {
+      "id": "q-null-label",
+      "question": "Which label does a null tag's refusal line show for a non-null value?",
+      "options": [
+        {
+          "id": "label-or-null",
+          "label": "Every label the key accepts across the members, null last: `Expected PhaseId | null`",
+          "abandons": "precision when the document's other keys already chose the non-null member (role `phase`): the line still offers `null`, which that member refuses"
+        },
+        {
+          "id": "label-only",
+          "label": "The non-null member's label alone: `Expected PhaseId`",
+          "abandons": "truth for a document meant as the null member (a `compliance` entry with `phase: \"\"`): the line then names a label that member never accepts"
+        }
+      ],
+      "recommendation": "label-or-null",
+      "rationale": "A refusal line must be true whatever the writer meant. `PhaseId | null` is never wrong and still shows the leaf's label, which is the whole point of fix 2. The few extra characters for a document that has already picked its member are an acceptable cost."
+    }
+  ],
+  "arbitratedQuestions": [],
+  "planningNote": {
+    "settled": [
+      "Fix 5 is dropped: `do.maxFiles` from phax.json holds with an overlay, and an overlay carrying `do` is refused. Both are tested in tests/unit/loadConfig.test.ts, and the key's documentation already says so.",
+      "The two new format ids are `plan-audit-request` and `plan-audit-report`. Both are born with `$schema` (listed among the schema-born formats), at the opened release 0.52.0, with `next` snapshots until the cut.",
+      "The plan auditor's answer is read the way the architecture provider's report is: no `$schema`, another format, a newer stamp and an older stamp are each refused, naming the URL phax reads. Every refusal stays one advisory warning through the existing auditor-failure finding.",
+      "The usage generator already writes `subcommand_required=#true` by default. phax's program opts out with `groups: \"plain\"`, and the integration test that pins the plain writing (\"declares no subcommand_required\") changes with the fix.",
+      "phax.usage.kdl, docs/cli/reference.md and the README command list are regenerated (`pnpm gen:usage-spec`, `pnpm docs:cli`), never edited by hand.",
+      "The coverage test is not protected; a phase may change it."
+    ],
+    "open": [
+      "Fix 1's direction (q-coverage-direction). The rest of this spec does not depend on it.",
+      "Fix 2's label form (q-null-label).",
+      "How the null-tag rule is placed in the refusal adapter, so that ref-others-unchanged holds: the corpus replay is the oracle.",
+      "Whether the coverage check runs under the standard gate profile's partial form (`pnpm test <files>` / `pnpm test --changed`) on a phase that only changes snapshots and case files, which the test reads from disk and does not import. If it does not, the plan makes it run there (ac-gate-runs-check) without editing phax.json, or names the operator's phax.json change as a lift.",
+      "Whether the plan-audit-request has encode cases (phax writes it on stdin, like architecture-request, which has none today)."
+    ],
+    "constraints": [
+      "Guard lifts, merged on main before `phax run` (guard-lifts skill): `BRIDGE_ONLY_DECODERS` in tests/unit/architecturalGuards.test.ts gets `plan-audit-request` and `plan-audit-report` as pending ids, excluded from the map's type and skipped by the per-format loop. `CLOSURE_SRC_PENDING` gets every src/ module the two formats bring into the schemas package's closure (at least the plan-audit schema module, if the package exports it). The restore after merge adds their file decoders to `BRIDGE_ONLY_DECODERS` and moves the modules into `CLOSURE_SRC_ALLOWLIST`.",
+      "Each new format gets a `next` snapshot under packages/schemas/snapshots/<id>/, a case file under tests/behaviourCorpus/cases/formats/<id>.json with accepted and refused current cases covering every path and constraint, and a docs-site page as the other formats have. The fix-1 check must pass on them in the same phase that adds them.",
+      "Corpus cases whose captured refusal changes under fix 2 are captured expectations that change; the phase handoff names each one.",
+      "The README's Plan auditor section, the `phax plans lint` help (the request and answer shapes) and examples/hello-world/audit-plan.mjs change with fix 4, following the write-docs skill. The example's answer carries `$schema`.",
+      "No back-compat: an unversioned auditor answer is refused, with no fallback reading.",
+      "upgrading.md says that a plan auditor must now stamp its answer and receives a stamped request."
+    ]
+  },
+  "docsPage": {
+    "kind": "page",
+    "page": "README.md, the Plan auditor section (and the plan-audit-request / plan-audit-report pages of the docs site's schemas)",
+    "reader": "Someone who writes or maintains a plan auditor command and must update it to read the stamped request and stamp its answer.",
+    "example": "phax.json registers \"planAuditor\": { \"command\": \"node ./audit-plan.mjs\" }. The auditor reads {\"$schema\": \"https://docs.phax.run/schemas/plan-audit-request/0.52.0.json\", \"phases\": [{\"id\": \"phase-01\", \"files\": [\"src/app/export.ts\"]}]} on stdin and prints {\"$schema\": \"https://docs.phax.run/schemas/plan-audit-report/0.52.0.json\", \"findings\": [{\"message\": \"phase-01 touches src/app/export.ts; no phase from phase-01 onward touches tests/app/export.test.ts\", \"phases\": [\"phase-01\"]}]}. An answer without $schema becomes one warning: the plan auditor failed: a plan-audit-report document carries $schema; this phax reads https://docs.phax.run/schemas/plan-audit-report/0.52.0.json."
+  }
+}
