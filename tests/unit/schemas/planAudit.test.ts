@@ -1,5 +1,8 @@
 import { Result } from "effect";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { parseReleaseLedger, shapeAt } from "../../behaviourCorpus/corpus.js";
 import {
   parsePlanAuditReport,
   parsePlanAuditRequest,
@@ -13,6 +16,14 @@ import {
 
 const REQUEST_URL = schemaUrl("plan-audit-request", "0.52.0");
 const REPORT_URL = schemaUrl("plan-audit-report", "0.52.0");
+
+// The shape the package reads a 0.52.0 document as: `next` until the release cut lists
+// 0.52.0 in the ledger, 0.52.0 after it.
+const ledgerPath = fileURLToPath(
+  new URL("../../../packages/schemas/releases.json", import.meta.url),
+);
+const releases = parseReleaseLedger(readFileSync(ledgerPath, "utf8"), ledgerPath);
+const shapeOf = (document: unknown) => shapeAt("next", document, releases);
 
 describe("the plan-audit-request format", () => {
   const request = {
@@ -46,10 +57,10 @@ describe("the plan-audit-request format", () => {
     ).toBe(true);
   });
 
-  it("is read by the package as shape next", () => {
+  it("is read by the package as shape next, or as 0.52.0 once it is cut", () => {
     const parsed = parsePlanAuditRequest(request);
     expect(parsed.ok).toBe(true);
-    if (parsed.ok) expect(parsed.shape).toBe("next");
+    if (parsed.ok) expect(parsed.shape).toBe(shapeOf(request));
     expect(parsePlanAuditRequest({ phases: request.phases }).ok).toBe(false);
   });
 });
@@ -89,10 +100,11 @@ describe("the plan-audit-report format", () => {
     ).toBe(true);
   });
 
-  it("is read by the package as shape next", () => {
-    const parsed = parsePlanAuditReport({ $schema: REPORT_URL, findings: [] });
+  it("is read by the package as shape next, or as 0.52.0 once it is cut", () => {
+    const document = { $schema: REPORT_URL, findings: [] };
+    const parsed = parsePlanAuditReport(document);
     expect(parsed.ok).toBe(true);
-    if (parsed.ok) expect(parsed.shape).toBe("next");
+    if (parsed.ok) expect(parsed.shape).toBe(shapeOf(document));
     expect(parsePlanAuditReport({ findings: [] }).ok).toBe(false);
   });
 });
