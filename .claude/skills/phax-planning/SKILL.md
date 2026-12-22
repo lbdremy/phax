@@ -615,6 +615,7 @@ Cut and write every phase first. Choose its model and effort last, from what the
 | `mistral-5-0-nano` | `mistral-nano` | by-name | `low` \| `high` \| `max` |
 | `mistral-large-4-0` | `mistral-large` | by-name | `low` \| `medium` \| `high` |
 | `mistral-medium-3.5` | `mistral-medium` | deprecated | `off` \| `high` |
+| `gpt-6.3-astra` | `openai-gpt` | active | `low` \| `medium` \| `high` \| `xhigh` \| `max` \| `ultra` |
 | `gpt-6.2-sol` | `openai-gpt` | active | `low` \| `medium` \| `high` \| `xhigh` \| `max` \| `ultra` |
 | `gpt-6.2-astra` | `openai-gpt` | active | `low` \| `medium` \| `high` \| `xhigh` \| `max` \| `ultra` |
 | `gpt-6.1-sol` | `openai-gpt` | active | `low` \| `medium` \| `high` \| `xhigh` \| `max` \| `ultra` |

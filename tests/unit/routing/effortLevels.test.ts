@@ -134,6 +134,11 @@ describe("per-entry efforts in DEFAULT_PROVIDER_CONFIG", () => {
     expect(effortsFor("claude-sonnet-5-5", DEFAULT_PROVIDER_CONFIG)).toEqual(expected);
   });
 
+  it("gpt-6.3-astra supports low|medium|high|xhigh|max|ultra", () => {
+    const expected = ["low", "medium", "high", "xhigh", "max", "ultra"];
+    expect(effortsFor("gpt-6.3-astra", DEFAULT_PROVIDER_CONFIG)).toEqual(expected);
+  });
+
   it("gpt-6-astra supports low|medium|high|xhigh|max|ultra", () => {
     const expected: readonly ThinkingLevel[] = ["low", "medium", "high", "xhigh", "max", "ultra"];
     expect(effortsFor("gpt-6-astra", DEFAULT_PROVIDER_CONFIG)).toEqual(expected);
@@ -180,6 +185,7 @@ describe("per-entry efforts in DEFAULT_PROVIDER_CONFIG", () => {
       "claude-fable-5-2",
       "claude-sonnet-5",
       "claude-sonnet-5-5",
+      "gpt-6.3-astra",
       "gpt-6.2-sol",
       "gpt-6.2-astra",
       "gpt-6.1-sol",

@@ -201,7 +201,8 @@ describe("equivalentFor (star lookup)", () => {
   const routing = DEFAULT_MODEL_ROUTING;
 
   it("hub → spoke: Claude id + effort finds the anchored spoke entry with stored relation", () => {
-    // gpt-6.2-astra/medium is anchored to claude-fable-5-2/medium (equivalent).
+    // gpt-6.3-astra/medium is anchored to claude-fable-5-2/medium (equivalent),
+    // listed ahead of gpt-6.2-astra, so it is the first edge.
     const sub = equivalentFor(
       "claude-fable-5-2",
       "medium",
@@ -209,7 +210,7 @@ describe("equivalentFor (star lookup)", () => {
       routing,
       DEFAULT_PROVIDER_CONFIG,
     );
-    expect(sub?.id).toBe("gpt-6.2-astra");
+    expect(sub?.id).toBe("gpt-6.3-astra");
     expect(sub?.effort).toBe("medium");
     expect(sub?.relation).toBe("equivalent");
   });
@@ -419,16 +420,62 @@ describe("equivalentFor (star lookup)", () => {
     expect(sub).toBeUndefined();
   });
 
-  it("hub → spoke: claude-fable-5-2/xhigh anchors to gpt-6.2-astra/xhigh (equivalent)", () => {
+  it.each([
+    ["low", "downgrade"],
+    ["medium", "equivalent"],
+    ["high", "equivalent"],
+    ["xhigh", "equivalent"],
+    ["max", "equivalent"],
+  ] as const)(
+    "hub → spoke: claude-fable-5-2/%s anchors to gpt-6.3-astra at the same effort (%s)",
+    (effort, relation) => {
+      const sub = equivalentFor(
+        "claude-fable-5-2",
+        effort,
+        "openai-gpt",
+        routing,
+        DEFAULT_PROVIDER_CONFIG,
+      );
+      expect(sub?.id).toBe("gpt-6.3-astra");
+      expect(sub?.effort).toBe(effort);
+      expect(sub?.relation).toBe(relation);
+    },
+  );
+
+  it("hub → spoke: claude-fable-5-2/ultracode has no anchor into openai-gpt", () => {
+    expect(
+      equivalentFor(
+        "claude-fable-5-2",
+        "ultracode",
+        "openai-gpt",
+        routing,
+        DEFAULT_PROVIDER_CONFIG,
+      ),
+    ).toBeUndefined();
+  });
+
+  it.each(["claude-opus-5-6", "claude-sonnet-5-6"] as const)(
+    "hub → spoke: %s has no openai-gpt anchor at any effort",
+    (id) => {
+      for (const effort of ["low", "medium", "high", "xhigh", "max", "ultracode"] as const) {
+        expect(
+          equivalentFor(id, effort, "openai-gpt", routing, DEFAULT_PROVIDER_CONFIG),
+          `${id}/${effort}`,
+        ).toBeUndefined();
+      }
+    },
+  );
+
+  it("spoke → hub: gpt-6.3-astra/ultra anchors to claude-fable-5-2/max (equivalent), never ultracode", () => {
     const sub = equivalentFor(
-      "claude-fable-5-2",
-      "xhigh",
-      "openai-gpt",
+      "gpt-6.3-astra",
+      "ultra",
+      "claude-fable",
       routing,
       DEFAULT_PROVIDER_CONFIG,
     );
-    expect(sub?.id).toBe("gpt-6.2-astra");
-    expect(sub?.effort).toBe("xhigh");
+    expect(sub?.id).toBe("claude-fable-5-2");
+    expect(sub?.effort).toBe("max");
     expect(sub?.relation).toBe("equivalent");
   });
 
@@ -501,7 +548,7 @@ describe("equivalentFor (star lookup)", () => {
   it.each([
     ["low", "upgrade"],
     ["medium", "upgrade"],
-    ["high", "upgrade"],
+    ["high", "equivalent"],
     ["xhigh", "downgrade"],
     ["max", "downgrade"],
   ] as const)(
@@ -544,7 +591,7 @@ describe("equivalentFor (star lookup)", () => {
     expect(sub?.relation).toBe("equivalent");
   });
 
-  it("spoke → hub: gpt-6.1-terra/high inverts to claude-sonnet-5-5/high (downgrade)", () => {
+  it("spoke → hub: gpt-6.1-terra/high inverts to claude-sonnet-5-5/high (equivalent)", () => {
     const sub = equivalentFor(
       "gpt-6.1-terra",
       "high",
@@ -554,7 +601,7 @@ describe("equivalentFor (star lookup)", () => {
     );
     expect(sub?.id).toBe("claude-sonnet-5-5");
     expect(sub?.effort).toBe("high");
-    expect(sub?.relation).toBe("downgrade");
+    expect(sub?.relation).toBe("equivalent");
   });
 
   it("hub → spoke: claude-sonnet-5 has no codex route: gpt-6-luna re-anchored, gpt-5.6-luna deprecated", () => {

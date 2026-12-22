@@ -435,56 +435,77 @@ describe("resolveModel — GPT-6 Astra anchored to Opus 5.5, GPT-6.2 Astra to Fa
     expect(result.relationship).toBe("downgrade");
   });
 
-  it("claude-fable-5-2/high routes to codex-cli/gpt-6.2-astra/high when allowDowngrade=true", () => {
+  it.each([true, false])(
+    "claude-fable-5-2/high routes to codex-cli/gpt-6.3-astra/high (equivalent) when allowDowngrade=%s",
+    (allowDowngrade) => {
+      const routing: ModelRouting = {
+        ...DEFAULT_MODEL_ROUTING,
+        providerPriority: ["codex-cli", "claude-code"],
+        allowDowngrade,
+      };
+      const result = resolvedModel(
+        { model: "claude-fable-5-2", effort: "high" },
+        routing,
+        allEnabled,
+      );
+      expect(result.selected.provider).toBe("codex-cli");
+      expect(result.selected.family).toBe("openai-gpt");
+      expect(result.selected.concreteModel).toBe("gpt-6.3-astra");
+      expect(result.selected.thinking).toBe("high");
+      expect(result.relationship).toBe("equivalent");
+    },
+  );
+
+  it("claude-fable-5-2/low routes to gpt-6.3-astra (downgrade) when allowDowngrade=true", () => {
     const routing: ModelRouting = {
       ...DEFAULT_MODEL_ROUTING,
       providerPriority: ["codex-cli", "claude-code"],
       allowDowngrade: true,
     };
-    const result = resolvedModel(
-      { model: "claude-fable-5-2", effort: "high" },
-      routing,
-      allEnabled,
-    );
+    const result = resolvedModel({ model: "claude-fable-5-2", effort: "low" }, routing, allEnabled);
     expect(result.selected.provider).toBe("codex-cli");
-    expect(result.selected.family).toBe("openai-gpt");
-    expect(result.selected.concreteModel).toBe("gpt-6.2-astra");
-    expect(result.selected.thinking).toBe("high");
+    expect(result.selected.concreteModel).toBe("gpt-6.3-astra");
+    expect(result.selected.thinking).toBe("low");
     expect(result.relationship).toBe("downgrade");
   });
 
-  it("claude-fable-5-2/xhigh still routes to gpt-6.2-astra when allowDowngrade=false (equivalent, not a downgrade)", () => {
+  it("claude-fable-5-2/low stays on claude-code when allowDowngrade=false", () => {
     const routing: ModelRouting = {
       ...DEFAULT_MODEL_ROUTING,
       providerPriority: ["codex-cli", "claude-code"],
       allowDowngrade: false,
     };
-    const result = resolvedModel(
-      { model: "claude-fable-5-2", effort: "xhigh" },
-      routing,
-      allEnabled,
-    );
-    expect(result.selected.provider).toBe("codex-cli");
-    expect(result.selected.family).toBe("openai-gpt");
-    expect(result.selected.concreteModel).toBe("gpt-6.2-astra");
-    expect(result.selected.thinking).toBe("xhigh");
-    expect(result.relationship).toBe("equivalent");
-  });
-
-  it("claude-fable-5-2/high stays on claude-code when allowDowngrade=false", () => {
-    const routing: ModelRouting = {
-      ...DEFAULT_MODEL_ROUTING,
-      providerPriority: ["codex-cli", "claude-code"],
-      allowDowngrade: false,
-    };
-    const result = resolvedModel(
-      { model: "claude-fable-5-2", effort: "high" },
-      routing,
-      allEnabled,
-    );
+    const result = resolvedModel({ model: "claude-fable-5-2", effort: "low" }, routing, allEnabled);
     expect(result.selected.provider).toBe("claude-code");
     expect(result.selected.concreteModel).toBe("claude-fable-5-2");
     expect(result.relationship).toBe("exact");
+  });
+
+  it.each([
+    ["claude-opus-5-6", "high"],
+    ["claude-sonnet-5-6", "medium"],
+  ] as const)("%s/%s stays on claude-code exact with codex first", (model, effort) => {
+    const routing: ModelRouting = {
+      ...DEFAULT_MODEL_ROUTING,
+      providerPriority: ["codex-cli", "claude-code"],
+      allowDowngrade: true,
+    };
+    const result = resolvedModel({ model, effort }, routing, allEnabled);
+    expect(result.selected.provider).toBe("claude-code");
+    expect(result.selected.concreteModel).toBe(model);
+    expect(result.relationship).toBe("exact");
+  });
+
+  it("gpt-6.3-astra/medium falls back to claude-fable-5-2/medium when codex is disabled (equivalent)", () => {
+    const result = resolvedModel(
+      { model: "gpt-6.3-astra", effort: "medium" },
+      DEFAULT_MODEL_ROUTING,
+      DEFAULT_PROVIDER_CONFIG,
+    );
+    expect(result.selected.provider).toBe("claude-code");
+    expect(result.selected.concreteModel).toBe("claude-fable-5-2");
+    expect(result.selected.thinking).toBe("medium");
+    expect(result.relationship).toBe("equivalent");
   });
 });
 
@@ -565,6 +586,26 @@ describe("resolveModel — GPT-6.2 Sol, GPT-6.1 Terra, GPT-6 Sol and Luna", () =
     expect(result.selected.thinking).toBe("xhigh");
     expect(result.relationship).toBe("exact");
   });
+
+  it.each([true, false])(
+    "claude-sonnet-5-5/high routes to gpt-6.1-terra (equivalent) when allowDowngrade=%s",
+    (allowDowngrade) => {
+      const routing: ModelRouting = {
+        ...DEFAULT_MODEL_ROUTING,
+        providerPriority: ["codex-cli", "claude-code"],
+        allowDowngrade,
+      };
+      const result = resolvedModel(
+        { model: "claude-sonnet-5-5", effort: "high" },
+        routing,
+        allEnabled,
+      );
+      expect(result.selected.provider).toBe("codex-cli");
+      expect(result.selected.concreteModel).toBe("gpt-6.1-terra");
+      expect(result.selected.thinking).toBe("high");
+      expect(result.relationship).toBe("equivalent");
+    },
+  );
 
   it("claude-sonnet-5-5/medium routes to gpt-6.1-terra even when allowDowngrade=false (upgrade)", () => {
     const routing: ModelRouting = {

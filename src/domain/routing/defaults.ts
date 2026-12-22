@@ -10,18 +10,34 @@ export const DEFAULT_MODEL_ROUTING: ModelRouting = {
     // first exact edge in this order, so a Claude entry anchored by several
     // spokes reaches the newest one.
     //
-    // Every active Codex spoke is anchored on the Artificial Analysis
-    // Intelligence Index v5.0.2, read 2026-12-01
-    // (docs/research/catalog-reading-2026-12-01.md), to the Claude entry
-    // closest on the efforts both sides score. Efforts map straight across and
+    // Every active Codex spoke is anchored to the Claude entry closest on the
+    // efforts both sides score, on the Artificial Analysis Intelligence Index
+    // v5.1, read 2026-12-22 (docs/research/catalog-reading-2026-12-22.md)
+    // where AA scores the spoke, else on v5.0.2, read 2026-12-01
+    // (docs/research/catalog-reading-2026-12-01.md). The two scales are not
+    // comparable; each entry's comment names its own. Efforts map straight across and
     // `ultra` anchors to `max`, so `ultracode` stays Claude-only. `equivalent`
     // within one point; otherwise the honest relation, stated hub → spoke (a
     // spoke above its anchor is an `upgrade`). An effort AA does not score
     // (every `ultra`, GPT-6 Sol below `max`) takes the relation measured at its
     // nearest scored effort and is marked inferred in docs/model-catalog-record.md §3.
     //
-    // GPT-6.2 Sol, low/medium/high/xhigh/max: 40.55/52.43/54.84/55.63/57.26 vs
-    // Opus 5.5 34.75/48.26/51.79/57.52/59.12.
+    // GPT-6.3 Astra, v5.1: 38.63/53.68/57.64/58.93/61.46 vs Fable 5.2
+    // 50.64/53.54/58.05/58.99/61.62. Mean gap to Fable 5.2 is 2.56, against
+    // 3.83 to Sonnet 5.6 and 7.06 to Opus 5.6. It is listed first so that
+    // Fable 5.2 reaches it before `gpt-6.2-astra`.
+    "gpt-6.3-astra": {
+      low: { claude: "claude-fable-5-2", effort: "low", relation: "downgrade" },
+      medium: { claude: "claude-fable-5-2", effort: "medium", relation: "equivalent" },
+      high: { claude: "claude-fable-5-2", effort: "high", relation: "equivalent" },
+      xhigh: { claude: "claude-fable-5-2", effort: "xhigh", relation: "equivalent" },
+      max: { claude: "claude-fable-5-2", effort: "max", relation: "equivalent" },
+      ultra: { claude: "claude-fable-5-2", effort: "max", relation: "equivalent" },
+    },
+    // GPT-6.2 Sol, v5.1, low/medium/high/xhigh/max: 35.91/47.89/51.06/51.79/53.81
+    // vs Opus 5.5 31.77/44.71/47.64/53.57/55.13. Opus 5.5 is closer over the
+    // ladder (total distance 13.84, against 25.32 for Sonnet 5.6), though
+    // Sonnet 5.6 is closer at medium and high.
     "gpt-6.2-sol": {
       low: { claude: "claude-opus-5-5", effort: "low", relation: "upgrade" },
       medium: { claude: "claude-opus-5-5", effort: "medium", relation: "upgrade" },
@@ -30,8 +46,9 @@ export const DEFAULT_MODEL_ROUTING: ModelRouting = {
       max: { claude: "claude-opus-5-5", effort: "max", relation: "downgrade" },
       ultra: { claude: "claude-opus-5-5", effort: "max", relation: "downgrade" },
     },
-    // GPT-6.2 Astra: 45.65/57.05/60.29/61.76/62.19 vs Fable 5.2
-    // 53.89/56.32/61.87/62.22/64.77.
+    // GPT-6.2 Astra, v5.0.2 (read 2026-12-01; AA publishes no v5.1 score):
+    // 45.65/57.05/60.29/61.76/62.19 vs Fable 5.2 53.89/56.32/61.87/62.22/64.77.
+    // Serves its spoke → hub fallback only, behind gpt-6.3-astra.
     "gpt-6.2-astra": {
       low: { claude: "claude-fable-5-2", effort: "low", relation: "downgrade" },
       medium: { claude: "claude-fable-5-2", effort: "medium", relation: "equivalent" },
@@ -40,7 +57,7 @@ export const DEFAULT_MODEL_ROUTING: ModelRouting = {
       max: { claude: "claude-fable-5-2", effort: "max", relation: "downgrade" },
       ultra: { claude: "claude-fable-5-2", effort: "max", relation: "downgrade" },
     },
-    // GPT-6.1 Sol: 34.80/46.35/50.28/52.41/54.66 vs Opus 5.5
+    // GPT-6.1 Sol, v5.0.2 (read 2026-12-01; no v5.1 score): 34.80/46.35/50.28/52.41/54.66 vs Opus 5.5
     // 34.75/48.26/51.79/57.52/59.12.
     "gpt-6.1-sol": {
       low: { claude: "claude-opus-5-5", effort: "low", relation: "equivalent" },
@@ -50,17 +67,17 @@ export const DEFAULT_MODEL_ROUTING: ModelRouting = {
       max: { claude: "claude-opus-5-5", effort: "max", relation: "downgrade" },
       ultra: { claude: "claude-opus-5-5", effort: "max", relation: "downgrade" },
     },
-    // GPT-6.1 Terra: 29.42/38.11/42.54/45.25/51.39 vs Sonnet 5.5
-    // 25.60/30.87/41.48/49.87/54.73.
+    // GPT-6.1 Terra, v5.1: 25.02/33.70/37.93/41.07/46.99 vs Sonnet 5.5
+    // 23.09/27.87/37.67/46.40/51.96. `high` is `equivalent` (37.93 vs 37.67).
     "gpt-6.1-terra": {
       low: { claude: "claude-sonnet-5-5", effort: "low", relation: "upgrade" },
       medium: { claude: "claude-sonnet-5-5", effort: "medium", relation: "upgrade" },
-      high: { claude: "claude-sonnet-5-5", effort: "high", relation: "upgrade" },
+      high: { claude: "claude-sonnet-5-5", effort: "high", relation: "equivalent" },
       xhigh: { claude: "claude-sonnet-5-5", effort: "xhigh", relation: "downgrade" },
       max: { claude: "claude-sonnet-5-5", effort: "max", relation: "downgrade" },
       ultra: { claude: "claude-sonnet-5-5", effort: "max", relation: "downgrade" },
     },
-    // GPT-6 Sol: AA scores `max` only, 44.10, against Opus 5 `max` 44.16, the
+    // GPT-6 Sol, v5.0.2 (read 2026-12-01; no v5.1 score): AA scores `max` only, 44.10, against Opus 5 `max` 44.16, the
     // closest Claude entry scored there. Every other effort is inferred from
     // `max`.
     "gpt-6-sol": {
@@ -71,8 +88,8 @@ export const DEFAULT_MODEL_ROUTING: ModelRouting = {
       max: { claude: "claude-opus-5", effort: "max", relation: "equivalent" },
       ultra: { claude: "claude-opus-5", effort: "max", relation: "equivalent" },
     },
-    // GPT-6 Luna: 9.67/18.45/21.48/23.45/27.86 vs Haiku 5.5
-    // 18.62/24.60/29.98/34.59/36.54, the closest Claude entry, 6 to 11 points
+    // GPT-6 Luna, v5.1: 8.92/16.28/18.77/20.57/24.39 vs Haiku 5.5
+    // 17.17/22.10/26.26/31.21/34.05, the closest Claude entry, 6 to 11 points
     // above. Luna's ladder caps at `max`.
     "gpt-6-luna": {
       low: { claude: "claude-haiku-5-5", effort: "low", relation: "downgrade" },
@@ -81,7 +98,7 @@ export const DEFAULT_MODEL_ROUTING: ModelRouting = {
       xhigh: { claude: "claude-haiku-5-5", effort: "xhigh", relation: "downgrade" },
       max: { claude: "claude-haiku-5-5", effort: "max", relation: "downgrade" },
     },
-    // GPT-6 Astra: 43.49/51.71/54.90/55.36/56.85 vs Opus 5.5
+    // GPT-6 Astra, v5.0.2 (read 2026-12-01; no v5.1 score): 43.49/51.71/54.90/55.36/56.85 vs Opus 5.5
     // 34.75/48.26/51.79/57.52/59.12. GPT-6.2 Sol, earlier in this table, takes
     // Opus 5.5's hub → spoke route.
     "gpt-6-astra": {
@@ -371,9 +388,19 @@ export const DEFAULT_PROVIDER_CONFIG: ProviderConfig = {
         // GPT-6.2 Sol and Astra are not in codex 0.165.0 (codex 0.171.0 added
         // them). They are catalogued on the operator's decision of 2026-12-01,
         // their efforts from OpenAI's guidance and AA's variants, unconfirmed
-        // by a bundled catalog or a real call.
+        // by a bundled catalog or a real call. GPT-6.3 Astra is read from
+        // codex 0.179.0's bundled catalog (npm package
+        // @openai/codex@0.179.0-darwin-arm64, unpacked and not run; default
+        // `low`, minimal client 0.177.0, context 272,000). The installed codex
+        // 0.172.0 does not ship it, so its efforts are unconfirmed by a real
+        // call. Its `persistent` effort is not catalogued.
         "openai-gpt": {
           models: [
+            {
+              id: "gpt-6.3-astra",
+              efforts: ["low", "medium", "high", "xhigh", "max", "ultra"],
+              status: "active",
+            },
             {
               id: "gpt-6.2-sol",
               efforts: ["low", "medium", "high", "xhigh", "max", "ultra"],

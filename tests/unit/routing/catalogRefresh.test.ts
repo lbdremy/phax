@@ -42,8 +42,11 @@ const UP_TO_ULTRA = ["low", "medium", "high", "xhigh", "max", "ultra"];
 const UP_TO_MAX = ["low", "medium", "high", "xhigh", "max"];
 
 // codex 0.165.0's bundled catalog, the `list` slugs (reading §1), newest first,
-// with GPT-6.2 Sol and Astra prepended on the operator's decision (reading §3).
+// with GPT-6.2 Sol and Astra prepended on the operator's decision (reading §3),
+// and GPT-6.3 Astra, read from codex 0.179.0's bundled catalog (reading of
+// 2026-12-22 §5), ahead of them.
 const EXPECTED_CODEX = [
+  { id: "gpt-6.3-astra", efforts: UP_TO_ULTRA, status: "active" },
   { id: "gpt-6.2-sol", efforts: UP_TO_ULTRA, status: "active" },
   { id: "gpt-6.2-astra", efforts: UP_TO_ULTRA, status: "active" },
   { id: "gpt-6.1-sol", efforts: UP_TO_ULTRA, status: "active" },
@@ -332,9 +335,10 @@ describe("the refreshed anchors", () => {
     expect(Object.keys(equivalence).filter((key) => codexIds.includes(key))).toEqual(codexIds);
   });
 
-  it("anchors the active Codex spokes on the closest Claude entry of AA v5.0.2", () => {
+  it("anchors the active Codex spokes on the closest Claude entry of AA v5.1, else v5.0.2", () => {
     const anchorOf = (spoke: string): ReadonlySet<string> =>
       new Set(Object.values(equivalence[spoke] ?? {}).map((edge) => edge.claude));
+    expect(anchorOf("gpt-6.3-astra")).toEqual(new Set(["claude-fable-5-2"]));
     expect(anchorOf("gpt-6.2-sol")).toEqual(new Set(["claude-opus-5-5"]));
     expect(anchorOf("gpt-6.2-astra")).toEqual(new Set(["claude-fable-5-2"]));
     expect(anchorOf("gpt-6.1-sol")).toEqual(new Set(["claude-opus-5-5"]));
@@ -361,15 +365,20 @@ describe("ac-one-read: the decision record's anchors rest on one read", () => {
 
   // Narrowed to the openai-gpt spokes: Mistral 5 Flash's anchor rests on the operator's
   // Progression Index reading of 2026-12-18 (§9b q-flash-anchor), not on this read.
-  it("every active openai-gpt spoke's row names AA Intelligence Index v5.0.2, read 2026-12-01", () => {
+  it("every active openai-gpt spoke's row names its AA Intelligence Index scale and read date", () => {
     const active = Object.keys(DEFAULT_MODEL_ROUTING.equivalence).filter((id) => {
       const location = entryFor(id, DEFAULT_PROVIDER_CONFIG);
       return location?.entry.status === "active" && location.family === "openai-gpt";
     });
-    expect(active).toHaveLength(7);
+    expect(active).toHaveLength(8);
+    const onV51 = ["gpt-6.3-astra", "gpt-6.2-sol", "gpt-6.1-terra", "gpt-6-luna"];
     for (const id of active) {
       const row = anchors.get(id)?.join(" | ");
-      expect(row, id).toContain("AA Intelligence Index v5.0.2, read 2026-12-01");
+      expect(row, id).toContain(
+        onV51.includes(id)
+          ? "AA Intelligence Index v5.1, read 2026-12-22"
+          : "AA Intelligence Index v5.0.2, read 2026-12-01",
+      );
     }
   });
 

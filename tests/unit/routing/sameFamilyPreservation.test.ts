@@ -239,6 +239,19 @@ describe("opus/ultracode has no default spoke equivalent", () => {
     expect(result.selected.thinking).not.toBe("ultracode");
   });
 
+  it("gpt-6.3-astra/ultra falls back to claude-fable-5-2/max, never to ultracode", () => {
+    const result = resolvedModel(
+      { model: "gpt-6.3-astra", effort: "ultra" },
+      mistralPriority,
+      DEFAULT_PROVIDER_CONFIG,
+    );
+    expect(result.selected.provider).toBe("claude-code");
+    expect(result.selected.family).toBe("claude-fable");
+    expect(result.selected.concreteModel).toBe("claude-fable-5-2");
+    expect(result.selected.thinking).toBe("max");
+    expect(result.selected.thinking).not.toBe("ultracode");
+  });
+
   it.each(["claude-opus-5-6", "claude-sonnet-5-6"])(
     "keeps %s/ultracode on claude-code with every provider enabled",
     (model) => {
