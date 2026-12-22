@@ -70,6 +70,8 @@ describe("familyOfId", () => {
     expect(familyOfId("claude-fable-5-1", DEFAULT_PROVIDER_CONFIG)).toBe("claude-fable");
     expect(familyOfId("claude-opus-5", DEFAULT_PROVIDER_CONFIG)).toBe("claude-opus");
     expect(familyOfId("claude-opus-5-5", DEFAULT_PROVIDER_CONFIG)).toBe("claude-opus");
+    expect(familyOfId("claude-opus-5-6", DEFAULT_PROVIDER_CONFIG)).toBe("claude-opus");
+    expect(familyOfId("claude-sonnet-5-6", DEFAULT_PROVIDER_CONFIG)).toBe("claude-sonnet");
   });
 
   it("returns the family for a spoke id", () => {

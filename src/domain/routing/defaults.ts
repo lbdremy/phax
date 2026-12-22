@@ -227,8 +227,10 @@ export const DEFAULT_PROVIDER_CONFIG: ProviderConfig = {
       // Entries within a family are listed newest-first: `pickActiveEntry`
       // (src/domain/routing/resolve.ts) resolves an alias or unknown id to
       // the first active entry of its family, so the first entry is the
-      // family's current model. Every entry is active: Claude Code 2.1.332's
-      // embedded table, read 2026-12-01, still lists each one.
+      // family's current model. Every entry is active. The 5.6 entries rest on
+      // real Claude Code 2.1.355 calls of 2026-12-22, because 2.1.355 holds
+      // its model table as bytecode. The other entries rest on 2.1.332's
+      // table, read 2026-12-01.
       families: {
         // Haiku 4.5 stays active: it is the only Claude entry offering `none`.
         "claude-haiku": {
@@ -248,6 +250,11 @@ export const DEFAULT_PROVIDER_CONFIG: ProviderConfig = {
         "claude-sonnet": {
           models: [
             {
+              id: "claude-sonnet-5-6",
+              efforts: ["low", "medium", "high", "xhigh", "max", "ultracode"],
+              status: "active",
+            },
+            {
               id: "claude-sonnet-5-5",
               efforts: ["low", "medium", "high", "xhigh", "max", "ultracode"],
               status: "active",
@@ -266,6 +273,11 @@ export const DEFAULT_PROVIDER_CONFIG: ProviderConfig = {
         },
         "claude-opus": {
           models: [
+            {
+              id: "claude-opus-5-6",
+              efforts: ["low", "medium", "high", "xhigh", "max", "ultracode"],
+              status: "active",
+            },
             {
               id: "claude-opus-5-5",
               efforts: ["low", "medium", "high", "xhigh", "max", "ultracode"],

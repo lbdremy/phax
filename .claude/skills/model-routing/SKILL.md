@@ -125,5 +125,5 @@ Valid ids: `claude-code`, `mistral-vibe`, `codex-cli`. The list is parsed by `pa
 | `mistral-large-4-0` / `high` (vibe, codex, claude-code all off) | — | — | **refused**: `mistral-large-4-0 @ high cannot run: no enabled provider serves it`, naming each disabled provider and its role |
 | `gpt-6-sol` / `low` (account doesn't serve it) | codex-cli first                  | —              | **refused**: `codex refused gpt-6-sol: your Codex account does not serve it`, plus the served models from `~/.codex/models_cache.json` |
 | `claude-haiku-5-5` / `medium`             | codex-cli first                       | true           | codex-cli, `gpt-6-luna`, `medium`, `downgrade`, route `direct` — Haiku 5.5's hub → spoke edge to Luna |
-| `claude-opus-5-5` / `ultracode`           | any                                    | any            | claude-code, `claude-opus-5-5`, `ultracode`, `exact`, route `direct` |
+| `claude-opus-5-6` / `ultracode`           | any                                    | any            | claude-code, `claude-opus-5-6`, `ultracode`, `exact`, route `direct` |
 | `fable` (alias)                           | claude-code only                       | —              | resolves to the family's current entry, `claude-fable-5-2` |

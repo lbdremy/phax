@@ -239,6 +239,18 @@ describe("opus/ultracode has no default spoke equivalent", () => {
     expect(result.selected.thinking).not.toBe("ultracode");
   });
 
+  it.each(["claude-opus-5-6", "claude-sonnet-5-6"])(
+    "keeps %s/ultracode on claude-code with every provider enabled",
+    (model) => {
+      for (const priority of [mistralPriority, codexPriority]) {
+        const result = resolvedModel({ model, effort: "ultracode" }, priority, allEnabled);
+        expect(result.selected.provider).toBe("claude-code");
+        expect(result.selected.concreteModel).toBe(model);
+        expect(result.selected.thinking).toBe("ultracode");
+      }
+    },
+  );
+
   it("never silently downgrades claude-opus-5-5/ultracode to a non-Claude provider", () => {
     const result = resolvedModel(
       { model: "claude-opus-5-5", effort: "ultracode" },

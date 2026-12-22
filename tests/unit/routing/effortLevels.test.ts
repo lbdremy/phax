@@ -47,6 +47,21 @@ describe("per-entry efforts in DEFAULT_PROVIDER_CONFIG", () => {
     expect(effortsFor("gpt-5.5", DEFAULT_PROVIDER_CONFIG)).toEqual(expected);
   });
 
+  it.each(["claude-opus-5-6", "claude-sonnet-5-6"])(
+    "%s supports low|medium|high|xhigh|max|ultracode",
+    (id) => {
+      const expected: readonly ThinkingLevel[] = [
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max",
+        "ultracode",
+      ];
+      expect(effortsFor(id, DEFAULT_PROVIDER_CONFIG)).toEqual(expected);
+    },
+  );
+
   it("claude-opus-5-5 supports low|medium|high|xhigh|max|ultracode", () => {
     const expected: readonly ThinkingLevel[] = [
       "low",
@@ -158,6 +173,8 @@ describe("per-entry efforts in DEFAULT_PROVIDER_CONFIG", () => {
       "claude-opus-4-8",
       "claude-opus-5",
       "claude-opus-5-5",
+      "claude-opus-5-6",
+      "claude-sonnet-5-6",
       "claude-fable-5",
       "claude-fable-5-1",
       "claude-fable-5-2",
