@@ -1,0 +1,506 @@
+{
+  "$schema": "https://docs.phax.run/schemas/spec-document/0.32.0.json",
+  "kind": "spec",
+  "title": "Next steps as data",
+  "ground": [
+    {
+      "path": "docs/json-output.md",
+      "note": "Answers on stdout, the five message lines on stderr, the run/resume/reset-phase outcomes; a paused outcome carries resumeCommand as a shell string; message lines carry no $schema."
+    },
+    {
+      "path": "src/domain/errors.ts",
+      "note": "FailureWithFollowUpsError and failWithFollowUps carry followUps as strings; many refusals end their message with a `help:` line naming a phax command (e.g. ArtifactOpenQuestionsError: \"help: answer them with `phax artifact decide <path>`\")."
+    },
+    {
+      "path": "src/app/authorArtifact.ts",
+      "note": "The follow-ups handed to failWithFollowUps are record warnings; one of them names a command in prose: \"(run `phax records sync`)\"."
+    },
+    {
+      "path": "src/domain/whatsNext.ts",
+      "note": "buildWhatsNext already builds steps per pause/review scenario as { title, detail?, command?: string }; commands are shell strings, some hold the placeholder `<phase-id>`, and some steps have no command (\"make it on the base branch yourself\")."
+    },
+    {
+      "path": "src/app/resumeInstructions.ts",
+      "note": "resume-instructions.md renders whatsNext steps plus hand-written phax commands in bash blocks, and shell-only remedies (git checkout of protected paths, the caffeinate/systemd-inhibit wait)."
+    },
+    {
+      "path": "src/cli/commands/sessionFailureOutput.ts",
+      "note": "Retry and resume commands are built as word lists and joined into shell strings (retryCommandLine), then embedded in `help:` sentences."
+    },
+    {
+      "path": "src/cli/definitions/runOutcome.ts",
+      "note": "The paused outcome is { kind, reason, phase, resumeCommand: string, resumeInstructions, resetAt, exit, lines }; stopped and review_open outcomes carry no command."
+    },
+    {
+      "path": "src/schemas/reviewStop.ts",
+      "note": "The review-stop document already carries its commands (continue, freshStart, enterPhase, close, reset) as { cwd, argv, env }: the precedent for commands as argument vectors."
+    },
+    {
+      "path": "src/cli/definitions/artifactDecide.ts",
+      "note": "After decide, the text names `phax artifact approve <path> --by operator` as the next step, in a sentence."
+    }
+  ],
+  "context": "phax is good at saying what to do next. A refusal names its remedy, a paused run names its resume command and writes resume-instructions.md, a review stop names the worktree and the close command, and a run that reaches review lists `phax publish-pr`, `phax open` and `phax archive`. All of this is said in sentences.\n\nUnder `--json`, stdout carries the answer and stderr carries message lines (`note`, `written`, `error`, `refused`, `defect`), none of which has a `$schema`. A declared failure is one error line:\n\n{\"kind\":\"error\",\"error\":\"ArtifactOpenQuestionsError\",\"exit\":12,\"fields\":{\"message\":\"Approval refused: `docs/specs/2611011200-garden-sync.md` has open questions: q-cadence\\nhelp: answer them with `phax artifact decide docs/specs/2611011200-garden-sync.md`\"},\"written\":[]}\n\nThe remedy sits inside `fields.message`. Follow-ups handed over by `failWithFollowUps` are strings too (record warnings such as \"run `phax records sync`\"). The one structured command on a run answer is the paused outcome's `resumeCommand`, a shell string such as \"phax resume garden-sync --yes\". Internally, the pause and review texts come from a step builder whose steps are { title, detail, command } with `command` a shell string; some commands hold the placeholder `<phase-id>`, and some steps have no command at all. The review-stop document is the exception: its commands are already { cwd, argv, env }.",
+  "problem": "An agent that drives phax has to parse English to find the command it should run next. The command is a backtick span inside a `help:` sentence, a line among the paused outcome's `lines`, or a shell string it must split itself, with quoting rules it has to guess. A reworded sentence breaks the agent without notice, and an agent cannot reliably tell a runnable command from one that holds a placeholder such as `<phase-id>`. There are two further gaps. Text and data are built separately in places (the paused outcome's `resumeCommand` beside its `lines`, resume-instructions.md's hand-written bash blocks), so they can drift. And nothing that waits can carry its next command as data, which `docs/briefs/inbox.md` needs.",
+  "productGoal": {
+    "statement": "Wherever phax tells its caller what to do next (a refusal with a remedy, a pause, a stop, the end of a run, an answer that ends on a step to take), it also says it as data. It gives an ordered list of next steps, each an exact argument vector with one sentence of why, so an agent can run the next step without reading English. The text a person reads is rendered from the same steps.",
+    "guidingRule": "A command phax suggests exists once, as data; the sentence a person reads is rendered from it, and nothing an agent might run holds a guess."
+  },
+  "terminology": [
+    {
+      "term": "next step",
+      "definition": "One thing phax suggests the caller do next: `argv`, the exact phax command as an array with one element per argument, or null when the step is not a command phax can write in full; and `why`, one sentence for a person."
+    },
+    {
+      "term": "next",
+      "definition": "The ordered list of next steps that an error line or an answer carries. It is `[]` when phax suggests nothing."
+    },
+    {
+      "term": "remedy",
+      "definition": "The way out of a refusal or failure. It is a next step when it is a phax command, and text alone when it is not (edit a file, fix the network)."
+    },
+    {
+      "term": "hole",
+      "definition": "A value a next step needs that phax does not know at the moment it speaks (a phase id it could not read, say)."
+    },
+    {
+      "term": "rendered text",
+      "definition": "The `help:` line, the what's-next list, the paused outcome's `lines` and the resume-instructions.md commands that a person reads, produced from the next steps."
+    }
+  ],
+  "requirements": [
+    {
+      "id": "step-shape",
+      "title": "A next step is an argument vector and a why",
+      "pattern": "ubiquitous",
+      "statement": "The system shall express every next step as an `argv` that is either null or a non-empty array of strings whose first element is `phax`, with each element exactly one argument, unquoted and unescaped, plus a `why` that is one non-empty sentence."
+    },
+    {
+      "id": "step-runnable",
+      "title": "A step runs where it was given",
+      "pattern": "ubiquitous",
+      "statement": "The system shall write every non-null `argv` so that it runs as is, with no shell, from the directory where the command that emitted it ran."
+    },
+    {
+      "id": "no-placeholder",
+      "title": "No guessed value",
+      "pattern": "unwanted",
+      "statement": "IF a next step needs a value phax does not know when it emits the step THEN the system SHALL emit that step with `argv` null and a `why` naming the missing value, and SHALL NOT write a placeholder into any `argv`."
+    },
+    {
+      "id": "error-next",
+      "title": "Failures carry their remedy as data",
+      "pattern": "event",
+      "statement": "WHEN a command fails with a declared failure whose remedy is a phax command THE system SHALL carry that command as a next step in the failure's `next`."
+    },
+    {
+      "id": "next-always-present",
+      "title": "next is always present",
+      "pattern": "ubiquitous",
+      "statement": "The system shall include `next` on every error line and on every answer that this spec names, as `[]` when phax suggests nothing."
+    },
+    {
+      "id": "followups-next",
+      "title": "Follow-ups that name a command",
+      "pattern": "event",
+      "statement": "WHEN a failure carries a follow-up warning that names a phax command (such as `phax records sync`) THE system SHALL carry that command as a next step after the cause's own steps."
+    },
+    {
+      "id": "paused-next",
+      "title": "A pause carries its ways on",
+      "pattern": "event",
+      "statement": "WHEN `phax run`, `phax resume` or `phax do` answers a `paused` outcome THE system SHALL carry in its `next` every step the pause suggests, with the recommended resume first, in place of the removed `resumeCommand` key."
+    },
+    {
+      "id": "stopped-next",
+      "title": "A stop carries its commands",
+      "pattern": "event",
+      "statement": "WHEN a run answers a `stopped` outcome THE system SHALL carry in its `next` the stop's close, enter-phase and reset commands, each with the same argv as the run's review-stop document."
+    },
+    {
+      "id": "review-next",
+      "title": "The end of a run carries its next steps",
+      "pattern": "event",
+      "statement": "WHEN a run answers a `review_open` outcome THE system SHALL carry in its `next` the review steps it lists today, `phax publish-pr <run>` included when no pull request is open."
+    },
+    {
+      "id": "decide-next",
+      "title": "decide points at approve",
+      "pattern": "event",
+      "statement": "WHEN `phax artifact decide` leaves the artifact with no open question THE system SHALL carry in its answer's `next` `phax artifact approve <path>`, with the `--by` value the decide call was given, or without `--by` when the call was given none."
+    },
+    {
+      "id": "text-from-steps",
+      "title": "The text says the same",
+      "pattern": "ubiquitous",
+      "statement": "The system shall render every command that its text names as a next step (in `help:` lines, the what's-next list, the paused outcome's `lines` and resume-instructions.md) from the same steps that `next` carries, shell-quoted only where a shell needs it."
+    },
+    {
+      "id": "order",
+      "title": "Several ways on are ordered",
+      "pattern": "state",
+      "statement": "WHILE more than one next step applies THE system SHALL list them in `next` in the order a person should consider them, with the step phax recommends first."
+    },
+    {
+      "id": "contract-published",
+      "title": "The shape is in the contract",
+      "pattern": "ubiquitous",
+      "statement": "The system shall publish the next-step shape and the `next` key of the error line and of each affected answer in `phax --json-schema` and in each affected command's `--json-schema` entry."
+    }
+  ],
+  "surface": [
+    {
+      "surface": "api: next step",
+      "summary": "An agent reads each suggested command as an exact argument vector with one sentence of why, and never has to parse a sentence or split a shell string.",
+      "binding": "normative",
+      "before": null,
+      "after": "{ \"argv\": [\"phax\", \"resume\", \"garden-sync\", \"--yes\"], \"why\": \"Retry the phase once the network is back.\" }\n\n# a step phax cannot write in full\n{ \"argv\": null, \"why\": \"Reset the phase with `phax reset-phase garden-sync <phase>`: the run's status did not name its phase.\" }"
+    },
+    {
+      "surface": "cli: the error line under --json",
+      "summary": "A failure's error line names its remedy commands in `next`, so an agent runs the remedy instead of reading it out of `fields.message`.",
+      "binding": "indicative",
+      "before": "{\"kind\":\"error\",\"error\":\"ArtifactOpenQuestionsError\",\"exit\":12,\"fields\":{\"message\":\"Approval refused: `docs/specs/2611011200-garden-sync.md` has open questions: q-cadence\\nhelp: answer them with `phax artifact decide docs/specs/2611011200-garden-sync.md`\"},\"written\":[]}",
+      "after": "{\"kind\":\"error\",\"error\":\"ArtifactOpenQuestionsError\",\"exit\":12,\"fields\":{\"message\":\"…\"},\"next\":[{\"argv\":[\"phax\",\"artifact\",\"decide\",\"docs/specs/2611011200-garden-sync.md\"],\"why\":\"Answer the open questions, then approve again.\"}],\"written\":[]}\n\n{\"kind\":\"error\",\"error\":\"RunFailedError\",\"exit\":1,\"fields\":{\"message\":\"Run \\\"phax.nonexistent-run\\\" not found.\"},\"next\":[],\"written\":[]}"
+    },
+    {
+      "surface": "cli: phax resume --json, paused outcome",
+      "summary": "A paused run's answer lists every way on as steps, the recommended resume first, instead of one shell string in `resumeCommand`.",
+      "binding": "normative",
+      "before": "{\"kind\":\"paused\",\"reason\":\"gates-exhausted\",\"phase\":\"phase-03\",\"resumeCommand\":\"phax resume garden-sync --yes\",\"resumeInstructions\":\"~/.phax/runs/garden-sync/resume-instructions.md\",\"resetAt\":null,\"exit\":4,\"lines\":[\"…\"]}",
+      "after": "{\"kind\":\"paused\",\"reason\":\"gates-exhausted\",\"phase\":\"phase-03\",\"next\":[\n  {\"argv\":[\"phax\",\"resume\",\"garden-sync\",\"--yes\"],\"why\":\"Let the fix loop try again: the gate, acceptance step included, is re-run first.\"},\n  {\"argv\":[\"phax\",\"enter-phase\",\"garden-sync\",\"phase-03\"],\"why\":\"Or, if the acceptance test itself is wrong, correct it in the phase worktree.\"},\n  {\"argv\":[\"phax\",\"resume\",\"garden-sync\",\"--yes\",\"--skip-acceptance\"],\"why\":\"Then resume without the acceptance step.\"}\n],\"resumeInstructions\":\"~/.phax/runs/garden-sync/resume-instructions.md\",\"resetAt\":null,\"exit\":4,\"lines\":[\"…\"]}"
+    },
+    {
+      "surface": "cli: phax run --json, stopped and review_open outcomes",
+      "summary": "A run that stops for review, or reaches review, says its next commands in `next`: close, enter or reset the stop, or publish and archive the run.",
+      "binding": "indicative",
+      "before": "{\"kind\":\"review_open\",\"phaseCount\":4,\"pullRequest\":null,\"completions\":null,\"finalReport\":\"…/final-report.md\"}",
+      "after": "{\"kind\":\"review_open\",\"phaseCount\":4,\"pullRequest\":null,\"completions\":null,\"finalReport\":\"…/final-report.md\",\"next\":[\n  {\"argv\":[\"phax\",\"publish-pr\",\"garden-sync\"],\"why\":\"Publish a pull request for review.\"},\n  {\"argv\":[\"phax\",\"open\",\"garden-sync\"],\"why\":\"Open the review worktree in your editor.\"},\n  {\"argv\":[\"phax\",\"archive\",\"garden-sync\"],\"why\":\"Archive the run.\"}\n]}\n\n{\"kind\":\"stopped\",\"report\":{…},\"next\":[{\"argv\":[\"phax\",\"resume\",\"garden-sync\",\"--yes\"],\"why\":\"Close the stop from the main checkout: the gate runs first.\"}, …]}"
+    },
+    {
+      "surface": "cli: phax artifact decide --json",
+      "summary": "After the last question is decided, the answer names the approve command with the same approver, ready to run.",
+      "binding": "indicative",
+      "before": "status     Draft — read the verdicts and the diff above, then `phax artifact approve docs/specs/2611011200-garden-sync.md --by operator`",
+      "after": "{ …, \"next\": [ { \"argv\": [\"phax\",\"artifact\",\"approve\",\"docs/specs/2611011200-garden-sync.md\",\"--by\",\"operator\"], \"why\": \"Read the verdicts and the diff, then approve the spec.\" } ] }"
+    },
+    {
+      "surface": "cli: text rendering of a next step",
+      "summary": "A person reads the same commands as before, now always written from the steps an agent reads, so the two never disagree.",
+      "binding": "indicative",
+      "before": "help: `phax resume garden-sync --yes` runs the handoff turn again",
+      "after": "help: phax resume garden-sync --yes\n      Run the handoff turn again.\n\nhelp: phax artifact decide 'docs/specs/my spec.md'\n      Answer the open questions, then approve again."
+    },
+    {
+      "surface": "cli: phax --json-schema",
+      "summary": "An agent author finds the next-step shape and where `next` appears in the contracts catalogue, without reading phax's source.",
+      "binding": "indicative",
+      "before": "\"messages\": { \"error\": { \"properties\": { \"kind\": …, \"error\": …, \"exit\": …, \"fields\": …, \"written\": … } } }",
+      "after": "\"messages\": { \"error\": { \"properties\": { \"kind\": …, \"error\": …, \"exit\": …, \"fields\": …, \"next\": { \"type\": \"array\", \"items\": { \"$ref\": \"#/$defs/NextStep\" } }, \"written\": … } } }"
+    }
+  ],
+  "nonGoals": [
+    "A command that gathers everything waiting across runs and artifacts (`docs/briefs/inbox.md`).",
+    "Running a next step for the caller: phax suggests, the caller runs.",
+    "Shell remedies that are not phax commands, such as the `git checkout`/`rm` lines that put protected paths back or the `caffeinate`/`systemd-inhibit` wait wrapper. They stay text in resume-instructions.md. The wrapper's inner `phax resume` is rendered from the step.",
+    "Changing the review-stop document: its `commands` already are argument vectors, and the stopped outcome reuses them.",
+    "Changing exit codes, failure tags or the content of `fields`. A remedy sentence stays in `fields.message` as text.",
+    "Remedies that are not a command (edit phax.json, wait for the network). They stay in `why` or in the message, never as an `argv`.",
+    "Keeping `resumeCommand` beside `next` for older readers. It is removed, with a note in the upgrading page."
+  ],
+  "acceptanceCriteria": [
+    {
+      "id": "ac-error-remedy",
+      "name": "A refusal carries its remedy as a step",
+      "given": "a spec with the open question `q-cadence`",
+      "when": "`phax artifact approve <spec> --by operator --json` runs",
+      "then": "it exits 12, stdout is empty, and the `error` line's `next` is exactly one step whose `argv` is [\"phax\",\"artifact\",\"decide\",\"<spec>\"] and whose `why` is a non-empty sentence",
+      "refs": [
+        "error-next",
+        "step-shape"
+      ]
+    },
+    {
+      "id": "ac-error-empty",
+      "name": "A failure without a command remedy says so",
+      "given": "no run named `nonexistent-run`",
+      "when": "`phax resume nonexistent-run --yes --json` runs",
+      "then": "the `error` line carries `\"next\": []`",
+      "refs": [
+        "next-always-present"
+      ]
+    },
+    {
+      "id": "ac-followup",
+      "name": "A follow-up's command is a step",
+      "given": "a headless authoring session that fails while the dedicated records clone is not configured",
+      "when": "`phax artifact new spec <slug> --headless --brief <file> --json` fails",
+      "then": "the error line's `next` holds a step whose `argv` is [\"phax\",\"records\",\"sync\"], after any steps of the cause",
+      "refs": [
+        "followups-next"
+      ]
+    },
+    {
+      "id": "ac-paused-network",
+      "name": "A network pause carries its resume",
+      "given": "a run whose phase lost the network",
+      "when": "`phax resume <run> --yes --json` answers",
+      "then": "the `paused` outcome has no `resumeCommand` key, and its `next[0].argv` is [\"phax\",\"resume\",\"<run>\",\"--yes\"]",
+      "refs": [
+        "paused-next",
+        "order"
+      ]
+    },
+    {
+      "id": "ac-paused-acceptance",
+      "name": "Several ways on are ordered",
+      "given": "a run paused because the acceptance step failed after all fix attempts",
+      "when": "`phax resume <run> --yes --json` answers",
+      "then": "`next[0].argv` is [\"phax\",\"resume\",\"<run>\",\"--yes\"], and a later step's `argv` is [\"phax\",\"resume\",\"<run>\",\"--yes\",\"--skip-acceptance\"]",
+      "refs": [
+        "paused-next",
+        "order"
+      ]
+    },
+    {
+      "id": "ac-no-placeholder",
+      "name": "No placeholder reaches an argv",
+      "given": "a gates-exhausted pause whose phase id could not be read",
+      "when": "`phax resume <run> --yes --json` answers",
+      "then": "no `argv` in `next` holds an element of the form `<…>`, and the step that needs the phase has `argv` null and a `why` naming the phase as the missing value",
+      "refs": [
+        "no-placeholder",
+        "step-shape"
+      ]
+    },
+    {
+      "id": "ac-stopped",
+      "name": "A stop carries the review-stop commands",
+      "given": "a plan with a declared interactive phase",
+      "when": "`phax run <plan> --json` reaches the stop and exits 13",
+      "then": "the `stopped` outcome's `next` holds steps whose `argv` equal the `argv` of `commands.close`, `commands.enterPhase` and `commands.reset` in the run's review-stop.json",
+      "refs": [
+        "stopped-next"
+      ]
+    },
+    {
+      "id": "ac-review-open",
+      "name": "The end of a run points at publish-pr",
+      "given": "a run that reaches review with no pull request open",
+      "when": "`phax run <plan> --json` answers `review_open`",
+      "then": "its `next` holds a step whose `argv` is [\"phax\",\"publish-pr\",\"<run>\"]",
+      "refs": [
+        "review-next"
+      ]
+    },
+    {
+      "id": "ac-decide-approve",
+      "name": "decide points at approve with the same approver",
+      "given": "a spec whose last open question the verdicts file answers",
+      "when": "`phax artifact decide <spec> --verdicts <file> --by machine:orchestrator --json` runs",
+      "then": "its answer's `next` holds a step whose `argv` is [\"phax\",\"artifact\",\"approve\",\"<spec>\",\"--by\",\"machine:orchestrator\"]",
+      "refs": [
+        "decide-next"
+      ]
+    },
+    {
+      "id": "ac-runnable",
+      "name": "An argv runs as is",
+      "given": "a spec whose path holds a space and that has an open question",
+      "when": "`phax artifact approve '<spec>' --by operator --json` refuses, and the first step's `argv` is then run without a shell from the same directory",
+      "then": "the `argv` element holds the path unquoted, and running the step starts `phax artifact decide` on that spec",
+      "refs": [
+        "step-runnable",
+        "step-shape"
+      ]
+    },
+    {
+      "id": "ac-text-same",
+      "name": "The text is rendered from the steps",
+      "given": "each situation of the criteria above",
+      "when": "the same command runs without `--json`",
+      "then": "its text names each step's `argv` shell-quoted (quoted only where a shell needs it) together with its `why`, and the text names no phax command as a next step that `next` does not carry",
+      "refs": [
+        "text-from-steps"
+      ]
+    },
+    {
+      "id": "ac-instructions-same",
+      "name": "resume-instructions.md says the same",
+      "given": "a run paused because its gates were exhausted",
+      "when": "resume-instructions.md is written",
+      "then": "every `phax` command in its bash blocks is the shell-quoted rendering of a step in the paused outcome's `next`, in the same order",
+      "refs": [
+        "text-from-steps",
+        "paused-next"
+      ]
+    },
+    {
+      "id": "ac-contract",
+      "name": "The contract publishes next",
+      "given": "a phax build with this change",
+      "when": "`phax --json-schema` and `phax resume --json-schema` run",
+      "then": "the catalogue's `messages.error` lists `next` as a required array of the next-step shape, and the `resume` entry's output lists `next` on the `paused`, `stopped` and `review_open` outcomes",
+      "refs": [
+        "contract-published"
+      ]
+    }
+  ],
+  "openQuestions": [
+    {
+      "id": "q-where",
+      "question": "Where do the steps live on a failure: in each failure's declared `fields`, in a common `next` key on the error line (and on each answer), or in both?",
+      "options": [
+        {
+          "id": "common-key",
+          "label": "A common `next` key on the error line beside `fields`, and on each affected answer or outcome",
+          "abandons": "A failure's `--json-schema` entry no longer says by itself which failures can carry steps: `next` is declared once, for every error line."
+        },
+        {
+          "id": "per-failure",
+          "label": "A `next` field inside each failure's `fields`, declared per failure",
+          "abandons": "One place to read: an agent must know per failure tag whether `fields.next` exists, and failures without a remedy differ in shape from those with one."
+        },
+        {
+          "id": "both",
+          "label": "Declared per failure in `fields` and mirrored as a common `next`",
+          "abandons": "One source: the same steps are written twice on every line, and the two can disagree."
+        }
+      ],
+      "recommendation": "common-key",
+      "rationale": "An agent should read `next` in the same place on every line without knowing the failure's tag. Losing per-failure declaration costs little: `next` is always present and `[]` means no command."
+    },
+    {
+      "id": "q-hole",
+      "question": "How is a step shaped when it needs a value only the caller knows, or that phax could not read?",
+      "options": [
+        {
+          "id": "text-only",
+          "label": "`argv` null, with the missing value named in `why`",
+          "abandons": "Mechanical completion: an agent that knows the value still has to compose the command from the sentence."
+        },
+        {
+          "id": "named-hole",
+          "label": "`argv` elements are a string or a `{ \"hole\": \"phase\", \"expects\": \"a phase id\" }` object the caller fills",
+          "abandons": "`argv` as a plain string array that runs as is: every reader must handle mixed elements, even though holes are rare."
+        }
+      ],
+      "recommendation": "text-only",
+      "rationale": "Holes are rare once phax fills what it knows (the decide call's own `--by`, the recorded phase). `argv: null` is needed anyway for steps that are no command at all, so text-only adds no second shape."
+    },
+    {
+      "id": "q-schema",
+      "question": "Do message lines, the error line among them, gain a `$schema` like the published documents, under the format-stability promise?",
+      "options": [
+        {
+          "id": "all-lines",
+          "label": "Every message line carries one `$schema` URL for the message-line format, as its first key",
+          "abandons": "Terse progress: every `note` line during a long run carries a schema URL of about sixty characters."
+        },
+        {
+          "id": "error-only",
+          "label": "Only `error` and `refused` lines carry `$schema`",
+          "abandons": "One rule: some stderr lines name their format and some do not, so a reader keeps a per-kind exception."
+        },
+        {
+          "id": "none",
+          "label": "No `$schema` on lines: the catalogue's `version` is the contract",
+          "abandons": "Self-describing lines: a captured stderr log cannot tell which release's shape it holds without the binary that wrote it."
+        }
+      ],
+      "recommendation": "all-lines",
+      "rationale": "This change alters the error line's shape. phax's rule is that every document it publishes names its format, and a stderr log is read long after the binary that wrote it has changed. The bytes on progress notes are the acceptable loss."
+    },
+    {
+      "id": "q-order",
+      "question": "When several ways on apply (resume, or correct the acceptance test and resume with `--skip-acceptance`), how is the recommended one marked?",
+      "options": [
+        {
+          "id": "first-recommended",
+          "label": "An ordered list; the first step is the recommended one",
+          "abandons": "A machine-readable difference between an alternative ('or…') and a step that must follow another ('then…'): only `why` says which."
+        },
+        {
+          "id": "flag",
+          "label": "An unordered list with `recommended: true` on one step",
+          "abandons": "The step shape stays `{ argv, why }`, and order no longer carries meaning a person already reads in the text."
+        },
+        {
+          "id": "ways",
+          "label": "A list of ways, each an ordered sequence of steps, with the first way recommended",
+          "abandons": "A flat list: every reader walks two levels for what is, in most cases, one step."
+        }
+      ],
+      "recommendation": "first-recommended",
+      "rationale": "Today's what's-next lists are flat and ordered. Most have one or two steps, and 'then' sequences are at most two long. Keeping the operator's two-key step matters more than encoding 'then' versus 'or', which `why` already says."
+    },
+    {
+      "id": "q-terminal",
+      "question": "Is a step whose command hands the terminal to a session (`phax enter-phase`, `phax open`, `phax shell`, interactive `phax artifact decide`) marked as such?",
+      "options": [
+        {
+          "id": "flag",
+          "label": "The step gains `terminal: true|false`",
+          "abandons": "The operator's two-key step: every step grows a third key, for a fact about the command rather than the step."
+        },
+        {
+          "id": "contract",
+          "label": "Each command's `--json-schema` entry says whether it hands over the terminal; the step stays `{ argv, why }`",
+          "abandons": "Reading in one place: an agent looks the command up in the catalogue before it knows whether it can run the step."
+        },
+        {
+          "id": "unmarked",
+          "label": "Not marked: the agent learns it from the refusal (exit 64) when it runs the step under `--json`",
+          "abandons": "Knowing before running: the agent spends a call to learn that a step was never its to run."
+        }
+      ],
+      "recommendation": "contract",
+      "rationale": "Whether a command takes the terminal is a fact about the command, so it belongs in the command's contract. The step stays the operator's `{ argv, why }`. The catalogue is read once per session, not once per step."
+    },
+    {
+      "id": "q-scope",
+      "question": "Which remedies become steps in this change: every remedy, follow-up and what's-next line today that names a phax command, or only those of the run commands and the artifact lifecycle?",
+      "options": [
+        {
+          "id": "every-command",
+          "label": "Every remedy and follow-up that names a phax command, across all commands, found by reading every `failWithFollowUps` call and `help:` line",
+          "abandons": "A small plan: the inventory touches about a hundred remedy sentences across many command families."
+        },
+        {
+          "id": "run-and-artifact",
+          "label": "Only `run`, `resume`, `do`, `reset-phase` and the `artifact` commands now; the rest in a later spec",
+          "abandons": "The meaning of `next: []`: outside those families, an empty list would not mean that phax suggests no command, so an agent could not trust it."
+        }
+      ],
+      "recommendation": "every-command",
+      "rationale": "`next` is only worth reading if `[]` reliably means no command. The work is a mechanical inventory that the plan can split into phases by command family."
+    }
+  ],
+  "arbitratedQuestions": [],
+  "planningNote": {
+    "settled": [
+      "A next step is `{ argv, why }`. `argv` is a string array starting with `phax`, or null. No shell string appears anywhere in the data.",
+      "`next` is always present (`[]` when empty) on every error line and on the paused, stopped and review_open outcomes and the decide answer. The paused outcome's `resumeCommand` is removed, not kept beside `next`.",
+      "The stopped outcome's steps reuse the review-stop document's argv; the review-stop document itself does not change.",
+      "Text and resume-instructions.md render their phax commands from the same steps; quoting happens only at rendering."
+    ],
+    "open": [
+      "Every §9 question; the surface blocks marked indicative follow the decisions on q-where, q-schema, q-order and q-terminal.",
+      "Whether the interrupt notes (exit 130, which carry the resume command in prose) also gain a step, given that an interrupted call writes no answer and no error line.",
+      "The exact text layout of a rendered step (the `help:` line and the what's-next list)."
+    ],
+    "constraints": [
+      "The steps are built where the pause, stop and refusal are decided, not parsed back out of messages: a sentence must never be the source of a step.",
+      "Schema policy: `next` is a required key, with no optional field and no back-compat shim. Document the removal of `resumeCommand` and the new key in the upgrading page.",
+      "Exit codes, failure tags and `fields` stay as they are; `fields.message` keeps its sentence.",
+      "Holes: phax fills every value it can know (the decide call's `--by`, the recorded phase) before it falls back to `argv: null`.",
+      "The architecture boundaries hold: steps are pure data built in domain or app code, and only the CLI renders text."
+    ]
+  },
+  "docsPage": {
+    "kind": "page",
+    "page": "docs/json-output.md",
+    "reader": "An agent author or script writer who drives phax and wants to act on its refusals, pauses and stops without parsing text.",
+    "example": "phax artifact approve docs/specs/2611011200-garden-sync.md --by operator --json 2> >(jq -c 'select(.kind == \"error\") | .next[0].argv')\n[\"phax\",\"artifact\",\"decide\",\"docs/specs/2611011200-garden-sync.md\"]"
+  }
+}
