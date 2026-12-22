@@ -20,8 +20,8 @@ export interface PhaseModelPolicy {
 // never applies it to a phase: a plan's phases carry their own model and
 // effort.
 export const PHASE_MODEL_POLICY: PhaseModelPolicy = {
-  defaultAssignment: { model: "claude-sonnet-5-5", effort: "medium" },
-  stronger: { model: "claude-opus-5-5" },
+  defaultAssignment: { model: "claude-sonnet-5-6", effort: "medium" },
+  stronger: { model: "claude-opus-5-6" },
   lighter: { model: "claude-haiku-5-5" },
 };
 

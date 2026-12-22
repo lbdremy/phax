@@ -85,7 +85,7 @@ function planMd(
   const {
     requiredCommands = "- (none)",
     // The policy default, so a plan with no defect has no models finding.
-    model = "claude-sonnet-5-5",
+    model = "claude-sonnet-5-6",
     create = "- (none)",
     edit = "- (none)",
     frontmatter = DRAFT_FRONTMATTER,
@@ -221,7 +221,7 @@ const PLAN_WITH_TWO_PHASES = `${DRAFT_FRONTMATTER}# Thing
 
 ## phase-01 — First Phase {#phase-01-first}
 
-**Recommended model:** claude-sonnet-5-5
+**Recommended model:** claude-sonnet-5-6
 **Recommended effort:** medium
 
 ### Planned files to create
@@ -246,7 +246,7 @@ Does the first thing.
 
 ## phase-02 — Second Phase {#phase-02-second}
 
-**Recommended model:** claude-sonnet-5-5
+**Recommended model:** claude-sonnet-5-6
 **Recommended effort:** medium
 
 ### Planned files to create
@@ -340,7 +340,7 @@ function planWithQuestions(): PlanDocument {
           id: "phase-01",
           title: "First Phase",
           assignmentReason: null,
-          model: "claude-sonnet-5-5",
+          model: "claude-sonnet-5-6",
           effort: "medium",
           planMarkdownAnchor: "#phase-01-first",
           plannedFilesToCreate: [],
@@ -455,7 +455,7 @@ describe("lintPlan", () => {
           return [
             `## phase-0${n} — Phase ${n} {#phase-0${n}}`,
             "",
-            "**Recommended model:** claude-sonnet-5-5",
+            "**Recommended model:** claude-sonnet-5-6",
             "**Recommended effort:** medium",
             ...(isInteractive ? ["**Mode:** interactive"] : []),
             "",
@@ -841,7 +841,7 @@ describe("lintPlan", () => {
         check: "models",
         phase: "phase-01",
         message:
-          "claude-imaginary-9 / medium: no bound governs; departs from the policy default (claude-sonnet-5-5 / medium) with no **Assignment reason:** line",
+          "claude-imaginary-9 / medium: no bound governs; departs from the policy default (claude-sonnet-5-6 / medium) with no **Assignment reason:** line",
       },
     ]);
   });
@@ -1106,7 +1106,7 @@ describe("lintPlan", () => {
     const SCHEMAS_BOUND: Assignments[number] = {
       kind: "globs",
       globs: ["src/*/schemas/**"],
-      model: "claude-sonnet-5-5",
+      model: "claude-sonnet-5-6",
       effort: { min: "medium", max: "high" },
     };
     const DOCS_BOUND: Assignments[number] = {
@@ -1199,7 +1199,7 @@ Does phase ${i + 1}.
     }
 
     // phase-01 sits at the policy default with no file, so only phase-02 speaks.
-    const QUIET: BoundsPhase = { model: "claude-sonnet-5-5", effort: "medium" };
+    const QUIET: BoundsPhase = { model: "claude-sonnet-5-6", effort: "medium" };
 
     async function lint(
       phase02: BoundsPhase,
@@ -1211,7 +1211,7 @@ Does phase ${i + 1}.
 
     it("the first matching bound governs", async () => {
       const departing = await lint({
-        model: "claude-sonnet-5-5",
+        model: "claude-sonnet-5-6",
         effort: "medium",
         create: ["src/core/decide/refund.ts"],
         edit: ["src/http/schemas/refund.ts"],
@@ -1221,7 +1221,7 @@ Does phase ${i + 1}.
           severity: "error",
           check: "models",
           phase: "phase-02",
-          message: `claude-sonnet-5-5 / medium: outside ${B0} with no **Assignment reason:** line`,
+          message: `claude-sonnet-5-6 / medium: outside ${B0} with no **Assignment reason:** line`,
         },
       ]);
       expect(hasLintErrors(departing.findings)).toBe(true);
@@ -1237,7 +1237,7 @@ Does phase ${i + 1}.
 
     it("optional files count", async () => {
       const r = await lint({
-        model: "claude-sonnet-5-5",
+        model: "claude-sonnet-5-6",
         effort: "medium",
         optional: ["src/core/decide/refund.ts"],
       });
@@ -1245,7 +1245,7 @@ Does phase ${i + 1}.
         [
           "error",
           "phase-02",
-          `claude-sonnet-5-5 / medium: outside ${B0} with no **Assignment reason:** line`,
+          `claude-sonnet-5-6 / medium: outside ${B0} with no **Assignment reason:** line`,
         ],
       ]);
     });
@@ -1267,7 +1267,7 @@ Does phase ${i + 1}.
 
     it("a stated departure is a warning that quotes the reason", async () => {
       const r = await lint({
-        model: "claude-sonnet-5-5",
+        model: "claude-sonnet-5-6",
         effort: "medium",
         create: ["src/core/decide/refund.ts"],
         header: [
@@ -1279,7 +1279,7 @@ Does phase ${i + 1}.
           severity: "warning",
           check: "models",
           phase: "phase-02",
-          message: `claude-sonnet-5-5 / medium: outside ${B0}: "Renames the decider's inputs only; no decision logic changes."`,
+          message: `claude-sonnet-5-6 / medium: outside ${B0}: "Renames the decider's inputs only; no decision logic changes."`,
         },
       ]);
       expect(hasLintErrors(r.findings)).toBe(false);
@@ -1287,7 +1287,7 @@ Does phase ${i + 1}.
 
     it("a conforming phase with a reason warns", async () => {
       const r = await lint({
-        model: "claude-sonnet-5-5",
+        model: "claude-sonnet-5-6",
         effort: "high",
         edit: ["src/http/schemas/refund.ts"],
         header: ["**Assignment reason:** Mechanical."],
@@ -1298,7 +1298,7 @@ Does phase ${i + 1}.
           check: "models",
           phase: "phase-02",
           message:
-            "conforms to assignments[1] (globs src/*/schemas/**: claude-sonnet-5-5, medium–high) but carries an **Assignment reason:** line",
+            "conforms to assignments[1] (globs src/*/schemas/**: claude-sonnet-5-6, medium–high) but carries an **Assignment reason:** line",
         },
       ]);
       expect(hasLintErrors(r.findings)).toBe(false);
@@ -1325,7 +1325,7 @@ Does phase ${i + 1}.
     });
 
     const UNSTATED: BoundsPhase = {
-      model: "claude-sonnet-5-5",
+      model: "claude-sonnet-5-6",
       effort: "medium",
       create: ["src/core/decide/refund.ts"],
     };
@@ -1384,7 +1384,7 @@ Does phase ${i + 1}.
           [
             "error",
             "phase-02",
-            "claude-sonnet-5-5 / medium: outside assignments[0] (globs src/core/decide/**: claude-opus-5-5, medium–high) with no **Assignment reason:** line",
+            "claude-sonnet-5-6 / medium: outside assignments[0] (globs src/core/decide/**: claude-opus-5-5, medium–high) with no **Assignment reason:** line",
           ],
         ]);
         expect(shell.impl.calls.filter((c) => c.command.join(" ") === PROVIDER)).toEqual([]);
@@ -1393,9 +1393,9 @@ Does phase ${i + 1}.
 
     it("the policy default warns where no bound governs", async () => {
       const OFF_DEFAULT =
-        "claude-opus-5-5 / high: no bound governs; departs from the policy default (claude-sonnet-5-5 / medium) with no **Assignment reason:** line";
+        "claude-opus-5-5 / high: no bound governs; departs from the policy default (claude-sonnet-5-6 / medium) with no **Assignment reason:** line";
       const AT_DEFAULT =
-        "no bound governs; takes the policy default (claude-sonnet-5-5 / medium) but carries an **Assignment reason:** line";
+        "no bound governs; takes the policy default (claude-sonnet-5-6 / medium) but carries an **Assignment reason:** line";
       const MAIN = ["src/app/main.ts"];
       const REASON = ["**Assignment reason:** Designs the entry point."];
       // No bounds and no provider, then the §6 bounds and report.
@@ -1410,7 +1410,7 @@ Does phase ${i + 1}.
         );
         expect(modelFindingsOf(stated)).toEqual([]);
         const atDefault = await lint(
-          { model: "claude-sonnet-5-5", effort: "medium", edit: MAIN, header: REASON },
+          { model: "claude-sonnet-5-6", effort: "medium", edit: MAIN, header: REASON },
           cfg,
         );
         expect(modelFindingsOf(atDefault).map((f) => [f.severity, f.message])).toEqual([
@@ -1432,7 +1432,7 @@ Does phase ${i + 1}.
           "error",
           "`**Model reason:**` is no longer read, so write `**Assignment reason:**` instead",
         ],
-        ["error", `claude-sonnet-5-5 / medium: outside ${B0} with no **Assignment reason:** line`],
+        ["error", `claude-sonnet-5-6 / medium: outside ${B0} with no **Assignment reason:** line`],
       ]);
     });
   });

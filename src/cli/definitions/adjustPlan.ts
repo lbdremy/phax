@@ -37,9 +37,9 @@ function isValidEffort(value: string): value is ValidEffort {
   return (VALID_EFFORT_VALUES as readonly string[]).includes(value);
 }
 
-// docs/model-catalog-record.md §4, 2026-12-01 read: 51.79 at high on AA v5.0.2;
-// Sonnet 5.5 matches it only at max, Fable 5.2 costs 2× per token
-export const DEFAULT_MODEL = "claude-opus-5-5";
+// docs/model-catalog-record.md §4, 2026-12-22 read: 61.20 at high on AA v5.1;
+// Sonnet 5.6 tops out at 59.14 at max, Fable 5.2 high scores 58.05 at 2× per token
+export const DEFAULT_MODEL = "claude-opus-5-6";
 export const DEFAULT_EFFORT: ValidEffort = "high";
 
 /** Layers a test swaps for fakes; each defaults to the real adapter. */
@@ -82,7 +82,7 @@ export function makeAdjustPlanCommand(deps: AdjustPlanDeps = {}) {
           model: optional(
             Schema.String.annotate({
               identifier: "model",
-              description: "Override the model (default: claude-opus-5-5)",
+              description: "Override the model (default: claude-opus-5-6)",
             }),
           ),
           effort: optional(

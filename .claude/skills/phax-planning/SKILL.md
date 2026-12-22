@@ -581,8 +581,8 @@ Each entry below is a versioned model id from the provider catalog with its effo
 Cut and write every phase first. Choose its model and effort last, from what the written phase asks for.
 
 <!-- BEGIN generated: phase-model-policy -->
-- Default: `claude-sonnet-5-5` at `medium`.
-- Stronger (a higher effort, or `claude-opus-5-5`): the phase must design something no code in the repository shows yet — a new state machine, an adapter to a system the code does not reach yet, a choice that crosses several parts of the architecture.
+- Default: `claude-sonnet-5-6` at `medium`.
+- Stronger (a higher effort, or `claude-opus-5-6`): the phase must design something no code in the repository shows yet — a new state machine, an adapter to a system the code does not reach yet, a choice that crosses several parts of the architecture.
 - Lighter (`claude-haiku-5-5`): the phase reproduces a pattern the code already holds, and a configured gate checks it.
 <!-- END generated: phase-model-policy -->
 
@@ -882,7 +882,7 @@ and the fields that only render the phase:
 ```markdown
 ## phase-03 — Run folder model and atomic writes {#phase-03-run-folder}
 
-**Recommended model:** claude-sonnet-5-5
+**Recommended model:** claude-sonnet-5-6
 **Recommended effort:** medium
 
 Introduce the run-folder model and atomic file writes so later phases have a

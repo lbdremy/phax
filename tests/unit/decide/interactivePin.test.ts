@@ -695,10 +695,10 @@ describe("interactive decide, as shipped", () => {
     `);
   });
 
-  it("defaults the model to claude-opus-5-5 / high from the catalog", () => {
+  it("defaults the model to claude-opus-5-6 / high from the catalog", () => {
     expect(resolveDecideModel(undefined, undefined)).toEqual(
       Result.succeed({
-        model: "claude-opus-5-5",
+        model: "claude-opus-5-6",
         effort: "high",
         modelSource: "catalog default",
         effortSource: "catalog default",

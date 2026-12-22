@@ -4,8 +4,8 @@ import { entryFor } from "../../../src/domain/routing/catalog.js";
 import { DEFAULT_PROVIDER_CONFIG } from "../../../src/domain/routing/defaults.js";
 
 describe("adjustPlan defaults", () => {
-  it("defaults to claude-opus-5-5 at high effort", () => {
-    expect(DEFAULT_MODEL).toBe("claude-opus-5-5");
+  it("defaults to claude-opus-5-6 at high effort", () => {
+    expect(DEFAULT_MODEL).toBe("claude-opus-5-6");
     expect(DEFAULT_EFFORT).toBe("high");
   });
 

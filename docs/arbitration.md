@@ -114,7 +114,7 @@ phax artifact approve docs/specs/2609251400-plan-prune.md --by operator
 
 **The writer.** One headless session writes the verdicts into the revised document, under the same doctrine as interactive mode. For each verdict, it writes the strongest case for each abandoned option, the principles that the verdict cites and its reversibility, and on a plan, the phase. For a departing verdict, it also revises the requirements, the surface and the acceptance criteria that the choice implies, and names them in `revised`. It never adds an option.
 
-The writer's default model is `claude-sonnet-5-5` at `medium`, and `--model` and `--effort` override it. The model is routed the same way as for headless authoring, so the session runs on the provider that routing selects, not only on Claude Code. The session is read-only like the others, on Mistral Vibe too. When the model has no equivalent on that provider, the session runs on the concrete model that routing chose, and the report names it beside the model you asked for. An effort outside `low`, `medium` and `high` is refused before any session.
+The writer's default model is `claude-sonnet-5-6` at `medium`, and `--model` and `--effort` override it. The model is routed the same way as for headless authoring, so the session runs on the provider that routing selects, not only on Claude Code. The session is read-only like the others, on Mistral Vibe too. When the model has no equivalent on that provider, the session runs on the concrete model that routing chose, and the report names it beside the model you asked for. An effort outside `low`, `medium` and `high` is refused before any session.
 
 **The session.** The writer resumes the artifact's kept authoring session when that session ran on the same provider as the writer, in this checkout. Otherwise it starts a new session. The report's first line says which one it used.
 
@@ -155,7 +155,7 @@ A refused answer gets one corrective resume. When the answer is refused a second
 
 ```
 decide spec plan-prune — verdicts from verdicts.json: Q1, Q2, Q3 — headless, resumed authoring session
-model      claude-sonnet-5-5 / medium (built-in default) on claude-code
+model      claude-sonnet-5-6 / medium (built-in default) on claude-code
 Q1 keep-10 departs from keep-5 — revised: requirements, acceptance criteria
    why: Ten is what the nightly job keeps today.
 Q2 store (recommended)
@@ -232,9 +232,9 @@ A verdict may cite only the ids that open a list item in the doctrine, such as `
 
 ## Models
 
-Interactive decide runs on Claude Code only, whatever your project's provider priority. Its default is `claude-opus-5-5` at `high`, and `--model` and `--effort` override it. A model outside the Claude Code catalog exits 12 before any session.
+Interactive decide runs on Claude Code only, whatever your project's provider priority. Its default is `claude-opus-5-6` at `high`, and `--model` and `--effort` override it. A model outside the Claude Code catalog exits 12 before any session.
 
-Verdicts mode is routed. Its default is `claude-sonnet-5-5` at `medium`, and the session runs on the provider that routing selects. When the model has no equivalent there, the writer runs on the concrete model that routing chose. The report's model line and the `model` field of `--json` name that model, beside `requested <model>` and `requestedModel`.
+Verdicts mode is routed. Its default is `claude-sonnet-5-6` at `medium`, and the session runs on the provider that routing selects. When the model has no equivalent there, the writer runs on the concrete model that routing chose. The report's model line and the `model` field of `--json` name that model, beside `requested <model>` and `requestedModel`.
 
 ## The decision record
 

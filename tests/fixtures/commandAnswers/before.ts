@@ -97,7 +97,7 @@ source-spec: null
 
 ## phase-01 — Add the widget${anchor}
 
-**Recommended model:** claude-sonnet-5-5
+**Recommended model:** claude-sonnet-5-6
 **Recommended effort:** medium
 
 ### Planned files to create
@@ -144,7 +144,7 @@ export const PLANS_OVERVIEW_JSON_BEFORE = `{
     {
       "id": "phase-01",
       "title": "Add the widget",
-      "model": "claude-sonnet-5-5",
+      "model": "claude-sonnet-5-6",
       "effort": "medium",
       "mode": "headless",
       "acceptanceRole": {

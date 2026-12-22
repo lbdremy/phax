@@ -120,7 +120,7 @@ $ phax do "Export invoices as CSV" --files src/app/exportInvoices.ts,docs/export
 Would run: acme.export-invoices-as-csv (phax do, 1 phase, from the arguments)
 gate standard: typecheck, test, lint (every phase) · check:full (terminal)
 files: create src/app/exportInvoices.ts · edit docs/export.md · optional none (2 of 8 allowed, the default bound, as phax.json do.maxFiles is unset)
-model: claude-sonnet-5-5 (routing catalog default) · effort: medium (routing catalog default)
+model: claude-sonnet-5-6 (routing catalog default) · effort: medium (routing catalog default)
 security: secure (from phax.json security.profile)
 provider priority: claude-code → codex-cli (from model-routing.json)
 requester: operator (Ada Lovelace)
@@ -139,7 +139,7 @@ Before the phase starts, phax writes do-task.json (the document exactly as given
   "$schema": "https://docs.phax.run/schemas/do-request/0.51.0.json",
   "input": "task-file",
   "requester": { "kind": "machine", "grant": "orchestrator" },
-  "model": "claude-sonnet-5-5",
+  "model": "claude-sonnet-5-6",
   "effort": "medium",
   "modelSource": "catalog",
   "effortSource": "catalog"
@@ -157,7 +157,7 @@ Run-Id: export-invoices-as-csv-1765100000000
 Short-Name: export-invoices-as-csv
 Phase-Id: phase-01
 Phase-Title: Export invoices as CSV from the billing page
-Model: claude-sonnet-5-5
+Model: claude-sonnet-5-6
 Effort: medium
 Gate-Log: phase-01/checks-attempt-01.log
 Run-Kind: do

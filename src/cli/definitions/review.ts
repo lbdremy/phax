@@ -597,7 +597,7 @@ const ReviewCodeFlags = reject(
       Schema.String.annotate({
         identifier: "model",
         description:
-          "Override the model, including on resume (default: review.code.model, else claude-opus-5-5)",
+          "Override the model, including on resume (default: review.code.model, else claude-opus-5-6)",
       }),
     ),
     effort: optional(

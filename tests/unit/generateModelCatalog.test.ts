@@ -191,8 +191,8 @@ describe("hasStaleRegion", () => {
 describe("renderPhaseModelPolicy", () => {
   it("renders the three policy bullets from the shipped policy", () => {
     expect(renderPhaseModelPolicy(PHASE_MODEL_POLICY)).toMatchInlineSnapshot(`
-      "- Default: \`claude-sonnet-5-5\` at \`medium\`.
-      - Stronger (a higher effort, or \`claude-opus-5-5\`): the phase must design something no code in the repository shows yet — a new state machine, an adapter to a system the code does not reach yet, a choice that crosses several parts of the architecture.
+      "- Default: \`claude-sonnet-5-6\` at \`medium\`.
+      - Stronger (a higher effort, or \`claude-opus-5-6\`): the phase must design something no code in the repository shows yet — a new state machine, an adapter to a system the code does not reach yet, a choice that crosses several parts of the architecture.
       - Lighter (\`claude-haiku-5-5\`): the phase reproduces a pattern the code already holds, and a configured gate checks it."
     `);
   });
@@ -209,7 +209,7 @@ describe("phase model policy region", () => {
   });
 
   it("is stale when the block is hand-edited to another default", () => {
-    const edited = skill.replace("`claude-sonnet-5-5`", "`claude-sonnet-5`");
+    const edited = skill.replace("`claude-sonnet-5-6`", "`claude-sonnet-5`");
     expect(edited).not.toBe(skill);
     expect(hasStaleRegion(edited, policy, POLICY_MARKERS)).toBe(true);
   });

@@ -227,7 +227,10 @@ const DOCS_REWRITE_RUN_FLAGS: ReadonlyArray<readonly [string, string]> = [
  *  default. */
 const DOCS_REWRITE_HELP_HEADS: ReadonlyArray<readonly [string, ReadonlyArray<string>]> = [
   ["", ["flag --usage-format "]],
-  ["adjust-plan", ["arg <plan> ", "flag --effort ", "flag --landed ", "long_help "]],
+  [
+    "adjust-plan",
+    ["arg <plan> ", "flag --effort ", "flag --landed ", "flag --model ", "long_help "],
+  ],
   ["agent probe", ['help "', "long_help "]],
   ["agent resolve", ["flag --effort ", "flag --model ", 'help "', "long_help "]],
   [
@@ -334,7 +337,8 @@ const DOCS_REWRITE_HELP_HEADS: ReadonlyArray<readonly [string, ReadonlyArray<str
       "long_help ",
     ],
   ],
-  ["review-code", ["flag --effort ", "flag --headless ", "long_help "]],
+  // `--model` names its built-in default (claude-opus-5-6 since the 2026-12-22 refresh).
+  ["review-code", ["flag --effort ", "flag --headless ", "flag --model ", "long_help "]],
   ["review-compliance", ["long_help "]],
   ["schema upgrade", ['help "', "long_help "]],
   ["security", ['help "']],

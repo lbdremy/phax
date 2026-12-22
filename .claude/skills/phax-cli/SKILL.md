@@ -206,7 +206,7 @@ legal transitions (see `--usage` for the exact subcommands and flags):
   person already made (`phax artifact schema verdicts` prints its format): `{ question, chosen,
   note }` per question, `chosen` an option id or the reserved `other`, a note required when the
   verdict departs from the recommendation. No terminal is needed with `--by operator`; `--by
-  machine:<grant>` is refused. One headless writer (default `claude-sonnet-5-5` at `medium`,
+  machine:<grant>` is refused. One headless writer (default `claude-sonnet-5-6` at `medium`,
   routed to a provider) records the verdicts; phax checks its answer, sets `why`, `by` and
   `at`, commits without asking and leaves the artifact Draft, so read the printed report (or
   the `--json` object) before `approve`. `--question` is refused with `--verdicts`; `--json`

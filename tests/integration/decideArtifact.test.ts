@@ -477,7 +477,7 @@ describe("decide — an interactive session lands the revised document", { timeo
       "--resume",
       KEPT_SESSION,
       "--model",
-      "claude-opus-5-5",
+      "claude-opus-5-6",
       "--effort",
       "high",
     ]);
@@ -506,7 +506,7 @@ describe("decide — an interactive session lands the revised document", { timeo
     expect(handback?.sessionId).toBe(KEPT_SESSION);
     expect(handback?.options).toMatchObject({
       provider: "claude-code",
-      model: "claude-opus-5-5",
+      model: "claude-opus-5-6",
       effort: "high",
       cwd: repoDir,
       outputJsonlPath: join(decisionFolder(), "output.jsonl"),
@@ -541,7 +541,7 @@ describe("decide — an interactive session lands the revised document", { timeo
     expect(porcelain()).toBe("");
     expect(git(["log", "-1", "--format=%s"]).trim()).toBe("docs(specs): decide log-rotation Q1");
     const body = git(["log", "-1", "--format=%b"]);
-    expect(body).toContain("claude-opus-5-5 / high");
+    expect(body).toContain("claude-opus-5-6 / high");
     expect(body).toContain(`Decided-By: operator (${OPERATOR})`);
     expect(body).toContain(`Decision-Id: ${AUTHORING_ID}/01`);
 
@@ -668,7 +668,7 @@ describe("decide — model resolves from flag, then catalog", { timeout: 30_000 
     commitAll();
     const byDefault = harness({ answers: [answer(specDocument([Q1]))] });
     await byDefault.run();
-    expect(byDefault.lines[1]).toBe("model      claude-opus-5-5 / high (catalog default)");
+    expect(byDefault.lines[1]).toBe("model      claude-opus-5-6 / high (catalog default)");
 
     const byFlag = harness({ answers: [answer(specDocument([Q1]))] });
     await byFlag.run({ model: "claude-sonnet-5-5", effort: "medium" });
@@ -1531,7 +1531,7 @@ describe("decide — the decision record", { timeout: 30_000 }, () => {
       departed: 1,
       sourceSha: head,
       provider: "claude-code",
-      model: "claude-opus-5-5",
+      model: "claude-opus-5-6",
       effort: "high",
       outcome: "committed",
       commit: committed.commit.hash,

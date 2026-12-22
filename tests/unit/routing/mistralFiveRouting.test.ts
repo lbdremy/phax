@@ -216,16 +216,17 @@ describe("hub → spoke reaches Flash only on an exact edge (ac-flash-only-sonne
 
 // ── ac-defaults ────────────────────────────────────────────────────────────────
 
-// Frozen from docs/model-catalog.md §4 as it stood before Mistral 5 was catalogued.
+// The values of docs/model-catalog-record.md §4 as of the 2026-12-22 refresh (AA Intelligence
+// Index v5.1); none of them is a Mistral 5 id.
 const RECORDED_DEFAULTS = {
-  codeReview: { model: "claude-opus-5-5", effort: "high" },
-  adjustPlan: { model: "claude-opus-5-5", effort: "high" },
-  decide: { model: "claude-opus-5-5", effort: "high" },
-  verdicts: { model: "claude-sonnet-5-5", effort: "medium" },
-  compliance: { model: "claude-sonnet-5-5", effort: "medium" },
-  authoring: { model: "claude-opus-5-5", effort: "high" },
+  codeReview: { model: "claude-opus-5-6", effort: "high" },
+  adjustPlan: { model: "claude-opus-5-6", effort: "high" },
+  decide: { model: "claude-opus-5-6", effort: "high" },
+  verdicts: { model: "claude-sonnet-5-6", effort: "medium" },
+  compliance: { model: "claude-sonnet-5-6", effort: "medium" },
+  authoring: { model: "claude-opus-5-6", effort: "high" },
   extractModel: "claude-haiku-5-5",
-  phaseAssignment: { model: "claude-sonnet-5-5", effort: "medium" },
+  phaseAssignment: { model: "claude-sonnet-5-6", effort: "medium" },
 } as const;
 
 describe("built-in job defaults are unchanged (ac-defaults)", () => {

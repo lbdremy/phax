@@ -64,7 +64,7 @@ const PHASE = `## Required commands
 
 ## phase-01 — Add the widget {#phase-01-widget}
 
-**Recommended model:** claude-sonnet-5-5
+**Recommended model:** claude-sonnet-5-6
 **Recommended effort:** medium
 
 ### Planned files to create
