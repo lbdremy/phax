@@ -442,7 +442,8 @@
       ]
     }
   ],
-  "openQuestions": [
+  "openQuestions": [],
+  "arbitratedQuestions": [
     {
       "id": "q-name",
       "question": "What is the command called, and where does it sit among the existing `status` subcommands?",
@@ -464,7 +465,29 @@
         }
       ],
       "recommendation": "inbox",
-      "rationale": "The document is a list of waiting items, not a status report, and both the mod brief and this brief already call it the inbox. A word learned once in the help costs less than a `status` that behaves unlike its namesakes or a `next` that collides with the next-step key."
+      "rationale": "The document is a list of waiting items, not a status report, and both the mod brief and this brief already call it the inbox. A word learned once in the help costs less than a `status` that behaves unlike its namesakes or a `next` that collides with the next-step key.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "inbox",
+        "abandoned": [
+          "next",
+          "status"
+        ],
+        "why": "The document is a list of waiting items, not a status report, and both the mod brief and this brief already call it the inbox. A word learned once in the help costs less than a `status` that behaves unlike its namesakes or a `next` that collides with the next-step key.",
+        "advocate": "The strongest case for `status`: it is the word a person tries first, so a newcomer finds the command without reading help.",
+        "principles": [
+          "S1",
+          "S10"
+        ],
+        "reversibility": "cheap",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-22T14:20:20.092Z",
+        "revised": []
+      },
+      "history": []
     },
     {
       "id": "q-order",
@@ -487,7 +510,29 @@
         }
       ],
       "recommendation": "whom-kind-age",
-      "rationale": "A caller reads the inbox to find what it, or its operator, must do. Grouping by actor lets each one stop at its own section. Within that, a run that holds a worktree is more urgent than a document, so kind comes before age. Losing age as the first signal is acceptable because `since` stays on every item."
+      "rationale": "A caller reads the inbox to find what it, or its operator, must do. Grouping by actor lets each one stop at its own section. Within that, a run that holds a worktree is more urgent than a document, so kind comes before age. Losing age as the first signal is acceptable because `since` stays on every item.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "whom-kind-age",
+        "abandoned": [
+          "age",
+          "kind-age"
+        ],
+        "why": "A caller reads the inbox to find what it, or its operator, must do. Grouping by actor lets each one stop at its own section. Within that, a run that holds a worktree is more urgent than a document, so kind comes before age. Losing age as the first signal is acceptable because `since` stays on every item.",
+        "advocate": "The strongest case for `age`: the oldest waiting item is the most neglected, and one rule with no tiers is the simplest for a reader to predict.",
+        "principles": [
+          "S1",
+          "S5"
+        ],
+        "reversibility": "cheap",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-22T14:20:20.092Z",
+        "revised": []
+      },
+      "history": []
     },
     {
       "id": "q-gaps",
@@ -505,7 +550,29 @@
         }
       ],
       "recommendation": "include",
-      "rationale": "The brief asks for everything that waits, and these are exactly the items a session forgets, `phax artifact complete` in the two-repository case above all. Parked work leaves the inbox the way all work does: by moving its state, here with `phax artifact abandon`."
+      "rationale": "The brief asks for everything that waits, and these are exactly the items a session forgets, `phax artifact complete` in the two-repository case above all. Parked work leaves the inbox the way all work does: by moving its state, here with `phax artifact abandon`.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "include",
+        "abandoned": [
+          "exclude"
+        ],
+        "why": "The brief asks for everything that waits, and these are exactly the items a session forgets, `phax artifact complete` in the two-repository case above all. Parked work leaves the inbox the way all work does: by moving its state, here with `phax artifact abandon`.",
+        "advocate": "The strongest case for `exclude`: a short inbox stays worth reading at the start of every session, and parked Approved specs would otherwise sit in it as permanent noise.",
+        "principles": [
+          "S1",
+          "S2",
+          "S5"
+        ],
+        "reversibility": "cheap",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-22T14:20:20.092Z",
+        "revised": []
+      },
+      "history": []
     },
     {
       "id": "q-whom",
@@ -523,7 +590,28 @@
         }
       ],
       "recommendation": "agent",
-      "rationale": "`waitsOn` says whether the next step needs a judgment, not whether running it is allowed. phax's own guards (`--yes`, approval of the plan) still stand in front of the spend. A resume after a rate limit or interruption, and running an approved, fresh plan, are mechanical."
+      "rationale": "`waitsOn` says whether the next step needs a judgment, not whether running it is allowed. phax's own guards (`--yes`, approval of the plan) still stand in front of the spend. A resume after a rate limit or interruption, and running an approved, fresh plan, are mechanical.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "agent",
+        "abandoned": [
+          "operator"
+        ],
+        "why": "`waitsOn` says whether the next step needs a judgment, not whether running it is allowed. phax's own guards (`--yes`, approval of the plan) still stand in front of the spend. A resume after a rate limit or interruption, and running an approved, fresh plan, are mechanical.",
+        "advocate": "The strongest case for `operator`: starting or resuming a run spends money and time, so an agent reading `agent` could act without anyone having said it may.",
+        "principles": [
+          "S1",
+          "S5"
+        ],
+        "reversibility": "cheap",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-22T14:20:20.092Z",
+        "revised": []
+      },
+      "history": []
     },
     {
       "id": "q-two-repos",
@@ -546,7 +634,29 @@
         }
       ],
       "recommendation": "process-gathers",
-      "rationale": "The link is declared only in the process repository, which is where specs, plans and their approval happen, so that is where the whole picture belongs. The code repository keeps its rule of naming nothing outside itself."
+      "rationale": "The link is declared only in the process repository, which is where specs, plans and their approval happen, so that is where the whole picture belongs. The code repository keeps its rule of naming nothing outside itself.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "process-gathers",
+        "abandoned": [
+          "each-own",
+          "both-gather"
+        ],
+        "why": "The link is declared only in the process repository, which is where specs, plans and their approval happen, so that is where the whole picture belongs. The code repository keeps its rule of naming nothing outside itself.",
+        "advocate": "The strongest case for `each-own`: each repository's inbox then reads only what lives in it, with no cross-repository reach and one rule for both.",
+        "principles": [
+          "S1",
+          "S4"
+        ],
+        "reversibility": "costly",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-22T14:20:20.092Z",
+        "revised": []
+      },
+      "history": []
     },
     {
       "id": "q-cost",
@@ -564,7 +674,29 @@
         }
       ],
       "recommendation": "always",
-      "rationale": "A missed item is the problem this spec solves. Approved plans are few at any time, because Completed ones are archived and not read (bounded-read). Staleness is a local Git diff, and `phax run` already pays it once per plan."
+      "rationale": "A missed item is the problem this spec solves. Approved plans are few at any time, because Completed ones are archived and not read (bounded-read). Staleness is a local Git diff, and `phax run` already pays it once per plan.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "always",
+        "abandoned": [
+          "flag"
+        ],
+        "why": "A missed item is the problem this spec solves. Approved plans are few at any time, because Completed ones are archived and not read (bounded-read). Staleness is a local Git diff, and `phax run` already pays it once per plan.",
+        "advocate": "The strongest case for `flag`: the call stays cheap enough to run at the start of every session, whatever the number of Approved plans.",
+        "principles": [
+          "S1",
+          "S2",
+          "S3"
+        ],
+        "reversibility": "cheap",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-22T14:20:20.092Z",
+        "revised": []
+      },
+      "history": []
     },
     {
       "id": "q-mod",
@@ -582,10 +714,30 @@
         }
       ],
       "recommendation": "rewrite",
-      "rationale": "The settled rule of that brief is that the mod is a pure reader that ranks nothing itself. Two definitions of the same inbox is the drift this spec exists to stop. The rewrite is one paragraph of a brief, not the mod."
+      "rationale": "The settled rule of that brief is that the mod is a pure reader that ranks nothing itself. Two definitions of the same inbox is the drift this spec exists to stop. The rewrite is one paragraph of a brief, not the mod.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "rewrite",
+        "abandoned": [
+          "leave"
+        ],
+        "why": "The settled rule of that brief is that the mod is a pure reader that ranks nothing itself. Two definitions of the same inbox is the drift this spec exists to stop. The rewrite is one paragraph of a brief, not the mod.",
+        "advocate": "The strongest case for `leave`: the mod's own spec stays the one place that decides what the mod reads, and this change stays inside phax's own surface.",
+        "principles": [
+          "S1",
+          "S4"
+        ],
+        "reversibility": "cheap",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-22T14:20:20.092Z",
+        "revised": []
+      },
+      "history": []
     }
   ],
-  "arbitratedQuestions": [],
   "planningNote": {
     "settled": [
       "The inbox is read-only and local. It is derived on every call from what artifact status, plans status, ls, finding list and records status read, and it stores nothing.",
