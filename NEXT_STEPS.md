@@ -281,8 +281,15 @@ the release rehearsal. `type-escapes` follows if time is left, alone.
       only in instructions and about planned edits of protected paths, `approve` refuses lint errors,
       phax's `.gitignore` line, a worktree left dirty after the commit, `sed -i -E` backups.
 - [ ] **`security-small-fixes`** — `docs/briefs/security-small-fixes.md`: security phase 6
-      (SEC-12, SEC-15, SEC-16, SEC-17, SEC-19, SEC-24), sealed Codex completions' MCP mode, Vibe's
-      `agent_paths`, the submodules a `**/` glob skips.
+      (SEC-12, SEC-15, SEC-16, SEC-17, SEC-19, SEC-24), SEC-10's adoption checks, `finding post`'s
+      unrooted git layer, relative `mcp.allow` paths, `withoutMentions` next to a backtick, the
+      security filter in every routing call, sealed Codex completions' MCP mode, Vibe's
+      `agent_paths`, the submodules a `**/` glob skips, and two documentation statements. Widened
+      on 2026-12-22 from the review of 2026-12-21 (Security roadmap below).
+- [ ] **`brief-config-root`** — `docs/briefs/brief-config-root.md`: SEC-03. `phax brief` and
+      `phax architecture` take their config only from the run's main checkout, and the acceptance
+      test replays the audit's proof. Chosen on 2026-12-22 for the holidays; SEC-01 waits for
+      January.
 - [ ] **`next-steps-as-data`** and **`inbox`** — from wave C below; their §9 questions are
       settled with the operator before the holidays.
 
@@ -518,6 +525,18 @@ Landed so far: SEC-26, SEC-28, SEC-29 (`launcher-release-fixes`, #261, #262); SE
 SEC-08, SEC-09 and SEC-23 (`security-high-fixes`, #265); SEC-30 (`small-fixes-wave-2`, #277);
 SEC-04, SEC-05 and SEC-36 (`run-state-truth`, #307).
 
+A third review, a static one of main at `a7271e26` by Mistral Nano 5 (2026-12-21, 34 findings, its
+report kept outside the repository), was triaged against `7c6c59b7` on 2026-12-22. It found nothing
+of High severity that the roadmap did not already name: its two High in-model escapes are SEC-01
+(waits for January) and SEC-03 (queued for the holidays as `brief-config-root`). Findings 1 to 3
+and 8 to 10 are report A's H1, which phase 5 owns, and its finding 8 adds project `allowRead` to
+that phase. Findings 20 and 21, a case variant of a skill path, were refuted. The new or widened
+findings went into `security-small-fixes`: SEC-10, `finding post`'s unrooted git layer, relative
+`mcp.allow` paths, `withoutMentions` next to a backtick, the routing filter, and extra sites for
+SEC-16, SEC-17, SEC-19 and SEC-24. Finding 6 is SEC-21, which still needs the operator's choice
+between posting to GitHub with redaction and a preview, and writing a local file only. Finding 19
+is SEC-31.
+
 - **Phase 1 — stop trusting agent-written files.** Implicit protected set (`.claude/**`,
   `CLAUDE.md`, `.codex/**`, `.vibe/**`, `.agents/**`, `.mcp.json`, `**/phax*.json`, the hooks
   directory, the `.git` pointer); hardened worktree git (explicit `GIT_DIR`/`GIT_WORK_TREE`,
@@ -563,7 +582,7 @@ SEC-04, SEC-05 and SEC-36 (`run-state-truth`, #307).
   SEC-27, SEC-28, SEC-29.) SEC-26, SEC-28 and SEC-29 landed (#261, #262); SEC-13, SEC-14 and
   SEC-27, the release split, later.
 - **Phase 5 — trust gate for repo-supplied security config.** Per-repo confirmation for
-  project-layer `security` keys; project `allowWrite` scoped inside the repo root; no project
+  project-layer `security` keys; project `allowWrite` and `allowRead` scoped inside the repo root; no project
   downgrade of `security.profile`; `mcp.allow` from operator-owned paths only; gate and setup
   commands under the agent's confinement where possible. (Report A H1; SEC-20.) Next in
   line: `e2e-phax-home` landed (#279).
