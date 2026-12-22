@@ -486,7 +486,8 @@
       ]
     }
   ],
-  "openQuestions": [
+  "openQuestions": [],
+  "arbitratedQuestions": [
     {
       "id": "q-approve-scope",
       "question": "Which lint errors does `phax artifact approve` refuse a plan on?",
@@ -503,7 +504,28 @@
         }
       ],
       "recommendation": "intrinsic",
-      "rationale": "Both reported cases (slug lineage, malformed test line) are plan-intrinsic. The checks left out depend on the machine or on the working tree at the time of approval, and the run preflight already refuses on them before any turn. Keeping approval tied to the plan's text matches what an approval records: a plan against a spec baseline."
+      "rationale": "Both reported cases (slug lineage, malformed test line) are plan-intrinsic. The checks left out depend on the machine or on the working tree at the time of approval, and the run preflight already refuses on them before any turn. Keeping approval tied to the plan's text matches what an approval records: a plan against a spec baseline.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "intrinsic",
+        "abandoned": [
+          "all-errors"
+        ],
+        "why": "Both reported cases (slug lineage, malformed test line) are plan-intrinsic. The checks left out depend on the machine or on the working tree at the time of approval, and the run preflight already refuses on them before any turn. Keeping approval tied to the plan's text matches what an approval records: a plan against a spec baseline.",
+        "advocate": "The strongest case for all-errors: an approval that passes while the plan has an unallowed Required command or an unroutable model sends the operator to a refusal at `phax run`, the very late surprise this spec exists to remove, so approval should refuse every error the lint reports.",
+        "principles": [
+          "S1",
+          "S3"
+        ],
+        "reversibility": "cheap",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-22T14:09:25.160Z",
+        "revised": []
+      },
+      "history": []
     },
     {
       "id": "q-dirty-after-commit",
@@ -521,7 +543,28 @@
         }
       ],
       "recommendation": "name-and-stop",
-      "rationale": "The guiding rule is to stop where a decision is needed and say why. A change after the commit is ungated and unexpected, and the protected-path check after the handoff turn already pauses rather than restores. The stop is rare, and once it names the paths and the two git commands, recovery takes a minute. Restoring would make phax a second writer in the agent's worktree for a case seen once."
+      "rationale": "The guiding rule is to stop where a decision is needed and say why. A change after the commit is ungated and unexpected, and the protected-path check after the handoff turn already pauses rather than restores. The stop is rare, and once it names the paths and the two git commands, recovery takes a minute. Restoring would make phax a second writer in the agent's worktree for a case seen once.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "name-and-stop",
+        "abandoned": [
+          "restore-and-record"
+        ],
+        "why": "The guiding rule is to stop where a decision is needed and say why. A change after the commit is ungated and unexpected, and the protected-path check after the handoff turn already pauses rather than restores. The stop is rare, and once it names the paths and the two git commands, recovery takes a minute. Restoring would make phax a second writer in the agent's worktree for a case seen once.",
+        "advocate": "The strongest case for restore-and-record: the run is meant to go unattended over the holidays, and one stray deleted backup file should not hold it for days when phax can restore the worktree itself and record exactly what it discarded for the reviewer.",
+        "principles": [
+          "S1",
+          "S7"
+        ],
+        "reversibility": "cheap",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-22T14:09:25.160Z",
+        "revised": []
+      },
+      "history": []
     },
     {
       "id": "q-sed-backups",
@@ -539,10 +582,30 @@
         }
       ],
       "recommendation": "prompt-rule",
-      "rationale": "The PR body already lists such a file as an unplanned creation, so a slip is visible at review. Preventing it costs one line, while a refusal adds a new stop for unattended runs and a heuristic over file names. In headless-code-review, the damage came from the agent's cleanup after the commit, and the cleanup requirements now cover that."
+      "rationale": "The PR body already lists such a file as an unplanned creation, so a slip is visible at review. Preventing it costs one line, while a refusal adds a new stop for unattended runs and a heuristic over file names. In headless-code-review, the damage came from the agent's cleanup after the commit, and the cleanup requirements now cover that.",
+      "verdict": {
+        "kind": "decided",
+        "chosen": "prompt-rule",
+        "abandoned": [
+          "refuse-at-commit"
+        ],
+        "why": "The PR body already lists such a file as an unplanned creation, so a slip is visible at review. Preventing it costs one line, while a refusal adds a new stop for unattended runs and a heuristic over file names. In headless-code-review, the damage came from the agent's cleanup after the commit, and the cleanup requirements now cover that.",
+        "advocate": "The strongest case for refuse-at-commit: a prompt rule is advice an agent can ignore, while a refusal at commit makes a committed `-E` backup structurally impossible, so no stray file ever reaches the branch.",
+        "principles": [
+          "S1",
+          "S5"
+        ],
+        "reversibility": "cheap",
+        "by": {
+          "kind": "operator",
+          "name": "Rémy Loubradou"
+        },
+        "at": "2026-12-22T14:09:25.160Z",
+        "revised": []
+      },
+      "history": []
     }
   ],
-  "arbitratedQuestions": [],
   "planningNote": {
     "settled": [
       "A no-change phase with planned file changes fails both the phase and the run. Today's `failed` run already refuses `phax resume` and names `phax reset-phase`, and reset of a failed run is already accepted, so the recovery reuses existing paths.",

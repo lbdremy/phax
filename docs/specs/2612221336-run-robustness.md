@@ -408,12 +408,19 @@ Given any plan, when phax builds a phase prompt, then its execution rules includ
 
 ## 9. Open questions
 
+None.
+
+## 9b. Arbitrated questions
+
 ### q-approve-scope — Which lint errors does `phax artifact approve` refuse a plan on?
 
 - intrinsic — Plan-intrinsic errors only: structure, tests, interactive, and acceptance pairing — abandons: catching at approval an unallowed Required command, an undefined gate profile, an unroutable model or a missing planned file. Those stay with `phax plans lint` and the run preflight.
 - all-errors — Every lint error except the advisory auditor — abandons: approval that depends only on the plan: an approval would then read phax.json and the phax home of the machine it runs on, so a plan approved on one machine could be refused on another, or refused for a file a not-yet-merged run creates
 
 Recommendation: intrinsic — Both reported cases (slug lineage, malformed test line) are plan-intrinsic. The checks left out depend on the machine or on the working tree at the time of approval, and the run preflight already refuses on them before any turn. Keeping approval tied to the plan's text matches what an approval records: a plan against a spec baseline.
+
+Decision: intrinsic — by operator (Rémy Loubradou), 2026-12-22
+Why: Both reported cases (slug lineage, malformed test line) are plan-intrinsic. The checks left out depend on the machine or on the working tree at the time of approval, and the run preflight already refuses on them before any turn. Keeping approval tied to the plan's text matches what an approval records: a plan against a spec baseline. Advocate: The strongest case for all-errors: an approval that passes while the plan has an unallowed Required command or an unroutable model sends the operator to a refusal at `phax run`, the very late surprise this spec exists to remove, so approval should refuse every error the lint reports. Principles: S1, S3. Reversibility: cheap. Revised: none.
 
 ### q-dirty-after-commit — What happens to changes the agent makes after the phase commit, found at cleanup?
 
@@ -422,6 +429,9 @@ Recommendation: intrinsic — Both reported cases (slug lineage, malformed test 
 
 Recommendation: name-and-stop — The guiding rule is to stop where a decision is needed and say why. A change after the commit is ungated and unexpected, and the protected-path check after the handoff turn already pauses rather than restores. The stop is rare, and once it names the paths and the two git commands, recovery takes a minute. Restoring would make phax a second writer in the agent's worktree for a case seen once.
 
+Decision: name-and-stop — by operator (Rémy Loubradou), 2026-12-22
+Why: The guiding rule is to stop where a decision is needed and say why. A change after the commit is ungated and unexpected, and the protected-path check after the handoff turn already pauses rather than restores. The stop is rare, and once it names the paths and the two git commands, recovery takes a minute. Restoring would make phax a second writer in the agent's worktree for a case seen once. Advocate: The strongest case for restore-and-record: the run is meant to go unattended over the holidays, and one stray deleted backup file should not hold it for days when phax can restore the worktree itself and record exactly what it discarded for the reviewer. Principles: S1, S7. Reversibility: cheap. Revised: none.
+
 ### q-sed-backups — How does phax keep `sed -i -E` backups out of a phase commit?
 
 - prompt-rule — A rule in the phase prompt's execution rules telling agents to edit with their file tools — abandons: enforcement: an agent can ignore the rule, and a `<file>-E` file can still be committed, then shown only as an unplanned created file in the PR body
@@ -429,9 +439,8 @@ Recommendation: name-and-stop — The guiding rule is to stop where a decision i
 
 Recommendation: prompt-rule — The PR body already lists such a file as an unplanned creation, so a slip is visible at review. Preventing it costs one line, while a refusal adds a new stop for unattended runs and a heuristic over file names. In headless-code-review, the damage came from the agent's cleanup after the commit, and the cleanup requirements now cover that.
 
-## 9b. Arbitrated questions
-
-None.
+Decision: prompt-rule — by operator (Rémy Loubradou), 2026-12-22
+Why: The PR body already lists such a file as an unplanned creation, so a slip is visible at review. Preventing it costs one line, while a refusal adds a new stop for unattended runs and a heuristic over file names. In headless-code-review, the damage came from the agent's cleanup after the commit, and the cleanup requirements now cover that. Advocate: The strongest case for refuse-at-commit: a prompt rule is advice an agent can ignore, while a refusal at commit makes a committed `-E` backup structurally impossible, so no stray file ever reaches the branch. Principles: S1, S5. Reversibility: cheap. Revised: none.
 
 ## 10. Implementation-planning note
 
@@ -469,3 +478,9 @@ Example: ### 0.52.0
 - A phase whose plan lists files to create or edit, and that changes none of them, now fails the run. `phax resume` refuses it: run `phax reset-phase <run> <phase> --yes`, then `phax resume <run> --yes`.
 - `phax reset-phase` now takes a skipped phase.
 - `phax artifact approve` now refuses a plan in which `phax plans lint` reports a structure, tests, interactive or acceptance error.
+
+## 12. Decision log
+
+- 2026-12-22 q-approve-scope decided intrinsic — operator (Rémy Loubradou)
+- 2026-12-22 q-dirty-after-commit decided name-and-stop — operator (Rémy Loubradou)
+- 2026-12-22 q-sed-backups decided prompt-rule — operator (Rémy Loubradou)
