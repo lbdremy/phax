@@ -1,5 +1,6 @@
 // The pure half of the behaviour corpus coverage check: path notation, constraint
-// listing, snapshot choice and the finders the coverage test prints. Effect-free: it
+// listing, snapshot choice and the finders the coverage test prints, and the null tags
+// the wording guard reads. Effect-free: it
 // imports nothing from `effect`, directly or through another module.
 //
 // Path notation, one string per declared property: `a.b` for a property, `a[]` for the
@@ -178,6 +179,77 @@ export function constraintPaths(schema: JsonObject): Constraint[] {
   return [...found.values()].toSorted(
     (a, b) => a.path.localeCompare(b.path) || a.keyword.localeCompare(b.keyword),
   );
+}
+
+/**
+ * Every null tag of a snapshot, in the notation above: a key that one object branch of an
+ * `anyOf` or `oneOf` requires as `{"type": "null"}` while another requires it with any
+ * other type (a cost-ledger entry's `phase`). The refusal adapter names a non-null value
+ * at such a key with the non-null labels then `null` (`PhaseId | null`). A nested union's
+ * branches count as the union's own, as Effect flattens them. Sorted.
+ */
+export function nullTagPaths(schema: JsonObject): string[] {
+  const defs = asRecord(schema["$defs"]) ?? {};
+  const found = new Set<string>();
+  const deref = (node: JsonObject, refs: ReadonlyArray<string>): JsonObject => {
+    const ref = node["$ref"];
+    if (typeof ref !== "string") return node;
+    const name = ref.replace("#/$defs/", "");
+    const target = asRecord(defs[name]);
+    return refs.includes(name) || target === undefined ? node : deref(target, [...refs, name]);
+  };
+  const objectBranches = (node: JsonObject): JsonObject[] =>
+    ["anyOf", "oneOf"].flatMap((key) =>
+      asNodes(node[key]).flatMap((branch) => {
+        const target = deref(branch, []);
+        return asRecord(target["properties"]) === undefined ? objectBranches(target) : [target];
+      }),
+    );
+  const requiredTypes = (branch: JsonObject): Array<readonly [string, boolean]> => {
+    const properties = asRecord(branch["properties"]) ?? {};
+    const required = Array.isArray(branch["required"]) ? branch["required"] : [];
+    return required.flatMap((key) => {
+      const property = typeof key === "string" ? asRecord(properties[key]) : undefined;
+      if (typeof key !== "string" || property === undefined) return [];
+      return [[key, deref(property, [])["type"] === "null"] as const];
+    });
+  };
+  const walk = (node: JsonObject, prefix: string, refs: ReadonlyArray<string>): void => {
+    const ref = node["$ref"];
+    if (typeof ref === "string") {
+      const name = ref.replace("#/$defs/", "");
+      const target = asRecord(defs[name]);
+      if (!refs.includes(name) && target !== undefined) walk(target, prefix, [...refs, name]);
+    }
+    const declared = objectBranches(node).flatMap(requiredTypes);
+    for (const [key, isNull] of declared) {
+      if (isNull && declared.some(([other, otherNull]) => other === key && !otherNull)) {
+        found.add(child(prefix, key));
+      }
+    }
+    for (const key of ["anyOf", "oneOf", "allOf"]) {
+      for (const branch of asNodes(node[key])) walk(branch, prefix, refs);
+    }
+    const properties = asRecord(node["properties"]);
+    if (properties !== undefined) {
+      for (const [key, sub] of Object.entries(properties)) {
+        for (const subNode of asNodes(sub)) walk(subNode, child(prefix, key), refs);
+      }
+    }
+    const records: unknown[] = [];
+    const additional = asRecord(node["additionalProperties"]);
+    if (additional !== undefined) records.push(additional);
+    const patterned = asRecord(node["patternProperties"]);
+    if (patterned !== undefined) records.push(...Object.values(patterned));
+    for (const sub of records) {
+      for (const subNode of asNodes(sub)) walk(subNode, child(prefix, "*"), refs);
+    }
+    if (node["items"] !== undefined) {
+      for (const subNode of asNodes(node["items"])) walk(subNode, `${prefix}[]`, refs);
+    }
+  };
+  walk(schema, "", []);
+  return [...found].toSorted();
 }
 
 export function constraintCaseName(c: Constraint): string {
