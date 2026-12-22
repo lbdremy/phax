@@ -672,15 +672,6 @@ const SCHEMAS_PACKAGE_ENTRY = "packages/schemas/src/index.ts";
 const CLOSURE_ALLOWED_DIRS = ["packages/schemas/src/", "src/schemas/", "src/domain/"];
 // §5.6: exactly the schema modules of the exported formats, and what they
 // import. A new src/ file in the closure is published, so it is named here.
-// Lifted for the phax-do run: it adds the do-task and do-request schema modules and freezes
-// phax-config's 0.48.0 shape under src/schemas/history/, which brings these modules into the
-// closure. The restore after the run moves them into CLOSURE_SRC_ALLOWLIST and removes this list.
-const CLOSURE_SRC_PENDING: ReadonlyArray<string> = [
-  "src/schemas/doTask.ts",
-  "src/schemas/doRequest.ts",
-  "src/schemas/history/phax-config/0.48.0.ts",
-];
-
 const CLOSURE_SRC_ALLOWLIST = [
   "src/domain/branded.ts",
   "src/domain/plan/planPath.ts",
@@ -707,6 +698,8 @@ const CLOSURE_SRC_ALLOWLIST = [
   "src/schemas/decideVerdicts.ts",
   "src/schemas/decisionRecord.ts",
   "src/schemas/deviation.ts",
+  "src/schemas/doRequest.ts",
+  "src/schemas/doTask.ts",
   "src/schemas/findingFateRecord.ts",
   "src/schemas/findingList.ts",
   "src/schemas/firstReading.ts",
@@ -768,6 +761,7 @@ const CLOSURE_SRC_ALLOWLIST = [
   "src/schemas/history/phase-status/0.20.0.ts",
   "src/schemas/history/phase-status/0.26.0.ts",
   "src/schemas/history/phase-status/pre-schema.ts",
+  "src/schemas/history/phax-config/0.48.0.ts",
   "src/schemas/history/phax-config/pre-schema.ts",
   "src/schemas/history/phax-plan-extraction/0.32.0.ts",
   "src/schemas/history/phax-plan-extraction/0.33.0.ts",
@@ -910,9 +904,7 @@ describe("architectural guard: schemas package closure", () => {
   });
 
   it("reaches exactly the allowlisted src/ modules", () => {
-    expect(
-      files.filter((rel) => rel.startsWith("src/") && !CLOSURE_SRC_PENDING.includes(rel)),
-    ).toEqual(CLOSURE_SRC_ALLOWLIST);
+    expect(files.filter((rel) => rel.startsWith("src/"))).toEqual(CLOSURE_SRC_ALLOWLIST);
   });
 
   it("imports no Node or @effect/platform module and references no Deno global", () => {
@@ -1061,14 +1053,7 @@ describe("architectural guard: phax never imports packages/", () => {
 // Every persisted file phax reads goes through the bridge. Each format's file
 // decoder may be named only by the bridge and by the src/schemas module that
 // declares it; any other src/ module reads the file through a bridge reader.
-// Lifted for the phax-do run: it registers do-task and do-request, whose file decoders the
-// restore after the run adds below; until then they are not named here and the per-format loop
-// skips them. The restore removes this list and the type.
-type BridgePendingFormat = "do-task" | "do-request";
-const BRIDGE_ONLY_PENDING: ReadonlyArray<string> = ["do-task", "do-request"];
-const BRIDGE_ONLY_DECODERS: {
-  readonly [F in Exclude<FormatId, BridgePendingFormat>]: ReadonlyArray<string>;
-} = {
+const BRIDGE_ONLY_DECODERS: { readonly [F in FormatId]: ReadonlyArray<string> } = {
   registry: ["decodeRegistryFile"],
   "run-status": ["decodeRunStatusFile"],
   "phase-status": ["decodePhaseStatusFile"],
@@ -1129,6 +1114,8 @@ const BRIDGE_ONLY_DECODERS: {
   "adjust-plan-session": ["decodeAdjustPlanSessionFile"],
   "phax-config": ["decodePhaxConfigFile"],
   "phax-user-overlay": ["decodePhaxUserOverlayFile"],
+  "do-task": ["decodeDoTaskFile"],
+  "do-request": ["decodeDoRequestFile"],
 };
 
 /** Whether `content` names `name` as a whole word. */
@@ -1145,12 +1132,8 @@ describe("architectural guard: only the bridge names a file decoder", () => {
   const decoders = [...new Set(Object.values(BRIDGE_ONLY_DECODERS).flat())];
 
   it("names at least one file decoder for every format", () => {
-    const lists: ReadonlyMap<string, ReadonlyArray<string>> = new Map(
-      Object.entries(BRIDGE_ONLY_DECODERS),
-    );
     for (const formatId of FORMAT_IDS) {
-      if (BRIDGE_ONLY_PENDING.includes(formatId)) continue;
-      expect(lists.get(formatId)?.length ?? 0, formatId).toBeGreaterThan(0);
+      expect(BRIDGE_ONLY_DECODERS[formatId].length, formatId).toBeGreaterThan(0);
     }
   });
 
