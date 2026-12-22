@@ -1,22 +1,33 @@
 // What the behaviour corpus must cover before the Effect 4 migration may rely on it:
 // every persisted format has a case file; the accepted documents of its current shape
-// together set every property path of its latest released JSON Schema (the later
-// equivalence check compares Effect 4's generated schema with these snapshots, and a
-// field no accepted document sets would be compared with nothing); every format has a
-// refused current case; every frozen decoder has an accepted and a refused case.
+// together set every property path of its latest released JSON Schema, and of its `next`
+// snapshot once it has moved (the later equivalence check compares Effect 4's generated
+// schema with these snapshots, and a field no accepted document sets would be compared
+// with nothing); every format has a refused current case; every frozen decoder has an
+// accepted and a refused case.
 // Effect-free: it imports nothing from `effect`, directly or through the corpus,
 // so it reads the format ids from the source of `schemaUrl.ts` rather than importing them.
-//
-// Path notation, one string per declared property: `a.b` for a property, `a[]` for the
-// items of an array, `a.*` for the values of a record (`additionalProperties` or
-// `patternProperties` holding a schema). `$ref` is followed into `$defs` with a cycle
-// guard, and the branches of `anyOf`, `oneOf` and `allOf` all count. A document sets a
-// path when it holds a value there: a key present, an array with an element, a record
-// with an entry.
-import { existsSync, readFileSync, readdirSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+// The path notation is documented in `tests/behaviourCorpus/coverage.ts`.
+///<reference types="vite/client" />
+import { readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { PACKAGE_VERSION } from "../../../packages/schemas/src/generated/index.js";
+import {
+  checkedSnapshots,
+  constraintCaseName,
+  constraintPaths,
+  documentPaths,
+  compareReleases,
+  asRecord,
+  SCHEMA_REQUIRED_CASE,
+  schemaPaths,
+  uncoveredConstraints,
+  uncoveredConstraintsMessage,
+  unsetEncodedPathsMessage,
+  unsetPaths,
+  unsetPathsMessage,
+  type JsonObject,
+} from "../../behaviourCorpus/coverage.js";
 import {
   expectedAt,
   parseCorpusFile,
@@ -28,31 +39,81 @@ import {
   type ReplayTree,
 } from "../../behaviourCorpus/corpus.js";
 
-const repoRoot = fileURLToPath(new URL("../../../", import.meta.url));
-const formatsRoot = `${repoRoot}tests/behaviourCorpus/cases/formats/`;
-const snapshotsRoot = `${repoRoot}packages/schemas/snapshots/`;
-const ledgerPath = `${repoRoot}packages/schemas/releases.json`;
+// Every file this test reads enters its module graph as raw text (`?raw` loads it without
+// running it), so `vitest --changed` selects this test when only one of them changes.
+const snapshotFiles = import.meta.glob("../../../packages/schemas/snapshots/*/*.schema.json", {
+  query: "?raw",
+  import: "default",
+  eager: true,
+});
+const formatFiles = import.meta.glob("../../behaviourCorpus/cases/formats/*.json", {
+  query: "?raw",
+  import: "default",
+  eager: true,
+});
+const encodeFiles = import.meta.glob("../../behaviourCorpus/cases/encode/*.json", {
+  query: "?raw",
+  import: "default",
+  eager: true,
+});
+const ledgerFiles = import.meta.glob("../../../packages/schemas/releases.json", {
+  query: "?raw",
+  import: "default",
+  eager: true,
+});
+const lockFiles = import.meta.glob("../../../packages/schemas/history.lock.json", {
+  query: "?raw",
+  import: "default",
+  eager: true,
+});
+const schemaUrlFiles = import.meta.glob("../../../src/schemas/schemaUrl.ts", {
+  query: "?raw",
+  import: "default",
+  eager: true,
+});
 
-type JsonObject = Readonly<Record<string, unknown>>;
+// The `../../behaviourCorpus/...` keys are relative to tests/unit/behaviourCorpus, so they
+// resolve under `tests/`; the others climb to the repository root.
+function repoPathOf(key: string): string {
+  if (key.startsWith("../../behaviourCorpus/")) return key.replace("../../", "tests/");
+  return key.replace(/^(\.\.\/){3}/, "");
+}
 
-function isRecord(value: unknown): value is JsonObject {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
+/** A glob map re-keyed by repo-relative path. */
+function byPath(files: Record<string, string>): Map<string, string> {
+  return new Map(Object.entries(files).map(([key, text]) => [repoPathOf(key), text]));
+}
+
+const snapshotTexts = byPath(snapshotFiles);
+const formatTexts = byPath(formatFiles);
+const encodeTexts = byPath(encodeFiles);
+const ledgerText = [...byPath(ledgerFiles).values()][0] ?? "";
+const lockText = [...byPath(lockFiles).values()][0] ?? "";
+const schemaUrlText = [...byPath(schemaUrlFiles).values()][0] ?? "";
+
+const snapshotsDir = "packages/schemas/snapshots/";
+const formatsDir = "tests/behaviourCorpus/cases/formats/";
+const encodeDir = "tests/behaviourCorpus/cases/encode/";
+
+/** The stems of a format's snapshot files (`0.48.0`, `pre-schema`, `next`, …). */
+function snapshotStems(id: string): string[] {
+  const prefix = `${snapshotsDir}${id}/`;
+  return [...snapshotTexts.keys()]
+    .filter((path) => path.startsWith(prefix))
+    .map((path) => path.slice(prefix.length).replace(/\.schema\.json$/, ""));
 }
 
 /** The ids of `FORMAT_IDS`, read from its source: this file imports no Effect module. */
 function formatIds(): string[] {
-  const source = readFileSync(`${repoRoot}src/schemas/schemaUrl.ts`, "utf8");
-  const list = /export const FORMAT_IDS = \[([^\]]*)\] as const;/.exec(source)?.[1];
+  const list = /export const FORMAT_IDS = \[([^\]]*)\] as const;/.exec(schemaUrlText)?.[1];
   if (list === undefined) throw new Error("schemaUrl.ts: FORMAT_IDS list not found");
   return [...list.matchAll(/"([a-z0-9-]+)"/g)].map((match) => match[1] ?? "");
 }
 
 /** The frozen modules of packages/schemas/history.lock.json, as `<format-id>/<shape>`. */
 function frozenModules(): string[] {
-  const lock: unknown = JSON.parse(
-    readFileSync(`${repoRoot}packages/schemas/history.lock.json`, "utf8"),
-  );
-  if (!isRecord(lock)) throw new Error("history.lock.json: not an object");
+  const lock = asRecord(JSON.parse(lockText));
+  if (lock === undefined) throw new Error("history.lock.json: not an object");
   return Object.keys(lock).map((path) => {
     const match = /^src\/schemas\/history\/([a-z0-9-]+)\/([^/]+)\.ts$/.exec(path);
     if (match === null) throw new Error(`history.lock.json: unexpected path ${path}`);
@@ -60,182 +121,41 @@ function frozenModules(): string[] {
   });
 }
 
-function compareReleases(a: string, b: string): number {
-  const left = a.split(".").map(Number);
-  const right = b.split(".").map(Number);
-  for (let i = 0; i < 3; i++) {
-    const diff = (left[i] ?? 0) - (right[i] ?? 0);
-    if (diff !== 0) return diff;
-  }
-  return 0;
+/**
+ * The snapshots a format is held to: its highest release, plus `next` once it has moved.
+ * A format born in the release being developed has only its `next` snapshot until the
+ * release is cut, and `next` is its latest.
+ */
+function snapshotsOf(id: string): ReadonlyArray<string> {
+  return checkedSnapshots(snapshotStems(id));
 }
 
-/**
- * The highest release a format has a snapshot for. A format born in the release being
- * developed has only its `next` snapshot until the release is cut, and `next` is its latest.
- */
+/** The latest snapshot a format has: its highest release, or `next` when it has none. */
 function latestRelease(id: string): string {
-  const release = readdirSync(`${snapshotsRoot}${id}`)
-    .map((name) => name.replace(/\.schema\.json$/, ""))
-    .filter((name) => /^\d+\.\d+\.\d+$/.test(name))
-    .toSorted(compareReleases)
-    .at(-1);
-  if (release !== undefined) return release;
-  if (existsSync(`${snapshotsRoot}${id}/next.schema.json`)) return "next";
-  throw new Error(`no snapshot for ${id}`);
+  const [latest] = snapshotsOf(id);
+  if (latest === undefined) throw new Error(`no snapshot for ${id}`);
+  return latest;
 }
 
 function readSnapshot(id: string, release: string): JsonObject {
-  const parsed: unknown = JSON.parse(
-    readFileSync(`${snapshotsRoot}${id}/${release}.schema.json`, "utf8"),
-  );
-  if (!isRecord(parsed)) throw new Error(`${id} ${release}: snapshot is not an object`);
+  const text = snapshotTexts.get(`${snapshotsDir}${id}/${release}.schema.json`);
+  if (text === undefined) throw new Error(`${id} ${release}: no snapshot`);
+  const parsed = asRecord(JSON.parse(text));
+  if (parsed === undefined) throw new Error(`${id} ${release}: snapshot is not an object`);
   return parsed;
 }
 
-function child(prefix: string, key: string): string {
-  return prefix === "" ? key : `${prefix}.${key}`;
-}
-
-function asNodes(value: unknown): JsonObject[] {
-  const list = Array.isArray(value) ? value : [value];
-  return list.filter(isRecord);
-}
-
-/** Every property path the schema declares, in the notation above. */
-function schemaPaths(schema: JsonObject): string[] {
-  const defs = isRecord(schema["$defs"]) ? schema["$defs"] : {};
-  const found = new Set<string>();
-  const walk = (node: JsonObject, prefix: string, refs: ReadonlyArray<string>): void => {
-    const ref = node["$ref"];
-    if (typeof ref === "string") {
-      const name = ref.replace("#/$defs/", "");
-      const target = defs[name];
-      if (refs.includes(name) || !isRecord(target)) return;
-      walk(target, prefix, [...refs, name]);
-    }
-    for (const key of ["anyOf", "oneOf", "allOf"]) {
-      for (const branch of asNodes(node[key])) walk(branch, prefix, refs);
-    }
-    const properties = node["properties"];
-    if (isRecord(properties)) {
-      for (const [key, sub] of Object.entries(properties)) {
-        const path = child(prefix, key);
-        found.add(path);
-        for (const subNode of asNodes(sub)) walk(subNode, path, refs);
-      }
-    }
-    const records: unknown[] = [];
-    const additional = node["additionalProperties"];
-    if (isRecord(additional)) records.push(additional);
-    const patterned = node["patternProperties"];
-    if (isRecord(patterned)) records.push(...Object.values(patterned));
-    for (const sub of records) {
-      const path = child(prefix, "*");
-      found.add(path);
-      for (const subNode of asNodes(sub)) walk(subNode, path, refs);
-    }
-    // `items: false` (an empty tuple) admits no item: its path is unreachable.
-    if (node["items"] !== undefined && node["items"] !== false) {
-      const path = `${prefix}[]`;
-      found.add(path);
-      for (const subNode of asNodes(node["items"])) walk(subNode, path, refs);
-    }
-  };
-  walk(schema, "", []);
-  return [...found].toSorted();
-}
-
-/** Every path a document sets. */
-function documentPaths(value: unknown, prefix = "", into = new Set<string>()): Set<string> {
-  if (Array.isArray(value)) {
-    if (value.length > 0) {
-      const path = `${prefix}[]`;
-      into.add(path);
-      for (const item of value) documentPaths(item, path, into);
-    }
-  } else if (isRecord(value)) {
-    for (const [key, item] of Object.entries(value)) {
-      for (const path of [child(prefix, key), child(prefix, "*")]) {
-        into.add(path);
-        documentPaths(item, path, into);
-      }
-    }
-  }
-  return into;
-}
-
 function readFormatFile(id: string): FormatCaseFile | undefined {
-  const path = `${formatsRoot}${id}.json`;
-  if (!existsSync(path)) return undefined;
-  const file: CorpusFile = parseCorpusFile(readFileSync(path, "utf8"), path);
+  const path = `${formatsDir}${id}.json`;
+  const text = formatTexts.get(path);
+  if (text === undefined) return undefined;
+  const file: CorpusFile = parseCorpusFile(text, path);
   return "format" in file ? file : undefined;
-}
-
-const CONSTRAINT_KEYWORDS = ["pattern", "minLength", "maxLength", "minItems", "enum", "const"];
-
-interface Constraint {
-  readonly path: string;
-  readonly keyword: string;
-}
-
-/**
- * Every distinct constraint of a snapshot, in the notation above: pattern, minLength,
- * maxLength, minItems, enum and const at the node's own path, `required` at each listed
- * key's own path. Sorted, each (path, keyword) once.
- */
-function constraintPaths(schema: JsonObject): Constraint[] {
-  const defs = isRecord(schema["$defs"]) ? schema["$defs"] : {};
-  const found = new Map<string, Constraint>();
-  const add = (path: string, keyword: string): void => {
-    found.set(`${path}\u0000${keyword}`, { path, keyword });
-  };
-  const walk = (node: JsonObject, prefix: string, refs: ReadonlyArray<string>): void => {
-    const ref = node["$ref"];
-    if (typeof ref === "string") {
-      const name = ref.replace("#/$defs/", "");
-      const target = defs[name];
-      if (!refs.includes(name) && isRecord(target)) walk(target, prefix, [...refs, name]);
-    }
-    for (const key of ["anyOf", "oneOf", "allOf"]) {
-      for (const branch of asNodes(node[key])) walk(branch, prefix, refs);
-    }
-    for (const keyword of CONSTRAINT_KEYWORDS) {
-      if (node[keyword] !== undefined && prefix !== "") add(prefix, keyword);
-    }
-    if (Array.isArray(node["required"])) {
-      for (const key of node["required"]) {
-        if (typeof key === "string") add(child(prefix, key), "required");
-      }
-    }
-    const properties = node["properties"];
-    if (isRecord(properties)) {
-      for (const [key, sub] of Object.entries(properties)) {
-        for (const subNode of asNodes(sub)) walk(subNode, child(prefix, key), refs);
-      }
-    }
-    const records: unknown[] = [];
-    const additional = node["additionalProperties"];
-    if (isRecord(additional)) records.push(additional);
-    const patterned = node["patternProperties"];
-    if (isRecord(patterned)) records.push(...Object.values(patterned));
-    for (const sub of records) {
-      for (const subNode of asNodes(sub)) walk(subNode, child(prefix, "*"), refs);
-    }
-    if (node["items"] !== undefined) {
-      for (const subNode of asNodes(node["items"])) walk(subNode, `${prefix}[]`, refs);
-    }
-  };
-  walk(schema, "", []);
-  return [...found.values()].toSorted(
-    (a, b) => a.path.localeCompare(b.path) || a.keyword.localeCompare(b.keyword),
-  );
 }
 
 /** The lowest release a format has a snapshot for, or undefined when it has none. */
 function firstRelease(id: string): string | undefined {
-  return readdirSync(`${snapshotsRoot}${id}`)
-    .map((name) => name.replace(/\.schema\.json$/, ""))
+  return snapshotStems(id)
     .filter((name) => /^\d+\.\d+\.\d+$/.test(name))
     .toSorted(compareReleases)
     .at(0);
@@ -279,9 +199,6 @@ function refusedAtItsPath(id: string, name: string, refusal: string): boolean {
   return new RegExp(String.raw`(?:^|\n)\s*${pattern}(?:\.\d+|\[\d+\])?:`).test(refusal);
 }
 
-/** The name of the current case that holds a format's current document without `$schema`. */
-const SCHEMA_REQUIRED_CASE = "constraint $schema required";
-
 /**
  * How each format reads its current document without `$schema` (the case named
  * `SCHEMA_REQUIRED_CASE`). Never as its current shape: phax reads a document without
@@ -315,15 +232,11 @@ function readsUnstampedAs(
   return expected.ok && shapeAt(expected.shape, input, releases) === "pre-schema";
 }
 
-function constraintCaseName(c: Constraint): string {
-  return `constraint ${c.path} ${c.keyword}`;
-}
-
 /** Names of the cases that phax refuses. */
 function refusedNames(cases: ReadonlyArray<{ name: string; expected: unknown }>): Set<string> {
   const names = new Set<string>();
   for (const c of cases) {
-    if (isRecord(c.expected) && c.expected["ok"] === false) names.add(c.name);
+    if (asRecord(c.expected)?.["ok"] === false) names.add(c.name);
   }
   return names;
 }
@@ -392,14 +305,20 @@ const WRITTEN_FORMATS = [
   "do-request",
 ];
 
-const encodeRoot = `${repoRoot}tests/behaviourCorpus/cases/encode/`;
-
 const ids = formatIds();
 const modules = frozenModules();
 // A case captured as `next` counts for the release that cut it, as the replay reads it.
-const releases = parseReleaseLedger(readFileSync(ledgerPath, "utf8"), ledgerPath);
+const releases = parseReleaseLedger(ledgerText, "packages/schemas/releases.json");
 // A refusal is read as this tree words it, as the replay reads it (`expectedAt`).
 const tree: ReplayTree = { packageVersion: PACKAGE_VERSION, releases };
+
+/**
+ * The title of a per-snapshot check. The latest released snapshot, or `next` on a format
+ * that has nothing else, keeps its "latest" wording; the `next` of a moved format says "next".
+ */
+function isLatest(id: string, snapshot: string): boolean {
+  return latestRelease(id) === snapshot;
+}
 
 describe("behaviour corpus coverage", () => {
   it("reads every format id and every frozen module", () => {
@@ -407,6 +326,31 @@ describe("behaviour corpus coverage", () => {
     expect(ids.length).toBeGreaterThan(0);
     expect(modules.length).toBe(new Set(modules).size);
     expect(modules.length).toBeGreaterThan(0);
+  });
+
+  it("reads every snapshot and case file through its module graph", () => {
+    const listing = (dir: string, suffix: string, nested: boolean): string[] =>
+      nested
+        ? readdirSync(dir).flatMap((sub) =>
+            readdirSync(`${dir}${sub}`)
+              .filter((name) => name.endsWith(suffix))
+              .map((name) => `${dir}${sub}/${name}`),
+          )
+        : readdirSync(dir)
+            .filter((name) => name.endsWith(suffix))
+            .map((name) => `${dir}${name}`);
+    expect([...snapshotTexts.keys()].toSorted()).toEqual(
+      listing(snapshotsDir, ".schema.json", true).toSorted(),
+    );
+    expect([...formatTexts.keys()].toSorted()).toEqual(
+      listing(formatsDir, ".json", false).toSorted(),
+    );
+    expect([...encodeTexts.keys()].toSorted()).toEqual(
+      listing(encodeDir, ".json", false).toSorted(),
+    );
+    expect(ledgerText).not.toBe("");
+    expect(lockText).not.toBe("");
+    expect(schemaUrlText).not.toBe("");
   });
 
   it("walks the notation on a small schema", () => {
@@ -462,18 +406,25 @@ describe("behaviour corpus coverage", () => {
         expect(file?.format).toBe(id);
       });
 
-      it("sets every property path of its latest released JSON Schema", () => {
-        if (file === undefined) throw new Error(`no case file for ${id}`);
-        const release = latestRelease(id);
-        const set = new Set<string>();
-        for (const c of file.current) {
-          if (c.expected?.ok === true && shapeAt(c.expected.shape, c.input, releases) === release) {
-            for (const path of documentPaths(c.input)) set.add(path);
-          }
-        }
-        const unset = schemaPaths(readSnapshot(id, release)).filter((path) => !set.has(path));
-        expect(unset, `${id} ${release}: paths no accepted current case sets`).toEqual([]);
-      });
+      for (const snapshot of snapshotsOf(id)) {
+        const title = isLatest(id, snapshot)
+          ? "sets every property path of its latest released JSON Schema"
+          : "sets every property path of its next JSON Schema";
+        it(title, () => {
+          if (file === undefined) throw new Error(`no case file for ${id}`);
+          const documents = file.current
+            .filter(
+              (c) =>
+                c.expected?.ok === true &&
+                shapeAt(c.expected.shape, c.input, releases) === snapshot,
+            )
+            .map((c) => c.input);
+          expect(
+            unsetPaths(readSnapshot(id, snapshot), documents),
+            unsetPathsMessage(id, snapshot),
+          ).toEqual([]);
+        });
+      }
 
       it("has a refused current case", () => {
         if (file === undefined) throw new Error(`no case file for ${id}`);
@@ -519,16 +470,20 @@ describe("behaviour corpus coverage", () => {
   // read as `pre-schema`; never read as the current shape. Every other constraint is guarded
   // by a refused case.
   for (const id of ids) {
-    it(`${id} has a refused current case per constraint of its latest snapshot`, () => {
-      const file = readFormatFile(id);
-      if (file === undefined) throw new Error(`no case file for ${id}`);
-      const release = latestRelease(id);
-      const refused = refusedNames(file.current);
-      const missing = constraintPaths(readSnapshot(id, release))
-        .map(constraintCaseName)
-        .filter((name) => (name === SCHEMA_REQUIRED_CASE ? false : !refused.has(name)));
-      expect(missing, `${id} ${release}: constraints without a refused current case`).toEqual([]);
-    });
+    for (const snapshot of snapshotsOf(id)) {
+      const title = isLatest(id, snapshot)
+        ? `${id} has a refused current case per constraint of its latest snapshot`
+        : `${id} has a refused current case per constraint of its next snapshot`;
+      it(title, () => {
+        const file = readFormatFile(id);
+        if (file === undefined) throw new Error(`no case file for ${id}`);
+        const missing = uncoveredConstraints(
+          readSnapshot(id, snapshot),
+          refusedNames(file.current),
+        );
+        expect(missing, uncoveredConstraintsMessage(id, snapshot)).toEqual([]);
+      });
+    }
 
     it(`${id} reads its current document without $schema as ${unstampedReading(id)}`, () => {
       const file = readFormatFile(id);
@@ -545,7 +500,8 @@ describe("behaviour corpus coverage", () => {
       expect(cases.length, `${id}: one "${SCHEMA_REQUIRED_CASE}" case`).toBe(1);
       for (const c of cases) {
         expect(readsUnstampedAs(unstampedReading(id), c.expected, c.input), c.name).toBe(true);
-        if (isRecord(c.input)) expect(Object.hasOwn(c.input, "$schema"), c.name).toBe(false);
+        const input = asRecord(c.input);
+        if (input !== undefined) expect(Object.hasOwn(input, "$schema"), c.name).toBe(false);
       }
     });
   }
@@ -555,10 +511,11 @@ describe("behaviour corpus coverage", () => {
       const slash = module.indexOf("/");
       const id = module.slice(0, slash);
       const shape = module.slice(slash + 1);
-      const snapshotPath = `${snapshotsRoot}${id}/${shape}.schema.json`;
-      if (!existsSync(snapshotPath)) throw new Error(`${module}: no snapshot at ${snapshotPath}`);
-      const parsed: unknown = JSON.parse(readFileSync(snapshotPath, "utf8"));
-      if (!isRecord(parsed)) throw new Error(`${module}: snapshot is not an object`);
+      const snapshotPath = `${snapshotsDir}${id}/${shape}.schema.json`;
+      const text = snapshotTexts.get(snapshotPath);
+      if (text === undefined) throw new Error(`${module}: no snapshot at ${snapshotPath}`);
+      const parsed = asRecord(JSON.parse(text));
+      if (parsed === undefined) throw new Error(`${module}: snapshot is not an object`);
       const file = readFormatFile(id);
       const refused = refusedNames(file?.shapes[shape] ?? []);
       const missing = constraintPaths(parsed)
@@ -594,24 +551,29 @@ describe("behaviour corpus coverage", () => {
   }
 
   for (const id of WRITTEN_FORMATS) {
-    it(`${id} has encode cases that set every property path of its latest snapshot`, () => {
-      expect(ids, `${id} is not a format id`).toContain(id);
-      const path = `${encodeRoot}${id}.json`;
-      if (!existsSync(path)) throw new Error(`no encode case file for ${id}`);
-      const file = parseCorpusFile(readFileSync(path, "utf8"), path);
-      if (!("subject" in file)) throw new Error(`${path}: not a subject case file`);
-      expect(file.subject).toBe(`encode/${id}`);
-      expect(file.cases.length).toBeGreaterThan(0);
-      const set = new Set<string>();
-      for (const c of file.cases) {
-        expect(c.expected?.ok, `${c.name}: encoded value must be accepted`).toBe(true);
-        if (c.expected?.ok === true) {
-          for (const p of documentPaths(c.expected.value)) set.add(p);
+    for (const snapshot of snapshotsOf(id)) {
+      const title = isLatest(id, snapshot)
+        ? `${id} has encode cases that set every property path of its latest snapshot`
+        : `${id} has encode cases that set every property path of its next snapshot`;
+      it(title, () => {
+        expect(ids, `${id} is not a format id`).toContain(id);
+        const path = `${encodeDir}${id}.json`;
+        const text = encodeTexts.get(path);
+        if (text === undefined) throw new Error(`no encode case file for ${id}`);
+        const file = parseCorpusFile(text, path);
+        if (!("subject" in file)) throw new Error(`${path}: not a subject case file`);
+        expect(file.subject).toBe(`encode/${id}`);
+        expect(file.cases.length).toBeGreaterThan(0);
+        const values: unknown[] = [];
+        for (const c of file.cases) {
+          expect(c.expected?.ok, `${c.name}: encoded value must be accepted`).toBe(true);
+          if (c.expected?.ok === true) values.push(c.expected.value);
         }
-      }
-      const release = latestRelease(id);
-      const unset = schemaPaths(readSnapshot(id, release)).filter((p) => !set.has(p));
-      expect(unset, `${id} ${release}: paths no encoded case sets`).toEqual([]);
-    });
+        expect(
+          unsetPaths(readSnapshot(id, snapshot), values),
+          unsetEncodedPathsMessage(id, snapshot),
+        ).toEqual([]);
+      });
+    }
   }
 });
