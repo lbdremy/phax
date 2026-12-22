@@ -13,7 +13,7 @@ Nine families span the three providers:
 | `claude-haiku`   | claude-code, codex-cli (Haiku 5.5 → gpt-6-luna, downgrade)      |
 | `claude-sonnet`  | claude-code, codex-cli (Sonnet 5.5 → gpt-6.1-terra)             |
 | `claude-opus`    | claude-code, codex-cli (Opus 5.5 → gpt-6.2-sol, Opus 5 → gpt-6-sol) |
-| `claude-fable`   | claude-code, codex-cli (Fable 5.2 → gpt-6.2-astra)              |
+| `claude-fable`   | claude-code, codex-cli (Fable 5.2 → gpt-6.3-astra)              |
 | `mistral-flash`  | mistral-vibe (Sonnet 5.5 → mistral-5-0-flash, `downgrade`)      |
 | `mistral-nano`   | mistral-vibe (`by-name` only — see below)                       |
 | `mistral-large`  | mistral-vibe (`by-name` only — see below)                       |
@@ -139,7 +139,7 @@ Resolution uses this table in three directions:
 
 A hub → spoke lookup **never selects a spoke whose catalog entry is `status: "deprecated"` or `status: "by-name"`**; the spoke → hub direction ignores status, so a phase that still names a retired id keeps its Claude fallback, and `mistral-large-4-0` keeps its anchor.
 
-On the 2026-12-01 catalog, hub → spoke picks the first exact edge in table order: `claude-fable-5-2` → `gpt-6.2-astra`, `claude-opus-5-5` → `gpt-6.2-sol`, `claude-sonnet-5-5` → `gpt-6.1-terra`, `claude-opus-5` → `gpt-6-sol`, and `claude-haiku-5-5` → `gpt-6-luna` (`downgrade` at every effort). `mistral-large-4-0` is anchored on `claude-haiku-5-5` too, but as a `by-name` entry it is never a substitute — see [Mistral Large 4](#mistral-large-4). `claude-sonnet-4-6`, `claude-sonnet-5`, `claude-fable-5-1`, `claude-fable-5` and `claude-haiku-4-5-20251001` have no active Codex spoke left (their spokes are deprecated and serve the spoke → hub fallback only), so a phase on one of those entries never leaves Claude Code through this table. Under `allowDowngrade: false`, only `equivalent` or `upgrade` edges route; see [`docs/model-catalog.md`](model-catalog.md#3-cross-provider-anchors) for the full table and every relation by effort.
+On the 2026-12-22 catalog, hub → spoke picks the first exact edge in table order: `claude-fable-5-2` → `gpt-6.3-astra` (`gpt-6.2-astra` also anchors it, but comes later, so its edges serve the spoke → hub fallback only), `claude-opus-5-5` → `gpt-6.2-sol`, `claude-sonnet-5-5` → `gpt-6.1-terra`, `claude-opus-5` → `gpt-6-sol`, and `claude-haiku-5-5` → `gpt-6-luna` (`downgrade` at every effort). `mistral-large-4-0` is anchored on `claude-haiku-5-5` too, but as a `by-name` entry it is never a substitute — see [Mistral Large 4](#mistral-large-4). `claude-sonnet-4-6`, `claude-sonnet-5`, `claude-fable-5-1`, `claude-fable-5` and `claude-haiku-4-5-20251001` have no active Codex spoke left (their spokes are deprecated and serve the spoke → hub fallback only), so a phase on one of those entries never leaves Claude Code through this table. Under `allowDowngrade: false`, only `equivalent` or `upgrade` edges route; see [`docs/model-catalog.md`](model-catalog.md#3-cross-provider-anchors) for the full table and every relation by effort.
 
 ## Resolution algorithm
 
@@ -377,12 +377,12 @@ If `codex-cli` is disabled, the request follows its anchor path: `equivalence["g
 With `allowDowngrade: false` the `downgrade` edge is skipped and the request falls through to the `claude-code` terminal.
 - **Result**: `claude-code`, `claude-haiku-5-5`, effort `high`, relationship `exact`
 
-### Example 8 — claude-sonnet-5-5/high, codex-cli first (upgrade edge)
+### Example 8 — claude-sonnet-5-5/high, codex-cli first (equivalent edge)
 
 - Request: `claude-sonnet-5-5` / `high`
 - Plan family: `claude-sonnet`; `codex-cli` serves `openai-gpt` → hub → spoke lookup
-- `gpt-6.1-terra` anchors `{claude: "claude-sonnet-5-5", effort: "high"}` with relation `upgrade`
-- **Result**: `codex-cli`, `gpt-6.1-terra`, effort `high`, relationship `upgrade` — `allowDowngrade` does not bar an `upgrade`
+- `gpt-6.1-terra` anchors `{claude: "claude-sonnet-5-5", effort: "high"}` with relation `equivalent`
+- **Result**: `codex-cli`, `gpt-6.1-terra`, effort `high`, relationship `equivalent` — it routes under `allowDowngrade: false` as well, because only a `downgrade` is barred
 - On a free ChatGPT account, which does not serve `gpt-6.1-terra`, Codex refuses the model and phax names the served models (see [Refusals](#refusals))
 
 ## Editing the routing config
