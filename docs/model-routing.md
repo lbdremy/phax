@@ -37,6 +37,7 @@ The provider config (`~/.phax/providers.json`) holds the catalog. Every entry is
       "families": {
         "claude-sonnet": {
           "models": [
+            { "id": "claude-sonnet-5-6", "efforts": ["low", "medium", "high", "xhigh", "max", "ultracode"], "status": "active" },
             { "id": "claude-sonnet-5-5", "efforts": ["low", "medium", "high", "xhigh", "max", "ultracode"], "status": "active" },
             { "id": "claude-sonnet-5", "efforts": ["low", "medium", "high", "xhigh", "max", "ultracode"], "status": "active" },
             { "id": "claude-sonnet-4-6", "efforts": ["low", "medium", "high", "max"], "status": "active" }
@@ -44,6 +45,7 @@ The provider config (`~/.phax/providers.json`) holds the catalog. Every entry is
         },
         "claude-opus": {
           "models": [
+            { "id": "claude-opus-5-6", "efforts": ["low", "medium", "high", "xhigh", "max", "ultracode"], "status": "active" },
             { "id": "claude-opus-5-5", "efforts": ["low", "medium", "high", "xhigh", "max", "ultracode"], "status": "active" },
             { "id": "claude-opus-5", "efforts": ["low", "medium", "high", "xhigh", "max", "ultracode"], "status": "active" },
             { "id": "claude-opus-4-8", "efforts": ["low", "medium", "high", "xhigh", "max", "ultracode"], "status": "active" }

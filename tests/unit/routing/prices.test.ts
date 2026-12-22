@@ -34,6 +34,24 @@ describe("listPriceFor", () => {
     expect(listPriceFor("claude-opus-5-5")).toBe(CLAUDE_LIST_PRICES["claude-opus-5-5"]);
   });
 
+  it("prices the 5.6 models at the 5.5 tiers, with or without a suffix", () => {
+    const opus = { input: 4, output: 20, cacheRead: 0.2, write5m: 5, write1h: 8 };
+    const sonnet = { input: 2, output: 10, cacheRead: 0.1, write5m: 2.5, write1h: 4 };
+    for (const [id, p] of [
+      ["claude-opus-5-6", opus],
+      ["claude-sonnet-5-6", sonnet],
+    ] as const) {
+      for (const key of [id, `${id}[1m]`]) {
+        const got = listPriceFor(key);
+        expect(got?.inputUsdPerMTok).toBe(p.input);
+        expect(got?.outputUsdPerMTok).toBe(p.output);
+        expect(got?.cacheReadUsdPerMTok).toBe(p.cacheRead);
+        expect(got?.cacheWrite5mUsdPerMTok).toBe(p.write5m);
+        expect(got?.cacheWrite1hUsdPerMTok).toBe(p.write1h);
+      }
+    }
+  });
+
   it("ignores a trailing bracketed suffix", () => {
     expect(listPriceFor("claude-opus-5-5[1m]")).toBe(CLAUDE_LIST_PRICES["claude-opus-5-5"]);
   });

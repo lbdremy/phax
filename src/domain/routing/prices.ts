@@ -32,11 +32,13 @@ function price(
 
 /** Input, output, cache read, cache write 5m, cache write 1h — by Claude catalog id. */
 export const CLAUDE_LIST_PRICES: Readonly<Record<string, ModelListPrice>> = {
+  "claude-opus-5-6": price(4, 20, 0.2, 5, 8),
   "claude-opus-5-5": price(4, 20, 0.2, 5, 8),
   "claude-opus-5": price(5, 25, 0.5, 6.25, 10),
   "claude-opus-4-8": price(5, 25, 0.5, 6.25, 10),
   "claude-opus-4-7": price(5, 25, 0.5, 6.25, 10),
   "claude-opus-4-6": price(5, 25, 0.5, 6.25, 10),
+  "claude-sonnet-5-6": price(2, 10, 0.1, 2.5, 4),
   "claude-sonnet-5-5": price(2, 10, 0.1, 2.5, 4),
   "claude-sonnet-5": price(2, 10, 0.2, 2.5, 4),
   "claude-sonnet-4-6": price(3, 15, 0.3, 3.75, 6),

@@ -128,7 +128,8 @@ describe("a requestedModelNormalization key mapped to a by-name-only family", ()
         expect(BY_NAME, effort).not.toContain(resolution.selected.concreteModel);
         expect(resolution.requested.family, effort).toBe(family);
         expect(resolution.selected.provider, effort).toBe("claude-code");
-        expect(resolution.selected.concreteModel, effort).toBe(SONNET);
+        // The claude-sonnet family's first active entry, which is Sonnet 5.6.
+        expect(resolution.selected.concreteModel, effort).toBe("claude-sonnet-5-6");
         expect(resolution.relationship, effort).toBe("no_equivalent");
         expect(resolution.route, effort).toEqual({ kind: "direct" });
       }

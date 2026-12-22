@@ -273,7 +273,20 @@ describe("resolveModel — Claude Fable 5.1, Opus 5.5 and Opus 5 native resoluti
 });
 
 describe("resolveModel — alias resolution picks the newest-first entry", () => {
-  it("opus/high resolves to claude-opus-5-5 via requestedModelNormalization", () => {
+  it.each([
+    ["claude-opus-5-6", "claude-opus", "high"],
+    ["claude-sonnet-5-6", "claude-sonnet", "medium"],
+    ["claude-opus-5-5", "claude-opus", "xhigh"],
+    ["claude-sonnet-5-5", "claude-sonnet", "medium"],
+  ] as const)("%s/%s resolves exactly to itself on claude-code", (model, family, effort) => {
+    const result = resolvedModel({ model, effort }, claudeOnly, DEFAULT_PROVIDER_CONFIG);
+    expect(result.selected.provider).toBe("claude-code");
+    expect(result.selected.family).toBe(family);
+    expect(result.selected.concreteModel).toBe(model);
+    expect(result.relationship).toBe("exact");
+  });
+
+  it("opus/high resolves to claude-opus-5-6 via requestedModelNormalization", () => {
     const result = resolvedModel(
       { model: "opus", effort: "high" },
       claudeOnly,
@@ -281,12 +294,12 @@ describe("resolveModel — alias resolution picks the newest-first entry", () =>
     );
     expect(result.selected.provider).toBe("claude-code");
     expect(result.selected.family).toBe("claude-opus");
-    expect(result.selected.concreteModel).toBe("claude-opus-5-5");
+    expect(result.selected.concreteModel).toBe("claude-opus-5-6");
     expect(result.selected.thinking).toBe("high");
     expect(result.relationship).toBe("equivalent");
   });
 
-  it("sonnet/medium resolves to claude-sonnet-5-5 via requestedModelNormalization", () => {
+  it("sonnet/medium resolves to claude-sonnet-5-6 via requestedModelNormalization", () => {
     const result = resolvedModel(
       { model: "sonnet", effort: "medium" },
       claudeOnly,
@@ -294,7 +307,7 @@ describe("resolveModel — alias resolution picks the newest-first entry", () =>
     );
     expect(result.selected.provider).toBe("claude-code");
     expect(result.selected.family).toBe("claude-sonnet");
-    expect(result.selected.concreteModel).toBe("claude-sonnet-5-5");
+    expect(result.selected.concreteModel).toBe("claude-sonnet-5-6");
     expect(result.selected.thinking).toBe("medium");
     expect(result.relationship).toBe("equivalent");
   });
@@ -686,7 +699,7 @@ describe("resolveModel — claude-code is the terminal only while enabled", () =
     ).toEqual({
       role: "own",
       provider: "claude-code",
-      model: "claude-opus-5-5",
+      model: "claude-opus-5-6",
       effort: "high",
     });
   });
@@ -728,7 +741,7 @@ describe("resolveModel — terminal claude-code fallback", () => {
     expect(result.requested.family).toBe("claude-sonnet");
     expect(result.selected.provider).toBe("claude-code");
     expect(result.selected.family).toBe("claude-sonnet");
-    expect(result.selected.concreteModel).toBe("claude-sonnet-5-5");
+    expect(result.selected.concreteModel).toBe("claude-sonnet-5-6");
   });
 
   it("preserves selected family when heuristic matches (e.g., unknown opus id)", () => {
@@ -740,7 +753,7 @@ describe("resolveModel — terminal claude-code fallback", () => {
     expect(result.requested.family).toBe("claude-opus");
     expect(result.selected.family).toBe("claude-opus");
     // Requested id not in catalog → equivalent (substitution), newest-first entry.
-    expect(result.selected.concreteModel).toBe("claude-opus-5-5");
+    expect(result.selected.concreteModel).toBe("claude-opus-5-6");
     expect(result.relationship).toBe("equivalent");
   });
 });
