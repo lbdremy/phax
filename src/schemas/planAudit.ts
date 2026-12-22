@@ -51,14 +51,5 @@ export const decodePlanAuditReportFile = Schema.decodeUnknownResult(PlanAuditRep
   reportInput: true,
 });
 
-// ── unversioned answer (removed when the lint reads the report above)
-
-const PlanAuditResponseSchema = Schema.Struct({
-  findings: Schema.Array(PlanAuditFindingSchema),
-});
-
-export type PlanAuditResponse = Schema.Schema.Type<typeof PlanAuditResponseSchema>;
-
-export const decodePlanAuditResponse = Schema.decodeUnknownResult(PlanAuditResponseSchema, {
-  reportInput: true,
-});
+/** What phax keeps of a plan auditor's answer: the report without its `$schema`. */
+export type PlanAuditAnswer = Omit<PlanAuditReportFile, "$schema">;

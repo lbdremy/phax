@@ -318,7 +318,6 @@ import { decodeVibeExportText, decodeVibeOutcomeText } from "../../src/schemas/v
 import { readPlanExtractionAnswer } from "../../src/schemas/planExtraction.js";
 import { decodeAuthoredSpecDocument } from "../../src/schemas/specDocument.js";
 import { decodeAuthoredPlanDocument } from "../../src/schemas/planDocument.js";
-import { decodePlanAuditResponse } from "../../src/schemas/planAudit.js";
 import {
   decodePlanFrontmatter,
   decodeSpecFrontmatter,
@@ -439,8 +438,6 @@ const SUBJECTS = new Map<string, Subject>([
       plan: (raw) => fromLines(decodeAuthoredPlanDocument(raw)),
     }),
   ],
-  // src/app/providerQuery.ts runProviderQuery (from planAuditor.ts): formatParseError.
-  ["answers/plan-audit", (raw) => fromParse(decodePlanAuditResponse(raw), formatParseError)],
   // src/domain/artifact/frontmatter.ts decodeArtifactFrontmatter: the frontmatter's YAML
   // value through the spec or plan decoder, a refusal's detail formatParseError.
   [

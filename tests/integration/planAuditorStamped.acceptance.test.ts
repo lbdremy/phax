@@ -141,7 +141,7 @@ function expectOneAdvisoryRefusal(report: LintReport, ...fragments: readonly str
 }
 
 describe("the versioned plan auditor of `phax plans lint`", () => {
-  it.fails("sends a request stamped plan-audit-request with exactly $schema and phases", async () => {
+  it("sends a request stamped plan-audit-request with exactly $schema and phases", async () => {
     const answer = JSON.stringify({ $schema: REPORT_URL, findings: [] });
     const { report, fakeShell } = runLint(answer);
     await report;
@@ -154,7 +154,7 @@ describe("the versioned plan auditor of `phax plans lint`", () => {
     });
   });
 
-  it.fails("refuses an unstamped answer with one advisory warning naming the report URL", async () => {
+  it("refuses an unstamped answer with one advisory warning naming the report URL", async () => {
     const { report } = runLint(JSON.stringify({ findings: FINDINGS }));
 
     expectOneAdvisoryRefusal(await report, "carries $schema", REPORT_URL);
@@ -169,7 +169,7 @@ describe("the versioned plan auditor of `phax plans lint`", () => {
     ["https://docs.phax.run/schemas/plan-audit-report/0.51.0.json", "is an older shape"],
   ];
 
-  it.fails.each(WRONG_STAMPS)(
+  it.each(WRONG_STAMPS)(
     "refuses an answer stamped %s with one advisory warning",
     async (stamp, reason) => {
       const { report } = runLint(JSON.stringify({ $schema: stamp, findings: FINDINGS }));

@@ -23,9 +23,10 @@ import {
   describeReportError,
   readBriefReport,
   readGateReport,
+  readPlanAuditReport,
+  withSchemaUrl,
 } from "../../src/schemas/persisted.js";
 import { readPhaxConfigFile } from "../../src/schemas/persisted.js";
-import { decodePlanAuditResponse } from "../../src/schemas/planAudit.js";
 import { extractPlanDeterministic } from "../../src/domain/plan/parsePlanMarkdown.js";
 import { finalizeExtractedPlan } from "../../src/domain/plan/finalize.js";
 import { makePlanAuditRequest } from "../../src/domain/plan/projection.js";
@@ -386,9 +387,13 @@ describe("examples/hello-world plan auditor", () => {
     const projection = helloWorldProjection();
     // Guards the premise: the example must still pair a src file with a test.
     expect(projection.phases.length).toBeGreaterThan(1);
-    const { stdout, status } = runScript(auditPlanScript, JSON.stringify(projection), exampleDir);
+    const { stdout, status } = runScript(
+      auditPlanScript,
+      JSON.stringify(withSchemaUrl("plan-audit-request", projection)),
+      exampleDir,
+    );
     expect(status).toBe(0);
-    const result = decodePlanAuditResponse(JSON.parse(stdout));
+    const result = readPlanAuditReport(JSON.parse(stdout));
     expect(Result.isSuccess(result)).toBe(true);
     if (Result.isSuccess(result)) {
       expect(result.success.findings).toEqual([]);
@@ -401,9 +406,13 @@ describe("examples/hello-world plan auditor", () => {
       phases: projection.phases.filter((phase) => !phase.files.some((f) => f.startsWith("tests/"))),
     };
     expect(withoutTests.phases.length).toBeLessThan(projection.phases.length);
-    const { stdout, status } = runScript(auditPlanScript, JSON.stringify(withoutTests), exampleDir);
+    const { stdout, status } = runScript(
+      auditPlanScript,
+      JSON.stringify(withSchemaUrl("plan-audit-request", withoutTests)),
+      exampleDir,
+    );
     expect(status).toBe(0);
-    const result = decodePlanAuditResponse(JSON.parse(stdout));
+    const result = readPlanAuditReport(JSON.parse(stdout));
     expect(Result.isSuccess(result)).toBe(true);
     if (Result.isSuccess(result)) {
       expect(result.success.findings).toHaveLength(1);

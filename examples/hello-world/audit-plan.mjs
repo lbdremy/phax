@@ -4,6 +4,10 @@ let input = "";
 for await (const chunk of process.stdin) input += chunk;
 const request = JSON.parse(input.trim());
 
+// phax stamps the request with its `$schema` and reads the answer only as a
+// `plan-audit-report`: an answer without this `$schema` is refused.
+const REPORT_SCHEMA = "https://docs.phax.run/schemas/plan-audit-report/0.52.0.json";
+
 const SRC_FILE = /^src\/(.+)\.ts$/;
 
 const findings = [];
@@ -25,4 +29,4 @@ request.phases.forEach((phase, index) => {
   }
 });
 
-process.stdout.write(JSON.stringify({ findings }) + "\n");
+process.stdout.write(JSON.stringify({ $schema: REPORT_SCHEMA, findings }) + "\n");
