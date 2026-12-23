@@ -54,6 +54,7 @@ import {
   outcomeNotes,
   outputPortOf,
   pauseOf,
+  plannedNoChangeFailure,
   renderOutcome,
   RunAnswer,
   type RunCommandError,
@@ -282,6 +283,12 @@ function runDo(call: DoInvocation, deps: RunDeps): Effect.Effect<RunAnswer, DoCo
       }
       const pause = pauseOf(err, { qualifiedName, shortName, runFolder, limitVerb: "paused" });
       if (pause !== null) return { qualifiedName, crossProject: false, outcome: pause };
+      const plannedNoChange = plannedNoChangeFailure(
+        err,
+        { qualifiedName, shortName, runFolder },
+        followUps,
+      );
+      if (plannedNoChange !== null) return yield* Effect.fail(plannedNoChange);
       // The run is named: a failure outside a pause is retried by resuming it.
       return yield* Effect.fail(
         runErrorOf(
