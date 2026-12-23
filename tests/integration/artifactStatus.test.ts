@@ -33,6 +33,7 @@ import { schemaUrl } from "../../src/schemas/schemaUrl.js";
 import { decodeSpecDocumentFile } from "../../src/schemas/specDocument.js";
 import { renderSpecBody } from "../../src/domain/authoring/renderSpec.js";
 import { exitCodeForError } from "../../src/cli/commands/runLayers.js";
+import { APPROVABLE_PLAN_SECTIONS } from "../helpers/approvablePlan.js";
 
 const DRAFT_SPEC = specMd("Draft");
 const APPROVED_SPEC = specMd("Approved");
@@ -57,7 +58,8 @@ ${completes}---
 ## Overview
 
 Body text.
-`;
+
+${APPROVABLE_PLAN_SECTIONS}`;
 }
 
 function specMd(status: string): string {
@@ -75,7 +77,7 @@ Body text.
 `;
 }
 
-const THING_RECORD = "docs/plans/approvals/2609101240-thing-plan.json";
+const THING_RECORD = "docs/plans/approvals/2609101240-foo-plan.json";
 const FOO_RECORD = "docs/specs/approvals/2609101221-foo.json";
 
 function recordPath(kind: ArtifactKind, artifactPath: string): string {
@@ -260,7 +262,7 @@ describe("inspectArtifact", () => {
 
     it("reports a plan's approval and its approver the same way, edited or not", async () => {
       const { fsImpl, gitImpl, layer } = makeHarness();
-      const PLAN = "docs/plans/2609101240-thing-plan.md";
+      const PLAN = "docs/plans/2609101240-foo-plan.md";
       fsImpl.setFile(PLAN, planMd("Draft", "null"));
 
       await run(
@@ -458,7 +460,7 @@ describe("transitionArtifact", () => {
 
   it("refuses to approve a plan naming a spec without completes-spec, writing nothing", async () => {
     const { fsImpl, gitImpl, layer } = makeHarness();
-    const plan = "docs/plans/2609101240-thing-plan.md";
+    const plan = "docs/plans/2609101240-foo-plan.md";
     const keyless = planMd("Draft", "docs/specs/2609101221-foo.md").replace(
       "completes-spec: true\n",
       "",
@@ -610,12 +612,12 @@ describe("transitionArtifact", () => {
       const { fsImpl, layer } = makeHarness();
       fsImpl.setFile("docs/specs/2609101222-foo.md", specMd("Draft"));
       fsImpl.setFile(
-        "docs/plans/2609101240-thing-plan.md",
+        "docs/plans/2609101240-foo-plan.md",
         planMd("Draft", "docs/specs/2609101222-foo.md"),
       );
 
       const result = await run(
-        transitionArtifact("docs/plans/2609101240-thing-plan.md", "Approved", DEFAULT_OPTS).pipe(
+        transitionArtifact("docs/plans/2609101240-foo-plan.md", "Approved", DEFAULT_OPTS).pipe(
           Effect.provide(layer),
         ),
       );
@@ -634,12 +636,12 @@ describe("transitionArtifact", () => {
       const { fsImpl, layer } = makeHarness();
       fsImpl.setFile("docs/specs/2609101222-foo.md", specMd("Approved"));
       fsImpl.setFile(
-        "docs/plans/2609101240-thing-plan.md",
+        "docs/plans/2609101240-foo-plan.md",
         planMd("Draft", "docs/specs/2609101222-foo.md"),
       );
 
       const result = await run(
-        transitionArtifact("docs/plans/2609101240-thing-plan.md", "Approved", DEFAULT_OPTS).pipe(
+        transitionArtifact("docs/plans/2609101240-foo-plan.md", "Approved", DEFAULT_OPTS).pipe(
           Effect.provide(layer),
         ),
       );
@@ -657,7 +659,7 @@ describe("transitionArtifact", () => {
       const { fsImpl, layer } = makeHarness();
       fsImpl.setFile("docs/specs/2609101222-foo.md", DRAFT_SPEC);
       fsImpl.setFile(
-        "docs/plans/2609101240-thing-plan.md",
+        "docs/plans/2609101240-foo-plan.md",
         planMd("Draft", "docs/specs/2609101222-foo.md"),
       );
 
@@ -676,7 +678,7 @@ describe("transitionArtifact", () => {
       );
 
       const result = await run(
-        transitionArtifact("docs/plans/2609101240-thing-plan.md", "Approved", DEFAULT_OPTS).pipe(
+        transitionArtifact("docs/plans/2609101240-foo-plan.md", "Approved", DEFAULT_OPTS).pipe(
           Effect.provide(layer),
         ),
       );
@@ -689,14 +691,14 @@ describe("transitionArtifact", () => {
         }
       }
       // Nothing was written to the plan
-      expect(fsImpl.getFile("docs/plans/2609101240-thing-plan.md")).not.toContain("approved:");
+      expect(fsImpl.getFile("docs/plans/2609101240-foo-plan.md")).not.toContain("approved:");
     });
 
     it("proceeds when the declared spec is Approved and recorded", async () => {
       const { fsImpl, layer } = makeHarness();
       fsImpl.setFile("docs/specs/2609101222-foo.md", DRAFT_SPEC);
       fsImpl.setFile(
-        "docs/plans/2609101240-thing-plan.md",
+        "docs/plans/2609101240-foo-plan.md",
         planMd("Draft", "docs/specs/2609101222-foo.md"),
       );
 
@@ -708,7 +710,7 @@ describe("transitionArtifact", () => {
       );
 
       const result = await run(
-        transitionArtifact("docs/plans/2609101240-thing-plan.md", "Approved", DEFAULT_OPTS).pipe(
+        transitionArtifact("docs/plans/2609101240-foo-plan.md", "Approved", DEFAULT_OPTS).pipe(
           Effect.provide(layer),
         ),
       );
@@ -720,12 +722,12 @@ describe("transitionArtifact", () => {
       const { fsImpl, layer } = makeHarness();
       fsImpl.setFile("docs/specs/archive/2609101222-foo.md", specMd("Completed"));
       fsImpl.setFile(
-        "docs/plans/2609101240-thing-plan.md",
+        "docs/plans/2609101240-foo-plan.md",
         planMd("Draft", "docs/specs/2609101222-foo.md"),
       );
 
       const result = await run(
-        transitionArtifact("docs/plans/2609101240-thing-plan.md", "Approved", DEFAULT_OPTS).pipe(
+        transitionArtifact("docs/plans/2609101240-foo-plan.md", "Approved", DEFAULT_OPTS).pipe(
           Effect.provide(layer),
         ),
       );
@@ -742,12 +744,12 @@ describe("transitionArtifact", () => {
     it("refuses a dangling Source-Spec declaration, naming the reference", async () => {
       const { fsImpl, layer } = makeHarness();
       fsImpl.setFile(
-        "docs/plans/2609101240-thing-plan.md",
-        planMd("Draft", "docs/specs/2609101299-missing.md"),
+        "docs/plans/2609101240-foo-plan.md",
+        planMd("Draft", "docs/specs/2609101299-foo.md"),
       );
 
       const result = await run(
-        transitionArtifact("docs/plans/2609101240-thing-plan.md", "Approved", DEFAULT_OPTS).pipe(
+        transitionArtifact("docs/plans/2609101240-foo-plan.md", "Approved", DEFAULT_OPTS).pipe(
           Effect.provide(layer),
         ),
       );
@@ -755,7 +757,7 @@ describe("transitionArtifact", () => {
       expect(Result.isFailure(result)).toBe(true);
       if (Result.isFailure(result)) {
         expect(result.failure).toBeInstanceOf(ArtifactValidationError);
-        expect(result.failure.message).toContain("docs/specs/2609101299-missing.md");
+        expect(result.failure.message).toContain("docs/specs/2609101299-foo.md");
       }
     });
   });
@@ -765,7 +767,7 @@ describe("transitionArtifact", () => {
       const { fsImpl, gitImpl, layer } = makeHarness();
       fsImpl.setFile("docs/specs/2609101222-foo.md", DRAFT_SPEC);
       fsImpl.setFile(
-        "docs/plans/2609101240-thing-plan.md",
+        "docs/plans/2609101240-foo-plan.md",
         planMd("Draft", "docs/specs/2609101222-foo.md"),
       );
 
@@ -778,19 +780,19 @@ describe("transitionArtifact", () => {
       const specSource = fsImpl.getFile("docs/specs/2609101222-foo.md") as string;
 
       const result = await run(
-        transitionArtifact("docs/plans/2609101240-thing-plan.md", "Approved", DEFAULT_OPTS).pipe(
+        transitionArtifact("docs/plans/2609101240-foo-plan.md", "Approved", DEFAULT_OPTS).pipe(
           Effect.provide(layer),
         ),
       );
       expect(Result.isSuccess(result)).toBe(true);
 
-      const updatedMd = fsImpl.getFile("docs/plans/2609101240-thing-plan.md");
+      const updatedMd = fsImpl.getFile("docs/plans/2609101240-foo-plan.md");
       expect(updatedMd).toBeDefined();
       expect(updatedMd).toContain("approved:");
       expect(updatedMd).toContain("date: 2026-08-10");
       expect(updatedMd).toContain(gitImpl.headCommitValue.slice(0, 7));
 
-      const recordText = fsImpl.getFile(recordPath("plan", "docs/plans/2609101240-thing-plan.md"));
+      const recordText = fsImpl.getFile(recordPath("plan", "docs/plans/2609101240-foo-plan.md"));
       expect(Object.keys(JSON.parse(recordText as string))).toEqual([
         "$schema",
         "artifact",
@@ -801,7 +803,7 @@ describe("transitionArtifact", () => {
         "sourceSpec",
         "approvedBy",
       ]);
-      expect(recordOf(fsImpl, "plan", "docs/plans/2609101240-thing-plan.md")).toEqual({
+      expect(recordOf(fsImpl, "plan", "docs/plans/2609101240-foo-plan.md")).toEqual({
         planFingerprint: artifactFingerprint(updatedMd as string),
         approvedAt: DEFAULT_OPTS.nowIso,
         baseline: gitImpl.headCommitValue,
@@ -819,7 +821,7 @@ describe("transitionArtifact", () => {
     // plan and its record file.
     it("the approve commit holds exactly the plan and its own record file", async () => {
       const { fsImpl, gitImpl, layer } = makeHarness();
-      const PLAN = "docs/plans/2609101240-thing-plan.md";
+      const PLAN = "docs/plans/2609101240-foo-plan.md";
       fsImpl.setFile(PLAN, planMd("Draft", "null"));
       gitImpl.enqueueDirtyPaths([]);
       gitImpl.enqueueDirtyPaths([PLAN, recordPath("plan", PLAN)]);
@@ -836,33 +838,33 @@ describe("transitionArtifact", () => {
       if (commitCalls[0]?.method === "commitPaths") {
         expect(commitCalls[0].paths).toEqual([
           PLAN,
-          "docs/plans/approvals/2609101240-thing-plan.json",
+          "docs/plans/approvals/2609101240-foo-plan.json",
         ]);
       }
     });
 
     it("(none) plan approves with a null sourceSpec binding", async () => {
       const { fsImpl, layer } = makeHarness();
-      fsImpl.setFile("docs/plans/2609101240-thing-plan.md", planMd("Draft", "null"));
+      fsImpl.setFile("docs/plans/2609101240-foo-plan.md", planMd("Draft", "null"));
 
       const result = await run(
-        transitionArtifact("docs/plans/2609101240-thing-plan.md", "Approved", DEFAULT_OPTS).pipe(
+        transitionArtifact("docs/plans/2609101240-foo-plan.md", "Approved", DEFAULT_OPTS).pipe(
           Effect.provide(layer),
         ),
       );
       expect(Result.isSuccess(result)).toBe(true);
 
       expect(
-        recordOf(fsImpl, "plan", "docs/plans/2609101240-thing-plan.md")?.["sourceSpec"],
+        recordOf(fsImpl, "plan", "docs/plans/2609101240-foo-plan.md")?.["sourceSpec"],
       ).toBeNull();
     });
 
     it("re-approval replaces the sidecar entry with a fresh baseline", async () => {
       const { fsImpl, gitImpl, layer } = makeHarness();
-      fsImpl.setFile("docs/plans/2609101240-thing-plan.md", planMd("Draft", "null"));
+      fsImpl.setFile("docs/plans/2609101240-foo-plan.md", planMd("Draft", "null"));
 
       await run(
-        transitionArtifact("docs/plans/2609101240-thing-plan.md", "Approved", DEFAULT_OPTS).pipe(
+        transitionArtifact("docs/plans/2609101240-foo-plan.md", "Approved", DEFAULT_OPTS).pipe(
           Effect.provide(layer),
         ),
       );
@@ -870,14 +872,14 @@ describe("transitionArtifact", () => {
       gitImpl.setHeadCommit("1".repeat(40));
       const secondNowIso = "2026-08-11T09:00:00.000Z";
       const result = await run(
-        transitionArtifact("docs/plans/2609101240-thing-plan.md", "Approved", {
+        transitionArtifact("docs/plans/2609101240-foo-plan.md", "Approved", {
           ...DEFAULT_OPTS,
           nowIso: secondNowIso,
         }).pipe(Effect.provide(layer)),
       );
       expect(Result.isSuccess(result)).toBe(true);
 
-      const record = recordOf(fsImpl, "plan", "docs/plans/2609101240-thing-plan.md");
+      const record = recordOf(fsImpl, "plan", "docs/plans/2609101240-foo-plan.md");
       expect(record?.["baseline"]).toBe("1".repeat(40));
       expect(record?.["approvedAt"]).toBe(secondNowIso);
     });
@@ -960,17 +962,17 @@ describe("transitionArtifact", () => {
   describe("record file hygiene", () => {
     it("deletes the plan's record file when an Approved plan goes terminal", async () => {
       const { fsImpl, layer } = makeHarness();
-      fsImpl.setFile("docs/plans/2609101240-thing-plan.md", planMd("Draft", "null"));
+      fsImpl.setFile("docs/plans/2609101240-foo-plan.md", planMd("Draft", "null"));
 
       await run(
-        transitionArtifact("docs/plans/2609101240-thing-plan.md", "Approved", DEFAULT_OPTS).pipe(
+        transitionArtifact("docs/plans/2609101240-foo-plan.md", "Approved", DEFAULT_OPTS).pipe(
           Effect.provide(layer),
         ),
       );
-      expect(recordOf(fsImpl, "plan", "docs/plans/2609101240-thing-plan.md")).toBeDefined();
+      expect(recordOf(fsImpl, "plan", "docs/plans/2609101240-foo-plan.md")).toBeDefined();
 
       const abandoned = await run(
-        transitionArtifact("docs/plans/2609101240-thing-plan.md", "Abandoned", DEFAULT_OPTS).pipe(
+        transitionArtifact("docs/plans/2609101240-foo-plan.md", "Abandoned", DEFAULT_OPTS).pipe(
           Effect.provide(layer),
         ),
       );
@@ -979,7 +981,7 @@ describe("transitionArtifact", () => {
       // The answer names the record it deleted, as a reopen's does.
       expect(Result.isSuccess(abandoned) && abandoned.success.deletedRecord).toBe(THING_RECORD);
       expect(
-        fsImpl.getFile("docs/plans/archive/approvals/2609101240-thing-plan.json"),
+        fsImpl.getFile("docs/plans/archive/approvals/2609101240-foo-plan.json"),
       ).toBeUndefined();
     });
 
@@ -1078,11 +1080,11 @@ describe("transitionArtifact", () => {
       const { fsImpl, layer } = makeHarness();
       const OTHER = "docs/plans/approvals/2609101299-other-plan.json";
       fsImpl.setFile(OTHER, "{ not valid json");
-      fsImpl.setFile("docs/plans/2609101240-thing-plan.md", planMd("Draft", "null"));
+      fsImpl.setFile("docs/plans/2609101240-foo-plan.md", planMd("Draft", "null"));
 
       for (const target of ["Approved", "Stale", "Draft", "Approved", "Completed"] as const) {
         const result = await run(
-          transitionArtifact("docs/plans/2609101240-thing-plan.md", target, DEFAULT_OPTS).pipe(
+          transitionArtifact("docs/plans/2609101240-foo-plan.md", target, DEFAULT_OPTS).pipe(
             Effect.provide(layer),
           ),
         );
@@ -1130,12 +1132,12 @@ describe("transitionArtifact", () => {
       async (_, text) => {
         const { fsImpl, layer } = makeHarness();
         const plan = planMd("Draft", "null");
-        const recordText = text("docs/plans/2609101240-thing-plan.md");
+        const recordText = text("docs/plans/2609101240-foo-plan.md");
         fsImpl.setFile(THING_RECORD, recordText);
-        fsImpl.setFile("docs/plans/2609101240-thing-plan.md", plan);
+        fsImpl.setFile("docs/plans/2609101240-foo-plan.md", plan);
 
         const result = await run(
-          transitionArtifact("docs/plans/2609101240-thing-plan.md", "Approved", DEFAULT_OPTS).pipe(
+          transitionArtifact("docs/plans/2609101240-foo-plan.md", "Approved", DEFAULT_OPTS).pipe(
             Effect.provide(layer),
           ),
         );
@@ -1146,7 +1148,7 @@ describe("transitionArtifact", () => {
           expect(exitCodeForError(result.failure)).toBe(12);
         }
         expect(fsImpl.getFile(THING_RECORD)).toBe(recordText);
-        expect(fsImpl.getFile("docs/plans/2609101240-thing-plan.md")).toBe(plan);
+        expect(fsImpl.getFile("docs/plans/2609101240-foo-plan.md")).toBe(plan);
       },
     );
 
@@ -1172,7 +1174,7 @@ describe("transitionArtifact", () => {
     // An archival refused after the move would leave it uncommitted, and run
     // completion reads a plan gone from its source path as already completed.
     it.each([
-      ["plan", THING_RECORD, "docs/plans/2609101240-thing-plan.md", APPROVED_PLAN],
+      ["plan", THING_RECORD, "docs/plans/2609101240-foo-plan.md", APPROVED_PLAN],
       ["spec", FOO_RECORD, "docs/specs/2609101221-foo.md", APPROVED_SPEC],
     ])(
       "refuses to complete a %s when its record file is corrupt, before moving it",
@@ -1210,10 +1212,10 @@ describe("transitionArtifact", () => {
         }),
       );
       fsImpl.setFile(THING_RECORD, copied);
-      fsImpl.setFile("docs/plans/2609101240-thing-plan.md", APPROVED_PLAN);
+      fsImpl.setFile("docs/plans/2609101240-foo-plan.md", APPROVED_PLAN);
 
       const result = await run(
-        transitionArtifact("docs/plans/2609101240-thing-plan.md", "Completed", DEFAULT_OPTS).pipe(
+        transitionArtifact("docs/plans/2609101240-foo-plan.md", "Completed", DEFAULT_OPTS).pipe(
           Effect.provide(layer),
         ),
       );
@@ -1222,11 +1224,11 @@ describe("transitionArtifact", () => {
       if (Result.isFailure(result)) {
         expect(result.failure).toBeInstanceOf(ApprovalRecordUnreadableError);
         expect(result.failure.message).toContain(
-          "records `docs/plans/2609101299-other-plan.md`, not `docs/plans/2609101240-thing-plan.md`",
+          "records `docs/plans/2609101299-other-plan.md`, not `docs/plans/2609101240-foo-plan.md`",
         );
       }
       expect(fsImpl.getFile(THING_RECORD)).toBe(copied);
-      expect(fsImpl.getFile("docs/plans/2609101240-thing-plan.md")).toBe(APPROVED_PLAN);
+      expect(fsImpl.getFile("docs/plans/2609101240-foo-plan.md")).toBe(APPROVED_PLAN);
     });
 
     it("refuses a plan approval whose declared spec's record file records another spec", async () => {
@@ -1245,12 +1247,12 @@ describe("transitionArtifact", () => {
         ),
       );
       fsImpl.setFile(
-        "docs/plans/2609101240-thing-plan.md",
+        "docs/plans/2609101240-foo-plan.md",
         planMd("Draft", "docs/specs/2609101221-foo.md"),
       );
 
       const result = await run(
-        transitionArtifact("docs/plans/2609101240-thing-plan.md", "Approved", DEFAULT_OPTS).pipe(
+        transitionArtifact("docs/plans/2609101240-foo-plan.md", "Approved", DEFAULT_OPTS).pipe(
           Effect.provide(layer),
         ),
       );
@@ -1265,32 +1267,32 @@ describe("transitionArtifact", () => {
   describe("reopen clears the approval", () => {
     it("Stale → Draft drops the approved: stamp and the sidecar record", async () => {
       const { fsImpl, layer } = makeHarness();
-      fsImpl.setFile("docs/plans/2609101240-thing-plan.md", planMd("Draft", "null"));
+      fsImpl.setFile("docs/plans/2609101240-foo-plan.md", planMd("Draft", "null"));
 
       await run(
-        transitionArtifact("docs/plans/2609101240-thing-plan.md", "Approved", DEFAULT_OPTS).pipe(
+        transitionArtifact("docs/plans/2609101240-foo-plan.md", "Approved", DEFAULT_OPTS).pipe(
           Effect.provide(layer),
         ),
       );
       await run(
-        transitionArtifact("docs/plans/2609101240-thing-plan.md", "Stale", DEFAULT_OPTS).pipe(
+        transitionArtifact("docs/plans/2609101240-foo-plan.md", "Stale", DEFAULT_OPTS).pipe(
           Effect.provide(layer),
         ),
       );
 
       // Both artifacts of the approval survive the Approved → Stale exit.
-      expect(fsImpl.getFile("docs/plans/2609101240-thing-plan.md")).toContain("approved:");
-      expect(recordOf(fsImpl, "plan", "docs/plans/2609101240-thing-plan.md")).toBeDefined();
+      expect(fsImpl.getFile("docs/plans/2609101240-foo-plan.md")).toContain("approved:");
+      expect(recordOf(fsImpl, "plan", "docs/plans/2609101240-foo-plan.md")).toBeDefined();
 
       const result = await run(
-        transitionArtifact("docs/plans/2609101240-thing-plan.md", "Draft", DEFAULT_OPTS).pipe(
+        transitionArtifact("docs/plans/2609101240-foo-plan.md", "Draft", DEFAULT_OPTS).pipe(
           Effect.provide(layer),
         ),
       );
       expect(Result.isSuccess(result)).toBe(true);
 
       // The reopened plan claims no approval, in the frontmatter or the sidecar.
-      expect(fsImpl.getFile("docs/plans/2609101240-thing-plan.md")).not.toContain("approved:");
+      expect(fsImpl.getFile("docs/plans/2609101240-foo-plan.md")).not.toContain("approved:");
       expect(fsImpl.getFile(THING_RECORD)).toBeUndefined();
     });
 
@@ -1313,11 +1315,11 @@ describe("transitionArtifact", () => {
         2,
       );
       fsImpl.setFile(OTHER, otherText);
-      fsImpl.setFile("docs/plans/2609101240-thing-plan.md", planMd("Draft", "null"));
+      fsImpl.setFile("docs/plans/2609101240-foo-plan.md", planMd("Draft", "null"));
 
       for (const target of ["Approved", "Stale", "Draft"] as const) {
         await run(
-          transitionArtifact("docs/plans/2609101240-thing-plan.md", target, DEFAULT_OPTS).pipe(
+          transitionArtifact("docs/plans/2609101240-foo-plan.md", target, DEFAULT_OPTS).pipe(
             Effect.provide(layer),
           ),
         );
@@ -1329,45 +1331,45 @@ describe("transitionArtifact", () => {
 
     it("Approved → Stale retains the record (pinned arbitration)", async () => {
       const { fsImpl, layer } = makeHarness();
-      fsImpl.setFile("docs/plans/2609101240-thing-plan.md", planMd("Draft", "null"));
+      fsImpl.setFile("docs/plans/2609101240-foo-plan.md", planMd("Draft", "null"));
 
       await run(
-        transitionArtifact("docs/plans/2609101240-thing-plan.md", "Approved", DEFAULT_OPTS).pipe(
+        transitionArtifact("docs/plans/2609101240-foo-plan.md", "Approved", DEFAULT_OPTS).pipe(
           Effect.provide(layer),
         ),
       );
       await run(
-        transitionArtifact("docs/plans/2609101240-thing-plan.md", "Stale", DEFAULT_OPTS).pipe(
+        transitionArtifact("docs/plans/2609101240-foo-plan.md", "Stale", DEFAULT_OPTS).pipe(
           Effect.provide(layer),
         ),
       );
 
       // The record is the fingerprint/baseline the plan went stale against; a
       // direct Stale → Approved is legal, so the record must survive here.
-      expect(recordOf(fsImpl, "plan", "docs/plans/2609101240-thing-plan.md")).toBeDefined();
-      expect(fsImpl.getFile("docs/plans/2609101240-thing-plan.md")).toContain("approved:");
+      expect(recordOf(fsImpl, "plan", "docs/plans/2609101240-foo-plan.md")).toBeDefined();
+      expect(fsImpl.getFile("docs/plans/2609101240-foo-plan.md")).toContain("approved:");
     });
 
     it("the reopen commit carries the plan and its record file, leaving nothing uncommitted", async () => {
       const { fsImpl, gitImpl, layer } = makeHarness();
-      fsImpl.setFile("docs/plans/2609101240-thing-plan.md", planMd("Draft", "null"));
+      fsImpl.setFile("docs/plans/2609101240-foo-plan.md", planMd("Draft", "null"));
 
       await run(
-        transitionArtifact("docs/plans/2609101240-thing-plan.md", "Approved", DEFAULT_OPTS).pipe(
+        transitionArtifact("docs/plans/2609101240-foo-plan.md", "Approved", DEFAULT_OPTS).pipe(
           Effect.provide(layer),
         ),
       );
       await run(
-        transitionArtifact("docs/plans/2609101240-thing-plan.md", "Stale", DEFAULT_OPTS).pipe(
+        transitionArtifact("docs/plans/2609101240-foo-plan.md", "Stale", DEFAULT_OPTS).pipe(
           Effect.provide(layer),
         ),
       );
 
       gitImpl.enqueueDirtyPaths([]); // pre-write precondition: clean
-      gitImpl.enqueueDirtyPaths(["docs/plans/2609101240-thing-plan.md", THING_RECORD]); // post-write
+      gitImpl.enqueueDirtyPaths(["docs/plans/2609101240-foo-plan.md", THING_RECORD]); // post-write
 
       const result = await run(
-        transitionArtifact("docs/plans/2609101240-thing-plan.md", "Draft", {
+        transitionArtifact("docs/plans/2609101240-foo-plan.md", "Draft", {
           ...DEFAULT_OPTS,
           commit: true,
         }).pipe(Effect.provide(layer)),
@@ -1377,7 +1379,7 @@ describe("transitionArtifact", () => {
       if (Result.isSuccess(result)) {
         expect(result.success.commit).toEqual({
           hash: gitImpl.headCommitValue,
-          subject: "chore(plans): reopen thing",
+          subject: "chore(plans): reopen foo",
         });
       }
       // The commit stages exactly the write-set — plan + its record file — so
@@ -1385,7 +1387,7 @@ describe("transitionArtifact", () => {
       const commitCalls = gitImpl.calls.filter((c) => c.method === "commitPaths");
       expect(commitCalls).toHaveLength(1);
       if (commitCalls[0]?.method === "commitPaths") {
-        expect(commitCalls[0].paths).toEqual(["docs/plans/2609101240-thing-plan.md", THING_RECORD]);
+        expect(commitCalls[0].paths).toEqual(["docs/plans/2609101240-foo-plan.md", THING_RECORD]);
       }
     });
   });
@@ -1393,12 +1395,12 @@ describe("transitionArtifact", () => {
   describe("auto-commit", () => {
     it("approve commits exactly the write-set", async () => {
       const { fsImpl, gitImpl, layer } = makeHarness();
-      fsImpl.setFile("docs/plans/2609101240-thing-plan.md", planMd("Draft", "null"));
+      fsImpl.setFile("docs/plans/2609101240-foo-plan.md", planMd("Draft", "null"));
       gitImpl.enqueueDirtyPaths([]); // pre-write precondition: clean
-      gitImpl.enqueueDirtyPaths(["docs/plans/2609101240-thing-plan.md", THING_RECORD]); // post-write: changed
+      gitImpl.enqueueDirtyPaths(["docs/plans/2609101240-foo-plan.md", THING_RECORD]); // post-write: changed
 
       const result = await run(
-        transitionArtifact("docs/plans/2609101240-thing-plan.md", "Approved", {
+        transitionArtifact("docs/plans/2609101240-foo-plan.md", "Approved", {
           ...DEFAULT_OPTS,
           commit: true,
         }).pipe(Effect.provide(layer)),
@@ -1408,7 +1410,7 @@ describe("transitionArtifact", () => {
       if (Result.isSuccess(result)) {
         expect(result.success.commit).toEqual({
           hash: gitImpl.headCommitValue,
-          subject: "chore(plans): approve thing",
+          subject: "chore(plans): approve foo",
         });
       }
       const commitCalls = gitImpl.calls.filter((c) => c.method === "commitPaths");
@@ -1416,9 +1418,9 @@ describe("transitionArtifact", () => {
         {
           method: "commitPaths",
           repo: DEFAULT_OPTS.repoRoot,
-          paths: ["docs/plans/2609101240-thing-plan.md", THING_RECORD],
-          subject: "chore(plans): approve thing",
-          body: expect.stringContaining("docs/plans/2609101240-thing-plan.md"),
+          paths: ["docs/plans/2609101240-foo-plan.md", THING_RECORD],
+          subject: "chore(plans): approve foo",
+          body: expect.stringContaining("docs/plans/2609101240-foo-plan.md"),
         },
       ]);
     });
@@ -1468,11 +1470,11 @@ describe("transitionArtifact", () => {
     it("refuses a dirty write-set target before writing anything", async () => {
       const { fsImpl, gitImpl, layer } = makeHarness();
       const source = planMd("Draft", "null");
-      fsImpl.setFile("docs/plans/2609101240-thing-plan.md", source);
-      gitImpl.setDirtyPaths(["docs/plans/2609101240-thing-plan.md"]);
+      fsImpl.setFile("docs/plans/2609101240-foo-plan.md", source);
+      gitImpl.setDirtyPaths(["docs/plans/2609101240-foo-plan.md"]);
 
       const result = await run(
-        transitionArtifact("docs/plans/2609101240-thing-plan.md", "Approved", {
+        transitionArtifact("docs/plans/2609101240-foo-plan.md", "Approved", {
           ...DEFAULT_OPTS,
           commit: true,
         }).pipe(Effect.provide(layer)),
@@ -1482,21 +1484,21 @@ describe("transitionArtifact", () => {
       if (Result.isFailure(result)) {
         expect(result.failure).toBeInstanceOf(ArtifactDirtyWriteSetError);
         if (result.failure instanceof ArtifactDirtyWriteSetError) {
-          expect(result.failure.paths).toEqual(["docs/plans/2609101240-thing-plan.md"]);
+          expect(result.failure.paths).toEqual(["docs/plans/2609101240-foo-plan.md"]);
         }
       }
-      expect(fsImpl.getFile("docs/plans/2609101240-thing-plan.md")).toBe(source);
+      expect(fsImpl.getFile("docs/plans/2609101240-foo-plan.md")).toBe(source);
       expect(fsImpl.getFile(THING_RECORD)).toBeUndefined();
       expect(gitImpl.calls.some((c) => c.method === "commitPaths")).toBe(false);
     });
 
     it("commit: false skips the precondition and creates no commit", async () => {
       const { fsImpl, gitImpl, layer } = makeHarness();
-      fsImpl.setFile("docs/plans/2609101240-thing-plan.md", planMd("Draft", "null"));
-      gitImpl.setDirtyPaths(["docs/plans/2609101240-thing-plan.md"]); // would refuse if enforced
+      fsImpl.setFile("docs/plans/2609101240-foo-plan.md", planMd("Draft", "null"));
+      gitImpl.setDirtyPaths(["docs/plans/2609101240-foo-plan.md"]); // would refuse if enforced
 
       const result = await run(
-        transitionArtifact("docs/plans/2609101240-thing-plan.md", "Approved", {
+        transitionArtifact("docs/plans/2609101240-foo-plan.md", "Approved", {
           ...DEFAULT_OPTS,
           commit: false,
         }).pipe(Effect.provide(layer)),
@@ -1512,10 +1514,10 @@ describe("transitionArtifact", () => {
 
     it("a no-op transition (no diff against HEAD) creates no commit", async () => {
       const { fsImpl, gitImpl, layer } = makeHarness();
-      fsImpl.setFile("docs/plans/2609101240-thing-plan.md", planMd("Draft", "null"));
+      fsImpl.setFile("docs/plans/2609101240-foo-plan.md", planMd("Draft", "null"));
 
       const result = await run(
-        transitionArtifact("docs/plans/2609101240-thing-plan.md", "Approved", {
+        transitionArtifact("docs/plans/2609101240-foo-plan.md", "Approved", {
           ...DEFAULT_OPTS,
           commit: true,
         }).pipe(Effect.provide(layer)),
@@ -1530,13 +1532,13 @@ describe("transitionArtifact", () => {
 
     it("surfaces a commit failure loudly, leaving the writes in place", async () => {
       const { fsImpl, gitImpl, layer } = makeHarness();
-      fsImpl.setFile("docs/plans/2609101240-thing-plan.md", planMd("Draft", "null"));
+      fsImpl.setFile("docs/plans/2609101240-foo-plan.md", planMd("Draft", "null"));
       gitImpl.enqueueDirtyPaths([]);
-      gitImpl.enqueueDirtyPaths(["docs/plans/2609101240-thing-plan.md", THING_RECORD]);
+      gitImpl.enqueueDirtyPaths(["docs/plans/2609101240-foo-plan.md", THING_RECORD]);
       gitImpl.failNextCommitPaths("fatal: unable to auto-detect email address");
 
       const result = await run(
-        transitionArtifact("docs/plans/2609101240-thing-plan.md", "Approved", {
+        transitionArtifact("docs/plans/2609101240-foo-plan.md", "Approved", {
           ...DEFAULT_OPTS,
           commit: true,
         }).pipe(Effect.provide(layer)),
@@ -1546,23 +1548,20 @@ describe("transitionArtifact", () => {
       if (Result.isFailure(result)) {
         expect(result.failure).toBeInstanceOf(ArtifactCommitFailedError);
         if (result.failure instanceof ArtifactCommitFailedError) {
-          expect(result.failure.paths).toEqual([
-            "docs/plans/2609101240-thing-plan.md",
-            THING_RECORD,
-          ]);
+          expect(result.failure.paths).toEqual(["docs/plans/2609101240-foo-plan.md", THING_RECORD]);
           expect(result.failure.cause).toContain("unable to auto-detect email address");
           expect(result.failure.commitMessage).toEqual({
-            subject: "chore(plans): approve thing",
-            body: "Transitions docs/plans/2609101240-thing-plan.md to Approved (approve).",
+            subject: "chore(plans): approve foo",
+            body: "Transitions docs/plans/2609101240-foo-plan.md to Approved (approve).",
           });
           expect(result.failure.message).toContain(
-            "git commit -m 'chore(plans): approve thing' -m 'Transitions docs/plans/2609101240-thing-plan.md to Approved (approve).' --",
+            "git commit -m 'chore(plans): approve foo' -m 'Transitions docs/plans/2609101240-foo-plan.md to Approved (approve).' --",
           );
           expect(result.failure.message).not.toContain("JSON sidecar");
         }
       }
       // The transition's writes stayed in place despite the commit failure.
-      expect(fsImpl.getFile("docs/plans/2609101240-thing-plan.md")).toContain("status: Approved");
+      expect(fsImpl.getFile("docs/plans/2609101240-foo-plan.md")).toContain("status: Approved");
       expect(fsImpl.getFile(THING_RECORD)).toBeDefined();
     });
   });
@@ -1966,7 +1965,7 @@ describe("checkPlanRunnable", () => {
 });
 
 describe("old approval ledger refusal", () => {
-  const PLAN = "docs/plans/2609101240-thing-plan.md";
+  const PLAN = "docs/plans/2609101240-foo-plan.md";
   const LEDGERS = ["docs/plans/approvals.json", "docs/specs/approvals.json"] as const;
   const COMMIT_OPTS = { ...DEFAULT_OPTS, commit: true };
 

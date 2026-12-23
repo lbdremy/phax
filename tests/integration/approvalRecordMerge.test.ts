@@ -1,5 +1,6 @@
 import { GIT_BOUND_MS, boundedOutput } from "../helpers/boundedSpawn.js";
 import { initTestRepo } from "../helpers/testRepo.js";
+import { APPROVABLE_PLAN_SECTIONS } from "../helpers/approvablePlan.js";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -44,7 +45,7 @@ function archiveOf(artifactPath: string): string {
 
 function planMd(status: string, sourceSpec = "null"): string {
   const completes = sourceSpec === "null" ? "" : "completes-spec: true\n";
-  return `---\nstatus: ${status}\nsource-spec: ${sourceSpec}\n${completes}---\n# Some plan\n\n## Overview\n\nBody text.\n`;
+  return `---\nstatus: ${status}\nsource-spec: ${sourceSpec}\n${completes}---\n# Some plan\n\n## Overview\n\nBody text.\n\n${APPROVABLE_PLAN_SECTIONS}`;
 }
 
 function specMd(status: string): string {

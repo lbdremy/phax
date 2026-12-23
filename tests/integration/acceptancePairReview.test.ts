@@ -461,7 +461,6 @@ describe("a declared review between the pair", { timeout: 60_000 }, () => {
       acceptanceFindings({
         headers: readPhaseHeaders(FIVE_PHASES.planMd),
         phases: FIVE_PHASES.plan.phases,
-        providerConfigured: true,
       }),
     ).toEqual([]);
     const run = await startStopped(FIVE_PHASES, { selection: "none" });

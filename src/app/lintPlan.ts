@@ -7,38 +7,24 @@ import type { ResolvedConfig } from "../schemas/phaxConfig.js";
 import { Shell } from "../ports/shell.js";
 import type { Git, GitError } from "../ports/git.js";
 import { resolveCodeLink } from "./codeLink.js";
-import { classifyArtifactPath, validateArtifact } from "../domain/artifact/document.js";
-import { readSourceSpec } from "../domain/artifact/lineage.js";
-import { parseArtifactName } from "../domain/artifact/name.js";
-import { readPlanDeterministic, readPlanTestStrategies } from "../domain/plan/parsePlanMarkdown.js";
-import { finalizeExtractedPlan } from "../domain/plan/finalize.js";
-import { planNestingRefusal } from "../domain/plan/planTree.js";
 import {
   advisoryFindings,
   auditorFailureFinding,
   commandFindings,
   filePlanFindings,
-  lineageFindings,
   modelFindings,
   instructionCommandFindings,
   plannedPaths,
   protectedPlannedFindings,
   reasonLabelFindings,
-  sequenceGapFindings,
-  structureFindings,
-  testLineDepartureFindings,
   undefinedGateProfileFinding,
-  unlocatableFindings,
   type LintFinding,
 } from "../domain/plan/lint.js";
-import { interactiveFindings } from "../domain/plan/interactiveCheck.js";
-import { acceptanceFindings } from "../domain/plan/acceptanceCheck.js";
-import { testLineFindings } from "../domain/plan/testLineCheck.js";
-import { readSourceSpecCriteria } from "./sourceSpecCriteria.js";
-import { readPhaseHeaders } from "../domain/plan/phaseHeader.js";
+import { acceptanceProviderFindings } from "../domain/plan/acceptanceCheck.js";
 import { makePlanAuditRequest } from "../domain/plan/projection.js";
 import { assignmentBoundFindings } from "./assignmentBounds.js";
 import { queryPlanAuditor } from "./planAuditor.js";
+import { planIntrinsicLint } from "./planIntrinsicLint.js";
 import { resolveGateProfileById, undefinedGateProfileMessage } from "../domain/gate/gateProfile.js";
 import { stepCommandStrings } from "../domain/gate/stepCommand.js";
 import { loadModelRouting, loadProviderConfig } from "./loadRouting.js";
@@ -74,18 +60,6 @@ export interface LintPlanOptions {
   readonly home: UsableHome;
 }
 
-function fileNameOf(repoRelPath: string): string {
-  return repoRelPath.slice(repoRelPath.lastIndexOf("/") + 1);
-}
-
-/** The slug of the plan's declared source spec, or null when there is none to compare. */
-function sourceSpecSlug(planMd: string): string | null {
-  const declaration = readSourceSpec(planMd);
-  if (declaration === null || declaration.kind === "none") return null;
-  if (classifyArtifactPath(declaration.path)?.kind !== "spec") return null;
-  return parseArtifactName("spec", fileNameOf(declaration.path))?.slug ?? null;
-}
-
 /**
  * Read-only, model-free plan lint (spec 33 §5.1, §5.3): reads the plan, runs
  * the structure, file-plan, required-commands and model checks, and returns
@@ -99,10 +73,12 @@ function sourceSpecSlug(planMd: string): string | null {
  * An unreadable plan or an unusable global config is the effect's error, never
  * a finding: findings describe the plan, not the environment.
  *
- * A repo-tracked plan (under `docs/plans/`) is first validated like any
- * artifact — name grammar, frontmatter, status/location — and a failure is the
- * effect's `ArtifactValidationError`, not a finding; its slug is then compared
- * to its source spec's. A loose `plan.md` elsewhere skips both.
+ * The findings that read only the plan and its source spec come from
+ * `planIntrinsicLint`, which approval also runs. A repo-tracked plan (under
+ * `docs/plans/`) is validated there like any artifact — name grammar,
+ * frontmatter, status/location — and a failure is the effect's
+ * `ArtifactValidationError`, not a finding; its slug is then compared to its
+ * source spec's. A loose `plan.md` elsewhere skips both.
  */
 export function lintPlan(
   opts: LintPlanOptions,
@@ -116,109 +92,29 @@ export function lintPlan(
     const fs = yield* FileSystem;
     const planMd = yield* fs.readText(planMdPath);
 
-    // A plan nested over the limit gets one structure error and no other
-    // check: every other check reads the parsed plan. A repo-tracked plan is
-    // still validated first, and its failure stays the effect's error.
-    const nesting = planNestingRefusal(planMd);
-    if (nesting !== null) {
-      if (classifyArtifactPath(repoRelPath) !== null) {
-        const validated = validateArtifact(repoRelPath, planMd);
-        if (Result.isFailure(validated)) return yield* Effect.fail(validated.failure);
-      }
-      return {
-        plan: reportPath,
-        findings: [
-          { severity: "error", check: "structure", phase: null, message: nesting.message },
-        ],
-      };
-    }
+    const intrinsic = yield* planIntrinsicLint({ planMd, repoRelPath, repoRoot: config.repoRoot });
+    const { headers } = intrinsic;
+    // A plan nested over the limit gets the one structure error and no other check.
+    if (headers === null) return { plan: reportPath, findings: intrinsic.findings };
 
-    // The numbering gap is reported even when the deterministic parse fails.
-    const findings: LintFinding[] = [...structureFindings(planMd), ...sequenceGapFindings(planMd)];
-
-    // Header lines are read from plan.md alone, so they are reported whether or
-    // not the plan parses.
-    const headers = readPhaseHeaders(planMd);
-    findings.push(...reasonLabelFindings(headers));
-    const acceptanceInput = { headers, providerConfigured: config.acceptance !== undefined };
-    // Test lines too: a departure never hides the checks that need a parsed plan.
-    const departures = testLineDepartureFindings(readPlanTestStrategies(planMd));
-
-    if (classifyArtifactPath(repoRelPath) !== null) {
-      const validated = validateArtifact(repoRelPath, planMd);
-      if (Result.isFailure(validated)) return yield* Effect.fail(validated.failure);
-      const planSlug = parseArtifactName("plan", fileNameOf(repoRelPath))?.slug;
-      if (planSlug !== undefined) {
-        findings.push(...lineageFindings(planSlug, sourceSpecSlug(planMd)));
-      }
-    }
-
-    const extracted = readPlanDeterministic(planMd);
-    if (Result.isFailure(extracted)) {
-      // Every later check needs a parsed plan; the structural errors already
-      // say why it could not be parsed.
-      findings.push(
-        ...interactiveFindings({ headers, phases: null }),
-        ...acceptanceFindings({ ...acceptanceInput, phases: null }),
-        ...departures,
-      );
-      return { plan: reportPath, findings };
-    }
-
-    const finalized = finalizeExtractedPlan(extracted.success.plan, planMd);
-    if (Result.isFailure(finalized)) {
-      findings.push({
-        severity: "error",
-        check: "structure",
-        phase: null,
-        message: finalized.failure.message,
-      });
-      findings.push(
-        ...interactiveFindings({ headers, phases: null }),
-        ...acceptanceFindings({ ...acceptanceInput, phases: null }),
-        ...departures,
-      );
-      return { plan: reportPath, findings };
-    }
-
-    const { plan, warnings } = finalized.success;
-    findings.push(
-      ...interactiveFindings({ headers, phases: plan.phases }),
-      ...acceptanceFindings({ ...acceptanceInput, phases: plan.phases }),
-      ...departures,
-    );
-    // The rules on the kept lines, numbered by their source items.
-    const criteria = yield* readSourceSpecCriteria({ planMd, repoRoot: config.repoRoot });
-    const itemsOf = new Map(extracted.success.lineItems.map((l) => [l.phase, l.items]));
-    const retiredHeaders = new Set(
-      headers.filter((h) => h.hasOraclePhaseLine || h.hasOracleFilesLine).map((h) => h.phase),
-    );
-    const retiredLoops = new Set(
-      extracted.success.departures
-        .filter(({ departure }) => departure.kind === "retired-loop")
-        .map(({ phase }) => phase),
-    );
-    findings.push(
-      ...testLineFindings({
-        phases: plan.phases.map((phase) => ({
-          id: phase.id,
-          acceptance: phase.acceptance,
-          retiredHeader: retiredHeaders.has(phase.id),
-          retiredLoop: retiredLoops.has(phase.id),
-          lines: phase.testLines.map((line, i) => ({
-            item: itemsOf.get(phase.id)?.[i] ?? i + 1,
-            loop: line.loop,
-            criterion: line.criterion,
-          })),
-        })),
-        criteria,
+    // The acceptance-provider rows read the config, so they are not intrinsic. They
+    // follow the plan's own acceptance rows, as the run preflight lists them.
+    const findings: LintFinding[] = [
+      ...intrinsic.upToAcceptance,
+      ...acceptanceProviderFindings({
+        headers,
+        providerConfigured: config.acceptance !== undefined,
       }),
-    );
-    for (const warning of warnings) {
-      findings.push({ severity: "warning", check: "structure", phase: null, message: warning });
-    }
-    // The run preflight's locating rule; a parsed phase fails it only through a parser bug.
-    findings.push(...unlocatableFindings(planMd, plan.phases));
+      ...intrinsic.afterAcceptance,
+      // Header lines are read from plan.md alone, so they are reported whether or
+      // not the plan parses.
+      ...reasonLabelFindings(headers),
+    ];
+
+    // Every later check needs a parsed plan; the structural errors already say
+    // why it could not be parsed.
+    const { plan } = intrinsic;
+    if (plan === null) return { plan: reportPath, findings };
 
     // Files: probe exactly the paths the plan names, against the working tree — the code
     // root's when the project links one (a refusal of the link fails the lint).

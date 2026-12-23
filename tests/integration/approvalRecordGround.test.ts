@@ -1,5 +1,6 @@
 import { GIT_BOUND_MS, boundedOutput } from "../helpers/boundedSpawn.js";
 import { initTestRepo } from "../helpers/testRepo.js";
+import { APPROVABLE_PLAN_SECTIONS } from "../helpers/approvablePlan.js";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -34,7 +35,7 @@ function recordOf(planPath: string): string {
 }
 
 function planMd(status: string): string {
-  return `---\nstatus: ${status}\nsource-spec: null\n---\n# Some plan\n\n## Overview\n\nBody text.\n`;
+  return `---\nstatus: ${status}\nsource-spec: null\n---\n# Some plan\n\n## Overview\n\nBody text.\n\n${APPROVABLE_PLAN_SECTIONS}`;
 }
 
 let repoDir: string;

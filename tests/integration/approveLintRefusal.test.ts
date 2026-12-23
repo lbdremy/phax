@@ -141,7 +141,7 @@ afterEach(() => {
 
 describe("artifact approve refuses a plan-intrinsic lint error", { timeout: 60_000 }, () => {
   // ac-approve-refuses-slug
-  it.fails("refuses a plan whose slug differs from its spec's, and writes nothing", async () => {
+  it("refuses a plan whose slug differs from its spec's, and writes nothing", async () => {
     const plan = "docs/plans/2612230901-tally-plan.md";
     await seed(plan, TEST_LINE_OK);
     const before = readFileSync(join(repo, plan), "utf8");
@@ -163,7 +163,7 @@ describe("artifact approve refuses a plan-intrinsic lint error", { timeout: 60_0
   });
 
   // ac-approve-refuses-test-line
-  it.fails("refuses a plan with a malformed test line, and writes nothing", async () => {
+  it("refuses a plan with a malformed test line, and writes nothing", async () => {
     const plan = "docs/plans/2612230902-tally-counter-plan.md";
     await seed(plan, TEST_LINE_BAD);
     const before = readFileSync(join(repo, plan), "utf8");

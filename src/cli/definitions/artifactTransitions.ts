@@ -164,6 +164,7 @@ const exits = {
   DocumentMigrationRequiredError: 12,
   ArtifactOpenQuestionsError: 12,
   ArtifactQuestionsUnparsedError: 12,
+  PlanLintRefusedError: 12,
   ArtifactArbiterRefusedError: 12,
 } as const;
 
@@ -192,6 +193,7 @@ const errors = {
   DocumentMigrationRequiredError: MessageFields,
   ArtifactOpenQuestionsError: MessageFields,
   ArtifactQuestionsUnparsedError: MessageFields,
+  PlanLintRefusedError: MessageFields,
   ArtifactArbiterRefusedError: MessageFields,
 } as const;
 
@@ -217,11 +219,12 @@ const texts = {
   DocumentMigrationRequiredError: sentence,
   ArtifactOpenQuestionsError: sentence,
   ArtifactQuestionsUnparsedError: sentence,
+  PlanLintRefusedError: sentence,
   ArtifactArbiterRefusedError: sentence,
 } as const;
 
 const APPROVE_HELP =
-  "phax artifact approve transitions an artifact to Approved, by rewriting its frontmatter status key in place. The transition is legal from Draft for both kinds, and from Stale for plans only. Approving an artifact that is already Approved records the approval again and refreshes its timestamp and baseline. That is the correct way to record an in-place revision of a spec, rather than editing the date by hand. An Approved artifact goes back to Draft only through `phax artifact reopen`, which voids the approval.\n\nThe command commits the transition's write-set in a single commit. The write-set is the artifact file, its JSON document sidecar when it was authored headless, and its own approval record file under docs/plans/approvals/ or docs/specs/approvals/. No transition touches another artifact's record file. The command refuses with exit code 12 when any path of the write-set already has uncommitted changes.";
+  "phax artifact approve transitions an artifact to Approved, by rewriting its frontmatter status key in place. The transition is legal from Draft for both kinds, and from Stale for plans only. Approving an artifact that is already Approved records the approval again and refreshes its timestamp and baseline. That is the correct way to record an in-place revision of a spec, rather than editing the date by hand. An Approved artifact goes back to Draft only through `phax artifact reopen`, which voids the approval.\n\nThe command commits the transition's write-set in a single commit. The write-set is the artifact file, its JSON document sidecar when it was authored headless, and its own approval record file under docs/plans/approvals/ or docs/specs/approvals/. No transition touches another artifact's record file. The command refuses with exit code 12 when any path of the write-set already has uncommitted changes. It also refuses a plan with exit code 12 when `phax plans lint` reports a structure, tests, interactive or acceptance error in it, and it lists each of those errors. Both refusals come before anything is written.";
 
 const APPROVE_TOPICS = [
   {
@@ -234,7 +237,7 @@ const APPROVE_TOPICS = [
   },
   {
     name: "writes",
-    text: "For specs: stamps `approved: { date, baseline }` in the frontmatter and writes the spec's approval record file, docs/specs/approvals/<spec file name>.json.\nFor plans: stamps `approved: { date, baseline }` in the frontmatter and writes the plan's approval record file, docs/plans/approvals/<plan file name>.json. Plan approval refuses with exit 12 if the declared Source-Spec is Approved but its approval is unrecorded or edited since approval — re-approve the spec first.\nFor headless-authored artifacts (either kind): approval refuses with exit 12 when the JSON document sidecar is diverged (the body differs from the sidecar's rendering) or invalid, naming the two remedies — re-author the artifact with --headless, or delete the sidecar to demote the artifact to hand-authored.\nWhile any live spec or plan sidecar is stamped below its document format's current shape, approval refuses with exit 12 before anything is written, naming each such sidecar and `phax artifact migrate-documents`.",
+    text: "For specs: stamps `approved: { date, baseline }` in the frontmatter and writes the spec's approval record file, docs/specs/approvals/<spec file name>.json.\nFor plans: stamps `approved: { date, baseline }` in the frontmatter and writes the plan's approval record file, docs/plans/approvals/<plan file name>.json. Plan approval refuses with exit 12 if the declared Source-Spec is Approved but its approval is unrecorded or edited since approval — re-approve the spec first. Plan approval also refuses with exit 12, before anything is written, a plan in which `phax plans lint` reports a structure, tests, interactive or acceptance error. The refusal lists each of those errors as the lint's report shows it, and it names `phax plans lint <path>` as the check to run again. This check reads only the plan and its source spec, so approval never reads the phax home and never spawns a plan auditor. The lint's warnings never block an approval, and neither do the errors of its other checks, such as files, commands, gate profile and models.\nFor headless-authored artifacts (either kind): approval refuses with exit 12 when the JSON document sidecar is diverged (the body differs from the sidecar's rendering) or invalid, naming the two remedies — re-author the artifact with --headless, or delete the sidecar to demote the artifact to hand-authored.\nWhile any live spec or plan sidecar is stamped below its document format's current shape, approval refuses with exit 12 before anything is written, naming each such sidecar and `phax artifact migrate-documents`.",
   },
 ];
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   acceptanceFindings,
+  acceptanceProviderFindings,
   type AcceptanceCheckPhase,
 } from "../../src/domain/plan/acceptanceCheck.js";
 import { readPhaseHeaders } from "../../src/domain/plan/phaseHeader.js";
@@ -51,11 +52,14 @@ function rowsOf(
   phases: readonly PlanPhase[],
   opts: { providerConfigured?: boolean; parsed?: boolean } = {},
 ) {
-  const all = acceptanceFindings({
-    headers: headersOf(phases),
-    phases: opts.parsed === false ? null : planned(phases),
-    providerConfigured: opts.providerConfigured ?? true,
-  });
+  const headers = headersOf(phases);
+  const all = [
+    ...acceptanceFindings({ headers, phases: opts.parsed === false ? null : planned(phases) }),
+    ...acceptanceProviderFindings({
+      headers,
+      providerConfigured: opts.providerConfigured ?? true,
+    }),
+  ];
   expect(all.every((f) => f.severity === "error" && f.check === "acceptance")).toBe(true);
   return all;
 }
@@ -129,8 +133,9 @@ describe("acceptanceFindings: a repeated oracle file", () => {
 
 describe("acceptanceFindings: malformed lines", () => {
   it("gives nothing without an oracle line", () => {
+    expect(acceptanceFindings({ headers: headersOf([plain]), phases: null })).toEqual([]);
     expect(
-      acceptanceFindings({ headers: headersOf([plain]), phases: null, providerConfigured: false }),
+      acceptanceProviderFindings({ headers: headersOf([plain]), providerConfigured: false }),
     ).toEqual([]);
   });
 
@@ -185,7 +190,6 @@ describe("acceptanceFindings: malformed lines", () => {
     const findings = acceptanceFindings({
       headers: headersOf([{ header }, plain], rest),
       phases: null,
-      providerConfigured: true,
     });
     expect(findings).toHaveLength(1);
     expect(findings[0]).toMatchObject({
@@ -378,11 +382,9 @@ describe("acceptanceFindings: pairs", () => {
       { header: ["**Mode:** interactive", ...ORACLE()], create: ["tests/refunds.test.ts"] },
       plain,
     ];
-    const all = acceptanceFindings({
-      headers: headersOf(phases),
-      phases: planned(phases),
-      providerConfigured: false,
-    }).map((f) => `${f.phase}: ${f.message}`);
+    const all = rowsOf(phases, { providerConfigured: false }).map(
+      (f) => `${f.phase}: ${f.message}`,
+    );
     expect(all).toEqual([
       "phase-01: acceptance phase is passed by phase-09, which is not a phase of this plan",
       "phase-01: **Acceptance test files:** lists no file: an acceptance phase lists at least one acceptance test file",
@@ -403,7 +405,6 @@ describe("acceptanceFindings: old header labels", () => {
     acceptanceFindings({
       headers: headersOf(phases, rest),
       phases: planned(phases),
-      providerConfigured: true,
     }).map((f) => `${f.phase}: ${f.message}`);
 
   it("puts an old label's row, found outside the header, before a malformed line's row", () => {
