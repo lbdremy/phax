@@ -672,11 +672,6 @@ const SCHEMAS_PACKAGE_ENTRY = "packages/schemas/src/index.ts";
 const CLOSURE_ALLOWED_DIRS = ["packages/schemas/src/", "src/schemas/", "src/domain/"];
 // §5.6: exactly the schema modules of the exported formats, and what they
 // import. A new src/ file in the closure is published, so it is named here.
-// Lifted for the small-fixes-0-52 run: it exports the plan-audit-request and plan-audit-report
-// formats from the schemas package, which brings src/schemas/planAudit.ts into the closure. The
-// restore after the run moves it into CLOSURE_SRC_ALLOWLIST and removes this list.
-const CLOSURE_SRC_PENDING: ReadonlyArray<string> = ["src/schemas/planAudit.ts"];
-
 const CLOSURE_SRC_ALLOWLIST = [
   "src/domain/branded.ts",
   "src/domain/plan/planPath.ts",
@@ -818,6 +813,7 @@ const CLOSURE_SRC_ALLOWLIST = [
   "src/schemas/phaseHandoff.ts",
   "src/schemas/phaxConfigFormat.ts",
   "src/schemas/phaxPlan.ts",
+  "src/schemas/planAudit.ts",
   "src/schemas/planDocument.ts",
   "src/schemas/planExtraction.ts",
   "src/schemas/planLint.ts",
@@ -909,9 +905,7 @@ describe("architectural guard: schemas package closure", () => {
   });
 
   it("reaches exactly the allowlisted src/ modules", () => {
-    expect(
-      files.filter((rel) => rel.startsWith("src/") && !CLOSURE_SRC_PENDING.includes(rel)),
-    ).toEqual(CLOSURE_SRC_ALLOWLIST);
+    expect(files.filter((rel) => rel.startsWith("src/"))).toEqual(CLOSURE_SRC_ALLOWLIST);
   });
 
   it("imports no Node or @effect/platform module and references no Deno global", () => {
@@ -1060,14 +1054,7 @@ describe("architectural guard: phax never imports packages/", () => {
 // Every persisted file phax reads goes through the bridge. Each format's file
 // decoder may be named only by the bridge and by the src/schemas module that
 // declares it; any other src/ module reads the file through a bridge reader.
-// Lifted for the small-fixes-0-52 run: it registers plan-audit-request and plan-audit-report,
-// whose file decoders the restore after the run adds below; until then they are not named here
-// and the per-format loop skips them. The restore removes this list and the type.
-type BridgePendingFormat = "plan-audit-request" | "plan-audit-report";
-const BRIDGE_ONLY_PENDING: ReadonlyArray<string> = ["plan-audit-request", "plan-audit-report"];
-const BRIDGE_ONLY_DECODERS: {
-  readonly [F in Exclude<FormatId, BridgePendingFormat>]: ReadonlyArray<string>;
-} = {
+const BRIDGE_ONLY_DECODERS: { readonly [F in FormatId]: ReadonlyArray<string> } = {
   registry: ["decodeRegistryFile"],
   "run-status": ["decodeRunStatusFile"],
   "phase-status": ["decodePhaseStatusFile"],
@@ -1106,6 +1093,8 @@ const BRIDGE_ONLY_DECODERS: {
   "artifact-status": ["decodeArtifactStatusFile"],
   "plan-overview": ["decodePlanOverviewFile"],
   "plan-lint": ["decodePlanLintFile"],
+  "plan-audit-request": ["decodePlanAuditRequestFile"],
+  "plan-audit-report": ["decodePlanAuditReportFile"],
   "finding-list": ["decodeFindingListFile"],
   "finding-fate-record-manifest": ["decodeFindingFateRecordManifestFile"],
   "first-reading": ["decodeFirstReadingFile"],
@@ -1146,12 +1135,8 @@ describe("architectural guard: only the bridge names a file decoder", () => {
   const decoders = [...new Set(Object.values(BRIDGE_ONLY_DECODERS).flat())];
 
   it("names at least one file decoder for every format", () => {
-    const lists: ReadonlyMap<string, ReadonlyArray<string>> = new Map(
-      Object.entries(BRIDGE_ONLY_DECODERS),
-    );
     for (const formatId of FORMAT_IDS) {
-      if (BRIDGE_ONLY_PENDING.includes(formatId)) continue;
-      expect(lists.get(formatId)?.length ?? 0, formatId).toBeGreaterThan(0);
+      expect(BRIDGE_ONLY_DECODERS[formatId].length, formatId).toBeGreaterThan(0);
     }
   });
 
