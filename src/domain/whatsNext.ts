@@ -67,6 +67,13 @@ export type WhatsNextScenario =
       readonly phaseId: string;
     }
   | {
+      readonly kind: "phase_planned_no_changes";
+      readonly shortName: string;
+      readonly phaseId: string;
+      /** The phase's planned file changes, none of which it made. */
+      readonly plannedFiles: readonly string[];
+    }
+  | {
       readonly kind: "review_open";
       readonly shortName: string;
       readonly prUrl?: string | undefined;
@@ -383,6 +390,28 @@ export function buildWhatsNext(scenario: WhatsNextScenario, now: Date): WhatsNex
           {
             title: "Inspect the phase",
             command: `phax enter-phase ${scenario.shortName} ${scenario.phaseId}`,
+          },
+        ],
+      };
+    }
+    // The run failed, so it never offers to continue with the next phase: the
+    // phase is reset, then the run resumed at it.
+    case "phase_planned_no_changes": {
+      return {
+        headline:
+          "The agent may have stopped on a command it was not granted; its transcript is in the phase folder.",
+        steps: [
+          {
+            title: "Inspect the phase",
+            command: `phax enter-phase ${scenario.shortName} ${scenario.phaseId}`,
+          },
+          {
+            title: "Restart the phase",
+            command: `phax reset-phase ${scenario.shortName} ${scenario.phaseId} --yes`,
+          },
+          {
+            title: "Then resume",
+            command: `phax resume ${scenario.shortName} --yes`,
           },
         ],
       };

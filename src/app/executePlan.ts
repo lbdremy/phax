@@ -35,6 +35,7 @@ import {
   routingRefusedError,
   RunFileNewerError,
   PhaseHadNoChangesError,
+  PhaseMadeNoPlannedChangesError,
   type PhaxContextRefusedError,
   type AssignmentPreflightError,
   InteractivePreflightError,
@@ -239,6 +240,11 @@ function isNetworkFailureError(e: unknown): e is AgentSessionFailedError {
   return e instanceof AgentSessionFailedError && e.failure.kind === "network";
 }
 
+/**
+ * The resumable no-changes pause. A phase that planned file changes and made
+ * none (`PhaseMadeNoPlannedChangesError`) is never one: it is a terminal
+ * failure, whose RunFailed meets a run the reducer already failed.
+ */
 function isNoChangesError(e: unknown): e is PhaseHadNoChangesError {
   return e instanceof PhaseHadNoChangesError;
 }
@@ -490,6 +496,7 @@ export type ExecutePlanError =
   | AcceptancePreflightError
   | AcceptanceCommitMissingError
   | PhaseHadNoChangesError
+  | PhaseMadeNoPlannedChangesError
   | RecordsDestinationRefusedError
   | RecordsSyncRequiredError
   | AwaitingReviewStopError
@@ -2962,10 +2969,14 @@ export function executePlan(
             : commitPhaseSequence({ ...commitOptions, sequence: commitSequence, phaseBase })
         ).pipe(
           // A worktree whose .git pointer was rewritten is no commit failure to
-          // resume: it fails the run, so `phax reset-phase` can recover it.
+          // resume: it fails the run, so `phax reset-phase` can recover it. A
+          // phase that planned file changes and made none already failed the
+          // run (PhaseMadeNoPlannedChanges): it is never a commit pause either.
           Effect.catchIf(
-            (e): e is Exclude<typeof e, PhaseHadNoChangesError> =>
-              !(e instanceof PhaseHadNoChangesError) && !isGitdirPointerRefusal(e),
+            (e): e is Exclude<typeof e, PhaseHadNoChangesError | PhaseMadeNoPlannedChangesError> =>
+              !(e instanceof PhaseHadNoChangesError) &&
+              !(e instanceof PhaseMadeNoPlannedChangesError) &&
+              !isGitdirPointerRefusal(e),
             (e) => pauseAsCommitFailed(e instanceof Error ? e.message : String(e), e),
           ),
         );

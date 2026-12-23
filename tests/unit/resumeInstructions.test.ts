@@ -333,3 +333,64 @@ describe("buildResumeInstructions — gate_refused variant", () => {
     expect(md).not.toContain("reset-phase");
   });
 });
+
+describe("buildResumeInstructions — planned_no_changes variant", () => {
+  const md = buildResumeInstructions({
+    ...BASE,
+    reason: "Planned changes not made",
+    kind: "planned_no_changes",
+    phaseId: "phase-02",
+    worktreePath: "/wt/phase-02",
+    sessionId: "sess-02",
+    plannedFiles: ["src/b.ts", "src/a.ts", "docs/c.md"],
+  });
+
+  it("says the phase planned file changes and made none, lists every planned file, and resets before it resumes", () => {
+    expect(md).toBe(
+      [
+        "# Resume Instructions: my-run",
+        "",
+        "This run failed, because phase `phase-02` planned file changes and made none:",
+        "its worktree was clean after the agent finished. The phase is not skipped.",
+        "The agent may have stopped on a command it was not granted; its transcript is in the phase folder.",
+        "",
+        "## Why it stopped",
+        "",
+        "- **Reason:** Planned changes not made",
+        "- **Current phase:** phase-02",
+        "- **Worktree:** /wt/phase-02",
+        "- **Claude session:** sess-02",
+        "",
+        "## Planned file changes",
+        "",
+        "- `src/b.ts`",
+        "- `src/a.ts`",
+        "- `docs/c.md`",
+        "",
+        "## Inspect the phase",
+        "",
+        "```bash",
+        "phax enter-phase my-run phase-02",
+        "```",
+        "",
+        "## Restart the phase",
+        "",
+        "```bash",
+        "phax reset-phase my-run phase-02 --yes",
+        "```",
+        "",
+        "## Then resume",
+        "",
+        "```bash",
+        "phax resume my-run --yes",
+        "```",
+        "",
+      ].join("\n"),
+    );
+  });
+
+  it("never offers to continue with the next phase", () => {
+    expect(md).not.toContain("Continue with the next phase");
+    expect(md).not.toContain("--verbose");
+  });
+});

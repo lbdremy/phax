@@ -385,6 +385,33 @@ describe("buildWhatsNext", () => {
     });
   });
 
+  describe("phase_planned_no_changes scenario", () => {
+    const wn = buildWhatsNext(
+      {
+        kind: "phase_planned_no_changes",
+        shortName: "proj",
+        phaseId: "phase-02",
+        plannedFiles: ["src/a.ts"],
+      },
+      NOW,
+    );
+
+    it("says the agent may have stopped on a command it was not granted", () => {
+      expect(wn.headline).toBe(
+        "The agent may have stopped on a command it was not granted; its transcript is in the phase folder.",
+      );
+    });
+
+    it("inspects, then resets the phase, then resumes: never the next phase", () => {
+      expect(wn.steps).toEqual([
+        { title: "Inspect the phase", command: "phax enter-phase proj phase-02" },
+        { title: "Restart the phase", command: "phax reset-phase proj phase-02 --yes" },
+        { title: "Then resume", command: "phax resume proj --yes" },
+      ]);
+      expect(renderWhatsNext(wn)).not.toContain("Continue with the next phase");
+    });
+  });
+
   describe("review_open scenario", () => {
     it("without prUrl: first step is publish-pr command", () => {
       const wn = buildWhatsNext({ kind: "review_open", shortName: "proj", phaseCount: 2 }, NOW);

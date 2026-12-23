@@ -16,6 +16,7 @@ import type {
   AgentSessionFailedError,
   LegacyRunRefusedError,
   PhaseHadNoChangesError,
+  PhaseMadeNoPlannedChangesError,
   RegistryCorruptionError,
   SecurityEnforcementError,
 } from "../domain/errors.js";
@@ -158,7 +159,8 @@ export function adaptCommit(
   | SetupCommandFailedError
   | RegistryCorruptionError
   | LegacyRunRefusedError
-  | PhaseHadNoChangesError,
+  | PhaseHadNoChangesError
+  | PhaseMadeNoPlannedChangesError,
   Git | Shell | FileSystem | SystemTelemetry
 > {
   return commitPhase(opts).pipe(

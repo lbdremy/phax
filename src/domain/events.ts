@@ -206,6 +206,20 @@ interface PhaseHadNoChanges extends PhaxEventBase {
   readonly reason: string;
 }
 
+// Cross-cutting: a phase whose plan lists planned file changes (files to
+// create or edit) and whose worktree is clean when the agent finished.
+// Transitions run → failed, phase → failed (never skipped), writes
+// resume-instructions.md naming the planned files and reset-then-resume.
+interface PhaseMadeNoPlannedChanges extends PhaxEventBase {
+  readonly type: "PhaseMadeNoPlannedChanges";
+  readonly phaseId: PhaseId;
+  readonly worktreePath: WorktreePath;
+  readonly sessionId: ClaudeSessionId;
+  /** The phase's planned files to create then to edit, deduplicated, in plan order; never empty. */
+  readonly plannedFiles: readonly string[];
+  readonly reason: string;
+}
+
 // Cross-cutting: the commit step failed after the gate passed.
 // Transitions run → interrupted while keeping phase → passed (resumable).
 export interface CommitFailed extends PhaxEventBase {
@@ -392,6 +406,7 @@ export type PhaxEvent =
   | CleanupStarted
   | CleanupCompleted
   | PhaseHadNoChanges
+  | PhaseMadeNoPlannedChanges
   | ArtifactCompletionFailed
   | RateLimitDetected
   | NetworkFailureDetected

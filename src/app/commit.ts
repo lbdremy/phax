@@ -5,6 +5,7 @@ import type { ClaudeSessionId, PhaseId, RunId, WorktreePath } from "../domain/br
 import {
   type LegacyRunRefusedError,
   PhaseHadNoChangesError,
+  PhaseMadeNoPlannedChangesError,
   type RegistryCorruptionError,
   type SetupCommandFailedError,
 } from "../domain/errors.js";
@@ -383,34 +384,65 @@ export function unrecordedWorktreeChanges(input: {
   });
 }
 
-/** The phase's no-changes pause: the event, then the error. */
+/**
+ * The phase's planned file changes: its files to create, then its files to
+ * edit, deduplicated in plan order. Optional files are never planned changes.
+ */
+function plannedFileChanges(
+  phase: Pick<PhaxPlanPhase, "plannedFilesToCreate" | "plannedFilesToEdit">,
+): readonly string[] {
+  return [...new Set([...phase.plannedFilesToCreate, ...phase.plannedFilesToEdit])];
+}
+
+/**
+ * A phase that made no changes, the event then the error. One that planned
+ * file changes fails the phase and the run (`PhaseMadeNoPlannedChanges`), its
+ * error naming the planned files and the reset-then-resume recovery; any other
+ * takes the resumable no-changes pause (`PhaseHadNoChanges`).
+ */
 function failNoChanges(opts: CommitPhaseOptions) {
   return Effect.gen(function* () {
-    const reason = `phase \`${opts.phase.id}\` produced no changes, because the worktree is clean after the agent finished`;
-    const noChangesEvent: PhaxEvent = {
+    const plannedFiles = plannedFileChanges(opts.phase);
+    const phaseId = opts.phase.id as PhaseId;
+    const fields = {
       eventId: randomUUID(),
       occurredAt: new Date().toISOString(),
       run: opts.shortName as RunId,
-      phase: opts.phase.id as PhaseId,
-      type: "PhaseHadNoChanges",
-      phaseId: opts.phase.id as PhaseId,
+      phase: phaseId,
+      phaseId,
       worktreePath: opts.worktreePath,
       sessionId: opts.sessionId,
-      reason,
     };
-    yield* dispatch(noChangesEvent, {
+    const planned = plannedFiles.length > 0;
+    const reason = planned
+      ? `phase \`${opts.phase.id}\` planned file changes and made none, because the worktree is clean after the agent finished`
+      : `phase \`${opts.phase.id}\` produced no changes, because the worktree is clean after the agent finished`;
+    const event: PhaxEvent = planned
+      ? { ...fields, type: "PhaseMadeNoPlannedChanges", plannedFiles, reason }
+      : { ...fields, type: "PhaseHadNoChanges", reason };
+    yield* dispatch(event, {
       runPath: opts.runPath,
       shortName: opts.shortName,
       phaseFolderPath: opts.phaseFolderPath,
       phaseId: opts.phase.id,
     });
+    const located = {
+      phaseId: opts.phase.id,
+      worktreePath: opts.worktreePath as string,
+      runPath: opts.runPath,
+    };
     return yield* Effect.fail(
-      new PhaseHadNoChangesError({
-        message: reason,
-        phaseId: opts.phase.id,
-        worktreePath: opts.worktreePath as string,
-        runPath: opts.runPath,
-      }),
+      planned
+        ? new PhaseMadeNoPlannedChangesError({
+            ...located,
+            message: [
+              reason,
+              `  planned: ${plannedFiles.join(", ")}`,
+              `help: run \`phax reset-phase ${opts.shortName} ${opts.phase.id} --yes\`, then \`phax resume ${opts.shortName} --yes\``,
+            ].join("\n"),
+            plannedFiles,
+          })
+        : new PhaseHadNoChangesError({ ...located, message: reason }),
     );
   });
 }
@@ -502,7 +534,8 @@ export function commitPhaseSequence(
   | SetupCommandFailedError
   | RegistryCorruptionError
   | LegacyRunRefusedError
-  | PhaseHadNoChangesError,
+  | PhaseHadNoChangesError
+  | PhaseMadeNoPlannedChangesError,
   Git | Shell | FileSystem | SystemTelemetry
 > {
   return Effect.gen(function* () {
@@ -581,7 +614,8 @@ export function commitPhase(
   | SetupCommandFailedError
   | RegistryCorruptionError
   | LegacyRunRefusedError
-  | PhaseHadNoChangesError,
+  | PhaseHadNoChangesError
+  | PhaseMadeNoPlannedChangesError,
   Git | Shell | FileSystem | SystemTelemetry
 > {
   return Effect.gen(function* () {

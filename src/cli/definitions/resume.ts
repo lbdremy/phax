@@ -91,6 +91,7 @@ import {
   outcomeNotes,
   outputPortOf,
   pauseOf,
+  plannedNoChangeFailure,
   renderOutcome,
   RunAnswer,
   type RunCommandError,
@@ -557,6 +558,8 @@ function runResumeCommand(
         const answer: RunAnswer = { qualifiedName, crossProject, outcome: pause };
         return answer;
       }
+      const plannedNoChange = plannedNoChangeFailure(err, pauseContext, followUps);
+      if (plannedNoChange !== null) return yield* Effect.fail(plannedNoChange);
       // A failure outside a pause (a stop's close, for one) keeps the
       // invoked command as its retry hint.
       return yield* Effect.fail(

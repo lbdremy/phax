@@ -1226,6 +1226,62 @@ export function interpret(state: PhaxState, event: PhaxEvent): Disposition<PhaxS
           return assertNever(state);
       }
 
+    // A phase with planned file changes that made none fails the phase and the
+    // run: no resume.available trace, since `phax resume` refuses a failed run.
+    // Every other run state takes PhaseHadNoChanges's disposition.
+    case "PhaseMadeNoPlannedChanges":
+      switch (state.run) {
+        case "running": {
+          const ps = state.phase.state;
+          if (ps === "passed") {
+            return handled({ run: "failed", cause: event.reason }, [
+              {
+                type: "PersistState",
+                patch: {
+                  run: { stoppedReason: "planned_no_changes", lastError: event.reason },
+                  phase: { state: "failed" },
+                },
+              },
+              {
+                type: "WriteResumeInstructions",
+                ctx: {
+                  reason: "Planned changes not made",
+                  kind: "planned_no_changes",
+                  phaseId: event.phase,
+                  worktreePath: event.worktreePath,
+                  sessionId: event.sessionId,
+                  plannedFiles: event.plannedFiles,
+                },
+              },
+              {
+                type: "EmitTrace",
+                name: "phase.planned_no_changes.detected",
+                status: "failed",
+                boundary: "commit",
+                details: { phaseId: event.phase, plannedFiles: event.plannedFiles },
+              },
+            ]);
+          }
+          return unexpected(`phase made no planned changes while phase is ${ps}`);
+        }
+        case "rate_limited":
+          return unexpected("phase made no planned changes while run is rate_limited");
+        case "interrupted":
+          return stale("phase made no planned changes on interrupted run");
+        case "created":
+        case "review_open":
+          return unexpected(`phase made no planned changes while run is ${state.run}`);
+        case "failed":
+        case "completed":
+        case "stopped":
+        case "archived":
+          return stale(`phase made no planned changes on ${state.run} run`);
+        case "awaiting_review":
+          return stale("PhaseMadeNoPlannedChanges while the run awaits review");
+        default:
+          return assertNever(state);
+      }
+
     case "RateLimitDetected":
       switch (state.run) {
         case "running": {
