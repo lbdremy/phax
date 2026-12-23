@@ -21,7 +21,8 @@
       "The restore commands the cleanup help names (decided by the operator on 2026-12-23): `git -C <worktree> reset --hard HEAD` when any path is not untracked (modified, deleted or staged), then `git -C <worktree> clean -fd` only when a path is untracked, then `phax resume <run> --yes`. This is `reset --hard HEAD`, not a checkout of HEAD, because a new file staged after the phase commit survives a checkout, so the next cleanup would stop on it again. HEAD is the phase commit, so the help puts the worktree back to it in every case, staged new files included. Loss accepted: the §6 sample's `checkout` form, which is indicative, and a command that reads harsher.",
       "The protected-path warning uses exactly the run's rule: `effectiveProtectedList(config.protection, plan.run.gateProfile)` and `matchProtected`, over each phase's files to create, edit and optionally edit. So a phax.json that declares no protection at all protects nothing, the loaded phax.json included, and draws no warning, as at run time. The fixture of ac-lint-protected-phax-json therefore keeps the top-level `protectedPaths` empty but declares one entry in its gate profile's `protectedPaths`, which is what makes the run protect the loaded phax.json. Loss accepted: a project that declares no protection gets no warning for a planned edit of phax.json. Its run would not stop that edit either.",
       "Criteria that already hold on main cannot be frozen behind an expected-failure marker, because a marked test that passes fails the gate. These are ac-unplanned-no-change-pauses, ac-reset-skipped-later-committed, ac-lint-instruction-command-allowed and ac-approve-ignores-warnings-and-environment. Each one is an in-phase regression test of its pair's passing phase. ac-message's CLI rendering, which the acceptance phase cannot reach without a new class, and ac-upgrading-note are also in-phase. Loss accepted: the passing phase may still adjust these tests.",
-      "Phase models: the run-start preflight checks phases against the installed phax 0.51.0, whose catalog lacks `claude-sonnet-5-6`, the planning skill's default. So the phases run on `claude-sonnet-5-5`, or on `claude-opus-5-5` for the two phases that cross several parts. Each phase states this in its assignment reason."
+      "Phase models: the run-start preflight checks phases against the installed phax 0.51.0, whose catalog lacks `claude-sonnet-5-6`, the planning skill's default. So the phases run on `claude-sonnet-5-5`, or on `claude-opus-5-5` for the two phases that cross several parts. Each phase states this in its assignment reason.",
+      "A frozen acceptance test drives phax as phax drives itself, because the passing phase cannot repair its fixture: a test that resumes a run passes `executePlan` the start index `phax resume` would choose (the resume decision's `nextPhaseIndex`), and seeds every earlier phase in the state a real run leaves it in. Each acceptance phase proves, before its commit, that every test fails without its marker for the reason its criterion names, not because of the fixture. Loss accepted: the acceptance phases carry more fixture work, and one more check before their commit."
     ],
     "openQuestions": [],
     "arbitratedQuestions": []
@@ -34,12 +35,14 @@
       "detailedInstructions": [
         "Create `tests/integration/plannedNoChange.test.ts`, modelled on `tests/integration/resumeFromCommit.test.ts` and `tests/integration/resumeFromCleanup.test.ts`. Drive `executePlan` (src/app/executePlan.ts) with `makeFakeBackend`, `makeFakeGit`, `makeFakeShell`, `makeFakeGitHub`, `NodeFileSystemLayer` and `NoopSystemTelemetryLayer`. Build the run folder with `createRunFolder` under a `mkdtemp` directory, the phax home with `testHome`, and the plan with `planMdFor` and `liftFixturePhaxPlanToCurrent`, as those tests do. Never read a real home or the global git config.",
         "The fixture plan has three phases. phase-02 lists `src/a.ts` under Planned files to edit. The fake Git reports phase-02's worktree clean once the agent's turn ends, the way the existing no-change tests reach the clean-worktree branch of the commit step.",
+        "Every test that resumes a run through `executePlan` passes `clearedPlan` the `startIndex` that phax resume would choose: read the resume decision with `inspectResumeOnDisk` (tests/helpers/inspectResume.ts) and pass its `nextPhaseIndex`, as `tests/integration/resume.test.ts` and `tests/integration/resumeHandoff.test.ts` pass a start index. A resume never restarts at phase-01. Every phase the seed places before the resumed phase is in the state a real run leaves it in, `cleaned_up`, with the files a resume reads (such as its handoff and file reconciliation).",
         "ac-planned-no-change-fails: running the plan up to phase-02 fails. run-status.json holds the state \"failed\", and phase-02's status.json holds \"failed\", not \"skipped\". `exitCodeForError` (src/cli/commands/runLayers.ts) of the failure is neither 0 nor 9.",
-        "ac-planned-no-change-commit-only: start from the commit-only resume fixture of `tests/integration/resumeFromCommit.test.ts`: the run is interrupted, phase-02 is `passed`, its worktree is clean, and the fake's head commit equals the recorded phase base, so there is no phase commit. A resume fails, run and phase-02 are \"failed\", and phase-02 is not \"skipped\".",
+        "ac-planned-no-change-commit-only: start from the commit-only resume fixture of `tests/integration/resumeFromCommit.test.ts`: the run is interrupted, phase-01 is `cleaned_up`, phase-02 is `passed`, its worktree is clean, and the fake's head commit equals the recorded phase base, so there is no phase commit. A resume at phase-02's start index fails, run and phase-02 are \"failed\", and phase-02 is not \"skipped\".",
         "ac-planned-no-change-message: the failure's message contains \"planned file changes and made none\", names phase-02, names `src/a.ts`, and then holds \"phax reset-phase <run> phase-02 --yes\" before \"phax resume <run> --yes\", with the run's short name in place of <run>. Read resume-instructions.md in the run folder and assert the same four things. Neither the message nor the file contains \"Continue with the next phase\". A second fixture phase with two planned files, one to create and one to edit, checks that both are listed in resume-instructions.md.",
         "ac-resume-refuses-failed: after the failure, a second resume through `executePlan` fails with a message that names \"phax reset-phase\". phase-02's status.json still holds \"failed\" and not \"skipped\", and the fake backend received no turn for phase-03.",
-        "ac-reset-failed-then-resume: after the failure, `resetPhase` (src/app/resetPhase.ts, driven as `tests/integration/resetPhase.test.ts` drives it) on phase-02 succeeds. A resume whose fake backend now writes `src/a.ts` then starts a fresh phase-02 turn: assert that the backend was invoked for phase-02 after the reset.",
-        "Mark every test with vitest's expected-failure marker (`it.fails`). Check that each one fails today on its assertion: today the run pauses with exit 9, the phase is skipped, and the message says \"produced no changes\". A test must never fail because of a missing module or export. Import only names that exist on main, and assert on status files, messages, resume-instructions.md and exit codes, never on a new class or event.",
+        "ac-reset-failed-then-resume: after the failure, `resetPhase` (src/app/resetPhase.ts, driven as `tests/integration/resetPhase.test.ts` drives it) on phase-02 succeeds. A resume at the start index the resume decision then gives, whose fake backend now writes `src/a.ts`, starts a fresh phase-02 turn: assert that the backend was invoked for phase-02 after the reset.",
+        "Mark every test with vitest's expected-failure marker (`it.fails`). A test must never fail because of a missing module or export. Import only names that exist on main, and assert on status files, messages, resume-instructions.md and exit codes, never on a new class or event.",
+        "Before the commit, remove the markers locally, apply no implementation, run the file, and confirm that each test fails on the assertion its criterion names, for the reason its criterion names (today the run pauses with exit 9, the phase is skipped, and the message says \"produced no changes\"), and not because of the fixture: never on a missing file, a phase-01 handoff or cleanup, or a resume that restarted at phase-01. Then restore the markers.",
         "Change nothing under `src/`. Run the file with `pnpm test tests/integration/plannedNoChange.test.ts`."
       ],
       "planMarkdownAnchor": "#phase-01-planned-no-change-acceptance",
@@ -105,15 +108,15 @@
         "Write the plain-run failure case, then the commit-only case.",
         "Write the message and resume-instructions case.",
         "Write the resume refusal and the reset-then-resume cases.",
-        "Add the expected-failure markers and confirm each test fails on its assertion."
+        "Add the expected-failure markers, then remove them locally, confirm each test fails on its assertion for the reason its criterion names, and restore them."
       ],
       "excludedScope": [
         "Any change under src/.",
         "The no-change phase without planned files: its regression test is phase-02's.",
         "The CLI rendering of the failure: an in-phase test of phase-02."
       ],
-      "verification": "Each test in tests/integration/plannedNoChange.test.ts is marked as expected to fail and fails on an assertion, never on an import or a type: the file compiles under the gate's typecheck of the tests.",
-      "expectedHandoff": "The path `tests/integration/plannedNoChange.test.ts`, the name of each test with its criterion id, the fixture helpers it relies on, and for each test the assertion that fails today and the value it sees today (such as `skipped`, or exit 9). Any deviation from the planned file lists, with the reason.",
+      "verification": "Each test in tests/integration/plannedNoChange.test.ts is marked as expected to fail and fails on an assertion, never on an import or a type: the file compiles under the gate's typecheck of the tests. With the markers removed locally and no implementation applied, each test fails on the assertion its criterion names, for the reason that criterion names (the phase skipped, the run paused with exit 9), never because of the fixture; the markers are then restored before the commit.",
+      "expectedHandoff": "The path `tests/integration/plannedNoChange.test.ts`, the name of each test with its criterion id, the fixture helpers it relies on, the start index each resuming test passes and how it is read from the resume decision, and for each test the assertion that fails today and the value it sees today (such as `skipped`, or exit 9), as observed in the check run with the markers removed. Any deviation from the planned file lists, with the reason.",
       "commit": {
         "subject": "test(run): freeze the acceptance tests of a phase that planned changes and made none",
         "body": "Add the frozen acceptance tests for spec run-robustness §5.1, §5.2 and §5.4: a phase that lists planned file changes and leaves its worktree clean fails the run and the phase on both commit paths, the failure and the resume instructions list the planned files and the reset-then-resume recovery, resume refuses the failed run, and reset then resume restarts the phase. Each test is marked as expected to fail until phase-02 passes it."
@@ -243,9 +246,11 @@
       "objective": "Freeze the acceptance tests of §5.5 and §5.6: `phax reset-phase` returns a skipped phase to pending when no later phase has started, so that the next resume restarts there. It refuses, naming the later phase, its state and its own reset as the first step, when a later phase has started and is not committed.",
       "detailedInstructions": [
         "Create `tests/integration/resetSkippedPhase.test.ts`, modelled on `tests/integration/resetPhase.test.ts`. Use `resetPhase` from src/app/resetPhase.ts over a run folder written with `runStatusFile` and `phaseStatusFile`, with `makeFakeGit`, `makeFakeLock`, `makeFakeShell`, `NodeFileSystemLayer` and `NoopSystemTelemetryLayer`, in a `mkdtemp` directory.",
+        "If a test resumes a run through `executePlan`, it passes `clearedPlan` the `startIndex` that phax resume would choose: read the resume decision with `inspectResumeOnDisk` (tests/helpers/inspectResume.ts) and pass its `nextPhaseIndex`, as `tests/integration/resume.test.ts` and `tests/integration/resumeHandoff.test.ts` pass a start index. Every phase the seed places before the resumed phase is in the state a real run leaves it in, `cleaned_up`, with the files a resume reads.",
         "ac-reset-skipped: the run is interrupted with the stoppedReason no_changes, phase-01 is cleaned_up, phase-02 is skipped and phase-03 is pending. `resetPhase` on phase-02 succeeds, and phase-02's status.json then holds \"pending\". Then take the decision `phax resume` makes, `inspectResumeFromInfo` in src/app/resume.ts, fed as `tests/unit/resume.test.ts` feeds it from the run's statuses. Assert that its next phase is phase-02 and that its `skippedPhaseIds` is empty, so the resume prints no skip.",
         "ac-reset-skipped-later-started: phase-02 is skipped, phase-03 is gates_exhausted and the run is interrupted. `resetPhase` on phase-02 fails. Its message names \"`phase-03`\" and \"gates_exhausted\", and holds \"phax reset-phase <run> phase-03 --yes\", with the run's short name in place of <run>. phase-02's status.json still holds \"skipped\".",
-        "Mark every test with vitest's expected-failure marker (`it.fails`), and check that each fails today on its assertion: today the reset is refused with \"cannot reset phase while it is skipped\".",
+        "Mark every test with vitest's expected-failure marker (`it.fails`).",
+        "Before the commit, remove the markers locally, apply no implementation, run the file, and confirm that each test fails on the assertion its criterion names, for the reason its criterion names (today the reset is refused with \"cannot reset phase while it is skipped\"), and not because of the fixture. Then restore the markers.",
         "Do not write the committed-later-phase case here. The reset already refuses it today, so it is phase-04's in-phase regression test.",
         "Change nothing under `src/`. Run the file with `pnpm test tests/integration/resetSkippedPhase.test.ts`."
       ],
@@ -285,14 +290,14 @@
         "Copy the fixture scaffolding from the reset-phase integration test.",
         "Write the reset-and-resume case.",
         "Write the later-started refusal case.",
-        "Add the markers and confirm each fails on its assertion."
+        "Add the markers, then remove them locally, confirm each test fails on its assertion for the reason its criterion names, and restore them."
       ],
       "excludedScope": [
         "Any change under src/.",
         "The committed-later-phase case (phase-04's in-phase test)."
       ],
-      "verification": "Both tests in tests/integration/resetSkippedPhase.test.ts are marked as expected to fail and fail on their assertions, and the file compiles under the gate's typecheck of the tests.",
-      "expectedHandoff": "The path `tests/integration/resetSkippedPhase.test.ts`, each test with its criterion id and the refusal it sees today, and how the resume decision is fed. Any deviation from the planned file lists, with the reason.",
+      "verification": "Both tests in tests/integration/resetSkippedPhase.test.ts are marked as expected to fail and fail on their assertions, and the file compiles under the gate's typecheck of the tests. With the markers removed locally and no implementation applied, each test fails on the assertion its criterion names, for the reason that criterion names (the skipped phase refused for reset), never because of the fixture; the markers are then restored before the commit.",
+      "expectedHandoff": "The path `tests/integration/resetSkippedPhase.test.ts`, each test with its criterion id and the refusal it sees today, as observed in the check run with the markers removed, and how the resume decision is fed. Any deviation from the planned file lists, with the reason.",
       "commit": {
         "subject": "test(reset-phase): freeze the acceptance tests of resetting a skipped phase",
         "body": "Add the frozen acceptance tests for spec run-robustness §5.5 and §5.6: reset-phase returns a skipped phase to pending so the next resume restarts there, and refuses while a later phase has started, naming it, its state and its own reset as the first step. Each test is marked as expected to fail until phase-04 passes it."
@@ -392,8 +397,10 @@
         "Call `cleanupPhase` (src/app/cleanup.ts) on that worktree with `isFinalPhase` false and no cleanup commands, over `makeNodeGitLayer`, `makeFakeShell`, `NodeFileSystemLayer` and `NoopSystemTelemetryLayer`, and with run and phase status fixtures (`runStatusFile`, `phaseStatusFile`) showing a running run whose phase is committed. Assert that it fails with a message that names the worktree path, has a line holding \"deleted:\" and `src/app/codeReview.ts-E`, and a line holding \"untracked:\" and `notes.txt`. The help must name lines that start with \"git -C\" followed by the worktree path, and the line \"phax resume <run> --yes\" with the run's short name. The message never contains \"stash\" or \"commit or\". (ac-cleanup-dirty-paths)",
         "In the same test, run each help line that starts with \"git -C\" from the test process (node's child_process, with the isolated git environment), then call `cleanupPhase` again. It now succeeds. (ac-cleanup-recovery)",
         "The second test reaches resume-instructions.md through `executePlan`. Start from the cleanup-pause fixture of `tests/integration/resumeFromCleanup.test.ts`, whose phase-01 is committed and waits for cleanup, with a phase-02 after it. Queue the fake Git's `worktreeIsClean` for phase-01's worktree as dirty, and set the fake's `repoStatus` to a \" D\" entry for `src/app/codeReview.ts-E` and a \"??\" entry for `notes.txt`. Resume: it pauses, and the run folder's resume-instructions.md names the worktree, `src/app/codeReview.ts-E` marked deleted, `notes.txt` marked untracked, a \"git -C\" restore line and the resume command, and never contains \"stash\". Then make the worktree clean, resume again, and assert that cleanup completes and the fake backend receives a phase-02 turn.",
+        "Each resume through `executePlan` passes `clearedPlan` the `startIndex` that phax resume would choose: read the resume decision with `inspectResumeOnDisk` (tests/helpers/inspectResume.ts) and pass its `nextPhaseIndex`, as `tests/integration/resume.test.ts` and `tests/integration/resumeHandoff.test.ts` pass a start index. Every phase the seed places before the resumed phase is in the state a real run leaves it in, `cleaned_up`, with the files a resume reads.",
         "Create `tests/unit/promptFileToolsRule.test.ts`. Build a phase prompt with `buildPhasePrompt` (src/app/promptGeneration.ts), from the smallest options `tests/unit/promptGeneration.test.ts` uses. Take the section under \"## Execution rules\" and assert that one of its lines holds \"sed -i\", \"<file>-E\" and \"file tools\". (ac-prompt-file-tools)",
-        "Mark every test with vitest's expected-failure marker (`it.fails`), and check that each fails today on its assertion: today the message says \"commit or stash\" and names no path, and the prompt has no such rule.",
+        "Mark every test with vitest's expected-failure marker (`it.fails`).",
+        "Before the commit, remove the markers locally, apply no implementation, run both files, and confirm that each test fails on the assertion its criterion names, for the reason its criterion names (today the message says \"commit or stash\" and names no path, and the prompt has no such rule), and not because of the fixture: never on a resume that restarted at the wrong phase or a missing file. Then restore the markers.",
         "Change nothing under `src/`. Run the files with `pnpm test <path>`."
       ],
       "planMarkdownAnchor": "#phase-05-cleanup-and-prompt-acceptance",
@@ -442,14 +449,14 @@
         "The real-git cleanup test, failure then recovery.",
         "The executePlan resume-instructions test.",
         "The prompt rule test.",
-        "Markers, and confirm each fails on its assertion."
+        "Markers, then remove them locally, confirm each test fails on its assertion for the reason its criterion names, and restore them."
       ],
       "excludedScope": [
         "Any change under src/.",
         "Refusing a <file>-E at commit, which q-sed-backups rejected."
       ],
-      "verification": "Each test in the two files is marked as expected to fail and fails on its assertion. The real-git test touches only its temporary repository.",
-      "expectedHandoff": "Both paths, each test with its criterion id, how the real-git worktree is built and which environment isolates git, and the fake Git settings the second test uses. Any deviation from the planned file lists, with the reason.",
+      "verification": "Each test in the two files is marked as expected to fail and fails on its assertion. The real-git test touches only its temporary repository. With the markers removed locally and no implementation applied, each test fails on the assertion its criterion names, for the reason that criterion names (no path named, commit-or-stash help, no prompt rule), never because of the fixture; the markers are then restored before the commit.",
+      "expectedHandoff": "Both paths, each test with its criterion id, how the real-git worktree is built and which environment isolates git, the fake Git settings the second test uses, the start index each resume passes, and what each test sees today, as observed in the check run with the markers removed. Any deviation from the planned file lists, with the reason.",
       "commit": {
         "subject": "test(cleanup): freeze the acceptance tests of a dirty worktree at cleanup and the file-tools rule",
         "body": "Add the frozen acceptance tests for spec run-robustness §5.12 to §5.14: cleanup of a worktree left dirty after the phase commit names each path and its kind, in its output and in the resume instructions, and gives git restore commands then the resume, with no commit or stash. The phase prompt tells agents to edit with their file tools. Each test is marked as expected to fail until phase-06 passes it."
@@ -562,7 +569,8 @@
         "ac-lint-instruction-command-json: the same call with --json gives a document that decodes with the plan-lint decoder `tests/integration/lintPlan.test.ts` uses, and whose findings hold one with severity \"warning\", check \"commands\", phase \"phase-02\" and a message that names `git rm -r`.",
         "Create `tests/integration/lintProtectedPlanned.test.ts`. ac-lint-protected-planned: phax.json's top-level `protectedPaths` holds knip.json, the repository holds `knip.json`, and phase-01 lists `knip.json` under Planned files to edit. The lint exits 0 and prints a line matching /warning\\s+files\\s+phase-01\\s+`knip.json` is planned but protected by `knip.json` in protectedPaths/.",
         "ac-lint-protected-phax-json: phax.json's top-level `protectedPaths` is empty, and its gate profile declares one `protectedPaths` entry for another file, so that the run's protected list exists and holds the loaded phax.json (see Technical arbitrations). phase-01 lists `phax.json` under Optional files that may be edited. The lint reports a warning with check \"files\" for phase-01 whose message names `phax.json` and says \"loaded phax.json\".",
-        "Mark every test with vitest's expected-failure marker (`it.fails`), and check that each fails today on its assertion: today the lint reports no such warning.",
+        "Mark every test with vitest's expected-failure marker (`it.fails`).",
+        "Before the commit, remove the markers locally, apply no implementation, run both files, and confirm that each test fails on the assertion its criterion names, for the reason its criterion names (today the lint reports no such warning), and not because of the fixture: never on a lint error from the fixture plan or phax.json, or on a decode failure. Then restore the markers.",
         "Do not write the no-finding case for allowed commands and non-command spans here. It already holds today, so it is phase-08's in-phase test.",
         "Change nothing under `src/`. Run the files with `pnpm test <path>`."
       ],
@@ -620,14 +628,14 @@
         "Fixture repository and phax home, copied from the lintPlan integration test.",
         "The commands text and JSON cases.",
         "The two protected-path cases.",
-        "Markers, and confirm each fails on its assertion."
+        "Markers, then remove them locally, confirm each test fails on its assertion for the reason its criterion names, and restore them."
       ],
       "excludedScope": [
         "Any change under src/.",
         "The no-finding case for allowed commands and non-command spans (phase-08's in-phase test)."
       ],
-      "verification": "Each test in the two files is marked as expected to fail and fails on its assertion. Each fixture plan otherwise lints with no error.",
-      "expectedHandoff": "Both paths, each test with its criterion id, the fixture phax.json of each case, and how the JSON report is decoded. Any deviation from the planned file lists, with the reason.",
+      "verification": "Each test in the two files is marked as expected to fail and fails on its assertion. Each fixture plan otherwise lints with no error. With the markers removed locally and no implementation applied, each test fails on the assertion its criterion names, for the reason that criterion names (the warning is missing), never because of the fixture; the markers are then restored before the commit.",
+      "expectedHandoff": "Both paths, each test with its criterion id, the fixture phax.json of each case, how the JSON report is decoded, and what each test sees today, as observed in the check run with the markers removed. Any deviation from the planned file lists, with the reason.",
       "commit": {
         "subject": "test(lint): freeze the acceptance tests of the instruction-command and protected-path warnings",
         "body": "Add the frozen acceptance tests for spec run-robustness §5.8 and §5.9: phax plans lint warns about a command span in a phase's Detailed instructions that nothing allows, and about a planned path the run protects, the loaded phax.json included, in text and JSON, exiting 0. Each test is marked as expected to fail until phase-08 passes it."
@@ -743,7 +751,8 @@
         "Create `tests/integration/approveLintRefusal.test.ts`. Build a temporary repository with the helpers of `tests/integration/approvalLock.test.ts` and `tests/integration/approvalRecordGround.test.ts` (`initTestRepo`, `isolateGit`, `phaxHomeEnv` or what they use), so that no global git config or real home is read. It holds an Approved spec `docs/specs/<stamp>-tally-counter.md` with its recorded approval, made by approving it through the CLI first, and a hand-authored Draft plan whose source-spec is that spec. Run the CLI in-process with `phaxCall`.",
         "ac-approve-refuses-slug: the plan is named `docs/plans/<stamp>-tally-plan.md`. \"artifact approve <plan> --by operator\" exits 12. Its error text holds \"is not approved, because `phax plans lint` reports 1 error in it\", a line matching /error\\s+structure\\s+-\\s+the slug `tally` differs from the source spec's slug `tally-counter`/, and \"phax plans lint <plan>\" with the plan's path. The plan file's bytes are unchanged, no file exists at docs/plans/approvals/<plan file name>.json, and HEAD has not moved.",
         "ac-approve-refuses-test-line: the plan's slug matches its spec's, and one test line uses \"--\" in place of the em dash separator, which the lint reports as a tests error. Approve exits 12, its error text holds a line matching /error\\s+tests\\s+phase-01/, and nothing is written.",
-        "Mark every test with vitest's expected-failure marker (`it.fails`), and check that each fails today on its assertion: today approve exits 0 and writes the approval.",
+        "Mark every test with vitest's expected-failure marker (`it.fails`).",
+        "Before the commit, remove the markers locally, apply no implementation, run the file, and confirm that each test fails on the assertion its criterion names, for the reason its criterion names (today approve exits 0 and writes the approval), and not because of the fixture: never on a spec approval that did not record, a refused approve for another reason, or a missing file. Then restore the markers.",
         "Do not write the warnings-and-environment case here. Approval already ignores the lint today, so it is phase-10's in-phase test.",
         "Change nothing under `src/`. Run the file with `pnpm test tests/integration/approveLintRefusal.test.ts`."
       ],
@@ -783,14 +792,14 @@
         "Repository fixture with an approved, recorded spec.",
         "The slug case.",
         "The test-line case.",
-        "Markers, and confirm each fails on its assertion."
+        "Markers, then remove them locally, confirm each test fails on its assertion for the reason its criterion names, and restore them."
       ],
       "excludedScope": [
         "Any change under src/.",
         "The warnings-and-environment case (phase-10's in-phase test)."
       ],
-      "verification": "Both tests in tests/integration/approveLintRefusal.test.ts are marked as expected to fail and fail on their assertions.",
-      "expectedHandoff": "The path, each test with its criterion id, how the recorded spec approval is made, and what each test sees today. Any deviation from the planned file lists, with the reason.",
+      "verification": "Both tests in tests/integration/approveLintRefusal.test.ts are marked as expected to fail and fail on their assertions. With the markers removed locally and no implementation applied, each test fails on the assertion its criterion names, for the reason that criterion names (approve exits 0 and writes the approval), never because of the fixture; the markers are then restored before the commit.",
+      "expectedHandoff": "The path, each test with its criterion id, how the recorded spec approval is made, and what each test sees today, as observed in the check run with the markers removed. Any deviation from the planned file lists, with the reason.",
       "commit": {
         "subject": "test(artifact): freeze the acceptance tests of approval refusing plan-intrinsic lint errors",
         "body": "Add the frozen acceptance tests for spec run-robustness §5.10: phax artifact approve refuses, with exit 12 and before writing anything, a plan whose slug differs from its spec's or whose test line is malformed, listing each error as phax plans lint words it and naming the lint. Each test is marked as expected to fail until phase-10 passes it."
