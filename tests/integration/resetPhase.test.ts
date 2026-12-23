@@ -321,6 +321,53 @@ describe("resetPhase", () => {
     expect(runStatus).toMatchObject({ state: "interrupted", stoppedReason: "phase_reset" });
   });
 
+  // ac-reset-skipped: the resume after the skip failed before a later phase's status was written.
+  it("resets a skipped phase of a failed run with no later phase status to pending", async () => {
+    const { runPath } = await seedRun(stateRoot, {
+      runState: "failed",
+      lastError: "the resume failed before phase-03 started",
+      phases: [
+        { id: "phase-01", index: 0, state: "cleaned_up", branchName: "ai/my-run--phase-01" },
+        {
+          id: "phase-02",
+          index: 1,
+          state: "skipped",
+          branchName: "ai/my-run--phase-02",
+          worktreePath: join(stateRoot, "worktrees", `${NAMESPACE}.${SHORT_NAME}`, "phase-02"),
+        },
+      ],
+    });
+    const layers = Layer.mergeAll(
+      makeFakeGit().layer,
+      makeFakeShell().layer,
+      makeFakeLock().layer,
+      NodeFileSystemLayer,
+      NoopSystemTelemetryLayer,
+    );
+    const result = await Effect.runPromise(
+      Effect.result(
+        resetPhase({
+          shortName: shortName(),
+          namespace: NAMESPACE,
+          stateRoot,
+          repoRoot: stateRoot,
+          phaseId: "phase-02",
+        }).pipe(Effect.provide(layers)),
+      ),
+    );
+    if (Result.isFailure(result))
+      throw new Error(`expected success, got ${String(result.failure)}`);
+    expect(result.success.archivedPath).toBeUndefined();
+    const status: unknown = JSON.parse(
+      await readFile(join(runPath, "phase-02", "status.json"), "utf8"),
+    );
+    expect(status).toMatchObject({ state: "pending" });
+    expect(status).not.toHaveProperty("worktreePath");
+    const runStatus: unknown = JSON.parse(await readFile(join(runPath, "run-status.json"), "utf8"));
+    expect(runStatus).toMatchObject({ state: "interrupted", stoppedReason: "phase_reset" });
+    expect(runStatus).not.toHaveProperty("lastError");
+  });
+
   it("rejects resetting a phase whose later sibling is already committed", async () => {
     await seedRun(stateRoot, {
       runState: "running",
