@@ -41,7 +41,7 @@ No new command. Phases run single test files with `pnpm test <files>` (the stand
 ## Technical arbitrations
 
 - Start-time probe (q-lock-identity: start-time). `src/ports/lock.ts` gains a `ProcessProbe` with two operations. `signal(pid)` answers `running`, `absent` or `denied`. `startedAt(pid)` answers an opaque start-time reading, or null. `makeNodeLockLayer(stateRoot, { probe })` takes the probe, and `src/infra/processProbe.ts` implements it. `signal` sends signal 0: ESRCH means `absent`, and EPERM or any other error means `denied`, which counts as alive. On Linux, `startedAt` reads field 22 (starttime) of `/proc/<pid>/stat` as `linux:<ticks>`. On other platforms it runs `ps -o lstart= -p <pid>` (execFile with an argument array, LC_ALL=C, a 2 s timeout) as `ps:<text>`. Any error gives null. The lock file gains two required keys: `pidStartedAt`, the reading or null, and `owner`, a random UUID. A lock is stale only when its pid is absent, or when both readings are non-null and differ. A null reading on either side counts as active, so a failed probe falls back to the operator-clears refusal. Age no longer counts. Loss accepted: a pid reused when no start time could be read holds the lock until the operator deletes the file. Tests use a fake probe and read the real process table only for the test's own pid.
-- Skill-edit hook. Each handler's command is `LC_ALL=C PHAX_GRANT='<absolute granted path, shell-quoted>' /usr/bin/awk '<embedded program>'`. The program is a small POSIX awk JSON reader with no tool beyond awk, which ships at /usr/bin/awk on default macOS and Linux installs. The absolute path means a planted `awk` on PATH is never run. The grant comes through ENVIRON, because `-v` would rewrite backslashes. The program reads all of stdin and parses it as one JSON value. It prints the allow decision only if the top-level `tool_input` holds exactly one `file_path` string, and that decoded value equals ENVIRON["PHAX_GRANT"] byte for byte. Any syntax error, missing key, duplicate key or non-ASCII `\u` escape prints nothing. The comparison is exact equality, so a granted directory never equals a file beneath it (§5.10), with no filesystem check. Claude Code's `if` field stays as a second filter. Loss accepted: the hook runs a hand-written parser, which fails closed (the edit is refused) on any JSON it does not understand.
+- Skill-edit hook. Each handler's command is `LC_ALL=C PHAX_GRANT='<absolute granted path, shell-quoted>' /usr/bin/awk '<embedded program>'`. The program is a small POSIX awk JSON reader with no tool beyond awk, which ships at /usr/bin/awk on default macOS and Linux installs. The absolute path means a planted `awk` on PATH is never run. The grant comes through ENVIRON, because `-v` would rewrite backslashes. The program reads all of stdin and parses it as one JSON value. It prints the allow decision only if the top-level `tool_input` holds exactly one `file_path` string, and that decoded value equals ENVIRON["PHAX_GRANT"] byte for byte. Any syntax error, missing key, duplicate key or non-ASCII `\u` escape prints nothing. A `"file_path"` that appears only inside a string value (such as `new_string`) or under another key never counts. The comparison is exact equality, so a granted directory never equals a file beneath it (§5.10), with no filesystem check. Claude Code's `if` field stays as a second filter. The input carries the edit's content, which can be hundreds of kilobytes, so the program walks it in time linear in its length. Each stdin line is kept as its own array element, never concatenated into one string. A cursor moves over the lines, and each line is split into an array of characters once, with `split(line, C, "")`, when the cursor reaches it. A line boundary reads as a newline. The program reads one character at a time by index, and never rebuilds the remaining input with `substr` or appends the input one character at a time. A string the program does not need (any value but a candidate `file_path`) is skipped without being built. A key or candidate value it does build is capped at 4096 bytes, past which it is undecodable. Nesting deeper than 64 is a syntax error. If `split` with an empty separator does not give one element per character (an awk that lacks it), the program prints nothing. Loss accepted: the hook runs a hand-written parser, which fails closed (the edit is refused) on any JSON it does not understand and on any path longer than 4096 bytes.
 - File modes (q-state-upgrade: on-open). The fs port keeps its `WriteModeOptions` and gains `tightenPrivate(path)`. The node adapter's `makeRootedNodeFileSystemLayer(root, { privateRoot })` gives every directory it creates at or under `privateRoot` mode 0700, and every file it writes there mode 0600. It sets these with an explicit chmod after creating each one, so the umask never matters, and it also tightens `privateRoot` itself when that grants group or other access. `makeRepoRootedFileSystemLayer(config)` passes `config.stateRoot`. The infra modules that write in phase folders directly (lock, agent error log, provider transcripts, Vibe export directory, session writer) go through the shared `src/infra/privateFiles.ts`. The on-open tightening of §5.12 runs in `readRunStatusForWrite(runPath)` (`src/app/runStatusStore.ts`), the entry check of every writing command, through `fs.tightenPrivate(runPath)`, before it reads. It does nothing when the folder already grants no group or other access. So no fs call lands in app, domain or cli. The test pool is vitest's default forks pool (vitest.config.ts sets none), where `process.umask(0o022)` can be set in `beforeEach` and restored in `afterEach`. Because modes are set by chmod, the result is the same under any umask. Loss accepted: files that git or the agent write inside worktrees keep their own modes. They sit under the 0700 state root, which other users cannot traverse.
 - Agent text caps (§5.18). These are checked after decode, in the app, where a code review session's answer is read: `findings[].message` at most 4000 characters, `findings[].suggestion` at most 4000, and `findings[].file` at most 1024 (`src/domain/review/agentTextCaps.ts`). An answer over a cap is refused the way a malformed answer is, with a message naming the field path and the limit, so the corrective resume applies. No persisted format, history shape, `next` snapshot, behaviour-corpus case or published JSON schema changes, so no guard lift. Loss accepted: the limit is not declared in the published answer schema, so a provider's native structured output does not know it in advance.
 - npm-pack.json is no longer written. No check reads it, and the publish-surface check reads the text packlist. Loss accepted: nothing; the file was never consumed.
@@ -236,15 +236,16 @@ A run lock now records its holder's start time and an owner token. A lock whose 
 **Acceptance phase:** passed by phase-04
 **Acceptance test files:** `tests/integration/skillEditHook.test.ts`
 
-Freeze, as expected-failure acceptance tests, that the generated skill-edit PermissionRequest hook gives no allow decision for any path but the granted file, for missing or malformed input, or for a file under a granted directory.
+Freeze, as expected-failure acceptance tests, that the generated skill-edit PermissionRequest hook gives no allow decision for any path but the granted file, for missing or malformed input, for a granted path that appears anywhere but in tool_input.file_path, or for a file under a granted directory.
 
 ### Detailed instructions
 
 - Create `tests/integration/skillEditHook.test.ts`. `root` is `realpathSync(mkdtempSync(...))`. Build the settings with `buildSkillEditGrantSettings(root, grants)` from `src/infra/providers/claudeSkillEditSettings.ts` and collect every handler's `command` from `hooks.PermissionRequest[0].hooks`. Guard each indexed access with `if (x === undefined) throw`.
 - Run a handler with `boundedSpawn("/bin/sh", ["-c", command], { input, boundMs: SCRIPT_BOUND_MS, env: { PATH: "/usr/bin:/bin", HOME: <temp dir> } })` from `tests/helpers/boundedSpawn.ts`. A run prints the allow decision when its stdout, trimmed, parses as JSON with `hookSpecificOutput.decision.behavior === "allow"`. Write a helper `printsAllow(command, input)` in the test file.
 - Test ac-hook-deny: grant `.claude/skills/x/SKILL.md`. For every handler (one per edit tool), and for each of these stdins, `printsAllow` is false: `{"tool_input":{"file_path":"<root>/.claude/skills/y/SKILL.md"}}`, `{"tool_input":{"file_path":"<root>/.claude/settings.json"}}`, `{"tool_input":{"file_path":"<root>/.claude/skills/x/SKILL.md.bak"}}`, `{"tool_input":{}}`, `{}`, `not json`, and the empty string. Use one `it.fails` per input row, from a table.
+- Test ac-hook-deny, decoy rows: with the same grant, `tool_input.file_path` names `<root>/.claude/skills/y/SKILL.md`, and the granted path appears elsewhere. Build each input with `JSON.stringify`. (1) An Edit input whose `new_string` holds the text `"file_path":"<root>/.claude/skills/x/SKILL.md"` (so it is escaped inside the JSON string). (2) An input with another top-level key, `{"decoy":{"file_path":"<root>/.claude/skills/x/SKILL.md"}, "tool_input":{…}}`. (3) The same decoy object placed after `tool_input`. For every handler, `printsAllow` is false. One `it.fails` per row.
 - Test ac-hook-dir: grant `.claude/skills/x`. With stdin `{"tool_input":{"file_path":"<root>/.claude/skills/x/SKILL.md"}}`, no handler prints the allow decision.
-- Do not test the granted file's allow here: today's constant echo already prints it, so it cannot be an expected failure. phase-04 tests it in-phase.
+- Do not test the granted file's allow here, nor the large-input test (an Edit whose `new_string` holds 1 MB and whose `tool_input.file_path` is the granted file, allowed within a few seconds): today's constant echo already prints the allow decision for both, so neither can be an expected failure. phase-04 tests both in-phase.
 - Mark every test `it.fails`. Before committing, remove the markers locally and run `pnpm test tests/integration/skillEditHook.test.ts`. Each test must fail because the allow decision was printed (today's `echo`), not because of a spawn error or a timeout. Copy each failure line into the handoff, restore the markers, and run the file again: it must pass.
 - Start no process except through boundedSpawn. Read no real ~/.claude.
 
@@ -267,18 +268,19 @@ Consumer: Claude Code runs the hook command with the PermissionRequest JSON on s
 ### Test strategy
 
 - a hook prints no allow decision for another path, a suffixed path, a missing file_path, an empty object, non-JSON or empty stdin — medium · table · stdout without the allow decision per input row · acceptance · ac-hook-deny
+- a granted path that appears only inside new_string or under another top-level key, while tool_input.file_path names another file, yields no allow decision — medium · table · stdout without the allow decision per decoy row · acceptance · ac-hook-deny
 - a grant naming a directory allows no file beneath it — medium · example · stdout without the allow decision · acceptance · ac-hook-dir
 
 ### Implementation order
 
 1. Write the helper that runs a handler command.
-2. Write the deny table and the directory test, marked.
+2. Write the deny table, the decoy rows and the directory test, marked.
 3. Unmark locally, confirm each failure reason, restore the markers.
 
 ### Excluded scope
 
 - Any change to claudeSkillEditSettings.ts (phase-04).
-- The allow case for the granted file (phase-04, in-phase).
+- The allow case for the granted file and the 1 MB large-input test (phase-04, in-phase).
 
 ### Verification
 
@@ -286,7 +288,7 @@ With the markers removed, every test fails because today's hook prints the allow
 
 ### Expected handoff content
 
-The helper's signature and the input rows. The failure line observed for each test with its marker removed. Any deviation from the planned files, with the reason.
+The helper's signature and the input rows, decoy rows included. The failure line observed for each test with its marker removed. Any deviation from the planned files, with the reason.
 
 ### Commit subject
 
@@ -294,7 +296,7 @@ The helper's signature and the input rows. The failure line observed for each te
 
 ### Commit body
 
-Add expected-failure acceptance tests that run each generated skill-edit PermissionRequest hook with a JSON input and require no allow decision for another path, a malformed or missing input, or a file under a granted directory.
+Add expected-failure acceptance tests that run each generated skill-edit PermissionRequest hook with a JSON input and require no allow decision for another path, a malformed or missing input, a granted path that appears only inside the edit's content or under another key, or a file under a granted directory.
 
 ---
 
@@ -302,20 +304,22 @@ Add expected-failure acceptance tests that run each generated skill-edit Permiss
 
 **Recommended model:** claude-opus-5-5
 **Recommended effort:** high
-**Assignment reason:** phax 0.51.0, whose catalog the run-start preflight checks, does not know claude-sonnet-5-6, the planning skill's default. This phase runs on claude-opus-5-5 at high, because it designs a portable, fail-closed JSON reader in POSIX awk, which nothing in the repository shows yet.
+**Assignment reason:** phax 0.51.0, whose catalog the run-start preflight checks, does not know claude-sonnet-5-6, the planning skill's default. This phase runs on claude-opus-5-5 at high, because it designs a portable, fail-closed, linear-time JSON reader in POSIX awk, which nothing in the repository shows yet.
 
-Under --allow-skill-edits, each skill-edit hook reads tool_input.file_path from its own input and prints the allow decision only when it equals the granted file exactly, so a Claude Code build that ignored `if` still approves no other edit.
+Under --allow-skill-edits, each skill-edit hook reads tool_input.file_path from its own input, in time linear in the input's length, and prints the allow decision only when it equals the granted file exactly, so a Claude Code build that ignored `if` still approves no other edit.
 
 ### Detailed instructions
 
 - In `src/infra/providers/claudeSkillEditSettings.ts`, each handler keeps its `type` and `if`. Its `command` becomes `LC_ALL=C PHAX_GRANT=<shell-single-quoted absolute path> /usr/bin/awk '<program>'`. The absolute path is `<root>/<grant>`, with root's trailing slashes removed as today. Quote it with single quotes, turning each `'` into `'\''`.
-- The awk program is one module-level constant. It must contain no single quote and use only POSIX awk: no gensub, no `length(array)`, no `-v` for the grant (read `ENVIRON["PHAX_GRANT"]`). It must run unchanged on BSD awk (macOS), mawk and gawk.
-- Program behaviour. Read every stdin line into one string, joined with "\n". Parse exactly one JSON value with a recursive-descent reader (objects, arrays, strings, numbers, true, false, null), allowing whitespace around tokens and only whitespace after the value. Decode string escapes `\" \\ \/ \b \f \n \r \t`, and `\uXXXX` below 0x80; any other `\u` escape makes that string undecodable. Track the key path. Count the string values at exactly top-level `tool_input` → `file_path`. In the END block, print the allow JSON only if there was no syntax error, exactly one such value, it was decodable, and it equals ENVIRON["PHAX_GRANT"]. Otherwise print nothing and exit 0.
+- The awk program is one module-level constant. It must contain no single quote and use only POSIX awk plus `split` with an empty separator: no gensub, no `length(array)`, no `-v` for the grant (read `ENVIRON["PHAX_GRANT"]`). It must run unchanged on BSD awk (macOS), mawk and gawk.
+- Linear walk. The input carries the edit's content and can be hundreds of kilobytes, so the program must run in time linear in its length. In the main rule, store each stdin line as its own array element (`L[++nl] = $0`), never concatenated into one string. In END, parse through a cursor over the lines. When the cursor reaches a line, split it into characters once with `n = split(L[li], C, "")`. If `n` differs from `length(L[li])` (an awk without empty-separator split), print nothing. Read one character at a time as `C[ci]`, advancing `ci`. Past a line's last character, the cursor yields a newline and moves to the next line. Never rebuild the remaining input with `substr`, never call `substr` on a whole line inside the loop, and never append input one character at a time to a growing string.
+- Program behaviour. Parse exactly one JSON value with a recursive-descent reader over that cursor (objects, arrays, strings, numbers, true, false, null), allowing whitespace around tokens and only whitespace after the value. Nesting deeper than 64 is a syntax error. Decode string escapes `\" \\ \/ \b \f \n \r \t`, and `\uXXXX` below 0x80; any other `\u` escape makes that string undecodable. Build a string's text only for object keys and for the value at top-level `tool_input` → `file_path`. Skip every other string character by character without building it. A built string longer than 4096 bytes is undecodable. Track the key path. Count the string values at exactly top-level `tool_input` → `file_path`; a `file_path` key anywhere else, or text inside a string value, never counts. In the END block, print the allow JSON only if there was no syntax error, exactly one such value, it was decodable, and it equals ENVIRON["PHAX_GRANT"]. Otherwise print nothing and exit 0.
 - Print the allow decision as the same JSON string as today's ALLOW_DECISION, embedded in the program. It holds double quotes only.
-- Add a comment block above the builder. It says why the hook checks the path itself (SEC-15), why the awk path is absolute (a planted awk on PATH is never run), why the grant comes through ENVIRON, and that a directory grant can never equal a file path (§5.10).
+- Add a comment block above the builder. It says why the hook checks the path itself (SEC-15), why the awk path is absolute (a planted awk on PATH is never run), why the grant comes through ENVIRON, how the program walks its input in linear time (lines kept apart, each split once, read by index, unneeded strings never built), and that a directory grant can never equal a file path (§5.10).
 - In `tests/integration/skillEditHook.test.ts`, change every `it.fails` to `it`, and change nothing else in that file.
 - Update `tests/unit/providers/claudeSkillEditSettings.test.ts` where it pins the old `echo` command: assert the new command's shape instead (its prefix, the quoted grant, `/usr/bin/awk`).
-- Create `tests/integration/skillEditHookAllow.test.ts`, with its own runner helper that uses `boundedSpawn("/bin/sh", ["-c", command], …)`. For the granted `.claude/skills/x/SKILL.md`, every handler prints the allow decision for: compact JSON with the full PermissionRequest keys (session_id, cwd, hook_event_name, tool_name, tool_input), pretty-printed JSON, JSON with escaped slashes `\/`, and a Write input whose `content` is 1 MB of text (within the bound). It prints nothing for a duplicated `file_path` key, for a granted path in which a non-ASCII character is written as a `\u` escape, and for a root containing a single quote and a space (create such a root directory). Add a fast-check fuzz test (fixed seed from the repository's property-test convention, 30 runs) over arbitrary strings and arbitrary JSON values: none prints the allow decision.
+- Create `tests/integration/skillEditHookAllow.test.ts`, with its own runner helper that uses `boundedSpawn("/bin/sh", ["-c", command], …)`. For the granted `.claude/skills/x/SKILL.md`, every handler prints the allow decision for: compact JSON with the full PermissionRequest keys (session_id, cwd, hook_event_name, tool_name, tool_input), pretty-printed JSON, and JSON with escaped slashes `\/`. It prints nothing for a duplicated `file_path` key, for a granted path in which a non-ASCII character is written as a `\u` escape, and for a root containing a single quote and a space (create such a root directory). Add a fast-check fuzz test (fixed seed from the repository's property-test convention, 30 runs) over arbitrary strings and arbitrary JSON values: none prints the allow decision.
+- Large-input tests, in the same file (they hold on today's echo, so they are in-phase here). An Edit input whose `tool_input.new_string` holds 1 MB of text (with quotes, backslashes and newlines in it, so it is escaped in the JSON) and whose `tool_input.file_path` is the granted file: every handler prints the allow decision, and each run, timed around boundedSpawn, finishes in under 5000 ms. Do the same for a Write input whose `content` holds 1 MB. Also run a 2 MB Edit input, and check that it takes no more than about three times the 1 MB run (allowing a 500 ms floor), which catches a quadratic walk.
 
 ### Planned files to create
 
@@ -338,16 +342,17 @@ Producer: `buildSkillEditGrantSettings(worktreeRoot, grants)`, whose settings ob
 
 ### Test strategy
 
-- each edit tool's hook prints the allow decision for the granted file in compact, pretty-printed and slash-escaped JSON and for a large Write input — medium · table · stdout parsed as the allow decision · in-phase · ac-hook-allow
+- each edit tool's hook prints the allow decision for the granted file in compact, pretty-printed and slash-escaped JSON — medium · table · stdout parsed as the allow decision · in-phase · ac-hook-allow
+- a 1 MB Edit or Write input for the granted file is allowed within 5 s, and a 2 MB input takes at most about three times as long — medium · boundary · allow decision on stdout and measured run times · in-phase · ac-hook-allow
 - arbitrary strings and JSON values never yield an allow decision — medium · fuzz · no allow decision on stdout, fixed seed · in-phase · ac-hook-deny
 - a duplicated file_path, a non-ASCII escape or an odd root never yields an allow decision — medium · boundary · no allow decision on stdout · in-phase · ac-hook-deny
 
 ### Implementation order
 
-1. Write the awk program constant and the quoting helper.
+1. Write the awk program constant (line store, per-line split cursor, recursive-descent reader) and the quoting helper.
 2. Build the command in buildSkillEditGrantSettings.
 3. Remove the acceptance markers and run them.
-4. Update the unit test of the builder, then add the in-phase allow and fuzz tests.
+4. Update the unit test of the builder, then add the in-phase allow, large-input and fuzz tests.
 
 ### Excluded scope
 
@@ -357,11 +362,11 @@ Producer: `buildSkillEditGrantSettings(worktreeRoot, grants)`, whose settings ob
 
 ### Verification
 
-The acceptance tests pass without markers on the machine's /usr/bin/awk. The allow test shows that every edit tool's handler approves exactly the granted file.
+The acceptance tests pass without markers on the machine's /usr/bin/awk. The allow test shows that every edit tool's handler approves exactly the granted file, and the large-input test shows a 1 MB edit allowed within 5 s with near-linear growth at 2 MB.
 
 ### Expected handoff content
 
-The command shape, the awk program's input rules (what it parses, what it refuses), and which awk the tests ran on. Any deviation from the planned files, with the reason.
+The command shape, the awk program's input rules (what it parses, what it refuses), how it walks the input linearly, which awk the tests ran on, and the measured 1 MB and 2 MB times. Any deviation from the planned files, with the reason.
 
 ### Commit subject
 
@@ -369,7 +374,7 @@ The command shape, the awk program's input rules (what it parses, what it refuse
 
 ### Commit body
 
-Each skill-edit PermissionRequest hook now reads its input with an embedded POSIX awk JSON reader at /usr/bin/awk, and prints the allow decision only when tool_input.file_path equals the granted file exactly. Malformed or missing input, any other path and any file under a granted directory get no decision, so the grant no longer rests on Claude Code's `if` field alone.
+Each skill-edit PermissionRequest hook now reads its input with an embedded POSIX awk JSON reader at /usr/bin/awk, which walks the input in linear time, and prints the allow decision only when tool_input.file_path equals the granted file exactly. Malformed or missing input, any other path, a granted path hidden in the edit's content or another key, and any file under a granted directory get no decision, so the grant no longer rests on Claude Code's `if` field alone.
 
 ---
 
@@ -1582,16 +1587,16 @@ docs/security.md and SECURITY.md state that a repository's phax.json commands ru
 ### Detailed instructions
 
 - Follow the write-docs skill for every edit, and rewrite each touched paragraph whole.
-- `docs/security.md`. Write the §11 page content for an operator deciding whether to run phax on a repository: a repository's phax.json setup, cleanup and gate commands run with your rights, so running phax on a cloned repository is as trusted as running its build. Run state under the state root is private: folders 0700, files 0600, an existing run tightened the first time a writing command opens it. Replace the paragraph at the line claiming a tampered, corrupted or misdirected asset can never be executed silently with the narrowed statement from spec §6. A single asset corrupted, misdirected or swapped on its own is never executed, and an attacker who can replace both the binary and its `.sha256` defeats the check. Also state the run lock's new rule (a live process keeps its lock, whatever its age), the skill-edit hook's own path check, that a relative `mcp.allow` entry resolves against the main checkout, and that sealed Codex completions ignore the user's config, wherever the page already describes these areas.
+- `docs/security.md`. Write the §11 page content for an operator deciding whether to run phax on a repository: a repository's phax.json setup, cleanup and gate commands run with your rights, so running phax on a cloned repository is as trusted as running its build. Run state under the state root is private: folders 0700, files 0600, an existing run tightened the first time a writing command opens it. Replace the paragraph at the line claiming a tampered, corrupted or misdirected asset can never be executed silently with the narrowed statement from spec §6. A single asset corrupted, misdirected or swapped on its own is never executed, and an attacker who can replace both the binary and its `.sha256` defeats the check. Also state the run lock's new rule (a live process keeps its lock, whatever its age), the skill-edit hook's own path check, that a relative `mcp.allow` entry resolves against the main checkout, and that sealed Codex completions ignore the user's config, wherever the page already describes these areas. Keep the MCP capability table, the Codex settings sentence and the unsafe banner that `tests/unit/securityDocs.test.ts` already pins, or keep their pinned wording if a paragraph around them is rewritten.
 - `SECURITY.md`: state that phax.json's setup, cleanup and gate commands run with the user's rights. Narrow the `.sha256` sentence to the same limit.
 - `npm/bin/phax`: rewrite only the comment that claims the checksum stops any tampered asset, so it states the single-asset guarantee and the paired-replacement limit. No code change.
 - `docs/upgrading.md`, under `### 0.52.0`: add the entry from spec §6. Run state is now private, folders 0700 and files 0600. An existing run's folder is tightened the first time phax opens it. To tighten every run at once, run `chmod -R go-rwx .phax`, written relative to the state root, which is `~/.phax` by default. Also add a line that an old-format run lock is refused while its pid runs, naming the file to delete once that process is not phax, and a line that run-audit.sh now exits 2 on an unknown check.
-- Create `tests/unit/securityDocs.test.ts`, which reads the files with readFileSync. `docs/security.md` and `SECURITY.md` each contain `phax.json` and the words `your rights` or `user's rights`. Neither contains `never be executed silently`. `docs/security.md` and `npm/bin/phax` both mention `.sha256` together with the binary being replaced (assert a phrase the edits actually use, chosen when writing them). In `docs/upgrading.md`, the section between `### 0.52.0` and the next `### ` contains `0700`, `0600` and `chmod -R go-rwx .phax`.
+- Edit `tests/unit/securityDocs.test.ts`, which already exists on main and pins docs/security.md's MCP capability table, its Codex settings sentence and its unsafe banner. Keep every existing test of the file unchanged. Add one new `describe` block for §5.31, §5.32 and the docs/upgrading.md entry, reading the files with readFileSync as the file already does. `docs/security.md` and `SECURITY.md` each contain `phax.json` and the words `your rights` or `user's rights`. Neither contains `never be executed silently`. `docs/security.md` and `npm/bin/phax` both mention `.sha256` together with the binary being replaced (assert a phrase the edits actually use, chosen when writing them). In `docs/upgrading.md`, the section between `### 0.52.0` and the next `### ` contains `0700`, `0600` and `chmod -R go-rwx .phax`.
 - Check that `pnpm site:build` (a terminal gate step) still accepts the pages; it runs at the run's end.
 
 ### Planned files to create
 
-- `tests/unit/securityDocs.test.ts`
+- (none)
 
 ### Planned files to edit
 
@@ -1599,6 +1604,7 @@ docs/security.md and SECURITY.md state that a repository's phax.json commands ru
 - `SECURITY.md`
 - `npm/bin/phax`
 - `docs/upgrading.md`
+- `tests/unit/securityDocs.test.ts`
 
 ### Optional files that may be edited
 
@@ -1616,21 +1622,22 @@ docs/security.md and SECURITY.md state that a repository's phax.json commands ru
 1. docs/security.md.
 2. SECURITY.md and the npm/bin/phax comment.
 3. docs/upgrading.md.
-4. tests/unit/securityDocs.test.ts.
+4. The new describe block in tests/unit/securityDocs.test.ts, with the existing tests left unchanged.
 
 ### Excluded scope
 
 - NEXT_STEPS.md and its security roadmap (the operator's).
 - The release split of SEC-13 (spec §7).
 - Any code change in npm/bin/phax.
+- Any change to the existing tests of tests/unit/securityDocs.test.ts.
 
 ### Verification
 
-A reader of docs/security.md learns what a repository's phax.json may run and what the checksum does and does not stop. The docs test passes.
+A reader of docs/security.md learns what a repository's phax.json may run and what the checksum does and does not stop. The docs test passes, its existing tests included.
 
 ### Expected handoff content
 
-Each paragraph rewritten, by file and heading, and the phrases the docs test pins. Any deviation from the planned files, with the reason.
+Each paragraph rewritten, by file and heading, and the phrases the new describe block pins. Confirmation that the existing tests of tests/unit/securityDocs.test.ts are unchanged and pass. Any deviation from the planned files, with the reason.
 
 ### Commit subject
 
