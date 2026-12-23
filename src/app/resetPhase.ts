@@ -34,6 +34,7 @@ import type { PhaseStatus, RunStatus } from "../schemas/status.js";
 import { stepCommitsAfter, type StepCommit } from "./commit.js";
 import { dispatch } from "./dispatcher.js";
 import { withRunLock } from "./lock.js";
+import { readPhaseStatus } from "./phaseStatusUpdates.js";
 import { readPhaxContextFile } from "./phaxContext.js";
 import { composePhaxState } from "./phaxState.js";
 import { resolveRun } from "./resolveRunInfo.js";
@@ -123,7 +124,8 @@ function archiveTimestamp(): string {
  * nothing changes.
  *
  * Order of effects: dispatch first to update on-disk status while the phase
- * folder still exists, then archive the folder, remove the worktree, delete the
+ * folder still exists, then archive the folder (a skipped phase keeps it, its
+ * status cleared of the skipped attempt), remove the worktree, delete the
  * branch, and finally clear `lastError` from run-status.json (the reducer patch
  * only sets `stoppedReason`).
  */
@@ -212,10 +214,14 @@ function resetPhaseLocked(
     );
 
     // 2) Archive the phase folder (tolerant of an already-absent folder).
+    //    A skipped phase keeps its folder: the dispatch wrote its status.json
+    //    as pending, and the attempt's worktree and session are cleared from
+    //    it, so the next resume starts the phase afresh.
     let archivedPath: string | undefined;
-    // A skipped phase keeps its folder: the reducer rewrote its status.json as pending.
     const folderExists = yield* fs.exists(phaseFolderPath);
-    if (folderExists && target.state !== "skipped") {
+    if (folderExists && target.state === "skipped") {
+      yield* clearSkippedPhaseAttempt(phaseFolderPath);
+    } else if (folderExists) {
       archivedPath = `${phaseFolderPath}.reset-${archiveTimestamp()}`;
       yield* fs.rename(phaseFolderPath, archivedPath);
     }
@@ -449,6 +455,32 @@ function readPlanPhases(
     const read = readPhaxPlanFile(path, parsed);
     return Result.isFailure(read) ? undefined : read.success.plan.phases;
   }).pipe(Effect.orElseSucceed(() => undefined));
+}
+
+/**
+ * Drop what the skipped attempt recorded in the phase's status.json: its
+ * worktree, its session, its commit and its stop. The reset removes that
+ * worktree, and a resume that read it would refuse the run for a missing
+ * worktree. A Partial patch cannot unset a field, so the file is rewritten.
+ * The phase's base stays, since its branch is created again on resume.
+ */
+function clearSkippedPhaseAttempt(
+  phaseFolderPath: string,
+): Effect.Effect<void, FsError, FileSystem> {
+  return Effect.gen(function* () {
+    const fs = yield* FileSystem;
+    const {
+      worktreePath: _worktreePath,
+      claudeSessionId: _claudeSessionId,
+      commitHash: _commitHash,
+      ...kept
+    } = yield* readPhaseStatus(phaseFolderPath);
+    const cleared: PhaseStatus = { ...kept, stop: null, updatedAt: new Date().toISOString() };
+    yield* fs.writeAtomic(
+      join(phaseFolderPath, "status.json"),
+      JSON.stringify(withSchemaUrl("phase-status", cleared), null, 2),
+    );
+  });
 }
 
 function clearRunStatusLastError(

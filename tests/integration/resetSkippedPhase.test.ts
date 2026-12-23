@@ -1,16 +1,23 @@
 import { Effect, Layer, Result, Schema } from "effect";
+import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { resetPhase } from "../../src/app/resetPhase.js";
-import { inspectResumeFromInfo } from "../../src/app/resume.js";
-import { decodeBranchName, decodeShortName, type ShortName } from "../../src/domain/branded.js";
+import { inspectResumeOfRun } from "../../src/app/resume.js";
+import {
+  decodeBranchName,
+  decodeShortName,
+  type ShortName,
+  type WorktreePath,
+} from "../../src/domain/branded.js";
 import type { RunReviewInfo } from "../../src/domain/runReviewInfo.js";
-import { makeFakeGit } from "../../src/infra/fakes/git.js";
+import { FakeGitImpl } from "../../src/infra/fakes/git.js";
 import { makeFakeLock } from "../../src/infra/fakes/lock.js";
 import { makeFakeShell } from "../../src/infra/fakes/shell.js";
 import { NodeFileSystemLayer } from "../../src/infra/fs.js";
+import { Git, type GitError } from "../../src/ports/git.js";
 import { NoopSystemTelemetryLayer } from "../../src/ports/systemTelemetry.js";
 import {
   PhaseStatusFileSchema,
@@ -29,7 +36,24 @@ function shortName(): ShortName {
   return Result.getOrThrow(decodeShortName(SHORT_NAME));
 }
 
-/** A run `phax` left interrupted: each phase in the state given, at its own folder and worktree. */
+/** The fake git, except that removing a worktree deletes its folder, as `git worktree remove` does. */
+class WorktreeRemovingGit extends FakeGitImpl {
+  override removeWorktree(
+    path: WorktreePath,
+    force: boolean,
+    repo: string,
+  ): Effect.Effect<void, GitError> {
+    return super
+      .removeWorktree(path, force, repo)
+      .pipe(Effect.andThen(Effect.promise(() => rm(path, { recursive: true, force: true }))));
+  }
+}
+
+/**
+ * A run `phax` left interrupted: each phase in the state given, at its own
+ * folder. A phase that has left pending records its worktree, and the
+ * worktree of a phase that is not cleaned up exists on disk.
+ */
 async function seedRun(
   stateRoot: string,
   opts: {
@@ -71,7 +95,9 @@ async function seedRun(
       updatedAt: NOW,
     });
     if (state !== "pending") {
-      status["worktreePath"] = join(stateRoot, "worktrees", `${NAMESPACE}.${SHORT_NAME}`, id);
+      const worktreePath = join(stateRoot, "worktrees", `${NAMESPACE}.${SHORT_NAME}`, id);
+      status["worktreePath"] = worktreePath;
+      if (state !== "cleaned_up") await mkdir(worktreePath, { recursive: true });
     }
     if (state === "cleaned_up") status["commitHash"] = `${index + 1}`.repeat(40);
     await mkdir(join(runPath, id), { recursive: true });
@@ -82,7 +108,7 @@ async function seedRun(
 
 function reset(stateRoot: string, phaseId: string) {
   const layers = Layer.mergeAll(
-    makeFakeGit().layer,
+    Layer.succeed(Git, new WorktreeRemovingGit()),
     makeFakeShell().layer,
     makeFakeLock().layer,
     NodeFileSystemLayer,
@@ -107,7 +133,7 @@ async function readStatus(runPath: string, phaseId: string): Promise<PhaseStatus
   );
 }
 
-/** The decision `phax resume` makes, from the run's statuses on disk. */
+/** The decision `phax resume` makes, from the run's statuses and worktrees on disk. */
 async function resumeDecision(stateRoot: string, runPath: string) {
   const phaseStatuses = await Promise.all(PHASE_IDS.map((id) => readStatus(runPath, id)));
   const runStatus = Schema.decodeUnknownSync(RunStatusFileSchema)(
@@ -134,15 +160,10 @@ async function resumeDecision(stateRoot: string, runPath: string) {
     stoppedReason: runStatus.stoppedReason,
     lastError: undefined,
   };
-  // Every worktree a pending phase's resume could need is present, so only the state decides.
-  const presentWorktrees = new Set(
-    phaseStatuses.flatMap((s) => (s.worktreePath === undefined ? [] : [s.worktreePath])),
+  const inspection = await Effect.runPromise(
+    inspectResumeOfRun(info, { selection: "none" }).pipe(Effect.provide(NodeFileSystemLayer)),
   );
-  return inspectResumeFromInfo(info, {
-    hold: { selection: "none" },
-    owedHandoffs: new Set(),
-    presentWorktrees,
-  });
+  return inspection.decision;
 }
 
 describe("resetPhase takes a skipped phase", () => {
@@ -169,7 +190,13 @@ describe("resetPhase takes a skipped phase", () => {
     if (Result.isFailure(result)) {
       throw new Error(`expected the reset to succeed, got: ${result.failure.message}`);
     }
-    expect((await readStatus(runPath, "phase-02")).state).toBe("pending");
+    const phase02 = await readStatus(runPath, "phase-02");
+    expect(phase02.state).toBe("pending");
+    expect(phase02.worktreePath).toBeUndefined();
+    // The reset removed the worktree the skipped attempt left.
+    expect(existsSync(join(stateRoot, "worktrees", `${NAMESPACE}.${SHORT_NAME}`, "phase-02"))).toBe(
+      false,
+    );
 
     const decision = await resumeDecision(stateRoot, runPath);
     if (Result.isFailure(decision)) {
@@ -177,6 +204,7 @@ describe("resetPhase takes a skipped phase", () => {
     }
     expect(decision.success.nextPhaseId).toBe("phase-02");
     expect(decision.success.skippedPhaseIds).toEqual([]);
+    expect(decision.success.worktreePath).toBeUndefined();
   });
 
   // ac-reset-skipped-later-started
