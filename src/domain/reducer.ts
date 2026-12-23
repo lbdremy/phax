@@ -1426,6 +1426,8 @@ export function interpret(state: PhaxState, event: PhaxEvent): Disposition<PhaxS
       ];
       const resetResult = handled(resetState, resetEffects);
       switch (state.run) {
+        // A failed run's state carries no phase, so the dispatcher writes the
+        // target's status as pending from the next state, a skipped one included.
         case "failed":
           return resetResult;
         case "running": {
