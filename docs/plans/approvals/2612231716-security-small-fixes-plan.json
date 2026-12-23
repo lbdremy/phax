@@ -1,0 +1,16 @@
+{
+  "$schema": "https://docs.phax.run/schemas/plan-approval-record/0.40.0.json",
+  "artifact": "docs/plans/2612231716-security-small-fixes-plan.md",
+  "planFingerprint": "c0e37dad2620c7c224f93e907f379db3dc1c425e5a585409162382825b241148",
+  "approvedAt": "2026-12-23T18:35:40.501Z",
+  "baseline": "34e812614fbfa635b66f3f485ae96f81be93859f",
+  "code": null,
+  "sourceSpec": {
+    "path": "docs/specs/2612221342-security-small-fixes.md",
+    "fingerprint": "0dcfa175818bd608f4b602ddd2d9e29a7269cf9b1e4f1b03ec66f211eb857b24"
+  },
+  "approvedBy": {
+    "kind": "operator",
+    "name": "Rémy Loubradou"
+  }
+}

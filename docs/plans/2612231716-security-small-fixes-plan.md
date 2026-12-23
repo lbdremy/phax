@@ -1,7 +1,10 @@
 ---
-status: Draft
+status: Approved
 source-spec: docs/specs/2612221342-security-small-fixes.md
 completes-spec: true
+approved:
+  date: 2026-12-23
+  baseline: "34e8126"
 ---
 # Security small fixes
 
