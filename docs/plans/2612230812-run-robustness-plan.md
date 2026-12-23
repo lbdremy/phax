@@ -1,7 +1,10 @@
 ---
-status: Draft
+status: Approved
 source-spec: docs/specs/2612221336-run-robustness.md
 completes-spec: true
+approved:
+  date: 2026-12-23
+  baseline: f1b61d7
 ---
 # Run robustness
 
