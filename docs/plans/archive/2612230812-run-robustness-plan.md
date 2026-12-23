@@ -1,5 +1,5 @@
 ---
-status: Approved
+status: Completed
 source-spec: docs/specs/2612221336-run-robustness.md
 completes-spec: true
 approved:
