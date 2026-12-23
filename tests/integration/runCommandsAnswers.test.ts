@@ -53,7 +53,7 @@ describe("phax run and phax resume on the runner", () => {
   it("resume --yes on a run locked by a live process answers with today's sentence, exit 7", async () => {
     const result = await call(["resume", repo.runShortName, "--yes"]);
     expect(result.err).toBe(
-      `phax resume failed: run \`${repo.runQualifiedName}\` is locked by pid ${repo.pid}\n`,
+      `phax resume failed: run \`${repo.runQualifiedName}\` is locked by process ${repo.pid}, which is still running\n`,
     );
     expect(result.code).toBe(7);
   });

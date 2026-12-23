@@ -132,19 +132,22 @@ function seed() {
   return { spent, priced, busy, existing };
 }
 
-const withLayers = <A, E>(effect: Effect.Effect<A, E, Lock | FileSystem>) =>
-  Effect.runPromise(
-    effect.pipe(
-      Effect.provide(NodeFileSystemLayer),
-      Effect.provide(makeNodeLockLayer(roots.stateRoot)),
-    ),
-  );
+// A lock is released only by the layer that acquired it, so a test that takes a lock and later
+// releases it passes the same layer to both calls.
+const withLayers = <A, E>(
+  effect: Effect.Effect<A, E, Lock | FileSystem>,
+  lockLayer = makeNodeLockLayer(roots.stateRoot),
+) => Effect.runPromise(effect.pipe(Effect.provide(NodeFileSystemLayer), Effect.provide(lockLayer)));
 
 describe("phax cost backfill", () => {
   it("writes one per-invocation ledger, leaves a ledger and a locked run alone, and has nothing left on a second pass", async () => {
     const { spent, priced, busy, existing } = seed();
     const busyKey = runKey(roots.namespace, "busy");
-    await withLayers(Effect.flatMap(Lock, (lock) => lock.acquire(busyKey)));
+    const holder = makeNodeLockLayer(roots.stateRoot);
+    await withLayers(
+      Effect.flatMap(Lock, (lock) => lock.acquire(busyKey)),
+      holder,
+    );
 
     const result = await withLayers(backfillCostLedgers({ stateRoot: roots.stateRoot }));
 
@@ -168,7 +171,10 @@ describe("phax cost backfill", () => {
     expect(readFileSync(join(priced, "cost-ledger.json"), "utf8")).toBe(existing);
     expect(existsSync(join(busy, "cost-ledger.json"))).toBe(false);
 
-    await withLayers(Effect.flatMap(Lock, (lock) => lock.release(busyKey)));
+    await withLayers(
+      Effect.flatMap(Lock, (lock) => lock.release(busyKey)),
+      holder,
+    );
     const spentLedger = readFileSync(join(spent, "cost-ledger.json"), "utf8");
 
     // The busy run is unlocked now: the command backfills it, then has nothing left.
@@ -188,13 +194,20 @@ describe("phax cost backfill", () => {
   it("names a locked run in the command output", async () => {
     seed();
     const busyKey = runKey(roots.namespace, "busy");
-    await withLayers(Effect.flatMap(Lock, (lock) => lock.acquire(busyKey)));
+    const holder = makeNodeLockLayer(roots.stateRoot);
+    await withLayers(
+      Effect.flatMap(Lock, (lock) => lock.acquire(busyKey)),
+      holder,
+    );
     try {
       const out = await phaxCall(["cost", "backfill"]);
       expect(out.code).toBe(0);
       expect(out.outLines).toContain(`skipped 1 locked run(s): ${busyKey}`);
     } finally {
-      await withLayers(Effect.flatMap(Lock, (lock) => lock.release(busyKey)));
+      await withLayers(
+        Effect.flatMap(Lock, (lock) => lock.release(busyKey)),
+        holder,
+      );
     }
   });
 

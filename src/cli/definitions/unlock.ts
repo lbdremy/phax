@@ -1,8 +1,9 @@
 // `phax unlock <short-name>` as the runner reads it: remove a run's lock when its holder is gone
-// or it expired, or whatever its state with `--force`. The answer names the run and what was
-// removed (`stale`: the holder's process is gone, `expired`: the lock outlived its lifetime,
-// `forced`, or `none`: there was no lock); the text is a view of that answer. A lock held by a
-// live process is a declared error, as is a configuration that does not load.
+// or its pid went to another process, or whatever its state with `--force`. The answer names the
+// run and what was removed (`stale`: the holder's process is gone or its pid was reused, `forced`,
+// or `none`: there was no lock; a lock never expires by age, so `expired` is no longer answered);
+// the text is a view of that answer. A lock held by a live process is a declared error, as is a
+// configuration that does not load.
 import { configErrorText } from "../commands/reportConfigError.js";
 import { Data, Effect, Result, absurd } from "effect";
 import * as Schema from "effect/Schema";
@@ -100,7 +101,7 @@ export const unlockCommand = defineHomeCommand({
       return yield* Effect.gen(function* () {
         const lock = yield* Lock;
         if (input.flags.force === true) {
-          yield* lock.release(qualifiedName);
+          yield* lock.remove(qualifiedName);
           return removing("forced");
         }
         const status = yield* lock.status(qualifiedName);
@@ -114,8 +115,8 @@ export const unlockCommand = defineHomeCommand({
             }),
           );
         }
-        yield* lock.release(qualifiedName);
-        return removing(status.reason === "pid_dead" ? "stale" : "expired");
+        yield* lock.remove(qualifiedName);
+        return removing("stale");
       }).pipe(
         Effect.provide(makeNodeLockLayer(config.stateRoot)),
         Effect.catchIf(

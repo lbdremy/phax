@@ -60,7 +60,7 @@ function conflictMessage(failure: unknown): string {
 }
 
 describe("run lock process identity", () => {
-  it.fails("ac-lock-live-old: a live process keeps a 31-minute-old lock", async () => {
+  it("ac-lock-live-old: a live process keeps a 31-minute-old lock", async () => {
     const root = freshRoot();
     const old = minutesAgo(31);
     const path = writeLock(root, newFormat({ createdAt: old, updatedAt: old }));
@@ -83,7 +83,7 @@ describe("run lock process identity", () => {
     expect(existsSync(standIn)).toBe(true);
   });
 
-  it.fails("ac-lock-reused: a reused pid loses the lock", async () => {
+  it("ac-lock-reused: a reused pid loses the lock", async () => {
     const root = freshRoot();
     const path = writeLock(root, newFormat({ pidStartedAt: "start-old", owner: "owner-old" }));
     const probe = fakeProbe(new Map([[process.pid, "running"]]), new Map(), "start-new");
@@ -105,7 +105,7 @@ describe("run lock process identity", () => {
     expect(owner).not.toBe("owner-old");
   });
 
-  it.fails("ac-lock-eperm: a pid that answers denied is active", async () => {
+  it("ac-lock-eperm: a pid that answers denied is active", async () => {
     const root = freshRoot();
     writeLock(root, newFormat({ pid: 2_000_000_000, pidStartedAt: "start-A" }));
     const probe = fakeProbe(
@@ -121,7 +121,7 @@ describe("run lock process identity", () => {
     expect(status.kind).toBe("active");
   });
 
-  it.fails("ac-lock-release: release leaves a foreign lock in place", async () => {
+  it("ac-lock-release: release leaves a foreign lock in place", async () => {
     const root = freshRoot();
     const path = writeLock(root, newFormat({ owner: "owner-other" }));
     const before = readFileSync(path, "utf8");
@@ -139,7 +139,7 @@ describe("run lock process identity", () => {
     expect(readFileSync(path, "utf8")).toBe(before);
   });
 
-  it.fails("ac-lock-legacy: an old-format lock with a running pid is refused", async () => {
+  it("ac-lock-legacy: an old-format lock with a running pid is refused", async () => {
     const root = freshRoot();
     const old = minutesAgo(31);
     const path = writeLock(root, {

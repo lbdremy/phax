@@ -28,6 +28,7 @@ import { makeFakeGit } from "../../../src/infra/fakes/git.js";
 import { makeFakeGitHub } from "../../../src/infra/fakes/github.js";
 import { makeFakeShell } from "../../../src/infra/fakes/shell.js";
 import { NodeFileSystemLayer } from "../../../src/infra/fs.js";
+import { nodeProcessProbe } from "../../../src/infra/processProbe.js";
 import { NoopSystemTelemetryLayer } from "../../../src/ports/systemTelemetry.js";
 import { currentSchemaUrl } from "../../../src/schemas/persisted.js";
 import type { PlanExtractionAnswer } from "../../../src/schemas/planExtraction.js";
@@ -277,6 +278,8 @@ export async function makeRunCommandsRepo(): Promise<RunCommandsRepo> {
       {
         runKey: runQualifiedName,
         pid: process.pid,
+        pidStartedAt: await Effect.runPromise(nodeProcessProbe.startedAt(process.pid)),
+        owner: "owner-of-a-live-run",
         status: "active",
         createdAt: now,
         updatedAt: now,

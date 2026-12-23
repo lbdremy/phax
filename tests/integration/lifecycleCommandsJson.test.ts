@@ -67,13 +67,19 @@ const sha256 = (bytes: Buffer): string =>
 
 const lockPath = (name: string): string => join(roots.stateRoot, "locks", `acme.${name}.lock`);
 
-function writeLock(name: string, pid: number, updatedAt: string): void {
+function writeLock(
+  name: string,
+  pid: number,
+  updatedAt: string,
+  identity: Record<string, unknown> = {},
+): void {
   mkdirSync(join(roots.stateRoot, "locks"), { recursive: true });
   writeFileSync(
     lockPath(name),
     JSON.stringify({
       runKey: `acme.${name}`,
       pid,
+      ...identity,
       status: "active",
       createdAt: updatedAt,
       updatedAt,
@@ -253,14 +259,18 @@ describe("phax unlock", { timeout: 120_000 }, () => {
     expect(existsSync(lockPath("garden-sync"))).toBe(false);
   });
 
-  it("answers a lock that outlived its lifetime as expired", () => {
+  it("answers a lock whose pid now belongs to another process as stale, whatever its age", () => {
     seedRun("garden-sync", "review_open");
-    writeLock("garden-sync", process.pid, "2020-01-01T00:00:00.000Z");
+    writeLock("garden-sync", process.pid, "2020-01-01T00:00:00.000Z", {
+      pidStartedAt: "recorded-by-another-process",
+      owner: "owner-gone",
+    });
 
     const result = runCli(["unlock", "garden-sync", "--json"]);
 
     expect(result.status, result.stderr).toBe(0);
-    expect((JSON.parse(result.stdout) as { removed: string }).removed).toBe("expired");
+    expect((JSON.parse(result.stdout) as { removed: string }).removed).toBe("stale");
+    expect(existsSync(lockPath("garden-sync"))).toBe(false);
   });
 
   it("prints today's sentences without --json", () => {
