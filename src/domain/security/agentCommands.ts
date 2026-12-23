@@ -175,6 +175,13 @@ export function computeFrozenAgentCommands(input: {
   return { records, degraded: anyDegraded };
 }
 
+// The run preflight's coverage rule: an allowance covers a command it equals, and a broad (one
+// word) allowance covers every command that starts with it and a space.
+function coveredByPreflightRule(allowed: string, command: string): boolean {
+  if (allowed === command) return true;
+  return !isNarrow(allowed) && command.startsWith(allowed + " ");
+}
+
 export function checkRequiredCommands(input: {
   readonly requiredCommands: readonly string[];
   readonly configCommands: readonly string[];
@@ -187,22 +194,34 @@ export function checkRequiredCommands(input: {
     ...input.gateCommands.map(normalise).filter(Boolean),
   ];
 
-  const missing: string[] = [];
-
-  for (const required of normalisedRequired) {
-    const covered = allowedTokens.some((allowed) => {
-      // Exact match.
-      if (allowed === required) return true;
-      // Broad-covers-narrow: allowed is a token-prefix of required.
-      // e.g. allowed="deno" covers required="deno fmt".
-      if (!isNarrow(allowed) && required.startsWith(allowed + " ")) return true;
-      return false;
-    });
-
-    if (!covered) {
-      missing.push(required);
-    }
-  }
+  const missing = normalisedRequired.filter(
+    (required) => !allowedTokens.some((allowed) => coveredByPreflightRule(allowed, required)),
+  );
 
   return { missing };
+}
+
+/**
+ * The invocations, normalised and in order, that no allowance covers. An allowance covers what
+ * the run preflight's rule accepts (`checkRequiredCommands`), and also an invocation that a
+ * narrow allowance is a token prefix of: the providers grant a narrow entry as a prefix at run
+ * time, so `pnpm exec tsx` covers `pnpm exec tsx scripts/a.ts`. Everything `checkRequiredCommands`
+ * accepts is accepted here too.
+ */
+export function uncoveredInvocations(input: {
+  readonly invocations: readonly string[];
+  readonly allowances: readonly string[];
+}): readonly string[] {
+  const allowed = input.allowances.map(normalise).filter(Boolean);
+  return input.invocations
+    .map(normalise)
+    .filter(Boolean)
+    .filter(
+      (invocation) =>
+        !allowed.some(
+          (allowance) =>
+            coveredByPreflightRule(allowance, invocation) ||
+            (isNarrow(allowance) && invocation.startsWith(allowance + " ")),
+        ),
+    );
 }

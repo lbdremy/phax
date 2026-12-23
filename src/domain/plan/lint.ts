@@ -3,7 +3,13 @@ import { collectPlanStructureErrors, type PhaseTestStrategy } from "./parsePlanM
 import { departureMessage } from "./testLineGrammar.js";
 import type { PhaseHeader } from "./phaseHeader.js";
 import { locatePlanSections, phaseHeadingIds, type LocatablePhase } from "./sections.js";
-import { checkRequiredCommands } from "../security/agentCommands.js";
+import { checkRequiredCommands, uncoveredInvocations } from "../security/agentCommands.js";
+import {
+  matchProtected,
+  type ProtectedEntry,
+  type ProtectedList,
+} from "../security/protectedPaths.js";
+import type { PhaseCommandSpans } from "./instructionCommands.js";
 import { preflightPhaseModels, type PreflightPhase } from "../routing/preflight.js";
 import type { ModelRouting } from "../../schemas/modelRouting.js";
 import type { ProviderConfig } from "../../schemas/providerConfig.js";
@@ -231,6 +237,77 @@ export function commandFindings(
     phase: null,
     message: `the required command \`${command}\` is covered by neither \`security.agentCommands\` nor the gate profile`,
   }));
+}
+
+/**
+ * One `commands` warning per phase and command span of its Detailed instructions that no
+ * allowance covers (spec run-robustness §5.8): the Required commands, then `security.agentCommands`,
+ * then the gate profile's commands, by `uncoveredInvocations`. A warning: the lint grants nothing
+ * and never fails on it.
+ */
+export function instructionCommandFindings(input: {
+  readonly spans: readonly PhaseCommandSpans[];
+  readonly requiredCommands: readonly string[];
+  readonly configCommands: readonly string[];
+  readonly gateCommands: readonly string[];
+}): readonly LintFinding[] {
+  const allowances = [...input.requiredCommands, ...input.configCommands, ...input.gateCommands];
+  return input.spans.flatMap(({ phase, spans }) =>
+    uncoveredInvocations({ invocations: spans, allowances }).map((span): LintFinding => ({
+      severity: "warning",
+      check: "commands",
+      phase,
+      message: `the instructions name \`${span}\`, which neither Required commands, \`security.agentCommands\` nor the gate profile allows`,
+    })),
+  );
+}
+
+const PROFILE_ENTRY_RE = /^gateProfiles\.(.+)\.protectedPaths\[\d+\]$/;
+const BEFORE_GATE_ORIGIN = "beforeGate:";
+const PROTECTED_PLANNED_SUFFIX =
+  ", so the phase will fail its gate unless the change is made on the base branch first";
+
+function protectedByClause(entry: ProtectedEntry): string {
+  if (entry.origin === "global") return `protected by \`${entry.glob}\` in protectedPaths`;
+  if (entry.origin === "profile") {
+    const profile = PROFILE_ENTRY_RE.exec(entry.entry)?.[1] ?? entry.entry;
+    return `protected by \`${entry.glob}\` in gateProfiles.${profile}.protectedPaths`;
+  }
+  if (entry.origin === "config") return "protected as the loaded phax.json";
+  const step = entry.origin.slice(BEFORE_GATE_ORIGIN.length);
+  return `protected by \`${entry.glob}\`, which the before-gate step \`${step}\` writes or runs from`;
+}
+
+/**
+ * One `files` warning per phase and planned path (its files to create, edit and optionally edit,
+ * deduplicated in that order) that the run's protected-path rule protects (spec run-robustness
+ * §5.9): `matchProtected` over `list`, the list `effectiveProtectedList` gives the run. A null
+ * list protects nothing. A warning: the gate stops the phase, not the lint.
+ */
+export function protectedPlannedFindings(
+  phases: ReadonlyArray<FilePlanPhase>,
+  list: ProtectedList | null,
+): readonly LintFinding[] {
+  if (list === null) return [];
+  return phases.flatMap((phase) => {
+    const paths = new Set([
+      ...phase.plannedFilesToCreate,
+      ...phase.plannedFilesToEdit,
+      ...phase.optionalFilesToEdit,
+    ]);
+    return [...paths].flatMap((path): LintFinding[] => {
+      const entry = matchProtected(list, path);
+      if (entry === undefined) return [];
+      return [
+        {
+          severity: "warning",
+          check: "files",
+          phase: phase.id,
+          message: `\`${path}\` is planned but ${protectedByClause(entry)}${PROTECTED_PLANNED_SUFFIX}`,
+        },
+      ];
+    });
+  });
 }
 
 /**

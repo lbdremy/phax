@@ -417,6 +417,27 @@ export function readPlanTestStrategies(planMd: string): readonly PhaseTestStrate
   }));
 }
 
+/** One phase's `### Detailed instructions` section, as the block nodes under its heading. */
+interface PhaseInstructionNodes {
+  readonly phase: string;
+  readonly nodes: readonly RootContent[];
+}
+
+/**
+ * One entry per root-level `## phase-NN` heading, in document order, recognised as
+ * `readPlanTestStrategies` recognises them: the block nodes under the phase's
+ * `### Detailed instructions` heading, up to the next `###`, `##` or thematic break (none when the
+ * phase has no such section). None for a plan nested over the limit `readPlanTree` refuses.
+ */
+export function readPlanInstructionNodes(planMd: string): readonly PhaseInstructionNodes[] {
+  const tree = readPlanTree(planMd);
+  if (Result.isFailure(tree)) return [];
+  return collectPhaseBlocks(tree.success.root).map((pb) => ({
+    phase: toString(pb.heading).trim().match(PHASE_HEADING_RE)![1]!.toLowerCase(),
+    nodes: findH3Section(pb.body, "detailed instructions")?.body ?? [],
+  }));
+}
+
 // Nodes before the first phase h2 — used to find "## Gate profile" and "## Required commands".
 function collectPreamble(root: Root): RootContent[] {
   const preamble: RootContent[] = [];
