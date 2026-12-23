@@ -139,7 +139,7 @@ function project(protection: Protection, section: Section, path: string): Prefli
 
 describe("phax plans lint warns about a planned path the run protects", { timeout: 60_000 }, () => {
   // ac-lint-protected-planned
-  it.fails("reports a planned edit of a protectedPaths file as a files warning, and exits 0", async () => {
+  it("reports a planned edit of a protectedPaths file as a files warning, and exits 0", async () => {
     project({ top: ["knip.json"], profile: [] }, "Planned files to edit", "knip.json");
 
     const result = await phaxCall(["plans", "lint", "plan.md"]);
@@ -151,7 +151,7 @@ describe("phax plans lint warns about a planned path the run protects", { timeou
   });
 
   // ac-lint-protected-phax-json
-  it.fails("names a planned optional edit of phax.json as the loaded phax.json", async () => {
+  it("names a planned optional edit of phax.json as the loaded phax.json", async () => {
     // The top-level list is absent; the profile's own entry makes the run's list exist, and the
     // run adds the loaded phax.json to it.
     project({ profile: ["scripts/guard.sh"] }, "Optional files that may be edited", "phax.json");

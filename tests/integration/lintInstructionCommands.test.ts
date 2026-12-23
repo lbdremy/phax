@@ -149,7 +149,7 @@ describe(
   { timeout: 60_000 },
   () => {
     // ac-lint-instruction-command
-    it.fails("reports the span as a commands warning on its phase, and exits 0", async () => {
+    it("reports the span as a commands warning on its phase, and exits 0", async () => {
       project();
 
       const result = await phaxCall(["plans", "lint", "plan.md"]);
@@ -161,7 +161,7 @@ describe(
     });
 
     // ac-lint-instruction-command-json
-    it.fails("carries the same warning in the JSON report, a current plan-lint document", async () => {
+    it("carries the same warning in the JSON report, a current plan-lint document", async () => {
       project();
 
       const result = await phaxCall(["plans", "lint", "plan.md", "--json"]);

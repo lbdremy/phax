@@ -84,9 +84,12 @@ function planMd(
     readonly header?: readonly string[];
     /** The `### Test strategy` section's text; no section when absent. */
     readonly testStrategy?: string;
+    /** The `### Detailed instructions` section's text; no section when absent. */
+    readonly instructions?: string;
   } = {},
 ): string {
   const {
+    instructions,
     requiredCommands = "- (none)",
     // The policy default, so a plan with no defect has no models finding.
     model = "claude-sonnet-5-6",
@@ -97,6 +100,8 @@ function planMd(
     testStrategy,
   } = overrides;
   const testSection = testStrategy === undefined ? "" : `### Test strategy\n\n${testStrategy}\n\n`;
+  const instructionSection =
+    instructions === undefined ? "" : `### Detailed instructions\n\n${instructions}\n\n`;
   return `${frontmatter}# Thing
 
 ## Gate profile
@@ -112,7 +117,7 @@ ${requiredCommands}
 **Recommended model:** ${model}
 **Recommended effort:** medium${header.map((line) => `\n${line}`).join("")}
 
-### Planned files to create
+${instructionSection}### Planned files to create
 
 ${create}
 
@@ -826,6 +831,42 @@ describe("lintPlan", () => {
         phase: null,
         message:
           "the required command `deno` is covered by neither `security.agentCommands` nor the gate profile",
+      },
+    ]);
+  });
+
+  // ac-lint-instruction-command-allowed
+  it("warns only about an instruction command that no allowance covers", async () => {
+    const narrow: ResolvedConfig = {
+      ...config,
+      security: { ...config.security, agentCommands: ["pnpm exec tsx"] },
+    };
+    const instructions = [
+      "- Run `pnpm exec tsx scripts/a.ts`, covered by the Required command.",
+      "- Run `pnpm test`, covered by the gate profile.",
+      "- Read `src/a.ts` and `phax.json`, and write `Effect.gen(function* () {})`.",
+      "- Remove it with `git rm -r`, which nothing allows.",
+      "",
+      "```sh",
+      "git mv a b",
+      "```",
+    ].join("\n");
+
+    const report = await runLint(
+      planMd({ requiredCommands: "- pnpm exec tsx", instructions }),
+      {},
+      {
+        config: narrow,
+      },
+    );
+
+    expect(report.findings).toEqual([
+      {
+        severity: "warning",
+        check: "commands",
+        phase: "phase-01",
+        message:
+          "the instructions name `git rm -r`, which neither Required commands, `security.agentCommands` nor the gate profile allows",
       },
     ]);
   });

@@ -20,7 +20,9 @@ import {
   filePlanFindings,
   lineageFindings,
   modelFindings,
+  instructionCommandFindings,
   plannedPaths,
+  protectedPlannedFindings,
   reasonLabelFindings,
   sequenceGapFindings,
   structureFindings,
@@ -41,6 +43,8 @@ import { resolveGateProfileById, undefinedGateProfileMessage } from "../domain/g
 import { stepCommandStrings } from "../domain/gate/stepCommand.js";
 import { loadModelRouting, loadProviderConfig } from "./loadRouting.js";
 import { phaxHomeFile } from "../domain/phaxHome.js";
+import { readInstructionCommandSpans } from "../domain/plan/instructionCommands.js";
+import { effectiveProtectedList } from "../domain/security/protectedPaths.js";
 
 export interface LintReport {
   /** The plan path as the caller wants it reported — `LintPlanOptions.reportPath`. */
@@ -226,6 +230,15 @@ export function lintPlan(
       if (present) existing.add(path);
     }
     findings.push(...filePlanFindings(plan.phases, existing));
+    // The run's protected-path rule over the planned paths, the loaded phax.json included.
+    findings.push(
+      ...protectedPlannedFindings(
+        plan.phases,
+        config.protection === undefined
+          ? null
+          : effectiveProtectedList(config.protection, plan.run.gateProfile),
+      ),
+    );
 
     // Gate profile and commands: the declared profile, resolved by the run's rule. An
     // undefined one is a `gate-profile` error, and the commands comparison is skipped:
@@ -238,6 +251,12 @@ export function lintPlan(
       const gateCommands = profile.success.flatMap((s) => stepCommandStrings(s.command));
       findings.push(
         ...commandFindings(plan.run.requiredCommands, config.security.agentCommands, gateCommands),
+        ...instructionCommandFindings({
+          spans: readInstructionCommandSpans(planMd),
+          requiredCommands: plan.run.requiredCommands,
+          configCommands: config.security.agentCommands,
+          gateCommands,
+        }),
       );
     }
 

@@ -11,6 +11,7 @@ import { testHome } from "../helpers/testHome.js";
 import { computeStaleness } from "../../src/domain/artifact/lineage.js";
 import { renderStalenessReport } from "../../src/domain/artifact/render.js";
 import { finalizeDisplayedPlan, finalizeExtractedPlan } from "../../src/domain/plan/finalize.js";
+import type { LintFinding } from "../../src/domain/plan/lint.js";
 import { renderLintReport } from "../../src/domain/plan/lintRender.js";
 import {
   extractPlanDeterministic,
@@ -114,6 +115,17 @@ function planPathsOf(plan: Pick<PhaxPlan, "phases">): string[] {
   ]);
 }
 
+// The baseline predates two warnings that run-robustness added (spec §5.8, §5.9): an instruction
+// command that nothing allows, and a planned path that the run protects. They are new kinds of
+// finding, so the recorded report is read without them, as it was recorded.
+function isRunRobustnessWarning(finding: LintFinding): boolean {
+  return (
+    finding.severity === "warning" &&
+    ((finding.check === "commands" && finding.message.startsWith("the instructions name ")) ||
+      (finding.check === "files" && finding.message.includes(" is planned but protected ")))
+  );
+}
+
 // A loose plan at the root of a repository whose working tree holds every file the plan edits
 // without any phase creating it, so the report shows the plan's own findings and not one
 // "does not exist" per edit.
@@ -137,7 +149,12 @@ function lintOutput(path: string): Promise<string> {
       config,
       home: testHome("/home/user/.phax"),
     }).pipe(Effect.provide(Layer.mergeAll(fakeFs.layer, fakeShell.layer, makeFakeGit().layer))),
-  ).then((report) => renderLintReport(report));
+  ).then((report) =>
+    renderLintReport({
+      ...report,
+      findings: report.findings.filter((finding) => !isRunRobustnessWarning(finding)),
+    }),
+  );
 }
 
 const inputOf = (p: (typeof plans)[number]) => planInputFromPhaxPlan(p.plan, p.path, p.path);

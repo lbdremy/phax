@@ -4,6 +4,8 @@ import {
   plannedPaths,
   filePlanFindings,
   commandFindings,
+  instructionCommandFindings,
+  protectedPlannedFindings,
   modelFindings,
   hasLintErrors,
   advisoryFindings,
@@ -14,9 +16,11 @@ import {
   testLineDepartureFindings,
   unlocatableFindings,
   type LintCheck,
+  type LintFinding,
   type LintSeverity,
   type FilePlanPhase,
 } from "../../src/domain/plan/lint.js";
+import type { ProtectedList } from "../../src/domain/security/protectedPaths.js";
 import { readPhaseHeaders } from "../../src/domain/plan/phaseHeader.js";
 import {
   DEFAULT_MODEL_ROUTING,
@@ -656,5 +660,127 @@ describe("auditorFailureFinding", () => {
         stderrExcerpt: "\n  \n",
       }).message,
     ).toBe("the plan auditor failed: Plan auditor exited with code 1");
+  });
+});
+
+describe("instructionCommandFindings", () => {
+  const NOT_ALLOWED =
+    "which neither Required commands, `security.agentCommands` nor the gate profile allows";
+
+  it("warns once per phase and span that no allowance covers", () => {
+    expect(
+      instructionCommandFindings({
+        spans: [
+          { phase: "phase-01", spans: ["git rm -r", "pnpm test", "pnpm exec tsx a.ts"] },
+          { phase: "phase-02", spans: ["git rm -r"] },
+        ],
+        requiredCommands: ["pnpm exec tsx"],
+        configCommands: [],
+        gateCommands: ["pnpm test"],
+      }),
+    ).toEqual([
+      {
+        severity: "warning",
+        check: "commands",
+        phase: "phase-01",
+        message: `the instructions name \`git rm -r\`, ${NOT_ALLOWED}`,
+      },
+      {
+        severity: "warning",
+        check: "commands",
+        phase: "phase-02",
+        message: `the instructions name \`git rm -r\`, ${NOT_ALLOWED}`,
+      },
+    ]);
+  });
+
+  it("takes the config commands as an allowance", () => {
+    expect(
+      instructionCommandFindings({
+        spans: [{ phase: "phase-01", spans: ["git mv a b"] }],
+        requiredCommands: [],
+        configCommands: ["git"],
+        gateCommands: [],
+      }),
+    ).toEqual([]);
+  });
+});
+
+describe("protectedPlannedFindings", () => {
+  const SUFFIX =
+    ", so the phase will fail its gate unless the change is made on the base branch first";
+  const list: ProtectedList = [
+    { glob: "knip.json", entry: "protectedPaths[0]", origin: "global" },
+    {
+      glob: "scripts/guard.sh",
+      entry: "gateProfiles.standard.protectedPaths[0]",
+      origin: "profile",
+    },
+    {
+      glob: "tests/arch/**",
+      entry: "beforeGate[1].protectedWrites[0]",
+      origin: "beforeGate:audit",
+    },
+    { glob: "phax.json", entry: "phax.json", origin: "config" },
+  ];
+  const one = (overrides: Partial<FilePlanPhase>): readonly LintFinding[] =>
+    protectedPlannedFindings([phase({ id: "phase-01", ...overrides })], list);
+  const warning = (message: string): LintFinding => ({
+    severity: "warning",
+    check: "files",
+    phase: "phase-01",
+    message: `${message}${SUFFIX}`,
+  });
+
+  it("words a global entry by its glob and protectedPaths", () => {
+    expect(one({ plannedFilesToEdit: ["knip.json"] })).toEqual([
+      warning("`knip.json` is planned but protected by `knip.json` in protectedPaths"),
+    ]);
+  });
+
+  it("words a profile entry by its glob and the profile's protectedPaths", () => {
+    expect(one({ plannedFilesToEdit: ["scripts/guard.sh"] })).toEqual([
+      warning(
+        "`scripts/guard.sh` is planned but protected by `scripts/guard.sh` in gateProfiles.standard.protectedPaths",
+      ),
+    ]);
+  });
+
+  it("words a before-gate entry by its glob and the step", () => {
+    expect(one({ plannedFilesToCreate: ["tests/arch/a.test.ts"] })).toEqual([
+      warning(
+        "`tests/arch/a.test.ts` is planned but protected by `tests/arch/**`, which the before-gate step `audit` writes or runs from",
+      ),
+    ]);
+  });
+
+  it("words the loaded phax.json by itself", () => {
+    expect(one({ optionalFilesToEdit: ["phax.json"] })).toEqual([
+      warning("`phax.json` is planned but protected as the loaded phax.json"),
+    ]);
+  });
+
+  it("reads the create, edit and optional paths in that order, each path once", () => {
+    const findings = one({
+      plannedFilesToCreate: ["knip.json"],
+      plannedFilesToEdit: ["phax.json", "knip.json"],
+      optionalFilesToEdit: ["scripts/guard.sh", "phax.json"],
+    });
+
+    expect(findings.map((f) => f.message.split("`")[1])).toEqual([
+      "knip.json",
+      "phax.json",
+      "scripts/guard.sh",
+    ]);
+  });
+
+  it("gives no finding for an unprotected path or a null list", () => {
+    expect(one({ plannedFilesToEdit: ["src/a.ts"] })).toEqual([]);
+    expect(
+      protectedPlannedFindings(
+        [phase({ id: "phase-01", plannedFilesToEdit: ["phax.json"] })],
+        null,
+      ),
+    ).toEqual([]);
   });
 });

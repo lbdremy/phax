@@ -1,3 +1,4 @@
+import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
   ARCHITECTURE_AGENT_COMMAND,
@@ -6,6 +7,7 @@ import {
   computeFrozenAgentCommands,
   HANDOFF_AGENT_COMMANDS,
   plainBeforeGateCommands,
+  uncoveredInvocations,
 } from "../../../src/domain/security/agentCommands.js";
 
 describe("computeFrozenAgentCommands — enforcement and degradation", () => {
@@ -523,6 +525,61 @@ describe("checkRequiredCommands", () => {
       gateCommands: [],
     });
     expect(missing).toEqual(["deno lint"]);
+  });
+});
+
+describe("uncoveredInvocations", () => {
+  it("lists, normalised and in order, the invocations no allowance covers", () => {
+    expect(
+      uncoveredInvocations({
+        invocations: ["git  rm -r", "pnpm test", "git mv"],
+        allowances: ["pnpm test"],
+      }),
+    ).toEqual(["git rm -r", "git mv"]);
+  });
+
+  it("is covered by a broad prefix, an exact entry and a narrow prefix", () => {
+    expect(
+      uncoveredInvocations({
+        invocations: ["deno fmt", "git status", "pnpm exec tsx scripts/a.ts"],
+        allowances: ["deno", "git status", "pnpm exec tsx"],
+      }),
+    ).toEqual([]);
+  });
+
+  it("does not cover a command that only shares leading characters with a narrow entry", () => {
+    expect(
+      uncoveredInvocations({
+        invocations: ["pnpm exec tsxx a", "pnpm exec"],
+        allowances: ["pnpm exec tsx"],
+      }),
+    ).toEqual(["pnpm exec tsxx a", "pnpm exec"]);
+  });
+
+  it("covers whatever checkRequiredCommands covers", () => {
+    const word = fc.constantFrom("a", "b", "git", "pnpm", "exec", "x1");
+    const command = fc.array(word, { minLength: 1, maxLength: 3 }).map((words) => words.join(" "));
+    fc.assert(
+      fc.property(
+        fc.array(command, { maxLength: 4 }),
+        fc.array(command, { maxLength: 3 }),
+        fc.array(command, { maxLength: 3 }),
+        (requiredCommands, configCommands, gateCommands) => {
+          const { missing } = checkRequiredCommands({
+            requiredCommands,
+            configCommands,
+            gateCommands,
+          });
+          const uncovered = uncoveredInvocations({
+            invocations: requiredCommands,
+            allowances: [...configCommands, ...gateCommands],
+          });
+          // Everything the preflight rule accepts is accepted here: what is uncovered here is missing there.
+          for (const each of uncovered) expect(missing).toContain(each);
+        },
+      ),
+      { seed: 20261223, numRuns: 500 },
+    );
   });
 });
 
