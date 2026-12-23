@@ -637,6 +637,28 @@ describe("a phax do run", { timeout: 120_000 }, () => {
     ).toBe(true);
     expect(reviewOpenOf(json).phaseCount).toBe(1);
   });
+
+  // ac-planned-no-change-message (spec run-robustness): phax do renders it as run and resume do.
+  it("fails a task that planned file changes and made none with the reset-then-resume recovery", async () => {
+    world.repo.writeTask(world.repo.taskDocument(TASK));
+    world.agentWrites({});
+
+    const result = await world.call(["do", "--task", "task.json", "--by", "operator"], headless);
+    expect(result.code, result.stderr).toBe(1);
+
+    const run = runOf(result);
+    const shortName = run.replace(/^acme\./, "");
+    const lines = linesOf(result);
+    expect(lines).toContain(
+      `run \`${run}\` failed, because phase \`phase-01\` planned file changes and made none`,
+    );
+    expect(lines).toContain(`    phax reset-phase ${shortName} phase-01 --yes`);
+    expect(lines).toContain(`    phax resume ${shortName} --yes`);
+    expect(lines).toContain(
+      `See ${join(world.runPath(run), "resume-instructions.md")} for details.`,
+    );
+    expect(result.stderr).not.toContain("phax do failed");
+  });
 });
 
 /** A file's text, or undefined when there is none. */
