@@ -216,6 +216,40 @@ describe("resetPhaseRefusal", () => {
     });
   });
 
+  // ac-reset-skipped-later-committed
+  it("refuses a skipped phase under a committed later phase as already committed", () => {
+    const statuses = [status(0, "committed"), status(1, "skipped"), status(2, "committed")];
+    expect(resetPhaseRefusal(input(statuses, 1, { runState: "interrupted" }))).toEqual({
+      reason: "phase_blocked_by_later_committed",
+      message:
+        "`phase-02` of run `refunds` cannot be reset\n" +
+        "  the later phase `phase-03` is already committed",
+    });
+  });
+
+  it("refuses a skipped phase under a later started phase, naming it and its reset", () => {
+    const statuses = [status(0, "skipped"), status(1, "gates_exhausted"), status(2, "pending")];
+    expect(resetPhaseRefusal(input(statuses, 0, { runState: "interrupted" }))).toEqual({
+      reason: "phase_blocked_by_later_started",
+      message:
+        "`phase-01` of run `refunds` cannot be reset\n" +
+        "  the later phase `phase-02` is gates_exhausted\n" +
+        "help: reset `phase-02` first with `phax reset-phase refunds phase-02 --yes`",
+    });
+  });
+
+  it("does not refuse a skipped phase when every later phase is pending", () => {
+    const statuses = [status(0, "skipped"), status(1, "pending")];
+    expect(
+      resetPhaseRefusal(
+        input(statuses, 0, {
+          runState: "interrupted",
+          state: () => ({ run: "interrupted", phase: { state: "skipped" } }),
+        }),
+      ),
+    ).toBeNull();
+  });
+
   it("refuses a phase with a later cleaned-up phase", () => {
     const statuses = [status(0, "gates_exhausted"), status(1, "cleaned_up")];
     expect(resetPhaseRefusal(input(statuses, 0))?.reason).toBe("phase_blocked_by_later_committed");

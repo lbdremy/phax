@@ -1442,6 +1442,15 @@ export function interpret(state: PhaxState, event: PhaxEvent): Disposition<PhaxS
           if (ps === "gates_exhausted") {
             return resetResult;
           }
+          // A skipped phase keeps its folder, so its status file is the reset's to write.
+          if (ps === "skipped") {
+            return handled(resetState, [
+              {
+                type: "PersistState",
+                patch: { run: { stoppedReason: "phase_reset" }, phase: { state: "pending" } },
+              },
+            ]);
+          }
           return rejected(`cannot reset phase while it is ${ps}`);
         }
         case "awaiting_review":
