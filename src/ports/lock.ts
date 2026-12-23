@@ -19,6 +19,17 @@ export type LockStatus =
   | { readonly kind: "active"; readonly pid: number; readonly updatedAt: string }
   | { readonly kind: "stale"; readonly pid: number; readonly reason: "pid_dead" | "expired" };
 
+/** The answer to signal 0 for a pid. `denied` (EPERM) means the process exists, so it counts as alive. */
+type PidSignal = "running" | "absent" | "denied";
+
+/** What the lock adapter asks the operating system about a process. */
+export interface ProcessProbe {
+  /** The answer to signal 0 for `pid`. */
+  readonly signal: (pid: number) => Effect.Effect<PidSignal>;
+  /** An opaque reading of the process start time, compared only for equality, or null when it cannot be read. */
+  readonly startedAt: (pid: number) => Effect.Effect<string | null>;
+}
+
 export interface LockOps {
   acquire(key: string): Effect.Effect<void, LockConflictError | FsError>;
   renew(key: string): Effect.Effect<void, FsError>;

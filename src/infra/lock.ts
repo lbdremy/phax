@@ -1,7 +1,13 @@
 import { Effect, Predicate, Result, Layer } from "effect";
 import { open as nodeOpen, readFile, rm, mkdir } from "node:fs/promises";
 import { join, dirname } from "node:path";
-import { Lock, decodeLockFile, type LockFile, type LockStatus } from "../ports/lock.js";
+import {
+  Lock,
+  decodeLockFile,
+  type LockFile,
+  type LockStatus,
+  type ProcessProbe,
+} from "../ports/lock.js";
 import { LockConflictError, lockHeldMessage } from "../domain/errors.js";
 import { FsError } from "../ports/fs.js";
 
@@ -70,8 +76,10 @@ function classifyLock(lock: LockFile, staleThresholdMs: number): LockStatus {
 
 export function makeNodeLockLayer(
   stateRoot: string,
-  staleThresholdMs: number = DEFAULT_STALE_THRESHOLD_MS,
+  // The probe is accepted so callers compile; the adapter reads it from phase-02 on.
+  _options?: { readonly probe?: ProcessProbe },
 ): Layer.Layer<Lock> {
+  const staleThresholdMs = DEFAULT_STALE_THRESHOLD_MS;
   return Layer.succeed(Lock, {
     acquire: (key) => {
       const path = lockFilePath(stateRoot, key);
