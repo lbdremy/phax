@@ -39,7 +39,7 @@ import { planInputFromPhaxPlan } from "../domain/planOverlap/fromPhaxPlan.js";
 import { resolveHold, type HoldRequest } from "../domain/hold.js";
 import { interactiveFindings } from "../domain/plan/interactiveCheck.js";
 import { reasonLabelFindings, type LintFinding } from "../domain/plan/lint.js";
-import { acceptanceFindings } from "../domain/plan/acceptanceCheck.js";
+import { acceptanceFindings, acceptanceProviderFindings } from "../domain/plan/acceptanceCheck.js";
 import { resolveGateProfileById, undefinedGateProfileMessage } from "../domain/gate/gateProfile.js";
 import { readPhaseHeaders, type PhaseHeader } from "../domain/plan/phaseHeader.js";
 import { locatePlanSections, type PlanSections } from "../domain/plan/sections.js";
@@ -611,11 +611,13 @@ const checks = {
   // reports. Runs before the interactive check, so a plan with any
   // `acceptance` error is refused here, with every `acceptance` row.
   "acceptance-phases": (input, _gateSteps, _planSections, headers) => {
-    const findings = acceptanceFindings({
-      headers,
-      phases: input.plan.phases,
-      providerConfigured: input.config.acceptance !== undefined,
-    });
+    const findings = [
+      ...acceptanceFindings({ headers, phases: input.plan.phases }),
+      ...acceptanceProviderFindings({
+        headers,
+        providerConfigured: input.config.acceptance !== undefined,
+      }),
+    ];
     if (findings.length === 0) return Effect.void;
     return Effect.fail(
       new AcceptancePreflightError({

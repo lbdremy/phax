@@ -136,7 +136,8 @@ describe(
     // ac-run-review-no-complete
     it("reaches review, leaves the plan and spec alone and prints the complete command", async () => {
       const w = linked();
-      const spec = w.writeSpec("csv-export");
+      // The spec's slug is the plan's, or approval refuses the plan.
+      const spec = w.writeSpec("export");
       await w.approve(spec);
       w.commitInProcess(PLAN_REL, exportPlanMd({ completesSpec: spec }));
       await w.approve(PLAN_REL);

@@ -15,6 +15,7 @@ import {
   ArtifactValidationError,
   type DocumentMigrationRequiredError,
   InvalidArtifactTransitionError,
+  PlanLintRefusedError,
   PlanNotApprovedError,
   SpecApprovalUnrecordedError,
   SpecEditedSinceApprovalError,
@@ -81,6 +82,11 @@ import {
 } from "../domain/artifact/approvalRecordFile.js";
 import { resolveArbiter } from "./resolveArbiter.js";
 import { refuseUnmigratedDocuments } from "./unmigratedDocuments.js";
+import {
+  planIntrinsicErrors,
+  planIntrinsicLint,
+  planLintRefusalMessage,
+} from "./planIntrinsicLint.js";
 
 /** A spec's or plan's approval as status reports it. */
 export type ApprovalInfo =
@@ -436,7 +442,8 @@ export type TransitionArtifactError =
 export type ArbitratedTransitionError =
   | DocumentMigrationRequiredError
   | ArtifactOpenQuestionsError
-  | ArtifactQuestionsUnparsedError;
+  | ArtifactQuestionsUnparsedError
+  | PlanLintRefusedError;
 
 // The paths of a write set the transition left on disk: a record or source it deleted is not one.
 function existingPaths(paths: readonly string[]): Effect.Effect<string[], FsError, FileSystem> {
@@ -588,6 +595,27 @@ export function transitionArtifact(
       if (questions.kind === "summary" && questions.summary.open.length > 0) {
         return yield* Effect.fail(
           new ArtifactOpenQuestionsError({ path: repoRelPath, open: questions.summary.open }),
+        );
+      }
+    }
+
+    // A plan is approved only once `phax plans lint` reports no error that reads
+    // the plan and its source spec alone. Warnings and the checks that read the
+    // config, the phax home or the working tree never refuse an approval.
+    if (target === "Approved" && kind === "plan") {
+      const lint = yield* planIntrinsicLint({
+        planMd: md,
+        repoRelPath,
+        repoRoot: opts.repoRoot,
+      });
+      const errors = planIntrinsicErrors(lint);
+      if (errors.length > 0) {
+        return yield* Effect.fail(
+          new PlanLintRefusedError({
+            path: repoRelPath,
+            findings: errors,
+            message: planLintRefusalMessage(repoRelPath, errors),
+          }),
         );
       }
     }

@@ -80,6 +80,11 @@ export interface AcceptanceCheckInput {
   readonly headers: readonly PhaseHeader[];
   /** The parsed plan's phases, or null when lint could not parse the plan. */
   readonly phases: readonly AcceptanceCheckPhase[] | null;
+}
+
+export interface AcceptanceProviderInput {
+  /** The `## phase-NN` headings of plan.md, in plan order. */
+  readonly headers: readonly PhaseHeader[];
   /** Whether a layer of the config declares an `acceptance` provider. */
   readonly providerConfigured: boolean;
 }
@@ -213,10 +218,11 @@ function interactiveRoleFindings(
  * phase inside a pair) is no rule any more: the §5.10 row skips an interactive
  * phase. The rules that read planned files report nothing when `phases` is
  * null. A phase holding only old lines declares no pair, so it gets no
- * provider row and no pairing row.
+ * pairing row. These rows read the plan alone, and the row of a missing
+ * provider, which reads the config, is `acceptanceProviderFindings`.
  */
 export function acceptanceFindings(input: AcceptanceCheckInput): readonly LintFinding[] {
-  const { headers, phases, providerConfigured } = input;
+  const { headers, phases } = input;
   const declared = declaredAcceptance(headers);
   const pairs = declared.flatMap((d) => (d.pair === null ? [] : [d.pair]));
   const phaseById = (id: string): AcceptanceCheckPhase | undefined =>
@@ -277,15 +283,6 @@ export function acceptanceFindings(input: AcceptanceCheckInput): readonly LintFi
         );
     }),
   );
-  const noProvider = providerConfigured
-    ? []
-    : declared.map((d) =>
-        error(
-          d.header.phase,
-          'acceptance phase declared, but no "acceptance" provider is configured (phax.json, phax.local.json or ~/.phax/config.json)',
-        ),
-      );
-
   return [
     ...old,
     ...malformed,
@@ -296,6 +293,22 @@ export function acceptanceFindings(input: AcceptanceCheckInput): readonly LintFi
     ...unplanned,
     ...between,
     ...interactiveRoleFindings(headers, declared, pairs),
-    ...noProvider,
   ];
+}
+
+/**
+ * The one `acceptance` error that reads the config, not the plan: a row for
+ * each phase that declares an acceptance phase, in plan order, when no layer
+ * of the config declares an `acceptance` provider. A phase holding only old
+ * lines declares no pair, so it gets no provider row. A caller that reports
+ * every acceptance error puts these rows right after `acceptanceFindings`.
+ */
+export function acceptanceProviderFindings(input: AcceptanceProviderInput): readonly LintFinding[] {
+  if (input.providerConfigured) return [];
+  return declaredAcceptance(input.headers).map((d) =>
+    error(
+      d.header.phase,
+      'acceptance phase declared, but no "acceptance" provider is configured (phax.json, phax.local.json or ~/.phax/config.json)',
+    ),
+  );
 }

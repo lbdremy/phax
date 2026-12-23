@@ -228,7 +228,7 @@ import {
   recordAcceptanceRole,
   type AcceptancePair,
 } from "../domain/plan/acceptancePairs.js";
-import { acceptanceFindings } from "../domain/plan/acceptanceCheck.js";
+import { acceptanceFindings, acceptanceProviderFindings } from "../domain/plan/acceptanceCheck.js";
 import { readPhaseHeaders } from "../domain/plan/phaseHeader.js";
 import { makeAcceptanceRequest } from "../domain/gate/acceptanceRequest.js";
 
@@ -952,11 +952,11 @@ export function executePlan(
       if (config.acceptance === undefined) {
         // The preflight refuses this plan; never skip the step.
         const planPath = join(runPath, "plan.md");
-        const findings = acceptanceFindings({
-          headers: readPhaseHeaders(planMd),
-          phases: plan.phases,
-          providerConfigured: false,
-        });
+        const headers = readPhaseHeaders(planMd);
+        const findings = [
+          ...acceptanceFindings({ headers, phases: plan.phases }),
+          ...acceptanceProviderFindings({ headers, providerConfigured: false }),
+        ];
         return yield* Effect.fail(
           new AcceptancePreflightError({
             message: [

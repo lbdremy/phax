@@ -26,8 +26,9 @@ import { initTestRepo } from "../helpers/testRepo.js";
 const NOW = "2026-10-14T09:28:11.427Z";
 const OPERATOR = "Ada Lovelace";
 const SPEC = "docs/specs/2609251400-plan-prune.md";
-const PLAN = "docs/plans/2609261000-plan-prune-store-plan.md";
-const PLAN_SIDECAR = "docs/plans/2609261000-plan-prune-store-plan.json";
+// The plan's slug mirrors its source spec's, or approval refuses it.
+const PLAN = "docs/plans/2609261000-plan-prune-plan.md";
+const PLAN_SIDECAR = "docs/plans/2609261000-plan-prune-plan.json";
 
 function specMd(): string {
   return `---\nstatus: Draft\ndate: 2026-09-25\naudience: maintainers\nscope: plan pruning\n---\n# Plan prune\n\n## Overview\n\nPrune finished plans.\n`;
@@ -262,7 +263,7 @@ describe("Artifact reopen returns an Approved artifact to Draft", { timeout: 30_
     expect(readRepoFile(PLAN)).not.toContain("approved:");
     expect(readRepoFile(PLAN_SIDECAR)).toBe(sidecar);
     expect(headChanges().toSorted()).toEqual([`D ${recordOf("plan", PLAN)}`, `M ${PLAN}`]);
-    expect(git(["log", "-1", "--format=%s"]).trim()).toBe("chore(plans): reopen plan-prune-store");
+    expect(git(["log", "-1", "--format=%s"]).trim()).toBe("chore(plans): reopen plan-prune");
     expect(headBody()).toMatch(/\n\nReopened-By: machine \(roadmap-loop\)$/);
     expect(porcelain()).toBe("");
   });

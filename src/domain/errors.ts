@@ -935,6 +935,17 @@ export class ArtifactQuestionsUnparsedError extends Data.TaggedError(
   }
 }
 
+/**
+ * Approval refused: `phax plans lint` reports a plan-intrinsic error in the
+ * plan (structure, tests, interactive or acceptance). The message lists each
+ * error as the lint's report row and names the lint to rerun.
+ */
+export class PlanLintRefusedError extends Data.TaggedError("PlanLintRefusedError")<{
+  path: string;
+  findings: readonly LintFinding[];
+  message: string;
+}> {}
+
 export class PlanNotApprovedError extends Data.TaggedError("PlanNotApprovedError")<{
   path: string;
   status: string;

@@ -31,6 +31,7 @@ import {
 } from "../../src/schemas/persisted.js";
 import { schemaUrl } from "../../src/schemas/schemaUrl.js";
 import { initTestRepo } from "../helpers/testRepo.js";
+import { APPROVABLE_PLAN_SECTIONS } from "../helpers/approvablePlan.js";
 
 // Real-git acceptance for spec approval-record-files §8 (§5.15–§5.21):
 // `phax artifact migrate-approvals` splits the old ledgers into record files
@@ -88,7 +89,7 @@ function ledgerJson(
 
 function planMd(status: string, sourceSpec = "null"): string {
   const completes = sourceSpec === "null" ? "" : "completes-spec: true\n";
-  return `---\nstatus: ${status}\nsource-spec: ${sourceSpec}\n${completes}---\n# Some plan\n\n## Overview\n\nBody text.\n`;
+  return `---\nstatus: ${status}\nsource-spec: ${sourceSpec}\n${completes}---\n# Some plan\n\n## Overview\n\nBody text.\n\n${APPROVABLE_PLAN_SECTIONS}`;
 }
 
 function specMd(status: string): string {

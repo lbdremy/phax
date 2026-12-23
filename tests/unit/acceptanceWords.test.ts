@@ -283,7 +283,7 @@ export const ALLOWLIST: readonly AllowEntry[] = [
   {
     id: "lint-old-header-lines",
     reason: "old-name refusal",
-    file: "src/app/lintPlan.ts",
+    file: "src/app/planIntrinsicLint.ts",
     lines: [/hasOraclePhaseLine/, /hasOracleFilesLine/],
   },
   {
