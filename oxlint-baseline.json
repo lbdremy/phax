@@ -398,14 +398,14 @@
       "file": "src/app/commit.ts",
       "rule": "typescript/no-unnecessary-type-assertion",
       "kind": "diagnostic",
-      "count": 4,
+      "count": 3,
       "reason": "debt"
     },
     {
       "file": "src/app/commit.ts",
       "rule": "typescript/no-unsafe-type-assertion",
       "kind": "diagnostic",
-      "count": 5,
+      "count": 4,
       "reason": "debt"
     },
     {
