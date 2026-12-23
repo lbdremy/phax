@@ -172,6 +172,7 @@ export function buildPhasePrompt(opts: BuildPhasePromptOptions): string {
     "- Do not include unrelated refactors.",
     "- Do not implement excluded scope.",
     "- Do not move work from future phases into this phase unless required to keep the current phase coherent.",
+    "- Edit files with your file tools, never with an in-place stream editor such as `sed -i`: on macOS, `sed -i -E` writes a `<file>-E` backup beside each file it edits.",
     "- Every deviation from the planned file lists (a planned file not touched, an unplanned (non-optional) file changed, a rename or a deletion) is justified after the gates, in the handoff turn.",
     "",
     ...renderGateSection(gateSteps, beforeGate ?? []),

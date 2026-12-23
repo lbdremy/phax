@@ -330,6 +330,7 @@ export function run(
           protectedChanges: cmd.ctx.protectedChanges,
           lastFixTranscript: cmd.ctx.lastFixTranscript,
           plannedFiles: cmd.ctx.plannedFiles,
+          dirtyPaths: cmd.ctx.dirtyPaths,
           protectedRestore: yield* protectedRestoreFor(ctx, cmd),
           now: new Date(),
           platform,

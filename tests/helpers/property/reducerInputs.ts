@@ -318,7 +318,10 @@ export const EVENT_GENERATORS: {
     "CommitFailed",
     fc.record({ phaseId, worktreePath, sessionId, reason: text }),
   ),
-  CleanupFailed: event("CleanupFailed", fc.record({ phaseId, worktreePath, reason: text })),
+  CleanupFailed: event(
+    "CleanupFailed",
+    fc.record({ phaseId, worktreePath, reason: text, dirtyPaths: fc.constant([]) }),
+  ),
   CleanupStarted: plain("CleanupStarted"),
   CleanupCompleted: plain("CleanupCompleted"),
   PhaseHadNoChanges: event(

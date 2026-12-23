@@ -72,7 +72,7 @@ describe("cleanup of a worktree left dirty after the phase commit (real git)", (
   });
 
   // ac-cleanup-dirty-paths, ac-cleanup-recovery
-  it.fails("names each dirty path with its kind and a restore that lets cleanup complete", async () => {
+  it("names each dirty path with its kind and a restore that lets cleanup complete", async () => {
     const repo = join(root, "repo");
     initTestRepo(repo, { initialBranch: "main" });
     writeFileSync(join(repo, "README.md"), "x\n");
@@ -354,7 +354,7 @@ describe("resume instructions of a cleanup stopped on a dirty worktree", () => {
   });
 
   // ac-cleanup-dirty-paths (resume-instructions.md), ac-cleanup-recovery (resume starts phase-02)
-  it.fails("names each path in resume-instructions.md, then completes cleanup and starts phase-02", async () => {
+  it("names each path in resume-instructions.md, then completes cleanup and starts phase-02", async () => {
     const plan = Result.getOrThrow(
       liftFixturePhaxPlanToCurrent("phax-plan.json", rawPlan, "full"),
     ).plan;

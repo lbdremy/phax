@@ -170,6 +170,7 @@ const samples = {
     phaseId,
     worktreePath,
     reason: "cleanup command failed",
+    dirtyPaths: [],
   },
   PhaseHadNoChanges: {
     ...base,

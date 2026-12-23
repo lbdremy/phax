@@ -173,6 +173,7 @@ const sampleEvents: { readonly [K in PhaxEventType]: PhaxEvent & { type: K } } =
     phaseId,
     worktreePath,
     reason: "cleanup failed",
+    dirtyPaths: [],
   },
   CleanupCompleted: { ...base, type: "CleanupCompleted", phase: phaseId },
   PhaseHadNoChanges: {

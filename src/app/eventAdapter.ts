@@ -11,7 +11,7 @@ import type {
   WorktreeCreated,
 } from "../domain/events.js";
 import type {
-  ArchiveBlockedByDirtyWorktreeError,
+  CleanupDirtyWorktreeError,
   AgentInvocationError,
   AgentSessionFailedError,
   LegacyRunRefusedError,
@@ -178,7 +178,7 @@ export function adaptCleanup(
 ): Effect.Effect<
   CleanupCompleted | null,
   | SetupCommandFailedError
-  | ArchiveBlockedByDirtyWorktreeError
+  | CleanupDirtyWorktreeError
   | GitError
   | ShellError
   | FsError

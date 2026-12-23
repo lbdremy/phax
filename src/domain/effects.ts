@@ -2,6 +2,7 @@ import type { LastClose, ReviewStop } from "../schemas/reviewStop.js";
 import type { PhaseStatus, RunStatus } from "../schemas/status.js";
 import type { RunReviewInfo } from "./runReviewInfo.js";
 import type { ProtectedChange } from "./security/protectedPaths.js";
+import type { DirtyPath } from "./workingTree.js";
 
 export interface StatePatch {
   readonly run?: Partial<RunStatus> | undefined;
@@ -55,6 +56,8 @@ interface ResumeContext {
   readonly lastFixTranscript?: string | null | undefined;
   /** The phase's planned file changes it did not make; set for kind `planned_no_changes`. */
   readonly plannedFiles?: readonly string[] | undefined;
+  /** The paths a dirty worktree holds, each with its kind; set for kind `cleanup_failed`. */
+  readonly dirtyPaths?: readonly DirtyPath[] | undefined;
 }
 
 export interface GateRefusal {

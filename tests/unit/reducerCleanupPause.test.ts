@@ -26,6 +26,7 @@ const cleanupFailed: CleanupFailed = {
   phaseId,
   worktreePath: "/tmp/worktrees/run-1/phase-01" as never,
   reason: "worktree removal failed: git worktree remove exited 1",
+  dirtyPaths: [],
 };
 
 describe("CleanupFailed reducer — post-commit cleanup pause", () => {
@@ -84,6 +85,35 @@ describe("CleanupFailed reducer — post-commit cleanup pause", () => {
     if (writeResume?.type !== "WriteResumeInstructions") return;
     expect(writeResume.ctx.kind).toBe("cleanup_failed");
     expect(writeResume.ctx.reason).toBe("Cleanup failed");
+  });
+
+  it("passes the dirty paths into the resume instructions context", () => {
+    const state: PhaxState = {
+      run: "running",
+      phase: { state: "committed", hash: "abc123" },
+    };
+    const dirtyPaths = [
+      { kind: "deleted", path: "src/app/codeReview.ts-E" },
+      { kind: "untracked", path: "notes.txt" },
+    ] as const;
+    const result = interpret(state, { ...cleanupFailed, dirtyPaths });
+    expect(result.kind).toBe("Handled");
+    if (result.kind !== "Handled") return;
+    const writeResume = result.effects.find((e) => e.type === "WriteResumeInstructions");
+    if (writeResume?.type !== "WriteResumeInstructions") throw new Error("no resume instructions");
+    expect(writeResume.ctx.dirtyPaths).toEqual(dirtyPaths);
+  });
+
+  it("passes no dirty path for a cleanup failure that is not a dirty worktree", () => {
+    const state: PhaxState = {
+      run: "running",
+      phase: { state: "committed", hash: "abc123" },
+    };
+    const result = interpret(state, cleanupFailed);
+    if (result.kind !== "Handled") throw new Error("not handled");
+    const writeResume = result.effects.find((e) => e.type === "WriteResumeInstructions");
+    if (writeResume?.type !== "WriteResumeInstructions") throw new Error("no resume instructions");
+    expect(writeResume.ctx.dirtyPaths).toEqual([]);
   });
 
   it("emits two EmitTrace effects (cleanup.failed and resume.available)", () => {

@@ -2,12 +2,13 @@ import { Effect } from "effect";
 import { randomUUID } from "node:crypto";
 import type { PhaseId, RunId, WorktreePath } from "../domain/branded.js";
 import {
-  ArchiveBlockedByDirtyWorktreeError,
+  CleanupDirtyWorktreeError,
   type LegacyRunRefusedError,
   RegistryCorruptionError,
   SetupCommandFailedError,
 } from "../domain/errors.js";
 import type { PhaxEvent } from "../domain/events.js";
+import { dirtyPathKind, dirtyWorktreeLines } from "../domain/workingTree.js";
 import { Git, type GitError } from "../ports/git.js";
 import { Shell, type ShellError } from "../ports/shell.js";
 import { FileSystem, type FsError } from "../ports/fs.js";
@@ -34,7 +35,7 @@ export function cleanupPhase(
 ): Effect.Effect<
   void,
   | SetupCommandFailedError
-  | ArchiveBlockedByDirtyWorktreeError
+  | CleanupDirtyWorktreeError
   | GitError
   | ShellError
   | FsError
@@ -61,14 +62,19 @@ export function cleanupPhase(
 
     const isClean = yield* git.worktreeIsClean(worktreePath);
     if (!isClean) {
+      const entries = yield* git.workingTreeStatus(worktreePath);
+      const dirtyPaths = entries.map((entry) => ({
+        kind: dirtyPathKind(entry.status),
+        path: entry.path,
+      }));
       return yield* Effect.fail(
-        new ArchiveBlockedByDirtyWorktreeError({
+        new CleanupDirtyWorktreeError({
           message: [
-            "the worktree has uncommitted changes, so cleanup cannot run",
-            `  at: ${worktreePath}`,
-            "help: commit or stash the changes in the worktree",
+            "the worktree has changes after the phase commit, so cleanup cannot run",
+            ...dirtyWorktreeLines({ worktreePath, shortName, dirtyPaths }),
           ].join("\n"),
           worktreePath,
+          dirtyPaths,
         }),
       );
     }

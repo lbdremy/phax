@@ -36,7 +36,7 @@ function executionRules(prompt: string): string {
 
 describe("phase prompt file-tools rule", () => {
   // ac-prompt-file-tools
-  it.fails("tells the agent to edit with its file tools, naming sed -i and the <file>-E backup", () => {
+  it("tells the agent to edit with its file tools, naming sed -i and the <file>-E backup", () => {
     const prompt = buildPhasePrompt({
       planPreamble: "Preamble.",
       phaseSection: "Instructions.",

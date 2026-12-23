@@ -1,4 +1,5 @@
 import { isAbsolute, relative, sep } from "node:path";
+import { shellQuote } from "./interactive/commandLine.js";
 
 /** One entry of the working tree's status: its two-letter status as `git status --porcelain`
  *  prints it (`??` for an untracked file) and its path from the repository's root. */
@@ -26,4 +27,62 @@ export function treeIsClean(
   untrackedInput: string | null,
 ): boolean {
   return entries.every((entry) => entry.status === "??" && entry.path === untrackedInput);
+}
+
+/** What a dirty path is, in the words the cleanup stop shows. */
+export type DirtyPathKind = "modified" | "deleted" | "staged" | "untracked";
+
+/** One path left dirty in a worktree, with its kind. */
+export interface DirtyPath {
+  readonly kind: DirtyPathKind;
+  readonly path: string;
+}
+
+/**
+ * The kind of a dirty path from its two-letter `git status --porcelain` code (index letter, then
+ * work-tree letter): `??` is untracked, a work-tree `D` is deleted, a work-tree `M` or `T` is
+ * modified, and any other change, which the index alone holds, is staged.
+ */
+export function dirtyPathKind(status: string): DirtyPathKind {
+  if (status === "??") return "untracked";
+  const worktreeLetter = status.charAt(1);
+  if (worktreeLetter === "D") return "deleted";
+  if (worktreeLetter === "M" || worktreeLetter === "T") return "modified";
+  return "staged";
+}
+
+interface DirtyWorktreeInput {
+  readonly worktreePath: string;
+  readonly shortName: string;
+  readonly dirtyPaths: ReadonlyArray<DirtyPath>;
+}
+
+/**
+ * The commands that put a worktree left dirty after the phase commit back to that commit, then
+ * resume: `reset --hard HEAD` when a path is modified, deleted or staged, `clean -fd` when a path
+ * is untracked, and `phax resume`. It is never a checkout: a new file staged after the commit
+ * survives a checkout, and the next cleanup would stop on it again.
+ */
+export function dirtyRestoreCommands(input: DirtyWorktreeInput): readonly string[] {
+  const git = `git -C ${shellQuote(input.worktreePath)}`;
+  const hasTracked = input.dirtyPaths.some((p) => p.kind !== "untracked");
+  const hasUntracked = input.dirtyPaths.some((p) => p.kind === "untracked");
+  return [
+    ...(hasTracked ? [`${git} reset --hard HEAD`] : []),
+    ...(hasUntracked ? [`${git} clean -fd`] : []),
+    `phax resume ${input.shortName} --yes`,
+  ];
+}
+
+/** The lines of the cleanup stop on a dirty worktree: where it is, each dirty path with its kind,
+ *  and the help that restores the worktree and resumes. */
+export function dirtyWorktreeLines(input: DirtyWorktreeInput): readonly string[] {
+  const labels = input.dirtyPaths.map((p) => `${p.kind}:`);
+  const width = labels.reduce((widest, label) => Math.max(widest, label.length), 0) + 2;
+  return [
+    `  at: ${input.worktreePath}`,
+    ...input.dirtyPaths.map((p, i) => `  ${(labels[i] ?? "").padEnd(width)}${p.path}`),
+    "help: put the worktree back to the phase commit, then resume:",
+    ...dirtyRestoreCommands(input).map((command) => `  ${command}`),
+  ];
 }

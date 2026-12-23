@@ -1,6 +1,7 @@
 import { Effect } from "effect";
 import { join } from "node:path";
 import { type KeepAwakePlatform, type NextStep, buildWhatsNext } from "../domain/whatsNext.js";
+import { type DirtyPath, dirtyRestoreCommands } from "../domain/workingTree.js";
 import type { GateRefusal } from "../domain/effects.js";
 import {
   describeProtectedChange,
@@ -42,6 +43,8 @@ export interface ResumeInstructionsInput {
   readonly protectedRestore?: ProtectedRestore | undefined;
   /** The phase's planned file changes it did not make (kind `planned_no_changes`). */
   readonly plannedFiles?: readonly string[] | undefined;
+  /** The paths a dirty worktree holds, each with its kind (kind `cleanup_failed`). */
+  readonly dirtyPaths?: readonly DirtyPath[] | undefined;
   /** Current wall time — injected so the builder stays pure/testable. */
   readonly now: Date;
   /** Host platform — injected so the builder stays pure/testable. */
@@ -435,6 +438,10 @@ function buildCommitFailedInstructions(input: ResumeInstructionsInput): string {
 
 function buildCleanupFailedInstructions(input: ResumeInstructionsInput): string {
   const phaseId = input.phaseId ?? "(unknown)";
+  const dirtyPaths = input.dirtyPaths ?? [];
+  if (dirtyPaths.length > 0 && input.worktreePath !== undefined) {
+    return buildDirtyWorktreeInstructions(input, input.worktreePath, dirtyPaths);
+  }
   const wn = buildWhatsNext(
     {
       kind: "gates_exhausted",
@@ -461,6 +468,41 @@ function buildCleanupFailedInstructions(input: ResumeInstructionsInput): string 
     `- **Worktree:** ${input.worktreePath ?? "(not yet created)"}`,
     "",
     ...stepsToMarkdown(wn.steps),
+  ];
+  return lines.join("\n");
+}
+
+// The cleanup stopped on a worktree left dirty after the phase commit: each dirty path with its
+// kind, then the commands that put the worktree back to the phase commit and resume. The
+// commands come from the same domain function as the cleanup message.
+function buildDirtyWorktreeInstructions(
+  input: ResumeInstructionsInput,
+  worktreePath: string,
+  dirtyPaths: readonly DirtyPath[],
+): string {
+  const lines: string[] = [
+    `# Resume Instructions: ${input.shortName}`,
+    "",
+    "This run paused because the worktree had changes after the phase commit, so the",
+    "cleanup step could not run. The commit is safe on its branch — put the worktree",
+    "back to it, then resume.",
+    "",
+    "## Why it stopped",
+    "",
+    `- **Reason:** ${input.reason}`,
+    `- **Current phase:** ${input.phaseId ?? "(unknown)"}`,
+    `- **Worktree:** ${worktreePath}`,
+    "",
+    "## Dirty paths",
+    "",
+    ...dirtyPaths.map((p) => `- ${p.kind}: ${p.path}`),
+    "",
+    "## Put the worktree back to the phase commit, then resume",
+    "",
+    "```bash",
+    ...dirtyRestoreCommands({ worktreePath, shortName: input.shortName, dirtyPaths }),
+    "```",
+    "",
   ];
   return lines.join("\n");
 }

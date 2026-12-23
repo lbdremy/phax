@@ -18,6 +18,7 @@ import { displayStepCommand, stepCommandStrings } from "../domain/gate/stepComma
 import { lastRecordedAttemptLogName } from "../domain/gate/attemptFiles.js";
 import {
   ArchiveBlockedByDirtyWorktreeError,
+  CleanupDirtyWorktreeError,
   AgentInvocationError,
   AgentSessionFailedError,
   AgentSessionIdMissingError,
@@ -1157,6 +1158,7 @@ export function executePlan(
               phaseId: phase.id as PhaseId,
               worktreePath,
               reason,
+              dirtyPaths: e instanceof CleanupDirtyWorktreeError ? e.dirtyPaths : [],
             },
             dispatchCtx(phaseFolderPath, phase.id),
           );
